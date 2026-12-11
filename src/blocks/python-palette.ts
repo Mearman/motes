@@ -1,3 +1,4 @@
+import { printCst } from "./cst.ts";
 import type { BranchNode, CstNode } from "./cst.ts";
 import type {
   ApiTypes,
@@ -327,10 +328,7 @@ function attributeProblems(tree: CstNode, scope: Scope, api: Api): SourceDiagnos
       const owner = scope.modules.has(object.text) ? `module ${object.text}` : type;
       if (members !== undefined && !members.has(member.text)) {
         // The member's own offset: everything printed before it in this node.
-        const before = textOf({
-          ...node,
-          children: node.children.slice(0, node.children.indexOf(member)),
-        });
+        const before = node.children.slice(0, node.children.indexOf(member)).map(printCst).join("");
         problems.push({
           length: member.text.length,
           message: `${String(owner)} has no attribute ${JSON.stringify(member.text)}`,
