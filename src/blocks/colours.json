@@ -1,0 +1,16 @@
+{
+  "declaration": 210,
+  "expression": 160,
+  "jsdoc": 60,
+  "jsx": 290,
+  "keyword": 330,
+  "list": 0,
+  "literal": 45,
+  "marker": 0,
+  "punctuation": 20,
+  "statement": 120,
+  "template": 30,
+  "token": 260,
+  "trivia": 0,
+  "type": 250
+}
