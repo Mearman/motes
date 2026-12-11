@@ -1,6 +1,0 @@
-# JSON is formatted by the json-canonical ESLint rules (RFC 8785 form), which prettier would undo.
-*.json
-*.webmanifest
-pnpm-lock.yaml
-dist/
-app/dist/
