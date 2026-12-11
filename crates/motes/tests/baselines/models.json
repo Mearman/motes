@@ -281,6 +281,48 @@
     "seed": 1,
     "ticks": 40
   },
+  "light-competition": {
+    "metrics": {
+      "air": {
+        "bits": "4089306bd0000000",
+        "value": 806.0526428222656
+      },
+      "drained": {
+        "bits": "408ff40620000000",
+        "value": 1022.5029907226562
+      },
+      "inequality": {
+        "bits": "3fd785fcab187b3e",
+        "value": 0.3675529166084067
+      },
+      "meanMass": {
+        "bits": "402383b1531dec0d",
+        "value": 9.757212254908177
+      },
+      "plantWater": {
+        "bits": "40968badc8000000",
+        "value": 1442.9197082519531
+      },
+      "plants": {
+        "bits": "4063400000000000",
+        "value": 154
+      },
+      "rained": {
+        "bits": "40aafc3400000000",
+        "value": 3454.1015625
+      },
+      "soil": {
+        "bits": "4066d40a00000000",
+        "value": 182.626220703125
+      },
+      "totalMass": {
+        "bits": "40977a7158000000",
+        "value": 1502.6106872558594
+      }
+    },
+    "seed": 1,
+    "ticks": 300
+  },
   "percolation": {
     "metrics": {
       "clusters": {
