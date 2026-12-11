@@ -21,11 +21,34 @@ import {
   EXACT_MATH_MEMBERS,
   MATH_CONSTANTS,
 } from "../determinism.config.ts";
+import cases from "./fixtures/math-cases.json" with { type: "json" };
 
 /** How many units in the last place a result may differ from the engine's own function. */
 const ULP_TOLERANCE = 8;
 const SAMPLES = 4001;
 const SIGN_BIT = 0x8000_0000_0000_0000n;
+const NO_DISTANCE = BigInt(0);
+/** The ulp tolerances of the functions whose error bound differs from the common one. */
+const ATAN2_ULP_TOLERANCE = BigInt(1);
+const HYPOT_ULP_TOLERANCE = BigInt(2);
+const POW_ULP_FACTOR = 4;
+const POW_ULP_TOLERANCE = BigInt(ULP_TOLERANCE * POW_ULP_FACTOR);
+/** The number of angles sampled around the circle for the `atan2` accuracy check. */
+const ANGLE_SAMPLES = 721;
+/** A finite magnitude used for the signed cases of `atan2`, and a magnitude beyond the domain of `asin` and `acos`. */
+const FINITE_SAMPLE = 2;
+const OUT_OF_DOMAIN = 2;
+/** The range of binary exponents of a double, from the smallest subnormal to the largest finite power of two. */
+const MIN_EXPONENT = -1074;
+const MAX_EXPONENT = 1023;
+interface Range {
+  readonly from: number;
+  readonly to: number;
+}
+
+function gridOf(range: Range): number[] {
+  return grid(range.from, range.to);
+}
 
 const view = new DataView(new ArrayBuffer(Float64Array.BYTES_PER_ELEMENT));
 
@@ -40,7 +63,7 @@ function ordered(value: number): bigint {
 function ulps(actual: number, expected: number): bigint {
   const difference = ordered(actual) - ordered(expected);
 
-  return difference < 0n ? -difference : difference;
+  return difference < NO_DISTANCE ? -difference : difference;
 }
 
 function grid(from: number, to: number, count = SAMPLES): number[] {
@@ -95,34 +118,38 @@ describe("Math classification", () => {
 
 describe("accuracy against the engine", () => {
   it("exp", () => {
-    expect(worst(grid(-700, 700), exp, Math.exp)).toBeLessThanOrEqual(BigInt(ULP_TOLERANCE));
-    expect(worst(grid(-1, 1), exp, Math.exp)).toBeLessThanOrEqual(BigInt(ULP_TOLERANCE));
+    for (const range of cases.expRanges) {
+      expect(worst(gridOf(range), exp, Math.exp)).toBeLessThanOrEqual(BigInt(ULP_TOLERANCE));
+    }
   });
 
   it("log", () => {
-    expect(worst(grid(1e-300, 10), log, Math.log)).toBeLessThanOrEqual(BigInt(ULP_TOLERANCE));
-    expect(worst(grid(0.5, 2), log, Math.log)).toBeLessThanOrEqual(BigInt(ULP_TOLERANCE));
-    expect(worst([5e-324, 1e-310, 1e300, 1.7e308], log, Math.log)).toBeLessThanOrEqual(
-      BigInt(ULP_TOLERANCE),
-    );
+    for (const range of cases.logRanges) {
+      expect(worst(gridOf(range), log, Math.log)).toBeLessThanOrEqual(BigInt(ULP_TOLERANCE));
+    }
+    expect(worst(cases.logExtremes, log, Math.log)).toBeLessThanOrEqual(BigInt(ULP_TOLERANCE));
   });
 
   it("sin and cos", () => {
-    const inputs = [...grid(-50, 50), ...grid(-1e5, 1e5)];
+    const inputs = cases.sinCosRanges.flatMap(gridOf);
     expect(worst(inputs, sin, Math.sin)).toBeLessThanOrEqual(BigInt(ULP_TOLERANCE));
     expect(worst(inputs, cos, Math.cos)).toBeLessThanOrEqual(BigInt(ULP_TOLERANCE));
   });
 
   it("tan, atan, asin and acos", () => {
-    expect(worst(grid(-1.5, 1.5), tan, Math.tan)).toBeLessThanOrEqual(BigInt(ULP_TOLERANCE * 2));
-    expect(worst(grid(-100, 100), atan, Math.atan)).toBeLessThanOrEqual(BigInt(ULP_TOLERANCE));
+    expect(worst(gridOf(cases.tanRange), tan, Math.tan)).toBeLessThanOrEqual(
+      BigInt(ULP_TOLERANCE * 2),
+    );
+    expect(worst(gridOf(cases.atanRange), atan, Math.atan)).toBeLessThanOrEqual(
+      BigInt(ULP_TOLERANCE),
+    );
     expect(worst(grid(-1, 1), asin, Math.asin)).toBeLessThanOrEqual(BigInt(ULP_TOLERANCE * 2));
     expect(worst(grid(-1, 1), acos, Math.acos)).toBeLessThanOrEqual(BigInt(ULP_TOLERANCE * 2));
   });
 
   it("atan2, hypot and cbrt", () => {
-    const angles = grid(0, 2 * Math.PI, 721);
-    for (const radius of [1e-200, 1, 3, 1e200]) {
+    const angles = grid(0, 2 * Math.PI, ANGLE_SAMPLES);
+    for (const radius of cases.atan2Radii) {
       expect(
         worst(
           angles,
@@ -133,25 +160,27 @@ describe("accuracy against the engine", () => {
     }
     expect(
       worst(
-        grid(-100, 100),
-        (x) => hypot(x, 3),
-        (x) => Math.hypot(x, 3),
+        gridOf(cases.hypotRange),
+        (x) => hypot(x, cases.hypotSecond),
+        (x) => Math.hypot(x, cases.hypotSecond),
       ),
-    ).toBeLessThanOrEqual(2n);
-    expect(worst(grid(-1000, 1000), cbrt, Math.cbrt)).toBeLessThanOrEqual(BigInt(ULP_TOLERANCE));
+    ).toBeLessThanOrEqual(HYPOT_ULP_TOLERANCE);
+    expect(worst(gridOf(cases.cbrtRange), cbrt, Math.cbrt)).toBeLessThanOrEqual(
+      BigInt(ULP_TOLERANCE),
+    );
   });
 
   it("pow", () => {
     expect(
       worst(
-        grid(0.1, 50),
-        (x) => pow(x, 2.5),
-        (x) => Math.pow(x, 2.5),
+        gridOf(cases.powRange),
+        (x) => pow(x, cases.powExponent),
+        (x) => Math.pow(x, cases.powExponent),
       ),
-    ).toBeLessThanOrEqual(BigInt(ULP_TOLERANCE * 4));
-    expect(pow(2, 10)).toBe(1024);
-    expect(pow(-2, 3)).toBe(-8);
-    expect(pow(2, -2)).toBe(0.25);
+    ).toBeLessThanOrEqual(POW_ULP_TOLERANCE);
+    for (const { base, exponent, expected } of cases.powCases) {
+      expect(pow(base, exponent)).toBe(expected);
+    }
   });
 });
 
@@ -169,17 +198,18 @@ describe("special values", () => {
     expect(cos(0)).toBe(1);
     expect(pow(0, 0)).toBe(1);
     expect(pow(0, -1)).toBe(Number.POSITIVE_INFINITY);
-    expect(pow(-8, 0.5)).toBeNaN();
-    expect(asin(2)).toBeNaN();
-    expect(acos(-2)).toBeNaN();
+    expect(pow(cases.rootOfNegative.base, cases.rootOfNegative.exponent)).toBeNaN();
+    expect(asin(OUT_OF_DOMAIN)).toBeNaN();
+    expect(acos(-OUT_OF_DOMAIN)).toBeNaN();
   });
 
   it("matches Math.atan2 on every signed-zero and infinity case", () => {
-    const values = [-Infinity, -2, -0, 0, 2, Infinity];
+    const values = [-Infinity, -FINITE_SAMPLE, -0, 0, FINITE_SAMPLE, Infinity];
     for (const y of values) {
       for (const x of values) {
         expect(
-          Object.is(atan2(y, x), Math.atan2(y, x)) || ulps(atan2(y, x), Math.atan2(y, x)) <= 1n,
+          Object.is(atan2(y, x), Math.atan2(y, x)) ||
+            ulps(atan2(y, x), Math.atan2(y, x)) <= ATAN2_ULP_TOLERANCE,
         ).toBe(true);
       }
     }
@@ -194,12 +224,13 @@ describe("special values", () => {
   });
 
   it("builds exact powers of two across the whole double range", () => {
-    for (let exponent = -1074; exponent <= 1023; exponent++) {
+    for (let exponent = MIN_EXPONENT; exponent <= MAX_EXPONENT; exponent++) {
       expect(exactPowerOfTwo(exponent)).toBe(2 ** exponent);
     }
-    expect(exactPowerOfTwo(1024)).toBe(Number.POSITIVE_INFINITY);
-    expect(exactPowerOfTwo(-1075)).toBe(0);
-    expect(powInt(3, 4)).toBe(81);
-    expect(powInt(2, -3)).toBe(0.125);
+    expect(exactPowerOfTwo(MAX_EXPONENT + 1)).toBe(Number.POSITIVE_INFINITY);
+    expect(exactPowerOfTwo(MIN_EXPONENT - 1)).toBe(0);
+    for (const { base, exponent, expected } of cases.powInt) {
+      expect(powInt(base, exponent)).toBe(expected);
+    }
   });
 });

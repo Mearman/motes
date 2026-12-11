@@ -1,7 +1,34 @@
 import { describe, expect, it } from "vitest";
 import { createCubicLattice, createWorld, restoreWorld } from "../src/core/index.ts";
 import type { SystemSpec, World, WorldSpec } from "../src/core/index.ts";
-import { Q, richSpec, seeded, SIDE, torus } from "./support/rich-world.ts";
+import cases from "./fixtures/world-cases.json" with { type: "json" };
+import { INITIAL_WATER, Q, richSpec, seeded, SIDE, torus } from "./support/rich-world.ts";
+
+/** The seed whose run is interrupted and resumed, and the seeds compared for difference and for conservation. */
+const RESUME_SEED = 7;
+const CONSERVATION_SEED = 3;
+/** The length in bytes of a buffer too short to be a snapshot. */
+const FOREIGN_BYTES = 4;
+const COMPARISON_TICKS = 20;
+const DIFFUSION_TICKS = 40;
+/** The number of ticks after which Life's glider has moved one cell diagonally and has the same shape again. */
+const GLIDER_PERIOD = 4;
+/** A dead cell with exactly this many live neighbours is born. */
+const BIRTH_NEIGHBOURS = 3;
+/** The cells of the one-dimensional lattice the lifecycle checks run on, and the motes they spawn. */
+const LINE_SIZE = 4;
+const NEXT_ID = 3;
+const VISIT_MOTES = 8;
+const VISIT_TICKS = 6;
+const VISIT_SEED = 5;
+const OTHER_VISIT_SEED = 6;
+/** Each tick's marker is the tick times this plus the id or mark it records, so the two parts stay apart while both are below it. */
+const TICK_WEIGHT = 100;
+const SLOW_PERIOD = 4;
+const SLOW_TICKS = 9;
+/** The ticks 0, 4 and 8 of `SLOW_TICKS` ticks are multiples of `SLOW_PERIOD`. */
+const SLOW_RUNS = 3;
+const SWAP_TICKS = 3;
 
 /** The state read through the public API, so a fault in the serialiser cannot hide itself by corrupting both sides alike. */
 function observed(world: Readonly<World>): unknown {
@@ -20,12 +47,12 @@ function observed(world: Readonly<World>): unknown {
 describe("snapshot and resume", () => {
   it("gives byte-identical state whether or not the run was interrupted", () => {
     const TOTAL = 60;
-    const straight = seeded(7);
+    const straight = seeded(RESUME_SEED);
     straight.run(TOTAL);
-    for (const interruptAt of [0, 1, 2, 3, 17, 30, 59, 60]) {
-      const first = seeded(7);
+    for (const interruptAt of cases.interruptions) {
+      const first = seeded(RESUME_SEED);
       first.run(interruptAt);
-      const resumed = restoreWorld(richSpec(7), first.serialise());
+      const resumed = restoreWorld(richSpec(RESUME_SEED), first.serialise());
       resumed.run(TOTAL - interruptAt);
       expect(Array.from(resumed.serialise())).toEqual(Array.from(straight.serialise()));
       expect(observed(resumed)).toEqual(observed(straight));
@@ -38,7 +65,7 @@ describe("snapshot and resume", () => {
     expect(Array.from(restoreWorld(richSpec(1), world.serialise()).serialise())).toEqual(
       Array.from(world.serialise()),
     );
-    expect(() => restoreWorld(richSpec(1), new Uint8Array(4))).toThrow(RangeError);
+    expect(() => restoreWorld(richSpec(1), new Uint8Array(FOREIGN_BYTES))).toThrow(RangeError);
     const truncated = world.serialise().subarray(0, world.serialise().length - 1);
     expect(() => restoreWorld(richSpec(1), truncated)).toThrow(RangeError);
   });
@@ -47,9 +74,9 @@ describe("snapshot and resume", () => {
     const a = seeded(1);
     const b = seeded(1);
     const c = seeded(2);
-    a.run(20);
-    b.run(20);
-    c.run(20);
+    a.run(COMPARISON_TICKS);
+    b.run(COMPARISON_TICKS);
+    c.run(COMPARISON_TICKS);
     expect(Array.from(a.serialise())).toEqual(Array.from(b.serialise()));
     expect(Array.from(a.serialise())).not.toEqual(Array.from(c.serialise()));
   });
@@ -57,16 +84,16 @@ describe("snapshot and resume", () => {
 
 describe("conservation", () => {
   it("keeps the total of a conserved field exactly constant through diffusion", () => {
-    const world = seeded(3);
+    const world = seeded(CONSERVATION_SEED);
     const before = world.total("cell", "water");
-    world.run(40);
+    world.run(DIFFUSION_TICKS);
     expect(world.total("cell", "water")).toBe(before);
   });
 
   it("spreads water out", () => {
-    const world = seeded(3);
-    world.run(40);
-    expect(world.read("cell", 0, "water")).toBeLessThan(100);
+    const world = seeded(CONSERVATION_SEED);
+    world.run(DIFFUSION_TICKS);
+    expect(world.read("cell", 0, "water")).toBeLessThan(INITIAL_WATER);
     expect(world.read("cell", 1, "water")).toBeGreaterThan(0);
   });
 
@@ -108,20 +135,14 @@ describe("update modes", () => {
               neighbours += context.read("cell", cell, "on");
             }
             const on = mote.get("on") === 1;
-            mote.set("on", neighbours === 3 || (on && neighbours === 2) ? 1 : 0);
+            mote.set("on", neighbours === BIRTH_NEIGHBOURS || (on && neighbours === 2) ? 1 : 0);
           },
         },
       ],
     };
     const world = createWorld(spec);
     // A glider.
-    for (const [x, y] of [
-      [1, 0],
-      [2, 1],
-      [0, 2],
-      [1, 2],
-      [2, 2],
-    ] as const) {
+    for (const [x = 0, y = 0] of cases.glider) {
       world.write("cell", x + y * SIDE, "on", 1);
     }
 
@@ -130,16 +151,8 @@ describe("update modes", () => {
 
   it("synchronous Life moves a glider one cell diagonally every four ticks", () => {
     const world = life("synchronous");
-    world.run(4);
-    const expected = new Set(
-      [
-        [2, 1],
-        [3, 2],
-        [1, 3],
-        [2, 3],
-        [3, 3],
-      ].map(([x = 0, y = 0]) => x + y * SIDE),
-    );
+    world.run(GLIDER_PERIOD);
+    const expected = new Set(cases.gliderAfterOnePeriod.map(([x = 0, y = 0]) => x + y * SIDE));
     for (let cell = 0; cell < SIDE * SIDE; cell++) {
       expect(world.read("cell", cell, "on")).toBe(expected.has(cell) ? 1 : 0);
     }
@@ -148,8 +161,8 @@ describe("update modes", () => {
   it("sequential Life, where cells see earlier writes, does not", () => {
     const sync = life("synchronous");
     const sequential = life("sequential");
-    sync.run(4);
-    sequential.run(4);
+    sync.run(GLIDER_PERIOD);
+    sequential.run(GLIDER_PERIOD);
     expect(Array.from(sequential.serialise())).not.toEqual(Array.from(sync.serialise()));
   });
 });
@@ -162,7 +175,7 @@ describe("ids, slots, spawning and death", () => {
     return createWorld({
       kinds,
       seed: 1,
-      space: createCubicLattice([{ size: 4, wrap: true }], "von-neumann"),
+      space: createCubicLattice([{ size: LINE_SIZE, wrap: true }], "von-neumann"),
       systems,
     });
   }
@@ -189,8 +202,8 @@ describe("ids, slots, spawning and death", () => {
     killing.spawn("m", { position: [2] });
     killing.step();
     expect(killing.count("m")).toBe(1);
-    const d = killing.spawn("m", { position: [3] });
-    expect(d).toBe(3);
+    const d = killing.spawn("m", { position: [LINE_SIZE - 1] });
+    expect(d).toBe(NEXT_ID);
     expect(killing.read("m", 0, "mark")).toBe(0);
   });
 
@@ -211,7 +224,7 @@ describe("ids, slots, spawning and death", () => {
       world.spawn("m", { position: [x] });
     }
     world.run(2);
-    const born = world.spawn("m", { position: [3] });
+    const born = world.spawn("m", { position: [LINE_SIZE - 1] });
     expect(world.slotOf("m", born)).toBe(0);
     expect(world.slotOf("m", 0)).toBeUndefined();
   });
@@ -230,21 +243,21 @@ describe("ids, slots, spawning and death", () => {
       const world = createWorld({
         kinds,
         seed,
-        space: createCubicLattice([{ size: 4, wrap: true }], "von-neumann"),
+        space: createCubicLattice([{ size: LINE_SIZE, wrap: true }], "von-neumann"),
         systems: [system],
       });
-      for (let index = 0; index < 8; index++) {
-        world.spawn("m", { position: [index % 4] });
+      for (let index = 0; index < VISIT_MOTES; index++) {
+        world.spawn("m", { position: [index % LINE_SIZE] });
       }
-      world.run(6);
+      world.run(VISIT_TICKS);
 
       return perTick;
     }
-    const ascending = [0, 1, 2, 3, 4, 5, 6, 7];
-    expect(orders(5)).toEqual(orders(5));
-    expect(orders(5)).not.toEqual(orders(6));
-    expect(orders(5).some((order) => order.join() !== ascending.join())).toBe(true);
-    for (const order of orders(5)) {
+    const ascending = Array.from({ length: VISIT_MOTES }, (_, index) => index);
+    expect(orders(VISIT_SEED)).toEqual(orders(VISIT_SEED));
+    expect(orders(VISIT_SEED)).not.toEqual(orders(OTHER_VISIT_SEED));
+    expect(orders(VISIT_SEED).some((order) => order.join() !== ascending.join())).toBe(true);
+    for (const order of orders(VISIT_SEED)) {
       expect(order.toSorted((x, y) => x - y)).toEqual(ascending);
     }
   });
@@ -256,7 +269,7 @@ describe("ids, slots, spawning and death", () => {
       mode: "sequential",
       name: "breed",
       run: (mote, context) => {
-        acted.push(context.tick * 100 + mote.id);
+        acted.push(context.tick * TICK_WEIGHT + mote.id);
         if (mote.id === 0 && context.tick === 0) {
           context.spawn("m", { position: [1] });
         }
@@ -265,7 +278,7 @@ describe("ids, slots, spawning and death", () => {
     const world = plain([breeder]);
     world.spawn("m", { position: [0] });
     world.run(2);
-    expect(acted.toSorted((x, y) => x - y)).toEqual([0, 100, 101]);
+    expect(acted.toSorted((x, y) => x - y)).toEqual([0, TICK_WEIGHT, TICK_WEIGHT + 1]);
   });
 
   it("skips a mote killed by an earlier system in the same tick", () => {
@@ -305,15 +318,15 @@ describe("ids, slots, spawning and death", () => {
         kind: "m",
         mode: "synchronous",
         name: "slow",
-        period: 4,
+        period: SLOW_PERIOD,
         run: () => {
           runs += 1;
         },
       },
     ]);
     world.spawn("m", { position: [0] });
-    world.run(9);
-    expect(runs).toBe(3);
+    world.run(SLOW_TICKS);
+    expect(runs).toBe(SLOW_RUNS);
   });
 
   it("applies a synchronous pass's kills and spawns together when it ends", () => {
@@ -323,16 +336,16 @@ describe("ids, slots, spawning and death", () => {
       mode: "synchronous",
       name: "swap",
       run: (mote, context) => {
-        seen.push(context.tick * 100 + context.read("m", 0, "mark"));
+        seen.push(context.tick * TICK_WEIGHT + context.read("m", 0, "mark"));
         mote.kill();
         context.spawn("m", { fields: { mark: 1 }, position: [0] });
       },
     };
     const world = plain([system]);
     world.spawn("m", { position: [0] });
-    world.run(3);
+    world.run(SWAP_TICKS);
     expect(world.count("m")).toBe(1);
-    expect(seen).toEqual([0, 101, 201]);
+    expect(seen).toEqual([0, TICK_WEIGHT + 1, 2 * TICK_WEIGHT + 1]);
   });
 });
 

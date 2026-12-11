@@ -1,14 +1,27 @@
 import { describe, expect, it } from "vitest";
 import { createHexLattice } from "../src/core/index.ts";
 import type { HexLatticeOptions } from "../src/core/index.ts";
+import cases from "./fixtures/hex-lattice-cases.json" with { type: "json" };
 import { violations } from "./support/topology-invariants.ts";
 
-const SIZES = [1, 2, 3, 4, 5];
+const MAX_SIZE = 5;
+const SIZES = Array.from({ length: MAX_SIZE }, (_, index) => index + 1);
 const BIG = 8;
 const SIX = 6;
 const NUDGE = 0.2;
-const SQRT_THREE = Math.sqrt(3);
+/** The width of a pointy-top hexagon of circumradius one is the square root of this, so adjacent centres in a row are that far apart. */
+const COLUMN_SPACING_SQUARED = 3;
+const COLUMN_SPACING = Math.sqrt(COLUMN_SPACING_SQUARED);
 const ROW_SPACING = 1.5;
+/** The side of the hand-checked grids, and an interior cell of a bounded grid of `BIG`. */
+const SMALL_GRID = 3;
+const INTERIOR = 3;
+/** The neighbours of the far corner of the bounded grid. */
+const FAR_CORNER_NEIGHBOURS = 3;
+/** The cell the second torus lookup lands on after wrapping. */
+const WRAPPED_TARGET_CELL = 3;
+/** The decimal places the computed centres must match to. */
+const CENTRE_DIGITS = 12;
 
 function allOptions(): HexLatticeOptions[] {
   const flags = [false, true];
@@ -66,10 +79,12 @@ describe("hex lattice neighbours", () => {
 
   it("gives interior cells of a bounded grid six neighbours and corners fewer", () => {
     const lattice = createHexLattice({ columns: BIG, rows: BIG, wrapQ: false, wrapR: false });
-    const interior = lattice.cellAt(3, 3) ?? -1;
+    const interior = lattice.cellAt(INTERIOR, INTERIOR) ?? -1;
     expect(lattice.neighbours(interior)).toHaveLength(SIX);
     expect(lattice.neighbours(0)).toHaveLength(2);
-    expect(lattice.neighbours(lattice.cellAt(BIG - 1, 0) ?? -1)).toHaveLength(3);
+    expect(lattice.neighbours(lattice.cellAt(BIG - 1, 0) ?? -1)).toHaveLength(
+      FAR_CORNER_NEIGHBOURS,
+    );
   });
 
   it("matches a hand-checked bounded 3 by 3 grid", () => {
@@ -77,22 +92,12 @@ describe("hex lattice neighbours", () => {
     const lists = Array.from({ length: lattice.cellCount }, (_, cell) =>
       Array.from(lattice.neighbours(cell)),
     );
-    expect(lists).toEqual([
-      [1, 3],
-      [0, 2, 3, 4],
-      [1, 4, 5],
-      [0, 1, 4, 6],
-      [1, 2, 3, 5, 6, 7],
-      [2, 4, 7, 8],
-      [3, 4, 7],
-      [4, 5, 6, 8],
-      [5, 7],
-    ]);
+    expect(lists).toEqual(cases.boundedNeighbours);
   });
 
   it("matches a hand-checked wrapped 3 by 3 torus for its first cell", () => {
     const lattice = createHexLattice({ columns: 3, rows: 3, wrapQ: true, wrapR: true });
-    expect(Array.from(lattice.neighbours(0))).toEqual([1, 2, 3, 5, 6, 7]);
+    expect(Array.from(lattice.neighbours(0))).toEqual(cases.torusFirstNeighbours);
   });
 });
 
@@ -101,8 +106,8 @@ describe("hex lattice embedding", () => {
     const lattice = createHexLattice({ columns: 3, rows: 3, wrapQ: false, wrapR: false });
     expect(lattice.centreOf(0)).toEqual([0, 0]);
     const [x = 0, y = 0] = lattice.centreOf(lattice.cellAt(1, 2) ?? -1);
-    expect(x).toBeCloseTo(SQRT_THREE * 2, 12);
-    expect(y).toBeCloseTo(ROW_SPACING * 2, 12);
+    expect(x).toBeCloseTo(COLUMN_SPACING * 2, CENTRE_DIGITS);
+    expect(y).toBeCloseTo(ROW_SPACING * 2, CENTRE_DIGITS);
   });
 
   it("maps a point nudged off a centre back to that cell", () => {
@@ -129,7 +134,7 @@ describe("hex lattice embedding", () => {
     const step = 0.173;
     const margin = 4;
     const wrong: string[] = [];
-    for (let x = margin * step; x < SQRT_THREE * BIG; x += step) {
+    for (let x = margin * step; x < COLUMN_SPACING * BIG; x += step) {
       for (let y = margin * step; y < ROW_SPACING * (BIG - 1); y += step) {
         let nearest = -1;
         let best = Infinity;
@@ -154,14 +159,18 @@ describe("hex lattice embedding", () => {
   it("returns undefined outside a bounded axis and folds on a wrapped one", () => {
     const bounded = createHexLattice({ columns: 3, rows: 3, wrapQ: false, wrapR: false });
     const [cx = 0, cy = 0] = bounded.centreOf(0);
-    expect(bounded.cellContaining([cx - SQRT_THREE, cy])).toBeUndefined();
+    expect(bounded.cellContaining([cx - COLUMN_SPACING, cy])).toBeUndefined();
     expect(bounded.cellContaining([cx, cy - ROW_SPACING])).toBeUndefined();
-    expect(bounded.cellContaining([cx + SQRT_THREE * 3, cy])).toBeUndefined();
+    expect(bounded.cellContaining([cx + COLUMN_SPACING * SMALL_GRID, cy])).toBeUndefined();
 
     const torus = createHexLattice({ columns: 3, rows: 3, wrapQ: true, wrapR: true });
-    expect(torus.cellContaining([cx - SQRT_THREE, cy])).toBe(2);
-    expect(torus.cellContaining([cx - SQRT_THREE * ROW_SPACING, cy - ROW_SPACING * 3])).toBe(0);
-    expect(torus.cellContaining([cx + SQRT_THREE * 2, cy + ROW_SPACING * 4])).toBe(3);
+    expect(torus.cellContaining([cx - COLUMN_SPACING, cy])).toBe(2);
+    expect(
+      torus.cellContaining([cx - COLUMN_SPACING * ROW_SPACING, cy - ROW_SPACING * SMALL_GRID]),
+    ).toBe(0);
+    expect(
+      torus.cellContaining([cx + COLUMN_SPACING * 2, cy + ROW_SPACING * (SMALL_GRID + 1)]),
+    ).toBe(WRAPPED_TARGET_CELL);
   });
 
   it("rejects bad sizes and the wrong point length", () => {

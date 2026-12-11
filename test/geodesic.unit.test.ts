@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { createGeodesicSphere, powInt } from "../src/core/index.ts";
 import { violations } from "./support/topology-invariants.ts";
 
-const FREQUENCIES = [1, 2, 3, 4, 5, 6];
+const MAX_FREQUENCY = 6;
+const FREQUENCIES = Array.from({ length: MAX_FREQUENCY }, (_, index) => index + 1);
 const FACE_COUNT = 20;
 const CELL_COUNT_FACTOR = 10;
 const EXTRA_CELLS = 2;
@@ -12,6 +13,10 @@ const SIX = 6;
 const UNIT_TOLERANCE = 1e-12;
 const TIE_TOLERANCE = 1e-12;
 const VECTOR_LENGTH = 3;
+/** An icosahedron has 30 edges, each counted once from each end in the edge list. */
+const ICOSAHEDRON_EDGES = 30;
+/** A length that is not 1, to show the lookup depends only on direction. */
+const DIRECTION_SCALE = 7.5;
 
 function lengthOf(vector: readonly number[]): number {
   return Math.sqrt(vector.reduce((sum, value) => sum + value * value, 0));
@@ -57,7 +62,7 @@ describe("geodesic sphere structure", () => {
   it("is the icosahedron at frequency one", () => {
     const sphere = createGeodesicSphere({ frequency: 1 });
     expect(sphere.cellCount).toBe(PENTAGON_COUNT);
-    expect(sphere.edgeCount).toBe(2 * 30);
+    expect(sphere.edgeCount).toBe(2 * ICOSAHEDRON_EDGES);
   });
 
   it("builds identical structure and centres every time, from the frequency alone", () => {
@@ -91,7 +96,7 @@ describe("geodesic sphere embedding", () => {
             `frequency ${String(frequency)}: cell ${String(cell)} not found from its centre`,
           );
         }
-        const scaled = centre.map((value) => value * 7.5);
+        const scaled = centre.map((value) => value * DIRECTION_SCALE);
         if (sphere.cellContaining(scaled) !== cell) {
           broken.push(`frequency ${String(frequency)}: cell ${String(cell)} depends on length`);
         }
