@@ -77,6 +77,7 @@
   "scripts": {
     "baselines": "node scripts/update-baselines.ts",
     "build": "tsc -p tsconfig.build.json",
+    "build:pyodide": "node scripts/build-pyodide-wheel.ts",
     "build:wasm": "node scripts/build-wasm.ts",
     "e2e": "playwright test",
     "format": "eslint . --fix && prettier --write \"**/*.{ts,tsx,js,mjs,md,html,css,yml}\"",

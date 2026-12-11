@@ -32,10 +32,16 @@ jobs:
 
   check:
     name: Lint, typecheck, test, build
+    needs: [pyodide]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      # The app runs Python models on the engine built for Pyodide: its tests run them and its build serves the wheel.
+      - uses: actions/download-artifact@v4
+        with:
+          name: motes-pyodide
+          path: crates/motes-py/dist-pyodide
       - run: corepack enable
       - uses: actions/setup-node@v4
         with:
@@ -51,6 +57,31 @@ jobs:
       - run: pnpm --filter motes-app typecheck
       - run: pnpm --filter motes-app test
       - run: pnpm --filter motes-app build
+
+  # The Python package built for Pyodide: the same crate as the PyPI wheels, compiled to wasm32-unknown-emscripten with the Emscripten of the app's Pyodide, which the app serves and runs Python models on. Handed to the jobs that test and build the app as an artifact.
+  pyodide:
+    name: Pyodide wheel
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - uses: astral-sh/setup-uv@v7
+      - run: corepack enable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build:pyodide
+      - uses: actions/upload-artifact@v4
+        with:
+          name: motes-pyodide
+          path: crates/motes-py/dist-pyodide
+          if-no-files-found: error
+          retention-days: 7
 
   # The Rust engine compiled to WebAssembly and wrapped in its TypeScript layer: built once here, checked under Node against the committed golden worlds, and handed to the browser engines job as an artifact.
   wasm:
@@ -80,7 +111,7 @@ jobs:
   # The same sources are bundled for the browser and run in three engines; every digest of the elementary functions, noise, random stream and simulated worlds must equal Node's, so a shared link opens to the same system everywhere. The WebAssembly package's browser build must reproduce the Rust engine's golden worlds there too, on a page and in a worker.
   engines:
     name: Browser engines
-    needs: [wasm]
+    needs: [wasm, pyodide]
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -89,6 +120,10 @@ jobs:
         with:
           name: motes-wasm
           path: packages/motes-wasm/pkg
+      - uses: actions/download-artifact@v4
+        with:
+          name: motes-pyodide
+          path: crates/motes-py/dist-pyodide
       - run: corepack enable
       - uses: actions/setup-node@v4
         with:
@@ -219,7 +254,7 @@ jobs:
 
   # Releases only what the check, WebAssembly, Python, smoke, engines and Rust jobs passed, so a red commit is never tagged or published. A release commits nothing: the tag is the version. npm publishing authenticates through OIDC trusted publishing (the repository and this workflow file are registered as the package's trusted publisher), so no npm token is stored.
   release:
-    needs: [check, wasm, python, smoke, engines, rust, rust-platforms]
+    needs: [check, wasm, pyodide, python, smoke, engines, rust, rust-platforms]
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 20
