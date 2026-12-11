@@ -4,7 +4,7 @@ use crate::cubic::{Axis, CubicLattice, Neighbourhood};
 use crate::error::Result;
 use crate::js;
 use crate::kind::{FieldSpec, KindSpec};
-use crate::model::shared::count;
+use crate::model::shared::{at, count, plane};
 use crate::model::{
     LayerRange, LayerSpec, ModelCategory, ModelDefinition, ModelInstance, PaletteName, define_model,
 };
@@ -58,7 +58,7 @@ pub fn cluster_statistics(
     let mut largest = 0_usize;
     let mut spans = false;
     for start in 0..cell_count {
-        if seen.get(start).copied().unwrap_or(true) || !is_occupied(start)? {
+        if at(&seen, start, "visited")? || !is_occupied(start)? {
             continue;
         }
         clusters += 1;
@@ -71,11 +71,11 @@ pub fn cluster_statistics(
         let mut next = 0;
         while let Some(&cell) = queue.get(next) {
             next += 1;
-            let row = space.centre_of(cell)?.get(1).copied().unwrap_or(0.0);
+            let row = plane(&space.centre_of(cell)?)?.1;
             touches_top = touches_top || js::equal(row, 0.0);
             touches_bottom = touches_bottom || js::equal(row, last_row);
             for &neighbour in space.neighbours(cell) {
-                if !seen.get(neighbour).copied().unwrap_or(true) && is_occupied(neighbour)? {
+                if !at(&seen, neighbour, "visited")? && is_occupied(neighbour)? {
                     if let Some(flag) = seen.get_mut(neighbour) {
                         *flag = true;
                     }

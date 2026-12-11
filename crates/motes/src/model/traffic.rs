@@ -209,6 +209,7 @@ pub fn traffic() -> Result<ModelDefinition> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::shared::at;
     use crate::model::testing::{TestResult, metric, resumes_identically, seeds};
     use crate::model::{evaluate_model, instantiate};
 
@@ -319,7 +320,7 @@ mod tests {
                 let labels = labels_around(&mut instance)?;
                 assert!(js::equal(js::usize_to_f64(labels.len()), cars), "seed {seed} tick {tick}");
                 for (index, &label) in labels.iter().enumerate() {
-                    let next = labels.get((index + 1) % labels.len()).copied().unwrap_or(0.0);
+                    let next = at(&labels, (index + 1) % labels.len(), "labels")?;
                     assert!(js::equal(next, label % cars + 1.0), "seed {seed} tick {tick}");
                 }
             }

@@ -81,3 +81,15 @@ pub fn plane(point: &[f64]) -> Result<(f64, f64)> {
         ))),
     }
 }
+
+/// The item of a slice at an index.
+///
+/// # Errors
+///
+/// [`Error::OutOfRange`] when the index is beyond the slice, naming what was indexed.
+pub fn at<T: Copy>(items: &[T], index: usize, what: &str) -> Result<T> {
+    items
+        .get(index)
+        .copied()
+        .ok_or_else(|| Error::OutOfRange(format!("{what}: no item {index} of {}", items.len())))
+}
