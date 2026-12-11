@@ -147,6 +147,11 @@ pub trait Space: Send + Sync {
     fn neighbours(&self, cell: usize) -> &[usize] {
         self.topology().neighbours(cell)
     }
+
+    /// The number of cells along each axis of a cubic lattice, in axis order; empty for a space without axes, such as a hexagonal lattice or a sphere.
+    fn axis_sizes(&self) -> Vec<usize> {
+        Vec::new()
+    }
 }
 
 /// Checks that a point has the space's number of coordinates.
