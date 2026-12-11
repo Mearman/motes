@@ -5,13 +5,21 @@ import * as original from "../src/search/sensitivity/morris.ts";
 import { loadMutant } from "./support/mutate.ts";
 import type { Mutation } from "./support/mutate.ts";
 
+/** Literals of the hand-checked cases, named by their value. */
+const NUM_0_1 = 0.1;
+const NUM_0_2 = 0.2;
+const NUM_0_5 = 0.5;
+const NUM_3 = 3;
+const NUM_4 = 4;
+const NUM_NEG_2 = -2;
+
 type Module = typeof original;
 
 const LEVELS = 4;
 const TRAJECTORIES = 8;
 const SEED = 3;
 /** The coefficients of the linear model, with a negative one and a parameter that does nothing. */
-const COEFFICIENTS = [3, -2, 0.5, 0];
+const COEFFICIENTS = [NUM_3, NUM_NEG_2, NUM_0_5, 0];
 /** Trajectories for the one-parameter quadratic, enough that the mean of its two possible effects settles. */
 const QUADRATIC_TRAJECTORIES = 64;
 /** The tolerance for the quadratic's mean effect: its two effects, 2/3 and 4/3, have a standard deviation of 1/3, so 64 trajectories give a standard error near 0.04. */
@@ -123,11 +131,11 @@ function failures(module: Readonly<Module>): string[] {
     { dimension: 1, levels: LEVELS, trajectories: QUADRATIC_TRAJECTORIES, seed: SEED },
     (p) => (p[0] ?? 0) * (p[0] ?? 0),
   )[0];
-  const third = 1 / 3;
+  const third = 1 / NUM_3;
   check(
     "the quadratic's effects are 2/3 or 4/3, which are the only effects it has on four levels",
     (square?.effects ?? []).every(
-      (e) => Math.abs(e - 2 * third) < EXACT || Math.abs(e - 4 * third) < EXACT,
+      (e) => Math.abs(e - 2 * third) < EXACT || Math.abs(e - NUM_4 * third) < EXACT,
     ),
   );
   check(
@@ -150,12 +158,12 @@ function failures(module: Readonly<Module>): string[] {
   const product = module.morris(options, (p) => (p[0] ?? 0) * (p[1] ?? 0));
   check(
     "interacting parameters have a spread",
-    (product[0]?.sigma ?? 0) > 0.1 && (product[1]?.sigma ?? 0) > 0.1,
+    (product[0]?.sigma ?? 0) > NUM_0_1 && (product[1]?.sigma ?? 0) > NUM_0_1,
   );
   check("a parameter outside the interaction has none", (product[2]?.muStar ?? 1) < EXACT);
   const swing = module.morris(
     { ...options, trajectories: 32 },
-    (p) => ((p[0] ?? 0) - 0.5) * ((p[0] ?? 0) - 0.5),
+    (p) => ((p[0] ?? 0) - NUM_0_5) * ((p[0] ?? 0) - NUM_0_5),
   );
   check(
     "mu-star bounds the magnitude of mu",
@@ -163,7 +171,7 @@ function failures(module: Readonly<Module>): string[] {
   );
   check(
     "a sign-changing effect (every effect of a parabola about the middle has magnitude 1/3) leaves mu near zero and mu-star at 1/3",
-    Math.abs((swing[0]?.muStar ?? 0) - 1 / 3) < EXACT && Math.abs(swing[0]?.mu ?? 1) < 0.2,
+    Math.abs((swing[0]?.muStar ?? 0) - 1 / NUM_3) < EXACT && Math.abs(swing[0]?.mu ?? 1) < NUM_0_2,
   );
 
   return found;

@@ -4,6 +4,15 @@ import type { ParameterSpace, ParameterValue } from "../src/search/parameter.ts"
 import { replicateSeed } from "../src/search/replicates.ts";
 import type { Executor } from "../src/search/run.ts";
 
+/** Literals of the hand-checked cases, named by their value. */
+const NUM_0_01 = 0.01;
+const NUM_0_8 = 0.8;
+const NUM_12 = 12;
+const NUM_1_2 = 1.2;
+const NUM_5 = 5;
+const NUM_7 = 7;
+const NUM_9 = 9;
+
 /** A model with a known dependence: the metric is 5 times the rate (real, [0, 1]) plus 3 times the size's position in its range (integer, [10, 20]) and does not depend on the mode (a choice). The seed adds the same offset to every point, which is what common replicate seeds do. */
 const space: ParameterSpace = {
   rate: { kind: "real", min: 0, max: 1 },
@@ -40,7 +49,7 @@ function toy(
     outcome:
       RATE_WEIGHT * value(values, "rate") +
       (SIZE_WEIGHT * (value(values, "size") - SIZE_MIN)) / SIZE_SPAN +
-      (seed % 7) * 0.01,
+      (seed % NUM_7) * NUM_0_01,
     other: 0,
   };
 }
@@ -57,12 +66,12 @@ describe("analyseMorris", () => {
       trajectories: MORRIS_TRAJECTORIES,
     });
     expect(Object.keys(result)).toEqual(["rate", "size", "mode"]);
-    expect(result.rate?.mu).toBeCloseTo(RATE_WEIGHT, 9);
-    expect(result.rate?.muStar).toBeCloseTo(RATE_WEIGHT, 9);
-    expect(result.mode?.muStar).toBeCloseTo(0, 12);
+    expect(result.rate?.mu).toBeCloseTo(RATE_WEIGHT, NUM_9);
+    expect(result.rate?.muStar).toBeCloseTo(RATE_WEIGHT, NUM_9);
+    expect(result.mode?.muStar).toBeCloseTo(0, NUM_12);
     // The integer is rounded from its coordinate, so its effect is the weight to within the rounding of one step in ten.
-    expect(result.size?.muStar).toBeGreaterThan(SIZE_WEIGHT * 0.8);
-    expect(result.size?.muStar).toBeLessThan(SIZE_WEIGHT * 1.2);
+    expect(result.size?.muStar).toBeGreaterThan(SIZE_WEIGHT * NUM_0_8);
+    expect(result.size?.muStar).toBeLessThan(SIZE_WEIGHT * NUM_1_2);
   });
 
   it("runs each design point once per replicate with the replicate seeds of a search", async () => {
@@ -131,7 +140,7 @@ describe("analyseSobol", () => {
     expect(result.rate?.firstOrder.value).toBeLessThan(share + SOBOL_TOLERANCE);
     expect(result.size?.firstOrder.value).toBeGreaterThan(1 - share - SOBOL_TOLERANCE);
     expect(result.size?.firstOrder.value).toBeLessThan(1 - share + SOBOL_TOLERANCE);
-    expect(Math.abs(result.mode?.total.value ?? 1)).toBeLessThan(SOBOL_TOLERANCE / 5);
+    expect(Math.abs(result.mode?.total.value ?? 1)).toBeLessThan(SOBOL_TOLERANCE / NUM_5);
     expect(result.rate?.total.interval[0]).toBeLessThanOrEqual(result.rate?.total.value ?? 0);
   });
 

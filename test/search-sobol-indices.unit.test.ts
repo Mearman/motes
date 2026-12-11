@@ -5,6 +5,24 @@ import * as original from "../src/search/sensitivity/sobol-indices.ts";
 import { loadMutant } from "./support/mutate.ts";
 import type { Mutation } from "./support/mutate.ts";
 
+/** Literals of the hand-checked cases, named by their value. */
+const NUM_0_1 = 0.1;
+const NUM_0_2 = 0.2;
+const NUM_0_25 = 0.25;
+const NUM_0_5 = 0.5;
+const NUM_0_8 = 0.8;
+const NUM_12 = 12;
+const NUM_18 = 18;
+const NUM_1_25 = 1.25;
+const NUM_1_75 = 1.75;
+const NUM_225 = 225;
+const NUM_3 = 3;
+const NUM_4 = 4;
+const NUM_4_5 = 4.5;
+const NUM_5 = 5;
+const NUM_8 = 8;
+const NUM_9 = 9;
+
 type Module = typeof original;
 
 /**
@@ -19,21 +37,21 @@ const G_TOLERANCE = 0.004;
 const ISHIGAMI_A = 7;
 const ISHIGAMI_B = 0.1;
 /** The g-function's coefficients; a small one marks an important parameter. */
-const G_COEFFICIENTS = [0, 1, 4.5, 9];
+const G_COEFFICIENTS = [0, 1, NUM_4_5, NUM_9];
 
-const PI4 = Math.PI ** 4;
-const PI8 = Math.PI ** 8;
+const PI4 = Math.PI ** NUM_4;
+const PI8 = Math.PI ** NUM_8;
 const ISHIGAMI_VARIANCE =
-  (ISHIGAMI_A * ISHIGAMI_A) / 8 +
-  (ISHIGAMI_B * PI4) / 5 +
-  (ISHIGAMI_B * ISHIGAMI_B * PI8) / 18 +
+  (ISHIGAMI_A * ISHIGAMI_A) / NUM_8 +
+  (ISHIGAMI_B * PI4) / NUM_5 +
+  (ISHIGAMI_B * ISHIGAMI_B * PI8) / NUM_18 +
   1 / 2;
 const ISHIGAMI_FIRST = [
-  (1 + (ISHIGAMI_B * PI4) / 5) ** 2 / 2 / ISHIGAMI_VARIANCE,
-  ISHIGAMI_A ** 2 / 8 / ISHIGAMI_VARIANCE,
+  (1 + (ISHIGAMI_B * PI4) / NUM_5) ** 2 / 2 / ISHIGAMI_VARIANCE,
+  ISHIGAMI_A ** 2 / NUM_8 / ISHIGAMI_VARIANCE,
   0,
 ];
-const ISHIGAMI_INTERACTION = (8 * ISHIGAMI_B * ISHIGAMI_B * PI8) / 225 / ISHIGAMI_VARIANCE;
+const ISHIGAMI_INTERACTION = (NUM_8 * ISHIGAMI_B * ISHIGAMI_B * PI8) / NUM_225 / ISHIGAMI_VARIANCE;
 const ISHIGAMI_TOTAL = [
   (ISHIGAMI_FIRST[0] ?? 0) + ISHIGAMI_INTERACTION,
   ISHIGAMI_FIRST[1] ?? 0,
@@ -46,11 +64,11 @@ function ishigami(point: readonly number[]): number {
   return (
     Math.sin(x1 ?? 0) +
     ISHIGAMI_A * Math.sin(x2 ?? 0) ** 2 +
-    ISHIGAMI_B * (x3 ?? 0) ** 4 * Math.sin(x1 ?? 0)
+    ISHIGAMI_B * (x3 ?? 0) ** NUM_4 * Math.sin(x1 ?? 0)
   );
 }
 
-const G_PARTIAL = G_COEFFICIENTS.map((a) => 1 / 3 / (1 + a) ** 2);
+const G_PARTIAL = G_COEFFICIENTS.map((a) => 1 / NUM_3 / (1 + a) ** 2);
 const G_VARIANCE = G_PARTIAL.reduce((product, v) => product * (1 + v), 1) - 1;
 const G_FIRST = G_PARTIAL.map((v) => v / G_VARIANCE);
 const G_TOTAL = G_PARTIAL.map(
@@ -62,7 +80,8 @@ const G_TOTAL = G_PARTIAL.map(
 function gFunction(point: readonly number[]): number {
   return point.reduce(
     (product, u, i) =>
-      (product * (Math.abs(4 * u - 2) + (G_COEFFICIENTS[i] ?? 0))) / (1 + (G_COEFFICIENTS[i] ?? 0)),
+      (product * (Math.abs(NUM_4 * u - 2) + (G_COEFFICIENTS[i] ?? 0))) /
+      (1 + (G_COEFFICIENTS[i] ?? 0)),
     1,
   );
 }
@@ -117,12 +136,12 @@ function failures(module: Readonly<Module>): string[] {
   check("intervals narrow as the sample grows", width(ish) > 0 && width(ish) < width(few) / 2);
   check(
     "the output variance is the Ishigami variance",
-    Math.abs(ish.variance - ISHIGAMI_VARIANCE) < 0.1 * ISHIGAMI_VARIANCE,
+    Math.abs(ish.variance - ISHIGAMI_VARIANCE) < NUM_0_1 * ISHIGAMI_VARIANCE,
   );
   check(
     "the third Ishigami parameter has no main effect but a total effect",
     Math.abs(ish.firstOrder[2]?.value ?? 1) < ISHIGAMI_TOLERANCE &&
-      (ish.total[2]?.value ?? 0) > 0.2,
+      (ish.total[2]?.value ?? 0) > NUM_0_2,
   );
 
   const g = module.sobol(
@@ -140,15 +159,15 @@ function failures(module: Readonly<Module>): string[] {
   );
   check(
     "an additive model has first-order equal to total, 1/5 and 4/5",
-    worstError(additive, [0.2, 0.8], [0.2, 0.8]) < G_TOLERANCE,
+    worstError(additive, [NUM_0_2, NUM_0_8], [NUM_0_2, NUM_0_8]) < G_TOLERANCE,
   );
   const product = module.sobol(
     { dimension: 2, samples: ROWS, seed: SEED },
-    (p) => ((p[0] ?? 0) - 0.5) * ((p[1] ?? 0) - 0.5),
+    (p) => ((p[0] ?? 0) - NUM_0_5) * ((p[1] ?? 0) - NUM_0_5),
   );
   check(
     "a pure interaction has no main effects and total effects of one",
-    worstError(product, [0, 0], [1, 1]) < ISHIGAMI_TOLERANCE * 5,
+    worstError(product, [0, 0], [1, 1]) < ISHIGAMI_TOLERANCE * NUM_5,
   );
 
   const options = { dimension: 3, samples: FEW_ROWS, seed: SEED };
@@ -158,7 +177,7 @@ function failures(module: Readonly<Module>): string[] {
     design.a.length === FEW_ROWS &&
       design.b.length === FEW_ROWS &&
       [...design.a, ...design.b].every(
-        (row) => row.length === 3 && row.every((x) => x >= 0 && x < 1),
+        (row) => row.length === NUM_3 && row.every((x) => x >= 0 && x < 1),
       ),
   );
   check(
@@ -184,7 +203,7 @@ function failures(module: Readonly<Module>): string[] {
 
     return ishigami(point);
   });
-  check("an analysis costs N times dimension + 2 evaluations", calls === FEW_ROWS * 5);
+  check("an analysis costs N times dimension + 2 evaluations", calls === FEW_ROWS * NUM_5);
   check(
     "the intervals are repeatable",
     JSON.stringify(module.sobol(options, ishigami)) ===
@@ -211,16 +230,19 @@ describe("Sobol indices by the Saltelli estimator", () => {
 
   it("is exact for a model whose indices are known in closed form on a tiny design", () => {
     const options = { dimension: 1, samples: 2, seed: 1, resamples: 2 };
-    const outputs = { a: [0, 1], b: [1, 3], ab: [[1, 3]] };
+    const outputs = { a: [0, 1], b: [1, NUM_3], ab: [[1, NUM_3]] };
     const result = original.sobolIndices(options, outputs);
-    const centre = 5 / 4;
-    const variance = (1.25 ** 2 + 0.25 ** 2 + 0.25 ** 2 + 1.75 ** 2) / 4;
-    expect(centre).toBe(1.25);
-    expect(result.variance).toBeCloseTo(variance, 12);
-    expect(result.firstOrder[0]?.value).toBeCloseTo((1 * (1 - 0) + 3 * (3 - 1)) / 2 / variance, 12);
+    const centre = NUM_5 / NUM_4;
+    const variance = (NUM_1_25 ** 2 + NUM_0_25 ** 2 + NUM_0_25 ** 2 + NUM_1_75 ** 2) / NUM_4;
+    expect(centre).toBe(NUM_1_25);
+    expect(result.variance).toBeCloseTo(variance, NUM_12);
+    expect(result.firstOrder[0]?.value).toBeCloseTo(
+      (1 * (1 - 0) + NUM_3 * (NUM_3 - 1)) / 2 / variance,
+      NUM_12,
+    );
     expect(result.total[0]?.value).toBeCloseTo(
-      ((0 - 1) ** 2 + (1 - 3) ** 2) / 2 / (2 * variance),
-      12,
+      ((0 - 1) ** 2 + (1 - NUM_3) ** 2) / 2 / (2 * variance),
+      NUM_12,
     );
   });
 });

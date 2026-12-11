@@ -12,10 +12,26 @@ import { createRandomSearcher } from "../src/search/searchers/random.ts";
 import { loadMutant } from "./support/mutate.ts";
 import type { Mutation } from "./support/mutate.ts";
 
+/** Literals of the hand-checked cases, named by their value. */
+const NUM_0_052 = 0.052;
+const NUM_0_1 = 0.1;
+const NUM_10 = 10;
+const NUM_11 = 11;
+const NUM_18 = 18;
+const NUM_1_4 = 1.4;
+const NUM_3 = 3;
+const NUM_4 = 4;
+const NUM_5 = 5;
+const NUM_5_1 = 5.1;
+const NUM_6 = 6;
+const NUM_7 = 7;
+const NUM_8 = 8;
+const NUM_9 = 9;
+
 /**
  * How the budgets and thresholds were chosen. Each problem was run on search seeds 1 to 10 with one replicate and one candidate per batch (a scratch script, not committed). The threshold is the known minimum plus twice the worst gap of the ten runs, rounded up. The tests run seeds 1 to 5 and also require the Bayesian result to be strictly better than random search at the same budget on every one of them. Branin (minimum 0.397887) in 30 evaluations: Bayesian worst 0.422, so threshold 0.45; random search over the same seeds 0.43 at best and 10.8 at worst. The one-dimensional function -(1.4 - 3x) sin(18x) on [0, 1.2] (minimum -1.48907, with about six local minima) in 15 evaluations: Bayesian worst -1.471, so threshold -1.45; random search -0.89 at worst.
  */
-const SEEDS = [1, 2, 3, 4, 5];
+const SEEDS = [1, 2, NUM_3, NUM_4, NUM_5];
 const BRANIN_MINIMUM = 0.397887;
 const ONE_D_MINIMUM = -1.48907;
 const SINGLE: readonly ObjectiveSpec[] = [{ name: "value", direction: "minimise" }];
@@ -44,19 +60,20 @@ const problems: readonly Problem[] = [
     evaluate(values) {
       const x = numeric(values, "x1");
       const y = numeric(values, "x2");
-      const b = 5.1 / (4 * Math.PI * Math.PI);
-      const c = 5 / Math.PI;
-      const t = 1 / (8 * Math.PI);
+      const b = NUM_5_1 / (NUM_4 * Math.PI * Math.PI);
+      const c = NUM_5 / Math.PI;
+      const t = 1 / (NUM_8 * Math.PI);
 
-      return (y - b * x * x + c * x - 6) ** 2 + 10 * (1 - t) * Math.cos(x) + 10;
+      return (y - b * x * x + c * x - NUM_6) ** 2 + NUM_10 * (1 - t) * Math.cos(x) + NUM_10;
     },
     budget: 30,
-    threshold: BRANIN_MINIMUM + 0.052,
+    threshold: BRANIN_MINIMUM + NUM_0_052,
   },
   {
     name: "a one-dimensional multimodal function",
     space: { x: { kind: "real", min: 0, max: 1.2 } },
-    evaluate: (values) => -(1.4 - 3 * numeric(values, "x")) * Math.sin(18 * numeric(values, "x")),
+    evaluate: (values) =>
+      -(NUM_1_4 - NUM_3 * numeric(values, "x")) * Math.sin(NUM_18 * numeric(values, "x")),
     budget: 15,
     threshold: -1.45,
   },
@@ -128,9 +145,9 @@ describe("Bayesian determinism and resumption", () => {
   const problem = { ...(problems[1] ?? problems[0]), budget: 12 } as Problem;
 
   it("gives the same log for the same seed and a different one for another", async () => {
-    const a = await runSearch(searchOptions(problem, (c) => create(c), 4));
-    const b = await runSearch(searchOptions(problem, (c) => create(c), 4));
-    const c = await runSearch(searchOptions(problem, (x) => create(x), 5));
+    const a = await runSearch(searchOptions(problem, (c) => create(c), NUM_4));
+    const b = await runSearch(searchOptions(problem, (c) => create(c), NUM_4));
+    const c = await runSearch(searchOptions(problem, (x) => create(x), NUM_5));
     expect(JSON.stringify(a.log)).toBe(JSON.stringify(b.log));
     expect(JSON.stringify(a.log)).not.toBe(JSON.stringify(c.log));
   });
@@ -138,7 +155,7 @@ describe("Bayesian determinism and resumption", () => {
   it("resumes from prefixes of its log, inside the design and after it, to the uninterrupted result", async () => {
     const full = await runSearch(searchOptions(problem, (c) => create(c), 2));
     const expected = JSON.stringify(full.log);
-    const cuts = [1, 3, 4, 7, full.log.length - 1];
+    const cuts = [1, NUM_3, NUM_4, NUM_7, full.log.length - 1];
     const resumed = await Promise.all(
       cuts.map(async (cut) =>
         resumeFrom(
@@ -166,7 +183,7 @@ describe("Bayesian determinism and resumption", () => {
     }
     const saved: unknown = JSON.parse(JSON.stringify(live.state()));
     const restored = create(context, saved);
-    for (const count of [1, 3, 1]) {
+    for (const count of [1, NUM_3, 1]) {
       step(live, count);
       step(restored, count);
     }
@@ -196,13 +213,14 @@ describe("Bayesian proposals", () => {
   /** A searcher past its design, holding the observations of a smooth bowl. */
   function trained(options: Partial<BayesianOptions> = {}): Searcher<BayesianState> {
     const searcher = createBayesianSearcher({ space, objectiveCount: 1, seed: 6, ...options });
-    for (let round = 0; round < 3; round++) {
-      const candidates = searcher.ask(3);
+    for (let round = 0; round < NUM_3; round++) {
+      const candidates = searcher.ask(NUM_3);
       searcher.tell(
         candidates.map((candidate) => ({
           candidate,
           objectives: [
-            (numeric(candidate.values, "x1") - 2) ** 2 + (numeric(candidate.values, "x2") - 8) ** 2,
+            (numeric(candidate.values, "x1") - 2) ** 2 +
+              (numeric(candidate.values, "x2") - NUM_8) ** 2,
           ],
         })),
       );
@@ -212,9 +230,9 @@ describe("Bayesian proposals", () => {
   }
 
   it("builds a batch of distinct points, each assuming the earlier ones are evaluated", () => {
-    const batch = trained().ask(4);
-    expect(batch.length).toBe(4);
-    expect(new Set(batch.map((candidate) => JSON.stringify(candidate.values))).size).toBe(4);
+    const batch = trained().ask(NUM_4);
+    expect(batch.length).toBe(NUM_4);
+    expect(new Set(batch.map((candidate) => JSON.stringify(candidate.values))).size).toBe(NUM_4);
   });
 
   it("proposes nothing while earlier candidates still await results", () => {
@@ -225,8 +243,8 @@ describe("Bayesian proposals", () => {
 
   it("issues consecutive ids across the design and the proposals", () => {
     const searcher = trained();
-    const ids = searcher.ask(3).map((candidate) => candidate.id);
-    expect(ids).toEqual([9, 10, 11]);
+    const ids = searcher.ask(NUM_3).map((candidate) => candidate.id);
+    expect(ids).toEqual([NUM_9, NUM_10, NUM_11]);
   });
 
   it("rejects bad options, several objectives, an unknown or repeated result and a state that does not fit", () => {
@@ -253,7 +271,7 @@ describe("Bayesian proposals", () => {
     expect(() =>
       createBayesianSearcher(context, {
         ...searcher.state(),
-        observations: [{ point: [0.1], objective: 0 }],
+        observations: [{ point: [NUM_0_1], objective: 0 }],
       }),
     ).toThrow(RangeError);
   });
@@ -336,16 +354,16 @@ describe("mutation checks: breaking a behaviour of Bayesian optimisation makes a
       objectiveCount: 1,
       seed: 6,
     });
-    for (let round = 0; round < 3; round++) {
+    for (let round = 0; round < NUM_3; round++) {
       batch.tell(
-        batch.ask(3).map((candidate) => ({
+        batch.ask(NUM_3).map((candidate) => ({
           candidate,
           objectives: [numeric(candidate.values, "x1") ** 2],
         })),
       );
     }
     const distinct =
-      new Set(batch.ask(4).map((candidate) => JSON.stringify(candidate.values))).size === 4;
+      new Set(batch.ask(NUM_4).map((candidate) => JSON.stringify(candidate.values))).size === NUM_4;
     const keeps = distinct && (await keepsResults(mutant.createBayesianSearcher));
     expect(keeps).toBe(false);
   });
