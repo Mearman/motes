@@ -15,6 +15,7 @@ const ROOMY_BUDGET = 1e9;
 const SNAPSHOTS_AFFORDED = 4;
 const THINNING_TICKS = 70;
 const TWO_STEPS = 2;
+const FRACTIONAL_TICK = 1.5;
 
 function richInstance(): TravelInstance {
   const world = seeded(SEED);
@@ -138,7 +139,7 @@ describe.each([
       run.seek(-1);
     }).toThrow(RangeError);
     expect(() => {
-      run.seek(1.5);
+      run.seek(FRACTIONAL_TICK);
     }).toThrow(RangeError);
     expect(() => createTimeTravel({ budgetBytes: ROOMY_BUDGET, build, interval: 0 })).toThrow(
       RangeError,
