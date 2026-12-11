@@ -6,6 +6,7 @@ import { life } from "./life.ts";
 import { percolation } from "./percolation.ts";
 import { reactionDiffusion } from "./reaction-diffusion.ts";
 import { sandpile } from "./sandpile.ts";
+import { traffic } from "./traffic.ts";
 
 /**
  * Every model of the library, in the order the gallery lists them.
@@ -19,6 +20,7 @@ export const models: readonly ModelDefinition[] = [
   sandpile,
 ];
 export const models: readonly ModelDefinition[] = [flocking, life];
+export const models: readonly ModelDefinition[] = [flocking, life, traffic];
 
 /**
  * Finds a model by identifier.
