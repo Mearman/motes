@@ -46,3 +46,7 @@ required-features = ["models"]
 [[test]]
 name = "search_searchers"
 required-features = ["search"]
+
+[[test]]
+name = "search_linear_algebra"
+required-features = ["search"]

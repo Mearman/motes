@@ -30,6 +30,7 @@
 //! ```
 
 pub mod generation;
+pub mod linear_algebra;
 pub mod objective;
 pub mod parameter;
 pub mod pareto;
