@@ -26,5 +26,6 @@ js-sys = "=0.3.107"
 motes.workspace = true
 motes-host = { path = "../motes-host" }
 scoped-tls-hkt = "0.1.5"
+serde = "1"
 # The command-line generator must be the same version, so the build script reads this pin.
 wasm-bindgen = "=0.2.130"

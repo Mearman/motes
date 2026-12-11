@@ -230,6 +230,7 @@ dependencies = [
  "motes",
  "motes-host",
  "scoped-tls-hkt",
+ "serde",
  "wasm-bindgen",
 ]
 

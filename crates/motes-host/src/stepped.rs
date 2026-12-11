@@ -12,12 +12,13 @@ use motes::search::run::{
     EvaluationRecord, Executor, Job, Metrics, Model, SearchOptions, SearchResult, Work, resume_from,
 };
 use motes::{Error, Result};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex, PoisonError};
 
 /// One run the caller is asked to perform: the candidate, the replicate and the seed the model is to receive.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct RunRequest {
     /// The candidate.
     pub candidate: Candidate,
@@ -32,7 +33,8 @@ pub struct RunRequest {
 pub struct Outcome {
     /// The runs of the log this shard keeps, ordered by candidate then replicate; the whole log when unsharded.
     pub log: Vec<EvaluationRecord>,
-    /// One evaluation per candidate with averaged, oriented objectives; `None` for a shard, whose other runs are not known.
+    /// One evaluation per candidate with averaged, oriented objectives; `None` (left out of the JSON) for a shard, whose other runs are not known.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub evaluations: Option<Vec<Evaluation>>,
 }
 

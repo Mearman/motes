@@ -6,5 +6,6 @@
 mod functions;
 mod host;
 mod pass;
+mod scenario;
 mod space;
 mod world;

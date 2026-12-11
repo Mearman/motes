@@ -57,3 +57,47 @@ export type {
   World,
   WorldSpec,
 } from "./world.ts";
+export { createModelWorld, evaluateModel, listModels } from "./models.ts";
+export type {
+  LayerData,
+  LayerSpec,
+  Metrics,
+  ModelCategory,
+  ModelDefinition,
+  ModelWorld,
+  PaletteName,
+  ParameterSpace,
+  ParameterSpec,
+  ParameterValue,
+  SpaceDescription,
+  Values,
+} from "./models.ts";
+export {
+  analyseSensitivity,
+  createAnalysis,
+  createSearch,
+  evaluateRun,
+  mergeLogs,
+  runSearch,
+} from "./search.ts";
+export type {
+  Analysis,
+  AnalysisOptions,
+  AnalysisOutcome,
+  Candidate,
+  Estimate,
+  Evaluate,
+  Evaluation,
+  EvaluationRecord,
+  MethodSpec,
+  ObjectiveSpec,
+  RangeSpec,
+  ReproductionSpec,
+  RunRequest,
+  Search,
+  SearcherSpec,
+  SearchHooks,
+  SearchOptions,
+  SearchOutcome,
+  Subject,
+} from "./search.ts";

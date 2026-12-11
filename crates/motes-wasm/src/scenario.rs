@@ -1,0 +1,356 @@
+//! The registered models, their worlds, and searches and analyses over them, as plain data.
+//!
+//! Requests arrive as JSON text the TypeScript layer writes (keeping `-0`), and results leave as values `JSON.parse` builds from the engine's JSON text, so every double crosses with its bits and every result is structured-cloneable. The work itself is [`motes_host`]'s, shared with the Python bindings.
+
+use crate::host::to_js;
+use motes::search::parameter::Values;
+use motes::search::run::EvaluationRecord;
+use motes::{Error, js};
+use motes_host::analysis::{AnalysisRequest, run_model_analysis};
+use motes_host::request::{SearchRequest, parse, write};
+use motes_host::scenario::{LayerData, ModelWorld, list_models as describe_models};
+use motes_host::stepped::{RunRequest, SteppedSearch, evaluate_run, merge_logs, run_model_search};
+use wasm_bindgen::prelude::*;
+
+/// An engine result as JavaScript data: the value's JSON text parsed by `JSON.parse`, or the error as a `RangeError`.
+fn data<T: serde::Serialize>(result: Result<T, Error>) -> Result<JsValue, JsValue> {
+    let text = result.and_then(|value| write(&value)).map_err(|error| to_js(&error))?;
+    js_sys::JSON::parse(&text)
+}
+
+fn engine<T>(result: Result<T, Error>) -> Result<T, JsValue> {
+    result.map_err(|error| to_js(&error))
+}
+
+fn ticks(count: f64) -> Result<u64, JsValue> {
+    js::exact_u64(count)
+        .ok_or_else(|| to_js(&Error::InvalidArgument(format!("cannot run {count} ticks"))))
+}
+
+/// Every registered model as plain data, in the registry's order.
+///
+/// # Errors
+///
+/// A `RangeError` when a model cannot be built at its defaults, which the crate's tests rule out.
+#[wasm_bindgen(js_name = listModels)]
+pub fn list_models() -> Result<JsValue, JsValue> {
+    data(describe_models())
+}
+
+/// Builds a model with values (JSON text of an object) over its defaults, runs it `ticks` ticks from `seed` and returns its metrics.
+///
+/// # Errors
+///
+/// A `RangeError` for an unknown model, a value it refuses or a count that is not a whole number.
+#[wasm_bindgen(js_name = evaluateModel)]
+pub fn evaluate_model(id: &str, values: &str, seed: f64, count: f64) -> Result<JsValue, JsValue> {
+    let ticks = ticks(count)?;
+    let chosen: Values = engine(parse(values))?;
+    let mut world = engine(ModelWorld::new(id, &chosen, js::to_uint32(seed)))?;
+    engine(world.run(ticks))?;
+    data(world.metrics())
+}
+
+/// One field of the living motes of a kind.
+#[wasm_bindgen]
+#[derive(Debug)]
+pub struct EngineLayer {
+    inner: LayerData,
+}
+
+#[wasm_bindgen]
+impl EngineLayer {
+    /// Whether the kind is anchored.
+    #[wasm_bindgen(getter)]
+    #[must_use]
+    pub fn anchored(&self) -> JsValue {
+        JsValue::from(self.inner.anchored)
+    }
+
+    /// The slot of each living mote.
+    #[must_use]
+    pub fn slots(&self) -> Vec<u32> {
+        self.inner.slots.clone()
+    }
+
+    /// The field's value for each.
+    #[must_use]
+    pub fn values(&self) -> Vec<f64> {
+        self.inner.values.clone()
+    }
+
+    /// The position of each free mote, flattened.
+    #[must_use]
+    pub fn positions(&self) -> Vec<f64> {
+        self.inner.positions.clone()
+    }
+}
+
+/// A registered model's world.
+#[wasm_bindgen]
+#[derive(Debug)]
+pub struct EngineModelWorld {
+    inner: ModelWorld,
+}
+
+#[wasm_bindgen]
+impl EngineModelWorld {
+    /// The model's world at tick 0, with values (JSON text of an object) over its defaults.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` for an unknown model or a value it refuses.
+    pub fn create(id: &str, values: &str, seed: f64) -> Result<Self, JsValue> {
+        let chosen: Values = engine(parse(values))?;
+        Ok(Self { inner: engine(ModelWorld::new(id, &chosen, js::to_uint32(seed)))? })
+    }
+
+    /// The model's id.
+    #[wasm_bindgen(getter)]
+    #[must_use]
+    pub fn id(&self) -> String {
+        self.inner.id().to_owned()
+    }
+
+    /// The seed.
+    #[wasm_bindgen(getter)]
+    #[must_use]
+    pub fn seed(&self) -> f64 {
+        f64::from(self.inner.seed())
+    }
+
+    /// Every parameter's value.
+    ///
+    /// # Errors
+    ///
+    /// Never in practice.
+    pub fn values(&self) -> Result<JsValue, JsValue> {
+        data(Ok(self.inner.values()))
+    }
+
+    /// The layers a renderer offers.
+    ///
+    /// # Errors
+    ///
+    /// Never in practice.
+    pub fn layers(&self) -> Result<JsValue, JsValue> {
+        data(Ok(self.inner.layers()))
+    }
+
+    /// The ticks computed so far.
+    #[wasm_bindgen(getter)]
+    #[must_use]
+    pub fn tick(&self) -> f64 {
+        js::u64_to_f64(self.inner.tick())
+    }
+
+    /// Computes ticks.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` for a count that is not a whole number or a refused operation.
+    pub fn run(&mut self, count: f64) -> Result<(), JsValue> {
+        let ticks = ticks(count)?;
+        engine(self.inner.run(ticks))
+    }
+
+    /// The model's metrics now.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` from the model's measure.
+    pub fn metrics(&mut self) -> Result<JsValue, JsValue> {
+        data(self.inner.metrics())
+    }
+
+    /// The state as bytes.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` when the state no longer fits the format.
+    pub fn serialise(&self) -> Result<Vec<u8>, JsValue> {
+        engine(self.inner.serialise())
+    }
+
+    /// Replaces the state with a snapshot of this world.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` when the bytes are not a snapshot of this world.
+    pub fn restore(&mut self, bytes: &[u8]) -> Result<(), JsValue> {
+        engine(self.inner.restore(bytes))
+    }
+
+    /// Coordinates per point.
+    ///
+    /// # Errors
+    ///
+    /// Never in practice.
+    pub fn dimensions(&self) -> Result<usize, JsValue> {
+        Ok(engine(self.inner.space())?.dimensions)
+    }
+
+    /// The centre of every cell, flattened.
+    ///
+    /// # Errors
+    ///
+    /// Never in practice.
+    pub fn centres(&self) -> Result<Vec<f64>, JsValue> {
+        Ok(engine(self.inner.space())?.centres)
+    }
+
+    /// One field of the living motes of a kind.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` for an unknown kind or field.
+    pub fn layer(&mut self, kind: &str, field: &str) -> Result<EngineLayer, JsValue> {
+        Ok(EngineLayer { inner: engine(self.inner.layer(kind, field))? })
+    }
+}
+
+/// A search whose runs the caller performs, a step at a time.
+#[wasm_bindgen]
+#[derive(Debug)]
+pub struct EngineSearch {
+    inner: SteppedSearch,
+}
+
+#[wasm_bindgen]
+impl EngineSearch {
+    /// A search from its request (JSON text).
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` for an invalid request.
+    pub fn create(request: &str) -> Result<Self, JsValue> {
+        Ok(Self { inner: engine(parse(request).and_then(SteppedSearch::new))? })
+    }
+
+    /// Whether the search is over.
+    #[wasm_bindgen(getter)]
+    #[must_use]
+    pub fn done(&self) -> JsValue {
+        JsValue::from(self.inner.is_done())
+    }
+
+    /// Hands out up to `count` runs, a whole number or `Infinity`.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` from replaying the search.
+    pub fn ask(&mut self, count: f64) -> Result<JsValue, JsValue> {
+        // Infinity asks for every run of the frontier.
+        let wanted = if count.is_finite() {
+            js::exact_usize(count)
+        } else {
+            (count > 0.0).then_some(usize::MAX)
+        };
+        let wanted = wanted.ok_or_else(|| {
+            to_js(&Error::InvalidArgument(format!("cannot ask for {count} runs")))
+        })?;
+        data(self.inner.ask(wanted))
+    }
+
+    /// Takes the records (JSON text of an array) of runs handed out.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` for a record that was not asked for or does not match its run.
+    pub fn tell(&mut self, records: &str) -> Result<(), JsValue> {
+        let records: Vec<EvaluationRecord> = engine(parse(records))?;
+        engine(self.inner.tell(records))
+    }
+
+    /// Performs and tells every run of the frontier of a search over a registered model.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` when the search has no model, or from the model.
+    #[wasm_bindgen(js_name = runBatch)]
+    pub fn run_batch(&mut self) -> Result<JsValue, JsValue> {
+        data(self.inner.run_batch())
+    }
+
+    /// The log and evaluations once done.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` while runs remain.
+    pub fn outcome(&self) -> Result<JsValue, JsValue> {
+        data(self.inner.outcome())
+    }
+
+    /// The log as the engine's JSON text, the bytes a digest of the log is taken over.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` while runs remain.
+    #[wasm_bindgen(js_name = logJson)]
+    pub fn log_json(&self) -> Result<String, JsValue> {
+        engine(self.inner.outcome().and_then(|outcome| write(&outcome.log)))
+    }
+}
+
+/// Runs a search over a registered model to the end.
+///
+/// # Errors
+///
+/// A `RangeError` for an invalid request or from the model.
+#[wasm_bindgen(js_name = runModelSearch)]
+pub fn run_search(request: &str) -> Result<JsValue, JsValue> {
+    data(parse(request).and_then(run_model_search))
+}
+
+/// Performs one run of a search over a registered model, as a worker does.
+///
+/// # Errors
+///
+/// A `RangeError` for an invalid request or run, or from the model.
+#[wasm_bindgen(js_name = evaluateRun)]
+pub fn evaluate(request: &str, run: &str) -> Result<JsValue, JsValue> {
+    let request: SearchRequest = engine(parse(request))?;
+    let run: RunRequest = engine(parse(run))?;
+    data(evaluate_run(&request, &run))
+}
+
+/// Merges shard logs (JSON text of an array of logs) into the unsharded log.
+///
+/// # Errors
+///
+/// A `RangeError` for a gap or a duplicate.
+#[wasm_bindgen(js_name = mergeLogs)]
+pub fn merge(logs: &str) -> Result<JsValue, JsValue> {
+    data(parse(logs).and_then(merge_logs))
+}
+
+/// The runs of an analysis's design.
+///
+/// # Errors
+///
+/// A `RangeError` for an invalid request.
+#[wasm_bindgen(js_name = analysisRuns)]
+pub fn analysis_runs(request: &str) -> Result<JsValue, JsValue> {
+    data(parse::<AnalysisRequest>(request).and_then(|request| request.runs()))
+}
+
+/// The indices of an analysis from the records (JSON text) of its runs.
+///
+/// # Errors
+///
+/// A `RangeError` when the records are not the design's runs or lack the metric.
+#[wasm_bindgen(js_name = analysisFinish)]
+pub fn analysis_finish(request: &str, records: &str) -> Result<JsValue, JsValue> {
+    let request: AnalysisRequest = engine(parse(request))?;
+    data(parse(records).and_then(|records| request.finish(records)))
+}
+
+/// Runs an analysis of a registered model to the end.
+///
+/// # Errors
+///
+/// A `RangeError` for an invalid request or from the model.
+#[wasm_bindgen(js_name = runModelAnalysis)]
+pub fn analyse(request: &str) -> Result<JsValue, JsValue> {
+    data(parse::<AnalysisRequest>(request).and_then(|request| run_model_analysis(&request)))
+}
