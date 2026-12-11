@@ -18,6 +18,7 @@
 
 pub mod ant_foraging;
 pub mod evolution;
+pub mod droplets;
 pub mod flocking;
 pub mod forest_fire;
 pub mod heat_diffusion;
@@ -311,6 +312,7 @@ pub fn models() -> Result<Vec<ModelDefinition>> {
     Ok(vec![
         ant_foraging::ant_foraging()?,
         evolution::evolution()?,
+        droplets::droplets()?,
         flocking::flocking()?,
         forest_fire::forest_fire()?,
         heat_diffusion::heat_diffusion()?,
