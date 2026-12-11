@@ -6,22 +6,29 @@ use motes::cubic::{Axis, CubicLattice, Neighbourhood};
 use motes::geodesic::GeodesicSphere;
 use motes::hex::{HexLattice, HexLatticeOptions};
 use motes::noise::{FractalOptions, fractal_noise, hash_to_unit, value_noise};
+use motes::search::gaussian_process::{GaussianProcess, Hyperparameters, normal_cdf};
+use motes::search::linear_algebra::{cholesky, symmetric_eigen, times};
 use motes::search::objective::{Direction, ObjectiveSpec};
 use motes::search::parameter::{ParameterSpace, ParameterSpec, Values};
-use motes::search::run::{Metrics, SearchOptions, SearcherFactory, run_search};
+use motes::search::run::{Metrics, SearchOptions, SearchResult, SearcherFactory, run_search};
 use motes::search::searchers::annealing::{AnnealingOptions, AnnealingSearcher};
+use motes::search::searchers::bayesian::{BayesianOptions, BayesianSearcher};
+use motes::search::searchers::cmaes::{CmaesOptions, CmaesSearcher};
 use motes::search::searchers::genetic::{GeneticOptions, GeneticSearcher};
 use motes::search::searchers::grid::{GridOptions, GridSearcher};
 use motes::search::searchers::latin_hypercube::{LatinHypercubeOptions, LatinHypercubeSearcher};
 use motes::search::searchers::nsga2::{Nsga2Options, Nsga2Searcher};
 use motes::search::searchers::random::RandomSearcher;
 use motes::search::searchers::sobol::{SobolOptions, SobolSearcher};
+use motes::search::sensitivity::morris::{MorrisOptions, morris};
+use motes::search::sensitivity::sobol_indices::{SobolIndicesOptions, sobol};
 use motes::transfer::{DEFAULT_QUANTUM, Transfer, settle_transfers};
 use motes::{Result, Rng, Space, World, cells_within, js, math};
 use serde_json::{Map, Value, json};
 use std::sync::Arc;
 
-use crate::digest;
+use crate::benchmarks::{self, Benchmark};
+use crate::digest::{self, digest_doubles};
 use crate::worlds;
 
 /// The number of points in each grid of arguments of the elementary functions.
@@ -542,12 +549,172 @@ pub fn searches() -> Result<Value> {
                 "runs": result.log.len(),
                 "candidates": result.evaluations.len(),
                 "logDigest": digest::fnv1a64(text.as_bytes()),
-                "metricsDigest": digest::digest_doubles(&metrics),
+                "metricsDigest": digest_doubles(&metrics),
                 "best": bits(best),
             }),
         );
     }
     Ok(Value::Object(entries))
+}
+
+/// The search settings of the numerical searchers' golden logs.
+const NUMERIC_BATCH: usize = 8;
+const CMAES_SEED: u32 = 3;
+const CMAES_BUDGET: usize = 160;
+const BAYESIAN_SEED: u32 = 2;
+const BAYESIAN_BUDGET: usize = 12;
+const MORRIS_TRAJECTORIES: usize = 8;
+const SOBOL_ROWS: usize = 256;
+const SOBOL_RESAMPLES: usize = 20;
+const NUMERIC_SEED: u32 = 1;
+
+/// A search log as the first objective of every evaluation (as bit patterns) and a digest of every parameter value of the log, in order.
+fn search_log(result: &SearchResult) -> Result<Value> {
+    let mut values = Vec::new();
+    for record in &result.log {
+        for (_, value) in record.candidate.values.iter() {
+            values.push(value.as_number().ok_or_else(|| {
+                motes::Error::Range("a golden search has only numeric parameters".to_owned())
+            })?);
+        }
+    }
+    let objectives = result.evaluations.iter().filter_map(|e| e.objectives.first().copied());
+    Ok(json!({
+        "evaluations": result.evaluations.len(),
+        "objectives": bits_all(objectives),
+        "valuesDigest": digest_doubles(&values),
+    }))
+}
+
+fn numeric_search_options(
+    problem: &Benchmark,
+    budget: usize,
+    seed: u32,
+    searcher: Arc<SearcherFactory>,
+    batch_size: usize,
+) -> SearchOptions {
+    let mut options = SearchOptions::new(
+        problem.space.clone(),
+        problem.objectives.clone(),
+        searcher,
+        Arc::clone(&problem.evaluate),
+        budget,
+        1,
+        seed,
+    );
+    options.batch_size = batch_size;
+    options
+}
+
+fn index_bits(estimates: &[motes::search::sensitivity::sobol_indices::IndexEstimate]) -> Value {
+    Value::Array(
+        estimates
+            .iter()
+            .map(|e| json!({ "value": bits(e.value), "interval": bits_all(e.interval) }))
+            .collect(),
+    )
+}
+
+/// The golden values of the numerical searchers and sensitivity analyses.
+///
+/// They are the logs of fixed CMA-ES and Bayesian searches and the indices of fixed Morris and Sobol analyses as bit patterns, with the numerical building blocks they rest on (an eigendecomposition, a Cholesky factor, a Gaussian process likelihood and the normal distribution).
+///
+/// # Errors
+///
+/// Whatever the searches and analyses return.
+pub fn search_numeric() -> Result<Value> {
+    let cmaes_problem = benchmarks::rosenbrock(2);
+    let cmaes = run_search(&numeric_search_options(
+        &cmaes_problem,
+        CMAES_BUDGET,
+        CMAES_SEED,
+        Arc::new(|context| Ok(Box::new(CmaesSearcher::new(CmaesOptions::new(context.clone()))?))),
+        NUMERIC_BATCH,
+    ))?;
+    let bayesian_problem = benchmarks::multimodal_1d();
+    let bayesian = run_search(&numeric_search_options(
+        &bayesian_problem,
+        BAYESIAN_BUDGET,
+        BAYESIAN_SEED,
+        Arc::new(|context| {
+            Ok(Box::new(BayesianSearcher::new(BayesianOptions::new(context.clone()))?))
+        }),
+        1,
+    ))?;
+    let screened = morris(
+        &MorrisOptions {
+            dimension: 3,
+            levels: 4,
+            trajectories: MORRIS_TRAJECTORIES,
+            seed: NUMERIC_SEED,
+        },
+        |point| {
+            let a = point.first().copied().unwrap_or(f64::NAN);
+            let b = point.get(1).copied().unwrap_or(f64::NAN);
+            let c = point.get(2).copied().unwrap_or(f64::NAN);
+            Ok(a + times(b, b) + math::sin(times(3.0, c))?)
+        },
+    )?;
+    let pi = core::f64::consts::PI;
+    let ishigami = sobol(
+        &SobolIndicesOptions {
+            dimension: 3,
+            samples: SOBOL_ROWS,
+            seed: NUMERIC_SEED,
+            resamples: Some(SOBOL_RESAMPLES),
+        },
+        |point| {
+            let x: Vec<f64> = point.iter().map(|u| -pi + times(2.0 * pi, *u)).collect();
+            let first = math::sin(x.first().copied().unwrap_or(f64::NAN))?;
+            let second = math::sin(x.get(1).copied().unwrap_or(f64::NAN))?;
+            let third = math::pow_int(x.get(2).copied().unwrap_or(f64::NAN), 4);
+            Ok(first + times(7.0, times(second, second)) + times(times(0.1, third), first))
+        },
+    )?;
+    let symmetric = vec![
+        vec![4.0, 1.0, -2.0, 0.5],
+        vec![1.0, 3.0, 0.0, 1.5],
+        vec![-2.0, 0.0, 5.0, -1.0],
+        vec![0.5, 1.5, -1.0, 2.0],
+    ];
+    let eigen = symmetric_eigen(&symmetric)?;
+    let factor = cholesky(&[vec![4.0, 2.0, 0.6], vec![2.0, 5.0, 1.0], vec![0.6, 1.0, 3.0]])?;
+    let process = GaussianProcess::fit(
+        &[vec![0.0], vec![0.15], vec![0.4], vec![0.55], vec![0.8], vec![1.0]],
+        &[0.0, 0.7, 0.9, 0.4, -0.5, -0.9],
+        &Hyperparameters { length_scales: vec![0.3], signal_variance: 1.0, noise_variance: 1e-4 },
+    )?;
+    let prediction = process.predict(&[0.3])?;
+    let cdf_arguments = [-8.0, -5.0, -1.96, -0.5, 0.0, 0.5, 1.0, 1.96, 2.8, 3.0, 5.0];
+    Ok(json!({
+        "cmaes": search_log(&cmaes)?,
+        "bayesian": search_log(&bayesian)?,
+        "morris": screened
+            .iter()
+            .map(|own| json!({
+                "mu": bits(own.mu),
+                "muStar": bits(own.mu_star),
+                "sigma": bits(own.sigma),
+                "effects": bits_all(own.effects.iter().copied()),
+            }))
+            .collect::<Vec<Value>>(),
+        "sobol": {
+            "firstOrder": index_bits(&ishigami.first_order),
+            "total": index_bits(&ishigami.total),
+            "variance": bits(ishigami.variance),
+        },
+        "linearAlgebra": {
+            "eigenvalues": bits_all(eigen.values.iter().copied()),
+            "eigenvectors": bits_all(eigen.vectors.iter().flatten().copied()),
+            "cholesky": bits_all(factor.iter().flatten().copied()),
+        },
+        "gaussianProcess": {
+            "logMarginalLikelihood": bits(process.log_marginal_likelihood),
+            "mean": bits(prediction.mean),
+            "variance": bits(prediction.variance),
+            "normalCdf": bits_all(cdf_arguments.iter().map(|z| normal_cdf(*z))),
+        },
+    }))
 }
 
 /// Every golden file: its name and its canonical value.
@@ -564,6 +731,7 @@ pub fn files() -> Result<Vec<(&'static str, Value)>> {
         ("transfers.json", transfers()?),
         ("worlds.json", worlds()?),
         ("search.json", searches()?),
+        ("search_numeric.json", search_numeric()?),
     ])
 }
 

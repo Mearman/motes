@@ -58,6 +58,12 @@ fn search_logs_match_the_golden_file() -> Result<()> {
 }
 
 #[test]
+fn the_numerical_searches_match_the_golden_file() -> Result<()> {
+    check("search_numeric.json", &golden::search_numeric()?);
+    Ok(())
+}
+
+#[test]
 fn every_golden_file_is_checked_and_canonical() -> Result<()> {
     let directory = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("golden");
     let mut on_disk: Vec<String> = std::fs::read_dir(&directory)
