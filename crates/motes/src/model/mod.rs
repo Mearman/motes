@@ -29,6 +29,7 @@ pub mod heat_seekers;
 pub mod life;
 pub mod life_3d;
 pub mod life_4d;
+pub mod light_competition;
 pub mod percolation;
 pub mod planet;
 pub mod predator_prey;
@@ -328,6 +329,7 @@ pub fn models() -> Result<Vec<ModelDefinition>> {
         life::life()?,
         life_3d::life_3d()?,
         life_4d::life_4d()?,
+        light_competition::light_competition()?,
         percolation::percolation()?,
         planet::planet()?,
         predator_prey::predator_prey()?,
