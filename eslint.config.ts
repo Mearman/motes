@@ -55,7 +55,7 @@ export default defineConfig(
   },
   {
     // These tests are tables of hand-checked arguments, structures and tolerances; naming each literal would hide the data they describe.
-    files: ["test/math.unit.test.ts", "test/topology.unit.test.ts"],
+    files: ["test/math.unit.test.ts", "test/topology.unit.test.ts", "test/world.unit.test.ts"],
     rules: { "@typescript-eslint/no-magic-numbers": "off" },
   },
   { ignores: ["app/"] },
