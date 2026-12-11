@@ -239,7 +239,10 @@ mod tests {
         assert_eq!(exact_u64(-1.0), None);
         assert_eq!(exact_u64(crate::math::exact_power_of_two(64)), None);
         assert_eq!(exact_u64(crate::math::exact_power_of_two(63)), Some(1 << 63));
-        assert_eq!(u64_to_f64(9_007_199_254_740_991).to_bits(), 9_007_199_254_740_991.0_f64.to_bits());
+        assert_eq!(
+            u64_to_f64(9_007_199_254_740_991).to_bits(),
+            9_007_199_254_740_991.0_f64.to_bits()
+        );
     }
 
     #[test]
