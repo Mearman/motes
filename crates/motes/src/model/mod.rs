@@ -24,6 +24,7 @@ pub mod life;
 pub mod percolation;
 pub mod reaction_diffusion;
 pub mod sandpile;
+pub mod slime_mould;
 pub mod traffic;
 
 mod shared;
@@ -300,6 +301,7 @@ pub fn models() -> Result<Vec<ModelDefinition>> {
         percolation::percolation()?,
         reaction_diffusion::reaction_diffusion()?,
         sandpile::sandpile()?,
+        slime_mould::slime_mould()?,
         traffic::traffic()?,
     ])
 }
