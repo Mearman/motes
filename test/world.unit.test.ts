@@ -10,6 +10,9 @@ const CONSERVATION_SEED = 3;
 /** The length in bytes of a buffer too short to be a snapshot. */
 const FOREIGN_BYTES = 4;
 const COMPARISON_TICKS = 20;
+/** The ticks a world is advanced to before and after the snapshot a load returns to. */
+const LOAD_EARLIER = 5;
+const LOAD_LATER = 17;
 const DIFFUSION_TICKS = 40;
 /** The number of ticks after which Life's glider has moved one cell diagonally and has the same shape again. */
 const GLIDER_PERIOD = 4;
@@ -58,6 +61,22 @@ describe("snapshot and resume", () => {
       expect(observed(resumed)).toEqual(observed(straight));
       expect(resumed.tick).toBe(TOTAL);
     }
+  });
+
+  it("loads an earlier snapshot in place and continues as a straight run does", () => {
+    const earlier = seeded(RESUME_SEED);
+    earlier.run(LOAD_EARLIER);
+    const bytes = earlier.serialise();
+    const world = seeded(RESUME_SEED);
+    world.run(LOAD_LATER);
+    world.load(bytes);
+    expect(world.tick).toBe(LOAD_EARLIER);
+    expect(Array.from(world.serialise())).toEqual(Array.from(bytes));
+    world.run(LOAD_LATER - LOAD_EARLIER);
+    const straight = seeded(RESUME_SEED);
+    straight.run(LOAD_LATER);
+    expect(Array.from(world.serialise())).toEqual(Array.from(straight.serialise()));
+    expect(observed(world)).toEqual(observed(straight));
   });
 
   it("round trips an unstepped world and rejects foreign bytes", () => {

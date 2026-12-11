@@ -77,14 +77,24 @@ function buildWorld(spec: WorldSpec, snapshot: Uint8Array | undefined): World {
       }
     }
   }
-  if (snapshot !== undefined) {
-    const header = readSnapshot(snapshot, orderedStores);
+  function load(bytes: Uint8Array): void {
+    // A generated chunk the snapshot does not list must be regenerated, not kept from the state being replaced, so every chunk starts unrealised.
+    for (const store of orderedStores) {
+      for (const state of store.generated.values()) {
+        state.realised.fill(0);
+      }
+    }
+    const header = readSnapshot(bytes, orderedStores);
     tick = header.tick;
     nextId = header.nextId;
     rng = createRngFromState(header.rng);
     for (const store of orderedStores) {
       store.rebuildIndex();
     }
+  }
+
+  if (snapshot !== undefined) {
+    load(snapshot);
   }
 
   function spawnNow(kind: string, init: SpawnInit, allowConserved: boolean): number {
@@ -340,6 +350,7 @@ function buildWorld(spec: WorldSpec, snapshot: Uint8Array | undefined): World {
       return Array.from(store.positions.subarray(start, start + store.dimensions));
     },
     slotOf: (kind, id) => storeOf(kind).slotOfId.get(id),
+    load,
     serialise: () => writeSnapshot({ nextId, rng: rng.state(), tick }, orderedStores),
     spawn: (kind, init) => spawnNow(kind, init, true),
     step,
