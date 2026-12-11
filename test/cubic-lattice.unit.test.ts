@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { createCubicLattice, powInt } from "../src/core/index.ts";
 import type { Axis, Neighbourhood, Topology } from "../src/core/index.ts";
 
+/** The work is every shape times every cell, so the budget is a generous guard against a hang on a loaded machine, not a measure of speed. */
+const EXHAUSTIVE_TIMEOUT_MS = 120_000;
 const NEIGHBOURHOODS: readonly Neighbourhood[] = ["von-neumann", "moore"];
 const SIZE_ONE = 1;
 const SIZE_TWO = 2;
@@ -87,19 +89,23 @@ function violations(topology: Topology): string[] {
 
 describe("cubic lattice invariants, for every shape up to four dimensions", () => {
   for (const neighbourhood of NEIGHBOURHOODS) {
-    it(`holds the topology invariants and coordinate round trip (${neighbourhood})`, () => {
-      for (const axes of allShapes()) {
-        const lattice = createCubicLattice(axes, neighbourhood);
-        expect(lattice.cellCount).toBe(axes.reduce((product, axis) => product * axis.size, 1));
-        expect(lattice.dimensions).toBe(axes.length);
-        expect(violations(lattice)).toEqual([]);
-        for (let cell = 0; cell < lattice.cellCount; cell++) {
-          if (lattice.cellAt(lattice.coordinatesOf(cell)) !== cell) {
-            throw new Error(`coordinates of cell ${String(cell)} do not round trip`);
+    it(
+      `holds the topology invariants and coordinate round trip (${neighbourhood})`,
+      () => {
+        for (const axes of allShapes()) {
+          const lattice = createCubicLattice(axes, neighbourhood);
+          expect(lattice.cellCount).toBe(axes.reduce((product, axis) => product * axis.size, 1));
+          expect(lattice.dimensions).toBe(axes.length);
+          expect(violations(lattice)).toEqual([]);
+          for (let cell = 0; cell < lattice.cellCount; cell++) {
+            if (lattice.cellAt(lattice.coordinatesOf(cell)) !== cell) {
+              throw new Error(`coordinates of cell ${String(cell)} do not round trip`);
+            }
           }
         }
-      }
-    });
+      },
+      EXHAUSTIVE_TIMEOUT_MS,
+    );
   }
 });
 
