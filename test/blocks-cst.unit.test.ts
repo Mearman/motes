@@ -5,8 +5,19 @@ import { categoryOf, parseToCst, printCst, SYNTAX_KIND_NAMES } from "../src/bloc
 import type { CstNode } from "../src/blocks/index.ts";
 
 const ROOT = join(import.meta.dirname, "..");
-/** The fixtures that between them use every kind of syntax: TypeScript (which allows type assertions with angle brackets) and TSX (which uses the same brackets for elements) cannot share a file. */
+/** The fixtures that between them use every kind of syntax, kept as plain text because they are deliberately unusual or broken source, each named for the dialect it is parsed as: TypeScript (which allows type assertions with angle brackets) and TSX (which uses the same brackets for elements) cannot share a file. */
 const SINKS = ["kitchen-sink.ts", "kitchen-sink.tsx", "broken.ts"];
+const FIXTURES = join(ROOT, "test", "fixtures");
+/** The most files taken from each dependency directory, to keep the corpus a fixed, bounded sample. */
+const NODE_TYPES_SAMPLE = 12;
+const VITEST_DIST_SAMPLE = 8;
+const ESLINT_RULES_SAMPLE = 12;
+/** Parsing the whole corpus is slow on a loaded machine. */
+const CORPUS_TIMEOUT_MS = 120_000;
+
+function readFixture(name: string): string {
+  return readFileSync(join(FIXTURES, `${name}.txt`), "utf8");
+}
 const SOURCE_FILE = /\.(?:ts|tsx|js|mjs|cjs|jsx)$/;
 
 function filesUnder(directory: string, limit: number): string[] {
@@ -40,9 +51,9 @@ function corpus(): string[] {
     join(modules, "typescript", "lib", "lib.es5.d.ts"),
     join(modules, "typescript", "lib", "lib.es2023.array.d.ts"),
     join(modules, "typescript", "lib", "lib.dom.d.ts"),
-    ...filesUnder(join(modules, "@types", "node"), 12),
-    ...filesUnder(join(modules, "vitest", "dist"), 8),
-    ...filesUnder(join(modules, "eslint", "lib", "rules"), 12),
+    ...filesUnder(join(modules, "@types", "node"), NODE_TYPES_SAMPLE),
+    ...filesUnder(join(modules, "vitest", "dist"), VITEST_DIST_SAMPLE),
+    ...filesUnder(join(modules, "eslint", "lib", "rules"), ESLINT_RULES_SAMPLE),
   ];
 }
 
@@ -73,7 +84,7 @@ describe("syntax kinds", () => {
 describe("lossless round trip", () => {
   it("reproduces the kitchen-sink program of every syntax family exactly", () => {
     for (const name of SINKS) {
-      const source = readFileSync(join(ROOT, "test", "fixtures", name), "utf8");
+      const source = readFixture(name);
       expect(printCst(parseToCst(source, name))).toBe(source);
     }
   });
@@ -94,7 +105,7 @@ describe("lossless round trip", () => {
     }
     expect(files).toBeGreaterThan(1);
     expect(failures).toEqual([]);
-  }, 120_000);
+  }, CORPUS_TIMEOUT_MS);
 
   it("keeps comments, odd whitespace and a byte-order mark where they were", () => {
     for (const source of [
@@ -118,7 +129,7 @@ describe("coverage of the syntax kinds", () => {
   it("gives every kind the parser can produce a place in the tree", () => {
     const seen = new Set<string>();
     for (const name of SINKS) {
-      kindsIn(parseToCst(readFileSync(join(ROOT, "test", "fixtures", name), "utf8"), name), seen);
+      kindsIn(parseToCst(readFixture(name), name), seen);
     }
     for (const path of corpus()) {
       kindsIn(parseToCst(readFileSync(path, "utf8"), path), seen);
@@ -143,5 +154,5 @@ describe("coverage of the syntax kinds", () => {
       (name) => !seen.has(name) && !exempt.has(categoryOf(name)) && !SCANNER_ONLY.includes(name),
     );
     expect(unobserved).toEqual([]);
-  }, 120_000);
+  }, CORPUS_TIMEOUT_MS);
 });
