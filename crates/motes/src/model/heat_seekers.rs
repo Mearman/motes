@@ -6,7 +6,7 @@ use crate::cubic::Neighbourhood;
 use crate::error::{Error, Result};
 use crate::js;
 use crate::kind::{FieldSpec, KindSpec};
-use crate::model::shared::{count, square_torus};
+use crate::model::shared::{at, count, plane, square_torus};
 use crate::model::torus::{Point, torus_distance};
 use crate::model::{
     LayerRange, LayerSpec, ModelCategory, ModelDefinition, ModelInstance, PaletteName, define_model,
@@ -107,7 +107,7 @@ pub fn heat_seekers_world_spec(values: &Values, seed: u32) -> Result<WorldSpec> 
             mote.cell()?.ok_or_else(|| Error::OutOfRange("a bug has left the torus".to_owned()))?;
         let around = mote.space().neighbours(cell).to_vec();
         let step = pick(mote.rng(), around.len())?;
-        let random_target = around.get(step).copied().unwrap_or(cell);
+        let random_target = at(&around, step, "neighbours")?;
         let target = if mote.rng().next_float() >= wiggle && mote.rng().next_float() < drive {
             let here = mote.read(PATCH, cell, HEAT)?;
             let mut warmest = here + tolerance;
@@ -125,7 +125,7 @@ pub fn heat_seekers_world_spec(values: &Values, seed: u32) -> Result<WorldSpec> 
                 cell
             } else {
                 let chosen = pick(mote.rng(), best.len())?;
-                best.get(chosen).copied().unwrap_or(cell)
+                at(&best, chosen, "warmest neighbours")?
             }
         } else {
             random_target
@@ -193,13 +193,14 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
         let living = world.count(BUG)?;
         for slot in 0..living {
             let position = world.position_of(BUG, slot)?;
-            let x = position.first().copied().unwrap_or(0.0);
-            let y = position.get(1).copied().unwrap_or(0.0);
+            let (x, y) = plane(&position)?;
             let here = Point { x, y };
             if torus_distance(here, Point { x: middle, y: middle }, side) <= radius {
                 near += 1.0;
             }
-            let cell = measured.cell_containing(&[x, y])?.unwrap_or(0);
+            let cell = measured
+                .cell_containing(&[x, y])?
+                .ok_or_else(|| Error::OutOfRange("a bug has left the torus".to_owned()))?;
             temperature += world.read(PATCH, cell, HEAT)?;
         }
         let bugs = js::max(js::usize_to_f64(living), 1.0);

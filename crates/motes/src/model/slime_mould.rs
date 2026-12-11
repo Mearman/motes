@@ -7,7 +7,7 @@ use crate::error::{Error, Result};
 use crate::js;
 use crate::kind::{FieldSpec, KindSpec};
 use crate::math::exp;
-use crate::model::shared::{count, square_torus};
+use crate::model::shared::{count, plane, square_torus};
 use crate::model::torus::{Point, group_sizes, mean_nearest_neighbour};
 use crate::model::{
     LayerRange, LayerSpec, ModelCategory, ModelDefinition, ModelInstance, PaletteName, define_model,
@@ -163,12 +163,11 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
         let mut points = Vec::new();
         for slot in 0..world.count(SLIME)? {
             let position = world.position_of(SLIME, slot)?;
-            points.push(Point {
-                x: position.first().copied().unwrap_or(0.0),
-                y: position.get(1).copied().unwrap_or(0.0),
-            });
+            let (x, y) = plane(&position)?;
+            points.push(Point { x, y });
         }
-        let largest = group_sizes(&points, side, AGGREGATE_LINK).first().copied().unwrap_or(0);
+        let largest =
+            group_sizes(&points, side, AGGREGATE_LINK).first().copied().unwrap_or_default();
         let living = js::max(js::usize_to_f64(points.len()), 1.0);
         Ok(Metrics::from([
             ("largestAggregate".to_owned(), js::usize_to_f64(largest) / living),

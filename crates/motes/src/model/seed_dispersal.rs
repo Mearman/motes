@@ -9,7 +9,7 @@ use crate::error::{Error, Result};
 use crate::js;
 use crate::kind::{FieldSpec, KindSpec};
 use crate::math::{cos, log, sin};
-use crate::model::shared::{count, plane, square_torus};
+use crate::model::shared::{at, count, plane, square_torus};
 use crate::model::torus::{Point, mean_nearest_neighbour, torus_distance, wrap_delta};
 use crate::model::{
     LayerRange, LayerSpec, ModelCategory, ModelDefinition, ModelInstance, PaletteName, define_model,
@@ -143,7 +143,7 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
     while placed < founders.min(cells) {
         let cell = usize::try_from(scatter.next_int(bound)?)
             .map_err(|_| Error::Range("a pick is not an index".to_owned()))?;
-        if taken.get(cell).copied().unwrap_or(true) {
+        if at(&taken, cell, "taken cells")? {
             continue;
         }
         if let Some(entry) = taken.get_mut(cell) {

@@ -6,7 +6,7 @@ use crate::cubic::Neighbourhood;
 use crate::error::{Error, Result};
 use crate::js;
 use crate::kind::{FieldSpec, KindSpec};
-use crate::model::shared::{count, square_torus};
+use crate::model::shared::{at, count, square_torus};
 use crate::model::{
     LayerRange, LayerSpec, ModelCategory, ModelDefinition, ModelInstance, PaletteName, define_model,
 };
@@ -99,7 +99,7 @@ pub fn termites_world_spec(values: &Values, seed: u32) -> Result<WorldSpec> {
             .ok_or_else(|| Error::OutOfRange("a termite has left the torus".to_owned()))?;
         let around = mote.space().neighbours(cell).to_vec();
         let step = pick(mote.rng(), around.len())?;
-        let here = around.get(step).copied().unwrap_or(cell);
+        let here = at(&around, step, "neighbours")?;
         let centre = mote.space().centre_of(here)?;
         mote.move_to(&centre)?;
         if js::equal(chips_after_actions(mote, here)?, 0.0) {
@@ -170,9 +170,7 @@ fn piles(world: &mut World, space: &dyn Space) -> Result<Vec<usize>> {
     let mut seen = vec![false; cell_count];
     let mut sizes = Vec::new();
     for start in 0..cell_count {
-        if js::equal(world.read(PATCH, start, CHIP)?, 0.0)
-            || seen.get(start).copied().unwrap_or(true)
-        {
+        if js::equal(world.read(PATCH, start, CHIP)?, 0.0) || at(&seen, start, "visited")? {
             continue;
         }
         if let Some(flag) = seen.get_mut(start) {
@@ -184,7 +182,7 @@ fn piles(world: &mut World, space: &dyn Space) -> Result<Vec<usize>> {
             size += 1;
             for &neighbour in space.neighbours(next) {
                 if js::equal(world.read(PATCH, neighbour, CHIP)?, 1.0)
-                    && !seen.get(neighbour).copied().unwrap_or(true)
+                    && !at(&seen, neighbour, "visited")?
                 {
                     if let Some(flag) = seen.get_mut(neighbour) {
                         *flag = true;

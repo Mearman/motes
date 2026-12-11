@@ -6,7 +6,7 @@ use crate::cubic::Neighbourhood;
 use crate::error::{Error, Result};
 use crate::js;
 use crate::kind::{FieldSpec, KindSpec};
-use crate::model::shared::{count, square_torus};
+use crate::model::shared::{at, count, plane, square_torus};
 use crate::model::torus::{Point, torus_distance, wrap_delta};
 use crate::model::{
     LayerRange, LayerSpec, ModelCategory, ModelDefinition, ModelInstance, PaletteName, define_model,
@@ -105,12 +105,12 @@ pub fn ant_foraging_parameters(values: &Values) -> Result<AntForagingParameters>
 }
 
 /// One of `options`, chosen uniformly from the pass's generator.
-fn pick(pass: &mut Pass<'_>, options: &[usize], otherwise: usize) -> Result<usize> {
+fn pick(pass: &mut Pass<'_>, options: &[usize]) -> Result<usize> {
     let bound = u32::try_from(options.len())
         .map_err(|_| Error::Range(format!("{} options are too many", options.len())))?;
     let index = usize::try_from(pass.rng().next_int(bound)?)
         .map_err(|_| Error::Range("a pick is not an index".to_owned()))?;
-    Ok(options.get(index).copied().unwrap_or(otherwise))
+    at(options, index, "a pick")
 }
 
 /// The neighbours that score highest on a patch field, ties kept so the choice among them is random.
@@ -168,7 +168,7 @@ pub fn ant_foraging_world_spec(values: &Values, seed: u32) -> Result<WorldSpec> 
             let faded = mote.get(STRENGTH)? * trail_decay;
             mote.set(STRENGTH, faded)?;
             let homeward = best(mote, &around, SCENT)?;
-            let home = pick(mote, &homeward, cell)?;
+            let home = pick(mote, &homeward)?;
             let centre = mote.space().centre_of(home)?;
             return mote.move_to(&centre);
         }
@@ -181,11 +181,11 @@ pub fn ant_foraging_world_spec(values: &Values, seed: u32) -> Result<WorldSpec> 
         }
         let uphill = best(mote, &around, CHEMICAL)?;
         let wander = mote.rng().next_float() < wiggle || {
-            let candidate = pick(mote, &uphill, cell)?;
+            let candidate = pick(mote, &uphill)?;
             mote.read(PATCH, candidate, CHEMICAL)?
                 < js::max(SNIFF_MIN, mote.read(PATCH, cell, CHEMICAL)?)
         };
-        let target = if wander { pick(mote, &around, cell)? } else { pick(mote, &uphill, cell)? };
+        let target = if wander { pick(mote, &around)? } else { pick(mote, &uphill)? };
         let centre = mote.space().centre_of(target)?;
         mote.move_to(&centre)
     });
@@ -260,10 +260,8 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
         .collect();
     for cell in 0..space.cell_count() {
         let centre = space.centre_of(cell)?;
-        let here = Point {
-            x: centre.first().copied().unwrap_or(0.0),
-            y: centre.get(1).copied().unwrap_or(0.0),
-        };
+        let (x, y) = plane(&centre)?;
+        let here = Point { x, y };
         world.write(PATCH, cell, SCENT, -torus_distance(here, nest_centre, side))?;
         let in_nest = chebyshev(here, nest_centre, side) <= NEST_RADIUS;
         world.write(PATCH, cell, NEST, if in_nest { 1.0 } else { 0.0 })?;
