@@ -41,3 +41,19 @@ export function runWithResume(run: ResumeCase): ResumedRun {
 
   return { resumed: resumed.serialise(), straight: straight.world.serialise() };
 }
+
+/**
+ * Reads one named metric.
+ * @param metrics - A model's metrics.
+ * @param name - The metric's name.
+ * @returns The value.
+ * @throws RangeError when the model reports no metric of that name.
+ */
+export function metricOf(metrics: Readonly<Record<string, number>>, name: string): number {
+  const value = metrics[name];
+  if (value === undefined) {
+    throw new RangeError(`no metric ${name}`);
+  }
+
+  return value;
+}
