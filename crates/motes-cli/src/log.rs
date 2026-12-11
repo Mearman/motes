@@ -77,7 +77,9 @@ fn csv_field(text: &str) -> String {
     }
 }
 
-/// The rows as CSV: the index, candidate, replicate and seed, then one column per searched parameter and per metric, then the link. The columns are those of the first row.
+/// The rows as CSV.
+///
+/// The columns are the index, candidate, replicate and seed, then `parameter.NAME` for each searched parameter and `metric.NAME` for each metric (so a parameter and a metric of one name stay apart), then the link. They are those of the first row.
 ///
 /// # Errors
 ///
@@ -86,10 +88,11 @@ pub fn csv(rows: &[Row]) -> Result<String> {
     let Some(first) = rows.first() else { return Ok(String::new()) };
     let parameters: Vec<&str> = first.parameters.names().collect();
     let metrics: Vec<&str> = first.metrics.keys().map(String::as_str).collect();
-    let mut header = vec!["index", "candidate", "replicate", "seed"];
-    header.extend(&parameters);
-    header.extend(&metrics);
-    header.push("link");
+    let mut header: Vec<String> =
+        ["index", "candidate", "replicate", "seed"].map(str::to_owned).into();
+    header.extend(parameters.iter().map(|name| format!("parameter.{name}")));
+    header.extend(metrics.iter().map(|name| format!("metric.{name}")));
+    header.push("link".to_owned());
     let mut text =
         format!("{}\n", header.iter().map(|name| csv_field(name)).collect::<Vec<_>>().join(","));
     for row in rows {

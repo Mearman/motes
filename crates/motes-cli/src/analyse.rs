@@ -78,6 +78,7 @@ pub fn analyse(args: &AnalyseArgs) -> Result<()> {
     let fixed = chosen_values(&model, &args.model.param)?;
     let space = search_space(&model, &fixed, &args.param_range)?;
     require_metric(&metric_names(&model, &fixed)?, &model.id, &args.objective)?;
+    check_design(args)?;
     let ticks = args.ticks.unwrap_or(model.baseline_ticks);
     let evaluate: Arc<Model> = Arc::new(move |values: &Values, seed: u32| {
         let mut chosen = fixed.clone();
@@ -141,6 +142,20 @@ pub fn analyse(args: &AnalyseArgs) -> Result<()> {
             output::json_line(&Sobol { header: header("sobol", args, ticks, samples), parameters })
         }
     }
+}
+
+/// Refuses the design sizes the analyses cannot use, as usage errors.
+fn check_design(args: &AnalyseArgs) -> Result<()> {
+    if args.replicates < 1 {
+        return Err(CliError::usage("--replicates must be at least 1"));
+    }
+    if args.samples.is_some_and(|samples| samples < 2) {
+        return Err(CliError::usage("--samples must be at least 2"));
+    }
+    if args.method == Method::Morris && (args.levels < 2 || !args.levels.is_multiple_of(2)) {
+        return Err(CliError::usage("--levels must be an even number of at least 2"));
+    }
+    Ok(())
 }
 
 fn header<'a>(method: &'a str, args: &'a AnalyseArgs, ticks: u64, samples: usize) -> Header<'a> {
