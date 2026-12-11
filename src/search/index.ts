@@ -1,6 +1,16 @@
 export { createGenerationalSearcher } from "./generation.ts";
 export type { GenerationRules, GenerationState, Individual } from "./generation.ts";
 export {
+  expectedImprovement,
+  fitGaussianProcess,
+  fitHyperparameters,
+  HYPERPARAMETER_BOUNDS,
+  matern52,
+  normalCdf,
+  normalPdf,
+} from "./gaussian-process.ts";
+export type { GaussianProcess, Hyperparameters } from "./gaussian-process.ts";
+export {
   cholesky,
   choleskyWithJitter,
   copyMatrix,
@@ -54,6 +64,8 @@ export type { EvaluationRecord, Executor, SearchOptions, SearchResult } from "./
 export type { Evaluation, Searcher, SearcherContext } from "./searcher.ts";
 export { createAnnealingSearcher } from "./searchers/annealing.ts";
 export type { AnnealingOptions, AnnealingState } from "./searchers/annealing.ts";
+export { createBayesianSearcher } from "./searchers/bayesian.ts";
+export type { BayesianOptions, BayesianState } from "./searchers/bayesian.ts";
 export { cmaesParameters, createCmaesSearcher, reflectUnit } from "./searchers/cmaes.ts";
 export type { CmaesOptions, CmaesParameters, CmaesState } from "./searchers/cmaes.ts";
 export { createGeneticSearcher } from "./searchers/genetic.ts";

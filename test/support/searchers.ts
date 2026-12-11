@@ -1,5 +1,6 @@
 import type { Searcher, SearcherContext } from "../../src/search/searcher.ts";
 import { createAnnealingSearcher } from "../../src/search/searchers/annealing.ts";
+import { createBayesianSearcher } from "../../src/search/searchers/bayesian.ts";
 import { createCmaesSearcher } from "../../src/search/searchers/cmaes.ts";
 import { createGeneticSearcher } from "../../src/search/searchers/genetic.ts";
 import { createGridSearcher } from "../../src/search/searchers/grid.ts";
@@ -40,6 +41,11 @@ export const searcherCases: readonly SearcherCase[] = [
         },
         restored,
       ),
+  },
+  {
+    name: "bayesian",
+    create: (context, restored) =>
+      createBayesianSearcher({ ...context, candidateCount: 64, localCount: 16 }, restored),
   },
   {
     name: "cmaes",
