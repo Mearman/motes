@@ -66,6 +66,34 @@ fn every_world_resumes_from_a_snapshot_byte_for_byte() -> Result<()> {
 }
 
 #[test]
+fn a_world_loads_an_earlier_snapshot_in_place_and_continues_as_a_straight_run() -> Result<()> {
+    const EARLIER: u64 = 13;
+    const LATER: u64 = 40;
+    let mut earlier = rich::seeded(7)?;
+    earlier.run(EARLIER)?;
+    let bytes = earlier.serialise()?;
+    let mut world = rich::seeded(7)?;
+    world.run(LATER)?;
+    world.load(&bytes)?;
+    assert_eq!(world.tick(), EARLIER);
+    assert_eq!(world.serialise()?, bytes);
+    world.run(LATER - EARLIER)?;
+    let mut straight = rich::seeded(7)?;
+    straight.run(LATER)?;
+    assert_eq!(world.serialise()?, straight.serialise()?);
+    let before = world.serialise()?;
+    assert!(world.load(bytes.get(..bytes.len() - 1).unwrap_or_default()).is_err());
+    assert_eq!(world.serialise()?, before, "a refused load leaves the world as it was");
+
+    let mut terrain = World::new(generated::spec()?)?;
+    let fresh = terrain.serialise()?;
+    terrain.run(12)?;
+    terrain.load(&fresh)?;
+    assert_eq!(terrain.serialise()?, fresh, "chunks realised since the snapshot are forgotten");
+    Ok(())
+}
+
+#[test]
 fn snapshots_round_trip_and_reject_foreign_bytes() -> Result<()> {
     let world = rich::seeded(7)?;
     let bytes = world.serialise()?;
