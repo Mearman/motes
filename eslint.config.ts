@@ -17,7 +17,7 @@ export default defineConfig(
   },
   {
     // The core is deterministic across engines: no clock, no unseeded randomness, and none of the Math functions or operators an engine may approximate. Use the functions of src/core/math.ts.
-    files: ["src/core/**/*.ts", "src/search/**/*.ts"],
+    files: ["src/core/**/*.ts", "src/search/**/*.ts", "src/models/**/*.ts"],
     ignores: ["src/core/math.ts"],
     rules: {
       "no-restricted-properties": [
