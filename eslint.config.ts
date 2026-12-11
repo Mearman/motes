@@ -55,8 +55,14 @@ export default defineConfig(
   },
   {
     // These tests are tables of hand-checked arguments, structures and tolerances; naming each literal would hide the data they describe.
-    files: ["test/math.unit.test.ts", "test/topology.unit.test.ts", "test/world.unit.test.ts"],
+    files: [
+      "test/math.unit.test.ts",
+      "test/topology.unit.test.ts",
+      "test/world.unit.test.ts",
+      "test/blocks-cst.unit.test.ts",
+    ],
     rules: { "@typescript-eslint/no-magic-numbers": "off" },
   },
-  { ignores: ["app/"] },
+  // The fixtures are deliberately unusual (and some deliberately broken) source text that the syntax-tree tests read as data.
+  { ignores: ["app/", "test/fixtures/**/*.ts", "test/fixtures/**/*.tsx"] },
 );
