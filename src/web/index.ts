@@ -10,6 +10,7 @@ export {
 export type { LayerField, Slice, SliceChoice, SliceLayout } from "./slice.ts";
 export { base64urlDecode, base64urlEncode } from "./base64url.ts";
 export { deflateCodec } from "./deflate-codec.ts";
+export { fnv1a64 } from "./digest.ts";
 export {
   decodeState,
   ENGINE_MAJOR_VERSION,

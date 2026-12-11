@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { instantiate, modelById } from "../src/models/index.ts";
 import { isRecord } from "../src/search/internal.ts";
-import { fnv1a64 } from "./support/digest.ts";
+import { fnv1a64 } from "../src/web/index.ts";
 
 const ROOT = join(import.meta.dirname, "..");
 
