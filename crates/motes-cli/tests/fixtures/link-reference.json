@@ -1,0 +1,391 @@
+[
+  {
+    "fragment": "1.eyJtIjoiYW50LWZvcmFnaW5nIiwicCI6eyJhbnRzIjozMCwiZGVwb3NpdCI6MTAsImRpZmZ1c2lvbiI6MC4zLCJldmFwb3JhdGlvbiI6MC4wNSwiZm9vZCI6NSwic2l6ZSI6MzIsInRyYWlsRGVjYXkiOjAuNiwid2lnZ2xlIjowLjJ9LCJzIjoxLCJ0IjowLCJ2Ijp7ImEiOlswLDFdLCJmIjpbMTYsMTZdLCJsIjowfX0",
+    "fromModel": true,
+    "model": "ant-foraging",
+    "name": "ant-foraging defaults",
+    "seed": 1,
+    "tick": 0,
+    "values": {
+      "ants": 30,
+      "deposit": 10,
+      "diffusion": 0.3,
+      "evaporation": 0.05,
+      "food": 5,
+      "size": 32,
+      "trailDecay": 0.6,
+      "wiggle": 0.2
+    },
+    "view": {
+      "axes": [
+        0,
+        1
+      ],
+      "fixed": [
+        16,
+        16
+      ],
+      "layer": 0
+    }
+  },
+  {
+    "fragment": "1.eyJtIjoiZmxvY2tpbmciLCJwIjp7ImFsaWdubWVudCI6MC4zLCJjb2hlc2lvbiI6MC4xLCJjb3VudCI6NjAsInNlcGFyYXRpb24iOjAuNCwic2VwYXJhdGlvbkRpc3RhbmNlIjoxLjUsInNpemUiOjI0LCJzcGVlZExpbWl0IjowLjQsInZpc2lvbiI6M30sInMiOjEsInQiOjAsInYiOnsiYSI6WzAsMV0sImYiOlsxMiwxMl0sImwiOjB9fQ",
+    "fromModel": true,
+    "model": "flocking",
+    "name": "flocking defaults",
+    "seed": 1,
+    "tick": 0,
+    "values": {
+      "alignment": 0.3,
+      "cohesion": 0.1,
+      "count": 60,
+      "separation": 0.4,
+      "separationDistance": 1.5,
+      "size": 24,
+      "speedLimit": 0.4,
+      "vision": 3
+    },
+    "view": {
+      "axes": [
+        0,
+        1
+      ],
+      "fixed": [
+        12,
+        12
+      ],
+      "layer": 0
+    }
+  },
+  {
+    "fragment": "1.eyJtIjoiZm9yZXN0LWZpcmUiLCJwIjp7ImRlbnNpdHkiOjAuNSwiZ3Jvd3RoIjowLjAxLCJsaWdodG5pbmciOjAuMDAwMSwibmVpZ2hib3VyaG9vZCI6InZvbi1uZXVtYW5uIiwic2l6ZSI6NDh9LCJzIjoxLCJ0IjowLCJ2Ijp7ImEiOlswLDFdLCJmIjpbMjQsMjRdLCJsIjowfX0",
+    "fromModel": true,
+    "model": "forest-fire",
+    "name": "forest-fire defaults",
+    "seed": 1,
+    "tick": 0,
+    "values": {
+      "density": 0.5,
+      "growth": 0.01,
+      "lightning": 0.0001,
+      "neighbourhood": "von-neumann",
+      "size": 48
+    },
+    "view": {
+      "axes": [
+        0,
+        1
+      ],
+      "fixed": [
+        24,
+        24
+      ],
+      "layer": 0
+    }
+  },
+  {
+    "fragment": "1.eyJtIjoiaGVhdC1kaWZmdXNpb24iLCJwIjp7ImJvdW5kYXJ5IjoicGVyaW9kaWMiLCJjb25kdWN0aXZpdHkiOjAuMiwiaGVhdCI6MTAwMCwiaG90RnJhY3Rpb24iOjAuMDUsInNpemUiOjMyLCJzdGFydCI6InNwb3QifSwicyI6MSwidCI6MCwidiI6eyJhIjpbMCwxXSwiZiI6WzE2LDE2XSwibCI6MH19",
+    "fromModel": true,
+    "model": "heat-diffusion",
+    "name": "heat-diffusion defaults",
+    "seed": 1,
+    "tick": 0,
+    "values": {
+      "boundary": "periodic",
+      "conductivity": 0.2,
+      "heat": 1000,
+      "hotFraction": 0.05,
+      "size": 32,
+      "start": "spot"
+    },
+    "view": {
+      "axes": [
+        0,
+        1
+      ],
+      "fixed": [
+        16,
+        16
+      ],
+      "layer": 0
+    }
+  },
+  {
+    "fragment": "1.eyJtIjoiaGVhdC1zZWVrZXJzIiwicCI6eyJidWdzIjo0MCwiY29vbGluZyI6MC4wMiwiZGlmZnVzaW9uIjowLjUsImRyaXZlIjowLjksInJhZGl1cyI6NCwic2l6ZSI6MzIsInRvbGVyYW5jZSI6MC4wMSwid2lnZ2xlIjowLjF9LCJzIjoxLCJ0IjowLCJ2Ijp7ImEiOlswLDFdLCJmIjpbMTYsMTZdLCJsIjowfX0",
+    "fromModel": true,
+    "model": "heat-seekers",
+    "name": "heat-seekers defaults",
+    "seed": 1,
+    "tick": 0,
+    "values": {
+      "bugs": 40,
+      "cooling": 0.02,
+      "diffusion": 0.5,
+      "drive": 0.9,
+      "radius": 4,
+      "size": 32,
+      "tolerance": 0.01,
+      "wiggle": 0.1
+    },
+    "view": {
+      "axes": [
+        0,
+        1
+      ],
+      "fixed": [
+        16,
+        16
+      ],
+      "layer": 0
+    }
+  },
+  {
+    "fragment": "1.eyJtIjoibGlmZSIsInAiOnsiZGVuc2l0eSI6MC4zLCJzaXplIjo0OH0sInMiOjEsInQiOjAsInYiOnsiYSI6WzAsMV0sImYiOlsyNCwyNF0sImwiOjB9fQ",
+    "fromModel": true,
+    "model": "life",
+    "name": "life defaults",
+    "seed": 1,
+    "tick": 0,
+    "values": {
+      "density": 0.3,
+      "size": 48
+    },
+    "view": {
+      "axes": [
+        0,
+        1
+      ],
+      "fixed": [
+        24,
+        24
+      ],
+      "layer": 0
+    }
+  },
+  {
+    "fragment": "1.eyJtIjoicGVyY29sYXRpb24iLCJwIjp7Im9jY3VwYXRpb24iOjAuNiwic2l6ZSI6NDh9LCJzIjoxLCJ0IjowLCJ2Ijp7ImEiOlswLDFdLCJmIjpbMjQsMjRdLCJsIjowfX0",
+    "fromModel": true,
+    "model": "percolation",
+    "name": "percolation defaults",
+    "seed": 1,
+    "tick": 0,
+    "values": {
+      "occupation": 0.6,
+      "size": 48
+    },
+    "view": {
+      "axes": [
+        0,
+        1
+      ],
+      "fixed": [
+        24,
+        24
+      ],
+      "layer": 0
+    }
+  },
+  {
+    "fragment": "1.eyJtIjoicmVhY3Rpb24tZGlmZnVzaW9uIiwicCI6eyJmZWVkIjowLjAzNSwia2lsbCI6MC4wNjUsInNpemUiOjQ4fSwicyI6MSwidCI6MCwidiI6eyJhIjpbMCwxXSwiZiI6WzI0LDI0XSwibCI6MH19",
+    "fromModel": true,
+    "model": "reaction-diffusion",
+    "name": "reaction-diffusion defaults",
+    "seed": 1,
+    "tick": 0,
+    "values": {
+      "feed": 0.035,
+      "kill": 0.065,
+      "size": 48
+    },
+    "view": {
+      "axes": [
+        0,
+        1
+      ],
+      "fixed": [
+        24,
+        24
+      ],
+      "layer": 0
+    }
+  },
+  {
+    "fragment": "1.eyJtIjoic2FuZHBpbGUiLCJwIjp7ImRyaXZlIjoicmFuZG9tIiwic2l6ZSI6MjR9LCJzIjoxLCJ0IjowLCJ2Ijp7ImEiOlswLDFdLCJmIjpbMTMsMTNdLCJsIjowfX0",
+    "fromModel": true,
+    "model": "sandpile",
+    "name": "sandpile defaults",
+    "seed": 1,
+    "tick": 0,
+    "values": {
+      "drive": "random",
+      "size": 24
+    },
+    "view": {
+      "axes": [
+        0,
+        1
+      ],
+      "fixed": [
+        13,
+        13
+      ],
+      "layer": 0
+    }
+  },
+  {
+    "fragment": "1.eyJtIjoic2xpbWUtbW91bGQiLCJwIjp7ImNlbGxzIjo4MCwiZGVwb3NpdCI6MSwiZGlmZnVzaW9uIjowLjUsImV2YXBvcmF0aW9uIjowLjA1LCJzZW5zaXRpdml0eSI6MC40LCJzaXplIjozMn0sInMiOjEsInQiOjAsInYiOnsiYSI6WzAsMV0sImYiOlsxNiwxNl0sImwiOjB9fQ",
+    "fromModel": true,
+    "model": "slime-mould",
+    "name": "slime-mould defaults",
+    "seed": 1,
+    "tick": 0,
+    "values": {
+      "cells": 80,
+      "deposit": 1,
+      "diffusion": 0.5,
+      "evaporation": 0.05,
+      "sensitivity": 0.4,
+      "size": 32
+    },
+    "view": {
+      "axes": [
+        0,
+        1
+      ],
+      "fixed": [
+        16,
+        16
+      ],
+      "layer": 0
+    }
+  },
+  {
+    "fragment": "1.eyJtIjoidGVybWl0ZXMiLCJwIjp7ImRlbnNpdHkiOjAuMiwic2l6ZSI6MjQsInRlcm1pdGVzIjo0MH0sInMiOjEsInQiOjAsInYiOnsiYSI6WzAsMV0sImYiOlsxMiwxMl0sImwiOjB9fQ",
+    "fromModel": true,
+    "model": "termites",
+    "name": "termites defaults",
+    "seed": 1,
+    "tick": 0,
+    "values": {
+      "density": 0.2,
+      "size": 24,
+      "termites": 40
+    },
+    "view": {
+      "axes": [
+        0,
+        1
+      ],
+      "fixed": [
+        12,
+        12
+      ],
+      "layer": 0
+    }
+  },
+  {
+    "fragment": "1.eyJtIjoidHJhZmZpYyIsInAiOnsiZGVuc2l0eSI6MC4yLCJsZW5ndGgiOjEwMCwibWF4U3BlZWQiOjUsInNsb3dkb3duIjowLjN9LCJzIjoxLCJ0IjowLCJ2Ijp7ImEiOlswLDBdLCJmIjpbNTBdLCJsIjowfX0",
+    "fromModel": true,
+    "model": "traffic",
+    "name": "traffic defaults",
+    "seed": 1,
+    "tick": 0,
+    "values": {
+      "density": 0.2,
+      "length": 100,
+      "maxSpeed": 5,
+      "slowdown": 0.3
+    },
+    "view": {
+      "axes": [
+        0,
+        0
+      ],
+      "fixed": [
+        50
+      ],
+      "layer": 0
+    }
+  },
+  {
+    "fragment": "1.eyJtIjoibGlmZSIsInAiOnsiZGVuc2l0eSI6MC4zLCJzaXplIjo0OH0sInMiOjQyOTQ5NjcyOTUsInQiOjEyMzQ1NiwidiI6eyJhIjpbMCwxXSwiZiI6WzI0LDI0XSwibCI6MH19",
+    "fromModel": false,
+    "model": "life",
+    "name": "largest seed and a late tick",
+    "seed": 4294967295,
+    "tick": 123456,
+    "values": {
+      "density": 0.3,
+      "size": 48
+    },
+    "view": {
+      "axes": [
+        0,
+        1
+      ],
+      "fixed": [
+        24,
+        24
+      ],
+      "layer": 0
+    }
+  },
+  {
+    "fragment": "1.eyJtIjoibGlmZSIsInAiOnsiYSI6MC4xLCJiIjoxZS03LCJjIjoxZSsyMSwiZCI6MTIzNDU2Nzg5MDEyMzQ1NjgwMDAwLCJlIjowLCJmIjowLjAwMDAwMSwiZyI6MS41ZSszMDAsImgiOi0yLjVlLTEwLCJpIjoxMDAsImoiOjAuMDAwMDEyMzQ1Njc4OTAxMjM0NTYsImsiOjVlLTMyNCwibCI6MS43OTc2OTMxMzQ4NjIzMTU3ZSszMDgsIm0iOjk5OTk5OTk5OTk5OTk5OTkwMDAwMH0sInMiOjAsInQiOjAsInYiOnsiYSI6WzAsMV0sImYiOlsyNCwyNF0sImwiOjB9fQ",
+    "fromModel": false,
+    "model": "life",
+    "name": "number spellings",
+    "seed": 0,
+    "tick": 0,
+    "values": {
+      "a": 0.1,
+      "b": 1e-7,
+      "c": 1e+21,
+      "d": 123456789012345680000,
+      "e": 0,
+      "f": 0.000001,
+      "g": 1.5e+300,
+      "h": -2.5e-10,
+      "i": 100,
+      "j": 0.00001234567890123456,
+      "k": 5e-324,
+      "l": 1.7976931348623157e+308,
+      "m": 999999999999999900000
+    },
+    "view": {
+      "axes": [
+        0,
+        1
+      ],
+      "fixed": [
+        24,
+        24
+      ],
+      "layer": 0
+    }
+  },
+  {
+    "fragment": "1.eyJtIjoibGlmZSIsInAiOnsiYWxwaGEiOjIsIm1vZGUiOiJiLWMiLCJ6ZWJyYSI6InN0cmlwZSJ9LCJzIjo3LCJ0Ijo5LCJ2Ijp7ImEiOlswLDFdLCJmIjpbMjQsMjRdLCJsIjowfX0",
+    "fromModel": false,
+    "model": "life",
+    "name": "text and unsorted names",
+    "seed": 7,
+    "tick": 9,
+    "values": {
+      "alpha": 2,
+      "mode": "b-c",
+      "zebra": "stripe"
+    },
+    "view": {
+      "axes": [
+        0,
+        1
+      ],
+      "fixed": [
+        24,
+        24
+      ],
+      "layer": 0
+    }
+  }
+]
