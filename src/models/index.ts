@@ -7,6 +7,7 @@ export type {
   PaletteName,
 } from "./define.ts";
 export { forestFire, forestFireSpec } from "./forest-fire.ts";
+export { HEAT_QUANTUM, heatDiffusion, heatDiffusionSpec } from "./heat-diffusion.ts";
 export { life } from "./life.ts";
 export { clusterStatistics, percolation, percolationSpec } from "./percolation.ts";
 export {
