@@ -20,7 +20,7 @@ export interface SearcherContext {
  *
  * A searcher is a deterministic function of its construction and of the calls made on it, so a search replays exactly. `state()` is a plain JSON value from which the factory (called with the same options and that value) rebuilds an identical searcher.
  */
-export interface Searcher {
+export interface Searcher<State = unknown> {
   readonly name: string;
   /**
    * Proposes up to `count` candidates, with ids that continue from the last call.
@@ -37,5 +37,5 @@ export interface Searcher {
    * Captures everything needed to resume.
    * @returns A JSON-serialisable value.
    */
-  state: () => unknown;
+  state: () => State;
 }

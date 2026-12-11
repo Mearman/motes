@@ -149,7 +149,7 @@ export function readSobolState(value: unknown): SobolState {
 export function createSobolSearcher(
   options: SobolOptions,
   restored?: unknown,
-): Searcher & { state: () => SobolState } {
+): Searcher<SobolState> {
   validateSpace(options.space);
   const dimensions = parameterNames(options.space).length;
   const rng = createRng(mixSeed(options.seed, SEARCHER_STREAM));

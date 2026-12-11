@@ -41,7 +41,7 @@ export function drawUnitPoint(
 export function createRandomSearcher(
   options: SearcherContext,
   restored?: unknown,
-): Searcher & { state: () => RandomState } {
+): Searcher<RandomState> {
   validateSpace(options.space);
   const dimensions = parameterNames(options.space).length;
   let nextId = 0;
