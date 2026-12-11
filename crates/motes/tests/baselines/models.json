@@ -1,4 +1,94 @@
 {
+  "ant-foraging": {
+    "metrics": {
+      "foodCarried": {
+        "bits": "4008000000000000",
+        "value": 3
+      },
+      "foodInNest": {
+        "bits": "4057400000000000",
+        "value": 93
+      },
+      "foodRemaining": {
+        "bits": "4045000000000000",
+        "value": 42
+      }
+    },
+    "seed": 1,
+    "ticks": 300
+  },
+  "flocking": {
+    "metrics": {
+      "flocks": {
+        "bits": "4000000000000000",
+        "value": 2
+      },
+      "meanNearestNeighbour": {
+        "bits": "3ff39f2b86fc7b4f",
+        "value": 1.2263598702335974
+      },
+      "polarisation": {
+        "bits": "3feb76a03aedbb0c",
+        "value": 0.8582307005834493
+      }
+    },
+    "seed": 1,
+    "ticks": 100
+  },
+  "forest-fire": {
+    "metrics": {
+      "burning": {
+        "bits": "0000000000000000",
+        "value": 0
+      },
+      "burnt": {
+        "bits": "40a7ea0000000000",
+        "value": 3061
+      },
+      "treeFraction": {
+        "bits": "3fd7f1c71c71c71c",
+        "value": 0.3741319444444444
+      }
+    },
+    "seed": 1,
+    "ticks": 200
+  },
+  "heat-diffusion": {
+    "metrics": {
+      "coolest": {
+        "bits": "3fd3400000000000",
+        "value": 0.30078125
+      },
+      "hottest": {
+        "bits": "4000300000000000",
+        "value": 2.0234375
+      },
+      "spread": {
+        "bits": "3ffb900000000000",
+        "value": 1.72265625
+      },
+      "total": {
+        "bits": "408f400000000000",
+        "value": 1000
+      }
+    },
+    "seed": 1,
+    "ticks": 200
+  },
+  "heat-seekers": {
+    "metrics": {
+      "meanTemperature": {
+        "bits": "40542630b6df184a",
+        "value": 80.5967232874547
+      },
+      "nearSource": {
+        "bits": "3fee666666666666",
+        "value": 0.95
+      }
+    },
+    "seed": 1,
+    "ticks": 100
+  },
   "life": {
     "metrics": {
       "alive": {
@@ -12,5 +102,121 @@
     },
     "seed": 1,
     "ticks": 60
+  },
+  "percolation": {
+    "metrics": {
+      "clusters": {
+        "bits": "4058400000000000",
+        "value": 97
+      },
+      "largestFraction": {
+        "bits": "3fc771c71c71c71c",
+        "value": 0.1831597222222222
+      },
+      "occupiedFraction": {
+        "bits": "3fe2c38e38e38e39",
+        "value": 0.5863715277777778
+      },
+      "spans": {
+        "bits": "0000000000000000",
+        "value": 0
+      }
+    },
+    "seed": 1,
+    "ticks": 0
+  },
+  "reaction-diffusion": {
+    "metrics": {
+      "meanU": {
+        "bits": "3fef049c354c622e",
+        "value": 0.9693127671226358
+      },
+      "meanV": {
+        "bits": "3f867f731648a185",
+        "value": 0.010985278241677285
+      },
+      "varianceV": {
+        "bits": "3f6519279ccfbd4f",
+        "value": 0.0025754712755695973
+      }
+    },
+    "seed": 1,
+    "ticks": 300
+  },
+  "sandpile": {
+    "metrics": {
+      "avalanche": {
+        "bits": "3ff0000000000000",
+        "value": 1
+      },
+      "grains": {
+        "bits": "40927c0000000000",
+        "value": 1183
+      },
+      "lost": {
+        "bits": "4058800000000000",
+        "value": 98
+      },
+      "topplings": {
+        "bits": "40a05a0000000000",
+        "value": 2093
+      }
+    },
+    "seed": 1,
+    "ticks": 2000
+  },
+  "slime-mould": {
+    "metrics": {
+      "largestAggregate": {
+        "bits": "3fd0000000000000",
+        "value": 0.25
+      },
+      "meanNearestNeighbour": {
+        "bits": "3feda072ed6bbeba",
+        "value": 0.9258360516668838
+      }
+    },
+    "seed": 1,
+    "ticks": 100
+  },
+  "termites": {
+    "metrics": {
+      "chips": {
+        "bits": "4060800000000000",
+        "value": 132
+      },
+      "clusters": {
+        "bits": "4035000000000000",
+        "value": 21
+      },
+      "meanPileSize": {
+        "bits": "4014924924924925",
+        "value": 5.142857142857143
+      }
+    },
+    "seed": 1,
+    "ticks": 200
+  },
+  "traffic": {
+    "metrics": {
+      "cars": {
+        "bits": "4034000000000000",
+        "value": 20
+      },
+      "flow": {
+        "bits": "3fe1eb851eb851ec",
+        "value": 0.56
+      },
+      "jams": {
+        "bits": "4008000000000000",
+        "value": 3
+      },
+      "meanSpeed": {
+        "bits": "4006666666666666",
+        "value": 2.8
+      }
+    },
+    "seed": 1,
+    "ticks": 100
   }
 }
