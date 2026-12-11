@@ -4,6 +4,7 @@
 #![forbid(unsafe_code)]
 
 pub mod baselines;
+pub mod benchmarks;
 pub mod digest;
 pub mod golden;
 pub mod worlds;
