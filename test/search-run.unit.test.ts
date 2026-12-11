@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Executor, SearchOptions } from "../src/search/run.ts";
 import { resumeFrom, runSearch } from "../src/search/run.ts";
 import type { Evaluation } from "../src/search/searcher.ts";
+import runCuts from "./fixtures/search-run-cuts.json" with { type: "json" };
 import { sphere } from "./support/benchmarks.ts";
 import { searcherCases } from "./support/searchers.ts";
 import type { SearcherCase } from "./support/searchers.ts";
@@ -12,7 +13,29 @@ const BUDGET = 150;
 const REPLICATES = 3;
 const BATCH = 5;
 /** Cut points of the log: inside the first batch, mid-replicate (not a multiple of 3), at a batch edge (15 records per batch of 5 candidates) and just before the end. */
-const CUTS = [1, 7, 15, 31, 44, 148];
+const CUTS = runCuts.cuts;
+/** The modulus of the seed-dependent bias, so the bias lies in [0, 1). */
+const BIAS_MODULUS = 1000;
+/** Rounds of candidates told to the live searcher before its state is saved. */
+const WARM_UP_ROUNDS = 3;
+/** Rounds told to both the live and the restored searcher after the restore. */
+const CONTINUATION_ROUNDS = 4;
+/** A budget of a few candidates at `REPLICATES` runs each. */
+const SMALL_BUDGET = 12;
+/** Agreement between the averaged objective and the mean of its replicates. */
+const MEAN_AGREEMENT = 1e-12;
+/** Agreement between replicate gaps once the common noise cancels. */
+const NOISE_CANCELLATION = 1e-9;
+/** The bound of the constrained objective. */
+const CONSTRAINT_BOUND = 20;
+/** Above every feasible objective of the constrained case and below `PENALTY_OFFSET`, so it separates penalised candidates. */
+const INFEASIBLE_THRESHOLD = 1e20;
+/** Levels per parameter of the grid searcher case in `support/searchers.ts`. */
+const GRID_LEVELS = 4;
+/** A budget that drains the grid's points before it is spent. */
+const UNREACHABLE_BUDGET = 100000;
+/** A budget small enough to finish in one batch of the asynchronous model. */
+const ASYNC_BUDGET = 6;
 
 const problem = sphere(DIMENSIONS);
 
@@ -23,7 +46,7 @@ function noisy(
 ): Record<string, number> {
   const base = problem.evaluate(values, seed).value ?? 0;
 
-  return { value: base + (seed % 1000) / 1000 };
+  return { value: base + (seed % BIAS_MODULUS) / BIAS_MODULUS };
 }
 
 function options(searcher: SearcherCase, extra: Partial<SearchOptions> = {}): SearchOptions {
@@ -149,12 +172,12 @@ describe.each(searcherCases)("runSearch with the $name searcher", (searcher) => 
         })),
       );
     };
-    for (let round = 0; round < 3; round++) {
+    for (let round = 0; round < WARM_UP_ROUNDS; round++) {
       told(live);
     }
     const saved: unknown = JSON.parse(JSON.stringify(live.state()));
     const restored = searcher.create(context, saved);
-    for (let round = 0; round < 4; round++) {
+    for (let round = 0; round < CONTINUATION_ROUNDS; round++) {
       told(live);
       told(restored);
     }
@@ -171,15 +194,15 @@ describe("runSearch", () => {
   const random = searcherCases.find((c) => c.name === "random") ?? first;
 
   it("averages replicates into the objective and logs every run as plain JSON", async () => {
-    const result = await runSearch(options(random, { budget: 12 }));
-    expect(result.evaluations.length).toBe(4);
+    const result = await runSearch(options(random, { budget: SMALL_BUDGET }));
+    expect(result.evaluations.length).toBe(SMALL_BUDGET / REPLICATES);
     const failures: string[] = [];
     for (const evaluation of result.evaluations) {
       const own = result.log.filter((r) => r.candidate.id === evaluation.candidate.id);
       const mean = own.reduce((sum, r) => sum + (r.metrics.value ?? 0), 0) / own.length;
       if (
         own.length !== REPLICATES ||
-        Math.abs((evaluation.objectives[0] ?? Number.NaN) - mean) > 1e-12
+        Math.abs((evaluation.objectives[0] ?? Number.NaN) - mean) > MEAN_AGREEMENT
       ) {
         failures.push(String(evaluation.candidate.id));
       }
@@ -201,28 +224,32 @@ describe("runSearch", () => {
 
       return metric(1) - metric(0) - (point(1) - point(0));
     };
-    expect([0, 1, 2].map((r) => Math.abs(gap(r)) < 1e-9)).toEqual([true, true, true]);
+    const cancelled = Array.from(
+      { length: REPLICATES },
+      (_, r) => Math.abs(gap(r)) < NOISE_CANCELLATION,
+    );
+    expect(cancelled).toEqual(Array.from({ length: REPLICATES }, () => true));
   });
 
   it("penalises a candidate that breaks a constraint behind every feasible one", async () => {
     const result = await runSearch(
       options(random, {
         budget: 60,
-        objectives: [{ name: "value", direction: "minimise", bound: 20 }],
+        objectives: [{ name: "value", direction: "minimise", bound: CONSTRAINT_BOUND }],
       }),
     );
     const objective = (e: Evaluation): number => e.objectives[0] ?? 0;
-    const infeasible = result.evaluations.filter((e) => objective(e) > 1e20);
-    const feasible = result.evaluations.filter((e) => objective(e) <= 1e20);
+    const infeasible = result.evaluations.filter((e) => objective(e) > INFEASIBLE_THRESHOLD);
+    const feasible = result.evaluations.filter((e) => objective(e) <= INFEASIBLE_THRESHOLD);
     expect(infeasible.length).toBeGreaterThan(0);
     expect(feasible.length).toBeGreaterThan(0);
-    expect(Math.max(...feasible.map(objective))).toBeLessThanOrEqual(21);
+    expect(Math.max(...feasible.map(objective))).toBeLessThanOrEqual(CONSTRAINT_BOUND + 1);
   });
 
   it("stops when the searcher has no more candidates", async () => {
     const grid = searcherCases.find((c) => c.name === "grid") ?? first;
-    const result = await runSearch(options(grid, { budget: 100000, replicates: 1 }));
-    expect(result.evaluations.length).toBe(4 ** DIMENSIONS);
+    const result = await runSearch(options(grid, { budget: UNREACHABLE_BUDGET, replicates: 1 }));
+    expect(result.evaluations.length).toBe(GRID_LEVELS ** DIMENSIONS);
   });
 
   it("rejects a log from a different search, bad budgets and bad metrics", async () => {
@@ -243,10 +270,10 @@ describe("runSearch", () => {
   it("awaits an asynchronous model", async () => {
     const result = await runSearch(
       options(random, {
-        budget: 6,
+        budget: ASYNC_BUDGET,
         evaluate: async (values, seed) => Promise.resolve(noisy(values, seed)),
       }),
     );
-    expect(result.log.length).toBe(6);
+    expect(result.log.length).toBe(ASYNC_BUDGET);
   });
 });
