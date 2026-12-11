@@ -9,6 +9,7 @@ export type {
 export { forestFire, forestFireSpec } from "./forest-fire.ts";
 export { HEAT_QUANTUM, heatDiffusion, heatDiffusionSpec } from "./heat-diffusion.ts";
 export { flocking } from "./flocking.ts";
+export { heatSeekers } from "./heat-seekers.ts";
 export { life } from "./life.ts";
 export { clusterStatistics, percolation, percolationSpec } from "./percolation.ts";
 export {
