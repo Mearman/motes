@@ -30,7 +30,8 @@ fn the_rust_encoder_reproduces_every_typescript_fragment() -> TestResult {
     assert!(all.len() > 12);
     for case in &all {
         let mut values = Values::new();
-        for (name, value) in at(case, "/values").as_object().ok_or("values")? {
+        // Inserted against the sorted order of the fixture, so that the encoder has to sort the names itself.
+        for (name, value) in at(case, "/values").as_object().ok_or("values")?.iter().rev() {
             match value {
                 Value::String(word) => values.insert(name, ParameterValue::from(word.as_str())),
                 other => {
