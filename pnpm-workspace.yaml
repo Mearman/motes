@@ -1,3 +1,7 @@
 packages:
   - "."
   - app
+
+# esbuild installs its platform binary through optional dependencies; its install script only verifies it, so it needs no build permission.
+allowBuilds:
+  esbuild: false
