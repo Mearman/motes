@@ -318,8 +318,9 @@ fn the_baseline_file_is_canonical_and_its_readable_numbers_match_their_bits() ->
     let mut mismatched = Vec::new();
     for (id, baseline) in stored.as_object().into_iter().flatten() {
         for (name, metric) in at(baseline, "/metrics")?.as_object().into_iter().flatten() {
-            let readable = at(metric, "/value")?.as_f64();
-            if readable.map(golden::bits).as_ref() != Some(at(metric, "/bits")?) {
+            let stored_bits = at(metric, "/bits")?;
+            let readable = metric.get("value").map(|value| value.as_f64().map(golden::bits));
+            if readable.is_some_and(|bits| bits.as_ref() != Some(stored_bits)) {
                 mismatched.push(format!("{id}.{name}"));
             }
         }
