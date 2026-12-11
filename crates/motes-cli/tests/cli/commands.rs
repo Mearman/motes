@@ -362,7 +362,10 @@ fn search_writes_csv_and_out_files() -> TestResult {
     assert_eq!(printed, "");
     let csv = read(&directory, "r.csv")?;
     let mut lines = csv.lines();
-    assert_eq!(lines.next(), Some("index,candidate,replicate,seed,density,alive,density,link"));
+    assert_eq!(
+        lines.next(),
+        Some("index,candidate,replicate,seed,parameter.density,metric.alive,metric.density,link")
+    );
     assert_eq!(lines.count(), 4);
     assert_eq!(read(&directory, "r.jsonl")?.lines().count(), 4);
     Ok(())
@@ -541,6 +544,35 @@ fn run_errors_are_one_line_on_standard_error_with_a_status() -> TestResult {
 }
 
 #[test]
+fn searcher_settings_the_library_refuses_are_usage_errors() -> TestResult {
+    let tuned = |searcher: &'static str, extra: &[&'static str]| -> Vec<&'static str> {
+        let mut arguments = vec![
+            "search",
+            "life",
+            "--searcher",
+            searcher,
+            "--objective",
+            "density:max",
+            "--param-range",
+            "density=0.1:0.6",
+            "--budget",
+            "8",
+        ];
+        arguments.extend(extra);
+        arguments
+    };
+    assert_errors(vec![
+        (tuned("genetic", &["--population", "1"]), 2, "population"),
+        (
+            tuned("annealing", &["--initial-temperature", "0.1", "--final-temperature", "1"]),
+            2,
+            "temperature",
+        ),
+        (tuned("grid", &["--levels", "0"]), 2, "level"),
+    ])
+}
+
+#[test]
 fn search_errors_are_one_line_on_standard_error_with_a_status() -> TestResult {
     const R: [&str; 8] = [
         "search",
@@ -625,6 +657,29 @@ fn search_errors_are_one_line_on_standard_error_with_a_status() -> TestResult {
         (vec!["search", "life", "--searcher", "bogus"], 2, "invalid value"),
         (vec![], 2, "Usage"),
         (vec!["--nonsense"], 2, "unexpected argument"),
+    ])
+}
+
+#[test]
+fn analyse_errors_are_usage_errors() -> TestResult {
+    let base = |extra: &[&'static str]| -> Vec<&'static str> {
+        let mut arguments = vec![
+            "analyse",
+            "life",
+            "--method",
+            "morris",
+            "--objective",
+            "density",
+            "--param-range",
+            "density=0.1:0.6",
+        ];
+        arguments.extend(extra);
+        arguments
+    };
+    assert_errors(vec![
+        (base(&["--levels", "3"]), 2, "even"),
+        (base(&["--samples", "1"]), 2, "at least 2"),
+        (base(&["--replicates", "0"]), 2, "--replicates"),
     ])
 }
 

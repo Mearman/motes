@@ -249,6 +249,13 @@ pub fn search(args: &SearchArgs) -> Result<()> {
             evaluate_model(&model, &chosen, seed, ticks)
         })
     };
+    let context = SearcherContext {
+        space: space.clone(),
+        objective_count: args.objective.len(),
+        seed: args.seed,
+    };
+    // Built once here so that a setting the searcher refuses (a population of one, a final temperature above the initial one) is a usage error.
+    build_searcher(&settings, &context).map_err(|error| CliError::usage(error.to_string()))?;
     let factory: Arc<SearcherFactory> =
         Arc::new(move |context: &SearcherContext| build_searcher(&settings, context));
     let sharded = ShardExecutor::new(
