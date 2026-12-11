@@ -29,6 +29,7 @@
 //! # Ok::<(), motes::Error>(())
 //! ```
 
+pub mod gaussian_process;
 pub mod generation;
 pub mod linear_algebra;
 pub mod objective;
