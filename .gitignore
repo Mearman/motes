@@ -7,3 +7,9 @@ playwright-report/
 dev-dist/
 target/
 packages/motes-wasm/pkg/
+.venv/
+__pycache__/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+crates/motes-py/dist/
