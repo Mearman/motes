@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
-import { paletteFor } from "../src/blocks/index.ts";
+import { paletteFor, typescriptLanguage } from "../src/blocks/index.ts";
 import type { ApiTypes, PaletteEntry } from "../src/blocks/index.ts";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -40,7 +40,7 @@ describe("typed palette", () => {
     "offers the members of a value's type after a dot, methods as calls",
     async () => {
       const program = "const answer = 42;\nconst list = [answer];\nlist.";
-      const { entries } = await paletteFor(program, API);
+      const { entries } = await paletteFor(typescriptLanguage, program, API);
       expect(named(entries, "map")).toMatchObject({
         blockKind: "CallExpression",
         kind: "method",
@@ -55,7 +55,7 @@ describe("typed palette", () => {
   it(
     "offers the names in scope at the top level, the program's own first",
     async () => {
-      const { entries } = await paletteFor("const answer = 42;\n", API);
+      const { entries } = await paletteFor(typescriptLanguage, "const answer = 42;\n", API);
       expect(named(entries, "answer")).toMatchObject({ kind: "const", snippet: "answer" });
       expect(named(entries, "Math")).toBeDefined();
       expect(named(entries, "document")).toBeUndefined();
@@ -72,7 +72,7 @@ describe("typed palette", () => {
       const program = readFileSync(join(ROOT, "src", "models", "life.ts"), "utf8");
       const fileName = "/src/models/life.ts";
       const position = program.indexOf("context.space") + "context.".length;
-      const palette = await paletteFor(program, API, { fileName, position });
+      const palette = await paletteFor(typescriptLanguage, program, API, { fileName, position });
       expect(palette.diagnostics).toEqual([]);
       expect(named(palette.entries, "space")).toBeDefined();
       expect(named(palette.entries, "read")).toMatchObject({ snippet: "read()" });
@@ -83,11 +83,11 @@ describe("typed palette", () => {
   it(
     "reports syntax and type errors with their spans",
     async () => {
-      const typeError = await paletteFor('const count: number = "one";\n', API);
+      const typeError = await paletteFor(typescriptLanguage, 'const count: number = "one";\n', API);
       expect(typeError.diagnostics).toMatchObject([
         { length: "count".length, severity: "error", start: "const ".length, syntactic: false },
       ]);
-      const syntaxError = await paletteFor("const = ;\n", API);
+      const syntaxError = await paletteFor(typescriptLanguage, "const = ;\n", API);
       expect(syntaxError.diagnostics.some((diagnostic) => diagnostic.syntactic)).toBe(true);
     },
     CHECK_TIMEOUT_MS,

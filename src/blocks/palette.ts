@@ -219,10 +219,15 @@ function serviceOver(typescript: TypeScript, apiTypes: ApiTypes): PaletteService
   };
 }
 
+/** The part of a language the palette needs. */
+export interface PaletteLanguage {
+  readonly paletteSource: (apiTypes: ApiTypes) => Promise<PaletteService>;
+}
+
 const services = new WeakMap<ApiTypes, PaletteService>();
 
 /**
- * Loads the checker for a set of declarations. TypeScript is imported here, on first use, so a page that never opens the editor never loads it; the checker is kept per set of declarations, so the library is parsed once however often the palette is asked for.
+ * Loads the TypeScript checker for a set of declarations, the palette source of the TypeScript language. TypeScript is imported here, on first use, so a page that never opens the editor never loads it; the checker is kept per set of declarations, so the library is parsed once however often the palette is asked for.
  * @param apiTypes - The declarations.
  * @returns The service.
  */
@@ -239,16 +244,18 @@ export async function loadPaletteService(apiTypes: ApiTypes): Promise<PaletteSer
 }
 
 /**
- * Offers the identifiers and members valid at a position of a program, typed by the TypeScript language service against the library and the motes API, and lists the program's diagnostics for the code view.
+ * Offers the identifiers and members valid at a position of a program, from the language's palette source (for TypeScript, its language service checking against the library and the motes API), and lists the program's diagnostics for the code view.
+ * @param language - The language, whose palette source is loaded on first use.
  * @param program - The program text.
  * @param apiTypes - The declarations it is checked against.
  * @param options - The program's path and the position.
  * @returns The palette.
  */
 export async function paletteFor(
+  language: PaletteLanguage,
   program: string,
   apiTypes: ApiTypes,
   options: PaletteOptions = {},
 ): Promise<Palette> {
-  return (await loadPaletteService(apiTypes)).paletteFor(program, options);
+  return (await language.paletteSource(apiTypes)).paletteFor(program, options);
 }

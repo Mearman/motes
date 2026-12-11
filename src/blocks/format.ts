@@ -1,3 +1,5 @@
+import type { CommentStyle } from "./language.ts";
+
 /**
  * The token on one side of a gap: its syntax kind, its text and the kind of the node it belongs to.
  */
@@ -12,7 +14,6 @@ export const DEFAULT_INDENT_UNIT = "  ";
 
 const IDENTIFIER_CHARACTER = /[\w$\u0080-￿]/u;
 const LEADING_INDENT = /^[\t ]*/;
-const COMMENT_START = /^(?:\/\/|\/\*|\*)/;
 
 /** Tokens that never have a space before them. */
 const TIGHT_BEFORE = new Set([
@@ -246,14 +247,20 @@ export function commentsOf(trivia: string | undefined): string {
  * @param comments - The comment text, one comment line per line; `""` for none.
  * @param indent - The indentation of the statement that follows.
  * @param first - Whether the statement is the first thing in the file, which needs no line break before it.
+ * @param style - How the language writes line comments.
  * @returns The trivia.
  */
-export function commentTrivia(comments: string, indent: string, first: boolean): string {
+export function commentTrivia(
+  comments: string,
+  indent: string,
+  first: boolean,
+  style: Readonly<Pick<CommentStyle, "line" | "opens">>,
+): string {
   const lines = comments
     .split("\n")
     .map((line) => line.trim())
     .filter((line) => line !== "")
-    .map((line) => (COMMENT_START.test(line) ? line : `// ${line}`));
+    .map((line) => (style.opens.test(line) ? line : `${style.line} ${line}`));
   const opening = first ? "" : "\n";
   if (lines.length === 0) {
     return `${opening}${indent}`;
