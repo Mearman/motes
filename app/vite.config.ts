@@ -126,7 +126,11 @@ export default defineConfig({
           {
             handler: "CacheFirst",
             options: { cacheName: "motes-python-runtime" },
-            urlPattern: ({ url }) => url.pathname.startsWith(`${BASE_PATH}${PYODIDE_DIRECTORY}`),
+            // A regular expression, which Workbox writes into the service worker as it is; a function would lose the names it closes over.
+            urlPattern: new RegExp(
+              `${BASE_PATH}${PYODIDE_DIRECTORY}`.replaceAll(/[$()*+.?[\\\]^{|}]/gu, "\\$&"),
+              "u",
+            ),
           },
         ],
         navigateFallback: "index.html",
