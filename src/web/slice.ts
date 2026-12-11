@@ -166,6 +166,15 @@ function geodesicLayout(sphere: Space, mapWidth: number): SliceLayout {
 }
 
 /**
+ * The number of cells along each axis of a cubic lattice, which tells an interface how many axes a slice can choose from.
+ * @param space - The space.
+ * @returns The sizes in axis order, or an empty list for a space that is not a cubic lattice.
+ */
+export function axisSizes(space: Space): number[] {
+  return isCubic(space) ? space.axes.map((axis) => axis.size) : [];
+}
+
+/**
  * The slice shown when nothing else is chosen: the first two axes, cut through the middle of every other axis.
  * @param space - The space.
  * @returns The choice.

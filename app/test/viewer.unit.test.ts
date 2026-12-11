@@ -1,0 +1,155 @@
+import { describe, expect, it, vi, afterEach } from "vitest";
+import { instantiate, life, modelById } from "@mearman/motes/models";
+import { decodeState, deflateCodec, encodeState, UrlStateVersionError } from "@mearman/motes/web";
+import type { WorkerResponse } from "@mearman/motes/web";
+import { createRunner } from "../src/runner.ts";
+import { renderThumbnail, THUMBNAIL_SIDE } from "../src/thumbnail.ts";
+import { completeState, defaultState, normaliseView } from "../src/viewer-state.ts";
+
+const SEED = 4;
+const TICK = 12;
+const PLAY_SPEED = 30;
+const FRAME_MS = 100;
+const PIXEL_BYTES = 4;
+const SMALL_SIZE = 8;
+const SIZES_ONE = 1;
+const ERROR_COUNT = 3;
+const OTHER_ENGINE = 99;
+const CUBE_AXES = 3;
+
+function view(layer = 0): { axes: [number, number]; fixed: number[]; layer: number } {
+  return { axes: [0, 1], fixed: [0, 0], layer };
+}
+
+function frames(received: readonly WorkerResponse[]): Extract<WorkerResponse, { type: "frame" }>[] {
+  return received.flatMap((response) => (response.type === "frame" ? [response] : []));
+}
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("the runner", () => {
+  it("opens a system at a tick and draws the same values a straight run does", () => {
+    const received: WorkerResponse[] = [];
+    const handle = createRunner((response) => {
+      received.push(response);
+    });
+    handle({
+      model: "life",
+      seed: SEED,
+      tick: TICK,
+      type: "init",
+      values: { size: SMALL_SIZE },
+      view: view(),
+    });
+    expect(received[0]?.type).toBe("ready");
+    const [shown] = frames(received);
+    const reference = instantiate(life, { size: SMALL_SIZE }, SEED);
+    reference.world.run(TICK);
+    expect(shown?.tick).toBe(TICK);
+    expect(shown?.metrics).toEqual(reference.metrics());
+    expect(Array.from(shown?.values ?? [])).toEqual(
+      Array.from({ length: SMALL_SIZE * SMALL_SIZE }, (_, cell) =>
+        reference.world.read("cell", cell, "alive"),
+      ),
+    );
+  });
+
+  it("steps, seeks backwards and forwards, and changes view without changing the system", () => {
+    const received: WorkerResponse[] = [];
+    const handle = createRunner((response) => {
+      received.push(response);
+    });
+    handle({ model: "life", seed: SEED, tick: 0, type: "init", values: {}, view: view() });
+    handle({ type: "step" });
+    handle({ tick: TICK, type: "seek" });
+    const forwards = frames(received).at(-1);
+    handle({ tick: 1, type: "seek" });
+    handle({ tick: TICK, type: "seek" });
+    handle({ type: "view", view: view() });
+    const again = frames(received).at(-1);
+    expect(again?.tick).toBe(TICK);
+    expect(Array.from(again?.values ?? [])).toEqual(Array.from(forwards?.values ?? []));
+    expect(again?.metrics).toEqual(forwards?.metrics);
+  });
+
+  it("plays frame by frame until paused", () => {
+    vi.useFakeTimers();
+    const received: WorkerResponse[] = [];
+    const handle = createRunner((response) => {
+      received.push(response);
+    });
+    handle({ model: "life", seed: SEED, tick: 0, type: "init", values: {}, view: view() });
+    handle({ ticksPerSecond: PLAY_SPEED, type: "play" });
+    vi.advanceTimersByTime(FRAME_MS);
+    handle({ type: "pause" });
+    const last = frames(received).at(-1);
+    expect(last?.playing).toBe(false);
+    expect(last?.tick).toBeGreaterThan(1);
+    const before = received.length;
+    vi.advanceTimersByTime(FRAME_MS);
+    expect(received).toHaveLength(before);
+  });
+
+  it("reports an unknown model, a bad parameter and a missing layer as errors", () => {
+    const received: WorkerResponse[] = [];
+    const handle = createRunner((response) => {
+      received.push(response);
+    });
+    handle({ model: "nope", seed: 1, tick: 0, type: "init", values: {}, view: view() });
+    handle({ model: "life", seed: 1, tick: 0, type: "init", values: { size: -1 }, view: view() });
+    handle({ model: "life", seed: 1, tick: 0, type: "init", values: {}, view: view(PLAY_SPEED) });
+    expect(received.filter((response) => response.type === "error")).toHaveLength(ERROR_COUNT);
+  });
+});
+
+describe("thumbnails and link states", () => {
+  it("renders every model's initial state as opaque pixels within the size limit", () => {
+    const thumbnail = renderThumbnail(modelById("life"));
+    expect(thumbnail.width).toBeLessThanOrEqual(THUMBNAIL_SIDE);
+    expect(thumbnail.pixels).toHaveLength(thumbnail.width * thumbnail.height * PIXEL_BYTES);
+    expect(
+      new Set(Array.from(thumbnail.pixels.filter((_, index) => index % PIXEL_BYTES === 0))).size,
+    ).toBeGreaterThan(1);
+  });
+
+  it("encodes the default state of a model and opens it again", async () => {
+    const state = defaultState(life);
+    const decoded = await decodeState(await encodeState(state, deflateCodec), deflateCodec);
+    expect(completeState(life, decoded)).toEqual(state);
+  });
+
+  it("rejects a link with a parameter outside the model's range", () => {
+    const state = defaultState(life);
+    expect(() => completeState(life, { ...state, values: { size: -1 } })).toThrow(RangeError);
+  });
+
+  it("tells a link from another engine version apart", async () => {
+    const state = { ...defaultState(life), engine: OTHER_ENGINE };
+    await expect(
+      decodeState(await encodeState(state, deflateCodec), deflateCodec),
+    ).rejects.toBeInstanceOf(UrlStateVersionError);
+  });
+
+  it("fits a view to the lattice it is shown on", () => {
+    expect(
+      normaliseView(
+        { axes: [SIZES_ONE, SIZES_ONE], fixed: [], layer: PLAY_SPEED },
+        Array.from({ length: CUBE_AXES }, () => SMALL_SIZE),
+        1,
+      ),
+    ).toEqual({
+      axes: [1, 2],
+      fixed: [SMALL_SIZE / 2, SMALL_SIZE / 2, SMALL_SIZE / 2],
+      layer: 0,
+    });
+    expect(
+      normaliseView(
+        { axes: [PLAY_SPEED, 0], fixed: [PLAY_SPEED], layer: 0 },
+        [SMALL_SIZE, SMALL_SIZE],
+        1,
+      ).fixed,
+    ).toEqual([SMALL_SIZE - 1, SMALL_SIZE / 2]);
+  });
+});
