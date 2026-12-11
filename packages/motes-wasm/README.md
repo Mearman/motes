@@ -73,6 +73,81 @@ A behaviour receives a `mote` and a `context`. The mote object is reused for eve
 
 Spaces must come from `createCubicLattice`, `createHexLattice` or `createGeodesicSphere`, because the engine itself answers every spatial query.
 
+## Scenario models, search and sensitivity
+
+The models the engine registers (`motes::model`) and its search and sensitivity analysis (`motes::search`) are the Rust library's own, so a search here writes the same log, byte for byte, as the Rust crate, the Python package and the `motes` command line. Every result is plain, structured-cloneable data, ready to post between a page and its workers; numbers keep their bits across the boundary, `-0` included. New models appear in `listModels()` as soon as the engine registers them.
+
+```ts
+import { createModelWorld, evaluateModel, listModels } from "@mearman/motes-wasm";
+
+const VALUES = { density: 0.3, size: 32 };
+const SEED = 7;
+const TICKS = 20;
+
+// Every registered model, with its parameters, defaults and layers, as plain data.
+export const ids = listModels().map((model) => model.id);
+
+// A model's world: step it, read its metrics and draw a layer from typed arrays.
+using world = createModelWorld("life", VALUES, SEED);
+world.run(TICKS);
+const [layer] = world.layers;
+export const cells =
+  layer === undefined ? 0 : world.layerData(layer.kind, layer.field).values.length;
+export const { density } = world.metrics();
+
+// The same run in one call, as a search evaluates it.
+export const same = evaluateModel("life", VALUES, SEED, TICKS).density === density;
+```
+
+`listModels()` gives each model's `id`, `title`, `summary`, `category`, `parameters` (each with its `kind`, `min` and `max` or `choices`, `scale` and `unit`), `defaults`, `baselineTicks` and `layers`. `createModelWorld(id, values, seed)` returns a world with `step(n)`, `run(n)`, `tick`, `metrics()`, `serialise()`, `restore(bytes)`, `space()` (dimensions, cell count and every cell's centre as a `Float64Array`), `layerData(kind, field)` (slots as a `Uint32Array`, values and free motes' positions as `Float64Array`s) and `layerBytes(kind, field)`. Dispose of it (`using`, or `world[Symbol.dispose]()`) to free its memory at once.
+
+```ts
+import { createSearch, evaluateRun, mergeLogs, runSearch } from "@mearman/motes-wasm";
+import type { SearchOptions } from "@mearman/motes-wasm";
+
+const BUDGET = 16;
+const POPULATION = 4;
+const SHARDS = 2;
+const RANGE = { max: 0.6, min: 0.1 };
+const SIZE = 16;
+const TICKS = 10;
+
+const options: SearchOptions = {
+  budget: BUDGET,
+  model: "life",
+  objectives: [{ direction: "maximise", name: "density" }],
+  ranges: { density: RANGE },
+  searcher: { name: "genetic", populationSize: POPULATION },
+  seed: 1,
+  ticks: TICKS,
+  values: { size: SIZE },
+};
+
+// In one call, in this thread.
+const sequential = runSearch(options);
+
+// A step at a time, as a pool of Web Workers runs it: each worker calls evaluateRun on the plain options and run it is sent, and the records may come back in any order.
+using search = createSearch(options);
+while (!search.done) {
+  const runs = [...search.ask()].reverse();
+  search.tell(runs.map((run) => evaluateRun(options, run)));
+}
+export const identical = JSON.stringify(search.outcome()) === JSON.stringify(sequential);
+
+// Shards of the log, run apart and merged, give the log of the whole search.
+const shards = Array.from(
+  { length: SHARDS },
+  (_, index) => runSearch({ ...options, shard: { count: SHARDS, index: index + 1 } }).log,
+);
+export const shardsMerge = JSON.stringify(mergeLogs(shards)) === JSON.stringify(sequential.log);
+```
+
+`SearchOptions` is the Rust `SearchOptions` as data: a `model` with fixed `values`, narrower `ranges` and `ticks` (or a `space` whose runs the caller evaluates), the `objectives`, the `searcher` by name with its settings (`grid`, `random`, `latin-hypercube`, `sobol`, `annealing`, `genetic`, `nsga2`, `cmaes`, `bayesian`), the `budget`, `replicates`, `seed`, `batchSize` and a `shard` (`{ index, count }`, counted from one, numbered as the command line's `--shard i/n`). `runSearch(options, { evaluate, onBatch })` runs it in this thread, with `evaluate(values, seed)` performing each run when the search is over a space, and `onBatch` receiving the records as they are told.
+
+WebAssembly in a browser runs on one thread, so a search can also be driven a step at a time: `createSearch(options)` hands out runs with `ask(count)`, takes their records back in any order with `tell(records)`, and offers `runBatch()` to perform a batch in place. Each worker of a pool loads the package and performs the runs it is sent with `evaluateRun(options, run)`. The log is the sequential one whatever order the records arrive in, because the engine replays its own search driver over the records it has and hands out the runs of the first batch it cannot complete; each completed batch replays the searcher (not the model) once. `mergeLogs(logs)` joins the logs of every shard into the whole log.
+
+`analyseSensitivity(options, evaluate?)` computes Morris (`{ name: "morris", levels, trajectories }`) or Sobol (`{ name: "sobol", samples, resamples }`) indices of one `metric`, and `createAnalysis(options)` gives the design's `runs` and a `finish(records)` step for a pool. Errors are `RangeError`s with the engine's message.
+
 ## Licence
 
 MIT
