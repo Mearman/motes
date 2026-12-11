@@ -121,6 +121,8 @@ describe("the block model of TypeScript", () => {
       "a /* c */ = // d\n 1;\t\r\n",
       "#!/usr/bin/env node\nx;",
       "function ( { class = ;;; <<< ",
+      "const = 1;\nrun(\n",
+      "f(,);\n[, , a];\n",
       "if (a) { b(); } // end\n// tail\n",
       "class C {\n  m() {} // trailing\n}\n",
     ].map((source) => ["model.ts", source] as const);
