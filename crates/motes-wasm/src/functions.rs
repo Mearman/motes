@@ -1,0 +1,255 @@
+//! The engine's pure functions: elementary functions that round identically everywhere, noise, the random generator and transfer settlement.
+
+use crate::host::to_js;
+use motes::noise::{FractalOptions, fractal_noise};
+use motes::transfer::{Transfer, settle_transfers};
+use motes::{Error, Rng, math, noise, rng};
+use wasm_bindgen::prelude::*;
+
+fn js_result<T>(result: Result<T, Error>) -> Result<T, JsValue> {
+    result.map_err(|error| to_js(&error))
+}
+
+/// The sine of `x`.
+///
+/// # Errors
+///
+/// A `RangeError` for an argument beyond `maxTrigArgument` or not finite.
+#[wasm_bindgen]
+pub fn sin(x: f64) -> Result<f64, JsValue> {
+    js_result(math::sin(x))
+}
+
+/// The cosine of `x`.
+///
+/// # Errors
+///
+/// As `sin`.
+#[wasm_bindgen]
+pub fn cos(x: f64) -> Result<f64, JsValue> {
+    js_result(math::cos(x))
+}
+
+/// The tangent of `x`.
+///
+/// # Errors
+///
+/// As `sin`.
+#[wasm_bindgen]
+pub fn tan(x: f64) -> Result<f64, JsValue> {
+    js_result(math::tan(x))
+}
+
+/// The arcsine of `x`.
+#[wasm_bindgen]
+#[must_use]
+pub fn asin(x: f64) -> f64 {
+    math::asin(x)
+}
+
+/// The arccosine of `x`.
+#[wasm_bindgen]
+#[must_use]
+pub fn acos(x: f64) -> f64 {
+    math::acos(x)
+}
+
+/// The arctangent of `x`.
+#[wasm_bindgen]
+#[must_use]
+pub fn atan(x: f64) -> f64 {
+    math::atan(x)
+}
+
+/// The angle of the point `(x, y)`.
+#[wasm_bindgen]
+#[must_use]
+pub fn atan2(y: f64, x: f64) -> f64 {
+    math::atan2(y, x)
+}
+
+/// The exponential of `x`.
+#[wasm_bindgen]
+#[must_use]
+pub fn exp(x: f64) -> f64 {
+    math::exp(x)
+}
+
+/// The natural logarithm of `x`.
+#[wasm_bindgen]
+#[must_use]
+pub fn log(x: f64) -> f64 {
+    math::log(x)
+}
+
+/// `base` raised to `exponent`.
+#[wasm_bindgen]
+#[must_use]
+pub fn pow(base: f64, exponent: f64) -> f64 {
+    math::pow(base, exponent)
+}
+
+/// `base` raised to an integer `exponent`.
+#[wasm_bindgen(js_name = powInt)]
+#[must_use]
+pub fn pow_int(base: f64, exponent: i32) -> f64 {
+    math::pow_int(base, exponent)
+}
+
+/// Two raised to an integer `exponent`, exactly.
+#[wasm_bindgen(js_name = exactPowerOfTwo)]
+#[must_use]
+pub fn exact_power_of_two(exponent: i32) -> f64 {
+    math::exact_power_of_two(exponent)
+}
+
+/// The length of the vector `(x, y)`.
+#[wasm_bindgen]
+#[must_use]
+pub fn hypot(x: f64, y: f64) -> f64 {
+    math::hypot(x, y)
+}
+
+/// The cube root of `x`.
+#[wasm_bindgen]
+#[must_use]
+pub fn cbrt(x: f64) -> f64 {
+    math::cbrt(x)
+}
+
+/// A double in `[0, 1)` hashed from a seed and integer coordinates.
+#[wasm_bindgen(js_name = hashToUnit)]
+#[must_use]
+pub fn hash_to_unit(seed: u32, coordinates: &[u32]) -> f64 {
+    noise::hash_to_unit(seed, coordinates)
+}
+
+/// Smoothly interpolated value noise at a point.
+#[wasm_bindgen(js_name = valueNoise)]
+#[must_use]
+pub fn value_noise(seed: u32, point: &[f64]) -> f64 {
+    noise::value_noise(seed, point)
+}
+
+/// The default lacunarity and gain of fractal noise of some octaves.
+#[wasm_bindgen(js_name = fractalDefaults)]
+#[must_use]
+pub fn fractal_defaults(octaves: u32) -> Vec<f64> {
+    let defaults = FractalOptions::new(octaves);
+    vec![defaults.lacunarity, defaults.gain]
+}
+
+/// Octaves of value noise summed; `shape` holds the lacunarity and the gain.
+///
+/// # Errors
+///
+/// A `RangeError` for invalid options.
+#[wasm_bindgen(js_name = fractalNoise)]
+pub fn fractal_noise_at(
+    seed: u32,
+    point: &[f64],
+    octaves: u32,
+    shape: &[f64],
+) -> Result<f64, JsValue> {
+    let [lacunarity, gain] = shape else {
+        return Err(to_js(&Error::InvalidArgument(
+            "fractal noise needs a lacunarity and a gain".to_owned(),
+        )));
+    };
+    js_result(fractal_noise(
+        seed,
+        point,
+        FractalOptions { octaves, lacunarity: *lacunarity, gain: *gain },
+    ))
+}
+
+/// The state a seed starts the generator in, the seed converted to 32 bits as JavaScript's `seed >>> 0` does.
+#[wasm_bindgen(js_name = seedState)]
+#[must_use]
+pub fn seed_state(seed: f64) -> Vec<u32> {
+    rng::seed_state(motes::js::to_uint32(seed)).to_vec()
+}
+
+/// Settles transfer requests between balances; `requests` holds one `(from, to, amount)` triple per request. Returns the change of each balance.
+///
+/// # Errors
+///
+/// A `RangeError` for a partial triple, an index that is not a whole number, a balance that does not exist or an invalid amount.
+#[wasm_bindgen(js_name = settleTransfers)]
+pub fn settle(balances: &[f64], requests: &[f64], quantum: f64) -> Result<Vec<f64>, JsValue> {
+    let (triples, rest) = requests.as_chunks::<3>();
+    if !rest.is_empty() {
+        return Err(to_js(&Error::InvalidArgument(
+            "every transfer needs a source, a target and an amount".to_owned(),
+        )));
+    }
+    let position = |value: f64| {
+        motes::js::exact_usize(value)
+            .ok_or_else(|| Error::OutOfRange(format!("{value} is not a balance index")))
+    };
+    let transfers = triples
+        .iter()
+        .map(|[from, to, amount]| {
+            Ok(Transfer { from: position(*from)?, to: position(*to)?, amount: *amount })
+        })
+        .collect::<Result<Vec<_>, Error>>();
+    js_result(transfers.and_then(|transfers| settle_transfers(balances, &transfers, quantum)))
+}
+
+/// The engine's random generator, xoshiro128** seeded by splitmix32.
+#[wasm_bindgen]
+#[derive(Debug, Clone)]
+pub struct EngineRng {
+    rng: Rng,
+}
+
+#[wasm_bindgen]
+impl EngineRng {
+    /// A generator from a seed, converted to 32 bits as JavaScript's `seed >>> 0` does.
+    #[wasm_bindgen(constructor)]
+    #[must_use]
+    pub fn new(seed: f64) -> Self {
+        Self { rng: Rng::new(motes::js::to_uint32(seed)) }
+    }
+
+    /// A generator from a state of four words.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` for a state that is not four words or is all zero.
+    #[wasm_bindgen(js_name = fromState)]
+    pub fn from_state(state: &[u32]) -> Result<Self, JsValue> {
+        let words: [u32; 4] = state.try_into().map_err(|_| {
+            to_js(&Error::InvalidArgument("a generator state has four words".to_owned()))
+        })?;
+        js_result(Rng::from_state(words)).map(|rng| Self { rng })
+    }
+
+    /// The next 32 bits, as a number.
+    #[wasm_bindgen(js_name = nextU32)]
+    pub fn next_u32(&mut self) -> f64 {
+        f64::from(self.rng.next_u32())
+    }
+
+    /// The next double in `[0, 1)`.
+    #[wasm_bindgen(js_name = nextFloat)]
+    pub fn next_float(&mut self) -> f64 {
+        self.rng.next_float()
+    }
+
+    /// The next integer in `[0, bound)`.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` for a zero bound.
+    #[wasm_bindgen(js_name = nextInt)]
+    pub fn next_int(&mut self, bound: u32) -> Result<u32, JsValue> {
+        js_result(self.rng.next_int(bound))
+    }
+
+    /// The state, from which `fromState` continues the same stream.
+    #[must_use]
+    pub fn state(&self) -> Vec<u32> {
+        self.rng.state().to_vec()
+    }
+}

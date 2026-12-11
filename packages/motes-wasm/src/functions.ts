@@ -1,0 +1,295 @@
+import { engine } from "./engine.ts";
+import type { EngineRngHandle } from "./engine.ts";
+
+/** The four 32-bit words of a generator's state. */
+export type RngState = readonly [number, number, number, number];
+
+/** A random generator: xoshiro128** seeded by splitmix32, the same stream on every platform. */
+export interface Rng {
+  /** The next unsigned 32-bit integer. */
+  nextU32: () => number;
+  /** A float in [0, 1) with 32 bits of resolution. */
+  nextFloat: () => number;
+  /** An integer in [0, bound), unbiased. */
+  nextInt: (bound: number) => number;
+  /** A copy of the current state. */
+  state: () => RngState;
+}
+
+/** A transfer request between two balances. */
+export interface Transfer {
+  /** The index of the balance the amount leaves. */
+  readonly from: number;
+  /** The index of the balance the amount arrives at. */
+  readonly to: number;
+  /** How much is requested, finite and at least 0. */
+  readonly amount: number;
+}
+
+/** The options of fractal noise. */
+export interface FractalOptions {
+  /** The number of octaves, at least 1. */
+  readonly octaves: number;
+  /** The frequency ratio between octaves; the engine's default when absent. */
+  readonly lacunarity?: number;
+  /** The amplitude ratio between octaves; the engine's default when absent. */
+  readonly gain?: number;
+}
+
+/** The default transfer quantum, 2^-20. */
+export const DEFAULT_QUANTUM = 0.000_000_953_674_316_406_25;
+
+/** The largest magnitude the trigonometric functions accept. */
+export const MAX_TRIG_ARGUMENT = 1_000_000;
+
+/**
+ * A generator state as the tuple the TypeScript engine uses.
+ * @param words - The four words.
+ * @returns The state.
+ */
+export function rngState(words: Uint32Array): RngState {
+  const [a, b, c, d] = words;
+  if (a === undefined || b === undefined || c === undefined || d === undefined) {
+    throw new RangeError("a generator state has four words");
+  }
+
+  return [a, b, c, d];
+}
+
+/**
+ * Wraps the engine's generator.
+ * @param handle - The engine's generator.
+ * @returns The generator.
+ */
+function wrapRng(handle: Readonly<EngineRngHandle>): Rng {
+  return {
+    nextFloat: () => handle.nextFloat(),
+    nextInt: (bound) => handle.nextInt(bound),
+    nextU32: () => handle.nextU32(),
+    state: () => rngState(handle.state()),
+  };
+}
+
+/**
+ * A generator from a seed, converted to 32 bits as `seed >>> 0`.
+ * @param seed - The seed.
+ * @returns The generator.
+ */
+export function createRng(seed: number): Rng {
+  return wrapRng(new (engine().EngineRng)(seed));
+}
+
+/**
+ * A generator continuing from a saved state.
+ * @param state - The four words.
+ * @returns The generator.
+ * @throws RangeError for the all-zero state.
+ */
+export function createRngFromState(state: RngState): Rng {
+  return wrapRng(engine().EngineRng.fromState(Uint32Array.from(state)));
+}
+
+/**
+ * The state a seed starts a generator in.
+ * @param seed - The seed, converted to 32 bits as `seed >>> 0`.
+ * @returns The four words.
+ */
+export function seedState(seed: number): RngState {
+  return rngState(engine().seedState(seed));
+}
+
+/**
+ * The sine of `x`, identical on every platform.
+ * @param x - An angle in radians, at most `MAX_TRIG_ARGUMENT` in magnitude.
+ * @returns The sine.
+ */
+export function sin(x: number): number {
+  return engine().sin(x);
+}
+
+/**
+ * The cosine of `x`, identical on every platform.
+ * @param x - An angle in radians, at most `MAX_TRIG_ARGUMENT` in magnitude.
+ * @returns The cosine.
+ */
+export function cos(x: number): number {
+  return engine().cos(x);
+}
+
+/**
+ * The tangent of `x`, identical on every platform.
+ * @param x - An angle in radians, at most `MAX_TRIG_ARGUMENT` in magnitude.
+ * @returns The tangent.
+ */
+export function tan(x: number): number {
+  return engine().tan(x);
+}
+
+/**
+ * The arcsine of `x`, identical on every platform.
+ * @param x - A value in [-1, 1].
+ * @returns The angle.
+ */
+export function asin(x: number): number {
+  return engine().asin(x);
+}
+
+/**
+ * The arccosine of `x`, identical on every platform.
+ * @param x - A value in [-1, 1].
+ * @returns The angle.
+ */
+export function acos(x: number): number {
+  return engine().acos(x);
+}
+
+/**
+ * The arctangent of `x`, identical on every platform.
+ * @param x - Any value.
+ * @returns The angle.
+ */
+export function atan(x: number): number {
+  return engine().atan(x);
+}
+
+/**
+ * The angle of the point `(x, y)`, identical on every platform.
+ * @param y - The second coordinate.
+ * @param x - The first coordinate.
+ * @returns The angle.
+ */
+export function atan2(y: number, x: number): number {
+  return engine().atan2(y, x);
+}
+
+/**
+ * The exponential of `x`, identical on every platform.
+ * @param x - Any value.
+ * @returns e^x.
+ */
+export function exp(x: number): number {
+  return engine().exp(x);
+}
+
+/**
+ * The natural logarithm of `x`, identical on every platform.
+ * @param x - Any value.
+ * @returns ln x.
+ */
+export function log(x: number): number {
+  return engine().log(x);
+}
+
+/**
+ * `base` raised to `exponent`, identical on every platform.
+ * @param base - The base.
+ * @param exponent - The exponent.
+ * @returns The power.
+ */
+export function pow(base: number, exponent: number): number {
+  return engine().pow(base, exponent);
+}
+
+/**
+ * `base` raised to an integer `exponent`, identical on every platform.
+ * @param base - The base.
+ * @param exponent - A 32-bit integer.
+ * @returns The power.
+ */
+export function powInt(base: number, exponent: number): number {
+  return engine().powInt(base, exponent);
+}
+
+/**
+ * Two raised to an integer exponent, exactly.
+ * @param exponent - A 32-bit integer.
+ * @returns 2^exponent.
+ */
+export function exactPowerOfTwo(exponent: number): number {
+  return engine().exactPowerOfTwo(exponent);
+}
+
+/**
+ * The length of the vector `(x, y)`, identical on every platform.
+ * @param x - The first coordinate.
+ * @param y - The second coordinate.
+ * @returns The length.
+ */
+export function hypot(x: number, y: number): number {
+  return engine().hypot(x, y);
+}
+
+/**
+ * The cube root of `x`, identical on every platform.
+ * @param x - Any value.
+ * @returns The cube root.
+ */
+export function cbrt(x: number): number {
+  return engine().cbrt(x);
+}
+
+/**
+ * A float in [0, 1) hashed from a seed and integer coordinates.
+ * @param seed - The seed.
+ * @param coordinates - Unsigned 32-bit integers.
+ * @returns The hash.
+ */
+export function hashToUnit(seed: number, coordinates: readonly number[]): number {
+  return engine().hashToUnit(seed, Uint32Array.from(coordinates));
+}
+
+/**
+ * Smoothly interpolated value noise at a point.
+ * @param seed - Selects the noise field.
+ * @param point - One coordinate per dimension.
+ * @returns The noise, in [0, 1).
+ */
+export function valueNoise(seed: number, point: readonly number[]): number {
+  return engine().valueNoise(seed, Float64Array.from(point));
+}
+
+/**
+ * Octaves of value noise summed.
+ * @param seed - Selects the noise field.
+ * @param point - One coordinate per dimension.
+ * @param options - The number of octaves and how each differs from the last.
+ * @returns The noise.
+ */
+export function fractalNoise(
+  seed: number,
+  point: readonly number[],
+  options: Readonly<FractalOptions>,
+): number {
+  const [lacunarity, gain] = engine().fractalDefaults(options.octaves);
+  if (lacunarity === undefined || gain === undefined) {
+    throw new RangeError("the engine returned no fractal defaults");
+  }
+
+  return engine().fractalNoise(
+    seed,
+    Float64Array.from(point),
+    options.octaves,
+    Float64Array.of(options.lacunarity ?? lacunarity, options.gain ?? gain),
+  );
+}
+
+/**
+ * Settles transfer requests between balances: each amount is rounded down to the quantum and scaled down when a source cannot afford all its requests, so the total is exactly conserved.
+ * @param balances - The balances.
+ * @param transfers - The requests.
+ * @param quantum - The quantum amounts are rounded to.
+ * @returns The change of each balance.
+ */
+export function settleTransfers(
+  balances: Readonly<Float64Array>,
+  transfers: readonly Transfer[],
+  quantum: number = DEFAULT_QUANTUM,
+): Float64Array {
+  return engine().settleTransfers(
+    Float64Array.from(balances),
+    Float64Array.from(
+      transfers.flatMap((transfer) => [transfer.from, transfer.to, transfer.amount]),
+    ),
+    quantum,
+  );
+}

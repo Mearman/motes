@@ -1,0 +1,573 @@
+import { engine } from "./engine.ts";
+import type { EnginePassHandle, EngineSpecHandle, EngineWorldHandle } from "./engine.ts";
+import { rngState } from "./functions.ts";
+import type { Rng } from "./functions.ts";
+import { spaceHandle } from "./space.ts";
+import type { Space } from "./space.ts";
+
+/** The storage type of a field: a 64-bit float, a 32-bit signed integer or an unsigned byte. */
+export type FieldType = "f64" | "i32" | "u8";
+
+/** How a field of an anchored kind is generated rather than stored from the start: a pure function of the cell, evaluated lazily one chunk of cells at a time. Generated values are never stored in a snapshot, only the cells behaviours changed since. */
+export interface GeneratorSpec {
+  /** Selects the generated content; passed to `generate`. */
+  readonly seed: number;
+  /** The number of consecutive cells realised together. At least 1. */
+  readonly chunkSize: number;
+  /**
+   * The value of the field at a cell. It must be a pure function of its arguments.
+   * @param cell - The cell.
+   * @param space - The space.
+   * @param seed - The generator's seed.
+   */
+  readonly generate: (cell: number, space: Space, seed: number) => number;
+}
+
+/** One typed field of a kind of mote. */
+export interface FieldSpec {
+  /** Generates the field's values lazily. Only for anchored kinds. */
+  readonly generator?: GeneratorSpec;
+  /** How the field is stored. */
+  readonly type: FieldType;
+  /** The value a new mote starts with. */
+  readonly initial: number;
+  /** Makes the field conserved: only `transfer` moves amounts of it, each a multiple of this quantum (a power of two). */
+  readonly quantum?: number;
+}
+
+/** A kind of mote: a name and the fields every mote of the kind has. */
+export interface KindSpec {
+  /** A unique name within the world. */
+  readonly name: string;
+  /** An anchored kind has exactly one mote per cell, in the slot of its cell; a free kind has any number of motes that move through the space. */
+  readonly anchored: boolean;
+  /** The fields, by name, in declaration order. */
+  readonly fields: Readonly<Record<string, FieldSpec>>;
+}
+
+/** How a system visits the motes of its kind: `sequential` in an order shuffled each pass, each mote seeing the writes before it; `synchronous` with every mote reading the state from the start of the pass. */
+export type UpdateMode = "sequential" | "synchronous";
+
+/** A mote as seen from inside a behaviour. The object is reused for every mote of a pass, so it is valid only for the duration of the call and must not be kept. */
+export interface Mote {
+  /** The mote's id, unique in the world and never reused. */
+  readonly id: number;
+  /** The mote's slot in its kind's storage: the cell for an anchored kind. */
+  readonly slot: number;
+  /** The cell the mote is in, or `undefined` when a free mote has left a bounded space. */
+  readonly cell: number | undefined;
+  /** The mote's position: the centre of its cell for an anchored kind. */
+  readonly position: readonly number[];
+  /**
+   * Reads a field. In a synchronous pass this is the value from the start of the pass.
+   * @param field - The field's name.
+   * @returns The value.
+   */
+  get: (field: string) => number;
+  /**
+   * Writes a field of this mote. In a synchronous pass the value takes effect when the pass ends.
+   * @param field - The field's name, not a conserved one.
+   * @param value - The new value.
+   */
+  set: (field: string, value: number) => void;
+  /**
+   * Moves a free mote.
+   * @param point - One coordinate per dimension.
+   */
+  moveTo: (point: readonly number[]) => void;
+  /** Removes a free mote. */
+  kill: () => void;
+}
+
+/** The starting state of a spawned mote. */
+export interface SpawnInit {
+  /** One coordinate per dimension. */
+  readonly position: readonly number[];
+  /** Field values that differ from the kind's initial values. */
+  readonly fields?: Readonly<Record<string, number>>;
+}
+
+/** What a behaviour may use besides its mote. Valid only for the duration of the call. */
+export interface Context {
+  /** The tick being computed. */
+  readonly tick: number;
+  /** The world's generator: the only source of randomness a behaviour may use. */
+  readonly rng: Rng;
+  /** The space the world lives in. */
+  readonly space: Space;
+  /**
+   * Reads a field of any mote of any kind, with the same visibility rule as `Mote.get`.
+   * @param kind - The kind's name.
+   * @param slot - The mote's slot.
+   * @param field - The field's name.
+   * @returns The value.
+   */
+  read: (kind: string, slot: number, field: string) => number;
+  /**
+   * The living motes of a free kind in a cell.
+   * @param kind - A free kind.
+   * @param cell - A cell of the space.
+   * @returns Their slots in ascending order.
+   */
+  occupants: (kind: string, cell: number) => readonly number[];
+  /**
+   * Writes a field of any mote at once. Only a sequential pass may do this, and never a conserved field.
+   * @param kind - The kind's name.
+   * @param slot - The mote's slot.
+   * @param field - The field's name.
+   * @param value - The new value.
+   */
+  write: (kind: string, slot: number, field: string, value: number) => void;
+  /**
+   * Removes a living mote of a free kind. Only a sequential pass may do this.
+   * @param kind - A free kind.
+   * @param slot - The slot of a living mote.
+   */
+  kill: (kind: string, slot: number) => void;
+  /**
+   * Asks to move some of a conserved field of the system's kind between two motes; requests settle together when the pass ends, exactly conserving the total.
+   * @param field - A conserved field of the system's kind.
+   * @param from - The slot the amount leaves.
+   * @param to - The slot the amount arrives at.
+   * @param amount - How much is wanted, rounded down to the quantum and scaled down if the source cannot afford all its requests.
+   */
+  transfer: (field: string, from: number, to: number, amount: number) => void;
+  /**
+   * Creates a free mote. In a synchronous pass it appears when the pass ends.
+   * @param kind - A free kind.
+   * @param init - Its position and any field values that differ from the initial ones.
+   */
+  spawn: (kind: string, init: SpawnInit) => void;
+}
+
+/** A rule applied to every mote of one kind. */
+export interface SystemSpec {
+  /** A name, for reports. */
+  readonly name: string;
+  /** The kind whose motes the rule visits. */
+  readonly kind: string;
+  /** How the motes are visited. */
+  readonly mode: UpdateMode;
+  /** The system runs on ticks that are a multiple of this. At least 1; defaults to 1. */
+  readonly period?: number;
+  /** The rule, applied to one mote. It must take all its randomness from the context. */
+  readonly run: (mote: Mote, context: Context) => void;
+}
+
+/** Everything that defines a world apart from its evolving state. */
+export interface WorldSpec {
+  /** The space. */
+  readonly space: Space;
+  /** The seed of the world's generator. */
+  readonly seed: number;
+  /** The kinds of mote. */
+  readonly kinds: readonly KindSpec[];
+  /** The systems, applied in this order within a tick. */
+  readonly systems: readonly SystemSpec[];
+}
+
+/** A running simulation. */
+export interface World {
+  /** The number of ticks computed so far. */
+  readonly tick: number;
+  /** Computes one tick. */
+  step: () => void;
+  /**
+   * Computes several ticks.
+   * @param ticks - How many.
+   */
+  run: (ticks: number) => void;
+  /**
+   * Creates a free mote outside any system.
+   * @param kind - A free kind.
+   * @param init - Its position and any non-initial field values, conserved ones included.
+   * @returns The new mote's id.
+   */
+  spawn: (kind: string, init: SpawnInit) => number;
+  /**
+   * Reads a field of a mote.
+   * @param kind - The kind's name.
+   * @param slot - The mote's slot.
+   * @param field - The field's name.
+   * @returns The value.
+   */
+  read: (kind: string, slot: number, field: string) => number;
+  /**
+   * The position of a mote.
+   * @param kind - The kind's name.
+   * @param slot - The mote's slot.
+   * @returns One coordinate per dimension.
+   */
+  positionOf: (kind: string, slot: number) => readonly number[];
+  /**
+   * The living motes of a free kind in a cell.
+   * @param kind - A free kind.
+   * @param cell - A cell of the space.
+   * @returns Their slots in ascending order.
+   */
+  occupants: (kind: string, cell: number) => readonly number[];
+  /**
+   * The slot a living mote occupies.
+   * @param kind - The kind's name.
+   * @param id - The mote's id.
+   * @returns The slot, or `undefined` when no living mote of the kind has the id.
+   */
+  slotOf: (kind: string, id: number) => number | undefined;
+  /**
+   * Writes a field of a mote outside any system.
+   * @param kind - The kind's name.
+   * @param slot - The mote's slot.
+   * @param field - The field's name.
+   * @param value - The new value.
+   */
+  write: (kind: string, slot: number, field: string, value: number) => void;
+  /**
+   * The number of living motes of a kind.
+   * @param kind - The kind's name.
+   * @returns The count.
+   */
+  count: (kind: string) => number;
+  /**
+   * The sum of a field over the living motes of a kind, added in slot order.
+   * @param kind - The kind's name.
+   * @param field - The field's name.
+   * @returns The sum.
+   */
+  total: (kind: string, field: string) => number;
+  /**
+   * Replaces the whole evolving state with a snapshot of the same specification.
+   * @param bytes - The bytes of `serialise`.
+   */
+  load: (bytes: Uint8Array) => void;
+  /**
+   * The state as bytes, from which `restoreWorld` continues the identical run.
+   * @returns The bytes.
+   */
+  serialise: () => Uint8Array;
+}
+
+/** A kind of the specification: its index and its fields' columns (their indices among every field of the specification), so the hot path names them by number. */
+interface KindColumns {
+  readonly index: number;
+  readonly columns: ReadonlyMap<string, number>;
+}
+
+/** The world a behaviour's mote and context belong to: its kinds, and the pass its behaviours act through once the engine has created it. */
+class Binding {
+  readonly kinds = new Map<string, KindColumns>();
+
+  #pass: EnginePassHandle | undefined;
+
+  /**
+   * The pass the world's behaviours act through.
+   * @returns The engine's pass.
+   * @throws Error before the world exists, which no behaviour can observe.
+   */
+  get pass(): EnginePassHandle {
+    if (this.#pass === undefined) {
+      throw new Error("the world is not created yet");
+    }
+
+    return this.#pass;
+  }
+
+  /**
+   * Binds the world the engine created.
+   * @param pass - Its pass.
+   */
+  bind(pass: Readonly<EnginePassHandle>): void {
+    this.#pass = pass;
+  }
+
+  /**
+   * A kind of the specification.
+   * @param kind - Its name.
+   * @returns Its index and columns.
+   * @throws RangeError for an unknown kind, with the engine's message.
+   */
+  kind(kind: string): KindColumns {
+    const found = this.kinds.get(kind);
+    if (found === undefined) {
+      throw new RangeError(`unknown kind ${kind}`);
+    }
+
+    return found;
+  }
+
+  /**
+   * The column of a field of a kind.
+   * @param kind - The kind's name.
+   * @param field - The field's name.
+   * @returns The column.
+   * @throws RangeError for an unknown kind or field, with the engine's message.
+   */
+  column(kind: string, field: string): number {
+    const found = this.kind(kind).columns.get(field);
+    if (found === undefined) {
+      throw new RangeError(`${kind} has no field ${field}`);
+    }
+
+    return found;
+  }
+}
+
+/** The message for a mote used outside its call. */
+const STALE_MOTE = "a mote is valid only during the behaviour call it was passed to";
+
+/** The mote object of one system: reused for every mote the system visits, its slot set before each call and cleared after, so a mote kept past its call is refused. */
+class SystemMote implements Mote {
+  readonly #binding: Binding;
+
+  readonly #kind: string;
+
+  #slot: number | undefined;
+
+  /**
+   * A mote object for the motes of one kind.
+   * @param binding - The world.
+   * @param kind - The kind the system visits.
+   */
+  constructor(binding: Binding, kind: string) {
+    this.#binding = binding;
+    this.#kind = kind;
+  }
+
+  get slot(): number {
+    if (this.#slot === undefined) {
+      throw new Error(STALE_MOTE);
+    }
+
+    return this.#slot;
+  }
+
+  get id(): number {
+    return this.#pass().id();
+  }
+
+  get cell(): number | undefined {
+    return this.#pass().cell();
+  }
+
+  get position(): readonly number[] {
+    return Array.from(this.#pass().position());
+  }
+
+  /**
+   * Makes the object stand for the mote in a slot.
+   * @param slot - The slot being visited, or `undefined` when the call has returned.
+   */
+  visit(slot: number | undefined): void {
+    this.#slot = slot;
+  }
+
+  get(field: string): number {
+    return this.#pass().get(this.#binding.column(this.#kind, field));
+  }
+
+  set(field: string, value: number): void {
+    this.#pass().set(this.#binding.column(this.#kind, field), value);
+  }
+
+  moveTo(point: readonly number[]): void {
+    this.#pass().moveTo(Float64Array.from(point));
+  }
+
+  kill(): void {
+    this.#pass().kill();
+  }
+
+  /**
+   * The world's pass, checking the object is in use.
+   * @returns The pass.
+   */
+  #pass(): EnginePassHandle {
+    if (this.#slot === undefined) {
+      throw new Error(STALE_MOTE);
+    }
+
+    return this.#binding.pass;
+  }
+}
+
+/**
+ * The generator a behaviour sees, drawing from the world's stream.
+ * @param binding - The world.
+ * @returns The generator.
+ */
+function passRng(binding: Binding): Rng {
+  return {
+    nextFloat: () => binding.pass.nextFloat(),
+    nextInt: (bound) => binding.pass.nextInt(bound),
+    nextU32: () => binding.pass.nextU32(),
+    state: () => rngState(binding.pass.rngState()),
+  };
+}
+
+/**
+ * The context of one system.
+ * @param binding - The world.
+ * @param space - The world's space.
+ * @param kind - The kind the system visits, whose fields `transfer` names.
+ * @returns The context.
+ */
+function systemContext(binding: Binding, space: Space, kind: string): Context {
+  return {
+    kill: (target, slot) => {
+      binding.pass.killMote(binding.kind(target).index, slot);
+    },
+    occupants: (target, cell) =>
+      Array.from(binding.pass.occupants(binding.kind(target).index, cell)),
+    read: (target, slot, field) => binding.pass.read(binding.column(target, field), slot),
+    rng: passRng(binding),
+    space,
+    spawn: (target, init) => {
+      const entries = Object.entries(init.fields ?? {});
+      binding.pass.spawn(
+        binding.kind(target).index,
+        Float64Array.from(init.position),
+        Uint32Array.from(entries, ([field]) => binding.column(target, field)),
+        Float64Array.from(entries, ([, value]) => value),
+      );
+    },
+    get tick(): number {
+      return binding.pass.tick();
+    },
+    transfer: (field, from, to, amount) => {
+      binding.pass.transfer(binding.column(kind, field), from, to, amount);
+    },
+    write: (target, slot, field, value) => {
+      binding.pass.write(binding.column(target, field), slot, value);
+    },
+  };
+}
+
+/**
+ * The engine's specification of a world, with each system calling its behaviour through a reused mote and context.
+ * @param spec - The world's specification.
+ * @param binding - The world the behaviours belong to, bound once the engine has created it.
+ * @returns The engine's specification.
+ */
+function engineSpec(spec: Readonly<WorldSpec>, binding: Binding): EngineSpecHandle {
+  const built = new (engine().EngineSpec)(spaceHandle(spec.space), spec.seed);
+  for (const kind of spec.kinds) {
+    const index = built.addKind(kind.name, kind.anchored);
+    const columns = new Map<string, number>();
+    for (const [name, field] of Object.entries(kind.fields)) {
+      const column = built.addField(index, name, field.type, field.initial);
+      columns.set(name, column);
+      if (field.quantum !== undefined) {
+        built.conserve(column, field.quantum);
+      }
+
+      const { generator } = field;
+      if (generator !== undefined) {
+        built.generate(column, generator.seed, generator.chunkSize, (cell, seed) =>
+          generator.generate(cell, spec.space, seed),
+        );
+      }
+    }
+
+    binding.kinds.set(kind.name, { columns, index });
+  }
+
+  for (const system of spec.systems) {
+    const mote = new SystemMote(binding, system.kind);
+    const context = systemContext(binding, spec.space, system.kind);
+    const { run } = system;
+    const index = built.addSystem(system.name, system.kind, system.mode, (slot) => {
+      mote.visit(slot);
+      try {
+        run(mote, context);
+      } finally {
+        mote.visit(undefined);
+      }
+    });
+    if (system.period !== undefined) {
+      built.every(index, system.period);
+    }
+  }
+
+  return built;
+}
+
+/**
+ * Wraps the engine's world.
+ * @param handle - The engine's world.
+ * @param binding - Its kinds and columns.
+ * @returns The world.
+ */
+function wrapWorld(handle: Readonly<EngineWorldHandle>, binding: Binding): World {
+  return {
+    count: (kind) => handle.count(kind),
+    load: (bytes) => {
+      handle.load(bytes);
+    },
+    occupants: (kind, cell) => Array.from(handle.occupants(kind, cell)),
+    positionOf: (kind, slot) => Array.from(handle.positionOf(kind, slot)),
+    read: (kind, slot, field) => handle.read(kind, slot, field),
+    run: (ticks) => {
+      handle.run(ticks);
+    },
+    serialise: () => handle.serialise(),
+    slotOf: (kind, id) => handle.slotOf(kind, id),
+    spawn: (kind, init) => {
+      const entries = Object.entries(init.fields ?? {});
+
+      return handle.spawn(
+        binding.kind(kind).index,
+        Float64Array.from(init.position),
+        Uint32Array.from(entries, ([field]) => binding.column(kind, field)),
+        Float64Array.from(entries, ([, value]) => value),
+      );
+    },
+    step: () => {
+      handle.step();
+    },
+    get tick(): number {
+      return handle.tick;
+    },
+    total: (kind, field) => handle.total(kind, field),
+    write: (kind, slot, field, value) => {
+      handle.write(kind, slot, field, value);
+    },
+  };
+}
+
+/**
+ * Builds a world, or restores one from a snapshot.
+ * @param spec - The world's specification.
+ * @param snapshot - The bytes of `serialise`, or `undefined` for a world at tick 0.
+ * @returns The world.
+ */
+function build(spec: WorldSpec, snapshot: Uint8Array | undefined): World {
+  const binding = new Binding();
+  const built = engineSpec(spec, binding);
+  const handle =
+    snapshot === undefined
+      ? engine().EngineWorld.create(built)
+      : engine().EngineWorld.restore(built, snapshot);
+  binding.bind(handle.pass);
+
+  return wrapWorld(handle, binding);
+}
+
+/**
+ * Creates a world at tick 0: one store per kind, a generator from the seed, and the anchored motes of every cell.
+ * @param spec - The world's specification.
+ * @returns The world.
+ * @throws RangeError when the specification is inconsistent.
+ */
+export function createWorld(spec: WorldSpec): World {
+  return build(spec, undefined);
+}
+
+/**
+ * Rebuilds a world from the bytes of `serialise`, to continue exactly as the original would have.
+ * @param spec - The specification the snapshot was taken from.
+ * @param bytes - The snapshot.
+ * @returns The world.
+ * @throws RangeError when the bytes are not a snapshot of this specification.
+ */
+export function restoreWorld(spec: WorldSpec, bytes: Uint8Array): World {
+  return build(spec, bytes);
+}
