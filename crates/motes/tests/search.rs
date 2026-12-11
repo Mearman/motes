@@ -229,6 +229,10 @@ fn validate_space_accepts_a_well_formed_space_and_rejects_each_malformation() {
         .map(|(name, _)| *name)
         .collect();
     assert!(accepted.is_empty(), "accepted {accepted:?}");
+    for index_like in ["0", "7", "4294967295"] {
+        let space = ParameterSpace::new().with(index_like, ParameterSpec::real(0.0, 1.0));
+        assert!(matches!(validate_space(&space), Err(Error::Range(_))), "accepted {index_like}");
+    }
     for name in ["012", "1a", "x1"] {
         assert!(
             validate_space(&ParameterSpace::new().with(name, ParameterSpec::real(0.0, 1.0)))
@@ -1036,5 +1040,117 @@ fn best_evaluation_is_the_smallest_first_objective_and_the_earliest_on_a_tie() -
         [evaluation(0, 3.0), evaluation(1, 1.0), evaluation(2, 1.0), evaluation(3, 2.0)];
     assert_eq!(best_evaluation(&evaluations)?.candidate.id, 1);
     assert!(best_evaluation(&[]).is_err());
+    Ok(())
+}
+
+// Pinned against the reference: values the TypeScript computed for the variation operators, a generational search, tied crowding distances and fronts found out of index order (`tests/fixtures/variation-reference.json`).
+
+#[test]
+fn the_variation_operators_reproduce_the_reference_bit_for_bit() -> TestResult {
+    let reference = fixture("variation-reference.json")?;
+    let mut rng = Rng::new(9);
+    let shape = CrossoverShape { index: 15.0, probability: 0.9 };
+    let mut drawn = Vec::new();
+    for _ in 0..6 {
+        let a = [rng.next_float(), rng.next_float(), rng.next_float()];
+        let b = [rng.next_float(), rng.next_float(), rng.next_float()];
+        let (first, second) = simulated_binary_crossover(&mut rng, &a, &b, shape)?;
+        let mutated = polynomial_mutation(&mut rng, &first, 20.0, 0.5);
+        let deviate = gaussian(&mut rng)?;
+        let bits = |values: &[f64]| values.iter().copied().map(hex).collect::<Vec<_>>();
+        drawn.push(serde_json::json!({
+            "a": bits(&a),
+            "b": bits(&b),
+            "first": bits(&first),
+            "second": bits(&second),
+            "mutated": bits(&mutated),
+            "gaussian": hex(deviate),
+        }));
+    }
+    assert_eq!(&Value::Array(drawn), at(&reference, "/variation")?);
+    Ok(())
+}
+
+#[test]
+fn a_generational_searcher_follows_the_reference_trajectory() -> TestResult {
+    let reference = fixture("variation-reference.json")?;
+    let context = SearcherContext { space: sphere_space(3), objective_count: 1, seed: SEED };
+    let mut searcher = GenerationalSearcher::new(settings(&context), Mutating { size: 8 })?;
+    let mut asked = Vec::new();
+    for _ in 0..7 {
+        let candidates = searcher.ask(5)?;
+        asked.push(Value::Array(
+            candidates
+                .iter()
+                .map(|candidate| {
+                    let values: Vec<String> = candidate
+                        .values
+                        .iter()
+                        .filter_map(|(_, v)| v.as_number())
+                        .map(hex)
+                        .collect();
+                    serde_json::json!({ "id": candidate.id, "values": values })
+                })
+                .collect(),
+        ));
+        let results: Vec<Evaluation> = candidates
+            .into_iter()
+            .map(|candidate| {
+                let objectives = vec![sphere(&candidate.values)];
+                Evaluation { candidate, objectives }
+            })
+            .collect();
+        searcher.tell(&results)?;
+    }
+    assert_eq!(&Value::Array(asked), at(&reference, "/generational/asked")?);
+    let state = searcher.state();
+    for key in ["generation", "planStart", "issued"] {
+        assert_eq!(state.get(key), Some(at(&reference, &format!("/generational/{key}"))?), "{key}");
+    }
+    Ok(())
+}
+
+#[test]
+fn crowding_ties_and_out_of_order_fronts_match_the_reference() -> TestResult {
+    let reference = fixture("variation-reference.json")?;
+    let tied = vectors(at(&reference, "/crowdingTies/points")?)?;
+    let members: Vec<usize> =
+        serde_json::from_value(at(&reference, "/crowdingTies/members")?.clone())?;
+    assert_eq!(
+        crowding_distance(&tied, &members)?,
+        distances(at(&reference, "/crowdingTies/distances")?)?
+    );
+    let points = vectors(at(&reference, "/sortOrder/points")?)?;
+    let fronts: Vec<Vec<usize>> =
+        serde_json::from_value(at(&reference, "/sortOrder/fronts")?.clone())?;
+    assert_eq!(non_dominated_sort(&points)?, fronts);
+    Ok(())
+}
+
+#[test]
+fn resuming_refuses_a_record_whose_values_or_seed_alone_differ() -> TestResult {
+    let random = cases().into_iter().find(|case| case.name == "random").ok_or("no random case")?;
+    let options = options(&random.create);
+    let full = run_search(&options)?;
+    let prefix = full.log.get(..7).ok_or("a short log")?;
+    let mut other_values = prefix.to_vec();
+    let mut other_seed = prefix.to_vec();
+    let target = 4;
+    let (Some(values_record), Some(seed_record)) =
+        (other_values.get_mut(target), other_seed.get_mut(target))
+    else {
+        return Err("no record to edit".into());
+    };
+    values_record.candidate.values.insert("x0", 0.25);
+    seed_record.seed = seed_record.seed.wrapping_add(1);
+    let expected = (values_record.candidate.id, values_record.replicate);
+    for log in [other_values, other_seed] {
+        match resume_from(&options, &log) {
+            Err(Error::LogMismatch { candidate, replicate }) => {
+                assert_eq!((candidate, replicate), expected);
+            }
+            other => return Err(format!("expected a log mismatch, got {other:?}").into()),
+        }
+    }
     Ok(())
 }
