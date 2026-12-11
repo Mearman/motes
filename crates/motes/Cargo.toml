@@ -70,3 +70,7 @@ required-features = ["search"]
 [[test]]
 name = "search_sobol_indices"
 required-features = ["search"]
+
+[[test]]
+name = "search_analyse"
+required-features = ["search"]
