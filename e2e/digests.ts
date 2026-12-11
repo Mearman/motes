@@ -15,7 +15,8 @@ import {
   tan,
   valueNoise,
 } from "../src/core/index.ts";
-import { digestDoubles, fnv1a64 } from "../test/support/digest.ts";
+import { fnv1a64 } from "../src/web/index.ts";
+import { digestDoubles } from "../test/support/digest.ts";
 import { seeded } from "../test/support/rich-world.ts";
 
 const GRID = 3001;
