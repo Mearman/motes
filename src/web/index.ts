@@ -12,3 +12,5 @@ export {
 } from "./url-state.ts";
 export type { ByteCodec, ModelReference, ViewerState, ViewOptions } from "./url-state.ts";
 export { utf8Decode, utf8Encode } from "./utf8.ts";
+export { createTimeTravel } from "./time-travel.ts";
+export type { TimeTravel, TimeTravelOptions, TravelInstance } from "./time-travel.ts";
