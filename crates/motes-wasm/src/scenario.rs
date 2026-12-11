@@ -199,6 +199,24 @@ impl EngineModelWorld {
         Ok(engine(self.inner.space())?.centres)
     }
 
+    /// The cells along each axis of a cubic lattice.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` when a size does not fit 32 bits.
+    #[wasm_bindgen(js_name = axisSizes)]
+    pub fn axis_sizes(&self) -> Result<Vec<u32>, JsValue> {
+        engine(self.inner.space())?
+            .axis_sizes
+            .into_iter()
+            .map(|size| {
+                u32::try_from(size).map_err(|_| {
+                    to_js(&Error::OutOfRange(format!("an axis of {size} cells exceeds 32 bits")))
+                })
+            })
+            .collect()
+    }
+
     /// One field of the living motes of a kind.
     ///
     /// # Errors

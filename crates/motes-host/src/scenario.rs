@@ -62,7 +62,7 @@ pub fn list_models() -> Result<Vec<ModelDescription>> {
     models()?.iter().map(describe).collect()
 }
 
-/// The space of a world as a renderer needs it: the number of coordinates of a point, the number of cells and the centre of every cell.
+/// The space of a world as a renderer needs it: the number of coordinates of a point, the number of cells, the centre of every cell and the axis sizes of a lattice.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SpaceDescription {
@@ -72,6 +72,8 @@ pub struct SpaceDescription {
     pub cell_count: usize,
     /// The centre of each cell in cell order, `dimensions` coordinates each.
     pub centres: Vec<f64>,
+    /// The cells along each axis of a cubic lattice, as [`Space::axis_sizes`] gives them.
+    pub axis_sizes: Vec<usize>,
 }
 
 /// Describes a space.
@@ -84,7 +86,12 @@ pub fn describe_space(space: &dyn Space) -> Result<SpaceDescription> {
     for cell in 0..space.cell_count() {
         centres.extend(space.centre_of(cell)?);
     }
-    Ok(SpaceDescription { dimensions: space.dimensions(), cell_count: space.cell_count(), centres })
+    Ok(SpaceDescription {
+        dimensions: space.dimensions(),
+        cell_count: space.cell_count(),
+        centres,
+        axis_sizes: space.axis_sizes(),
+    })
 }
 
 /// One field of the living motes of a kind, for drawing.
