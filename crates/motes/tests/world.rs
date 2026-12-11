@@ -105,6 +105,12 @@ fn snapshots_round_trip_and_reject_foreign_bytes() -> Result<()> {
     assert!(matches!(World::restore(rich::spec(7)?, &trailing), Err(Error::Snapshot(_))));
     assert!(matches!(World::restore(rich::spec(7)?, &[1, 2, 3, 4]), Err(Error::Snapshot(_))));
     assert!(World::restore(occupants::spec()?, &bytes).is_err());
+    // The first kind's high-water word follows the eleven header words; claiming 2^32 - 1 free motes must be refused, not allocated.
+    let mut walkers = occupants::populated()?.serialise()?;
+    if let Some(word) = walkers.get_mut(44..48) {
+        word.copy_from_slice(&u32::MAX.to_le_bytes());
+    }
+    assert!(matches!(World::restore(occupants::spec()?, &walkers), Err(Error::Snapshot(_))));
     Ok(())
 }
 
@@ -280,7 +286,7 @@ fn a_sequential_pass_visits_in_a_seeded_shuffled_order() -> Result<()> {
 }
 
 #[test]
-fn a_newborn_first_acts_on_the_next_tick() -> Result<()> {
+fn a_newborn_in_a_new_slot_first_acts_on_the_next_tick() -> Result<()> {
     let acted: Log<u64> = log();
     let recorder = Arc::clone(&acted);
     let breeder = SystemSpec::sequential("breed", "m", move |mote| {
