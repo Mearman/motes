@@ -3,7 +3,8 @@ import { antForaging, instantiate, resolveValues } from "../src/models/index.ts"
 import { antForagingWorldSpec } from "../src/models/ant-foraging.ts";
 import { resumesIdentically } from "./support/resume.ts";
 
-const SEEDS = [1, 2, 3, 4, 5];
+const SEED_COUNT = 5;
+const SEEDS = Array.from({ length: SEED_COUNT }, (_, index) => index + 1);
 const TICKS = 300;
 const SIZE = 32;
 const PILES = 3;
@@ -13,6 +14,7 @@ const INITIAL_FOOD = PILES * PILE_CELLS * FOOD_PER_CELL;
 const CROWD = 60;
 const CROWDED_TICKS = 150;
 /** The pheromone must at least double what unaided search brings home. */
+const DEPOSIT = 10;
 const ADVANTAGE = 2;
 
 function collected(deposit: number, seed: number): number {
@@ -24,7 +26,7 @@ function collected(deposit: number, seed: number): number {
 
 describe("ant foraging", () => {
   it("brings home more food with the pheromone than without it, on every seed", () => {
-    const withTrail = SEEDS.map((seed) => collected(10, seed));
+    const withTrail = SEEDS.map((seed) => collected(DEPOSIT, seed));
     const without = SEEDS.map((seed) => collected(0, seed));
     const total = (counts: readonly number[]): number =>
       counts.reduce((sum, count) => sum + count, 0);

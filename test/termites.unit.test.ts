@@ -3,7 +3,8 @@ import { instantiate, resolveValues, termites } from "../src/models/index.ts";
 import { termitesWorldSpec } from "../src/models/termites.ts";
 import { resumesIdentically } from "./support/resume.ts";
 
-const SEEDS = [1, 2, 3, 4, 5];
+const SEED_COUNT = 5;
+const SEEDS = Array.from({ length: SEED_COUNT }, (_, index) => index + 1);
 const TICKS = 200;
 const SIZE = 24;
 const FEWER = 0.7;

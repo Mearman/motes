@@ -3,7 +3,8 @@ import { instantiate, resolveValues, slimeMould } from "../src/models/index.ts";
 import { slimeMouldWorldSpec } from "../src/models/slime-mould.ts";
 import { resumesIdentically } from "./support/resume.ts";
 
-const SEEDS = [1, 2, 3, 4, 5];
+const SEED_COUNT = 5;
+const SEEDS = Array.from({ length: SEED_COUNT }, (_, index) => index + 1);
 const TICKS = 200;
 const SIZE = 32;
 const CELLS = 80;
@@ -11,6 +12,8 @@ const SENSITIVE = 0.5;
 const GATHERED = 0.1;
 const CLOSE_BY = 0.5;
 const STILL_SPREAD = 0.9;
+const EXACTLY = 6;
+const EVAPORATING = 0.05;
 const DEPOSITED_TICKS = 50;
 
 function change(sensitivity: number, seed: number): { aggregate: number; closeness: number } {
@@ -44,7 +47,7 @@ describe("slime mould", () => {
     instance.world.run(DEPOSITED_TICKS);
     expect(instance.world.total("patch", "chemical")).toBeCloseTo(
       deposit * CELLS * DEPOSITED_TICKS,
-      6,
+      EXACTLY,
     );
   });
 
@@ -55,7 +58,7 @@ describe("slime mould", () => {
 
       return instance.world.total("patch", "chemical");
     };
-    expect(total(0.05)).toBeLessThan(total(0) / 2);
+    expect(total(EVAPORATING)).toBeLessThan(total(0) / 2);
   });
 
   it("keeps every cell on the torus, moving at most one patch a tick", () => {
