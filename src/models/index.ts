@@ -28,4 +28,5 @@ export {
   sandpileSpec,
   TOPPLING_THRESHOLD,
 } from "./sandpile.ts";
+export { traffic } from "./traffic.ts";
 export { modelById, models } from "./registry.ts";
