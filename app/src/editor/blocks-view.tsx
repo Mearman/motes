@@ -3,6 +3,7 @@ import DarkTheme from "@blockly/theme-dark";
 import { PositionedMinimap } from "@blockly/workspace-minimap";
 import type { Language, PaletteEntry, SourceDiagnostic } from "@mearman/motes/blocks";
 import * as Blockly from "blockly/core";
+import * as English from "blockly/msg/en";
 import { useEffect, useRef } from "react";
 import type { ReactElement } from "react";
 import { loadProgram, programOf } from "./blockly-blocks.ts";
@@ -26,6 +27,15 @@ export interface BlocksViewProps {
   /** Whether the view is shown, so it can fit itself to its box when it reappears. */
   readonly visible: boolean;
 }
+
+// Blockly's core carries no messages; its labels, menus and accessible names read them from the locale.
+Blockly.setLocale(
+  Object.fromEntries(
+    Object.entries(English).flatMap(([key, value]) =>
+      typeof value === "string" ? [[key, value] as const] : [],
+    ),
+  ),
+);
 
 /** How long a burst of block events must settle before the program is printed, in milliseconds. */
 const EDIT_SETTLE_MS = 120;

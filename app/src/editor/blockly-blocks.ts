@@ -275,7 +275,7 @@ export interface ProgramText {
 const PROGRAMS = new WeakMap<Blockly.Workspace, LoadedProgram>();
 
 /**
- * Draws a program in a workspace, replacing what it showed. Events are off while it loads and the undo history is cleared, so loading is never mistaken for an edit and cannot be undone into a half-drawn state.
+ * Draws a program in a workspace, replacing what it showed. Nothing drawn is recorded for undo and the history is cleared, so drawing cannot be undone into a half-drawn state; the events it fires print the same program, so a view comparing printed text never mistakes drawing for an edit.
  * @param workspace - The workspace.
  * @param program - The program text, its language, and a file name whose extension may select a dialect.
  * @returns Where each block lies in the source, by block id.
@@ -285,12 +285,14 @@ export function loadProgram(workspace: Blockly.Workspace, program: ProgramText):
   registerBlockTypes(language);
   const model = toBlockModel(language, language.parse(source, fileName));
   const { spans, state } = workspaceStateOf(language, model.root);
-  Blockly.Events.disable();
+  // The events still fire, so mirrors such as the minimap follow, but none is recorded for undo.
+  const recording = Blockly.Events.getRecordUndo();
+  Blockly.Events.setRecordUndo(false);
   try {
     workspace.clear();
     Blockly.serialization.blocks.append(state, workspace);
   } finally {
-    Blockly.Events.enable();
+    Blockly.Events.setRecordUndo(recording);
   }
   workspace.clearUndo();
   PROGRAMS.set(workspace, { indentUnit: model.indentUnit, language, rootId: state.id, spans });
