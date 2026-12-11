@@ -219,6 +219,21 @@ function buildWorld(spec: WorldSpec, snapshot: Uint8Array | undefined): World {
 
     const context: Context = {
       rng,
+      kill: (kind, slot) => {
+        if (synchronous) {
+          throw new RangeError(
+            "a synchronous pass cannot remove other motes: use a sequential system",
+          );
+        }
+        const other = storeOf(kind);
+        if (other.spec.anchored) {
+          throw new RangeError(`${kind} is anchored and cannot be killed`);
+        }
+        if (other.alive[slot] !== 1) {
+          throw new RangeError(`slot ${String(slot)} of ${kind} is not a living mote`);
+        }
+        other.release(slot);
+      },
       occupants: (kind, cell) => storeOf(kind).occupantsOf(cell),
       read: (kind, slot, field) => storeOf(kind).read(field, slot),
       space,
@@ -236,6 +251,18 @@ function buildWorld(spec: WorldSpec, snapshot: Uint8Array | undefined): World {
       },
       get tick(): number {
         return tickNow;
+      },
+      write: (kind, slot, field, value) => {
+        if (synchronous) {
+          throw new RangeError(
+            "a synchronous pass cannot write other motes: use a sequential system",
+          );
+        }
+        const other = storeOf(kind);
+        if (other.fieldOf(field).quantum !== undefined) {
+          throw new RangeError(`${kind}.${field} is conserved: use transfer`);
+        }
+        other.write(field, slot, value);
       },
       transfer: (field, from, to, amount) => {
         if (store.spec.fields[field]?.quantum === undefined) {

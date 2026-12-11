@@ -78,6 +78,22 @@ export interface Context {
    */
   occupants: (kind: string, cell: number) => readonly number[];
   /**
+   * Writes a field of any mote of any kind, taking effect at once, as an agent changing the patch it stands on or a builder raising a wall. Only a sequential pass may do this: a synchronous pass must give the same result whatever order its motes are visited in, which writes into other motes would break.
+   * @param kind - The kind's name.
+   * @param slot - The mote's slot.
+   * @param field - The field's name, not a conserved one (those move only by `transfer`).
+   * @param value - The new value.
+   * @throws RangeError in a synchronous pass or for a conserved field.
+   */
+  write: (kind: string, slot: number, field: string, value: number) => void;
+  /**
+   * Removes a living mote of a free kind, whichever kind the system visits. It is skipped for the rest of the pass. Only a sequential pass may do this, for the reason `write` gives.
+   * @param kind - A free kind.
+   * @param slot - The slot of a living mote.
+   * @throws RangeError in a synchronous pass, for an anchored kind or for a dead slot.
+   */
+  kill: (kind: string, slot: number) => void;
+  /**
    * Asks to move some of a conserved field from one mote to another of the system's kind. Requests are settled together when the pass ends, exactly conserving the total.
    * @param field - A conserved field of the system's kind.
    * @param from - The slot the amount leaves.
