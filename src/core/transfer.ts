@@ -1,3 +1,5 @@
+import { exactPowerOfTwo } from "./math.ts";
+
 /**
  * A request to move some of a conserved quantity from one cell's balance to another's.
  */
@@ -15,7 +17,7 @@ const DEFAULT_QUANTUM_EXPONENT = -20;
 /**
  * The default quantum of a conserved quantity: every balance is a multiple of it and every transfer is rounded down to one. A power of two, so that adding and subtracting multiples of it is exact in double precision while magnitudes stay below 2^33.
  */
-export const DEFAULT_QUANTUM = 2 ** DEFAULT_QUANTUM_EXPONENT;
+export const DEFAULT_QUANTUM = exactPowerOfTwo(DEFAULT_QUANTUM_EXPONENT);
 
 /**
  * Settles a batch of transfers against balances and returns the change to apply to each, conserving the total exactly.
