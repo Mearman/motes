@@ -1,6 +1,7 @@
 //! The search strategies. Each implements [`Searcher`](crate::search::searcher::Searcher) and follows its constructor convention.
 
 pub mod annealing;
+pub mod bayesian;
 pub mod cmaes;
 pub mod genetic;
 pub mod grid;

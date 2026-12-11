@@ -58,3 +58,7 @@ required-features = ["search"]
 [[test]]
 name = "search_cmaes"
 required-features = ["search"]
+
+[[test]]
+name = "search_bayesian"
+required-features = ["search"]
