@@ -153,9 +153,9 @@ describe("the model editor", () => {
   });
 
   it("says when a language's parser does not load", async () => {
-    const failing: LoadAsset = async (path) => {
-      throw new Error(`no ${path}`);
-    };
+    // A loader whose files are missing.
+    const failing: LoadAsset = async (path) =>
+      new Uint8Array(await readFile(join(import.meta.dirname, "missing", path)));
     act(() => {
       root.render(
         createElement(ModelEditor, {
@@ -168,7 +168,7 @@ describe("the model editor", () => {
     });
     await vi.waitFor(() => {
       expect(container.querySelector('[role="status"]')?.textContent).toMatch(
-        /^The Python parser did not load: no /u,
+        /^The Python parser did not load: ENOENT/u,
       );
     });
   });
