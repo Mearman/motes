@@ -6,5 +6,5 @@
     "types": []
   },
   "extends": "./tsconfig.base.json",
-  "include": ["src/core/**/*.ts", "src/blocks/**/*.ts"]
+  "include": ["src/core/**/*.ts", "src/blocks/**/*.ts", "src/search/**/*.ts"]
 }
