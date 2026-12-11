@@ -1,0 +1,16 @@
+{
+  "life": {
+    "metrics": {
+      "alive": {
+        "bits": "4072d00000000000",
+        "value": 301.0
+      },
+      "density": {
+        "bits": "3fc0b8e38e38e38e",
+        "value": 0.1306423611111111
+      }
+    },
+    "seed": 1,
+    "ticks": 60
+  }
+}

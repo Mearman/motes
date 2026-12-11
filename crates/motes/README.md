@@ -13,6 +13,14 @@ Both features are on by default; the core engine needs neither, and `default-fea
 - `search`: parameter search over a model's inputs (`motes::search`). Parameter spaces with real, logarithmic, integer and choice parameters mapped to and from the unit cube; objectives with optional constraint bounds; replicated runs with common random numbers and confidence intervals; Pareto ranking; the `Searcher` trait every search strategy implements, with its state saved and restored as JSON; and `run_search`, whose log of every model run resumes an interrupted search to the identical result, whatever order an `Executor` completes the runs in.
 - `models`: the library of shipped models (`motes::model`), each a `ModelDefinition` whose parameters are a search space, so the same declaration drives an interface, a search and the stored baselines.
 
+## Model baselines
+
+Every shipped model has a stored baseline in `tests/baselines/models.json`: the metrics it reaches from its default parameters with seed 1 after its own `baseline_ticks`. Each metric is kept twice, as the 16 hex digits of its bit pattern (which the test compares) and as a readable JSON number. The `models` integration test checks that every registered model reproduces its baseline exactly, has finite metrics and a unique id, and that the file lists exactly the registered models. After a deliberate change to a model, regenerate the file and review the diff, since a baseline moving is a behaviour change:
+
+```sh
+cargo run -p motes --example baselines
+```
+
 ## Licence
 
 MIT
