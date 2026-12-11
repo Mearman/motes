@@ -6,6 +6,7 @@
 mod behaviour;
 mod errors;
 mod functions;
+mod scenario;
 mod spaces;
 mod world;
 
@@ -30,6 +31,16 @@ fn motes_module(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<behaviour::Context>()?;
     module.add_class::<behaviour::WorldRng>()?;
     module.add_class::<functions::Rng>()?;
+    module.add_class::<scenario::ModelWorld>()?;
+    module.add_class::<scenario::Search>()?;
+    module.add_function(wrap_pyfunction!(scenario::list_models, module)?)?;
+    module.add_function(wrap_pyfunction!(scenario::evaluate_model, module)?)?;
+    module.add_function(wrap_pyfunction!(scenario::run_model_search, module)?)?;
+    module.add_function(wrap_pyfunction!(scenario::evaluate_run, module)?)?;
+    module.add_function(wrap_pyfunction!(scenario::merge_logs, module)?)?;
+    module.add_function(wrap_pyfunction!(scenario::analysis_runs, module)?)?;
+    module.add_function(wrap_pyfunction!(scenario::analysis_finish, module)?)?;
+    module.add_function(wrap_pyfunction!(scenario::run_model_analysis, module)?)?;
     module.add("MotesError", py.get_type::<errors::MotesError>())?;
     module.add("InvalidArgumentError", py.get_type::<errors::InvalidArgumentError>())?;
     module.add("InvalidSpecError", py.get_type::<errors::InvalidSpecError>())?;

@@ -1,0 +1,187 @@
+# Copyright 2026 Joseph Mearman
+"""The registered scenario models and the search and sensitivity analysis over them.
+
+The registry, worlds, searchers and estimators are the Rust library's own.
+
+So a search here writes the log, byte for byte, of the WebAssembly package and the command line.
+
+Options and results are plain dicts and lists with the WebAssembly package's camelCase keys.
+
+Every float keeps its bits.
+"""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Callable
+
+from . import _motes
+
+if TYPE_CHECKING:
+    import builtins
+    from collections.abc import Mapping, Sequence
+
+    from .types import (
+        AnalysisOutcome,
+        Evaluate,
+        EvaluationRecord,
+        Metrics,
+        ModelDefinition,
+        ParameterValue,
+        RunRequest,
+        SearchOutcome,
+    )
+
+
+def _merged(
+    values: Mapping[str, ParameterValue] | None,
+    named: Mapping[str, ParameterValue],
+) -> dict[str, ParameterValue]:
+    """Join values given as a mapping and as keywords; a keyword wins."""
+    return {**(values or {}), **named}
+
+
+def _perform(runs: Sequence[RunRequest], evaluate: Evaluate) -> builtins.list[EvaluationRecord]:
+    """Perform runs with a caller's function."""
+    return [
+        {
+            "candidate": run["candidate"],
+            "replicate": run["replicate"],
+            "seed": run["seed"],
+            "metrics": dict(evaluate(dict(run["candidate"]["values"]), run["seed"])),
+        }
+        for run in runs
+    ]
+
+
+class Models:
+    """The models the engine registers, reached as `motes.models`."""
+
+    def list(self) -> builtins.list[ModelDefinition]:
+        """Return every registered model, in the registry's order, as plain data."""
+        return _motes.list_models()
+
+    def get(self, model_id: str) -> ModelDefinition:
+        """Return the registered model with an id.
+
+        Raises:
+            KeyError: when no model has the id.
+
+        """
+        for model in self.list():
+            if model["id"] == model_id:
+                return model
+        raise KeyError(model_id)
+
+    def create(
+        self,
+        model_id: str,
+        values: Mapping[str, ParameterValue] | None = None,
+        /,
+        *,
+        seed: int,
+        **named: ParameterValue,
+    ) -> _motes.ModelWorld:
+        """Build a model's world at tick 0, with values over its defaults.
+
+        Values come as a mapping, as keywords, or both, a keyword winning.
+
+        A mapping also serves a parameter whose name is not an identifier.
+        """
+        return _motes.ModelWorld(model_id, _merged(values, named), seed)
+
+    def evaluate(
+        self,
+        model_id: str,
+        values: Mapping[str, ParameterValue] | None = None,
+        /,
+        *,
+        seed: int,
+        ticks: int | None = None,
+        **named: ParameterValue,
+    ) -> Metrics:
+        """Run a model for `ticks` ticks, its baseline ticks by default, and return its metrics."""
+        count = self.get(model_id)["baselineTicks"] if ticks is None else ticks
+        return _motes.evaluate_model(model_id, _merged(values, named), seed, count)
+
+
+class Searches:
+    """Search and sensitivity analysis, reached as `motes.search`."""
+
+    def create(self, options: Mapping[str, object]) -> _motes.Search:
+        """Start a search driven a step at a time.
+
+        `ask` hands out runs, and `tell` takes their records back in any order.
+        """
+        return _motes.Search(options)
+
+    def outcome(
+        self,
+        options: Mapping[str, object],
+        evaluate: Evaluate | None = None,
+        *,
+        on_batch: Callable[[builtins.list[EvaluationRecord]], object] | None = None,
+    ) -> SearchOutcome:
+        """Run a search to the end and return its `log` and, unsharded, its `evaluations`.
+
+        A search over a registered model runs in the engine unless `evaluate` is given.
+
+        A search over a `space` needs `evaluate`.
+
+        `on_batch` receives each batch of records as it is told.
+        """
+        if evaluate is None and on_batch is None:
+            return _motes.run_model_search(options)
+        search = _motes.Search(options)
+        while not search.done:
+            if evaluate is None:
+                records = search.run_batch()
+            else:
+                records = _perform(search.ask(), evaluate)
+                search.tell(records)
+            if on_batch is not None:
+                on_batch(records)
+        return search.outcome()
+
+    def run(
+        self,
+        options: Mapping[str, object],
+        evaluate: Evaluate | None = None,
+        *,
+        on_batch: Callable[[builtins.list[EvaluationRecord]], object] | None = None,
+    ) -> builtins.list[EvaluationRecord]:
+        """Run a search to the end and return its log, ordered by candidate then replicate."""
+        return self.outcome(options, evaluate, on_batch=on_batch)["log"]
+
+    def evaluate_run(self, options: Mapping[str, object], run: RunRequest) -> EvaluationRecord:
+        """Perform one run of a search over a registered model, as a worker of a pool does."""
+        return _motes.evaluate_run(options, run)
+
+    def merge(self, logs: Sequence[Sequence[EvaluationRecord]]) -> builtins.list[EvaluationRecord]:
+        """Merge the logs of every shard of one search into the unsharded log."""
+        return _motes.merge_logs(logs)
+
+    def analysis_runs(self, options: Mapping[str, object]) -> builtins.list[RunRequest]:
+        """Return every run of a sensitivity analysis's design."""
+        return _motes.analysis_runs(options)
+
+    def analysis_finish(
+        self,
+        options: Mapping[str, object],
+        records: Sequence[EvaluationRecord],
+    ) -> AnalysisOutcome:
+        """Return an analysis's indices from the records of every run of its design."""
+        return _motes.analysis_finish(options, records)
+
+    def analyse(
+        self,
+        options: Mapping[str, object],
+        evaluate: Evaluate | None = None,
+    ) -> AnalysisOutcome:
+        """Run a Morris or Sobol sensitivity analysis of one metric to the end."""
+        if evaluate is None:
+            return _motes.run_model_analysis(options)
+        return _motes.analysis_finish(options, _perform(_motes.analysis_runs(options), evaluate))
+
+
+models = Models()
+search = Searches()

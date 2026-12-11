@@ -1,0 +1,299 @@
+//! The registered models, their worlds, and searches and analyses over them, as plain Python data.
+//!
+//! Requests are Python dicts and lists written to JSON text by the standard library's `json.dumps` (which keeps `-0.0` and every double's digits) and read by the engine; results are the engine's JSON text read back by `json.loads`, so every float keeps its bits and the data matches the other bindings key for key. The work is [`motes_host`]'s, shared with the WebAssembly package. Model runs release the interpreter lock.
+
+use crate::errors::py_result;
+use motes::Error;
+use motes::search::parameter::Values;
+use motes::search::run::EvaluationRecord;
+use motes_host::analysis::{AnalysisRequest, run_model_analysis as analyse};
+use motes_host::request::{SearchRequest, parse, write};
+use motes_host::scenario::{ModelWorld as EngineModelWorld, list_models as describe_models};
+use motes_host::stepped::{
+    RunRequest, SteppedSearch, evaluate_run as evaluate, merge_logs as merge,
+    run_model_search as search,
+};
+use pyo3::exceptions::PyRuntimeError;
+use pyo3::prelude::*;
+use pyo3::types::{PyBytes, PyDict};
+use std::sync::{Mutex, MutexGuard, TryLockError};
+
+/// Python data as JSON text, by `json.dumps`.
+fn dumps(data: &Bound<'_, PyAny>) -> PyResult<String> {
+    let py = data.py();
+    py.import("json")?.call_method1("dumps", (data,))?.extract()
+}
+
+/// An engine result as Python data: its JSON text read by `json.loads`.
+fn loads<T: serde::Serialize>(py: Python<'_>, result: Result<T, Error>) -> PyResult<Py<PyAny>> {
+    let text = py_result(result.and_then(|value| write(&value)))?;
+    Ok(py.import("json")?.call_method1("loads", (text,))?.unbind())
+}
+
+/// Reads Python data into a request type.
+fn read<T: for<'de> serde::Deserialize<'de>>(data: &Bound<'_, PyAny>) -> PyResult<T> {
+    py_result(parse(&dumps(data)?))
+}
+
+fn locked<T>(mutex: &Mutex<T>) -> PyResult<MutexGuard<'_, T>> {
+    match mutex.try_lock() {
+        Ok(guard) => Ok(guard),
+        Err(TryLockError::WouldBlock) => {
+            Err(PyRuntimeError::new_err("busy: another thread is using it"))
+        }
+        Err(TryLockError::Poisoned(_)) => {
+            Err(PyRuntimeError::new_err("a panic left it in an unknown state"))
+        }
+    }
+}
+
+/// Every registered model as a list of dicts, in the registry's order.
+#[pyfunction]
+pub fn list_models(py: Python<'_>) -> PyResult<Py<PyAny>> {
+    loads(py, describe_models())
+}
+
+/// Builds a model with values over its defaults, runs it `ticks` ticks from `seed` and returns its metrics.
+#[pyfunction]
+pub fn evaluate_model(
+    py: Python<'_>,
+    model_id: &str,
+    values: &Bound<'_, PyAny>,
+    seed: u32,
+    ticks: u64,
+) -> PyResult<Py<PyAny>> {
+    let chosen: Values = read(values)?;
+    let metrics = py.detach(|| {
+        let mut world = EngineModelWorld::new(model_id, &chosen, seed)?;
+        world.run(ticks)?;
+        world.metrics()
+    });
+    loads(py, metrics)
+}
+
+/// A registered model's world.
+#[pyclass(frozen, module = "motes")]
+#[derive(Debug)]
+pub struct ModelWorld {
+    world: Mutex<EngineModelWorld>,
+}
+
+impl ModelWorld {
+    fn with<R>(
+        &self,
+        operation: impl FnOnce(&mut EngineModelWorld) -> Result<R, Error>,
+    ) -> PyResult<R> {
+        let mut world = locked(&self.world)?;
+        py_result(operation(&mut world))
+    }
+}
+
+#[pymethods]
+impl ModelWorld {
+    #[new]
+    fn new(model_id: &str, values: &Bound<'_, PyAny>, seed: u32) -> PyResult<Self> {
+        let chosen: Values = read(values)?;
+        Ok(Self { world: Mutex::new(py_result(EngineModelWorld::new(model_id, &chosen, seed))?) })
+    }
+
+    /// The model's id.
+    #[getter]
+    fn id(&self) -> PyResult<String> {
+        self.with(|world| Ok(world.id().to_owned()))
+    }
+
+    /// The seed.
+    #[getter]
+    fn seed(&self) -> PyResult<u32> {
+        self.with(|world| Ok(world.seed()))
+    }
+
+    /// Every parameter's value, the defaults included.
+    #[getter]
+    fn values(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+        let values = self.with(|world| Ok(world.values().clone()))?;
+        loads(py, Ok(values))
+    }
+
+    /// The layers a renderer offers.
+    #[getter]
+    fn layers(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+        let layers = self.with(|world| Ok(world.layers().to_vec()))?;
+        loads(py, Ok(layers))
+    }
+
+    /// The ticks computed so far.
+    #[getter]
+    fn tick(&self) -> PyResult<u64> {
+        self.with(|world| Ok(world.tick()))
+    }
+
+    /// Computes `ticks` ticks, one by default, with the interpreter lock released.
+    #[pyo3(signature = (ticks = 1))]
+    fn step(&self, py: Python<'_>, ticks: u64) -> PyResult<()> {
+        self.run(py, ticks)
+    }
+
+    /// Computes `ticks` ticks with the interpreter lock released.
+    fn run(&self, py: Python<'_>, ticks: u64) -> PyResult<()> {
+        let mut world = locked(&self.world)?;
+        let engine: &mut EngineModelWorld = &mut world;
+        let outcome = py.detach(move || engine.run(ticks));
+        drop(world);
+        py_result(outcome)
+    }
+
+    /// The model's metrics now.
+    fn metrics(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+        let metrics = self.with(EngineModelWorld::metrics)?;
+        loads(py, Ok(metrics))
+    }
+
+    /// The state as bytes.
+    fn serialise<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyBytes>> {
+        let bytes = self.with(|world| world.serialise())?;
+        Ok(PyBytes::new(py, &bytes))
+    }
+
+    /// Replaces the state with bytes `serialise` gave for a world of the same model, values and seed.
+    fn restore(&self, snapshot: &[u8]) -> PyResult<()> {
+        self.with(|world| world.restore(snapshot))
+    }
+
+    /// The space: `dimensions`, `cellCount`, `centres` (every cell's centre, flattened) and `axisSizes`.
+    fn space(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+        let space = self.with(|world| world.space())?;
+        loads(py, Ok(space))
+    }
+
+    /// One field of the living motes of a kind: `anchored`, `slots`, `values` and the free motes' flattened `positions`.
+    fn layer<'py>(&self, py: Python<'py>, kind: &str, field: &str) -> PyResult<Bound<'py, PyDict>> {
+        let layer = self.with(|world| world.layer(kind, field))?;
+        let data = PyDict::new(py);
+        data.set_item("anchored", layer.anchored)?;
+        data.set_item("slots", layer.slots)?;
+        data.set_item("values", layer.values)?;
+        data.set_item("positions", layer.positions)?;
+        Ok(data)
+    }
+}
+
+/// A search whose runs the caller performs, a step at a time.
+#[pyclass(frozen, module = "motes")]
+#[derive(Debug)]
+pub struct Search {
+    search: Mutex<SteppedSearch>,
+}
+
+impl Search {
+    fn with<R>(
+        &self,
+        operation: impl FnOnce(&mut SteppedSearch) -> Result<R, Error>,
+    ) -> PyResult<R> {
+        let mut search = locked(&self.search)?;
+        py_result(operation(&mut search))
+    }
+}
+
+#[pymethods]
+impl Search {
+    #[new]
+    fn new(options: &Bound<'_, PyAny>) -> PyResult<Self> {
+        let request: SearchRequest = read(options)?;
+        Ok(Self { search: Mutex::new(py_result(SteppedSearch::new(request))?) })
+    }
+
+    /// Whether every run has been told.
+    #[getter]
+    fn done(&self) -> PyResult<bool> {
+        self.with(|search| Ok(search.is_done()))
+    }
+
+    /// Hands out up to `count` runs not yet handed out, every available one by default.
+    #[pyo3(signature = (count = None))]
+    fn ask(&self, py: Python<'_>, count: Option<usize>) -> PyResult<Py<PyAny>> {
+        let runs = self.with(|search| search.ask(count.unwrap_or(usize::MAX)))?;
+        loads(py, Ok(runs))
+    }
+
+    /// Takes back records of runs handed out, in any order.
+    fn tell(&self, records: &Bound<'_, PyAny>) -> PyResult<()> {
+        let records: Vec<EvaluationRecord> = read(records)?;
+        self.with(|search| search.tell(records))
+    }
+
+    /// Performs and tells every available run of a search over a registered model, with the interpreter lock released, and returns the records.
+    fn run_batch(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+        let mut search = locked(&self.search)?;
+        let engine: &mut SteppedSearch = &mut search;
+        let records = py.detach(move || engine.run_batch());
+        drop(search);
+        loads(py, records)
+    }
+
+    /// The outcome once done: the `log` and, unsharded, the `evaluations`.
+    fn outcome(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+        let outcome = self.with(|search| search.outcome())?;
+        loads(py, Ok(outcome))
+    }
+
+    /// The log as the engine writes it as JSON text, the bytes a digest of the log is taken over.
+    fn log_json(&self) -> PyResult<String> {
+        self.with(|search| search.outcome().and_then(|outcome| write(&outcome.log)))
+    }
+}
+
+/// Runs a search over a registered model to the end, with the interpreter lock released.
+#[pyfunction]
+pub fn run_model_search(py: Python<'_>, options: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
+    let request: SearchRequest = read(options)?;
+    let outcome = py.detach(move || search(request));
+    loads(py, outcome)
+}
+
+/// Performs one run of a search over a registered model.
+#[pyfunction]
+pub fn evaluate_run(
+    py: Python<'_>,
+    options: &Bound<'_, PyAny>,
+    run: &Bound<'_, PyAny>,
+) -> PyResult<Py<PyAny>> {
+    let request: SearchRequest = read(options)?;
+    let run: RunRequest = read(run)?;
+    let record = py.detach(move || evaluate(&request, &run));
+    loads(py, record)
+}
+
+/// Merges the logs of every shard of one search into the unsharded log.
+#[pyfunction]
+pub fn merge_logs(py: Python<'_>, logs: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
+    let logs: Vec<Vec<EvaluationRecord>> = read(logs)?;
+    loads(py, merge(logs))
+}
+
+/// The runs of an analysis's design.
+#[pyfunction]
+pub fn analysis_runs(py: Python<'_>, options: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
+    let request: AnalysisRequest = read(options)?;
+    loads(py, request.runs())
+}
+
+/// The indices of an analysis from the records of its runs.
+#[pyfunction]
+pub fn analysis_finish(
+    py: Python<'_>,
+    options: &Bound<'_, PyAny>,
+    records: &Bound<'_, PyAny>,
+) -> PyResult<Py<PyAny>> {
+    let request: AnalysisRequest = read(options)?;
+    let records: Vec<EvaluationRecord> = read(records)?;
+    loads(py, request.finish(records))
+}
+
+/// Runs an analysis of a registered model to the end, with the interpreter lock released.
+#[pyfunction]
+pub fn run_model_analysis(py: Python<'_>, options: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
+    let request: AnalysisRequest = read(options)?;
+    let outcome = py.detach(move || analyse(&request));
+    loads(py, outcome)
+}

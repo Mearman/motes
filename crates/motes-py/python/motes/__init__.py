@@ -6,6 +6,8 @@ A World holds the motes of each Kind and applies Systems to them tick by tick.
 Behaviours are Python callables receiving a Mote and a Context.
 The same seed gives the same world, byte for byte, on every platform.
 World.serialise gives bytes from which World.restore continues the identical run.
+The engine's registered scenario models are motes.models.
+Parameter search and sensitivity analysis over them are motes.search.
 """
 
 from ._motes import (
@@ -21,11 +23,13 @@ from ._motes import (
     InvalidArgumentError,
     InvalidSpecError,
     Kind,
+    ModelWorld,
     Mote,
     MotesError,
     NotAllowedError,
     OutOfRangeError,
     Rng,
+    Search,
     SnapshotError,
     System,
     UnknownFieldError,
@@ -53,6 +57,7 @@ from ._motes import (
     tan,
     value_noise,
 )
+from ._scenarios import Models, Searches, models, search
 
 __all__ = [
     "DEFAULT_QUANTUM",
@@ -67,11 +72,15 @@ __all__ = [
     "InvalidArgumentError",
     "InvalidSpecError",
     "Kind",
+    "ModelWorld",
+    "Models",
     "Mote",
     "MotesError",
     "NotAllowedError",
     "OutOfRangeError",
     "Rng",
+    "Search",
+    "Searches",
     "SnapshotError",
     "System",
     "UnknownFieldError",
@@ -91,8 +100,10 @@ __all__ = [
     "hash_to_unit",
     "hypot",
     "log",
+    "models",
     "pow_int",
     "power",
+    "search",
     "seed_state",
     "settle_transfers",
     "sin",
