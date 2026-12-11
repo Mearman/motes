@@ -57,6 +57,15 @@ export function at<T>(array: readonly T[], index: number): T {
   return value;
 }
 
+/**
+ * The integers 0 to length - 1.
+ * @param length - A non-negative integer.
+ * @returns The indices.
+ */
+export function range(length: number): number[] {
+  return Array.from({ length }, (_, index) => index);
+}
+
 /** A value that is a plain object keyed by strings. */
 export function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
