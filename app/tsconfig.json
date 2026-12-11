@@ -8,6 +8,14 @@
     ],
     "module": "ESNext",
     "moduleResolution": "Bundler",
+    "paths": {
+      "@mearman/motes": [
+        "../src/core/index.ts"
+      ],
+      "@mearman/motes/*": [
+        "../src/*/index.ts"
+      ]
+    },
     "types": [
       "vite/client",
       "vite-plugin-pwa/react",
