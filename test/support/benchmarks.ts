@@ -41,6 +41,19 @@ function coordinates(values: Readonly<Record<string, ParameterValue>>): number[]
   });
 }
 
+/** Half-width of the sphere search box, the usual [-5, 5]. */
+const SPHERE_BOUND = 5;
+/** Half-width of the Rosenbrock search box. */
+const ROSENBROCK_BOUND = 2.048;
+/** Half-width of the Rastrigin search box. */
+const RASTRIGIN_BOUND = 5.12;
+/** The Rosenbrock valley's steepness coefficient. */
+const ROSENBROCK_STEEPNESS = 100;
+/** The Rastrigin amplitude A. */
+const RASTRIGIN_AMPLITUDE = 10;
+/** The ZDT1 coefficient 9 in g = 1 + 9 * sum(x_2..x_d) / (d - 1). */
+const ZDT1_SLOPE = 9;
+
 const SINGLE: readonly ObjectiveSpec[] = [{ name: "value", direction: "minimise" }];
 
 /**
@@ -50,7 +63,7 @@ const SINGLE: readonly ObjectiveSpec[] = [{ name: "value", direction: "minimise"
  */
 export function sphere(dimensions: number): Benchmark {
   return {
-    space: boxSpace(dimensions, -5, 5),
+    space: boxSpace(dimensions, -SPHERE_BOUND, SPHERE_BOUND),
     objectives: SINGLE,
     evaluate: (values) => ({ value: coordinates(values).reduce((sum, x) => sum + x * x, 0) }),
   };
@@ -63,7 +76,7 @@ export function sphere(dimensions: number): Benchmark {
  */
 export function rosenbrock(dimensions: number): Benchmark {
   return {
-    space: boxSpace(dimensions, -2.048, 2.048),
+    space: boxSpace(dimensions, -ROSENBROCK_BOUND, ROSENBROCK_BOUND),
     objectives: SINGLE,
     evaluate(values) {
       const x = coordinates(values);
@@ -71,7 +84,7 @@ export function rosenbrock(dimensions: number): Benchmark {
       for (let i = 0; i + 1 < x.length; i++) {
         const a = x[i] ?? 0;
         const b = x[i + 1] ?? 0;
-        sum += 100 * (b - a * a) * (b - a * a) + (1 - a) * (1 - a);
+        sum += ROSENBROCK_STEEPNESS * (b - a * a) * (b - a * a) + (1 - a) * (1 - a);
       }
 
       return { value: sum };
@@ -86,12 +99,15 @@ export function rosenbrock(dimensions: number): Benchmark {
  */
 export function rastrigin(dimensions: number): Benchmark {
   return {
-    space: boxSpace(dimensions, -5.12, 5.12),
+    space: boxSpace(dimensions, -RASTRIGIN_BOUND, RASTRIGIN_BOUND),
     objectives: SINGLE,
     evaluate: (values) => ({
       value:
-        10 * dimensions +
-        coordinates(values).reduce((sum, x) => sum + x * x - 10 * Math.cos(2 * Math.PI * x), 0),
+        RASTRIGIN_AMPLITUDE * dimensions +
+        coordinates(values).reduce(
+          (sum, x) => sum + x * x - RASTRIGIN_AMPLITUDE * Math.cos(2 * Math.PI * x),
+          0,
+        ),
     }),
   };
 }
@@ -111,7 +127,7 @@ export function zdt1(dimensions: number): Benchmark {
     evaluate(values) {
       const x = coordinates(values);
       const first = x[0] ?? 0;
-      const g = 1 + (9 * x.slice(1).reduce((sum, v) => sum + v, 0)) / (dimensions - 1);
+      const g = 1 + (ZDT1_SLOPE * x.slice(1).reduce((sum, v) => sum + v, 0)) / (dimensions - 1);
 
       return { f1: first, f2: g * (1 - Math.sqrt(first / g)) };
     },

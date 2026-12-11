@@ -15,9 +15,37 @@ import type { Benchmark } from "./support/benchmarks.ts";
 /**
  * How the budgets and thresholds were chosen. Each configuration was run on search seeds 1 to 10 with one replicate (a scratch script, not committed) and the worst best-objective of the ten was doubled, rounded up to one significant figure, to give the threshold. The tests then run seeds 1 to 5, so a pass shows the searcher reaches the stated objective within the stated number of model evaluations with a margin of two on the worst seed measured. Measured worst of ten seeds (threshold): random on the 2-d sphere in 200 evaluations 0.40 (0.8); Latin hypercube 0.73 (1.5); Sobol 0.30 (0.6); annealing on the 3-d sphere in 1000 evaluations 0.073 (0.15) and on 2-d Rosenbrock 0.026 (0.06); the genetic algorithm on the 5-d sphere in 1000 evaluations 0.083 (0.2), on 2-d Rastrigin 1.03 (2.1) and on 2-d Rosenbrock 0.19 (0.4). NSGA-II on 5-d ZDT1 with 2000 evaluations (seeds 1 to 3, for run time) reached a hypervolume of at least 0.848 against the reference point (1.1, 1.1), where the optimum is 0.8767 and random search at the same budget reached at most 0.271 (threshold 0.8).
  */
-const SEEDS = [1, 2, 3, 4, 5];
+/** Search seeds the single-objective cases run on, the first five. */
+const SEED_COUNT = 5;
+/** Search seeds the NSGA-II comparison runs on, the first three. */
+const NSGA2_SEED_COUNT = 3;
+/** Parameters of the sphere the annealing case searches. */
+const ANNEALING_SPHERE_DIMENSIONS = 3;
+/** Parameters of the sphere the genetic case searches. */
+const GENETIC_SPHERE_DIMENSIONS = 5;
+/** Parameters of the Rastrigin function the elitism case searches. */
+const ELITISM_DIMENSIONS = 3;
+/** Model evaluations the annealing cases are given, which is also the length of their cooling schedule. */
+const ANNEALING_BUDGET = 1000;
+/** Levels per parameter of the grid case. */
+const GRID_LEVELS = 10;
+/** Half-width of the sphere search box, so the grid spans [-5, 5]. */
+const SPHERE_HALF_WIDTH = 5;
+/** Decimal places of agreement for the exact grid minimum. */
+const EXACT_PRECISION = 12;
+/** Generations of the elitism case, of which the population best is recorded after each. */
+const MIN_GENERATIONS = 40;
+/** The population size of the constant-size case. */
+const SMALL_POPULATION = 12;
+/** Decimal places the failure report shows for a hypervolume. */
+const REPORT_DECIMALS = 3;
+/** Parameters of the ZDT1 problem NSGA-II is compared on. */
+const ZDT1_DIMENSIONS = 5;
+/** Both coordinates of the hypervolume reference point, just beyond the worst objective values of ZDT1. */
+const HYPERVOLUME_REFERENCE = 1.1;
+const SEEDS = Array.from({ length: SEED_COUNT }, (_, i) => i + 1);
 /** NSGA-II sorts a population of twice its size every generation, which is quadratic in the population; the comparison against random search runs it on this many seeds, within a timeout that allows a loaded machine. */
-const NSGA2_SEEDS = [1, 2, 3];
+const NSGA2_SEEDS = Array.from({ length: NSGA2_SEED_COUNT }, (_, i) => i + 1);
 const SLOW_TEST_MS = 60_000;
 const MODEL_BATCH = 8;
 
@@ -65,8 +93,8 @@ const cases: readonly Case[] = [
   },
   {
     name: "annealing on the 3-d sphere",
-    problem: sphere(3),
-    make: annealing(1000),
+    problem: sphere(ANNEALING_SPHERE_DIMENSIONS),
+    make: annealing(ANNEALING_BUDGET),
     budget: 1000,
     threshold: 0.15,
     batchSize: 1,
@@ -74,14 +102,14 @@ const cases: readonly Case[] = [
   {
     name: "annealing on 2-d Rosenbrock",
     problem: rosenbrock(2),
-    make: annealing(1000),
+    make: annealing(ANNEALING_BUDGET),
     budget: 1000,
     threshold: 0.06,
     batchSize: 1,
   },
   {
     name: "genetic on the 5-d sphere",
-    problem: sphere(5),
+    problem: sphere(GENETIC_SPHERE_DIMENSIONS),
     make: (c) => createGeneticSearcher({ ...c, populationSize: 30 }),
     budget: 1000,
     threshold: 0.2,
@@ -130,25 +158,26 @@ describe("single-objective searchers reach their stated results", () => {
     const result = await runSearch({
       space: problem.space,
       objectives: problem.objectives,
-      searcher: (c) => createGridSearcher({ ...c, levels: 10 }),
+      searcher: (c) => createGridSearcher({ ...c, levels: GRID_LEVELS }),
       evaluate: problem.evaluate,
       budget: 1000,
       replicates: 1,
       searchSeed: 1,
     });
-    expect(result.evaluations.length).toBe(100);
+    expect(result.evaluations.length).toBe(GRID_LEVELS * GRID_LEVELS);
     // Ten levels span [-5, 5] in steps of 10/9, so the nearest points to the origin are +-5/9 in each coordinate.
-    const nearest = 2 * (5 / 9) * (5 / 9);
+    const coordinate = SPHERE_HALF_WIDTH / (GRID_LEVELS - 1);
+    const nearest = 2 * coordinate * coordinate;
     expect(Math.min(...result.evaluations.map((e) => e.objectives[0] ?? Number.NaN))).toBeCloseTo(
       nearest,
-      12,
+      EXACT_PRECISION,
     );
   });
 });
 
 describe("the genetic algorithm", () => {
   it("never loses the best of its population from one generation to the next", async () => {
-    const problem = rastrigin(3);
+    const problem = rastrigin(ELITISM_DIMENSIONS);
     const populationBests: number[] = [];
     await runSearch({
       space: problem.space,
@@ -180,7 +209,7 @@ describe("the genetic algorithm", () => {
     const worsened = populationBests.filter(
       (best, i) => i > 0 && best > (populationBests[i - 1] ?? Number.NEGATIVE_INFINITY),
     );
-    expect(populationBests.length).toBeGreaterThan(40);
+    expect(populationBests.length).toBeGreaterThan(MIN_GENERATIONS);
     expect(worsened).toEqual([]);
   });
 
@@ -194,8 +223,8 @@ describe("the genetic algorithm", () => {
 });
 
 describe("NSGA-II", () => {
-  const problem = zdt1(5);
-  const reference: [number, number] = [1.1, 1.1];
+  const problem = zdt1(ZDT1_DIMENSIONS);
+  const reference: [number, number] = [HYPERVOLUME_REFERENCE, HYPERVOLUME_REFERENCE];
   const BUDGET = 2000;
   const POPULATION = 40;
   const THRESHOLD = 0.8;
@@ -238,7 +267,7 @@ describe("NSGA-II", () => {
         .filter(({ evolved, random }) => !(evolved > random) || evolved < THRESHOLD)
         .map(
           ({ seed, evolved, random }) =>
-            `seed ${String(seed)}: nsga2 ${evolved.toFixed(3)} random ${random.toFixed(3)}`,
+            `seed ${String(seed)}: nsga2 ${evolved.toFixed(REPORT_DECIMALS)} random ${random.toFixed(REPORT_DECIMALS)}`,
         );
       expect(failures).toEqual([]);
     },
@@ -251,7 +280,7 @@ describe("NSGA-II", () => {
       space: problem.space,
       objectives: problem.objectives,
       searcher: (context) => {
-        const inner = createNsga2Searcher({ ...context, populationSize: 12 });
+        const inner = createNsga2Searcher({ ...context, populationSize: SMALL_POPULATION });
 
         return {
           name: inner.name,
@@ -269,6 +298,6 @@ describe("NSGA-II", () => {
       searchSeed: 2,
       batchSize: 12,
     });
-    expect(new Set(sizes)).toEqual(new Set([12]));
+    expect(new Set(sizes)).toEqual(new Set([SMALL_POPULATION]));
   });
 });

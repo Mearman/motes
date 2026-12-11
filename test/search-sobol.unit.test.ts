@@ -5,12 +5,17 @@ import {
   readSobolState,
   SOBOL_MAX_DIMENSIONS,
 } from "../src/search/searchers/sobol.ts";
+import shiftFixture from "./fixtures/search-sobol-shifts.json" with { type: "json" };
 import reference from "./fixtures/sobol-reference.json" with { type: "json" };
 import { unitSpace } from "./support/benchmarks.ts";
 
 /** The reference points come from scipy.stats.qmc.Sobol(d=10, scramble=False), which uses the Joe-Kuo 6.21201 direction numbers, not from this code. */
 const DIMENSIONS = 10;
 const NET_BITS = 10;
+/** Points drawn before the saved state is taken, an arbitrary count that is not a power of two. */
+const POINTS_BEFORE_SAVE = 37;
+/** Candidates asked of the scrambled searcher. */
+const SCRAMBLED_ASK = 4;
 
 function take(dimensions: number, count: number, shifts?: readonly number[]): number[][] {
   const sequence = createSobolSequence(dimensions, shifts === undefined ? {} : { shifts });
@@ -43,7 +48,7 @@ describe("the Sobol sequence", () => {
   });
 
   it("is a (0, k, 2)-net on every power-of-two prefix, with and without a digital shift", () => {
-    const shifts = [0x9e3779b9, 0x12345678];
+    const { shifts } = shiftFixture;
     const failures: string[] = [];
     for (const shift of [undefined, shifts]) {
       const points = take(2, 2 ** NET_BITS, shift);
@@ -70,7 +75,7 @@ describe("the Sobol sequence", () => {
 
   it("resumes from its state", () => {
     const sequence = createSobolSequence(DIMENSIONS);
-    for (let i = 0; i < 37; i++) {
+    for (let i = 0; i < POINTS_BEFORE_SAVE; i++) {
       sequence.next();
     }
     const saved: unknown = JSON.parse(JSON.stringify(sequence.state()));
@@ -99,7 +104,7 @@ describe("createSobolSearcher", () => {
 
   it("scrambles with the seed: different seeds differ, the same seed repeats", () => {
     const first = (seed: number): unknown =>
-      createSobolSearcher({ space: unitSpace(2), objectiveCount: 1, seed }).ask(4);
+      createSobolSearcher({ space: unitSpace(2), objectiveCount: 1, seed }).ask(SCRAMBLED_ASK);
     expect(first(1)).toEqual(first(1));
     expect(first(1)).not.toEqual(first(2));
   });
