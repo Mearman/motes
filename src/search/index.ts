@@ -1,5 +1,3 @@
-export { createGenerationalSearcher } from "./generation.ts";
-export type { GenerationRules, GenerationState, Individual } from "./generation.ts";
 export {
   expectedImprovement,
   fitGaussianProcess,
@@ -10,6 +8,8 @@ export {
   normalPdf,
 } from "./gaussian-process.ts";
 export type { GaussianProcess, Hyperparameters } from "./gaussian-process.ts";
+export { createGenerationalSearcher } from "./generation.ts";
+export type { GenerationRules, GenerationState, Individual } from "./generation.ts";
 export {
   cholesky,
   choleskyWithJitter,
@@ -85,3 +85,18 @@ export type {
   SobolSequenceOptions,
   SobolState,
 } from "./searchers/sobol.ts";
+export { morris, morrisDesign, morrisIndices } from "./sensitivity/morris.ts";
+export type { MorrisDesign, MorrisIndices, MorrisOptions } from "./sensitivity/morris.ts";
+export {
+  DEFAULT_RESAMPLES,
+  sobol,
+  sobolDesign,
+  sobolIndices,
+} from "./sensitivity/sobol-indices.ts";
+export type {
+  IndexEstimate,
+  SobolDesign,
+  SobolIndices,
+  SobolIndicesOptions,
+  SobolOutputs,
+} from "./sensitivity/sobol-indices.ts";
