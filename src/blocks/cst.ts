@@ -1,5 +1,6 @@
 import ts from "typescript";
 import { nameOfKind } from "./kinds.ts";
+import type { SourceDiagnostic } from "./palette.ts";
 
 /**
  * A token of the source: its kind, its text, and the whitespace and comments before it, verbatim.
@@ -102,4 +103,31 @@ export function parseToCst(source: string, fileName = "model.ts"): CstNode {
   }
 
   return tree;
+}
+
+const ERROR: SourceDiagnostic["severity"] = "error";
+
+/**
+ * Finds where a program does not parse, without checking types, so the block and code views can mark broken code at once and without loading a library.
+ * @param source - The program text.
+ * @param fileName - A name whose extension selects the dialect. Defaults to `model.ts`.
+ * @returns The syntax errors, each with its span, in source order.
+ */
+export function syntaxErrorsOf(source: string, fileName = "model.ts"): readonly SourceDiagnostic[] {
+  const { diagnostics = [] } = ts.transpileModule(source, {
+    compilerOptions: { target: ts.ScriptTarget.Latest },
+    fileName,
+    reportDiagnostics: true,
+  });
+
+  return diagnostics
+    .filter((diagnostic) => diagnostic.file !== undefined)
+    .map((diagnostic) => ({
+      length: diagnostic.length ?? 0,
+      message: ts.flattenDiagnosticMessageText(diagnostic.messageText, "\n"),
+      severity: ERROR,
+      start: diagnostic.start ?? 0,
+      syntactic: true,
+    }))
+    .toSorted((left, right) => left.start - right.start);
 }

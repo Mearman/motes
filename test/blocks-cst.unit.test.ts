@@ -1,6 +1,12 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { categoryOf, parseToCst, printCst, SYNTAX_KIND_NAMES } from "../src/blocks/index.ts";
+import {
+  categoryOf,
+  parseToCst,
+  printCst,
+  SYNTAX_KIND_NAMES,
+  syntaxErrorsOf,
+} from "../src/blocks/index.ts";
 import type { CstNode } from "../src/blocks/index.ts";
 import { corpus, CORPUS_TIMEOUT_MS, readFixture, SINKS } from "./support/corpus.ts";
 
@@ -110,4 +116,17 @@ describe("coverage of the syntax kinds", () => {
     },
     CORPUS_TIMEOUT_MS,
   );
+});
+
+describe("syntax errors", () => {
+  it("finds where a program does not parse, with the span", () => {
+    const errors = syntaxErrorsOf("const = 1;\nlet fine = 2;\n");
+    expect(errors[0]).toMatchObject({ severity: "error", start: "const ".length, syntactic: true });
+    expect(errors.every((error) => error.start < "const = 1;".length)).toBe(true);
+  });
+
+  it("finds none in a program that parses, in either dialect", () => {
+    expect(syntaxErrorsOf("let a = <T,>(b: T) => b;\n")).toEqual([]);
+    expect(syntaxErrorsOf("const view = <div>{1}</div>;\n", "view.tsx")).toEqual([]);
+  });
 });

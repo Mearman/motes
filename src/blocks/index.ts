@@ -18,7 +18,7 @@ export type {
   TokenSlot,
   ValueSlot,
 } from "./block-model.ts";
-export { parseToCst, printCst } from "./cst.ts";
+export { parseToCst, printCst, syntaxErrorsOf } from "./cst.ts";
 export type { BranchNode, CstNode, TokenNode } from "./cst.ts";
 export {
   argumentsOf,
