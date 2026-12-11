@@ -7,23 +7,61 @@ import { gaussian } from "../src/search/variation.ts";
 import { loadMutant } from "./support/mutate.ts";
 import type { Mutation } from "./support/mutate.ts";
 
+/** Literals of the hand-checked cases, named by their value. */
+const NUM_0_024997895148220435 = 0.024997895148220435;
+const NUM_0_05 = 0.05;
+const NUM_0_1 = 0.1;
+const NUM_0_15 = 0.15;
+const NUM_0_2 = 0.2;
+const NUM_0_275 = 0.275;
+const NUM_0_3 = 0.3;
+const NUM_0_4 = 0.4;
+const NUM_0_5 = 0.5;
+const NUM_0_55 = 0.55;
+const NUM_0_8 = 0.8;
+const NUM_0_9750021048517795 = 0.9750021048517795;
+const NUM_0_9974448696695 = 0.9974448696695;
+const NUM_0_9981341867 = 0.9981341867;
+const NUM_0_9986501019683699 = 0.9986501019683699;
+const NUM_0_999 = 0.999;
+const NUM_10 = 10;
+const NUM_100 = 100;
+const NUM_1ENEG_12 = 1e-12;
+const NUM_1ENEG_20 = 1e-20;
+const NUM_1ENEG_3 = 1e-3;
+const NUM_1ENEG_5 = 1e-5;
+const NUM_1ENEG_6 = 1e-6;
+const NUM_1ENEG_9 = 1e-9;
+const NUM_1_96 = 1.96;
+const NUM_2_8 = 2.8;
+const NUM_2_866515718791939ENEG_7 = 2.866515718791939e-7;
+const NUM_2_9 = 2.9;
+const NUM_3 = 3;
+const NUM_5 = 5;
+const NUM_50 = 50;
+const NUM_6 = 6;
+const NUM_6_220960574271784ENEG_16 = 6.220960574271784e-16;
+const NUM_NEG_1_96 = -1.96;
+const NUM_NEG_5 = -5;
+const NUM_NEG_8 = -8;
+
 type Module = typeof original;
 
 const NOISELESS = 1e-10;
 /** The standard deviation of the noise added to the smooth function in the noise-estimation check. */
 const NOISE_SPREAD = 0.5;
-const SMOOTH_POINTS = [0, 0.15, 0.4, 0.55, 0.8, 1].map((x) => [x]);
-const smooth = (x: number): number => Math.sin(6 * x);
+const SMOOTH_POINTS = [0, NUM_0_15, NUM_0_4, NUM_0_55, NUM_0_8, 1].map((x) => [x]);
+const smooth = (x: number): number => Math.sin(NUM_6 * x);
 /** The 0.975 and 0.025 quantile cumulative values and some tail values of the standard normal, from published tables to the digits shown. */
 const CDF_VALUES: readonly (readonly [number, number])[] = [
-  [0, 0.5],
-  [1.96, 0.9750021048517795],
-  [-1.96, 0.024997895148220435],
-  [3, 0.9986501019683699],
-  [2.8, 0.9974448696695],
-  [2.9, 0.9981341867],
-  [-5, 2.866515718791939e-7],
-  [-8, 6.220960574271784e-16],
+  [0, NUM_0_5],
+  [NUM_1_96, NUM_0_9750021048517795],
+  [NUM_NEG_1_96, NUM_0_024997895148220435],
+  [NUM_3, NUM_0_9986501019683699],
+  [NUM_2_8, NUM_0_9974448696695],
+  [NUM_2_9, NUM_0_9981341867],
+  [NUM_NEG_5, NUM_2_866515718791939ENEG_7],
+  [NUM_NEG_8, NUM_6_220960574271784ENEG_16],
 ];
 
 /** Every behaviour of the Gaussian process module that a test pins down, as a list of failed expectations (empty when the module is right). */
@@ -42,77 +80,86 @@ function failures(module: Module): string[] {
     "the kernel equals the signal variance at zero distance",
     module.matern52([0], [0], { ...unit, signalVariance: 2 }) === 2,
   );
-  const radius = Math.sqrt(5);
+  const radius = Math.sqrt(NUM_5);
   check(
     "the Matern 5/2 value at distance one",
-    close(module.matern52([0], [1], unit), (1 + radius + 5 / 3) * Math.exp(-radius), 1e-12),
+    close(
+      module.matern52([0], [1], unit),
+      (1 + radius + NUM_5 / NUM_3) * Math.exp(-radius),
+      NUM_1ENEG_12,
+    ),
   );
-  const ard = { lengthScales: [1, 100], signalVariance: 1, noiseVariance: 0 };
+  const ard = { lengthScales: [1, NUM_100], signalVariance: 1, noiseVariance: 0 };
   check(
     "a long length scale makes a dimension nearly irrelevant",
-    module.matern52([0, 0], [0, 1], ard) > 0.999,
+    module.matern52([0, 0], [0, 1], ard) > NUM_0_999,
   );
   check(
     "a unit length scale keeps a dimension relevant",
-    close(module.matern52([0, 0], [1, 0], ard), module.matern52([0], [1], unit), 1e-12),
+    close(module.matern52([0, 0], [1, 0], ard), module.matern52([0], [1], unit), NUM_1ENEG_12),
   );
 
   const targets = SMOOTH_POINTS.map((point) => smooth(point[0] ?? 0));
   const exact = module.fitGaussianProcess(SMOOTH_POINTS, targets, {
-    lengthScales: [0.3],
+    lengthScales: [NUM_0_3],
     signalVariance: 1,
     noiseVariance: NOISELESS,
   });
   const atData = SMOOTH_POINTS.map((point) => exact.predict(point));
   check(
     "the noiseless posterior mean interpolates the observations",
-    atData.every((p, i) => close(p.mean, targets[i] ?? 0, 1e-5)),
+    atData.every((p, i) => close(p.mean, targets[i] ?? 0, NUM_1ENEG_5)),
   );
   check(
     "the noiseless posterior variance vanishes at the observations",
-    atData.every((p) => p.variance < 1e-6),
+    atData.every((p) => p.variance < NUM_1ENEG_6),
   );
   check(
     "the posterior variance is larger between observations",
-    exact.predict([0.275]).variance > 1e-3,
+    exact.predict([NUM_0_275]).variance > NUM_1ENEG_3,
   );
   check(
     "far from the data the posterior reverts to the prior",
-    close(exact.predict([50]).variance, 1, 1e-6) && Math.abs(exact.predict([50]).mean) < 1e-6,
+    close(exact.predict([NUM_50]).variance, 1, NUM_1ENEG_6) &&
+      Math.abs(exact.predict([NUM_50]).mean) < NUM_1ENEG_6,
   );
   const noisy = module.fitGaussianProcess(SMOOTH_POINTS, targets, {
-    lengthScales: [0.3],
+    lengthScales: [NUM_0_3],
     signalVariance: 1,
     noiseVariance: 0.5,
   });
   check(
     "observation noise stops the posterior mean interpolating",
-    Math.abs(noisy.predict([0.4]).mean - smooth(0.4)) > 0.05,
+    Math.abs(noisy.predict([NUM_0_4]).mean - smooth(NUM_0_4)) > NUM_0_05,
   );
   check(
     "observation noise leaves variance at the observations",
-    noisy.predict([0.4]).variance > 0.05,
+    noisy.predict([NUM_0_4]).variance > NUM_0_05,
   );
-  const single = module.fitGaussianProcess([[0.5]], [1], {
+  const single = module.fitGaussianProcess([[NUM_0_5]], [1], {
     lengthScales: [1],
     signalVariance: 2,
     noiseVariance: 1,
   });
   check(
     "the log marginal likelihood of one observation",
-    close(single.logMarginalLikelihood, -(1 / 3 + Math.log(3) + Math.log(2 * Math.PI)) / 2, 1e-12),
+    close(
+      single.logMarginalLikelihood,
+      -(1 / NUM_3 + Math.log(NUM_3) + Math.log(2 * Math.PI)) / 2,
+      NUM_1ENEG_12,
+    ),
   );
 
-  const rng = createRng(5);
+  const rng = createRng(NUM_5);
   const cloud = Array.from({ length: 40 }, () => [rng.nextFloat(), rng.nextFloat()]);
-  const relevantOnly = cloud.map((point) => Math.sin(6 * (point[0] ?? 0)));
+  const relevantOnly = cloud.map((point) => Math.sin(NUM_6 * (point[0] ?? 0)));
   const fitted = module.fitHyperparameters(cloud, relevantOnly);
   check(
     "an irrelevant input gets a much longer length scale",
-    (fitted.lengthScales[1] ?? 0) > 3 * (fitted.lengthScales[0] ?? 1),
+    (fitted.lengthScales[1] ?? 0) > NUM_3 * (fitted.lengthScales[0] ?? 1),
   );
-  check("smooth noiseless data gets a small noise variance", fitted.noiseVariance < 1e-3);
-  const noiseRng = createRng(6);
+  check("smooth noiseless data gets a small noise variance", fitted.noiseVariance < NUM_1ENEG_3);
+  const noiseRng = createRng(NUM_6);
   const corrupted = relevantOnly.map((value) => value + NOISE_SPREAD * gaussian(noiseRng));
   const centre = corrupted.reduce((sum, value) => sum + value, 0) / corrupted.length;
   const spread = Math.sqrt(
@@ -123,13 +170,16 @@ function failures(module: Module): string[] {
     cloud,
     corrupted.map((value) => (value - centre) / spread),
   );
-  check("data with added noise gets a large noise variance", unpredictable.noiseVariance > 0.1);
+  check("data with added noise gets a large noise variance", unpredictable.noiseVariance > NUM_0_1);
 
-  check("the density at zero", close(module.normalPdf(0), 1 / Math.sqrt(2 * Math.PI), 1e-12));
+  check(
+    "the density at zero",
+    close(module.normalPdf(0), 1 / Math.sqrt(2 * Math.PI), NUM_1ENEG_12),
+  );
   for (const [z, expected] of CDF_VALUES) {
     check(
       `the normal cdf at ${String(z)}`,
-      Math.abs(module.normalCdf(z) - expected) <= 1e-9 * Math.abs(expected),
+      Math.abs(module.normalCdf(z) - expected) <= NUM_1ENEG_9 * Math.abs(expected),
     );
   }
   check(
@@ -137,20 +187,20 @@ function failures(module: Module): string[] {
     close(
       module.expectedImprovement({ mean: 0, variance: 1 }, 0),
       1 / Math.sqrt(2 * Math.PI),
-      1e-12,
+      NUM_1ENEG_12,
     ),
   );
   check(
     "improvement far below the best is about the gap",
-    close(module.expectedImprovement({ mean: -10, variance: 1 }, 0), 10, 1e-9),
+    close(module.expectedImprovement({ mean: -10, variance: 1 }, 0), NUM_10, NUM_1ENEG_9),
   );
   check(
     "improvement far above the best is about zero",
-    module.expectedImprovement({ mean: 10, variance: 1 }, 0) < 1e-20,
+    module.expectedImprovement({ mean: 10, variance: 1 }, 0) < NUM_1ENEG_20,
   );
   check(
     "improvement without variance is the gap or zero",
-    module.expectedImprovement({ mean: -2, variance: 0 }, 1) === 3 &&
+    module.expectedImprovement({ mean: -2, variance: 0 }, 1) === NUM_3 &&
       module.expectedImprovement({ mean: 2, variance: 0 }, 1) === 0,
   );
   check(
@@ -168,10 +218,10 @@ describe("the Gaussian process", () => {
   });
 
   it("rejects mismatched data and falls back to jitter for a duplicated input", () => {
-    const hyper = { lengthScales: [0.3], signalVariance: 1, noiseVariance: 0 };
+    const hyper = { lengthScales: [NUM_0_3], signalVariance: 1, noiseVariance: 0 };
     expect(() => original.fitGaussianProcess([[0]], [1, 2], hyper)).toThrow(RangeError);
     expect(() => original.fitGaussianProcess([], [], hyper)).toThrow(RangeError);
-    const duplicated = original.fitGaussianProcess([[0.2], [0.2]], [1, 1], hyper);
+    const duplicated = original.fitGaussianProcess([[NUM_0_2], [NUM_0_2]], [1, 1], hyper);
     expect(duplicated.jitter).toBeGreaterThan(0);
   });
 
@@ -184,7 +234,9 @@ describe("the Gaussian process", () => {
     );
     const [shortest, longest] = original.HYPERPARAMETER_BOUNDS.lengthScale;
     expect(
-      fitted.lengthScales.every((value) => value >= shortest - 1e-12 && value <= longest + 1e-12),
+      fitted.lengthScales.every(
+        (value) => value >= shortest - NUM_1ENEG_12 && value <= longest + NUM_1ENEG_12,
+      ),
     ).toBe(true);
     expect(fitted.noiseVariance).toBeLessThanOrEqual(
       original.HYPERPARAMETER_BOUNDS.noiseVariance[1],
