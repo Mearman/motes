@@ -4,22 +4,28 @@ import {
   argumentsOf,
   blockDefinitions,
   blockFromSource,
-  categoryOf,
   fromBlockModel,
   hueOf,
-  parseToCst,
-  printCst,
   spaceBetween,
-  SYNTAX_KIND_NAMES,
   toBlockModel,
+  typescriptLanguage,
 } from "../../src/blocks/index.ts";
-import type { Block, BlockModel, CstNode, ListSlot, Slot } from "../../src/blocks/index.ts";
+import type {
+  Block,
+  BlockModel,
+  CstNode,
+  Language,
+  ListSlot,
+  Slot,
+} from "../../src/blocks/index.ts";
 import { readFixture, SINKS } from "./corpus.ts";
 
 /**
  * The functions of the block model a check exercises, so a check can run against the real modules or a mutant of one of them.
  */
 export interface BlockKit {
+  /** The language the checks' programs are written in. */
+  readonly language: Language;
   readonly argumentsOf: typeof argumentsOf;
   readonly blockDefinitions: typeof blockDefinitions;
   readonly blockFromSource: typeof blockFromSource;
@@ -28,8 +34,9 @@ export interface BlockKit {
   readonly toBlockModel: typeof toBlockModel;
 }
 
-/** The real block model. */
+/** The real block model, checked on TypeScript. */
 export const REAL_KIT: BlockKit = {
+  language: typescriptLanguage,
   argumentsOf,
   blockDefinitions,
   blockFromSource,
@@ -62,7 +69,7 @@ const QUICK_FILES = ["src/models/life.ts", "src/blocks/block-model.ts", "test/su
  * @returns The text.
  */
 export function printModel(kit: BlockKit, model: BlockModel): string {
-  return printCst(kit.fromBlockModel(model));
+  return kit.language.print(kit.fromBlockModel(kit.language, model));
 }
 
 /**
@@ -73,7 +80,7 @@ export function printModel(kit: BlockKit, model: BlockModel): string {
  * @returns The blocks.
  */
 export function modelOf(kit: BlockKit, source: string, fileName = "model.ts"): BlockModel {
-  return kit.toBlockModel(parseToCst(source, fileName));
+  return kit.toBlockModel(kit.language, kit.language.parse(source, fileName));
 }
 
 /**
@@ -283,7 +290,11 @@ const EDITS: readonly EditCase[] = [
         throw new Error("a function expected");
       }
       const body = bodyOf(fn);
-      const added = kit.blockFromSource("if (condition) {\n  run();\n}", "IfStatement");
+      const added = kit.blockFromSource(
+        kit.language,
+        "if (condition) {\n  run();\n}",
+        "IfStatement",
+      );
 
       return withStatements(model, [withBody(fn, withItems(body, [...listOf(body).items, added]))]);
     },
@@ -297,7 +308,11 @@ const EDITS: readonly EditCase[] = [
       if (cls === undefined) {
         throw new Error("a class expected");
       }
-      const member = kit.blockFromSource("class C { size = 1; }", "PropertyDeclaration");
+      const member = kit.blockFromSource(
+        kit.language,
+        "class C { size = 1; }",
+        "PropertyDeclaration",
+      );
 
       return withStatements(model, [withItems(cls, [member])]);
     },
@@ -313,7 +328,7 @@ const EDITS: readonly EditCase[] = [
       }
 
       return withStatements(model, [
-        kit.blockFromSource("const seed = 1;", "VariableStatement"),
+        kit.blockFromSource(kit.language, "const seed = 1;", "VariableStatement"),
         first,
       ]);
     },
@@ -328,7 +343,7 @@ const EDITS: readonly EditCase[] = [
         throw new Error("a call expected");
       }
       const call = valueOf(statement, 0);
-      const argument = kit.blockFromSource("x;", "Identifier");
+      const argument = kit.blockFromSource(kit.language, "x;", "Identifier");
 
       return withStatements(model, [
         replaceSlot(statement, statement.slots[0] ?? listOf(call), {
@@ -434,7 +449,10 @@ function editFailures(kit: BlockKit): readonly string[] {
       if (printed !== edit.expected) {
         return [`${edit.name}: ${JSON.stringify(printed)}`];
       }
-      if (skeleton(parseToCst(printed)) !== skeleton(parseToCst(edit.expected))) {
+      if (
+        skeleton(kit.language.parse(printed, "model.ts")) !==
+        skeleton(kit.language.parse(edit.expected, "model.ts"))
+      ) {
         return [`${edit.name}: parses to another tree`];
       }
 
@@ -446,15 +464,17 @@ function editFailures(kit: BlockKit): readonly string[] {
 }
 
 function templateFailures(kit: BlockKit): readonly string[] {
-  return kit.blockDefinitions().flatMap((definition) => {
+  return kit.blockDefinitions(kit.language).flatMap((definition) => {
     const { template } = definition;
     if (template === undefined) {
       return [];
     }
     const model = modelOf(kit, template);
-    const fresh = kit.blockFromSource(template, definition.kind);
+    const fresh = kit.blockFromSource(kit.language, template, definition.kind);
     const fromTemplate = statements(model).map((item) =>
-      item.kind === definition.kind ? fresh : kit.blockFromSource(template, item.kind),
+      item.kind === definition.kind
+        ? fresh
+        : kit.blockFromSource(kit.language, template, item.kind),
     );
     const printed = printModel(kit, withStatements(model, fromTemplate));
 
@@ -463,19 +483,19 @@ function templateFailures(kit: BlockKit): readonly string[] {
 }
 
 function definitionFailures(kit: BlockKit): readonly string[] {
-  const definitions = kit.blockDefinitions();
+  const definitions = kit.blockDefinitions(kit.language);
   const byKind = new Map(definitions.map((definition) => [definition.kind, definition]));
-  const failures = SYNTAX_KIND_NAMES.filter((kind) => !byKind.has(kind)).map(
-    (kind) => `${kind} has no definition`,
-  );
+  const failures = kit.language.kindNames
+    .filter((kind) => !byKind.has(kind))
+    .map((kind) => `${kind} has no definition`);
   for (const definition of definitions) {
     const placeholders = definition.message0.match(/%\d+/g) ?? [];
     if (placeholders.length !== definition.args0.length) {
       failures.push(`${definition.kind}: message and arguments disagree`);
     }
     if (
-      definition.colour !== hueOf(definition.kind) ||
-      definition.category !== categoryOf(definition.kind)
+      definition.colour !== hueOf(kit.language, definition.kind) ||
+      definition.category !== kit.language.categoryOf(definition.kind)
     ) {
       failures.push(`${definition.kind}: colour or category not from its kind`);
     }
@@ -488,7 +508,11 @@ function definitionFailures(kit: BlockKit): readonly string[] {
 }
 
 function orderFailures(kit: BlockKit): readonly string[] {
-  const block = kit.blockFromSource("if (ready) { go(); } else { wait(); }", "IfStatement");
+  const block = kit.blockFromSource(
+    kit.language,
+    "if (ready) { go(); } else { wait(); }",
+    "IfStatement",
+  );
   const shown = kit
     .argumentsOf(block)
     .map((argument) => ("text" in argument ? argument.text : argument.type));

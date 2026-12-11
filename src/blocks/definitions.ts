@@ -1,9 +1,9 @@
 import { blockFromSource } from "./block-model.ts";
 import type { Block, Slot } from "./block-model.ts";
 import HUES from "./colours.json" with { type: "json" };
-import { categoryOf, SYNTAX_KIND_NAMES, textOfKind } from "./kinds.ts";
 import type { KindCategory } from "./kinds.ts";
-import { layoutOf } from "./layouts.ts";
+import { layoutIn } from "./language.ts";
+import type { Language } from "./language.ts";
 
 /**
  * One argument of a block's message: a field or an input, in the JSON form block editors such as Blockly read.
@@ -38,26 +38,26 @@ export interface BlockDefinition {
   readonly template: string | undefined;
 }
 
-/** The prefix of every block type. */
-export const BLOCK_TYPE_PREFIX = "ts_";
 const STATEMENT_CATEGORIES = new Set<KindCategory>(["declaration", "statement"]);
 
 /**
- * The block type of a syntax kind.
+ * The block type of a syntax kind: the language's id, an underscore and the kind name, so the block types of several languages never clash.
+ * @param language - The language.
  * @param kind - A syntax kind name.
  * @returns The block type.
  */
-export function blockTypeOf(kind: string): string {
-  return BLOCK_TYPE_PREFIX + kind;
+export function blockTypeOf(language: Language, kind: string): string {
+  return `${language.id}_${kind}`;
 }
 
 /**
- * The hue of a syntax kind's blocks.
+ * The hue of a syntax kind's blocks, chosen by the language's category of the kind.
+ * @param language - The language.
  * @param kind - A syntax kind name.
  * @returns A hue in degrees.
  */
-export function hueOf(kind: string): number {
-  return HUES[categoryOf(kind)];
+export function hueOf(language: Language, kind: string): number {
+  return HUES[language.categoryOf(kind)];
 }
 
 /**
@@ -122,8 +122,8 @@ function wordsOf(kind: string): string {
   return kind.replaceAll(/(?<=[a-z])(?=[A-Z])/g, " ").toLowerCase();
 }
 
-function genericArguments(kind: string): readonly BlockArgument[] {
-  const category = categoryOf(kind);
+function genericArguments(language: Language, kind: string): readonly BlockArgument[] {
+  const category = language.categoryOf(kind);
   if (
     category === "statement" ||
     category === "declaration" ||
@@ -135,15 +135,23 @@ function genericArguments(kind: string): readonly BlockArgument[] {
     return [{ text: wordsOf(kind), type: "field_label" }];
   }
 
-  return [{ name: slotName("T", 0), text: textOfKind(kind) ?? wordsOf(kind), type: "field_input" }];
+  return [
+    {
+      name: slotName("T", 0),
+      text: language.tokenText(kind) ?? wordsOf(kind),
+      type: "field_input",
+    },
+  ];
 }
 
-function definitionOf(kind: string): BlockDefinition {
-  const category = categoryOf(kind);
-  const layout = layoutOf(kind);
+function definitionOf(language: Language, kind: string): BlockDefinition {
+  const category = language.categoryOf(kind);
+  const layout = layoutIn(language, kind);
   const template = layout?.template;
   const args =
-    template === undefined ? genericArguments(kind) : argumentsOf(blockFromSource(template, kind));
+    template === undefined
+      ? genericArguments(language, kind)
+      : argumentsOf(blockFromSource(language, template, kind));
 
   return {
     args0: args,
@@ -155,18 +163,24 @@ function definitionOf(kind: string): BlockDefinition {
     statement: STATEMENT_CATEGORIES.has(category),
     template,
     tooltip: layout?.tooltip ?? `${wordsOf(kind)} (${category})`,
-    type: blockTypeOf(kind),
+    type: blockTypeOf(language, kind),
   };
 }
 
-let cached: readonly BlockDefinition[] | undefined;
+const cache = new WeakMap<Language, readonly BlockDefinition[]>();
 
 /**
- * Every block type, one per syntax kind, derived once from the kinds and the hand-designed layouts: a kind with a layout takes its first shape from the layout's template, any other kind a generic shape (a label naming a branch, an editable field holding a token).
- * @returns The definitions, in the order of the syntax kinds.
+ * Every block type of a language, one per syntax kind, derived once from its kinds and hand-designed layouts: a kind with a layout takes its first shape from the layout's template, any other kind a generic shape (a label naming a branch, an editable field holding a token). Colours and categories come from the language's own categories, so a language needs no definitions of its own.
+ * @param language - The language.
+ * @returns The definitions, in the order of the language's kinds.
  */
-export function blockDefinitions(): readonly BlockDefinition[] {
-  cached ??= SYNTAX_KIND_NAMES.map(definitionOf);
+export function blockDefinitions(language: Language): readonly BlockDefinition[] {
+  const known = cache.get(language);
+  if (known !== undefined) {
+    return known;
+  }
+  const definitions = language.kindNames.map((kind) => definitionOf(language, kind));
+  cache.set(language, definitions);
 
-  return cached;
+  return definitions;
 }

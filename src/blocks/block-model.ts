@@ -1,9 +1,8 @@
-import { parseToCst } from "./cst.ts";
 import type { BranchNode, CstNode, TokenNode } from "./cst.ts";
-import { commentTrivia, indentAfter, indentUnitOf, shiftIndent, spaceBetween } from "./format.ts";
+import { commentTrivia, indentAfter, indentUnitOf, shiftIndent } from "./format.ts";
 import type { TokenContext } from "./format.ts";
-import { categoryOf } from "./kinds.ts";
-import { hiddenTokensOf } from "./layouts.ts";
+import { layoutIn } from "./language.ts";
+import type { Language } from "./language.ts";
 
 /**
  * How a token is shown on its block: an editable field, a fixed label, or not at all because the block's shape already says it (the braces around a statement input, the semicolon that ends a statement). Every token is kept whatever its display, so printing is exact.
@@ -96,132 +95,108 @@ export interface BlockModel {
   readonly indentUnit: string;
 }
 
-/** Tokens that stand for an operand where they occur in an expression: names, literals and the value keywords. */
-const OPERAND_KINDS = new Set([
-  "FalseKeyword",
-  "Identifier",
-  "NullKeyword",
-  "PrivateIdentifier",
-  "SuperKeyword",
-  "ThisKeyword",
-  "TrueKeyword",
-]);
-/** Tokens after which a name is a member name, a field of its block rather than an operand. */
-const MEMBER_ACCESS = new Set(["DotToken", "QuestionDotToken"]);
-/** Tokens after which a declaration holds a value: an initialiser or a property's value. */
-const VALUE_INTRODUCERS = new Set(["ColonToken", "EqualsToken"]);
-/** Expressions and statements whose name tokens are labels or names, never operands. */
-const NAMING_OWNERS = new Set([
-  "BreakStatement",
-  "ClassExpression",
-  "ContinueStatement",
-  "FunctionExpression",
-  "LabeledStatement",
-  "MetaProperty",
-]);
-/** Branches whose list after an opening brace or a colon is a list of statements or members. */
-const STATEMENT_OWNERS = new Set([
-  "Block",
-  "CaseBlock",
-  "CaseClause",
-  "ClassDeclaration",
-  "ClassExpression",
-  "DefaultClause",
-  "InterfaceDeclaration",
-  "ModuleBlock",
-  "SourceFile",
-  "TypeLiteral",
-]);
-const STATEMENT_OPENERS = new Set(["ColonToken", "OpenBraceToken"]);
-const LIST_OPENERS = new Set([
-  "LessThanToken",
-  "OpenBraceToken",
-  "OpenBracketToken",
-  "OpenParenToken",
-]);
-/** Tokens whose text an author edits on a block, as opposed to the fixed keywords and punctuation. */
-const EDITABLE_CATEGORIES = new Set(["literal", "template"]);
-/** Branches whose operator token is a choice of the author. */
-const OPERATOR_OWNERS = new Set([
-  "BinaryExpression",
-  "PostfixUnaryExpression",
-  "PrefixUnaryExpression",
-]);
-const LIST_KIND = "SyntaxList";
-const FILE_KIND = "SourceFile";
-
-function isOperandToken(kind: string): boolean {
-  return OPERAND_KINDS.has(kind) || EDITABLE_CATEGORIES.has(categoryOf(kind));
+function isOperandToken(language: Language, kind: string): boolean {
+  return (
+    language.syntax.operandKinds.has(kind) ||
+    language.syntax.editableCategories.has(language.categoryOf(kind))
+  );
 }
 
 /**
  * Whether a token child of a branch takes the place of an operand, so the block view gives it a value input another expression can replace.
+ * @param language - The language of the tree.
  * @param parent - The kind of the branch.
  * @param token - The token.
  * @param previous - The kind of the sibling before it, if any.
  * @returns Whether the token becomes a block in a value input.
  */
-function isOperandPlace(parent: string, token: TokenNode, previous: string | undefined): boolean {
-  if (!isOperandToken(token.kind) || NAMING_OWNERS.has(parent)) {
+function isOperandPlace(
+  language: Language,
+  parent: string,
+  token: TokenNode,
+  previous: string | undefined,
+): boolean {
+  const { syntax } = language;
+  if (!isOperandToken(language, token.kind) || syntax.namingOwners.has(parent)) {
     return false;
   }
-  if (previous !== undefined && MEMBER_ACCESS.has(previous)) {
+  if (previous !== undefined && syntax.memberAccess.has(previous)) {
     return false;
   }
-  const category = categoryOf(parent);
+  const category = language.categoryOf(parent);
   if (category === "expression" || category === "statement") {
     return true;
   }
 
-  return category === "declaration" && previous !== undefined && VALUE_INTRODUCERS.has(previous);
+  return (
+    category === "declaration" && previous !== undefined && syntax.valueIntroducers.has(previous)
+  );
 }
 
-function displayOf(parent: string, token: TokenNode, besideStatements: boolean): TokenDisplay {
-  if (hiddenTokensOf(parent).has(token.kind) || token.kind === "EndOfFileToken") {
+/**
+ * How a token is shown on its block.
+ * @param language - The language of the tree.
+ * @param parent - The kind of the branch it belongs to.
+ * @param token - The token.
+ * @param besideStatements - Whether it opens or closes a statement input.
+ * @returns Its display.
+ */
+function displayOf(
+  language: Language,
+  parent: string,
+  token: TokenNode,
+  besideStatements: boolean,
+): TokenDisplay {
+  const { syntax } = language;
+  const hidden = layoutIn(language, parent)?.hide.includes(token.kind) ?? false;
+  if (hidden || syntax.invisibleTokens.has(token.kind)) {
     return "hidden";
   }
-  if (token.kind === "SemicolonToken" && categoryOf(parent) === "statement") {
+  if (syntax.statementTerminators.has(token.kind) && language.categoryOf(parent) === "statement") {
     return "hidden";
   }
-  if (besideStatements && (token.kind === "OpenBraceToken" || token.kind === "CloseBraceToken")) {
+  if (besideStatements && syntax.statementBrackets.has(token.kind)) {
     return "hidden";
   }
   if (token.text.includes("\n")) {
     return "label";
   }
-  if (
-    token.kind === "Identifier" ||
-    token.kind === "PrivateIdentifier" ||
-    EDITABLE_CATEGORIES.has(categoryOf(token.kind)) ||
-    (OPERATOR_OWNERS.has(parent) && categoryOf(token.kind) === "punctuation")
-  ) {
-    return "field";
-  }
+  const category = language.categoryOf(token.kind);
+  const named = syntax.operandKinds.has(token.kind) && category !== "keyword";
+  const operator = syntax.operatorOwners.has(parent) && category === "punctuation";
 
-  return "label";
+  return named || operator || syntax.editableCategories.has(category) ? "field" : "label";
 }
 
 /**
  * Classifies a list child of a branch.
+ * @param language - The language of the tree.
  * @param parent - The kind of the branch.
  * @param list - The list, a branch, or a zero-width token when it is empty.
  * @param previous - The kind of the sibling before it, if any.
  * @returns How the list is drawn.
  */
-function formOf(parent: string, list: CstNode, previous: string | undefined): ListForm {
+function formOf(
+  language: Language,
+  parent: string,
+  list: CstNode,
+  previous: string | undefined,
+): ListForm {
+  const { syntax } = language;
   const opensStatements =
-    STATEMENT_OWNERS.has(parent) &&
-    (parent === FILE_KIND || (previous !== undefined && STATEMENT_OPENERS.has(previous)));
+    syntax.statementOwners.has(parent) &&
+    (parent === syntax.fileKind ||
+      (previous !== undefined && syntax.statementOpeners.has(previous)));
   const children = list.type === "branch" ? list.children : [];
   if (opensStatements && children.every((child) => child.type === "branch")) {
     return "statements";
   }
-  if (previous !== undefined && LIST_OPENERS.has(previous)) {
+  if (previous !== undefined && syntax.listOpeners.has(previous)) {
     return "separated";
   }
   if (
     children.length > 0 &&
-    children.every((child) => child.type === "token" && !isSeparator(child.kind))
+    children.every((child) => child.type === "token" && !isSeparator(language, child.kind))
   ) {
     return "inline";
   }
@@ -229,8 +204,8 @@ function formOf(parent: string, list: CstNode, previous: string | undefined): Li
   return "separated";
 }
 
-function isSeparator(kind: string): boolean {
-  return categoryOf(kind) === "punctuation";
+function isSeparator(language: Language, kind: string): boolean {
+  return language.categoryOf(kind) === "punctuation";
 }
 
 function mostCommon(kinds: readonly string[]): string | undefined {
@@ -249,18 +224,18 @@ function mostCommon(kinds: readonly string[]): string | undefined {
 
 /** Trivia that starts with a blank line. */
 const BLANK_LINE = /^[\t ]*\n[\t ]*\n/;
-/** The separator put between items added to a bracketed list that had none. */
-const DEFAULT_SEPARATOR = "CommaToken";
-/** Trivia that opens with a comment on the same line as the code before it, up to the line break. */
-const SAME_LINE_COMMENT = /^[\t ]*(?:\/\/[^\n]*|\/\*(?:(?!\*\/)[^\n])*\*\/[\t ]*)(?=\n)/;
 
 /**
  * Splits the comment that ends a line off the front of the trivia that follows it.
+ * @param sameLine - Matches a comment on the same line as the code before it.
  * @param leading - Trivia before a token.
  * @returns The comment on the previous line's end, `""` when there is none, and the rest.
  */
-function splitTrailing(leading: string | undefined): readonly [string, string | undefined] {
-  const match = leading === undefined ? null : SAME_LINE_COMMENT.exec(leading);
+function splitTrailing(
+  sameLine: Readonly<RegExp>,
+  leading: string | undefined,
+): readonly [string, string | undefined] {
+  const match = leading === undefined ? null : sameLine.exec(leading);
   if (match === null || leading === undefined) {
     return ["", leading];
   }
@@ -270,14 +245,19 @@ function splitTrailing(leading: string | undefined): readonly [string, string | 
 
 /**
  * Moves the comment that ends each statement's last line from the trivia of the next statement onto the statement itself, so the comment travels with the code it remarks on.
+ * @param sameLine - Matches a comment on the same line as the code before it.
  * @param items - The statements of a list, in order.
  * @returns The statements with their trailing comments.
  */
-function withTrailingComments(items: readonly Block[]): Block[] {
+function withTrailingComments(sameLine: Readonly<RegExp>, items: readonly Block[]): Block[] {
   return items.map((item, index) => {
     const next = items[index + 1];
-    const [trailing] = splitTrailing(next === undefined ? undefined : firstToken(next)?.leading);
-    const own = index === 0 ? item : withLeading(item, splitTrailing(firstToken(item)?.leading)[1]);
+    const [trailing] = splitTrailing(
+      sameLine,
+      next === undefined ? undefined : firstToken(next)?.leading,
+    );
+    const own =
+      index === 0 ? item : withLeading(item, splitTrailing(sameLine, firstToken(item)?.leading)[1]);
 
     return { ...own, trailing };
   });
@@ -285,10 +265,11 @@ function withTrailingComments(items: readonly Block[]): Block[] {
 
 /**
  * Gives the last statement of each statement list the comment that ends its line, taken from the trivia of the token that closes the list.
+ * @param sameLine - Matches a comment on the same line as the code before it.
  * @param slots - A block's slots.
  * @returns The slots with the closing tokens' trivia split.
  */
-function closeStatementLists(slots: readonly Slot[]): Slot[] {
+function closeStatementLists(sameLine: Readonly<RegExp>, slots: readonly Slot[]): Slot[] {
   const result = [...slots];
   slots.forEach((slot, index) => {
     const next = slots[index + 1];
@@ -296,7 +277,7 @@ function closeStatementLists(slots: readonly Slot[]): Slot[] {
     if (slot.type !== "list" || last === undefined || next?.type !== "token") {
       return;
     }
-    const [trailing, rest] = splitTrailing(next.leading);
+    const [trailing, rest] = splitTrailing(sameLine, next.leading);
     if (trailing !== "") {
       result[index] = { ...slot, items: [...slot.items.slice(0, -1), { ...last, trailing }] };
       result[index + 1] = { ...next, leading: rest };
@@ -310,13 +291,17 @@ function closeStatementLists(slots: readonly Slot[]): Slot[] {
 class Reader {
   private indent = "";
 
+  private readonly language: Language;
+
   private readonly unit: string;
 
   /**
    * Starts a walk.
+   * @param language - The language of the tree.
    * @param unit - The indentation of one level.
    */
-  public constructor(unit: string) {
+  public constructor(language: Language, unit: string) {
+    this.language = language;
     this.unit = unit;
   }
 
@@ -336,7 +321,12 @@ class Reader {
       kind: token.kind,
       placement,
       trailing: "",
-      slots: [this.tokenSlot(token, displayOf(LIST_KIND, token, false))],
+      slots: [
+        this.tokenSlot(
+          token,
+          displayOf(this.language, this.language.syntax.listKind, token, false),
+        ),
+      ],
       token: true,
     };
   }
@@ -350,7 +340,8 @@ class Reader {
         form,
         gaps: [],
         items: [],
-        separator: opener && form === "separated" ? DEFAULT_SEPARATOR : undefined,
+        separator:
+          opener && form === "separated" ? this.language.syntax.defaultSeparator : undefined,
         type: "list",
       };
     }
@@ -360,7 +351,7 @@ class Reader {
     const separators: string[] = [];
     for (const child of list.children) {
       const placement = { indent, index: items.length };
-      if (child.type === "token" && form !== "inline" && isSeparator(child.kind)) {
+      if (child.type === "token" && form !== "inline" && isSeparator(this.language, child.kind)) {
         separators.push(child.kind);
         gaps.at(-1)?.push(this.tokenSlot(child, "label"));
       } else {
@@ -374,13 +365,17 @@ class Reader {
     }
 
     const separator =
-      mostCommon(separators) ?? (opener && form === "separated" ? DEFAULT_SEPARATOR : undefined);
+      mostCommon(separators) ??
+      (opener && form === "separated" ? this.language.syntax.defaultSeparator : undefined);
 
     return {
       emptyLeading: "",
       form,
       gaps,
-      items: form === "statements" ? withTrailingComments(items) : items,
+      items:
+        form === "statements"
+          ? withTrailingComments(this.language.canonicalPrinter.comments.sameLine, items)
+          : items,
       separator,
       type: "list",
     };
@@ -393,27 +388,32 @@ class Reader {
    * @returns The block.
    */
   public branchBlock(node: BranchNode, placement: Placement | undefined): Block {
+    const { syntax } = this.language;
     const slots: Slot[] = [];
     let previous: string | undefined;
     const lists = node.children.map((child, index) => {
       const before = index === 0 ? undefined : node.children[index - 1]?.kind;
 
-      return child.kind === LIST_KIND ? formOf(node.kind, child, before) : undefined;
+      return child.kind === syntax.listKind
+        ? formOf(this.language, node.kind, child, before)
+        : undefined;
     });
     node.children.forEach((child, index) => {
-      if (child.kind === LIST_KIND) {
-        const opener = previous !== undefined && LIST_OPENERS.has(previous);
+      if (child.kind === syntax.listKind) {
+        const opener = previous !== undefined && syntax.listOpeners.has(previous);
         slots.push(
-          this.listSlot(lists[index] ?? "separated", child, node.kind === FILE_KIND, opener),
+          this.listSlot(lists[index] ?? "separated", child, node.kind === syntax.fileKind, opener),
         );
       } else if (child.type === "branch") {
         slots.push({ block: this.branchBlock(child, undefined), type: "value" });
-      } else if (isOperandPlace(node.kind, child, previous)) {
+      } else if (isOperandPlace(this.language, node.kind, child, previous)) {
         slots.push({ block: this.tokenBlock(child, undefined), type: "value" });
       } else {
         const besideStatements =
           lists[index + 1] === "statements" || (index > 0 && lists[index - 1] === "statements");
-        slots.push(this.tokenSlot(child, displayOf(node.kind, child, besideStatements)));
+        slots.push(
+          this.tokenSlot(child, displayOf(this.language, node.kind, child, besideStatements)),
+        );
       }
       previous = child.kind;
     });
@@ -422,7 +422,7 @@ class Reader {
       comment: undefined,
       kind: node.kind,
       placement,
-      slots: closeStatementLists(slots),
+      slots: closeStatementLists(this.language.canonicalPrinter.comments.sameLine, slots),
       token: false,
       trailing: "",
     };
@@ -431,17 +431,18 @@ class Reader {
 
 /**
  * Turns a concrete syntax tree into blocks: every branch becomes a block, every token a field, a label or a hidden part of its block (or a block of its own where it stands for an expression or a list item), and every list a statement input, a row of inputs, or a row of fields. Whitespace and comments stay with the token they precede.
- * @param cst - A tree from `parseToCst`, rooted at the `SourceFile` branch.
+ * @param language - The language of the tree.
+ * @param cst - A tree from the language's parser, rooted at its file branch.
  * @returns The blocks, which {@link fromBlockModel} prints back to the same text.
  * @throws Error when the root is a token rather than a branch.
  */
-export function toBlockModel(cst: CstNode): BlockModel {
+export function toBlockModel(language: Language, cst: CstNode): BlockModel {
   if (cst.type !== "branch") {
     throw new Error("a block model is built from a branch, the root of a syntax tree");
   }
   const indentUnit = indentUnitOf(printText(cst));
 
-  return { indentUnit, root: new Reader(indentUnit).branchBlock(cst, undefined) };
+  return { indentUnit, root: new Reader(language, indentUnit).branchBlock(cst, undefined) };
 }
 
 function printText(node: CstNode): string {
@@ -553,16 +554,8 @@ interface PrintedList extends ListPlace {
   readonly node: CstNode;
 }
 
-/** The text of each separator a list can gain in the block view. */
-const SEPARATOR_TEXT = new Map([
-  ["AmpersandToken", "&"],
-  ["BarToken", "|"],
-  ["CommaToken", ","],
-  ["SemicolonToken", ";"],
-]);
-
-function separatorGap(kind: string | undefined): readonly TokenSlot[] {
-  const text = kind === undefined ? undefined : SEPARATOR_TEXT.get(kind);
+function separatorGap(language: Language, kind: string | undefined): readonly TokenSlot[] {
+  const text = kind === undefined ? undefined : language.syntax.separatorText.get(kind);
   if (kind === undefined || text === undefined) {
     return [];
   }
@@ -572,10 +565,11 @@ function separatorGap(kind: string | undefined): readonly TokenSlot[] {
 
 /**
  * The separators to print before each item and after the last: the parsed ones where they exist, new ones of the list's separator kind between items added in the block view.
+ * @param language - The language of the list.
  * @param slot - The list.
  * @returns One entry per item and one after the last.
  */
-function gapsFor(slot: ListSlot): readonly (readonly TokenSlot[])[] {
+function gapsFor(language: Language, slot: ListSlot): readonly (readonly TokenSlot[])[] {
   const count = slot.items.length;
   const parsed = slot.gaps.length - 1;
   const gaps: (readonly TokenSlot[])[] = [];
@@ -587,7 +581,7 @@ function gapsFor(slot: ListSlot): readonly (readonly TokenSlot[])[] {
     } else if (index > 0 && index < parsed) {
       gaps.push(slot.gaps[index] ?? []);
     } else {
-      gaps.push(index > 0 && index < count ? separatorGap(slot.separator) : []);
+      gaps.push(index > 0 && index < count ? separatorGap(language, slot.separator) : []);
     }
   }
 
@@ -624,6 +618,8 @@ function shiftOf(item: Block, indent: string): number {
 class Printer {
   private indent = "";
 
+  private readonly language: Language;
+
   /** A statement's trailing comment, written before the next token's trivia. */
   private pending = "";
 
@@ -633,9 +629,11 @@ class Printer {
 
   /**
    * Starts a walk.
+   * @param language - The language of the tree.
    * @param unit - The indentation of one level.
    */
-  public constructor(unit: string) {
+  public constructor(language: Language, unit: string) {
+    this.language = language;
     this.unit = unit;
   }
 
@@ -668,7 +666,11 @@ class Printer {
   private printSlotToken(slot: TokenSlot, place: PrintPlace): TokenNode {
     const leading =
       slot.leading === undefined
-        ? spaceBetween(this.previous, { kind: slot.kind, parent: place.parent, text: slot.text })
+        ? this.language.canonicalPrinter.spaceBetween(this.previous, {
+            kind: slot.kind,
+            parent: place.parent,
+            text: slot.text,
+          })
         : shiftIndent(slot.leading, place.shift, fillOf(this.unit));
 
     return this.emitToken(
@@ -761,7 +763,9 @@ class Printer {
       const first = this.previous === undefined;
       // A blank line before the block is kept when its comments are rewritten.
       const blank = leading !== undefined && BLANK_LINE.test(leading) ? "\n" : "";
-      const trivia = blank + commentTrivia(item.comment ?? "", indent, first);
+      const trivia =
+        blank +
+        commentTrivia(item.comment ?? "", indent, first, this.language.canonicalPrinter.comments);
 
       return {
         block: {
@@ -783,8 +787,12 @@ class Printer {
   }
 
   private printList(slot: ListSlot, place: PrintPlace): PrintedList {
-    const list: ListPlace = { flat: place.parent === FILE_KIND, owner: this.indent, slot };
-    const gaps = gapsFor(slot);
+    const list: ListPlace = {
+      flat: place.parent === this.language.syntax.fileKind,
+      owner: this.indent,
+      slot,
+    };
+    const gaps = gapsFor(this.language, slot);
     const children: CstNode[] = [];
     slot.items.forEach((item, index) => {
       for (const token of gaps[index] ?? []) {
@@ -802,10 +810,15 @@ class Printer {
     const node: CstNode =
       children.length === 0
         ? this.emitToken(
-            { kind: LIST_KIND, leading: slot.emptyLeading, text: "", type: "token" },
+            {
+              kind: this.language.syntax.listKind,
+              leading: slot.emptyLeading,
+              text: "",
+              type: "token",
+            },
             place.parent,
           )
-        : { children, kind: LIST_KIND, type: "branch" };
+        : { children, kind: this.language.syntax.listKind, type: "branch" };
 
     return { ...list, node };
   }
@@ -813,11 +826,12 @@ class Printer {
 
 /**
  * Rebuilds the syntax tree a block model stands for. Parsed tokens keep their trivia, so an unedited model gives back the parsed tree exactly; tokens made in the block view are spaced by the canonical printer, new statements go on their own lines indented by nesting, and a moved statement's lines are re-indented to its new depth.
+ * @param language - The language of the blocks.
  * @param model - Blocks from {@link toBlockModel}, possibly edited.
  * @returns The tree, which `printCst` turns into source text.
  */
-export function fromBlockModel(model: BlockModel): CstNode {
-  return new Printer(model.indentUnit).printBlock(model.root, {
+export function fromBlockModel(language: Language, model: BlockModel): CstNode {
+  return new Printer(language, model.indentUnit).printBlock(model.root, {
     parent: model.root.kind,
     shift: 0,
   });
@@ -878,13 +892,15 @@ export function allBlocks(block: Block): readonly Block[] {
 
 /**
  * Makes a new block of a kind from a small program that contains one, as the palette does.
+ * @param language - The language of the program.
  * @param source - The program, for example `if (condition) {}`.
  * @param kind - The syntax kind of the block wanted.
  * @returns The first block of that kind in the program, fresh.
  * @throws Error when the program holds no block of the kind.
  */
-export function blockFromSource(source: string, kind: string): Block {
-  const found = allBlocks(toBlockModel(parseToCst(source)).root).find(
+export function blockFromSource(language: Language, source: string, kind: string): Block {
+  const name = `template${language.extensions[0] ?? ""}`;
+  const found = allBlocks(toBlockModel(language, language.parse(source, name)).root).find(
     (block) => block.kind === kind,
   );
   if (found === undefined) {

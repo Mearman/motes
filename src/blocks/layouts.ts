@@ -12,8 +12,8 @@ export interface Layout {
 
 const HEAD_PARENTHESES = ["OpenParenToken", "CloseParenToken"];
 
-/** The hand-designed layouts, by syntax kind name. */
-const LAYOUTS: Readonly<Record<string, Layout>> = {
+/** The hand-designed layouts of TypeScript, by syntax kind name. */
+export const TYPESCRIPT_LAYOUTS: Readonly<Record<string, Layout>> = {
   ArrayLiteralExpression: {
     hide: [],
     template: "[];",
@@ -145,34 +145,3 @@ const LAYOUTS: Readonly<Record<string, Layout>> = {
     tooltip: "Runs its body while the condition holds.",
   },
 };
-
-const NONE: ReadonlySet<string> = new Set();
-const HIDDEN = new Map(
-  Object.entries(LAYOUTS).map(([kind, layout]) => [kind, new Set(layout.hide)]),
-);
-
-/**
- * The hand-designed layout of a kind.
- * @param kind - A syntax kind name.
- * @returns The layout, or `undefined` when the kind uses the generic one.
- */
-export function layoutOf(kind: string): Layout | undefined {
-  return Object.hasOwn(LAYOUTS, kind) ? LAYOUTS[kind] : undefined;
-}
-
-/**
- * The token kinds a kind's block hides.
- * @param kind - A syntax kind name.
- * @returns The hidden token kinds, empty for the generic layout.
- */
-export function hiddenTokensOf(kind: string): ReadonlySet<string> {
-  return HIDDEN.get(kind) ?? NONE;
-}
-
-/**
- * Every kind with a hand-designed layout.
- * @returns Their names.
- */
-export function designedKinds(): readonly string[] {
-  return Object.keys(LAYOUTS);
-}

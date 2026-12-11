@@ -56,9 +56,9 @@ const MUTATIONS: readonly BlockMutation[] = [
   {
     caughtBy: ["definitions"],
     file: "definitions.ts",
-    from: "cached ??= SYNTAX_KIND_NAMES.map(definitionOf);",
+    from: "const definitions = language.kindNames.map((kind) => definitionOf(language, kind));",
     name: "the generic definition is missing",
-    to: "cached ??= SYNTAX_KIND_NAMES.filter((kind) => layoutOf(kind) !== undefined).map(definitionOf);",
+    to: "const definitions = language.kindNames.filter((kind) => layoutIn(language, kind) !== undefined).map((kind) => definitionOf(language, kind));",
   },
   {
     caughtBy: ["edits"],
