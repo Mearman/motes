@@ -1,0 +1,243 @@
+import { WorkspaceSearch } from "@blockly/plugin-workspace-search";
+import DarkTheme from "@blockly/theme-dark";
+import { PositionedMinimap } from "@blockly/workspace-minimap";
+import type { Language, PaletteEntry, SourceDiagnostic } from "@mearman/motes/blocks";
+import * as Blockly from "blockly/core";
+import { useEffect, useRef } from "react";
+import type { ReactElement } from "react";
+import { loadProgram, programOf } from "./blockly-blocks.ts";
+import type { SpanMap } from "./blockly-shape.ts";
+import { innermostSpan, SourceGate } from "./sync.ts";
+import { toolboxOf } from "./toolbox.ts";
+
+/** The props of the block view. */
+export interface BlocksViewProps {
+  /** The program text the view draws. */
+  readonly source: string;
+  readonly language: Language;
+  readonly fileName: string;
+  /** Called with the printed program after each edit the user makes in the blocks, never for a change of `source`. */
+  readonly onEdit: (source: string) => void;
+  /** Problems to mark on the blocks they fall in, for the source as given. */
+  readonly diagnostics: readonly SourceDiagnostic[];
+  /** The names the palette offers, best first. */
+  readonly entries: readonly PaletteEntry[];
+  readonly dark: boolean;
+  /** Whether the view is shown, so it can fit itself to its box when it reappears. */
+  readonly visible: boolean;
+}
+
+/** How long a burst of block events must settle before the program is printed, in milliseconds. */
+const EDIT_SETTLE_MS = 120;
+/** How long the source must be still before the blocks are redrawn from it, so typing in the code view does not redraw on every key, in milliseconds. */
+const REDRAW_SETTLE_MS = 400;
+const START_SCALE = 0.8;
+
+/** A drawn workspace and what it stands for: the text it last drew or printed, where its blocks lie in the drawn text, and the blocks it marked. */
+class BlocksSession {
+  public readonly gate: SourceGate;
+
+  private spans: SpanMap | undefined;
+
+  private drawn = "";
+
+  private loading = false;
+
+  private marked: readonly string[] = [];
+
+  public readonly workspace: Blockly.WorkspaceSvg;
+
+  public readonly search: WorkspaceSearch;
+
+  /**
+   * Starts a session on a workspace.
+   * @param workspace - The workspace.
+   * @param search - Its search bar.
+   */
+  public constructor(workspace: Blockly.WorkspaceSvg, search: WorkspaceSearch) {
+    this.workspace = workspace;
+    this.search = search;
+    this.gate = new SourceGate("");
+  }
+
+  /**
+   * Draws a program, keeping the scroll position.
+   * @param source - The program text.
+   * @param language - Its language.
+   * @param fileName - Its file name.
+   */
+  public redraw(source: string, language: Language, fileName: string): void {
+    const { scrollX, scrollY } = this.workspace;
+    this.loading = true;
+    try {
+      this.spans = loadProgram(this.workspace, { fileName, language, source });
+    } finally {
+      this.loading = false;
+    }
+    this.gate.drew(source);
+    this.drawn = source;
+    this.workspace.scroll(scrollX, scrollY);
+  }
+
+  /**
+   * Whether an event may have edited the program: not a change of view, selection or scroll, and not part of drawing.
+   * @param event - A workspace event.
+   * @returns Whether to print the program and compare it.
+   */
+  public editAfter(event: Blockly.Events.Abstract): boolean {
+    return !event.isUiEvent && !this.loading;
+  }
+
+  /**
+   * Marks the blocks that hold problems, while the blocks still stand for the text they were drawn from.
+   * @param diagnostics - The problems, with offsets in that text.
+   */
+  public mark(diagnostics: readonly SourceDiagnostic[]): void {
+    for (const id of this.marked) {
+      this.workspace.getBlockById(id)?.setWarningText(null);
+    }
+    const { spans } = this;
+    if (spans === undefined || this.gate.shown !== this.drawn) {
+      this.marked = [];
+
+      return;
+    }
+    const marked: string[] = [];
+    for (const diagnostic of diagnostics) {
+      const id = innermostSpan(spans, diagnostic.start);
+      const block = id === undefined ? null : this.workspace.getBlockById(id);
+      if (id !== undefined && block !== null) {
+        block.setWarningText(diagnostic.message);
+        marked.push(id);
+      }
+    }
+    this.marked = marked;
+  }
+}
+
+/**
+ * The block view: the program as Blockly blocks, with a toolbox of the language's templates and the palette's names, undo and redo, zoom, search, a minimap, comments on blocks, collapsing and keyboard navigation. Each edit is printed back through the block model and reported; a new `source` from outside is redrawn once it has settled, keeping the scroll position. Broken code is drawn as blocks too, with the blocks holding a problem marked.
+ * @param props - The view's props.
+ * @returns The view.
+ */
+export function BlocksView(props: BlocksViewProps): ReactElement {
+  const { dark, diagnostics, entries, fileName, language, onEdit, source, visible } = props;
+  const host = useRef<HTMLDivElement>(null);
+  const session = useRef<BlocksSession | null>(null);
+  const initial = useRef({ dark, fileName, language, source });
+  const edit = useRef(onEdit);
+  useEffect(() => {
+    edit.current = onEdit;
+  }, [onEdit]);
+
+  useEffect(() => {
+    const parent = host.current;
+    if (parent === null) {
+      return undefined;
+    }
+    const first = initial.current;
+    const workspace = Blockly.inject(parent, {
+      collapse: true,
+      comments: true,
+      move: { drag: true, scrollbars: true, wheel: false },
+      renderer: "thrasos",
+      sounds: false,
+      theme: first.dark ? DarkTheme : Blockly.Themes.Classic,
+      toolbox: toolboxOf(first.language, []),
+      trashcan: true,
+      zoom: { controls: true, pinch: true, startScale: START_SCALE, wheel: true },
+    });
+    const search = new WorkspaceSearch(workspace);
+    search.init();
+    new PositionedMinimap(workspace).init();
+    const current = new BlocksSession(workspace, search);
+    session.current = current;
+    current.redraw(first.source, first.language, first.fileName);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const listener = (event: Blockly.Events.Abstract): void => {
+      if (!current.editAfter(event)) {
+        return;
+      }
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        // A move that changes no connection, a bump or a redraw prints the same text, which is no edit.
+        const printed = current.gate.edited(programOf(workspace));
+        if (printed !== undefined) {
+          edit.current(printed);
+        }
+      }, EDIT_SETTLE_MS);
+    };
+    workspace.addChangeListener(listener);
+    const resize = new ResizeObserver(() => {
+      Blockly.svgResize(workspace);
+    });
+    resize.observe(parent);
+
+    return () => {
+      clearTimeout(timer);
+      resize.disconnect();
+      workspace.dispose();
+      session.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    const current = session.current;
+    if (current?.gate.needsRedraw(source) !== true) {
+      return undefined;
+    }
+    const timer = setTimeout(() => {
+      current.redraw(source, language, fileName);
+    }, REDRAW_SETTLE_MS);
+
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [fileName, language, source]);
+
+  useEffect(() => {
+    session.current?.mark(diagnostics);
+  }, [diagnostics, source]);
+
+  useEffect(() => {
+    session.current?.workspace.updateToolbox(toolboxOf(language, entries));
+  }, [entries, language]);
+
+  useEffect(() => {
+    session.current?.workspace.setTheme(dark ? DarkTheme : Blockly.Themes.Classic);
+  }, [dark]);
+
+  useEffect(() => {
+    const current = session.current;
+    if (visible && current !== null) {
+      Blockly.svgResize(current.workspace);
+    }
+  }, [visible]);
+
+  const undo = (): void => {
+    session.current?.workspace.undo(false);
+  };
+  const redo = (): void => {
+    session.current?.workspace.undo(true);
+  };
+  const find = (): void => {
+    session.current?.search.open();
+  };
+
+  return (
+    <div className="motes-blocks-view">
+      <div aria-label="Block tools" className="motes-editor-tools" role="toolbar">
+        <button onClick={undo} type="button">
+          Undo
+        </button>
+        <button onClick={redo} type="button">
+          Redo
+        </button>
+        <button onClick={find} type="button">
+          Find
+        </button>
+      </div>
+      <div aria-label="Blocks" className="motes-blocks-workspace" ref={host} />
+    </div>
+  );
+}
