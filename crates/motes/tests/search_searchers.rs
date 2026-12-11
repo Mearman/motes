@@ -805,6 +805,9 @@ fn the_genetic_algorithm_never_loses_the_best_of_its_population_from_one_generat
     run_search(&search(&problem, &make, 400, 10, 3))?;
     let bests: Vec<f64> =
         log.lock().map_err(|_| "poisoned")?.iter().map(|(best, _)| *best).collect();
+    let sizes: BTreeSet<usize> =
+        log.lock().map_err(|_| "poisoned")?.iter().map(|(_, size)| *size).collect();
+    assert_eq!(sizes, BTreeSet::from([10]), "every generation holds the whole population");
     assert!(bests.len() > 40);
     let worsened: Vec<&[f64]> =
         bests.windows(2).filter(|pair| pair.get(1) > pair.first()).collect();
