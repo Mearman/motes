@@ -46,5 +46,8 @@ export type {
   SourceDiagnostic,
 } from "./palette.ts";
 export type { Layout } from "./layouts.ts";
+export { pythonLanguage } from "./python.ts";
+export { pythonSpaceBetween } from "./python-format.ts";
+export { PYTHON_GRAMMAR, TREE_SITTER_RUNTIME } from "./python-parser.ts";
 export { languageFor, languages } from "./registry.ts";
 export { typescriptLanguage } from "./typescript.ts";
