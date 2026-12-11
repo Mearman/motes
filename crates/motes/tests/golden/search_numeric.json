@@ -1,0 +1,337 @@
+{
+  "bayesian": {
+    "evaluations": 12,
+    "objectives": [
+      "3f888e8ef02d874c",
+      "3fe8ba7d89469d87",
+      "3fec61f4aa73b132",
+      "bfa7a558e8dfe1ed",
+      "3fc9dfe1f21a8a96",
+      "bff1a990416abc14",
+      "bfe77b985285b8fe",
+      "bff23dfedd1d64d2",
+      "bff265e1af73ca2b",
+      "bfd8ea67955279c4",
+      "3fed6dcb22b1cad2",
+      "bff31bfe93c9fe27"
+    ],
+    "valuesDigest": "1adf9ab3cc6e03b6"
+  },
+  "cmaes": {
+    "evaluations": 160,
+    "objectives": [
+      "3ffb85f948fedc56",
+      "408d214480aa58f3",
+      "403c68cd9b6356e1",
+      "402a231668a8002b",
+      "406d9fcd7b759cdf",
+      "4070a6cc06371cb4",
+      "40083ba98a01a81d",
+      "401057ce303c69cb",
+      "4033345dbe273b2d",
+      "40727f97bf0ffcda",
+      "4075d3c66e9e36c9",
+      "404d62701ffe855e",
+      "4063459feac7625b",
+      "4026423387b3bc7b",
+      "404eda66ad03652c",
+      "4078b6fac1875b08",
+      "4014f0239bc8a7f5",
+      "406e6cea49e5f640",
+      "406d9b5599533f8a",
+      "40633d8c04c6d23f",
+      "407ab297e0275ef0",
+      "406d6cb25558cf04",
+      "4020670fcb360631",
+      "3fe62ae8d42576b3",
+      "40627b2a10dcc0d2",
+      "405e8c5cf4030ea8",
+      "406ab888d9fe79aa",
+      "3ff14c1a0af84c0a",
+      "40526b23273c88c5",
+      "3fa2b61bb407b264",
+      "402d79aea4b7d34e",
+      "3ffdb3c784ca3148",
+      "405fcf29ac685a77",
+      "403921dd589a0765",
+      "401660f724818196",
+      "40115e4c05257e6e",
+      "4042a740929e23c4",
+      "40345683cf4cca14",
+      "400bf906f6ceca48",
+      "403440cf3e8cfea1",
+      "4052e6481b0ac99f",
+      "4040499d637b7326",
+      "400a0d1b0a560c98",
+      "406e1254c6f55d44",
+      "4030e97581956e3a",
+      "3feb4609950d180e",
+      "404f3bd15d53d2e0",
+      "400c0f00acabef13",
+      "403666629a78c2a8",
+      "404024e045e9d5c6",
+      "405060bdd6e2fa78",
+      "400c032aee17927e",
+      "4011af88c67f56e9",
+      "4076ec5e3277304d",
+      "405565524e7bb20c",
+      "40307cb1cb290741",
+      "3fff897a18173ea3",
+      "40414cc11e05c084",
+      "4014bc863246a15b",
+      "3ff724e9be35b6a8",
+      "401e230da582bdae",
+      "3ffdb36607935463",
+      "401370054c691b2e",
+      "40362e1905b84bb2",
+      "3ff7148dae1baf5e",
+      "401159a5e84479be",
+      "402b7ac6153f22b0",
+      "3ff62c05320159cd",
+      "3fe6d71423f4b276",
+      "3ffc575cb642fe0a",
+      "40037d917c7866dc",
+      "3fef67de647cf38c",
+      "40282191ef6ad1ba",
+      "4010c6aee53c75db",
+      "401071f14f50d775",
+      "3ff6d913c1181ed3",
+      "4051d517562abd43",
+      "40417588aea69d3b",
+      "40317dee04513ace",
+      "3feb1925ae489b52",
+      "3fea6ce8bbb013a6",
+      "40064af054df6e07",
+      "3ffc28e66ff49a72",
+      "4018b8b61351cebc",
+      "3ffc2b3f2d4bbc44",
+      "3ffd76639bb39e5e",
+      "3ff3b85473ee13d8",
+      "3ffa889f00369881",
+      "4009373459bb0f08",
+      "3ff64816cdeec174",
+      "3ff74de0e0f5d673",
+      "3ff5e73a646051f4",
+      "4000d1e094fec5c0",
+      "3feabed1a52a2aa1",
+      "3ff62bb865ddc8d8",
+      "400213e11eb9b132",
+      "40005277d6726792",
+      "3ff871c4e2d091d4",
+      "3ff334ad31670e0d",
+      "3ff5f76c68775091",
+      "40042f81cbc90882",
+      "3febcfda9e4c470c",
+      "3ff82fc572e6ad94",
+      "3ff16f3fdcbb658b",
+      "3ff0b529742df48e",
+      "3feb0fce415d7912",
+      "3ff331da44b52c15",
+      "3ff80bb40907cbbc",
+      "3ff56c9d98a5c2a0",
+      "3ff2c9fdc5fb117a",
+      "3fee28c00e215c5d",
+      "3ff1caa0aceb5589",
+      "3feea9dcda8afc88",
+      "3ff15b25bc85dc71",
+      "3ff51005ae586b55",
+      "3fea3ddb6a9a3ba4",
+      "3ff0854c30176e8f",
+      "3ff04bda1daa49b2",
+      "3fefa975a98da483",
+      "3fed33e58e77f2c2",
+      "3fef68dea89c4cd3",
+      "3fea5b997aa2ca8a",
+      "3fe97462b3bfb5f4",
+      "3fee7a1a5c9587a4",
+      "3ff56d971887f1c5",
+      "3ff1c9fdc3882ccc",
+      "3fed17dab2682e8e",
+      "3feb2a194d973ed5",
+      "3fec33ebea7e0579",
+      "3ff053e5ddbeeee1",
+      "3ff0fb7e9b3e8841",
+      "3ff55fd2cd3361cf",
+      "3fe8e7dcca792877",
+      "3fedf52cc755b645",
+      "3ff04c9de9156974",
+      "3fea23a1b2927ab1",
+      "3fedc4375785322c",
+      "3ff04329f3a2bf1c",
+      "3ff48856572fe428",
+      "3feb4f9854a459ec",
+      "3fe9287e20cd277c",
+      "3fe65d8ae680464b",
+      "3ff0140be49aa15e",
+      "3ff0b80ed3936566",
+      "3fe79c982a25e7f1",
+      "3fe8eb96c91b600c",
+      "3fe8f258d888945d",
+      "3fe7edf1897139b0",
+      "3fe81c6d00eac67a",
+      "3fe56634630b4feb",
+      "3fec3cdbc07f82f6",
+      "3fe68e7462a8d1dd",
+      "3ff7426620fdbd52",
+      "3feea307b091762e",
+      "3fe5e71a28756e31",
+      "3fe5ec776cc5cd45",
+      "3fe36b913aaab100",
+      "3fe6996a7b070714",
+      "3fe4a6a1e4a3512f",
+      "3fe6d1d46cb57db9"
+    ],
+    "valuesDigest": "8a2275abe1dc7342"
+  },
+  "gaussianProcess": {
+    "logMarginalLikelihood": "c011e7e31de05cfa",
+    "mean": "3ff0302a093736e0",
+    "normalCdf": [
+      "3cc669d2c90d55fb",
+      "3e933ca2f213383c",
+      "3f99990c58859350",
+      "3fd3bf143b9aa712",
+      "3fe0000000000000",
+      "3fe62075e232ac77",
+      "3feaec4bd120d37c",
+      "3fef33379d3bd366",
+      "3fefeb1180d966c2",
+      "3feff4f10f033d25",
+      "3fefffff661ae86f"
+    ],
+    "variance": "3f9cf9bc3257fb80"
+  },
+  "linearAlgebra": {
+    "cholesky": [
+      "4000000000000000",
+      "0000000000000000",
+      "0000000000000000",
+      "3ff0000000000000",
+      "4000000000000000",
+      "0000000000000000",
+      "3fd3333333333333",
+      "3fd6666666666666",
+      "3ffab69a578a393b"
+    ],
+    "eigenvalues": [
+      "3fe4855a4bb3e4bd",
+      "40039bb25cde6cc9",
+      "400edd8e468a1ca0",
+      "401c32b464d53eaf"
+    ],
+    "eigenvectors": [
+      "3fcc23fdb998c3e9",
+      "bfe22799d06dcb47",
+      "3fd1673fb4402756",
+      "3fe7db995f55dfa9",
+      "3fe8972c477546ff",
+      "bfbe319d2e7f9175",
+      "3fdacf49a3e79f33",
+      "bfde0655bdbc7462",
+      "3fb65419fb7c0b3a",
+      "3fe8d6f800596759",
+      "3fdf692dc578bab2",
+      "3fd8b38408c6b444",
+      "bfe306e3110927a4",
+      "bfcfc975c664746d",
+      "3fe6d8863000bcb5",
+      "bfd189be35895c46"
+    ]
+  },
+  "morris": [
+    {
+      "effects": [
+        "3ff0000000000000",
+        "3ff0000000000001",
+        "3ff0000000000000",
+        "3feffffffffffffe",
+        "3ff0000000000000",
+        "3ff0000000000001",
+        "3ff0000000000000",
+        "3ff0000000000001"
+      ],
+      "mu": "3ff0000000000000",
+      "muStar": "3ff0000000000000",
+      "sigma": "3ca83091e6a7f7e6"
+    },
+    {
+      "effects": [
+        "3ff5555555555554",
+        "3fe5555555555555",
+        "3fe5555555555555",
+        "3fe5555555555555",
+        "3ff5555555555554",
+        "3fe5555555555557",
+        "3fe5555555555555",
+        "3ff5555555555556"
+      ],
+      "mu": "3fed555555555556",
+      "muStar": "3fed555555555556",
+      "sigma": "3fd615045e2f155d"
+    },
+    {
+      "effects": [
+        "bff0cef4d6b481b1",
+        "bff0cef4d6b481b1",
+        "bff0cef4d6b481b1",
+        "3ff5d2b9301d4735",
+        "3ff5d2b9301d4736",
+        "3ff5d2b9301d4736",
+        "3ff5d2b9301d4735",
+        "bff0cef4d6b481b1"
+      ],
+      "mu": "3fc40f1165a31611",
+      "muStar": "3ff350d70368e474",
+      "sigma": "3ff4a64196be5f27"
+    }
+  ],
+  "sobol": {
+    "firstOrder": [
+      {
+        "interval": [
+          "3fb6bc8aa25cd4b5",
+          "3fe0202624ff0ffc"
+        ],
+        "value": "3fd549fb682d4799"
+      },
+      {
+        "interval": [
+          "3fd67db4b75a7209",
+          "3fe34475769e4666"
+        ],
+        "value": "3fde6fa4bc777648"
+      },
+      {
+        "interval": [
+          "bfc79a08a0091cc6",
+          "3faa900b66aef7fa"
+        ],
+        "value": "bf95d0cb2402b3b0"
+      }
+    ],
+    "total": [
+      {
+        "interval": [
+          "3fdcdd49d3bce45d",
+          "3fe6610e398b7fea"
+        ],
+        "value": "3fe1f7d62b93c9a7"
+      },
+      {
+        "interval": [
+          "3fdc069d5f27cd58",
+          "3fe06c59abfa4eaf"
+        ],
+        "value": "3fdd27231202dd88"
+      },
+      {
+        "interval": [
+          "3fcb2a343184dd20",
+          "3fd26d6192c76888"
+        ],
+        "value": "3fcf7152f1ae9a50"
+      }
+    ],
+    "variance": "402b53b9fccb4e6b"
+  }
+}
