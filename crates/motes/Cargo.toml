@@ -15,6 +15,16 @@ categories = ["simulation", "science"]
 [lints]
 workspace = true
 
+[features]
+default = ["search"]
+# Parameter spaces, objectives, replicates, Pareto sorting, the searcher contract and the search driver. Searcher states and run logs are JSON values, so this feature brings in serde.
+search = ["dep:serde", "dep:serde_json"]
+
+[dependencies]
+serde = { version = "1", features = ["derive"], optional = true }
+# `float_roundtrip` parses every double back to the bits it was written from, so a searcher state or a run log survives a trip through JSON text.
+serde_json = { version = "1", features = ["float_roundtrip"], optional = true }
+
 [dev-dependencies]
 motes-fixtures = { path = "../motes-fixtures" }
 serde_json = "1"

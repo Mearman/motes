@@ -25,6 +25,15 @@ pub enum Error {
     NotAllowed(String),
     /// The bytes are not a snapshot of this specification.
     Snapshot(String),
+    /// A parameter, objective, sample, searcher state or model value is outside what the search or model library accepts (the reference's `RangeError`).
+    Range(String),
+    /// A run log replayed into a search was produced by a different search: the record of a candidate and replicate holds other parameter values or another seed.
+    LogMismatch {
+        /// The id of the candidate whose record differs.
+        candidate: u64,
+        /// The replicate whose record differs.
+        replicate: u32,
+    },
 }
 
 impl fmt::Display for Error {
@@ -34,9 +43,14 @@ impl fmt::Display for Error {
             | Self::InvalidSpec(message)
             | Self::OutOfRange(message)
             | Self::NotAllowed(message)
-            | Self::Snapshot(message) => formatter.write_str(message),
+            | Self::Snapshot(message)
+            | Self::Range(message) => formatter.write_str(message),
             Self::UnknownKind(kind) => write!(formatter, "unknown kind {kind}"),
             Self::UnknownField { kind, field } => write!(formatter, "{kind} has no field {field}"),
+            Self::LogMismatch { candidate, replicate } => write!(
+                formatter,
+                "the log does not match this search at candidate {candidate}, replicate {replicate}"
+            ),
         }
     }
 }
