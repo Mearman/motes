@@ -27,6 +27,16 @@ Simulation code is deterministic by construction: the core never touches the clo
 
 The headless engine is a Rust crate, [`crates/motes`](crates/motes), which builds the same worlds, byte for byte, as the TypeScript engine it was ported from: the same seeded generator, elementary functions built only from correctly rounded arithmetic, spaces, transfers and snapshot format. Its toolchain is pinned in `rust-toolchain.toml`. Its golden files pin every bit it produces and CI checks them on Linux, macOS and Windows. Run `cargo test --workspace` to check it, and `cargo run -p motes --example golden` to regenerate the golden files after a deliberate change.
 
+### Packages
+
+The Rust engine is the one implementation of the headless library, published as three packages at each release's version:
+
+- the crate [`motes`](crates/motes) on crates.io, for Rust;
+- the Python package [`motes`](crates/motes-py) on PyPI, native abi3 wheels for Linux, macOS and Windows built with maturin from PyO3 bindings, with behaviours written in Python;
+- the npm package [`@mearman/motes-wasm`](packages/motes-wasm), the engine compiled to WebAssembly with a TypeScript layer that has the API of the TypeScript engine, running unchanged in Node, browsers and workers, with behaviours written in TypeScript.
+
+All three reproduce the committed golden worlds bit for bit: CI checks the wheel on Linux, macOS and Windows and the WebAssembly package under Node and in Chromium, Firefox and WebKit. `pnpm build:wasm` builds the npm package into `packages/motes-wasm/pkg` (it needs the `wasm32-unknown-unknown` target, `wasm-bindgen` at the version `crates/motes-wasm/Cargo.toml` pins and binaryen's `wasm-opt`) and `pnpm test:wasm` tests it; in `crates/motes-py`, `uvx maturin build --release --out dist` builds a wheel. [`docs/publishing.md`](docs/publishing.md) describes the release and the one-time registry setup.
+
 ## Licence
 
 MIT
