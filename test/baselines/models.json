@@ -1,4 +1,23 @@
 {
+  "forest-fire": {
+    "metrics": {
+      "burning": 0,
+      "burnt": 3061,
+      "treeFraction": 0.3741319444444444
+    },
+    "seed": 1,
+    "ticks": 200
+  },
+  "heat-diffusion": {
+    "metrics": {
+      "coolest": 0.30078125,
+      "hottest": 2.0234375,
+      "spread": 1.72265625,
+      "total": 1000
+    },
+    "seed": 1,
+    "ticks": 200
+  },
   "life": {
     "metrics": {
       "alive": 301,
@@ -6,5 +25,34 @@
     },
     "seed": 1,
     "ticks": 60
+  },
+  "percolation": {
+    "metrics": {
+      "clusters": 97,
+      "largestFraction": 0.1831597222222222,
+      "occupiedFraction": 0.5863715277777778,
+      "spans": 0
+    },
+    "seed": 1,
+    "ticks": 0
+  },
+  "reaction-diffusion": {
+    "metrics": {
+      "meanU": 0.9693127671226358,
+      "meanV": 0.010985278241677285,
+      "varianceV": 0.0025754712755695973
+    },
+    "seed": 1,
+    "ticks": 300
+  },
+  "sandpile": {
+    "metrics": {
+      "avalanche": 1,
+      "grains": 1183,
+      "lost": 98,
+      "topplings": 2093
+    },
+    "seed": 1,
+    "ticks": 2000
   }
 }
