@@ -42,3 +42,7 @@ required-features = ["search"]
 [[test]]
 name = "models"
 required-features = ["models"]
+
+[[test]]
+name = "search_searchers"
+required-features = ["search"]
