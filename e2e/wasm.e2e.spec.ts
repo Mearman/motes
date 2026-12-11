@@ -4,9 +4,11 @@ import type { AddressInfo } from "node:net";
 import { extname, join } from "node:path";
 import { build } from "esbuild";
 import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { storedBaselines, storedSearches } from "../packages/motes-wasm/test/stored-goldens.ts";
 
 /**
- * The WebAssembly package's browser build, loaded as a module on a page and in a module worker, must reproduce the committed golden worlds of the Rust engine bit for bit in every engine. It needs the package built first (`pnpm build:wasm`).
+ * The WebAssembly package's browser build, loaded as a module on a page and in a module worker, must reproduce the committed golden worlds of the Rust engine bit for bit in every engine, and every registered model's baseline and the search goldens through the plain-data API. It needs the package built first (`pnpm build:wasm`).
  */
 
 const PACKAGE = join(import.meta.dirname, "..", "packages", "motes-wasm");
@@ -85,27 +87,30 @@ interface Scope {
 /**
  * Waits for the entry to publish its result in a page or worker.
  * @param scope - The page or worker.
- * @returns The golden worlds it computed.
+ * @param name - The global the entry publishes.
+ * @returns What it computed.
  */
-async function published(scope: Readonly<Scope>): Promise<unknown> {
+async function published(scope: Readonly<Scope>, name: string): Promise<unknown> {
   await expect
-    .poll(async () => scope.evaluate("globalThis.motesGoldenWorlds !== undefined"), {
+    .poll(async () => scope.evaluate(`globalThis.${name} !== undefined`), {
       intervals: [POLL_MS],
       timeout: COMPUTE_MS,
     })
     .toBe(true);
 
-  return scope.evaluate("globalThis.motesGoldenWorlds");
+  return scope.evaluate(`globalThis.${name}`);
 }
 
-test("the browser build reproduces every golden world on a page and in a module worker", async ({
-  page,
-}) => {
-  test.setTimeout(COMPUTE_MS + COMPUTE_MS);
+/**
+ * Bundles a test entry against the package's browser build.
+ * @param entry - The entry's file name in the package's test directory.
+ * @returns The bundle.
+ */
+async function bundled(entry: string): Promise<string> {
   const result = await build({
     alias: { "@mearman/motes-wasm": join(BUILT, "browser.js") },
     bundle: true,
-    entryPoints: [join(PACKAGE, "test", "browser-entry.ts")],
+    entryPoints: [join(PACKAGE, "test", entry)],
     format: "esm",
     platform: "browser",
     target: "es2023",
@@ -115,21 +120,74 @@ test("the browser build reproduces every golden world on a page and in a module 
   if (bundle === undefined) {
     throw new Error("the bundle produced no output");
   }
-  const golden: unknown = JSON.parse(await readFile(GOLDEN, "utf8"));
-  const server = await serve(bundle);
+
+  return bundle;
+}
+
+/**
+ * Runs a bundled entry in a module worker and then on the page, and returns what each published.
+ * @param page - The page.
+ * @param entry - The entry's file name.
+ * @param name - The global it publishes.
+ * @returns The worker's result and the page's.
+ */
+async function computeInWorkerAndPage(
+  page: Page,
+  entry: string,
+  name: string,
+): Promise<readonly [unknown, unknown]> {
+  const server = await serve(await bundled(entry));
   try {
     await page.goto(`${server.origin}/`);
     const workerStarted = page.waitForEvent("worker");
     await page.evaluate('new Worker("/entry.js", { type: "module" })');
     const worker = await workerStarted;
-    expect(
-      await published({ evaluate: async (expression) => worker.evaluate<unknown>(expression) }),
-    ).toEqual(golden);
+    const inWorker = await published(
+      { evaluate: async (expression) => worker.evaluate<unknown>(expression) },
+      name,
+    );
     await page.addScriptTag({ type: "module", url: "/entry.js" });
-    expect(
-      await published({ evaluate: async (expression) => page.evaluate<unknown>(expression) }),
-    ).toEqual(golden);
+    const onPage = await published(
+      { evaluate: async (expression) => page.evaluate<unknown>(expression) },
+      name,
+    );
+
+    return [inWorker, onPage];
   } finally {
     await server.close();
   }
+}
+
+test("the browser build reproduces every golden world on a page and in a module worker", async ({
+  page,
+}) => {
+  test.setTimeout(COMPUTE_MS + COMPUTE_MS);
+  const golden: unknown = JSON.parse(await readFile(GOLDEN, "utf8"));
+  const [inWorker, onPage] = await computeInWorkerAndPage(
+    page,
+    "browser-entry.ts",
+    "motesGoldenWorlds",
+  );
+  expect(inWorker).toEqual(golden);
+  expect(onPage).toEqual(golden);
+});
+
+test("the browser build reproduces every model baseline and search golden on a page and in a module worker", async ({
+  page,
+}) => {
+  test.setTimeout(COMPUTE_MS + COMPUTE_MS);
+  const stored = storedSearches();
+  const expected = {
+    baselines: storedBaselines(),
+    logsMatchText: true,
+    numeric: stored.numeric,
+    searches: stored.searches,
+  };
+  const [inWorker, onPage] = await computeInWorkerAndPage(
+    page,
+    "browser-models-entry.ts",
+    "motesGoldenModels",
+  );
+  expect(inWorker).toEqual(expected);
+  expect(onPage).toEqual(expected);
 });

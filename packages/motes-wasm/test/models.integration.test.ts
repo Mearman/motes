@@ -1,0 +1,227 @@
+import { describe, expect, test } from "vitest";
+import * as motes from "@mearman/motes-wasm";
+import type { EvaluationRecord, SearchOptions } from "@mearman/motes-wasm";
+import { goldenModels } from "./golden-models.ts";
+import { storedBaselines, storedSearches } from "./stored-goldens.ts";
+
+const SIZE = 8;
+const SEED = 3;
+const TICKS = 4;
+const HALF_TICKS = 2;
+const SHARDS = 3;
+const BUDGET = 24;
+const REPLICATES = 2;
+const BATCH = 4;
+const POPULATION = 4;
+const POOL = 3;
+/** Bytes that are no snapshot. */
+const GARBAGE = Uint8Array.from({ length: POOL }, (_, index) => index + 1);
+
+test("the Node build reproduces every model's baseline and every search golden through the step API", () => {
+  const computed = goldenModels(motes);
+  const stored = storedSearches();
+  expect(computed.baselines).toEqual(storedBaselines());
+  expect(computed.searches).toEqual(stored.searches);
+  expect(computed.numeric).toEqual(stored.numeric);
+  expect(computed.logsMatchText).toBe(true);
+});
+
+describe("model worlds", () => {
+  test("list every registered model with its parameters and layers", () => {
+    const models = motes.listModels();
+    expect(models.map((model) => model.id)).toEqual(Object.keys(storedBaselines()));
+    const life = models.find((model) => model.id === "life");
+    expect(life?.parameters.size).toMatchObject({ kind: "integer" });
+    expect(typeof life?.layers[0]?.field).toBe("string");
+    expect(structuredClone(models)).toEqual(models);
+  });
+
+  test("step, save, restore and read out layers", () => {
+    using world = motes.createModelWorld("life", { size: SIZE }, SEED);
+    expect(world.values).toMatchObject({ size: SIZE });
+    world.step();
+    world.step();
+    expect(world.tick).toBe(HALF_TICKS);
+    const saved = world.serialise();
+    world.run(HALF_TICKS);
+    const later = world.metrics();
+    world.restore(saved);
+    expect(world.tick).toBe(HALF_TICKS);
+    world.run(HALF_TICKS);
+    expect(world.metrics()).toEqual(later);
+    expect(later).toEqual(motes.evaluateModel("life", { size: SIZE }, SEED, TICKS));
+    const space = world.space();
+    expect(space.cellCount).toBe(SIZE * SIZE);
+    expect(space.centres).toBeInstanceOf(Float64Array);
+    expect(space.centres.length).toBe(space.cellCount * space.dimensions);
+    const [layer] = world.layers;
+    if (layer === undefined) {
+      throw new Error("life has no layer");
+    }
+    const data = world.layerData(layer.kind, layer.field);
+    expect(data.anchored).toBe(true);
+    expect(data.values).toBeInstanceOf(Float64Array);
+    expect([...data.slots]).toEqual(Array.from({ length: space.cellCount }, (_, cell) => cell));
+    expect(data.positions.length).toBe(0);
+    expect([...world.layerBytes(layer.kind, layer.field)]).toEqual([...data.values]);
+  });
+
+  test("refuse an unknown model, parameter or value with a RangeError", () => {
+    expect(() => motes.createModelWorld("no-such-model", {}, 1)).toThrow(RangeError);
+    expect(() => motes.createModelWorld("life", { nothing: 1 }, 1)).toThrow(
+      /no parameter nothing/u,
+    );
+    expect(() => motes.evaluateModel("life", { density: 2 }, 1, 1)).toThrow(RangeError);
+    using world = motes.createModelWorld("life", {}, 1);
+    expect(() => world.layerData("nothing", "alive")).toThrow(RangeError);
+    expect(() => {
+      world.restore(GARBAGE);
+    }).toThrow(RangeError);
+  });
+});
+
+/**
+ * The golden searches' model.
+ * @param values - The point.
+ * @param seed - The seed.
+ * @returns `near` and `far`.
+ */
+function nearFar(values: motes.Values, seed: number): motes.Metrics {
+  const xs = Object.values(values).map(Number);
+
+  return {
+    far: xs.reduce((sum, x) => sum + (x - 2) * (x - 2), 0),
+    near: seed + xs.reduce((sum, x) => sum + x * x, 0),
+  };
+}
+
+/**
+ * A three-parameter search over a space the caller evaluates.
+ * @param searcher - The searcher.
+ * @returns The options.
+ */
+function spaceSearch(searcher: motes.SearcherSpec): SearchOptions {
+  const axis = { kind: "real", max: 3, min: -3 } as const;
+
+  return {
+    batchSize: BATCH,
+    budget: BUDGET,
+    objectives: [{ direction: "minimise", name: "near" }],
+    replicates: REPLICATES,
+    searcher,
+    seed: SEED,
+    space: { x0: axis, x1: axis, x2: axis },
+  };
+}
+
+describe("the step API", () => {
+  test("a pool completing runs out of order reproduces the sequential log", () => {
+    const options: SearchOptions = {
+      batchSize: BATCH,
+      budget: BUDGET,
+      model: "life",
+      objectives: [{ direction: "maximise", name: "density" }],
+      ranges: { density: { max: 0.6, min: 0.1 } },
+      replicates: REPLICATES,
+      searcher: { name: "genetic", populationSize: POPULATION },
+      seed: SEED,
+      ticks: TICKS,
+      values: { size: SIZE },
+    };
+    const sequential = motes.runSearch(options);
+    using search = motes.createSearch(options);
+    const pending: motes.RunRequest[] = [];
+    while (!search.done) {
+      pending.push(...search.ask(POOL - pending.length));
+      // The worker holding the newest run finishes first.
+      const run = pending.pop();
+      if (run !== undefined) {
+        const record: EvaluationRecord = motes.evaluateRun(
+          structuredClone(options),
+          structuredClone(run),
+        );
+        search.tell([record]);
+      }
+    }
+    expect(search.outcome()).toEqual(sequential);
+    expect(sequential.log).toHaveLength(BUDGET);
+  });
+
+  test.each([["random"], ["genetic"]] as const)(
+    "shards of a %s search merge into the unsharded log",
+    (name) => {
+      const searcher: motes.SearcherSpec =
+        name === "genetic" ? { name, populationSize: POPULATION } : { name };
+      const whole = motes.runSearch(spaceSearch(searcher), { evaluate: nearFar });
+      const shards = Array.from({ length: SHARDS }, (_, index) =>
+        motes.runSearch(
+          { ...spaceSearch(searcher), shard: { count: SHARDS, index: index + 1 } },
+          { evaluate: nearFar },
+        ),
+      );
+      expect(shards.every((shard) => shard.evaluations === undefined)).toBe(true);
+      expect(motes.mergeLogs(shards.map((shard) => shard.log))).toEqual(whole.log);
+      expect(() => motes.mergeLogs([shards[0]?.log ?? []])).toThrow(RangeError);
+    },
+  );
+
+  test("records cross with every bit, negative zero included", () => {
+    const seen: (readonly EvaluationRecord[])[] = [];
+    const outcome = motes.runSearch(spaceSearch({ name: "random" }), {
+      evaluate: () => ({ near: -0 }),
+      onBatch: (records) => {
+        seen.push(records);
+      },
+    });
+    expect(seen.flat()).toEqual(outcome.log);
+    expect(outcome.log.every((record) => Object.is(record.metrics.near, -0))).toBe(true);
+  });
+
+  test("refuse a record that was not asked for, with a RangeError", () => {
+    using search = motes.createSearch(spaceSearch({ name: "random" }));
+    const [run] = search.ask(1);
+    if (run === undefined) {
+      throw new Error("no run");
+    }
+    expect(() => {
+      search.tell([{ ...run, metrics: { near: 1 }, seed: run.seed + 1 }]);
+    }).toThrow(RangeError);
+    expect(() => {
+      search.tell([{ ...run, metrics: { near: Number.NaN } }]);
+    }).toThrow(RangeError);
+    expect(() => {
+      search.runBatch();
+    }).toThrow(/evaluated by the caller/u);
+    expect(() => {
+      search.outcome();
+    }).toThrow(RangeError);
+    expect(() => motes.createSearch({ ...spaceSearch({ name: "random" }), budget: 0 })).toThrow(
+      RangeError,
+    );
+  });
+
+  test("a model analysis equals its analysis performed by the caller", () => {
+    const options: motes.AnalysisOptions = {
+      method: { levels: 4, name: "morris", trajectories: 3 },
+      metric: "density",
+      model: "life",
+      ranges: { density: { max: 0.6, min: 0.1 } },
+      seed: SEED,
+      ticks: TICKS,
+      values: { size: SIZE },
+    };
+    const analysis = motes.createAnalysis(options);
+    const search: SearchOptions = {
+      budget: 1,
+      model: "life",
+      objectives: [],
+      ranges: { density: { max: 0.6, min: 0.1 } },
+      searcher: { name: "random" },
+      seed: SEED,
+      ticks: TICKS,
+      values: { size: SIZE },
+    };
+    const records = analysis.runs.map((run) => motes.evaluateRun(search, run)).reverse();
+    expect(analysis.finish(records)).toEqual(motes.analyseSensitivity(options));
+  });
+});
