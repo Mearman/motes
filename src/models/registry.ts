@@ -2,11 +2,12 @@ import type { ModelDefinition } from "./define.ts";
 import { forestFire } from "./forest-fire.ts";
 import { life } from "./life.ts";
 import { percolation } from "./percolation.ts";
+import { sandpile } from "./sandpile.ts";
 
 /**
  * Every model of the library, in the order the gallery lists them.
  */
-export const models: readonly ModelDefinition[] = [forestFire, life, percolation];
+export const models: readonly ModelDefinition[] = [forestFire, life, percolation, sandpile];
 
 /**
  * Finds a model by identifier.

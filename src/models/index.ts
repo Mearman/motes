@@ -9,4 +9,13 @@ export type {
 export { forestFire, forestFireSpec } from "./forest-fire.ts";
 export { life } from "./life.ts";
 export { clusterStatistics, percolation, percolationSpec } from "./percolation.ts";
+export {
+  isPileCell,
+  pileCell,
+  RESERVOIR_CELL,
+  RESERVOIR_GRAINS,
+  sandpile,
+  sandpileSpec,
+  TOPPLING_THRESHOLD,
+} from "./sandpile.ts";
 export { modelById, models } from "./registry.ts";
