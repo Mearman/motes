@@ -1,0 +1,58 @@
+{
+  "annealing": {
+    "best": "3fe314bf7dd218aa",
+    "candidates": 60,
+    "logDigest": "84eae7f1d44b2c3c",
+    "metricsDigest": "97cd25c2cf64caf0",
+    "runs": 120
+  },
+  "genetic": {
+    "best": "4011ff84c02b76e4",
+    "candidates": 60,
+    "logDigest": "c9af220e45ed2a91",
+    "metricsDigest": "7a17ffc7f2db9d4c",
+    "runs": 120
+  },
+  "grid": {
+    "best": "400bbc6a7ef9db23",
+    "candidates": 60,
+    "logDigest": "4339ef2005066f57",
+    "metricsDigest": "93ea87472b0f5fb1",
+    "runs": 120
+  },
+  "latin-hypercube": {
+    "best": "3ffc6d7556b1b851",
+    "candidates": 40,
+    "logDigest": "98b890d82e31fcd5",
+    "metricsDigest": "759d63fb5da5066f",
+    "runs": 80
+  },
+  "nsga2 one objective": {
+    "best": "3ff40d3d7dd41160",
+    "candidates": 60,
+    "logDigest": "fcb821c4862f1842",
+    "metricsDigest": "b71b758b3e3279ea",
+    "runs": 120
+  },
+  "nsga2 two objectives": {
+    "best": "4012224d731e4860",
+    "candidates": 60,
+    "logDigest": "38e65e0a71f2e319",
+    "metricsDigest": "a71c5d7899189003",
+    "runs": 120
+  },
+  "random": {
+    "best": "3ff317913db3d1a4",
+    "candidates": 60,
+    "logDigest": "51b8f59d4b57b932",
+    "metricsDigest": "23e95c7470918347",
+    "runs": 120
+  },
+  "sobol": {
+    "best": "3fe807af5bf51c94",
+    "candidates": 60,
+    "logDigest": "2f558060394d3015",
+    "metricsDigest": "87711f62f534a0bd",
+    "runs": 120
+  }
+}

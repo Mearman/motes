@@ -6,10 +6,22 @@ use motes::cubic::{Axis, CubicLattice, Neighbourhood};
 use motes::geodesic::GeodesicSphere;
 use motes::hex::{HexLattice, HexLatticeOptions};
 use motes::noise::{FractalOptions, fractal_noise, hash_to_unit, value_noise};
+use motes::search::objective::{Direction, ObjectiveSpec};
+use motes::search::parameter::{ParameterSpace, ParameterSpec, Values};
+use motes::search::run::{Metrics, SearchOptions, SearcherFactory, run_search};
+use motes::search::searchers::annealing::{AnnealingOptions, AnnealingSearcher};
+use motes::search::searchers::genetic::{GeneticOptions, GeneticSearcher};
+use motes::search::searchers::grid::{GridOptions, GridSearcher};
+use motes::search::searchers::latin_hypercube::{LatinHypercubeOptions, LatinHypercubeSearcher};
+use motes::search::searchers::nsga2::{Nsga2Options, Nsga2Searcher};
+use motes::search::searchers::random::RandomSearcher;
+use motes::search::searchers::sobol::{SobolOptions, SobolSearcher};
 use motes::transfer::{DEFAULT_QUANTUM, Transfer, settle_transfers};
 use motes::{Result, Rng, Space, World, cells_within, js, math};
 use serde_json::{Map, Value, json};
+use std::sync::Arc;
 
+use crate::digest;
 use crate::worlds;
 
 /// The number of points in each grid of arguments of the elementary functions.
@@ -421,6 +433,123 @@ pub fn worlds() -> Result<Value> {
     }))
 }
 
+const SEARCH_SEED: u32 = 20_260;
+const SEARCH_BUDGET: usize = 120;
+const SEARCH_REPLICATES: u32 = 2;
+const SEARCH_BATCH: usize = 5;
+const SEARCH_DIMENSIONS: usize = 3;
+
+fn square(x: f64) -> f64 {
+    x * x
+}
+
+/// The model of the searches: two metrics, `near`, the squared distance from the origin plus a bias that depends only on the replicate seed, and `far`, the squared distance from the point (2, ..., 2).
+fn search_model(values: &Values, seed: u32) -> Metrics {
+    let mut near = f64::from(seed % 1000) / 1000.0;
+    let mut far = 0.0;
+    for x in values.iter().filter_map(|(_, value)| value.as_number()) {
+        near += square(x);
+        far += square(x - 2.0);
+    }
+    Metrics::from([("near".to_owned(), near), ("far".to_owned(), far)])
+}
+
+fn searcher_factories() -> Vec<(&'static str, usize, Arc<SearcherFactory>)> {
+    let grid: Arc<SearcherFactory> =
+        Arc::new(|c| Ok(Box::new(GridSearcher::new(GridOptions::new(c.clone(), 4))?)));
+    let random: Arc<SearcherFactory> = Arc::new(|c| Ok(Box::new(RandomSearcher::new(c.clone())?)));
+    let latin: Arc<SearcherFactory> = Arc::new(|c| {
+        Ok(Box::new(LatinHypercubeSearcher::new(LatinHypercubeOptions {
+            context: c.clone(),
+            samples: 40,
+        })?))
+    });
+    let sobol: Arc<SearcherFactory> =
+        Arc::new(|c| Ok(Box::new(SobolSearcher::new(SobolOptions::new(c.clone()))?)));
+    let annealing: Arc<SearcherFactory> = Arc::new(|c| {
+        Ok(Box::new(AnnealingSearcher::new(AnnealingOptions {
+            context: c.clone(),
+            initial_temperature: 5.0,
+            final_temperature: 0.05,
+            cooling_moves: 60,
+            step_size: 0.15,
+        })?))
+    });
+    let genetic: Arc<SearcherFactory> = Arc::new(|c| {
+        Ok(Box::new(GeneticSearcher::new(GeneticOptions {
+            population_size: 8,
+            ..GeneticOptions::new(c.clone())
+        })?))
+    });
+    let nsga2: Arc<SearcherFactory> = Arc::new(|c| {
+        Ok(Box::new(Nsga2Searcher::new(Nsga2Options {
+            population_size: 8,
+            ..Nsga2Options::new(c.clone())
+        })?))
+    });
+    vec![
+        ("grid", 1, grid),
+        ("random", 1, random),
+        ("latin-hypercube", 1, latin),
+        ("sobol", 1, sobol),
+        ("annealing", 1, annealing),
+        ("genetic", 1, genetic),
+        ("nsga2 one objective", 1, Arc::clone(&nsga2)),
+        ("nsga2 two objectives", 2, nsga2),
+    ]
+}
+
+/// One search per searcher at a fixed seed, budget and batch size.
+///
+/// Each entry holds the number of runs and candidates, the FNV-1a digest of the log's JSON text (parameter values, replicate seeds and metrics, in order), the digest of every metric's bits and the best first objective as bits.
+///
+/// # Errors
+///
+/// Whatever a search returns, which for these searchers is nothing.
+pub fn searches() -> Result<Value> {
+    let space = (0..SEARCH_DIMENSIONS).fold(ParameterSpace::new(), |space, index| {
+        space.with(format!("x{index}"), ParameterSpec::real(-3.0, 3.0))
+    });
+    let mut entries = Map::new();
+    for (name, objective_count, make) in searcher_factories() {
+        let mut objectives = vec![ObjectiveSpec::new("near", Direction::Minimise)];
+        if objective_count == 2 {
+            objectives.push(ObjectiveSpec::new("far", Direction::Minimise));
+        }
+        let options = SearchOptions::new(
+            space.clone(),
+            objectives,
+            make,
+            Arc::new(|values, seed| Ok(search_model(values, seed))),
+            SEARCH_BUDGET,
+            SEARCH_REPLICATES,
+            SEARCH_SEED,
+        )
+        .with_batch_size(SEARCH_BATCH);
+        let result = run_search(&options)?;
+        let text = serde_json::to_string(&result.log)
+            .map_err(|error| motes::Error::InvalidArgument(error.to_string()))?;
+        let metrics: Vec<f64> =
+            result.log.iter().flat_map(|record| record.metrics.values().copied()).collect();
+        let best = result
+            .evaluations
+            .iter()
+            .filter_map(|evaluation| evaluation.objectives.first().copied())
+            .fold(f64::INFINITY, js::min);
+        entries.insert(
+            name.to_owned(),
+            json!({
+                "runs": result.log.len(),
+                "candidates": result.evaluations.len(),
+                "logDigest": digest::fnv1a64(text.as_bytes()),
+                "metricsDigest": digest::digest_doubles(&metrics),
+                "best": bits(best),
+            }),
+        );
+    }
+    Ok(Value::Object(entries))
+}
+
 /// Every golden file: its name and its canonical value.
 ///
 /// # Errors
@@ -434,6 +563,7 @@ pub fn files() -> Result<Vec<(&'static str, Value)>> {
         ("spaces.json", spaces()?),
         ("transfers.json", transfers()?),
         ("worlds.json", worlds()?),
+        ("search.json", searches()?),
     ])
 }
 
