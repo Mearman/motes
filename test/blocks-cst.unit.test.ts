@@ -89,23 +89,27 @@ describe("lossless round trip", () => {
     }
   });
 
-  it("reproduces every file of the corpus exactly", () => {
-    const failures: string[] = [];
-    let files = 0;
-    for (const path of corpus()) {
-      const source = readFileSync(path, "utf8");
-      files += 1;
-      try {
-        if (printCst(parseToCst(source, path)) !== source) {
-          failures.push(path);
+  it(
+    "reproduces every file of the corpus exactly",
+    () => {
+      const failures: string[] = [];
+      let files = 0;
+      for (const path of corpus()) {
+        const source = readFileSync(path, "utf8");
+        files += 1;
+        try {
+          if (printCst(parseToCst(source, path)) !== source) {
+            failures.push(path);
+          }
+        } catch (error) {
+          failures.push(`${path}: ${String(error)}`);
         }
-      } catch (error) {
-        failures.push(`${path}: ${String(error)}`);
       }
-    }
-    expect(files).toBeGreaterThan(1);
-    expect(failures).toEqual([]);
-  }, CORPUS_TIMEOUT_MS);
+      expect(files).toBeGreaterThan(1);
+      expect(failures).toEqual([]);
+    },
+    CORPUS_TIMEOUT_MS,
+  );
 
   it("keeps comments, odd whitespace and a byte-order mark where they were", () => {
     for (const source of [
@@ -126,33 +130,37 @@ describe("lossless round trip", () => {
 });
 
 describe("coverage of the syntax kinds", () => {
-  it("gives every kind the parser can produce a place in the tree", () => {
-    const seen = new Set<string>();
-    for (const name of SINKS) {
-      kindsIn(parseToCst(readFixture(name), name), seen);
-    }
-    for (const path of corpus()) {
-      kindsIn(parseToCst(readFileSync(path, "utf8"), path), seen);
-    }
-    for (const kind of seen) {
-      expect(SYNTAX_KIND_NAMES).toContain(kind);
-    }
-    // Kinds that never occur as tree nodes: JSDoc nodes and trivia (kept inside leading text), compiler-internal kinds, and distinctions only the compiler's own parser or scanner state makes (the tree is built from re-scanned tokens, which see `</` as `<` then `/`, a backtick as part of a template, a lone `#`, `global` and `package` as identifiers, whitespace-only JSX text as plain JSX text, and the assertion container of an import type as its parts).
-    const SCANNER_ONLY = [
-      "BacktickToken",
-      "GlobalKeyword",
-      "HashToken",
-      "ImportTypeAssertionContainer",
-      "JSDocCommentTextToken",
-      "JsxTextAllWhiteSpaces",
-      "LessThanSlashToken",
-      "NonTextFileMarkerTrivia",
-      "PackageKeyword",
-    ];
-    const exempt = new Set(["jsdoc", "marker", "trivia"]);
-    const unobserved = SYNTAX_KIND_NAMES.filter(
-      (name) => !seen.has(name) && !exempt.has(categoryOf(name)) && !SCANNER_ONLY.includes(name),
-    );
-    expect(unobserved).toEqual([]);
-  }, CORPUS_TIMEOUT_MS);
+  it(
+    "gives every kind the parser can produce a place in the tree",
+    () => {
+      const seen = new Set<string>();
+      for (const name of SINKS) {
+        kindsIn(parseToCst(readFixture(name), name), seen);
+      }
+      for (const path of corpus()) {
+        kindsIn(parseToCst(readFileSync(path, "utf8"), path), seen);
+      }
+      for (const kind of seen) {
+        expect(SYNTAX_KIND_NAMES).toContain(kind);
+      }
+      // Kinds that never occur as tree nodes: JSDoc nodes and trivia (kept inside leading text), compiler-internal kinds, and distinctions only the compiler's own parser or scanner state makes (the tree is built from re-scanned tokens, which see `</` as `<` then `/`, a backtick as part of a template, a lone `#`, `global` and `package` as identifiers, whitespace-only JSX text as plain JSX text, and the assertion container of an import type as its parts).
+      const SCANNER_ONLY = [
+        "BacktickToken",
+        "GlobalKeyword",
+        "HashToken",
+        "ImportTypeAssertionContainer",
+        "JSDocCommentTextToken",
+        "JsxTextAllWhiteSpaces",
+        "LessThanSlashToken",
+        "NonTextFileMarkerTrivia",
+        "PackageKeyword",
+      ];
+      const exempt = new Set(["jsdoc", "marker", "trivia"]);
+      const unobserved = SYNTAX_KIND_NAMES.filter(
+        (name) => !seen.has(name) && !exempt.has(categoryOf(name)) && !SCANNER_ONLY.includes(name),
+      );
+      expect(unobserved).toEqual([]);
+    },
+    CORPUS_TIMEOUT_MS,
+  );
 });
