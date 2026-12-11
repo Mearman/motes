@@ -8,6 +8,7 @@ import { percolation } from "./percolation.ts";
 import { reactionDiffusion } from "./reaction-diffusion.ts";
 import { sandpile } from "./sandpile.ts";
 import { slimeMould } from "./slime-mould.ts";
+import { termites } from "./termites.ts";
 import { traffic } from "./traffic.ts";
 
 /**
@@ -28,6 +29,7 @@ export const models: readonly ModelDefinition[] = [flocking, heatSeekers, life, 
   heatSeekers,
   life,
   slimeMould,
+  termites,
   traffic,
 ];
 
