@@ -3,3 +3,4 @@
 pub mod grid;
 pub mod latin_hypercube;
 pub mod random;
+pub mod sobol;
