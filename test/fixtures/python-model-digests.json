@@ -1,0 +1,22 @@
+{
+  "models": {
+    "flocking": {
+      "digest": "d1adaff5c86f9aa2",
+      "module": "flocking"
+    },
+    "forest-fire": {
+      "digest": "5284a7bad8327190",
+      "module": "forest_fire"
+    },
+    "heat-diffusion": {
+      "digest": "09dbe74088cdbf82",
+      "module": "heat_diffusion"
+    },
+    "life": {
+      "digest": "40db661748530ef4",
+      "module": "life"
+    }
+  },
+  "seed": 7,
+  "ticks": 25
+}
