@@ -3,7 +3,8 @@ import { instantiate, resolveValues, traffic } from "../src/models/index.ts";
 import { trafficWorldSpec } from "../src/models/traffic.ts";
 import { resumesIdentically } from "./support/resume.ts";
 
-const SEEDS = [1, 2, 3, 4, 5];
+const SEED_COUNT = 5;
+const SEEDS = Array.from({ length: SEED_COUNT }, (_, index) => index + 1);
 const WARM_UP = 200;
 const AVERAGED = 50;
 const LOW_DENSITY = 0.05;
@@ -11,6 +12,12 @@ const CRITICAL_DENSITY = 0.12;
 const HIGH_DENSITY = 0.6;
 const MAX_SPEED = 5;
 const RING = 60;
+const SLOWDOWN = 0.3;
+const RISE = 1.5;
+const FALL = 0.7;
+const HALF = 0.5;
+const MARGIN = 0.2;
+const PRECISION = 12;
 const RING_DENSITY = 0.3;
 const RING_TICKS = 80;
 
@@ -42,11 +49,11 @@ function labelsAround(instance: ReturnType<typeof instantiate>): number[] {
 
 describe("traffic", () => {
   it("traces the fundamental diagram: flow rises with density, then falls", () => {
-    const low = averageFlow(LOW_DENSITY, 0.3);
-    const critical = averageFlow(CRITICAL_DENSITY, 0.3);
-    const high = averageFlow(HIGH_DENSITY, 0.3);
-    expect(critical).toBeGreaterThan(low * 1.5);
-    expect(high).toBeLessThan(critical * 0.7);
+    const low = averageFlow(LOW_DENSITY, SLOWDOWN);
+    const critical = averageFlow(CRITICAL_DENSITY, SLOWDOWN);
+    const high = averageFlow(HIGH_DENSITY, SLOWDOWN);
+    expect(critical).toBeGreaterThan(low * RISE);
+    expect(high).toBeLessThan(critical * FALL);
   });
 
   it("has no jams without random slowdown at low density", () => {
@@ -68,8 +75,8 @@ describe("traffic", () => {
         return instance.metrics().meanSpeed ?? 0;
       });
     expect(speeds(0)).toEqual(SEEDS.map(() => MAX_SPEED));
-    const slowed = speeds(0.5);
-    expect(slowed.filter((speed) => speed > MAX_SPEED - 0.2)).toEqual([]);
+    const slowed = speeds(HALF);
+    expect(slowed.filter((speed) => speed > MAX_SPEED - MARGIN)).toEqual([]);
   });
 
   it("makes jams at high density", () => {
@@ -102,7 +109,7 @@ describe("traffic", () => {
     instance.world.run(RING_TICKS);
     const { cars = 0, flow = 0, jams = 0, meanSpeed = 0 } = instance.metrics();
     expect(cars).toBe(Math.round(RING_DENSITY * RING));
-    expect(flow).toBeCloseTo((cars * meanSpeed) / RING, 12);
+    expect(flow).toBeCloseTo((cars * meanSpeed) / RING, PRECISION);
     expect(jams).toBeLessThanOrEqual(cars);
   });
 

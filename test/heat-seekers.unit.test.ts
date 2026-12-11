@@ -3,7 +3,8 @@ import { heatSeekers, instantiate, resolveValues } from "../src/models/index.ts"
 import { heatSeekersWorldSpec } from "../src/models/heat-seekers.ts";
 import { resumesIdentically } from "./support/resume.ts";
 
-const SEEDS = [1, 2, 3, 4, 5];
+const SEED_COUNT = 5;
+const SEEDS = Array.from({ length: SEED_COUNT }, (_, index) => index + 1);
 const TICKS = 150;
 const SIZE = 32;
 const CENTRE = SIZE / 2;

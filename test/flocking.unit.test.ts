@@ -5,7 +5,8 @@ import { flockingWorldSpec } from "../src/models/flocking.ts";
 import { meanNearestNeighbour } from "../src/models/torus.ts";
 import { resumesIdentically } from "./support/resume.ts";
 
-const SEEDS = [1, 2, 3, 4, 5];
+const SEED_COUNT = 5;
+const SEEDS = Array.from({ length: SEED_COUNT }, (_, index) => index + 1);
 const TICKS = 100;
 const SIZE = 24;
 const ALIGN_ONLY = { alignment: 1, cohesion: 0, separation: 0 };
