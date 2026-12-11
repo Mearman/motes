@@ -143,9 +143,43 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: cargo test --workspace --all-features
 
-  # Releases only what the check, WebAssembly, engines and Rust jobs passed, so a red commit is never tagged or published. A release commits nothing: the tag is the version. npm publishing authenticates through OIDC trusted publishing (the repository and this workflow file are registered as the package's trusted publisher), so no npm token is stored.
+  # The Python package: an abi3 wheel built with maturin on each operating system, installed into a clean virtual environment with uv and tested there, so the golden worlds are reproduced from Python behaviours on Linux, macOS and Windows. Linux also checks the stubs against the compiled module and lints the Python, and tests the oldest Python the wheels serve.
+  python:
+    name: Python package (${{ matrix.os }}, Python ${{ matrix.python }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, python: "3.13", group: dev, bin: bin }
+          - { os: ubuntu-latest, python: "3.9", group: oldest-python, bin: bin }
+          - { os: macos-latest, python: "3.13", group: dev, bin: bin }
+          - { os: windows-latest, python: "3.13", group: dev, bin: Scripts }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+        working-directory: crates/motes-py
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - uses: astral-sh/setup-uv@v7
+      - run: uvx maturin@1.16.0 build --release --locked --out dist
+      - run: uv venv --python ${{ matrix.python }} .venv
+      - run: uv pip install --python .venv --group ${{ matrix.group }}
+      - run: uv pip install --python .venv --no-index --find-links dist motes
+      - if: matrix.group == 'dev' && runner.os == 'Linux'
+        run: |
+          .venv/bin/python -m ruff check .
+          .venv/bin/python -m ruff format --check .
+          .venv/bin/python -m mypy
+          .venv/bin/python -m mypy.stubtest motes
+      - run: .venv/${{ matrix.bin }}/python -m pytest
+
+  # Releases only what the check, WebAssembly, Python, engines and Rust jobs passed, so a red commit is never tagged or published. A release commits nothing: the tag is the version. npm publishing authenticates through OIDC trusted publishing (the repository and this workflow file are registered as the package's trusted publisher), so no npm token is stored.
   release:
-    needs: [check, wasm, engines, rust, rust-platforms]
+    needs: [check, wasm, python, engines, rust, rust-platforms]
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 20
