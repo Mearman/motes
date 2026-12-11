@@ -1,5 +1,5 @@
 import type { ReactElement } from "react";
-import { createRng } from "motes";
+import { createRng } from "@mearman/motes";
 
 /** The seed of the sample draw shown by the shell. */
 const SAMPLE_SEED = 1;
