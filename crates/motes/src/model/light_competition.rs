@@ -78,7 +78,7 @@ fn whole(amount: f64) -> f64 {
 ///
 /// # Errors
 ///
-/// [`Error::Range`] when `size`, `rain` or `shade` is missing or malformed; [`Error::InvalidSpec`] when the size is zero.
+/// [`crate::Error::Range`] when `size`, `rain` or `shade` is missing or malformed; [`crate::Error::InvalidSpec`] when the size is zero.
 pub fn light_competition_spec(values: &Values, seed: u32) -> Result<WorldSpec> {
     let size = count(values, "light-competition", "size")?;
     let rain = values.number("rain")?;
