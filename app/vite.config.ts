@@ -2,6 +2,7 @@ import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 import { basePathFrom } from "./base-path.ts";
+import { libraryAliases } from "./library-aliases.ts";
 
 const THEME_COLOUR = "#12261f";
 const BACKGROUND_COLOUR = "#f4f8f6";
@@ -10,6 +11,8 @@ const BACKGROUND_COLOUR = "#f4f8f6";
 const BASE_PATH = basePathFrom(process.env);
 
 export default defineConfig({
+  // The app builds against the library's sources, so it never depends on a built `dist` and a change to the library shows at once.
+  resolve: { alias: libraryAliases(import.meta.dirname) },
   plugins: [
     react(),
     VitePWA({
