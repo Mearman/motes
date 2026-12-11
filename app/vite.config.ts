@@ -1,5 +1,9 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
+import type { Plugin } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 import { basePathFrom } from "./base-path.ts";
 import { libraryAliases } from "./library-aliases.ts";
@@ -9,12 +13,89 @@ const BACKGROUND_COLOUR = "#f4f8f6";
 
 /** Where the build is served from: `/` for local use, `/<repository>/` on a GitHub Pages project site. */
 const BASE_PATH = basePathFrom(process.env);
+/** The directory the Pyodide runtime and the motes wheel are served from, below the base. */
+const PYODIDE_DIRECTORY = "pyodide/";
+/** The files of Pyodide's npm package that it loads from its index URL at run time. */
+const PYODIDE_FILES = [
+  "pyodide-lock.json",
+  "pyodide.asm.mjs",
+  "pyodide.asm.wasm",
+  "python_stdlib.zip",
+];
+/** Where `pnpm build:pyodide` puts the motes wheel built for Pyodide. */
+const WHEELS = join(import.meta.dirname, "..", "crates", "motes-py", "dist-pyodide");
+const WHEEL = /^motes-.+-pyemscripten_\d+_\d+_wasm32\.whl$/u;
+
+/**
+ * The files the Python runtime is served from, by the name they are served as: Pyodide's runtime and the motes wheel.
+ * @returns Each served name and the path it is read from.
+ * @throws Error when the wheel has not been built, since a build without it could not run Python models.
+ */
+function pythonRuntimeFiles(): ReadonlyMap<string, string> {
+  const pyodide = dirname(createRequire(import.meta.url).resolve("pyodide/package.json"));
+  const wheels = readdirSync(WHEELS, { withFileTypes: true })
+    .filter((entry) => entry.isFile() && WHEEL.test(entry.name))
+    .map((entry) => entry.name);
+  const [wheel] = wheels;
+  if (wheel === undefined || wheels.length > 1) {
+    throw new Error(
+      `expected one motes wheel for Pyodide in ${WHEELS}, found ${JSON.stringify(wheels)}: run pnpm build:pyodide`,
+    );
+  }
+
+  return new Map([
+    ...PYODIDE_FILES.map((name) => [name, join(pyodide, name)] as const),
+    [wheel, join(WHEELS, wheel)],
+  ]);
+}
+
+/**
+ * Serves Pyodide and the motes wheel under `pyodide/`, with their own names, which Pyodide's loader and its wheel installer read: copied into the build, served from their packages by the development server, and the wheel's name given to the worker as `__MOTES_PYODIDE_WHEEL__`.
+ * @returns The plugin.
+ */
+function pythonRuntime(): Plugin {
+  const files = pythonRuntimeFiles();
+  const wheel = [...files.keys()].find((name) => WHEEL.test(name));
+
+  return {
+    config: () => ({
+      define: { __MOTES_PYODIDE_WHEEL__: JSON.stringify(wheel) },
+      optimizeDeps: { exclude: ["pyodide"] },
+    }),
+    configureServer: (server) => {
+      server.middlewares.use((request, response, next) => {
+        const prefix = `${BASE_PATH}${PYODIDE_DIRECTORY}`;
+        const path =
+          request.url?.startsWith(prefix) === true
+            ? files.get(request.url.slice(prefix.length))
+            : undefined;
+        if (path === undefined) {
+          next();
+
+          return;
+        }
+        response.end(readFileSync(path));
+      });
+    },
+    generateBundle() {
+      for (const [name, path] of files) {
+        this.emitFile({
+          fileName: `${PYODIDE_DIRECTORY}${name}`,
+          source: readFileSync(path),
+          type: "asset",
+        });
+      }
+    },
+    name: "motes-python-runtime",
+  };
+}
 
 export default defineConfig({
   // The app builds against the library's sources, so it never depends on a built `dist` and a change to the library shows at once.
   resolve: { alias: libraryAliases(import.meta.dirname) },
   plugins: [
     react(),
+    pythonRuntime(),
     VitePWA({
       // A new service worker waits until the page tells it to take over, so an update never interrupts a running simulation.
       registerType: "prompt",
@@ -35,6 +116,15 @@ export default defineConfig({
       workbox: {
         // The whole shell and the generated icons are precached. The manifest is added by the plugin and not globbed, because listing it twice with two revisions makes Workbox's install fail.
         globPatterns: ["**/*.{js,css,html,svg,png,ico,json,wasm}"],
+        // Pyodide and the motes wheel are over Workbox's precache size limit and only a page that runs Python needs them, so they are cached on first use instead and served from the cache afterwards, offline included.
+        globIgnores: [`${PYODIDE_DIRECTORY}**`],
+        runtimeCaching: [
+          {
+            handler: "CacheFirst",
+            options: { cacheName: "motes-python-runtime" },
+            urlPattern: ({ url }) => url.pathname.startsWith(`${BASE_PATH}${PYODIDE_DIRECTORY}`),
+          },
+        ],
         navigateFallback: "index.html",
         cleanupOutdatedCaches: true,
       },

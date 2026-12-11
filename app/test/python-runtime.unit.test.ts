@@ -1,0 +1,105 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
+import { fnv1a64 } from "@mearman/motes/web";
+import { loadPyodide } from "pyodide";
+import { beforeAll, describe, expect, it } from "vitest";
+import { createPythonRuntime } from "../src/runtime/python.ts";
+import type { PythonRuntime } from "../src/runtime/python.ts";
+
+const ROOT = join(import.meta.dirname, "..", "..");
+const WHEELS = join(ROOT, "crates", "motes-py", "dist-pyodide");
+const MODELS = join(ROOT, "src", "models", "python");
+/** Starting Pyodide and installing the engine reads about fourteen megabytes and compiles them, slow on a loaded machine. */
+const START_TIMEOUT_MS = 120_000;
+
+interface ModelDigests {
+  readonly seed: number;
+  readonly ticks: number;
+  readonly models: Readonly<Record<string, { readonly digest: string; readonly module: string }>>;
+}
+
+function isModelDigests(value: unknown): value is ModelDigests {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "seed" in value &&
+    typeof value.seed === "number" &&
+    "ticks" in value &&
+    typeof value.ticks === "number" &&
+    "models" in value &&
+    typeof value.models === "object"
+  );
+}
+
+function readDigests(): ModelDigests {
+  const parsed: unknown = JSON.parse(
+    readFileSync(join(ROOT, "test", "fixtures", "python-model-digests.json"), "utf8"),
+  );
+  if (!isModelDigests(parsed)) {
+    throw new TypeError("python-model-digests.json is malformed");
+  }
+
+  return parsed;
+}
+
+/** The one motes wheel built for Pyodide, which `pnpm build:pyodide` makes. */
+function wheel(): string {
+  const [name, ...others] = readdirSync(WHEELS).filter((file) => file.endsWith(".whl"));
+  if (name === undefined || others.length > 0) {
+    throw new Error(`expected one wheel in ${WHEELS}: run pnpm build:pyodide`);
+  }
+
+  return join(WHEELS, name);
+}
+
+let runtime: PythonRuntime;
+
+beforeAll(async () => {
+  const indexURL = dirname(createRequire(import.meta.url).resolve("pyodide/package.json"));
+  runtime = await createPythonRuntime(await loadPyodide({ indexURL }), wheel());
+}, START_TIMEOUT_MS);
+
+describe("the Python runtime", () => {
+  const digests = readDigests();
+
+  it.each(Object.entries(digests.models))(
+    "runs the Python %s on the motes engine to the TypeScript model's world",
+    (_, { digest, module }) => {
+      const result = runtime.run({
+        seed: digests.seed,
+        source: readFileSync(join(MODELS, `${module}.py`), "utf8"),
+        ticks: digests.ticks,
+      });
+      expect(result.type === "ran" ? fnv1a64(result.snapshot) : result).toBe(digest);
+      expect(result).toMatchObject({ tick: digests.ticks });
+    },
+  );
+
+  it("runs an edited source afresh", () => {
+    const source = readFileSync(join(MODELS, "life.py"), "utf8");
+    const first = runtime.run({ seed: 1, source, ticks: 1 });
+    const edited = runtime.run({
+      seed: 1,
+      source: source.replace("DENSITY_DEFAULT = 0.3", "DENSITY_DEFAULT = 0.6"),
+      ticks: 1,
+    });
+    expect(first.type === "ran" && edited.type === "ran").toBe(true);
+    expect(first).not.toEqual(edited);
+  });
+
+  it("reports an exception with the line of the model it was raised on", () => {
+    const source =
+      'import motes\n\n\ndef build(seed: int) -> motes.World:\n    raise ValueError("no world")\n';
+    expect(runtime.run({ seed: 1, source, ticks: 1 })).toEqual({
+      line: 5,
+      message: "ValueError: no world",
+      type: "failed",
+    });
+  });
+
+  it("reports a syntax error with its line", () => {
+    const result = runtime.run({ seed: 1, source: "x = 1\ndef build(:\n", ticks: 1 });
+    expect(result).toMatchObject({ line: 2, type: "failed" });
+  });
+});
