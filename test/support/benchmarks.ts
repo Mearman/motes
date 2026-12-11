@@ -133,3 +133,30 @@ export function zdt1(dimensions: number): Benchmark {
     },
   };
 }
+
+/** The ratio between the largest and the smallest weight of the ellipsoid. */
+const ELLIPSOID_CONDITION = 1e6;
+/** Where the ellipsoid's minimum lies in every coordinate, off the centre of its box. */
+const ELLIPSOID_OPTIMUM = 1;
+
+/**
+ * An axis-parallel ellipsoid with geometrically spaced weights, ill conditioned so that learning the covariance matters; minimum 0 at (1, ..., 1).
+ * @param dimensions - How many parameters, at least two.
+ * @returns The benchmark on [-5, 5]^d.
+ */
+export function ellipsoid(dimensions: number): Benchmark {
+  return {
+    space: boxSpace(dimensions, -SPHERE_BOUND, SPHERE_BOUND),
+    objectives: SINGLE,
+    evaluate: (values) => ({
+      value: coordinates(values).reduce(
+        (sum, x, i) =>
+          sum +
+          Math.pow(ELLIPSOID_CONDITION, i / (dimensions - 1)) *
+            (x - ELLIPSOID_OPTIMUM) *
+            (x - ELLIPSOID_OPTIMUM),
+        0,
+      ),
+    }),
+  };
+}
