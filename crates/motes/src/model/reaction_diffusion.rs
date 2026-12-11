@@ -188,8 +188,9 @@ mod tests {
     const PATTERN_TICKS: u64 = 500;
     const RUN_TICKS: u64 = 100;
     const PAUSE: u64 = 40;
+    /// Over seeds 1 to 10 the variance of v grew by a factor of at least 4.8 at the spot-forming rates and 13.2 at the stripe-forming rates.
     const VARIANCE_GAIN: f64 = 2.0;
-    /// The share of cells above half the largest v that separates a few compact spots from bands covering much of the field.
+    /// The share of cells above half the largest v that separates a few compact spots from bands covering much of the field: measured over seeds 1 to 10 at 0.059 for spots and 0.486 to 0.508 for stripes.
     const SPOTS_SHARE_CEILING: f64 = 0.2;
     const STRIPES_SHARE_FLOOR: f64 = 0.35;
     const REGIMES: [(f64, f64); 2] = [(SPOTS_FEED, SPOTS_KILL), (STRIPES_FEED, STRIPES_KILL)];

@@ -170,7 +170,7 @@ mod tests {
     const ODD_SIDE: usize = 15;
     const EDGE_SIDE: usize = 8;
     const TICKS: u64 = 80;
-    /// Measured over seeds 1 to 30 on the 10-cell lattice the spread after these ticks is far below a hundredth of the initial spread for both boundaries and starts; the bound is the TypeScript model's.
+    /// Over seeds 1 to 40, both boundaries and both starts, the spread after these ticks was at most 0.0046 of the initial spread, against the bound below.
     const SETTLING_TICKS: u64 = 200;
     const PAUSE: u64 = 30;
     const HEAT: f64 = 1000.0;
