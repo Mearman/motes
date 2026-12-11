@@ -594,10 +594,10 @@ function gapsFor(slot: ListSlot): readonly (readonly TokenSlot[])[] {
   return gaps;
 }
 
-/** An item ready to print: the block with any trivia it needs where it now stands, and the shift of its lines. */
+/** An item ready to print: the block with any trivia it needs where it now stands, and the shift of its lines, `undefined` to keep the enclosing statement's. */
 interface PlacedItem {
   readonly block: Block;
-  readonly shift: number;
+  readonly shift: number | undefined;
 }
 
 /**
@@ -750,9 +750,10 @@ class Printer {
     if (list.slot.form !== "statements") {
       const moved = item.placement !== undefined && item.placement.index !== index;
 
+      // Only a statement moves to another depth; any other item keeps the shift of the statement it is in.
       return moved && leading?.includes("\n") === false
-        ? { block: withLeading(item, undefined), shift }
-        : { block: item, shift };
+        ? { block: withLeading(item, undefined), shift: undefined }
+        : { block: item, shift: undefined };
     }
     // The new trivia is written at the final indentation, and printing shifts every token of a moved block, so it is shifted back first.
     const unshift = (trivia: string): string => shiftIndent(trivia, -shift, fillOf(this.unit));
@@ -790,7 +791,9 @@ class Printer {
         children.push(this.printSlotToken(token, place));
       }
       const placed = this.placeItem(item, index, list);
-      children.push(this.printBlock(placed.block, { parent: place.parent, shift: placed.shift }));
+      children.push(
+        this.printBlock(placed.block, { parent: place.parent, shift: placed.shift ?? place.shift }),
+      );
       this.pending += placed.block.trailing;
     });
     for (const token of gaps[slot.items.length] ?? []) {
