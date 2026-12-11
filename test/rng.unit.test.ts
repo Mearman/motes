@@ -39,12 +39,16 @@ describe("createRng", () => {
 
   it("keeps floats in [0, 1) and ints in range", () => {
     const rng = createRng(RANGE_SEED);
+    // Collected rather than asserted per draw, so thousands of draws stay cheap.
+    let outOfRange = 0;
     for (let i = 0; i < RANGE_DRAWS; i++) {
       const float = rng.nextFloat();
-      expect(float).toBeGreaterThanOrEqual(0);
-      expect(float).toBeLessThan(1);
-      expect(rng.nextInt(RANGE_BOUND)).toBeLessThan(RANGE_BOUND);
+      const integer = rng.nextInt(RANGE_BOUND);
+      if (float < 0 || float >= 1 || integer < 0 || integer >= RANGE_BOUND) {
+        outOfRange++;
+      }
     }
+    expect(outOfRange).toBe(0);
   });
 
   it("is unbiased across a small bound", () => {
