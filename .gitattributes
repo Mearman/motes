@@ -1,0 +1,2 @@
+# Every text file is LF in every checkout: the release stamp, prettier and the golden files read line endings literally, and a Windows checkout would otherwise convert them.
+* text=auto eol=lf
