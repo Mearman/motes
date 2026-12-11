@@ -71,6 +71,13 @@ export interface Context {
    */
   read: (kind: string, slot: number, field: string) => number;
   /**
+   * The living motes of a free kind that are in a cell. In a synchronous pass this is where they were when the pass began.
+   * @param kind - A free kind.
+   * @param cell - A cell of the space.
+   * @returns Their slots in ascending order.
+   */
+  occupants: (kind: string, cell: number) => readonly number[];
+  /**
    * Asks to move some of a conserved field from one mote to another of the system's kind. Requests are settled together when the pass ends, exactly conserving the total.
    * @param field - A conserved field of the system's kind.
    * @param from - The slot the amount leaves.
@@ -151,6 +158,13 @@ export interface World {
    * @returns One coordinate per dimension.
    */
   positionOf: (kind: string, slot: number) => readonly number[];
+  /**
+   * The living motes of a free kind that are in a cell.
+   * @param kind - A free kind.
+   * @param cell - A cell of the space.
+   * @returns Their slots in ascending order.
+   */
+  occupants: (kind: string, cell: number) => readonly number[];
   /**
    * The slot a living mote occupies.
    * @param kind - The kind's name.

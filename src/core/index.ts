@@ -1,3 +1,4 @@
+export { cellsWithin } from "./cells-within.ts";
 export { createCubicLattice } from "./cubic-lattice.ts";
 export type { Axis, CubicLattice, Neighbourhood } from "./cubic-lattice.ts";
 export {

@@ -129,6 +129,11 @@ export class KindStore {
   /** The number of living motes. */
   public liveCount: number;
 
+  /** The cell each slot's mote is in, or -1 when it is dead, anchored or outside a bounded space. Kept in step by `indexSlot`, `unindexSlot` and `rebuildIndex`. */
+  public cellOfSlot: Int32Array;
+
+  private readonly buckets = new Map<number, number[]>();
+
   /** The generated fields, by name. */
   public readonly generated = new Map<string, GeneratedState>();
 
@@ -158,6 +163,7 @@ export class KindStore {
     this.ids = new Float64Array(this.capacity);
     this.liveCount = spec.anchored ? cellCount : 0;
     this.positions = new Float64Array(this.capacity * this.dimensions);
+    this.cellOfSlot = new Int32Array(this.capacity).fill(-1);
     for (const name of this.fieldNames) {
       const generator = this.fieldOf(name).generator;
       if (generator !== undefined) {
@@ -302,6 +308,9 @@ export class KindStore {
     const positions = new Float64Array(capacity * this.dimensions);
     positions.set(this.positions);
     this.positions = positions;
+    const cellOfSlot = new Int32Array(capacity).fill(-1);
+    cellOfSlot.set(this.cellOfSlot);
+    this.cellOfSlot = cellOfSlot;
     this.capacity = capacity;
   }
 
@@ -333,9 +342,80 @@ export class KindStore {
    * @param slot - The slot of a living mote.
    */
   public release(slot: number): void {
+    this.unindexSlot(slot);
     this.slotOfId.delete(this.ids[slot] ?? -1);
     this.alive[slot] = 0;
     this.liveCount -= 1;
     this.free.push(slot);
+  }
+
+  /**
+   * Records which cell a living free mote is in, from its position.
+   * @param slot - The slot of a living mote of a free kind.
+   */
+  public indexSlot(slot: number): void {
+    if (this.dimensions === 0) {
+      return;
+    }
+    const start = slot * this.dimensions;
+    const cell = this.space.cellContaining(
+      Array.from(this.positions.subarray(start, start + this.dimensions)),
+    );
+    if (cell === undefined) {
+      this.cellOfSlot[slot] = -1;
+
+      return;
+    }
+    this.cellOfSlot[slot] = cell;
+    const bucket = this.buckets.get(cell);
+    if (bucket === undefined) {
+      this.buckets.set(cell, [slot]);
+    } else {
+      bucket.push(slot);
+    }
+  }
+
+  /**
+   * Forgets the cell of a free mote, before it moves or dies.
+   * @param slot - The slot.
+   */
+  public unindexSlot(slot: number): void {
+    const cell = this.cellOfSlot[slot] ?? -1;
+    if (cell < 0) {
+      return;
+    }
+    const bucket = this.buckets.get(cell);
+    if (bucket !== undefined) {
+      const at = bucket.indexOf(slot);
+      if (at >= 0) {
+        bucket.splice(at, 1);
+      }
+      if (bucket.length === 0) {
+        this.buckets.delete(cell);
+      }
+    }
+    this.cellOfSlot[slot] = -1;
+  }
+
+  /**
+   * Rebuilds the cell index of every living free mote from the positions.
+   */
+  public rebuildIndex(): void {
+    this.buckets.clear();
+    this.cellOfSlot.fill(-1);
+    for (let slot = 0; slot < this.highWater; slot++) {
+      if (this.alive[slot] === 1) {
+        this.indexSlot(slot);
+      }
+    }
+  }
+
+  /**
+   * The living motes of a free kind in a cell.
+   * @param cell - A cell of the space.
+   * @returns Their slots in ascending order.
+   */
+  public occupantsOf(cell: number): readonly number[] {
+    return (this.buckets.get(cell) ?? []).toSorted((a, b) => a - b);
   }
 }

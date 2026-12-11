@@ -82,6 +82,9 @@ function buildWorld(spec: WorldSpec, snapshot: Uint8Array | undefined): World {
     tick = header.tick;
     nextId = header.nextId;
     rng = createRngFromState(header.rng);
+    for (const store of orderedStores) {
+      store.rebuildIndex();
+    }
   }
 
   function spawnNow(kind: string, init: SpawnInit, allowConserved: boolean): number {
@@ -102,6 +105,7 @@ function buildWorld(spec: WorldSpec, snapshot: Uint8Array | undefined): World {
     store.slotOfId.set(nextId, slot);
     nextId += 1;
     store.positions.set(init.position, slot * store.dimensions);
+    store.indexSlot(slot);
     for (const [name, value] of Object.entries(init.fields ?? {})) {
       store.columnOf(name)[slot] = value;
     }
@@ -184,7 +188,13 @@ function buildWorld(spec: WorldSpec, snapshot: Uint8Array | undefined): World {
         if (store.spec.anchored) {
           throw new RangeError(`${store.spec.name} is anchored and cannot move`);
         }
-        backPositions.set(point, current * store.dimensions);
+        if (synchronous) {
+          backPositions.set(point, current * store.dimensions);
+        } else {
+          store.unindexSlot(current);
+          store.positions.set(point, current * store.dimensions);
+          store.indexSlot(current);
+        }
       },
       set: (field, value) => {
         if (store.spec.fields[field]?.quantum !== undefined) {
@@ -209,6 +219,7 @@ function buildWorld(spec: WorldSpec, snapshot: Uint8Array | undefined): World {
 
     const context: Context = {
       rng,
+      occupants: (kind, cell) => storeOf(kind).occupantsOf(cell),
       read: (kind, slot, field) => storeOf(kind).read(field, slot),
       space,
       spawn: (kind, init) => {
@@ -262,6 +273,7 @@ function buildWorld(spec: WorldSpec, snapshot: Uint8Array | undefined): World {
         front.set(name, column);
       }
       store.positions.set(backPositions);
+      store.rebuildIndex();
       for (const slot of pendingKills) {
         if (store.alive[slot] === 1) {
           store.release(slot);
@@ -290,6 +302,7 @@ function buildWorld(spec: WorldSpec, snapshot: Uint8Array | undefined): World {
         step();
       }
     },
+    occupants: (kind, cell) => storeOf(kind).occupantsOf(cell),
     positionOf: (kind, slot) => {
       const store = storeOf(kind);
       if (store.spec.anchored) {
