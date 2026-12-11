@@ -14,6 +14,10 @@ const THIRD = 2;
 const TARGET_X = 3;
 const TARGET_Y = 2;
 const OUTSIDE = 99;
+/** Far less than a cell, so a mote offset by it is still in the same cell. */
+const WITHIN_CELL = 0.1;
+/** The neighbour steps a walker may take on each axis are -1, 0 and 1. */
+const STEP_CHOICES = 3;
 
 const bounded = createCubicLattice(
   [
@@ -48,7 +52,7 @@ describe("occupants", () => {
     const world = createWorld(spec([]));
     const here = cellOf(TARGET_X, TARGET_Y);
     for (const offset of [FIRST, SECOND, THIRD]) {
-      world.spawn("walker", { position: [TARGET_X + offset * 0.1, TARGET_Y] });
+      world.spawn("walker", { position: [TARGET_X + offset * WITHIN_CELL, TARGET_Y] });
     }
     world.spawn("walker", { position: [0, 0] });
     expect(world.occupants("walker", here)).toEqual([FIRST, SECOND, THIRD]);
@@ -141,8 +145,8 @@ describe("occupants", () => {
       run: (mote, context) => {
         const [x = 0, y = 0] = mote.position;
         mote.moveTo([
-          (x + context.rng.nextInt(3) - 1 + SIDE) % SIDE,
-          (y + context.rng.nextInt(3) - 1 + SIDE) % SIDE,
+          (x + context.rng.nextInt(STEP_CHOICES) - 1 + SIDE) % SIDE,
+          (y + context.rng.nextInt(STEP_CHOICES) - 1 + SIDE) % SIDE,
         ]);
         const crowd = context.occupants("walker", mote.cell ?? 0).length;
         mote.set("tag", mote.get("tag") + crowd);
