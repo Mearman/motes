@@ -7,5 +7,5 @@
   },
   "exclude": ["test/fixtures"],
   "extends": "./tsconfig.base.json",
-  "include": ["src", "test", "*.config.ts", "*.config.js"]
+  "include": ["src", "test", "e2e", "*.config.ts", "*.config.js"]
 }

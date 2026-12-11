@@ -54,18 +54,18 @@ export default defineConfig(
     },
   },
   {
-    // These tests are tables of hand-checked arguments, structures and tolerances; naming each literal would hide the data they describe.
-    files: [
-      "test/blocks-cst.unit.test.ts",
-      "test/generators.unit.test.ts",
-      "test/geodesic.unit.test.ts",
-      "test/hex-lattice.unit.test.ts",
-      "test/math.unit.test.ts",
-      "test/topology.unit.test.ts",
-      "test/world.unit.test.ts",
-    ],
+    // Tests, fixtures and cross-engine checks hold hand-checked arguments, structures, tolerances and seeds as literals; naming each would hide the data they describe. The rule keeps guarding the library sources.
+    files: ["test/**/*.ts", "e2e/**/*.ts"],
     rules: { "@typescript-eslint/no-magic-numbers": "off" },
   },
   // The fixtures are deliberately unusual (and some deliberately broken) source text that the syntax-tree tests read as data.
-  { ignores: ["app/", "test/fixtures/**/*.ts", "test/fixtures/**/*.tsx"] },
+  {
+    ignores: [
+      "app/",
+      "test-results/",
+      "playwright-report/",
+      "test/fixtures/**/*.ts",
+      "test/fixtures/**/*.tsx",
+    ],
+  },
 );
