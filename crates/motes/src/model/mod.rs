@@ -16,7 +16,12 @@
 //!
 //! A model is a function returning its [`ModelDefinition`] through [`define_model`], which checks the defaults. Where the model's world needs nothing beyond its [`WorldSpec`](crate::WorldSpec), it also exposes a `..._spec(values, seed)` function, so a saved world can be rebuilt with [`World::restore`](crate::World::restore); initial state that is written after the world is built takes its randomness from a stream separate from the world's own. See [`life`] for the template, and add the model to [`models`].
 
+pub mod forest_fire;
 pub mod life;
+
+mod shared;
+#[cfg(test)]
+mod testing;
 
 use crate::error::{Error, Result};
 use crate::js;
@@ -278,7 +283,7 @@ pub fn evaluate_model(
 ///
 /// [`Error::Range`] when a shipped model's declaration is invalid, which the crate's tests rule out.
 pub fn models() -> Result<Vec<ModelDefinition>> {
-    Ok(vec![life::life()?])
+    Ok(vec![forest_fire::forest_fire()?, life::life()?])
 }
 
 /// The model with an identifier.
