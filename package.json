@@ -1,0 +1,56 @@
+{
+  "name": "motes",
+  "description": "Agent-based modelling in TypeScript: one primitive for agents and environment, in N dimensions.",
+  "version": "0.0.0-development",
+  "devDependencies": {
+    "@commitlint/cli": "21.3.0",
+    "@commitlint/config-conventional": "21.3.0",
+    "@eslint/js": "10.0.1",
+    "@eslint/json": "2.1.2",
+    "@eslint/markdown": "9.0.0",
+    "@exadev/eslint-config": "4.0.0",
+    "@semantic-release/commit-analyzer": "13.0.1",
+    "@semantic-release/exec": "7.1.0",
+    "@semantic-release/github": "12.0.11",
+    "@semantic-release/npm": "13.2.0",
+    "@semantic-release/release-notes-generator": "14.1.1",
+    "@types/node": "26.6.11",
+    "conventional-changelog-conventionalcommits": "10.4.1",
+    "eslint": "10.16.0",
+    "husky": "9.1.7",
+    "jiti": "2.7.0",
+    "prettier": "3.10.2",
+    "semantic-release": "26.0.1",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "8.74.0",
+    "vitest": "5.1.2"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/core/index.d.ts",
+      "default": "./dist/core/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "homepage": "https://mearman.github.io/motes/",
+  "license": "MIT",
+  "packageManager": "pnpm@12.16.1",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Mearman/motes.git"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "format": "prettier --write .",
+    "lint": "eslint . && prettier --check .",
+    "prepare": "husky",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.core.json && tsc --noEmit -p tsconfig.json"
+  },
+  "type": "module"
+}
