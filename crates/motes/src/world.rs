@@ -613,17 +613,38 @@ impl World {
                 }
             }
         }
-        let mut state = State { space, stores, kind_index, tick: 0, next_id, rng: Rng::new(seed) };
+        let state = State { space, stores, kind_index, tick: 0, next_id, rng: Rng::new(seed) };
+        let mut world = Self { systems, state };
         if let Some(bytes) = snapshot {
-            let header = read_snapshot(bytes, &mut state.stores, state.space.as_ref())?;
-            state.tick = header.tick;
-            state.next_id = header.next_id;
-            state.rng = Rng::from_state(header.rng)?;
-            for store in &mut state.stores {
-                store.rebuild_index(state.space.as_ref())?;
+            world.load(bytes)?;
+        }
+        Ok(world)
+    }
+
+    /// Replaces the whole evolving state, tick and generator included, with a snapshot of the same specification, so the world continues exactly as the snapshotted one would have. On an error the world is left as it was.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Snapshot`] when the bytes are not a snapshot of this specification; a generator's error while regenerating the chunks the snapshot lists.
+    pub fn load(&mut self, bytes: &[u8]) -> Result<()> {
+        let space = self.state.space.as_ref();
+        let mut stores = self.state.stores.clone();
+        // A generated chunk the snapshot does not list must be regenerated, not kept from the state being replaced, so every chunk starts unrealised.
+        for store in &mut stores {
+            for state in store.generated.iter_mut().flatten() {
+                state.realised.fill(0);
             }
         }
-        Ok(Self { systems, state })
+        let header = read_snapshot(bytes, &mut stores, space)?;
+        let rng = Rng::from_state(header.rng)?;
+        for store in &mut stores {
+            store.rebuild_index(space)?;
+        }
+        self.state.stores = stores;
+        self.state.tick = header.tick;
+        self.state.next_id = header.next_id;
+        self.state.rng = rng;
+        Ok(())
     }
 
     /// The number of ticks computed so far.
