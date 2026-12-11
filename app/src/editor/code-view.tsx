@@ -1,4 +1,5 @@
 import { javascript } from "@codemirror/lang-javascript";
+import { python } from "@codemirror/lang-python";
 import { lintGutter, setDiagnostics } from "@codemirror/lint";
 import type { Diagnostic } from "@codemirror/lint";
 import { Annotation, Compartment, EditorState } from "@codemirror/state";
@@ -29,6 +30,9 @@ export interface CodeViewProps {
  * @returns The extension, none for a language the code view does not highlight.
  */
 function highlightingOf(language: Language, fileName: string): Extension {
+  if (language.id === "py") {
+    return python();
+  }
   if (language.id !== "ts") {
     return [];
   }

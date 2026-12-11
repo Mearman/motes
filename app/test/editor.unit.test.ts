@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import { createRequire } from "node:module";
 import { join } from "node:path";
 import { EditorView } from "@codemirror/view";
 import { act, createElement } from "react";
@@ -7,6 +9,7 @@ import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Mock } from "vitest";
+import type { LoadAsset } from "@mearman/motes/blocks";
 import type { BlocksViewProps } from "../src/editor/blocks-view.tsx";
 import { ModelEditor } from "../src/editor/editor.tsx";
 
@@ -25,6 +28,14 @@ const LIFE = readFileSync(
   join(import.meta.dirname, "..", "..", "src", "models", "life.ts"),
   "utf8",
 );
+const LIFE_PYTHON = readFileSync(
+  join(import.meta.dirname, "..", "..", "src", "models", "python", "life.py"),
+  "utf8",
+);
+const resolveAsset = createRequire(import.meta.url).resolve;
+/** Reads a parser's files from the installed packages, as the build serves them to the browser. */
+const loadAsset: LoadAsset = async (path) => new Uint8Array(await readFile(resolveAsset(path)));
+
 /** A model whose spacing, comments and blank lines a careless printer would change. */
 const ODD = "// keep me\nconst  a=1 ;  /* and me */\n\n\n\tlet b = [ 1,2 ,];\n";
 
@@ -85,7 +96,13 @@ describe("the model editor", () => {
     const onChange = change();
     act(() => {
       root.render(
-        createElement(ModelEditor, { colourScheme: "light", fileName, onChange, source }),
+        createElement(ModelEditor, {
+          loadAsset,
+          colourScheme: "light",
+          fileName,
+          onChange,
+          source,
+        }),
       );
     });
     for (const name of ["Code", "Split", "Blocks", "Code", "Blocks", "Split"]) {
@@ -103,6 +120,7 @@ describe("the model editor", () => {
     act(() => {
       root.render(
         createElement(ModelEditor, {
+          loadAsset,
           colourScheme: "dark",
           onChange: change(),
           source: "const = 1;\n",
@@ -120,6 +138,7 @@ describe("the model editor", () => {
     act(() => {
       root.render(
         createElement(ModelEditor, {
+          loadAsset,
           colourScheme: "light",
           onChange,
           source: "a;\n",
@@ -133,16 +152,50 @@ describe("the model editor", () => {
     expect(onChange).toHaveBeenCalledWith("b;\n");
   });
 
+  it("loads Python's parser for a .py file, then shows it as blocks and highlighted code", async () => {
+    const onChange = change();
+    act(() => {
+      root.render(
+        createElement(ModelEditor, {
+          loadAsset,
+          colourScheme: "light",
+          fileName: "life.py",
+          onChange,
+          source: LIFE_PYTHON,
+        }),
+      );
+    });
+    expect(container.querySelector("select")?.value).toBe("py");
+    await vi.waitFor(() => {
+      expect(container.querySelector('[role="status"]')?.textContent).toBe("No syntax errors");
+    });
+    for (const name of ["Code", "Split", "Blocks"]) {
+      act(() => {
+        tab(name).click();
+      });
+    }
+    expect(onChange).not.toHaveBeenCalled();
+    expect(blockProps.at(-1)?.language.id).toBe("py");
+    expect(blockProps.every((props) => props.source === LIFE_PYTHON)).toBe(true);
+    expect(codeEditor().state.doc.toString()).toBe(LIFE_PYTHON);
+  });
+
   it("offers every registered language, the file's first", () => {
     act(() => {
       root.render(
-        createElement(ModelEditor, { onChange: change(), source: "", fileName: "model.ts" }),
+        createElement(ModelEditor, {
+          loadAsset,
+          onChange: change(),
+          source: "",
+          fileName: "model.ts",
+        }),
       );
     });
     const select = container.querySelector("select");
     expect(select?.value).toBe("ts");
-    expect([...(select?.options ?? [])].map((option) => option.textContent)).toContain(
+    expect([...(select?.options ?? [])].map((option) => option.textContent)).toEqual([
       "TypeScript",
-    );
+      "Python",
+    ]);
   });
 });

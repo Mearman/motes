@@ -1,5 +1,11 @@
 import { languageFor, languages } from "@mearman/motes/blocks";
-import type { ApiTypes, Language, PaletteEntry, SourceDiagnostic } from "@mearman/motes/blocks";
+import type {
+  ApiTypes,
+  Language,
+  LoadAsset,
+  PaletteEntry,
+  SourceDiagnostic,
+} from "@mearman/motes/blocks";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import type { ReactElement } from "react";
 import { BlocksView } from "./blocks-view.tsx";
@@ -38,6 +44,8 @@ export interface ModelEditorProps {
   readonly loadApiTypes?: () => Promise<ApiTypes>;
   /** The colour scheme. Defaults to the system's. */
   readonly colourScheme?: "dark" | "light";
+  /** Fetches the files a language's parser loads, such as Python's grammar compiled to WebAssembly. */
+  readonly loadAsset: LoadAsset;
 }
 
 const VIEWS: readonly { readonly id: EditorView; readonly label: string }[] = [
@@ -74,7 +82,7 @@ function serverScheme(): boolean {
  * @returns The names offered, best first, and the problems found.
  */
 function usePalette(
-  language: Language,
+  language: Language | undefined,
   source: string,
   context: Readonly<{ fileName: string; loadApiTypes: (() => Promise<ApiTypes>) | undefined }>,
 ): { readonly entries: readonly PaletteEntry[]; readonly problems: readonly SourceDiagnostic[] } {
@@ -84,7 +92,7 @@ function usePalette(
     readonly problems: readonly SourceDiagnostic[];
   }>({ entries: [], problems: [] });
   useEffect(() => {
-    if (loadApiTypes === undefined) {
+    if (loadApiTypes === undefined || language === undefined) {
       return undefined;
     }
     let live = true;
@@ -107,6 +115,46 @@ function usePalette(
   return result;
 }
 
+/** Languages whose parsers have loaded, shared by every editor on the page. */
+const loadedLanguages = new Set<string>();
+
+/**
+ * Whether a language can parse yet: one that reads no files has nothing to load.
+ * @param language - The language.
+ * @returns Whether its parser is ready.
+ */
+function isReady(language: Language): boolean {
+  return language.assets.length === 0 || loadedLanguages.has(language.id);
+}
+
+/**
+ * The chosen language once its parser has loaded, loading it on first use.
+ * @param language - The language chosen.
+ * @param loadAsset - Fetches the files its parser loads.
+ * @returns The language when it is ready, `undefined` while it loads.
+ */
+function useLoadedLanguage(language: Language, loadAsset: LoadAsset): Language | undefined {
+  const [, setLoaded] = useState(0);
+  useEffect(() => {
+    if (isReady(language)) {
+      return undefined;
+    }
+    let live = true;
+    void language.load(loadAsset).then(() => {
+      loadedLanguages.add(language.id);
+      if (live) {
+        setLoaded((count) => count + 1);
+      }
+    });
+
+    return () => {
+      live = false;
+    };
+  }, [language, loadAsset]);
+
+  return isReady(language) ? language : undefined;
+}
+
 /**
  * The model editor: the source as blocks, as code, or both, with a toggle between them and a choice of language. Switching views never changes the source by a character; an edit in one view is printed back to the source and shown in the other once typing settles. Syntax errors are shown at once, as a count beside the toggle, underlined in the code and marked on the blocks they fall in, and broken code still shows as blocks.
  * @param props - The editor's props.
@@ -118,6 +166,7 @@ export function ModelEditor(props: ModelEditorProps): ReactElement {
     diagnostics = [],
     fileName = "model.ts",
     loadApiTypes,
+    loadAsset,
     onChange,
     onViewChange,
     source,
@@ -130,11 +179,12 @@ export function ModelEditor(props: ModelEditorProps): ReactElement {
   );
   const systemDark = useSyncExternalStore(subscribeToScheme, systemIsDark, serverScheme);
   const dark = colourScheme === undefined ? systemDark : colourScheme === "dark";
+  const ready = useLoadedLanguage(language, loadAsset);
   const syntaxErrors = useMemo(
-    () => language.syntaxErrors(source, fileName),
-    [fileName, language, source],
+    () => (ready === undefined ? [] : ready.syntaxErrors(source, fileName)),
+    [fileName, ready, source],
   );
-  const palette = usePalette(language, source, { fileName, loadApiTypes });
+  const palette = usePalette(ready, source, { fileName, loadApiTypes });
   const problems = useMemo(
     () => [
       ...syntaxErrors,
@@ -147,10 +197,13 @@ export function ModelEditor(props: ModelEditorProps): ReactElement {
     setChosenView(next);
     onViewChange?.(next);
   };
-  const status =
-    syntaxErrors.length === 0
-      ? "No syntax errors"
-      : `${String(syntaxErrors.length)} syntax ${syntaxErrors.length === 1 ? "error" : "errors"}`;
+  let status = `Loading the ${language.title} parser`;
+  if (ready !== undefined) {
+    status =
+      syntaxErrors.length === 0
+        ? "No syntax errors"
+        : `${String(syntaxErrors.length)} syntax ${syntaxErrors.length === 1 ? "error" : "errors"}`;
+  }
 
   return (
     <section aria-label="Model editor" className="motes-editor">
@@ -195,16 +248,19 @@ export function ModelEditor(props: ModelEditorProps): ReactElement {
       </div>
       <div className="motes-editor-panes" data-view={shownView}>
         <div className="motes-editor-pane" hidden={shownView === "code"}>
-          <BlocksView
-            dark={dark}
-            diagnostics={problems}
-            entries={palette.entries}
-            fileName={fileName}
-            language={language}
-            onEdit={onChange}
-            source={source}
-            visible={shownView !== "code"}
-          />
+          {ready === undefined ? undefined : (
+            <BlocksView
+              dark={dark}
+              diagnostics={problems}
+              entries={palette.entries}
+              fileName={fileName}
+              key={ready.id}
+              language={ready}
+              onEdit={onChange}
+              source={source}
+              visible={shownView !== "code"}
+            />
+          )}
         </div>
         <div className="motes-editor-pane" hidden={shownView === "blocks"}>
           <CodeView

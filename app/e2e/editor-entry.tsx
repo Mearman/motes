@@ -1,3 +1,4 @@
+import type { LoadAsset } from "@mearman/motes/blocks";
 import { createElement, useEffect, useState } from "react";
 import type { ReactElement } from "react";
 import { createRoot } from "react-dom/client";
@@ -18,6 +19,23 @@ function readInitial(): { readonly fileName: string; readonly source: string } {
   return { fileName, source };
 }
 
+/**
+ * Reads a parser's file the page was given as base64 under `motesAssets`, by its package path, since the bundle is loaded into a blank page with nothing to fetch from.
+ * @param path - The file's package path.
+ * @returns The file's bytes.
+ */
+const loadAsset: LoadAsset = async (path) => {
+  const assets: unknown = Reflect.get(globalThis, "motesAssets");
+  const encoded: unknown =
+    typeof assets === "object" && assets !== null ? Reflect.get(assets, path) : undefined;
+  if (typeof encoded !== "string") {
+    throw new TypeError(`the page was not given ${path}`);
+  }
+  const response = await fetch(`data:application/wasm;base64,${encoded}`);
+
+  return new Uint8Array(await response.arrayBuffer());
+};
+
 const initial = readInitial();
 const probe: EditorProbe = { source: initial.source };
 Reflect.set(globalThis, "motesEditor", probe);
@@ -30,6 +48,7 @@ function Harness(): ReactElement {
 
   return createElement(ModelEditor, {
     fileName: initial.fileName,
+    loadAsset,
     onChange: setSource,
     source,
   });
