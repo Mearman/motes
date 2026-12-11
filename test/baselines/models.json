@@ -1,4 +1,22 @@
 {
+  "ant-foraging": {
+    "metrics": {
+      "foodCarried": 3,
+      "foodInNest": 93,
+      "foodRemaining": 42
+    },
+    "seed": 1,
+    "ticks": 300
+  },
+  "flocking": {
+    "metrics": {
+      "flocks": 2,
+      "meanNearestNeighbour": 1.2263598702335974,
+      "polarisation": 0.8582307005834493
+    },
+    "seed": 1,
+    "ticks": 100
+  },
   "forest-fire": {
     "metrics": {
       "burning": 0,
@@ -17,6 +35,14 @@
     },
     "seed": 1,
     "ticks": 200
+  },
+  "heat-seekers": {
+    "metrics": {
+      "meanTemperature": 80.5967232874547,
+      "nearSource": 0.95
+    },
+    "seed": 1,
+    "ticks": 100
   },
   "life": {
     "metrics": {
@@ -54,5 +80,32 @@
     },
     "seed": 1,
     "ticks": 2000
+  },
+  "slime-mould": {
+    "metrics": {
+      "largestAggregate": 0.25,
+      "meanNearestNeighbour": 0.9258360516668838
+    },
+    "seed": 1,
+    "ticks": 100
+  },
+  "termites": {
+    "metrics": {
+      "chips": 132,
+      "clusters": 21,
+      "meanPileSize": 5.142857142857143
+    },
+    "seed": 1,
+    "ticks": 200
+  },
+  "traffic": {
+    "metrics": {
+      "cars": 20,
+      "flow": 0.36,
+      "jams": 8,
+      "meanSpeed": 1.8
+    },
+    "seed": 1,
+    "ticks": 100
   }
 }
