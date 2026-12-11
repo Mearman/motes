@@ -1,8 +1,9 @@
 import type { Language } from "./language.ts";
+import { pythonLanguage } from "./python.ts";
 import { typescriptLanguage } from "./typescript.ts";
 
 /** Every language the block editor can show. */
-export const languages: readonly Language[] = [typescriptLanguage];
+export const languages: readonly Language[] = [typescriptLanguage, pythonLanguage];
 
 /**
  * The language of a file, chosen by its extension.

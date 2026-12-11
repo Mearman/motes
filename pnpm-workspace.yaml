@@ -2,6 +2,7 @@ packages:
   - "."
   - app
 
-# esbuild installs its platform binary through optional dependencies; its install script only verifies it, so it needs no build permission.
+# esbuild installs its platform binary through optional dependencies; its install script only verifies it, so it needs no build permission. tree-sitter-python's install script builds a native Node addon, which nothing here uses: the blocks read the grammar's prebuilt WebAssembly file that the package ships.
 allowBuilds:
   esbuild: false
+  tree-sitter-python: false
