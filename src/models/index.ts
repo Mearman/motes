@@ -6,5 +6,6 @@ export type {
   ModelInstance,
   PaletteName,
 } from "./define.ts";
+export { forestFire, forestFireSpec } from "./forest-fire.ts";
 export { life } from "./life.ts";
 export { modelById, models } from "./registry.ts";
