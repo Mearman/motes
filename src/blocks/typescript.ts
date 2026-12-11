@@ -1,5 +1,5 @@
 import { parseToCst, printCst, syntaxErrorsOf } from "./cst.ts";
-import { spaceBetween } from "./format.ts";
+import { DEFAULT_INDENT_UNIT, spaceBetween } from "./format.ts";
 import { categoryOf, SYNTAX_KIND_NAMES, textOfKind } from "./kinds.ts";
 import type { Language } from "./language.ts";
 import { TYPESCRIPT_LAYOUTS } from "./layouts.ts";
@@ -9,6 +9,7 @@ import { loadPaletteService } from "./palette.ts";
  * TypeScript, with TSX, JavaScript and JSX as dialects chosen by file extension: parsed by the TypeScript compiler into a lossless tree, checked by its language service.
  */
 export const typescriptLanguage: Language = {
+  assets: [],
   blockLayouts: TYPESCRIPT_LAYOUTS,
   canonicalPrinter: {
     comments: {
@@ -16,12 +17,17 @@ export const typescriptLanguage: Language = {
       opens: /^(?:\/\/|\/\*|\*)/,
       sameLine: /^[\t ]*(?:\/\/[^\n]*|\/\*(?:(?!\*\/)[^\n])*\*\/[\t ]*)(?=\n)/,
     },
+    indentUnit: DEFAULT_INDENT_UNIT,
     spaceBetween,
   },
   categoryOf,
   extensions: [".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"],
   id: "ts",
   kindNames: SYNTAX_KIND_NAMES,
+  // The TypeScript compiler is plain JavaScript, imported with the module, so there is nothing to load.
+  load: async () => {
+    // Nothing to load.
+  },
   paletteSource: loadPaletteService,
   parse: parseToCst,
   print: printCst,

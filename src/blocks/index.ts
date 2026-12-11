@@ -27,7 +27,13 @@ export type { TokenContext } from "./format.ts";
 export { categoryOf, nameOfKind, SYNTAX_KIND_NAMES, textOfKind } from "./kinds.ts";
 export type { KindCategory } from "./kinds.ts";
 export { layoutIn } from "./language.ts";
-export type { BlockSyntax, CanonicalPrinter, CommentStyle, Language } from "./language.ts";
+export type {
+  BlockSyntax,
+  CanonicalPrinter,
+  CommentStyle,
+  Language,
+  LoadAsset,
+} from "./language.ts";
 export { TYPESCRIPT_LAYOUTS } from "./layouts.ts";
 export { loadPaletteService, paletteFor } from "./palette.ts";
 export type {

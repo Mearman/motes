@@ -21,13 +21,15 @@ export interface CommentStyle {
  */
 export interface CanonicalPrinter {
   /**
-   * The canonical gap between two tokens on one line.
+   * The canonical gap between two tokens.
    * @param previous - The token before the gap, or `undefined` at the start of the text.
    * @param next - The token after the gap.
-   * @returns The whitespace to put between them.
+   * @returns The whitespace to put between them; a gap that ends with a line break is followed by the indentation of the statement the next token belongs to, which is how a token such as Python's `else` starts its own line.
    */
   readonly spaceBetween: (previous: TokenContext | undefined, next: TokenContext) => string;
   readonly comments: CommentStyle;
+  /** The conventional indentation of one level, used when a source has no indented line to learn from. */
+  readonly indentUnit: string;
 }
 
 /**
@@ -69,6 +71,13 @@ export interface BlockSyntax {
 }
 
 /**
+ * Fetches a binary file a language loads, such as a parser compiled to WebAssembly.
+ * @param path - The file's path inside its npm package, such as `web-tree-sitter/web-tree-sitter.wasm`.
+ * @returns The file's bytes.
+ */
+export type LoadAsset = (path: string) => Promise<Uint8Array>;
+
+/**
  * A programming language the block editor can show: how its text becomes a lossless syntax tree and back, how the tree's kinds are classified and drawn, how new code is spaced, and where the palette and diagnostics come from. The block model, the block definitions, the palette and the editor work through this seam only, so a language is added by implementing it, with no editor code.
  */
 export interface Language {
@@ -78,6 +87,14 @@ export interface Language {
   readonly title: string;
   /** The file extensions it reads, with their dots, such as `.ts`. */
   readonly extensions: readonly string[];
+  /** The package paths of the binary files {@link Language.load} reads; empty for a language whose parser is plain JavaScript. */
+  readonly assets: readonly string[];
+  /**
+   * Loads the parser. Every other member except the plain data (`id`, `title`, `extensions`, `assets`) may be used only once this has resolved, because a parser compiled to WebAssembly is instantiated asynchronously; the files come from the caller, so the language never reaches for a file system or a network itself.
+   * @param loadAsset - Fetches each file named in {@link Language.assets}.
+   * @returns A promise that resolves when the language is ready; loading again resolves at once.
+   */
+  readonly load: (loadAsset: LoadAsset) => Promise<void>;
   /**
    * Parses a program into a lossless tree.
    * @param source - The program text.
