@@ -18,6 +18,7 @@
 
 pub mod ant_foraging;
 pub mod evolution;
+pub mod canal_builders;
 pub mod droplets;
 pub mod erosion;
 pub mod flocking;
@@ -309,6 +310,7 @@ pub fn models() -> Result<Vec<ModelDefinition>> {
     Ok(vec![
         ant_foraging::ant_foraging()?,
         evolution::evolution()?,
+        canal_builders::canal_builders()?,
         droplets::droplets()?,
         erosion::erosion()?,
         flocking::flocking()?,
