@@ -1,23 +1,56 @@
+import { useMemo } from "react";
 import type { ReactElement } from "react";
-import { createRng } from "@mearman/motes";
+import { Gallery } from "./components/gallery.tsx";
+import { ModelPage } from "./components/model-page.tsx";
+import { UpdatePrompt } from "./components/update-prompt.tsx";
+import { useHash } from "./hooks/use-hash.ts";
+import { parseRoute } from "./route.ts";
+import type { Route } from "./route.ts";
 
-/** The seed of the sample draw shown by the shell. */
-const SAMPLE_SEED = 1;
+function Page(props: { readonly route: Route }): ReactElement {
+  const { route } = props;
+  switch (route.kind) {
+    case "gallery":
+      return <Gallery />;
+    case "model":
+    case "run":
+      return <ModelPage route={route} />;
+    case "unknown":
+      return (
+        <div className="problem-page" role="alert">
+          <h1>Page not found</h1>
+          <p>There is nothing at {route.hash}.</p>
+          <p>
+            <a href="#/">Back to the models</a>
+          </p>
+        </div>
+      );
+  }
+}
 
 /**
- * The application shell.
+ * The application: a header, the page the address names, and the offline and update notice.
  * @returns The page content.
  */
 export function App(): ReactElement {
-  const rng = createRng(SAMPLE_SEED);
+  const hash = useHash();
+  // The route is parsed once per fragment the user arrives at. The viewer rewrites the fragment in place without a hashchange event, so it never reopens itself.
+  const route = useMemo(() => parseRoute(hash), [hash]);
 
   return (
-    <main>
-      <h1>motes</h1>
-      <p>
-        Agent-based modelling with blocks or TypeScript. First draw of seed {SAMPLE_SEED}:{" "}
-        {rng.nextU32()}
-      </p>
-    </main>
+    <>
+      <header className="site-header">
+        <a className="brand" href="#/">
+          motes
+        </a>
+        <nav aria-label="Main">
+          <a href="#/">Models</a>
+        </nav>
+      </header>
+      <main>
+        <Page key={hash} route={route} />
+      </main>
+      <UpdatePrompt />
+    </>
   );
 }
