@@ -1,0 +1,23 @@
+[
+  {
+    "length": 2,
+    "mark": 192,
+    "mask": 224,
+    "min": 128,
+    "payload": 31
+  },
+  {
+    "length": 3,
+    "mark": 224,
+    "mask": 240,
+    "min": 2048,
+    "payload": 15
+  },
+  {
+    "length": 4,
+    "mark": 240,
+    "mask": 248,
+    "min": 65536,
+    "payload": 7
+  }
+]

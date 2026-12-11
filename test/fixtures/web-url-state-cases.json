@@ -1,0 +1,204 @@
+{
+  "b64cases": [
+    {
+      "bytes": [],
+      "encoded": "",
+      "text": ""
+    },
+    {
+      "bytes": [
+        102
+      ],
+      "encoded": "Zg",
+      "text": "f"
+    },
+    {
+      "bytes": [
+        102,
+        111
+      ],
+      "encoded": "Zm8",
+      "text": "fo"
+    },
+    {
+      "bytes": [
+        102,
+        111,
+        111
+      ],
+      "encoded": "Zm9v",
+      "text": "foo"
+    },
+    {
+      "bytes": [
+        102,
+        111,
+        111,
+        98
+      ],
+      "encoded": "Zm9vYg",
+      "text": "foob"
+    },
+    {
+      "bytes": [
+        102,
+        111,
+        111,
+        98,
+        97
+      ],
+      "encoded": "Zm9vYmE",
+      "text": "fooba"
+    },
+    {
+      "bytes": [
+        102,
+        111,
+        111,
+        98,
+        97,
+        114
+      ],
+      "encoded": "Zm9vYmFy",
+      "text": "foobar"
+    },
+    {
+      "bytes": [
+        195,
+        169,
+        226,
+        130,
+        172,
+        240,
+        159,
+        152,
+        128
+      ],
+      "encoded": "w6nigqzwn5iA",
+      "text": "é€😀"
+    }
+  ],
+  "golden": [
+    {
+      "encoded": "1.eyJtIjoibGlmZSIsInAiOnsiZGVuc2l0eSI6MC4zLCJzaXplIjo0OH0sInMiOjEsInQiOjAsInYiOnsiYSI6WzAsMV0sImYiOlsyNCwyNF0sImwiOjB9fQ",
+      "model": "life",
+      "name": "life defaults",
+      "seed": 1,
+      "tick": 0,
+      "values": {
+        "density": 0.3,
+        "size": 48
+      },
+      "view": {
+        "axes": [
+          0,
+          1
+        ],
+        "fixed": [
+          24,
+          24
+        ],
+        "layer": 0
+      }
+    },
+    {
+      "encoded": "1.eyJtIjoiZmlyZS1zcHJlYWQiLCJwIjp7ImJ1cm4iOjAuMTI1LCJuYW1lIjoiw6kiLCJ3aW5kIjoibm9ydGgtZWFzdCJ9LCJzIjo0MDAwMDAwMDAwLCJ0IjoxMjM0NSwidiI6eyJhIjpbMiwwXSwiZiI6WzAsMywwXSwibCI6MX19",
+      "model": "fire-spread",
+      "name": "later tick with choice and unicode",
+      "seed": 4000000000,
+      "tick": 12345,
+      "values": {
+        "burn": 0.125,
+        "name": "é",
+        "wind": "north-east"
+      },
+      "view": {
+        "axes": [
+          2,
+          0
+        ],
+        "fixed": [
+          0,
+          3,
+          0
+        ],
+        "layer": 1
+      }
+    }
+  ],
+  "malformed": [
+    {
+      "name": "empty",
+      "text": ""
+    },
+    {
+      "name": "no version",
+      "text": "abc"
+    },
+    {
+      "name": "version with letters",
+      "text": "v1.e30"
+    },
+    {
+      "name": "too many parts",
+      "text": "1.e30.e30.e30"
+    },
+    {
+      "name": "not base64url",
+      "text": "1.***"
+    },
+    {
+      "name": "not json",
+      "text": "1.bm9wZQ"
+    },
+    {
+      "name": "not an object",
+      "text": "1.WzFd"
+    },
+    {
+      "name": "no model",
+      "text": "1.eyJwIjp7fSwicyI6MSwidCI6MCwidiI6eyJhIjpbMCwxXSwiZiI6W10sImwiOjB9fQ"
+    },
+    {
+      "name": "bad id",
+      "text": "1.eyJtIjoiTGlmZSEiLCJwIjp7fSwicyI6MSwidCI6MCwidiI6eyJhIjpbMCwxXSwiZiI6W10sImwiOjB9fQ"
+    },
+    {
+      "name": "negative tick",
+      "text": "1.eyJtIjoibGlmZSIsInAiOnt9LCJzIjoxLCJ0IjotMSwidiI6eyJhIjpbMCwxXSwiZiI6W10sImwiOjB9fQ"
+    },
+    {
+      "name": "fractional seed",
+      "text": "1.eyJtIjoibGlmZSIsInAiOnt9LCJzIjoxLjUsInQiOjAsInYiOnsiYSI6WzAsMV0sImYiOltdLCJsIjowfX0"
+    },
+    {
+      "name": "three axes",
+      "text": "1.eyJtIjoibGlmZSIsInAiOnt9LCJzIjoxLCJ0IjowLCJ2Ijp7ImEiOlswLDEsMl0sImYiOltdLCJsIjowfX0"
+    },
+    {
+      "name": "object parameter",
+      "text": "1.eyJtIjoibGlmZSIsInAiOnsieCI6e319LCJzIjoxLCJ0IjowLCJ2Ijp7ImEiOlswLDFdLCJmIjpbXSwibCI6MH19"
+    },
+    {
+      "name": "missing view",
+      "text": "1.eyJtIjoibGlmZSIsInAiOnt9LCJzIjoxLCJ0IjowfQ"
+    }
+  ],
+  "otherVersions": [
+    {
+      "name": "another major version",
+      "text": "2.eyJtIjoibGlmZSIsInAiOnt9LCJzIjoxLCJ0IjowLCJ2Ijp7ImEiOlswLDFdLCJmIjpbMCwwXSwibCI6MH19",
+      "version": 2
+    },
+    {
+      "name": "newer major version",
+      "text": "10.eyJtIjoibGlmZSIsInAiOnt9LCJzIjoxLCJ0IjowLCJ2Ijp7ImEiOlswLDFdLCJmIjpbMCwwXSwibCI6MH19",
+      "version": 10
+    }
+  ],
+  "overlong": [
+    192,
+    128
+  ],
+  "sameVersionWithExtraKeys": "1.eyJtIjoibGlmZSIsInAiOnt9LCJzIjoxLCJ0IjowLCJ2Ijp7ImEiOlswLDFdLCJmIjpbMCwwXSwibCI6MCwieiI6OX0sImV4dHJhIjpbMSwyLDNdfQ"
+}
