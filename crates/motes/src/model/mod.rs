@@ -18,6 +18,7 @@
 
 pub mod forest_fire;
 pub mod life;
+pub mod percolation;
 
 mod shared;
 #[cfg(test)]
@@ -283,7 +284,7 @@ pub fn evaluate_model(
 ///
 /// [`Error::Range`] when a shipped model's declaration is invalid, which the crate's tests rule out.
 pub fn models() -> Result<Vec<ModelDefinition>> {
-    Ok(vec![forest_fire::forest_fire()?, life::life()?])
+    Ok(vec![forest_fire::forest_fire()?, life::life()?, percolation::percolation()?])
 }
 
 /// The model with an identifier.
