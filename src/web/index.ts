@@ -1,5 +1,12 @@
 export { categoricalClassCount, colourise, extent, paletteColour } from "./palettes.ts";
-export { axisSizes, defaultSlice, GEODESIC_MAP_WIDTH, readSlice, sliceField, sliceLayout } from "./slice.ts";
+export {
+  axisSizes,
+  defaultSlice,
+  GEODESIC_MAP_WIDTH,
+  readSlice,
+  sliceField,
+  sliceLayout,
+} from "./slice.ts";
 export type { LayerField, Slice, SliceChoice, SliceLayout } from "./slice.ts";
 export { base64urlDecode, base64urlEncode } from "./base64url.ts";
 export { deflateCodec } from "./deflate-codec.ts";
