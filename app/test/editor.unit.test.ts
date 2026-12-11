@@ -152,6 +152,27 @@ describe("the model editor", () => {
     expect(onChange).toHaveBeenCalledWith("b;\n");
   });
 
+  it("says when a language's parser does not load", async () => {
+    const failing: LoadAsset = async (path) => {
+      throw new Error(`no ${path}`);
+    };
+    act(() => {
+      root.render(
+        createElement(ModelEditor, {
+          fileName: "broken.py",
+          loadAsset: failing,
+          onChange: change(),
+          source: "x = 1\n",
+        }),
+      );
+    });
+    await vi.waitFor(() => {
+      expect(container.querySelector('[role="status"]')?.textContent).toMatch(
+        /^The Python parser did not load: no /u,
+      );
+    });
+  });
+
   it("loads Python's parser for a .py file, then shows it as blocks and highlighted code", async () => {
     const onChange = change();
     act(() => {
