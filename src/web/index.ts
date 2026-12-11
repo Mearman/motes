@@ -14,3 +14,21 @@ export type { ByteCodec, ModelReference, ViewerState, ViewOptions } from "./url-
 export { utf8Decode, utf8Encode } from "./utf8.ts";
 export { createTimeTravel } from "./time-travel.ts";
 export type { TimeTravel, TimeTravelOptions, TravelInstance } from "./time-travel.ts";
+export { parseRequest, parseResponse, transferablesOf } from "./protocol.ts";
+export type {
+  ErrorResponse,
+  FrameResponse,
+  InitRequest,
+  LayerInfo,
+  PauseRequest,
+  PlayRequest,
+  ReadyResponse,
+  SeekRequest,
+  StepRequest,
+  ViewRequest,
+  ViewSelection,
+  WorkerRequest,
+  WorkerResponse,
+} from "./protocol.ts";
+export { sampleHistory } from "./series.ts";
+export type { MetricSeries } from "./series.ts";
