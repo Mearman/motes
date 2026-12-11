@@ -56,6 +56,11 @@ if (members.length === 0 || members.includes("")) {
 }
 // The members are read before the manifest changes, so cargo has no reason to rewrite the lockfile itself.
 replaceIn("Cargo.toml", /(\[workspace\.package\]\nversion = )"[^"]*"/u, `$1"${version}"`);
+replaceIn(
+  "Cargo.toml",
+  /(\[workspace\.dependencies\][^\n]*\n(?:#[^\n]*\n)*motes = \{ path = "crates\/motes", version = )"[^"]*"/u,
+  `$1"${version}"`,
+);
 for (const member of members) {
   replaceIn(
     "Cargo.lock",

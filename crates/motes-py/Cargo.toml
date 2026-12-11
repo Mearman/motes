@@ -23,6 +23,6 @@ doctest = false
 workspace = true
 
 [dependencies]
-motes = { path = "../motes" }
+motes.workspace = true
 motes-host = { path = "../motes-host" }
 pyo3 = { version = "0.30.1", features = ["abi3-py39"] }

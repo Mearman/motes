@@ -19,6 +19,10 @@ homepage = "https://mearman.github.io/motes/"
 description = "Agent-based modelling: one primitive for agents and environment, in any number of dimensions, deterministic to the last bit on every platform."
 authors = ["Joseph Mearman <joseph@mearman.co.uk>"]
 
+[workspace.dependencies]
+# The one place the engine crate's version is written for dependants, so the release stamp has a single line to update and a published crate never depends on a version its registry lacks.
+motes = { path = "crates/motes", version = "0.0.0" }
+
 [workspace.lints.rust]
 unsafe_code = "forbid"
 missing_docs = "warn"
