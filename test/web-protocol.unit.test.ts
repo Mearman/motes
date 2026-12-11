@@ -1,0 +1,135 @@
+import { describe, expect, it } from "vitest";
+import { parseRequest, parseResponse, transferablesOf } from "../src/web/protocol.ts";
+import { sampleHistory } from "../src/web/series.ts";
+import type { WorkerRequest, WorkerResponse } from "../src/web/protocol.ts";
+
+const SIZE = 3;
+const VIEW = { axes: [0, 1] as [number, number], fixed: [SIZE, SIZE + 1], layer: 0 };
+const SPEED = 30;
+const SEED = 9;
+const TICK = 12;
+const MAX_POINTS = 5;
+const HISTORY_LENGTH = 12;
+const SINGLE_POINT_COUNT = 1;
+const SERIES_VALUE_SCALE = 2;
+
+const REQUESTS: readonly WorkerRequest[] = [
+  {
+    model: "life",
+    seed: SEED,
+    tick: TICK,
+    type: "init",
+    values: { density: 1 / 2, kind: "x" },
+    view: VIEW,
+  },
+  { ticksPerSecond: SPEED, type: "play" },
+  { type: "pause" },
+  { type: "step" },
+  { tick: TICK, type: "seek" },
+  { type: "view", view: VIEW },
+];
+
+function frame(): WorkerResponse {
+  return {
+    height: SIZE,
+    metrics: { alive: SIZE },
+    playing: true,
+    series: { alive: Float64Array.of(1, SIZE) },
+    tick: TICK,
+    ticks: Float64Array.of(0, TICK),
+    type: "frame",
+    values: new Float32Array(SIZE * SIZE),
+    view: VIEW,
+    width: SIZE,
+  };
+}
+
+function responses(): readonly WorkerResponse[] {
+  return [
+    {
+      axisSizes: [SIZE, SIZE],
+      layers: [
+        { label: "Alive", palette: "binary", range: [0, 1] },
+        { label: "Auto", palette: "water", range: "auto" },
+      ],
+      type: "ready",
+    },
+    frame(),
+    { message: "boom", type: "error" },
+  ];
+}
+
+describe("worker protocol", () => {
+  it("round trips every request through structured clone", () => {
+    for (const request of REQUESTS) {
+      expect(parseRequest(structuredClone(request))).toEqual(request);
+    }
+  });
+
+  it("round trips every response, moving the typed arrays instead of copying them", () => {
+    for (const response of responses()) {
+      const moved = structuredClone(response, { transfer: transferablesOf(response) });
+      expect(parseResponse(moved)).toEqual(
+        responses().find((other) => other.type === response.type),
+      );
+    }
+    const sent = frame();
+    const buffers = transferablesOf(sent);
+    expect(buffers).toHaveLength(SIZE);
+    structuredClone(sent, { transfer: buffers });
+    expect(sent.type === "frame" && sent.values.byteLength).toBe(0);
+  });
+
+  it("covers every message type of each union", () => {
+    expect(new Set(REQUESTS.map((request) => request.type)).size).toBe(REQUESTS.length);
+    expect(new Set(responses().map((response) => response.type)).size).toBe(responses().length);
+  });
+
+  it("rejects data that is not a message", () => {
+    for (const data of [
+      null,
+      "play",
+      [],
+      {},
+      { type: "nope" },
+      { type: "seek", tick: "1" },
+      { type: "init", model: "life" },
+    ]) {
+      expect(() => parseRequest(data)).toThrow(TypeError);
+    }
+    for (const data of [
+      null,
+      { type: "frame" },
+      { type: "ready", layers: [{ label: "x", palette: "mauve", range: "auto" }], axisSizes: [] },
+      { type: "error" },
+    ]) {
+      expect(() => parseResponse(data)).toThrow(TypeError);
+    }
+  });
+});
+
+describe("metric series", () => {
+  const history = Array.from({ length: HISTORY_LENGTH }, (_, tick) => ({
+    alive: tick * SERIES_VALUE_SCALE,
+  }));
+
+  it("keeps the first and last ticks and at most the points asked for", () => {
+    const { series, ticks } = sampleHistory(history, MAX_POINTS);
+    expect(ticks).toHaveLength(MAX_POINTS);
+    expect(ticks[0]).toBe(0);
+    expect(ticks.at(-1)).toBe(HISTORY_LENGTH - 1);
+    expect(Array.from(series.alive ?? [])).toEqual(
+      Array.from(ticks, (tick) => tick * SERIES_VALUE_SCALE),
+    );
+  });
+
+  it("keeps everything when the history is short and a single tick when it has one", () => {
+    expect(sampleHistory(history.slice(0, MAX_POINTS), HISTORY_LENGTH).ticks).toHaveLength(
+      MAX_POINTS,
+    );
+    expect(
+      Array.from(sampleHistory(history.slice(0, SINGLE_POINT_COUNT), MAX_POINTS).ticks),
+    ).toEqual([0]);
+    expect(() => sampleHistory(history, SINGLE_POINT_COUNT)).toThrow(RangeError);
+  });
+});
