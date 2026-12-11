@@ -54,6 +54,8 @@ export type { EvaluationRecord, Executor, SearchOptions, SearchResult } from "./
 export type { Evaluation, Searcher, SearcherContext } from "./searcher.ts";
 export { createAnnealingSearcher } from "./searchers/annealing.ts";
 export type { AnnealingOptions, AnnealingState } from "./searchers/annealing.ts";
+export { cmaesParameters, createCmaesSearcher, reflectUnit } from "./searchers/cmaes.ts";
+export type { CmaesOptions, CmaesParameters, CmaesState } from "./searchers/cmaes.ts";
 export { createGeneticSearcher } from "./searchers/genetic.ts";
 export type { GeneticOptions } from "./searchers/genetic.ts";
 export { createGridSearcher } from "./searchers/grid.ts";

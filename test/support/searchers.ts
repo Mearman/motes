@@ -1,5 +1,6 @@
 import type { Searcher, SearcherContext } from "../../src/search/searcher.ts";
 import { createAnnealingSearcher } from "../../src/search/searchers/annealing.ts";
+import { createCmaesSearcher } from "../../src/search/searchers/cmaes.ts";
 import { createGeneticSearcher } from "../../src/search/searchers/genetic.ts";
 import { createGridSearcher } from "../../src/search/searchers/grid.ts";
 import { createLatinHypercubeSearcher } from "../../src/search/searchers/latin-hypercube.ts";
@@ -39,6 +40,10 @@ export const searcherCases: readonly SearcherCase[] = [
         },
         restored,
       ),
+  },
+  {
+    name: "cmaes",
+    create: (context, restored) => createCmaesSearcher({ ...context, populationSize: 8 }, restored),
   },
   {
     name: "genetic",
