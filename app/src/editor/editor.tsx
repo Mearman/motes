@@ -131,28 +131,45 @@ function isReady(language: Language): boolean {
  * The chosen language once its parser has loaded, loading it on first use.
  * @param language - The language chosen.
  * @param loadAsset - Fetches the files its parser loads.
- * @returns The language when it is ready, `undefined` while it loads.
+ * @returns The language when it is ready, `undefined` while it loads, and why it failed to load, if it did.
  */
-function useLoadedLanguage(language: Language, loadAsset: LoadAsset): Language | undefined {
+function useLoadedLanguage(
+  language: Language,
+  loadAsset: LoadAsset,
+): { readonly ready: Language | undefined; readonly failure: string | undefined } {
   const [, setLoaded] = useState(0);
+  const [failure, setFailure] = useState<{ readonly id: string; readonly message: string }>();
   useEffect(() => {
     if (isReady(language)) {
       return undefined;
     }
     let live = true;
-    void language.load(loadAsset).then(() => {
-      loadedLanguages.add(language.id);
-      if (live) {
-        setLoaded((count) => count + 1);
-      }
-    });
+    language.load(loadAsset).then(
+      () => {
+        loadedLanguages.add(language.id);
+        if (live) {
+          setLoaded((count) => count + 1);
+        }
+      },
+      (error: unknown) => {
+        if (live) {
+          setFailure({
+            id: language.id,
+            message: error instanceof Error ? error.message : String(error),
+          });
+        }
+      },
+    );
 
     return () => {
       live = false;
     };
   }, [language, loadAsset]);
 
-  return isReady(language) ? language : undefined;
+  return {
+    failure: failure?.id === language.id ? failure.message : undefined,
+    ready: isReady(language) ? language : undefined,
+  };
 }
 
 /**
@@ -179,7 +196,7 @@ export function ModelEditor(props: ModelEditorProps): ReactElement {
   );
   const systemDark = useSyncExternalStore(subscribeToScheme, systemIsDark, serverScheme);
   const dark = colourScheme === undefined ? systemDark : colourScheme === "dark";
-  const ready = useLoadedLanguage(language, loadAsset);
+  const { failure, ready } = useLoadedLanguage(language, loadAsset);
   const syntaxErrors = useMemo(
     () => (ready === undefined ? [] : ready.syntaxErrors(source, fileName)),
     [fileName, ready, source],
@@ -198,7 +215,9 @@ export function ModelEditor(props: ModelEditorProps): ReactElement {
     onViewChange?.(next);
   };
   let status = `Loading the ${language.title} parser`;
-  if (ready !== undefined) {
+  if (failure !== undefined) {
+    status = `The ${language.title} parser did not load: ${failure}`;
+  } else if (ready !== undefined) {
     status =
       syntaxErrors.length === 0
         ? "No syntax errors"
@@ -242,7 +261,11 @@ export function ModelEditor(props: ModelEditorProps): ReactElement {
             ))}
           </select>
         </label>
-        <span className="motes-editor-status" data-problems={syntaxErrors.length > 0} role="status">
+        <span
+          className="motes-editor-status"
+          data-problems={failure !== undefined || syntaxErrors.length > 0}
+          role="status"
+        >
           {status}
         </span>
       </div>

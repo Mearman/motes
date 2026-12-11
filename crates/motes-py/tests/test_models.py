@@ -6,11 +6,12 @@ from __future__ import annotations
 import importlib.util
 import json
 from pathlib import Path
-from typing import Callable, cast
-
-import motes
+from typing import TYPE_CHECKING, Callable, cast
 
 from . import expect
+
+if TYPE_CHECKING:
+    import motes
 
 ROOT = Path(__file__).resolve().parents[3]
 DIGESTS = ROOT / "test" / "fixtures" / "python-model-digests.json"

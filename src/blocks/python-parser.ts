@@ -53,8 +53,8 @@ async function instantiate(loadAsset: LoadAsset): Promise<PythonParser> {
     loadAsset(TREE_SITTER_RUNTIME),
     loadAsset(PYTHON_GRAMMAR),
   ]);
-  // The runtime is handed its bytes rather than a URL, so it never fetches or reads a file itself.
-  await treeSitter.Parser.init({ wasmBinary: runtime });
+  // The runtime is handed its bytes, so it never fetches or reads a file itself, and a locator that names the file as it is, so it never resolves a URL against its own module's location, which a script bundled into a page does not have.
+  await treeSitter.Parser.init({ locateFile: (file: string) => file, wasmBinary: runtime });
   const grammar = await treeSitter.Language.load(grammarBytes);
   const parser = new treeSitter.Parser();
   parser.setLanguage(grammar);
@@ -65,10 +65,14 @@ async function instantiate(loadAsset: LoadAsset): Promise<PythonParser> {
 /**
  * Loads tree-sitter and its Python grammar, once however often it is called.
  * @param loadAsset - Fetches {@link TREE_SITTER_RUNTIME} and {@link PYTHON_GRAMMAR}.
- * @returns A promise that resolves when {@link pythonParser} is ready.
+ * @returns A promise that resolves when {@link pythonParser} is ready, and rejects with the error of a file that did not load.
  */
 export async function loadPythonParser(loadAsset: LoadAsset): Promise<void> {
-  loading ??= instantiate(loadAsset);
+  // A failed load is forgotten, so the next call tries again rather than failing for good.
+  loading ??= instantiate(loadAsset).catch((error: unknown) => {
+    loading = undefined;
+    throw error;
+  });
   loaded = await loading;
 }
 
