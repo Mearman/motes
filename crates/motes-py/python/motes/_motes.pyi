@@ -4,6 +4,20 @@ from typing import final
 
 from typing_extensions import Self, TypeAlias
 
+from .types import (
+    AnalysisOutcome,
+    EvaluationRecord,
+    LayerData,
+    LayerSpec,
+    Metrics,
+    ModelDefinition,
+    ParameterValue,
+    RunRequest,
+    SearchOutcome,
+    SpaceDescription,
+    Values,
+)
+
 __all__ = [
     "DEFAULT_QUANTUM",
     "MAX_TRIG_ARGUMENT",
@@ -17,11 +31,13 @@ __all__ = [
     "InvalidArgumentError",
     "InvalidSpecError",
     "Kind",
+    "ModelWorld",
     "Mote",
     "MotesError",
     "NotAllowedError",
     "OutOfRangeError",
     "Rng",
+    "Search",
     "SnapshotError",
     "System",
     "UnknownFieldError",
@@ -30,19 +46,27 @@ __all__ = [
     "WorldRng",
     "WorldSpec",
     "acos",
+    "analysis_finish",
+    "analysis_runs",
     "asin",
     "atan",
     "atan2",
     "cbrt",
     "cos",
+    "evaluate_model",
+    "evaluate_run",
     "exact_power_of_two",
     "exp",
     "fractal_noise",
     "hash_to_unit",
     "hypot",
+    "list_models",
     "log",
+    "merge_logs",
     "pow_int",
     "power",
+    "run_model_analysis",
+    "run_model_search",
     "seed_state",
     "settle_transfers",
     "sin",
@@ -327,3 +351,52 @@ def settle_transfers(
     transfers: Sequence[tuple[int, int, float]],
     quantum: float,
 ) -> list[float]: ...
+
+@final
+class ModelWorld:
+    def __new__(cls, model_id: str, values: Mapping[str, ParameterValue], seed: int) -> Self: ...
+    @property
+    def id(self) -> str: ...
+    @property
+    def seed(self) -> int: ...
+    @property
+    def values(self) -> Values: ...
+    @property
+    def layers(self) -> list[LayerSpec]: ...
+    @property
+    def tick(self) -> int: ...
+    def step(self, ticks: int = 1) -> None: ...
+    def run(self, ticks: int) -> None: ...
+    def metrics(self) -> Metrics: ...
+    def serialise(self) -> bytes: ...
+    def restore(self, snapshot: bytes) -> None: ...
+    def space(self) -> SpaceDescription: ...
+    def layer(self, kind: str, field: str) -> LayerData: ...
+
+@final
+class Search:
+    def __new__(cls, options: Mapping[str, object]) -> Self: ...
+    @property
+    def done(self) -> bool: ...
+    def ask(self, count: int | None = None) -> list[RunRequest]: ...
+    def tell(self, records: Sequence[EvaluationRecord]) -> None: ...
+    def run_batch(self) -> list[EvaluationRecord]: ...
+    def outcome(self) -> SearchOutcome: ...
+    def log_json(self) -> str: ...
+
+def list_models() -> list[ModelDefinition]: ...
+def evaluate_model(
+    model_id: str,
+    values: Mapping[str, ParameterValue],
+    seed: int,
+    ticks: int,
+) -> Metrics: ...
+def run_model_search(options: Mapping[str, object]) -> SearchOutcome: ...
+def evaluate_run(options: Mapping[str, object], run: RunRequest) -> EvaluationRecord: ...
+def merge_logs(logs: Sequence[Sequence[EvaluationRecord]]) -> list[EvaluationRecord]: ...
+def analysis_runs(options: Mapping[str, object]) -> list[RunRequest]: ...
+def analysis_finish(
+    options: Mapping[str, object],
+    records: Sequence[EvaluationRecord],
+) -> AnalysisOutcome: ...
+def run_model_analysis(options: Mapping[str, object]) -> AnalysisOutcome: ...

@@ -220,6 +220,7 @@ dependencies = [
  "motes",
  "motes-host",
  "pyo3",
+ "serde",
 ]
 
 [[package]]
