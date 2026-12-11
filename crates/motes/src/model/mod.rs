@@ -38,6 +38,7 @@ pub mod reaction_diffusion;
 pub mod reservoir_valley;
 pub mod sandpile;
 pub mod segregation;
+pub mod seed_dispersal;
 pub mod slime_mould;
 pub mod sugarscape;
 pub mod termites;
@@ -336,6 +337,7 @@ pub fn models() -> Result<Vec<ModelDefinition>> {
         reservoir_valley::reservoir_valley()?,
         sandpile::sandpile()?,
         segregation::segregation()?,
+        seed_dispersal::seed_dispersal()?,
         slime_mould::slime_mould()?,
         sugarscape::sugarscape()?,
         termites::termites()?,
