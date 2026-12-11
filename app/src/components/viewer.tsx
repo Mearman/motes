@@ -36,12 +36,19 @@ function formatMetric(value: number): string {
   return Number.isInteger(value) ? value.toLocaleString("en-GB") : value.toPrecision(PRECISION);
 }
 
-/** Whether a key press belongs to a control that uses the key itself. */
-function isEditable(target: EventTarget | null): boolean {
-  return (
-    target instanceof HTMLElement &&
-    (["INPUT", "SELECT", "TEXTAREA", "BUTTON"].includes(target.tagName) || target.isContentEditable)
-  );
+/** The elements that use the arrow keys themselves. */
+const ARROW_OWNERS: readonly string[] = ["INPUT", "SELECT", "TEXTAREA"];
+
+/** Whether the focused element uses this key itself: a field uses the arrows and the space bar, a button the space bar. */
+function ownsKey(target: EventTarget | null, key: string): boolean {
+  if (!(target instanceof HTMLElement)) {
+    return false;
+  }
+  if (target.isContentEditable || ARROW_OWNERS.includes(target.tagName)) {
+    return true;
+  }
+
+  return key === " " && target.tagName === "BUTTON";
 }
 
 /**
@@ -131,7 +138,7 @@ export function Viewer(props: ViewerProps): ReactElement {
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
-      if (isEditable(event.target) || event.ctrlKey || event.metaKey || event.altKey) {
+      if (ownsKey(event.target, event.key) || event.ctrlKey || event.metaKey || event.altKey) {
         return;
       }
       if (event.key === " ") {
