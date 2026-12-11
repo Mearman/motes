@@ -21,6 +21,7 @@ pub mod evolution;
 pub mod canal_builders;
 pub mod droplets;
 pub mod erosion;
+pub mod fire_succession;
 pub mod flocking;
 pub mod forest_fire;
 pub mod heat_diffusion;
@@ -318,6 +319,7 @@ pub fn models() -> Result<Vec<ModelDefinition>> {
         canal_builders::canal_builders()?,
         droplets::droplets()?,
         erosion::erosion()?,
+        fire_succession::fire_succession()?,
         flocking::flocking()?,
         forest_fire::forest_fire()?,
         heat_diffusion::heat_diffusion()?,
