@@ -29,6 +29,7 @@ pub mod percolation;
 pub mod planet;
 pub mod predator_prey;
 pub mod rabbits_grass;
+pub mod rain_flow;
 pub mod reaction_diffusion;
 pub mod sandpile;
 pub mod segregation;
@@ -41,6 +42,7 @@ pub mod virus;
 pub mod voting;
 
 mod shared;
+mod terrain;
 #[cfg(test)]
 mod testing;
 mod torus;
@@ -319,6 +321,7 @@ pub fn models() -> Result<Vec<ModelDefinition>> {
         planet::planet()?,
         predator_prey::predator_prey()?,
         rabbits_grass::rabbits_grass()?,
+        rain_flow::rain_flow()?,
         reaction_diffusion::reaction_diffusion()?,
         sandpile::sandpile()?,
         segregation::segregation()?,
