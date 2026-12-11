@@ -25,6 +25,7 @@ pub mod percolation;
 pub mod reaction_diffusion;
 pub mod sandpile;
 pub mod slime_mould;
+pub mod termites;
 pub mod traffic;
 
 mod shared;
@@ -302,6 +303,7 @@ pub fn models() -> Result<Vec<ModelDefinition>> {
         reaction_diffusion::reaction_diffusion()?,
         sandpile::sandpile()?,
         slime_mould::slime_mould()?,
+        termites::termites()?,
         traffic::traffic()?,
     ])
 }
