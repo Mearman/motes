@@ -1,0 +1,22 @@
+import type { ModelDefinition } from "./define.ts";
+import { life } from "./life.ts";
+
+/**
+ * Every model of the library, in the order the gallery lists them.
+ */
+export const models: readonly ModelDefinition[] = [life];
+
+/**
+ * Finds a model by identifier.
+ * @param id - A model's `id`.
+ * @returns The model.
+ * @throws RangeError when no model has the identifier.
+ */
+export function modelById(id: string): ModelDefinition {
+  const found = models.find((model) => model.id === id);
+  if (found === undefined) {
+    throw new RangeError(`no model has the id ${id}`);
+  }
+
+  return found;
+}

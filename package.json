@@ -37,6 +37,10 @@
     "./search": {
       "types": "./dist/search/index.d.ts",
       "default": "./dist/search/index.js"
+    },
+    "./models": {
+      "types": "./dist/models/index.d.ts",
+      "default": "./dist/models/index.js"
     }
   },
   "files": [
@@ -61,6 +65,7 @@
     "url": "git+https://github.com/Mearman/motes.git"
   },
   "scripts": {
+    "baselines": "node scripts/update-baselines.ts",
     "build": "tsc -p tsconfig.build.json",
     "e2e": "playwright test",
     "format": "prettier --write .",
