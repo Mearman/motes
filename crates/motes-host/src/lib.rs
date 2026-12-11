@@ -1,7 +1,14 @@
 //! The glue the language bindings of the `motes` crate share.
 //!
+//! Beside the pass glue below, the modules hold what every binding exposes as plain data, so the bindings stay thin and identical: the registered models and their worlds ([`scenario`]), search and analysis requests ([`request`], [`analysis`]) and a search driven a step at a time ([`stepped`]).
+//!
 //! A behaviour written in a host language is a function the engine calls once per mote. While it runs, the host's mote and context objects call back into the engine for the mote being visited. [`visit`] makes a [`Pass`] reachable for exactly the length of one such call and [`with_pass`] reaches it, so no host object ever holds a reference into the engine across ticks. Each world's host objects carry the world's [`WorldToken`], so an object kept after its call, or used inside a behaviour of another world, finds no pass of its own and is refused with [`Outside`].
 #![forbid(unsafe_code)]
+
+pub mod analysis;
+pub mod request;
+pub mod scenario;
+pub mod stepped;
 
 use core::fmt;
 use core::sync::atomic::{AtomicU64, Ordering};

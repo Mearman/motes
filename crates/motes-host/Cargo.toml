@@ -19,3 +19,9 @@ workspace = true
 [dependencies]
 motes.workspace = true
 scoped-tls-hkt = "0.1.5"
+serde = { version = "1", features = ["derive"] }
+# `float_roundtrip` reads every double back to the bits it was written from, so a run's values and metrics cross a binding unchanged.
+serde_json = { version = "1", features = ["float_roundtrip"] }
+
+[dev-dependencies]
+motes-fixtures = { path = "../motes-fixtures" }

@@ -207,7 +207,10 @@ name = "motes-host"
 version = "0.0.0"
 dependencies = [
  "motes",
+ "motes-fixtures",
  "scoped-tls-hkt",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
