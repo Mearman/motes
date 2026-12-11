@@ -1,10 +1,11 @@
 import type { ModelDefinition } from "./define.ts";
+import { forestFire } from "./forest-fire.ts";
 import { life } from "./life.ts";
 
 /**
  * Every model of the library, in the order the gallery lists them.
  */
-export const models: readonly ModelDefinition[] = [life];
+export const models: readonly ModelDefinition[] = [forestFire, life];
 
 /**
  * Finds a model by identifier.
