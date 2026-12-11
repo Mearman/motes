@@ -221,9 +221,11 @@ mod tests {
     const MAX_SPEED: f64 = 5.0;
     const RING: usize = 60;
     const SLOWDOWN: f64 = 0.3;
+    /// Averaged over seeds 1 to 5 the flow was 0.235 at density 0.05, 0.538 at 0.12 and 0.313 at 0.6, so the rise is 2.3 and the fall 0.58; the bounds sit between those ratios and 1.
     const RISE: f64 = 1.5;
     const FALL: f64 = 0.7;
-    const MARGIN: f64 = 0.2;
+    /// Over seeds 1 to 40 at density 0.05 and slowdown 0.5 the mean speed after warm-up was at most 4.8 against the limit of 5, so a car held to the limit is told from a slowed one with this margin.
+    const MARGIN: f64 = 0.1;
     const RING_DENSITY: f64 = 0.3;
     const RING_TICKS: u64 = 80;
 

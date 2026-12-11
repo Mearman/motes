@@ -284,6 +284,7 @@ mod tests {
     const SEEDS: u32 = 5;
     const TICKS: u64 = 100;
     const SIZE: f64 = 24.0;
+    /// Over seeds 1 to 40 with alignment alone the polarisation after the run was at least 0.986, rising by at least 0.69.
     const POLARISED: f64 = 0.9;
     const RISE: f64 = 0.5;
     const CROWD: usize = 40;
