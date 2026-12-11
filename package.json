@@ -40,6 +40,9 @@
   "homepage": "https://mearman.github.io/motes/",
   "license": "MIT",
   "packageManager": "pnpm@12.16.1",
+  "publishConfig": {
+    "access": "public"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Mearman/motes.git"
