@@ -17,10 +17,10 @@
 //! A model is a function returning its [`ModelDefinition`] through [`define_model`], which checks the defaults. Where the model's world needs nothing beyond its [`WorldSpec`](crate::WorldSpec), it also exposes a `..._spec(values, seed)` function, so a saved world can be rebuilt with [`World::restore`](crate::World::restore); initial state that is written after the world is built takes its randomness from a stream separate from the world's own. See [`life`] for the template, and add the model to [`models`].
 
 pub mod ant_foraging;
-pub mod evolution;
 pub mod canal_builders;
 pub mod droplets;
 pub mod erosion;
+pub mod evolution;
 pub mod fire_succession;
 pub mod flocking;
 pub mod forest_fire;
@@ -34,8 +34,8 @@ pub mod rain_flow;
 pub mod reaction_diffusion;
 pub mod reservoir_valley;
 pub mod sandpile;
-pub mod segregation;
 pub mod seed_dispersal;
+pub mod segregation;
 pub mod slime_mould;
 pub mod sugarscape;
 pub mod termites;
@@ -312,10 +312,10 @@ pub fn evaluate_model(
 pub fn models() -> Result<Vec<ModelDefinition>> {
     Ok(vec![
         ant_foraging::ant_foraging()?,
-        evolution::evolution()?,
         canal_builders::canal_builders()?,
         droplets::droplets()?,
         erosion::erosion()?,
+        evolution::evolution()?,
         fire_succession::fire_succession()?,
         flocking::flocking()?,
         forest_fire::forest_fire()?,
@@ -329,8 +329,8 @@ pub fn models() -> Result<Vec<ModelDefinition>> {
         reaction_diffusion::reaction_diffusion()?,
         reservoir_valley::reservoir_valley()?,
         sandpile::sandpile()?,
-        segregation::segregation()?,
         seed_dispersal::seed_dispersal()?,
+        segregation::segregation()?,
         slime_mould::slime_mould()?,
         sugarscape::sugarscape()?,
         termites::termites()?,
