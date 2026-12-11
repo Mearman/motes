@@ -27,6 +27,10 @@
     ".": {
       "types": "./dist/core/index.d.ts",
       "default": "./dist/core/index.js"
+    },
+    "./blocks": {
+      "types": "./dist/blocks/index.d.ts",
+      "default": "./dist/blocks/index.js"
     }
   },
   "files": [
@@ -35,6 +39,14 @@
   "homepage": "https://mearman.github.io/motes/",
   "license": "MIT",
   "packageManager": "pnpm@12.16.1",
+  "peerDependencies": {
+    "typescript": "~6.0.3"
+  },
+  "peerDependenciesMeta": {
+    "typescript": {
+      "optional": true
+    }
+  },
   "publishConfig": {
     "access": "public"
   },
@@ -48,7 +60,7 @@
     "lint": "eslint . && prettier --check .",
     "prepare": "husky",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit -p tsconfig.core.json && tsc --noEmit -p tsconfig.json"
+    "typecheck": "tsc --noEmit -p tsconfig.isomorphic.json && tsc --noEmit -p tsconfig.json"
   },
   "type": "module"
 }
