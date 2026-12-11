@@ -3,12 +3,20 @@ import { forestFire } from "./forest-fire.ts";
 import { heatDiffusion } from "./heat-diffusion.ts";
 import { life } from "./life.ts";
 import { percolation } from "./percolation.ts";
+import { reactionDiffusion } from "./reaction-diffusion.ts";
 import { sandpile } from "./sandpile.ts";
 
 /**
  * Every model of the library, in the order the gallery lists them.
  */
-export const models: readonly ModelDefinition[] = [forestFire, heatDiffusion, life, percolation, sandpile];
+export const models: readonly ModelDefinition[] = [
+  forestFire,
+  heatDiffusion,
+  life,
+  percolation,
+  reactionDiffusion,
+  sandpile,
+];
 
 /**
  * Finds a model by identifier.

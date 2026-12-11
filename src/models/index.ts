@@ -11,6 +11,14 @@ export { HEAT_QUANTUM, heatDiffusion, heatDiffusionSpec } from "./heat-diffusion
 export { life } from "./life.ts";
 export { clusterStatistics, percolation, percolationSpec } from "./percolation.ts";
 export {
+  reactionDiffusion,
+  reactionDiffusionSpec,
+  SPOTS_FEED,
+  SPOTS_KILL,
+  STRIPES_FEED,
+  STRIPES_KILL,
+} from "./reaction-diffusion.ts";
+export {
   isPileCell,
   pileCell,
   RESERVOIR_CELL,
