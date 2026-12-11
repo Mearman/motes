@@ -121,6 +121,34 @@
     "seed": 1,
     "ticks": 60
   },
+  "life-cubic": {
+    "metrics": {
+      "alive": {
+        "bits": "4042800000000000",
+        "value": 37
+      },
+      "density": {
+        "bits": "3f82800000000000",
+        "value": 0.009033203125
+      }
+    },
+    "seed": 1,
+    "ticks": 40
+  },
+  "life-hypercubic": {
+    "metrics": {
+      "alive": {
+        "bits": "407a700000000000",
+        "value": 423
+      },
+      "density": {
+        "bits": "3fc68cf460d0206a",
+        "value": 0.17617659308621408
+      }
+    },
+    "seed": 1,
+    "ticks": 40
+  },
   "percolation": {
     "metrics": {
       "clusters": {
@@ -142,6 +170,44 @@
     },
     "seed": 1,
     "ticks": 0
+  },
+  "planet": {
+    "metrics": {
+      "appetite": {
+        "bits": "3ffa3e9e6374075e",
+        "value": 1.6402877697841727
+      },
+      "biomass": {
+        "bits": "4092d40000000000",
+        "value": 1205
+      },
+      "investment": {
+        "bits": "4012ca9705867230",
+        "value": 4.697841726618705
+      },
+      "matter": {
+        "bits": "40f8694000000000",
+        "value": 99988
+      },
+      "organisms": {
+        "bits": "4061600000000000",
+        "value": 139
+      },
+      "relief": {
+        "bits": "406a400000000000",
+        "value": 210
+      },
+      "thrift": {
+        "bits": "401168fa798dd01d",
+        "value": 4.35251798561151
+      },
+      "water": {
+        "bits": "40b2f30000000000",
+        "value": 4851
+      }
+    },
+    "seed": 1,
+    "ticks": 200
   },
   "predator-prey": {
     "metrics": {
@@ -286,6 +352,24 @@
     },
     "seed": 1,
     "ticks": 200
+  },
+  "terrain-dig": {
+    "metrics": {
+      "deepest": {
+        "bits": "4008000000000000",
+        "value": 3
+      },
+      "dug_volume": {
+        "bits": "406e000000000000",
+        "value": 240
+      },
+      "edits": {
+        "bits": "4071200000000000",
+        "value": 274
+      }
+    },
+    "seed": 1,
+    "ticks": 120
   },
   "traffic": {
     "metrics": {
