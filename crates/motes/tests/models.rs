@@ -9,6 +9,7 @@ use motes::model::{
 use motes::search::parameter::{ParameterSpace, ParameterSpec, Values};
 use motes::search::run::Metrics;
 use motes::{FieldSpec, KindSpec, SystemSpec, World, WorldSpec, js};
+use motes_fixtures::{baselines, golden};
 use serde_json::Value;
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -277,5 +278,69 @@ fn the_registry_has_unique_ids_of_lower_case_words_and_hyphens() -> TestResult {
         })
         .collect();
     assert!(malformed.is_empty(), "malformed ids {malformed:?}");
+    Ok(())
+}
+
+const REFRESH: &str = "if the change is deliberate, refresh with `cargo run -p motes --example baselines` and review the diff";
+
+fn stored_baselines() -> Result<Value, Box<dyn std::error::Error>> {
+    let path = baselines::PATH
+        .iter()
+        .fold(Path::new(env!("CARGO_MANIFEST_DIR")).to_path_buf(), |path, part| path.join(part));
+    Ok(serde_json::from_str(&std::fs::read_to_string(path)?)?)
+}
+
+#[test]
+fn every_model_reproduces_its_stored_baseline_exactly() -> TestResult {
+    let stored = stored_baselines()?;
+    let built = baselines::all()?;
+    assert_eq!(golden::first_difference(&stored, &built), None, "{REFRESH}");
+    let stored_ids: Vec<&String> =
+        stored.as_object().map(|map| map.keys().collect()).unwrap_or_default();
+    let mut model_ids: Vec<String> = models()?.into_iter().map(|model| model.id).collect();
+    model_ids.sort();
+    assert_eq!(
+        stored_ids,
+        model_ids.iter().collect::<Vec<_>>(),
+        "a baseline for exactly the models there are; {REFRESH}"
+    );
+    Ok(())
+}
+
+#[test]
+fn the_baseline_file_is_canonical_and_its_readable_numbers_match_their_bits() -> TestResult {
+    let stored = stored_baselines()?;
+    let path = baselines::PATH
+        .iter()
+        .fold(Path::new(env!("CARGO_MANIFEST_DIR")).to_path_buf(), |path, part| path.join(part));
+    let text = std::fs::read_to_string(path)?.replace("\r\n", "\n");
+    assert_eq!(text, golden::render(&stored), "the baseline file is not canonical; {REFRESH}");
+    let mut mismatched = Vec::new();
+    for (id, baseline) in stored.as_object().into_iter().flatten() {
+        for (name, metric) in at(baseline, "/metrics")?.as_object().into_iter().flatten() {
+            let readable = at(metric, "/value")?.as_f64();
+            if readable.map(golden::bits).as_ref() != Some(at(metric, "/bits")?) {
+                mismatched.push(format!("{id}.{name}"));
+            }
+        }
+    }
+    assert!(mismatched.is_empty(), "readable values differ from their bits: {mismatched:?}");
+    Ok(())
+}
+
+#[test]
+fn every_model_reports_finite_metrics_and_draws_fields_that_exist() -> TestResult {
+    for model in models()? {
+        let mut instance = instantiate(&model, &Values::new(), baselines::BASELINE_SEED)?;
+        let layers = instance.layers.clone();
+        for layer in layers {
+            instance.world.read(&layer.kind, 0, &layer.field)?;
+        }
+        instance.world.run(model.baseline_ticks)?;
+        let metrics = instance.metrics()?;
+        let infinite: Vec<&String> =
+            metrics.iter().filter(|(_, value)| !value.is_finite()).map(|(name, _)| name).collect();
+        assert!(infinite.is_empty(), "{}: non-finite metrics {infinite:?}", model.id);
+    }
     Ok(())
 }

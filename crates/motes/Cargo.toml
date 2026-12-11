@@ -31,6 +31,10 @@ serde_json = { version = "1", features = ["float_roundtrip"], optional = true }
 motes-fixtures = { path = "../motes-fixtures" }
 serde_json = "1"
 
+[[example]]
+name = "baselines"
+required-features = ["models"]
+
 [[test]]
 name = "search"
 required-features = ["search"]
