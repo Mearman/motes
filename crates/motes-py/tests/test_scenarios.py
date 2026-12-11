@@ -1,0 +1,485 @@
+# Copyright 2026 Joseph Mearman
+"""The registered models, search and analysis reproduce the committed baselines and goldens.
+
+Every search runs through the step API, each batch's runs performed in a shuffled order.
+Records are told back in small groups, as a pool of workers completes them.
+"""
+
+from __future__ import annotations
+
+import importlib
+import json
+import math
+import struct
+from pathlib import Path
+from typing import TYPE_CHECKING, Callable
+
+import motes
+import pytest
+
+from . import expect
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+
+    from motes.types import (
+        AnalysisOutcome,
+        Estimate,
+        EvaluationRecord,
+        Metrics,
+        MorrisOutcome,
+        RunRequest,
+        SearchOutcome,
+        SobolIndices,
+        SobolOutcome,
+        Values,
+    )
+
+TESTS = Path(__file__).resolve().parents[3] / "crates" / "motes" / "tests"
+NUMERIC_KEYS = ("bayesian", "cmaes", "morris", "sobol")
+FNV_OFFSET = 0xCBF29CE484222325
+FNV_PRIME = 0x100000001B3
+WORD = (1 << 64) - 1
+SHUFFLE_SEED = 99
+TELL_GROUP = 3
+BIAS_MODULUS = 1000
+FAR_POINT = 2.0
+SEARCH = {"batchSize": 5, "budget": 120, "replicates": 2, "seed": 20260}
+SIZE = 8
+SEED = 3
+TICKS = 4
+SHARDS = 3
+README_CELLS = 32 * 32
+
+
+def bits(value: float) -> str:
+    """Write a double as the 16 hex digits of its bit pattern, or "NaN"."""
+    return "NaN" if math.isnan(value) else struct.pack(">d", value).hex()
+
+
+def fnv1a64(data: bytes) -> str:
+    """Hash some bytes with 64-bit FNV-1a, as 16 hex digits."""
+    digest = FNV_OFFSET
+    for byte in data:
+        digest = ((digest ^ byte) * FNV_PRIME) & WORD
+    return f"{digest:016x}"
+
+
+def digest_doubles(values: list[float]) -> str:
+    """Hash the little-endian bytes of some doubles."""
+    return fnv1a64(b"".join(struct.pack("<d", value) for value in values))
+
+
+def committed(*path: str) -> dict[str, object]:
+    """Read a committed JSON file of the crate's tests."""
+    loaded: dict[str, object] = json.loads(TESTS.joinpath(*path).read_text(encoding="utf-8"))
+    return loaded
+
+
+def number(value: object) -> float:
+    """Read a parameter value as a float."""
+    if not isinstance(value, (int, float)):
+        message = "the golden searches have only numeric parameters"
+        raise TypeError(message)
+    return float(value)
+
+
+def drive(
+    options: Mapping[str, object],
+    evaluate: Callable[[Values, int], Metrics],
+    rng: motes.Rng,
+) -> tuple[SearchOutcome, str]:
+    """Drives a search through the step API, completing each batch's runs in a shuffled order."""
+    search = motes.search.create(options)
+    while not search.done:
+        runs: list[RunRequest] = search.ask()
+        for index in range(len(runs) - 1, 0, -1):
+            other = rng.next_int(index + 1)
+            runs[index], runs[other] = runs[other], runs[index]
+        for start in range(0, len(runs), TELL_GROUP):
+            group: list[EvaluationRecord] = [
+                {
+                    "candidate": run["candidate"],
+                    "replicate": run["replicate"],
+                    "seed": run["seed"],
+                    "metrics": evaluate(run["candidate"]["values"], run["seed"]),
+                }
+                for run in runs[start : start + TELL_GROUP]
+            ]
+            search.tell(group)
+    return search.outcome(), search.log_json()
+
+
+def near_far(values: Values, seed: int) -> Metrics:
+    """Measure the golden searches' model: near the origin and far from (2, 2, 2)."""
+    near = (seed % BIAS_MODULUS) / BIAS_MODULUS
+    far = 0.0
+    for value in values.values():
+        x = number(value)
+        near += x * x
+        far += (x - FAR_POINT) * (x - FAR_POINT)
+    return {"near": near, "far": far}
+
+
+def box(dimensions: int, bound: float) -> dict[str, object]:
+    """Parameters x0, x1, ... on [-bound, bound]."""
+    return {
+        f"x{index}": {"kind": "real", "min": -bound, "max": bound} for index in range(dimensions)
+    }
+
+
+def best(outcome: SearchOutcome) -> float:
+    """Return the smallest first objective of a search's evaluations."""
+    return min(
+        (evaluation["objectives"][0] for evaluation in outcome.get("evaluations", [])),
+        default=math.inf,
+    )
+
+
+def test_every_registered_model_reproduces_its_baseline() -> None:
+    """Each model of the registry, and only those, has a stored baseline, reproduced to the bit."""
+    stored = committed("baselines", "models.json")
+    listed = [model["id"] for model in motes.models.list()]
+    expect.equal(listed, list(stored))
+    for model_id, entry in stored.items():
+        if not isinstance(entry, dict):
+            message = f"{model_id} has no baseline"
+            raise TypeError(message)
+        metrics = motes.models.evaluate(model_id, seed=entry["seed"], ticks=entry["ticks"])
+        expect.equal(
+            {name: bits(value) for name, value in metrics.items()},
+            {name: metric["bits"] for name, metric in entry["metrics"].items()},
+        )
+
+
+SEARCHERS: list[tuple[str, dict[str, object], int]] = [
+    ("grid", {"name": "grid", "levels": 4}, 1),
+    ("random", {"name": "random"}, 1),
+    ("latin-hypercube", {"name": "latin-hypercube", "samples": 40}, 1),
+    ("sobol", {"name": "sobol"}, 1),
+    (
+        "annealing",
+        {
+            "name": "annealing",
+            "initialTemperature": 5,
+            "finalTemperature": 0.05,
+            "coolingMoves": 60,
+            "stepSize": 0.15,
+        },
+        1,
+    ),
+    ("genetic", {"name": "genetic", "populationSize": 8}, 1),
+    ("nsga2 one objective", {"name": "nsga2", "populationSize": 8}, 1),
+    ("nsga2 two objectives", {"name": "nsga2", "populationSize": 8}, 2),
+]
+
+
+def test_every_golden_search_is_reproduced_through_the_step_api() -> None:
+    """Each searcher configuration of search.json gives its log digest, metrics and best."""
+    golden = committed("golden", "search.json")
+    rng = motes.Rng(SHUFFLE_SEED)
+    computed: dict[str, object] = {}
+    for name, searcher, objective_count in SEARCHERS:
+        objectives = [{"name": "near", "direction": "minimise"}]
+        if objective_count > 1:
+            objectives.append({"name": "far", "direction": "minimise"})
+        options = {"space": box(3, 3.0), "objectives": objectives, "searcher": searcher, **SEARCH}
+        outcome, text = drive(options, near_far, rng)
+        expect.equal(json.loads(text), outcome["log"])
+        computed[name] = {
+            "runs": len(outcome["log"]),
+            "candidates": len(outcome.get("evaluations", [])),
+            "logDigest": fnv1a64(text.encode()),
+            "metricsDigest": digest_doubles(
+                [value for record in outcome["log"] for value in record["metrics"].values()],
+            ),
+            "best": bits(best(outcome)),
+        }
+    expect.equal(computed, golden)
+
+
+def log_entry(outcome: SearchOutcome) -> dict[str, object]:
+    """Summarise a numerical searcher's log as search_numeric.json holds it."""
+    evaluations = outcome.get("evaluations", [])
+    return {
+        "evaluations": len(evaluations),
+        "objectives": [bits(evaluation["objectives"][0]) for evaluation in evaluations],
+        "valuesDigest": digest_doubles(
+            [
+                number(value)
+                for record in outcome["log"]
+                for value in record["candidate"]["values"].values()
+            ],
+        ),
+    }
+
+
+def rosenbrock(values: Values, _seed: int) -> Metrics:
+    """Evaluate the two-dimensional Rosenbrock function."""
+    a, b = number(values["x0"]), number(values["x1"])
+    valley = (b - a * a) * (b - a * a)
+    return {"value": 100.0 * valley + (1.0 - a) * (1.0 - a)}
+
+
+def multimodal(values: Values, _seed: int) -> Metrics:
+    """Evaluate the one-dimensional multimodal benchmark."""
+    x = number(values["x"])
+    return {"value": -((1.4 - 3.0 * x) * motes.sin(18.0 * x))}
+
+
+def morris_function(values: Values, _seed: int) -> Metrics:
+    """Evaluate the screened function of the Morris golden."""
+    a, b, c = (number(values[name]) for name in "abc")
+    return {"value": a + b * b + motes.sin(3.0 * c)}
+
+
+def ishigami(values: Values, _seed: int) -> Metrics:
+    """Evaluate the Ishigami function over the unit cube."""
+    x0, x1, x2 = (-math.pi + 2.0 * math.pi * number(values[name]) for name in "abc")
+    first = motes.sin(x0)
+    second = motes.sin(x1)
+    return {"value": first + 7.0 * (second * second) + 0.1 * motes.pow_int(x2, 4) * first}
+
+
+def as_morris(outcome: AnalysisOutcome) -> MorrisOutcome:
+    """Narrow an outcome to a Morris analysis's."""
+    if outcome["method"] != "morris":
+        message = "expected Morris indices"
+        raise TypeError(message)
+    return outcome
+
+
+def as_sobol(outcome: AnalysisOutcome) -> SobolOutcome:
+    """Narrow an outcome to a Sobol analysis's."""
+    if outcome["method"] != "sobol":
+        message = "expected Sobol indices"
+        raise TypeError(message)
+    return outcome
+
+
+def test_the_numerical_searches_and_sensitivity_indices_are_reproduced() -> None:
+    """CMA-ES, Bayesian optimisation, Morris and Sobol give search_numeric.json's entries."""
+    golden = committed("golden", "search_numeric.json")
+    rng = motes.Rng(SHUFFLE_SEED)
+    single = [{"name": "value", "direction": "minimise"}]
+    cmaes, _ = drive(
+        {
+            "space": box(2, 2.048),
+            "objectives": single,
+            "searcher": {"name": "cmaes"},
+            "budget": 160,
+            "seed": 3,
+            "batchSize": 8,
+        },
+        rosenbrock,
+        rng,
+    )
+    bayesian, _ = drive(
+        {
+            "space": {"x": {"kind": "real", "min": 0, "max": 1.2}},
+            "objectives": single,
+            "searcher": {"name": "bayesian"},
+            "budget": 12,
+            "seed": 2,
+            "batchSize": 1,
+        },
+        multimodal,
+        rng,
+    )
+    unit = {"kind": "real", "min": 0, "max": 1}
+    space = {"a": unit, "b": unit, "c": unit}
+    morris = motes.search.analyse(
+        {
+            "space": space,
+            "metric": "value",
+            "seed": 1,
+            "method": {"name": "morris", "levels": 4, "trajectories": 8},
+        },
+        morris_function,
+    )
+    sobol = motes.search.analyse(
+        {
+            "space": space,
+            "metric": "value",
+            "seed": 1,
+            "method": {"name": "sobol", "samples": 256, "resamples": 20},
+        },
+        ishigami,
+    )
+
+    sobol_indices = as_sobol(sobol)
+
+    def estimates(pick: Callable[[SobolIndices], Estimate]) -> list[dict[str, object]]:
+        return [
+            {
+                "value": bits(pick(own)["value"]),
+                "interval": [bits(end) for end in pick(own)["interval"]],
+            }
+            for own in sobol_indices["parameters"].values()
+        ]
+
+    computed = {
+        "cmaes": log_entry(cmaes),
+        "bayesian": log_entry(bayesian),
+        "morris": [
+            {
+                "mu": bits(own["mu"]),
+                "muStar": bits(own["muStar"]),
+                "sigma": bits(own["sigma"]),
+                "effects": [bits(effect) for effect in own["effects"]],
+            }
+            for own in as_morris(morris)["parameters"].values()
+        ],
+        "sobol": {
+            "firstOrder": estimates(lambda own: own["firstOrder"]),
+            "total": estimates(lambda own: own["total"]),
+            "variance": bits(sobol_indices["variance"]),
+        },
+    }
+    expect.equal(computed, {key: golden[key] for key in NUMERIC_KEYS})
+
+
+def model_search(**changes: object) -> dict[str, object]:
+    """Configure a small search over the Game of Life's density."""
+    return {
+        "model": "life",
+        "values": {"size": SIZE},
+        "ranges": {"density": {"min": 0.1, "max": 0.6}},
+        "ticks": TICKS,
+        "objectives": [{"name": "density", "direction": "maximise"}],
+        "searcher": {"name": "genetic", "populationSize": 4},
+        "budget": 24,
+        "replicates": 2,
+        "seed": SEED,
+        "batchSize": 4,
+        **changes,
+    }
+
+
+def test_a_pool_completing_runs_out_of_order_reproduces_the_sequential_log() -> None:
+    """Runs handed to workers and returned newest first give the in-process search."""
+    options = model_search()
+    sequential = motes.search.outcome(options)
+    search = motes.search.create(options)
+    pending: list[RunRequest] = []
+    while not search.done:
+        pending.extend(search.ask(3 - len(pending)))
+        if pending:
+            search.tell([motes.search.evaluate_run(options, pending.pop())])
+    expect.equal(search.outcome(), sequential)
+    expect.equal(motes.search.run(options), sequential["log"])
+
+
+@pytest.mark.parametrize("searcher", [{"name": "random"}, {"name": "genetic", "populationSize": 4}])
+def test_shards_merge_into_the_unsharded_log(searcher: dict[str, object]) -> None:
+    """Every shard's log, merged, is the log of the whole search."""
+    whole = motes.search.run(model_search(searcher=searcher))
+    shards = [
+        motes.search.outcome(
+            model_search(searcher=searcher, shard={"index": index, "count": SHARDS}),
+        )
+        for index in range(1, SHARDS + 1)
+    ]
+    expect.true(
+        all("evaluations" not in shard for shard in shards),
+        "shards to have no evaluations",
+    )
+    expect.equal(motes.search.merge([shard["log"] for shard in shards]), whole)
+    with pytest.raises(motes.MotesError):
+        motes.search.merge([shards[0]["log"]])
+
+
+def test_records_keep_every_bit_and_batches_are_reported() -> None:
+    """A metric of -0.0 crosses both ways, and on_batch sees every record once."""
+    seen: list[EvaluationRecord] = []
+    options = {
+        "space": box(2, 1.0),
+        "objectives": [{"name": "near", "direction": "minimise"}],
+        "searcher": {"name": "random"},
+        "budget": 6,
+        "seed": 1,
+    }
+    log = motes.search.run(options, lambda _values, _seed: {"near": -0.0}, on_batch=seen.extend)
+    expect.equal(seen, log)
+    expect.true(
+        all(math.copysign(1.0, record["metrics"]["near"]) < 0 for record in log),
+        "-0.0 to survive",
+    )
+
+
+def test_refused_requests_raise_the_engines_errors() -> None:
+    """Invalid options, records and values raise MotesError subclasses with the engine's message."""
+    with pytest.raises(motes.MotesError, match="no model has the id"):
+        motes.models.create("no-such-model", seed=1)
+    with pytest.raises(motes.MotesError, match="no parameter nothing"):
+        motes.models.create("life", seed=1, nothing=1)
+    with pytest.raises(motes.MotesError):
+        motes.search.create(model_search(budget=0))
+    search = motes.search.create(model_search())
+    run = search.ask(1)[0]
+    record: EvaluationRecord = {**run, "metrics": {"density": 0.5}, "seed": run["seed"] + 1}
+    with pytest.raises(motes.MotesError):
+        search.tell([record])
+    with pytest.raises(motes.MotesError):
+        search.outcome()
+    with pytest.raises(KeyError):
+        motes.models.get("no-such-model")
+
+
+def test_a_model_world_steps_saves_restores_and_reads_out_layers() -> None:
+    """The world handle runs, measures, snapshots and reads its space and layers."""
+    world = motes.models.create("life", {"size": SIZE}, seed=SEED)
+    expect.equal(world.values["size"], SIZE)
+    world.step()
+    world.step()
+    saved = world.serialise()
+    world.run(2)
+    later = world.metrics()
+    world.restore(saved)
+    expect.equal(world.tick, 2)
+    world.run(2)
+    expect.equal(world.metrics(), later)
+    expect.equal(later, motes.models.evaluate("life", seed=SEED, ticks=TICKS, size=SIZE))
+    space = world.space()
+    expect.equal(space["cellCount"], SIZE * SIZE)
+    expect.equal(space["axisSizes"], [SIZE, SIZE])
+    expect.equal(len(space["centres"]), space["cellCount"] * space["dimensions"])
+    layer = world.layers[0]
+    data = world.layer(layer["kind"], layer["field"])
+    expect.true(data["anchored"], "life's cells to be anchored")
+    expect.equal(data["slots"], list(range(SIZE * SIZE)))
+    expect.equal(data["positions"], [])
+
+
+def test_a_model_analysis_equals_the_one_performed_by_the_caller() -> None:
+    """The engine's analysis of a model equals its runs performed one by one and told in reverse."""
+    options = {
+        "model": "life",
+        "values": {"size": SIZE},
+        "ranges": {"density": {"min": 0.1, "max": 0.6}},
+        "ticks": TICKS,
+        "metric": "density",
+        "seed": SEED,
+        "method": {"name": "morris", "levels": 4, "trajectories": 3},
+    }
+    runner = model_search(budget=1)
+    records = [
+        motes.search.evaluate_run(runner, run) for run in motes.search.analysis_runs(options)
+    ]
+    expect.equal(
+        motes.search.analysis_finish(options, records[::-1]),
+        motes.search.analyse(options),
+    )
+
+
+def test_the_readme_models_example_runs_as_it_says() -> None:
+    """The README holds readme_models_example.py verbatim, and its results are as it says."""
+    example = Path(__file__).with_name("readme_models_example.py").read_text(encoding="utf-8")
+    readme = (Path(__file__).resolve().parents[1] / "README.md").read_text(encoding="utf-8")
+    body = example.split('"""', 2)[2].lstrip("\n")
+    expect.true(f"```python\n{body}```" in readme, "the README to hold the example verbatim")
+    module = importlib.import_module(".readme_models_example", __package__)
+    expect.equal(module.ids, [model["id"] for model in motes.models.list()])
+    expect.equal(module.cells, README_CELLS)
+    expect.true(module.identical, "the stepped search to equal the search run at once")
+    expect.true(module.merged, "the merged shards to equal the whole log")
