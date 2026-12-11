@@ -1,0 +1,25 @@
+name: WebAssembly toolchain
+description: The Rust toolchain of rust-toolchain.toml with the wasm32-unknown-unknown target, the wasm-bindgen command at the version crates/motes-wasm pins, and binaryen's wasm-opt.
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        rustup toolchain install
+        rustup target add wasm32-unknown-unknown
+        echo "WASM_BINDGEN=$(sed -n 's/^wasm-bindgen = "=\(.*\)"$/\1/p' crates/motes-wasm/Cargo.toml)" >> "$GITHUB_ENV"
+    - uses: Swatinem/rust-cache@v2
+    - uses: taiki-e/install-action@v2
+      with:
+        tool: wasm-bindgen@${{ env.WASM_BINDGEN }}
+    # binaryen publishes checksummed release archives; the version is pinned so an optimiser change never alters the package unannounced.
+    - shell: bash
+      env:
+        BINARYEN: version_134.a
+      run: |
+        archive="binaryen-${BINARYEN}-x86_64-linux.tar.gz"
+        base="https://github.com/WebAssembly/binaryen/releases/download/${BINARYEN}"
+        curl --fail --silent --show-error --location --remote-name "${base}/${archive}" --remote-name "${base}/${archive}.sha256"
+        sha256sum --check "${archive}.sha256"
+        tar --extract --gzip --file "${archive}" --directory "${RUNNER_TEMP}"
+        echo "${RUNNER_TEMP}/binaryen-${BINARYEN}/bin" >> "$GITHUB_PATH"
