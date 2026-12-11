@@ -26,6 +26,7 @@ pub mod life;
 pub mod life_3d;
 pub mod life_4d;
 pub mod percolation;
+pub mod planet;
 pub mod predator_prey;
 pub mod rabbits_grass;
 pub mod reaction_diffusion;
@@ -315,6 +316,7 @@ pub fn models() -> Result<Vec<ModelDefinition>> {
         life_3d::life_3d()?,
         life_4d::life_4d()?,
         percolation::percolation()?,
+        planet::planet()?,
         predator_prey::predator_prey()?,
         rabbits_grass::rabbits_grass()?,
         reaction_diffusion::reaction_diffusion()?,
