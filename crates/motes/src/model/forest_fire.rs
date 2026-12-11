@@ -103,7 +103,12 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
     let density = values.number("density")?;
     let mut scatter = Rng::new(seed ^ INITIAL_STATE_SALT);
     for cell in 0..space.cell_count() {
-        world.write(CELL, cell, STATE, if scatter.next_float() < density { TREE } else { EMPTY })?;
+        world.write(
+            CELL,
+            cell,
+            STATE,
+            if scatter.next_float() < density { TREE } else { EMPTY },
+        )?;
     }
     let cell_count = js::usize_to_f64(space.cell_count());
     let layers = vec![LayerSpec {
@@ -275,10 +280,7 @@ mod tests {
             instance.world.run(STEADY_TICKS)?;
             let metrics = instance.metrics()?;
             let fraction = metric(&metrics, "treeFraction")?;
-            assert!(
-                (STEADY_FLOOR..=STEADY_CEILING).contains(&fraction),
-                "seed {seed}: {fraction}"
-            );
+            assert!((STEADY_FLOOR..=STEADY_CEILING).contains(&fraction), "seed {seed}: {fraction}");
             assert!(metric(&metrics, "burnt")? > 0.0, "seed {seed}");
         }
         Ok(())
