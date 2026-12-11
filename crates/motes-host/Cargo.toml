@@ -17,5 +17,5 @@ publish = false
 workspace = true
 
 [dependencies]
-motes = { path = "../motes" }
+motes.workspace = true
 scoped-tls-hkt = "0.1.5"

@@ -25,7 +25,7 @@ path = "src/main.rs"
 doc = false
 
 [dependencies]
-motes = { path = "../motes", version = "0.0.0" }
+motes.workspace = true
 clap = { version = "4", features = ["derive"] }
 serde = { version = "1", features = ["derive"] }
 # `float_roundtrip` makes every double read back to the bits it was written from, which a resumed search log relies on.

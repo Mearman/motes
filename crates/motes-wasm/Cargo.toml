@@ -23,7 +23,7 @@ workspace = true
 
 [dependencies]
 js-sys = "=0.3.107"
-motes = { path = "../motes" }
+motes.workspace = true
 motes-host = { path = "../motes-host" }
 scoped-tls-hkt = "0.1.5"
 # The command-line generator must be the same version, so the build script reads this pin.
