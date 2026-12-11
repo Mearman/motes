@@ -1,12 +1,33 @@
+import type { Space } from "./topology.ts";
+
 /**
  * The storage type of a field: a 64-bit float, a 32-bit signed integer or an unsigned byte.
  */
 export type FieldType = "f64" | "i32" | "u8";
 
 /**
+ * How a field of an anchored kind is generated rather than stored from the start: a pure function of the cell, evaluated lazily one chunk of cells at a time when first needed. What a generator produces is never stored in a snapshot; only the cells that behaviours changed since are, so a large generated world serialises as its seed plus its edits.
+ */
+export interface GeneratorSpec {
+  /** Selects the generated content; passed to `generate` so one function serves many worlds. */
+  readonly seed: number;
+  /** The number of consecutive cells realised together. At least 1. */
+  readonly chunkSize: number;
+  /**
+   * The value of the field at a cell. It must be a pure function of its arguments: the same cell, space and seed give the same value whenever it is called, which is what lets chunks be realised in any order and regenerated for a snapshot. Use `valueNoise` and `fractalNoise` for terrain.
+   * @param cell - The cell.
+   * @param space - The space, for neighbour and position queries.
+   * @param seed - The generator's seed.
+   */
+  readonly generate: (cell: number, space: Space, seed: number) => number;
+}
+
+/**
  * One typed field of a kind of mote.
  */
 export interface FieldSpec {
+  /** Generates the field's values lazily instead of starting every mote at `initial`. Only for anchored kinds. */
+  readonly generator?: GeneratorSpec;
   /** How the field is stored. */
   readonly type: FieldType;
   /** The value a new mote starts with. */
@@ -101,6 +122,16 @@ export function isPowerOfTwo(value: number): boolean {
  */
 export function validateKind(spec: KindSpec): void {
   for (const [name, field] of Object.entries(spec.fields)) {
+    if (field.generator !== undefined) {
+      if (!spec.anchored) {
+        throw new RangeError(
+          `${spec.name}.${name}: only an anchored kind can have a generated field`,
+        );
+      }
+      if (!Number.isInteger(field.generator.chunkSize) || field.generator.chunkSize < 1) {
+        throw new RangeError(`${spec.name}.${name}: the chunk size must be a positive integer`);
+      }
+    }
     if (field.quantum === undefined) {
       continue;
     }

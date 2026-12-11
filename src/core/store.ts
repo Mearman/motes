@@ -1,5 +1,6 @@
 import { createColumn, resizeColumn } from "./kind.ts";
-import type { Column, KindSpec } from "./kind.ts";
+import type { Column, GeneratorSpec, KindSpec } from "./kind.ts";
+import type { Space } from "./topology.ts";
 
 const INITIAL_CAPACITY = 16;
 
@@ -78,6 +79,15 @@ export class MinHeap {
 }
 
 /**
+ * The lazily realised state of one generated field.
+ */
+export interface GeneratedState {
+  readonly spec: GeneratorSpec;
+  /** One flag per chunk: whether its cells have been filled from the generator. */
+  readonly realised: Uint8Array;
+}
+
+/**
  * The storage of every mote of one kind, as one typed array per field (structure of arrays), so the layout can be shared with a worker or a GPU buffer without conversion.
  *
  * A mote lives in a slot. An anchored kind has one slot per cell, slot equal to cell, created with the store. A free kind allocates the lowest dead slot, or a new one beyond `highWater`, so the layout is a function of which slots are dead and not of the order they died in; that is what lets a snapshot restore the identical layout.
@@ -119,13 +129,20 @@ export class KindStore {
   /** The number of living motes. */
   public liveCount: number;
 
+  /** The generated fields, by name. */
+  public readonly generated = new Map<string, GeneratedState>();
+
+  private readonly space: Space;
+
   /**
    * Creates the storage of a kind.
    * @param spec - The kind.
-   * @param cellCount - The number of cells, which is the number of motes of an anchored kind.
-   * @param dimensions - The dimension of the space.
+   * @param space - The space, whose cell count is the number of motes of an anchored kind and whose dimension is that of a free kind's positions.
    */
-  public constructor(spec: KindSpec, cellCount: number, dimensions: number) {
+  public constructor(spec: KindSpec, space: Space) {
+    const cellCount = space.cellCount;
+    const dimensions = space.dimensions;
+    this.space = space;
     this.spec = spec;
     this.capacity = spec.anchored ? cellCount : INITIAL_CAPACITY;
     this.fieldNames = Object.keys(spec.fields);
@@ -141,6 +158,91 @@ export class KindStore {
     this.ids = new Float64Array(this.capacity);
     this.liveCount = spec.anchored ? cellCount : 0;
     this.positions = new Float64Array(this.capacity * this.dimensions);
+    for (const name of this.fieldNames) {
+      const generator = this.fieldOf(name).generator;
+      if (generator !== undefined) {
+        this.generated.set(name, {
+          realised: new Uint8Array(Math.ceil(cellCount / generator.chunkSize)),
+          spec: generator,
+        });
+      }
+    }
+  }
+
+  /**
+   * The value a generated field has at a cell before any behaviour changes it, rounded to the field's quantum when it is conserved.
+   * @param field - A generated field.
+   * @param cell - The cell.
+   * @returns The generated value.
+   */
+  public generatedValue(field: string, cell: number): number {
+    const state = this.generated.get(field);
+    if (state === undefined) {
+      throw new RangeError(`${this.spec.name}.${field} is not generated`);
+    }
+    const value = state.spec.generate(cell, this.space, state.spec.seed);
+    const quantum = this.fieldOf(field).quantum;
+
+    return quantum === undefined ? value : Math.round(value / quantum) * quantum;
+  }
+
+  /**
+   * Fills a chunk of a generated field from its generator, if it has not been filled yet.
+   * @param field - A generated field.
+   * @param chunk - The chunk index.
+   */
+  public realiseChunk(field: string, chunk: number): void {
+    const state = this.generated.get(field);
+    if (state === undefined || state.realised[chunk] === 1) {
+      return;
+    }
+    const column = this.columnOf(field);
+    const first = chunk * state.spec.chunkSize;
+    const last = Math.min(first + state.spec.chunkSize, this.highWater);
+    for (let cell = first; cell < last; cell++) {
+      column[cell] = this.generatedValue(field, cell);
+    }
+    state.realised[chunk] = 1;
+  }
+
+  /**
+   * Fills every chunk of every generated field.
+   */
+  public realiseAll(): void {
+    for (const [field, state] of this.generated) {
+      for (let chunk = 0; chunk < state.realised.length; chunk++) {
+        this.realiseChunk(field, chunk);
+      }
+    }
+  }
+
+  /**
+   * Reads a field of a mote, realising its chunk first when the field is generated.
+   * @param field - The field's name.
+   * @param slot - The mote's slot.
+   * @returns The value.
+   */
+  public read(field: string, slot: number): number {
+    const state = this.generated.get(field);
+    if (state !== undefined) {
+      this.realiseChunk(field, Math.floor(slot / state.spec.chunkSize));
+    }
+
+    return this.columnOf(field)[slot] ?? 0;
+  }
+
+  /**
+   * Writes a field of a mote, realising its chunk first when the field is generated so the write is kept as an edit of the generated value.
+   * @param field - The field's name.
+   * @param slot - The mote's slot.
+   * @param value - The new value.
+   */
+  public write(field: string, slot: number, value: number): void {
+    const state = this.generated.get(field);
+    if (state !== undefined) {
+      this.realiseChunk(field, Math.floor(slot / state.spec.chunkSize));
+    }
+    this.columnOf(field)[slot] = value;
   }
 
   /**

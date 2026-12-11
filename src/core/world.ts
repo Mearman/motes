@@ -41,7 +41,7 @@ function buildWorld(spec: WorldSpec, snapshot: Uint8Array | undefined): World {
     if (stores.has(kind.name)) {
       throw new RangeError(`the kind ${kind.name} is declared twice`);
     }
-    stores.set(kind.name, new KindStore(kind, space.cellCount, space.dimensions));
+    stores.set(kind.name, new KindStore(kind, space));
   }
   for (const system of spec.systems) {
     if (!stores.has(system.kind)) {
@@ -136,6 +136,8 @@ function buildWorld(spec: WorldSpec, snapshot: Uint8Array | undefined): World {
 
   function runSystem(system: SystemSpec): void {
     const store = storeOf(system.kind);
+    // A pass visits every mote of the kind, so its generated fields are filled in before the copies a synchronous pass takes.
+    store.realiseAll();
     const synchronous = system.mode === "synchronous";
     const front = store.columns;
     // A synchronous pass reads `front` and writes `back`; a sequential pass reads and writes `front`.
@@ -207,7 +209,7 @@ function buildWorld(spec: WorldSpec, snapshot: Uint8Array | undefined): World {
 
     const context: Context = {
       rng,
-      read: (kind, slot, field) => storeOf(kind).columnOf(field)[slot] ?? 0,
+      read: (kind, slot, field) => storeOf(kind).read(field, slot),
       space,
       spawn: (kind, init) => {
         for (const name of Object.keys(init.fields ?? {})) {
@@ -282,7 +284,7 @@ function buildWorld(spec: WorldSpec, snapshot: Uint8Array | undefined): World {
 
   return {
     count: (kind) => storeOf(kind).liveCount,
-    read: (kind, slot, field) => storeOf(kind).columnOf(field)[slot] ?? 0,
+    read: (kind, slot, field) => storeOf(kind).read(field, slot),
     run: (ticks) => {
       for (let index = 0; index < ticks; index++) {
         step();
@@ -306,6 +308,7 @@ function buildWorld(spec: WorldSpec, snapshot: Uint8Array | undefined): World {
     },
     total: (kind, field) => {
       const store = storeOf(kind);
+      store.realiseAll();
       const column = store.columnOf(field);
       let sum = 0;
       for (let slot = 0; slot < store.highWater; slot++) {
@@ -317,7 +320,7 @@ function buildWorld(spec: WorldSpec, snapshot: Uint8Array | undefined): World {
       return sum;
     },
     write: (kind, slot, field, value) => {
-      storeOf(kind).columnOf(field)[slot] = value;
+      storeOf(kind).write(field, slot, value);
     },
   };
 }
