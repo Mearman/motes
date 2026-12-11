@@ -1,5 +1,22 @@
 export { createCubicLattice } from "./cubic-lattice.ts";
 export type { Axis, CubicLattice, Neighbourhood } from "./cubic-lattice.ts";
+export {
+  acos,
+  asin,
+  atan,
+  atan2,
+  cbrt,
+  cos,
+  exactPowerOfTwo,
+  exp,
+  hypot,
+  log,
+  MAX_TRIG_ARGUMENT,
+  pow,
+  powInt,
+  sin,
+  tan,
+} from "./math.ts";
 export { createRng, createRngFromState, seedState } from "./rng.ts";
 export type { Rng, RngState } from "./rng.ts";
 export type { Cell, Topology } from "./topology.ts";

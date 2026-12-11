@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createCubicLattice } from "../src/core/index.ts";
+import { createCubicLattice, powInt } from "../src/core/index.ts";
 import type { Axis, Neighbourhood, Topology } from "../src/core/index.ts";
 
 const NEIGHBOURHOODS: readonly Neighbourhood[] = ["von-neumann", "moore"];
@@ -100,7 +100,7 @@ describe("neighbour counts", () => {
       const axes = Array.from({ length: dimensions }, () => ({ size: SIZE_FIVE, wrap: true }));
       const lattice = createCubicLattice(axes, "moore");
       for (let cell = 0; cell < lattice.cellCount; cell++) {
-        expect(lattice.neighbours(cell)).toHaveLength(SIZE_THREE ** dimensions - 1);
+        expect(lattice.neighbours(cell)).toHaveLength(powInt(SIZE_THREE, dimensions) - 1);
       }
     },
   );

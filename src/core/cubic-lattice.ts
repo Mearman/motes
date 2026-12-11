@@ -1,3 +1,4 @@
+import { powInt } from "./math.ts";
 import type { Cell, Topology } from "./topology.ts";
 
 /**
@@ -103,7 +104,7 @@ export function createCubicLattice(
 
   // Each offset vector is one candidate neighbour: every combination of steps (-1, 0, 1) per axis except the all-zero one, and for a von Neumann neighbourhood only those that move along exactly one axis. Built once, since it depends only on the shape.
   const offsets: (readonly number[])[] = [];
-  const combinations = STEPS.length ** axes.length;
+  const combinations = powInt(STEPS.length, axes.length);
   for (let count = 0; count < combinations; count++) {
     let remainder = count;
     const offset = axes.map(() => {
