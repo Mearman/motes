@@ -17,23 +17,6 @@
     "seed": 1,
     "ticks": 300
   },
-  "evolution": {
-    "metrics": {
-      "mean_trait": {
-        "bits": "3fde9615a563ff9f",
-        "value": 0.47791043425967844
-      },
-      "population": {
-        "bits": "4076b00000000000",
-        "value": 363
-      },
-      "variance": {
-        "bits": "3f539aacfcb8d6fc",
-        "value": 0.0011965455368118652
-      }
-    },
-    "seed": 1,
-    "ticks": 200
   "canal-builders": {
     "metrics": {
       "delivered": {
@@ -135,6 +118,24 @@
     },
     "seed": 1,
     "ticks": 300
+  },
+  "evolution": {
+    "metrics": {
+      "mean_trait": {
+        "bits": "3fde9615a563ff9f",
+        "value": 0.47791043425967844
+      },
+      "population": {
+        "bits": "4076b00000000000",
+        "value": 363
+      },
+      "variance": {
+        "bits": "3f539aacfcb8d6fc",
+        "value": 0.0011965455368118652
+      }
+    },
+    "seed": 1,
+    "ticks": 200
   },
   "fire-succession": {
     "metrics": {
@@ -371,6 +372,7 @@
     },
     "seed": 1,
     "ticks": 150
+  },
   "rain-flow": {
     "metrics": {
       "deepest": {
@@ -471,23 +473,6 @@
     "seed": 1,
     "ticks": 2000
   },
-  "segregation": {
-    "metrics": {
-      "agents": {
-        "bits": "408cf00000000000",
-        "value": 926
-      },
-      "segregation": {
-        "bits": "3fe8db5572fd9d53",
-        "value": 0.776774143782783
-      },
-      "unhappy": {
-        "bits": "0000000000000000",
-        "value": 0
-      }
-    },
-    "seed": 1,
-    "ticks": 40
   "seed-dispersal": {
     "metrics": {
       "clumping": {
@@ -509,6 +494,24 @@
     },
     "seed": 1,
     "ticks": 200
+  },
+  "segregation": {
+    "metrics": {
+      "agents": {
+        "bits": "408cf00000000000",
+        "value": 926
+      },
+      "segregation": {
+        "bits": "3fe8db5572fd9d53",
+        "value": 0.776774143782783
+      },
+      "unhappy": {
+        "bits": "0000000000000000",
+        "value": 0
+      }
+    },
+    "seed": 1,
+    "ticks": 40
   },
   "slime-mould": {
     "metrics": {
@@ -647,6 +650,7 @@
     },
     "seed": 1,
     "ticks": 100
+  },
   "watershed": {
     "metrics": {
       "basins": {
