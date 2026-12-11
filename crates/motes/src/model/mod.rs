@@ -40,6 +40,7 @@ pub mod terrain_dig;
 pub mod traffic;
 pub mod virus;
 pub mod voting;
+pub mod watershed;
 
 mod shared;
 mod terrain;
@@ -332,6 +333,7 @@ pub fn models() -> Result<Vec<ModelDefinition>> {
         traffic::traffic()?,
         virus::virus()?,
         voting::voting()?,
+        watershed::watershed()?,
     ])
 }
 
