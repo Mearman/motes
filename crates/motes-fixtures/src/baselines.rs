@@ -1,10 +1,10 @@
 //! The stored baselines of the shipped models: the metrics each model reaches from its default parameters, the baseline seed and its own tick count.
 //!
-//! The file is canonical JSON with sorted keys, like the golden files. Each metric holds its double twice: `bits`, the 16 hex digits of its bit pattern, which the test compares, and `value`, the same number written as JSON for a reader (the shortest decimal that parses back to those bits). Regenerate the file with `cargo run -p motes --example baselines` after a deliberate change to a model, and review the diff: a baseline moving is a behaviour change.
+//! The file is canonical JSON with sorted keys, like the golden files. Each metric holds its double twice: `bits`, the 16 hex digits of its bit pattern, which the test compares, and `value`, the same number as JSON for a reader, written in its RFC 8785 form (the shortest decimal that parses back to those bits) and left out in the rare case `serde_json` cannot write that form. Regenerate the file with `cargo run -p motes --example baselines` after a deliberate change to a model, and review the diff: a baseline moving is a behaviour change.
 
-use motes::Result;
 use motes::model::{ModelDefinition, evaluate_model, models};
 use motes::search::parameter::Values;
+use motes::{Result, js};
 use serde_json::{Map, Value, json};
 
 use crate::golden::bits;
@@ -15,6 +15,51 @@ pub const BASELINE_SEED: u32 = 1;
 /// The file's path relative to the `motes` crate's manifest directory.
 pub const PATH: [&str; 3] = ["tests", "baselines", "models.json"];
 
+/// The text ECMAScript's `Number::toString` (and so RFC 8785) gives a finite double, from the shortest round-trip digits `serde_json` writes.
+fn canonical_text(value: f64) -> Option<String> {
+    let shortest = serde_json::to_string(&value).ok()?;
+    let (negative, unsigned) =
+        shortest.strip_prefix('-').map_or((false, shortest.as_str()), |rest| (true, rest));
+    let (mantissa, exponent) = unsigned.split_once('e').unwrap_or((unsigned, "0"));
+    let exponent: i64 = exponent.parse().ok()?;
+    let (whole, fraction) = mantissa.split_once('.').unwrap_or((mantissa, ""));
+    let joined = format!("{whole}{fraction}");
+    let digits = joined.trim_start_matches('0');
+    let leading_zeros = i64::try_from(joined.len() - digits.len()).ok()?;
+    let digits = digits.trim_end_matches('0');
+    if digits.is_empty() {
+        return Some("0".to_owned());
+    }
+    // The value is 0.d1d2...dk times 10^point.
+    let point = i64::try_from(whole.len()).ok()? - leading_zeros + exponent;
+    let count = i64::try_from(digits.len()).ok()?;
+    let body = if count <= point && point <= 21 {
+        format!("{digits}{}", "0".repeat(usize::try_from(point - count).ok()?))
+    } else if 0 < point && point <= 21 {
+        let (head, tail) = digits.split_at(usize::try_from(point).ok()?);
+        format!("{head}.{tail}")
+    } else if -6 < point && point <= 0 {
+        format!("0.{}{digits}", "0".repeat(usize::try_from(-point).ok()?))
+    } else {
+        let (first, rest) = digits.split_at(1);
+        let power = point - 1;
+        let sign = if power > 0 { "+" } else { "-" };
+        let rest = if rest.is_empty() { String::new() } else { format!(".{rest}") };
+        format!("{first}{rest}e{sign}{}", power.abs())
+    };
+    Some(if negative { format!("-{body}") } else { body })
+}
+
+/// A double as a JSON number for a reader, or `None` when `serde_json` cannot write it in the RFC 8785 form the repository's JSON lint requires (the bits stay authoritative either way).
+fn readable(value: f64) -> Option<Value> {
+    let number =
+        js::exact_u64(value.abs()).and_then(|whole| i64::try_from(whole).ok()).map_or_else(
+            || json!(value),
+            |whole| if value < 0.0 { json!(-whole) } else { json!(whole) },
+        );
+    (Some(number.to_string()) == canonical_text(value)).then_some(number)
+}
+
 /// The baseline of one model: its metrics after `baseline_ticks` ticks from its defaults and [`BASELINE_SEED`].
 ///
 /// # Errors
@@ -24,7 +69,12 @@ pub fn baseline_for(model: &ModelDefinition) -> Result<Value> {
     let metrics = evaluate_model(model, &Values::new(), BASELINE_SEED, model.baseline_ticks)?;
     let mut entries = Map::new();
     for (name, value) in metrics {
-        entries.insert(name, json!({ "bits": bits(value), "value": value }));
+        let mut metric = Map::new();
+        metric.insert("bits".to_owned(), bits(value));
+        if let Some(number) = readable(value) {
+            metric.insert("value".to_owned(), number);
+        }
+        entries.insert(name, Value::Object(metric));
     }
     Ok(json!({ "metrics": entries, "seed": BASELINE_SEED, "ticks": model.baseline_ticks }))
 }
@@ -40,4 +90,36 @@ pub fn all() -> Result<Value> {
         entries.insert(model.id.clone(), baseline_for(&model)?);
     }
     Ok(Value::Object(entries))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn canonical_text_writes_numbers_as_ecmascript_does() {
+        let cases: [(f64, &str); 10] = [
+            (301.0, "301"),
+            (0.130_642_361_111_111_1, "0.1306423611111111"),
+            (-0.0, "0"),
+            (1e21, "1e+21"),
+            (1e20, "100000000000000000000"),
+            (0.000_001, "0.000001"),
+            (1e-7, "1e-7"),
+            (-1.5e-9, "-1.5e-9"),
+            (123.456, "123.456"),
+            (1.234_5e25, "1.2345e+25"),
+        ];
+        for (value, text) in cases {
+            assert_eq!(canonical_text(value).as_deref(), Some(text), "{value}");
+        }
+    }
+
+    #[test]
+    fn readable_keeps_only_numbers_written_in_canonical_form() {
+        assert_eq!(readable(301.0), Some(json!(301)));
+        assert_eq!(readable(-2.0), Some(json!(-2)));
+        assert_eq!(readable(0.5), Some(json!(0.5)));
+        assert_eq!(readable(1e300), Some(json!(1e300)));
+    }
 }
