@@ -33,6 +33,7 @@ pub mod slime_mould;
 pub mod sugarscape;
 pub mod termites;
 pub mod traffic;
+pub mod virus;
 
 mod shared;
 #[cfg(test)]
@@ -317,6 +318,7 @@ pub fn models() -> Result<Vec<ModelDefinition>> {
         sugarscape::sugarscape()?,
         termites::termites()?,
         traffic::traffic()?,
+        virus::virus()?,
     ])
 }
 
