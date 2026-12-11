@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import {
   allBlocks,
   blockDefinitions,
@@ -12,6 +12,10 @@ import {
 import type { Block, CstNode, Language } from "../src/blocks/index.ts";
 import { BLOCK_CHECKS, REAL_KIT, roundTripFailures } from "./support/block-checks.ts";
 import { corpus, CORPUS_TIMEOUT_MS, readFixture, SINKS } from "./support/corpus.ts";
+import { loadLanguages } from "./support/languages.ts";
+import { PYTHON_FIXTURES, PYTHON_MODELS, pythonSourcesIn } from "./support/python-cases.ts";
+
+beforeAll(loadLanguages);
 
 function kindsOfTree(node: CstNode, into: Set<string>): Set<string> {
   into.add(node.kind);
@@ -48,6 +52,8 @@ function sourcesOf(language: Language): readonly (readonly [string, string])[] {
   return [
     ...SINKS.map((name) => [name, readFixture(name)] as const),
     ...corpus().map((path) => [path, readFileSync(path, "utf8")] as const),
+    ...pythonSourcesIn(PYTHON_FIXTURES),
+    ...pythonSourcesIn(PYTHON_MODELS),
   ].filter(([name]) => languageFor(name) === language);
 }
 
@@ -130,7 +136,7 @@ describe("the block model of TypeScript", () => {
   });
 
   it("reads no file of another language", () => {
-    expect(languageFor("model.py")).toBeUndefined();
+    expect(languageFor("model.py")).not.toBe(typescriptLanguage);
     expect(REAL_KIT.language).toBe(typescriptLanguage);
   });
 
