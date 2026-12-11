@@ -10,6 +10,11 @@ const DEVICES = {
   webkit: devices["Desktop Safari"],
 };
 
+/** The address the built app is previewed at. The viewer checks run against the production build, since the service worker exists only there. */
+const PREVIEW_ORIGIN = "http://127.0.0.1:4173";
+/** Building the app and starting the preview server on a shared machine is slow, so this only guards against a hang. */
+const SERVER_START_MS = 300_000;
+
 export default defineConfig({
   projects: ALL.filter((name) => requested.includes(name)).map((name) => ({
     name,
@@ -18,4 +23,11 @@ export default defineConfig({
   reporter: "list",
   testDir: "e2e",
   testMatch: "*.e2e.spec.ts",
+  use: { baseURL: PREVIEW_ORIGIN },
+  webServer: {
+    command: "pnpm --filter motes-app build && pnpm --filter motes-app preview",
+    reuseExistingServer: process.env.CI === undefined,
+    timeout: SERVER_START_MS,
+    url: PREVIEW_ORIGIN,
+  },
 });
