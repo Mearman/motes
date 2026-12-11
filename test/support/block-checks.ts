@@ -1,24 +1,19 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import {
   argumentsOf,
   blockDefinitions,
   blockFromSource,
   fromBlockModel,
   hueOf,
+  pythonLanguage,
   spaceBetween,
   toBlockModel,
   typescriptLanguage,
 } from "../../src/blocks/index.ts";
-import type {
-  Block,
-  BlockModel,
-  CstNode,
-  Language,
-  ListSlot,
-  Slot,
-} from "../../src/blocks/index.ts";
-import { readFixture, SINKS } from "./corpus.ts";
+import type { BlockModel, CstNode, Language } from "../../src/blocks/index.ts";
+import { statements, withStatements } from "./block-edits.ts";
+import type { EditCase } from "./block-edits.ts";
+import { PYTHON_CASES } from "./python-cases.ts";
+import { TYPESCRIPT_CASES } from "./typescript-cases.ts";
 
 /**
  * The functions of the block model a check exercises, so a check can run against the real modules or a mutant of one of them.
@@ -34,6 +29,37 @@ export interface BlockKit {
   readonly toBlockModel: typeof toBlockModel;
 }
 
+/** Canonical spacing between two tokens: the previous token's kind and text, the next's, the parent kind and the gap. */
+export type SpacingCase = readonly [string, string, string, string, string, string];
+
+/**
+ * The programs and expectations the checks run for one language.
+ */
+export interface LanguageCases {
+  /** A file name of the language, which parses as its main dialect. */
+  readonly fileName: string;
+  /**
+   * The programs the quick round trip reads.
+   * @returns Pairs of a name and the text.
+   */
+  readonly quickSources: () => readonly (readonly [string, string])[];
+  readonly edits: readonly EditCase[];
+  readonly spacing: readonly SpacingCase[];
+  /** A program, the kind of a block in it, and the text or input type of each argument the block shows, in order. */
+  readonly order: {
+    readonly source: string;
+    readonly kind: string;
+    readonly expected: readonly string[];
+  };
+  /** Programs and the offsets of their syntax errors in order, none for a program that parses. */
+  readonly syntaxErrors: readonly { readonly source: string; readonly starts: readonly number[] }[];
+  /**
+   * Every kind of the grammar's own table, which the language's kinds must cover.
+   * @returns The kind names.
+   */
+  readonly grammarKinds: () => readonly string[];
+}
+
 /** The real block model, checked on TypeScript. */
 export const REAL_KIT: BlockKit = {
   language: typescriptLanguage,
@@ -44,6 +70,27 @@ export const REAL_KIT: BlockKit = {
   spaceBetween,
   toBlockModel,
 };
+
+/** The real block model, checked on Python. */
+export const PYTHON_KIT: BlockKit = {
+  ...REAL_KIT,
+  language: pythonLanguage,
+  spaceBetween: pythonLanguage.canonicalPrinter.spaceBetween,
+};
+
+const CASES = new Map<string, LanguageCases>([
+  [typescriptLanguage.id, TYPESCRIPT_CASES],
+  [pythonLanguage.id, PYTHON_CASES],
+]);
+
+function casesOf(language: Language): LanguageCases {
+  const cases = CASES.get(language.id);
+  if (cases === undefined) {
+    throw new Error(`no block checks for ${language.title}`);
+  }
+
+  return cases;
+}
 
 /**
  * A named check of the block model.
@@ -57,10 +104,6 @@ export interface BlockCheck {
    */
   readonly run: (kit: BlockKit) => readonly string[];
 }
-
-const ROOT = join(import.meta.dirname, "..", "..");
-/** Real files of the repository that a quick check round-trips besides the fixtures. */
-const QUICK_FILES = ["src/models/life.ts", "src/blocks/block-model.ts", "test/support/mutate.ts"];
 
 /**
  * Prints the blocks of a program back to text.
@@ -76,11 +119,14 @@ export function printModel(kit: BlockKit, model: BlockModel): string {
  * Parses a program into blocks.
  * @param kit - The implementation.
  * @param source - The program text.
- * @param fileName - A name whose extension selects the dialect.
+ * @param fileName - A name whose extension selects the dialect; defaults to the language's own.
  * @returns The blocks.
  */
-export function modelOf(kit: BlockKit, source: string, fileName = "model.ts"): BlockModel {
-  return kit.toBlockModel(kit.language, kit.language.parse(source, fileName));
+export function modelOf(kit: BlockKit, source: string, fileName?: string): BlockModel {
+  return kit.toBlockModel(
+    kit.language,
+    kit.language.parse(source, fileName ?? casesOf(kit.language).fileName),
+  );
 }
 
 /**
@@ -95,13 +141,6 @@ export function skeleton(node: CstNode): string {
   const inner = node.children.map(skeleton).filter((part) => part !== "");
 
   return `${node.kind}(${inner.join(" ")})`;
-}
-
-function quickSources(): readonly (readonly [string, string])[] {
-  return [
-    ...SINKS.map((name) => [name, readFixture(name)] as const),
-    ...QUICK_FILES.map((path) => [path, readFileSync(join(ROOT, path), "utf8")] as const),
-  ];
 }
 
 /**
@@ -128,311 +167,8 @@ export function roundTripFailures(
   return failures;
 }
 
-/** The statement list of a block's first list slot. */
-function listOf(block: Block): ListSlot {
-  const list = block.slots.find((slot) => slot.type === "list");
-  if (list?.type !== "list") {
-    throw new Error(`${block.kind} has no list`);
-  }
-
-  return list;
-}
-
-/** The block in a block's value slot at a position among its value slots. */
-function valueOf(block: Block, position: number): Block {
-  const value = block.slots.filter((slot) => slot.type === "value")[position];
-  if (value?.block === undefined) {
-    throw new Error(`${block.kind} has no value ${String(position)}`);
-  }
-
-  return value.block;
-}
-
-function replaceSlot(block: Block, from: Slot, to: Slot): Block {
-  return { ...block, slots: block.slots.map((slot) => (slot === from ? to : slot)) };
-}
-
-function withItems(block: Block, items: readonly Block[]): Block {
-  const list = listOf(block);
-
-  return replaceSlot(block, list, { ...list, items });
-}
-
-/** The block of the body of a function, a class or a block statement: its first value that holds a list of statements, searched depth first. */
-function bodyOf(block: Block): Block {
-  for (const slot of block.slots) {
-    if (slot.type === "list" && slot.form === "statements") {
-      return block;
-    }
-    if (slot.type === "value" && slot.block !== undefined && !slot.block.token) {
-      try {
-        return bodyOf(slot.block);
-      } catch {
-        // This value holds no body; the next one may.
-      }
-    }
-  }
-  throw new Error(`${block.kind} has no body`);
-}
-
-/** Replaces the body found by {@link bodyOf} inside a block. */
-function withBody(block: Block, body: Block): Block {
-  if (block.slots.some((slot) => slot.type === "list" && slot.form === "statements")) {
-    return body;
-  }
-
-  return {
-    ...block,
-    slots: block.slots.map((slot) => {
-      if (slot.type !== "value" || slot.block === undefined || slot.block.token) {
-        return slot;
-      }
-      try {
-        bodyOf(slot.block);
-      } catch {
-        return slot;
-      }
-
-      return { ...slot, block: withBody(slot.block, body) };
-    }),
-  };
-}
-
-function statements(model: BlockModel): readonly Block[] {
-  return listOf(model.root).items;
-}
-
-function withStatements(model: BlockModel, items: readonly Block[]): BlockModel {
-  return { ...model, root: withItems(model.root, items) };
-}
-
-function itemAt(items: readonly Block[], index: number): Block {
-  const item = items[index];
-  if (item === undefined) {
-    throw new Error(`no item ${String(index)}`);
-  }
-
-  return item;
-}
-
-function renamed(block: Block, text: string): Block {
-  const slot = block.slots[0];
-  if (slot?.type !== "token") {
-    throw new Error(`${block.kind} is not a token block`);
-  }
-
-  return { ...block, slots: [{ ...slot, text }] };
-}
-
-/** An edit of a program's blocks, and the text it must print to. */
-interface EditCase {
-  readonly name: string;
-  readonly source: string;
-  readonly edit: (model: BlockModel, kit: BlockKit) => BlockModel;
-  readonly expected: string;
-}
-
-const EDITS: readonly EditCase[] = [
-  {
-    edit: (model) => {
-      const [statement] = statements(model);
-      const list = listOf(valueOf(itemAt(statements(model), 0), 0));
-      const declaration = itemAt(list.items, 0);
-      const name = declaration.slots[0];
-      if (statement === undefined || name?.type !== "token") {
-        throw new Error("no declaration");
-      }
-      const renamedDeclaration = replaceSlot(declaration, name, { ...name, text: "total" });
-      const statementList = valueOf(statement, 0);
-
-      return withStatements(model, [
-        replaceSlot(statement, statement.slots[0] ?? name, {
-          block: replaceSlot(statementList, list, { ...list, items: [renamedDeclaration] }),
-          type: "value",
-        }),
-      ]);
-    },
-    expected: "const total = 1; // keep\n",
-    name: "renames a variable in a field",
-    source: "const count = 1; // keep\n",
-  },
-  {
-    edit: (model) => {
-      const [first, second, third] = statements(model);
-      if (first === undefined || second === undefined || third === undefined) {
-        throw new Error("three statements expected");
-      }
-
-      return withStatements(model, [second, first, third]);
-    },
-    expected: "b();\na(); // after a\n/* c */ c();\n",
-    name: "swaps two statements, keeping each one's comments",
-    source: "a(); // after a\nb();\n/* c */ c();\n",
-  },
-  {
-    edit: (model) => {
-      const [fn, moved] = statements(model);
-      if (fn === undefined || moved === undefined) {
-        throw new Error("two statements expected");
-      }
-      const body = bodyOf(fn);
-
-      return withStatements(model, [withBody(fn, withItems(body, [...listOf(body).items, moved]))]);
-    },
-    expected: "function f() {\n  a();\n  // moved\n  if (x) {\n    b();\n  }\n}\n",
-    name: "moves a statement into a function body, indenting it by its new depth",
-    source: "function f() {\n  a();\n}\n// moved\nif (x) {\n  b();\n}\n",
-  },
-  {
-    edit: (model, kit) => {
-      const [fn] = statements(model);
-      if (fn === undefined) {
-        throw new Error("a function expected");
-      }
-      const body = bodyOf(fn);
-      const added = kit.blockFromSource(
-        kit.language,
-        "if (condition) {\n  run();\n}",
-        "IfStatement",
-      );
-
-      return withStatements(model, [withBody(fn, withItems(body, [...listOf(body).items, added]))]);
-    },
-    expected: "function f() {\n\ta();\n\tif (condition) {\n\t\trun();\n\t}\n}\n",
-    name: "inserts a palette block, indented by nesting with the source's own tab",
-    source: "function f() {\n\ta();\n}\n",
-  },
-  {
-    edit: (model, kit) => {
-      const [cls] = statements(model);
-      if (cls === undefined) {
-        throw new Error("a class expected");
-      }
-      const member = kit.blockFromSource(
-        kit.language,
-        "class C { size = 1; }",
-        "PropertyDeclaration",
-      );
-
-      return withStatements(model, [withItems(cls, [member])]);
-    },
-    expected: "class C {\n  size = 1;\n}\n",
-    name: "fills an empty class with a member",
-    source: "class C {}\n",
-  },
-  {
-    edit: (model, kit) => {
-      const [first] = statements(model);
-      if (first === undefined) {
-        throw new Error("a statement expected");
-      }
-
-      return withStatements(model, [
-        kit.blockFromSource(kit.language, "const seed = 1;", "VariableStatement"),
-        first,
-      ]);
-    },
-    expected: "const seed = 1;\nrun();\n",
-    name: "puts a new first statement on its own line",
-    source: "run();\n",
-  },
-  {
-    edit: (model, kit) => {
-      const [statement] = statements(model);
-      if (statement === undefined) {
-        throw new Error("a call expected");
-      }
-      const call = valueOf(statement, 0);
-      const argument = kit.blockFromSource(kit.language, "x;", "Identifier");
-
-      return withStatements(model, [
-        replaceSlot(statement, statement.slots[0] ?? listOf(call), {
-          block: withItems(call, [...listOf(call).items, argument, renamed(argument, "y")]),
-          type: "value",
-        }),
-      ]);
-    },
-    expected: "f(a, x, y);\n",
-    name: "adds arguments to a call with separators",
-    source: "f(a);\n",
-  },
-  {
-    edit: (model) => {
-      const [statement] = statements(model);
-      if (statement === undefined) {
-        throw new Error("a call expected");
-      }
-      const call = valueOf(statement, 0);
-      const [a, b] = listOf(call).items;
-      if (a === undefined || b === undefined) {
-        throw new Error("two arguments expected");
-      }
-
-      return withStatements(model, [
-        replaceSlot(statement, statement.slots[0] ?? listOf(call), {
-          block: withItems(call, [b, a]),
-          type: "value",
-        }),
-      ]);
-    },
-    expected: "f(b, a);\n",
-    name: "reorders arguments, spacing each where it now stands",
-    source: "f(a, b);\n",
-  },
-  {
-    edit: (model) => {
-      const [first, second] = statements(model);
-      if (first === undefined || second === undefined) {
-        throw new Error("two statements expected");
-      }
-
-      return withStatements(model, [first, { ...second, comment: "the second\nstep" }]);
-    },
-    expected: "a();\n\n// the second\n// step\nb();\n",
-    name: "writes a comment made on a block as line comments",
-    source: "a();\n\nb();\n",
-  },
-  {
-    edit: (model) => {
-      const items = statements(model);
-
-      return withStatements(
-        model,
-        items.map((item) =>
-          item.kind === "ExpressionStatement" && valueOf(item, 0).token
-            ? {
-                ...item,
-                slots: item.slots.map((slot) =>
-                  slot.type === "value" && slot.block !== undefined
-                    ? { ...slot, block: renamed(slot.block, "fixed") }
-                    : slot,
-                ),
-              }
-            : item,
-        ),
-      );
-    },
-    expected: "function ( { class = ;;; <<< ",
-    name: "edits broken code without losing it",
-    source: "function ( { class = ;;; <<< ",
-  },
-];
-
-/** Canonical spacing between pairs of tokens, as `previous`, `next`, the parent kind and the gap. */
-const SPACING: readonly (readonly [string, string, string, string, string, string])[] = [
-  ["Identifier", "a", "PlusToken", "+", "BinaryExpression", " "],
-  ["Identifier", "f", "OpenParenToken", "(", "CallExpression", ""],
-  ["Identifier", "a", "CommaToken", ",", "SyntaxList", ""],
-  ["CommaToken", ",", "Identifier", "b", "SyntaxList", " "],
-  ["Identifier", "a", "DotToken", ".", "PropertyAccessExpression", ""],
-  ["ConstKeyword", "const", "Identifier", "x", "VariableDeclarationList", " "],
-  ["MinusToken", "-", "MinusToken", "-", "PrefixUnaryExpression", " "],
-  ["OpenBraceToken", "{", "CloseBraceToken", "}", "Block", ""],
-  ["Identifier", "a", "ColonToken", ":", "PropertyAssignment", ""],
-];
-
 function spacingFailures(kit: BlockKit): readonly string[] {
-  return SPACING.flatMap(([kind, text, nextKind, nextText, parent, gap]) => {
+  return casesOf(kit.language).spacing.flatMap(([kind, text, nextKind, nextText, parent, gap]) => {
     const got = kit.spaceBetween(
       { kind, parent, text },
       { kind: nextKind, parent, text: nextText },
@@ -443,15 +179,17 @@ function spacingFailures(kit: BlockKit): readonly string[] {
 }
 
 function editFailures(kit: BlockKit): readonly string[] {
-  return EDITS.flatMap((edit) => {
+  const { edits, fileName } = casesOf(kit.language);
+
+  return edits.flatMap((edit) => {
     try {
       const printed = printModel(kit, edit.edit(modelOf(kit, edit.source), kit));
       if (printed !== edit.expected) {
         return [`${edit.name}: ${JSON.stringify(printed)}`];
       }
       if (
-        skeleton(kit.language.parse(printed, "model.ts")) !==
-        skeleton(kit.language.parse(edit.expected, "model.ts"))
+        skeleton(kit.language.parse(printed, fileName)) !==
+        skeleton(kit.language.parse(edit.expected, fileName))
       ) {
         return [`${edit.name}: parses to another tree`];
       }
@@ -507,28 +245,78 @@ function definitionFailures(kit: BlockKit): readonly string[] {
   return failures;
 }
 
+function grammarFailures(kit: BlockKit): readonly string[] {
+  const kinds = new Set(kit.language.kindNames);
+
+  return casesOf(kit.language)
+    .grammarKinds()
+    .filter((kind) => !kinds.has(kind))
+    .map((kind) => `${kind} of the grammar is not a kind of the language`);
+}
+
 function orderFailures(kit: BlockKit): readonly string[] {
-  const block = kit.blockFromSource(
-    kit.language,
-    "if (ready) { go(); } else { wait(); }",
-    "IfStatement",
-  );
+  const { order } = casesOf(kit.language);
+  const block = kit.blockFromSource(kit.language, order.source, order.kind);
   const shown = kit
     .argumentsOf(block)
     .map((argument) => ("text" in argument ? argument.text : argument.type));
-  const expected = ["if", "input_value", "input_value", "else", "input_value"];
 
-  return shown.join(" ") === expected.join(" ") ? [] : [`if reads ${shown.join(" ")}`];
+  return shown.join(" ") === order.expected.join(" ")
+    ? []
+    : [`${order.kind} reads ${shown.join(" ")}`];
+}
+
+function kindsOfTree(node: CstNode, into: Set<string>): Set<string> {
+  into.add(node.kind);
+  if (node.type === "branch") {
+    for (const child of node.children) {
+      kindsOfTree(child, into);
+    }
+  }
+
+  return into;
+}
+
+/** Every program of the quick sources that parses holds only the kinds of the language, none of them the error kind of code that did not parse, so no token was lost to a gap the builder had to patch. */
+function treeKindFailures(kit: BlockKit): readonly string[] {
+  const kinds = new Set(kit.language.kindNames);
+
+  return casesOf(kit.language)
+    .quickSources()
+    .filter(([name, source]) => kit.language.syntaxErrors(source, name).length === 0)
+    .flatMap(([name, source]) =>
+      [...kindsOfTree(kit.language.parse(source, name), new Set())]
+        .filter((kind) => !kinds.has(kind) || kind === "ERROR")
+        .map((kind) => `${name} holds ${kind}`),
+    );
+}
+
+function syntaxErrorFailures(kit: BlockKit): readonly string[] {
+  const { fileName, syntaxErrors } = casesOf(kit.language);
+
+  return syntaxErrors.flatMap(({ source, starts }) => {
+    const found = kit.language.syntaxErrors(source, fileName).map((error) => error.start);
+
+    return found.join() === starts.join()
+      ? []
+      : [`${JSON.stringify(source)}: errors at ${found.join()}, expected ${starts.join()}`];
+  });
 }
 
 /** Every check, by name. */
 export const BLOCK_CHECKS: readonly BlockCheck[] = [
-  { name: "round trip", run: (kit) => roundTripFailures(kit, quickSources()) },
+  {
+    name: "round trip",
+    run: (kit) => roundTripFailures(kit, casesOf(kit.language).quickSources()),
+  },
   { name: "edits", run: editFailures },
   { name: "canonical templates", run: templateFailures },
   { name: "definitions", run: definitionFailures },
+  { name: "grammar kinds", run: grammarFailures },
+  { name: "tree kinds", run: treeKindFailures },
   { name: "argument order", run: orderFailures },
   { name: "spacing", run: spacingFailures },
+  { name: "syntax errors", run: syntaxErrorFailures },
 ];
 
 /**
@@ -537,5 +325,12 @@ export const BLOCK_CHECKS: readonly BlockCheck[] = [
  * @returns The names, empty when every check passes.
  */
 export function failingChecks(kit: BlockKit): readonly string[] {
-  return BLOCK_CHECKS.filter((check) => check.run(kit).length > 0).map((check) => check.name);
+  return BLOCK_CHECKS.filter((check) => {
+    try {
+      return check.run(kit).length > 0;
+    } catch {
+      // A check that cannot even run on the implementation has caught it.
+      return true;
+    }
+  }).map((check) => check.name);
 }
