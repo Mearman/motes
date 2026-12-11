@@ -202,3 +202,11 @@ if __name__ == "__main__":
     long_expression = 1 + \
         2
     function(1, 2)
+pep701_mapping = {"key": 1}
+x = 2
+same_quotes = f"{pep701_mapping["key"]}"
+nested_same_quotes = f"{f"{x}"}"
+commented_field = f"{
+    x  # a comment inside the replacement field
+    + 1
+}"

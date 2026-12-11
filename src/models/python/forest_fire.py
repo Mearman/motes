@@ -6,7 +6,7 @@ leaving empty ground. The same seed gives the same world as the TypeScript model
 
 import motes
 
-SIZE_DEFAULT = 64
+SIZE_DEFAULT = 48
 DENSITY_DEFAULT = 0.5
 GROWTH_DEFAULT = 0.01
 LIGHTNING_DEFAULT = 0.0001
