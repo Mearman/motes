@@ -54,6 +54,7 @@ jobs:
   engines:
     name: Browser engines
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - run: corepack enable
@@ -63,7 +64,18 @@ jobs:
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps chromium firefox webkit
+      - uses: actions/cache@v4
+        id: browsers
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      # A browser download that stalls is abandoned and tried again instead of holding the job for hours.
+      - name: Install the browsers
+        run: |
+          for attempt in 1 2 3; do
+            timeout 300 pnpm exec playwright install --with-deps chromium firefox webkit && exit 0
+          done
+          exit 1
       - run: pnpm e2e
 
   # Releases only what the check and engines jobs passed, so a red commit is never tagged or published. A release commits nothing: the tag is the version. npm publishing authenticates through OIDC trusted publishing (the repository and this workflow file are registered as the package's trusted publisher), so no npm token is stored.
