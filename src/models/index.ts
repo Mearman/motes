@@ -6,10 +6,10 @@ export type {
   ModelInstance,
   PaletteName,
 } from "./define.ts";
-export { forestFire, forestFireSpec } from "./forest-fire.ts";
-export { HEAT_QUANTUM, heatDiffusion, heatDiffusionSpec } from "./heat-diffusion.ts";
 export { antForaging } from "./ant-foraging.ts";
 export { flocking } from "./flocking.ts";
+export { forestFire, forestFireSpec } from "./forest-fire.ts";
+export { HEAT_QUANTUM, heatDiffusion, heatDiffusionSpec } from "./heat-diffusion.ts";
 export { heatSeekers } from "./heat-seekers.ts";
 export { life } from "./life.ts";
 export { clusterStatistics, percolation, percolationSpec } from "./percolation.ts";

@@ -1,8 +1,8 @@
 import type { ModelDefinition } from "./define.ts";
-import { forestFire } from "./forest-fire.ts";
-import { heatDiffusion } from "./heat-diffusion.ts";
 import { antForaging } from "./ant-foraging.ts";
 import { flocking } from "./flocking.ts";
+import { forestFire } from "./forest-fire.ts";
+import { heatDiffusion } from "./heat-diffusion.ts";
 import { heatSeekers } from "./heat-seekers.ts";
 import { life } from "./life.ts";
 import { percolation } from "./percolation.ts";
@@ -16,20 +16,15 @@ import { traffic } from "./traffic.ts";
  * Every model of the library, in the order the gallery lists them.
  */
 export const models: readonly ModelDefinition[] = [
+  antForaging,
+  flocking,
   forestFire,
   heatDiffusion,
+  heatSeekers,
   life,
   percolation,
   reactionDiffusion,
   sandpile,
-];
-export const models: readonly ModelDefinition[] = [flocking, life];
-export const models: readonly ModelDefinition[] = [flocking, life, traffic];
-export const models: readonly ModelDefinition[] = [flocking, heatSeekers, life, traffic];
-  antForaging,
-  flocking,
-  heatSeekers,
-  life,
   slimeMould,
   termites,
   traffic,
