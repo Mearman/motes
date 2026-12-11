@@ -67,3 +67,17 @@ pub fn approximate_normal(rng: &mut Rng) -> f64 {
 
 const IRWIN_HALL_TERMS: u32 = 12;
 const IRWIN_HALL_TERMS_F64: f64 = 12.0;
+/// The first two coordinates of a point of a plane.
+///
+/// # Errors
+///
+/// [`Error::InvalidArgument`] when the point has fewer than two coordinates.
+pub fn plane(point: &[f64]) -> Result<(f64, f64)> {
+    match point {
+        [x, y, ..] => Ok((*x, *y)),
+        _ => Err(Error::InvalidArgument(format!(
+            "a point of a plane has two coordinates, received {}",
+            point.len()
+        ))),
+    }
+}
