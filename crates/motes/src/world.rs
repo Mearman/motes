@@ -1,0 +1,848 @@
+//! Worlds: kinds of mote in a space, advanced tick by tick by systems.
+
+use crate::error::{Error, Result};
+use crate::js;
+use crate::kind::{Column, KindSpec, validate_kind};
+use crate::rng::Rng;
+use crate::snapshot::{SnapshotHeader, read_snapshot, write_snapshot};
+use crate::store::KindStore;
+use crate::topology::Space;
+use crate::transfer::{Transfer, settle_transfers};
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
+/// How a system visits the motes of its kind.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UpdateMode {
+    /// Motes act one after another in an order shuffled from the world's generator each pass, and each sees the writes of those before it.
+    Sequential,
+    /// Every mote reads the values as they were when the pass began and its writes take effect together when it ends, so the result does not depend on the order of visit.
+    Synchronous,
+}
+
+/// The rule a system applies to one mote. It must take all its randomness from [`Pass::rng`].
+pub type Behaviour = dyn FnMut(&mut Pass<'_>) -> Result<()> + Send;
+
+/// A rule applied to every living mote of one kind.
+pub struct SystemSpec {
+    /// A name, for reports.
+    pub name: String,
+    /// The kind whose motes the rule visits.
+    pub kind: String,
+    /// How the motes are visited.
+    pub mode: UpdateMode,
+    /// The system runs on ticks that are a multiple of this. At least 1.
+    pub period: u64,
+    /// The rule.
+    pub run: Box<Behaviour>,
+}
+
+impl SystemSpec {
+    /// A system that runs every tick.
+    pub fn new(
+        name: impl Into<String>,
+        kind: impl Into<String>,
+        mode: UpdateMode,
+        run: impl FnMut(&mut Pass<'_>) -> Result<()> + Send + 'static,
+    ) -> Self {
+        Self { name: name.into(), kind: kind.into(), mode, period: 1, run: Box::new(run) }
+    }
+
+    /// A sequential system that runs every tick.
+    pub fn sequential(
+        name: impl Into<String>,
+        kind: impl Into<String>,
+        run: impl FnMut(&mut Pass<'_>) -> Result<()> + Send + 'static,
+    ) -> Self {
+        Self::new(name, kind, UpdateMode::Sequential, run)
+    }
+
+    /// A synchronous system that runs every tick.
+    pub fn synchronous(
+        name: impl Into<String>,
+        kind: impl Into<String>,
+        run: impl FnMut(&mut Pass<'_>) -> Result<()> + Send + 'static,
+    ) -> Self {
+        Self::new(name, kind, UpdateMode::Synchronous, run)
+    }
+
+    /// The system run only on ticks that are a multiple of `period`.
+    #[must_use]
+    pub const fn every(mut self, period: u64) -> Self {
+        self.period = period;
+        self
+    }
+}
+
+impl core::fmt::Debug for SystemSpec {
+    fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        formatter
+            .debug_struct("SystemSpec")
+            .field("name", &self.name)
+            .field("kind", &self.kind)
+            .field("mode", &self.mode)
+            .field("period", &self.period)
+            .finish_non_exhaustive()
+    }
+}
+
+/// The starting state of a spawned mote.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct SpawnInit {
+    /// One coordinate per dimension.
+    pub position: Vec<f64>,
+    /// Field values that differ from the kind's initial values.
+    pub fields: Vec<(String, f64)>,
+}
+
+impl SpawnInit {
+    /// A mote at a position with every field at its initial value.
+    #[must_use]
+    pub fn at(position: impl Into<Vec<f64>>) -> Self {
+        Self { position: position.into(), fields: Vec::new() }
+    }
+
+    /// The init with one more field value.
+    #[must_use]
+    pub fn with(mut self, field: impl Into<String>, value: f64) -> Self {
+        self.fields.push((field.into(), value));
+        self
+    }
+}
+
+/// Everything that defines a world apart from its evolving state.
+pub struct WorldSpec {
+    /// The space.
+    pub space: Arc<dyn Space>,
+    /// The seed of the world's generator.
+    pub seed: u32,
+    /// The kinds of mote.
+    pub kinds: Vec<KindSpec>,
+    /// The systems, applied in this order within a tick.
+    pub systems: Vec<SystemSpec>,
+}
+
+impl core::fmt::Debug for WorldSpec {
+    fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        formatter
+            .debug_struct("WorldSpec")
+            .field("seed", &self.seed)
+            .field("kinds", &self.kinds)
+            .field("systems", &self.systems)
+            .finish_non_exhaustive()
+    }
+}
+
+/// The evolving state of a world, apart from its systems.
+struct State {
+    space: Arc<dyn Space>,
+    stores: Vec<KindStore>,
+    kind_index: BTreeMap<String, usize>,
+    tick: u64,
+    next_id: u64,
+    rng: Rng,
+}
+
+impl State {
+    fn kind(&self, name: &str) -> Result<usize> {
+        self.kind_index.get(name).copied().ok_or_else(|| Error::UnknownKind(name.to_owned()))
+    }
+
+    fn store(&self, kind: usize) -> Result<&KindStore> {
+        self.stores.get(kind).ok_or_else(|| Error::UnknownKind(format!("#{kind}")))
+    }
+
+    fn store_mut(&mut self, kind: usize) -> Result<&mut KindStore> {
+        self.stores.get_mut(kind).ok_or_else(|| Error::UnknownKind(format!("#{kind}")))
+    }
+
+    fn named(&self, kind: &str) -> Result<&KindStore> {
+        self.store(self.kind(kind)?)
+    }
+
+    /// Splits the state into the space and one store, so a store can be changed while the space is read.
+    fn store_and_space(&mut self, kind: usize) -> Result<(&mut KindStore, &dyn Space)> {
+        let store =
+            self.stores.get_mut(kind).ok_or_else(|| Error::UnknownKind(format!("#{kind}")))?;
+        Ok((store, self.space.as_ref()))
+    }
+
+    fn read(&mut self, kind: &str, slot: usize, field: &str) -> Result<f64> {
+        let kind = self.kind(kind)?;
+        let (store, space) = self.store_and_space(kind)?;
+        let field = store.field_index(field)?;
+        store.read(field, slot, space)
+    }
+
+    fn position_of(&self, kind: usize, slot: usize) -> Result<Vec<f64>> {
+        let store = self.store(kind)?;
+        if store.spec.anchored {
+            self.space.centre_of(slot)
+        } else {
+            Ok(store.position(slot)?.to_vec())
+        }
+    }
+
+    fn spawn_now(&mut self, kind: &str, init: &SpawnInit, allow_conserved: bool) -> Result<u64> {
+        let index = self.kind(kind)?;
+        let id = self.next_id;
+        if !js::is_safe_integer(id) {
+            return Err(Error::OutOfRange(
+                "the world has used every id a double holds exactly".to_owned(),
+            ));
+        }
+        let (store, space) = self.store_and_space(index)?;
+        if store.spec.anchored {
+            return Err(Error::NotAllowed(format!(
+                "{kind} is anchored: its motes are created with the world"
+            )));
+        }
+        if init.position.len() != store.dimensions {
+            return Err(Error::InvalidArgument(format!(
+                "{kind} needs {} position coordinates",
+                store.dimensions
+            )));
+        }
+        let mut fields = Vec::with_capacity(init.fields.len());
+        for (name, value) in &init.fields {
+            let field = store.field_index(name)?;
+            if store.field_spec(field)?.quantum.is_some() && !allow_conserved {
+                return Err(conserved_spawn(kind, name));
+            }
+            fields.push((field, *value));
+        }
+        let slot = store.allocate()?;
+        if let Some(entry) = store.ids.get_mut(slot) {
+            *entry = id;
+        }
+        store.slot_of_id.insert(id, slot);
+        store.set_position(slot, &init.position)?;
+        store.index_slot(slot, space)?;
+        for (field, value) in fields {
+            store.column_mut(field)?.set(slot, value);
+        }
+        self.next_id += 1;
+        Ok(id)
+    }
+}
+
+fn conserved_spawn(kind: &str, field: &str) -> Error {
+    Error::NotAllowed(format!("{kind}.{field} is conserved: a behaviour cannot create it"))
+}
+
+fn synchronous_refusal(what: &str) -> Error {
+    Error::NotAllowed(format!(
+        "a synchronous pass cannot {what} other motes: use a sequential system"
+    ))
+}
+
+/// A mote as seen from inside a behaviour, with the rest of the world it may use.
+///
+/// It carries the tick, the world's generator, the space, and the other motes. One `Pass` serves every mote of a system's pass, so it is valid only for the duration of the call.
+///
+/// The reference engine hands a behaviour two objects, the mote and a context; here both are this one value, because a behaviour that changes its mote and reads the world needs mutable access to both at once.
+pub struct Pass<'a> {
+    state: &'a mut State,
+    kind: usize,
+    synchronous: bool,
+    tick: u64,
+    current: usize,
+    /// The columns a synchronous pass writes; empty in a sequential pass, which writes the store's own.
+    back: Vec<Column>,
+    back_positions: Vec<f64>,
+    pending_spawns: Vec<(String, SpawnInit)>,
+    pending_kills: Vec<usize>,
+    /// Transfer requests by field, in the order each field was first asked for.
+    requests: Vec<(usize, Vec<Transfer>)>,
+}
+
+impl Pass<'_> {
+    fn store(&self) -> Result<&KindStore> {
+        self.state.store(self.kind)
+    }
+
+    /// The tick being computed.
+    #[must_use]
+    pub const fn tick(&self) -> u64 {
+        self.tick
+    }
+
+    /// The world's generator: the only source of randomness a behaviour may use.
+    pub const fn rng(&mut self) -> &mut Rng {
+        &mut self.state.rng
+    }
+
+    /// The space the world lives in.
+    #[must_use]
+    pub fn space(&self) -> &dyn Space {
+        self.state.space.as_ref()
+    }
+
+    /// The mote's slot in its kind's storage: the cell for an anchored kind.
+    #[must_use]
+    pub const fn slot(&self) -> usize {
+        self.current
+    }
+
+    /// The mote's id, unique in the world and never reused.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::OutOfRange`] if the pass's storage has lost the slot, which a correct engine never does.
+    pub fn id(&self) -> Result<u64> {
+        let store = self.store()?;
+        store.ids.get(self.current).copied().ok_or_else(|| store.no_slot(self.current))
+    }
+
+    /// The mote's position: the centre of its cell for an anchored kind. In a synchronous pass, where it was when the pass began.
+    ///
+    /// # Errors
+    ///
+    /// As [`Space::centre_of`].
+    pub fn position(&self) -> Result<Vec<f64>> {
+        self.state.position_of(self.kind, self.current)
+    }
+
+    /// The cell the mote is in, `None` when a free mote has left a bounded space.
+    ///
+    /// # Errors
+    ///
+    /// As [`Space::cell_containing`].
+    pub fn cell(&self) -> Result<Option<usize>> {
+        if self.store()?.spec.anchored {
+            return Ok(Some(self.current));
+        }
+        self.state.space.cell_containing(&self.position()?)
+    }
+
+    /// Reads a field of this mote. In a synchronous pass this is the value from the start of the pass.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::UnknownField`] when the kind has no such field.
+    pub fn get(&self, field: &str) -> Result<f64> {
+        let store = self.store()?;
+        let field = store.field_index(field)?;
+        store.column(field)?.get(self.current).ok_or_else(|| store.no_slot(self.current))
+    }
+
+    /// Writes a field of this mote. In a synchronous pass the value takes effect when the pass ends.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::UnknownField`] for a missing field; [`Error::NotAllowed`] for a conserved field, which only moves by [`Pass::transfer`].
+    pub fn set(&mut self, field: &str, value: f64) -> Result<()> {
+        let store = self.state.store(self.kind)?;
+        let index = store.field_index(field)?;
+        if store.field_spec(index)?.quantum.is_some() {
+            return Err(Error::NotAllowed(format!(
+                "{}.{field} is conserved: use transfer",
+                store.spec.name
+            )));
+        }
+        let slot = self.current;
+        let column = if self.synchronous {
+            self.back.get_mut(index).ok_or_else(|| Error::UnknownField {
+                kind: String::new(),
+                field: field.to_owned(),
+            })?
+        } else {
+            self.state.store_mut(self.kind)?.column_mut(index)?
+        };
+        if column.set(slot, value) {
+            Ok(())
+        } else {
+            Err(Error::OutOfRange(format!("no slot {slot}")))
+        }
+    }
+
+    /// Moves this free mote. In a synchronous pass the move takes effect when the pass ends.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::NotAllowed`] for an anchored mote; [`Error::InvalidArgument`] when the point has the wrong number of coordinates; as [`Space::cell_containing`].
+    pub fn move_to(&mut self, point: &[f64]) -> Result<()> {
+        let slot = self.current;
+        let (store, space) = self.state.store_and_space(self.kind)?;
+        if store.spec.anchored {
+            return Err(Error::NotAllowed(format!(
+                "{} is anchored and cannot move",
+                store.spec.name
+            )));
+        }
+        if point.len() != store.dimensions {
+            return Err(Error::InvalidArgument(format!(
+                "{} needs {} position coordinates, received {}",
+                store.spec.name,
+                store.dimensions,
+                point.len()
+            )));
+        }
+        if self.synchronous {
+            let start = slot * store.dimensions;
+            let target = self
+                .back_positions
+                .get_mut(start..start + point.len())
+                .ok_or_else(|| store.no_slot(slot))?;
+            target.copy_from_slice(point);
+            Ok(())
+        } else {
+            store.unindex_slot(slot);
+            store.set_position(slot, point)?;
+            store.index_slot(slot, space)
+        }
+    }
+
+    /// Removes this free mote. In a sequential pass it is gone at once; in a synchronous pass it is removed when the pass ends.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::NotAllowed`] for an anchored mote, or one already removed in this sequential pass.
+    pub fn kill(&mut self) -> Result<()> {
+        let slot = self.current;
+        let store = self.state.store_mut(self.kind)?;
+        if store.spec.anchored {
+            return Err(Error::NotAllowed(format!(
+                "{} is anchored and cannot be killed",
+                store.spec.name
+            )));
+        }
+        if self.synchronous {
+            self.pending_kills.push(slot);
+            Ok(())
+        } else {
+            store.release(slot)
+        }
+    }
+
+    /// Reads a field of any mote of any kind, with the same visibility rule as [`Pass::get`] for the system's own kind.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::UnknownKind`], [`Error::UnknownField`], or [`Error::OutOfRange`] for a slot beyond the kind's storage.
+    pub fn read(&mut self, kind: &str, slot: usize, field: &str) -> Result<f64> {
+        self.state.read(kind, slot, field)
+    }
+
+    /// The living motes of a free kind that are in a cell, in ascending slot order. In a synchronous pass, where they were when the pass began.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::UnknownKind`].
+    pub fn occupants(&self, kind: &str, cell: usize) -> Result<Vec<usize>> {
+        Ok(self.state.named(kind)?.occupants_of(cell))
+    }
+
+    /// Writes a field of any mote of any kind, taking effect at once, as an agent changing the patch it stands on. Only a sequential pass may do this: a synchronous pass must give the same result whatever order its motes are visited in.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::NotAllowed`] in a synchronous pass or for a conserved field; [`Error::UnknownKind`], [`Error::UnknownField`] or [`Error::OutOfRange`] for a missing target.
+    pub fn write(&mut self, kind: &str, slot: usize, field: &str, value: f64) -> Result<()> {
+        if self.synchronous {
+            return Err(synchronous_refusal("write"));
+        }
+        let index = self.state.kind(kind)?;
+        let (store, space) = self.state.store_and_space(index)?;
+        let field_index = store.field_index(field)?;
+        if store.field_spec(field_index)?.quantum.is_some() {
+            return Err(Error::NotAllowed(format!("{kind}.{field} is conserved: use transfer")));
+        }
+        store.write(field_index, slot, value, space)
+    }
+
+    /// Removes a living mote of a free kind, whichever kind the system visits; it is skipped for the rest of the pass. Only a sequential pass may do this.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::NotAllowed`] in a synchronous pass, for an anchored kind or for a dead slot.
+    pub fn kill_mote(&mut self, kind: &str, slot: usize) -> Result<()> {
+        if self.synchronous {
+            return Err(synchronous_refusal("remove"));
+        }
+        let index = self.state.kind(kind)?;
+        let store = self.state.store_mut(index)?;
+        if store.spec.anchored {
+            return Err(Error::NotAllowed(format!("{kind} is anchored and cannot be killed")));
+        }
+        store.release(slot)
+    }
+
+    /// Asks to move some of a conserved field from one mote to another of the system's kind. Requests are settled together when the pass ends against the values the pass produced, exactly conserving the total; each amount is rounded down to the field's quantum and scaled down if the source cannot afford all its requests.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::NotAllowed`] when the field is not conserved; [`Error::UnknownField`] when there is no such field.
+    pub fn transfer(&mut self, field: &str, from: usize, to: usize, amount: f64) -> Result<()> {
+        let store = self.store()?;
+        let index = store.field_index(field)?;
+        if store.field_spec(index)?.quantum.is_none() {
+            return Err(Error::NotAllowed(format!("{}.{field} is not conserved", store.spec.name)));
+        }
+        let request = Transfer { from, to, amount };
+        if let Some((_, list)) = self.requests.iter_mut().find(|(other, _)| *other == index) {
+            list.push(request);
+        } else {
+            self.requests.push((index, vec![request]));
+        }
+        Ok(())
+    }
+
+    /// Creates a free mote, which first acts on the next pass of its kind. In a synchronous pass it appears when the pass ends.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::NotAllowed`] when a field value is given for a conserved field or the kind is anchored; [`Error::UnknownKind`], [`Error::UnknownField`] or [`Error::InvalidArgument`] for a bad init.
+    pub fn spawn(&mut self, kind: &str, init: SpawnInit) -> Result<()> {
+        let store = self.state.named(kind)?;
+        for (name, _) in &init.fields {
+            if let Ok(field) = store.field_index(name)
+                && store.field_spec(field)?.quantum.is_some()
+            {
+                return Err(conserved_spawn(kind, name));
+            }
+        }
+        if self.synchronous {
+            self.pending_spawns.push((kind.to_owned(), init));
+            Ok(())
+        } else {
+            self.state.spawn_now(kind, &init, false).map(|_| ())
+        }
+    }
+}
+
+/// A running simulation.
+///
+/// ```
+/// use std::sync::Arc;
+/// use motes::cubic::{Axis, CubicLattice, Neighbourhood};
+/// use motes::kind::{FieldSpec, KindSpec};
+/// use motes::world::{SpawnInit, SystemSpec, World, WorldSpec};
+///
+/// let space = Arc::new(CubicLattice::new(&[Axis::wrapped(8), Axis::wrapped(8)], Neighbourhood::Moore)?);
+/// let walker = KindSpec::free("walker").field("steps", FieldSpec::i32(0.0));
+/// let wander = SystemSpec::sequential("wander", "walker", |mote| {
+///     let position = mote.position()?;
+///     let dx = f64::from(mote.rng().next_int(3)?) - 1.0;
+///     let dy = f64::from(mote.rng().next_int(3)?) - 1.0;
+///     mote.move_to(&[position[0] + dx, position[1] + dy])?;
+///     mote.set("steps", mote.get("steps")? + 1.0)
+/// });
+/// let spec = || WorldSpec { space: space.clone(), seed: 7, kinds: vec![walker.clone()], systems: vec![] };
+/// let mut world = World::new(WorldSpec { systems: vec![wander], ..spec() })?;
+/// world.spawn("walker", &SpawnInit::at([0.0, 0.0]))?;
+/// world.run(10)?;
+/// assert_eq!(world.total("walker", "steps")?, 10.0);
+/// let bytes = world.serialise()?;
+/// let restored = World::restore(spec(), &bytes)?;
+/// assert_eq!(restored.serialise()?, bytes);
+/// # Ok::<(), motes::Error>(())
+/// ```
+pub struct World {
+    systems: Vec<SystemSpec>,
+    state: State,
+}
+
+impl core::fmt::Debug for World {
+    fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        formatter
+            .debug_struct("World")
+            .field("tick", &self.state.tick)
+            .field("systems", &self.systems)
+            .finish_non_exhaustive()
+    }
+}
+
+impl World {
+    /// Builds a world at tick 0: one store per kind, a generator from the seed, and anchored motes with ids in kind order.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::InvalidSpec`] when the specification is inconsistent (duplicate or unknown names, invalid fields or periods).
+    pub fn new(spec: WorldSpec) -> Result<Self> {
+        Self::build(spec, None)
+    }
+
+    /// Rebuilds a world from the bytes of [`World::serialise`], to continue exactly as the original would have.
+    ///
+    /// # Errors
+    ///
+    /// As [`World::new`], and [`Error::Snapshot`] when the bytes are not a snapshot of this specification.
+    pub fn restore(spec: WorldSpec, bytes: &[u8]) -> Result<Self> {
+        Self::build(spec, Some(bytes))
+    }
+
+    fn build(spec: WorldSpec, snapshot: Option<&[u8]>) -> Result<Self> {
+        let WorldSpec { space, seed, kinds, systems } = spec;
+        let mut stores = Vec::with_capacity(kinds.len());
+        let mut kind_index = BTreeMap::new();
+        for kind in kinds {
+            validate_kind(&kind)?;
+            if kind_index.insert(kind.name.clone(), stores.len()).is_some() {
+                return Err(Error::InvalidSpec(format!(
+                    "the kind {} is declared twice",
+                    kind.name
+                )));
+            }
+            stores.push(KindStore::new(kind, space.as_ref()));
+        }
+        for system in &systems {
+            if !kind_index.contains_key(&system.kind) {
+                return Err(Error::InvalidSpec(format!(
+                    "the system {} visits the unknown kind {}",
+                    system.name, system.kind
+                )));
+            }
+            if system.period < 1 {
+                return Err(Error::InvalidSpec(format!(
+                    "the system {} has the invalid period 0",
+                    system.name
+                )));
+            }
+        }
+        let mut next_id: u64 = 0;
+        // Anchored motes are created with the world, one per cell, with ids in kind order.
+        for store in &mut stores {
+            if store.spec.anchored {
+                for slot in 0..store.high_water {
+                    if let Some(entry) = store.ids.get_mut(slot) {
+                        *entry = next_id;
+                    }
+                    store.slot_of_id.insert(next_id, slot);
+                    next_id += 1;
+                }
+            }
+        }
+        let mut state = State { space, stores, kind_index, tick: 0, next_id, rng: Rng::new(seed) };
+        if let Some(bytes) = snapshot {
+            let header = read_snapshot(bytes, &mut state.stores, state.space.as_ref())?;
+            state.tick = header.tick;
+            state.next_id = header.next_id;
+            state.rng = Rng::from_state(header.rng)?;
+            for store in &mut state.stores {
+                store.rebuild_index(state.space.as_ref())?;
+            }
+        }
+        Ok(Self { systems, state })
+    }
+
+    /// The number of ticks computed so far.
+    #[must_use]
+    pub const fn tick(&self) -> u64 {
+        self.state.tick
+    }
+
+    /// The space the world lives in.
+    #[must_use]
+    pub fn space(&self) -> &dyn Space {
+        self.state.space.as_ref()
+    }
+
+    /// Computes one tick: each system whose period divides the tick, in order.
+    ///
+    /// # Errors
+    ///
+    /// Whatever a behaviour returns, or a refusal of something it asked for. The world is then part way through the tick and should be discarded.
+    pub fn step(&mut self) -> Result<()> {
+        let tick = self.state.tick;
+        for system in &mut self.systems {
+            if tick.is_multiple_of(system.period) {
+                run_system(&mut self.state, system)?;
+            }
+        }
+        self.state.tick += 1;
+        Ok(())
+    }
+
+    /// Computes several ticks.
+    ///
+    /// # Errors
+    ///
+    /// As [`World::step`].
+    pub fn run(&mut self, ticks: u64) -> Result<()> {
+        for _ in 0..ticks {
+            self.step()?;
+        }
+        Ok(())
+    }
+
+    /// Creates a free mote outside any system, with any field values, conserved ones included.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::NotAllowed`] for an anchored kind; [`Error::InvalidArgument`] for a position of the wrong dimension; [`Error::UnknownKind`] or [`Error::UnknownField`].
+    pub fn spawn(&mut self, kind: &str, init: &SpawnInit) -> Result<u64> {
+        self.state.spawn_now(kind, init, true)
+    }
+
+    /// Reads a field of a mote, realising its chunk first when the field is generated (hence `&mut self`).
+    ///
+    /// # Errors
+    ///
+    /// [`Error::UnknownKind`], [`Error::UnknownField`], or [`Error::OutOfRange`] for a slot beyond the kind's storage.
+    pub fn read(&mut self, kind: &str, slot: usize, field: &str) -> Result<f64> {
+        self.state.read(kind, slot, field)
+    }
+
+    /// Writes a field of a mote outside any system, for initialising a world. Conserved fields may be written here.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::UnknownKind`], [`Error::UnknownField`], or [`Error::OutOfRange`] for a slot beyond the kind's storage.
+    pub fn write(&mut self, kind: &str, slot: usize, field: &str, value: f64) -> Result<()> {
+        let index = self.state.kind(kind)?;
+        let (store, space) = self.state.store_and_space(index)?;
+        let field = store.field_index(field)?;
+        store.write(field, slot, value, space)
+    }
+
+    /// The position of a mote: the centre of its cell for an anchored kind.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::UnknownKind`], or [`Error::OutOfRange`] for a slot beyond the kind's storage.
+    pub fn position_of(&self, kind: &str, slot: usize) -> Result<Vec<f64>> {
+        self.state.position_of(self.state.kind(kind)?, slot)
+    }
+
+    /// The living motes of a free kind that are in a cell, in ascending slot order.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::UnknownKind`].
+    pub fn occupants(&self, kind: &str, cell: usize) -> Result<Vec<usize>> {
+        Ok(self.state.named(kind)?.occupants_of(cell))
+    }
+
+    /// The slot of the living mote of a kind with an id, `None` when no living mote of the kind has it.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::UnknownKind`].
+    pub fn slot_of(&self, kind: &str, id: u64) -> Result<Option<usize>> {
+        Ok(self.state.named(kind)?.slot_of_id.get(&id).copied())
+    }
+
+    /// The number of living motes of a kind.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::UnknownKind`].
+    pub fn count(&self, kind: &str) -> Result<usize> {
+        Ok(self.state.named(kind)?.live_count)
+    }
+
+    /// The sum of a field over the living motes of a kind, added in slot order so the result is reproducible. Realises every generated chunk of the kind first.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::UnknownKind`] or [`Error::UnknownField`].
+    pub fn total(&mut self, kind: &str, field: &str) -> Result<f64> {
+        let index = self.state.kind(kind)?;
+        let (store, space) = self.state.store_and_space(index)?;
+        let field = store.field_index(field)?;
+        store.total(field, space)
+    }
+
+    /// The state as bytes (see [`crate::snapshot`]): restoring them with the same specification and running on gives exactly the run that would have continued.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Snapshot`] when a count or id no longer fits the format, or a generator fails.
+    pub fn serialise(&self) -> Result<Vec<u8>> {
+        let header = SnapshotHeader {
+            tick: self.state.tick,
+            rng: self.state.rng.state(),
+            next_id: self.state.next_id,
+        };
+        write_snapshot(header, &self.state.stores, self.state.space.as_ref())
+    }
+}
+
+/// The living slots of a store in the order a pass visits them: slot order, shuffled by Fisher-Yates from the world's generator for a sequential pass.
+fn visit_order(store: &KindStore, rng: &mut Rng, mode: UpdateMode) -> Result<Vec<usize>> {
+    let mut order: Vec<usize> =
+        (0..store.high_water).filter(|slot| store.is_alive(*slot)).collect();
+    if mode == UpdateMode::Sequential {
+        for index in (1..order.len()).rev() {
+            let bound = u32::try_from(index + 1)
+                .map_err(|_| Error::OutOfRange("too many motes to shuffle".to_owned()))?;
+            let other = usize::try_from(rng.next_int(bound)?).map_err(|_| store.no_slot(index))?;
+            order.swap(index, other);
+        }
+    }
+    Ok(order)
+}
+
+fn run_system(state: &mut State, system: &mut SystemSpec) -> Result<()> {
+    let kind = state.kind(&system.kind)?;
+    let synchronous = system.mode == UpdateMode::Synchronous;
+    let (back, back_positions) = {
+        let (store, space) = state.store_and_space(kind)?;
+        // A pass visits every mote of the kind, so its generated fields are filled in before the copies a synchronous pass takes.
+        store.realise_all(space)?;
+        let back = if synchronous { store.columns.clone() } else { Vec::new() };
+        let back_positions = if synchronous { store.positions.clone() } else { Vec::new() };
+        (back, back_positions)
+    };
+    let store = state.stores.get(kind).ok_or_else(|| Error::UnknownKind(system.kind.clone()))?;
+    let order = visit_order(store, &mut state.rng, system.mode)?;
+    let tick = state.tick;
+    let mut pass = Pass {
+        state,
+        kind,
+        synchronous,
+        tick,
+        current: 0,
+        back,
+        back_positions,
+        pending_spawns: Vec::new(),
+        pending_kills: Vec::new(),
+        requests: Vec::new(),
+    };
+    for slot in order {
+        if !pass.state.store(kind)?.is_alive(slot) {
+            continue;
+        }
+        pass.current = slot;
+        (system.run)(&mut pass)?;
+    }
+    let Pass { state, back, back_positions, pending_spawns, pending_kills, requests, .. } = pass;
+    let (store, space) = state.store_and_space(kind)?;
+    let mut back = back;
+    // Transfers settle at the end of the pass against the values the pass produced.
+    for (field, list) in requests {
+        let quantum = store.field_spec(field)?.quantum.ok_or_else(|| {
+            Error::NotAllowed(format!("{} is not a conserved field", store.field_name(field)))
+        })?;
+        let high_water = store.high_water;
+        let column = if synchronous { back.get_mut(field) } else { store.columns.get_mut(field) };
+        let Some(Column::F64(values)) = column else {
+            return Err(Error::NotAllowed(format!(
+                "{} is not a conserved f64 field",
+                store.field_name(field)
+            )));
+        };
+        let balances = values
+            .get_mut(..high_water)
+            .ok_or_else(|| Error::OutOfRange("the column is short".to_owned()))?;
+        let change = settle_transfers(balances, &list, quantum)?;
+        for (balance, delta) in balances.iter_mut().zip(change) {
+            *balance += delta;
+        }
+    }
+    if synchronous {
+        store.columns = back;
+        store.positions = back_positions;
+        store.rebuild_index(space)?;
+        for slot in pending_kills {
+            if store.is_alive(slot) {
+                store.release(slot)?;
+            }
+        }
+        for (kind, init) in pending_spawns {
+            state.spawn_now(&kind, &init, false)?;
+        }
+    }
+    Ok(())
+}

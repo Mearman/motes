@@ -1,0 +1,21 @@
+[package]
+name = "motes-fixtures"
+description = "The shared test worlds and golden files of the motes crate. Not published."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+readme = "README.md"
+keywords = ["motes", "testing"]
+categories = ["development-tools::testing"]
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+motes = { path = "../motes" }
+serde_json = "1"
