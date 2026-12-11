@@ -20,7 +20,7 @@ export type KindCategory =
   | "type";
 
 const NAME_OF_KIND = new Map<number, string>();
-const KIND_OF_NAME = new Map<string, number>();
+const KIND_OF_NAME = new Map<string, ts.SyntaxKind>();
 for (const [name, value] of Object.entries(ts.SyntaxKind)) {
   if (typeof value === "number") {
     KIND_OF_NAME.set(name, value);
@@ -118,4 +118,15 @@ export function categoryOf(name: string): KindCategory {
   }
 
   return "expression";
+}
+
+/**
+ * The fixed text of a token kind, such as `{` for `OpenBraceToken` or `if` for `IfKeyword`.
+ * @param name - A name from {@link SYNTAX_KIND_NAMES}.
+ * @returns The text, or `undefined` for a kind whose text varies (names, literals) or that is not a token.
+ */
+export function textOfKind(name: string): string | undefined {
+  const kind = KIND_OF_NAME.get(name);
+
+  return kind === undefined ? undefined : ts.tokenToString(kind);
 }
