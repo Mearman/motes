@@ -60,6 +60,7 @@ export default defineConfig(
       "test/topology.unit.test.ts",
       "test/world.unit.test.ts",
       "test/blocks-cst.unit.test.ts",
+      "test/generators.unit.test.ts",
     ],
     rules: { "@typescript-eslint/no-magic-numbers": "off" },
   },
