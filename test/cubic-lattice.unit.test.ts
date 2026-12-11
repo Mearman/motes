@@ -40,23 +40,44 @@ function allShapes(): Axis[][] {
   return [...lowDimensional, ...shapes(HIGH_DIMENSIONS, HIGH_SIZES)];
 }
 
-/** The topology invariants a cell breaks, as readable strings; empty when it holds them all. Collected rather than asserted per cell, so checking every cell of every shape stays cheap. */
-function violations(topology: Readonly<Topology>): string[] {
+/** The topology invariants a cell or edge breaks, as readable strings; empty when it holds them all. Collected rather than asserted one by one, so checking every cell of every shape stays cheap. */
+function violations(topology: Topology): string[] {
   const broken: string[] = [];
-  // One neighbour query per cell; reciprocity is then checked against these lists.
-  const lists = Array.from({ length: topology.cellCount }, (_, cell) => topology.neighbours(cell));
-  for (const [cell, neighbours] of lists.entries()) {
+  if (topology.rowStart.length !== topology.cellCount + 1) {
+    broken.push("rowStart has the wrong length");
+  }
+  if (
+    topology.targets.length !== topology.edgeCount ||
+    topology.reverseEdge.length !== topology.edgeCount
+  ) {
+    broken.push("edge arrays have the wrong length");
+  }
+  for (let cell = 0; cell < topology.cellCount; cell++) {
+    const neighbours = Array.from(topology.neighbours(cell));
     const ordered = [...new Set(neighbours)].sort((a, b) => a - b);
     if (neighbours.join() !== ordered.join()) {
       broken.push(`cell ${String(cell)}: neighbours not distinct and ascending`);
     }
-    for (const neighbour of neighbours) {
-      if (neighbour === cell) {
-        broken.push(`cell ${String(cell)}: neighbours itself`);
-      } else if (neighbour < 0 || neighbour >= topology.cellCount) {
-        broken.push(`cell ${String(cell)}: neighbour ${String(neighbour)} out of range`);
-      } else if (lists[neighbour]?.includes(cell) !== true) {
-        broken.push(`cell ${String(cell)}: neighbour ${String(neighbour)} does not reciprocate`);
+    if (neighbours.includes(cell)) {
+      broken.push(`cell ${String(cell)}: neighbours itself`);
+    }
+    for (
+      let edge = topology.rowStart[cell] ?? 0;
+      edge < (topology.rowStart[cell + 1] ?? 0);
+      edge++
+    ) {
+      const target = topology.targets[edge] ?? -1;
+      const back = topology.reverseEdge[edge] ?? -1;
+      if (topology.sources[edge] !== cell) {
+        broken.push(`edge ${String(edge)}: wrong source`);
+      }
+      if (topology.targets[back] !== cell || topology.sources[back] !== target) {
+        broken.push(
+          `edge ${String(edge)}: reverse edge does not return from ${String(target)} to ${String(cell)}`,
+        );
+      }
+      if (topology.reverseEdge[back] !== edge) {
+        broken.push(`edge ${String(edge)}: reverse edge is not an involution`);
       }
     }
   }
@@ -123,8 +144,8 @@ describe("neighbour counts", () => {
 
   it("wraps the last cell of a ring onto the first", () => {
     const ring = createCubicLattice([{ size: SIZE_FIVE, wrap: true }], "von-neumann");
-    expect(ring.neighbours(0)).toEqual([1, SIZE_FIVE - 1]);
-    expect(ring.neighbours(SIZE_FIVE - 1)).toEqual([0, SIZE_FIVE - 2]);
+    expect(Array.from(ring.neighbours(0))).toEqual([1, SIZE_FIVE - 1]);
+    expect(Array.from(ring.neighbours(SIZE_FIVE - 1))).toEqual([0, SIZE_FIVE - 2]);
   });
 
   it("numbers the first axis fastest", () => {

@@ -1,5 +1,6 @@
 import { powInt } from "./math.ts";
-import type { Cell, Topology } from "./topology.ts";
+import { createTopology } from "./topology.ts";
+import type { Cell, Space } from "./topology.ts";
 
 /**
  * One axis of a cubic lattice.
@@ -17,9 +18,9 @@ export interface Axis {
 export type Neighbourhood = "moore" | "von-neumann";
 
 /**
- * A topology whose cells sit on an N-dimensional integer grid, with coordinates addressable per cell.
+ * A space whose cells sit on an N-dimensional integer grid. A cell's centre is its integer coordinates, and a point belongs to the cell whose centre is nearest.
  */
-export interface CubicLattice extends Topology {
+export interface CubicLattice extends Space {
   /** The number of dimensions N. */
   readonly dimensions: number;
   /** The axes, in coordinate order. */
@@ -122,7 +123,7 @@ export function createCubicLattice(
     }
   }
 
-  function neighbours(cell: Cell): readonly Cell[] {
+  function neighboursOf(cell: Cell): readonly Cell[] {
     const origin = coordinatesOf(cell);
     const found = new Set<Cell>();
     for (const offset of offsets) {
@@ -148,5 +149,17 @@ export function createCubicLattice(
     return [...found].sort((a, b) => a - b);
   }
 
-  return { axes, cellAt, cellCount, coordinatesOf, dimensions: axes.length, neighbours };
+  const topology = createTopology(
+    Array.from({ length: cellCount }, (_, cell) => neighboursOf(cell)),
+  );
+
+  return {
+    ...topology,
+    axes,
+    cellAt,
+    cellContaining: (point) => cellAt(point.map((value) => Math.round(value))),
+    centreOf: coordinatesOf,
+    coordinatesOf,
+    dimensions: axes.length,
+  };
 }

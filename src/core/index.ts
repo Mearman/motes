@@ -19,6 +19,7 @@ export {
 } from "./math.ts";
 export { createRng, createRngFromState, seedState } from "./rng.ts";
 export type { Rng, RngState } from "./rng.ts";
-export type { Cell, Topology } from "./topology.ts";
+export { createTopology } from "./topology.ts";
+export type { Cell, Edge, Embedding, Space, Topology } from "./topology.ts";
 export { DEFAULT_QUANTUM, settleTransfers } from "./transfer.ts";
 export type { Transfer } from "./transfer.ts";
