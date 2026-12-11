@@ -31,6 +31,7 @@ pub mod predator_prey;
 pub mod rabbits_grass;
 pub mod rain_flow;
 pub mod reaction_diffusion;
+pub mod reservoir_valley;
 pub mod sandpile;
 pub mod segregation;
 pub mod slime_mould;
@@ -323,6 +324,7 @@ pub fn models() -> Result<Vec<ModelDefinition>> {
         rabbits_grass::rabbits_grass()?,
         rain_flow::rain_flow()?,
         reaction_diffusion::reaction_diffusion()?,
+        reservoir_valley::reservoir_valley()?,
         sandpile::sandpile()?,
         segregation::segregation()?,
         slime_mould::slime_mould()?,
