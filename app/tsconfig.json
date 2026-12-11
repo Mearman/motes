@@ -1,0 +1,14 @@
+{
+  "compilerOptions": {
+    "allowImportingTsExtensions": true,
+    "jsx": "react-jsx",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "noEmit": true,
+    "target": "ES2023",
+    "types": ["vite/client", "vite-plugin-pwa/react", "vite-plugin-pwa/info", "node"]
+  },
+  "extends": "../tsconfig.base.json",
+  "include": ["src", "test", "e2e", "*.config.ts", "base-path.ts"]
+}
