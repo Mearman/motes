@@ -210,6 +210,12 @@ export interface World {
    */
   total: (kind: string, field: string) => number;
   /**
+   * Replaces the whole evolving state, tick and generator included, with a snapshot of the same specification, so the world continues exactly as the snapshotted one would have. Anything built over this world (a model's metrics, say) stays bound to it.
+   * @param bytes - The bytes of `serialise`, taken from a world of the same specification.
+   * @throws RangeError when the bytes are not a snapshot of this specification.
+   */
+  load: (bytes: Uint8Array) => void;
+  /**
    * The state as bytes: restoring them with the same specification and running on gives exactly the run that would have continued.
    * @returns The bytes.
    */
