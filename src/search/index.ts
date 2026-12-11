@@ -1,3 +1,10 @@
+export { analyseMorris, analyseSobol } from "./analyse.ts";
+export type {
+  AnalysisOptions,
+  MorrisAnalysisOptions,
+  SobolAnalysisOptions,
+  SobolParameterIndices,
+} from "./analyse.ts";
 export {
   expectedImprovement,
   fitGaussianProcess,
