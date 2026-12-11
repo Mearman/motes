@@ -1,0 +1,281 @@
+//! The model contract and the shipped models: definition checks, the Game of Life's patterns, determinism and resumption, and every model reproducing its stored baseline.
+
+use motes::cubic::{Axis, CubicLattice, Neighbourhood};
+use motes::model::life::{ALIVE, CELL, life, life_spec};
+use motes::model::{
+    LayerRange, LayerSpec, ModelCategory, ModelDefinition, ModelInstance, PaletteName,
+    define_model, evaluate_model, instantiate, models, resolve_values,
+};
+use motes::search::parameter::{ParameterSpace, ParameterSpec, Values};
+use motes::search::run::Metrics;
+use motes::{FieldSpec, KindSpec, SystemSpec, World, WorldSpec, js};
+use serde_json::Value;
+use std::collections::BTreeSet;
+use std::path::Path;
+use std::sync::Arc;
+
+type TestResult = Result<(), Box<dyn std::error::Error>>;
+
+/// The member of a JSON value at a JSON pointer, or an error naming the pointer.
+fn at<'a>(value: &'a Value, pointer: &str) -> Result<&'a Value, Box<dyn std::error::Error>> {
+    value.pointer(pointer).ok_or_else(|| format!("no {pointer} in the fixture").into())
+}
+
+const RING_SIZE: f64 = 6.0;
+/// `RING_SIZE` as a cell count.
+const RING_CELLS: usize = 6;
+const STEPS: u64 = 7;
+const SEED_A: u32 = 11;
+const SEED_B: u32 = 12;
+const HIGH: f64 = 10.0;
+const OUT_OF_RANGE: f64 = 11.0;
+const FRACTION: f64 = 2.5;
+const DEFAULT_RATE: f64 = 0.5;
+
+/// A small model whose only behaviour is a random walk of one counter, so its metrics depend on the seed.
+fn toy() -> ModelDefinition {
+    ModelDefinition {
+        id: "toy".to_owned(),
+        title: "Toy".to_owned(),
+        summary: "A test model.".to_owned(),
+        category: ModelCategory::Lattice,
+        parameters: ParameterSpace::new()
+            .with("mode", ParameterSpec::choice(["a", "b"]))
+            .with("rate", ParameterSpec::real(0.0, 1.0))
+            .with("size", ParameterSpec::integer(1.0, HIGH)),
+        defaults: Values::new()
+            .with("mode", "a")
+            .with("rate", DEFAULT_RATE)
+            .with("size", RING_SIZE),
+        baseline_ticks: STEPS,
+        build: Arc::new(|values, seed| {
+            let rate = values.number("rate")?;
+            let space = Arc::new(CubicLattice::new(
+                &[Axis::wrapped(RING_CELLS)],
+                Neighbourhood::VonNeumann,
+            )?);
+            let step = SystemSpec::sequential("step", "c", move |mote| {
+                let draw = mote.rng().next_float();
+                let step = rate * draw;
+                let next = mote.get("n")? + step;
+                mote.set("n", next)
+            });
+            let spec = WorldSpec {
+                space: space.clone(),
+                seed,
+                kinds: vec![KindSpec::anchored("c").field("n", FieldSpec::f64(0.0))],
+                systems: vec![step],
+            };
+            let layers = vec![LayerSpec {
+                kind: "c".to_owned(),
+                field: "n".to_owned(),
+                label: "n".to_owned(),
+                palette: PaletteName::Sequential,
+                range: LayerRange::Auto,
+            }];
+            Ok(ModelInstance::new(World::new(spec)?, space, layers, |world| {
+                Ok(Metrics::from([("total".to_owned(), world.total("c", "n")?)]))
+            }))
+        }),
+    }
+}
+
+#[test]
+fn resolve_values_fills_from_the_defaults_and_lets_chosen_values_win() -> TestResult {
+    let model = define_model(toy())?;
+    let expected =
+        Values::new().with("mode", "a").with("rate", DEFAULT_RATE).with("size", RING_SIZE);
+    assert_eq!(resolve_values(&model, &Values::new())?, expected);
+    assert_eq!(
+        resolve_values(&model, &Values::new().with("mode", "b"))?,
+        Values::new().with("mode", "b").with("rate", DEFAULT_RATE).with("size", RING_SIZE)
+    );
+    Ok(())
+}
+
+#[test]
+fn resolve_values_rejects_unknown_names_bad_numbers_fractions_and_non_choices() -> TestResult {
+    let model = define_model(toy())?;
+    let bad = [
+        Values::new().with("nope", 1.0),
+        Values::new().with("size", OUT_OF_RANGE),
+        Values::new().with("size", FRACTION),
+        Values::new().with("rate", -1.0),
+        Values::new().with("rate", f64::NAN),
+        Values::new().with("mode", "c"),
+        Values::new().with("rate", "fast"),
+    ];
+    let accepted: Vec<&Values> =
+        bad.iter().filter(|values| resolve_values(&model, values).is_ok()).collect();
+    assert!(accepted.is_empty(), "accepted {accepted:?}");
+    Ok(())
+}
+
+#[test]
+fn define_model_rejects_a_missing_or_out_of_range_default() {
+    let mut missing = toy();
+    missing.defaults = Values::new().with("mode", "a").with("rate", DEFAULT_RATE);
+    assert!(define_model(missing).is_err());
+    let mut outside = toy();
+    outside.defaults =
+        Values::new().with("mode", "a").with("rate", DEFAULT_RATE).with("size", OUT_OF_RANGE);
+    assert!(define_model(outside).is_err());
+}
+
+#[test]
+fn instantiate_builds_a_world_at_tick_zero_with_the_models_layers() -> TestResult {
+    let instance = instantiate(&define_model(toy())?, &Values::new(), SEED_A)?;
+    assert_eq!(instance.world.tick(), 0);
+    assert_eq!(instance.layers.iter().map(|layer| layer.field.as_str()).collect::<Vec<_>>(), ["n"]);
+    Ok(())
+}
+
+#[test]
+fn evaluate_model_is_deterministic_for_a_seed_and_varies_across_seeds() -> TestResult {
+    let model = define_model(toy())?;
+    let first = evaluate_model(&model, &Values::new(), SEED_A, STEPS)?;
+    assert_eq!(evaluate_model(&model, &Values::new(), SEED_A, STEPS)?, first);
+    assert_ne!(evaluate_model(&model, &Values::new(), SEED_B, STEPS)?, first);
+    Ok(())
+}
+
+#[test]
+fn evaluate_model_uses_chosen_values() -> TestResult {
+    let model = define_model(toy())?;
+    let metrics = evaluate_model(&model, &Values::new().with("rate", 0.0), SEED_A, STEPS)?;
+    assert_eq!(metrics, Metrics::from([("total".to_owned(), 0.0)]));
+    Ok(())
+}
+
+const SIDE: usize = 8;
+const SEED: u32 = 3;
+const GLIDER_PERIOD: u64 = 4;
+const PERIOD_TWO: u64 = 2;
+
+fn patterns() -> Result<Value, Box<dyn std::error::Error>> {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/life-patterns.json");
+    Ok(serde_json::from_str(&std::fs::read_to_string(path)?)?)
+}
+
+fn pattern(name: &str) -> Result<Vec<(usize, usize)>, Box<dyn std::error::Error>> {
+    let cells: Vec<[usize; 2]> =
+        serde_json::from_value(at(&patterns()?, &format!("/{name}"))?.clone())?;
+    Ok(cells.into_iter().map(<(usize, usize)>::from).collect())
+}
+
+fn empty() -> Result<ModelInstance, Box<dyn std::error::Error>> {
+    let side = js::usize_to_f64(SIDE);
+    Ok(instantiate(&life()?, &Values::new().with("density", 0.0).with("size", side), SEED)?)
+}
+
+fn place(world: &mut World, cells: &[(usize, usize)]) -> TestResult {
+    for (x, y) in cells {
+        world.write(CELL, x + y * SIDE, ALIVE, 1.0)?;
+    }
+    Ok(())
+}
+
+fn living_cells(world: &mut World) -> Result<BTreeSet<(usize, usize)>, motes::Error> {
+    let mut found = BTreeSet::new();
+    for cell in 0..SIDE * SIDE {
+        if js::equal(world.read(CELL, cell, ALIVE)?, 1.0) {
+            found.insert((cell % SIDE, cell / SIDE));
+        }
+    }
+    Ok(found)
+}
+
+#[test]
+fn life_keeps_a_block_still() -> TestResult {
+    let mut instance = empty()?;
+    place(&mut instance.world, &pattern("block")?)?;
+    let before = living_cells(&mut instance.world)?;
+    instance.world.run(PERIOD_TWO)?;
+    assert_eq!(living_cells(&mut instance.world)?, before);
+    Ok(())
+}
+
+#[test]
+fn life_flips_a_blinker_every_tick_and_returns_after_two() -> TestResult {
+    let mut instance = empty()?;
+    let blinker = pattern("blinker")?;
+    place(&mut instance.world, &blinker)?;
+    let start = living_cells(&mut instance.world)?;
+    instance.world.step()?;
+    let flipped = living_cells(&mut instance.world)?;
+    assert_ne!(flipped, start);
+    assert_eq!(flipped.len(), blinker.len());
+    instance.world.step()?;
+    assert_eq!(living_cells(&mut instance.world)?, start);
+    Ok(())
+}
+
+#[test]
+fn life_moves_a_glider_one_cell_diagonally_every_four_ticks() -> TestResult {
+    let mut instance = empty()?;
+    let glider = pattern("glider")?;
+    place(&mut instance.world, &glider)?;
+    instance.world.run(GLIDER_PERIOD)?;
+    let moved: BTreeSet<(usize, usize)> = glider.iter().map(|(x, y)| (x + 1, y + 1)).collect();
+    assert_eq!(living_cells(&mut instance.world)?, moved);
+    Ok(())
+}
+
+#[test]
+fn life_reports_the_number_and_share_of_living_cells() -> TestResult {
+    let mut instance = empty()?;
+    let block = pattern("block")?;
+    place(&mut instance.world, &block)?;
+    let count = js::usize_to_f64(block.len());
+    assert_eq!(
+        instance.metrics()?,
+        Metrics::from([
+            ("alive".to_owned(), count),
+            ("density".to_owned(), count / js::usize_to_f64(SIDE * SIDE)),
+        ])
+    );
+    Ok(())
+}
+
+#[test]
+fn life_resumes_from_a_snapshot_to_the_uninterrupted_run() -> TestResult {
+    let model = life()?;
+    let values = Values::new().with("size", 24.0);
+    let mut uninterrupted = instantiate(&model, &values, SEED_A)?;
+    uninterrupted.world.run(40)?;
+    let mut first = instantiate(&model, &values, SEED_A)?;
+    first.world.run(17)?;
+    let bytes = first.world.serialise()?;
+    let resolved = resolve_values(&model, &values)?;
+    let mut resumed = World::restore(life_spec(&resolved, SEED_A)?, &bytes)?;
+    resumed.run(23)?;
+    assert_eq!(resumed.tick(), uninterrupted.world.tick());
+    assert_eq!(resumed.serialise()?, uninterrupted.world.serialise()?);
+    Ok(())
+}
+
+#[test]
+fn life_is_deterministic_for_a_seed_and_varies_across_seeds() -> TestResult {
+    let model = life()?;
+    let values = Values::new().with("size", 16.0);
+    let first = evaluate_model(&model, &values, SEED_A, 20)?;
+    assert_eq!(evaluate_model(&model, &values, SEED_A, 20)?, first);
+    assert_ne!(evaluate_model(&model, &values, SEED_B, 20)?, first);
+    Ok(())
+}
+
+#[test]
+fn the_registry_has_unique_ids_of_lower_case_words_and_hyphens() -> TestResult {
+    let ids: Vec<String> = models()?.into_iter().map(|model| model.id).collect();
+    let unique: BTreeSet<&String> = ids.iter().collect();
+    assert_eq!(unique.len(), ids.len());
+    let malformed: Vec<&String> = ids
+        .iter()
+        .filter(|id| {
+            id.split('-')
+                .any(|word| word.is_empty() || !word.bytes().all(|b| b.is_ascii_lowercase()))
+        })
+        .collect();
+    assert!(malformed.is_empty(), "malformed ids {malformed:?}");
+    Ok(())
+}

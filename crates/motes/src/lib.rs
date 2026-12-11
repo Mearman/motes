@@ -32,6 +32,7 @@
 //! # Features
 //!
 //! - `search` (on by default): parameter spaces, objectives, replicates, Pareto ranking, the searcher contract and the search driver, in [`search`]. Brings in `serde` and `serde_json`, which the core never uses.
+//! - `models` (on by default, implies `search`): the model contract and the library of shipped models, in [`model`].
 #![forbid(unsafe_code)]
 
 pub mod cells_within;
@@ -42,6 +43,8 @@ pub mod hex;
 pub mod js;
 pub mod kind;
 pub mod math;
+#[cfg(feature = "models")]
+pub mod model;
 pub mod noise;
 pub mod rng;
 #[cfg(feature = "search")]
