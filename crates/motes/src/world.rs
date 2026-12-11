@@ -488,7 +488,7 @@ impl Pass<'_> {
         Ok(())
     }
 
-    /// Creates a free mote, which first acts on the next pass of its kind. In a synchronous pass it appears when the pass ends.
+    /// Creates a free mote. In a synchronous pass it appears when the pass ends. In a sequential pass it appears at once in the lowest free slot; the order of visit is fixed when the pass begins, so a mote born into a slot freed earlier in the same pass is visited later in that pass, and one born into a new slot first acts on the next pass of its kind.
     ///
     /// # Errors
     ///

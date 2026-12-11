@@ -12,14 +12,7 @@ fn check(name: &str, actual: &Value) {
     let text = std::fs::read_to_string(&path).unwrap_or_default();
     let expected: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
     assert!(expected != Value::Null, "{} is missing or not JSON; {REFRESH}", path.display());
-    if let Some(difference) = golden::first_difference(&expected, actual) {
-        panic_with(&format!("{name} differs at {difference}; {REFRESH}"));
-    }
-}
-
-#[track_caller]
-fn panic_with(message: &str) {
-    assert!(message.is_empty(), "{message}");
+    assert_eq!(golden::first_difference(&expected, actual), None, "{name} differs; {REFRESH}");
 }
 
 #[test]
