@@ -20,6 +20,7 @@ pub mod forest_fire;
 pub mod heat_diffusion;
 pub mod life;
 pub mod percolation;
+pub mod reaction_diffusion;
 pub mod sandpile;
 
 mod shared;
@@ -291,6 +292,7 @@ pub fn models() -> Result<Vec<ModelDefinition>> {
         heat_diffusion::heat_diffusion()?,
         life::life()?,
         percolation::percolation()?,
+        reaction_diffusion::reaction_diffusion()?,
         sandpile::sandpile()?,
     ])
 }
