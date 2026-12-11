@@ -35,10 +35,7 @@ function axis(count: number): number[] {
  * @returns The searcher.
  * @throws RangeError when the space is invalid, a parameter has no valid level count or `restored` is not a grid state.
  */
-export function createGridSearcher(
-  options: GridOptions,
-  restored?: unknown,
-): Searcher & { state: () => GridState } {
+export function createGridSearcher(options: GridOptions, restored?: unknown): Searcher<GridState> {
   validateSpace(options.space);
   if (typeof options.levels !== "number") {
     const unknown = Object.keys(options.levels).filter((name) => !(name in options.space));

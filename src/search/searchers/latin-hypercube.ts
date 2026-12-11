@@ -37,7 +37,7 @@ function shuffled(rng: Readonly<Rng>, length: number): number[] {
 export function createLatinHypercubeSearcher(
   options: LatinHypercubeOptions,
   restored?: unknown,
-): Searcher & { state: () => LatinHypercubeState } {
+): Searcher<LatinHypercubeState> {
   validateSpace(options.space);
   if (!Number.isInteger(options.samples) || options.samples < 1) {
     throw new RangeError("samples must be a positive integer");
