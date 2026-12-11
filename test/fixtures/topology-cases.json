@@ -1,0 +1,22 @@
+{
+  "pathReverseEdge": [
+    1,
+    0,
+    3,
+    2
+  ],
+  "pathRowStart": [
+    0,
+    1,
+    3,
+    4
+  ],
+  "pointBeforeStart": [
+    -0.4,
+    0
+  ],
+  "pointInside": [
+    2.4,
+    0.6
+  ]
+}

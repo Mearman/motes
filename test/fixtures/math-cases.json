@@ -1,0 +1,99 @@
+{
+  "atan2Radii": [
+    1e-200,
+    1,
+    3,
+    1e+200
+  ],
+  "atanRange": {
+    "from": -100,
+    "to": 100
+  },
+  "cbrtRange": {
+    "from": -1000,
+    "to": 1000
+  },
+  "expRanges": [
+    {
+      "from": -700,
+      "to": 700
+    },
+    {
+      "from": -1,
+      "to": 1
+    }
+  ],
+  "hypotRange": {
+    "from": -100,
+    "to": 100
+  },
+  "hypotSecond": 3,
+  "logExtremes": [
+    5e-324,
+    1e-310,
+    1e+300,
+    1.7e+308
+  ],
+  "logRanges": [
+    {
+      "from": 1e-300,
+      "to": 10
+    },
+    {
+      "from": 0.5,
+      "to": 2
+    }
+  ],
+  "powCases": [
+    {
+      "base": 2,
+      "expected": 1024,
+      "exponent": 10
+    },
+    {
+      "base": -2,
+      "expected": -8,
+      "exponent": 3
+    },
+    {
+      "base": 2,
+      "expected": 0.25,
+      "exponent": -2
+    }
+  ],
+  "powExponent": 2.5,
+  "powInt": [
+    {
+      "base": 3,
+      "expected": 81,
+      "exponent": 4
+    },
+    {
+      "base": 2,
+      "expected": 0.125,
+      "exponent": -3
+    }
+  ],
+  "powRange": {
+    "from": 0.1,
+    "to": 50
+  },
+  "rootOfNegative": {
+    "base": -8,
+    "exponent": 0.5
+  },
+  "sinCosRanges": [
+    {
+      "from": -50,
+      "to": 50
+    },
+    {
+      "from": -100000,
+      "to": 100000
+    }
+  ],
+  "tanRange": {
+    "from": -1.5,
+    "to": 1.5
+  }
+}
