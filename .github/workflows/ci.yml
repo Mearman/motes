@@ -127,6 +127,13 @@ jobs:
       - run: cargo doc --workspace --no-deps --all-features
         env:
           RUSTDOCFLAGS: -D warnings
+      # A release stamps the tag's version into the workspace for the build only. Doing it here, last, on this disposable checkout proves the stamped workspace still resolves and the crate still packages, so a release run is never the first to find out.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - run: node scripts/stamp-version.ts v9.9.9
+      - run: cargo metadata --locked --format-version 1 > /dev/null
+      - run: cargo package --package motes --allow-dirty --locked
 
   # The golden files pin every bit the engine produces, so passing them on each operating system is what shows a world is identical everywhere.
   rust-platforms:

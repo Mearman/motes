@@ -7,6 +7,7 @@ Every registry authenticates through OIDC trusted publishing, so no token is sto
 | Registry  | Package               | Workflow file      | Environment |
 | --------- | --------------------- | ------------------ | ----------- |
 | crates.io | `motes`               | `release-rust.yml` | `crates-io` |
+| crates.io | `motes-cli`           | `release-rust.yml` | `crates-io` |
 | PyPI      | `motes`               | `release-rust.yml` | `pypi`      |
 | npm       | `@mearman/motes-wasm` | `release-rust.yml` | `npm`       |
 
@@ -31,6 +32,7 @@ crates.io accepts a trusted publisher only for a crate that already exists, and 
 
 1. Create a token with the `publish-new` scope at <https://crates.io/settings/tokens>, then from a checkout of the release tag run `node scripts/stamp-version.ts v1.2.3`, `cargo login` (paste the token) and `cargo publish --package motes --allow-dirty`. Revoke the token afterwards.
 2. In the crate's settings on crates.io (Settings, Trusted Publishing, Add, GitHub), enter: repository owner `Mearman`, repository name `motes`, workflow filename `release-rust.yml`, environment `crates-io`.
+3. Repeat both steps for `motes-cli`, the command line that installs the `motes` binary (the first publish is `cargo publish --package motes-cli --allow-dirty` once the engine crate exists at the same version).
 
 ## PyPI
 
