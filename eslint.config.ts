@@ -54,8 +54,8 @@ export default defineConfig(
     },
   },
   {
-    // The numeric accuracy tests are tables of arguments, ranges and tolerances; naming each literal would hide the data they describe.
-    files: ["test/math.unit.test.ts"],
+    // These tests are tables of hand-checked arguments, structures and tolerances; naming each literal would hide the data they describe.
+    files: ["test/math.unit.test.ts", "test/topology.unit.test.ts"],
     rules: { "@typescript-eslint/no-magic-numbers": "off" },
   },
   { ignores: ["app/"] },
