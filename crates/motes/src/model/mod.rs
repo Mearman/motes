@@ -25,6 +25,7 @@ pub mod heat_seekers;
 pub mod life;
 pub mod percolation;
 pub mod predator_prey;
+pub mod rabbits_grass;
 pub mod reaction_diffusion;
 pub mod sandpile;
 pub mod slime_mould;
@@ -306,6 +307,7 @@ pub fn models() -> Result<Vec<ModelDefinition>> {
         life::life()?,
         percolation::percolation()?,
         predator_prey::predator_prey()?,
+        rabbits_grass::rabbits_grass()?,
         reaction_diffusion::reaction_diffusion()?,
         sandpile::sandpile()?,
         slime_mould::slime_mould()?,
