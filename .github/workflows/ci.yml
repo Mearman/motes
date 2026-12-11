@@ -78,9 +78,38 @@ jobs:
           exit 1
       - run: pnpm e2e
 
-  # Releases only what the check and engines jobs passed, so a red commit is never tagged or published. A release commits nothing: the tag is the version. npm publishing authenticates through OIDC trusted publishing (the repository and this workflow file are registered as the package's trusted publisher), so no npm token is stored.
+  # The Rust engine: formatting, the strict lints (clippy.toml bans every float function a platform may approximate), the tests and the documentation. The toolchain and its components come from rust-toolchain.toml.
+  rust:
+    name: Rust lint, test and docs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo test --workspace
+      - run: cargo doc --workspace --no-deps
+        env:
+          RUSTDOCFLAGS: -D warnings
+
+  # The golden files pin every bit the engine produces, so passing them on each operating system is what shows a world is identical everywhere.
+  rust-platforms:
+    name: Rust tests (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --workspace
+
+  # Releases only what the check, engines and Rust jobs passed, so a red commit is never tagged or published. A release commits nothing: the tag is the version. npm publishing authenticates through OIDC trusted publishing (the repository and this workflow file are registered as the package's trusted publisher), so no npm token is stored.
   release:
-    needs: [check, engines]
+    needs: [check, engines, rust, rust-platforms]
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:

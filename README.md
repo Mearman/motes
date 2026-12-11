@@ -23,6 +23,10 @@ pnpm --filter motes-app dev
 
 Simulation code is deterministic by construction: the core never touches the clock or `Math.random`, and lint enforces it. Commits follow Conventional Commits, and a release is cut from `main` by CI.
 
+## Rust engine
+
+The headless engine is a Rust crate, [`crates/motes`](crates/motes), which builds the same worlds, byte for byte, as the TypeScript engine it was ported from: the same seeded generator, elementary functions built only from correctly rounded arithmetic, spaces, transfers and snapshot format. Its toolchain is pinned in `rust-toolchain.toml`. Its golden files pin every bit it produces and CI checks them on Linux, macOS and Windows. Run `cargo test --workspace` to check it, and `cargo run -p motes --example golden` to regenerate the golden files after a deliberate change.
+
 ## Licence
 
 MIT
