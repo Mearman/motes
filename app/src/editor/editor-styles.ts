@@ -1,6 +1,7 @@
 /** The editor's own styles, which follow the app's colours where it sets them and read well in light and dark alike. */
 export const EDITOR_STYLES = `
 .motes-editor {
+  --motes-editor-height: 36rem;
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
@@ -17,7 +18,8 @@ export const EDITOR_STYLES = `
   display: inline-flex;
   border: 1px solid var(--border, GrayText);
   border-radius: 0.4rem;
-  overflow: hidden;
+  /* Clipped rather than hidden, so focusing or scrolling to a block never scrolls the pane itself and slides the workspace under the tools. */
+  overflow: clip;
 }
 .motes-editor-bar [role="tab"],
 .motes-editor-tools button,
@@ -67,25 +69,31 @@ export const EDITOR_STYLES = `
   min-height: 28rem;
   border: 1px solid var(--border, GrayText);
   border-radius: 0.4rem;
-  overflow: hidden;
+  /* Clipped rather than hidden, so focusing or scrolling to a block never scrolls the pane itself and slides the workspace under the tools. */
+  overflow: clip;
 }
 .motes-blocks-view {
   display: flex;
   flex-direction: column;
-  height: 100%;
+  height: var(--motes-editor-height);
 }
 .motes-editor-tools {
   display: flex;
   gap: 0.4rem;
   padding: 0.4rem;
 }
+/* Blockly sizes its workspace from this box, so it has a definite height of its own rather than one resolved from a percentage, which some engines leave at zero. The minimap is placed inside it. */
 .motes-blocks-workspace {
-  flex: 1;
-  min-height: 26rem;
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: clip;
+}
+.motes-blocks-workspace .injectionDiv {
+  overflow: clip;
 }
 .motes-code-view,
 .motes-code-view .cm-editor {
-  height: 100%;
-  min-height: 28rem;
+  height: var(--motes-editor-height);
 }
 `;
