@@ -98,7 +98,8 @@ pub fn sandpile_spec(values: &Values, seed: u32) -> Result<WorldSpec> {
         } else {
             let x = mote.rng().next_int(bound)?;
             let y = mote.rng().next_int(bound)?;
-            let column = usize::try_from(x).map_err(|_| Error::Range(format!("{x} is not a cell")))?;
+            let column =
+                usize::try_from(x).map_err(|_| Error::Range(format!("{x} is not a cell")))?;
             let row = usize::try_from(y).map_err(|_| Error::Range(format!("{y} is not a cell")))?;
             pile_cell(size, column, row)
         };
@@ -190,8 +191,8 @@ pub fn sandpile() -> Result<ModelDefinition> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::testing::{TestResult, metric, resumes_identically, seeds};
     use crate::js;
+    use crate::model::testing::{TestResult, metric, resumes_identically, seeds};
     use crate::model::{evaluate_model, instantiate};
     use crate::rng::Rng;
 
@@ -237,9 +238,10 @@ mod tests {
             if unstable.is_empty() {
                 break;
             }
-            let pick = rng.next_int(u32::try_from(unstable.len()).map_err(|_| {
-                Error::Range("too many unstable cells".to_owned())
-            })?)?;
+            let pick = rng.next_int(
+                u32::try_from(unstable.len())
+                    .map_err(|_| Error::Range("too many unstable cells".to_owned()))?,
+            )?;
             let chosen = unstable
                 .get(usize::try_from(pick).map_err(|_| Error::Range("pick".to_owned()))?)
                 .copied()
@@ -274,7 +276,12 @@ mod tests {
     fn relax_in_model(start: &[f64], size: usize, seed: u32) -> Result<(Vec<f64>, Vec<f64>)> {
         let mut instance = build_pile(size, seed, RANDOM)?;
         for (index, &count) in start.iter().enumerate() {
-            instance.world.write(CELL, pile_cell(size, index % size, index / size), GRAINS, count)?;
+            instance.world.write(
+                CELL,
+                pile_cell(size, index % size, index / size),
+                GRAINS,
+                count,
+            )?;
         }
         for _ in 0..RELAX_CAP {
             if heights(&mut instance, size)?.iter().all(|&grains| grains < TOPPLING_THRESHOLD) {
@@ -334,7 +341,10 @@ mod tests {
             instance.world.run(CRITICAL_TICKS)?;
             let metrics = instance.metrics()?;
             let added = reservoir_grains() - instance.world.read(CELL, RESERVOIR_CELL, GRAINS)?;
-            assert!(js::equal(instance.world.total(CELL, GRAINS)?, reservoir_grains()), "seed {seed}");
+            assert!(
+                js::equal(instance.world.total(CELL, GRAINS)?, reservoir_grains()),
+                "seed {seed}"
+            );
             assert!(
                 js::equal(metric(&metrics, "grains")? + metric(&metrics, "lost")?, added),
                 "seed {seed}"
@@ -404,8 +414,14 @@ mod tests {
             for index in 0..SIDE * SIDE {
                 let (x, y) = (index % SIDE, index / SIDE);
                 let grains = height(&mut instance, SIDE, x, y)?;
-                assert!(js::equal(grains, height(&mut instance, SIDE, last - x, y)?), "seed {seed}");
-                assert!(js::equal(grains, height(&mut instance, SIDE, x, last - y)?), "seed {seed}");
+                assert!(
+                    js::equal(grains, height(&mut instance, SIDE, last - x, y)?),
+                    "seed {seed}"
+                );
+                assert!(
+                    js::equal(grains, height(&mut instance, SIDE, x, last - y)?),
+                    "seed {seed}"
+                );
                 assert!(js::equal(grains, height(&mut instance, SIDE, y, x)?), "seed {seed}");
             }
         }

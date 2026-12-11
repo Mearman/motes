@@ -44,5 +44,6 @@ pub fn resumes_identically(
     let resolved = resolve_values(model, chosen)?;
     let mut resumed = World::restore(spec_of(&resolved, seed)?, &bytes)?;
     resumed.run(ticks - pause)?;
-    Ok(resumed.tick() == straight.world.tick() && resumed.serialise()? == straight.world.serialise()?)
+    Ok(resumed.tick() == straight.world.tick()
+        && resumed.serialise()? == straight.world.serialise()?)
 }
