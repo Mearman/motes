@@ -1,6 +1,7 @@
 import type { ModelDefinition } from "./define.ts";
 import { forestFire } from "./forest-fire.ts";
 import { heatDiffusion } from "./heat-diffusion.ts";
+import { antForaging } from "./ant-foraging.ts";
 import { flocking } from "./flocking.ts";
 import { heatSeekers } from "./heat-seekers.ts";
 import { life } from "./life.ts";
@@ -25,6 +26,7 @@ export const models: readonly ModelDefinition[] = [
 export const models: readonly ModelDefinition[] = [flocking, life];
 export const models: readonly ModelDefinition[] = [flocking, life, traffic];
 export const models: readonly ModelDefinition[] = [flocking, heatSeekers, life, traffic];
+  antForaging,
   flocking,
   heatSeekers,
   life,
