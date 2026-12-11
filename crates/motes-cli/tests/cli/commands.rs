@@ -1,0 +1,698 @@
+//! Every subcommand, determinism, resumption, sharding and the error cases.
+
+use crate::common::{TestResult, at, motes, motes_fails, motes_in, motes_ok_in, scratch};
+use motes_cli::run::fnv1a64;
+use serde_json::Value;
+
+fn json(text: &str) -> TestResult<Value> {
+    Ok(serde_json::from_str(text)?)
+}
+
+fn rows(text: &str) -> TestResult<Vec<Value>> {
+    text.lines().map(json).collect()
+}
+
+fn last_line(text: &str) -> TestResult<&str> {
+    text.lines().last().ok_or_else(|| "no output".into())
+}
+
+/// The lines as the text of a log file.
+fn jsonl<'a>(lines: impl IntoIterator<Item = &'a str>) -> String {
+    let mut text = String::new();
+    for line in lines {
+        text.push_str(line);
+        text.push('\n');
+    }
+    text
+}
+
+fn read(directory: &std::path::Path, name: &str) -> TestResult<String> {
+    Ok(std::fs::read_to_string(directory.join(name))?)
+}
+
+fn write(directory: &std::path::Path, name: &str, text: &str) -> TestResult {
+    Ok(std::fs::write(directory.join(name), text)?)
+}
+
+#[test]
+fn models_list_names_every_model_of_the_library() -> TestResult {
+    let text = motes(&["models", "list"])?;
+    let models = motes::model::models()?;
+    assert_eq!(text.lines().count(), models.len());
+    for (line, model) in text.lines().zip(&models) {
+        assert!(line.starts_with(&model.id), "{line}");
+        assert!(line.contains(&model.title) && line.contains(&model.summary));
+    }
+    let listing = json(&motes(&["models", "list", "--json"])?)?;
+    let entries = listing.as_array().ok_or("an array")?;
+    assert_eq!(entries.len(), models.len());
+    for (entry, model) in entries.iter().zip(&models) {
+        assert_eq!(at(entry, "/id"), model.id.as_str());
+        assert_eq!(at(entry, "/title"), model.title.as_str());
+        assert_eq!(at(entry, "/summary"), model.summary.as_str());
+        assert!(at(entry, "/category").is_string());
+    }
+    Ok(())
+}
+
+#[test]
+fn models_show_gives_parameters_layers_metrics_and_baseline() -> TestResult {
+    let text = motes(&["models", "show", "life"])?;
+    assert!(text.contains("density  real 0 to 1, default 0.3"), "{text}");
+    assert!(text.contains("size     integer 8 to 256, default 48"), "{text}");
+    assert!(text.contains("Alive (cell.alive, binary palette, 0 to 1)"), "{text}");
+    assert!(text.contains("The baseline runs 60 ticks."), "{text}");
+    let detail = json(&motes(&["models", "show", "life", "--json"])?)?;
+    assert_eq!(at(&detail, "/id"), "life");
+    assert_eq!(at(&detail, "/baselineTicks"), 60);
+    assert_eq!(at(&detail, "/parameters/size/kind"), "integer");
+    assert_eq!(at(&detail, "/defaults/size").as_f64(), Some(48.0));
+    assert_eq!(at(&detail, "/layers/0/field"), "alive");
+    assert_eq!(at(&detail, "/metrics"), serde_json::json!(["alive", "density"]));
+    for model in motes::model::models()? {
+        assert!(!motes(&["models", "show", &model.id])?.is_empty(), "{}", model.id);
+    }
+    Ok(())
+}
+
+#[test]
+fn run_is_deterministic_and_depends_on_the_seed() -> TestResult {
+    let first = motes(&["run", "life", "--seed", "7", "--ticks", "30"])?;
+    assert_eq!(first, motes(&["run", "life", "--seed", "7", "--ticks", "30"])?);
+    assert_ne!(first, motes(&["run", "life", "--seed", "8", "--ticks", "30"])?);
+    let line = json(last_line(&first)?)?;
+    assert_eq!(at(&line, "/tick"), 30);
+    assert!(at(&line, "/metrics/density").is_f64());
+    Ok(())
+}
+
+#[test]
+fn run_defaults_to_the_baseline_length_and_takes_parameters() -> TestResult {
+    assert_eq!(at(&json(&motes(&["run", "life"])?)?, "/tick"), 60);
+    let small =
+        motes(&["run", "life", "--param", "size=8", "--param", "density=0.5", "--ticks", "0"])?;
+    let metrics = at(&json(&small)?, "/metrics");
+    assert_eq!(
+        at(&metrics, "/alive").as_f64().map(|alive| alive / 64.0),
+        at(&metrics, "/density").as_f64()
+    );
+    Ok(())
+}
+
+#[test]
+fn run_prints_metrics_every_k_ticks_and_at_the_end() -> TestResult {
+    let text = motes(&["run", "life", "--seed", "7", "--ticks", "25", "--metrics-every", "10"])?;
+    let ticks: Vec<Value> = rows(&text)?.into_iter().map(|row| at(&row, "/tick")).collect();
+    assert_eq!(ticks, [10, 20, 25]);
+    let exact = motes(&["run", "life", "--seed", "7", "--ticks", "20", "--metrics-every", "10"])?;
+    assert_eq!(exact.lines().count(), 2);
+    let plain = motes(&["run", "life", "--seed", "7", "--ticks", "20"])?;
+    assert_eq!(last_line(&exact)?, last_line(&plain)?);
+    Ok(())
+}
+
+#[test]
+fn run_resumed_from_a_snapshot_equals_the_uninterrupted_run() -> TestResult {
+    let directory = scratch("resume-equality")?;
+    let whole = motes_ok_in(
+        &directory,
+        &["run", "life", "--seed", "7", "--ticks", "40", "--snapshot", "whole.bin"],
+    )?;
+    motes_ok_in(
+        &directory,
+        &["run", "life", "--seed", "7", "--ticks", "15", "--snapshot", "half.bin"],
+    )?;
+    let rest = motes_ok_in(
+        &directory,
+        &[
+            "run",
+            "life",
+            "--seed",
+            "7",
+            "--ticks",
+            "25",
+            "--resume",
+            "half.bin",
+            "--snapshot",
+            "rest.bin",
+        ],
+    )?;
+    assert_eq!(whole, rest);
+    let bytes = |name: &str| std::fs::read(directory.join(name));
+    assert_eq!(bytes("whole.bin")?, bytes("rest.bin")?);
+    assert_ne!(bytes("half.bin")?, bytes("rest.bin")?);
+    Ok(())
+}
+
+#[test]
+fn run_resumes_every_model_to_the_same_world() -> TestResult {
+    for model in motes::model::models()? {
+        let directory = scratch(&format!("resume-{}", model.id))?;
+        let whole = motes_ok_in(&directory, &["run", &model.id, "--ticks", "6"])?;
+        motes_ok_in(&directory, &["run", &model.id, "--ticks", "2", "--snapshot", "a.bin"])?;
+        let rest =
+            motes_ok_in(&directory, &["run", &model.id, "--ticks", "4", "--resume", "a.bin"])?;
+        assert_eq!(whole, rest, "{}", model.id);
+    }
+    Ok(())
+}
+
+#[test]
+fn digest_is_the_hash_of_the_saved_snapshot() -> TestResult {
+    let directory = scratch("digest")?;
+    motes_ok_in(
+        &directory,
+        &["run", "life", "--seed", "7", "--ticks", "100", "--snapshot", "s.bin"],
+    )?;
+    let digest = motes(&["digest", "life", "--seed", "7", "--ticks", "100"])?;
+    assert_eq!(digest.trim_end(), fnv1a64(&std::fs::read(directory.join("s.bin"))?));
+    assert_eq!(digest.len(), 17);
+    assert_ne!(digest, motes(&["digest", "life", "--seed", "8", "--ticks", "100"])?);
+    Ok(())
+}
+
+#[test]
+fn digest_matches_the_committed_golden() -> TestResult {
+    // The same bytes on every platform: CI checks this literal on each of them.
+    assert_eq!(
+        motes(&["digest", "life", "--seed", "7", "--ticks", "100"])?.trim_end(),
+        "b1b91cd9782406aa"
+    );
+    Ok(())
+}
+
+const SEARCH: [&str; 11] = [
+    "search",
+    "life",
+    "--objective",
+    "density:max",
+    "--param-range",
+    "density=0.1:0.6",
+    "--param",
+    "size=8",
+    "--ticks",
+    "5",
+    "--budget",
+];
+
+const SEARCHERS: [&str; 9] =
+    ["grid", "random", "lhs", "sobol", "annealing", "genetic", "nsga2", "cmaes", "bayesian"];
+
+fn search_args<'a>(searcher: &'a str, budget: &'a str, extra: &[&'a str]) -> Vec<&'a str> {
+    let mut arguments = SEARCH.to_vec();
+    arguments.extend([budget, "--searcher", searcher, "--batch-size", "4", "--population", "4"]);
+    if searcher == "nsga2" {
+        arguments.extend(["--objective", "alive:min"]);
+    }
+    arguments.extend(extra);
+    arguments
+}
+
+#[test]
+fn search_rows_carry_parameters_seed_metrics_and_a_link() -> TestResult {
+    let all = rows(&motes(&search_args("random", "6", &[]))?)?;
+    assert_eq!(all.len(), 6);
+    for (index, row) in all.iter().enumerate() {
+        assert_eq!(at(row, "/index"), index);
+        assert_eq!(at(row, "/candidate"), index);
+        assert_eq!(at(row, "/replicate"), 0);
+        assert!(at(row, "/seed").is_u64());
+        let density = at(row, "/parameters/density").as_f64().ok_or("density")?;
+        assert!((0.1..=0.6).contains(&density));
+        assert!(at(row, "/metrics/density").is_f64());
+        assert!(at(row, "/link").as_str().ok_or("link")?.starts_with("#/run/1."));
+    }
+    let first = all.first().ok_or("a row")?;
+    let linked = motes(&[
+        "link",
+        "life",
+        "--param",
+        "size=8",
+        "--param",
+        &format!("density={}", at(first, "/parameters/density")),
+        "--seed",
+        &at(first, "/seed").to_string(),
+        "--tick",
+        "5",
+    ])?;
+    assert_eq!(at(first, "/link").as_str(), Some(linked.trim_end()));
+    let based = motes(&search_args("random", "2", &["--base-url", "https://example.com/app/"]))?;
+    let row = json(based.lines().next().ok_or("a row")?)?;
+    assert!(
+        at(&row, "/link").as_str().ok_or("link")?.starts_with("https://example.com/app/#/run/1.")
+    );
+    Ok(())
+}
+
+#[test]
+fn search_is_reproducible_and_seeded_for_every_searcher() -> TestResult {
+    for searcher in SEARCHERS {
+        let arguments = search_args(searcher, "12", &[]);
+        let first = motes(&arguments)?;
+        assert_eq!(first, motes(&arguments)?, "{searcher}");
+        assert!(first.lines().count() >= 4, "{searcher}");
+        if searcher != "grid" {
+            let other = motes(&search_args(searcher, "12", &["--seed", "2"]))?;
+            assert_ne!(first, other, "{searcher} ignores the seed");
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn search_replicates_share_seeds_between_candidates() -> TestResult {
+    let all = rows(&motes(&search_args("random", "6", &["--replicates", "2"]))?)?;
+    assert_eq!(all.len(), 6);
+    let nth = |index: usize| all.get(index).ok_or("a row");
+    assert_eq!(at(nth(0)?, "/candidate"), at(nth(1)?, "/candidate"));
+    assert_eq!(
+        (at(nth(0)?, "/replicate").as_u64(), at(nth(1)?, "/replicate").as_u64()),
+        (Some(0), Some(1))
+    );
+    assert_eq!(at(nth(0)?, "/seed"), at(nth(2)?, "/seed"));
+    assert_ne!(at(nth(0)?, "/seed"), at(nth(1)?, "/seed"));
+    assert_eq!(at(nth(5)?, "/index"), 5);
+    Ok(())
+}
+
+#[test]
+fn search_log_does_not_depend_on_the_number_of_threads() -> TestResult {
+    for searcher in ["random", "genetic", "bayesian"] {
+        let one = motes(&search_args(searcher, "16", &["--jobs", "1"]))?;
+        assert_eq!(one, motes(&search_args(searcher, "16", &["--jobs", "4"]))?, "{searcher}");
+    }
+    Ok(())
+}
+
+#[test]
+fn search_shards_merge_into_the_unsharded_log_for_every_searcher() -> TestResult {
+    for searcher in SEARCHERS {
+        let directory = scratch(&format!("shards-{searcher}"))?;
+        let arguments = search_args(searcher, "24", &["--replicates", "2"]);
+        let whole = motes_ok_in(&directory, &arguments)?;
+        for (number, shard) in [(1_u64, "1/3"), (2, "2/3"), (3, "3/3")] {
+            let name = format!("shard-{number}.jsonl");
+            let mut sharded = arguments.clone();
+            sharded.extend(["--shard", shard, "--out", &name]);
+            motes_ok_in(&directory, &sharded)?;
+            let own = rows(&read(&directory, &name)?)?;
+            assert!(!own.is_empty(), "{searcher} {shard}");
+            assert!(own.iter().all(|row| {
+                at(row, "/index").as_u64().is_some_and(|index| index % 3 == number - 1)
+            }));
+        }
+        let count = whole.lines().count().to_string();
+        let merged = motes_ok_in(
+            &directory,
+            &[
+                "search",
+                "merge",
+                "shard-3.jsonl",
+                "shard-1.jsonl",
+                "shard-2.jsonl",
+                "--out",
+                "merged.jsonl",
+                "--expect",
+                &count,
+            ],
+        )?;
+        assert_eq!(merged, "");
+        assert_eq!(read(&directory, "merged.jsonl")?, whole, "{searcher}");
+    }
+    Ok(())
+}
+
+#[test]
+fn search_resumed_from_a_prefix_of_its_log_equals_the_whole_search() -> TestResult {
+    for searcher in ["random", "genetic", "annealing"] {
+        let directory = scratch(&format!("resume-search-{searcher}"))?;
+        let arguments = search_args(searcher, "20", &[]);
+        let whole = motes_ok_in(&directory, &arguments)?;
+        for kept in [0, 3, 8, 13, 20] {
+            let prefix = jsonl(whole.lines().take(kept));
+            write(&directory, "prefix.jsonl", &prefix)?;
+            let mut resumed = arguments.clone();
+            resumed.extend(["--resume", "prefix.jsonl"]);
+            assert_eq!(motes_ok_in(&directory, &resumed)?, whole, "{searcher} from {kept}");
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn search_resume_with_other_flags_is_refused() -> TestResult {
+    let directory = scratch("resume-mismatch")?;
+    write(&directory, "log.jsonl", &motes_ok_in(&directory, &search_args("random", "6", &[]))?)?;
+    let run = motes_in(
+        &directory,
+        &search_args("random", "6", &["--seed", "9", "--resume", "log.jsonl"]),
+    )?;
+    assert_eq!(run.status, Some(1), "{}", run.stderr);
+    assert!(run.stderr.starts_with("motes: "), "{}", run.stderr);
+    Ok(())
+}
+
+#[test]
+fn search_writes_csv_and_out_files() -> TestResult {
+    let directory = scratch("csv")?;
+    let printed = motes_ok_in(
+        &directory,
+        &search_args("random", "4", &["--csv", "r.csv", "--out", "r.jsonl"]),
+    )?;
+    assert_eq!(printed, "");
+    let csv = read(&directory, "r.csv")?;
+    let mut lines = csv.lines();
+    assert_eq!(lines.next(), Some("index,candidate,replicate,seed,density,alive,density,link"));
+    assert_eq!(lines.count(), 4);
+    assert_eq!(read(&directory, "r.jsonl")?.lines().count(), 4);
+    Ok(())
+}
+
+#[test]
+fn search_golden_log_digest() -> TestResult {
+    // The same bytes on every platform: CI checks this literal on each of them.
+    assert_eq!(fnv1a64(motes(&search_args("genetic", "16", &[]))?.as_bytes()), "d760b1946b0204d1");
+    Ok(())
+}
+
+#[test]
+fn search_grid_covers_the_range_ends() -> TestResult {
+    let text = motes(&[
+        "search",
+        "life",
+        "--searcher",
+        "grid",
+        "--objective",
+        "density:max",
+        "--param-range",
+        "density=0.2:0.4",
+        "--param",
+        "size=8",
+        "--ticks",
+        "2",
+        "--budget",
+        "3",
+    ])?;
+    let densities: Vec<f64> =
+        rows(&text)?.iter().filter_map(|row| at(row, "/parameters/density").as_f64()).collect();
+    assert_eq!(densities.len(), 3);
+    assert!(
+        densities.iter().zip([0.2, 0.3, 0.4]).all(|(found, wanted)| (found - wanted).abs() < 1e-12)
+    );
+    Ok(())
+}
+
+#[test]
+fn search_choice_ranges_and_integer_ranges() -> TestResult {
+    let text = motes(&[
+        "search",
+        "life",
+        "--searcher",
+        "grid",
+        "--objective",
+        "density:max",
+        "--param-range",
+        "size=8,10,12",
+        "--ticks",
+        "2",
+        "--budget",
+        "10",
+    ])?;
+    let sizes: Vec<f64> =
+        rows(&text)?.iter().filter_map(|row| at(row, "/parameters/size").as_f64()).collect();
+    assert_eq!(sizes, [8.0, 10.0, 12.0]);
+    let integers = motes(&[
+        "search",
+        "life",
+        "--searcher",
+        "random",
+        "--objective",
+        "density:max",
+        "--param-range",
+        "size=8:12",
+        "--ticks",
+        "2",
+        "--budget",
+        "6",
+    ])?;
+    assert!(rows(&integers)?.iter().all(|row| {
+        at(row, "/parameters/size").as_f64().is_some_and(|size| (8.0..=12.0).contains(&size))
+    }));
+    Ok(())
+}
+
+const MORRIS: [&str; 13] = [
+    "analyse",
+    "life",
+    "--method",
+    "morris",
+    "--objective",
+    "density",
+    "--param-range",
+    "density=0.1:0.6",
+    "--param-range",
+    "size=8:12",
+    "--samples",
+    "4",
+    "--ticks",
+];
+
+#[test]
+fn analyse_prints_indices_for_both_methods() -> TestResult {
+    let mut arguments = MORRIS.to_vec();
+    arguments.push("5");
+    let morris = motes(&arguments)?;
+    let value = json(&morris)?;
+    assert_eq!(at(&value, "/method"), "morris");
+    assert_eq!(at(&value, "/metric"), "density");
+    assert_eq!(at(&value, "/parameters/0/name"), "density");
+    assert_eq!(at(&value, "/parameters/1/name"), "size");
+    assert_eq!(at(&value, "/parameters").as_array().map(Vec::len), Some(2));
+    assert!(at(&value, "/parameters/0/mu_star").is_f64());
+    assert_eq!(at(&value, "/parameters/0/effects").as_array().map(Vec::len), Some(4));
+    arguments.extend(["--jobs", "3"]);
+    assert_eq!(morris, motes(&arguments)?);
+    let sobol = json(&motes(&[
+        "analyse",
+        "life",
+        "--method",
+        "sobol",
+        "--objective",
+        "density",
+        "--param-range",
+        "density=0.1:0.6",
+        "--param-range",
+        "size=8:12",
+        "--samples",
+        "8",
+        "--ticks",
+        "5",
+    ])?)?;
+    assert_eq!(at(&sobol, "/method"), "sobol");
+    assert!(at(&sobol, "/parameters/0/first_order/value").is_f64());
+    assert_eq!(at(&sobol, "/parameters/1/total/interval").as_array().map(Vec::len), Some(2));
+    Ok(())
+}
+
+#[test]
+fn link_prints_a_fragment_or_a_whole_url() -> TestResult {
+    let fragment = motes(&["link", "life", "--seed", "7", "--tick", "50"])?;
+    assert!(fragment.starts_with("#/run/1.eyJt"), "{fragment}");
+    let url = motes(&[
+        "link",
+        "life",
+        "--seed",
+        "7",
+        "--tick",
+        "50",
+        "--base-url",
+        "https://mearman.github.io/motes/",
+    ])?;
+    assert_eq!(url, format!("https://mearman.github.io/motes/{fragment}"));
+    Ok(())
+}
+
+type ErrorCase = (Vec<&'static str>, i32, &'static str);
+
+fn assert_errors(cases: Vec<ErrorCase>) -> TestResult {
+    for (arguments, status, message) in cases {
+        let stderr = motes_fails(&arguments, status)?;
+        assert!(stderr.contains(message), "{arguments:?}: {stderr}");
+        if stderr.starts_with("motes: ") {
+            assert_eq!(stderr.trim_end().lines().count(), 1, "{arguments:?}: {stderr}");
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn run_errors_are_one_line_on_standard_error_with_a_status() -> TestResult {
+    assert_errors(vec![
+        (vec!["run", "nope"], 2, "no model has the id nope"),
+        (vec!["run", "life", "--param", "bogus=1"], 2, "life has no parameter bogus"),
+        (vec!["run", "life", "--param", "size=7"], 2, "outside [8, 256]"),
+        (vec!["run", "life", "--param", "size=9.5"], 2, "integer"),
+        (vec!["run", "life", "--param", "size"], 2, "NAME=VALUE"),
+        (vec!["run", "life", "--param", "size=abc"], 2, "not a finite number"),
+        (vec!["run", "life", "--param", "size=9", "--param", "size=10"], 2, "twice"),
+        (vec!["run", "life", "--metrics-every", "0"], 2, "at least 1"),
+        (vec!["run", "life", "--resume", "missing.bin"], 1, "missing.bin"),
+    ])
+}
+
+#[test]
+fn search_errors_are_one_line_on_standard_error_with_a_status() -> TestResult {
+    const R: [&str; 8] = [
+        "search",
+        "life",
+        "--searcher",
+        "random",
+        "--objective",
+        "density:max",
+        "--param-range",
+        "density=0.1:0.6",
+    ];
+    let with = |extra: &[&'static str]| -> Vec<&'static str> { [&R[..], extra].concat() };
+    assert_errors(vec![
+        (
+            vec![
+                "search",
+                "life",
+                "--searcher",
+                "random",
+                "--objective",
+                "density:max",
+                "--budget",
+                "4",
+            ],
+            2,
+            "--param-range",
+        ),
+        (with(&["--budget", "4", "--objective", "nonsense:max"]), 2, "reports no metric nonsense"),
+        (
+            vec![
+                "search",
+                "life",
+                "--searcher",
+                "random",
+                "--objective",
+                "density:max",
+                "--param-range",
+                "size=8:900",
+                "--budget",
+                "4",
+            ],
+            2,
+            "outside",
+        ),
+        (with(&["--budget", "4", "--shard", "0/3"]), 2, "1 <= i <= n"),
+        (with(&["--budget", "4", "--shard", "4/3"]), 2, "1 <= i <= n"),
+        (with(&["--budget", "4", "--replicates", "5"]), 2, "cannot pay for one candidate"),
+        (
+            vec![
+                "search",
+                "life",
+                "--searcher",
+                "genetic",
+                "--objective",
+                "density:max",
+                "--objective",
+                "alive:min",
+                "--param-range",
+                "density=0.1:0.6",
+                "--budget",
+                "4",
+            ],
+            2,
+            "one objective",
+        ),
+        (
+            vec![
+                "analyse",
+                "life",
+                "--method",
+                "morris",
+                "--objective",
+                "density",
+                "--param-range",
+                "density=0.1:0.6",
+                "--jobs",
+                "0",
+            ],
+            2,
+            "--jobs",
+        ),
+        (vec!["search", "life", "--searcher", "bogus"], 2, "invalid value"),
+        (vec![], 2, "Usage"),
+        (vec!["--nonsense"], 2, "unexpected argument"),
+    ])
+}
+
+#[test]
+fn merge_refuses_a_gap_a_duplicate_and_a_missing_tail() -> TestResult {
+    let directory = scratch("merge-errors")?;
+    let whole = motes_ok_in(&directory, &search_args("random", "12", &["--replicates", "2"]))?;
+    let lines: Vec<&str> = whole.lines().collect();
+    let keep = |name: &str, indices: &[usize]| -> TestResult {
+        let text = jsonl(indices.iter().filter_map(|index| lines.get(*index)).copied());
+        write(&directory, name, &text)
+    };
+    let evens: Vec<usize> = (0..12).step_by(2).collect();
+    let odds: Vec<usize> = (1..12).step_by(2).collect();
+    keep("a.jsonl", &evens)?;
+    keep("b.jsonl", &odds)?;
+    assert_eq!(motes_ok_in(&directory, &["search", "merge", "a.jsonl", "b.jsonl"])?, whole);
+    let failure = |arguments: &[&str]| -> TestResult<String> {
+        let run = motes_in(&directory, arguments)?;
+        assert_eq!(run.status, Some(1), "{arguments:?}");
+        assert_eq!(run.stdout, "");
+        assert!(
+            run.stderr.starts_with("motes: ") && run.stderr.trim_end().lines().count() == 1,
+            "{}",
+            run.stderr
+        );
+        Ok(run.stderr)
+    };
+    assert!(
+        failure(&["search", "merge", "a.jsonl"])?
+            .contains("gap: the records from index 1 to 1 are missing")
+    );
+    keep("c.jsonl", &[0, 1, 1, 2])?;
+    assert!(failure(&["search", "merge", "c.jsonl"])?.contains("duplicate record: index 1"));
+    keep("d.jsonl", &[0, 1, 2])?;
+    assert!(
+        failure(&["search", "merge", "d.jsonl"])?
+            .contains("last candidate has 1 of its 2 replicates")
+    );
+    keep("e.jsonl", &[0, 1, 2, 3])?;
+    assert!(
+        failure(&["search", "merge", "e.jsonl", "--expect", "12"])?
+            .contains("expected 12 records but found 4")
+    );
+    assert!(failure(&["search", "merge", "missing.jsonl"])?.contains("missing.jsonl"));
+    write(&directory, "f.jsonl", "not json\n")?;
+    assert!(failure(&["search", "merge", "f.jsonl"])?.contains("f.jsonl: line 1"));
+    Ok(())
+}
+
+#[test]
+fn help_describes_every_command_with_examples() -> TestResult {
+    let commands: [&[&str]; 9] = [
+        &["--help"],
+        &["run", "--help"],
+        &["search", "--help"],
+        &["search", "merge", "--help"],
+        &["analyse", "--help"],
+        &["link", "--help"],
+        &["digest", "--help"],
+        &["models", "list", "--help"],
+        &["models", "show", "--help"],
+    ];
+    for command in commands {
+        let help = motes(command)?;
+        assert!(help.contains("Examples:"), "{command:?}");
+        assert!(help.contains("motes "), "{command:?}");
+    }
+    assert!(motes(&["search", "--help"])?.contains("Sharding:"));
+    Ok(())
+}
