@@ -1,6 +1,22 @@
 export { createGenerationalSearcher } from "./generation.ts";
 export type { GenerationRules, GenerationState, Individual } from "./generation.ts";
 export {
+  cholesky,
+  choleskyWithJitter,
+  copyMatrix,
+  dot,
+  identity,
+  logDeterminant,
+  matMul,
+  matVec,
+  solveCholesky,
+  solveLower,
+  solveLowerTransposed,
+  symmetricEigen,
+  transpose,
+} from "./linear-algebra.ts";
+export type { JitteredCholesky, Matrix, SymmetricEigen } from "./linear-algebra.ts";
+export {
   objectiveValues,
   orient,
   PENALTY_OFFSET,
