@@ -9,7 +9,7 @@ export interface TokenContext {
   readonly parent: string;
 }
 
-/** The indentation used when a source has no indented line to learn from. */
+/** The conventional indentation of one level in TypeScript, used when a source has no indented line to learn from. */
 export const DEFAULT_INDENT_UNIT = "  ";
 
 const IDENTIFIER_CHARACTER = /[\w$\u0080-￿]/u;
@@ -187,9 +187,10 @@ export function indentAfter(current: string, text: string): string {
 /**
  * Learns how a source indents one level: the narrowest indentation of any line, a tab when lines are indented with tabs.
  * @param source - The program text.
- * @returns The indentation of one level, {@link DEFAULT_INDENT_UNIT} when no line is indented.
+ * @param conventional - The language's conventional indentation of one level.
+ * @returns The indentation of one level, `conventional` when no line is indented.
  */
-export function indentUnitOf(source: string): string {
+export function indentUnitOf(source: string, conventional: string): string {
   let narrowest: string | undefined;
   for (const line of source.split("\n")) {
     const indent = LEADING_INDENT.exec(line)?.[0] ?? "";
@@ -203,7 +204,7 @@ export function indentUnitOf(source: string): string {
     }
   }
 
-  return narrowest ?? DEFAULT_INDENT_UNIT;
+  return narrowest ?? conventional;
 }
 
 /**

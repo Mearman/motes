@@ -440,7 +440,7 @@ export function toBlockModel(language: Language, cst: CstNode): BlockModel {
   if (cst.type !== "branch") {
     throw new Error("a block model is built from a branch, the root of a syntax tree");
   }
-  const indentUnit = indentUnitOf(printText(cst));
+  const indentUnit = indentUnitOf(printText(cst), language.canonicalPrinter.indentUnit);
 
   return { indentUnit, root: new Reader(language, indentUnit).branchBlock(cst, undefined) };
 }
@@ -455,6 +455,8 @@ interface PrintPlace {
   readonly parent: string;
   /** The columns by which the trivia of a moved block is shifted. */
   readonly shift: number;
+  /** The indentation of the statement the tokens belong to, which a token the canonical printer puts on a new line takes. */
+  readonly line: string;
 }
 
 function fillOf(unit: string): string {
@@ -660,7 +662,7 @@ class Printer {
   private flush(leading: string): string {
     const comment = this.pending;
     this.pending = "";
-    if (leading.includes("\n") || !comment.includes("//")) {
+    if (leading.includes("\n") || !comment.includes(this.language.canonicalPrinter.comments.line)) {
       return comment + leading;
     }
 
@@ -670,11 +672,7 @@ class Printer {
   private printSlotToken(slot: TokenSlot, place: PrintPlace): TokenNode {
     const leading =
       slot.leading === undefined
-        ? this.language.canonicalPrinter.spaceBetween(this.previous, {
-            kind: slot.kind,
-            parent: place.parent,
-            text: slot.text,
-          })
+        ? this.canonicalGap(slot, place)
         : shiftIndent(slot.leading, place.shift, fillOf(this.unit));
 
     return this.emitToken(
@@ -683,8 +681,25 @@ class Printer {
     );
   }
 
+  /**
+   * The canonical trivia before a token made in the block view: the language's gap, and when the gap breaks the line, the indentation of the token's statement after it.
+   * @param slot - The token.
+   * @param place - Where it is printed.
+   * @returns The trivia.
+   */
+  private canonicalGap(slot: TokenSlot, place: PrintPlace): string {
+    const gap = this.language.canonicalPrinter.spaceBetween(this.previous, {
+      kind: slot.kind,
+      parent: place.parent,
+      text: slot.text,
+    });
+
+    return gap.endsWith("\n") ? gap + place.line : gap;
+  }
+
   public printBlock(block: Block, place: PrintPlace): CstNode {
     const inner: PrintPlace = {
+      line: place.line,
       parent: block.token ? place.parent : block.kind,
       shift: place.shift,
     };
@@ -804,7 +819,14 @@ class Printer {
       }
       const placed = this.placeItem(item, index, list);
       children.push(
-        this.printBlock(placed.block, { parent: place.parent, shift: placed.shift ?? place.shift }),
+        this.printBlock(placed.block, {
+          line:
+            slot.form === "statements"
+              ? itemIndentOf(slot.form, list.flat, list.owner, this.unit)
+              : place.line,
+          parent: place.parent,
+          shift: placed.shift ?? place.shift,
+        }),
       );
       this.pending += placed.block.trailing;
     });
@@ -836,6 +858,7 @@ class Printer {
  */
 export function fromBlockModel(language: Language, model: BlockModel): CstNode {
   return new Printer(language, model.indentUnit).printBlock(model.root, {
+    line: "",
     parent: model.root.kind,
     shift: 0,
   });
