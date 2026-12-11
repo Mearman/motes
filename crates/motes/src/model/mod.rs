@@ -19,6 +19,7 @@
 pub mod flocking;
 pub mod forest_fire;
 pub mod heat_diffusion;
+pub mod heat_seekers;
 pub mod life;
 pub mod percolation;
 pub mod reaction_diffusion;
@@ -294,6 +295,7 @@ pub fn models() -> Result<Vec<ModelDefinition>> {
         flocking::flocking()?,
         forest_fire::forest_fire()?,
         heat_diffusion::heat_diffusion()?,
+        heat_seekers::heat_seekers()?,
         life::life()?,
         percolation::percolation()?,
         reaction_diffusion::reaction_diffusion()?,
