@@ -1,0 +1,32 @@
+[package]
+name = "motes-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+description = "The motes command line: run the shipped scenario models and the search and sensitivity algorithms, deterministically and shardable."
+authors.workspace = true
+readme = "README.md"
+keywords = ["agent-based", "simulation", "deterministic", "cli", "optimisation"]
+categories = ["simulation", "science", "command-line-utilities"]
+
+[lints]
+workspace = true
+
+[lib]
+name = "motes_cli"
+
+[[bin]]
+name = "motes"
+path = "src/main.rs"
+# The binary shares its name with the library crate `motes`, so documenting both would write to the same file.
+doc = false
+
+[dependencies]
+motes = { path = "../motes", version = "0.0.0" }
+clap = { version = "4", features = ["derive"] }
+serde = { version = "1", features = ["derive"] }
+# `float_roundtrip` makes every double read back to the bits it was written from, which a resumed search log relies on.
+serde_json = { version = "1", features = ["float_roundtrip"] }

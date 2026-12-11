@@ -1,0 +1,366 @@
+//! The command line: every subcommand, flag and help text.
+
+use crate::params::parse_objective;
+use crate::shard::Shard;
+use clap::{Args, Parser, Subcommand, ValueEnum};
+use motes::search::objective::ObjectiveSpec;
+use std::path::PathBuf;
+
+const TOP_HELP: &str = "\
+Examples:
+  motes models list
+  motes run life --seed 7 --ticks 100
+  motes search life --searcher random --objective density:max --param-range density=0.1:0.6 --budget 40 --out results.jsonl
+  motes analyse life --method morris --objective density --param-range density=0.1:0.6 --param-range size=8:24
+  motes link life --seed 7 --tick 50
+  motes digest life --seed 7 --ticks 100
+
+Every command is deterministic: the same arguments give the same bytes on every platform.
+Run `motes <command> --help` for the flags and examples of one command.";
+
+const LIST_HELP: &str = "\
+Examples:
+  motes models list
+  motes models list --json";
+
+const SHOW_HELP: &str = "\
+Examples:
+  motes models show life
+  motes models show life --json";
+
+const RUN_HELP: &str = "\
+Prints one JSON line {\"tick\":T,\"metrics\":{...}} for the final tick, and one for every multiple of --metrics-every on the way.
+
+Examples:
+  motes run life
+  motes run life --param size=16 --param density=0.4 --seed 7 --ticks 100
+  motes run life --seed 7 --ticks 100 --metrics-every 25
+  motes run life --seed 7 --ticks 60 --snapshot saved.bin
+  motes run life --seed 7 --ticks 40 --resume saved.bin";
+
+const SEARCH_HELP: &str = "\
+Every model run is one line of JSON: its index in the log, candidate, replicate, seed, searched parameters, metrics and a share link. The log is a deterministic function of the flags, in the same order whatever --jobs is.
+
+A parameter is searched by giving it a range: NAME=MIN:MAX for a real or integer parameter, or NAME=A,B,C to choose among values. Parameters without a range keep their default, or the value of --param.
+
+Sharding: the log is numbered from 0 by index = candidate * replicates + replicate. `--shard i/n` keeps the records whose index leaves remainder i-1 on division by n, so `motes search merge` of all n shards gives the unsharded log byte for byte. Grid, random, lhs and sobol shards skip the records they do not keep; the adaptive searchers (annealing, genetic, nsga2, cmaes, bayesian) run every record to reach the same candidates and only keep their slice. Every shard needs the same flags, including --batch-size.
+
+Examples:
+  motes search life --searcher random --objective density:max --param-range density=0.1:0.6 --budget 40
+  motes search life --searcher grid --objective density:min --param-range density=0.1:0.6 --param-range size=8:16 --budget 16 --out all.jsonl
+  motes search life --searcher genetic --objective density:max --param-range density=0.1:0.6 --budget 64 --jobs 4 --out genetic.jsonl --csv genetic.csv
+  motes search life --searcher random --objective density:max --param-range density=0.1:0.6 --budget 40 --shard 2/4 --out shard2.jsonl
+  motes search merge shard1.jsonl shard2.jsonl shard3.jsonl shard4.jsonl --out merged.jsonl
+  motes search life --searcher random --objective density:max --param-range density=0.1:0.6 --budget 80 --resume merged.jsonl --out longer.jsonl";
+
+const MERGE_HELP: &str = "\
+Reads the shard logs, checks that together they hold every record of one search exactly once, and writes them in index order, each line unchanged. A gap or a duplicate is an error.
+
+Examples:
+  motes search merge shard1.jsonl shard2.jsonl --out merged.jsonl
+  motes search merge shard1.jsonl shard2.jsonl --expect 40";
+
+const ANALYSE_HELP: &str = "\
+Prints the sensitivity of a metric to the ranged parameters as one JSON object. Morris screening uses --samples trajectories (default 10) over --levels levels (default 4) and costs samples * (parameters + 1) points; Sobol uses --samples rows (default 64) and costs samples * (parameters + 2) points. Each point runs --replicates times.
+
+Examples:
+  motes analyse life --method morris --objective density --param-range density=0.1:0.6 --param-range size=8:24
+  motes analyse life --method sobol --samples 16 --objective density --param-range density=0.1:0.6 --param-range size=8:24 --jobs 2";
+
+const LINK_HELP: &str = "\
+Prints the URL fragment that opens a run in the web app: `#/run/` and the encoded state, or a whole URL when --base-url is given. Every parameter not set with --param takes its default.
+
+Examples:
+  motes link life --seed 7 --tick 50
+  motes link life --param size=16 --base-url https://mearman.github.io/motes/";
+
+const DIGEST_HELP: &str = "\
+Runs the model and prints the 64-bit FNV-1a hash of its snapshot bytes as 16 hexadecimal digits. Equal digests on two platforms mean bit-identical worlds.
+
+Examples:
+  motes digest life --seed 7 --ticks 100";
+
+/// The command line of `motes`.
+#[derive(Debug, Parser)]
+#[command(
+    name = "motes",
+    version,
+    about = "Run motes models, parameter searches and sensitivity analyses from the command line",
+    long_about = "Run the scenario models that ship with motes, search their parameters and analyse their sensitivity. Everything is deterministic: the same arguments give the same bytes on every platform, and long searches can be split into shards and merged.",
+    after_help = TOP_HELP
+)]
+pub struct Cli {
+    /// What to do.
+    #[command(subcommand)]
+    pub command: Command,
+}
+
+/// A subcommand.
+#[derive(Debug, Subcommand)]
+pub enum Command {
+    /// List the shipped models, or show one.
+    Models {
+        /// Which listing.
+        #[command(subcommand)]
+        command: ModelsCommand,
+    },
+    /// Run a model and print its metrics as JSON lines.
+    #[command(after_help = RUN_HELP)]
+    Run(RunArgs),
+    /// Search a model's parameters. `motes search merge` merges the logs of shards.
+    #[command(after_help = SEARCH_HELP)]
+    Search(SearchArgs),
+    /// Measure how sensitive a metric is to the parameters.
+    #[command(after_help = ANALYSE_HELP)]
+    Analyse(AnalyseArgs),
+    /// Print the share link of a run.
+    #[command(after_help = LINK_HELP)]
+    Link(LinkArgs),
+    /// Print the digest of a run's snapshot.
+    #[command(after_help = DIGEST_HELP)]
+    Digest(DigestArgs),
+}
+
+/// What `motes models` can do.
+#[derive(Debug, Subcommand)]
+pub enum ModelsCommand {
+    /// List every model: id, category, title and summary.
+    #[command(after_help = LIST_HELP)]
+    List {
+        /// Print a JSON array instead of text.
+        #[arg(long)]
+        json: bool,
+    },
+    /// Show a model's parameters with ranges and defaults, layers, metrics and baseline length.
+    #[command(after_help = SHOW_HELP)]
+    Show {
+        /// The model's id, as `motes models list` shows it.
+        id: String,
+        /// Print a JSON object instead of text.
+        #[arg(long)]
+        json: bool,
+    },
+}
+
+/// The model and the parameters fixed for a run.
+#[derive(Debug, Args)]
+pub struct ModelArgs {
+    /// The model's id, as `motes models list` shows it.
+    pub model: String,
+    /// Fix a parameter: NAME=VALUE. Repeat for several; the others keep their defaults.
+    #[arg(long = "param", value_name = "NAME=VALUE")]
+    pub param: Vec<String>,
+}
+
+/// The flags of `motes run`.
+#[derive(Debug, Args)]
+pub struct RunArgs {
+    /// The model and its fixed parameters.
+    #[command(flatten)]
+    pub model: ModelArgs,
+    /// The seed of the world.
+    #[arg(long, default_value_t = 1)]
+    pub seed: u32,
+    /// How many ticks to run; the model's baseline length when absent. With --resume these are further ticks.
+    #[arg(long)]
+    pub ticks: Option<u64>,
+    /// Save the final world to this file.
+    #[arg(long, value_name = "FILE")]
+    pub snapshot: Option<PathBuf>,
+    /// Also print the metrics at every multiple of this many ticks.
+    #[arg(long, value_name = "K")]
+    pub metrics_every: Option<u64>,
+    /// Continue the world saved in this file by an earlier run of the same model, parameters and seed.
+    #[arg(long, value_name = "FILE")]
+    pub resume: Option<PathBuf>,
+}
+
+/// The flags of `motes digest`.
+#[derive(Debug, Args)]
+pub struct DigestArgs {
+    /// The model and its fixed parameters.
+    #[command(flatten)]
+    pub model: ModelArgs,
+    /// The seed of the world.
+    #[arg(long, default_value_t = 1)]
+    pub seed: u32,
+    /// How many ticks to run; the model's baseline length when absent.
+    #[arg(long)]
+    pub ticks: Option<u64>,
+}
+
+/// The flags of `motes link`.
+#[derive(Debug, Args)]
+pub struct LinkArgs {
+    /// The model and its fixed parameters.
+    #[command(flatten)]
+    pub model: ModelArgs,
+    /// The seed of the world.
+    #[arg(long, default_value_t = 1)]
+    pub seed: u32,
+    /// The tick the link opens at.
+    #[arg(long, default_value_t = 0)]
+    pub tick: u64,
+    /// Put this address before the fragment, such as <https://mearman.github.io/motes/>.
+    #[arg(long, value_name = "URL")]
+    pub base_url: Option<String>,
+}
+
+/// A search strategy.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum SearcherKind {
+    /// Every combination of evenly spaced levels.
+    Grid,
+    /// Uniform random points.
+    Random,
+    /// A Latin hypercube design.
+    Lhs,
+    /// A scrambled Sobol sequence.
+    Sobol,
+    /// Simulated annealing (one objective).
+    Annealing,
+    /// A genetic algorithm (one objective).
+    Genetic,
+    /// NSGA-II (several objectives).
+    Nsga2,
+    /// CMA-ES (one objective).
+    Cmaes,
+    /// Bayesian optimisation with a Gaussian process (one objective).
+    Bayesian,
+}
+
+impl SearcherKind {
+    /// Whether the candidates the searcher proposes depend on the results it is told, so a shard cannot skip the records it does not keep.
+    #[must_use]
+    pub const fn is_adaptive(self) -> bool {
+        !matches!(self, Self::Grid | Self::Random | Self::Lhs | Self::Sobol)
+    }
+}
+
+/// The flags of `motes search merge`, which is parsed apart from the other commands: it shares its first word with a search, whose model is a positional argument, and clap cannot tell the two apart.
+#[derive(Debug, Parser)]
+#[command(
+    name = "motes search merge",
+    about = "Merge the logs of shards into the unsharded log, checking that none is missing or repeated",
+    after_help = MERGE_HELP
+)]
+pub struct MergeArgs {
+    /// The shard logs.
+    #[arg(required = true, value_name = "SHARD")]
+    pub inputs: Vec<PathBuf>,
+    /// Write the merged log here instead of to standard output.
+    #[arg(long, value_name = "FILE")]
+    pub out: Option<PathBuf>,
+    /// Fail unless the merged log has exactly this many records.
+    #[arg(long, value_name = "N")]
+    pub expect: Option<u64>,
+}
+
+/// The flags of a search.
+#[derive(Debug, Args)]
+pub struct SearchArgs {
+    /// The model and its fixed parameters.
+    #[command(flatten)]
+    pub model: ModelArgs,
+    /// The search strategy.
+    #[arg(long, value_enum)]
+    pub searcher: SearcherKind,
+    /// What to optimise: METRIC:min or METRIC:max. Repeat for several objectives.
+    #[arg(long, value_name = "METRIC:min|max", required = true, value_parser = parse_objective)]
+    pub objective: Vec<ObjectiveSpec>,
+    /// The most model runs to spend. A candidate costs --replicates of them.
+    #[arg(long)]
+    pub budget: usize,
+    /// Model runs per candidate, averaged. Replicate r uses the same seed for every candidate.
+    #[arg(long, default_value_t = 1)]
+    pub replicates: u32,
+    /// The seed of the search.
+    #[arg(long, default_value_t = 1)]
+    pub seed: u32,
+    /// How many ticks each run lasts; the model's baseline length when absent.
+    #[arg(long)]
+    pub ticks: Option<u64>,
+    /// Search a parameter: NAME=MIN:MAX or NAME=A,B,C. Repeat for several; at least one is required.
+    #[arg(long, value_name = "NAME=RANGE")]
+    pub param_range: Vec<String>,
+    /// Keep the records of shard i of n: i/n, with 1 <= i <= n.
+    #[arg(long, value_name = "i/n", value_parser = Shard::parse, default_value = "1/1")]
+    pub shard: Shard,
+    /// Write the log here instead of to standard output.
+    #[arg(long, value_name = "FILE")]
+    pub out: Option<PathBuf>,
+    /// Continue from the log of an earlier run with the same flags; only the runs it lacks are evaluated.
+    #[arg(long, value_name = "FILE")]
+    pub resume: Option<PathBuf>,
+    /// Also write the log as CSV.
+    #[arg(long, value_name = "FILE")]
+    pub csv: Option<PathBuf>,
+    /// How many candidates the searcher proposes at once. Part of what makes a search reproducible: use the same value to resume or to shard.
+    #[arg(long, default_value_t = motes::search::run::DEFAULT_BATCH_SIZE)]
+    pub batch_size: usize,
+    /// Worker threads. The log is the same whatever the number.
+    #[arg(long, default_value_t = 1)]
+    pub jobs: usize,
+    /// Grid levels per parameter; derived from the budget when absent. Grid only.
+    #[arg(long, value_name = "L")]
+    pub levels: Option<usize>,
+    /// Individuals per generation for genetic, nsga2 and cmaes; the searcher's default when absent.
+    #[arg(long, value_name = "P")]
+    pub population: Option<usize>,
+    /// Annealing: the temperature at the first move, in the units of the objective.
+    #[arg(long, default_value_t = 1.0, value_name = "T")]
+    pub initial_temperature: f64,
+    /// Annealing: the temperature the schedule cools to.
+    #[arg(long, default_value_t = 0.01, value_name = "T")]
+    pub final_temperature: f64,
+    /// Annealing: the standard deviation of a step in each coordinate of the unit cube.
+    #[arg(long, default_value_t = 0.1, value_name = "S")]
+    pub step_size: f64,
+    /// Put this address before every row's share link.
+    #[arg(long, value_name = "URL")]
+    pub base_url: Option<String>,
+}
+
+/// A sensitivity method.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum Method {
+    /// Morris elementary effects.
+    Morris,
+    /// Sobol first-order and total-effect indices.
+    Sobol,
+}
+
+/// The flags of `motes analyse`.
+#[derive(Debug, Args)]
+pub struct AnalyseArgs {
+    /// The model and its fixed parameters.
+    #[command(flatten)]
+    pub model: ModelArgs,
+    /// The method.
+    #[arg(long, value_enum)]
+    pub method: Method,
+    /// The metric whose sensitivity is analysed.
+    #[arg(long, value_name = "METRIC")]
+    pub objective: String,
+    /// Morris: the number of trajectories (default 10). Sobol: the rows of each sample matrix (default 64).
+    #[arg(long)]
+    pub samples: Option<usize>,
+    /// Morris: the levels per parameter, an even number.
+    #[arg(long, default_value_t = 4)]
+    pub levels: usize,
+    /// The seed of the design and of the replicates.
+    #[arg(long, default_value_t = 1)]
+    pub seed: u32,
+    /// Model runs per design point, averaged.
+    #[arg(long, default_value_t = 1)]
+    pub replicates: u32,
+    /// How many ticks each run lasts; the model's baseline length when absent.
+    #[arg(long)]
+    pub ticks: Option<u64>,
+    /// Analyse a parameter: NAME=MIN:MAX or NAME=A,B,C. Repeat for several; at least one is required.
+    #[arg(long, value_name = "NAME=RANGE")]
+    pub param_range: Vec<String>,
+    /// Worker threads. The result is the same whatever the number.
+    #[arg(long, default_value_t = 1)]
+    pub jobs: usize,
+}
