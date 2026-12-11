@@ -753,6 +753,25 @@ impl World {
         Ok(self.state.named(kind)?.live_count)
     }
 
+    /// The slots of the living motes of a kind, in ascending order: every cell for an anchored kind. A renderer reads a layer through these.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::UnknownKind`].
+    pub fn living_slots(&self, kind: &str) -> Result<Vec<usize>> {
+        let store = self.state.named(kind)?;
+        Ok((0..store.high_water).filter(|slot| store.is_alive(*slot)).collect())
+    }
+
+    /// Whether a kind is anchored, one mote per cell whose slot is its cell.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::UnknownKind`].
+    pub fn is_anchored(&self, kind: &str) -> Result<bool> {
+        Ok(self.state.named(kind)?.spec.anchored)
+    }
+
     /// The sum of a field over the living motes of a kind, added in slot order so the result is reproducible. Realises every generated chunk of the kind first.
     ///
     /// # Errors
