@@ -107,6 +107,7 @@ export interface EngineModelWorldHandle {
   restore: (bytes: Uint8Array) => void;
   dimensions: () => number;
   centres: () => Float64Array;
+  axisSizes: () => Uint32Array;
   layer: (kind: string, field: string) => EngineLayerHandle;
 }
 

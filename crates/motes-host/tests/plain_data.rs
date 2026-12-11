@@ -463,6 +463,7 @@ fn a_model_world_saves_restores_and_reads_out_its_layers() -> Result<()> {
     assert_eq!(world.metrics()?, after_five);
     let space = world.space()?;
     assert_eq!(space.centres.len(), space.cell_count * space.dimensions);
+    assert_eq!(space.axis_sizes, vec![8, 8]);
     let layer =
         world.layers().first().cloned().ok_or_else(|| Error::Range("no layer".to_owned()))?;
     let data = world.layer(&layer.kind, &layer.field)?;

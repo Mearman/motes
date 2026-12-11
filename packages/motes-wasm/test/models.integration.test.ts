@@ -56,6 +56,7 @@ describe("model worlds", () => {
     expect(later).toEqual(motes.evaluateModel("life", { size: SIZE }, SEED, TICKS));
     const space = world.space();
     expect(space.cellCount).toBe(SIZE * SIZE);
+    expect([...space.axisSizes]).toEqual([SIZE, SIZE]);
     expect(space.centres).toBeInstanceOf(Float64Array);
     expect(space.centres.length).toBe(space.cellCount * space.dimensions);
     const [layer] = world.layers;

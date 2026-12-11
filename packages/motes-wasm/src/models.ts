@@ -69,6 +69,8 @@ export interface SpaceDescription {
   readonly cellCount: number;
   /** The centre of every cell in cell order, `dimensions` coordinates each: the embedding a renderer draws, a slice of a higher-dimensional space included. */
   readonly centres: Float64Array;
+  /** The cells along each axis of a cubic lattice, in axis order, so a renderer can lay it out as a grid; empty for a space without axes (a hexagonal lattice, a sphere). */
+  readonly axisSizes: Uint32Array;
 }
 
 /** One field of the living motes of a kind. */
@@ -151,7 +153,12 @@ function modelWorld(handle: Readonly<EngineModelWorldHandle>): ModelWorld {
     const centres = handle.centres();
     const dimensions = handle.dimensions();
 
-    return { cellCount: centres.length / dimensions, centres, dimensions };
+    return {
+      axisSizes: handle.axisSizes(),
+      cellCount: centres.length / dimensions,
+      centres,
+      dimensions,
+    };
   };
   const layerData = (kind: string, field: string): LayerData => {
     const layer = handle.layer(kind, field);

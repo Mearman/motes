@@ -99,7 +99,7 @@ export const { density } = world.metrics();
 export const same = evaluateModel("life", VALUES, SEED, TICKS).density === density;
 ```
 
-`listModels()` gives each model's `id`, `title`, `summary`, `category`, `parameters` (each with its `kind`, `min` and `max` or `choices`, `scale` and `unit`), `defaults`, `baselineTicks` and `layers`. `createModelWorld(id, values, seed)` returns a world with `step(n)`, `run(n)`, `tick`, `metrics()`, `serialise()`, `restore(bytes)`, `space()` (dimensions, cell count and every cell's centre as a `Float64Array`), `layerData(kind, field)` (slots as a `Uint32Array`, values and free motes' positions as `Float64Array`s) and `layerBytes(kind, field)`. Dispose of it (`using`, or `world[Symbol.dispose]()`) to free its memory at once.
+`listModels()` gives each model's `id`, `title`, `summary`, `category`, `parameters` (each with its `kind`, `min` and `max` or `choices`, `scale` and `unit`), `defaults`, `baselineTicks` and `layers`. `createModelWorld(id, values, seed)` returns a world with `step(n)`, `run(n)`, `tick`, `metrics()`, `serialise()`, `restore(bytes)`, `space()` (dimensions, cell count, every cell's centre as a `Float64Array` and a lattice's axis sizes), `layerData(kind, field)` (slots as a `Uint32Array`, values and free motes' positions as `Float64Array`s) and `layerBytes(kind, field)`. Dispose of it (`using`, or `world[Symbol.dispose]()`) to free its memory at once.
 
 ```ts
 import { createSearch, evaluateRun, mergeLogs, runSearch } from "@mearman/motes-wasm";
