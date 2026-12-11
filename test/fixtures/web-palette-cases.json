@@ -1,0 +1,26 @@
+{
+  "autoValues": [
+    2,
+    4,
+    6
+  ],
+  "extentExpected": [
+    -2,
+    7
+  ],
+  "extentValues": [
+    3,
+    -2,
+    7
+  ],
+  "viridisEnd": [
+    253,
+    231,
+    37
+  ],
+  "viridisStart": [
+    68,
+    1,
+    84
+  ]
+}
