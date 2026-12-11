@@ -1,0 +1,435 @@
+import type * as Motes from "../src/index.ts";
+
+/**
+ * The shared worlds of `crates/motes-fixtures/src/worlds.rs`, written as TypeScript behaviours, and the entries of `crates/motes/tests/golden/worlds.json` they must reproduce. The module only takes the package as an argument, so the same code runs against the Node build in vitest and the browser build in each engine.
+ */
+
+/** One world's golden entry: snapshots after several tick counts and reads after every tick of a run. */
+export interface GoldenEntry {
+  readonly snapshots: Readonly<Record<string, string>>;
+  readonly probesAfterEachTick: readonly (readonly string[])[];
+}
+
+/** The number of ticks probed, which is also the last tick count snapshotted. */
+const PROBED_TICKS = 60;
+/** A tick count between the first ticks and the last. */
+const MIDDLE_TICKS = 7;
+/** The tick counts the snapshots are taken at, as `crates/motes-fixtures` takes them. */
+const TICK_COUNTS = [0, 1, MIDDLE_TICKS, PROBED_TICKS] as const;
+/** The seed of the second rich world; the first has seed 1. */
+const SECOND_RICH_SEED = 7;
+/** The seeds of the two rich worlds. */
+const RICH_SEEDS = [1, SECOND_RICH_SEED] as const;
+const SNAPSHOT_DIGITS = 3;
+const HEX = 16;
+const HEX_DIGITS = 16;
+const STEP_CHOICES = 3;
+
+/**
+ * A double as its bit pattern in 16 hex digits, or `"NaN"`.
+ * @param value - The double.
+ * @returns The bits.
+ */
+export function bits(value: number): string {
+  if (Number.isNaN(value)) {
+    return "NaN";
+  }
+  const view = new DataView(new ArrayBuffer(Float64Array.BYTES_PER_ELEMENT));
+  view.setFloat64(0, value);
+
+  return view.getBigUint64(0).toString(HEX).padStart(HEX_DIGITS, "0");
+}
+
+const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+const GROUP = 3;
+const SEXTET = 6;
+const SEXTET_MASK = 0b11_1111;
+const BYTE = 8;
+
+/**
+ * Bytes as standard base64 with padding, without depending on `Buffer` or `btoa`.
+ * @param bytes - The bytes.
+ * @returns The text.
+ */
+export function base64(bytes: Uint8Array): string {
+  let text = "";
+  for (let start = 0; start < bytes.length; start += GROUP) {
+    const chunk = bytes.subarray(start, start + GROUP);
+    let group = 0;
+    for (let index = 0; index < GROUP; index++) {
+      group = group * (1 << BYTE) + (chunk[index] ?? 0);
+    }
+    for (let position = 0; position <= GROUP; position++) {
+      const shift = (GROUP - position) * SEXTET;
+      text += position <= chunk.length ? ALPHABET.charAt((group >> shift) & SEXTET_MASK) : "=";
+    }
+  }
+
+  return text;
+}
+
+/**
+ * A torus of two wrapped axes.
+ * @param motes - The package.
+ * @param side - The side.
+ * @param neighbourhood - The neighbourhood.
+ * @returns The lattice.
+ */
+function torus(
+  motes: typeof Motes,
+  side: number,
+  neighbourhood: Motes.Neighbourhood,
+): Motes.CubicLattice {
+  return motes.createCubicLattice(
+    [
+      { size: side, wrap: true },
+      { size: side, wrap: true },
+    ],
+    neighbourhood,
+  );
+}
+
+/**
+ * The first two coordinates of a mote, as the Rust fixtures read them.
+ * @param mote - The mote.
+ * @returns Its x and y.
+ */
+function xy(mote: Motes.Mote): readonly [number, number] {
+  const [x = 0, y = 0] = mote.position;
+
+  return [x, y];
+}
+
+/**
+ * Moves a mote one random step on a torus of a side, folding the point back into range as the Rust fixtures do.
+ * @param mote - The mote.
+ * @param context - Its context.
+ * @param side - The torus side.
+ */
+function wanderOnTorus(mote: Motes.Mote, context: Motes.Context, side: number): void {
+  const [x, y] = xy(mote);
+  const stepX = context.rng.nextInt(STEP_CHOICES);
+  const stepY = context.rng.nextInt(STEP_CHOICES);
+  mote.moveTo([(x + stepX - 1 + side) % side, (y + stepY - 1 + side) % side]);
+}
+
+const RICH_SIDE = 8;
+const WATER_QUANTUM = 0.0625;
+const DIFFUSION_SHARE = 8;
+const BREED_ENERGY = 6;
+const NEWBORN_ENERGY = 3;
+const GROWTH_CHOICES = 4;
+const GROW_PERIOD = 3;
+const INITIAL_WATER = 100;
+const SECOND_WATER_CELL = 27;
+const SECOND_WATER_AMOUNT = 50.5;
+const WALKER_COUNT = 5;
+const WALKER_ENERGY = 4;
+
+/**
+ * The rich world: conserved diffusion, walkers that move, breed and die, and a slower growth system.
+ * @param motes - The package.
+ * @param seed - The world's seed.
+ * @returns The world at tick 0 with its water and walkers placed.
+ */
+function rich(motes: typeof Motes, seed: number): Motes.World {
+  const space = torus(motes, RICH_SIDE, "moore");
+  const world = motes.createWorld({
+    kinds: [
+      {
+        anchored: true,
+        fields: {
+          soil: { initial: 0, type: "i32" },
+          water: { initial: 0, quantum: WATER_QUANTUM, type: "f64" },
+        },
+        name: "cell",
+      },
+      {
+        anchored: false,
+        fields: { energy: { initial: WALKER_ENERGY, type: "f64" } },
+        name: "walker",
+      },
+    ],
+    seed,
+    space,
+    systems: [
+      {
+        kind: "cell",
+        mode: "synchronous",
+        name: "diffuse",
+        run: (mote, context): void => {
+          const amount = mote.get("water") / DIFFUSION_SHARE;
+          for (const neighbour of space.neighbours(mote.slot)) {
+            context.transfer("water", mote.slot, neighbour, amount);
+          }
+        },
+      },
+      {
+        kind: "walker",
+        mode: "sequential",
+        name: "wander",
+        run: (mote, context): void => {
+          const [x, y] = xy(mote);
+          const stepX = context.rng.nextInt(STEP_CHOICES);
+          const stepY = context.rng.nextInt(STEP_CHOICES);
+          mote.moveTo([x + stepX - 1, y + stepY - 1]);
+          const energy = mote.get("energy") - 1;
+          const gain = context.rng.nextInt(STEP_CHOICES);
+          mote.set("energy", energy + gain);
+          if (mote.get("energy") > BREED_ENERGY) {
+            context.spawn("walker", { fields: { energy: NEWBORN_ENERGY }, position: [x, y] });
+            mote.set("energy", NEWBORN_ENERGY);
+          } else if (mote.get("energy") <= 0) {
+            mote.kill();
+          }
+        },
+      },
+      {
+        kind: "cell",
+        mode: "sequential",
+        name: "grow",
+        period: GROW_PERIOD,
+        run: (mote, context): void => {
+          const soil = mote.get("soil");
+          mote.set("soil", soil + context.rng.nextInt(GROWTH_CHOICES));
+        },
+      },
+    ],
+  });
+  world.write("cell", 0, "water", INITIAL_WATER);
+  world.write("cell", SECOND_WATER_CELL, "water", SECOND_WATER_AMOUNT);
+  for (let index = 0; index < WALKER_COUNT; index++) {
+    world.spawn("walker", { position: [index, index] });
+  }
+
+  return world;
+}
+
+const TERRAIN_SIDE = 40;
+const CHUNK = 64;
+const TERRAIN_SEED = 99;
+const NOISE_SCALE = 9;
+const HEIGHT_RANGE = 100;
+const OCTAVES = 3;
+const HEIGHT_QUANTUM = 0.125;
+const MARK_CHOICES = 3;
+const DROP_THRESHOLD = 20;
+const DIG_AMOUNT = 0.5;
+const DIG_PERIOD = 5;
+const PROBED_HEIGHT_CELL = 5;
+const PROBED_MARK_CELL = 777;
+
+/**
+ * A generated terrain dug by a synchronous system every fifth tick.
+ * @param motes - The package.
+ * @returns The world at tick 0.
+ */
+function generated(motes: typeof Motes): Motes.World {
+  const space = torus(motes, TERRAIN_SIDE, "von-neumann");
+
+  return motes.createWorld({
+    kinds: [
+      {
+        anchored: true,
+        fields: {
+          height: {
+            generator: {
+              chunkSize: CHUNK,
+              generate: (cell, inSpace, seed): number => {
+                const [x = 0, y = 0] = inSpace.centreOf(cell);
+
+                return (
+                  motes.fractalNoise(seed, [x / NOISE_SCALE, y / NOISE_SCALE], {
+                    octaves: OCTAVES,
+                  }) * HEIGHT_RANGE
+                );
+              },
+              seed: TERRAIN_SEED,
+            },
+            initial: 0,
+            quantum: HEIGHT_QUANTUM,
+            type: "f64",
+          },
+          mark: { initial: 0, type: "i32" },
+        },
+        name: "ground",
+      },
+    ],
+    seed: 1,
+    space,
+    systems: [
+      {
+        kind: "ground",
+        mode: "synchronous",
+        name: "mark",
+        period: DIG_PERIOD,
+        run: (mote, context): void => {
+          mote.set("mark", mote.get("mark") + context.rng.nextInt(MARK_CHOICES));
+          const neighbours = space.neighbours(mote.slot);
+          let lowest = neighbours[0] ?? mote.slot;
+          for (const cell of neighbours) {
+            if (context.read("ground", cell, "height") < context.read("ground", lowest, "height")) {
+              lowest = cell;
+            }
+          }
+          if (context.read("ground", lowest, "height") < mote.get("height") - DROP_THRESHOLD) {
+            context.transfer("height", mote.slot, lowest, DIG_AMOUNT);
+          }
+        },
+      },
+    ],
+  });
+}
+
+const OCCUPANTS_SIDE = 5;
+const OCCUPANTS_WALKERS = 12;
+const OCCUPANTS_SEED = 4;
+
+/**
+ * Walkers that count the crowd in their cell.
+ * @param motes - The package.
+ * @returns The world at tick 0 with its walkers placed.
+ */
+function occupants(motes: typeof Motes): Motes.World {
+  const world = motes.createWorld({
+    kinds: [{ anchored: false, fields: { tag: { initial: 0, type: "i32" } }, name: "walker" }],
+    seed: OCCUPANTS_SEED,
+    space: torus(motes, OCCUPANTS_SIDE, "von-neumann"),
+    systems: [
+      {
+        kind: "walker",
+        mode: "sequential",
+        name: "wander",
+        run: (mote, context): void => {
+          wanderOnTorus(mote, context, OCCUPANTS_SIDE);
+          const crowd = context.occupants("walker", mote.cell ?? 0).length;
+          mote.set("tag", mote.get("tag") + crowd);
+        },
+      },
+    ],
+  });
+  for (let index = 0; index < OCCUPANTS_WALKERS; index++) {
+    world.spawn("walker", {
+      position: [index % OCCUPANTS_SIDE, Math.floor(index / OCCUPANTS_SIDE)],
+    });
+  }
+
+  return world;
+}
+
+const CROSS_SIDE = 4;
+const CROSS_WALKERS = 6;
+const CROSS_SEED = 6;
+const CROSS_WATER_QUANTUM = 0.5;
+
+/**
+ * Walkers that trample the patches they stand on.
+ * @param motes - The package.
+ * @returns The world at tick 0 with its walkers placed.
+ */
+function crossWrites(motes: typeof Motes): Motes.World {
+  const world = motes.createWorld({
+    kinds: [
+      {
+        anchored: true,
+        fields: {
+          mud: { initial: 0, type: "i32" },
+          water: { initial: 0, quantum: CROSS_WATER_QUANTUM, type: "f64" },
+        },
+        name: "patch",
+      },
+      { anchored: false, fields: { life: { initial: 1, type: "i32" } }, name: "walker" },
+    ],
+    seed: CROSS_SEED,
+    space: torus(motes, CROSS_SIDE, "von-neumann"),
+    systems: [
+      {
+        kind: "walker",
+        mode: "sequential",
+        name: "trample",
+        run: (mote, context): void => {
+          wanderOnTorus(mote, context, CROSS_SIDE);
+          const cell = mote.cell ?? 0;
+          context.write("patch", cell, "mud", context.read("patch", cell, "mud") + 1);
+        },
+      },
+    ],
+  });
+  for (let index = 0; index < CROSS_WALKERS; index++) {
+    world.spawn("walker", { position: [index % CROSS_SIDE, Math.floor(index / CROSS_SIDE)] });
+  }
+
+  return world;
+}
+
+/**
+ * Snapshots after each tick count and reads after every tick of a run, as `crates/motes-fixtures` computes them.
+ * @param make - Builds the world at tick 0.
+ * @param probe - The reads after each tick.
+ * @returns The entry.
+ */
+function entry(make: () => Motes.World, probe: (world: Motes.World) => number[]): GoldenEntry {
+  const snapshots: Record<string, string> = {};
+  for (const ticks of TICK_COUNTS) {
+    const world = make();
+    world.run(ticks);
+    snapshots[String(ticks).padStart(SNAPSHOT_DIGITS, "0")] = base64(world.serialise());
+  }
+  const world = make();
+  const probes: string[][] = [];
+  for (let tick = 0; tick < PROBED_TICKS; tick++) {
+    world.step();
+    probes.push(probe(world).map((value) => bits(value)));
+  }
+
+  return { probesAfterEachTick: probes, snapshots };
+}
+
+/**
+ * Every golden world entry, computed with the given package.
+ * @param motes - The package, from the Node or the browser build.
+ * @returns The entries, keyed as in `worlds.json`.
+ */
+export function goldenWorlds(motes: typeof Motes): Record<string, GoldenEntry> {
+  const crossProbe = (world: Motes.World): number[] => {
+    const values = [world.total("patch", "mud"), world.count("walker")];
+    for (let slot = 0; slot < CROSS_WALKERS; slot++) {
+      values.push(...world.positionOf("walker", slot));
+    }
+
+    return values;
+  };
+  const occupantsProbe = (world: Motes.World): number[] => [
+    world.total("walker", "tag"),
+    ...Array.from(
+      { length: OCCUPANTS_SIDE * OCCUPANTS_SIDE },
+      (_, cell) => world.occupants("walker", cell).length,
+    ),
+  ];
+  const richProbe = (world: Motes.World): number[] => [
+    world.total("cell", "water"),
+    world.total("cell", "soil"),
+    world.count("walker"),
+    world.total("walker", "energy"),
+  ];
+
+  return {
+    "cross writes": entry(() => crossWrites(motes), crossProbe),
+    generated: entry(
+      () => generated(motes),
+      (world) => [
+        world.total("ground", "height"),
+        world.total("ground", "mark"),
+        world.read("ground", PROBED_HEIGHT_CELL, "height"),
+        world.read("ground", PROBED_MARK_CELL, "mark"),
+      ],
+    ),
+    occupants: entry(() => occupants(motes), occupantsProbe),
+    ...Object.fromEntries(
+      RICH_SEEDS.map((seed) => [
+        `rich seed ${String(seed)}`,
+        entry(() => rich(motes, seed), richProbe),
+      ]),
+    ),
+  };
+}
