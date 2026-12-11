@@ -18,7 +18,6 @@ export default defineConfig(
   {
     // The core is deterministic across engines: no clock, no unseeded randomness, and none of the Math functions or operators an engine may approximate. Use the functions of src/core/math.ts.
     files: ["src/core/**/*.ts", "src/search/**/*.ts", "src/models/**/*.ts"],
-    ignores: ["src/core/math.ts"],
     rules: {
       "no-restricted-properties": [
         "error",
@@ -53,19 +52,5 @@ export default defineConfig(
       ],
     },
   },
-  {
-    // Tests, fixtures and cross-engine checks hold hand-checked arguments, structures, tolerances and seeds as literals, and the search tables hold published constants (direction numbers, quantiles); naming each would hide the data they describe. The rule keeps guarding the rest of the library sources.
-    files: ["test/**/*.ts", "e2e/**/*.ts", "src/search/tables.ts"],
-    rules: { "@typescript-eslint/no-magic-numbers": "off" },
-  },
-  // The fixtures are deliberately unusual (and some deliberately broken) source text that the syntax-tree tests read as data.
-  {
-    ignores: [
-      "app/",
-      "test-results/",
-      "playwright-report/",
-      "test/fixtures/**/*.ts",
-      "test/fixtures/**/*.tsx",
-    ],
-  },
+  { settings: { react: { version: "19" } } },
 );

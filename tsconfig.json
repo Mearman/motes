@@ -1,11 +1,22 @@
 {
   "compilerOptions": {
     "allowImportingTsExtensions": true,
+    "exactOptionalPropertyTypes": true,
+    "forceConsistentCasingInFileNames": true,
+    "isolatedModules": true,
     "lib": ["ES2023"],
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
     "noEmit": true,
-    "types": ["node"]
+    "noFallthroughCasesInSwitch": true,
+    "noImplicitOverride": true,
+    "noUncheckedIndexedAccess": true,
+    "resolveJsonModule": true,
+    "skipLibCheck": true,
+    "strict": true,
+    "target": "ES2023",
+    "types": ["node"],
+    "verbatimModuleSyntax": true
   },
-  "exclude": ["test/fixtures"],
-  "extends": "./tsconfig.base.json",
-  "include": ["src", "test", "e2e", "scripts", "*.config.ts", "*.config.js"]
+  "include": ["src", "test", "e2e", "scripts", "*.config.ts"]
 }

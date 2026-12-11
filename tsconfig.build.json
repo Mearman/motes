@@ -1,13 +1,14 @@
 {
   "compilerOptions": {
+    "allowImportingTsExtensions": false,
     "declaration": true,
-    "lib": ["ES2023"],
+    "noEmit": false,
     "outDir": "dist",
     "rewriteRelativeImportExtensions": true,
     "rootDir": "src",
     "sourceMap": true,
     "types": []
   },
-  "extends": "./tsconfig.base.json",
-  "include": ["src/**/*.ts"]
+  "extends": "./tsconfig.json",
+  "include": ["src"]
 }

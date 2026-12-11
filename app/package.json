@@ -34,8 +34,6 @@
     "build": "vite build",
     "dev": "vite",
     "e2e": "playwright test",
-    "format": "prettier --write .",
-    "lint": "eslint . && prettier --check .",
     "preview": "vite preview --host 127.0.0.1 --port 4173 --strictPort",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
