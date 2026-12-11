@@ -34,6 +34,137 @@
     },
     "seed": 1,
     "ticks": 200
+  "canal-builders": {
+    "metrics": {
+      "delivered": {
+        "bits": "40172d6400000000",
+        "value": 5.7943267822265625
+      },
+      "drained": {
+        "bits": "4080b246a8000000",
+        "value": 534.2845001220703
+      },
+      "meanHeight": {
+        "bits": "40052a238e38e38e",
+        "value": 2.6455756293402777
+      },
+      "rained": {
+        "bits": "40867e9800000000",
+        "value": 719.82421875
+      },
+      "stored": {
+        "bits": "4067314560000000",
+        "value": 185.5397186279297
+      }
+    },
+    "seed": 1,
+    "ticks": 400
+  },
+  "droplets": {
+    "metrics": {
+      "airborne": {
+        "bits": "4048200000000000",
+        "value": 48.25
+      },
+      "deepest": {
+        "bits": "4020800000000000",
+        "value": 8.25
+      },
+      "drained": {
+        "bits": "40987b0000000000",
+        "value": 1566.75
+      },
+      "droplets": {
+        "bits": "4068200000000000",
+        "value": 193
+      },
+      "lowlandShare": {
+        "bits": "3fe10f4d566fa9fa",
+        "value": 0.5331179321486268
+      },
+      "rained": {
+        "bits": "409ba70000000000",
+        "value": 1769.75
+      },
+      "stored": {
+        "bits": "4063580000000000",
+        "value": 154.75
+      },
+      "wetShare": {
+        "bits": "3fda8e38e38e38e4",
+        "value": 0.4149305555555556
+      }
+    },
+    "seed": 1,
+    "ticks": 300
+  },
+  "erosion": {
+    "metrics": {
+      "drained": {
+        "bits": "40a3e2fc6c000000",
+        "value": 2545.4930114746094
+      },
+      "exported": {
+        "bits": "4080684800000000",
+        "value": 525.03515625
+      },
+      "highest": {
+        "bits": "400c5c0000000000",
+        "value": 3.544921875
+      },
+      "rained": {
+        "bits": "40aafc3400000000",
+        "value": 3454.1015625
+      },
+      "roughness": {
+        "bits": "3fbe9a519f89467e",
+        "value": 0.11954221863677536
+      },
+      "solid": {
+        "bits": "4099fdf000000000",
+        "value": 1663.484375
+      },
+      "stored": {
+        "bits": "408c64de50000000",
+        "value": 908.6085510253906
+      },
+      "suspended": {
+        "bits": "402c618000000000",
+        "value": 14.1904296875
+      }
+    },
+    "seed": 1,
+    "ticks": 300
+  },
+  "fire-succession": {
+    "metrics": {
+      "burning": {
+        "bits": "0000000000000000",
+        "value": 0
+      },
+      "burnt": {
+        "bits": "0000000000000000",
+        "value": 0
+      },
+      "forest": {
+        "bits": "3ff0000000000000",
+        "value": 1
+      },
+      "grass": {
+        "bits": "0000000000000000",
+        "value": 0
+      },
+      "meanAge": {
+        "bits": "407685b38e38e38e",
+        "value": 360.35633680555554
+      },
+      "shrub": {
+        "bits": "0000000000000000",
+        "value": 0
+      }
+    },
+    "seed": 1,
+    "ticks": 300
   },
   "flocking": {
     "metrics": {
@@ -174,6 +305,35 @@
     },
     "seed": 1,
     "ticks": 150
+  "rain-flow": {
+    "metrics": {
+      "deepest": {
+        "bits": "3fffdaf000000000",
+        "value": 1.9909515380859375
+      },
+      "drained": {
+        "bits": "4094576a30000000",
+        "value": 1301.8536987304688
+      },
+      "lowlandShare": {
+        "bits": "3fe2043214abd547",
+        "value": 0.5630121616110636
+      },
+      "rained": {
+        "bits": "409afc3400000000",
+        "value": 1727.05078125
+      },
+      "stored": {
+        "bits": "407a932740000000",
+        "value": 425.19708251953125
+      },
+      "wetShare": {
+        "bits": "3fef2aaaaaaaaaab",
+        "value": 0.9739583333333334
+      }
+    },
+    "seed": 1,
+    "ticks": 300
   },
   "reaction-diffusion": {
     "metrics": {
@@ -192,6 +352,36 @@
     },
     "seed": 1,
     "ticks": 300
+  },
+  "reservoir-valley": {
+    "metrics": {
+      "drained": {
+        "bits": "405424bd00000000",
+        "value": 80.57403564453125
+      },
+      "floodedArea": {
+        "bits": "403c000000000000",
+        "value": 28
+      },
+      "lakeArea": {
+        "bits": "405ec00000000000",
+        "value": 123
+      },
+      "overflow": {
+        "bits": "40549ba9c0000000",
+        "value": 82.43223571777344
+      },
+      "rained": {
+        "bits": "406cc8c000000000",
+        "value": 230.2734375
+      },
+      "storedVolume": {
+        "bits": "40627aeb20000000",
+        "value": 147.84120178222656
+      }
+    },
+    "seed": 1,
+    "ticks": 400
   },
   "sandpile": {
     "metrics": {
@@ -232,6 +422,27 @@
     },
     "seed": 1,
     "ticks": 40
+  "seed-dispersal": {
+    "metrics": {
+      "clumping": {
+        "bits": "3fe0941b659e37a8",
+        "value": 0.5180794701316147
+      },
+      "meanDrift": {
+        "bits": "3fb705f6ef0f8207",
+        "value": 0.08993476234855545
+      },
+      "meanFlight": {
+        "bits": "400db8e30d74fac9",
+        "value": 3.7152768184017515
+      },
+      "population": {
+        "bits": "40a0c40000000000",
+        "value": 2146
+      }
+    },
+    "seed": 1,
+    "ticks": 200
   },
   "slime-mould": {
     "metrics": {
@@ -352,5 +563,38 @@
     },
     "seed": 1,
     "ticks": 100
+  "watershed": {
+    "metrics": {
+      "basins": {
+        "bits": "4042000000000000",
+        "value": 36
+      },
+      "divideShare": {
+        "bits": "3fe5800000000000",
+        "value": 0.671875
+      },
+      "drained": {
+        "bits": "4094576a30000000",
+        "value": 1301.8536987304688
+      },
+      "largestShare": {
+        "bits": "3fd51c71c71c71c7",
+        "value": 0.3298611111111111
+      },
+      "seaShare": {
+        "bits": "3fd51c71c71c71c7",
+        "value": 0.3298611111111111
+      },
+      "stored": {
+        "bits": "407a932740000000",
+        "value": 425.19708251953125
+      },
+      "unsettled": {
+        "bits": "0000000000000000",
+        "value": 0
+      }
+    },
+    "seed": 1,
+    "ticks": 300
   }
 }
