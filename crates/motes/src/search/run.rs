@@ -202,6 +202,8 @@ pub fn run_search(options: &SearchOptions) -> Result<SearchResult> {
 ///
 /// `log` may be any prefix of the original log, including one cut in the middle of a candidate's replicates or of a batch.
 ///
+/// A record's values are compared in order, so a stored log must keep the order of each candidate's values: read it from JSON text (or another order-preserving form), not through a [`serde_json::Value`], whose objects sort their keys.
+///
 /// # Errors
 ///
 /// As [`run_search`], and [`Error::LogMismatch`] when a record holds other parameter values or another seed than the run it is replayed into.
