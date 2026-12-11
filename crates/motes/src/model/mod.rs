@@ -30,6 +30,7 @@ pub mod reaction_diffusion;
 pub mod sandpile;
 pub mod segregation;
 pub mod slime_mould;
+pub mod sugarscape;
 pub mod termites;
 pub mod traffic;
 
@@ -313,6 +314,7 @@ pub fn models() -> Result<Vec<ModelDefinition>> {
         sandpile::sandpile()?,
         segregation::segregation()?,
         slime_mould::slime_mould()?,
+        sugarscape::sugarscape()?,
         termites::termites()?,
         traffic::traffic()?,
     ])
