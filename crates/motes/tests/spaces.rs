@@ -222,6 +222,25 @@ fn transfers_conserve_exactly_never_overdraw_and_ignore_arrival_order() -> Resul
     Ok(())
 }
 
+/// Amounts whose double sum depends on the order they are added in: 1 + 2^-53 rounds back to 1, but 2^-53 + 2^-53 + 1 does not.
+const ONE_PLUS_HALF_ULP_PARTS: [f64; 3] = [1.0, f64::EPSILON / 2.0, f64::EPSILON / 2.0];
+
+#[test]
+fn transfers_add_up_requests_in_canonical_order() -> Result<()> {
+    // Ascending destinations sum the requests to exactly 1, so a balance of 0.5 scales by exactly 0.5 and the first request moves 0.5. Any other order sums to just above 1, scales by just under 0.5 and moves one quantum less.
+    let requests: Vec<Transfer> = ONE_PLUS_HALF_ULP_PARTS
+        .iter()
+        .enumerate()
+        .map(|(index, amount)| Transfer { from: 0, to: index + 1, amount: *amount })
+        .collect();
+    let reversed: Vec<Transfer> = requests.iter().rev().copied().collect();
+    for batch in [requests, reversed] {
+        let change = settle_transfers(&[0.5, 0.0, 0.0, 0.0], &batch, DEFAULT_QUANTUM)?;
+        assert_eq!(change, vec![-0.5, 0.5, 0.0, 0.0]);
+    }
+    Ok(())
+}
+
 #[test]
 fn transfers_scale_round_and_reject() -> Result<()> {
     let scaled = settle_transfers(
