@@ -54,3 +54,7 @@ required-features = ["search"]
 [[test]]
 name = "search_gaussian_process"
 required-features = ["search"]
+
+[[test]]
+name = "search_cmaes"
+required-features = ["search"]
