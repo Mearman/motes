@@ -1,0 +1,339 @@
+import { engine } from "./engine.ts";
+import { toEngineJson } from "./json.ts";
+import type { Metrics, ParameterSpace, ParameterValue, Values } from "./models.ts";
+
+/** A narrower range of a model parameter: an interval for a real or integer parameter (keeping its scale and unit), or a list of choices. */
+export type RangeSpec =
+  { readonly min: number; readonly max: number } | { readonly choices: readonly ParameterValue[] };
+
+/** What is searched or analysed: a registered model (with some parameters fixed and others ranged) or a space whose runs the caller evaluates. */
+export type Subject =
+  | {
+      /** A registered model's id. */
+      readonly model: string;
+      /** Parameters held at a value rather than searched. */
+      readonly values?: Values;
+      /** Narrower ranges of the parameters searched; every parameter not in `values` when absent. */
+      readonly ranges?: Readonly<Record<string, RangeSpec>>;
+      /** The ticks each run lasts; the model's baseline ticks when absent. */
+      readonly ticks?: number;
+    }
+  | {
+      /** The parameters; every run is evaluated by the caller. */
+      readonly space: ParameterSpace;
+    };
+
+/** An objective: a metric to minimise or maximise, optionally a constraint that it stays on the right side of `bound`. */
+export interface ObjectiveSpec {
+  readonly name: string;
+  readonly direction: "minimise" | "maximise";
+  readonly bound?: number;
+}
+
+/** How parents become children in the evolutionary searchers. */
+export interface ReproductionSpec {
+  readonly crossoverProbability?: number;
+  readonly crossoverIndex?: number;
+  readonly mutationProbability?: number;
+  readonly mutationIndex?: number;
+}
+
+/** The searcher and its settings; an absent setting takes the searcher's default. */
+export type SearcherSpec =
+  | { readonly name: "grid"; readonly levels?: number | Readonly<Record<string, number>> }
+  | { readonly name: "random" }
+  | { readonly name: "latin-hypercube"; readonly samples?: number }
+  | { readonly name: "sobol"; readonly scramble?: boolean }
+  | {
+      readonly name: "annealing";
+      readonly initialTemperature?: number;
+      readonly finalTemperature?: number;
+      readonly coolingMoves?: number;
+      readonly stepSize?: number;
+    }
+  | {
+      readonly name: "genetic";
+      readonly populationSize?: number;
+      readonly eliteCount?: number;
+      readonly tournamentSize?: number;
+      readonly reproduction?: ReproductionSpec;
+    }
+  | {
+      readonly name: "nsga2";
+      readonly populationSize?: number;
+      readonly reproduction?: ReproductionSpec;
+    }
+  | {
+      readonly name: "cmaes";
+      readonly populationSize?: number;
+      readonly initialSigma?: number;
+      readonly initialMean?: readonly number[];
+    }
+  | {
+      readonly name: "bayesian";
+      readonly initialSamples?: number;
+      readonly candidateCount?: number;
+      readonly localCount?: number;
+    };
+
+/** A search as plain data, the form of the engine's `SearchOptions`. */
+export type SearchOptions = Subject & {
+  readonly objectives: readonly ObjectiveSpec[];
+  readonly searcher: SearcherSpec;
+  /** The most runs to spend; a candidate costs `replicates` of them. */
+  readonly budget: number;
+  /** Runs per candidate, averaged, each replicate with the same seed for every candidate; one when absent. */
+  readonly replicates?: number;
+  readonly seed: number;
+  /** Candidates asked for at once; part of what makes a search reproducible. */
+  readonly batchSize?: number;
+  /** Keep only shard `index` of `count` (from one) of the log, as the command line's `--shard i/n`. */
+  readonly shard?: { readonly index: number; readonly count: number };
+};
+
+/** A candidate: its id and the values of the parameters searched. */
+export interface Candidate {
+  readonly id: number;
+  readonly values: Values;
+}
+
+/** One run to perform: a candidate, which replicate it is and the seed the model receives. */
+export interface RunRequest {
+  readonly candidate: Candidate;
+  readonly replicate: number;
+  readonly seed: number;
+}
+
+/** One performed run: the run and the metrics the model returned. */
+export interface EvaluationRecord extends RunRequest {
+  readonly metrics: Metrics;
+}
+
+/** A candidate's objectives averaged over its replicates and oriented so smaller is better. */
+export interface Evaluation {
+  readonly candidate: Candidate;
+  readonly objectives: readonly number[];
+}
+
+/** A finished search. */
+export interface SearchOutcome {
+  /** The runs this shard keeps (every run when unsharded), ordered by candidate then replicate. */
+  readonly log: readonly EvaluationRecord[];
+  /** One evaluation per candidate; absent for a shard. */
+  readonly evaluations?: readonly Evaluation[];
+}
+
+/** A search whose runs the caller performs, in any order and anywhere (a pool of Web Workers, say), reproducing the sequential log exactly. It holds memory in the engine until disposed (or garbage-collected). */
+export interface Search extends Disposable {
+  /** Whether every run has been told. */
+  readonly done: boolean;
+  /**
+   * Hands out runs not yet handed out: none when the search is done or waits for the records of every run out.
+   * @param count - The most to hand out; all available when absent.
+   */
+  ask: (count?: number) => readonly RunRequest[];
+  /**
+   * Takes back records of runs handed out, in any order and any grouping.
+   * @param records - The records.
+   */
+  tell: (records: readonly EvaluationRecord[]) => void;
+  /** Performs and tells every available run of a search over a registered model, returning the records. */
+  runBatch: () => readonly EvaluationRecord[];
+  /** The outcome, once done. */
+  outcome: () => SearchOutcome;
+  /** The log as the engine writes it as JSON text, the bytes a digest of the log is taken over. */
+  logJson: () => string;
+}
+
+/**
+ * Performs one run of a model in the caller.
+ * @param values - The values of the parameters searched.
+ * @param seed - The seed of the run.
+ * @returns The metrics.
+ */
+export type Evaluate = (values: Values, seed: number) => Metrics;
+
+/** How `runSearch` performs and reports runs. */
+export interface SearchHooks {
+  /** Performs a run; the engine runs the registered model when absent. */
+  readonly evaluate?: Evaluate;
+  /**
+   * Called with each batch of records as it is told.
+   * @param records - The batch.
+   */
+  readonly onBatch?: (records: readonly EvaluationRecord[]) => void;
+}
+
+/**
+ * Starts a search driven a step at a time.
+ * @param options - The search.
+ * @returns The search at its start.
+ * @throws RangeError for invalid options.
+ */
+export function createSearch(options: SearchOptions): Search {
+  const handle = engine().EngineSearch.create(toEngineJson(options));
+
+  return {
+    ask: (count = Number.POSITIVE_INFINITY) => handle.ask(count),
+    get done() {
+      return handle.done;
+    },
+    logJson: () => handle.logJson(),
+    outcome: () => handle.outcome(),
+    runBatch: () => handle.runBatch(),
+    [Symbol.dispose]: () => {
+      handle.free();
+    },
+    tell: (records) => {
+      handle.tell(toEngineJson(records));
+    },
+  };
+}
+
+/**
+ * Performs runs with a caller's function.
+ * @param runs - The runs.
+ * @param evaluate - The function.
+ * @returns The records.
+ */
+function perform(runs: readonly RunRequest[], evaluate: Evaluate): EvaluationRecord[] {
+  return runs.map((run) => ({ ...run, metrics: evaluate(run.candidate.values, run.seed) }));
+}
+
+/**
+ * Runs a search to the end in this thread.
+ * @param options - The search.
+ * @param hooks - How runs are performed and reported.
+ * @returns The log and evaluations.
+ * @throws RangeError for invalid options or a run the engine refuses.
+ */
+export function runSearch(options: SearchOptions, hooks: SearchHooks = {}): SearchOutcome {
+  const search = createSearch(options);
+  try {
+    while (!search.done) {
+      let records: readonly EvaluationRecord[] = [];
+      if (hooks.evaluate === undefined) {
+        records = search.runBatch();
+      } else {
+        records = perform(search.ask(), hooks.evaluate);
+        search.tell(records);
+      }
+      hooks.onBatch?.(records);
+    }
+
+    return search.outcome();
+  } finally {
+    search[Symbol.dispose]();
+  }
+}
+
+/**
+ * Performs one run of a search over a registered model, as a worker of a pool does with the plain options and run it was sent.
+ * @param options - The search.
+ * @param run - The run.
+ * @returns Its record.
+ * @throws RangeError for options without a model or a run the model refuses.
+ */
+export function evaluateRun(options: SearchOptions, run: RunRequest): EvaluationRecord {
+  return engine().evaluateRun(toEngineJson(options), toEngineJson(run));
+}
+
+/**
+ * Merges the logs of every shard of one search into the unsharded log.
+ * @param logs - The shards' logs.
+ * @returns The whole log.
+ * @throws RangeError for a gap or a duplicate.
+ */
+export function mergeLogs(
+  logs: readonly (readonly EvaluationRecord[])[],
+): readonly EvaluationRecord[] {
+  return engine().mergeLogs(toEngineJson(logs));
+}
+
+/** A sensitivity method and its settings. */
+export type MethodSpec =
+  | { readonly name: "morris"; readonly levels: number; readonly trajectories: number }
+  | { readonly name: "sobol"; readonly samples: number; readonly resamples?: number };
+
+/** A sensitivity analysis as plain data. */
+export type AnalysisOptions = Subject & {
+  /** The metric analysed. */
+  readonly metric: string;
+  /** Runs per design point, averaged; one when absent. */
+  readonly replicates?: number;
+  readonly seed: number;
+  readonly method: MethodSpec;
+};
+
+/** An index and its bootstrap interval. */
+export interface Estimate {
+  readonly value: number;
+  readonly interval: readonly [number, number];
+}
+
+/** The indices of an analysis, keyed by parameter name. */
+export type AnalysisOutcome =
+  | {
+      readonly method: "morris";
+      readonly parameters: Readonly<
+        Record<
+          string,
+          {
+            readonly mu: number;
+            readonly muStar: number;
+            readonly sigma: number;
+            readonly effects: readonly number[];
+          }
+        >
+      >;
+    }
+  | {
+      readonly method: "sobol";
+      readonly parameters: Readonly<
+        Record<string, { readonly firstOrder: Estimate; readonly total: Estimate }>
+      >;
+      /** The variance of the metric over the base samples. */
+      readonly variance: number;
+    };
+
+/** An analysis whose runs the caller performs. */
+export interface Analysis {
+  /** Every run of the design. */
+  readonly runs: readonly RunRequest[];
+  /**
+   * The indices from the record of every run, in any order.
+   * @param records - The records.
+   */
+  finish: (records: readonly EvaluationRecord[]) => AnalysisOutcome;
+}
+
+/**
+ * Starts an analysis whose runs the caller performs.
+ * @param options - The analysis.
+ * @returns Its runs and the step that turns their records into indices.
+ * @throws RangeError for invalid options.
+ */
+export function createAnalysis(options: AnalysisOptions): Analysis {
+  const request = toEngineJson(options);
+
+  return {
+    finish: (records) => engine().analysisFinish(request, toEngineJson(records)),
+    runs: engine().analysisRuns(request),
+  };
+}
+
+/**
+ * Runs a sensitivity analysis to the end in this thread.
+ * @param options - The analysis.
+ * @param evaluate - Performs a run; the engine runs the registered model when absent.
+ * @returns The indices.
+ * @throws RangeError for invalid options or a run the engine refuses.
+ */
+export function analyseSensitivity(options: AnalysisOptions, evaluate?: Evaluate): AnalysisOutcome {
+  if (evaluate === undefined) {
+    return engine().runModelAnalysis(toEngineJson(options));
+  }
+  const analysis = createAnalysis(options);
+
+  return analysis.finish(perform(analysis.runs, evaluate));
+}

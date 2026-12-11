@@ -2,6 +2,9 @@
  * The WebAssembly engine as the TypeScript layer uses it. The build generates the bindings from `crates/motes-wasm` and type-checks them against {@link Engine}, so a change on either side that breaks the other fails the build.
  */
 
+import type { LayerSpec, Metrics, ModelDefinition, Values } from "./models.ts";
+import type { AnalysisOutcome, EvaluationRecord, RunRequest, SearchOutcome } from "./search.ts";
+
 /** A space held by the engine. Handles are passed back into the engine, so they declare every member of the generated class. */
 export interface EngineSpaceHandle extends Disposable {
   free: () => void;
@@ -81,6 +84,43 @@ export interface EngineWorldHandle {
   load: (bytes: Uint8Array) => void;
 }
 
+/** One field of the living motes of a kind, held by the engine until freed. */
+export interface EngineLayerHandle {
+  free: () => void;
+  readonly anchored: boolean;
+  slots: () => Uint32Array;
+  values: () => Float64Array;
+  positions: () => Float64Array;
+}
+
+/** A registered model's world held by the engine. Plain-data results are built by `JSON.parse` from the engine's JSON text. */
+export interface EngineModelWorldHandle {
+  free: () => void;
+  readonly id: string;
+  readonly seed: number;
+  readonly tick: number;
+  values: () => Values;
+  layers: () => readonly LayerSpec[];
+  run: (ticks: number) => void;
+  metrics: () => Metrics;
+  serialise: () => Uint8Array;
+  restore: (bytes: Uint8Array) => void;
+  dimensions: () => number;
+  centres: () => Float64Array;
+  layer: (kind: string, field: string) => EngineLayerHandle;
+}
+
+/** A search driven a step at a time, held by the engine. Requests and records cross as JSON text. */
+export interface EngineSearchHandle {
+  free: () => void;
+  readonly done: boolean;
+  ask: (count: number) => readonly RunRequest[];
+  tell: (records: string) => void;
+  runBatch: () => readonly EvaluationRecord[];
+  outcome: () => SearchOutcome;
+  logJson: () => string;
+}
+
 /** The engine's random generator. */
 export interface EngineRngHandle {
   nextU32: () => number;
@@ -105,6 +145,18 @@ export interface Engine {
     new (seed: number): EngineRngHandle;
     fromState: (state: Uint32Array) => EngineRngHandle;
   };
+  readonly EngineModelWorld: {
+    create: (id: string, values: string, seed: number) => EngineModelWorldHandle;
+  };
+  readonly EngineSearch: { create: (request: string) => EngineSearchHandle };
+  listModels: () => readonly ModelDefinition[];
+  evaluateModel: (id: string, values: string, seed: number, ticks: number) => Metrics;
+  runModelSearch: (request: string) => SearchOutcome;
+  evaluateRun: (request: string, run: string) => EvaluationRecord;
+  mergeLogs: (logs: string) => readonly EvaluationRecord[];
+  analysisRuns: (request: string) => readonly RunRequest[];
+  analysisFinish: (request: string, records: string) => AnalysisOutcome;
+  runModelAnalysis: (request: string) => AnalysisOutcome;
   sin: (x: number) => number;
   cos: (x: number) => number;
   tan: (x: number) => number;
