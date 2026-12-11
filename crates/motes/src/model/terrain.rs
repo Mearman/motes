@@ -103,6 +103,19 @@ pub const fn land_cell(size: usize, x: usize, y: usize) -> usize {
     x + 1 + (y + 1) * (size + 2)
 }
 
+/// The ring corner that touches no land, by number clockwise from the reservoir: 0 the top left, 1 the top right, 2 the bottom right, 3 the bottom left. Corners other than the reservoir are free to serve as ledgers.
+#[must_use]
+pub const fn corner(size: usize, number: usize) -> usize {
+    let last = size + 1;
+    let width = size + 2;
+    match number {
+        0 => 0,
+        1 => last,
+        2 => last + last * width,
+        _ => last * width,
+    }
+}
+
 /// The terrain: a fractal noise plus a tilt, scaled to `relief`, generated from `seed` and rounded to [`height_quantum`]. Ring cells are 0.
 pub fn height_field(size: usize, relief: f64, seed: u32) -> FieldSpec {
     let width = js::usize_to_f64(size);
