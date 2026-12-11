@@ -34,4 +34,13 @@ export type { TokenContext } from "./format.ts";
 export { categoryOf, nameOfKind, SYNTAX_KIND_NAMES, textOfKind } from "./kinds.ts";
 export type { KindCategory } from "./kinds.ts";
 export { designedKinds, layoutOf } from "./layouts.ts";
+export { loadPaletteService, paletteFor } from "./palette.ts";
+export type {
+  ApiTypes,
+  Palette,
+  PaletteEntry,
+  PaletteOptions,
+  PaletteService,
+  SourceDiagnostic,
+} from "./palette.ts";
 export type { Layout } from "./layouts.ts";
