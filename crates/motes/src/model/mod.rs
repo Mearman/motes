@@ -34,6 +34,7 @@ pub mod sugarscape;
 pub mod termites;
 pub mod traffic;
 pub mod virus;
+pub mod voting;
 
 mod shared;
 #[cfg(test)]
@@ -319,6 +320,7 @@ pub fn models() -> Result<Vec<ModelDefinition>> {
         termites::termites()?,
         traffic::traffic()?,
         virus::virus()?,
+        voting::voting()?,
     ])
 }
 
