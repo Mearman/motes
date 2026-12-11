@@ -2,6 +2,7 @@ import type { ModelDefinition } from "./define.ts";
 import { forestFire } from "./forest-fire.ts";
 import { heatDiffusion } from "./heat-diffusion.ts";
 import { flocking } from "./flocking.ts";
+import { heatSeekers } from "./heat-seekers.ts";
 import { life } from "./life.ts";
 import { percolation } from "./percolation.ts";
 import { reactionDiffusion } from "./reaction-diffusion.ts";
@@ -21,6 +22,7 @@ export const models: readonly ModelDefinition[] = [
 ];
 export const models: readonly ModelDefinition[] = [flocking, life];
 export const models: readonly ModelDefinition[] = [flocking, life, traffic];
+export const models: readonly ModelDefinition[] = [flocking, heatSeekers, life, traffic];
 
 /**
  * Finds a model by identifier.
