@@ -1,7 +1,7 @@
-import { createCubicLattice, createWorld } from "@mearman/motes-wasm";
+import { createCubicLattice, createWorld, evaluateModel } from "@mearman/motes-wasm";
 
 /**
- * The model scripts/consumer-smoke.sh runs from a clean project in Node and in a Vite build. crates/motes-py/tests/smoke_model.py and scripts/consumer-smoke/main.rs build the same world, so all print the same digest.
+ * The model scripts/consumer-smoke.sh runs from a clean project in Node and in a Vite build, and a registered model run through the package's model API. crates/motes-py/tests/smoke_model.py and scripts/consumer-smoke/main.rs build the same world and run the same model, so all print the same two digests.
  */
 
 const SIDE = 8;
@@ -17,10 +17,12 @@ const FNV_PRIME = 0x1_00_00_00_01_b3n;
 const SIXTY_FOUR_BITS = 0xff_ff_ff_ff_ff_ff_ff_ffn;
 const HEX = 16;
 const DIGITS = 16;
+/** The registered model the smoke runs, and how. */
+const MODEL = { id: "life", seed: 1, ticks: 10, values: { size: 16 } } as const;
 
 /**
  * Runs the smoke model: heat spreading on a torus and walkers moving at random.
- * @returns The FNV-1a digest of the snapshot after the run, in 16 hex digits.
+ * @returns The FNV-1a digest of the snapshot after the run and that of the registered model's metric bits (little-endian, in name order), each in 16 hex digits, separated by a space.
  */
 export function smokeDigest(): string {
   const space = createCubicLattice(
@@ -73,8 +75,22 @@ export function smokeDigest(): string {
     world.spawn("walker", { position: [index, index + index] });
   }
   world.run(TICKS);
+  const metrics = evaluateModel(MODEL.id, MODEL.values, MODEL.seed, MODEL.ticks);
+  const values = Object.keys(metrics)
+    .toSorted()
+    .map((name) => metrics[name] ?? Number.NaN);
+
+  return `${fnv1a(world.serialise())} ${fnv1a(new Uint8Array(Float64Array.from(values).buffer))}`;
+}
+
+/**
+ * The 64-bit FNV-1a hash of some bytes.
+ * @param bytes - The bytes.
+ * @returns The hash in 16 hex digits.
+ */
+function fnv1a(bytes: Uint8Array): string {
   let hash = FNV_OFFSET;
-  for (const byte of world.serialise()) {
+  for (const byte of bytes) {
     hash = ((hash ^ BigInt(byte)) * FNV_PRIME) & SIXTY_FOUR_BITS;
   }
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installs the built artefacts into throwaway projects outside the repository, as a user would, and runs the same small model in each: the npm package in Node and in a Vite build, the wheel with uv, and the crate by path from a new Cargo project. Every one must print the same snapshot digest.
+# Installs the built artefacts into throwaway projects outside the repository, as a user would, and runs the same small model in each: the npm package in Node and in a Vite build, the wheel with uv, and the crate by path from a new Cargo project. Every one must print the same snapshot digest and the same digest of a registered model's metrics.
 #
 # Usage: scripts/consumer-smoke.sh <npm-package.tgz> <directory-holding-the-wheel>
 # Needs node, npm, uv and cargo on PATH; Vite is installed from the registry into the throwaway project.
