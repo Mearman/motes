@@ -12,3 +12,28 @@ export const T_QUANTILES_975: readonly number[] = [
   2.0595385527532977, 2.0555294386428735, 2.0518305164802846, 2.048407141795245, 2.045229642132704,
   2.0422724563012378,
 ];
+
+/**
+ * Joe and Kuo's direction numbers (new-joe-kuo-6.21201), for the first sixteen dimensions: the primitive polynomial of each dimension as an integer whose bits are its coefficients (the top bit is the leading term, the bottom bit the constant term), and the free initial values m_1 to m_s, with s the degree. Dimension one is the van der Corput sequence and has no polynomial. Verified against `scipy.stats.qmc.Sobol`, which ships the same file.
+ */
+export const SOBOL_DIRECTIONS: readonly {
+  readonly polynomial: number;
+  readonly initial: readonly number[];
+}[] = [
+  { polynomial: 1, initial: [] },
+  { polynomial: 3, initial: [1] },
+  { polynomial: 7, initial: [1, 3] },
+  { polynomial: 11, initial: [1, 3, 1] },
+  { polynomial: 13, initial: [1, 1, 1] },
+  { polynomial: 19, initial: [1, 1, 3, 3] },
+  { polynomial: 25, initial: [1, 3, 5, 13] },
+  { polynomial: 37, initial: [1, 1, 5, 5, 17] },
+  { polynomial: 41, initial: [1, 1, 5, 5, 5] },
+  { polynomial: 47, initial: [1, 1, 7, 11, 19] },
+  { polynomial: 55, initial: [1, 1, 5, 1, 1] },
+  { polynomial: 59, initial: [1, 1, 1, 3, 11] },
+  { polynomial: 61, initial: [1, 3, 5, 5, 31] },
+  { polynomial: 67, initial: [1, 3, 3, 9, 7, 49] },
+  { polynomial: 91, initial: [1, 1, 1, 15, 21, 21] },
+  { polynomial: 97, initial: [1, 3, 1, 13, 27, 49] },
+];
