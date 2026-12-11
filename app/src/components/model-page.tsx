@@ -3,6 +3,7 @@ import type { ReactElement } from "react";
 import { openRoute } from "../open.ts";
 import type { Opened } from "../open.ts";
 import type { Route } from "../route.ts";
+import { ModelSource } from "./model-source.tsx";
 import { Viewer } from "./viewer.tsx";
 
 /** The properties of the model page. */
@@ -48,5 +49,10 @@ export function ModelPage(props: ModelPageProps): ReactElement {
     );
   }
 
-  return <Viewer initial={opened.state} model={opened.model} />;
+  return (
+    <>
+      <Viewer initial={opened.state} model={opened.model} />
+      <ModelSource model={opened.model} />
+    </>
+  );
 }
