@@ -56,11 +56,13 @@ export default defineConfig(
   {
     // These tests are tables of hand-checked arguments, structures and tolerances; naming each literal would hide the data they describe.
     files: [
+      "test/blocks-cst.unit.test.ts",
+      "test/generators.unit.test.ts",
+      "test/geodesic.unit.test.ts",
+      "test/hex-lattice.unit.test.ts",
       "test/math.unit.test.ts",
       "test/topology.unit.test.ts",
       "test/world.unit.test.ts",
-      "test/blocks-cst.unit.test.ts",
-      "test/generators.unit.test.ts",
     ],
     rules: { "@typescript-eslint/no-magic-numbers": "off" },
   },

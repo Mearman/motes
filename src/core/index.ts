@@ -36,3 +36,7 @@ export type {
   World,
   WorldSpec,
 } from "./world-types.ts";
+export { createHexLattice } from "./hex-lattice.ts";
+export type { HexLattice, HexLatticeOptions } from "./hex-lattice.ts";
+export { createGeodesicSphere } from "./geodesic.ts";
+export type { GeodesicOptions, GeodesicSphere } from "./geodesic.ts";
