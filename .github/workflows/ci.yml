@@ -154,7 +154,8 @@ jobs:
         with:
           node-version: 26
       - run: node scripts/stamp-version.ts v9.9.9
-      - run: cargo metadata --locked --format-version 1 > /dev/null
+      - run: cargo metadata --locked --format-version 1 --no-deps --quiet
+        shell: bash
 
   # The Python package: an abi3 wheel built with maturin on each operating system, installed into a clean virtual environment with uv and tested there, so the golden worlds are reproduced from Python behaviours on Linux, macOS and Windows. Linux also checks the stubs against the compiled module and lints the Python, and tests the oldest Python the wheels serve.
   python:
