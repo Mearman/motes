@@ -1,0 +1,33 @@
+{
+  "name": "@mearman/motes-wasm",
+  "description": "The motes engine compiled to WebAssembly: deterministic agent-based modelling for Node and browsers, with behaviours written in TypeScript.",
+  "version": "0.0.0-development",
+  "engines": {
+    "node": ">=24"
+  },
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "node": "./pkg/node.js",
+      "default": "./pkg/browser.js"
+    }
+  },
+  "homepage": "https://mearman.github.io/motes/",
+  "keywords": [
+    "agent-based",
+    "deterministic",
+    "simulation",
+    "webassembly"
+  ],
+  "license": "MIT",
+  "private": true,
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Mearman/motes.git",
+    "directory": "packages/motes-wasm"
+  },
+  "type": "module"
+}

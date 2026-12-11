@@ -71,12 +71,15 @@
   "scripts": {
     "baselines": "node scripts/update-baselines.ts",
     "build": "tsc -p tsconfig.build.json",
+    "build:wasm": "node scripts/build-wasm.ts",
     "e2e": "playwright test",
     "format": "eslint . --fix && prettier --write \"**/*.{ts,tsx,js,mjs,md,html,css,yml}\"",
     "lint": "eslint . && prettier --check \"**/*.{ts,tsx,js,mjs,md,html,css,yml}\"",
     "prepare": "husky",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit -p tsconfig.build.json && tsc -p tsconfig.json"
+    "test:wasm": "vitest run --root packages/motes-wasm",
+    "typecheck": "tsc --noEmit -p tsconfig.build.json && tsc -p tsconfig.json",
+    "typecheck:wasm": "tsc -p packages/motes-wasm"
   },
   "type": "module"
 }

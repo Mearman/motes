@@ -1,0 +1,269 @@
+//! The operations a behaviour performs on the mote it is visiting and the world around it. They are methods of a world's [`EnginePass`], which acts on the pass of the running behaviour only when that behaviour belongs to its world, so they are valid only while one of the world's behaviours runs. Fields are named by their column (their index among every field of the specification) and kinds by their index.
+
+use crate::host::{Host, to_js, with_host};
+use motes::{Error, Pass, SpawnInit};
+use motes_host::WorldToken;
+use wasm_bindgen::prelude::*;
+
+/// The running behaviour's pass, as one world's behaviours reach it. Its methods borrow it, since a method taking it by value would free the JavaScript object.
+#[wasm_bindgen]
+#[derive(Debug, Clone)]
+pub struct EnginePass {
+    world: WorldToken,
+}
+
+impl EnginePass {
+    /// The pass of the world with the token.
+    pub const fn of(world: WorldToken) -> Self {
+        Self { world }
+    }
+
+    /// Applies `operation` to the running world's host and the pass of the running behaviour.
+    fn act<R>(
+        &self,
+        operation: impl FnOnce(&Host, &mut Pass<'_>) -> Result<R, Error>,
+    ) -> Result<R, JsValue> {
+        let outcome = with_host(|host| {
+            motes_host::with_pass(self.world, |pass| operation(host, pass))
+                .map_err(|outside| Error::NotAllowed(outside.to_string()))?
+        });
+        outcome.map_err(|error| to_js(&error))
+    }
+}
+
+#[wasm_bindgen]
+impl EnginePass {
+    /// The tick being computed.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` outside a behaviour of the world.
+    pub fn tick(&self) -> Result<f64, JsValue> {
+        self.act(|_, pass| Ok(motes::js::u64_to_f64(pass.tick())))
+    }
+
+    /// The visited mote's id.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` outside a behaviour of the world.
+    pub fn id(&self) -> Result<f64, JsValue> {
+        self.act(|_, pass| pass.id().map(motes::js::u64_to_f64))
+    }
+
+    /// The visited mote's position.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` outside a behaviour of the world.
+    pub fn position(&self) -> Result<Vec<f64>, JsValue> {
+        self.act(|_, pass| pass.position())
+    }
+
+    /// The cell the visited mote is in, `undefined` when a free mote has left a bounded space.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` outside a behaviour of the world.
+    pub fn cell(&self) -> Result<Option<usize>, JsValue> {
+        self.act(|_, pass| pass.cell())
+    }
+
+    /// Reads a field of the visited mote.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` outside a behaviour of the world or for a field of another kind.
+    pub fn get(&self, column: usize) -> Result<f64, JsValue> {
+        self.act(|host, pass| pass.get(host.column(column)?.1))
+    }
+
+    /// Writes a field of the visited mote.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` outside a behaviour of the world, for a field of another kind or for a conserved one.
+    pub fn set(&self, column: usize, value: f64) -> Result<(), JsValue> {
+        self.act(|host, pass| pass.set(host.column(column)?.1, value))
+    }
+
+    /// Moves the visited free mote.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` outside a behaviour of the world, for an anchored mote or a point of the wrong dimension.
+    #[wasm_bindgen(js_name = moveTo)]
+    pub fn move_to(&self, point: &[f64]) -> Result<(), JsValue> {
+        self.act(|_, pass| pass.move_to(point))
+    }
+
+    /// Removes the visited free mote.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` outside a behaviour of the world or for an anchored mote.
+    pub fn kill(&self) -> Result<(), JsValue> {
+        self.act(|_, pass| pass.kill())
+    }
+
+    /// Reads a field of any mote.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` outside a behaviour of the world or for a missing mote.
+    pub fn read(&self, column: usize, slot: usize) -> Result<f64, JsValue> {
+        self.act(|host, pass| {
+            let (kind, field) = host.column(column)?;
+            pass.read(kind, slot, field)
+        })
+    }
+
+    /// Writes a field of any mote, at once.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` outside a behaviour of the world, in a synchronous pass, for a conserved field or a missing mote.
+    pub fn write(&self, column: usize, slot: usize, value: f64) -> Result<(), JsValue> {
+        self.act(|host, pass| {
+            let (kind, field) = host.column(column)?;
+            pass.write(kind, slot, field, value)
+        })
+    }
+
+    /// Removes a living mote of a free kind.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` outside a behaviour of the world, in a synchronous pass, for an anchored kind or a dead slot.
+    #[wasm_bindgen(js_name = killMote)]
+    pub fn kill_mote(&self, kind: usize, slot: usize) -> Result<(), JsValue> {
+        self.act(|host, pass| pass.kill_mote(host.kind(kind)?, slot))
+    }
+
+    /// The living motes of a free kind in a cell, in ascending slot order.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` outside a behaviour of the world or for an unknown kind.
+    pub fn occupants(&self, kind: usize, cell: usize) -> Result<Vec<u32>, JsValue> {
+        self.act(|host, pass| slots(pass.occupants(host.kind(kind)?, cell)?))
+    }
+
+    /// Asks to move some of a conserved field of the system's kind from the mote in slot `from` to the one in slot `to`.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` outside a behaviour of the world or for a field that is not conserved.
+    pub fn transfer(
+        &self,
+        column: usize,
+        from: usize,
+        to: usize,
+        amount: f64,
+    ) -> Result<(), JsValue> {
+        self.act(|host, pass| pass.transfer(host.column(column)?.1, from, to, amount))
+    }
+
+    /// Creates a free mote of a kind, with the fields of `columns` set to `values`.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` outside a behaviour of the world, for an anchored kind, a conserved field or a position of the wrong dimension.
+    pub fn spawn(
+        &self,
+        kind: usize,
+        position: Vec<f64>,
+        columns: &[u32],
+        values: &[f64],
+    ) -> Result<(), JsValue> {
+        self.act(|host, pass| {
+            let init = spawn_init(host, position, columns, values)?;
+            pass.spawn(host.kind(kind)?, init)
+        })
+    }
+
+    /// The next 32 bits of the world's generator, as a number.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` outside a behaviour of the world.
+    #[wasm_bindgen(js_name = nextU32)]
+    pub fn next_u32(&self) -> Result<f64, JsValue> {
+        self.act(|_, pass| Ok(f64::from(pass.rng().next_u32())))
+    }
+
+    /// The next double in `[0, 1)` of the world's generator.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` outside a behaviour of the world.
+    #[wasm_bindgen(js_name = nextFloat)]
+    pub fn next_float(&self) -> Result<f64, JsValue> {
+        self.act(|_, pass| Ok(pass.rng().next_float()))
+    }
+
+    /// The next integer in `[0, bound)` of the world's generator.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` outside a behaviour of the world or for a zero bound.
+    #[wasm_bindgen(js_name = nextInt)]
+    pub fn next_int(&self, bound: u32) -> Result<u32, JsValue> {
+        self.act(|_, pass| pass.rng().next_int(bound))
+    }
+
+    /// The state of the world's generator.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` outside a behaviour of the world.
+    #[wasm_bindgen(js_name = rngState)]
+    pub fn rng_state(&self) -> Result<Vec<u32>, JsValue> {
+        self.act(|_, pass| Ok(pass.rng().state().to_vec()))
+    }
+}
+
+/// A slot number from JavaScript.
+///
+/// # Errors
+///
+/// [`Error::OutOfRange`] when it does not fit the platform's index.
+pub fn index(value: u32) -> Result<usize, Error> {
+    usize::try_from(value).map_err(|_| Error::OutOfRange(format!("no slot {value}")))
+}
+
+/// Slot numbers for JavaScript.
+///
+/// # Errors
+///
+/// [`Error::OutOfRange`] when one exceeds 32 bits.
+pub fn slots(values: Vec<usize>) -> Result<Vec<u32>, Error> {
+    values
+        .into_iter()
+        .map(|value| {
+            u32::try_from(value)
+                .map_err(|_| Error::OutOfRange(format!("slot {value} is too large")))
+        })
+        .collect()
+}
+
+/// A spawn init from a position and fields named by column.
+///
+/// # Errors
+///
+/// [`Error::InvalidArgument`] for mismatched lists; [`Error::UnknownField`] for a column beyond the specification.
+pub fn spawn_init(
+    host: &Host,
+    position: Vec<f64>,
+    columns: &[u32],
+    values: &[f64],
+) -> Result<SpawnInit, Error> {
+    if columns.len() != values.len() {
+        return Err(Error::InvalidArgument("every spawned field needs one value".to_owned()));
+    }
+    let mut init = SpawnInit::at(position);
+    for (column, value) in columns.iter().zip(values) {
+        init = init.with(host.column(index(*column)?)?.1, *value);
+    }
+    Ok(init)
+}
