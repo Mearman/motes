@@ -1,5 +1,5 @@
 {
-  "name": "motes",
+  "name": "@mearman/motes",
   "description": "Agent-based modelling in TypeScript: one primitive for agents and environment, in N dimensions.",
   "version": "0.0.0-development",
   "devDependencies": {

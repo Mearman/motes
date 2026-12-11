@@ -3,7 +3,7 @@
   "description": "The motes browser app: an installable offline PWA.",
   "version": "0.0.0-development",
   "dependencies": {
-    "motes": "workspace:*",
+    "@mearman/motes": "workspace:*",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

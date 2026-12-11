@@ -232,7 +232,7 @@ importers:
 
   app:
     dependencies:
-      motes:
+      '@mearman/motes':
         specifier: workspace:*
         version: link:..
       react:
