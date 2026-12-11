@@ -23,3 +23,14 @@ export { createTopology } from "./topology.ts";
 export type { Cell, Edge, Embedding, Space, Topology } from "./topology.ts";
 export { DEFAULT_QUANTUM, settleTransfers } from "./transfer.ts";
 export type { Transfer } from "./transfer.ts";
+export { createWorld, restoreWorld } from "./world.ts";
+export type { Column, FieldSpec, FieldType, KindSpec } from "./kind.ts";
+export type {
+  Context,
+  Mote,
+  SpawnInit,
+  SystemSpec,
+  UpdateMode,
+  World,
+  WorldSpec,
+} from "./world-types.ts";
