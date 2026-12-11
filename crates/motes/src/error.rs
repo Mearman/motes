@@ -1,0 +1,47 @@
+//! The error type every fallible operation of the crate returns.
+
+use core::fmt;
+
+/// Why an operation was refused. Every variant carries a message naming what was wrong, so the `Display` text is enough to act on.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Error {
+    /// An argument is outside the range the operation accepts (a non-finite angle, a zero bound, a coordinate list of the wrong length).
+    InvalidArgument(String),
+    /// A world, kind, field or system specification is inconsistent.
+    InvalidSpec(String),
+    /// No kind has the name.
+    UnknownKind(String),
+    /// The kind has no field of the name.
+    UnknownField {
+        /// The kind's name.
+        kind: String,
+        /// The field's name.
+        field: String,
+    },
+    /// A cell, slot or index lies outside the space or the storage.
+    OutOfRange(String),
+    /// The operation is not allowed in the current pass or on this kind of mote.
+    NotAllowed(String),
+    /// The bytes are not a snapshot of this specification.
+    Snapshot(String),
+}
+
+impl fmt::Display for Error {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::InvalidArgument(message)
+            | Self::InvalidSpec(message)
+            | Self::OutOfRange(message)
+            | Self::NotAllowed(message)
+            | Self::Snapshot(message) => formatter.write_str(message),
+            Self::UnknownKind(kind) => write!(formatter, "unknown kind {kind}"),
+            Self::UnknownField { kind, field } => write!(formatter, "{kind} has no field {field}"),
+        }
+    }
+}
+
+impl std::error::Error for Error {}
+
+/// The result of a fallible operation of this crate.
+pub type Result<T> = core::result::Result<T, Error>;
