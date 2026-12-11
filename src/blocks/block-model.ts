@@ -571,17 +571,21 @@ function separatorGap(language: Language, kind: string | undefined): readonly To
  */
 function gapsFor(language: Language, slot: ListSlot): readonly (readonly TokenSlot[])[] {
   const count = slot.items.length;
+  // A list that held no item may still hold separators, as broken code does.
+  if (count === 0) {
+    return [slot.gaps.flat()];
+  }
   const parsed = slot.gaps.length - 1;
   const gaps: (readonly TokenSlot[])[] = [];
   for (let index = 0; index <= count; index++) {
-    if (parsed > 0 && index === 0) {
+    if (index === 0) {
       gaps.push(slot.gaps[0] ?? []);
-    } else if (parsed > 0 && index === count) {
-      gaps.push(slot.gaps[parsed] ?? []);
-    } else if (index > 0 && index < parsed) {
+    } else if (index === count) {
+      gaps.push(parsed > 0 ? (slot.gaps[parsed] ?? []) : []);
+    } else if (index < parsed) {
       gaps.push(slot.gaps[index] ?? []);
     } else {
-      gaps.push(index > 0 && index < count ? separatorGap(language, slot.separator) : []);
+      gaps.push(separatorGap(language, slot.separator));
     }
   }
 
