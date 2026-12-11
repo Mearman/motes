@@ -136,6 +136,10 @@ impl<'a> Reader<'a> {
         Ok(u32::from_le_bytes(bytes))
     }
 
+    const fn remaining(&self) -> usize {
+        self.bytes.len().saturating_sub(self.offset)
+    }
+
     fn index(&mut self) -> Result<usize> {
         usize::try_from(self.word()?).map_err(|_| truncated())
     }
@@ -215,6 +219,13 @@ pub(crate) fn read_snapshot(
                 "the snapshot has {high_water} motes of {} but the space has {} cells",
                 store.spec.name, store.high_water
             )));
+        }
+        // A free kind's ids, liveness and positions take this many bytes per slot, so a high-water mark the remaining bytes cannot hold is refused before any storage is allocated for it.
+        let slot_bytes = DOUBLE_BYTES + 1 + DOUBLE_BYTES * store.dimensions;
+        if !store.spec.anchored
+            && high_water.checked_mul(slot_bytes).is_none_or(|needed| needed > reader.remaining())
+        {
+            return Err(truncated());
         }
         store.high_water = high_water;
         store.grow_to(high_water);
