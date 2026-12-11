@@ -1,8 +1,10 @@
-//! Helpers the shipped models share: reading counts from parameter values and building the square torus most of them live on.
+//! Helpers the shipped models share: reading counts from parameter values, building the square torus most of them live on, drawing indices and normal variates, and describing layers.
 
 use crate::cubic::{Axis, CubicLattice, Neighbourhood};
 use crate::error::{Error, Result};
 use crate::js;
+use crate::model::{LayerRange, LayerSpec, PaletteName};
+use crate::rng::Rng;
 use crate::search::parameter::Values;
 
 /// A parameter that must be a whole, non-negative count, such as a lattice side or a number of agents.
@@ -24,3 +26,44 @@ pub fn count(values: &Values, model: &str, name: &str) -> Result<usize> {
 pub fn square_torus(size: usize, neighbourhood: Neighbourhood) -> Result<CubicLattice> {
     CubicLattice::new(&[Axis::wrapped(size), Axis::wrapped(size)], neighbourhood)
 }
+
+/// A uniform index in `0..bound`.
+///
+/// # Errors
+///
+/// [`Error::InvalidArgument`] when `bound` is zero or beyond 32 bits.
+pub fn pick(rng: &mut Rng, bound: usize) -> Result<usize> {
+    let bound = u32::try_from(bound)
+        .map_err(|_| Error::InvalidArgument(format!("{bound} is beyond a 32-bit bound")))?;
+    let drawn = rng.next_int(bound)?;
+    usize::try_from(drawn).map_err(|_| Error::InvalidArgument("index overflow".to_owned()))
+}
+
+/// A layer over a field of a kind.
+pub fn layer(
+    kind: &str,
+    field: &str,
+    label: &str,
+    palette: PaletteName,
+    range: LayerRange,
+) -> LayerSpec {
+    LayerSpec {
+        kind: kind.to_owned(),
+        field: field.to_owned(),
+        label: label.to_owned(),
+        palette,
+        range,
+    }
+}
+
+/// An approximately standard normal draw: the sum of twelve uniform draws less six (Irwin-Hall), which needs no transcendental function and so is identical on every platform.
+pub fn approximate_normal(rng: &mut Rng) -> f64 {
+    let mut total = 0.0;
+    for _ in 0..IRWIN_HALL_TERMS {
+        total += rng.next_float();
+    }
+    total - IRWIN_HALL_TERMS_F64 / 2.0
+}
+
+const IRWIN_HALL_TERMS: u32 = 12;
+const IRWIN_HALL_TERMS_F64: f64 = 12.0;

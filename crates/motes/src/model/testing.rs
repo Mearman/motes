@@ -1,7 +1,8 @@
 //! Helpers for the tests of the shipped models: seeds, metric lookup and the resume check every model shares.
 
 use crate::error::{Error, Result};
-use crate::model::{ModelDefinition, instantiate, resolve_values};
+use crate::js;
+use crate::model::{ModelDefinition, ModelInstance, evaluate_model, instantiate, resolve_values};
 use crate::search::parameter::Values;
 use crate::search::run::Metrics;
 use crate::world::{World, WorldSpec};
@@ -46,4 +47,78 @@ pub fn resumes_identically(
     resumed.run(ticks - pause)?;
     Ok(resumed.tick() == straight.world.tick()
         && resumed.serialise()? == straight.world.serialise()?)
+}
+
+/// One named metric of an instance now.
+///
+/// # Errors
+///
+/// Whatever the model's measure returns, and [`Error::Range`] when it reports no metric of that name.
+pub fn measure(instance: &mut ModelInstance, name: &str) -> Result<f64> {
+    metric(&instance.metrics()?, name)
+}
+
+/// The metric named `name` at tick 0 and after each of `ticks` ticks.
+///
+/// # Errors
+///
+/// As [`instantiate`], a tick and [`measure`].
+pub fn series(
+    model: &ModelDefinition,
+    chosen: &Values,
+    seed: u32,
+    ticks: u64,
+    name: &str,
+) -> Result<Vec<f64>> {
+    let mut instance = instantiate(model, chosen, seed)?;
+    let mut found = vec![measure(&mut instance, name)?];
+    for _ in 0..ticks {
+        instance.world.step()?;
+        found.push(measure(&mut instance, name)?);
+    }
+    Ok(found)
+}
+
+/// A series from its `skip`th value on.
+#[must_use]
+pub fn after(values: &[f64], skip: usize) -> &[f64] {
+    values.get(skip..).unwrap_or(&[])
+}
+
+/// Whether a series never rises from one value to the next.
+#[must_use]
+pub fn never_rises(values: &[f64]) -> bool {
+    values.windows(2).all(|pair| matches!(pair, [earlier, later] if later <= earlier))
+}
+
+/// Whether two numbers are equal (NaN is equal to nothing).
+#[must_use]
+pub fn same(a: f64, b: f64) -> bool {
+    js::equal(a, b)
+}
+
+/// The mean of a slice, 0 for an empty one.
+#[must_use]
+pub fn mean(values: &[f64]) -> f64 {
+    if values.is_empty() {
+        return 0.0;
+    }
+    values.iter().sum::<f64>() / js::usize_to_f64(values.len())
+}
+
+/// Whether the same seed gives identical metrics over `ticks` and a different seed gives different ones.
+///
+/// # Errors
+///
+/// As [`evaluate_model`].
+pub fn deterministic_and_seed_sensitive(
+    model: &ModelDefinition,
+    chosen: &Values,
+    ticks: u64,
+) -> Result<(bool, bool)> {
+    let first = evaluate_model(model, chosen, 1, ticks)?;
+    Ok((
+        evaluate_model(model, chosen, 1, ticks)? == first,
+        evaluate_model(model, chosen, 2, ticks)? != first,
+    ))
 }
