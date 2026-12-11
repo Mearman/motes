@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createCubicLattice, createGeodesicSphere, createHexLattice } from "../src/core/index.ts";
 import {
+  axisSizes,
   defaultSlice,
   GEODESIC_MAP_WIDTH,
   readSlice,
@@ -67,6 +68,12 @@ describe("slices of cubic lattices", () => {
       ).toThrow(RangeError);
     });
   }
+
+  it("lists the axis sizes of a lattice and none for other spaces", () => {
+    const sizes = cases.cubic[2]?.sizes ?? [];
+    expect(axisSizes(lattice(sizes))).toEqual(sizes);
+    expect(axisSizes(createGeodesicSphere({ frequency: FREQUENCY }))).toEqual([]);
+  });
 
   it("cuts through the middle of the other axes by default", () => {
     const space = lattice([
