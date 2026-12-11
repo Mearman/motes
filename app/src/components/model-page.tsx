@@ -1,10 +1,16 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import type { ReactElement } from "react";
 import { openRoute } from "../open.ts";
 import type { Opened } from "../open.ts";
 import type { Route } from "../route.ts";
-import { ModelSource } from "./model-source.tsx";
 import { Viewer } from "./viewer.tsx";
+
+/** The model's source in the block editor, loaded apart from the viewer: the editor brings Blockly and the TypeScript compiler, which the viewer does not need. */
+const ModelSource = lazy(async () => {
+  const module = await import("./model-source.tsx");
+
+  return { default: module.ModelSource };
+});
 
 /** The properties of the model page. */
 interface ModelPageProps {
@@ -52,7 +58,9 @@ export function ModelPage(props: ModelPageProps): ReactElement {
   return (
     <>
       <Viewer initial={opened.state} model={opened.model} />
-      <ModelSource model={opened.model} />
+      <Suspense fallback={<p role="status">Loading the editor.</p>}>
+        <ModelSource model={opened.model} />
+      </Suspense>
     </>
   );
 }

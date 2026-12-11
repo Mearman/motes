@@ -25,6 +25,9 @@ const PYODIDE_FILES = [
 /** Where `pnpm build:pyodide` puts the motes wheel built for Pyodide. */
 const WHEELS = join(import.meta.dirname, "..", "crates", "motes-py", "dist-pyodide");
 const WHEEL = /^motes-.+-pyemscripten_\d+_\d+_wasm32\.whl$/u;
+const BYTES_PER_MEBIBYTE = 1_048_576;
+/** The largest file the service worker precaches. The editor's chunks hold the TypeScript compiler its palette checks with and the TypeScript library declarations, a few mebibytes each, and the editor must work offline. */
+const PRECACHE_LIMIT_MEBIBYTES = 8;
 
 /**
  * The files the Python runtime is served from, by the name they are served as: Pyodide's runtime and the motes wheel.
@@ -118,6 +121,7 @@ export default defineConfig({
         globPatterns: ["**/*.{js,css,html,svg,png,ico,json,wasm}"],
         // Pyodide and the motes wheel are over Workbox's precache size limit and only a page that runs Python needs them, so they are cached on first use instead and served from the cache afterwards, offline included.
         globIgnores: [`${PYODIDE_DIRECTORY}**`],
+        maximumFileSizeToCacheInBytes: PRECACHE_LIMIT_MEBIBYTES * BYTES_PER_MEBIBYTE,
         runtimeCaching: [
           {
             handler: "CacheFirst",
