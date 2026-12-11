@@ -31,19 +31,23 @@ describe("drawing never edits", () => {
   it.each([
     ["life.ts", LIFE],
     ["broken.ts", BROKEN],
-  ])("draws %s with no event and prints it back unchanged", (fileName, source) => {
+  ])("draws %s with nothing to undo and prints it back unchanged", async (fileName, source) => {
     const workspace = new Blockly.Workspace();
-    const events: string[] = [];
+    const gate = new SourceGate(source);
+    const printed: (string | undefined)[] = [];
     workspace.addChangeListener((event) => {
       if (!event.isUiEvent) {
-        events.push(event.type);
+        printed.push(gate.edited(programOf(workspace)));
       }
     });
     loadProgram(workspace, { fileName, language: typescriptLanguage, source });
     loadProgram(workspace, { fileName, language: typescriptLanguage, source });
-    const gate = new SourceGate(source);
-    expect(gate.edited(programOf(workspace))).toBeUndefined();
-    expect(events).toEqual([]);
+    // Blockly fires its events after the current task.
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
+    expect(printed.length).toBeGreaterThan(0);
+    expect(printed.filter((text) => text !== undefined)).toEqual([]);
     expect(workspace.getUndoStack()).toEqual([]);
   });
 
