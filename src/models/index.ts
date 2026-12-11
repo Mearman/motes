@@ -29,5 +29,6 @@ export {
   sandpileSpec,
   TOPPLING_THRESHOLD,
 } from "./sandpile.ts";
+export { slimeMould } from "./slime-mould.ts";
 export { traffic } from "./traffic.ts";
 export { modelById, models } from "./registry.ts";
