@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import * as motes from "@mearman/motes-wasm";
 import type { EvaluationRecord, SearchOptions } from "@mearman/motes-wasm";
@@ -14,6 +16,8 @@ const REPLICATES = 2;
 const BATCH = 4;
 const POPULATION = 4;
 const POOL = 3;
+/** The cells of the README's 32 by 32 Game of Life. */
+const README_CELLS = 1024;
 /** Bytes that are no snapshot. */
 const GARBAGE = Uint8Array.from({ length: POOL }, (_, index) => index + 1);
 
@@ -223,5 +227,29 @@ describe("the step API", () => {
     };
     const records = analysis.runs.map((run) => motes.evaluateRun(search, run)).reverse();
     expect(analysis.finish(records)).toEqual(motes.analyseSensitivity(options));
+  });
+});
+
+describe("the README", () => {
+  test.each([["readme-models-example.ts"], ["readme-search-example.ts"]])(
+    "holds %s verbatim",
+    (file) => {
+      const example = readFileSync(join(import.meta.dirname, file), "utf8");
+      const readme = readFileSync(join(import.meta.dirname, "..", "README.md"), "utf8");
+      expect(readme).toContain(`\`\`\`ts\n${example}\`\`\``);
+    },
+  );
+
+  test("its model example runs as it says", async () => {
+    const { cells, ids, same } = await import("./readme-models-example.ts");
+    expect(ids).toEqual(motes.listModels().map((model) => model.id));
+    expect(cells).toBe(README_CELLS);
+    expect(same).toBe(true);
+  });
+
+  test("its search example runs as it says", async () => {
+    const { identical, shardsMerge } = await import("./readme-search-example.ts");
+    expect(identical).toBe(true);
+    expect(shardsMerge).toBe(true);
   });
 });
