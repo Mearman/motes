@@ -701,11 +701,9 @@ mod tests {
             let mut instance = instantiate(&model, &chosen, 1)?;
             instance.world.run(ticks)?;
             for cell in 0..instance.space.cell_count() {
-                for (clock, period) in [
-                    (CLOCK_TECTONICS, TECTONICS_PERIOD),
-                    (CLOCK_WEATHER, WEATHER_PERIOD),
-                    (CLOCK_LIFE, LIFE_PERIOD),
-                ] {
+                // The documented periods, written out so that changing a constant fails here.
+                for (clock, period) in [(CLOCK_TECTONICS, 16), (CLOCK_WEATHER, 4), (CLOCK_LIFE, 1)]
+                {
                     assert!(
                         js::equal(instance.world.read(CELL, cell, clock)?, runs(ticks, period)),
                         "{clock} after {ticks} ticks"
