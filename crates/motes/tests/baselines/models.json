@@ -17,6 +17,24 @@
     "seed": 1,
     "ticks": 300
   },
+  "evolution": {
+    "metrics": {
+      "mean_trait": {
+        "bits": "3fde9615a563ff9f",
+        "value": 0.47791043425967844
+      },
+      "population": {
+        "bits": "4076b00000000000",
+        "value": 363
+      },
+      "variance": {
+        "bits": "3f539aacfcb8d6fc",
+        "value": 0.0011965455368118652
+      }
+    },
+    "seed": 1,
+    "ticks": 200
+  },
   "flocking": {
     "metrics": {
       "flocks": {
@@ -125,6 +143,38 @@
     "seed": 1,
     "ticks": 0
   },
+  "predator-prey": {
+    "metrics": {
+      "grass": {
+        "bits": "4085b00000000000",
+        "value": 694
+      },
+      "sheep": {
+        "bits": "4043000000000000",
+        "value": 38
+      },
+      "wolves": {
+        "bits": "4032000000000000",
+        "value": 18
+      }
+    },
+    "seed": 1,
+    "ticks": 100
+  },
+  "rabbits-grass": {
+    "metrics": {
+      "grass": {
+        "bits": "4075b00000000000",
+        "value": 347
+      },
+      "rabbits": {
+        "bits": "405d000000000000",
+        "value": 116
+      }
+    },
+    "seed": 1,
+    "ticks": 150
+  },
   "reaction-diffusion": {
     "metrics": {
       "meanU": {
@@ -165,6 +215,24 @@
     "seed": 1,
     "ticks": 2000
   },
+  "segregation": {
+    "metrics": {
+      "agents": {
+        "bits": "408cf00000000000",
+        "value": 926
+      },
+      "segregation": {
+        "bits": "3fe8db5572fd9d53",
+        "value": 0.776774143782783
+      },
+      "unhappy": {
+        "bits": "0000000000000000",
+        "value": 0
+      }
+    },
+    "seed": 1,
+    "ticks": 40
+  },
   "slime-mould": {
     "metrics": {
       "largestAggregate": {
@@ -174,6 +242,28 @@
       "meanNearestNeighbour": {
         "bits": "3feda072ed6bbeba",
         "value": 0.9258360516668838
+      }
+    },
+    "seed": 1,
+    "ticks": 100
+  },
+  "sugarscape": {
+    "metrics": {
+      "gini": {
+        "bits": "3fd73145b3744d1c",
+        "value": 0.3623823406680502
+      },
+      "mean_wealth": {
+        "bits": "405a8d44aed44aed",
+        "value": 106.20731707317073
+      },
+      "population": {
+        "bits": "4054800000000000",
+        "value": 82
+      },
+      "sugar": {
+        "bits": "4090e40000000000",
+        "value": 1081
       }
     },
     "seed": 1,
@@ -214,6 +304,50 @@
       "meanSpeed": {
         "bits": "4006666666666666",
         "value": 2.8
+      }
+    },
+    "seed": 1,
+    "ticks": 100
+  },
+  "virus": {
+    "metrics": {
+      "attack_rate": {
+        "bits": "3fedd70a3d70a3d7",
+        "value": 0.9325
+      },
+      "infected": {
+        "bits": "4046000000000000",
+        "value": 44
+      },
+      "population": {
+        "bits": "4079000000000000",
+        "value": 400
+      },
+      "recovered": {
+        "bits": "4074900000000000",
+        "value": 329
+      },
+      "susceptible": {
+        "bits": "403b000000000000",
+        "value": 27
+      }
+    },
+    "seed": 1,
+    "ticks": 60
+  },
+  "voting": {
+    "metrics": {
+      "consensus": {
+        "bits": "0000000000000000",
+        "value": 0
+      },
+      "interface": {
+        "bits": "3fcd800000000000",
+        "value": 0.23046875
+      },
+      "share": {
+        "bits": "3fce800000000000",
+        "value": 0.23828125
       }
     },
     "seed": 1,
