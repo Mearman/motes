@@ -1,0 +1,11 @@
+# motes
+
+Agent-based modelling with one primitive for agents and environment, in any number of dimensions, deterministic to the last bit on every platform.
+
+A mote is the single primitive: a patch, a turtle and a terrain generator are all motes, anchored to a cell of a space or free to move through it. A world holds the motes of each kind in structure-of-arrays storage and applies systems to them tick by tick. Every random draw comes from the world's seeded generator and every elementary function from the crate's own `math` module, built only from correctly rounded arithmetic, so the same seed gives the same world, byte for byte, on every platform, and a snapshot resumes the identical run.
+
+The crate is the headless engine of [motes](https://github.com/Mearman/motes). Its committed golden files (`tests/golden/`) pin the exact bits of the random stream, the elementary functions, the spaces, the transfers and whole simulated worlds, and CI checks them on Linux, macOS and Windows.
+
+## Licence
+
+MIT
