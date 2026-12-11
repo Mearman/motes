@@ -212,6 +212,10 @@ impl Space for CubicLattice {
         self.axes.len()
     }
 
+    fn axis_sizes(&self) -> Vec<usize> {
+        self.axes.iter().map(|axis| axis.size).collect()
+    }
+
     fn centre_of(&self, cell: usize) -> Result<Vec<f64>> {
         Ok(self.coordinates_of(cell)?.into_iter().map(js::usize_to_f64).collect())
     }
