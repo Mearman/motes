@@ -1,0 +1,59 @@
+[build-system]
+requires = ["maturin>=1.9.4,<2"]
+build-backend = "maturin"
+
+[project]
+name = "motes"
+description = "Agent-based modelling: one primitive for agents and environment, in any number of dimensions, deterministic to the last bit on every platform."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.9"
+authors = [{ name = "Joseph Mearman", email = "joseph@mearman.co.uk" }]
+keywords = ["agent-based", "simulation", "deterministic", "modelling", "lattice"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Science/Research",
+  "Operating System :: MacOS",
+  "Operating System :: Microsoft :: Windows",
+  "Operating System :: POSIX :: Linux",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Rust",
+  "Topic :: Scientific/Engineering",
+  "Typing :: Typed",
+]
+# The version is the crate's, which the release stamps from the git tag.
+dynamic = ["version"]
+
+[project.urls]
+Homepage = "https://mearman.github.io/motes/"
+Repository = "https://github.com/Mearman/motes"
+Issues = "https://github.com/Mearman/motes/issues"
+Source = "https://github.com/Mearman/motes/tree/main/crates/motes-py"
+
+[dependency-groups]
+dev = ["mypy==2.4.1", "pytest==9.2.0", "ruff==0.17.7"]
+# The last pytest that runs on Python 3.9, the oldest Python the abi3 wheels serve.
+oldest-python = ["pytest==8.4.2"]
+
+[tool.maturin]
+# The compiled module is motes._motes; python/motes re-exports it with the stubs and py.typed.
+module-name = "motes._motes"
+python-source = "python"
+bindings = "pyo3"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["--strict-markers", "--strict-config"]
+
+[tool.mypy]
+strict = true
+files = ["python", "tests"]
+
+[tool.ruff]
+target-version = "py39"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["ALL"]

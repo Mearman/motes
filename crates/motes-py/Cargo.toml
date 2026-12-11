@@ -1,0 +1,28 @@
+[package]
+name = "motes-py"
+description = "The Python bindings of the motes engine, published to PyPI as motes. Not published to crates.io."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+readme = "README.md"
+keywords = ["motes", "python", "agent-based", "simulation"]
+categories = ["simulation", "science"]
+publish = false
+
+[lib]
+name = "motes_py"
+crate-type = ["cdylib"]
+test = false
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+motes = { path = "../motes" }
+motes-host = { path = "../motes-host" }
+pyo3 = { version = "0.30.1", features = ["abi3-py39"] }
