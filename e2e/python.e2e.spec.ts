@@ -49,6 +49,8 @@ for (const id of ["life", "forest-fire", "flocking"]) {
     }, Promise.resolve());
     await expect(source.getByRole("button", { name: "Restore the shipped source" })).toHaveCount(0);
 
+    // The service worker's notice that the app works offline sits over the foot of the page, where the run form is, until it is dismissed.
+    await page.getByRole("button", { name: "Dismiss" }).click({ timeout: PYTHON_START_MS });
     const run = source.getByRole("form", { name: "Run in Python" });
     await run.getByLabel("Seed").fill(String(SEED));
     await run.getByLabel("Ticks").fill(String(TICKS));
