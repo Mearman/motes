@@ -83,7 +83,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # The Rust engine compiled to WebAssembly and wrapped in its TypeScript layer: built once here, checked under Node against the committed golden worlds, and handed to the browser engines job as an artifact.
+  # The Rust engine compiled to WebAssembly and wrapped in its TypeScript layer: built once here, checked under Node against the committed golden worlds, every registered model's stored baseline and the search goldens (through the step API, runs completed out of order), and handed to the browser engines job as an artifact.
   wasm:
     name: WebAssembly package
     runs-on: ubuntu-latest
@@ -108,7 +108,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # The same sources are bundled for the browser and run in three engines; every digest of the elementary functions, noise, random stream and simulated worlds must equal Node's, so a shared link opens to the same system everywhere. The WebAssembly package's browser build must reproduce the Rust engine's golden worlds there too, on a page and in a worker.
+  # The same sources are bundled for the browser and run in three engines; every digest of the elementary functions, noise, random stream and simulated worlds must equal Node's, so a shared link opens to the same system everywhere. The WebAssembly package's browser build must reproduce the Rust engine's golden worlds, every model's baseline and the search goldens there too, on a page and in a worker.
   engines:
     name: Browser engines
     needs: [wasm, pyodide]
@@ -192,7 +192,7 @@ jobs:
       - run: cargo metadata --locked --format-version 1 --no-deps --quiet
         shell: bash
 
-  # The Python package: an abi3 wheel built with maturin on each operating system, installed into a clean virtual environment with uv and tested there, so the golden worlds are reproduced from Python behaviours on Linux, macOS and Windows. Linux also checks the stubs against the compiled module and lints the Python, and tests the oldest Python the wheels serve.
+  # The Python package: an abi3 wheel built with maturin on each operating system, installed into a clean virtual environment with uv and tested there, so the golden worlds are reproduced from Python behaviours, and every model's baseline and the search goldens through the Python API, on Linux, macOS and Windows. Linux also checks the stubs against the compiled module and lints the Python, and tests the oldest Python the wheels serve.
   python:
     name: Python package (${{ matrix.os }}, Python ${{ matrix.python }})
     strategy:
@@ -233,7 +233,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # The built npm package, wheel and crate, installed into clean projects outside the repository as a user would, must all print the same snapshot digest: in Node, in a Vite build, in Python and in a new Cargo project.
+  # The built npm package, wheel and crate, installed into clean projects outside the repository as a user would, must all print the same snapshot digest and the same digest of a registered model's metrics: in Node, in a Vite build, in Python and in a new Cargo project.
   smoke:
     name: Clean-consumer smoke test
     needs: [wasm, python]
