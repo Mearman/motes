@@ -1,6 +1,8 @@
-//! The model scripts/consumer-smoke.sh builds against the crate from a clean project; packages/motes-wasm/test/smoke-model.ts and crates/motes-py/tests/smoke_model.py build the same world, so all print the same digest.
+//! The model scripts/consumer-smoke.sh builds against the crate from a clean project, and a registered model it runs; packages/motes-wasm/test/smoke-model.ts and crates/motes-py/tests/smoke_model.py build the same world and run the same model, so all print the same two digests.
 
 use motes::cubic::{Axis, CubicLattice, Neighbourhood};
+use motes::model::{evaluate_model, model_by_id};
+use motes::search::parameter::Values;
 use motes::{FieldSpec, KindSpec, SpawnInit, SystemSpec, World, WorldSpec};
 use std::sync::Arc;
 
@@ -40,10 +42,18 @@ fn main() -> motes::Result<()> {
         world.spawn("walker", &SpawnInit::at([at, at + at]))?;
     }
     world.run(20)?;
-    let mut digest: u64 = 0xcbf2_9ce4_8422_2325;
-    for byte in world.serialise()? {
-        digest = (digest ^ u64::from(byte)).wrapping_mul(0x0000_0100_0000_01b3);
-    }
-    println!("{digest:016x}");
+    let metrics =
+        evaluate_model(&model_by_id("life")?, &Values::new().with("size", 16.0), 1, 10)?;
+    let bits: Vec<u8> = metrics.values().flat_map(|value| value.to_le_bytes()).collect();
+    println!("{} {}", fnv1a(&world.serialise()?), fnv1a(&bits));
     Ok(())
+}
+
+/// The 64-bit FNV-1a hash of some bytes, in 16 hex digits.
+fn fnv1a(bytes: &[u8]) -> String {
+    let mut digest: u64 = 0xcbf2_9ce4_8422_2325;
+    for byte in bytes {
+        digest = (digest ^ u64::from(*byte)).wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    format!("{digest:016x}")
 }
