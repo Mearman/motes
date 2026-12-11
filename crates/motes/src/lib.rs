@@ -28,6 +28,10 @@
 //! ```
 //!
 //! A behaviour is a closure over one [`Pass`], which is both the mote being visited and the context it acts in. Fallible operations return [`Result`] instead of panicking, and a behaviour returns `Result<()>` so `?` carries a refusal out of the tick.
+//!
+//! # Features
+//!
+//! - `search` (on by default): parameter spaces, objectives, replicates, Pareto ranking, the searcher contract and the search driver, in [`search`]. Brings in `serde` and `serde_json`, which the core never uses.
 #![forbid(unsafe_code)]
 
 pub mod cells_within;
@@ -40,6 +44,8 @@ pub mod kind;
 pub mod math;
 pub mod noise;
 pub mod rng;
+#[cfg(feature = "search")]
+pub mod search;
 pub mod snapshot;
 mod store;
 pub mod topology;
