@@ -34,6 +34,7 @@ pub mod segregation;
 pub mod slime_mould;
 pub mod sugarscape;
 pub mod termites;
+pub mod terrain_dig;
 pub mod traffic;
 pub mod virus;
 pub mod voting;
@@ -322,6 +323,7 @@ pub fn models() -> Result<Vec<ModelDefinition>> {
         slime_mould::slime_mould()?,
         sugarscape::sugarscape()?,
         termites::termites()?,
+        terrain_dig::terrain_dig()?,
         traffic::traffic()?,
         virus::virus()?,
         voting::voting()?,
