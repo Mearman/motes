@@ -1,0 +1,226 @@
+import { languageFor, languages } from "@mearman/motes/blocks";
+import type { ApiTypes, Language, PaletteEntry, SourceDiagnostic } from "@mearman/motes/blocks";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import type { ReactElement } from "react";
+import { BlocksView } from "./blocks-view.tsx";
+import { CodeView } from "./code-view.tsx";
+import { EDITOR_STYLES } from "./editor-styles.ts";
+
+/** Which views of the program the editor shows. */
+export type EditorView = "blocks" | "code" | "split";
+
+/**
+ * The props of {@link ModelEditor}.
+ */
+export interface ModelEditorProps {
+  /** The model's source, the editor's only truth: it is never rewritten unless the user edits it. */
+  readonly source: string;
+  /**
+   * Called with the new source after each edit in either view; switching views never calls it.
+   * @param source - The edited source.
+   */
+  readonly onChange: (source: string) => void;
+  /** The view shown, first or always: blocks, code, or both side by side. Defaults to blocks. */
+  readonly view?: EditorView;
+  /**
+   * Called when the user picks another view. Without it the editor keeps the choice itself.
+   * @param view - The view picked.
+   */
+  readonly onViewChange?: (view: EditorView) => void;
+  /** The model's file name, whose extension picks the language first shown. Defaults to `model.ts`. */
+  readonly fileName?: string;
+  /** Problems found outside the editor, such as a failed run, marked beside the editor's own. */
+  readonly diagnostics?: readonly SourceDiagnostic[];
+  /**
+   * Loads the declarations the palette checks the source against, on first use. Without it the toolbox offers the language's templates only and only syntax errors are shown.
+   * @returns The declarations.
+   */
+  readonly loadApiTypes?: () => Promise<ApiTypes>;
+  /** The colour scheme. Defaults to the system's. */
+  readonly colourScheme?: "dark" | "light";
+}
+
+const VIEWS: readonly { readonly id: EditorView; readonly label: string }[] = [
+  { id: "blocks", label: "Blocks" },
+  { id: "code", label: "Code" },
+  { id: "split", label: "Split" },
+];
+/** How long the source must be still before it is checked again, in milliseconds. */
+const CHECK_SETTLE_MS = 500;
+const DARK_QUERY = "(prefers-color-scheme: dark)";
+
+function subscribeToScheme(notify: () => void): () => void {
+  const query = window.matchMedia(DARK_QUERY);
+  query.addEventListener("change", notify);
+
+  return () => {
+    query.removeEventListener("change", notify);
+  };
+}
+
+function systemIsDark(): boolean {
+  return window.matchMedia(DARK_QUERY).matches;
+}
+
+function serverScheme(): boolean {
+  return false;
+}
+
+/**
+ * The palette's names and type problems for a source, checked once the source has settled.
+ * @param language - The language.
+ * @param source - The source.
+ * @param context - The file name and the declarations' loader.
+ * @returns The names offered, best first, and the problems found.
+ */
+function usePalette(
+  language: Language,
+  source: string,
+  context: Readonly<{ fileName: string; loadApiTypes: (() => Promise<ApiTypes>) | undefined }>,
+): { readonly entries: readonly PaletteEntry[]; readonly problems: readonly SourceDiagnostic[] } {
+  const { fileName, loadApiTypes } = context;
+  const [result, setResult] = useState<{
+    readonly entries: readonly PaletteEntry[];
+    readonly problems: readonly SourceDiagnostic[];
+  }>({ entries: [], problems: [] });
+  useEffect(() => {
+    if (loadApiTypes === undefined) {
+      return undefined;
+    }
+    let live = true;
+    const timer = setTimeout(() => {
+      void (async () => {
+        const service = await language.paletteSource(await loadApiTypes());
+        const palette = service.paletteFor(source, { fileName: `/${fileName}` });
+        if (live) {
+          setResult({ entries: palette.entries, problems: palette.diagnostics });
+        }
+      })();
+    }, CHECK_SETTLE_MS);
+
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [fileName, language, loadApiTypes, source]);
+
+  return result;
+}
+
+/**
+ * The model editor: the source as blocks, as code, or both, with a toggle between them and a choice of language. Switching views never changes the source by a character; an edit in one view is printed back to the source and shown in the other once typing settles. Syntax errors are shown at once, as a count beside the toggle, underlined in the code and marked on the blocks they fall in, and broken code still shows as blocks.
+ * @param props - The editor's props.
+ * @returns The editor.
+ */
+export function ModelEditor(props: ModelEditorProps): ReactElement {
+  const {
+    colourScheme,
+    diagnostics = [],
+    fileName = "model.ts",
+    loadApiTypes,
+    onChange,
+    onViewChange,
+    source,
+    view = "blocks",
+  } = props;
+  const [chosenView, setChosenView] = useState(view);
+  const shownView = onViewChange === undefined ? chosenView : view;
+  const [language, setLanguage] = useState<Language>(
+    () => languageFor(fileName) ?? languages[0] ?? languageOrThrow(),
+  );
+  const systemDark = useSyncExternalStore(subscribeToScheme, systemIsDark, serverScheme);
+  const dark = colourScheme === undefined ? systemDark : colourScheme === "dark";
+  const syntaxErrors = useMemo(
+    () => language.syntaxErrors(source, fileName),
+    [fileName, language, source],
+  );
+  const palette = usePalette(language, source, { fileName, loadApiTypes });
+  const problems = useMemo(
+    () => [
+      ...syntaxErrors,
+      ...palette.problems.filter((problem) => !problem.syntactic),
+      ...diagnostics,
+    ],
+    [diagnostics, palette.problems, syntaxErrors],
+  );
+  const pick = (next: EditorView): void => {
+    setChosenView(next);
+    onViewChange?.(next);
+  };
+  const status =
+    syntaxErrors.length === 0
+      ? "No syntax errors"
+      : `${String(syntaxErrors.length)} syntax ${syntaxErrors.length === 1 ? "error" : "errors"}`;
+
+  return (
+    <section aria-label="Model editor" className="motes-editor">
+      <style>{EDITOR_STYLES}</style>
+      <div className="motes-editor-bar">
+        <div aria-label="View" role="tablist">
+          {VIEWS.map((option) => (
+            <button
+              aria-selected={shownView === option.id}
+              key={option.id}
+              onClick={() => {
+                pick(option.id);
+              }}
+              role="tab"
+              type="button"
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+        <label>
+          Language{" "}
+          <select
+            onChange={(event) => {
+              const next = languages.find((candidate) => candidate.id === event.target.value);
+              if (next !== undefined) {
+                setLanguage(next);
+              }
+            }}
+            value={language.id}
+          >
+            {languages.map((candidate) => (
+              <option key={candidate.id} value={candidate.id}>
+                {candidate.title}
+              </option>
+            ))}
+          </select>
+        </label>
+        <span className="motes-editor-status" data-problems={syntaxErrors.length > 0} role="status">
+          {status}
+        </span>
+      </div>
+      <div className="motes-editor-panes" data-view={shownView}>
+        <div className="motes-editor-pane" hidden={shownView === "code"}>
+          <BlocksView
+            dark={dark}
+            diagnostics={problems}
+            entries={palette.entries}
+            fileName={fileName}
+            language={language}
+            onEdit={onChange}
+            source={source}
+            visible={shownView !== "code"}
+          />
+        </div>
+        <div className="motes-editor-pane" hidden={shownView === "blocks"}>
+          <CodeView
+            dark={dark}
+            diagnostics={problems}
+            fileName={fileName}
+            language={language}
+            onEdit={onChange}
+            source={source}
+          />
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function languageOrThrow(): never {
+  throw new Error("no language is registered");
+}
