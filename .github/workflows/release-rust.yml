@@ -1,0 +1,226 @@
+name: Release Rust packages
+
+# Publishes the Rust engine's three packages at the version of a release tag: the crate `motes` to crates.io, the wheels and sdist of `motes` to PyPI, and `@mearman/motes-wasm` to npm. Every registry authenticates through OIDC trusted publishing, registered for this file and the environment of each publish job, so no token is stored. The release job of ci.yml dispatches this workflow on the tag semantic-release creates: a tag pushed with GITHUB_TOKEN starts no workflow, but a dispatch does. Nothing is committed back; the tag is the version.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    name: Version from the tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - id: tag
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [ "$REF_TYPE" != tag ] || [[ ! "$REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "dispatch this workflow on a release tag such as v1.2.3, not $REF_TYPE $REF_NAME" >&2
+            exit 1
+          fi
+          echo "tag=$REF_NAME" >> "$GITHUB_OUTPUT"
+
+  crate:
+    name: Crate
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - run: node scripts/stamp-version.ts "${{ needs.version.outputs.tag }}"
+      - run: cargo publish --package motes --dry-run --allow-dirty --locked
+      - run: cargo package --package motes --allow-dirty --locked
+      - uses: actions/upload-artifact@v4
+        with:
+          name: crate
+          path: target/package/motes-*.crate
+          if-no-files-found: error
+
+  wheels:
+    name: Wheel (${{ matrix.name }})
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux-x86_64, os: ubuntu-latest, target: x86_64, manylinux: auto }
+          - { name: linux-aarch64, os: ubuntu-latest, target: aarch64, manylinux: auto }
+          - {
+              name: macos-universal2,
+              os: macos-latest,
+              target: universal2-apple-darwin,
+              manylinux: "",
+            }
+          - { name: windows-x64, os: windows-latest, target: x64, manylinux: "" }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      # The stamp reads the workspace members through cargo.
+      - run: rustup toolchain install
+        shell: bash
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - run: node scripts/stamp-version.ts "${{ needs.version.outputs.tag }}"
+        shell: bash
+      - uses: PyO3/maturin-action@v1
+        with:
+          working-directory: crates/motes-py
+          target: ${{ matrix.target }}
+          manylinux: ${{ matrix.manylinux }}
+          args: --release --locked --out dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wheel-${{ matrix.name }}
+          path: crates/motes-py/dist/*.whl
+          if-no-files-found: error
+
+  sdist:
+    name: Source distribution
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      # The stamp reads the workspace members through cargo.
+      - run: rustup toolchain install
+        shell: bash
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - run: node scripts/stamp-version.ts "${{ needs.version.outputs.tag }}"
+      - uses: PyO3/maturin-action@v1
+        with:
+          working-directory: crates/motes-py
+          command: sdist
+          args: --out dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sdist
+          path: crates/motes-py/dist/*.tar.gz
+          if-no-files-found: error
+
+  npm:
+    name: npm package
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/wasm-toolchain
+      - run: corepack enable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: node scripts/stamp-version.ts "${{ needs.version.outputs.tag }}"
+      - run: pnpm build:wasm
+      - run: pnpm test:wasm
+      - run: mkdir -p "$RUNNER_TEMP/npm" && npm pack --pack-destination "$RUNNER_TEMP/npm"
+        working-directory: packages/motes-wasm/pkg
+      - run: npm publish --dry-run "$RUNNER_TEMP"/npm/*.tgz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: npm
+          path: ${{ runner.temp }}/npm/*.tgz
+          if-no-files-found: error
+
+  # The built artefacts, installed into clean projects as a user would, must agree before any is published.
+  smoke:
+    name: Clean-consumer smoke test
+    needs: [crate, wheels, npm]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - uses: astral-sh/setup-uv@v7
+      - uses: actions/download-artifact@v4
+        with:
+          name: npm
+          path: ${{ runner.temp }}/npm
+      - uses: actions/download-artifact@v4
+        with:
+          name: wheel-linux-x86_64
+          path: ${{ runner.temp }}/wheels
+      - run: scripts/consumer-smoke.sh "$RUNNER_TEMP"/npm/*.tgz "$RUNNER_TEMP/wheels"
+
+  publish-crate:
+    name: Publish to crates.io
+    needs: [version, smoke]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: crates-io
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - run: node scripts/stamp-version.ts "${{ needs.version.outputs.tag }}"
+      - uses: rust-lang/crates-io-auth-action@v1
+        id: auth
+      - run: cargo publish --package motes --allow-dirty --locked
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+
+  publish-pypi:
+    name: Publish to PyPI
+    needs: smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: "{wheel-*,sdist}"
+          path: dist
+          merge-multiple: true
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist
+
+  publish-npm:
+    name: Publish to npm
+    needs: smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          registry-url: https://registry.npmjs.org
+      - uses: actions/download-artifact@v4
+        with:
+          name: npm
+          path: npm
+      # Trusted publishing authenticates through OIDC; blank tokens keep an inherited one from taking over.
+      - run: npm publish --access public npm/*.tgz
+        env:
+          NODE_AUTH_TOKEN: ""
+          NPM_TOKEN: ""
