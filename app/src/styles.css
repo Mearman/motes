@@ -280,6 +280,21 @@ input[type="range"] {
   border-radius: 0.15rem;
 }
 
+.contained-error {
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--problem);
+  border-radius: 0.5rem;
+}
+
+.contained-error p {
+  margin-top: 0;
+  color: var(--problem);
+}
+
+.contained-error button + button {
+  margin-left: 0.5rem;
+}
+
 .problem,
 .problem-page h1 {
   color: var(--problem);
