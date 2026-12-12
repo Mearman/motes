@@ -172,6 +172,16 @@ jobs:
           done
           exit 1
       - run: pnpm e2e
+      # A failing check leaves its trace and the report, so a flake that cannot be reproduced still leaves evidence.
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-failure
+          path: |
+            test-results
+            playwright-report
+          if-no-files-found: ignore
+          retention-days: 7
 
   # The Rust engine: formatting, the strict lints (clippy.toml bans every float function a platform may approximate), the tests and the documentation. The toolchain and its components come from rust-toolchain.toml.
   rust:
