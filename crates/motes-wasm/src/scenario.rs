@@ -215,6 +215,16 @@ impl EngineModelWorld {
             .collect()
     }
 
+    /// The cell of the space containing a point, or `undefined` outside a bounded space.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` when the point does not have the space's number of coordinates.
+    #[wasm_bindgen(js_name = cellContaining)]
+    pub fn cell_containing(&self, point: &[f64]) -> Result<Option<usize>, JsValue> {
+        engine(self.inner.cell_containing(point))
+    }
+
     /// One field of the living motes of a kind.
     ///
     /// # Errors

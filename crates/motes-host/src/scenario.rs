@@ -228,6 +228,15 @@ impl ModelWorld {
         describe_space(self.instance.space.as_ref())
     }
 
+    /// The cell of the world's space containing a point, as [`Space::cell_containing`]: on a cubic lattice a cell's centre is its integer coordinates, so this also finds the cell at coordinates.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::InvalidArgument`] when the point does not have the space's number of coordinates.
+    pub fn cell_containing(&self, point: &[f64]) -> Result<Option<usize>> {
+        self.instance.space.cell_containing(point)
+    }
+
     /// Reads one field of every living mote of a kind.
     ///
     /// # Errors

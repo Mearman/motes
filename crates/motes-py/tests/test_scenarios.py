@@ -467,6 +467,8 @@ def test_a_model_world_steps_saves_restores_and_reads_out_layers() -> None:
     expect.equal(space["cellCount"], SIZE * SIZE)
     expect.equal(space["axisSizes"], [SIZE, SIZE])
     expect.equal(len(space["centres"]), space["cellCount"] * space["dimensions"])
+    expect.equal(world.cell_containing([2, 3]), 3 * SIZE + 2)
+    expect.equal(world.cell_containing([SIZE, 0]), 0)
     layer = world.layers[0]
     data = world.layer(layer["kind"], layer["field"])
     expect.true(data["anchored"], "life's cells to be anchored")

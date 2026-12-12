@@ -117,6 +117,13 @@ export interface ModelWorld extends Disposable {
   /** The space, for a renderer. */
   space: () => SpaceDescription;
   /**
+   * The cell of the space containing a point: the nearest cell on a sphere, and on a cubic lattice the cell at integer coordinates (a cell's centre is its coordinates), folded along wrapping axes.
+   * @param point - One coordinate per dimension of the space.
+   * @returns The cell, or `undefined` for a point outside a bounded space.
+   * @throws RangeError when the point has the wrong number of coordinates.
+   */
+  cellContaining: (point: readonly number[]) => number | undefined;
+  /**
    * One field of the living motes of a kind.
    * @param kind - The kind.
    * @param field - The field.
@@ -175,6 +182,7 @@ function modelWorld(handle: Readonly<EngineModelWorldHandle>): ModelWorld {
   };
 
   return {
+    cellContaining: (point) => handle.cellContaining(Float64Array.from(point)),
     get id() {
       return handle.id;
     },
