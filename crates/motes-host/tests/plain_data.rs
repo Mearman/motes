@@ -102,8 +102,10 @@ fn drive(
             })
             .collect::<Result<_>>()?;
         for index in (1..records.len()).rev() {
-            let other = rng.next_int(u32::try_from(index + 1).unwrap_or(u32::MAX))?;
-            records.swap(index, usize::try_from(other).unwrap_or(index));
+            let bound = u32::try_from(index + 1)
+                .map_err(|_| Error::Range("too many records to shuffle".to_owned()))?;
+            let other = js::index_of(rng.next_int(bound)?)?;
+            records.swap(index, other);
         }
         while !records.is_empty() {
             let rest = records.split_off(records.len().min(3));
@@ -429,8 +431,12 @@ fn every_registered_model_is_listed_and_reproduces_its_baseline() -> Result<()> 
     let baselines = all()?;
     let listed: Vec<String> = list_models()?.into_iter().map(|model| model.id).collect();
     let registered: Vec<String> = models()?.into_iter().map(|model| model.id).collect();
-    let stored: Vec<String> =
-        baselines.as_object().map(|entries| entries.keys().cloned().collect()).unwrap_or_default();
+    let stored: Vec<String> = baselines
+        .as_object()
+        .ok_or_else(|| Error::Range("the baselines are not an object".to_owned()))?
+        .keys()
+        .cloned()
+        .collect();
     assert_eq!(listed, registered);
     assert_eq!(listed, stored);
     for model in models()? {

@@ -229,8 +229,12 @@ impl SearcherRequest {
                 context,
                 initial_temperature: initial_temperature.unwrap_or(INITIAL_TEMPERATURE),
                 final_temperature: final_temperature.unwrap_or(FINAL_TEMPERATURE),
-                cooling_moves: cooling_moves
-                    .unwrap_or_else(|| u32::try_from(candidates).unwrap_or(u32::MAX).max(1)),
+                cooling_moves: match *cooling_moves {
+                    Some(moves) => moves,
+                    None => u32::try_from(candidates)
+                        .map_err(|_| Error::Range("the budget is too large to number".to_owned()))?
+                        .max(1),
+                },
                 step_size: step_size.unwrap_or(STEP_SIZE),
             })?),
             Self::Genetic { population_size, elite_count, tournament_size, reproduction } => {
@@ -281,7 +285,8 @@ fn grid_size(space: &ParameterSpace, levels: usize) -> usize {
             ParameterSpec::Integer { min, max, .. } => {
                 // The bounds of an integer parameter are whole numbers, so the count of its values is exact.
                 let values = js::max(max - min, 0.0) + 1.0;
-                levels.min(js::exact_usize(values).unwrap_or(usize::MAX))
+                // A count too large for an index cannot bind the levels.
+                js::exact_usize(values).map_or(levels, |count| levels.min(count))
             }
             ParameterSpec::Choice { choices } => choices.len(),
         };
@@ -452,7 +457,7 @@ impl SubjectRequest {
             return Err(Error::Range("give a model or a space, not both".to_owned()));
         }
         let model = model_by_id(id)?;
-        let fixed = self.values.clone().unwrap_or_default();
+        let fixed = self.values.as_ref().map_or_else(Values::new, Clone::clone);
         resolve_values(&model, &fixed)?;
         let mut space = ParameterSpace::new();
         if let Some(ranges) = &self.ranges {
@@ -541,8 +546,11 @@ impl SearchRequest {
     #[must_use]
     pub fn factory(&self) -> Arc<SearcherFactory> {
         let searcher = self.searcher.clone();
-        let candidates =
-            self.budget / usize::try_from(self.replicates()).unwrap_or(usize::MAX).max(1);
-        Arc::new(move |context: &SearcherContext| searcher.build(context, candidates))
+        let budget = self.budget;
+        let replicates = self.replicates().max(1);
+        Arc::new(move |context: &SearcherContext| {
+            let candidates = budget / js::index_of(replicates)?;
+            searcher.build(context, candidates)
+        })
     }
 }
