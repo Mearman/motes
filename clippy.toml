@@ -46,6 +46,15 @@ disallowed-methods = [
   { path = "f32::sqrt", reason = "no f32 arithmetic: every intermediate is f64" },
   { path = "f32::mul_add", reason = "no f32 arithmetic: every intermediate is f64" },
   { path = "f32::round", reason = "no f32 arithmetic: every intermediate is f64" },
+
+  # Absence: a missing value or a failure is an error or an Option handled in the open, never a fallback.
+  { path = "core::option::Option::unwrap_or_else", reason = "a fallback hides an absent value: return an error, or map the Option explicitly (tests/no_fallbacks.rs guards the rest of the family)" },
+
+  { path = "core::result::Result::unwrap_or", reason = "a fallback hides a failure: propagate the error" },
+
+  { path = "core::result::Result::unwrap_or_default", reason = "a default hides a failure: propagate the error" },
+
+  { path = "core::result::Result::unwrap_or_else", reason = "a fallback hides a failure: propagate the error" },
 ]
 disallowed-types = [
   { path = "std::collections::HashMap", reason = "iteration order depends on a random seed: use BTreeMap or Vec" },
