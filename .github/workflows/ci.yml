@@ -80,6 +80,8 @@ jobs:
       - run: pnpm --filter motes-app typecheck
       - run: pnpm --filter motes-app test
       - run: pnpm --filter motes-app build
+      # Every file the build writes is precached or cached at run time by a declared rule, so the app works offline after one visit.
+      - run: pnpm --filter motes-app test:integration
 
   # The Python package built for Pyodide: the same crate as the PyPI wheels, compiled to wasm32-unknown-emscripten with the Emscripten of the app's Pyodide, which the app serves and runs Python models on. Handed to the jobs that test and build the app as an artifact.
   pyodide:
@@ -350,6 +352,7 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v5
+
 
   # Releases only what the check, WebAssembly, Python, smoke, engines and Rust jobs passed, so a red commit is never tagged or published. semantic-release cuts the tag and the GitHub Release and publishes nothing; the tag it cuts, if any, is this job's output, which the packaging jobs below build and publish. A release commits nothing: the tag is the version.
   release:

@@ -150,7 +150,7 @@ test("opens a shared flocking link and switches its source between TypeScript an
   expect(faults.errors).toEqual([]);
 });
 
-test("keeps the offline notice and the editor's controls clear of each other wherever the page is scrolled, so each takes its own clicks", async ({
+test("keeps the offline status clear of the editor's controls wherever the page is scrolled, so each takes its own clicks", async ({
   page,
 }) => {
   test.setTimeout(DRAW_MS * 2);
@@ -162,7 +162,7 @@ test("keeps the offline notice and the editor's controls clear of each other whe
     .getByRole("tab", { name: "Python" })
     .click();
   await drawn(source, "py");
-  const notice = page.getByRole("status").filter({ hasText: "Ready to work offline." });
+  const notice = page.getByTestId("offline-status");
   await expect(notice).toBeVisible({ timeout: DRAW_MS });
   const editor = source.getByRole("region", { name: "Model editor" });
   const controls = [
@@ -172,9 +172,6 @@ test("keeps the offline notice and the editor's controls clear of each other whe
     // The zoom controls sit at the workspace's lower right, where a notice at the window's lower right lands.
     editor.getByRole("button", { name: "Zoom in" }),
   ];
-  const scrollbars = await source
-    .locator(".blocklyScrollbarHorizontal, .blocklyScrollbarVertical")
-    .all();
   // Each control is scrolled to the foot of the window, where a notice fixed or stuck there would cover it; a trial click cannot show this, since it scrolls a covered target elsewhere until it is clear.
   const overlaps = await controls.reduce<Promise<string[]>>(async (previous, control) => {
     const found = await previous;
@@ -183,10 +180,7 @@ test("keeps the offline notice and the editor's controls clear of each other whe
 
     return covered ? [...found, String(control)] : found;
   }, Promise.resolve([]));
-  const dismiss = notice.getByRole("button", { name: "Dismiss" });
-  await footOf(dismiss);
   expect(overlaps).toEqual([]);
-  expect(await overlapping(dismiss, scrollbars)).toBe(false);
 });
 
 test("moves the minimap's frame with the part of the workspace in view", async ({ page }) => {

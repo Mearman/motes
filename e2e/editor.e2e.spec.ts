@@ -20,7 +20,11 @@ async function bundle(): Promise<string> {
   const result = await build({
     alias: { "@mearman/motes/blocks": join(ROOT, "src", "blocks", "index.ts") },
     bundle: true,
-    define: { "process.env.NODE_ENV": JSON.stringify("production") },
+    // The app's base, which Vite defines for the build and the editor serves Blockly's media below.
+    define: {
+      "import.meta.env.BASE_URL": JSON.stringify("/"),
+      "process.env.NODE_ENV": JSON.stringify("production"),
+    },
     entryPoints: [join(ROOT, "app", "e2e", "editor-entry.tsx")],
     format: "iife",
     jsx: "automatic",

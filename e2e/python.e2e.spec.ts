@@ -61,6 +61,16 @@ async function runPython(page: Page, id: string): Promise<void> {
   );
 }
 
+/**
+ * Waits for the app to say it works offline: the service worker has cached the shell, taken control and cached the Python runtime.
+ * @param page - The page.
+ */
+async function offlineReady(page: Page): Promise<void> {
+  await expect(page.getByTestId("offline-status")).toHaveAttribute("data-offline", "ready", {
+    timeout: PYTHON_START_MS,
+  });
+}
+
 for (const id of ["life", "forest-fire", "flocking"]) {
   test(`opens the Python ${id} model, switches blocks and code without a change, and runs it in Pyodide to the registered model's world`, async ({
     page,
@@ -83,12 +93,8 @@ test("runs a Python model offline once Pyodide and the engine have been fetched"
 }) => {
   test.setTimeout(PYTHON_START_MS);
   await page.goto("./#/model/life");
-  // The service worker takes control on the load after it installs, and only then caches what the Python worker fetches.
-  await page.evaluate("navigator.serviceWorker.ready.then(() => true)");
+  await offlineReady(page);
   await page.reload();
-  await expect
-    .poll(async () => page.evaluate("navigator.serviceWorker.controller !== null"))
-    .toBe(true);
   await openPython(page);
   await runPython(page, "life");
 

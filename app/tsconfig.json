@@ -29,6 +29,9 @@
     "test",
     "e2e",
     "*.config.ts",
-    "base-path.ts"
+    "base-path.ts",
+    "build-id.ts",
+    "offline-assets.ts",
+    "python-runtime.ts"
   ]
 }

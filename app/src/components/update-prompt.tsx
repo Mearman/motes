@@ -4,10 +4,11 @@ import type { ReactElement } from "react";
 import { useRegisterSW } from "virtual:pwa-register/react";
 import { log } from "../workbench/output-log.ts";
 
-/** What the service worker has to say: the app works offline, or a new version waits and can be taken up. */
-type WaitingUpdate =
-  | { readonly kind: "offline"; readonly dismiss: () => void }
-  | { readonly kind: "update"; readonly dismiss: () => void; readonly reload: () => void };
+/** A new version waiting, and how to take it up or put it off. */
+interface WaitingUpdate {
+  readonly dismiss: () => void;
+  readonly reload: () => void;
+}
 
 let waiting: WaitingUpdate | undefined;
 const listeners = new Set<() => void>();
@@ -27,15 +28,42 @@ function subscribe(listener: () => void): () => void {
   };
 }
 
+/** How often an open page asks whether a new version has been deployed, besides when it comes back into view or online. */
+const UPDATE_CHECK_MS = 3_600_000;
+
 /**
- * Registers the service worker and tells the user, in the status bar where it covers nothing, when the app can work offline and when a new version is waiting. The new version never takes over by itself, so an update cannot interrupt a running simulation.
+ * Asks the server for a new service worker whenever the page comes back into view or online, and hourly, so a page left open learns of a deployment without a reload.
+ * @param registration - The service worker's registration.
+ */
+function checkForUpdates(registration: ServiceWorkerRegistration): void {
+  const check = (): void => {
+    if (navigator.onLine) {
+      void registration.update();
+    }
+  };
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") {
+      check();
+    }
+  });
+  globalThis.addEventListener("online", check);
+  setInterval(check, UPDATE_CHECK_MS);
+}
+
+/**
+ * Registers the service worker and tells the user, in the status bar where it covers nothing, when a new version is waiting. The new version never takes over by itself, so an update cannot interrupt a running simulation or experiment: it waits for the user's Reload. Whether the app works offline is the offline status's to say, since the service worker's own signal comes before the Python runtime is cached.
  */
 export function useUpdateNotice(): void {
   const {
     needRefresh: [needRefresh, setNeedRefresh],
-    offlineReady: [offlineReady, setOfflineReady],
     updateServiceWorker,
-  } = useRegisterSW();
+  } = useRegisterSW({
+    onRegisteredSW: (_url, registration) => {
+      if (registration !== undefined) {
+        checkForUpdates(registration);
+      }
+    },
+  });
 
   useEffect(() => {
     if (needRefresh) {
@@ -44,28 +72,19 @@ export function useUpdateNotice(): void {
         dismiss: () => {
           setNeedRefresh(false);
         },
-        kind: "update",
         reload: () => {
           void updateServiceWorker(true);
         },
       });
-    } else if (offlineReady) {
-      log("success", "Ready to work offline.");
-      setWaiting({
-        dismiss: () => {
-          setOfflineReady(false);
-        },
-        kind: "offline",
-      });
     } else {
       setWaiting(undefined);
     }
-  }, [needRefresh, offlineReady, setNeedRefresh, setOfflineReady, updateServiceWorker]);
+  }, [needRefresh, setNeedRefresh, updateServiceWorker]);
 }
 
 /**
- * The status bar's notice from the service worker, with its choices.
- * @returns The notice, or nothing while there is none.
+ * The status bar's notice of a waiting new version, with its choices.
+ * @returns The notice, or nothing while no version waits.
  */
 export function UpdateStatus(): ReactElement | undefined {
   const update = useSyncExternalStore(subscribe, () => waiting);
@@ -74,15 +93,11 @@ export function UpdateStatus(): ReactElement | undefined {
   }
 
   return (
-    <Group gap={4} role="status" wrap="nowrap">
-      <span>
-        {update.kind === "update" ? "A new version is available." : "Ready to work offline."}
-      </span>
-      {update.kind === "update" ? (
-        <Button onClick={update.reload} size="compact-xs" variant="filled">
-          Reload
-        </Button>
-      ) : undefined}
+    <Group data-testid="update-prompt" gap={4} role="status" wrap="nowrap">
+      <span>A new version is available.</span>
+      <Button onClick={update.reload} size="compact-xs" variant="filled">
+        Reload
+      </Button>
       <Button color="gray" onClick={update.dismiss} size="compact-xs" variant="subtle">
         Dismiss
       </Button>

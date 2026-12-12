@@ -9,6 +9,7 @@ import { spotlight } from "@mantine/spotlight";
 import { IconLink, IconMoon, IconSun, IconTerminal2 } from "@tabler/icons-react";
 import type { ReactElement } from "react";
 import { UpdateStatus } from "../components/update-prompt.tsx";
+import { OfflineStatus } from "../offline/offline-status.tsx";
 import { copyLink, HOTKEYS } from "./commands.tsx";
 import { useLayout } from "./layout.tsx";
 import { hotkeyParts } from "./shortcut-keys.tsx";
@@ -65,6 +66,7 @@ export function StatusBar(): ReactElement {
         <span className={`${statusItem} ${wideOnly}`}>Engine v{model.engine}</span>
       )}
       <span className={statusSpacer} />
+      <OfflineStatus />
       <UpdateStatus />
       <Tooltip label={layout.bottomOpen ? "Hide the output panel" : "Show the output panel"}>
         <ActionIcon
