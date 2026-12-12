@@ -126,7 +126,7 @@ class SearchOutcome(_OutcomeLog, total=False):
 
 
 class ReplicateSummary(TypedDict):
-    """The mean and spread of one metric over a candidate's replicates, with the 95% confidence interval of the mean."""
+    """One metric's mean, spread and 95% confidence interval over a candidate's replicates."""
 
     count: int
     mean: float
@@ -136,7 +136,7 @@ class ReplicateSummary(TypedDict):
 
 
 class CandidateSummary(TypedDict):
-    """A candidate whose every replicate is known: averaged metrics, the objectives the searcher is told, feasibility, Pareto rank and replicate spread."""
+    """A candidate with every replicate known: its means, objectives, rank and spread."""
 
     candidate: Candidate
     metrics: Metrics
@@ -147,7 +147,7 @@ class CandidateSummary(TypedDict):
 
 
 class LogSummary(TypedDict):
-    """The complete candidates of a search's log, and how many runs of incomplete candidates were left out."""
+    """A log's complete candidates, and the runs of incomplete ones left out."""
 
     candidates: list[CandidateSummary]
     pending: int

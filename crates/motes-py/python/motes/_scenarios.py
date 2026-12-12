@@ -153,7 +153,9 @@ class Searches:
         return _motes.merge_logs(logs)
 
     def summarise(
-        self, options: Mapping[str, object], records: Sequence[EvaluationRecord]
+        self,
+        options: Mapping[str, object],
+        records: Sequence[EvaluationRecord],
     ) -> LogSummary:
         """Summarise the complete candidates of a search's log, which may still be growing."""
         return _motes.summarise_search_log(options, records)
