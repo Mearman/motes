@@ -279,7 +279,7 @@ jobs:
   # `@mearman/motes` is published only once `@mearman/motes-wasm` at the same version is on the registry.
   publish-facade:
     name: Publish the facade to npm
-    needs: publish-npm
+    needs: [version, publish-npm]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: npm
@@ -291,6 +291,21 @@ jobs:
         with:
           node-version: 26
           registry-url: https://registry.npmjs.org
+      # The registry can answer for a version a moment after accepting it, so the facade waits until the engine it depends on can be installed.
+      - name: Wait for the engine on the registry
+        env:
+          TAG: ${{ needs.version.outputs.tag }}
+        run: |
+          version="${TAG#v}"
+          for attempt in $(seq 1 30); do
+            if [ "$(npm view "@mearman/motes-wasm@${version}" version)" = "$version" ]; then
+              exit 0
+            fi
+            echo "attempt ${attempt}: @mearman/motes-wasm@${version} is not on the registry yet" >&2
+            sleep 10
+          done
+          echo "@mearman/motes-wasm@${version} never appeared on the registry" >&2
+          exit 1
       - uses: actions/download-artifact@v4
         with:
           name: facade
