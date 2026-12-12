@@ -32,7 +32,7 @@ export default defineConfig({
     use: DEVICES[name],
   })),
   expect: { timeout: ASSERTION_HANG_GUARD_MS },
-  reporter: "list",
+  reporter: [["list"], ["html", { open: "never" }]],
   testDir: "e2e",
   testMatch: "*.e2e.spec.ts",
   timeout: TEST_HANG_GUARD_MS,
@@ -40,6 +40,8 @@ export default defineConfig({
     actionTimeout: ACTION_HANG_GUARD_MS,
     baseURL: DEPLOYED ?? PREVIEW_ORIGIN,
     navigationTimeout: ACTION_HANG_GUARD_MS,
+    // A failure leaves a trace (actions, DOM snapshots, network, console) to read afterwards; a passing test keeps nothing.
+    trace: "retain-on-failure",
   },
   ...(DEPLOYED === undefined
     ? {
