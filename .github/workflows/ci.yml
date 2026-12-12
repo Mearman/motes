@@ -1,12 +1,29 @@
 name: CI
 
+# Every check, the GitHub Pages deployment, the release and the publishing of every package, in one workflow: the registries' trusted publishers name this file.
+#
+# A pull request runs the checks. A push to main runs the checks, deploys the app to Pages, and lets semantic-release cut the next tag and GitHub Release from the conventional commits since the last tag; when it cuts one, the same run builds every package from that tag, smoke-tests the packed artefacts and publishes them: the crate `motes` then the command line `motes-cli` to crates.io, the wheels and sdist of `motes` to PyPI, and `@mearman/motes-wasm` then `@mearman/motes` to npm. A tag pushed with GITHUB_TOKEN starts no workflow, which is why the publishing runs here rather than on the tag.
+#
+# A manual run (`gh workflow run ci.yml --ref main -f tag=v1.2.3`) builds and publishes that existing tag again and skips the checks and the release, which already passed for it; each publish skips a version its registry already holds, so the run finishes what an earlier one left unpublished. A manual run with no tag runs the checks and the release as a push to main would, then publishes whatever tag the release cuts. Nothing is committed back: the tag is the version.
+
 on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: An existing release tag to build and publish again, such as v1.2.3. Empty runs the checks and the release and publishes the tag the release cuts.
+        type: string
+        default: ""
 
 permissions:
   contents: read
+
+# A newer push to a pull request cancels its superseded run; every other run (main, manual) runs to the end in its own group, so no release or publish is ever cut short or dropped from a queue.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   commitlint:
@@ -32,6 +49,7 @@ jobs:
 
   check:
     name: Lint, typecheck, test, build
+    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.tag != '') }}
     needs: [pyodide, wasm]
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -66,6 +84,7 @@ jobs:
   # The Python package built for Pyodide: the same crate as the PyPI wheels, compiled to wasm32-unknown-emscripten with the Emscripten of the app's Pyodide, which the app serves and runs Python models on. Handed to the jobs that test and build the app as an artifact.
   pyodide:
     name: Pyodide wheel
+    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.tag != '') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -91,6 +110,7 @@ jobs:
   # The Rust engine compiled to WebAssembly and wrapped in its TypeScript layer: built once here, checked under Node against the committed golden worlds, every registered model's stored baseline and the search goldens (through the step API, runs completed out of order), and handed to the browser engines job as an artifact.
   wasm:
     name: WebAssembly package
+    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.tag != '') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -116,6 +136,7 @@ jobs:
   # The same sources are bundled for the browser and run in three engines; every digest of the elementary functions, noise, random stream and simulated worlds must equal Node's, so a shared link opens to the same system everywhere. The WebAssembly package's browser build must reproduce the Rust engine's golden worlds, every model's baseline and the search goldens there too, on a page and in a worker.
   engines:
     name: Browser engines
+    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.tag != '') }}
     needs: [wasm, pyodide]
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -144,7 +165,7 @@ jobs:
       # A browser download that stalls is abandoned and tried again instead of holding the job for hours.
       - name: Install the browsers
         run: |
-          for attempt in 1 2 3; do
+          for _ in 1 2 3; do
             timeout 300 pnpm exec playwright install --with-deps chromium firefox webkit && exit 0
           done
           exit 1
@@ -153,6 +174,7 @@ jobs:
   # The Rust engine: formatting, the strict lints (clippy.toml bans every float function a platform may approximate), the tests and the documentation. The toolchain and its components come from rust-toolchain.toml.
   rust:
     name: Rust lint, test and docs
+    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.tag != '') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -178,6 +200,7 @@ jobs:
   # The golden files pin every bit the engine produces, so passing them on each operating system is what shows a world is identical everywhere.
   rust-platforms:
     name: Rust tests (${{ matrix.os }})
+    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.tag != '') }}
     strategy:
       fail-fast: false
       matrix:
@@ -200,6 +223,7 @@ jobs:
   # The Python package: an abi3 wheel built with maturin on each operating system, installed into a clean virtual environment with uv and tested there, so the golden worlds are reproduced from Python behaviours, and every model's baseline and the search goldens through the Python API, on Linux, macOS and Windows. Linux also checks the stubs against the compiled module and lints the Python, and tests the oldest Python the wheels serve.
   python:
     name: Python package (${{ matrix.os }}, Python ${{ matrix.python }})
+    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.tag != '') }}
     strategy:
       fail-fast: false
       matrix:
@@ -241,6 +265,7 @@ jobs:
   # The built npm packages (the engine and the TypeScript package over it), wheel and crate, installed into clean projects outside the repository as a user would, must all print the same snapshot digest and the same digest of a registered model's metrics: in Node and in a Vite build through each npm package, in Python and in a new Cargo project.
   smoke:
     name: Clean-consumer smoke test
+    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.tag != '') }}
     needs: [wasm, python]
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -271,17 +296,74 @@ jobs:
       - run: mkdir -p "$RUNNER_TEMP/facade" && pnpm pack --pack-destination "$RUNNER_TEMP/facade"
       - run: scripts/consumer-smoke.sh "$RUNNER_TEMP"/npm/*.tgz "$RUNNER_TEMP"/facade/*.tgz "$RUNNER_TEMP/wheels"
 
-  # Releases only what the check, WebAssembly, Python, smoke, engines and Rust jobs passed, so a red commit is never tagged or published. semantic-release cuts the tag and the GitHub Release and publishes nothing; release-rust.yml, dispatched on the tag, publishes every package, `@mearman/motes` after `@mearman/motes-wasm`. A release commits nothing: the tag is the version.
+  # The app built for its project site from the WebAssembly package and the Pyodide wheel the jobs above built and checked, after the checks of the app and its engines pass.
+  pages-build:
+    name: Pages build
+    needs: [check, engines]
+    # Pages needs a public repository (or a paid plan): a private repository's runs skip instead of failing.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: motes-wasm
+          path: packages/motes-wasm/pkg
+      - uses: actions/download-artifact@v4
+        with:
+          name: motes-pyodide
+          path: crates/motes-py/dist-pyodide
+      - run: corepack enable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      # The app consumes the package through its built exports, so this precedes the app build.
+      - run: pnpm build
+      - run: pnpm --filter motes-app build
+        env:
+          # A project site is served from /<repository>/.
+          BASE_PATH: /motes/
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: app/dist
+
+  pages-deploy:
+    name: Pages deployment
+    needs: pages-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # One deployment at a time; a newer push replaces a queued one but never cancels a running deploy.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
+
+  # Releases only what the check, WebAssembly, Python, smoke, engines and Rust jobs passed, so a red commit is never tagged or published. semantic-release cuts the tag and the GitHub Release and publishes nothing; the tag it cuts, if any, is this job's output, which the packaging jobs below build and publish. A release commits nothing: the tag is the version.
   release:
+    name: Release
     needs: [check, wasm, pyodide, python, smoke, engines, rust, rust-platforms]
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.tag == ''))
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
-      actions: write
       contents: write
       issues: write
       pull-requests: write
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -294,16 +376,420 @@ jobs:
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec semantic-release
+      # The new tag is the one at HEAD after semantic-release that was not there before it, so re-running this job on a commit already released yields no tag and publishes nothing again.
+      - id: release
+        name: Cut the release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      # A tag pushed with GITHUB_TOKEN starts no workflow, so the packages' release is dispatched on the tag semantic-release just created, when it created one.
-      - name: Publish the packages
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          tag="$(git tag --points-at HEAD --list 'v*')"
-          if [ -n "$tag" ]; then
-            gh workflow run release-rust.yml --ref "$tag"
+          git tag --points-at HEAD --list 'v*' | sort > "$RUNNER_TEMP/tags-before"
+          pnpm exec semantic-release
+          git tag --points-at HEAD --list 'v*' | sort > "$RUNNER_TEMP/tags-after"
+          tag="$(comm -13 "$RUNNER_TEMP/tags-before" "$RUNNER_TEMP/tags-after")"
+          if [ "$(printf '%s' "$tag" | grep -c .)" -gt 1 ]; then
+            echo "semantic-release created more than one tag: $tag" >&2
+            exit 1
           fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+  # The tag the packaging jobs build: the one a manual run names, else the one the release cut, else none, and then every packaging and publish job skips.
+  version:
+    name: Release tag
+    needs: release
+    if: ${{ !cancelled() && !failure() && github.event_name != 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - id: tag
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          RELEASED_TAG: ${{ needs.release.outputs.tag }}
+          RELEASE_RESULT: ${{ needs.release.result }}
+          REPOSITORY: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -n "$INPUT_TAG" ]; then
+            tag="$INPUT_TAG"
+          elif [ "$RELEASE_RESULT" = success ]; then
+            tag="$RELEASED_TAG"
+          else
+            echo "a manual run with no tag must run on main, where the release can cut one; name a tag to publish an existing one" >&2
+            exit 1
+          fi
+          if [ -n "$tag" ]; then
+            if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+              echo "expected a release tag such as v1.2.3, received $tag" >&2
+              exit 1
+            fi
+            gh api "repos/${REPOSITORY}/git/ref/tags/${tag}" --silent
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+  # Every job from here on builds from the release tag's commit, stamping the tag's version into the manifests for the build only, and runs only when there is a tag. Each states `!cancelled() && !failure()` because a job's default condition also fails when any job before it was skipped, and on a manual run naming a tag the checks and the release are.
+  crate:
+    name: Crate
+    needs: version
+    if: ${{ !cancelled() && !failure() && needs.version.outputs.tag != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TAG: ${{ needs.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ needs.version.outputs.tag }}
+      - run: rustup toolchain install
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - run: node scripts/stamp-version.ts "$TAG"
+      - run: cargo publish --package motes --dry-run --allow-dirty --locked
+      - run: cargo package --package motes --allow-dirty --locked
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-crate
+          path: target/package/motes-*.crate
+          if-no-files-found: error
+
+  wheels:
+    name: Wheel (${{ matrix.name }})
+    needs: version
+    if: ${{ !cancelled() && !failure() && needs.version.outputs.tag != '' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux-x86_64, os: ubuntu-latest, target: x86_64, manylinux: auto }
+          - { name: linux-aarch64, os: ubuntu-latest, target: aarch64, manylinux: auto }
+          - {
+              name: macos-universal2,
+              os: macos-latest,
+              target: universal2-apple-darwin,
+              manylinux: "",
+            }
+          - { name: windows-x64, os: windows-latest, target: x64, manylinux: "" }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    env:
+      TAG: ${{ needs.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ needs.version.outputs.tag }}
+      # The stamp reads the workspace members through cargo.
+      - run: rustup toolchain install
+        shell: bash
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - run: node scripts/stamp-version.ts "$TAG"
+        shell: bash
+      - uses: PyO3/maturin-action@v1
+        with:
+          working-directory: crates/motes-py
+          target: ${{ matrix.target }}
+          manylinux: ${{ matrix.manylinux }}
+          args: --release --locked --out dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-wheel-${{ matrix.name }}
+          path: crates/motes-py/dist/*.whl
+          if-no-files-found: error
+
+  sdist:
+    name: Source distribution
+    needs: version
+    if: ${{ !cancelled() && !failure() && needs.version.outputs.tag != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TAG: ${{ needs.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ needs.version.outputs.tag }}
+      # The stamp reads the workspace members through cargo.
+      - run: rustup toolchain install
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - run: node scripts/stamp-version.ts "$TAG"
+      - uses: PyO3/maturin-action@v1
+        with:
+          working-directory: crates/motes-py
+          command: sdist
+          args: --out dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-sdist
+          path: crates/motes-py/dist/*.tar.gz
+          if-no-files-found: error
+
+  # The WebAssembly package, built from the stamped sources, checked and packed as npm would publish it.
+  npm:
+    name: npm package
+    needs: version
+    if: ${{ !cancelled() && !failure() && needs.version.outputs.tag != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TAG: ${{ needs.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ needs.version.outputs.tag }}
+      - uses: ./.github/actions/wasm-toolchain
+      - run: corepack enable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: node scripts/stamp-version.ts "$TAG"
+      - run: pnpm build:wasm
+      - run: pnpm test:wasm
+      - run: mkdir -p "$RUNNER_TEMP/npm" && npm pack --pack-destination "$RUNNER_TEMP/npm"
+        working-directory: packages/motes-wasm/pkg
+      - run: npm publish --dry-run "$RUNNER_TEMP"/npm/*.tgz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-npm
+          path: ${{ runner.temp }}/npm/*.tgz
+          if-no-files-found: error
+
+  # The TypeScript package: the facade over the WebAssembly package, built from the stamped sources and packed as npm would publish it.
+  facade:
+    name: npm facade package
+    needs: version
+    if: ${{ !cancelled() && !failure() && needs.version.outputs.tag != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TAG: ${{ needs.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ needs.version.outputs.tag }}
+      # The stamp reads the workspace members through cargo.
+      - run: rustup toolchain install
+      - run: corepack enable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: node scripts/stamp-version.ts "$TAG"
+      - run: pnpm build
+      # The repository's own install hooks are no part of the package, so packing runs no scripts.
+      - run: mkdir -p "$RUNNER_TEMP/facade" && npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP/facade"
+      # The packed manifest must name the engine at exactly the tag's version, the one the publish waits for.
+      - name: Check the packed dependency on the engine
+        run: |
+          tar --extract --gzip --to-stdout --file "$RUNNER_TEMP"/facade/*.tgz package/package.json > "$RUNNER_TEMP/facade-manifest.json"
+          node -e 'const manifest = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8")); const wanted = process.argv[2].slice(1); const engine = manifest.dependencies["@mearman/motes-wasm"]; if (manifest.version !== wanted || engine !== wanted) { console.error("@mearman/motes " + manifest.version + " depends on @mearman/motes-wasm " + engine + ", not " + wanted); process.exit(1); }' "$RUNNER_TEMP/facade-manifest.json" "$TAG"
+      - run: npm publish --dry-run "$RUNNER_TEMP"/facade/*.tgz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-facade
+          path: ${{ runner.temp }}/facade/*.tgz
+          if-no-files-found: error
+
+  # The built release artefacts, installed into clean projects as a user would, must agree before any is published.
+  release-smoke:
+    name: Release clean-consumer smoke test
+    needs: [version, crate, wheels, sdist, npm, facade]
+    if: ${{ !cancelled() && !failure() && needs.version.outputs.tag != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ needs.version.outputs.tag }}
+      - run: rustup toolchain install
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - uses: astral-sh/setup-uv@v7
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-npm
+          path: ${{ runner.temp }}/npm
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-facade
+          path: ${{ runner.temp }}/facade
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-wheel-linux-x86_64
+          path: ${{ runner.temp }}/wheels
+      - run: scripts/consumer-smoke.sh "$RUNNER_TEMP"/npm/*.tgz "$RUNNER_TEMP"/facade/*.tgz "$RUNNER_TEMP/wheels"
+
+  # Each publish job skips a version its registry already holds, so a manual run on an existing tag publishes only what an earlier run left unpublished.
+  publish-crate:
+    name: Publish to crates.io
+    needs: [version, release-smoke]
+    if: ${{ !cancelled() && !failure() && needs.version.outputs.tag != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: crates-io
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      TAG: ${{ needs.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ needs.version.outputs.tag }}
+      - run: rustup toolchain install
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - run: node scripts/stamp-version.ts "$TAG"
+      - uses: rust-lang/crates-io-auth-action@v1
+        id: auth
+      # The sparse index lists one JSON object per published version of the crate.
+      - run: |
+          if curl --fail --silent --show-error https://index.crates.io/mo/te/motes | grep --quiet --fixed-strings "\"vers\":\"${TAG#v}\""; then
+            echo "motes ${TAG#v} is already on crates.io"
+          else
+            cargo publish --package motes --allow-dirty --locked
+          fi
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+
+  # The command line depends on the engine crate at the same version, so it can only be published once the engine is on the registry.
+  publish-cli:
+    name: Publish the command line to crates.io
+    needs: [version, publish-crate]
+    if: ${{ !cancelled() && !failure() && needs.version.outputs.tag != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: crates-io
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      TAG: ${{ needs.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ needs.version.outputs.tag }}
+      - run: rustup toolchain install
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - run: node scripts/stamp-version.ts "$TAG"
+      - uses: rust-lang/crates-io-auth-action@v1
+        id: auth
+      - run: |
+          if curl --fail --silent --show-error https://index.crates.io/mo/te/motes-cli | grep --quiet --fixed-strings "\"vers\":\"${TAG#v}\""; then
+            echo "motes-cli ${TAG#v} is already on crates.io"
+          else
+            cargo publish --package motes-cli --allow-dirty --locked
+          fi
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+
+  publish-pypi:
+    name: Publish to PyPI
+    needs: [version, release-smoke]
+    if: ${{ !cancelled() && !failure() && needs.version.outputs.tag != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: "release-{wheel-*,sdist}"
+          path: dist
+          merge-multiple: true
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist
+          skip-existing: true
+
+  publish-npm:
+    name: Publish to npm
+    needs: [version, release-smoke]
+    if: ${{ !cancelled() && !failure() && needs.version.outputs.tag != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      TAG: ${{ needs.version.outputs.tag }}
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          registry-url: https://registry.npmjs.org
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-npm
+          path: npm
+      # Trusted publishing authenticates through OIDC; blank tokens keep an inherited one from taking over. A package or version the registry does not hold prints nothing, and is published.
+      - run: |
+          if [ "$(npm view "@mearman/motes-wasm@${TAG#v}" version 2> /dev/null)" = "${TAG#v}" ]; then
+            echo "@mearman/motes-wasm ${TAG#v} is already on npm"
+          else
+            npm publish --access public ./npm/*.tgz
+          fi
+        env:
+          NODE_AUTH_TOKEN: ""
+          NPM_TOKEN: ""
+
+  # `@mearman/motes` is published only once `@mearman/motes-wasm` at the same version is on the registry.
+  publish-facade:
+    name: Publish the facade to npm
+    needs: [version, publish-npm]
+    if: ${{ !cancelled() && !failure() && needs.version.outputs.tag != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      TAG: ${{ needs.version.outputs.tag }}
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          registry-url: https://registry.npmjs.org
+      # The registry can answer for a version a moment after accepting it, so the facade waits until the engine it depends on can be installed.
+      - name: Wait for the engine on the registry
+        run: |
+          version="${TAG#v}"
+          for attempt in $(seq 1 30); do
+            if [ "$(npm view "@mearman/motes-wasm@${version}" version)" = "$version" ]; then
+              exit 0
+            fi
+            echo "attempt ${attempt}: @mearman/motes-wasm@${version} is not on the registry yet" >&2
+            sleep 10
+          done
+          echo "@mearman/motes-wasm@${version} never appeared on the registry" >&2
+          exit 1
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-facade
+          path: facade
+      # Trusted publishing authenticates through OIDC; blank tokens keep an inherited one from taking over.
+      - run: |
+          if [ "$(npm view "@mearman/motes@${TAG#v}" version 2> /dev/null)" = "${TAG#v}" ]; then
+            echo "@mearman/motes ${TAG#v} is already on npm"
+          else
+            npm publish --access public ./facade/*.tgz
+          fi
+        env:
+          NODE_AUTH_TOKEN: ""
+          NPM_TOKEN: ""
