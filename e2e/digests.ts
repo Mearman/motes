@@ -15,7 +15,7 @@ import {
   tan,
   valueNoise,
 } from "../src/core/index.ts";
-import { fnv1a64 } from "../src/web/index.ts";
+import { fnv1a64 } from "../src/web/digest.ts";
 import { digestDoubles } from "../test/support/digest.ts";
 import { seeded } from "../test/support/rich-world.ts";
 
