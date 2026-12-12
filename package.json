@@ -86,8 +86,8 @@
     "format": "eslint . --fix && prettier --write \"**/*.{ts,tsx,js,mjs,md,html,css,yml}\"",
     "lint": "eslint . && prettier --check \"**/*.{ts,tsx,js,mjs,md,html,css,yml}\"",
     "prepare": "husky",
-    "test": "vitest run",
-    "test:wasm": "vitest run --root packages/motes-wasm",
+    "test": "vitest run --project library",
+    "test:wasm": "vitest run --project wasm",
     "typecheck": "tsc --noEmit -p tsconfig.build.json && tsc -p tsconfig.json",
     "typecheck:wasm": "tsc -p packages/motes-wasm"
   },
