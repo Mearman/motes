@@ -138,11 +138,52 @@ class ViewFrame {
   }
 }
 
+/** The minimap's size in pixels: its width, its least height, and the most of the workspace's height it takes, so the zoom controls below it stay clear. */
+const MINIMAP = { maxShareOfHeight: 0.55, minHeight: 48, width: 88 } as const;
+
 /**
  * The plugin's positioned minimap with its own frame around the part of the workspace in view. The plugin's frame measures the minimap in the same event that mirrors blocks into it, before they are drawn, divides zero by zero and writes `NaN` into the frame's size and position; this frame waits for the minimap to draw and draws nothing while there is no content to measure against.
  */
 export class ViewMinimap extends PositionedMinimap {
   private frame: ViewFrame | undefined;
+
+  /**
+   * Sizes the minimap to the program's shape, as an editor's minimap is a strip beside the code: a fixed width, and the height the program's proportions give it, within bounds. The plugin's own size is a fixed landscape box, into which a long program, a tall column of blocks, fits only as a line a pixel wide.
+   */
+  override setSize(): void {
+    const { viewHeight } = this.primaryWorkspace.getMetrics();
+    const content = this.primaryWorkspace.getBlocksBoundingBox();
+    const contentWidth = content.right - content.left;
+    const contentHeight = content.bottom - content.top;
+    const tallest = Math.max(MINIMAP.minHeight, viewHeight * MINIMAP.maxShareOfHeight);
+    this.width = MINIMAP.width;
+    this.height =
+      contentWidth <= 0 || contentHeight <= 0
+        ? MINIMAP.minHeight
+        : Math.min(
+            tallest,
+            Math.max(MINIMAP.minHeight, (MINIMAP.width * contentHeight) / contentWidth),
+          );
+  }
+
+  /**
+   * Places and sizes the minimap, then fits its workspace to its new box: the plugin fits the mirrored blocks only as they are mirrored, to the box it had then, so once the box takes the program's shape the blocks would be drawn for the old box and fall outside the new one.
+   * @param metrics - The primary workspace's metrics.
+   * @param savedPositions - Where the workspace's other positioned parts are.
+   */
+  override position(
+    metrics: Blockly.MetricsManager.UiMetrics,
+    savedPositions: readonly Blockly.utils.Rect[],
+  ): void {
+    super.position(metrics, [...savedPositions]);
+    const minimap = this.minimapWorkspace;
+    if (minimap !== null) {
+      Blockly.svgResize(minimap);
+      void Blockly.renderManagement.finishQueuedRenders().then(() => {
+        minimap.zoomToFit();
+      });
+    }
+  }
 
   /** Draws this minimap's frame in place of the plugin's. */
   override enableFocusRegion(): void {
