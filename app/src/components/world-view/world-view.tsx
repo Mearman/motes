@@ -136,6 +136,7 @@ export function WorldViewCanvas(props: WorldViewProps): ReactElement {
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const press = useRef<{ x: number; y: number; moved: boolean } | undefined>(undefined);
   const pinch = useRef(0);
+  const uploaded = useRef("");
   const wheelTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const home = useMemo(() => defaultCamera(world.mode), [world.mode]);
 
@@ -165,6 +166,8 @@ export function WorldViewCanvas(props: WorldViewProps): ReactElement {
     }
     try {
       renderer.current = createSceneRenderer(canvas);
+      // A new renderer holds nothing yet, so the next frame uploads whatever it is.
+      uploaded.current = "";
     } catch (error) {
       onFailure(error instanceof Error ? error.message : String(error));
     }
@@ -209,9 +212,21 @@ export function WorldViewCanvas(props: WorldViewProps): ReactElement {
 
   useEffect(() => {
     const current = renderer.current;
-    if (current === undefined) {
+    // A frame of the same world drawn the same way (the worker answering a view that changed only the camera, or a repeated frame at start-up) uploads nothing.
+    const key = JSON.stringify([
+      frame.digest,
+      frame.mode,
+      frame.view.world?.axes,
+      frame.view.fixed,
+      frame.view.hiddenAgents,
+      frame.view.layer,
+      cells,
+      world.clip,
+    ]);
+    if (current === undefined || key === uploaded.current) {
       return;
     }
+    uploaded.current = key;
     if (isBox) {
       current.setCells({ instances, kind: "box", size: boxSize(frame) });
     } else if (globe !== undefined) {
@@ -219,7 +234,7 @@ export function WorldViewCanvas(props: WorldViewProps): ReactElement {
       current.setCells({ kind: "globe", layer, mesh: globe, values: shown });
     }
     current.setAgents({ marks: frame.agents.map((entry) => entry.marks) });
-  }, [cells, frame, globe, instances, isBox, layer]);
+  }, [cells, frame, globe, instances, isBox, layer, world.clip]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
