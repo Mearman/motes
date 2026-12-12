@@ -3,7 +3,7 @@ import { globalStyle, style } from "@vanilla-extract/css";
 import { vars, workbench } from "../theme/theme.ts";
 
 /** The least height of a view of the program, in pixels: enough for the toolbox's categories and a few blocks. */
-const VIEW_MIN_PX = 360;
+const VIEW_MIN_PX = 240;
 /** The pane width below which the split view stacks its two views, in pixels. */
 const SPLIT_STACK_PX = 720;
 
@@ -40,7 +40,7 @@ export const panes = style({
   minHeight: rem(VIEW_MIN_PX),
   selectors: { '&[data-view="split"]': { gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)" } },
   "@container": {
-    [`(max-width: ${rem(SPLIT_STACK_PX)})`]: {
+    [`(max-width: ${String(SPLIT_STACK_PX)}px)`]: {
       selectors: { '&[data-view="split"]': { gridTemplateColumns: "minmax(0, 1fr)" } },
     },
   },
@@ -135,3 +135,14 @@ globalStyle("body .blocklyTreeRow:focus-visible, body .blocklyToolboxCategory:fo
 });
 
 globalStyle(`${workspace} .blocklyMainBackground`, { stroke: "none" });
+
+// The minimap's plugin paints its background white whatever the theme; it takes the panel's colour and an outline, so it reads as a pane of the workbench in either scheme.
+globalStyle(`${workspace} .blockly-minimap .blocklyMainBackground`, {
+  fill: workbench.panel,
+  stroke: workbench.divider,
+});
+
+globalStyle(`${workspace} .blockly-minimap`, {
+  borderRadius: vars.radius.sm,
+  boxShadow: vars.shadows.sm,
+});

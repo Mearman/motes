@@ -69,6 +69,8 @@ class RowBuilder {
    */
   public input(input: Blockly.Input): void {
     for (const { field, name } of this.fields) {
+      // A field shows its whole token, as the code does: Blockly cuts a long one short with an ellipsis, and the cut text is then not part of the field's accessible name, which holds the whole token.
+      field.maxDisplayLength = Number.MAX_SAFE_INTEGER;
       input.appendField(field, name);
     }
     this.fields = [];
