@@ -2,8 +2,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { createSearch } from "@mearman/motes-wasm";
+import { createModelWorld, createSearch } from "@mearman/motes-wasm";
 import type { EvaluationRecord } from "@mearman/motes-wasm";
+import { decodeState, deflateCodec, fnv1a64 } from "../src/web/index.ts";
 
 /** The command line's log of `motes search life --param size=8 --param-range density=0.1:0.6 --searcher random --objective density:max --budget 6 --replicates 2 --seed 3 --ticks 5 --batch-size 2 --base-url https://mearman.github.io/motes/`. */
 const CLI_LOG = readFileSync(
@@ -25,6 +26,7 @@ const LIFE_SEARCH = {
   values: { size: 8 },
 } as const;
 const WORKERS = "3";
+const RUN_PREFIX = "#/run/";
 /** The viewer builds and steps the run before it shows the digest. */
 const VIEWER_MS = 30_000;
 /** A search of a few hundred ticks per run on a shared CI machine is slow; this only guards against a hang. */
@@ -111,12 +113,20 @@ test("a search on a real worker pool writes the sequential log, the command line
     throw new Error("the command line's log has no link");
   }
   await page.getByRole("link", { name: "Open run 0/0 in the viewer" }).click();
-  await expect.poll(() => new URL(page.url()).hash).toBe(new URL(firstLink).hash);
+  const { hash } = new URL(firstLink);
+  await expect.poll(() => new URL(page.url()).hash).toBe(hash);
+  // The viewer must show exactly the run the row records: the world the engine builds in Node from the link's model, values and seed, at its tick.
+  const state = await decodeState(hash.slice(RUN_PREFIX.length), deflateCodec);
+  if (state.model.kind !== "id") {
+    throw new Error("a row link names a registered model");
+  }
+  using world = createModelWorld(state.model.id, state.values, state.seed);
+  world.run(state.tick);
+  await expect(page.getByTestId("metrics")).toContainText(`Tick ${String(state.tick)}`, {
+    timeout: VIEWER_MS,
+  });
   await expect(page.getByRole("status", { name: "Snapshot digest" })).toHaveText(
-    /^[0-9a-f]{16}$/u,
-    {
-      timeout: VIEWER_MS,
-    },
+    fnv1a64(world.serialise()),
   );
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
@@ -171,7 +181,11 @@ test("a predator-prey example draws its Pareto front with links to each member",
     timeout: SEARCH_MS,
   });
   await expect(page.getByRole("img", { name: "Pareto front" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: /Pareto front \(/u })).toBeVisible();
+  // The example's question has an answer: some candidates keep both populations alive and form a front, each with a link to its run.
+  await expect(page.getByRole("heading", { name: /Pareto front \([1-9]\d*\)/u })).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: /^Open candidate \d+ in the viewer$/u }).first(),
+  ).toBeVisible();
 });
 
 test("shard logs that leave a run out are refused with a plain reason", async ({ page }) => {
