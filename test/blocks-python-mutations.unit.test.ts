@@ -2,7 +2,7 @@ import path from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import { pythonLanguage } from "../src/blocks/index.ts";
 import type { CanonicalPrinter, Language } from "../src/blocks/index.ts";
-import { isRecord } from "../src/search/internal.ts";
+import { isRecord } from "./support/records.ts";
 import { failingChecks, PYTHON_KIT } from "./support/block-checks.ts";
 import type { BlockKit } from "./support/block-checks.ts";
 import { loadLanguages } from "./support/languages.ts";
