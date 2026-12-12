@@ -10,6 +10,8 @@ export interface PaletteRequest {
   readonly version: typeof PALETTE_PROTOCOL_VERSION;
   /** Names the request, so its reply is matched to it. */
   readonly id: number;
+  /** Who asked, such as one editor: a request supersedes only the earlier ones of the same owner, so editors sharing a worker never discard each other's checks. */
+  readonly owner: string;
   readonly program: string;
   readonly options: PaletteOptions;
 }
@@ -43,9 +45,15 @@ export interface PaletteChannel {
 }
 
 /**
- * A palette service whose requests can be failed all at once, for a channel that breaks.
+ * A client of a palette server over one channel, shared by every owner of requests.
  */
-export interface PaletteClient extends PaletteService {
+export interface PaletteClient {
+  /**
+   * The palette service of one owner. A request through it supersedes the owner's earlier requests still waiting, and no one else's.
+   * @param owner - Names the owner, such as an editor.
+   * @returns The service.
+   */
+  readonly serviceFor: (owner: string) => PaletteService;
   /**
    * Rejects every request still waiting.
    * @param reason - Why the channel is no longer answering.
@@ -77,6 +85,7 @@ export function isPaletteRequest(value: unknown): value is PaletteRequest {
     isRecord(value) &&
     value.version === PALETTE_PROTOCOL_VERSION &&
     typeof value.id === "number" &&
+    typeof value.owner === "string" &&
     typeof value.program === "string" &&
     isRecord(value.options)
   );
@@ -118,7 +127,16 @@ export function isPaletteReply(value: unknown): value is PaletteReply {
 }
 
 /**
- * Answers palette requests arriving on a channel with a service, one at a time. Requests that arrive while one is being checked wait, and only the newest of them is checked: each older one is answered as superseded, since the editor shows only the newest source's palette.
+ * The id of a message that looks like a request or a reply of any version, so a message of another version can be answered or failed instead of left to hang.
+ * @param value - The message.
+ * @returns The id, or `undefined` when the message names none.
+ */
+function idOf(value: unknown): number | undefined {
+  return isRecord(value) && typeof value.id === "number" ? value.id : undefined;
+}
+
+/**
+ * Answers palette requests arriving on a channel with a service, one at a time. Requests that arrive while one is being checked wait, and only the newest of each owner is checked: each older one is answered as superseded, since an editor shows only the newest source's palette. A request of another protocol version is answered as failed, naming both versions.
  * @param channel - Where requests arrive and replies go: a worker's global scope.
  * @param loadService - Loads the service on the first request; a failed load is tried again by the next request.
  * @param letMessagesArrive - Settles once the messages already waiting in the host's queue have been delivered, such as after a zero-length timeout; the library has no timers of its own to wait with.
@@ -155,23 +173,41 @@ export function servePalette(
       });
     }
   };
-  // Checks the newest waiting request and answers the older ones as superseded, then looks again: messages that arrived during the check are only delivered once the host's queue is let run.
+  // Checks the newest waiting request of each owner, in the order those requests arrived, and answers the older ones as superseded; then looks again, since messages that arrived during a check are only delivered once the host's queue is let run.
   const drain = async (): Promise<void> => {
     await letMessagesArrive();
-    const newest = waiting.pop();
-    if (newest === undefined) {
+    const batch = waiting.splice(0);
+    if (batch.length === 0) {
       draining = false;
 
       return;
     }
-    for (const older of waiting.splice(0)) {
-      reply(older.id, { kind: "superseded" });
+    const newest = new Map<string, PaletteRequest>();
+    for (const request of batch) {
+      const older = newest.get(request.owner);
+      if (older !== undefined) {
+        reply(older.id, { kind: "superseded" });
+      }
+      newest.set(request.owner, request);
     }
-    await answer(newest);
+    // The service checks one program at a time.
+    await [...newest.values()].reduce(async (previous, request) => {
+      await previous;
+      await answer(request);
+    }, Promise.resolve());
     await drain();
   };
   channel.addEventListener("message", (event) => {
     if (!isPaletteRequest(event.data)) {
+      const id = idOf(event.data);
+      if (id !== undefined) {
+        const sent = isRecord(event.data) ? JSON.stringify(event.data.version) : "none";
+        reply(id, {
+          kind: "failed",
+          message: `the palette worker speaks protocol version ${String(PALETTE_PROTOCOL_VERSION)} and was sent ${sent}`,
+        });
+      }
+
       return;
     }
     waiting.push(event.data);
@@ -183,19 +219,35 @@ export function servePalette(
 }
 
 /**
- * A palette service that sends each request over a channel to {@link servePalette}. A request replaces every one still waiting, which rejects with {@link PaletteSupersededError}.
+ * A client of {@link servePalette} over a channel. A request through an owner's service replaces that owner's requests still waiting, which reject with {@link PaletteSupersededError}; a reply of another protocol version fails every request waiting.
  * @param channel - Where replies arrive and requests go: a worker.
- * @returns The service.
+ * @returns The client.
  */
 export function createPaletteClient(channel: PaletteChannel): PaletteClient {
   interface Waiting {
+    readonly owner: string;
     readonly resolve: (palette: Palette) => void;
     readonly reject: (reason: Error) => void;
   }
   const pending = new Map<number, Waiting>();
   let next = 0;
+  const fail = (reason: Error): void => {
+    const waiting = [...pending.values()];
+    pending.clear();
+    for (const request of waiting) {
+      request.reject(reason);
+    }
+  };
   channel.addEventListener("message", (event) => {
     if (!isPaletteReply(event.data)) {
+      if (idOf(event.data) !== undefined && isRecord(event.data) && "outcome" in event.data) {
+        fail(
+          new Error(
+            `the palette worker answered in protocol version ${JSON.stringify(event.data.version)}, not ${String(PALETTE_PROTOCOL_VERSION)}`,
+          ),
+        );
+      }
+
       return;
     }
     const { id, outcome } = event.data;
@@ -218,22 +270,26 @@ export function createPaletteClient(channel: PaletteChannel): PaletteClient {
   });
 
   return {
-    fail: (reason) => {
-      const waiting = [...pending.values()];
-      pending.clear();
-      for (const request of waiting) {
-        request.reject(reason);
-      }
-    },
-    paletteFor: async (program, options = {}) =>
-      new Promise<Palette>((resolve, reject) => {
-        for (const older of pending.values()) {
-          older.reject(new PaletteSupersededError());
-        }
-        pending.clear();
-        next += 1;
-        pending.set(next, { reject, resolve });
-        channel.postMessage({ id: next, options, program, version: PALETTE_PROTOCOL_VERSION });
-      }),
+    fail,
+    serviceFor: (owner) => ({
+      paletteFor: async (program, options = {}) =>
+        new Promise<Palette>((resolve, reject) => {
+          for (const [id, older] of pending) {
+            if (older.owner === owner) {
+              older.reject(new PaletteSupersededError());
+              pending.delete(id);
+            }
+          }
+          next += 1;
+          pending.set(next, { owner, reject, resolve });
+          channel.postMessage({
+            id: next,
+            options,
+            owner,
+            program,
+            version: PALETTE_PROTOCOL_VERSION,
+          });
+        }),
+    }),
   };
 }
