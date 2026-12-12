@@ -270,7 +270,8 @@ test("the model's tabs keep to one row on a phone", async ({ page }) => {
   await page.setViewportSize(phone);
   await page.goto("/#/model/life");
   const tabs = page.getByRole("tab");
-  await expect(page.getByRole("tab", { name: "Run table" })).toBeAttached({ timeout: DRAW_MS });
+  // The tabs are measured once the world is drawn, which sets the height above them; read while it loads, a tab can be caught mid-move.
+  await expect(page.getByRole("img", { name: / at tick \d+$/u })).toBeVisible({ timeout: DRAW_MS });
   const tops = new Set(
     (await Promise.all((await tabs.all()).map(async (tab) => tab.boundingBox()))).map((box) =>
       box === null ? "not laid out" : box.y.toFixed(0),
