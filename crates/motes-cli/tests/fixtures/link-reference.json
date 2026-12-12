@@ -29,6 +29,138 @@
     }
   },
   {
+    "fragment": "1.eyJtIjoiY2FuYWwtYnVpbGRlcnMiLCJwIjp7ImRpZyI6MC41LCJkaWdnZXJzIjo0LCJtb2RlIjoiY2FuYWwiLCJyYWluIjowLjA1LCJyZWxpZWYiOjYsInNpemUiOjI0fSwicyI6MSwidCI6MCwidiI6eyJhIjpbMCwxXSwiZiI6WzEzLDEzXSwibCI6MH19",
+    "fromModel": true,
+    "model": "canal-builders",
+    "name": "canal-builders defaults",
+    "seed": 1,
+    "tick": 0,
+    "values": {
+      "dig": 0.5,
+      "diggers": 4,
+      "mode": "canal",
+      "rain": 0.05,
+      "relief": 6,
+      "size": 24
+    },
+    "view": {
+      "axes": [
+        0,
+        1
+      ],
+      "fixed": [
+        13,
+        13
+      ],
+      "layer": 0
+    }
+  },
+  {
+    "fragment": "1.eyJtIjoiZHJvcGxldHMiLCJwIjp7ImNhcGFjaXR5IjoxLCJyYWluIjowLjA0LCJyZWxpZWYiOjYsInNpemUiOjI0fSwicyI6MSwidCI6MCwidiI6eyJhIjpbMCwxXSwiZiI6WzEzLDEzXSwibCI6MH19",
+    "fromModel": true,
+    "model": "droplets",
+    "name": "droplets defaults",
+    "seed": 1,
+    "tick": 0,
+    "values": {
+      "capacity": 1,
+      "rain": 0.04,
+      "relief": 6,
+      "size": 24
+    },
+    "view": {
+      "axes": [
+        0,
+        1
+      ],
+      "fixed": [
+        13,
+        13
+      ],
+      "layer": 0
+    }
+  },
+  {
+    "fragment": "1.eyJtIjoiZXJvc2lvbiIsInAiOnsiZXJvZGliaWxpdHkiOjAuMDUsInJhaW4iOjAuMDIsInJlbGllZiI6Niwic2l6ZSI6MjR9LCJzIjoxLCJ0IjowLCJ2Ijp7ImEiOlswLDFdLCJmIjpbMTMsMTNdLCJsIjowfX0",
+    "fromModel": true,
+    "model": "erosion",
+    "name": "erosion defaults",
+    "seed": 1,
+    "tick": 0,
+    "values": {
+      "erodibility": 0.05,
+      "rain": 0.02,
+      "relief": 6,
+      "size": 24
+    },
+    "view": {
+      "axes": [
+        0,
+        1
+      ],
+      "fixed": [
+        13,
+        13
+      ],
+      "layer": 0
+    }
+  },
+  {
+    "fragment": "1.eyJtIjoiZXZvbHV0aW9uIiwicCI6eyJpbml0aWFsX3BvcHVsYXRpb24iOjMwMCwiaW5pdGlhbF9zcHJlYWQiOjAuMSwiaW5pdGlhbF90cmFpdCI6MC4yLCJtdXRhdGlvbiI6MC4wMiwib3B0aW11bSI6MC41LCJyZWdyb3d0aCI6MC4yLCJzZWxlY3Rpb24iOjIwLCJzaXplIjoyNH0sInMiOjEsInQiOjAsInYiOnsiYSI6WzAsMV0sImYiOlsxMiwxMl0sImwiOjB9fQ",
+    "fromModel": true,
+    "model": "evolution",
+    "name": "evolution defaults",
+    "seed": 1,
+    "tick": 0,
+    "values": {
+      "initial_population": 300,
+      "initial_spread": 0.1,
+      "initial_trait": 0.2,
+      "mutation": 0.02,
+      "optimum": 0.5,
+      "regrowth": 0.2,
+      "selection": 20,
+      "size": 24
+    },
+    "view": {
+      "axes": [
+        0,
+        1
+      ],
+      "fixed": [
+        12,
+        12
+      ],
+      "layer": 0
+    }
+  },
+  {
+    "fragment": "1.eyJtIjoiZmlyZS1zdWNjZXNzaW9uIiwicCI6eyJsaWdodG5pbmciOjAuMDAwMDAyLCJtYXR1cml0eSI6NjAsIm5laWdoYm91cmhvb2QiOiJ2b24tbmV1bWFubiIsInNpemUiOjQ4LCJzcHJlYWQiOjAuNn0sInMiOjEsInQiOjAsInYiOnsiYSI6WzAsMV0sImYiOlsyNCwyNF0sImwiOjB9fQ",
+    "fromModel": true,
+    "model": "fire-succession",
+    "name": "fire-succession defaults",
+    "seed": 1,
+    "tick": 0,
+    "values": {
+      "lightning": 0.000002,
+      "maturity": 60,
+      "neighbourhood": "von-neumann",
+      "size": 48,
+      "spread": 0.6
+    },
+    "view": {
+      "axes": [
+        0,
+        1
+      ],
+      "fixed": [
+        24,
+        24
+      ],
+      "layer": 0
+    }
+  },
+  {
     "fragment": "1.eyJtIjoiZmxvY2tpbmciLCJwIjp7ImFsaWdubWVudCI6MC4zLCJjb2hlc2lvbiI6MC4xLCJjb3VudCI6NjAsInNlcGFyYXRpb24iOjAuNCwic2VwYXJhdGlvbkRpc3RhbmNlIjoxLjUsInNpemUiOjI0LCJzcGVlZExpbWl0IjowLjQsInZpc2lvbiI6M30sInMiOjEsInQiOjAsInYiOnsiYSI6WzAsMV0sImYiOlsxMiwxMl0sImwiOjB9fQ",
     "fromModel": true,
     "model": "flocking",
@@ -163,6 +295,88 @@
     }
   },
   {
+    "fragment": "1.eyJtIjoibGlmZS1jdWJpYyIsInAiOnsiYmlydGhfbWF4Ijo3LCJiaXJ0aF9taW4iOjcsImRlbnNpdHkiOjAuMSwic2l6ZSI6MTYsInN1cnZpdmVfbWF4Ijo3LCJzdXJ2aXZlX21pbiI6NH0sInMiOjEsInQiOjAsInYiOnsiYSI6WzAsMV0sImYiOls4LDgsOF0sImwiOjB9fQ",
+    "fromModel": true,
+    "model": "life-cubic",
+    "name": "life-cubic defaults",
+    "seed": 1,
+    "tick": 0,
+    "values": {
+      "birth_max": 7,
+      "birth_min": 7,
+      "density": 0.1,
+      "size": 16,
+      "survive_max": 7,
+      "survive_min": 4
+    },
+    "view": {
+      "axes": [
+        0,
+        1
+      ],
+      "fixed": [
+        8,
+        8,
+        8
+      ],
+      "layer": 0
+    }
+  },
+  {
+    "fragment": "1.eyJtIjoibGlmZS1oeXBlcmN1YmljIiwicCI6eyJiaXJ0aF9tYXgiOjcsImJpcnRoX21pbiI6NywiZGVuc2l0eSI6MC4xLCJzaXplIjo3LCJzdXJ2aXZlX21heCI6MTIsInN1cnZpdmVfbWluIjo2fSwicyI6MSwidCI6MCwidiI6eyJhIjpbMCwxXSwiZiI6WzMsMywzLDNdLCJsIjowfX0",
+    "fromModel": true,
+    "model": "life-hypercubic",
+    "name": "life-hypercubic defaults",
+    "seed": 1,
+    "tick": 0,
+    "values": {
+      "birth_max": 7,
+      "birth_min": 7,
+      "density": 0.1,
+      "size": 7,
+      "survive_max": 12,
+      "survive_min": 6
+    },
+    "view": {
+      "axes": [
+        0,
+        1
+      ],
+      "fixed": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "layer": 0
+    }
+  },
+  {
+    "fragment": "1.eyJtIjoibGlnaHQtY29tcGV0aXRpb24iLCJwIjp7ImRlbnNpdHkiOjAuMjUsInJhaW4iOjAuMDIsInNoYWRlIjoxLCJzaXplIjoyNH0sInMiOjEsInQiOjAsInYiOnsiYSI6WzAsMV0sImYiOlsxMywxM10sImwiOjB9fQ",
+    "fromModel": true,
+    "model": "light-competition",
+    "name": "light-competition defaults",
+    "seed": 1,
+    "tick": 0,
+    "values": {
+      "density": 0.25,
+      "rain": 0.02,
+      "shade": 1,
+      "size": 24
+    },
+    "view": {
+      "axes": [
+        0,
+        1
+      ],
+      "fixed": [
+        13,
+        13
+      ],
+      "layer": 0
+    }
+  },
+  {
     "fragment": "1.eyJtIjoicGVyY29sYXRpb24iLCJwIjp7Im9jY3VwYXRpb24iOjAuNiwic2l6ZSI6NDh9LCJzIjoxLCJ0IjowLCJ2Ijp7ImEiOlswLDFdLCJmIjpbMjQsMjRdLCJsIjowfX0",
     "fromModel": true,
     "model": "percolation",
@@ -181,6 +395,112 @@
       "fixed": [
         24,
         24
+      ],
+      "layer": 0
+    }
+  },
+  {
+    "fragment": "1.eyJtIjoicGxhbmV0IiwicCI6eyJldmFwb3JhdGlvbiI6MSwiaGFyc2huZXNzIjoyLCJtdXRhdGlvbiI6MC4xLCJvcmdhbmlzbXMiOjYwLCJzaXplIjo2LCJzb2lsIjoxMiwidXBsaWZ0IjoxfSwicyI6MSwidCI6MCwidiI6eyJhIjpbMCwxXSwiZiI6W10sImwiOjB9fQ",
+    "fromModel": true,
+    "model": "planet",
+    "name": "planet defaults",
+    "seed": 1,
+    "tick": 0,
+    "values": {
+      "evaporation": 1,
+      "harshness": 2,
+      "mutation": 0.1,
+      "organisms": 60,
+      "size": 6,
+      "soil": 12,
+      "uplift": 1
+    },
+    "view": {
+      "axes": [
+        0,
+        1
+      ],
+      "fixed": [],
+      "layer": 0
+    }
+  },
+  {
+    "fragment": "1.eyJtIjoicHJlZGF0b3ItcHJleSIsInAiOnsiaW5pdGlhbF9zaGVlcCI6MTAwLCJpbml0aWFsX3dvbHZlcyI6MzAsInJlZ3Jvd3RoX3RpbWUiOjMwLCJzaGVlcF9nYWluIjo0LCJzaGVlcF9yZXByb2R1Y3Rpb24iOjAuMDUsInNpemUiOjMyLCJ3b2xmX2dhaW4iOjMwLCJ3b2xmX3JlcHJvZHVjdGlvbiI6MC4wNX0sInMiOjEsInQiOjAsInYiOnsiYSI6WzAsMV0sImYiOlsxNiwxNl0sImwiOjB9fQ",
+    "fromModel": true,
+    "model": "predator-prey",
+    "name": "predator-prey defaults",
+    "seed": 1,
+    "tick": 0,
+    "values": {
+      "initial_sheep": 100,
+      "initial_wolves": 30,
+      "regrowth_time": 30,
+      "sheep_gain": 4,
+      "sheep_reproduction": 0.05,
+      "size": 32,
+      "wolf_gain": 30,
+      "wolf_reproduction": 0.05
+    },
+    "view": {
+      "axes": [
+        0,
+        1
+      ],
+      "fixed": [
+        16,
+        16
+      ],
+      "layer": 0
+    }
+  },
+  {
+    "fragment": "1.eyJtIjoicmFiYml0cy1ncmFzcyIsInAiOnsiYmlydGhfY29zdCI6NiwiYmlydGhfdGhyZXNob2xkIjoxMiwiZ3Jhc3NfZW5lcmd5Ijo0LCJncmFzc19ncm93dGgiOjAuMDUsImluaXRpYWxfZ3Jhc3MiOjAuNSwiaW5pdGlhbF9yYWJiaXRzIjoxMDAsInNpemUiOjMyfSwicyI6MSwidCI6MCwidiI6eyJhIjpbMCwxXSwiZiI6WzE2LDE2XSwibCI6MH19",
+    "fromModel": true,
+    "model": "rabbits-grass",
+    "name": "rabbits-grass defaults",
+    "seed": 1,
+    "tick": 0,
+    "values": {
+      "birth_cost": 6,
+      "birth_threshold": 12,
+      "grass_energy": 4,
+      "grass_growth": 0.05,
+      "initial_grass": 0.5,
+      "initial_rabbits": 100,
+      "size": 32
+    },
+    "view": {
+      "axes": [
+        0,
+        1
+      ],
+      "fixed": [
+        16,
+        16
+      ],
+      "layer": 0
+    }
+  },
+  {
+    "fragment": "1.eyJtIjoicmFpbi1mbG93IiwicCI6eyJyYWluIjowLjAxLCJyZWxpZWYiOjYsInNpemUiOjI0fSwicyI6MSwidCI6MCwidiI6eyJhIjpbMCwxXSwiZiI6WzEzLDEzXSwibCI6MH19",
+    "fromModel": true,
+    "model": "rain-flow",
+    "name": "rain-flow defaults",
+    "seed": 1,
+    "tick": 0,
+    "values": {
+      "rain": 0.01,
+      "relief": 6,
+      "size": 24
+    },
+    "view": {
+      "axes": [
+        0,
+        1
+      ],
+      "fixed": [
+        13,
+        13
       ],
       "layer": 0
     }
@@ -210,6 +530,30 @@
     }
   },
   {
+    "fragment": "1.eyJtIjoicmVzZXJ2b2lyLXZhbGxleSIsInAiOnsiZGFtSGVpZ2h0IjozLCJyYWluIjowLjAxLCJzaXplIjoyNH0sInMiOjEsInQiOjAsInYiOnsiYSI6WzAsMV0sImYiOlsxMywxM10sImwiOjB9fQ",
+    "fromModel": true,
+    "model": "reservoir-valley",
+    "name": "reservoir-valley defaults",
+    "seed": 1,
+    "tick": 0,
+    "values": {
+      "damHeight": 3,
+      "rain": 0.01,
+      "size": 24
+    },
+    "view": {
+      "axes": [
+        0,
+        1
+      ],
+      "fixed": [
+        13,
+        13
+      ],
+      "layer": 0
+    }
+  },
+  {
     "fragment": "1.eyJtIjoic2FuZHBpbGUiLCJwIjp7ImRyaXZlIjoicmFuZG9tIiwic2l6ZSI6MjR9LCJzIjoxLCJ0IjowLCJ2Ijp7ImEiOlswLDFdLCJmIjpbMTMsMTNdLCJsIjowfX0",
     "fromModel": true,
     "model": "sandpile",
@@ -233,6 +577,58 @@
     }
   },
   {
+    "fragment": "1.eyJtIjoic2VlZC1kaXNwZXJzYWwiLCJwIjp7ImRpc3BlcnNhbCI6MywiZmVjdW5kaXR5IjowLjUsImZvdW5kZXJzIjoxMiwibWF0dXJpdHkiOjgsIm1vcnRhbGl0eSI6MC4wMiwic2l6ZSI6NDgsIndpbmQiOjB9LCJzIjoxLCJ0IjowLCJ2Ijp7ImEiOlswLDFdLCJmIjpbMjQsMjRdLCJsIjowfX0",
+    "fromModel": true,
+    "model": "seed-dispersal",
+    "name": "seed-dispersal defaults",
+    "seed": 1,
+    "tick": 0,
+    "values": {
+      "dispersal": 3,
+      "fecundity": 0.5,
+      "founders": 12,
+      "maturity": 8,
+      "mortality": 0.02,
+      "size": 48,
+      "wind": 0
+    },
+    "view": {
+      "axes": [
+        0,
+        1
+      ],
+      "fixed": [
+        24,
+        24
+      ],
+      "layer": 0
+    }
+  },
+  {
+    "fragment": "1.eyJtIjoic2VncmVnYXRpb24iLCJwIjp7InNpemUiOjMyLCJ0b2xlcmFuY2UiOjAuMzc1LCJ2YWNhbmN5IjowLjF9LCJzIjoxLCJ0IjowLCJ2Ijp7ImEiOlswLDFdLCJmIjpbMTYsMTZdLCJsIjowfX0",
+    "fromModel": true,
+    "model": "segregation",
+    "name": "segregation defaults",
+    "seed": 1,
+    "tick": 0,
+    "values": {
+      "size": 32,
+      "tolerance": 0.375,
+      "vacancy": 0.1
+    },
+    "view": {
+      "axes": [
+        0,
+        1
+      ],
+      "fixed": [
+        16,
+        16
+      ],
+      "layer": 0
+    }
+  },
+  {
     "fragment": "1.eyJtIjoic2xpbWUtbW91bGQiLCJwIjp7ImNlbGxzIjo4MCwiZGVwb3NpdCI6MSwiZGlmZnVzaW9uIjowLjUsImV2YXBvcmF0aW9uIjowLjA1LCJzZW5zaXRpdml0eSI6MC40LCJzaXplIjozMn0sInMiOjEsInQiOjAsInYiOnsiYSI6WzAsMV0sImYiOlsxNiwxNl0sImwiOjB9fQ",
     "fromModel": true,
     "model": "slime-mould",
@@ -246,6 +642,33 @@
       "evaporation": 0.05,
       "sensitivity": 0.4,
       "size": 32
+    },
+    "view": {
+      "axes": [
+        0,
+        1
+      ],
+      "fixed": [
+        16,
+        16
+      ],
+      "layer": 0
+    }
+  },
+  {
+    "fragment": "1.eyJtIjoic3VnYXJzY2FwZSIsInAiOnsiZ3Jvd2JhY2siOjEsImluaXRpYWxfYWdlbnRzIjoxNTAsImluaXRpYWxfd2VhbHRoIjoyMCwibWV0YWJvbGlzbSI6NCwic2l6ZSI6MzIsInZpc2lvbiI6Nn0sInMiOjEsInQiOjAsInYiOnsiYSI6WzAsMV0sImYiOlsxNiwxNl0sImwiOjB9fQ",
+    "fromModel": true,
+    "model": "sugarscape",
+    "name": "sugarscape defaults",
+    "seed": 1,
+    "tick": 0,
+    "values": {
+      "growback": 1,
+      "initial_agents": 150,
+      "initial_wealth": 20,
+      "metabolism": 4,
+      "size": 32,
+      "vision": 6
     },
     "view": {
       "axes": [
@@ -284,6 +707,33 @@
     }
   },
   {
+    "fragment": "1.eyJtIjoidGVycmFpbi1kaWciLCJwIjp7ImRlcHRoIjoyLCJkaWdnZXJzIjo4LCJvY3RhdmVzIjo0LCJyaWRnZSI6MC41LCJzY2FsZSI6MTIsInNpemUiOjQ4fSwicyI6MSwidCI6MCwidiI6eyJhIjpbMCwxXSwiZiI6WzI0LDI0XSwibCI6MH19",
+    "fromModel": true,
+    "model": "terrain-dig",
+    "name": "terrain-dig defaults",
+    "seed": 1,
+    "tick": 0,
+    "values": {
+      "depth": 2,
+      "diggers": 8,
+      "octaves": 4,
+      "ridge": 0.5,
+      "scale": 12,
+      "size": 48
+    },
+    "view": {
+      "axes": [
+        0,
+        1
+      ],
+      "fixed": [
+        24,
+        24
+      ],
+      "layer": 0
+    }
+  },
+  {
     "fragment": "1.eyJtIjoidHJhZmZpYyIsInAiOnsiZGVuc2l0eSI6MC4yLCJsZW5ndGgiOjEwMCwibWF4U3BlZWQiOjUsInNsb3dkb3duIjowLjN9LCJzIjoxLCJ0IjowLCJ2Ijp7ImEiOlswLDBdLCJmIjpbNTBdLCJsIjowfX0",
     "fromModel": true,
     "model": "traffic",
@@ -303,6 +753,78 @@
       ],
       "fixed": [
         50
+      ],
+      "layer": 0
+    }
+  },
+  {
+    "fragment": "1.eyJtIjoidmlydXMiLCJwIjp7ImluaXRpYWxfaW5mZWN0ZWQiOjQsIm5vZGVzIjo0MDAsInJlYWNoIjoyLCJyZWNvdmVyeSI6MC4xLCJyZXdpcmluZyI6MC4wNSwidHJhbnNtaXNzaW9uIjowLjI1fSwicyI6MSwidCI6MCwidiI6eyJhIjpbMCwxXSwiZiI6W10sImwiOjB9fQ",
+    "fromModel": true,
+    "model": "virus",
+    "name": "virus defaults",
+    "seed": 1,
+    "tick": 0,
+    "values": {
+      "initial_infected": 4,
+      "nodes": 400,
+      "reach": 2,
+      "recovery": 0.1,
+      "rewiring": 0.05,
+      "transmission": 0.25
+    },
+    "view": {
+      "axes": [
+        0,
+        1
+      ],
+      "fixed": [],
+      "layer": 0
+    }
+  },
+  {
+    "fragment": "1.eyJtIjoidm90aW5nIiwicCI6eyJpbml0aWFsX3NoYXJlIjowLjUsInJ1bGUiOiJ2b3RlciIsInNpemUiOjMyfSwicyI6MSwidCI6MCwidiI6eyJhIjpbMCwxXSwiZiI6WzE2LDE2XSwibCI6MH19",
+    "fromModel": true,
+    "model": "voting",
+    "name": "voting defaults",
+    "seed": 1,
+    "tick": 0,
+    "values": {
+      "initial_share": 0.5,
+      "rule": "voter",
+      "size": 32
+    },
+    "view": {
+      "axes": [
+        0,
+        1
+      ],
+      "fixed": [
+        16,
+        16
+      ],
+      "layer": 0
+    }
+  },
+  {
+    "fragment": "1.eyJtIjoid2F0ZXJzaGVkIiwicCI6eyJyYWluIjowLjAxLCJyZWxpZWYiOjYsInNpemUiOjI0fSwicyI6MSwidCI6MCwidiI6eyJhIjpbMCwxXSwiZiI6WzEzLDEzXSwibCI6MH19",
+    "fromModel": true,
+    "model": "watershed",
+    "name": "watershed defaults",
+    "seed": 1,
+    "tick": 0,
+    "values": {
+      "rain": 0.01,
+      "relief": 6,
+      "size": 24
+    },
+    "view": {
+      "axes": [
+        0,
+        1
+      ],
+      "fixed": [
+        13,
+        13
       ],
       "layer": 0
     }
