@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createRng } from "../src/core/index.ts";
+import { createRng } from "@mearman/motes-wasm";
 import { base64urlDecode, base64urlEncode } from "../src/web/base64url.ts";
 import { deflateCodec } from "../src/web/deflate-codec.ts";
 import {
@@ -12,7 +12,7 @@ import {
 import { utf8Decode, utf8Encode } from "../src/web/utf8.ts";
 import cases from "./fixtures/web-url-state-cases.json" with { type: "json" };
 import type { ByteCodec, ViewerState } from "../src/web/url-state.ts";
-import type { ParameterValue } from "../src/search/parameter.ts";
+import type { ParameterValue } from "@mearman/motes-wasm";
 
 /** A reversible stand-in for compression, so the round trips of the format do not depend on a compressor. */
 const REVERSING: ByteCodec = {

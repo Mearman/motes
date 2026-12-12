@@ -1,6 +1,6 @@
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { isRecord } from "../src/search/internal.ts";
+import { isRecord } from "./support/records.ts";
 import { failingChecks, REAL_KIT } from "./support/block-checks.ts";
 import type { BlockKit } from "./support/block-checks.ts";
 import { loadMutant } from "./support/mutate.ts";
