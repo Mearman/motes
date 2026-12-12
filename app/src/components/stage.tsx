@@ -27,6 +27,7 @@ import type { FrameResponse, LayerInfo, ViewOptions } from "@mearman/motes/web";
 import { overlayLabel } from "../agent-summary.ts";
 import { cellAt, placementOf } from "../model/stage-geometry.ts";
 import { AgentCanvas } from "./agent-canvas.tsx";
+import { MetricsPlot } from "./metrics-plot.tsx";
 import { PixelCanvas } from "./pixel-canvas.tsx";
 import { readoutText } from "./world-view/view-model.ts";
 import type { Readout } from "./world-view/view-model.ts";
@@ -43,6 +44,8 @@ import {
   speedSlider,
   stage,
   stageHeader,
+  stagePlot,
+  stagePlotFigure,
   summary as summaryClass,
   tickSlider,
   toolbar,
@@ -363,6 +366,13 @@ export function Stage(props: StageProps): ReactElement {
           <Text c="dimmed" className={digest} component="p" size="xs">
             Digest <output aria-label="Snapshot digest">{frame.digest}</output>
           </Text>
+        )}
+      </div>
+      <div className={stagePlot}>
+        {frame === undefined || frame.ticks.length === 0 ? undefined : (
+          <div className={stagePlotFigure}>
+            <MetricsPlot series={frame.series} ticks={frame.ticks} />
+          </div>
         )}
       </div>
     </div>

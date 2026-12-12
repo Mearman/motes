@@ -12,6 +12,8 @@ const SCRUBBER_MIN_PX = 160;
 const SPEED_WIDTH_PX = 96;
 const SEED_WIDTH_PX = 150;
 const NARROW_SEED_WIDTH_PX = 96;
+/** The least height in pixels the stage's spare space must have for the plot to be drawn there. */
+const STAGE_PLOT_MIN_PX = 96;
 const PLAY_WIDTH_PX = 96;
 /** The most of a phone's window height the world takes, in hundredths: with the run controls above and the model's first parameter below it, all in view. */
 const NARROW_WORLD_VH = 38;
@@ -86,9 +88,11 @@ export const playLabel = style({ "@media": { [NARROW]: { display: "none" } } });
 /** The area the world is drawn in: the stage's colour, sized by what the stage leaves, and a container whose size the picture fits itself to. */
 export const canvasArea = style({
   alignItems: "center",
+  // As tall as it is wide where there is room, and shorter where there is not, so a stage taller than wide keeps the world under the run controls and gives the rest to the plot below, with no empty band around the world.
+  aspectRatio: "1",
   containerType: "size",
+  flex: "0 1 auto",
   display: "flex",
-  flex: 1,
   justifyContent: "center",
   minHeight: 0,
   minWidth: 0,
@@ -101,6 +105,22 @@ export const canvasArea = style({
     },
   },
 });
+
+/** The plot under the metrics, in the stage's spare height: shown only where there is room for it, as the bottom panel's Plots tab always shows it. */
+export const stagePlot = style({
+  containerType: "size",
+  flex: 1,
+  minHeight: 0,
+  overflow: "hidden",
+  "@media": { [NARROW]: { display: "none" } },
+});
+
+/** The plot itself, hidden in a stage too short to read it. */
+export const stagePlotFigure = style({
+  "@container": { [`(max-height: ${String(STAGE_PLOT_MIN_PX)}px)`]: { display: "none" } },
+});
+
+globalStyle(`${stagePlotFigure} svg`, { maxHeight: `calc(100cqh - ${vars.spacing.xl})` });
 
 /** The positioned box that holds the cell canvas with the agent canvas laid exactly over it, sized by the stage to the largest box of the picture's shape the area holds. */
 export const pictureFrame = style({

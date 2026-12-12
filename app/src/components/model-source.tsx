@@ -36,6 +36,7 @@ import { togglePlaying } from "../workbench/commands.tsx";
 import { SOURCE_DOCKS, useLayout } from "../workbench/layout.tsx";
 import type { SourceDock } from "../workbench/layout.tsx";
 import { useWorkbenchStatus } from "../workbench/status-store.ts";
+import { compactHidden, sourcePanel } from "./model-source.css.ts";
 
 /** The TypeScript sources of the models written as examples on the engine package, by file name, each loaded as text on first use. A registered model without one shows no TypeScript source. */
 const TYPESCRIPT_SOURCES = import.meta.glob<string>("../../../examples/typescript/*.ts", {
@@ -220,10 +221,18 @@ export function ModelSource(props: ModelSourceProps): ReactElement {
   };
 
   return (
-    <Stack aria-label="Model source" component="section" flex={1} gap="xs" mih={0} p="xs">
-      <Group gap="xs" justify="space-between" wrap="wrap">
+    <Stack
+      aria-label="Model source"
+      className={sourcePanel}
+      component="section"
+      flex={1}
+      gap="xs"
+      mih={0}
+      p="xs"
+    >
+      <Group gap="xs" justify="space-between" wrap="nowrap">
         <Group gap="xs" wrap="nowrap">
-          <Title order={2} size="h5">
+          <Title className={compactHidden} order={2} size="h5">
             Source
           </Title>
           <Button
@@ -235,23 +244,25 @@ export function ModelSource(props: ModelSourceProps): ReactElement {
                 <IconPlayerPlay aria-hidden size={ICON} />
               )
             }
+            aria-label={running ? "Stop" : "Run"}
             onClick={togglePlaying}
             size="compact-sm"
             variant={running ? "light" : "filled"}
           >
-            {running ? "Stop" : "Run"}
+            <span className={compactHidden}>{running ? "Stop" : "Run"}</span>
           </Button>
         </Group>
-        <Group gap="xs">
+        <Group gap="xs" wrap="nowrap">
           {source !== undefined && source !== shipped[language] ? (
             <Button
               color="gray"
               leftSection={<IconRestore aria-hidden size={ICON} />}
+              aria-label="Restore the shipped source"
               onClick={restore}
               size="compact-xs"
               variant="subtle"
             >
-              Restore the shipped source
+              <span className={compactHidden}>Restore the shipped source</span>
             </Button>
           ) : undefined}
           {files.size > 1 ? (
