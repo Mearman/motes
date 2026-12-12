@@ -10,7 +10,6 @@ import { BLOCKS_THEMES } from "../theme/blockly-theme.ts";
 import { blocksView, tools, workspace as workspaceClass } from "./editor.css.ts";
 import { loadProgram, programOf } from "./blockly-blocks.ts";
 import { BLOCKLY_MEDIA_DIRECTORY } from "../offline/paths.ts";
-import { ViewMinimap } from "./minimap.ts";
 import type { SpanMap } from "./blockly-shape.ts";
 import { innermostSpan, SourceGate } from "./sync.ts";
 import { toolboxOf } from "./toolbox.ts";
@@ -97,8 +96,6 @@ class BlocksSession {
     this.gate.drew(source);
     this.drawn = source;
     this.workspace.scroll(scrollX, scrollY);
-    // The workspace's positioned parts, the minimap among them, are placed again, since the minimap takes the new program's shape.
-    this.workspace.resize();
   }
 
   /**
@@ -160,7 +157,7 @@ class BlocksSession {
 }
 
 /**
- * The block view: the program as Blockly blocks, with a toolbox of the language's templates and the palette's names, undo and redo, zoom, search, a minimap, comments on blocks, collapsing and keyboard navigation. Each edit is printed back through the block model and reported; a new `source` from outside is redrawn once it has settled, keeping the scroll position. Broken code is drawn as blocks too, with the blocks holding a problem marked.
+ * The block view: the program as Blockly blocks, with a toolbox of the language's templates and the palette's names, undo and redo, zoom, search, comments on blocks, collapsing and keyboard navigation. Each edit is printed back through the block model and reported; a new `source` from outside is redrawn once it has settled, keeping the scroll position. Broken code is drawn as blocks too, with the blocks holding a problem marked.
  * @param props - The view's props.
  * @returns The view.
  */
@@ -168,7 +165,6 @@ export function BlocksView(props: BlocksViewProps): ReactElement {
   const { dark, diagnostics, entries, fileName, language, onEdit, source, visible } = props;
   const host = useRef<HTMLDivElement>(null);
   const session = useRef<BlocksSession | null>(null);
-  const minimapOf = useRef<ViewMinimap | null>(null);
   const initial = useRef({ dark, fileName, language, source });
   const edit = useRef(onEdit);
   useEffect(() => {
@@ -197,10 +193,6 @@ export function BlocksView(props: BlocksViewProps): ReactElement {
     });
     const search = new WorkspaceSearch(workspace);
     search.init();
-    const minimap = new ViewMinimap(workspace);
-    minimap.init();
-    minimap.setTheme(BLOCKS_THEMES[first.dark ? "dark" : "light"]);
-    minimapOf.current = minimap;
     const current = new BlocksSession(workspace, search);
     session.current = current;
     current.redraw(first.source, first.language, first.fileName);
@@ -229,8 +221,6 @@ export function BlocksView(props: BlocksViewProps): ReactElement {
     return () => {
       clearTimeout(timer);
       resize.disconnect();
-      minimap.dispose();
-      minimapOf.current = null;
       workspace.dispose();
       session.current = null;
     };
@@ -261,7 +251,6 @@ export function BlocksView(props: BlocksViewProps): ReactElement {
   useEffect(() => {
     const theme = BLOCKS_THEMES[dark ? "dark" : "light"];
     session.current?.workspace.setTheme(theme);
-    minimapOf.current?.setTheme(theme);
   }, [dark]);
 
   useEffect(() => {

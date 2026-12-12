@@ -7,7 +7,7 @@ const VIEW_MIN_PX = 240;
 /** The pane width below which the split view stacks its two views, in pixels. */
 const SPLIT_STACK_PX = 720;
 
-/** The editor fills its pane: the bar above the views. Blockly layers its toolbox, scrollbars and minimap with z-index; isolating the editor keeps those layers inside it, so nothing of the editor draws over the page's own notices. */
+/** The editor fills its pane: the bar above the views. Blockly layers its toolbox and scrollbars with z-index; isolating the editor keeps those layers inside it, so nothing of the editor draws over the page's own notices. */
 export const editor = style({
   containerType: "inline-size",
   display: "flex",
@@ -76,7 +76,7 @@ export const tools = style({
   padding: rem(2),
 });
 
-/** Blockly sizes its workspace from this box, so it has a definite size of its own rather than one resolved from a percentage, which some engines leave at zero. The minimap is placed inside it. */
+/** Blockly sizes its workspace from this box, so it has a definite size of its own rather than one resolved from a percentage, which some engines leave at zero. */
 export const workspace = style({
   flex: "1 1 0",
   minHeight: 0,
@@ -135,16 +135,3 @@ globalStyle("body .blocklyTreeRow:focus-visible, body .blocklyToolboxCategory:fo
 });
 
 globalStyle(`${workspace} .blocklyMainBackground`, { stroke: "none" });
-
-// The minimap's plugin paints its background white whatever the theme; it takes the panel's colour and an outline, so it reads as a pane of the workbench in either scheme.
-globalStyle(`${workspace} .blockly-minimap .blocklyMainBackground`, {
-  fill: workbench.panel,
-  stroke: workbench.divider,
-});
-
-// Only the minimap's box takes a background: its injection holds more than one SVG layer stacked over the blocks, and a background on those hid the miniature.
-globalStyle(`${workspace} .blockly-minimap`, {
-  backgroundColor: workbench.panel,
-  borderRadius: vars.radius.sm,
-  boxShadow: vars.shadows.sm,
-});

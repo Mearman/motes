@@ -288,7 +288,7 @@ export function loadProgram(workspace: Blockly.Workspace, program: ProgramText):
   registerBlockTypes(language);
   const model = toBlockModel(language, language.parse(source, fileName));
   const { spans, state } = workspaceStateOf(language, model.root);
-  // The events still fire, so mirrors such as the minimap follow, but none is recorded for undo.
+  // The events still fire, so listeners follow the load, but none is recorded for undo.
   const recording = Blockly.Events.getRecordUndo();
   Blockly.Events.setRecordUndo(false);
   try {
