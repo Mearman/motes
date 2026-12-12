@@ -149,6 +149,11 @@ export function createRunner(
           running().run.step();
           frame();
           break;
+        case "back":
+          stop();
+          running().run.seek(Math.max(0, running().run.tick - 1));
+          frame();
+          break;
         case "seek":
           stop();
           running().run.seek(request.tick);

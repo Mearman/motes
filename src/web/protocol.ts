@@ -44,6 +44,11 @@ export interface StepRequest {
   readonly type: "step";
 }
 
+/** Goes back one tick, stopping at tick 0; the worker applies it to the tick it is at, so a request sent before the page has drawn the latest frame still moves exactly one tick. */
+export interface BackRequest {
+  readonly type: "back";
+}
+
 /** Moves to a tick, earlier or later. */
 export interface SeekRequest {
   readonly type: "seek";
@@ -60,7 +65,7 @@ export interface ViewRequest {
  * What the page asks of the worker.
  */
 export type WorkerRequest =
-  InitRequest | PauseRequest | PlayRequest | SeekRequest | StepRequest | ViewRequest;
+  BackRequest | InitRequest | PauseRequest | PlayRequest | SeekRequest | StepRequest | ViewRequest;
 
 /** What a renderer needs to know about a layer, as plain data. */
 export interface LayerInfo {
@@ -190,6 +195,8 @@ export function parseRequest(data: unknown): WorkerRequest {
         return { type: "pause" };
       case "step":
         return { type: "step" };
+      case "back":
+        return { type: "back" };
       case "seek":
         if (typeof data.tick === "number") {
           return { tick: data.tick, type: "seek" };
