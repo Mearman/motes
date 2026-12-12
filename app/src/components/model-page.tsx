@@ -176,8 +176,12 @@ export function ModelPage(props: ModelPageProps): ReactElement {
     SOURCE_WIDTH.min,
     Math.min(SOURCE_WIDTH.max, panesWidth - STAGE_MIN_PX),
   );
-  const sourceWidth =
-    panesWidth === 0 ? layout.sourceWidth : Math.min(layout.sourceWidth, sourceMax);
+  // The pane's width is set in CSS, capped there to leave the world its least width, so it is right from the first paint and nothing beside the run controls moves once the area is measured; the measurement only bounds the separator.
+  const sourceWidth = Math.min(
+    layout.sourceWidth,
+    panesWidth === 0 ? layout.sourceWidth : sourceMax,
+  );
+  const sourceCss = `max(${String(SOURCE_WIDTH.min)}px, min(${String(layout.sourceWidth)}px, calc(100% - ${String(STAGE_MIN_PX)}px)))`;
 
   return (
     <div className={page}>
@@ -257,7 +261,7 @@ export function ModelPage(props: ModelPageProps): ReactElement {
             component="section"
             hidden={!sourceShown}
             id={sourceId}
-            w={split ? sourceWidth : undefined}
+            w={split ? sourceCss : undefined}
           >
             <Slot name="source-main" />
           </Box>
