@@ -3,6 +3,7 @@ import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { settleColours } from "./support/settle.ts";
 
 /** Every kind of page the address can name, by a route that opens it. */
 const ROUTES = [
@@ -102,6 +103,7 @@ async function open(page: Page, route: (typeof ROUTES)[number]): Promise<void> {
  * @returns Each violation's id and summary, with the elements it was found on.
  */
 async function violations(page: Page): Promise<string[]> {
+  await settleColours(page);
   const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
 
   return results.violations.map(
