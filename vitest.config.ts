@@ -4,5 +4,17 @@ import { defineConfig } from "vitest/config";
 const HANG_GUARD_MS = 120_000;
 
 export default defineConfig({
-  test: { include: ["test/**/*.test.ts"], testTimeout: HANG_GUARD_MS },
+  test: {
+    projects: [
+      { test: { name: "library", include: ["test/**/*.test.ts"], testTimeout: HANG_GUARD_MS } },
+      {
+        test: {
+          name: "wasm",
+          root: "packages/motes-wasm",
+          include: ["test/**/*.test.ts"],
+          testTimeout: HANG_GUARD_MS,
+        },
+      },
+    ],
+  },
 });
