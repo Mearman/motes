@@ -1,7 +1,7 @@
 import { Modal, Table, Text } from "@mantine/core";
 import type { ReactElement } from "react";
 import type { Command } from "./commands.tsx";
-import { HOTKEYS, VIEWER_KEYS } from "./commands.tsx";
+import { HOTKEYS, NAVIGATION_KEYS, VIEWER_KEYS } from "./commands.tsx";
 import { ShortcutKeys } from "./shortcut-keys.tsx";
 
 /** The properties of the shortcuts dialog. */
@@ -24,6 +24,7 @@ export function ShortcutsDialog(props: ShortcutsDialogProps): ReactElement {
       command.hotkey === undefined ? [] : [{ hotkey: command.hotkey, label: command.label }],
     ),
     ...VIEWER_KEYS.map((key) => ({ hotkey: key.keys, label: `${key.label} (on a model page)` })),
+    ...NAVIGATION_KEYS.map((key) => ({ hotkey: key.keys, label: key.label })),
   ];
 
   return (

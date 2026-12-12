@@ -1,24 +1,22 @@
-import { Box, Button, SegmentedControl } from "@mantine/core";
-import { useMediaQuery } from "@mantine/hooks";
-import { IconFlask } from "@tabler/icons-react";
-import { lazy, Suspense, useEffect, useId, useState } from "react";
+import { Box, SegmentedControl, Tabs } from "@mantine/core";
+import { useElementSize, useMediaQuery } from "@mantine/hooks";
+import { lazy, Suspense, useEffect, useEffectEvent, useId, useState } from "react";
 import type { LazyExoticComponent, ReactElement } from "react";
 import type { ModelDefinition } from "@mearman/motes-wasm";
-import type { ViewerState } from "@mearman/motes/web";
 import { openRoute } from "../open.ts";
 import type { Opened } from "../open.ts";
-import { newExperimentHash } from "../route.ts";
 import type { Route } from "../route.ts";
 import { SOURCE_WIDTH, useLayout } from "../workbench/layout.tsx";
-import type { ModelView } from "../workbench/layout.tsx";
 import { log } from "../workbench/output-log.ts";
 import { Splitter } from "../workbench/splitter.tsx";
+import { Docked, Slot } from "../workbench/slots.tsx";
 import { setOpenModel } from "../workbench/status-store.ts";
+import { panelTabs, tabPanel } from "../workbench/workbench.css.ts";
 import { NARROW_QUERY } from "../workbench/workbench.tsx";
 import { Contained } from "./error-boundary.tsx";
 import type { ModelSource as ModelSourceComponent } from "./model-source.tsx";
-import { LoadingState, ProblemState } from "./states.tsx";
-import { fullPane, page, panes, sourcePane, stagePane } from "./pages.css.ts";
+import { EditorSkeleton, ModelSkeleton, ProblemState } from "./states.tsx";
+import { fullPane, page, panes, paneSwitch, sourcePane, stagePane } from "./pages.css.ts";
 import { Viewer } from "./viewer.tsx";
 
 /**
@@ -33,47 +31,36 @@ function lazySource(): LazyExoticComponent<typeof ModelSourceComponent> {
   });
 }
 
-/** The class the stylesheet of the components not yet on the theme is scoped to, so its rules reach only them. */
-const LEGACY = "legacy-ui";
-
-const ICON = 16;
-
 /** The properties of the model page. */
 interface ModelPageProps {
   /** A route that names a model or holds a stored state. */
   readonly route: Extract<Route, { kind: "model" | "run" }>;
 }
 
-/** The properties of {@link Stage}. */
-interface StageProps {
-  readonly model: ModelDefinition;
-  readonly state: ViewerState;
+/** The least width the world's pane keeps beside the source, in pixels, so its run controls and the world stay usable; the source gives way first, down to its own least width. */
+const STAGE_MIN_PX = 400;
+
+/** What a narrow screen shows of the model page, one at a time. */
+type NarrowPane = "model" | "source" | "stage";
+
+const NARROW_PANES: readonly { readonly label: string; readonly value: NarrowPane }[] = [
+  { label: "World", value: "stage" },
+  { label: "Model", value: "model" },
+  { label: "Source", value: "source" },
+];
+
+function isNarrowPane(value: string): value is NarrowPane {
+  return NARROW_PANES.some((pane) => pane.value === value);
 }
 
-/**
- * The running model, with a link to search its parameters.
- * @param props - The model and the state it opens at.
- * @returns The stage.
- */
-function Stage(props: StageProps): ReactElement {
-  return (
-    <>
-      <div className={LEGACY}>
-        <Viewer initial={props.state} model={props.model} />
-      </div>
-      <Button
-        component="a"
-        href={newExperimentHash(props.model.id)}
-        leftSection={<IconFlask aria-hidden size={ICON} />}
-        mt="md"
-        size="xs"
-        variant="light"
-      >
-        Search this model&apos;s parameters in an experiment
-      </Button>
-    </>
-  );
-}
+/** The model's panels as tabs, for a narrow screen, where the side and bottom panels are drawers. */
+const NARROW_TABS = [
+  { label: "Parameters", value: "parameters" },
+  { label: "Layers", value: "layers" },
+  { label: "Inspector", value: "inspector" },
+  { label: "Plots", value: "plots" },
+  { label: "Run table", value: "table" },
+] as const;
 
 /** The properties of {@link Source}. */
 interface SourceProps {
@@ -89,23 +76,20 @@ function Source(props: SourceProps): ReactElement {
   const [ModelSource, setModelSource] = useState(lazySource);
 
   return (
-    <div className={LEGACY}>
-      <Contained
-        name="The editor"
-        onRetry={() => {
-          setModelSource(lazySource);
-        }}
-      >
-        <Suspense fallback={<LoadingState label="Loading the editor" />}>
-          <ModelSource model={props.model} />
-        </Suspense>
-      </Contained>
-    </div>
+    <Contained
+      name="The editor"
+      onRetry={() => {
+        setModelSource(lazySource);
+      }}
+    >
+      <Suspense fallback={<EditorSkeleton />}>
+        <ModelSource model={props.model} />
+      </Suspense>
+    </Contained>
   );
 }
-
 /**
- * Opens a route to a model and lays out the running model and its source as the workbench's layout says: side by side with a separator between them, or one at a time; a narrow screen shows one at a time behind tabs. Both stay mounted, so switching never stops the simulation or loses an edit.
+ * Opens a route to a model and lays it out across the workbench: the world on the stage in the main area, the parameters, layers and inspector in the side panel's model view, the plots and run table in the bottom panel, and the source where the user docks it (on the right of the world with a separator between them, in the bottom panel, or as a tab of the main area). A narrow screen shows the world, the model's panels and the source one at a time. Everything stays mounted, so moving a pane never stops the simulation or loses an edit.
  * @param props - The route.
  * @returns The page.
  */
@@ -114,8 +98,9 @@ export function ModelPage(props: ModelPageProps): ReactElement {
   const [opened, setOpened] = useState<Opened>();
   const layout = useLayout();
   const narrow = useMediaQuery(NARROW_QUERY, false, { getInitialValueInEffect: false });
-  const [narrowView, setNarrowView] = useState<Exclude<ModelView, "split">>("stage");
+  const [narrowPane, setNarrowPane] = useState<NarrowPane>("stage");
   const sourceId = useId();
+  const { ref: panesRef, width: panesWidth } = useElementSize();
 
   useEffect(() => {
     let current = true;
@@ -130,6 +115,13 @@ export function ModelPage(props: ModelPageProps): ReactElement {
     };
   }, [route]);
 
+  // Opening a model from the list of models turns the side panel to the model's own view, where its parameters are; a panel set to another view or collapsed is left as it is.
+  const revealModel = useEffectEvent(() => {
+    if (layout.side === "models") {
+      layout.showSide("model");
+    }
+  });
+
   useEffect(() => {
     if (opened === undefined) {
       return undefined;
@@ -141,6 +133,7 @@ export function ModelPage(props: ModelPageProps): ReactElement {
     }
     setOpenModel({ engine: opened.state.engine, id: opened.model.id, title: opened.model.title });
     log("info", `Opened ${opened.model.title}.`);
+    revealModel();
 
     return () => {
       setOpenModel(undefined);
@@ -148,63 +141,122 @@ export function ModelPage(props: ModelPageProps): ReactElement {
   }, [opened]);
 
   if (opened === undefined) {
-    return <LoadingState label="Opening the model" />;
+    return <ModelSkeleton />;
   }
   if (opened.kind === "problem") {
     return <ProblemState message={opened.message} title={opened.title} />;
   }
   const { model, state } = opened;
-
-  // A narrow screen shows one pane at a time and leaves the wider layout as the user set it. One tree serves both, so crossing the breakpoint never restarts the simulation.
-  const view: ModelView = narrow ? narrowView : layout.modelView;
+  const dock = narrow ? "main" : layout.sourceDock;
+  // Which panes the main area shows: on a narrow screen the one picked; docked on the right, the world, the source or both; docked as a tab, the world or the source; docked in the bottom panel, the world.
+  let stageShown = layout.modelView !== "source";
+  let sourceShown = layout.modelView !== "stage";
+  if (narrow) {
+    stageShown = narrowPane === "stage";
+    sourceShown = narrowPane === "source";
+  } else if (dock === "main") {
+    stageShown = layout.modelView === "stage";
+    sourceShown = !stageShown;
+  } else if (dock === "bottom") {
+    stageShown = true;
+    sourceShown = false;
+  }
+  const split = stageShown && sourceShown;
+  // The source's width as the user set it, narrowed while the area cannot also hold the world at its least width.
+  const sourceMax = Math.max(
+    SOURCE_WIDTH.min,
+    Math.min(SOURCE_WIDTH.max, panesWidth - STAGE_MIN_PX),
+  );
+  const sourceWidth =
+    panesWidth === 0 ? layout.sourceWidth : Math.min(layout.sourceWidth, sourceMax);
 
   return (
     <div className={page}>
       {narrow ? (
         <SegmentedControl
           aria-label="Show"
-          data={[
-            { label: "Model", value: "stage" },
-            { label: "Source", value: "source" },
-          ]}
+          className={paneSwitch}
+          data={[...NARROW_PANES]}
           fullWidth
-          m="sm"
-          mb={0}
           onChange={(value) => {
-            setNarrowView(value === "source" ? "source" : "stage");
+            if (isNarrowPane(value)) {
+              setNarrowPane(value);
+            }
           }}
-          value={narrowView}
+          size="xs"
+          value={narrowPane}
         />
       ) : undefined}
-      <div className={panes}>
-        <Box
-          aria-label="Source pane"
-          className={view === "split" ? sourcePane : fullPane}
-          component="section"
-          hidden={view === "stage"}
-          id={sourceId}
-          w={view === "split" ? layout.sourceWidth : undefined}
+      {!narrow && dock === "main" ? (
+        <SegmentedControl
+          aria-label="Show"
+          className={paneSwitch}
+          data={[
+            { label: "World", value: "stage" },
+            { label: "Source", value: "source" },
+          ]}
+          onChange={(value) => {
+            layout.setModelView(value === "source" ? "source" : "stage");
+          }}
+          size="xs"
+          value={stageShown ? "stage" : "source"}
+        />
+      ) : undefined}
+      <div className={panes} ref={panesRef}>
+        <section
+          aria-label="Model pane"
+          className={split ? stagePane : fullPane}
+          hidden={!stageShown}
         >
-          <Source model={model} />
-        </Box>
-        {view === "split" ? (
+          <Viewer initial={state} model={model} />
+        </section>
+        {narrow ? (
+          <Tabs
+            className={panelTabs}
+            defaultValue="parameters"
+            hidden={narrowPane !== "model"}
+            keepMounted
+          >
+            <Tabs.List grow>
+              {NARROW_TABS.map((tab) => (
+                <Tabs.Tab key={tab.value} size="xs" value={tab.value}>
+                  {tab.label}
+                </Tabs.Tab>
+              ))}
+            </Tabs.List>
+            {NARROW_TABS.map((tab) => (
+              <Tabs.Panel className={tabPanel} key={tab.value} value={tab.value}>
+                <Slot name={tab.value} />
+              </Tabs.Panel>
+            ))}
+          </Tabs>
+        ) : undefined}
+        {split ? (
           <Splitter
             controls={sourceId}
-            direction={1}
+            direction={-1}
             label="Resize the source pane"
             onResize={layout.setSourceWidth}
             orientation="vertical"
-            size={{ max: SOURCE_WIDTH.max, min: SOURCE_WIDTH.min, value: layout.sourceWidth }}
+            size={{ max: sourceMax, min: SOURCE_WIDTH.min, value: sourceWidth }}
           />
         ) : undefined}
-        <section
-          aria-label="Model pane"
-          className={view === "split" ? stagePane : fullPane}
-          hidden={view === "source"}
-        >
-          <Stage model={model} state={state} />
-        </section>
+        {dock === "bottom" ? undefined : (
+          <Box
+            aria-label="Source pane"
+            className={split ? sourcePane : fullPane}
+            component="section"
+            hidden={!sourceShown}
+            id={sourceId}
+            w={split ? sourceWidth : undefined}
+          >
+            <Slot name="source-main" />
+          </Box>
+        )}
       </div>
+      <Docked name={dock === "bottom" ? "source-bottom" : "source-main"}>
+        <Source model={model} />
+      </Docked>
     </div>
   );
 }

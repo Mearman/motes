@@ -5,7 +5,7 @@ import { models } from "../catalogue.ts";
 import { PRESETS } from "../experiments/presets.ts";
 import { experimentsHash, modelHash, newExperimentHash, presetHash } from "../route.ts";
 import { useLayout } from "./layout.tsx";
-import type { ModelView } from "./layout.tsx";
+import type { BottomTab, EditorViewName, ModelTab, ModelView, SourceDock } from "./layout.tsx";
 import { announce } from "./output-log.ts";
 import { sendToRunner, useWorkbenchStatus } from "./status-store.ts";
 
@@ -39,6 +39,19 @@ export const VIEWER_KEYS: readonly ViewerKey[] = [
   { keys: "ArrowLeft", label: "Step back" },
 ];
 
+/** The keys every control of the workbench answers to, listed in the shortcuts dialog so the whole workbench can be worked from the keyboard. */
+export const NAVIGATION_KEYS: readonly ViewerKey[] = [
+  { keys: "Tab", label: "Move to the next control" },
+  { keys: "shift+Tab", label: "Move to the previous control" },
+  {
+    keys: "ArrowRight",
+    label: "Move a focused slider or separator, or the next tab of a focused tab list",
+  },
+  { keys: "Home", label: "Take a focused slider or separator to its least value" },
+  { keys: "End", label: "Take a focused slider or separator to its greatest value" },
+  { keys: "Escape", label: "Close the palette, a dialog, a menu or a drawer" },
+];
+
 /** The hotkeys of the workbench's own commands. */
 export const HOTKEYS = {
   palette: "mod+K",
@@ -63,6 +76,13 @@ function pressViewerKey(key: string): void {
 }
 
 /**
+ * Plays or pauses the running model at the speed its viewer is set to, from anywhere on the page, as the space bar does.
+ */
+export function togglePlaying(): void {
+  pressViewerKey(" ");
+}
+
+/**
  * Copies the address, which always holds the page's whole state, and says so.
  */
 export async function copyLink(): Promise<void> {
@@ -81,6 +101,31 @@ const VIEW_LABELS: Readonly<Record<ModelView, string>> = {
   source: "Show only the source",
   split: "Show the model and its source side by side",
   stage: "Show only the running model",
+};
+
+const EDITOR_VIEW_LABELS: Readonly<Record<EditorViewName, string>> = {
+  blocks: "Show the source as blocks",
+  code: "Show the source as code",
+  split: "Show the source as blocks and code side by side",
+};
+
+const DOCK_LABELS: Readonly<Record<SourceDock, string>> = {
+  bottom: "Dock the source in the bottom panel",
+  main: "Dock the source in the main area, as a tab beside the world",
+  right: "Dock the source on the right of the world",
+};
+
+const MODEL_TAB_LABELS: Readonly<Record<ModelTab, string>> = {
+  inspector: "Show the inspector",
+  layers: "Show the layers",
+  parameters: "Show the parameters",
+};
+
+const BOTTOM_TAB_LABELS: Readonly<Record<BottomTab, string>> = {
+  events: "Show the events",
+  plots: "Show the plots",
+  source: "Show the source in the bottom panel",
+  table: "Show the run table",
 };
 
 const SCHEME_LABELS: Readonly<Record<MantineColorScheme, string>> = {
@@ -155,9 +200,7 @@ export function useCommands(openShortcuts: () => void): readonly Command[] {
           group: "Run",
           id: "run-toggle",
           label: run.playing ? "Pause" : "Play",
-          run: () => {
-            pressViewerKey(" ");
-          },
+          run: togglePlaying,
         },
         {
           group: "Run",
@@ -190,7 +233,7 @@ export function useCommands(openShortcuts: () => void): readonly Command[] {
         ...(["stage", "split", "source"] as const).map((view): Command => ({
           group: "View",
           id: `view-${view}`,
-          keywords: ["blocks", "code", "editor", "layout"],
+          keywords: ["layout", "world", "stage"],
           label: VIEW_LABELS[view],
           run: () => {
             layout.setModelView(view);
@@ -200,11 +243,46 @@ export function useCommands(openShortcuts: () => void): readonly Command[] {
           group: "View",
           hotkey: HOTKEYS.source,
           id: "view-toggle-source",
-          label: layout.modelView === "stage" ? "Show the source" : "Hide the source",
-          run: () => {
-            layout.setModelView(layout.modelView === "stage" ? "split" : "stage");
-          },
+          keywords: ["editor", "blocks", "code"],
+          label: "Show or hide the source",
+          run: layout.toggleSource,
         },
+        ...(["blocks", "code", "split"] as const).map((view): Command => ({
+          group: "View",
+          id: `editor-${view}`,
+          keywords: ["editor", "source", view],
+          label: EDITOR_VIEW_LABELS[view],
+          run: () => {
+            layout.setEditorView(view);
+          },
+        })),
+        ...(["right", "bottom", "main"] as const).map((dock): Command => ({
+          group: "View",
+          id: `dock-${dock}`,
+          keywords: ["dock", "source", "editor", "move"],
+          label: DOCK_LABELS[dock],
+          run: () => {
+            layout.setSourceDock(dock);
+          },
+        })),
+        ...(["parameters", "layers", "inspector"] as const).map((tab): Command => ({
+          group: "View",
+          id: `model-${tab}`,
+          keywords: ["side", "panel", tab],
+          label: MODEL_TAB_LABELS[tab],
+          run: () => {
+            layout.showModelTab(tab);
+          },
+        })),
+        ...(["plots", "table"] as const).map((tab): Command => ({
+          group: "View",
+          id: `bottom-${tab}`,
+          keywords: ["bottom", "panel", "metrics"],
+          label: BOTTOM_TAB_LABELS[tab],
+          run: () => {
+            layout.showBottomTab(tab);
+          },
+        })),
       );
     }
     commands.push(
@@ -228,9 +306,18 @@ export function useCommands(openShortcuts: () => void): readonly Command[] {
         group: "View",
         hotkey: HOTKEYS.bottom,
         id: "toggle-bottom",
-        keywords: ["output", "log"],
-        label: layout.bottomOpen ? "Hide the output panel" : "Show the output panel",
+        keywords: ["output", "log", "plots", "events"],
+        label: layout.bottomOpen ? "Hide the bottom panel" : "Show the bottom panel",
         run: layout.toggleBottom,
+      },
+      {
+        group: "View",
+        id: "bottom-events",
+        keywords: ["output", "log"],
+        label: BOTTOM_TAB_LABELS.events,
+        run: () => {
+          layout.showBottomTab("events");
+        },
       },
       { group: "View", id: "reset-layout", label: "Reset the layout", run: layout.reset },
       {

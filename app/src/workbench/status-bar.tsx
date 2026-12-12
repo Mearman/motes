@@ -32,7 +32,7 @@ function describeRun(run: RunState | undefined): string {
 }
 
 /**
- * The status bar: what runs and where it is, then the output panel, the colour scheme, the link and the palette.
+ * The status bar: what runs and where it is, then the bottom panel, the colour scheme, the link and the palette.
  * @returns The bar.
  */
 export function StatusBar(): ReactElement {
@@ -68,9 +68,9 @@ export function StatusBar(): ReactElement {
       <span className={statusSpacer} />
       <OfflineStatus />
       <UpdateStatus />
-      <Tooltip label={layout.bottomOpen ? "Hide the output panel" : "Show the output panel"}>
+      <Tooltip label={layout.bottomOpen ? "Hide the bottom panel" : "Show the bottom panel"}>
         <ActionIcon
-          aria-label={layout.bottomOpen ? "Hide the output panel" : "Show the output panel"}
+          aria-label={layout.bottomOpen ? "Hide the bottom panel" : "Show the bottom panel"}
           aria-pressed={layout.bottomOpen}
           color="gray"
           onClick={layout.toggleBottom}
@@ -107,7 +107,7 @@ export function StatusBar(): ReactElement {
           <IconLink aria-hidden size={ICON} />
         </ActionIcon>
       </Tooltip>
-      <UnstyledButton className={`${statusItem} ${wideOnly}`} onClick={spotlight.open}>
+      <UnstyledButton className={`${statusItem} ${keep} ${wideOnly}`} onClick={spotlight.open}>
         {hotkeyParts(HOTKEYS.palette).join(" ")} for commands
       </UnstyledButton>
     </div>

@@ -2,23 +2,38 @@ import type { SourceDiagnostic } from "@mearman/motes/blocks";
 import type { ModelDefinition } from "@mearman/motes-wasm";
 import { fnv1a64 } from "@mearman/motes/web";
 import {
+  ActionIcon,
   Button,
   Group,
+  Menu,
   NumberInput,
   SegmentedControl,
   Skeleton,
   Stack,
   Text,
   Title,
+  Tooltip,
   VisuallyHidden,
 } from "@mantine/core";
-import { IconPlayerPlay, IconRestore } from "@tabler/icons-react";
+import {
+  IconCheck,
+  IconLayoutBottombar,
+  IconLayoutSidebarRight,
+  IconLayoutNavbar,
+  IconPlayerPlay,
+  IconPlayerStop,
+  IconRestore,
+} from "@tabler/icons-react";
 import { useEffect, useState } from "react";
 import type { ReactElement, SyntheticEvent } from "react";
 import { loadMotesApiTypes } from "../editor/api-types.ts";
 import { ModelEditor } from "../editor/editor.tsx";
 import { loadLanguageAsset } from "../editor/language-assets.ts";
 import { runPythonModel } from "../runtime/python-client.ts";
+import { togglePlaying } from "../workbench/commands.tsx";
+import { SOURCE_DOCKS, useLayout } from "../workbench/layout.tsx";
+import type { SourceDock } from "../workbench/layout.tsx";
+import { useWorkbenchStatus } from "../workbench/status-store.ts";
 
 /** The TypeScript sources of the models written as examples on the engine package, by file name, each loaded as text on first use. A registered model without one shows no TypeScript source. */
 const TYPESCRIPT_SOURCES = import.meta.glob<string>("../../../examples/typescript/*.ts", {
@@ -39,6 +54,15 @@ const EDITOR_PLACEHOLDER_PX = 420;
 const LANGUAGE_TITLES: Readonly<Record<SourceLanguage, string>> = {
   python: "Python",
   typescript: "TypeScript",
+};
+
+/** Each place the source docks, as the dock menu offers it. */
+const DOCKS: Readonly<
+  Record<SourceDock, { readonly label: string; readonly icon: typeof IconCheck }>
+> = {
+  bottom: { icon: IconLayoutBottombar, label: "In the bottom panel" },
+  main: { icon: IconLayoutNavbar, label: "As a tab beside the world" },
+  right: { icon: IconLayoutSidebarRight, label: "On the right of the world" },
 };
 
 function isSourceLanguage(value: string): value is SourceLanguage {
@@ -119,7 +143,7 @@ interface ModelSourceProps {
  * @param props - The model.
  * @returns The section.
  */
-export function ModelSource(props: ModelSourceProps): ReactElement | null {
+export function ModelSource(props: ModelSourceProps): ReactElement {
   const { model } = props;
   const files = sourcesOf(model);
   const [language, setLanguage] = useState<SourceLanguage>("typescript");
@@ -149,8 +173,16 @@ export function ModelSource(props: ModelSourceProps): ReactElement | null {
     };
   }, [file, language, shipped]);
 
+  const layout = useLayout();
+  const { run: simulation } = useWorkbenchStatus();
+  const running = simulation?.playing === true;
   if (files.size === 0) {
-    return null;
+    return (
+      <Text c="dimmed" p="md" size="sm">
+        This model is built into the engine and has no example source to show. Its parameters are in
+        the side panel, and the world runs on the stage.
+      </Text>
+    );
   }
   const runModel = (event: SyntheticEvent): void => {
     event.preventDefault();
@@ -184,11 +216,28 @@ export function ModelSource(props: ModelSourceProps): ReactElement | null {
   };
 
   return (
-    <Stack aria-label="Model source" component="section" flex={1} gap="xs" mih={0}>
-      <Group gap="xs" justify="space-between">
-        <Title order={2} size="h5">
-          Source
-        </Title>
+    <Stack aria-label="Model source" component="section" flex={1} gap="xs" mih={0} p="xs">
+      <Group gap="xs" justify="space-between" wrap="wrap">
+        <Group gap="xs" wrap="nowrap">
+          <Title order={2} size="h5">
+            Source
+          </Title>
+          <Button
+            color={running ? "red" : "moss"}
+            leftSection={
+              running ? (
+                <IconPlayerStop aria-hidden size={ICON} />
+              ) : (
+                <IconPlayerPlay aria-hidden size={ICON} />
+              )
+            }
+            onClick={togglePlaying}
+            size="compact-sm"
+            variant={running ? "light" : "filled"}
+          >
+            {running ? "Stop" : "Run"}
+          </Button>
+        </Group>
         <Group gap="xs">
           {source !== undefined && source !== shipped[language] ? (
             <Button
@@ -219,6 +268,46 @@ export function ModelSource(props: ModelSourceProps): ReactElement | null {
               value={language}
             />
           ) : undefined}
+          <Menu position="bottom-end" shadow="md" withinPortal>
+            <Menu.Target>
+              <Tooltip label="Move the source">
+                <ActionIcon
+                  aria-label="Dock the source"
+                  color="gray"
+                  flex="none"
+                  size="md"
+                  variant="default"
+                >
+                  {(() => {
+                    const Icon = DOCKS[layout.sourceDock].icon;
+
+                    return <Icon aria-hidden size={ICON + 2} />;
+                  })()}
+                </ActionIcon>
+              </Tooltip>
+            </Menu.Target>
+            <Menu.Dropdown>
+              <Menu.Label>Dock the source</Menu.Label>
+              {SOURCE_DOCKS.map((dock) => {
+                const Icon = DOCKS[dock].icon;
+
+                return (
+                  <Menu.Item
+                    key={dock}
+                    leftSection={<Icon aria-hidden size={ICON + 2} />}
+                    onClick={() => {
+                      layout.setSourceDock(dock);
+                    }}
+                    rightSection={
+                      dock === layout.sourceDock ? <IconCheck aria-hidden size={ICON} /> : undefined
+                    }
+                  >
+                    {DOCKS[dock].label}
+                  </Menu.Item>
+                );
+              })}
+            </Menu.Dropdown>
+          </Menu>
         </Group>
       </Group>
       {source !== undefined && file !== undefined ? (
@@ -232,7 +321,9 @@ export function ModelSource(props: ModelSourceProps): ReactElement | null {
           onChange={(text) => {
             setSources((known) => ({ ...known, [language]: text }));
           }}
+          onViewChange={layout.setEditorView}
           source={source}
+          view={layout.editorView}
         />
       ) : (
         <div role="status">

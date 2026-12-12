@@ -98,9 +98,19 @@ test("the keys play, pause and step, and the tick slider seeks backwards to the 
   await expect.poll(async () => tickOf(await metricsText(page))).toBe(tick + 1);
   await page.keyboard.press("ArrowLeft");
   await expect(page.getByTestId("metrics")).toHaveText(before);
-  await page.getByRole("slider", { name: /^Tick/u }).fill("0");
+  // The scrubber takes the keys itself, so they seek rather than step: Home goes to tick 0, and each right arrow forward a tick.
+  const scrubber = page.getByRole("slider", { name: "Tick" });
+  await scrubber.focus();
+  await page.keyboard.press("Home");
   await expect(page.getByTestId("metrics")).toContainText("Tick 0");
-  await page.getByRole("slider", { name: /^Tick/u }).fill(String(tick));
+  await Array.from({ length: tick }, (_, index) => index + 1).reduce<Promise<void>>(
+    async (previous, next) => {
+      await previous;
+      await page.keyboard.press("ArrowRight");
+      await expect(page.getByTestId("metrics")).toContainText(`Tick ${String(next)}`);
+    },
+    Promise.resolve(),
+  );
   await expect(page.getByTestId("metrics")).toHaveText(before);
 });
 

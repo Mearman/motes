@@ -24,7 +24,7 @@ import type {
   RangeSpec,
 } from "@mearman/motes-wasm";
 import { findModel, withModelWorld } from "../../catalogue.ts";
-import { LoadingState, ProblemState } from "../../components/states.tsx";
+import { DocumentSkeleton, ProblemState } from "../../components/states.tsx";
 import { documentPage } from "../../components/pages.css.ts";
 import { experimentHash, experimentsHash, modelHash } from "../../route.ts";
 import type { Route } from "../../route.ts";
@@ -220,7 +220,7 @@ export function ExperimentPage(props: ExperimentPageProps): ReactElement {
   }, [route]);
 
   if (opened === undefined) {
-    return <LoadingState label="Opening the experiment" />;
+    return <DocumentSkeleton label="Opening the experiment" />;
   }
   if (opened.kind === "problem") {
     return (

@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useMemo } from "react";
 import type { ReactElement } from "react";
 import { Gallery } from "./components/gallery.tsx";
 import { ModelPage } from "./components/model-page.tsx";
-import { LoadingState, PageErrorBoundary, ProblemState } from "./components/states.tsx";
+import { DocumentSkeleton, PageErrorBoundary, ProblemState } from "./components/states.tsx";
 import { useUpdateNotice } from "./components/update-prompt.tsx";
 import { useHash } from "./hooks/use-hash.ts";
 import { parseRoute } from "./route.ts";
@@ -44,7 +44,7 @@ function Page(props: { readonly route: Route }): ReactElement {
       return <ModelPage route={route} />;
     case "experiments":
       return (
-        <Suspense fallback={<LoadingState label="Loading the experiments" />}>
+        <Suspense fallback={<DocumentSkeleton label="Loading the experiments" />}>
           <ExperimentsIndex />
         </Suspense>
       );
@@ -52,7 +52,7 @@ function Page(props: { readonly route: Route }): ReactElement {
     case "new-experiment":
     case "preset":
       return (
-        <Suspense fallback={<LoadingState label="Loading the experiment" />}>
+        <Suspense fallback={<DocumentSkeleton label="Loading the experiment" />}>
           <ExperimentPage route={route} />
         </Suspense>
       );
