@@ -3,6 +3,7 @@ import type { BrowserType, Page } from "@playwright/test";
 import { createModelWorld } from "@mearman/motes-wasm";
 import { decodeState, deflateCodec, fnv1a64 } from "../src/web/index.ts";
 import type { ViewerState } from "../src/web/index.ts";
+import { isEngineName, launchOptionsFor } from "./engine-launch.ts";
 
 /** Models covering every kind of space the viewer slices: a plane, a cube and a hypercube cut through their centres, the planet's geodesic sphere, a network drawn as a strip, and a free kind drawn by the cells its motes are in. */
 const MODELS = ["life", "life-cubic", "life-hypercubic", "planet", "virus", "flocking"];
@@ -63,11 +64,11 @@ function referenceDigest(state: ViewerState): string {
  */
 async function openIn(name: string, baseURL: string, link: string): Promise<string> {
   const engine = ENGINES[name];
-  if (engine === undefined) {
+  if (engine === undefined || !isEngineName(name)) {
     throw new Error(`MOTES_BROWSERS names an unknown engine ${name}`);
   }
-  // Explicit arguments, since the configuration's Chromium-only launch arguments would otherwise reach every engine launched from that project.
-  const browser = await engine.launch({ args: [] });
+  // Each engine's own launch options, since the project's would otherwise reach every engine launched from it.
+  const browser = await engine.launch(launchOptionsFor(name));
   try {
     const page = await browser.newPage({ baseURL });
     await page.goto(link);

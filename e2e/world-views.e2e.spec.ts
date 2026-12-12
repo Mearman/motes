@@ -2,6 +2,7 @@ import { chromium, expect, firefox, test, webkit } from "@playwright/test";
 import type { BrowserType, Locator, Page } from "@playwright/test";
 import { BYTES_PER_INSTANCE, decodeState, defaultCamera, deflateCodec } from "../src/web/index.ts";
 import type { ViewerState, WorldView } from "../src/web/index.ts";
+import { isEngineName, launchOptionsFor } from "./engine-launch.ts";
 
 // The view mode, axes, cut and fourth-axis player and the layer switches are in the side panel's Layers tab; these checks open it there, as a returning visitor who left it there would.
 test.beforeEach(async ({ page }) => {
@@ -30,8 +31,6 @@ const GRID_LINES = 30;
 /** The browser engines the cross-engine check opens a link in, by Playwright's name. */
 const ENGINES: Readonly<Record<string, BrowserType>> = { chromium, firefox, webkit };
 const requested = (process.env.MOTES_BROWSERS ?? Object.keys(ENGINES).join(",")).split(",");
-/** A Chromium without a GPU draws WebGL with SwiftShader only when asked. */
-const SWIFTSHADER = ["--enable-unsafe-swiftshader"];
 /** The camera a box opens with. */
 const OPENING = defaultCamera("volume4d");
 /** The hypercube's default side, whose middle is where its fourth axis is held at first. */
@@ -50,6 +49,14 @@ async function hasWebGL2(page: Page): Promise<boolean> {
   );
 
   return supported === true;
+}
+
+/**
+ * Fails unless the engine draws WebGL2: every engine is launched to (`e2e/engine-launch.ts`), so a 3D check that finds none is a broken launch, never a reason to skip. The fallback without WebGL2 has a check of its own that removes it on purpose.
+ * @param page - The page.
+ */
+async function expectWebGL2(page: Page): Promise<void> {
+  expect(await hasWebGL2(page), `${test.info().project.name} draws no WebGL2`).toBe(true);
 }
 
 /**
@@ -82,17 +89,7 @@ test.describe("the three-dimensional views", () => {
     page,
   }) => {
     await page.goto("/#/model/life-cubic");
-    const drawable = await hasWebGL2(page);
-    // The run's log says which path each engine took, since CI's engines differ in WebGL2.
-    console.info(
-      `${test.info().project.name}: ${drawable ? "WebGL2, the 3D view" : "no WebGL2, the slice fallback"}`,
-    );
-    if (!drawable) {
-      await expect(page.getByTestId("world-fallback")).toBeVisible();
-      await expect(page.getByRole("img", { name: /^Alive at tick/u })).toBeVisible();
-
-      return;
-    }
+    await expectWebGL2(page);
     const canvas = page.getByTestId("world-canvas");
     await expect(canvas).toBeVisible({ timeout: FRAME_MS });
     const cells = await work(canvas, "cells");
@@ -125,10 +122,7 @@ test.describe("the three-dimensional views", () => {
     page,
   }) => {
     await page.goto("/#/model/life-hypercubic");
-    test.skip(
-      !(await hasWebGL2(page)),
-      "this engine has no WebGL2 here; the fallback is checked on the cube",
-    );
+    await expectWebGL2(page);
     const canvas = page.getByTestId("world-canvas");
     await expect(canvas).toBeVisible({ timeout: FRAME_MS });
     const slider = page.getByRole("slider", { name: /Position along w/u });
@@ -150,10 +144,7 @@ test.describe("the three-dimensional views", () => {
 
   test("draws the planet as a globe and inspects the cell under a click", async ({ page }) => {
     await page.goto("/#/model/planet");
-    test.skip(
-      !(await hasWebGL2(page)),
-      "this engine has no WebGL2 here; the fallback is checked on the cube",
-    );
+    await expectWebGL2(page);
     const canvas = page.getByTestId("world-canvas");
     await expect(canvas).toBeVisible({ timeout: FRAME_MS });
     expect(await work(canvas, "draw-calls")).toBeGreaterThanOrEqual(1);
@@ -196,7 +187,7 @@ test.describe("the three-dimensional views", () => {
     page,
   }) => {
     await page.goto("/#/model/life-cubic");
-    test.skip(!(await hasWebGL2(page)), "the slice is the only mode without WebGL2");
+    await expectWebGL2(page);
     await page
       .getByRole("radiogroup", { name: "View mode" })
       .getByText("Slice", { exact: true })
@@ -213,30 +204,22 @@ test.describe("the three-dimensional views", () => {
  * @param name - Playwright's name for the engine.
  * @param baseURL - The address the app is served at.
  * @param link - The link.
- * @returns The three-dimensional view the address holds once the engine rewrote it, and whether it drew one.
+ * @returns The three-dimensional view the address holds once the engine drew it and rewrote the address.
  */
-async function openIn(
-  name: string,
-  baseURL: string,
-  link: string,
-): Promise<{ readonly world: WorldView | undefined; readonly drawn: boolean }> {
+async function openIn(name: string, baseURL: string, link: string): Promise<WorldView | undefined> {
   const engine = ENGINES[name];
-  if (engine === undefined) {
+  if (engine === undefined || !isEngineName(name)) {
     throw new Error(`MOTES_BROWSERS names an unknown engine ${name}`);
   }
-  const browser = await engine.launch({ args: name === "chromium" ? SWIFTSHADER : [] });
+  const browser = await engine.launch(launchOptionsFor(name));
   try {
     const page = await browser.newPage({ baseURL });
     await page.goto(link);
     await expect(page.getByTestId("metrics")).toContainText("Tick 0");
-    const drawn = await hasWebGL2(page);
-    if (drawn) {
-      await expect(page.getByTestId("world-canvas")).toBeVisible({ timeout: FRAME_MS });
-    } else {
-      await expect(page.getByTestId("world-fallback")).toBeVisible();
-    }
+    await expectWebGL2(page);
+    await expect(page.getByTestId("world-canvas")).toBeVisible({ timeout: FRAME_MS });
 
-    return { drawn, world: (await addressState(page)).view.world };
+    return (await addressState(page)).view.world;
   } finally {
     await browser.close();
   }
@@ -247,9 +230,11 @@ test("opens a 3D link made in one engine with the same view in every engine", as
   browserName,
   page,
 }) => {
-  test.skip(baseURL === undefined, "the configuration names the address the app is served at");
+  if (baseURL === undefined) {
+    throw new Error("the configuration names no address the app is served at");
+  }
   await page.goto("/#/model/life-hypercubic");
-  test.skip(!(await hasWebGL2(page)), "the link is made where the view can be drawn");
+  await expectWebGL2(page);
   const canvas = page.getByTestId("world-canvas");
   await expect(canvas).toBeVisible({ timeout: FRAME_MS });
   await canvas.focus();
@@ -264,13 +249,9 @@ test("opens a 3D link made in one engine with the same view in every engine", as
   const names = Object.keys(ENGINES).filter(
     (engine) => requested.includes(engine) && engine !== browserName,
   );
-  const opened = await Promise.all(
-    names.map(async (name) => openIn(name, baseURL ?? "", `/${link}`)),
-  );
-  for (const [index, result] of opened.entries()) {
-    // An engine that draws in 3D keeps the view; one without WebGL2 shows the slice and still keeps the link's view.
-    expect(result.world, `${names[index] ?? ""} drew in 3D: ${String(result.drawn)}`).toEqual(
-      made.view.world,
-    );
+  const opened = await Promise.all(names.map(async (name) => openIn(name, baseURL, `/${link}`)));
+  for (const [index, world] of opened.entries()) {
+    // Every engine draws the link in 3D and keeps its view.
+    expect(world, names[index]).toEqual(made.view.world);
   }
 });
