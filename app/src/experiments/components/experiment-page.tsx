@@ -304,7 +304,9 @@ function Workbench(props: {
   return (
     <div className={`${documentPage} ${container}`}>
       <Stack component="header" gap={6} mb="md">
-        <Title order={1}>Experiment: {model.title}</Title>
+        <Title order={1} size="h2">
+          Experiment: {model.title}
+        </Title>
         {question === undefined ? undefined : <Text size="lg">{question}</Text>}
         <Text c="dimmed" size="sm">
           The address is a link to this experiment: open it anywhere to rerun the same search to the

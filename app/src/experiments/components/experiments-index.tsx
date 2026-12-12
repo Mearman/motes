@@ -1,4 +1,14 @@
-import { Button, Card, Group, NativeSelect, Paper, Stack, Text, Title } from "@mantine/core";
+import {
+  Button,
+  Card,
+  Group,
+  NativeSelect,
+  Paper,
+  Stack,
+  Text,
+  ThemeIcon,
+  Title,
+} from "@mantine/core";
 import { IconArrowRight, IconFlask } from "@tabler/icons-react";
 import { useState } from "react";
 import type { ReactElement } from "react";
@@ -20,7 +30,9 @@ export function ExperimentsIndex(): ReactElement {
   return (
     <div className={documentPage}>
       <Stack gap="xs" mb="lg">
-        <Title order={1}>Experiments</Title>
+        <Title order={1} size="h2">
+          Experiments
+        </Title>
         <Text c="dimmed" maw="44rem">
           An experiment searches a model&apos;s parameters for the values that best meet your
           objectives, running the model many times in parallel workers on this device. Every
@@ -36,12 +48,10 @@ export function ExperimentsIndex(): ReactElement {
             {PRESETS.map((preset) => (
               <li key={preset.id}>
                 <Card className={card} component="a" href={presetHash(preset.id)} withBorder>
-                  <Group gap="xs" wrap="nowrap">
-                    <IconFlask
-                      aria-hidden
-                      color="var(--mantine-primary-color-filled)"
-                      size={ICON}
-                    />
+                  <Group align="flex-start" gap="sm" wrap="nowrap">
+                    <ThemeIcon radius="md" size="lg" variant="light">
+                      <IconFlask aria-hidden size={ICON} />
+                    </ThemeIcon>
                     <Text fw={650}>{preset.title}</Text>
                   </Group>
                   <Text c="dimmed" mt={6} size="sm">

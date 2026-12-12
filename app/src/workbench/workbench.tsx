@@ -141,12 +141,17 @@ export function Workbench(props: WorkbenchProps): ReactElement {
       }
     },
   });
-  // The width the layout keeps is the one source of the navbar's width: a drag's override is dropped once the layout holds it, and when the panel opens or closes.
-  const resetNavbar = useEffectEvent(() => {
-    resize.navbar.reset();
+  // The layout keeps the side panel's width; the resize controller's size follows it, so the separator announces the width, a reset of the layout reaches the panel and a collapsed panel leaves only the activity bar.
+  const syncNavbar = useEffectEvent(() => {
+    const width = ACTIVITY_WIDTH + layout.sideWidth;
+    if (!sideOpen) {
+      resize.navbar.reset();
+    } else if (resize.navbar.size !== width) {
+      resize.navbar.setSize(width);
+    }
   });
   useEffect(() => {
-    resetNavbar();
+    syncNavbar();
   }, [sideOpen, layout.sideWidth]);
 
   // A page opened from the drawer closes it, so the page is what the user sees.
