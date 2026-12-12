@@ -1,5 +1,4 @@
-import type { LayerSpec, PaletteName } from "../models/define.ts";
-import type { ParameterValue } from "../search/parameter.ts";
+import type { LayerSpec, PaletteName, ParameterValue } from "@mearman/motes-wasm";
 
 /**
  * How the system is shown: which layer, and the slice of a lattice of more than two dimensions.
@@ -104,6 +103,8 @@ export interface FrameResponse {
   readonly ticks: Float64Array;
   /** Each metric at the sampled ticks. */
   readonly series: Readonly<Record<string, Float64Array>>;
+  /** The 64-bit FNV-1a digest of the world's snapshot at this tick, as 16 hexadecimal digits: equal digests in two engines show the same world. */
+  readonly digest: string;
 }
 
 /** Something failed; the worker has stopped running the system. */
@@ -272,9 +273,11 @@ export function parseResponse(data: unknown): WorkerResponse {
           data.values instanceof Float32Array &&
           isMetrics(data.metrics) &&
           data.ticks instanceof Float64Array &&
-          isSeries(data.series)
+          isSeries(data.series) &&
+          typeof data.digest === "string"
         ) {
           return {
+            digest: data.digest,
             height: data.height,
             metrics: data.metrics,
             playing: data.playing,

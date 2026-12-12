@@ -1,6 +1,6 @@
 import { base64urlDecode, base64urlEncode } from "./base64url.ts";
 import { utf8Decode, utf8Encode } from "./utf8.ts";
-import type { ParameterValue } from "../search/parameter.ts";
+import type { ParameterValue } from "@mearman/motes-wasm";
 
 /**
  * The major version of the engine and of the link format. A link made by another major version is rejected, because the same state would not rebuild the same system.

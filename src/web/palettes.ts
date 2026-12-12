@@ -1,5 +1,5 @@
 import stopTables from "./palette-stops.json" with { type: "json" };
-import type { PaletteName } from "../models/define.ts";
+import type { PaletteName } from "@mearman/motes-wasm";
 
 /** The colour channels of a pixel: red, green, blue and alpha, each a byte. */
 const CHANNELS = 4;
@@ -108,7 +108,7 @@ export function extent(values: ArrayLike<number>): readonly [number, number] {
  * @param values - One value per pixel, row by row.
  * @param range - The values that map to the two ends of the palette, or `auto` to fit the extremes of `values`. A categorical palette reads a value as a class number counted from the low end and cycles through its colours.
  * @param palette - The palette.
- * @returns Four bytes per value: red, green, blue and an opaque alpha.
+ * @returns Four bytes per value: red, green, blue and alpha, which is opaque for a finite value and transparent for a non-finite one (a cell with nothing to show, such as one no mote of a free kind is in).
  */
 export function colourise(
   values: ArrayLike<number>,
@@ -120,7 +120,10 @@ export function colourise(
   const classes = categoricalClassCount();
   const pixels = new Uint8Array(values.length * CHANNELS);
   for (let index = 0; index < values.length; index++) {
-    const value = values[index] ?? 0;
+    const value = values[index] ?? Number.NaN;
+    if (!Number.isFinite(value)) {
+      continue;
+    }
     let normalised = span === 0 ? 0 : (value - low) / span;
     if (palette === "categorical") {
       const cycle = ((Math.round(value - low) % classes) + classes) % classes;

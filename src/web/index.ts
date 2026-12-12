@@ -6,8 +6,9 @@ export {
   readSlice,
   sliceField,
   sliceLayout,
+  sliceModel,
 } from "./slice.ts";
-export type { LayerField, Slice, SliceChoice, SliceLayout } from "./slice.ts";
+export type { LayerField, Slice, SliceChoice, SliceLayout, Sliceable } from "./slice.ts";
 export { base64urlDecode, base64urlEncode } from "./base64url.ts";
 export { deflateCodec } from "./deflate-codec.ts";
 export { fnv1a64 } from "./digest.ts";
@@ -21,7 +22,7 @@ export {
 export type { ByteCodec, ModelReference, ViewerState, ViewOptions } from "./url-state.ts";
 export { utf8Decode, utf8Encode } from "./utf8.ts";
 export { createTimeTravel } from "./time-travel.ts";
-export type { TimeTravel, TimeTravelOptions, TravelInstance } from "./time-travel.ts";
+export type { TimeTravel, TimeTravelOptions, TravelInstance, TravelWorld } from "./time-travel.ts";
 export { parseRequest, parseResponse, transferablesOf } from "./protocol.ts";
 export type {
   ErrorResponse,

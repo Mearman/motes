@@ -32,6 +32,7 @@ const REQUESTS: readonly WorkerRequest[] = [
 
 function frame(): WorkerResponse {
   return {
+    digest: "0123456789abcdef",
     height: SIZE,
     metrics: { alive: SIZE },
     playing: true,
