@@ -1,6 +1,6 @@
 import { engine } from "./engine.ts";
 import type { EnginePassHandle, EngineSpecHandle, EngineWorldHandle } from "./engine.ts";
-import { rngState } from "./functions.ts";
+import { drawBelow, rngState } from "./functions.ts";
 import type { Rng } from "./functions.ts";
 import { spaceHandle } from "./space.ts";
 import type { Space } from "./space.ts";
@@ -397,7 +397,7 @@ class SystemMote implements Mote {
 function passRng(binding: Binding): Rng {
   return {
     nextFloat: () => binding.pass.nextFloat(),
-    nextInt: (bound) => binding.pass.nextInt(bound),
+    nextInt: (bound) => drawBelow(binding.pass, bound),
     nextU32: () => binding.pass.nextU32(),
     state: () => rngState(binding.pass.rngState()),
   };

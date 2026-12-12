@@ -56,6 +56,32 @@ export function rngState(words: Uint32Array): RngState {
   return [a, b, c, d];
 }
 
+/** One past the largest 32-bit word: the largest bound an integer draw accepts. */
+const TWO_POW_32 = 4_294_967_296;
+
+/** The draws of an engine generator an integer draw is made from. */
+export interface WordDraws {
+  /** An integer below a bound that fits a 32-bit word, unbiased. */
+  readonly nextInt: (bound: number) => number;
+  /** A uniform 32-bit word. */
+  readonly nextU32: () => number;
+}
+
+/**
+ * Draws an integer below a bound from an engine generator. The engine takes the bound as a 32-bit word, which would wrap 2^32 to 0 and truncate or wrap any other value outside the words, so the bound is checked here; a bound of 2^32 draws a whole word, which is the engine's rejection sampling for that bound (nothing is rejected and nothing reduced).
+ * @param draws - The generator's draws.
+ * @param bound - The bound, an integer in [1, 2^32].
+ * @returns An integer in [0, bound).
+ * @throws RangeError when the bound is not an integer in [1, 2^32].
+ */
+export function drawBelow(draws: Readonly<WordDraws>, bound: number): number {
+  if (!Number.isInteger(bound) || bound < 1 || bound > TWO_POW_32) {
+    throw new RangeError(`bound must be an integer in [1, 2^32], received ${String(bound)}`);
+  }
+
+  return bound === TWO_POW_32 ? draws.nextU32() : draws.nextInt(bound);
+}
+
 /**
  * Wraps the engine's generator.
  * @param handle - The engine's generator.
@@ -64,7 +90,7 @@ export function rngState(words: Uint32Array): RngState {
 function wrapRng(handle: Readonly<EngineRngHandle>): Rng {
   return {
     nextFloat: () => handle.nextFloat(),
-    nextInt: (bound) => handle.nextInt(bound),
+    nextInt: (bound) => drawBelow(handle, bound),
     nextU32: () => handle.nextU32(),
     state: () => rngState(handle.state()),
   };
