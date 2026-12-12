@@ -1,0 +1,349 @@
+import {
+  ActionIcon,
+  AppShell,
+  Box,
+  Burger,
+  Button,
+  Drawer,
+  Group,
+  Text,
+  Tooltip,
+  useAppShellResize,
+} from "@mantine/core";
+import { useDisclosure, useHotkeys, useMediaQuery } from "@mantine/hooks";
+import type { HotkeyItem } from "@mantine/hooks";
+import { spotlight } from "@mantine/spotlight";
+import {
+  IconAdjustments,
+  IconBox,
+  IconCode,
+  IconFlask,
+  IconHelp,
+  IconKeyboard,
+  IconLayoutSidebarLeftCollapse,
+  IconSearch,
+} from "@tabler/icons-react";
+import { useEffect, useEffectEvent, useId } from "react";
+import type { ReactElement, ReactNode } from "react";
+import type { Route } from "../route.ts";
+import { CommandPalette } from "./command-palette.tsx";
+import { HOTKEYS, useCommands } from "./commands.tsx";
+import { BOTTOM_HEIGHT, SIDE_WIDTH, useLayout } from "./layout.tsx";
+import type { SideView } from "./layout.tsx";
+import { OutputPanel } from "./output-panel.tsx";
+import { ShortcutKeys } from "./shortcut-keys.tsx";
+import { ShortcutsDialog } from "./shortcuts-dialog.tsx";
+import { SIDE_TITLES, SideViewContent } from "./side-views.tsx";
+import { Splitter } from "./splitter.tsx";
+import { StatusBar } from "./status-bar.tsx";
+import { useWorkbenchStatus } from "./status-store.ts";
+import {
+  ACTIVITY_WIDTH,
+  activity,
+  activityBar,
+  activitySpacer,
+  bottomPanel,
+  brand,
+  header,
+  HEADER_HEIGHT,
+  main,
+  navbar,
+  page,
+  paletteButton,
+  sidePanel,
+  sideTitle,
+  STATUS_HEIGHT,
+} from "./workbench.css.ts";
+
+/** The width below which the workbench shows one pane at a time: Mantine's `sm` breakpoint. */
+export const NARROW_QUERY = "(max-width: 47.99em)";
+
+const ICON = 22;
+const SMALL_ICON = 16;
+
+/** Each activity of the bar: the side view it opens, its icon and its label. */
+const ACTIVITIES: readonly {
+  readonly view: SideView;
+  readonly label: string;
+  readonly icon: ReactElement;
+}[] = [
+  { icon: <IconBox aria-hidden size={ICON} stroke={1.5} />, label: "Models", view: "models" },
+  {
+    icon: <IconFlask aria-hidden size={ICON} stroke={1.5} />,
+    label: "Experiments",
+    view: "experiments",
+  },
+];
+
+const LOWER_ACTIVITIES: typeof ACTIVITIES = [
+  {
+    icon: <IconAdjustments aria-hidden size={ICON} stroke={1.5} />,
+    label: "Settings",
+    view: "settings",
+  },
+  { icon: <IconHelp aria-hidden size={ICON} stroke={1.5} />, label: "Help", view: "help" },
+];
+
+/** The properties of the workbench. */
+interface WorkbenchProps {
+  /** Where the address says the app is. */
+  readonly route: Route;
+  /** The page the address names. */
+  readonly children: ReactNode;
+}
+
+/** A label with its shortcut, for a tooltip. */
+function withKeys(label: string, hotkey: string): ReactElement {
+  return (
+    <Group component="span" gap="xs" wrap="nowrap">
+      {label} <ShortcutKeys hotkey={hotkey} />
+    </Group>
+  );
+}
+
+/**
+ * The workbench around every page, in the manner of a code editor: a header with the command palette, an activity bar and a resizable side panel on the left, the page in the main area above a resizable output panel, and a status bar. Below the `sm` breakpoint the side panel becomes a drawer opened from the header, and the output panel a drawer from the bottom.
+ * @param props - The route and the page.
+ * @returns The workbench.
+ */
+export function Workbench(props: WorkbenchProps): ReactElement {
+  const { children, route } = props;
+  const layout = useLayout();
+  const status = useWorkbenchStatus();
+  const narrow = useMediaQuery(NARROW_QUERY, false, { getInitialValueInEffect: false });
+  const [navOpen, nav] = useDisclosure(false);
+  const [shortcutsOpen, shortcuts] = useDisclosure(false);
+  const commands = useCommands(shortcuts.open);
+  const sideId = useId();
+  const bottomId = useId();
+  const sideOpen = layout.side !== undefined;
+  const shownSide: SideView = layout.side ?? "models";
+  const navWidth = ACTIVITY_WIDTH + (sideOpen ? layout.sideWidth : 0);
+
+  const hotkeys: HotkeyItem[] = commands.flatMap((command): HotkeyItem[] =>
+    command.hotkey === undefined ? [] : [[command.hotkey, command.run]],
+  );
+  useHotkeys(hotkeys);
+
+  const resize = useAppShellResize({
+    ...(sideOpen
+      ? {
+          navbar: {
+            label: "Resize the side panel",
+            max: ACTIVITY_WIDTH + SIDE_WIDTH.max,
+            min: ACTIVITY_WIDTH + SIDE_WIDTH.min,
+          },
+        }
+      : {}),
+    onResizeEnd: (sizes) => {
+      if (sizes.navbar !== undefined) {
+        layout.setSideWidth(Math.round(sizes.navbar - ACTIVITY_WIDTH));
+      }
+    },
+  });
+  // The width the layout keeps is the one source of the navbar's width: a drag's override is dropped once the layout holds it, and when the panel opens or closes.
+  const resetNavbar = useEffectEvent(() => {
+    resize.navbar.reset();
+  });
+  useEffect(() => {
+    resetNavbar();
+  }, [sideOpen, layout.sideWidth]);
+
+  // A page opened from the drawer closes it, so the page is what the user sees.
+  useEffect(() => {
+    nav.close();
+  }, [route, nav]);
+
+  const activityButton = (entry: (typeof ACTIVITIES)[number]): ReactElement => {
+    const pressed = narrow ? shownSide === entry.view : layout.side === entry.view;
+
+    return (
+      <Tooltip key={entry.view} label={entry.label} position="right">
+        <ActionIcon
+          aria-controls={sideId}
+          aria-label={entry.label}
+          aria-pressed={pressed}
+          className={activity}
+          color={pressed ? "moss" : "gray"}
+          onClick={() => {
+            // The drawer always shows a view, so on a narrow screen an activity only switches it.
+            if (narrow) {
+              layout.showSide(entry.view);
+            } else {
+              layout.toggleSide(entry.view);
+            }
+          }}
+          size={40}
+          variant={pressed ? "light" : "subtle"}
+        >
+          {entry.icon}
+        </ActionIcon>
+      </Tooltip>
+    );
+  };
+  const sourceAvailable = status.model !== undefined;
+
+  return (
+    <AppShell
+      footer={{ height: STATUS_HEIGHT }}
+      header={{ height: HEADER_HEIGHT }}
+      navbar={{
+        breakpoint: "sm",
+        collapsed: { desktop: false, mobile: !navOpen },
+        width: navWidth,
+      }}
+      padding={0}
+      resize={resize}
+    >
+      <AppShell.Header className={header}>
+        <Burger
+          aria-label={navOpen ? "Close the side panel" : "Open the side panel"}
+          hiddenFrom="sm"
+          onClick={nav.toggle}
+          opened={navOpen}
+          size="sm"
+        />
+        <a className={brand} href="#/">
+          <svg aria-hidden height="22" viewBox="0 0 24 24" width="22">
+            <circle cx="7" cy="8" fill="var(--mantine-primary-color-filled)" r="3.5" />
+            <circle cx="16.5" cy="7" fill="var(--mantine-color-orange-5)" r="2.5" />
+            <circle cx="12" cy="16" fill="var(--mantine-color-cyan-5)" r="4" />
+          </svg>
+          <span>motes</span>
+        </a>
+        <Tooltip label={withKeys("Search commands and models", HOTKEYS.palette)}>
+          <Button
+            aria-keyshortcuts="Control+K Meta+K"
+            className={paletteButton}
+            color="gray"
+            justify="space-between"
+            leftSection={<IconSearch aria-hidden size={SMALL_ICON} />}
+            onClick={spotlight.open}
+            rightSection={
+              <Box visibleFrom="sm">
+                <ShortcutKeys hotkey={HOTKEYS.palette} />
+              </Box>
+            }
+            size="xs"
+            variant="default"
+          >
+            <Text c="dimmed" inherit truncate>
+              Search commands and models
+            </Text>
+          </Button>
+        </Tooltip>
+        <Tooltip label={withKeys("Keyboard shortcuts", HOTKEYS.shortcuts)}>
+          <ActionIcon
+            aria-label="Keyboard shortcuts"
+            color="gray"
+            onClick={shortcuts.open}
+            size="lg"
+          >
+            <IconKeyboard aria-hidden size={SMALL_ICON + 2} stroke={1.5} />
+          </ActionIcon>
+        </Tooltip>
+      </AppShell.Header>
+
+      <AppShell.Navbar aria-label="Side panel" className={navbar} id={sideId}>
+        <nav aria-label="Activities" className={activityBar}>
+          {ACTIVITIES.map(activityButton)}
+          <Tooltip
+            label={
+              sourceAvailable
+                ? withKeys(
+                    layout.modelView === "stage" ? "Show the source" : "Hide the source",
+                    HOTKEYS.source,
+                  )
+                : "Open a model to see its source"
+            }
+            position="right"
+          >
+            <ActionIcon
+              aria-label="Source"
+              aria-pressed={sourceAvailable && layout.modelView !== "stage"}
+              className={activity}
+              color={sourceAvailable && layout.modelView !== "stage" ? "moss" : "gray"}
+              aria-disabled={!sourceAvailable}
+              {...(sourceAvailable ? {} : { "data-disabled": true })}
+              onClick={(event) => {
+                if (!sourceAvailable) {
+                  event.preventDefault();
+
+                  return;
+                }
+                layout.setModelView(layout.modelView === "stage" ? "split" : "stage");
+                nav.close();
+              }}
+              size={40}
+              variant={sourceAvailable && layout.modelView !== "stage" ? "light" : "subtle"}
+            >
+              <IconCode aria-hidden size={ICON} stroke={1.5} />
+            </ActionIcon>
+          </Tooltip>
+          <span className={activitySpacer} />
+          {LOWER_ACTIVITIES.map(activityButton)}
+        </nav>
+        {sideOpen || narrow ? (
+          <section aria-label={SIDE_TITLES[shownSide]} className={sidePanel}>
+            <div className={sideTitle}>
+              <span>{SIDE_TITLES[shownSide]}</span>
+              <Tooltip label={withKeys("Hide the side panel", HOTKEYS.side)}>
+                <ActionIcon
+                  aria-label="Hide the side panel"
+                  color="gray"
+                  onClick={narrow ? nav.close : layout.toggleSidePanel}
+                  size="sm"
+                >
+                  <IconLayoutSidebarLeftCollapse aria-hidden size={SMALL_ICON} />
+                </ActionIcon>
+              </Tooltip>
+            </div>
+            <SideViewContent
+              openModel={status.model?.id}
+              openShortcuts={shortcuts.open}
+              route={route}
+              view={shownSide}
+            />
+          </section>
+        ) : undefined}
+      </AppShell.Navbar>
+
+      <AppShell.Main className={main}>
+        <div className={page}>{children}</div>
+        {layout.bottomOpen && !narrow ? (
+          <>
+            <Splitter
+              controls={bottomId}
+              direction={-1}
+              label="Resize the output panel"
+              onResize={layout.setBottomHeight}
+              orientation="horizontal"
+              size={{ max: BOTTOM_HEIGHT.max, min: BOTTOM_HEIGHT.min, value: layout.bottomHeight }}
+            />
+            <Box className={bottomPanel} h={layout.bottomHeight}>
+              <OutputPanel id={bottomId} />
+            </Box>
+          </>
+        ) : undefined}
+      </AppShell.Main>
+
+      <Drawer
+        onClose={layout.toggleBottom}
+        opened={layout.bottomOpen && narrow}
+        position="bottom"
+        size="50%"
+        title="Output"
+        withCloseButton
+      >
+        <OutputPanel id={bottomId} />
+      </Drawer>
+
+      <AppShell.Footer aria-label="Status bar" component="footer">
+        <StatusBar />
+      </AppShell.Footer>
+
+      <CommandPalette commands={commands} />
+      <ShortcutsDialog commands={commands} onClose={shortcuts.close} opened={shortcutsOpen} />
+    </AppShell>
+  );
+}

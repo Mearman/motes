@@ -1,0 +1,78 @@
+import { notifications } from "@mantine/notifications";
+import { useSyncExternalStore } from "react";
+
+/** How serious an entry of the output log is. */
+export type OutputLevel = "info" | "success" | "problem";
+
+/** One entry of the output log. */
+export interface OutputEntry {
+  /** A number unique to the entry within the session. */
+  readonly id: number;
+  /** When it was logged. */
+  readonly at: Date;
+  readonly level: OutputLevel;
+  readonly message: string;
+}
+
+/** The most entries the log keeps; older ones are dropped first. */
+const LIMIT = 200;
+
+let entries: readonly OutputEntry[] = [];
+let next = 0;
+const listeners = new Set<() => void>();
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+/**
+ * Adds an entry to the output log, which the bottom panel shows.
+ * @param level - How serious it is.
+ * @param message - What happened.
+ */
+export function log(level: OutputLevel, message: string): void {
+  next += 1;
+  entries = [...entries, { at: new Date(), id: next, level, message }].slice(-LIMIT);
+  for (const listener of listeners) {
+    listener();
+  }
+}
+
+/** The colour of a toast by level, from the theme's palette. */
+const TOAST_COLOURS: Readonly<Record<OutputLevel, string>> = {
+  info: "blue",
+  problem: "red",
+  success: "moss",
+};
+
+/**
+ * Tells the user something in a toast that closes itself, and keeps it in the output log.
+ * @param level - How serious it is.
+ * @param message - What happened.
+ */
+export function announce(level: OutputLevel, message: string): void {
+  log(level, message);
+  notifications.show({ color: TOAST_COLOURS[level], message });
+}
+
+/**
+ * Empties the output log.
+ */
+export function clearLog(): void {
+  entries = [];
+  for (const listener of listeners) {
+    listener();
+  }
+}
+
+/**
+ * The output log, re-rendering the caller as entries are added.
+ * @returns The entries, oldest first.
+ */
+export function useOutputLog(): readonly OutputEntry[] {
+  return useSyncExternalStore(subscribe, () => entries);
+}

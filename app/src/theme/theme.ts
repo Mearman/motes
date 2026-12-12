@@ -4,8 +4,10 @@ import { themeToVars } from "@mantine/vanilla-extract";
 import { COLOR_SCHEME_KEY, DEFAULT_COLOR_SCHEME } from "./color-scheme.ts";
 import { charcoal, moss } from "./palette.ts";
 
-/** The shade of the primary colour used for fills and links in each scheme: dark enough on white for AA text, light enough on charcoal. */
-const PRIMARY_SHADE = { dark: 4, light: 7 } as const;
+/** The shade of the primary colour used for fills in each scheme: white text on it passes AA, and it stands out from the white and the charcoal bodies alike. */
+const PRIMARY_SHADE = { dark: 7, light: 7 } as const;
+/** How long a pointer must rest on a control before its tooltip shows, in milliseconds. */
+const TOOLTIP_DELAY_MS = 400;
 
 /** The system interface face, so the app feels native on every platform and loads no font. */
 const SANS =
@@ -22,7 +24,10 @@ export const theme = createTheme({
   colors: { dark: charcoal, moss },
   components: {
     ActionIcon: { defaultProps: { variant: "subtle" } },
-    Tooltip: { defaultProps: { openDelay: 400, withArrow: true } },
+    // A link inside text is told apart by more than its colour, which axe's link-in-text-block rule requires.
+    Anchor: { defaultProps: { underline: "always" } },
+    Notification: { defaultProps: { closeButtonProps: { "aria-label": "Dismiss" } } },
+    Tooltip: { defaultProps: { openDelay: TOOLTIP_DELAY_MS, withArrow: true } },
   },
   cursorType: "pointer",
   defaultRadius: "md",

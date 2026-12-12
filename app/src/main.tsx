@@ -8,6 +8,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App.tsx";
 import "./styles.css";
+import { notifications } from "./workbench/workbench.css.ts";
 import { colorSchemeManager, defaultColorScheme, resolver, theme } from "./theme/theme.ts";
 
 const root = document.getElementById("root");
@@ -23,7 +24,7 @@ createRoot(root).render(
       theme={theme}
     >
       <ModalsProvider>
-        <Notifications position="top-right" />
+        <Notifications classNames={{ root: notifications }} position="bottom-right" />
         <App />
       </ModalsProvider>
     </MantineProvider>
