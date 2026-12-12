@@ -2,7 +2,7 @@ name: CI
 
 # Every check, the GitHub Pages deployment, the release and the publishing of every package, in one workflow: the registries' trusted publishers name this file.
 #
-# A pull request runs the checks. A push to main runs the checks, deploys the app to Pages, and lets semantic-release cut the next tag and GitHub Release from the conventional commits since the last tag; when it cuts one, the same run builds every package from that tag, smoke-tests the packed artefacts and publishes them: the crate `motes` then the command line `motes-cli` to crates.io, the wheels and sdist of `motes` to PyPI, and `@mearman/motes-wasm` then `@mearman/motes` to npm. A tag pushed with GITHUB_TOKEN starts no workflow, which is why the publishing runs here rather than on the tag.
+# A pull request runs the checks and builds and smoke-tests every package at a stand-in version, publishing nothing. A push to main runs the checks, deploys the app to Pages, and lets semantic-release cut the next tag and GitHub Release from the conventional commits since the last tag; when it cuts one, the same run builds every package from that tag, smoke-tests the packed artefacts and publishes them: the crate `motes` then the command line `motes-cli` to crates.io, the wheels and sdist of `motes` to PyPI, and `@mearman/motes-wasm` then `@mearman/motes` to npm. A tag pushed with GITHUB_TOKEN starts no workflow, which is why the publishing runs here rather than on the tag.
 #
 # A manual run (`gh workflow run ci.yml --ref main -f tag=v1.2.3`) builds and publishes that existing tag again and skips the checks and the release, which already passed for it; each publish skips a version its registry already holds, so the run finishes what an earlier one left unpublished. A manual run with no tag runs the checks and the release as a push to main would, then publishes whatever tag the release cuts. Nothing is committed back: the tag is the version.
 
@@ -393,24 +393,30 @@ jobs:
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
-  # The tag the packaging jobs build: the one a manual run names, else the one the release cut, else none, and then every packaging and publish job skips.
+  # The version the packaging jobs build and the commit they build it from: on a pull request, the stand-in v9.9.9 from the pull request's own commit, so every package is built and smoke-tested though nothing is published; otherwise the tag a manual run names, else the one the release cut, from that tag's commit, else none, and then every packaging and publish job skips.
   version:
     name: Release tag
     needs: release
-    if: ${{ !cancelled() && !failure() && github.event_name != 'pull_request' }}
+    if: ${{ !cancelled() && !failure() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       tag: ${{ steps.tag.outputs.tag }}
+      ref: ${{ steps.tag.outputs.ref }}
     steps:
       - id: tag
         env:
+          EVENT_NAME: ${{ github.event_name }}
           INPUT_TAG: ${{ inputs.tag }}
           RELEASED_TAG: ${{ needs.release.outputs.tag }}
           RELEASE_RESULT: ${{ needs.release.result }}
           REPOSITORY: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
         run: |
+          if [ "$EVENT_NAME" = pull_request ]; then
+            echo "tag=v9.9.9" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           if [ -n "$INPUT_TAG" ]; then
             tag="$INPUT_TAG"
           elif [ "$RELEASE_RESULT" = success ]; then
@@ -425,10 +431,11 @@ jobs:
               exit 1
             fi
             gh api "repos/${REPOSITORY}/git/ref/tags/${tag}" --silent
+            echo "ref=refs/tags/$tag" >> "$GITHUB_OUTPUT"
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
-  # Every job from here on builds from the release tag's commit, stamping the tag's version into the manifests for the build only, and runs only when there is a tag. Each states `!cancelled() && !failure()` because a job's default condition also fails when any job before it was skipped, and on a manual run naming a tag the checks and the release are.
+  # Every job from here on builds from the commit the version job names, stamping its version into the manifests for the build only, and runs only when there is a version. Each states `!cancelled() && !failure()` because a job's default condition also fails when any job before it was skipped, and on a manual run naming a tag the checks and the release are.
   crate:
     name: Crate
     needs: version
@@ -440,7 +447,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: refs/tags/${{ needs.version.outputs.tag }}
+          ref: ${{ needs.version.outputs.ref }}
       - run: rustup toolchain install
       - uses: actions/setup-node@v4
         with:
@@ -478,7 +485,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: refs/tags/${{ needs.version.outputs.tag }}
+          ref: ${{ needs.version.outputs.ref }}
       # The stamp reads the workspace members through cargo.
       - run: rustup toolchain install
         shell: bash
@@ -510,7 +517,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: refs/tags/${{ needs.version.outputs.tag }}
+          ref: ${{ needs.version.outputs.ref }}
       # The stamp reads the workspace members through cargo.
       - run: rustup toolchain install
       - uses: actions/setup-node@v4
@@ -540,7 +547,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: refs/tags/${{ needs.version.outputs.tag }}
+          ref: ${{ needs.version.outputs.ref }}
       - uses: ./.github/actions/wasm-toolchain
       - run: corepack enable
       - uses: actions/setup-node@v4
@@ -554,7 +561,13 @@ jobs:
       - run: pnpm test:wasm
       - run: mkdir -p "$RUNNER_TEMP/npm" && npm pack --pack-destination "$RUNNER_TEMP/npm"
         working-directory: packages/motes-wasm/pkg
-      - run: npm publish --dry-run "$RUNNER_TEMP"/npm/*.tgz
+      # npm refuses even a dry run of a version the registry holds, which a manual run on an already published tag builds.
+      - run: |
+          if [ "$(npm view "@mearman/motes-wasm@${TAG#v}" version 2> /dev/null)" = "${TAG#v}" ]; then
+            echo "@mearman/motes-wasm ${TAG#v} is already on npm"
+          else
+            npm publish --dry-run "$RUNNER_TEMP"/npm/*.tgz
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: release-npm
@@ -573,7 +586,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: refs/tags/${{ needs.version.outputs.tag }}
+          ref: ${{ needs.version.outputs.ref }}
       # The stamp reads the workspace members through cargo.
       - run: rustup toolchain install
       - run: corepack enable
@@ -592,7 +605,12 @@ jobs:
         run: |
           tar --extract --gzip --to-stdout --file "$RUNNER_TEMP"/facade/*.tgz package/package.json > "$RUNNER_TEMP/facade-manifest.json"
           node -e 'const manifest = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8")); const wanted = process.argv[2].slice(1); const engine = manifest.dependencies["@mearman/motes-wasm"]; if (manifest.version !== wanted || engine !== wanted) { console.error("@mearman/motes " + manifest.version + " depends on @mearman/motes-wasm " + engine + ", not " + wanted); process.exit(1); }' "$RUNNER_TEMP/facade-manifest.json" "$TAG"
-      - run: npm publish --dry-run "$RUNNER_TEMP"/facade/*.tgz
+      - run: |
+          if [ "$(npm view "@mearman/motes@${TAG#v}" version 2> /dev/null)" = "${TAG#v}" ]; then
+            echo "@mearman/motes ${TAG#v} is already on npm"
+          else
+            npm publish --dry-run "$RUNNER_TEMP"/facade/*.tgz
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: release-facade
@@ -609,7 +627,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: refs/tags/${{ needs.version.outputs.tag }}
+          ref: ${{ needs.version.outputs.ref }}
       - run: rustup toolchain install
       - uses: actions/setup-node@v4
         with:
@@ -633,7 +651,7 @@ jobs:
   publish-crate:
     name: Publish to crates.io
     needs: [version, release-smoke]
-    if: ${{ !cancelled() && !failure() && needs.version.outputs.tag != '' }}
+    if: ${{ !cancelled() && !failure() && needs.version.outputs.tag != '' && github.event_name != 'pull_request' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: crates-io
@@ -645,7 +663,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: refs/tags/${{ needs.version.outputs.tag }}
+          ref: ${{ needs.version.outputs.ref }}
       - run: rustup toolchain install
       - uses: actions/setup-node@v4
         with:
@@ -667,7 +685,7 @@ jobs:
   publish-cli:
     name: Publish the command line to crates.io
     needs: [version, publish-crate]
-    if: ${{ !cancelled() && !failure() && needs.version.outputs.tag != '' }}
+    if: ${{ !cancelled() && !failure() && needs.version.outputs.tag != '' && github.event_name != 'pull_request' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: crates-io
@@ -679,7 +697,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: refs/tags/${{ needs.version.outputs.tag }}
+          ref: ${{ needs.version.outputs.ref }}
       - run: rustup toolchain install
       - uses: actions/setup-node@v4
         with:
@@ -699,7 +717,7 @@ jobs:
   publish-pypi:
     name: Publish to PyPI
     needs: [version, release-smoke]
-    if: ${{ !cancelled() && !failure() && needs.version.outputs.tag != '' }}
+    if: ${{ !cancelled() && !failure() && needs.version.outputs.tag != '' && github.event_name != 'pull_request' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: pypi
@@ -719,7 +737,7 @@ jobs:
   publish-npm:
     name: Publish to npm
     needs: [version, release-smoke]
-    if: ${{ !cancelled() && !failure() && needs.version.outputs.tag != '' }}
+    if: ${{ !cancelled() && !failure() && needs.version.outputs.tag != '' && github.event_name != 'pull_request' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: npm
@@ -752,7 +770,7 @@ jobs:
   publish-facade:
     name: Publish the facade to npm
     needs: [version, publish-npm]
-    if: ${{ !cancelled() && !failure() && needs.version.outputs.tag != '' }}
+    if: ${{ !cancelled() && !failure() && needs.version.outputs.tag != '' && github.event_name != 'pull_request' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: npm
