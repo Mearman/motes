@@ -6,6 +6,8 @@
 
 A mote is the single primitive. A patch, a turtle and a terrain generator are all motes, anchored to a cell of a space or free to move through it, so the environment is built from the same parts as the agents that act on it.
 
+It is for anyone who builds, studies or teaches agent-based models: as a library in their own code, or in the app, where a model runs, is explored through its parameters and experiments, and is edited without installing anything.
+
 The web app is at <https://mearman.github.io/motes/>. Its viewer draws a model's patches (a cell layer through a palette) with its free agents over them as dots, or arrows where a model gives a heading, coloured and sized by the fields the model declares; a lattice of three axes opens as a box of cells to orbit, cut away and click, a lattice of four as the same box with a slider that plays through the fourth axis, and the planet's geodesic sphere as a globe of its own cells, while every model keeps its flat view (a cut through two chosen axes, or a sphere's map) ([`docs/viewer.md`](docs/viewer.md)). A legend switches the patches and each agent layer on and off in every view, and clicking a cell or an agent reads out its coordinates and values. Its address always holds the whole reproducible state (model, parameters, seed, tick, what is drawn and from where), so a link shares a running system as it was shown. Its experiments page searches a model's parameters on a pool of workers in the browser, with live charts, downloads identical to `motes search` and links that rerun an experiment ([`docs/experiments.md`](docs/experiments.md)).
 
 ## Development
@@ -46,6 +48,10 @@ The Rust engine is the one implementation of the headless library, published at 
 - the npm package [`@mearman/motes`](src), the TypeScript package: the engine's surface re-exported from `@mearman/motes-wasm` (`@mearman/motes`, `@mearman/motes/models`, `@mearman/motes/search`) beside the renderers (`@mearman/motes/web`) and the block editor's model (`@mearman/motes/blocks`), depending on `@mearman/motes-wasm` at its own version.
 
 Beside the engine, the npm and Python packages expose the library's registered scenario models and its search and sensitivity analysis as plain data, the same surface in both, so the TypeScript blocks and app and Python users run the Rust models rather than a second engine; a search can be driven a step at a time so a pool of workers performs its runs in any order and still writes the sequential log ([`docs/bindings.md`](docs/bindings.md)). All three reproduce the committed golden worlds bit for bit, and the packages also reproduce every model's stored baseline and the search goldens: CI checks the wheel on Linux, macOS and Windows and the WebAssembly package under Node and in Chromium, Firefox and WebKit. `pnpm build:wasm` builds the npm package into `packages/motes-wasm/pkg` (it needs the `wasm32-unknown-unknown` target, `wasm-bindgen` at the version `crates/motes-wasm/Cargo.toml` pins and binaryen's `wasm-opt`) and `pnpm test:wasm` tests it; in `crates/motes-py`, `uvx maturin build --release --out dist` builds a wheel. [`docs/publishing.md`](docs/publishing.md) describes the release and the one-time registry setup.
+
+## Help
+
+Questions, problems and ideas go to the [issue tracker](https://github.com/Mearman/motes/issues); the app's Help view links there as well.
 
 ## Licence
 
