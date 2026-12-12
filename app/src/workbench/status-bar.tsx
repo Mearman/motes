@@ -14,7 +14,7 @@ import { useLayout } from "./layout.tsx";
 import { hotkeyParts } from "./shortcut-keys.tsx";
 import { useWorkbenchStatus } from "./status-store.ts";
 import type { RunState } from "./status-store.ts";
-import { runDot, statusBar, statusItem, statusSpacer, wideOnly } from "./workbench.css.ts";
+import { keep, runDot, statusBar, statusItem, statusSpacer, wideOnly } from "./workbench.css.ts";
 
 const ICON = 14;
 
@@ -44,7 +44,7 @@ export function StatusBar(): ReactElement {
 
   return (
     <div className={statusBar}>
-      <span className={statusItem}>
+      <span className={`${statusItem} ${keep}`}>
         <span
           aria-hidden
           className={runDot}
@@ -52,9 +52,11 @@ export function StatusBar(): ReactElement {
         />
         <span>{runText}</span>
       </span>
-      {model === undefined ? undefined : <span className={statusItem}>{model.title}</span>}
+      {model === undefined ? undefined : (
+        <span className={`${statusItem} ${wideOnly}`}>{model.title}</span>
+      )}
       {run?.tick === undefined ? undefined : (
-        <span className={statusItem}>Tick {run.tick.toLocaleString("en-GB")}</span>
+        <span className={`${statusItem} ${wideOnly}`}>Tick {run.tick.toLocaleString("en-GB")}</span>
       )}
       {run?.seed === undefined ? undefined : (
         <span className={`${statusItem} ${wideOnly}`}>Seed {run.seed}</span>
