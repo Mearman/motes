@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from "react";
 import type { ReactElement } from "react";
 import type { ModelCategory, ModelDefinition } from "@mearman/motes-wasm";
 import { models } from "../catalogue.ts";
-import { modelHash } from "../route.ts";
+import { experimentsHash, modelHash } from "../route.ts";
 import { renderThumbnail } from "../thumbnail.ts";
 
 const CATEGORY_TITLES: Readonly<Record<ModelCategory, string>> = {
@@ -62,6 +62,10 @@ export function Gallery(): ReactElement {
   return (
     <div className="gallery">
       <h1>Models</h1>
+      <p>
+        Open a model to watch it run, or <a href={experimentsHash()}>run an experiment</a> that
+        searches a model&apos;s parameters for the values that best meet an objective.
+      </p>
       {categories.map((category) => (
         <section aria-labelledby={`category-${category}`} key={category}>
           <h2 id={`category-${category}`}>{CATEGORY_TITLES[category]}</h2>

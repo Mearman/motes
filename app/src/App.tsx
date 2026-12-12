@@ -1,11 +1,23 @@
-import { useMemo } from "react";
+import { lazy, Suspense, useMemo } from "react";
 import type { ReactElement } from "react";
 import { Gallery } from "./components/gallery.tsx";
 import { ModelPage } from "./components/model-page.tsx";
 import { UpdatePrompt } from "./components/update-prompt.tsx";
 import { useHash } from "./hooks/use-hash.ts";
-import { parseRoute } from "./route.ts";
+import { experimentsHash, parseRoute } from "./route.ts";
 import type { Route } from "./route.ts";
+
+/** The experiments, loaded apart from the viewer since most visits never open them. */
+const ExperimentPage = lazy(async () => {
+  const module = await import("./experiments/components/experiment-page.tsx");
+
+  return { default: module.ExperimentPage };
+});
+const ExperimentsIndex = lazy(async () => {
+  const module = await import("./experiments/components/experiments-index.tsx");
+
+  return { default: module.ExperimentsIndex };
+});
 
 function Page(props: { readonly route: Route }): ReactElement {
   const { route } = props;
@@ -15,6 +27,20 @@ function Page(props: { readonly route: Route }): ReactElement {
     case "model":
     case "run":
       return <ModelPage route={route} />;
+    case "experiments":
+      return (
+        <Suspense fallback={<p role="status">Loading the experiments.</p>}>
+          <ExperimentsIndex />
+        </Suspense>
+      );
+    case "experiment":
+    case "new-experiment":
+    case "preset":
+      return (
+        <Suspense fallback={<p role="status">Loading the experiment.</p>}>
+          <ExperimentPage route={route} />
+        </Suspense>
+      );
     case "unknown":
       return (
         <div className="problem-page" role="alert">
@@ -45,6 +71,7 @@ export function App(): ReactElement {
         </a>
         <nav aria-label="Main">
           <a href="#/">Models</a>
+          <a href={experimentsHash()}>Experiments</a>
         </nav>
       </header>
       <main>

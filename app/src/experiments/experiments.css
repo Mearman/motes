@@ -1,0 +1,222 @@
+/* The experiment pages. Colours come from the app's tokens in styles.css, so light and dark follow the system. */
+
+.experiment-layout {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 60rem) {
+  .experiment-layout {
+    grid-template-columns: minmax(18rem, 26rem) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+
+.experiment-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+
+.experiment-results {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.parameter-row,
+.objective-row,
+.choices {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: 0.4rem;
+  padding: 0.5rem 0.75rem;
+  margin: 0;
+  min-width: 0;
+}
+
+.parameter-row legend,
+.objective-row legend {
+  font-weight: 600;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: 0.5rem;
+}
+
+.experiment-page select,
+.experiment-page input[type="number"],
+.experiments-index select {
+  min-height: 2.25rem;
+  min-width: 0;
+  font: inherit;
+}
+
+.experiment-page button,
+.button-link {
+  min-height: 2.25rem;
+}
+
+.button-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.3rem 0.8rem;
+  border-radius: 0.4rem;
+  background: var(--accent);
+  color: var(--accent-text);
+  text-decoration: none;
+}
+
+button.primary {
+  background: var(--accent);
+  color: var(--accent-text);
+  border-color: var(--accent);
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.chart-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+}
+
+.chart {
+  margin: 0;
+  min-width: 0;
+}
+
+.chart h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.chart-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.chart-svg text {
+  fill: var(--text);
+  font-size: 13px;
+}
+
+.axis-line {
+  stroke: var(--border);
+}
+
+.series-line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+.series-mark,
+.front-mark {
+  fill: var(--accent);
+  stroke: var(--text);
+  stroke-width: 1;
+}
+
+.dominated-mark {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.5;
+}
+
+a:focus-visible .front-mark {
+  stroke-width: 3;
+}
+
+.parallel-line {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1;
+  opacity: 0.6;
+}
+
+.parallel-line.front {
+  stroke: var(--accent);
+  stroke-width: 2.5;
+  opacity: 1;
+}
+
+.parallel-line.infeasible {
+  stroke-dasharray: 4 3;
+}
+
+.bar {
+  fill: var(--accent);
+}
+
+.whisker {
+  stroke: var(--text);
+  stroke-width: 2;
+}
+
+.table-scroll {
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.table-scroll table {
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.9rem;
+}
+
+.table-scroll caption {
+  text-align: left;
+  color: var(--muted);
+  padding-bottom: 0.25rem;
+}
+
+.table-scroll th,
+.table-scroll td {
+  border-bottom: 1px solid var(--border);
+  padding: 0.25rem 0.5rem;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.front-row td {
+  font-weight: 600;
+}
+
+.chart-data table {
+  font-variant-numeric: tabular-nums;
+}
+
+.command {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 0.85rem;
+}
+
+.answer ul {
+  margin: 0;
+  padding-left: 1.2rem;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
