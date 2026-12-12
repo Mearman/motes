@@ -1,7 +1,8 @@
 """A forest fire on a torus.
 
 Trees grow on empty ground, lightning ignites them at random and fire spreads to neighbouring trees,
-leaving empty ground. The same seed gives the same world as the TypeScript model.
+leaving empty ground. The same seed gives the same world as the registered model and the
+TypeScript source.
 """
 
 import motes

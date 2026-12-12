@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { categoricalClassCount, colourise, extent, paletteColour } from "../src/web/palettes.ts";
 import cases from "./fixtures/web-palette-cases.json" with { type: "json" };
-import type { PaletteName } from "../src/models/index.ts";
+import type { PaletteName } from "@mearman/motes-wasm";
 
 /** The first and last colour of viridis, the sequential palette, and the other tables, from the fixture. */
 const {

@@ -7,7 +7,7 @@ import { build } from "esbuild";
 import { PYTHON_GRAMMAR, TREE_SITTER_RUNTIME } from "../src/blocks/index.ts";
 
 const ROOT = join(import.meta.dirname, "..");
-const LIFE_PATH = "src/models/life.ts";
+const LIFE_PATH = "examples/typescript/life.ts";
 const LIFE = readFileSync(join(ROOT, LIFE_PATH), "utf8");
 const SCREENSHOTS = join(import.meta.dirname, "screenshots");
 const SIZE_BEFORE = "const SIZE_DEFAULT = 48;";
@@ -107,7 +107,7 @@ test("switches the Game of Life between blocks and code without changing it, and
   expect(errors).toEqual([]);
 });
 
-const LIFE_PYTHON_PATH = "src/models/python/life.py";
+const LIFE_PYTHON_PATH = "examples/python/life.py";
 const LIFE_PYTHON = readFileSync(join(ROOT, LIFE_PYTHON_PATH), "utf8");
 const DENSITY_BEFORE = "DENSITY_DEFAULT = 0.3";
 const DENSITY_AFTER = "DENSITY_DEFAULT = 0.4";

@@ -9,7 +9,7 @@ import type { PythonRuntime } from "../src/runtime/python.ts";
 
 const ROOT = join(import.meta.dirname, "..", "..");
 const WHEELS = join(ROOT, "crates", "motes-py", "dist-pyodide");
-const MODELS = join(ROOT, "src", "models", "python");
+const MODELS = join(ROOT, "examples", "python");
 /** Starting Pyodide and installing the engine reads about fourteen megabytes and compiles them, slow on a loaded machine. */
 const START_TIMEOUT_MS = 120_000;
 
@@ -64,7 +64,7 @@ describe("the Python runtime", () => {
   const digests = readDigests();
 
   it.each(Object.entries(digests.models))(
-    "runs the Python %s on the motes engine to the TypeScript model's world",
+    "runs the Python %s on the motes engine to the registered model's world",
     (_, { digest, module }) => {
       const result = runtime.run({
         seed: digests.seed,

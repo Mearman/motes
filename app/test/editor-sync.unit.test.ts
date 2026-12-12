@@ -9,7 +9,7 @@ import { innermostSpan, SourceGate } from "../src/editor/sync.ts";
 import { NAMES_SHOWN, toolboxOf } from "../src/editor/toolbox.ts";
 
 const LIFE = readFileSync(
-  join(import.meta.dirname, "..", "..", "src", "models", "life.ts"),
+  join(import.meta.dirname, "..", "..", "examples", "typescript", "life.ts"),
   "utf8",
 );
 const BROKEN = "const = 1;\nrun(\n";

@@ -6,7 +6,7 @@ import type ts from "typescript";
 export interface ApiTypes {
   /** The library declaration files by file name (`lib.es2023.d.ts` and every file it references), from the `typescript` package's `lib` directory. */
   readonly libraries: Readonly<Record<string, string>>;
-  /** The importable modules by absolute path, such as `/src/core/world.ts`; a program imports them by paths relative to its own. */
+  /** The importable modules by absolute path, such as `/node_modules/@mearman/motes-wasm/src/index.ts`; a program imports them by paths relative to its own, or by package name from `/node_modules/<package>/`, whose `package.json` must be among them. */
   readonly modules: Readonly<Record<string, string>>;
 }
 
@@ -74,6 +74,8 @@ const DEFAULT_FILE = "/model.ts";
 const LIBRARY_DIRECTORY = "/lib/";
 /** The library a model is checked against: the language without the DOM, since models run in Node and in every browser alike. */
 const DEFAULT_LIBRARY = "lib.es2023.d.ts";
+/** The libraries a model is checked against: the language, and the disposable declarations the engine's worlds and searches implement, so a model may hold them with `using`. */
+const LIBRARIES = [DEFAULT_LIBRARY, "lib.esnext.disposable.d.ts"];
 const CALLABLE = new Set(["construct", "function", "local function", "method"]);
 /** Kinds of entry whose type may be a function. */
 const VALUE_ENTRIES = new Set(["const", "let", "local var", "parameter", "property", "var"]);
@@ -150,7 +152,7 @@ function serviceOver(typescript: TypeScript, apiTypes: ApiTypes): PaletteService
     fileExists: (path) => files.has(path),
     getCompilationSettings: () => ({
       allowImportingTsExtensions: true,
-      lib: [DEFAULT_LIBRARY],
+      lib: LIBRARIES,
       module: typescript.ModuleKind.ESNext,
       moduleResolution: typescript.ModuleResolutionKind.Bundler,
       noEmit: true,

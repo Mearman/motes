@@ -96,7 +96,7 @@ describe("the typed palette of Python", () => {
   });
 
   it("flags nothing in the shipped Python models", async () => {
-    const program = readFileSync(join(ROOT, "src", "models", "python", "flocking.py"), "utf8");
+    const program = readFileSync(join(ROOT, "examples", "python", "flocking.py"), "utf8");
     const { diagnostics } = await paletteFor(pythonLanguage, program, API);
     expect(diagnostics).toEqual([]);
   });

@@ -1,8 +1,8 @@
 """Boids flocking on a torus.
 
 Each boid steers away from close neighbours, toward their mean velocity and toward their centre,
-then moves. Positions wrap with the same floating-point steps as the TypeScript model, so the same
-seed gives the same world.
+then moves. Positions wrap with the same floating-point steps as the registered model and the
+TypeScript source, so the same seed gives the same world.
 """
 
 import math

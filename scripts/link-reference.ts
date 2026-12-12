@@ -1,6 +1,6 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { instantiate, models, resolveValues } from "../src/models/index.ts";
+import { createModelWorld, listModels } from "@mearman/motes-wasm";
 import { defaultSlice, deflateCodec, ENGINE_MAJOR_VERSION, encodeState } from "../src/web/index.ts";
 import type { ViewerState } from "../src/web/index.ts";
 
@@ -13,9 +13,9 @@ interface Case {
   readonly state: ViewerState;
 }
 
-const cases: Case[] = models.map((model) => {
-  const { space } = instantiate(model, {}, 1);
-  const slice = defaultSlice(space);
+const cases: Case[] = listModels().map((model) => {
+  using world = createModelWorld(model.id, {}, 1);
+  const slice = defaultSlice(world);
 
   return {
     name: `${model.id} defaults`,
@@ -25,7 +25,7 @@ const cases: Case[] = models.map((model) => {
       model: { id: model.id, kind: "id" },
       seed: 1,
       tick: 0,
-      values: resolveValues(model, {}),
+      values: world.values,
       view: { axes: slice.axes, fixed: slice.fixed, layer: 0 },
     },
   };

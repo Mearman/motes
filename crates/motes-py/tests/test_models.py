@@ -1,5 +1,5 @@
 # Copyright 2026 Joseph Mearman
-"""The Python models reproduce, through the wheel, the worlds of the TypeScript models."""
+"""The Python models reproduce, through the wheel, the worlds of the registered models."""
 
 from __future__ import annotations
 
@@ -15,14 +15,14 @@ if TYPE_CHECKING:
 
 ROOT = Path(__file__).resolve().parents[3]
 DIGESTS = ROOT / "test" / "fixtures" / "python-model-digests.json"
-MODELS = ROOT / "src" / "models" / "python"
+MODELS = ROOT / "examples" / "python"
 FNV_OFFSET = 0xCBF29CE484222325
 FNV_PRIME = 0x100000001B3
 MASK_64 = (1 << 64) - 1
 
 
 def fnv1a64(data: bytes) -> str:
-    """Hash bytes with 64-bit FNV-1a, as test/support/digest.ts does."""
+    """Hash bytes with 64-bit FNV-1a, as src/web/digest.ts does."""
     value = FNV_OFFSET
     for byte in data:
         value = ((value ^ byte) * FNV_PRIME) & MASK_64
@@ -40,8 +40,8 @@ def build_of(module: str) -> Callable[[int], motes.World]:
     return cast("Callable[[int], motes.World]", loaded.build)
 
 
-def test_every_python_model_reproduces_the_typescript_world() -> None:
-    """Each model's snapshot after the committed ticks has the TypeScript model's digest."""
+def test_every_python_model_reproduces_the_registered_world() -> None:
+    """Each model's snapshot after the committed ticks has the registered model's digest."""
     digests = json.loads(DIGESTS.read_text(encoding="utf-8"))
     for entry in digests["models"].values():
         world = build_of(entry["module"])(digests["seed"])

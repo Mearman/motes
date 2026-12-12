@@ -16,8 +16,8 @@ export default defineConfig(
     },
   },
   {
-    // The core is deterministic across engines: no clock, no unseeded randomness, and none of the Math functions or operators an engine may approximate. Use the functions of src/core/math.ts.
-    files: ["src/core/**/*.ts", "src/search/**/*.ts", "src/models/**/*.ts"],
+    // Model code is deterministic across engines: no clock, no unseeded randomness, and none of the Math functions or operators an engine may approximate. Use the engine's correctly rounded functions, which `@mearman/motes-wasm` exports.
+    files: ["examples/typescript/**/*.ts"],
     rules: {
       "no-restricted-properties": [
         "error",
@@ -28,7 +28,8 @@ export default defineConfig(
           property: "now",
         },
         ...APPROXIMATED_MATH_MEMBERS.map((property) => ({
-          message: "determinism: engines may approximate this, use src/core/math.ts.",
+          message:
+            "determinism: engines may approximate this, use the engine's functions from @mearman/motes-wasm.",
           object: "Math",
           property,
         })),
@@ -41,12 +42,12 @@ export default defineConfig(
         },
         {
           message:
-            "determinism: engines may approximate **, use powInt or pow from src/core/math.ts.",
+            "determinism: engines may approximate **, use powInt or pow from @mearman/motes-wasm.",
           selector: "BinaryExpression[operator='**']",
         },
         {
           message:
-            "determinism: engines may approximate **=, use powInt or pow from src/core/math.ts.",
+            "determinism: engines may approximate **=, use powInt or pow from @mearman/motes-wasm.",
           selector: "AssignmentExpression[operator='**=']",
         },
       ],

@@ -25,11 +25,11 @@ vi.mock("../src/editor/blocks-view.tsx", () => ({
 }));
 
 const LIFE = readFileSync(
-  join(import.meta.dirname, "..", "..", "src", "models", "life.ts"),
+  join(import.meta.dirname, "..", "..", "examples", "typescript", "life.ts"),
   "utf8",
 );
 const LIFE_PYTHON = readFileSync(
-  join(import.meta.dirname, "..", "..", "src", "models", "python", "life.py"),
+  join(import.meta.dirname, "..", "..", "examples", "python", "life.py"),
   "utf8",
 );
 const resolveAsset = createRequire(import.meta.url).resolve;

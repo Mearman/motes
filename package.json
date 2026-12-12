@@ -78,7 +78,6 @@
     "url": "git+https://github.com/Mearman/motes.git"
   },
   "scripts": {
-    "baselines": "node scripts/update-baselines.ts",
     "build": "tsc -p tsconfig.build.json",
     "build:pyodide": "node scripts/build-pyodide-wheel.ts",
     "build:wasm": "node scripts/build-wasm.ts",

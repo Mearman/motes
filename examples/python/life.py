@@ -2,7 +2,8 @@
 
 A dead cell with exactly three living neighbours is born, a living cell with two or three survives,
 and every other cell is dead next tick. Every cell reads the state from the start of the tick, so
-the rule is applied synchronously. The same seed gives the same world as the TypeScript model.
+the rule is applied synchronously. The same seed gives the same world as the registered model
+and the TypeScript source.
 """
 
 import motes

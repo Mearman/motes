@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { instantiate, modelById } from "../src/models/index.ts";
+import { createModelWorld } from "@mearman/motes-wasm";
 import { fnv1a64 } from "../src/web/index.ts";
 
 const SEED = 7;
@@ -9,15 +9,15 @@ const TICKS = 25;
 const PYTHON_START_MS = 180_000;
 
 /**
- * The digest of the TypeScript model's snapshot after a run, which the Python model must reproduce on the Rust engine.
+ * The digest of the registered model's snapshot after a run, which the Python source must reproduce on the Python package.
  * @param id - The model.
  * @returns The digest.
  */
-function typescriptDigest(id: string): string {
-  const instance = instantiate(modelById(id), {}, SEED);
-  instance.world.run(TICKS);
+function registeredDigest(id: string): string {
+  using world = createModelWorld(id, {}, SEED);
+  world.run(TICKS);
 
-  return fnv1a64(instance.world.serialise());
+  return fnv1a64(world.serialise());
 }
 
 /**
@@ -44,7 +44,7 @@ async function openPython(page: Page): Promise<void> {
 }
 
 /**
- * Runs the Python model shown in Pyodide and checks it reaches the TypeScript model's world.
+ * Runs the Python model shown in Pyodide and checks it reaches the registered model's world.
  * @param page - The model's page, with its Python source shown.
  * @param id - The model.
  */
@@ -56,7 +56,7 @@ async function runPython(page: Page, id: string): Promise<void> {
   await run.getByLabel("Ticks").fill(String(TICKS));
   await run.getByRole("button", { name: "Run in Python" }).click();
   await expect(run.getByRole("status")).toHaveText(
-    `Tick ${String(TICKS)}, snapshot digest ${typescriptDigest(id)}`,
+    `Tick ${String(TICKS)}, snapshot digest ${registeredDigest(id)}`,
     { timeout: PYTHON_START_MS },
   );
 }
@@ -70,7 +70,7 @@ async function dismissNotice(page: Page): Promise<void> {
 }
 
 for (const id of ["life", "forest-fire", "flocking"]) {
-  test(`opens the Python ${id} model, switches blocks and code without a change, and runs it in Pyodide to the TypeScript model's world`, async ({
+  test(`opens the Python ${id} model, switches blocks and code without a change, and runs it in Pyodide to the registered model's world`, async ({
     page,
   }) => {
     test.setTimeout(PYTHON_START_MS);

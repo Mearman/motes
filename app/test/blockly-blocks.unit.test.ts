@@ -7,7 +7,7 @@ import { loadProgram, programOf } from "../src/editor/blockly-blocks.ts";
 import { toolboxStateOf } from "../src/editor/blockly-shape.ts";
 
 const LIFE = readFileSync(
-  join(import.meta.dirname, "..", "..", "src", "models", "life.ts"),
+  join(import.meta.dirname, "..", "..", "examples", "typescript", "life.ts"),
   "utf8",
 );
 const FIXTURES = join(import.meta.dirname, "..", "..", "test", "fixtures");
