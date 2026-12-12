@@ -130,18 +130,18 @@ async function stepModel(page: Page, watch: FaultWatch, id: string): Promise<voi
 /**
  * Shows the model's source in a language and checks the code and the blocks are drawn.
  * @param page - The model's page.
- * @param language - The language's tab.
+ * @param language - The language's option in the language switch.
  * @param value - The editor's language value.
  */
 async function showSource(page: Page, language: string, value: string): Promise<void> {
   const source = page.getByRole("region", { name: "Model source" });
   await source
-    .getByRole("tablist", { name: "Source language" })
-    .getByRole("tab", { name: language })
+    .getByRole("radiogroup", { name: "Source language" })
+    .getByText(language, { exact: true })
     .click();
   const editor = source.getByRole("region", { name: "Model editor" });
-  await expect(editor.getByRole("combobox")).toHaveValue(value, { timeout: VIEW_MS });
-  await expect(editor.locator(".motes-editor-status")).toHaveText("No syntax errors", {
+  await expect(editor).toHaveAttribute("data-language", value, { timeout: VIEW_MS });
+  await expect(editor.getByTestId("editor-status")).toHaveText("No syntax errors", {
     timeout: VIEW_MS,
   });
   await expect(page.locator(".blocklyDraggable").first()).toBeVisible();
