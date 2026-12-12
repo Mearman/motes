@@ -74,6 +74,20 @@ describe("the runner", () => {
     expect(again?.metrics).toEqual(forwards?.metrics);
   });
 
+  it("goes back exactly one tick from the tick it is at, and stays at tick 0", () => {
+    const received: WorkerResponse[] = [];
+    const handle = createRunner((response) => {
+      received.push(response);
+    });
+    handle({ model: "life", seed: SEED, tick: 0, type: "init", values: {}, view: view() });
+    handle({ tick: TICK, type: "seek" });
+    handle({ type: "back" });
+    expect(frames(received).at(-1)?.tick).toBe(TICK - 1);
+    handle({ tick: 0, type: "seek" });
+    handle({ type: "back" });
+    expect(frames(received).at(-1)?.tick).toBe(0);
+  });
+
   it("plays frame by frame until paused", () => {
     vi.useFakeTimers();
     const received: WorkerResponse[] = [];

@@ -25,6 +25,7 @@ const REQUESTS: readonly WorkerRequest[] = [
   { ticksPerSecond: SPEED, type: "play" },
   { type: "pause" },
   { type: "step" },
+  { type: "back" },
   { tick: TICK, type: "seek" },
   { type: "view", view: VIEW },
 ];

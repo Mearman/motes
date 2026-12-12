@@ -147,9 +147,9 @@ export function Viewer(props: ViewerProps): ReactElement {
       } else if (event.key === "ArrowRight") {
         event.preventDefault();
         send({ type: "step" });
-      } else if (event.key === "ArrowLeft" && tick !== undefined) {
+      } else if (event.key === "ArrowLeft") {
         event.preventDefault();
-        send({ tick: Math.max(0, tick - 1), type: "seek" });
+        send({ type: "back" });
       }
     };
     window.addEventListener("keydown", onKey);
@@ -157,7 +157,7 @@ export function Viewer(props: ViewerProps): ReactElement {
     return () => {
       window.removeEventListener("keydown", onKey);
     };
-  }, [send, tick, togglePlay]);
+  }, [send, togglePlay]);
 
   async function copyLink(): Promise<void> {
     if (snapshotOfState !== undefined) {
