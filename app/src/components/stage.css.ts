@@ -79,8 +79,9 @@ export const pictureFrame = style({
   position: "relative",
 });
 
-/** The width of the 3D view as a multiple of its height, as the world view lays itself out, so a box or a globe has room to turn. */
-const WORLD_ASPECT = 4 / 3;
+/** The 3D view's width and height in the proportion the world view lays itself out in, so a box or a globe has room to turn. */
+const WORLD_SHAPE = { height: 3, width: 4 } as const;
+const WORLD_ASPECT = WORLD_SHAPE.width / WORLD_SHAPE.height;
 
 /** The box the 3D view fills: the largest of its shape the area holds, so it is never cut off. */
 export const worldFrame = style({

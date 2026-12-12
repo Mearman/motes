@@ -5,7 +5,7 @@ import { vars, workbench } from "../theme/theme.ts";
 /** The height of the header and of the status bar, and the width of the activity bar. */
 export const HEADER_HEIGHT = 44;
 export const STATUS_HEIGHT = 28;
-export const ACTIVITY_WIDTH = 52;
+export const ACTIVITY_WIDTH = 64;
 
 const ACCENT_BAR = rem(2);
 /** How far the open activity's accent bar stops short of its button's top and bottom, in pixels. */
@@ -89,6 +89,23 @@ export const activity = style({
     },
   },
 });
+
+/** The width at which the activity bar labels its buttons, in pixels, where there is room for the words beside the panes. */
+const LABELLED_BAR_PX = 1280;
+/** The size of an activity's label, in pixels. */
+const ACTIVITY_LABEL_PX = 10;
+
+/** An activity's visible name under its icon, shown on a wide screen; the button's accessible name and tooltip carry it at every width. */
+export const activityLabel = style({
+  display: "none",
+  fontSize: rem(ACTIVITY_LABEL_PX),
+  fontWeight: 500,
+  lineHeight: 1.1,
+  marginTop: rem(2),
+  "@media": { [`(min-width: ${em(LABELLED_BAR_PX)})`]: { display: "block" } },
+});
+
+globalStyle(`${activity} .mantine-ActionIcon-icon`, { flexDirection: "column" });
 
 /** Pushes the last activity buttons to the bottom of the bar. */
 export const activitySpacer = style({ flex: 1 });
