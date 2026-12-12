@@ -1,0 +1,144 @@
+import { describe, expect, it } from "vitest";
+import type { AgentMarks } from "@mearman/motes/web";
+import type { AgentLayerSpec } from "@mearman/motes-wasm";
+import {
+  agentSwatch,
+  channels,
+  cssColour,
+  markAt,
+  markGroups,
+  markRadii,
+  MARK_RADIUS_MAX,
+  MARK_RADIUS_MIN,
+  marksByColour,
+  radiusOf,
+} from "../src/agent-drawing.ts";
+import { agentEncoding, agentSummary, overlayLabel } from "../src/agent-summary.ts";
+
+const RATIO = 2;
+const LARGE_CELL = 100;
+const SMALL_CELL = 1;
+const MEDIUM_CELL = 10;
+const SHARE = 0.45;
+const RED = 0xff_00_00;
+const BLUE = 0x00_00_ff;
+const TOTAL = 5;
+const HALF = 0.5;
+const UNIT = { ratio: 1, x: 1, y: 1 };
+const SCALE = 10;
+const THREE = 3;
+const BYTE = 0xff;
+
+/**
+ * Marks from their positions and optional extras.
+ * @param count - How many.
+ * @param extras - Colours, sizes and a heading.
+ * @returns The marks.
+ */
+function marks(count: number, extras: Partial<AgentMarks>): AgentMarks {
+  return {
+    colour: new Uint32Array(count),
+    dx: new Float32Array(0),
+    dy: new Float32Array(0),
+    size: new Float32Array(0),
+    total: TOTAL,
+    x: Float32Array.from({ length: count }, (_, index) => index),
+    y: Float32Array.from({ length: count }, (_, index) => index),
+    ...extras,
+  };
+}
+
+const BOIDS: AgentLayerSpec = {
+  colour: { by: "class", class: 0 },
+  heading: ["vx", "vy"],
+  kind: "boid",
+  label: "Boids",
+};
+
+describe("mark sizes", () => {
+  it("keeps marks between the smallest and largest radius whatever the cell size", () => {
+    expect(markRadii(LARGE_CELL, RATIO).large).toBe(MARK_RADIUS_MAX * RATIO);
+    expect(markRadii(SMALL_CELL, RATIO).large).toBe(MARK_RADIUS_MIN * RATIO);
+    expect(markRadii(MEDIUM_CELL, 1).large).toBeCloseTo(MEDIUM_CELL * SHARE);
+    const radii = markRadii(LARGE_CELL, 1);
+    expect(radii.small).toBeLessThan(radii.large);
+    expect(radii.small).toBeGreaterThanOrEqual(MARK_RADIUS_MIN);
+  });
+
+  it("draws an unsized layer small and interpolates a sized one", () => {
+    const radii = { large: SCALE, small: 2 };
+    expect(radiusOf(marks(1, {}), 0, radii)).toBe(2);
+    const sized = marks(2, { size: Float32Array.from([0, HALF]) });
+    expect(radiusOf(sized, 0, radii)).toBe(2);
+    expect(radiusOf(sized, 1, radii)).toBe((2 + SCALE) / 2);
+  });
+});
+
+describe("mark geometry", () => {
+  it("scales positions to the canvas and keeps a dot without a heading", () => {
+    const mark = markAt(marks(2, {}), 1, { ratio: 1, x: SCALE, y: SCALE }, { large: 1, small: 1 });
+    expect(mark).toEqual({ dx: 0, dy: 0, radius: 1, x: SCALE, y: SCALE });
+  });
+
+  it("carries a heading when the layer has one", () => {
+    const headed = marks(1, { dx: Float32Array.from([1]), dy: Float32Array.from([0]) });
+    expect(markAt(headed, 0, UNIT, { large: 1, small: 1 })).toMatchObject({ dx: 1, dy: 0 });
+    expect(() => markAt(headed, 1, UNIT, { large: 1, small: 1 })).toThrow(RangeError);
+  });
+});
+
+describe("mark groups", () => {
+  it("groups each layer's marks by colour in drawing order", () => {
+    const groups = markGroups(
+      [marks(THREE, { colour: Uint32Array.from([RED, BLUE, RED]) }), marks(1, {})],
+      UNIT,
+      { large: 1, small: 1 },
+    );
+    expect(
+      groups.map(({ colour, marks: grouped }) => [colour, grouped.map((mark) => mark.x)]),
+    ).toEqual([
+      ["#ff0000", [0, 2]],
+      ["#0000ff", [1]],
+      ["#000000", [0]],
+    ]);
+  });
+});
+
+describe("colours", () => {
+  it("groups marks by colour so each colour is filled once", () => {
+    const grouped = marksByColour(marks(THREE, { colour: Uint32Array.from([RED, BLUE, RED]) }));
+    expect([...grouped.entries()]).toEqual([
+      [RED, [0, 2]],
+      [BLUE, [1]],
+    ]);
+  });
+
+  it("writes packed colours as CSS and reads their channels", () => {
+    expect(cssColour(BLUE)).toBe("#0000ff");
+    expect(channels(RED)).toEqual([BYTE, 0, 0]);
+  });
+
+  it("gives a class one colour and a ranged field a gradient", () => {
+    expect(agentSwatch(BOIDS)).toMatch(/^#[0-9a-f]{6}$/u);
+    expect(
+      agentSwatch({
+        ...BOIDS,
+        colour: { by: "field", field: "e", palette: "sequential", range: "auto" },
+      }),
+    ).toMatch(/^linear-gradient/u);
+  });
+});
+
+describe("words for agents", () => {
+  it("says how a layer encodes its motes and how many are shown", () => {
+    expect(agentEncoding(BOIDS)).toBe("pointing where each heads");
+    expect(agentSummary(BOIDS, marks(2, {}), false)).toBe(
+      "2 of 5 shown, pointing where each heads",
+    );
+    expect(agentSummary(BOIDS, marks(2, {}), true)).toBe("hidden");
+    expect(agentSummary(BOIDS, undefined, false)).toBe("");
+    expect(overlayLabel([BOIDS], [{ index: 0, marks: marks(2, {}) }])).toBe("Boids: 2 of 5 shown.");
+    expect(overlayLabel([BOIDS], [])).toBe("No agents drawn.");
+    expect(() => overlayLabel([], [{ index: 0, marks: marks(1, {}) }])).toThrow(RangeError);
+  });
+});

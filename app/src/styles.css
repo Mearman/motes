@@ -177,6 +177,71 @@ input[type="range"] {
   object-fit: contain;
 }
 
+/* The agent canvas covers the cell canvas exactly and draws the picture's content box itself, so the two line up at any size. */
+.picture-frame {
+  position: relative;
+}
+
+.picture-frame .pixel-canvas {
+  display: block;
+}
+
+.agent-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.layers .layer-group {
+  margin: 0;
+  font-weight: 600;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.layer-toggle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.4rem;
+  min-height: 2rem;
+  overflow-wrap: anywhere;
+}
+
+.layer-toggle input {
+  min-height: auto;
+  width: 1.1rem;
+  height: 1.1rem;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.layer-count {
+  flex-basis: 100%;
+  padding-left: 1.5rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.cells-swatch {
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+/* An agent's swatch is a mark as the picture draws it: a dot with a dark outline over a light halo. */
+.agent-swatch {
+  border-radius: 50%;
+  border: 1px solid rgb(0 0 0 / 90%);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 75%);
+}
+
+.agent-swatch.headed {
+  border-radius: 50% 0 50% 50%;
+  transform: rotate(45deg);
+}
+
 .metrics {
   display: flex;
   flex-wrap: wrap;
