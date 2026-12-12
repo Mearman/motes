@@ -1,0 +1,6 @@
+# The styling the Mantine migration has not reached yet, which the styling guard lets through.
+# One path per line, relative to app/. The guard fails when a listed file no longer exists, so
+# each entry goes as its component moves to the theme, until the list is empty.
+src/styles.css
+src/editor/editor-styles.ts
+src/agent-drawing.ts
