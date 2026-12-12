@@ -1,5 +1,6 @@
 import type { AgentLayerSpec, LayerSpec, PaletteName, ParameterValue } from "@mearman/motes-wasm";
 import type { AgentMarks } from "./agents.ts";
+import type { ViewMode, WorldView } from "./volume.ts";
 
 /**
  * How the system is shown: which layer, and the slice of a lattice of more than two dimensions.
@@ -15,6 +16,8 @@ export interface ViewSelection {
   readonly cells: boolean;
   /** The indices of the agent layers not drawn. */
   readonly hiddenAgents: readonly number[];
+  /** The three-dimensional view, or `undefined` (or absent) for the slice. */
+  readonly world?: WorldView | undefined;
 }
 
 /** Builds a model and puts it at a tick; every later message refers to this system. */
@@ -65,11 +68,25 @@ export interface ViewRequest {
   readonly view: ViewSelection;
 }
 
+/** Asks what is at an entry of the frame's layout: a pixel of a slice, a position of a box, a cell of a globe. */
+export interface InspectRequest {
+  readonly type: "inspect";
+  /** The entry, in the frame's layout order. */
+  readonly entry: number;
+}
+
 /**
  * What the page asks of the worker.
  */
 export type WorkerRequest =
-  BackRequest | InitRequest | PauseRequest | PlayRequest | SeekRequest | StepRequest | ViewRequest;
+  | BackRequest
+  | InitRequest
+  | InspectRequest
+  | PauseRequest
+  | PlayRequest
+  | SeekRequest
+  | StepRequest
+  | ViewRequest;
 
 /** What a renderer needs to know about a layer, as plain data. */
 export interface LayerInfo {
@@ -87,6 +104,20 @@ export interface ReadyResponse {
   readonly axisSizes: readonly number[];
   /** The layers of free motes drawn over the cells, in drawing order. */
   readonly agentLayers: readonly AgentLayerSpec[];
+  /** The modes the space can be drawn in, the preferred first. */
+  readonly modes: readonly ViewMode[];
+  /** The triangles of a geodesic sphere's cells for the globe, or `undefined` for any other space. Its typed arrays are transferred. */
+  readonly globe: GlobeMesh | undefined;
+}
+
+/** A geodesic sphere as the globe draws it. */
+export interface GlobeMesh {
+  /** Three coordinates per vertex, three vertices per triangle: each cell's polygon as a fan from its centre. */
+  readonly positions: Float32Array;
+  /** The cell of each vertex. */
+  readonly cells: Uint32Array;
+  /** Every cell's centre, three coordinates each, for picking. */
+  readonly centres: Float64Array;
 }
 
 /** The marks of one drawn agent layer in a frame. */
@@ -106,6 +137,10 @@ export interface FrameResponse {
   readonly playing: boolean;
   /** The view this frame was made for. */
   readonly view: ViewSelection;
+  /** What the frame's values are laid out as: a picture of `width` by `height` for `slice`, a box of `width` by `height` by `depth` (x fastest) for the volume modes, and every cell in order (`width` cells) for `globe`. */
+  readonly mode: ViewMode;
+  /** The box's cells in depth; 1 for a picture or a globe. */
+  readonly depth: number;
   /** The picture's width in pixels. */
   readonly width: number;
   /** The picture's height in pixels. */
@@ -124,6 +159,19 @@ export interface FrameResponse {
   readonly digest: string;
 }
 
+/** What is at an entry of the frame's layout. */
+export interface InspectionResponse {
+  readonly type: "inspection";
+  /** The entry asked about. */
+  readonly entry: number;
+  /** The cell there. */
+  readonly cell: number;
+  /** The cell's centre in the space's embedding: its lattice coordinates, or its point of the unit sphere. */
+  readonly centre: readonly number[];
+  /** Every cell layer's value at the cell, in the model's layer order. */
+  readonly values: readonly { readonly label: string; readonly value: number }[];
+}
+
 /** Something failed; the worker has stopped running the system. */
 export interface ErrorResponse {
   readonly type: "error";
@@ -133,7 +181,7 @@ export interface ErrorResponse {
 /**
  * What the worker tells the page.
  */
-export type WorkerResponse = ErrorResponse | FrameResponse | ReadyResponse;
+export type WorkerResponse = ErrorResponse | FrameResponse | InspectionResponse | ReadyResponse;
 
 /**
  * The typed-array buffers of a response, to pass as the transfer list of `postMessage` so they move instead of being copied.
@@ -141,6 +189,15 @@ export type WorkerResponse = ErrorResponse | FrameResponse | ReadyResponse;
  * @returns The buffers.
  */
 export function transferablesOf(response: WorkerResponse): ArrayBuffer[] {
+  if (response.type === "ready") {
+    const { globe } = response;
+
+    return globe === undefined
+      ? []
+      : [globe.positions.buffer, globe.cells.buffer, globe.centres.buffer].filter(
+          (buffer): buffer is ArrayBuffer => buffer instanceof ArrayBuffer,
+        );
+  }
   if (response.type !== "frame") {
     return [];
   }
@@ -153,6 +210,8 @@ export function transferablesOf(response: WorkerResponse): ArrayBuffer[] {
       marks.size.buffer,
       marks.dx.buffer,
       marks.dy.buffer,
+      marks.z.buffer,
+      marks.dz.buffer,
     );
   }
   for (const values of Object.values(response.series)) {
@@ -170,6 +229,36 @@ function isNumberList(value: unknown): value is number[] {
   return Array.isArray(value) && value.every((entry) => typeof entry === "number");
 }
 
+const VIEW_MODE_NAMES: readonly unknown[] = ["globe", "slice", "volume3d", "volume4d"];
+const VOLUME_AXES = 3;
+
+function isViewMode(value: unknown): value is ViewMode {
+  return VIEW_MODE_NAMES.includes(value);
+}
+
+function isTriple(value: unknown): value is [number, number, number] {
+  return isNumberList(value) && value.length === VOLUME_AXES;
+}
+
+function isWorldView(value: unknown): value is WorldView {
+  if (!isRecord(value) || !isViewMode(value.mode) || !isTriple(value.axes)) {
+    return false;
+  }
+  const { camera, clip } = value;
+  const clipped =
+    clip === undefined ||
+    (isRecord(clip) && typeof clip.axis === "number" && typeof clip.position === "number");
+
+  return (
+    clipped &&
+    isRecord(camera) &&
+    typeof camera.yaw === "number" &&
+    typeof camera.pitch === "number" &&
+    typeof camera.distance === "number" &&
+    isTriple(camera.target)
+  );
+}
+
 function isView(value: unknown): value is ViewSelection {
   return (
     isRecord(value) &&
@@ -178,7 +267,8 @@ function isView(value: unknown): value is ViewSelection {
     value.axes.length === 2 &&
     isNumberList(value.fixed) &&
     typeof value.cells === "boolean" &&
-    isNumberList(value.hiddenAgents)
+    isNumberList(value.hiddenAgents) &&
+    (value.world === undefined || isWorldView(value.world))
   );
 }
 
@@ -237,6 +327,11 @@ export function parseRequest(data: unknown): WorkerRequest {
           return { type: "view", view: data.view };
         }
         break;
+      case "inspect":
+        if (typeof data.entry === "number") {
+          return { entry: data.entry, type: "inspect" };
+        }
+        break;
       default:
         break;
     }
@@ -274,6 +369,8 @@ function isMarks(value: unknown): value is AgentMarks {
     value.size instanceof Float32Array &&
     value.dx instanceof Float32Array &&
     value.dy instanceof Float32Array &&
+    value.z instanceof Float32Array &&
+    value.dz instanceof Float32Array &&
     typeof value.total === "number"
   );
 }
@@ -306,6 +403,15 @@ function isAgentLayer(value: unknown): value is AgentLayerSpec {
   return coloured && sized && headed;
 }
 
+function isGlobeMesh(value: unknown): value is GlobeMesh {
+  return (
+    isRecord(value) &&
+    value.positions instanceof Float32Array &&
+    value.cells instanceof Uint32Array &&
+    value.centres instanceof Float64Array
+  );
+}
+
 function isLayerInfo(value: unknown): value is LayerInfo {
   return (
     isRecord(value) &&
@@ -330,12 +436,17 @@ export function parseResponse(data: unknown): WorkerResponse {
           data.layers.every(isLayerInfo) &&
           isNumberList(data.axisSizes) &&
           Array.isArray(data.agentLayers) &&
-          data.agentLayers.every(isAgentLayer)
+          data.agentLayers.every(isAgentLayer) &&
+          Array.isArray(data.modes) &&
+          data.modes.every(isViewMode) &&
+          (data.globe === undefined || isGlobeMesh(data.globe))
         ) {
           return {
             agentLayers: data.agentLayers,
             axisSizes: data.axisSizes,
+            globe: data.globe,
             layers: data.layers,
+            modes: data.modes,
             type: "ready",
           };
         }
@@ -347,6 +458,8 @@ export function parseResponse(data: unknown): WorkerResponse {
           isView(data.view) &&
           typeof data.width === "number" &&
           typeof data.height === "number" &&
+          typeof data.depth === "number" &&
+          isViewMode(data.mode) &&
           data.values instanceof Float32Array &&
           isMetrics(data.metrics) &&
           data.ticks instanceof Float64Array &&
@@ -357,9 +470,11 @@ export function parseResponse(data: unknown): WorkerResponse {
         ) {
           return {
             agents: data.agents,
+            depth: data.depth,
             digest: data.digest,
             height: data.height,
             metrics: data.metrics,
+            mode: data.mode,
             playing: data.playing,
             series: data.series,
             tick: data.tick,
@@ -368,6 +483,26 @@ export function parseResponse(data: unknown): WorkerResponse {
             values: data.values,
             view: data.view,
             width: data.width,
+          };
+        }
+        break;
+      case "inspection":
+        if (
+          typeof data.entry === "number" &&
+          typeof data.cell === "number" &&
+          isNumberList(data.centre) &&
+          Array.isArray(data.values) &&
+          data.values.every(
+            (item) =>
+              isRecord(item) && typeof item.label === "string" && typeof item.value === "number",
+          )
+        ) {
+          return {
+            cell: data.cell,
+            centre: data.centre,
+            entry: data.entry,
+            type: "inspection",
+            values: data.values,
           };
         }
         break;

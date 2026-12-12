@@ -10,9 +10,17 @@ import type { SliceChoice, SliceLayout } from "./slice.ts";
  * - `line`: a one-dimensional lattice, drawn as a strip; the offset along the axis is kept and the mote sits on the strip's middle row.
  * - `sphere`: a geodesic sphere, drawn as an equirectangular map; a mote sits at its own longitude and latitude.
  * - `cells`: any other space with a strip of cells (a network): a mote sits at the centre of its cell's pixel.
+ * - `volume`: a box of a lattice of three or more axes over three drawn axes (`volumeLayout`); a mote sits within its cell by its offset along each drawn axis, in box coordinates where cell (x, y, z) spans [x, x + 1) along each axis.
+ * - `globe`: a geodesic sphere drawn as a globe; a mote sits at its own point of the unit sphere.
  */
 export type AgentPlane =
   | { readonly kind: "cells" }
+  | { readonly kind: "globe" }
+  | {
+      readonly kind: "volume";
+      readonly axes: readonly [number, number, number];
+      readonly size: readonly [number, number, number];
+    }
   | { readonly kind: "lattice"; readonly across: number; readonly down: number }
   | { readonly kind: "line" }
   | { readonly kind: "sphere" };
@@ -34,7 +42,7 @@ export interface AgentProjection {
 /**
  * The marks of one agent layer on a slice, as one typed array per quantity aligned by mark: what a renderer draws in a single pass.
  *
- * Coordinates are in pixels of the slice's layout, with (0, 0) the top left corner of the picture and the centre of pixel (x, y) at (x + 0.5, y + 0.5).
+ * On a picture, coordinates are in pixels of the slice's layout, with (0, 0) the top left corner of the picture and the centre of pixel (x, y) at (x + 0.5, y + 0.5), and `z` and `dz` are empty. In a box (`volume`) x, y and z are box coordinates, and on a globe they are the point of the unit sphere; the heading is then a unit vector in the same space.
  */
 export interface AgentMarks {
   /** The horizontal position of each mark. */
@@ -49,6 +57,10 @@ export interface AgentMarks {
   readonly dx: Float32Array;
   /** The vertical component of each mark's unit heading on the picture, growing downwards. */
   readonly dy: Float32Array;
+  /** The depth of each mark in a box or on a globe; empty on a picture. */
+  readonly z: Float32Array;
+  /** The depth component of each mark's unit heading in a box or on a globe; empty on a picture or for a layer without a heading. */
+  readonly dz: Float32Array;
   /** The number of living motes of the kind, shown or not. */
   readonly total: number;
 }
@@ -111,6 +123,47 @@ export function agentProjection(
   };
 }
 
+/**
+ * How a model's world lays out free motes in a box of three of its lattice's axes, matching `volumeLayout` for the same world and axes: a mote is shown exactly when the cell containing it is in the box, so on four or more axes only motes within half a cell of the held coordinates appear.
+ * @param world - The model's world.
+ * @param layout - The box's layout, from `volumeLayout`.
+ * @param axes - The three drawn axes.
+ * @returns The frame.
+ */
+export function agentVolumeProjection(
+  world: ModelWorld,
+  layout: SliceLayout & { readonly size: readonly [number, number, number] },
+  axes: readonly [number, number, number],
+): AgentProjection {
+  const { cellCount, dimensions } = world.space();
+
+  return {
+    cellContaining: (point) => world.cellContaining(point),
+    dimensions,
+    layout,
+    pixelOf: pixelsOfCells(layout, cellCount),
+    plane: { axes, kind: "volume", size: layout.size },
+  };
+}
+
+/**
+ * How a model's world on a geodesic sphere lays out free motes on its globe: every mote at its own point of the sphere.
+ * @param world - The model's world.
+ * @param layout - The cells in their own order, from `cellOrderLayout`.
+ * @returns The frame.
+ */
+export function agentGlobeProjection(world: ModelWorld, layout: SliceLayout): AgentProjection {
+  const { cellCount, dimensions } = world.space();
+
+  return {
+    cellContaining: (point) => world.cellContaining(point),
+    dimensions,
+    layout,
+    pixelOf: pixelsOfCells(layout, cellCount),
+    plane: { kind: "globe" },
+  };
+}
+
 function at(values: ArrayLike<number>, index: number): number {
   const value = values[index];
   if (value === undefined) {
@@ -125,10 +178,13 @@ function offsetFromCentre(coordinate: number): number {
   return coordinate - Math.round(coordinate);
 }
 
-/** A point on the picture and the two unit directions there along which a heading's components are read, or `undefined` for a mote the slice does not show. */
+/** A point on the picture and the two unit directions there along which a heading's components are read, or `undefined` for a mote the slice does not show; in a box or on a globe also the depth and its heading component. */
 interface Placed {
   readonly x: number;
   readonly y: number;
+  readonly z?: number;
+  /** The heading's depth component, in a box or on a globe. */
+  readonly deep?: (heading: readonly number[]) => number;
   /** The heading's horizontal component on the picture. */
   readonly across: (heading: readonly number[]) => number;
   /** The heading's vertical component on the picture, growing downwards. */
@@ -181,6 +237,29 @@ function place(point: readonly number[], frame: AgentProjection): Placed | undef
   const { plane } = frame;
   if (plane.kind === "sphere") {
     return placeOnSphere(point, frame);
+  }
+  if (plane.kind === "globe") {
+    return {
+      across: (heading) => at(heading, 0),
+      deep: (heading) => at(heading, 2),
+      down: (heading) => at(heading, 1),
+      x: at(point, 0),
+      y: at(point, 1),
+      z: at(point, 2),
+    };
+  }
+  if (plane.kind === "volume") {
+    const [a, b, c] = plane.axes;
+    const [nx, ny] = plane.size;
+
+    return {
+      across: (heading) => at(heading, a),
+      deep: (heading) => at(heading, c),
+      down: (heading) => at(heading, b),
+      x: (pixel % nx) + HALF + offsetFromCentre(at(point, a)),
+      y: (Math.floor(pixel / nx) % ny) + HALF + offsetFromCentre(at(point, b)),
+      z: Math.floor(pixel / (nx * ny)) + HALF + offsetFromCentre(at(point, c)),
+    };
   }
   const { width } = frame.layout;
   const column = pixel % width;
@@ -287,6 +366,9 @@ export function projectAgents(
   const sizeValues: number[] = [];
   const dxs: number[] = [];
   const dys: number[] = [];
+  const zs: number[] = [];
+  const dzs: number[] = [];
+  const deep = frame.plane.kind === "volume" || frame.plane.kind === "globe";
   const headed = spec.heading !== undefined;
   for (let index = 0; index < total; index++) {
     const start = index * dimensions;
@@ -296,6 +378,9 @@ export function projectAgents(
     }
     xs.push(placed.x);
     ys.push(placed.y);
+    if (deep) {
+      zs.push(placed.z ?? 0);
+    }
     if (spec.colour.by === "field") {
       colourValues.push(at(data.colour, index));
     }
@@ -306,9 +391,13 @@ export function projectAgents(
       const heading = Array.from(data.heading.subarray(start, start + dimensions));
       const across = placed.across(heading);
       const down = placed.down(heading);
-      const length = Math.sqrt(across * across + down * down);
+      const depth = deep && placed.deep !== undefined ? placed.deep(heading) : 0;
+      const length = Math.sqrt(across * across + down * down + depth * depth);
       dxs.push(length === 0 ? 0 : across / length);
       dys.push(length === 0 ? 0 : down / length);
+      if (deep) {
+        dzs.push(length === 0 ? 0 : depth / length);
+      }
     }
   }
   let size = new Float32Array(0);
@@ -324,9 +413,11 @@ export function projectAgents(
     colour: colours(spec, colourValues, xs.length),
     dx: Float32Array.from(dxs),
     dy: Float32Array.from(dys),
+    dz: Float32Array.from(dzs),
     size,
     total,
     x: Float32Array.from(xs),
     y: Float32Array.from(ys),
+    z: Float32Array.from(zs),
   };
 }

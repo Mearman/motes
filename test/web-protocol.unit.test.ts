@@ -14,7 +14,19 @@ const VIEW = {
   layer: 0,
 };
 /** The typed arrays of one layer of marks. */
-const MARK_ARRAYS = 6;
+const MARK_ARRAYS = 8;
+/** A view of the box of a lattice of four axes, every field of the three-dimensional view set. */
+const WORLD_VIEW = {
+  ...VIEW,
+  fixed: [SIZE, SIZE, SIZE, 1],
+  world: {
+    axes: [0, 2, SIZE] as [number, number, number],
+    camera: { distance: 2, pitch: HALF, target: [0, HALF, 0] as [number, number, number], yaw: 1 },
+    clip: { axis: 1, position: 2 },
+    mode: "volume4d" as const,
+  },
+};
+const INSPECTED = 7;
 const SPEED = 30;
 const SEED = 9;
 const TICK = 12;
@@ -30,7 +42,7 @@ const REQUESTS: readonly WorkerRequest[] = [
     tick: TICK,
     type: "init",
     values: { density: 1 / 2, kind: "x" },
-    view: VIEW,
+    view: WORLD_VIEW,
   },
   { ticksPerSecond: SPEED, type: "play" },
   { type: "pause" },
@@ -38,6 +50,7 @@ const REQUESTS: readonly WorkerRequest[] = [
   { type: "back" },
   { tick: TICK, type: "seek" },
   { type: "view", view: VIEW },
+  { entry: INSPECTED, type: "inspect" },
 ];
 
 function frame(): WorkerResponse {
@@ -49,16 +62,20 @@ function frame(): WorkerResponse {
           colour: Uint32Array.of(RED, 0),
           dx: Float32Array.of(1, 0),
           dy: Float32Array.of(0, 1),
+          dz: new Float32Array(0),
           size: new Float32Array(0),
           total: SIZE,
           x: Float32Array.of(HALF, 1),
           y: Float32Array.of(HALF, 2),
+          z: new Float32Array(0),
         },
       },
     ],
+    depth: 1,
     digest: "0123456789abcdef",
     height: SIZE,
     metrics: { alive: SIZE },
+    mode: "slice",
     playing: true,
     series: { alive: Float64Array.of(1, SIZE) },
     tick: TICK,
@@ -83,13 +100,26 @@ function responses(): readonly WorkerResponse[] {
         },
       ],
       axisSizes: [SIZE, SIZE],
+      globe: {
+        cells: Uint32Array.of(0, 0, 0),
+        centres: Float64Array.of(0, 0, 1),
+        positions: Float32Array.of(0, 0, 1, 1, 0, 0, 0, 1, 0),
+      },
       layers: [
         { label: "Alive", palette: "binary", range: [0, 1] },
         { label: "Auto", palette: "water", range: "auto" },
       ],
+      modes: ["globe", "slice"],
       type: "ready",
     },
     frame(),
+    {
+      cell: SIZE,
+      centre: [HALF, 1, 2],
+      entry: INSPECTED,
+      type: "inspection",
+      values: [{ label: "Alive", value: 1 }],
+    },
     { message: "boom", type: "error" },
   ];
 }

@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { parseResponse } from "@mearman/motes/web";
-import type { FrameResponse, ReadyResponse, WorkerRequest } from "@mearman/motes/web";
+import type {
+  FrameResponse,
+  InspectionResponse,
+  ReadyResponse,
+  WorkerRequest,
+} from "@mearman/motes/web";
 import { setRunState } from "../workbench/status-store.ts";
 
 /** What the worker last reported. */
@@ -11,9 +16,16 @@ export interface RunnerSnapshot {
   readonly frame: FrameResponse | undefined;
   /** The message of the last failure, cleared when a system is built again. */
   readonly error: string | undefined;
+  /** What the worker last said is at the inspected cell, cleared when a system is built again. */
+  readonly inspection: InspectionResponse | undefined;
 }
 
-const NOTHING: RunnerSnapshot = { error: undefined, frame: undefined, ready: undefined };
+const NOTHING: RunnerSnapshot = {
+  error: undefined,
+  frame: undefined,
+  inspection: undefined,
+  ready: undefined,
+};
 
 /**
  * Runs the simulation in a module worker for as long as the component lives.
@@ -29,12 +41,24 @@ export function useRunner(): { snapshot: RunnerSnapshot; send: (request: WorkerR
     });
     created.addEventListener("message", (event: MessageEvent<unknown>) => {
       const response = parseResponse(event.data);
-      if (response.type === "ready") {
-        setSnapshot((previous) => ({ ...previous, error: undefined, ready: response }));
-      } else if (response.type === "frame") {
-        setSnapshot((previous) => ({ ...previous, frame: response }));
-      } else {
-        setSnapshot((previous) => ({ ...previous, error: response.message }));
+      switch (response.type) {
+        case "ready":
+          setSnapshot((previous) => ({
+            ...previous,
+            error: undefined,
+            inspection: undefined,
+            ready: response,
+          }));
+          break;
+        case "frame":
+          setSnapshot((previous) => ({ ...previous, frame: response }));
+          break;
+        case "inspection":
+          setSnapshot((previous) => ({ ...previous, inspection: response }));
+          break;
+        case "error":
+          setSnapshot((previous) => ({ ...previous, error: response.message }));
+          break;
       }
     });
     worker.current = created;
