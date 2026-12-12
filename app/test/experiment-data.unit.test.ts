@@ -16,7 +16,12 @@ import {
   ExperimentLinkError,
   parseSearcher,
 } from "../src/experiments/codec.ts";
-import { defaultExperiment, problems, searchOptions } from "../src/experiments/experiment.ts";
+import {
+  commandLine,
+  defaultExperiment,
+  problems,
+  searchOptions,
+} from "../src/experiments/experiment.ts";
 import { byteOrder } from "../src/experiments/log-files.ts";
 import { PRESETS } from "../src/experiments/presets.ts";
 import { displayDouble, jsonDouble } from "../src/experiments/rust-format.ts";
@@ -72,6 +77,16 @@ function candidate(
 }
 
 const INFEASIBLE: Standing = { feasible: false };
+
+/** A small experiment with no bound, built from the first preset. */
+const LIFE_LIKE = (() => {
+  const [first] = PRESETS;
+  if (first === undefined) {
+    throw new Error("no presets");
+  }
+
+  return { ...first.experiment, objectives: [{ direction: "minimise" as const, name: "x" }] };
+})();
 
 describe("numbers as the command line spells them", () => {
   it.each(cases)("spells $input as serde_json and Display do", ({ display, input, json }) => {
@@ -138,6 +153,23 @@ describe("experiments", () => {
       expect(search.done).toBe(false);
       search[Symbol.dispose]();
     }
+  });
+
+  it("give the motes search command and name what it cannot express", () => {
+    for (const preset of PRESETS) {
+      const { command, unsupported } = commandLine(preset.experiment);
+      expect(command.startsWith(`motes search ${preset.experiment.model} --searcher `)).toBe(true);
+      const bounded = preset.experiment.objectives.filter(
+        (objective) => objective.bound !== undefined,
+      );
+      expect(unsupported).toEqual(bounded.map((objective) => `the bound on ${objective.name}`));
+    }
+    const genetic = commandLine({
+      ...LIFE_LIKE,
+      searcher: { eliteCount: 1, name: "genetic", populationSize: TEN },
+    });
+    expect(genetic.command).toContain(`--population ${String(TEN)}`);
+    expect(genetic.unsupported).toEqual(["the searcher setting eliteCount"]);
   });
 
   it("name what the command line would refuse", () => {

@@ -6,7 +6,7 @@ The web app's experiments page (`#/experiments`, linked from the gallery, the he
 
 Each of the model's declared parameters is either held at a value or varied over a range within its declared one; a log-scaled real parameter is searched and drawn on its logarithm. Each objective names a metric, a direction (minimise or maximise) and optionally a bound: a candidate whose mean breaks a bound is infeasible, which the searchers penalise and the views mark. The searcher is one of grid, random, Latin hypercube, Sobol sequence, simulated annealing, genetic algorithm, NSGA-II, CMA-ES and Bayesian optimisation; annealing, the genetic algorithm, CMA-ES and Bayesian optimisation optimise a single objective. An empty searcher setting takes the searcher's own default, the same default the command line uses. The budget is the most model runs to spend, each candidate costing one run per replicate; every replicate index uses the same seed for every candidate (common random numbers). The batch size and the shard (`i` of `n`) are part of what makes the search reproducible, as with `motes search --batch-size` and `--shard`.
 
-The page shows the equivalent `motes search` command under "The same search on the command line".
+The page shows the `motes search` command for the experiment under "The same search on the command line", and names any setting the command line has no flag for (an objective's bound, and searcher settings other than levels, population and the annealing temperatures and step size), since with one of those the command runs a different search.
 
 ## Links
 

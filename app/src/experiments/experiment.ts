@@ -195,12 +195,28 @@ export function problems(experiment: Experiment): string[] {
   return found;
 }
 
+/** A `motes search` command for an experiment, and the settings it cannot express. */
+export interface CommandLine {
+  readonly command: string;
+  /** Settings of the experiment with no `motes search` flag, so the command runs a different search when any is listed. */
+  readonly unsupported: readonly string[];
+}
+
+/** The flag of each searcher setting the command line has; the others have none. */
+const SEARCHER_FLAGS: Readonly<Record<string, string>> = {
+  finalTemperature: "--final-temperature",
+  initialTemperature: "--initial-temperature",
+  levels: "--levels",
+  populationSize: "--population",
+  stepSize: "--step-size",
+};
+
 /**
- * The `motes search` command that runs the same search, for a reader who wants it on the command line.
+ * The `motes search` command for an experiment, for a reader who wants it on the command line, with the settings that have no flag named rather than dropped.
  * @param experiment - The experiment.
- * @returns The command.
+ * @returns The command and the settings it cannot express.
  */
-export function commandLine(experiment: Experiment): string {
+export function commandLine(experiment: Experiment): CommandLine {
   const words = [
     "motes",
     "search",
@@ -208,6 +224,7 @@ export function commandLine(experiment: Experiment): string {
     "--searcher",
     cliSearcher(experiment.searcher),
   ];
+  const unsupported: string[] = [];
   for (const [name, value] of Object.entries(experiment.values)) {
     words.push("--param", `${name}=${String(value)}`);
   }
@@ -223,6 +240,20 @@ export function commandLine(experiment: Experiment): string {
       "--objective",
       `${objective.name}:${objective.direction === "minimise" ? "min" : "max"}`,
     );
+    if (objective.bound !== undefined) {
+      unsupported.push(`the bound on ${objective.name}`);
+    }
+  }
+  for (const [key, value] of Object.entries(experiment.searcher)) {
+    const flag = SEARCHER_FLAGS[key];
+    if (key === "name") {
+      continue;
+    }
+    if (flag === undefined || typeof value !== "number") {
+      unsupported.push(`the searcher setting ${key}`);
+    } else {
+      words.push(flag, String(value));
+    }
   }
   words.push(
     "--budget",
@@ -239,7 +270,7 @@ export function commandLine(experiment: Experiment): string {
     `${String(experiment.shard.index)}/${String(experiment.shard.count)}`,
   );
 
-  return words.join(" ");
+  return { command: words.join(" "), unsupported };
 }
 
 /** The command line's names of the searchers, where they differ from the engine's. */
