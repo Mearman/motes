@@ -171,6 +171,12 @@ impl ModelWorld {
         loads(py, Ok(space))
     }
 
+    /// The cell of the space containing a point, or `None` outside a bounded space.
+    fn cell_containing(&self, point: &Bound<'_, PyAny>) -> PyResult<Option<usize>> {
+        let point = point.extract::<Vec<f64>>()?;
+        self.with(|world| world.cell_containing(&point))
+    }
+
     /// One field of the living motes of a kind: `anchored`, `slots`, `values` and the free motes' flattened `positions`.
     fn layer<'py>(&self, py: Python<'py>, kind: &str, field: &str) -> PyResult<Bound<'py, PyDict>> {
         let layer = self.with(|world| world.layer(kind, field))?;

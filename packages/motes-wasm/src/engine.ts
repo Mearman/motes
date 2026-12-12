@@ -108,6 +108,7 @@ export interface EngineModelWorldHandle {
   dimensions: () => number;
   centres: () => Float64Array;
   axisSizes: () => Uint32Array;
+  cellContaining: (point: Float64Array) => number | undefined;
   layer: (kind: string, field: string) => EngineLayerHandle;
 }
 

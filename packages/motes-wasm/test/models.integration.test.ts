@@ -59,6 +59,9 @@ describe("model worlds", () => {
     expect([...space.axisSizes]).toEqual([SIZE, SIZE]);
     expect(space.centres).toBeInstanceOf(Float64Array);
     expect(space.centres.length).toBe(space.cellCount * space.dimensions);
+    expect(world.cellContaining([2, 3])).toBe(3 * SIZE + 2);
+    expect(world.cellContaining([SIZE, 0])).toBe(0);
+    expect(() => world.cellContaining([0])).toThrow(RangeError);
     const [layer] = world.layers;
     if (layer === undefined) {
       throw new Error("life has no layer");

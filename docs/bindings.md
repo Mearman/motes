@@ -6,7 +6,7 @@ The Rust crate [`motes`](../crates/motes) is the one implementation of the headl
 
 `motes-host` holds everything the two packages expose about models and search, and each package is a thin layer over it, so they cannot drift apart:
 
-- `scenario`: the registry described as data (`listModels` / `motes.models.list`), and a model's world with metrics, snapshots, its space (dimensions, cell count, cell centres, axis sizes) and layer readout.
+- `scenario`: the registry described as data (`listModels` / `motes.models.list`), and a model's world with metrics, snapshots, its space (dimensions, cell count, cell centres, axis sizes, the cell containing a point) and layer readout.
 - `request`: a search or analysis as plain data, read from JSON text straight into typed structs. Text is never read through `serde_json::Value`, whose objects sort their keys, because the order of a space's parameters is part of the search.
 - `stepped`: a search driven a step at a time, shard numbering and the merge of shard logs.
 - `analysis`: Morris and Sobol analysis in two steps, the design's runs and then the indices.
