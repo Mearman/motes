@@ -1,0 +1,92 @@
+import { createTheme, localStorageColorSchemeManager } from "@mantine/core";
+import type { CSSVariablesResolver, MantineColorScheme } from "@mantine/core";
+import { themeToVars } from "@mantine/vanilla-extract";
+import { COLOR_SCHEME_KEY, DEFAULT_COLOR_SCHEME } from "./color-scheme.ts";
+import { charcoal, moss } from "./palette.ts";
+
+/** The shade of the primary colour used for fills and links in each scheme: dark enough on white for AA text, light enough on charcoal. */
+const PRIMARY_SHADE = { dark: 4, light: 7 } as const;
+
+/** The system interface face, so the app feels native on every platform and loads no font. */
+const SANS =
+  'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans", Arial, sans-serif';
+/** The face for code, metrics and anything whose digits must line up. */
+const MONO =
+  '"JetBrains Mono", "SF Mono", ui-monospace, Menlo, Consolas, "Liberation Mono", monospace';
+
+/**
+ * The application's theme: every colour, face, radius, spacing and shadow of the interface comes from here, through Mantine's CSS variables.
+ */
+export const theme = createTheme({
+  autoContrast: true,
+  colors: { dark: charcoal, moss },
+  components: {
+    ActionIcon: { defaultProps: { variant: "subtle" } },
+    Tooltip: { defaultProps: { openDelay: 400, withArrow: true } },
+  },
+  cursorType: "pointer",
+  defaultRadius: "md",
+  fontFamily: SANS,
+  fontFamilyMonospace: MONO,
+  headings: { fontFamily: SANS, fontWeight: "650" },
+  primaryColor: "moss",
+  primaryShade: PRIMARY_SHADE,
+  radius: { lg: "0.75rem", md: "0.5rem", sm: "0.3125rem", xl: "1rem", xs: "0.1875rem" },
+});
+
+/** The theme as CSS variable references, for `*.css.ts` files. */
+export const vars = themeToVars(theme);
+
+/** The names of the workbench's own colour variables, which follow the colour scheme. */
+const WORKBENCH = {
+  /** The activity bar and the status bar: the frame around everything. */
+  chrome: "--motes-chrome",
+  /** Dividers between panes. */
+  divider: "--motes-divider",
+  /** The side and bottom panels. */
+  panel: "--motes-panel",
+  /** The area the simulation is drawn on. */
+  stage: "--motes-stage",
+  /** Text on the chrome that is quieter than body text but still readable. */
+  quiet: "--motes-quiet",
+} as const;
+
+/**
+ * The workbench's semantic colours as CSS variable references, for `*.css.ts` files; each resolves per scheme through {@link resolver}.
+ */
+export const workbench = {
+  chrome: `var(${WORKBENCH.chrome})`,
+  divider: `var(${WORKBENCH.divider})`,
+  panel: `var(${WORKBENCH.panel})`,
+  quiet: `var(${WORKBENCH.quiet})`,
+  stage: `var(${WORKBENCH.stage})`,
+} as const;
+
+/**
+ * Sets the workbench's semantic colours for each scheme and darkens Mantine's light dimmed text, which is below AA contrast on white.
+ * @returns The variables, shared and per scheme.
+ */
+export const resolver: CSSVariablesResolver = () => ({
+  dark: {
+    [WORKBENCH.chrome]: "var(--mantine-color-dark-9)",
+    [WORKBENCH.divider]: "var(--mantine-color-dark-5)",
+    [WORKBENCH.panel]: "var(--mantine-color-dark-8)",
+    [WORKBENCH.quiet]: "var(--mantine-color-dark-1)",
+    [WORKBENCH.stage]: "var(--mantine-color-dark-9)",
+  },
+  light: {
+    "--mantine-color-dimmed": "var(--mantine-color-gray-7)",
+    [WORKBENCH.chrome]: "var(--mantine-color-gray-1)",
+    [WORKBENCH.divider]: "var(--mantine-color-gray-3)",
+    [WORKBENCH.panel]: "var(--mantine-color-gray-0)",
+    [WORKBENCH.quiet]: "var(--mantine-color-gray-7)",
+    [WORKBENCH.stage]: "var(--mantine-color-gray-1)",
+  },
+  variables: {},
+});
+
+/** Keeps the chosen scheme in local storage under the key the pre-paint script reads. */
+export const colorSchemeManager = localStorageColorSchemeManager({ key: COLOR_SCHEME_KEY });
+
+/** The scheme a first visit opens in. */
+export const defaultColorScheme: MantineColorScheme = DEFAULT_COLOR_SCHEME;
