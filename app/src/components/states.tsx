@@ -1,32 +1,69 @@
-import { Alert, Button, Center, Loader, Stack, Text, Title } from "@mantine/core";
+import { Alert, Button, Group, Skeleton, Stack, Text, Title, VisuallyHidden } from "@mantine/core";
 import { IconAlertTriangle, IconArrowLeft } from "@tabler/icons-react";
 import { Component } from "react";
 import type { ReactElement, ReactNode } from "react";
 import { log } from "../workbench/output-log.ts";
-import { centred } from "./pages.css.ts";
+import { centred, documentPage, skeletonFill, skeletonPage } from "./pages.css.ts";
 
 const ICON = 18;
 
-/** The properties of {@link LoadingState}. */
+/** The properties of a skeleton that says what loads. */
 interface LoadingStateProps {
   readonly label: string;
 }
 
+/** The heights of the parts of a skeleton, in pixels: a title, a bar of controls and a line of text. */
+const SKELETON = { bar: 40, block: 160, line: 12, title: 22 } as const;
+/** The width of a skeleton's title, as a share of its row. */
+const TITLE_SHARE = "40%";
+
 /**
- * A page that is loading: a spinner with what it waits for, announced to assistive technology.
- * @param props - What is loading.
- * @returns The state.
+ * The model page while it opens, in the shape it opens to: the model's name, the run controls and the world, announced to assistive technology.
+ * @returns The skeleton.
  */
-export function LoadingState(props: LoadingStateProps): ReactElement {
+export function ModelSkeleton(): ReactElement {
   return (
-    <Center className={centred} role="status">
-      <Stack align="center" gap="sm">
-        <Loader size="md" type="dots" />
-        <Text c="dimmed" size="sm">
-          {props.label}.
-        </Text>
-      </Stack>
-    </Center>
+    <Stack className={skeletonPage} gap="xs" p="sm" role="status">
+      <VisuallyHidden>Opening the model.</VisuallyHidden>
+      <Skeleton h={SKELETON.title} w={TITLE_SHARE} />
+      <Skeleton h={SKELETON.bar} radius="md" />
+      <Skeleton className={skeletonFill} radius="md" />
+      <Skeleton h={SKELETON.line} w="60%" />
+    </Stack>
+  );
+}
+
+/**
+ * The editor while its code loads, in the shape it opens to: the bar of views above the workspace.
+ * @returns The skeleton.
+ */
+export function EditorSkeleton(): ReactElement {
+  return (
+    <Stack className={skeletonPage} gap="xs" p="xs" role="status">
+      <VisuallyHidden>Loading the editor.</VisuallyHidden>
+      <Group gap="xs">
+        <Skeleton h={SKELETON.title} w={180} />
+        <Skeleton h={SKELETON.title} w={120} />
+      </Group>
+      <Skeleton className={skeletonFill} radius="md" />
+    </Stack>
+  );
+}
+
+/**
+ * A document page while its code loads: a title and the first lines of its content.
+ * @param props - What is loading.
+ * @returns The skeleton.
+ */
+export function DocumentSkeleton(props: LoadingStateProps): ReactElement {
+  return (
+    <Stack className={documentPage} gap="sm" role="status">
+      <VisuallyHidden>{props.label}.</VisuallyHidden>
+      <Skeleton h={SKELETON.title * 2} w={TITLE_SHARE} />
+      <Skeleton h={SKELETON.line} w="70%" />
+      <Skeleton h={SKELETON.block} radius="md" />
+      <Skeleton h={SKELETON.block} radius="md" />
+    </Stack>
   );
 }
 

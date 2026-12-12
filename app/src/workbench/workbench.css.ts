@@ -1,5 +1,5 @@
 import { em, rem } from "@mantine/core";
-import { style } from "@vanilla-extract/css";
+import { globalStyle, style } from "@vanilla-extract/css";
 import { vars, workbench } from "../theme/theme.ts";
 
 /** The height of the header and of the status bar, and the width of the activity bar. */
@@ -94,6 +94,7 @@ export const sidePanel = style({
   display: "flex",
   flex: 1,
   flexDirection: "column",
+  minHeight: 0,
   minWidth: 0,
 });
 
@@ -203,4 +204,35 @@ export const notifications = style({
       bottom: `calc(${rem(STATUS_HEIGHT)} + ${vars.spacing.sm})`,
     },
   },
+});
+
+// The workbench is a fixed-viewport application, as an editor is: the document never scrolls, and each pane scrolls inside itself when its content overflows.
+globalStyle("html, body", { height: "100%", overflow: "hidden" });
+
+/** A place a page draws into from its own tree: fills the pane it sits in and lays its content out as a column. */
+export const slot = style({
+  display: "flex",
+  flex: 1,
+  flexDirection: "column",
+  minHeight: 0,
+  minWidth: 0,
+});
+
+/** Tabs that fill their panel: the tab list above the shown panel, which takes the rest. */
+export const panelTabs = style({
+  display: "flex",
+  flex: 1,
+  flexDirection: "column",
+  minHeight: 0,
+  minWidth: 0,
+  selectors: { "&[hidden]": { display: "none" } },
+});
+
+/** A tab's panel, filling what the tab list leaves and scrolling inside itself. */
+export const tabPanel = style({
+  display: "flex",
+  flex: 1,
+  flexDirection: "column",
+  minHeight: 0,
+  overflow: "auto",
 });

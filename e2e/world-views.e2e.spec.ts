@@ -3,6 +3,13 @@ import type { BrowserType, Locator, Page } from "@playwright/test";
 import { BYTES_PER_INSTANCE, decodeState, defaultCamera, deflateCodec } from "../src/web/index.ts";
 import type { ViewerState, WorldView } from "../src/web/index.ts";
 
+// The view mode, axes, cut and fourth-axis player and the layer switches are in the side panel's Layers tab; these checks open it there, as a returning visitor who left it there would.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(
+    `window.localStorage.setItem("motes-layout-model-tab", ${JSON.stringify(JSON.stringify("layers"))});`,
+  );
+});
+
 /** Where the share link starts. */
 const PREFIX = "#/run/";
 /** How long the address may take to follow the view: it is rewritten after a short pause in changes. */

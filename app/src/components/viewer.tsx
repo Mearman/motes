@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactElement } from "react";
 import { deflateCodec, encodeState } from "@mearman/motes/web";
 import type { ViewerState, ViewOptions } from "@mearman/motes/web";
@@ -6,20 +6,20 @@ import type { ModelDefinition } from "@mearman/motes-wasm";
 import { useDebounced } from "../hooks/use-debounced.ts";
 import { useRunner } from "../hooks/use-runner.ts";
 import { runHash } from "../route.ts";
-import { overlayLabel } from "../agent-summary.ts";
 import { normaliseView } from "../viewer-state.ts";
-import { AgentCanvas } from "./agent-canvas.tsx";
-import { LayerPanel } from "./layer-panel.tsx";
-import { MetricsPlot } from "./metrics-plot.tsx";
-import { ParameterPanel } from "./parameter-panel.tsx";
-import { PixelCanvas } from "./pixel-canvas.tsx";
-import { SliceControls } from "./slice-controls.tsx";
-import { pictureFrame } from "./stage.css.ts";
-import { Alert } from "@mantine/core";
+import { copyLink } from "../workbench/commands.tsx";
+import { InSlot } from "../workbench/slots.tsx";
+import {
+  InspectorPanel,
+  LayersPanel,
+  ParametersPanel,
+  PlotsPanel,
+  RunTable,
+} from "./model-panels.tsx";
+import { SEED_MAX, SPEED, Stage } from "./stage.tsx";
 import { supportsWebGL2 } from "./world-view/renderer.ts";
-import { cellReadout, fitWorldView, readoutText } from "./world-view/view-model.ts";
+import { cellReadout, fitWorldView } from "./world-view/view-model.ts";
 import type { Readout } from "./world-view/view-model.ts";
-import { WorldControls } from "./world-view/world-controls.tsx";
 import { WorldViewCanvas } from "./world-view/world-view.tsx";
 
 /** The properties of the viewer. */
@@ -28,32 +28,16 @@ interface ViewerProps {
   readonly model: ModelDefinition;
   /** The state to open it at: parameters, seed, tick and view. */
   readonly initial: ViewerState;
-  /**
-   * Called with what the user picked (a cell and its values, or an agent), for an inspector panel; the viewer also shows it itself.
-   * @param readout - The readout, or `undefined` when a pick found nothing.
-   */
-  readonly onInspect?: (readout: Readout | undefined) => void;
 }
 
 /** What the viewer says when it cannot draw in three dimensions. */
 const NO_WEBGL =
   "This browser cannot draw in 3D (WebGL2 is unavailable), so the model is shown as a slice.";
 
-/** Ticks per second the speed slider offers. */
-const SPEED_MIN = 1;
-const SPEED_MAX = 240;
-const SPEED_DEFAULT = 20;
 /** How long a change must be still before the system is rebuilt or the address is rewritten. */
 const REBUILD_DELAY_MS = 150;
 const ADDRESS_DELAY_MS = 300;
-const COPIED_NOTICE_MS = 2500;
-const SEED_MAX = 4_294_967_295;
 const SEED_RANGE = SEED_MAX + 1;
-const PRECISION = 4;
-
-function formatMetric(value: number): string {
-  return Number.isInteger(value) ? value.toLocaleString("en-GB") : value.toPrecision(PRECISION);
-}
 
 /** The elements that use the arrow keys themselves. */
 const ARROW_OWNERS: readonly string[] = ["INPUT", "SELECT", "TEXTAREA"];
@@ -77,27 +61,22 @@ function ownsKey(target: EventTarget | null, key: string): boolean {
 }
 
 /**
- * Runs a model and shows it: the picture, the controls, the metrics and the plot. The address bar always holds the whole state, rewritten in place and never pushed, so copying it from the bar or with the button gives a link that reopens the system at the same tick.
+ * Runs a model and shows it across the workbench: the stage in place, and the parameters, layers, inspector, plots and run table in the workbench's slots, each drawn from this one state so every pane acts on the same running model. The address bar always holds the whole state, rewritten in place and never pushed, so copying it from the bar or with the button gives a link that reopens the system at the same tick.
  * @param props - The model and the state to open at.
  * @returns The viewer.
  */
 export function Viewer(props: ViewerProps): ReactElement {
-  const { initial, model, onInspect } = props;
+  const { initial, model } = props;
   const { send, snapshot } = useRunner();
+  const [build, setBuild] = useState({ seed: initial.seed, values: initial.values });
+  const [rawView, setRawView] = useState<ViewOptions>(initial.view);
+  const [speed, setSpeed] = useState<number>(SPEED.default);
   const [drawable, setDrawable] = useState(supportsWebGL2);
   const [fallback, setFallback] = useState(drawable ? undefined : NO_WEBGL);
   const [agentReadout, setAgentReadout] = useState<Readout | undefined>();
-  const [build, setBuild] = useState({ seed: initial.seed, values: initial.values });
-  const [rawView, setRawView] = useState<ViewOptions>(initial.view);
-  const [speed, setSpeed] = useState(SPEED_DEFAULT);
-  const [notice, setNotice] = useState("");
   const wasPlaying = useRef(false);
-  const speedNow = useRef(SPEED_DEFAULT);
+  const speedNow = useRef<number>(SPEED.default);
   const viewNow = useRef(initial.view);
-  const seedId = useId();
-  const speedId = useId();
-  const tickId = useId();
-  const layerId = useId();
   const cells = useRef<HTMLCanvasElement>(null);
   const { error, frame, inspection, ready } = snapshot;
   const { seed, values } = build;
@@ -125,9 +104,6 @@ export function Viewer(props: ViewerProps): ReactElement {
     [rawView, ready, view],
   );
   const readout = agentReadout ?? (inspection === undefined ? undefined : cellReadout(inspection));
-  useEffect(() => {
-    onInspect?.(readout);
-  }, [onInspect, readout]);
   const pickCell = useCallback(
     (entry: number) => {
       setAgentReadout(undefined);
@@ -229,256 +205,124 @@ export function Viewer(props: ViewerProps): ReactElement {
     };
   }, [send, togglePlay]);
 
-  async function copyLink(): Promise<void> {
+  const copy = useCallback(async (): Promise<void> => {
     if (snapshotOfState !== undefined) {
       await writeAddress(snapshotOfState);
     }
-    await navigator.clipboard.writeText(window.location.href);
-    setNotice("Link copied");
-    setTimeout(() => {
-      setNotice("");
-    }, COPIED_NOTICE_MS);
-  }
+    await copyLink();
+  }, [snapshotOfState, writeAddress]);
 
   const sizes = ready?.axisSizes;
   const layers = ready?.layers ?? [];
   const agentLayers = ready?.agentLayers ?? [];
   const layer = layers[view.layer];
-  const furthest = frame?.ticks.at(-1) ?? 0;
+  const world =
+    frame !== undefined && layer !== undefined && view.world !== undefined && frame.mode !== "slice"
+      ? { frame, layer, world: view.world }
+      : undefined;
 
   return (
-    <div className="viewer">
-      <h1>{model.title}</h1>
-      <p className="summary">{model.summary}</p>
-      {error === undefined ? undefined : (
-        <p className="problem" role="alert">
-          {error}
-        </p>
-      )}
-      {fallback === undefined || ready === undefined || ready.modes.length <= 1 ? undefined : (
-        <Alert data-testid="world-fallback" title="Shown as a slice" variant="light">
-          {fallback}
-        </Alert>
-      )}
-      <div className="stage">
-        <div className="picture">
-          {frame !== undefined &&
-          layer !== undefined &&
-          view.world !== undefined &&
-          frame.mode !== "slice" ? (
-            <WorldViewCanvas
-              agentLayers={agentLayers}
-              cells={view.cells}
-              frame={frame}
-              globe={ready?.globe}
-              layer={layer}
-              onCamera={(camera) => {
-                const world = view.world;
-                if (world !== undefined) {
-                  updateView({ ...view, world: { ...world, camera } });
-                }
-              }}
-              onFailure={failWorld}
-              onPickAgent={setAgentReadout}
-              onPickCell={pickCell}
-              readout={readout}
-              world={view.world}
-            />
-          ) : frame !== undefined && layer !== undefined && frame.mode === "slice" ? (
-            <div
-              className={pictureFrame}
-              onPointerUp={(event) => {
-                const bounds = event.currentTarget.getBoundingClientRect();
-                const x = Math.floor(((event.clientX - bounds.left) / bounds.width) * frame.width);
-                const y = Math.floor(((event.clientY - bounds.top) / bounds.height) * frame.height);
-                if (x >= 0 && y >= 0 && x < frame.width && y < frame.height) {
-                  pickCell(y * frame.width + x);
-                }
-              }}
-            >
-              <PixelCanvas
-                height={frame.height}
-                label={
-                  view.cells
-                    ? `${layer.label} at tick ${String(frame.tick)}`
-                    : `Patches hidden at tick ${String(frame.tick)}`
-                }
-                layer={layer}
-                ref={cells}
-                shown={view.cells}
-                values={frame.values}
-                width={frame.width}
-              />
-              {agentLayers.length === 0 ? undefined : (
-                <AgentCanvas
-                  cells={cells}
-                  height={frame.height}
-                  label={overlayLabel(agentLayers, frame.agents)}
-                  layers={frame.agents.map((entry) => entry.marks)}
-                  width={frame.width}
-                />
-              )}
-            </div>
-          ) : (
-            <p role="status">Building the model.</p>
-          )}
-          {view.world === undefined && readout !== undefined ? (
-            <output aria-live="polite" data-testid="inspector-readout">
-              {readoutText(readout)}
-            </output>
-          ) : undefined}
-          <p className="metrics" data-testid="metrics" role="status">
-            <span>Tick {frame?.tick ?? 0}</span>
-            {Object.entries(frame?.metrics ?? {}).map(([name, value]) => (
-              <span key={name}>
-                {name} {formatMetric(value)}
-              </span>
-            ))}
-          </p>
-          {frame === undefined ? undefined : (
-            <MetricsPlot series={frame.series} ticks={frame.ticks} />
-          )}
-          {frame === undefined ? undefined : (
-            <p className="digest">
-              Snapshot digest <output aria-label="Snapshot digest">{frame.digest}</output>
-            </p>
-          )}
-        </div>
-        <div className="controls">
-          <div className="buttons">
-            <button onClick={togglePlay} type="button">
-              {playing ? "Pause" : "Play"}
-            </button>
-            <button
-              onClick={() => {
-                send({ type: "step" });
-              }}
-              type="button"
-            >
-              Step
-            </button>
-            <button
-              onClick={() => {
-                void copyLink();
-              }}
-              type="button"
-            >
-              Copy link
-            </button>
-            <span aria-live="polite" className="notice">
-              {notice}
-            </span>
-          </div>
-          <p className="hint">Space plays or pauses. The arrow keys step.</p>
-          <div className="field">
-            <label htmlFor={tickId}>
-              Tick
-              <output className="readout">{frame?.tick ?? 0}</output>
-            </label>
-            <input
-              id={tickId}
-              max={Math.max(furthest, frame?.tick ?? 0, 1)}
-              min={0}
-              onChange={(event) => {
-                send({ tick: Number(event.target.value), type: "seek" });
-              }}
-              type="range"
-              value={frame?.tick ?? 0}
-            />
-          </div>
-          <div className="field">
-            <label htmlFor={speedId}>
-              Speed
-              <output className="readout">{speed} ticks per second</output>
-            </label>
-            <input
-              id={speedId}
-              max={SPEED_MAX}
-              min={SPEED_MIN}
-              onChange={(event) => {
-                const next = Number(event.target.value);
-                setSpeed(next);
-                speedNow.current = next;
-                if (playing) {
-                  send({ ticksPerSecond: next, type: "play" });
-                }
-              }}
-              type="range"
-              value={speed}
-            />
-          </div>
-          <div className="field seed">
-            <label htmlFor={seedId}>Seed</label>
-            <input
-              id={seedId}
-              max={SEED_MAX}
-              min={0}
-              onChange={(event) => {
-                setBuild({
-                  ...build,
-                  seed: Math.min(SEED_MAX, Math.max(0, Math.trunc(Number(event.target.value)))),
-                });
-              }}
-              type="number"
-              value={seed}
-            />
-            <button
-              onClick={() => {
-                setBuild({ ...build, seed: Math.floor(Math.random() * SEED_RANGE) });
-              }}
-              type="button"
-            >
-              Reroll
-            </button>
-          </div>
-          {layers.length > 1 ? (
-            <div className="field">
-              <label htmlFor={layerId}>Layer</label>
-              <select
-                id={layerId}
-                onChange={(event) => {
-                  updateView({ ...view, layer: Number(event.target.value) });
+    <>
+      <Stage
+        actions={{
+          back: () => {
+            send({ type: "back" });
+          },
+          copyLink: () => {
+            void copy();
+          },
+          pickCell,
+          reroll: () => {
+            setBuild({ ...build, seed: Math.floor(Math.random() * SEED_RANGE) });
+          },
+          seek: (next) => {
+            send({ tick: next, type: "seek" });
+          },
+          setSeed: (next) => {
+            setBuild({ ...build, seed: Math.min(SEED_MAX, Math.max(0, Math.trunc(next))) });
+          },
+          setSpeed: (next) => {
+            setSpeed(next);
+            speedNow.current = next;
+            if (playing) {
+              send({ ticksPerSecond: next, type: "play" });
+            }
+          },
+          step: () => {
+            send({ type: "step" });
+          },
+          togglePlay,
+        }}
+        cells={cells}
+        state={{
+          agentLayers,
+          error,
+          fallback: fallback === undefined || ready === undefined || ready.modes.length <= 1 ? undefined : fallback,
+          frame,
+          layer,
+          model,
+          playing,
+          readout: world === undefined ? readout : undefined,
+          seed,
+          speed,
+          view,
+          worldView:
+            world === undefined ? undefined : (
+              <WorldViewCanvas
+                agentLayers={agentLayers}
+                cells={view.cells}
+                frame={world.frame}
+                globe={ready?.globe}
+                layer={world.layer}
+                onCamera={(camera) => {
+                  updateView({ ...view, world: { ...world.world, camera } });
                 }}
-                value={view.layer}
-              >
-                {layers.map((entry, index) => (
-                  <option key={entry.label} value={index}>
-                    {entry.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-          ) : undefined}
-          {layer === undefined ? undefined : (
-            <LayerPanel
-              agentLayers={agentLayers}
-              cells={layer}
-              drawn={frame?.agents ?? []}
-              onChange={updateView}
-              view={view}
-            />
-          )}
-          {ready === undefined ? undefined : (
-            <WorldControls
-              drawable={drawable}
-              modes={ready.modes}
-              onChange={updateView}
-              sizes={ready.axisSizes}
-              view={view}
-            />
-          )}
-          {sizes === undefined || view.world !== undefined ? undefined : (
-            <SliceControls onChange={updateView} sizes={sizes} view={view} />
-          )}
-          <ParameterPanel
-            model={model}
-            onChange={(next) => {
-              setBuild({ ...build, values: next });
-            }}
-            values={values}
-          />
-        </div>
-      </div>
-    </div>
+                onFailure={failWorld}
+                onPickAgent={setAgentReadout}
+                onPickCell={pickCell}
+                readout={readout}
+                world={world.world}
+              />
+            ),
+        }}
+      />
+      <InSlot name="parameters">
+        <ParametersPanel
+          model={model}
+          onChange={(next) => {
+            setBuild({ ...build, values: next });
+          }}
+          values={values}
+        />
+      </InSlot>
+      <InSlot name="layers">
+        <LayersPanel
+          agentLayers={agentLayers}
+          drawable={drawable}
+          modes={ready?.modes}
+          frame={frame}
+          layers={layers}
+          onChange={updateView}
+          sizes={sizes}
+          view={view}
+        />
+      </InSlot>
+      <InSlot name="inspector">
+        <InspectorPanel
+          agentLayers={agentLayers}
+          frame={frame}
+          model={model}
+          readout={readout}
+          seed={seed}
+          sizes={sizes}
+        />
+      </InSlot>
+      <InSlot name="plots">
+        <PlotsPanel frame={frame} />
+      </InSlot>
+      <InSlot name="table">
+        <RunTable frame={frame} />
+      </InSlot>
+    </>
   );
 }

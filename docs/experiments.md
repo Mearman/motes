@@ -1,6 +1,8 @@
 # Experiments in the web app
 
-The web app's experiments page (`#/experiments`, linked from the gallery, the header and every model page) searches a model's parameters for the values that best meet one or more objectives, running the model in parallel module workers on the reader's own device. It is built on [`@mearman/motes-wasm`](../packages/motes-wasm) alone: the search, the replicates, the Pareto sorting, the confidence intervals and the sensitivity indices are the Rust library's, so a search in the browser gives exactly the log `motes search` writes.
+The web app's experiments page (`#/experiments`, opened from the workbench's Experiments activity, the command palette, or a model's Parameters tab with "Search these parameters in an experiment") searches a model's parameters for the values that best meet one or more objectives, running the model in parallel module workers on the reader's own device. It is built on [`@mearman/motes-wasm`](../packages/motes-wasm) alone: the search, the replicates, the Pareto sorting, the confidence intervals and the sensitivity indices are the Rust library's, so a search in the browser gives exactly the log `motes search` writes.
+
+The page sits in the workbench's main area and scrolls inside it. The form's problems are listed in an alert above the Run button, which stays disabled until they are fixed; a run's progress is announced in the status line under the run controls, and a failed run or a refused log is shown as an alert where it happened.
 
 ## Setting up an experiment
 

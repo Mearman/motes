@@ -1,0 +1,355 @@
+import {
+  ActionIcon,
+  Alert,
+  Button,
+  Group,
+  NumberInput,
+  Skeleton,
+  Slider,
+  Text,
+  Title,
+  Tooltip,
+  VisuallyHidden,
+} from "@mantine/core";
+import {
+  IconAlertTriangle,
+  IconDice5,
+  IconLink,
+  IconPlayerPause,
+  IconPlayerPlay,
+  IconPlayerSkipBack,
+  IconPlayerTrackNext,
+  IconPlayerTrackPrev,
+} from "@tabler/icons-react";
+import type { KeyboardEvent, PointerEvent, ReactElement, ReactNode, RefObject } from "react";
+import type { AgentLayerSpec, ModelDefinition } from "@mearman/motes-wasm";
+import type { FrameResponse, LayerInfo, ViewOptions } from "@mearman/motes/web";
+import { overlayLabel } from "../agent-summary.ts";
+import { cellAt, placementOf } from "../model/stage-geometry.ts";
+import { AgentCanvas } from "./agent-canvas.tsx";
+import { PixelCanvas } from "./pixel-canvas.tsx";
+import { readoutText } from "./world-view/view-model.ts";
+import type { Readout } from "./world-view/view-model.ts";
+import {
+  canvasArea,
+  digest,
+  metricsStrip,
+  readoutLine,
+  worldFrame,
+  pictureFrame,
+  seedField,
+  speedSlider,
+  stage,
+  stageHeader,
+  tickSlider,
+  toolbar,
+} from "./stage.css.ts";
+
+/** Ticks per second the speed slider offers. */
+export const SPEED = { default: 20, max: 240, min: 1 } as const;
+/** The largest seed, the largest unsigned 32-bit integer. */
+export const SEED_MAX = 4_294_967_295;
+const ICON = 18;
+const PRECISION = 4;
+
+/**
+ * A metric's value as the strip shows it: a whole number with separators, otherwise four significant digits.
+ * @param value - The value.
+ * @returns The text.
+ */
+export function formatMetric(value: number): string {
+  return Number.isInteger(value) ? value.toLocaleString("en-GB") : value.toPrecision(PRECISION);
+}
+
+/** The viewer plays and steps on the space bar and the arrow keys anywhere on its page; a key meant for a control stops at the control. */
+function keepKey(event: KeyboardEvent): void {
+  event.stopPropagation();
+}
+
+/** What the stage shows: the model, its latest frame and what it is drawn with. */
+export interface StageState {
+  readonly model: ModelDefinition;
+  readonly frame: FrameResponse | undefined;
+  /** The cell layer drawn, once the system is built. */
+  readonly layer: LayerInfo | undefined;
+  readonly agentLayers: readonly AgentLayerSpec[];
+  readonly view: ViewOptions;
+  readonly error: string | undefined;
+  readonly playing: boolean;
+  readonly speed: number;
+  readonly seed: number;
+  /** Why the world is shown as a slice although its space offers a 3D view, or undefined when it is not. */
+  readonly fallback: string | undefined;
+  /** What the last pick on the slice found, read out under the picture; the 3D view reads out its own. */
+  readonly readout: Readout | undefined;
+  /** The world drawn in three dimensions (a box or a globe), drawn in place of the slice when the view asks for one. */
+  readonly worldView: ReactNode;
+}
+
+/** What the stage's controls do. */
+export interface StageActions {
+  readonly togglePlay: () => void;
+  readonly step: () => void;
+  readonly back: () => void;
+  readonly seek: (tick: number) => void;
+  readonly setSpeed: (speed: number) => void;
+  readonly setSeed: (seed: number) => void;
+  readonly reroll: () => void;
+  readonly copyLink: () => void;
+  /** Asks for the cell at an entry of the frame's picture, for the inspector. */
+  readonly pickCell: (entry: number) => void;
+}
+
+/** The properties of {@link Stage}. */
+interface StageProps {
+  readonly state: StageState;
+  readonly actions: StageActions;
+  /** The cell canvas, which the agent overlay and the pointer read the picture's place from. */
+  readonly cells: RefObject<HTMLCanvasElement | null>;
+}
+
+/**
+ * The run controls, in the manner of a player: play or pause, step back and forward, back to the start, the tick scrubber, the speed, the seed and the link. Every control the model needs is here, in one bar above the world.
+ * @param props - The stage's state and actions.
+ * @returns The toolbar.
+ */
+function RunControls(props: Omit<StageProps, "cells">): ReactElement {
+  const { actions, state } = props;
+  const tick = state.frame?.tick ?? 0;
+  const furthest = Math.max(state.frame?.ticks.at(-1) ?? 0, tick, 1);
+
+  return (
+    <div aria-label="Run controls" className={toolbar} role="toolbar">
+      <Group gap={4} wrap="nowrap">
+        <Button
+          leftSection={
+            state.playing ? (
+              <IconPlayerPause aria-hidden size={ICON} />
+            ) : (
+              <IconPlayerPlay aria-hidden size={ICON} />
+            )
+          }
+          onClick={actions.togglePlay}
+          size="sm"
+          variant={state.playing ? "light" : "filled"}
+          w={96}
+        >
+          {state.playing ? "Pause" : "Play"}
+        </Button>
+        <Tooltip label="Back to tick 0">
+          <ActionIcon
+            aria-label="Back to tick 0"
+            color="gray"
+            onClick={() => {
+              actions.seek(0);
+            }}
+            size="lg"
+          >
+            <IconPlayerSkipBack aria-hidden size={ICON} />
+          </ActionIcon>
+        </Tooltip>
+        <Tooltip label="Back one tick (left arrow)">
+          <ActionIcon aria-label="Back one tick" color="gray" onClick={actions.back} size="lg">
+            <IconPlayerTrackPrev aria-hidden size={ICON} />
+          </ActionIcon>
+        </Tooltip>
+        <Tooltip label="Step forward one tick (right arrow)">
+          <ActionIcon aria-label="Step" color="gray" onClick={actions.step} size="lg">
+            <IconPlayerTrackNext aria-hidden size={ICON} />
+          </ActionIcon>
+        </Tooltip>
+      </Group>
+      <Slider
+        className={tickSlider}
+        label={(value) => `Tick ${String(value)}`}
+        max={furthest}
+        min={0}
+        onChange={actions.seek}
+        onKeyDown={keepKey}
+        size="sm"
+        thumbLabel="Tick"
+        value={tick}
+      />
+      <Group gap={6} wrap="nowrap">
+        <Text c="dimmed" component="span" size="xs">
+          Speed
+        </Text>
+        <Slider
+          className={speedSlider}
+          label={(value) => `${String(value)} ticks per second`}
+          max={SPEED.max}
+          min={SPEED.min}
+          onChange={actions.setSpeed}
+          onKeyDown={keepKey}
+          size="sm"
+          thumbLabel="Speed"
+          thumbValueText={() => `${String(state.speed)} ticks per second`}
+          value={state.speed}
+        />
+      </Group>
+      <Group gap={4} wrap="nowrap">
+        <NumberInput
+          allowDecimal={false}
+          allowNegative={false}
+          aria-label="Seed"
+          className={seedField}
+          clampBehavior="strict"
+          hideControls
+          leftSection={
+            <Text c="dimmed" component="span" size="xs">
+              Seed
+            </Text>
+          }
+          leftSectionWidth={42}
+          max={SEED_MAX}
+          min={0}
+          onChange={(value) => {
+            if (typeof value === "number") {
+              actions.setSeed(value);
+            }
+          }}
+          onKeyDown={keepKey}
+          size="sm"
+          value={state.seed}
+        />
+        <Tooltip label="Pick a random seed">
+          <ActionIcon aria-label="Reroll the seed" color="gray" onClick={actions.reroll} size="lg">
+            <IconDice5 aria-hidden size={ICON} />
+          </ActionIcon>
+        </Tooltip>
+        <Tooltip label="Copy a link that reopens this world at this tick">
+          <ActionIcon aria-label="Copy link" color="gray" onClick={actions.copyLink} size="lg">
+            <IconLink aria-hidden size={ICON} />
+          </ActionIcon>
+        </Tooltip>
+      </Group>
+    </div>
+  );
+}
+
+/**
+ * The stage: the model's name, its run controls, the world drawn as large as the area allows keeping its shape (as a slice, or as a box or a globe in three dimensions), and the metrics of the tick shown. Clicking a cell of the slice reads it out under the picture and in the inspector.
+ * @param props - The stage's state, its actions and the cell canvas's ref.
+ * @returns The stage.
+ */
+export function Stage(props: StageProps): ReactElement {
+  const { actions, cells, state } = props;
+  const { agentLayers, frame, layer, model, view } = state;
+
+  const pick = (event: PointerEvent<HTMLDivElement>): void => {
+    const canvas = cells.current;
+    if (canvas === null || frame === undefined) {
+      return;
+    }
+    const bounds = canvas.getBoundingClientRect();
+    const picture = { height: frame.height, width: frame.width };
+    const cell = cellAt(
+      { x: event.clientX - bounds.left, y: event.clientY - bounds.top },
+      placementOf(canvas, picture),
+      picture,
+    );
+    if (cell !== undefined) {
+      actions.pickCell(cell.y * frame.width + cell.x);
+    }
+  };
+
+  return (
+    <div className={stage}>
+      <header className={stageHeader}>
+        <Title order={1} size="h4">
+          {model.title}
+        </Title>
+        <Text c="dimmed" lineClamp={1} size="sm" title={model.summary}>
+          {model.summary}
+        </Text>
+      </header>
+      <RunControls actions={actions} state={state} />
+      {state.error === undefined ? undefined : (
+        <Alert
+          color="red"
+          icon={<IconAlertTriangle aria-hidden size={ICON} />}
+          role="alert"
+          title="The model stopped"
+          variant="light"
+        >
+          {state.error}
+        </Alert>
+      )}
+      {state.fallback === undefined ? undefined : (
+        <Alert data-testid="world-fallback" title="Shown as a slice" variant="light">
+          {state.fallback}
+        </Alert>
+      )}
+      <div className={canvasArea}>
+        {state.worldView === undefined ? undefined : (
+          <div className={worldFrame}>{state.worldView}</div>
+        )}
+        {state.worldView !== undefined ? undefined : frame !== undefined && layer !== undefined ? (
+          <div
+            className={pictureFrame}
+            onPointerUp={pick}
+            style={{
+              aspectRatio: `${String(frame.width)} / ${String(frame.height)}`,
+              width: `min(100cqw, calc(100cqh * ${String(frame.width / frame.height)}))`,
+            }}
+          >
+            <PixelCanvas
+              height={frame.height}
+              label={
+                view.cells
+                  ? `${layer.label} at tick ${String(frame.tick)}`
+                  : `Patches hidden at tick ${String(frame.tick)}`
+              }
+              layer={layer}
+              ref={cells}
+              shown={view.cells}
+              values={frame.values}
+              width={frame.width}
+            />
+            {agentLayers.length === 0 ? undefined : (
+              <AgentCanvas
+                cells={cells}
+                height={frame.height}
+                label={overlayLabel(agentLayers, frame.agents)}
+                layers={frame.agents.map((entry) => entry.marks)}
+                width={frame.width}
+              />
+            )}
+          </div>
+        ) : (
+          <div role="status">
+            <VisuallyHidden>Building the model.</VisuallyHidden>
+            <Skeleton h="min(60cqh, 60cqw)" w="min(60cqh, 60cqw)" />
+          </div>
+        )}
+      </div>
+      {state.worldView !== undefined || state.readout === undefined ? undefined : (
+        <Text
+          aria-live="polite"
+          className={readoutLine}
+          component="output"
+          data-testid="inspector-readout"
+          ff="monospace"
+          size="xs"
+        >
+          {readoutText(state.readout)}
+        </Text>
+      )}
+      <div className={metricsStrip}>
+        <Text component="p" data-testid="metrics" role="status" size="sm">
+          <span>Tick {frame?.tick ?? 0}</span>
+          {Object.entries(frame?.metrics ?? {}).map(([name, value]) => (
+            <span key={name}>
+              {name} {formatMetric(value)}
+            </span>
+          ))}
+        </Text>
+        {frame === undefined ? undefined : (
+          <Text c="dimmed" className={digest} component="p" size="xs">
+            Digest <output aria-label="Snapshot digest">{frame.digest}</output>
+          </Text>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -15,6 +15,7 @@ import type { HotkeyItem } from "@mantine/hooks";
 import { spotlight } from "@mantine/spotlight";
 import {
   IconAdjustments,
+  IconAdjustmentsHorizontal,
   IconBox,
   IconCode,
   IconFlask,
@@ -30,7 +31,7 @@ import { CommandPalette } from "./command-palette.tsx";
 import { HOTKEYS, useCommands } from "./commands.tsx";
 import { BOTTOM_HEIGHT, SIDE_WIDTH, useLayout } from "./layout.tsx";
 import type { SideView } from "./layout.tsx";
-import { OutputPanel } from "./output-panel.tsx";
+import { BottomPanel } from "./bottom-panel.tsx";
 import { ShortcutKeys } from "./shortcut-keys.tsx";
 import { ShortcutsDialog } from "./shortcuts-dialog.tsx";
 import { SIDE_TITLES, SideViewContent } from "./side-views.tsx";
@@ -75,6 +76,13 @@ const ACTIVITIES: readonly {
   },
 ];
 
+/** The activity of the open model: its parameters, layers and inspector. */
+const MODEL_ACTIVITY: (typeof ACTIVITIES)[number] = {
+  icon: <IconAdjustmentsHorizontal aria-hidden size={ICON} stroke={1.5} />,
+  label: "Model",
+  view: "model",
+};
+
 const LOWER_ACTIVITIES: typeof ACTIVITIES = [
   {
     icon: <IconAdjustments aria-hidden size={ICON} stroke={1.5} />,
@@ -102,7 +110,7 @@ function withKeys(label: string, hotkey: string): ReactElement {
 }
 
 /**
- * The workbench around every page, in the manner of a code editor: a header with the command palette, an activity bar and a resizable side panel on the left, the page in the main area above a resizable output panel, and a status bar. Below the `sm` breakpoint the side panel becomes a drawer opened from the header, and the output panel a drawer from the bottom.
+ * The workbench around every page, in the manner of a code editor: a header with the command palette, an activity bar and a resizable side panel on the left, the page in the main area above a resizable bottom panel, and a status bar. It fills the window and never scrolls: each pane scrolls inside itself. Below the `sm` breakpoint the side panel becomes a drawer opened from the header, and the bottom panel a drawer from the bottom.
  * @param props - The route and the page.
  * @returns The workbench.
  */
@@ -116,8 +124,11 @@ export function Workbench(props: WorkbenchProps): ReactElement {
   const commands = useCommands(shortcuts.open);
   const sideId = useId();
   const bottomId = useId();
-  const sideOpen = layout.side !== undefined;
-  const shownSide: SideView = layout.side ?? "models";
+  const modelOpen = status.model !== undefined;
+  /* The model view belongs to an open model; without one the panel shows the models instead, keeping the choice for the next model. On a narrow screen the model's panels are tabs of its page, so the drawer never shows the model view. */
+  const chosenSide = layout.side === "model" && (!modelOpen || narrow) ? "models" : layout.side;
+  const sideOpen = chosenSide !== undefined;
+  const shownSide: SideView = chosenSide ?? "models";
   const navWidth = ACTIVITY_WIDTH + (sideOpen ? layout.sideWidth : 0);
 
   const hotkeys: HotkeyItem[] = commands.flatMap((command): HotkeyItem[] =>
@@ -160,7 +171,7 @@ export function Workbench(props: WorkbenchProps): ReactElement {
   }, [route, nav]);
 
   const activityButton = (entry: (typeof ACTIVITIES)[number]): ReactElement => {
-    const pressed = narrow ? shownSide === entry.view : layout.side === entry.view;
+    const pressed = narrow ? shownSide === entry.view : chosenSide === entry.view;
 
     return (
       <Tooltip key={entry.view} label={entry.label} position="right">
@@ -186,7 +197,10 @@ export function Workbench(props: WorkbenchProps): ReactElement {
       </Tooltip>
     );
   };
-  const sourceAvailable = status.model !== undefined;
+  const sourceShown =
+    layout.sourceDock === "bottom"
+      ? layout.bottomOpen && layout.bottomTab === "source"
+      : layout.modelView !== "stage";
 
   return (
     <AppShell
@@ -252,35 +266,33 @@ export function Workbench(props: WorkbenchProps): ReactElement {
       <AppShell.Navbar aria-label="Side panel" className={navbar} id={sideId}>
         <nav aria-label="Activities" className={activityBar}>
           {ACTIVITIES.map(activityButton)}
+          {modelOpen && !narrow ? activityButton(MODEL_ACTIVITY) : undefined}
           <Tooltip
             label={
-              sourceAvailable
-                ? withKeys(
-                    layout.modelView === "stage" ? "Show the source" : "Hide the source",
-                    HOTKEYS.source,
-                  )
+              modelOpen
+                ? withKeys(sourceShown ? "Hide the source" : "Show the source", HOTKEYS.source)
                 : "Open a model to see its source"
             }
             position="right"
           >
             <ActionIcon
+              aria-disabled={!modelOpen}
               aria-label="Source"
-              aria-pressed={sourceAvailable && layout.modelView !== "stage"}
+              aria-pressed={modelOpen && sourceShown}
               className={activity}
-              color={sourceAvailable && layout.modelView !== "stage" ? "moss" : "gray"}
-              aria-disabled={!sourceAvailable}
-              {...(sourceAvailable ? {} : { "data-disabled": true })}
+              color={modelOpen && sourceShown ? "moss" : "gray"}
+              {...(modelOpen ? {} : { "data-disabled": true })}
               onClick={(event) => {
-                if (!sourceAvailable) {
+                if (!modelOpen) {
                   event.preventDefault();
 
                   return;
                 }
-                layout.setModelView(layout.modelView === "stage" ? "split" : "stage");
+                layout.toggleSource();
                 nav.close();
               }}
               size={40}
-              variant={sourceAvailable && layout.modelView !== "stage" ? "light" : "subtle"}
+              variant={modelOpen && sourceShown ? "light" : "subtle"}
             >
               <IconCode aria-hidden size={ICON} stroke={1.5} />
             </ActionIcon>
@@ -320,13 +332,13 @@ export function Workbench(props: WorkbenchProps): ReactElement {
             <Splitter
               controls={bottomId}
               direction={-1}
-              label="Resize the output panel"
+              label="Resize the bottom panel"
               onResize={layout.setBottomHeight}
               orientation="horizontal"
               size={{ max: BOTTOM_HEIGHT.max, min: BOTTOM_HEIGHT.min, value: layout.bottomHeight }}
             />
             <Box className={bottomPanel} h={layout.bottomHeight}>
-              <OutputPanel id={bottomId} />
+              <BottomPanel id={bottomId} narrow={narrow} />
             </Box>
           </>
         ) : undefined}
@@ -337,10 +349,10 @@ export function Workbench(props: WorkbenchProps): ReactElement {
         opened={layout.bottomOpen && narrow}
         position="bottom"
         size="50%"
-        title="Output"
+        title="Panel"
         withCloseButton
       >
-        <OutputPanel id={bottomId} />
+        <BottomPanel id={bottomId} narrow={narrow} />
       </Drawer>
 
       <AppShell.Footer aria-label="Status bar" component="footer">

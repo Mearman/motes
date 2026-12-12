@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ReactElement, RefObject } from "react";
 import type { AgentMarks } from "@mearman/motes/web";
 import { MARK_OUTLINE, markGroups, markRadii, traceMark } from "../agent-drawing.ts";
+import { placementOf } from "../model/stage-geometry.ts";
 import { CANVAS_PROPERTIES } from "../theme/theme.ts";
 import { agentCanvas } from "./stage.css.ts";
 
@@ -18,36 +19,6 @@ interface AgentCanvasProps {
   readonly label: string;
   /** The cell canvas the marks lie over, whose drawn picture they are placed on. */
   readonly cells: RefObject<HTMLCanvasElement | null>;
-}
-
-/** Where the picture sits in the overlay, in CSS pixels: the cell canvas's content box, fitted as `object-fit: contain` fits it. */
-interface Placement {
-  readonly left: number;
-  readonly top: number;
-  readonly width: number;
-  readonly height: number;
-}
-
-/**
- * The content rectangle of the cell canvas within the overlay, which covers the canvas's border box: the picture is fitted inside the content box keeping its aspect ratio and centred.
- * @param canvas - The cell canvas.
- * @param width - The picture's width in pixels.
- * @param height - The picture's height in pixels.
- * @returns The rectangle in CSS pixels from the overlay's top left corner.
- */
-function placementOf(canvas: HTMLCanvasElement, width: number, height: number): Placement {
-  const boxWidth = canvas.clientWidth;
-  const boxHeight = canvas.clientHeight;
-  const fit = Math.min(boxWidth / width, boxHeight / height);
-  const shownWidth = width * fit;
-  const shownHeight = height * fit;
-
-  return {
-    height: shownHeight,
-    left: canvas.clientLeft + (boxWidth - shownWidth) / 2,
-    top: canvas.clientTop + (boxHeight - shownHeight) / 2,
-    width: shownWidth,
-  };
 }
 
 /**
@@ -97,7 +68,7 @@ export function AgentCanvas(props: AgentCanvasProps): ReactElement {
     element.width = Math.max(1, Math.round(element.clientWidth * ratio));
     element.height = Math.max(1, Math.round(element.clientHeight * ratio));
     context.clearRect(0, 0, element.width, element.height);
-    const place = placementOf(picture, width, height);
+    const place = placementOf(picture, { height, width });
     const scale = { ratio, x: (place.width * ratio) / width, y: (place.height * ratio) / height };
     const groups = markGroups(layers, scale, markRadii(Math.min(scale.x, scale.y), ratio));
     const all = new Path2D();

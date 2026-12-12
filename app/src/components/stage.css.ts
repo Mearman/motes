@@ -1,5 +1,5 @@
 import { rem } from "@mantine/core";
-import { style } from "@vanilla-extract/css";
+import { globalStyle, style } from "@vanilla-extract/css";
 import { vars, workbench } from "../theme/theme.ts";
 
 /** The side of a legend swatch, in pixels. */
@@ -7,21 +7,123 @@ const SWATCH_PX = 12;
 /** The rotation that turns a swatch with one square corner into an arrowhead pointing up and right, as a headed mark is drawn. */
 const ARROW_TURN = "rotate(45deg)";
 
-/** The positioned box that holds the cell canvas with the agent canvas laid exactly over it. */
+/** The widest the tick scrubber's least width is, in pixels, before the bar wraps it onto a row of its own. */
+const SCRUBBER_MIN_PX = 160;
+const SPEED_WIDTH_PX = 96;
+const SEED_WIDTH_PX = 150;
+/** The toolbar's padding above and below its controls, in pixels. */
+const TOOLBAR_PAD_PX = 4;
+
+/** The stage fills the main area as a column: the model's name, the run controls, the world taking what is left, and the metrics. It never scrolls: the world shrinks to fit. */
+export const stage = style({
+  display: "flex",
+  flex: 1,
+  flexDirection: "column",
+  gap: vars.spacing.xs,
+  minHeight: 0,
+  minWidth: 0,
+  padding: vars.spacing.sm,
+});
+
+/** The model's name and summary. */
+export const stageHeader = style({
+  alignItems: "baseline",
+  display: "flex",
+  flexWrap: "wrap",
+  gap: `0 ${vars.spacing.sm}`,
+  minWidth: 0,
+});
+
+/** The run controls: one row on a wide area, wrapping on a narrow one with the scrubber taking a row's spare width. */
+export const toolbar = style({
+  alignItems: "center",
+  backgroundColor: workbench.panel,
+  border: `${rem(1)} solid ${workbench.divider}`,
+  borderRadius: vars.radius.md,
+  display: "flex",
+  flexWrap: "wrap",
+  gap: vars.spacing.xs,
+  padding: `${rem(TOOLBAR_PAD_PX)} ${vars.spacing.xs}`,
+});
+
+/** The tick scrubber, which takes the bar's spare width. */
+export const tickSlider = style({
+  flex: `1 1 ${rem(SCRUBBER_MIN_PX)}`,
+  minWidth: rem(SCRUBBER_MIN_PX),
+});
+
+/** The speed slider. */
+export const speedSlider = style({ width: rem(SPEED_WIDTH_PX) });
+
+/** The seed field, wide enough for the largest seed. */
+export const seedField = style({ width: rem(SEED_WIDTH_PX) });
+
+/** The area the world is drawn in: the stage's colour, sized by what the stage leaves, and a container whose size the picture fits itself to. */
+export const canvasArea = style({
+  alignItems: "center",
+  backgroundColor: workbench.stage,
+  borderRadius: vars.radius.md,
+  containerType: "size",
+  display: "flex",
+  flex: 1,
+  justifyContent: "center",
+  minHeight: 0,
+  minWidth: 0,
+  overflow: "hidden",
+});
+
+/** The positioned box that holds the cell canvas with the agent canvas laid exactly over it, sized by the stage to the largest box of the picture's shape the area holds. */
 export const pictureFrame = style({
+  maxHeight: "100%",
   maxWidth: "100%",
   position: "relative",
 });
+
+/** The width of the 3D view as a multiple of its height, as the world view lays itself out, so a box or a globe has room to turn. */
+const WORLD_ASPECT = 4 / 3;
+
+/** The box the 3D view fills: the largest of its shape the area holds, so it is never cut off. */
+export const worldFrame = style({
+  aspectRatio: String(WORLD_ASPECT),
+  maxHeight: "100%",
+  maxWidth: "100%",
+  width: `min(100cqw, calc(100cqh * ${String(WORLD_ASPECT)}))`,
+});
+
+globalStyle(`${worldFrame} > *`, { maxHeight: "100%" });
+
+/** The readout of the cell last picked on the slice. */
+export const readoutLine = style({ display: "block", overflowWrap: "anywhere" });
+
+/** The metrics of the tick shown and the world's digest, on one line that wraps. */
+export const metricsStrip = style({
+  alignItems: "baseline",
+  columnGap: vars.spacing.md,
+  display: "flex",
+  flexWrap: "wrap",
+  fontVariantNumeric: "tabular-nums",
+  justifyContent: "space-between",
+});
+
+globalStyle(`${metricsStrip} > p`, {
+  display: "flex",
+  flexWrap: "wrap",
+  columnGap: vars.spacing.md,
+  margin: 0,
+});
+
+/** The digest that shows two engines reached the same world, in the monospace face so its digits line up. */
+export const digest = style({});
+
+globalStyle(`${digest} output`, { fontFamily: vars.fontFamilyMonospace });
 
 /** The cell canvas: one canvas pixel per cell, scaled up without smoothing so cells stay crisp, on the stage's colour, which shows where the patches are hidden. */
 export const pixelCanvas = style({
   backgroundColor: workbench.stage,
   border: `${rem(1)} solid ${workbench.divider}`,
   display: "block",
-  height: "auto",
+  height: "100%",
   imageRendering: "pixelated",
-  maxHeight: "80vh",
-  maxWidth: "100%",
   objectFit: "contain",
   width: "100%",
 });
@@ -75,3 +177,11 @@ export const headedSwatch = style([
   agentSwatch,
   { borderRadius: "50% 0 50% 50%", transform: ARROW_TURN },
 ]);
+
+/** A panel of the model in the side or bottom panel: a padded column that scrolls inside its pane. */
+export const modelPanel = style({
+  display: "flex",
+  flexDirection: "column",
+  gap: vars.spacing.sm,
+  padding: vars.spacing.sm,
+});

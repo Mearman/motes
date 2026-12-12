@@ -1,4 +1,6 @@
 import {
+  Accordion,
+  CloseButton,
   Fieldset,
   Group,
   NumberInput,
@@ -7,11 +9,14 @@ import {
   Slider,
   Stack,
   Text,
+  TextInput,
 } from "@mantine/core";
-import { useId } from "react";
+import { IconFilter } from "@tabler/icons-react";
+import { useId, useState } from "react";
 import type { KeyboardEvent, ReactElement } from "react";
 import type { ModelDefinition, ParameterSpec, ParameterValue } from "@mearman/motes-wasm";
 import { formatValue, positionOf, SLIDER_STEPS, valueAt } from "../parameter-control.ts";
+import { filterParameters } from "./parameter-filter.ts";
 import { numberField } from "./parameter-panel.css.ts";
 
 /** The properties of the parameter panel. */
@@ -30,6 +35,16 @@ interface ControlProps {
   readonly value: ParameterValue;
   readonly onChange: (value: ParameterValue) => void;
 }
+
+/** The most parameters listed without a filter and groups; a longer list gets both, so any parameter is a few keys away. */
+export const FILTER_THRESHOLD = 6;
+const ICON = 14;
+
+/** The groups a long list of parameters is shown in, each collapsible. */
+const GROUPS = [
+  { kinds: ["real", "integer"], label: "Quantities", value: "quantities" },
+  { kinds: ["choice"], label: "Choices", value: "choices" },
+] as const;
 
 /** The most choices shown as a segmented control; more open a select, so the row never overflows. */
 const MAX_SEGMENTS = 3;
@@ -97,7 +112,7 @@ function NumberControl(
   return (
     <Stack gap={2}>
       <Group gap="xs" justify="space-between" wrap="nowrap">
-        <Text component="label" fw={600} htmlFor={inputId} size="sm">
+        <Text component="label" fw={600} htmlFor={inputId} miw={0} size="sm" title={name} truncate>
           {name}
         </Text>
         <NumberInput
@@ -145,32 +160,91 @@ function NumberControl(
 }
 
 /**
- * The controls of a model's parameters, generated from its parameter space: for each real and integer a slider (on its logarithm when the parameter says so) with an exact number field showing its unit, and for each choice a segmented control or, with many choices, a select.
+ * The controls of a model's parameters, generated from its parameter space: for each real and integer a slider (on its logarithm when the parameter says so) with an exact number field showing its unit, and for each choice a segmented control or, with many choices, a select. A long list gets a filter by name and collapsible groups of quantities and choices.
  * @param props - The model, the values and the change handler.
  * @returns The panel.
  */
 export function ParameterPanel(props: ParameterPanelProps): ReactElement {
   const { model, onChange, values } = props;
+  const [filter, setFilter] = useState("");
+  const names = Object.keys(model.parameters);
+  const long = names.length > FILTER_THRESHOLD;
+  const shown = filterParameters(names, filter);
+  const control = (name: string): ReactElement => {
+    const spec = model.parameters[name];
+    const value = values[name];
+    if (spec === undefined || value === undefined) {
+      throw new RangeError(`the parameter ${name} has no spec or no value`);
+    }
+    const change = (next: ParameterValue): void => {
+      onChange({ ...values, [name]: next });
+    };
+
+    return spec.kind === "choice" ? (
+      <ChoiceControl key={name} name={name} onChange={change} spec={spec} value={value} />
+    ) : (
+      <NumberControl key={name} name={name} onChange={change} spec={spec} value={value} />
+    );
+  };
+  if (!long) {
+    return (
+      <Fieldset legend="Parameters" variant="filled">
+        <Stack gap="md">{names.map(control)}</Stack>
+      </Fieldset>
+    );
+  }
+  const groups = GROUPS.map((group) => ({
+    ...group,
+    names: shown.filter((name) => {
+      const kind = model.parameters[name]?.kind;
+
+      return group.kinds.some((each) => each === kind);
+    }),
+  })).filter((group) => group.names.length > 0);
 
   return (
     <Fieldset legend="Parameters" variant="filled">
-      <Stack gap="md">
-        {Object.keys(model.parameters).map((name) => {
-          const spec = model.parameters[name];
-          const value = values[name];
-          if (spec === undefined || value === undefined) {
-            throw new RangeError(`the parameter ${name} has no spec or no value`);
+      <Stack gap="sm">
+        <TextInput
+          aria-label="Filter the parameters"
+          leftSection={<IconFilter aria-hidden size={ICON} />}
+          onChange={(event) => {
+            setFilter(event.currentTarget.value);
+          }}
+          onKeyDown={keepKey}
+          placeholder="Filter by name"
+          rightSection={
+            filter === "" ? undefined : (
+              <CloseButton
+                aria-label="Clear the filter"
+                onClick={() => {
+                  setFilter("");
+                }}
+                size="sm"
+              />
+            )
           }
-          const change = (next: ParameterValue): void => {
-            onChange({ ...values, [name]: next });
-          };
-
-          return spec.kind === "choice" ? (
-            <ChoiceControl key={name} name={name} onChange={change} spec={spec} value={value} />
-          ) : (
-            <NumberControl key={name} name={name} onChange={change} spec={spec} value={value} />
-          );
-        })}
+          size="xs"
+          value={filter}
+        />
+        {groups.length === 0 ? (
+          <Text c="dimmed" size="sm">
+            No parameter&apos;s name holds &ldquo;{filter}&rdquo;.
+          </Text>
+        ) : (
+          <Accordion defaultValue={GROUPS.map((group) => group.value)} multiple variant="contained">
+            {groups.map((group) => (
+              <Accordion.Item key={group.value} value={group.value}>
+                <Accordion.Control>
+                  {group.label} ({group.names.length})
+                </Accordion.Control>
+                <Accordion.Panel>
+                  <Stack gap="md">{group.names.map(control)}</Stack>
+                </Accordion.Panel>
+              </Accordion.Item>
+            ))}
+          </Accordion>
+        )}
       </Stack>
     </Fieldset>
   );

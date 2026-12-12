@@ -77,20 +77,29 @@ export const categoryDot = style({
   width: rem(DOT_PX),
 });
 
-/** A pane of the model page that scrolls on its own. */
+/** A pane of the model page: a column that fills its share of the area and scrolls inside itself only when its content overflows. */
 export const pane = style({
+  display: "flex",
+  flexDirection: "column",
   minHeight: 0,
   minWidth: 0,
   overflow: "auto",
   selectors: { "&[hidden]": { display: "none" } },
 });
 
-/** The model page: the pane switch on a narrow screen above the panes. */
+/** The model page: the pane switch above the panes, filling the main area. */
 export const page = style({
   display: "flex",
   flex: 1,
   flexDirection: "column",
   minHeight: 0,
+  overflow: "hidden",
+});
+
+/** The switch between the model page's panes, on a narrow screen or with the source docked as a tab. */
+export const paneSwitch = style({
+  alignSelf: "flex-start",
+  margin: `${vars.spacing.xs} ${vars.spacing.sm} 0`,
 });
 
 /** The model page's panes side by side, filling the main area. */
@@ -100,14 +109,14 @@ export const panes = style({
   minHeight: 0,
 });
 
-/** The running model's pane, which takes what the source leaves. */
-export const stagePane = style([pane, { flex: 1, padding: vars.spacing.md }]);
+/** The world's pane, which takes what the source leaves; the stage inside fits itself to it. */
+export const stagePane = style([pane, { flex: 1, overflow: "hidden" }]);
 
 /** The source pane, sized by its separator. */
-export const sourcePane = style([pane, { flex: "none", padding: vars.spacing.sm }]);
+export const sourcePane = style([pane, { flex: "none" }]);
 
 /** A pane shown alone, filling the area. */
-export const fullPane = style([pane, { flex: 1, padding: vars.spacing.md }]);
+export const fullPane = style([pane, { flex: 1 }]);
 
 /** The centred state of a page that is loading or cannot be shown. */
 export const centred = style({
@@ -117,3 +126,12 @@ export const centred = style({
   justifyContent: "center",
   padding: vars.spacing.xl,
 });
+
+/** The least height of a skeleton's filling part, in pixels. */
+const SKELETON_FILL_MIN_PX = 120;
+
+/** A skeleton that fills its page, as the page it stands for will. */
+export const skeletonPage = style({ flex: 1, minHeight: 0 });
+
+/** The part of a skeleton that takes the space left, as the world or the workspace will. */
+export const skeletonFill = style({ flex: 1, minHeight: rem(SKELETON_FILL_MIN_PX) });

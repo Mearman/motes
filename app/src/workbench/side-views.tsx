@@ -9,6 +9,7 @@ import {
   TextInput,
   Title,
   useMantineColorScheme,
+  Tabs,
 } from "@mantine/core";
 import type { MantineColorScheme } from "@mantine/core";
 import { modals } from "@mantine/modals";
@@ -20,8 +21,10 @@ import { models } from "../catalogue.ts";
 import { PRESETS } from "../experiments/presets.ts";
 import { experimentsHash, modelHash, presetHash } from "../route.ts";
 import type { Route } from "../route.ts";
-import { useLayout } from "./layout.tsx";
-import type { SideView } from "./layout.tsx";
+import { MODEL_TABS, useLayout } from "./layout.tsx";
+import type { ModelTab, SideView } from "./layout.tsx";
+import { Slot } from "./slots.tsx";
+import { panelTabs, tabPanel } from "./workbench.css.ts";
 
 /** The repository, where the documentation lives. */
 const REPOSITORY = "https://github.com/Mearman/motes";
@@ -191,8 +194,7 @@ function SettingsView(): ReactElement {
             modals.openConfirmModal({
               children: (
                 <Text size="sm">
-                  The side and output panels and the source pane go back to their first sizes and
-                  places.
+                  The side and bottom panels and the source go back to their first sizes and places.
                 </Text>
               ),
               labels: { cancel: "Keep it", confirm: "Reset the layout" },
@@ -251,10 +253,56 @@ function HelpView(props: HelpViewProps): ReactElement {
   );
 }
 
+/** The label of each tab of the model view. */
+const MODEL_TAB_LABELS: Readonly<Record<ModelTab, string>> = {
+  inspector: "Inspector",
+  layers: "Layers",
+  parameters: "Parameters",
+};
+
+function isModelTab(value: string | null): value is ModelTab {
+  return MODEL_TABS.some((tab) => tab === value);
+}
+
+/**
+ * The open model's view: its parameters, its layers and the inspector as tabs, each a slot the model's page fills, so the controls act on the running model. Each tab scrolls on its own.
+ * @returns The view.
+ */
+function ModelView(): ReactElement {
+  const layout = useLayout();
+
+  return (
+    <Tabs
+      className={panelTabs}
+      keepMounted
+      onChange={(value) => {
+        if (isModelTab(value)) {
+          layout.showModelTab(value);
+        }
+      }}
+      value={layout.modelTab}
+    >
+      <Tabs.List grow>
+        {MODEL_TABS.map((tab) => (
+          <Tabs.Tab key={tab} size="xs" value={tab}>
+            {MODEL_TAB_LABELS[tab]}
+          </Tabs.Tab>
+        ))}
+      </Tabs.List>
+      {MODEL_TABS.map((tab) => (
+        <Tabs.Panel className={tabPanel} key={tab} value={tab}>
+          <Slot name={tab} />
+        </Tabs.Panel>
+      ))}
+    </Tabs>
+  );
+}
+
 /** The title of each side view. */
 export const SIDE_TITLES: Readonly<Record<SideView, string>> = {
   experiments: "Experiments",
   help: "Help",
+  model: "Model",
   models: "Models",
   settings: "Settings",
 };
@@ -276,6 +324,8 @@ export function SideViewContent(props: SideViewContentProps): ReactElement {
   switch (props.view) {
     case "models":
       return <ModelsView openModel={props.openModel} route={props.route} />;
+    case "model":
+      return <ModelView />;
     case "experiments":
       return <ExperimentsView route={props.route} />;
     case "settings":

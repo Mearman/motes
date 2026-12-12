@@ -5,6 +5,13 @@ import type { Page } from "@playwright/test";
 import { decodeState, deflateCodec, encodeState, ENGINE_MAJOR_VERSION } from "../src/web/index.ts";
 import type { ViewOptions } from "../src/web/index.ts";
 
+// The layer switches are in the side panel's model view; these checks open it at its Layers tab, as a returning visitor who left it there would.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(
+    `window.localStorage.setItem("motes-layout-model-tab", ${JSON.stringify(JSON.stringify("layers"))});`,
+  );
+});
+
 /** How long the address may take to follow the view: it is rewritten after a short pause in changes. */
 const ADDRESS_MS = 10_000;
 const NARROW = { height: 800, width: 320 };
@@ -177,7 +184,8 @@ for (const [name, size, scheme] of LAYOUTS) {
     await SHOWN.reduce(async (previous, id) => {
       await previous;
       await page.goto(`/#/model/${id}`);
-      await expect(page.getByRole("group", { name: "Layers" })).toBeVisible({
+      // A narrow screen shows the world alone, its layers a tab of the Model pane; the world is drawn at both widths.
+      await expect(page.getByRole("img", { name: / at tick \d+$/u })).toBeVisible({
         timeout: FIRST_FRAME_MS,
       });
       await expect(page.getByTestId("metrics")).toContainText(/Tick \d+\S/u);
