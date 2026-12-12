@@ -6,7 +6,10 @@ import type { ModelDefinition } from "@mearman/motes-wasm";
 import { useDebounced } from "../hooks/use-debounced.ts";
 import { useRunner } from "../hooks/use-runner.ts";
 import { runHash } from "../route.ts";
+import { overlayLabel } from "../agent-summary.ts";
 import { normaliseView } from "../viewer-state.ts";
+import { AgentCanvas } from "./agent-canvas.tsx";
+import { LayerPanel } from "./layer-panel.tsx";
 import { MetricsPlot } from "./metrics-plot.tsx";
 import { ParameterPanel } from "./parameter-panel.tsx";
 import { PixelCanvas } from "./pixel-canvas.tsx";
@@ -77,7 +80,9 @@ export function Viewer(props: ViewerProps): ReactElement {
   // A link may be edited by hand or made for another shape of lattice, so the view is fitted to the system once its axes are known.
   const view = useMemo(
     () =>
-      ready === undefined ? rawView : normaliseView(rawView, ready.axisSizes, ready.layers.length),
+      ready === undefined
+        ? rawView
+        : normaliseView(rawView, ready.axisSizes, ready.layers.length, ready.agentLayers.length),
     [rawView, ready],
   );
   const updateView = useCallback((next: ViewOptions) => {
@@ -172,6 +177,7 @@ export function Viewer(props: ViewerProps): ReactElement {
 
   const sizes = ready?.axisSizes;
   const layers = ready?.layers ?? [];
+  const agentLayers = ready?.agentLayers ?? [];
   const layer = layers[view.layer];
   const furthest = frame?.ticks.at(-1) ?? 0;
 
@@ -187,13 +193,28 @@ export function Viewer(props: ViewerProps): ReactElement {
       <div className="stage">
         <div className="picture">
           {frame !== undefined && layer !== undefined ? (
-            <PixelCanvas
-              height={frame.height}
-              label={`${layer.label} at tick ${String(frame.tick)}`}
-              layer={layer}
-              values={frame.values}
-              width={frame.width}
-            />
+            <div className="picture-frame">
+              <PixelCanvas
+                height={frame.height}
+                label={
+                  view.cells
+                    ? `${layer.label} at tick ${String(frame.tick)}`
+                    : `Patches hidden at tick ${String(frame.tick)}`
+                }
+                layer={layer}
+                shown={view.cells}
+                values={frame.values}
+                width={frame.width}
+              />
+              {agentLayers.length === 0 ? undefined : (
+                <AgentCanvas
+                  height={frame.height}
+                  label={overlayLabel(agentLayers, frame.agents)}
+                  layers={frame.agents.map((entry) => entry.marks)}
+                  width={frame.width}
+                />
+              )}
+            </div>
           ) : (
             <p role="status">Building the model.</p>
           )}
@@ -319,6 +340,15 @@ export function Viewer(props: ViewerProps): ReactElement {
               </select>
             </div>
           ) : undefined}
+          {layer === undefined ? undefined : (
+            <LayerPanel
+              agentLayers={agentLayers}
+              cells={layer}
+              drawn={frame?.agents ?? []}
+              onChange={updateView}
+              view={view}
+            />
+          )}
           {sizes === undefined ? undefined : (
             <SliceControls onChange={updateView} sizes={sizes} view={view} />
           )}

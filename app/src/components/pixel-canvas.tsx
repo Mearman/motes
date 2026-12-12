@@ -15,6 +15,8 @@ interface PixelCanvasProps {
   readonly layer: LayerInfo;
   /** What the picture shows, for people who cannot see it. */
   readonly label: string;
+  /** Whether the field is drawn; when not, the canvas keeps its size and shows only its background. */
+  readonly shown: boolean;
 }
 
 /**
@@ -23,7 +25,7 @@ interface PixelCanvasProps {
  * @returns The canvas.
  */
 export function PixelCanvas(props: PixelCanvasProps): ReactElement {
-  const { height, label, layer, values, width } = props;
+  const { height, label, layer, shown, values, width } = props;
   const canvas = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -31,11 +33,16 @@ export function PixelCanvas(props: PixelCanvasProps): ReactElement {
     if (context === null || context === undefined) {
       return;
     }
+    if (!shown) {
+      context.clearRect(0, 0, width, height);
+
+      return;
+    }
     const pixels = colourise(values, layer.range, layer.palette);
     const image = new ImageData(width, height);
     image.data.set(pixels);
     context.putImageData(image, 0, 0);
-  }, [values, width, height, layer]);
+  }, [values, width, height, layer, shown]);
 
   return (
     <canvas
