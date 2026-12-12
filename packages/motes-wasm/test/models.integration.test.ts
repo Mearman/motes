@@ -176,6 +176,23 @@ describe("the step API", () => {
     },
   );
 
+  test("a log's summary gives the objectives the search told and ranks the candidates, partial logs included", () => {
+    const options = spaceSearch({ name: "random" });
+    const outcome = motes.runSearch(options, { evaluate: nearFar });
+    const summary = motes.summariseLog(options, outcome.log);
+    expect(summary.pending).toBe(0);
+    expect(summary.candidates.map(({ candidate, objectives }) => ({ candidate, objectives }))).toEqual(
+      outcome.evaluations,
+    );
+    expect(summary.candidates.every((candidate) => candidate.replicates.near?.count === REPLICATES)).toBe(true);
+    const best = Math.min(...summary.candidates.map((candidate) => candidate.objectives[0] ?? Number.NaN));
+    expect(summary.candidates.filter((candidate) => candidate.rank === 0).map((candidate) => candidate.objectives[0])).toEqual([best]);
+    const partial = motes.summariseLog(options, outcome.log.slice(0, REPLICATES + 1));
+    expect(partial.candidates).toHaveLength(1);
+    expect(partial.pending).toBe(1);
+    expect(() => motes.summariseLog(options, [...outcome.log, ...outcome.log])).toThrow(RangeError);
+  });
+
   test("records cross with every bit, negative zero included", () => {
     const seen: (readonly EvaluationRecord[])[] = [];
     const outcome = motes.runSearch(spaceSearch({ name: "random" }), {

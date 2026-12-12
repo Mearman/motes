@@ -10,6 +10,7 @@ use motes_host::analysis::{AnalysisRequest, run_model_analysis};
 use motes_host::request::{SearchRequest, parse, write};
 use motes_host::scenario::{LayerData, ModelWorld, evaluate, list_models as describe_models};
 use motes_host::stepped::{RunRequest, SteppedSearch, evaluate_run, merge_logs, run_model_search};
+use motes_host::summary::summarise_log;
 use wasm_bindgen::prelude::*;
 
 /// An engine result as JavaScript data: the value's JSON text parsed by `JSON.parse`, or the error as a `RangeError`.
@@ -348,6 +349,18 @@ pub fn evaluate_search_run(request: &str, run: &str) -> Result<JsValue, JsValue>
 #[wasm_bindgen(js_name = mergeLogs)]
 pub fn merge(logs: &str) -> Result<JsValue, JsValue> {
     data(parse(logs).and_then(merge_logs))
+}
+
+/// The statistics of the complete candidates of a search's log (JSON text of the records), which may still be growing.
+///
+/// # Errors
+///
+/// A `RangeError` for an invalid request, a duplicated record or a missing metric.
+#[wasm_bindgen(js_name = summariseLog)]
+pub fn summarise(request: &str, records: &str) -> Result<JsValue, JsValue> {
+    let request: SearchRequest = engine(parse(request))?;
+    let records: Vec<EvaluationRecord> = engine(parse(records))?;
+    data(summarise_log(&request, &records))
 }
 
 /// The runs of an analysis's design.

@@ -15,6 +15,7 @@ use motes_host::analysis::{AnalysisOutcome, AnalysisRequest};
 use motes_host::request::{SearchRequest, parse, write};
 use motes_host::scenario::{ModelWorld, list_models};
 use motes_host::stepped::{Outcome, SteppedSearch, merge_logs, run_model_search};
+use motes_host::summary::summarise_log;
 use serde_json::{Value, json};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -423,6 +424,51 @@ fn a_model_search_equals_the_librarys() -> Result<()> {
     let library = run_search(&options)?;
     assert_eq!(ours.log, library.log);
     assert_eq!(ours.evaluations, Some(library.evaluations));
+    Ok(())
+}
+
+#[test]
+fn a_logs_summary_gives_the_evaluations_the_search_told_and_their_fronts() -> Result<()> {
+    let request: SearchRequest = parse(&format!(
+        r#"{{"model":"life","values":{{"size":8}},"ranges":{{"density":{{"min":0.1,"max":0.6}}}},"ticks":{MODEL_TICKS},"objectives":[{{"name":"density","direction":"maximise"}},{{"name":"alive","direction":"minimise","bound":40}}],"searcher":{{"name":"random"}},"budget":12,"replicates":2,"seed":5,"batchSize":3}}"#
+    ))?;
+    let outcome = run_model_search(request.clone())?;
+    let summary = summarise_log(&request, &outcome.log)?;
+    assert_eq!(summary.pending, 0);
+    let told: Vec<(u64, Vec<f64>)> = summary
+        .candidates
+        .iter()
+        .map(|candidate| (candidate.candidate.id, candidate.objectives.clone()))
+        .collect();
+    let evaluations = outcome.evaluations.ok_or_else(|| Error::Range("unsharded".to_owned()))?;
+    let expected: Vec<(u64, Vec<f64>)> = evaluations
+        .iter()
+        .map(|evaluation| (evaluation.candidate.id, evaluation.objectives.clone()))
+        .collect();
+    assert_eq!(told, expected);
+    assert!(summary.candidates.iter().any(|candidate| candidate.rank == 0));
+    for candidate in &summary.candidates {
+        let spread = candidate
+            .replicates
+            .get("density")
+            .ok_or_else(|| Error::Range("no density".to_owned()))?;
+        assert_eq!(spread.count, 2);
+        assert!(spread.interval[0] <= spread.mean && spread.mean <= spread.interval[1]);
+        // A front-0 candidate is dominated by none; every other is dominated by one of a better front.
+        let dominated = summary.candidates.iter().any(|other| {
+            other.objectives.iter().zip(&candidate.objectives).all(|(a, b)| a <= b)
+                && other.objectives != candidate.objectives
+        });
+        assert_eq!(dominated, candidate.rank > 0, "candidate {}", candidate.candidate.id);
+    }
+    let partial = summarise_log(
+        &request,
+        outcome.log.get(..3).ok_or_else(|| Error::Range("short log".to_owned()))?,
+    )?;
+    assert_eq!((partial.candidates.len(), partial.pending), (1, 1));
+    let mut doubled = outcome.log.clone();
+    doubled.extend(outcome.log);
+    assert!(summarise_log(&request, &doubled).is_err());
     Ok(())
 }
 

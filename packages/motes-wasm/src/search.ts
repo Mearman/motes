@@ -250,6 +250,56 @@ export function mergeLogs(
   return engine().mergeLogs(toEngineJson(logs));
 }
 
+/** The mean and spread of one metric over a candidate's replicates, as the library's `summarise` gives them. */
+export interface ReplicateSummary {
+  /** The number of replicates. */
+  readonly count: number;
+  /** The arithmetic mean. */
+  readonly mean: number;
+  /** The unbiased sample variance. */
+  readonly variance: number;
+  /** The standard error of the mean. */
+  readonly standardError: number;
+  /** The 95% confidence interval of the mean: Student's t up to 30 degrees of freedom, the normal quantile beyond. */
+  readonly interval: readonly [number, number];
+}
+
+/** A candidate whose every replicate is in a log. */
+export interface CandidateSummary {
+  /** The candidate. */
+  readonly candidate: Candidate;
+  /** Each metric averaged over the replicates, by name in sorted order. */
+  readonly metrics: Metrics;
+  /** The objectives the searcher is told: averaged, oriented so smaller is better, and penalised when a bound is broken. */
+  readonly objectives: readonly number[];
+  /** Whether every objective's bound holds. */
+  readonly feasible: boolean;
+  /** The non-dominated front the candidate is on among the summarised candidates, from zero (the Pareto front). */
+  readonly rank: number;
+  /** Each metric's replicate summary; empty with a single replicate. */
+  readonly replicates: Readonly<Record<string, ReplicateSummary>>;
+}
+
+/** The complete candidates of a log, in id order, and the runs of incomplete candidates left out. */
+export interface LogSummary {
+  readonly candidates: readonly CandidateSummary[];
+  readonly pending: number;
+}
+
+/**
+ * Summarises the candidates of a search's log whose every replicate is known, with the library's averaging, objective orientation and bound penalty, replicate confidence intervals and non-dominated sort. The log may hold any subset of the search's records, in any order, so a host can show a search while it runs.
+ * @param options - The search the records belong to; its objectives and replicates are read.
+ * @param records - Records of the search.
+ * @returns The summary.
+ * @throws RangeError for invalid objectives, a duplicated record, or a missing or non-finite objective metric.
+ */
+export function summariseLog(
+  options: SearchOptions,
+  records: readonly EvaluationRecord[],
+): LogSummary {
+  return engine().summariseLog(toEngineJson(options), toEngineJson(records));
+}
+
 /** A sensitivity method and its settings. */
 export type MethodSpec =
   | { readonly name: "morris"; readonly levels: number; readonly trajectories: number }
