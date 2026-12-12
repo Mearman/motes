@@ -6,7 +6,7 @@ use motes::model::{
 };
 use motes::search::parameter::{ParameterSpace, Values};
 use motes::search::run::Metrics;
-use motes::{Error, Result, Space, js};
+use motes::{Error, Result, Space};
 use serde::Serialize;
 
 /// The seed a model is built with to read the layers it offers: a model's layers do not depend on the seed.
@@ -51,6 +51,30 @@ pub fn describe(model: &ModelDefinition) -> Result<ModelDescription> {
         baseline_ticks: model.baseline_ticks,
         layers: instance.layers,
     })
+}
+
+/// Describes the registered model with an id, building only that model.
+///
+/// # Errors
+///
+/// [`Error::Range`] for an unknown id; as [`describe`].
+pub fn describe_model(id: &str) -> Result<ModelDescription> {
+    describe(&model_by_id(id)?)
+}
+
+/// Runs a registered model with values over its defaults for `ticks` ticks, its baseline ticks when `None`, and reads its metrics.
+///
+/// # Errors
+///
+/// As [`ModelWorld::new`], and whatever a tick or the measure returns.
+pub fn evaluate(id: &str, chosen: &Values, seed: u32, ticks: Option<u64>) -> Result<Metrics> {
+    let mut world = ModelWorld::new(id, chosen, seed)?;
+    let count = match ticks {
+        Some(count) => count,
+        None => model_by_id(id)?.baseline_ticks,
+    };
+    world.run(count)?;
+    world.metrics()
 }
 
 /// Every registered model, in the registry's order.
@@ -227,14 +251,5 @@ impl ModelWorld {
             }
         }
         Ok(LayerData { anchored, slots, values, positions })
-    }
-
-    /// Reads a field as bytes, each value converted as JavaScript's `Uint8Array` stores a number (modulo 256, NaN as 0), for a field the model declares as `u8`.
-    ///
-    /// # Errors
-    ///
-    /// As [`ModelWorld::layer`].
-    pub fn layer_bytes(&mut self, kind: &str, field: &str) -> Result<Vec<u8>> {
-        Ok(self.layer(kind, field)?.values.into_iter().map(js::to_uint8).collect())
     }
 }

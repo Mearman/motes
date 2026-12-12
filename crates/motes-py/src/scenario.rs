@@ -8,10 +8,12 @@ use motes::search::parameter::Values;
 use motes::search::run::EvaluationRecord;
 use motes_host::analysis::{AnalysisRequest, run_model_analysis as analyse};
 use motes_host::request::{SearchRequest, parse, write};
-use motes_host::scenario::{ModelWorld as EngineModelWorld, list_models as describe_models};
+use motes_host::scenario::{
+    ModelWorld as EngineModelWorld, describe_model as describe, evaluate,
+    list_models as describe_models,
+};
 use motes_host::stepped::{
-    RunRequest, SteppedSearch, evaluate_run as evaluate, merge_logs as merge,
-    run_model_search as search,
+    RunRequest, SteppedSearch, evaluate_run, merge_logs as merge, run_model_search as search,
 };
 use pyo3::exceptions::PyRuntimeError;
 use pyo3::prelude::*;
@@ -53,21 +55,24 @@ pub fn list_models(py: Python<'_>) -> PyResult<Py<PyAny>> {
     loads(py, describe_models())
 }
 
-/// Builds a model with values over its defaults, runs it `ticks` ticks from `seed` and returns its metrics.
+/// The registered model with an id, as a dict, building only that model.
 #[pyfunction]
+pub fn describe_model(py: Python<'_>, model_id: &str) -> PyResult<Py<PyAny>> {
+    loads(py, describe(model_id))
+}
+
+/// Builds a model with values over its defaults, runs it `ticks` ticks (its baseline ticks when `None`) from `seed` and returns its metrics, with the interpreter lock released.
+#[pyfunction]
+#[pyo3(signature = (model_id, values, seed, ticks = None))]
 pub fn evaluate_model(
     py: Python<'_>,
     model_id: &str,
     values: &Bound<'_, PyAny>,
     seed: u32,
-    ticks: u64,
+    ticks: Option<u64>,
 ) -> PyResult<Py<PyAny>> {
     let chosen: Values = read(values)?;
-    let metrics = py.detach(|| {
-        let mut world = EngineModelWorld::new(model_id, &chosen, seed)?;
-        world.run(ticks)?;
-        world.metrics()
-    });
+    let metrics = py.detach(|| evaluate(model_id, &chosen, seed, ticks));
     loads(py, metrics)
 }
 
@@ -253,14 +258,15 @@ pub fn run_model_search(py: Python<'_>, options: &Bound<'_, PyAny>) -> PyResult<
 
 /// Performs one run of a search over a registered model.
 #[pyfunction]
-pub fn evaluate_run(
+#[pyo3(name = "evaluate_run")]
+pub fn evaluate_search_run(
     py: Python<'_>,
     options: &Bound<'_, PyAny>,
     run: &Bound<'_, PyAny>,
 ) -> PyResult<Py<PyAny>> {
     let request: SearchRequest = read(options)?;
     let run: RunRequest = read(run)?;
-    let record = py.detach(move || evaluate(&request, &run));
+    let record = py.detach(move || evaluate_run(&request, &run));
     loads(py, record)
 }
 

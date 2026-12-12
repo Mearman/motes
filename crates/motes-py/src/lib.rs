@@ -36,7 +36,8 @@ fn motes_module(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(scenario::list_models, module)?)?;
     module.add_function(wrap_pyfunction!(scenario::evaluate_model, module)?)?;
     module.add_function(wrap_pyfunction!(scenario::run_model_search, module)?)?;
-    module.add_function(wrap_pyfunction!(scenario::evaluate_run, module)?)?;
+    module.add_function(wrap_pyfunction!(scenario::evaluate_search_run, module)?)?;
+    module.add_function(wrap_pyfunction!(scenario::describe_model, module)?)?;
     module.add_function(wrap_pyfunction!(scenario::merge_logs, module)?)?;
     module.add_function(wrap_pyfunction!(scenario::analysis_runs, module)?)?;
     module.add_function(wrap_pyfunction!(scenario::analysis_finish, module)?)?;

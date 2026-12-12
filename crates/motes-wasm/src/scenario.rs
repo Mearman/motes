@@ -8,7 +8,7 @@ use motes::search::run::EvaluationRecord;
 use motes::{Error, js};
 use motes_host::analysis::{AnalysisRequest, run_model_analysis};
 use motes_host::request::{SearchRequest, parse, write};
-use motes_host::scenario::{LayerData, ModelWorld, list_models as describe_models};
+use motes_host::scenario::{LayerData, ModelWorld, evaluate, list_models as describe_models};
 use motes_host::stepped::{RunRequest, SteppedSearch, evaluate_run, merge_logs, run_model_search};
 use wasm_bindgen::prelude::*;
 
@@ -46,9 +46,7 @@ pub fn list_models() -> Result<JsValue, JsValue> {
 pub fn evaluate_model(id: &str, values: &str, seed: f64, count: f64) -> Result<JsValue, JsValue> {
     let ticks = ticks(count)?;
     let chosen: Values = engine(parse(values))?;
-    let mut world = engine(ModelWorld::new(id, &chosen, js::to_uint32(seed)))?;
-    engine(world.run(ticks))?;
-    data(world.metrics())
+    data(evaluate(id, &chosen, js::to_uint32(seed), Some(ticks)))
 }
 
 /// One field of the living motes of a kind.
@@ -326,7 +324,7 @@ pub fn run_search(request: &str) -> Result<JsValue, JsValue> {
 ///
 /// A `RangeError` for an invalid request or run, or from the model.
 #[wasm_bindgen(js_name = evaluateRun)]
-pub fn evaluate(request: &str, run: &str) -> Result<JsValue, JsValue> {
+pub fn evaluate_search_run(request: &str, run: &str) -> Result<JsValue, JsValue> {
     let request: SearchRequest = engine(parse(request))?;
     let run: RunRequest = engine(parse(run))?;
     data(evaluate_run(&request, &run))
