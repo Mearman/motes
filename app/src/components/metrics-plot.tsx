@@ -1,6 +1,8 @@
+import { Box, Group, Text } from "@mantine/core";
 import type { ReactElement } from "react";
 import { categoricalClassCount, paletteColour } from "@mearman/motes/web";
 import { plotLines } from "../plot.ts";
+import { plotFrame, plotSvg, swatch } from "./stage.css.ts";
 
 /** The properties of the metrics plot. */
 interface MetricsPlotProps {
@@ -10,17 +12,17 @@ interface MetricsPlotProps {
   readonly series: Readonly<Record<string, ArrayLike<number>>>;
 }
 
-const PLOT_WIDTH = 320;
-const PLOT_HEIGHT = 96;
-const PLOT_PADDING = 4;
+const PLOT_WIDTH = 640;
+const PLOT_HEIGHT = 160;
+const PLOT_PADDING = 6;
 const HALF = 0.5;
 
 /**
- * The colour of the nth metric: the colour-blind safe categorical palette, so lines stay apart for everyone.
+ * The colour of the nth metric: the colour-blind safe categorical palette, so lines stay apart for everyone and in either colour scheme.
  * @param index - The metric's position.
  * @returns A CSS colour.
  */
-function lineColour(index: number): string {
+export function lineColour(index: number): string {
   const classes = categoricalClassCount();
   const [red, green, blue] = paletteColour("categorical", ((index % classes) + HALF) / classes);
 
@@ -28,9 +30,9 @@ function lineColour(index: number): string {
 }
 
 /**
- * A small time series of the metrics, each scaled to its own range, in plain SVG.
+ * A time series of the metrics, each scaled to its own range, in plain SVG on the panel's colours, with a legend naming each line.
  * @param props - The ticks and series.
- * @returns The plot with a legend.
+ * @returns The plot with its legend.
  */
 export function MetricsPlot(props: MetricsPlotProps): ReactElement {
   const lines = plotLines(props.ticks, props.series, {
@@ -42,14 +44,15 @@ export function MetricsPlot(props: MetricsPlotProps): ReactElement {
   );
 
   return (
-    <figure className="plot">
+    <Box component="figure" m={0}>
       <svg
         aria-label={`Metrics over time. ${summary.join("; ")}.`}
-        className="plot-svg"
+        className={plotSvg}
+        preserveAspectRatio="none"
         role="img"
         viewBox={`0 0 ${String(PLOT_WIDTH)} ${String(PLOT_HEIGHT)}`}
       >
-        <rect className="plot-frame" height={PLOT_HEIGHT} width={PLOT_WIDTH} />
+        <rect className={plotFrame} height={PLOT_HEIGHT} width={PLOT_WIDTH} />
         <g transform={`translate(${String(PLOT_PADDING)} ${String(PLOT_PADDING)})`}>
           {lines.map((line, index) => (
             <polyline
@@ -64,14 +67,16 @@ export function MetricsPlot(props: MetricsPlotProps): ReactElement {
           ))}
         </g>
       </svg>
-      <figcaption className="legend">
+      <Group component="figcaption" gap="xs" mt={6}>
         {lines.map((line, index) => (
-          <span className="legend-item" key={line.name}>
-            <span className="swatch" style={{ background: lineColour(index) }} />
-            {line.name}
-          </span>
+          <Group component="span" gap={6} key={line.name} wrap="nowrap">
+            <span className={swatch} style={{ background: lineColour(index) }} />
+            <Text component="span" size="xs">
+              {line.name}
+            </Text>
+          </Group>
         ))}
-      </figcaption>
-    </figure>
+      </Group>
+    </Box>
   );
 }

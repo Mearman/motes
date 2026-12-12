@@ -57,13 +57,6 @@
   accent-color: var(--accent);
 }
 
-.pixel-canvas {
-  image-rendering: pixelated;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  max-width: 100%;
-}
-
 .stage {
   display: grid;
   grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
@@ -75,82 +68,6 @@
   .stage {
     grid-template-columns: minmax(0, 1fr);
   }
-}
-
-.picture .pixel-canvas {
-  width: 100%;
-  height: auto;
-  max-height: 80vh;
-  object-fit: contain;
-}
-
-/* The agent canvas covers the cell canvas exactly and draws the picture's content box itself, so the two line up at any size. */
-.picture-frame {
-  position: relative;
-}
-
-.picture-frame .pixel-canvas {
-  display: block;
-}
-
-.agent-canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
-
-.layers .layer-group {
-  margin: 0;
-  font-weight: 600;
-  font-size: 0.9rem;
-  color: var(--muted);
-}
-
-.layer-toggle {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.25rem 0.4rem;
-  min-height: 2rem;
-  overflow-wrap: anywhere;
-}
-
-.layer-toggle input {
-  min-height: auto;
-  width: 1.1rem;
-  height: 1.1rem;
-  margin: 0;
-  accent-color: var(--accent);
-}
-
-.layer-count {
-  flex-basis: 100%;
-  padding-left: 1.5rem;
-  font-size: 0.85rem;
-  color: var(--muted);
-}
-
-/* A swatch keeps its size in the wrapping row of a layer's switch. */
-.layer-toggle .swatch {
-  flex: none;
-}
-
-.cells-swatch {
-  border: 1px solid var(--border);
-}
-
-/* An agent's swatch is a mark as the picture draws it: a dot with a dark outline over a light halo. */
-.agent-swatch {
-  border-radius: 50%;
-  border: 1px solid rgb(0 0 0 / 90%);
-  box-shadow: 0 0 0 1px rgb(255 255 255 / 75%);
-}
-
-.agent-swatch.headed {
-  border-radius: 50% 0 50% 50%;
-  transform: rotate(45deg);
 }
 
 .metrics {
@@ -213,62 +130,6 @@
   font-weight: 400;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
-}
-
-.panel {
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-  border: 1px solid var(--border);
-  border-radius: 0.5rem;
-  padding: 0.75rem;
-  margin: 0;
-  min-width: 0;
-}
-
-.plot {
-  margin: 0.5rem 0 0;
-}
-
-.plot-svg {
-  width: 100%;
-  height: auto;
-  display: block;
-}
-
-.plot-frame {
-  fill: var(--surface);
-  stroke: var(--border);
-}
-
-.legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 1rem;
-  font-size: 0.9rem;
-}
-
-.swatch {
-  display: inline-block;
-  width: 0.8rem;
-  height: 0.8rem;
-  margin-right: 0.3rem;
-  border-radius: 0.15rem;
-}
-
-.contained-error {
-  padding: 0.75rem 1rem;
-  border: 1px solid var(--problem);
-  border-radius: 0.5rem;
-}
-
-.contained-error p {
-  margin-top: 0;
-  color: var(--problem);
-}
-
-.contained-error button + button {
-  margin-left: 0.5rem;
 }
 
 .problem {

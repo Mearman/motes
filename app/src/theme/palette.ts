@@ -34,3 +34,9 @@ export const charcoal: MantineColorsTuple = [
 
 /** The colour the browser paints its own chrome in, per scheme: the activity bar's colour, so the title bar of an installed app continues the workbench. */
 export const BROWSER_CHROME = { dark: "#111216", light: "#f1f3f5" } as const;
+
+/** The halo under and the outline over an agent's mark on the world, per scheme: a light halo and a dark outline keep a mark apart from any patch palette, and the dark scheme's halo is dimmer so marks do not glare on its stage. */
+export const MARK_COLOURS = {
+  dark: { halo: "rgb(255 255 255 / 60%)", outline: "rgb(0 0 0 / 90%)" },
+  light: { halo: "rgb(255 255 255 / 75%)", outline: "rgb(0 0 0 / 90%)" },
+} as const;

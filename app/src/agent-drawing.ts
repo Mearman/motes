@@ -15,8 +15,6 @@ const ARROW_BASE = 0.9;
 /** The width in CSS pixels of the dark outline of every mark, and of the light halo beneath it. */
 const OUTLINE_WIDTH = 1;
 const HALO_WIDTH = 3;
-const OUTLINE = "rgba(0, 0, 0, 0.9)";
-const HALO = "rgba(255, 255, 255, 0.75)";
 const HEX = 16;
 const HEX_DIGITS = 6;
 const HALF = 0.5;
@@ -196,11 +194,9 @@ export function markGroups(
   );
 }
 
-/** How marks are outlined: a light halo under every mark and a dark outline over it, so a mark stands out against any palette in either colour scheme. Widths are in CSS pixels. */
+/** The widths of the halo under every mark and the outline over it, in CSS pixels; their colours come from the theme at draw time, so they follow the colour scheme. */
 export const MARK_OUTLINE = {
-  halo: HALO,
   haloWidth: HALO_WIDTH,
-  outline: OUTLINE,
   outlineWidth: OUTLINE_WIDTH,
 } as const;
 

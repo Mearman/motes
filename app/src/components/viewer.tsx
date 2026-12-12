@@ -14,6 +14,7 @@ import { MetricsPlot } from "./metrics-plot.tsx";
 import { ParameterPanel } from "./parameter-panel.tsx";
 import { PixelCanvas } from "./pixel-canvas.tsx";
 import { SliceControls } from "./slice-controls.tsx";
+import { pictureFrame } from "./stage.css.ts";
 
 /** The properties of the viewer. */
 interface ViewerProps {
@@ -73,6 +74,7 @@ export function Viewer(props: ViewerProps): ReactElement {
   const speedId = useId();
   const tickId = useId();
   const layerId = useId();
+  const cells = useRef<HTMLCanvasElement>(null);
   const { error, frame, ready } = snapshot;
   const { seed, values } = build;
   const [firstBuild] = useState(build);
@@ -193,7 +195,7 @@ export function Viewer(props: ViewerProps): ReactElement {
       <div className="stage">
         <div className="picture">
           {frame !== undefined && layer !== undefined ? (
-            <div className="picture-frame">
+            <div className={pictureFrame}>
               <PixelCanvas
                 height={frame.height}
                 label={
@@ -202,12 +204,14 @@ export function Viewer(props: ViewerProps): ReactElement {
                     : `Patches hidden at tick ${String(frame.tick)}`
                 }
                 layer={layer}
+                ref={cells}
                 shown={view.cells}
                 values={frame.values}
                 width={frame.width}
               />
               {agentLayers.length === 0 ? undefined : (
                 <AgentCanvas
+                  cells={cells}
                   height={frame.height}
                   label={overlayLabel(agentLayers, frame.agents)}
                   layers={frame.agents.map((entry) => entry.marks)}
