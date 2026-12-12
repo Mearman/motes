@@ -10,7 +10,7 @@ use crate::model::{
 use crate::rng::Rng;
 use crate::search::parameter::{ParameterSpace, ParameterSpec, Values};
 use crate::search::run::Metrics;
-use crate::topology::{Space, Topology, check_dimensions};
+use crate::topology::{Space, Topology, coordinates};
 use crate::world::{SystemSpec, World, WorldSpec};
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -122,8 +122,8 @@ impl Space for Network {
     }
 
     fn cell_containing(&self, point: &[f64]) -> Result<Option<usize>> {
-        check_dimensions(point, 1)?;
-        let nearest = js::round(point.first().copied().unwrap_or(f64::NAN));
+        let [coordinate] = coordinates::<1>(point)?;
+        let nearest = js::round(coordinate);
         Ok(js::exact_usize(nearest).filter(|&cell| cell < self.topology.cell_count()))
     }
 }

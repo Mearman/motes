@@ -58,9 +58,12 @@ impl Topology {
         }
         let mut reverse_edge = Vec::with_capacity(targets.len());
         for (&from, &to) in sources.iter().zip(&targets) {
-            let start = row_start.get(to).copied().unwrap_or(0);
-            let end = row_start.get(to + 1).copied().unwrap_or(0);
-            let row = targets.get(start..end).unwrap_or(&[]);
+            let outside = || {
+                Error::InvalidSpec(format!("cell {from} lists {to}, which is outside the space"))
+            };
+            let start = row_start.get(to).copied().ok_or_else(outside)?;
+            let end = row_start.get(to + 1).copied().ok_or_else(outside)?;
+            let row = targets.get(start..end).ok_or_else(outside)?;
             let offset = row.binary_search(&from).map_err(|_| {
                 Error::InvalidSpec(format!("cell {from} lists {to} but {to} does not list it back"))
             })?;
@@ -108,9 +111,14 @@ impl Topology {
     /// The distinct neighbours of a cell in ascending order, never including the cell; empty for a cell outside the space.
     #[must_use]
     pub fn neighbours(&self, cell: usize) -> &[usize] {
-        let start = self.row_start.get(cell).copied().unwrap_or(0);
-        let end = self.row_start.get(cell + 1).copied().unwrap_or(0);
-        self.targets.get(start..end).unwrap_or(&[])
+        let (Some(&start), Some(&end)) = (self.row_start.get(cell), self.row_start.get(cell + 1))
+        else {
+            return &[];
+        };
+        let Some(row) = self.targets.get(start..end) else {
+            return &[];
+        };
+        row
     }
 }
 
@@ -164,6 +172,17 @@ pub(crate) fn check_dimensions(point: &[f64], dimensions: usize) -> Result<()> {
             point.len()
         )))
     }
+}
+
+/// The coordinates of a point of a space of `N` dimensions, as a fixed-size array.
+///
+/// # Errors
+///
+/// [`Error::InvalidArgument`] when the point does not have `N` coordinates.
+pub fn coordinates<const N: usize>(point: &[f64]) -> Result<[f64; N]> {
+    <[f64; N]>::try_from(point).map_err(|_| {
+        Error::InvalidArgument(format!("expected {N} coordinates, received {}", point.len()))
+    })
 }
 
 /// The reference's wrapping fold `((value % size) + size) % size` of an integer-valued double, in double arithmetic.

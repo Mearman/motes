@@ -13,14 +13,16 @@ use std::time::Duration;
 
 type TestResult = core::result::Result<(), Box<dyn std::error::Error>>;
 
-fn jobs(count: u64) -> Vec<Job> {
+fn jobs(count: u64) -> core::result::Result<Vec<Job>, Box<dyn std::error::Error>> {
     (0..count)
-        .map(|id| Job {
-            candidate: Candidate {
-                id,
-                values: Values::new().with("x", f64::from(u32::try_from(id).unwrap_or(0))),
-            },
-            replicate: 0,
+        .map(|id| -> core::result::Result<Job, Box<dyn std::error::Error>> {
+            Ok(Job {
+                candidate: Candidate {
+                    id,
+                    values: Values::new().with("x", f64::from(u32::try_from(id)?)),
+                },
+                replicate: 0,
+            })
         })
         .collect()
 }
@@ -36,7 +38,7 @@ fn record(job: &Job) -> EvaluationRecord {
 
 #[test]
 fn results_follow_the_order_of_the_jobs_even_when_later_jobs_finish_first() -> TestResult {
-    let all = jobs(24);
+    let all = jobs(24)?;
     // The earlier a job, the longer it takes, so the workers finish in the reverse of the job order.
     let work = |job: &Job| -> Result<EvaluationRecord> {
         std::thread::sleep(Duration::from_millis(24 - job.candidate.id));
@@ -55,7 +57,7 @@ fn results_follow_the_order_of_the_jobs_even_when_later_jobs_finish_first() -> T
 
 #[test]
 fn the_error_of_the_earliest_failing_job_is_returned() -> TestResult {
-    let all = jobs(40);
+    let all = jobs(40)?;
     let work = |job: &Job| -> Result<EvaluationRecord> {
         if job.candidate.id >= 7 {
             std::thread::sleep(Duration::from_millis(40 - job.candidate.id));
@@ -76,7 +78,7 @@ fn a_panicking_worker_is_reported_as_an_error() -> TestResult {
         assert_ne!(job.candidate.id, 3, "a deliberate panic");
         Ok(record(job))
     };
-    assert!(ThreadedExecutor::new(2)?.map(&jobs(6), &work).is_err());
+    assert!(ThreadedExecutor::new(2)?.map(&jobs(6)?, &work).is_err());
     Ok(())
 }
 

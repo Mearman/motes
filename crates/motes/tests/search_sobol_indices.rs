@@ -29,8 +29,11 @@ const fn options(dimension: usize, samples: usize) -> SobolIndicesOptions {
     SobolIndicesOptions { dimension, samples, seed: SEED, resamples: None }
 }
 
-fn at(values: &[f64], i: usize) -> f64 {
-    values.get(i).copied().unwrap_or(f64::NAN)
+fn at(values: &[f64], i: usize) -> Result<f64, motes::Error> {
+    values
+        .get(i)
+        .copied()
+        .ok_or_else(|| motes::Error::OutOfRange(format!("a point has no coordinate {i}")))
 }
 
 struct Analytic {
@@ -64,9 +67,9 @@ fn ishigami_analytic() -> Analytic {
 fn ishigami(point: &[f64]) -> motes::Result<f64> {
     let pi = core::f64::consts::PI;
     let x: Vec<f64> = point.iter().map(|u| -pi + times(2.0 * pi, *u)).collect();
-    let (s1, s2) = (math::sin(at(&x, 0))?, math::sin(at(&x, 1))?);
+    let (s1, s2) = (math::sin(at(&x, 0)?)?, math::sin(at(&x, 1)?)?);
     let second = times(ISHIGAMI_A, times(s2, s2));
-    let third = times(times(ISHIGAMI_B, math::pow_int(at(&x, 2), 4)), s1);
+    let third = times(times(ISHIGAMI_B, math::pow_int(at(&x, 2)?, 4)), s1);
     Ok(s1 + second + third)
 }
 
@@ -150,7 +153,7 @@ fn g_function_indices_match_the_analytic_values() -> TestResult {
 
 #[test]
 fn an_additive_model_has_first_order_equal_to_total_one_fifth_and_four_fifths() -> TestResult {
-    let result = sobol(&options(2, ROWS), |p| Ok(at(p, 0) + times(2.0, at(p, 1))))?;
+    let result = sobol(&options(2, ROWS), |p| Ok(at(p, 0)? + times(2.0, at(p, 1)?)))?;
     let expected = Analytic { first: vec![0.2, 0.8], total: vec![0.2, 0.8] };
     assert!(worst_error(&result, &expected) < ADDITIVE_TOLERANCE);
     Ok(())
@@ -158,7 +161,7 @@ fn an_additive_model_has_first_order_equal_to_total_one_fifth_and_four_fifths() 
 
 #[test]
 fn a_pure_interaction_has_no_main_effects_and_total_effects_of_one() -> TestResult {
-    let result = sobol(&options(2, ROWS), |p| Ok((at(p, 0) - 0.5) * (at(p, 1) - 0.5)))?;
+    let result = sobol(&options(2, ROWS), |p| Ok((at(p, 0)? - 0.5) * (at(p, 1)? - 0.5)))?;
     let expected = Analytic { first: vec![0.0, 0.0], total: vec![1.0, 1.0] };
     assert!(worst_error(&result, &expected) < PRODUCT_TOLERANCE);
     Ok(())

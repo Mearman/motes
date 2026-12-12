@@ -37,8 +37,11 @@ fn nth(indices: &[MorrisIndices], i: usize) -> Result<&MorrisIndices, Box<dyn st
     Ok(indices.get(i).ok_or("an index per parameter")?)
 }
 
-fn at(values: &[f64], i: usize) -> f64 {
-    values.get(i).copied().unwrap_or(f64::NAN)
+fn at(values: &[f64], i: usize) -> Result<f64, motes::Error> {
+    values
+        .get(i)
+        .copied()
+        .ok_or_else(|| motes::Error::OutOfRange(format!("a point has no coordinate {i}")))
 }
 
 #[test]
@@ -132,7 +135,7 @@ fn the_quadratic_has_effects_of_two_thirds_or_four_thirds_a_mean_near_one_and_a_
         trajectories: QUADRATIC_TRAJECTORIES,
         seed: SEED,
     };
-    let result = morris(&options, |p| Ok(at(p, 0) * at(p, 0)))?;
+    let result = morris(&options, |p| Ok(at(p, 0)? * at(p, 0)?))?;
     let square = nth(&result, 0)?;
     let third = 1.0 / 3.0;
     for effect in &square.effects {
@@ -152,7 +155,7 @@ fn the_quadratic_has_effects_of_two_thirds_or_four_thirds_a_mean_near_one_and_a_
 
 #[test]
 fn interacting_parameters_have_a_spread_and_a_bystander_has_none() -> TestResult {
-    let product = morris(&OPTIONS, |p| Ok(at(p, 0) * at(p, 1)))?;
+    let product = morris(&OPTIONS, |p| Ok(at(p, 0)? * at(p, 1)?))?;
     assert!(nth(&product, 0)?.sigma > 0.1);
     assert!(nth(&product, 1)?.sigma > 0.1);
     assert!(nth(&product, 2)?.mu_star < EXACT);
@@ -162,7 +165,7 @@ fn interacting_parameters_have_a_spread_and_a_bystander_has_none() -> TestResult
 #[test]
 fn mu_star_bounds_mu_and_a_sign_changing_effect_leaves_mu_near_zero() -> TestResult {
     let swing = morris(&MorrisOptions { trajectories: 32, ..OPTIONS }, |p| {
-        Ok((at(p, 0) - 0.5) * (at(p, 0) - 0.5))
+        Ok((at(p, 0)? - 0.5) * (at(p, 0)? - 0.5))
     })?;
     for own in &swing {
         assert!(own.mu_star >= own.mu.abs() - EXACT);

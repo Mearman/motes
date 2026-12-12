@@ -130,7 +130,9 @@ pub fn csv(rows: &[Row]) -> Result<String> {
 /// [`CliError::Failure`] naming the first problem.
 pub fn merge(mut lines: Vec<(String, Row)>, expect: Option<u64>) -> Result<String> {
     lines.sort_by_key(|(_, row)| row.index);
-    let replicates = lines.iter().map(|(_, row)| u64::from(row.replicate) + 1).max().unwrap_or(1);
+    // No lines means one replicate, as a single run.
+    let replicates_found = lines.iter().map(|(_, row)| u64::from(row.replicate) + 1).max();
+    let replicates = replicates_found.unwrap_or(1);
     let mut expected = 0_u64;
     for (_, row) in &lines {
         if row.index < expected {

@@ -5,7 +5,7 @@ use crate::error::{Error, Result};
 use crate::js;
 use crate::kind::{FieldSpec, KindSpec};
 use crate::math::exp;
-use crate::model::shared::{approximate_normal, count, layer, pick, square_torus};
+use crate::model::shared::{approximate_normal, at, count, layer, pick, square_torus};
 use crate::model::{
     LayerRange, ModelCategory, ModelDefinition, ModelInstance, PaletteName, define_model,
 };
@@ -84,7 +84,7 @@ pub fn evolution_spec(values: &Values, seed: u32) -> Result<WorldSpec> {
             .cell()?
             .ok_or_else(|| Error::OutOfRange("an organism left the world".to_owned()))?;
         let neighbours = mote.space().neighbours(here).to_vec();
-        let target = neighbours.get(pick(mote.rng(), neighbours.len())?).copied().unwrap_or(here);
+        let target = at(&neighbours, pick(mote.rng(), neighbours.len())?, "a neighbouring cell")?;
         let centre = mote.space().centre_of(target)?;
         mote.move_to(&centre)?;
         let inherited = mote.get(TRAIT)?;

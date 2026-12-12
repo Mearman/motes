@@ -308,15 +308,20 @@ fn run_with_log(options: &SearchOptions, prior_log: &[EvaluationRecord]) -> Resu
 ///
 /// # Errors
 ///
-/// [`Error::Range`] when there are no evaluations.
+/// [`Error::Range`] when there are no evaluations or an evaluation has no objective.
 pub fn best_evaluation(evaluations: &[Evaluation]) -> Result<&Evaluation> {
-    let first_objective =
-        |evaluation: &Evaluation| evaluation.objectives.first().copied().unwrap_or(f64::INFINITY);
+    let first_objective = |evaluation: &Evaluation| {
+        evaluation
+            .objectives
+            .first()
+            .copied()
+            .ok_or_else(|| Error::Range("an evaluation has no objective".to_owned()))
+    };
     let mut best = evaluations
         .first()
         .ok_or_else(|| Error::Range("there is no best of no evaluations".to_owned()))?;
     for evaluation in evaluations {
-        if first_objective(evaluation) < first_objective(best) {
+        if first_objective(evaluation)? < first_objective(best)? {
             best = evaluation;
         }
     }

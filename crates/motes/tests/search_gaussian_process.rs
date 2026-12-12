@@ -20,12 +20,19 @@ fn smooth_points() -> Vec<Vec<f64>> {
     [0.0, 0.15, 0.4, 0.55, 0.8, 1.0].iter().map(|x| vec![*x]).collect()
 }
 
-fn smooth(x: f64) -> f64 {
-    math::sin(times(6.0, x)).unwrap_or(f64::NAN)
+fn smooth(x: f64) -> Result<f64, motes::Error> {
+    math::sin(times(6.0, x))
 }
 
-fn smooth_targets() -> Vec<f64> {
-    smooth_points().iter().map(|point| smooth(point.first().copied().unwrap_or(f64::NAN))).collect()
+fn first_coordinate(point: &[f64]) -> Result<f64, motes::Error> {
+    point
+        .first()
+        .copied()
+        .ok_or_else(|| motes::Error::OutOfRange("a point has no coordinate".to_owned()))
+}
+
+fn smooth_targets() -> Result<Vec<f64>, motes::Error> {
+    smooth_points().iter().map(|point| smooth(first_coordinate(point)?)).collect()
 }
 
 fn hyper(length_scales: &[f64], signal_variance: f64, noise_variance: f64) -> Hyperparameters {
@@ -38,7 +45,7 @@ fn close(a: f64, b: f64, tolerance: f64) -> bool {
 }
 
 fn fit_smooth(noise_variance: f64) -> Result<GaussianProcess, motes::Error> {
-    GaussianProcess::fit(&smooth_points(), &smooth_targets(), &hyper(&[0.3], 1.0, noise_variance))
+    GaussianProcess::fit(&smooth_points(), &smooth_targets()?, &hyper(&[0.3], 1.0, noise_variance))
 }
 
 #[test]
@@ -69,7 +76,7 @@ fn a_long_length_scale_makes_a_dimension_nearly_irrelevant() -> TestResult {
 fn the_noiseless_posterior_interpolates_with_vanishing_variance_at_the_observations() -> TestResult
 {
     let exact = fit_smooth(NOISELESS)?;
-    for (point, target) in smooth_points().iter().zip(smooth_targets()) {
+    for (point, target) in smooth_points().iter().zip(smooth_targets()?) {
         let prediction = exact.predict(point)?;
         assert!(close(prediction.mean, target, 1e-5), "{prediction:?} against {target}");
         assert!(prediction.variance < 1e-6);
@@ -91,7 +98,7 @@ fn observation_noise_stops_the_mean_interpolating_and_leaves_variance_at_the_obs
 -> TestResult {
     let noisy = fit_smooth(0.5)?;
     let prediction = noisy.predict(&[0.4])?;
-    assert!((prediction.mean - smooth(0.4)).abs() > 0.05);
+    assert!((prediction.mean - smooth(0.4)?).abs() > 0.05);
     assert!(prediction.variance > 0.05);
     Ok(())
 }
@@ -120,15 +127,15 @@ fn cloud() -> Vec<Vec<f64>> {
     (0..40).map(|_| vec![rng.next_float(), rng.next_float()]).collect()
 }
 
-fn relevant_only(points: &[Vec<f64>]) -> Vec<f64> {
-    points.iter().map(|point| smooth(point.first().copied().unwrap_or(f64::NAN))).collect()
+fn relevant_only(points: &[Vec<f64>]) -> Result<Vec<f64>, motes::Error> {
+    points.iter().map(|point| smooth(first_coordinate(point)?)).collect()
 }
 
 #[test]
 fn an_irrelevant_input_gets_a_much_longer_length_scale_and_smooth_data_a_small_noise() -> TestResult
 {
     let points = cloud();
-    let fitted = fit_hyperparameters(&points, &relevant_only(&points), None)?;
+    let fitted = fit_hyperparameters(&points, &relevant_only(&points)?, None)?;
     let relevant = fitted.length_scales.first().copied().ok_or("length scale")?;
     let irrelevant = fitted.length_scales.get(1).copied().ok_or("length scale")?;
     assert!(irrelevant > 3.0 * relevant, "{fitted:?}");
@@ -141,7 +148,7 @@ fn data_with_added_noise_gets_a_large_noise_variance() -> TestResult {
     let points = cloud();
     let mut noise_rng = Rng::new(6);
     let mut corrupted = Vec::new();
-    for value in relevant_only(&points) {
+    for value in relevant_only(&points)? {
         corrupted.push(value + times(NOISE_SPREAD, gaussian(&mut noise_rng)?));
     }
     let count = js::usize_to_f64(corrupted.len());
@@ -176,7 +183,7 @@ fn keeps_every_fitted_hyperparameter_within_its_bounds() -> TestResult {
 #[test]
 fn fitting_is_repeatable_and_a_warm_start_continues_from_the_earlier_fit() -> TestResult {
     let points = smooth_points();
-    let targets = smooth_targets();
+    let targets = smooth_targets()?;
     let first = fit_hyperparameters(&points, &targets, None)?;
     assert_eq!(first, fit_hyperparameters(&points, &targets, None)?);
     let again = fit_hyperparameters(&points, &targets, Some(&first))?;

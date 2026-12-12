@@ -108,8 +108,9 @@ fn measure(options: &AnalysisOptions, points: &[Vec<f64>]) -> Result<Vec<f64>> {
     if options.replicates < 1 {
         return Err(Error::Range("replicates must be a positive integer".to_owned()));
     }
-    let mut jobs =
-        Vec::with_capacity(points.len() * usize::try_from(options.replicates).unwrap_or(0));
+    let replicates = usize::try_from(options.replicates)
+        .map_err(|_| Error::Range("replicates does not fit a count".to_owned()))?;
+    let mut jobs = Vec::with_capacity(points.len() * replicates);
     for (index, point) in points.iter().enumerate() {
         let values = decode_unit(&options.space, point)?;
         let id = u64::try_from(index)

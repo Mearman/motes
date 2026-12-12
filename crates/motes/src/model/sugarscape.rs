@@ -5,7 +5,7 @@ use crate::cubic::Neighbourhood;
 use crate::error::{Error, Result};
 use crate::js;
 use crate::kind::{FieldSpec, GeneratorSpec, KindSpec};
-use crate::model::shared::{count, layer, pick, square_torus};
+use crate::model::shared::{at, count, layer, pick, square_torus};
 use crate::model::{
     LayerRange, ModelCategory, ModelDefinition, ModelInstance, PaletteName, define_model,
 };
@@ -111,7 +111,7 @@ pub fn sugarscape_spec(values: &Values, seed: u32) -> Result<WorldSpec> {
             }
             visited = within;
         }
-        let target = best.2.get(pick(mote.rng(), best.2.len().max(1))?).copied().unwrap_or(here);
+        let target = at(&best.2, pick(mote.rng(), best.2.len())?, "a cell to forage")?;
         let centre = mote.space().centre_of(target)?;
         mote.move_to(&centre)?;
         let harvest = mote.read(PATCH, target, SUGAR)?;

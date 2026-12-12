@@ -1,8 +1,8 @@
 use super::*;
 use crate::model::instantiate;
 use crate::model::testing::{
-    TestResult, after, deterministic_and_seed_sensitive, mean, never_rises, resumes_identically,
-    same, series,
+    TestResult, after, deterministic_and_seed_sensitive, last, mean, never_rises,
+    resumes_identically, same, series,
 };
 
 const SEEDS: [u32; 6] = [1, 2, 3, 4, 5, 6];
@@ -16,7 +16,7 @@ fn the_population_settles_in_a_range_over_several_seeds() -> TestResult {
     let model = rabbits_grass()?;
     for seed in SEEDS {
         let rabbits = series(&model, &Values::new(), seed, RUN, "rabbits")?;
-        let settled = after(&rabbits, SETTLED);
+        let settled = after(&rabbits, SETTLED)?;
         let average = mean(settled);
         assert!((100.0..=135.0).contains(&average), "seed {seed}: mean {average}");
         assert!(settled.iter().all(|&count| (80.0..=165.0).contains(&count)), "seed {seed}");
@@ -90,7 +90,7 @@ fn bare_patches_regrow_at_the_stated_rate() -> TestResult {
     let patches = 1024.0;
     let expected = patches * GROWTH_DEFAULT;
     let deviation = (patches * GROWTH_DEFAULT * (1.0 - GROWTH_DEFAULT)).sqrt();
-    let grown = grass.last().copied().unwrap_or(f64::NAN);
+    let grown = last(&grass, "the grass")?;
     assert!((grown - expected).abs() < 5.0 * deviation, "{grown} against {expected}");
     Ok(())
 }

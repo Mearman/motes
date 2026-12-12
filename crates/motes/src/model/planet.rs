@@ -612,7 +612,8 @@ pub fn planet() -> Result<ModelDefinition> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::testing::{TestResult, metric, resumes_identically, seeds};
+    use crate::model::shared::at;
+    use crate::model::testing::{TestResult, first, metric, resumes_identically, seeds};
     use crate::model::{evaluate_model, instantiate, resolve_values};
     use std::collections::BTreeSet;
 
@@ -764,7 +765,10 @@ mod tests {
     #[test]
     fn sends_the_water_that_leaves_a_cell_to_its_neighbours_from_every_cell() -> TestResult {
         for frequency in [2.0, 3.0] {
-            let cells = GeodesicSphere::new(js::exact_usize(frequency).unwrap_or(0))?.cell_count();
+            let cells = GeodesicSphere::new(
+                js::exact_usize(frequency).ok_or("the frequency is not a whole number")?,
+            )?
+            .cell_count();
             for source in 0..cells {
                 let mut world = flat(frequency, &[])?;
                 world.write(CELL, source, WATER, SOURCE_WATER)?;
@@ -831,9 +835,9 @@ mod tests {
     #[test]
     fn lifts_a_flagged_cell_with_rock_from_its_lowest_neighbour() -> TestResult {
         let mut world = flat(3.0, &[("uplift", 2.0)])?;
-        let (lifted, lowest) = (7, 0);
+        let lifted = 7;
         let neighbours = world.space().neighbours(lifted).to_vec();
-        let chosen = neighbours.get(2).copied().unwrap_or(lowest);
+        let chosen = at(&neighbours, 2, "a neighbour of the lifted cell")?;
         world.write(CELL, lifted, UPLIFT, 1.0)?;
         world.write(CELL, chosen, ROCK, FLAT_ROCK - 30.0)?;
         let rock = world.total(CELL, ROCK)?;
@@ -910,10 +914,7 @@ mod tests {
             .find(|cell| world.occupants(ORGANISM, *cell).is_ok_and(|found| !found.is_empty()));
         let child_cell = child_cell.ok_or("no child in a neighbouring cell")?;
         let child = world.occupants(ORGANISM, child_cell)?;
-        assert!(js::equal(
-            world.read(ORGANISM, child.first().copied().unwrap_or(0), BIOMASS)?,
-            22.0
-        ));
+        assert!(js::equal(world.read(ORGANISM, first(&child, "the child")?, BIOMASS)?, 22.0));
         assert_eq!(genotypes(&mut world)?, BTreeSet::from([[1, 0, 10]]));
         assert!(js::equal(matter_total(&mut world)?, matter));
         Ok(())

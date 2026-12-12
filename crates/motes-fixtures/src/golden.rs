@@ -22,8 +22,9 @@ use motes::search::searchers::random::RandomSearcher;
 use motes::search::searchers::sobol::{SobolOptions, SobolSearcher};
 use motes::search::sensitivity::morris::{MorrisOptions, morris};
 use motes::search::sensitivity::sobol_indices::{SobolIndicesOptions, sobol};
+use motes::topology::coordinates;
 use motes::transfer::{DEFAULT_QUANTUM, Transfer, settle_transfers};
-use motes::{Result, Rng, Space, World, cells_within, js, math};
+use motes::{Error, Result, Rng, Space, World, cells_within, js, math};
 use serde_json::{Map, Value, json};
 use std::sync::Arc;
 
@@ -54,22 +55,30 @@ fn bits_all(values: impl IntoIterator<Item = f64>) -> Value {
 }
 
 /// Bytes as standard base64 with padding.
-#[must_use]
-pub fn base64(bytes: &[u8]) -> String {
+///
+/// # Errors
+///
+/// [`Error::OutOfRange`] when a sextet is beyond the alphabet, which no input produces.
+pub fn base64(bytes: &[u8]) -> Result<String> {
     let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
     for chunk in bytes.chunks(3) {
         let [a, b, c] = [0, 1, 2].map(|index| chunk.get(index).copied().map_or(0, u32::from));
         let group = (a << 16) | (b << 8) | c;
         for (position, shift) in [18_u32, 12, 6, 0].into_iter().enumerate() {
             if position <= chunk.len() {
-                let index = usize::try_from((group >> shift) & 0x3f).unwrap_or(0);
-                out.push(char::from(BASE64.get(index).copied().unwrap_or(b'=')));
+                let [low, ..] = (group >> shift).to_le_bytes();
+                let index = usize::from(low & 0x3f);
+                let symbol = BASE64
+                    .get(index)
+                    .copied()
+                    .ok_or_else(|| Error::OutOfRange(format!("no base64 symbol {index}")))?;
+                out.push(char::from(symbol));
             } else {
                 out.push('=');
             }
         }
     }
-    out
+    Ok(out)
 }
 
 /// `x * scale + offset`, the product rounded before the sum.
@@ -268,14 +277,14 @@ pub fn noise() -> Result<Value> {
         );
     }
     let mut fractal = Vec::new();
-    for index in 0..64_usize {
-        let point = [js::usize_to_f64(index) * 0.37, js::usize_to_f64(index % 9) * 0.41];
+    for index in 0..64_u32 {
+        let point = [f64::from(index) * 0.37, f64::from(index % 9) * 0.41];
         let options = FractalOptions {
-            octaves: 1 + u32::try_from(index % 5).unwrap_or(0),
-            lacunarity: affine(js::usize_to_f64(index % 3), 0.25, 2.0),
+            octaves: 1 + index % 5,
+            lacunarity: affine(f64::from(index % 3), 0.25, 2.0),
             gain: 0.5,
         };
-        fractal.push(bits(fractal_noise(u32::try_from(index).unwrap_or(0), &point, options)?));
+        fractal.push(bits(fractal_noise(index, &point, options)?));
     }
     Ok(json!({ "hashToUnit": hashes, "valueNoise": values, "fractalNoise": fractal }))
 }
@@ -367,8 +376,8 @@ pub fn transfers() -> Result<Value> {
         }
         let mut requests = Vec::new();
         for _ in 0..generator.next_int(30)? {
-            let from = usize::try_from(generator.next_int(count)?).unwrap_or(0);
-            let to = usize::try_from(generator.next_int(count)?).unwrap_or(0);
+            let from = js::index_of(generator.next_int(count)?)?;
+            let to = js::index_of(generator.next_int(count)?)?;
             let amount = generator.next_float() * f64::from(generator.next_int(2000)?);
             requests.push(Transfer { from, to, amount });
         }
@@ -391,7 +400,7 @@ fn world_entry(
     for ticks in TICK_COUNTS {
         let mut world = make()?;
         world.run(ticks)?;
-        snapshots.insert(format!("{ticks:03}"), json!(base64(&world.serialise()?)));
+        snapshots.insert(format!("{ticks:03}"), json!(base64(&world.serialise()?)?));
     }
     let mut world = make()?;
     let mut probes = Vec::new();
@@ -535,7 +544,7 @@ pub fn searches() -> Result<Value> {
         .with_batch_size(SEARCH_BATCH);
         let result = run_search(&options)?;
         let text = serde_json::to_string(&result.log)
-            .map_err(|error| motes::Error::InvalidArgument(error.to_string()))?;
+            .map_err(|error| Error::InvalidArgument(error.to_string()))?;
         let metrics: Vec<f64> =
             result.log.iter().flat_map(|record| record.metrics.values().copied()).collect();
         let best = result
@@ -574,7 +583,7 @@ fn search_log(result: &SearchResult) -> Result<Value> {
     for record in &result.log {
         for (_, value) in record.candidate.values.iter() {
             values.push(value.as_number().ok_or_else(|| {
-                motes::Error::Range("a golden search has only numeric parameters".to_owned())
+                Error::Range("a golden search has only numeric parameters".to_owned())
             })?);
         }
     }
@@ -649,9 +658,7 @@ pub fn search_numeric() -> Result<Value> {
             seed: NUMERIC_SEED,
         },
         |point| {
-            let a = point.first().copied().unwrap_or(f64::NAN);
-            let b = point.get(1).copied().unwrap_or(f64::NAN);
-            let c = point.get(2).copied().unwrap_or(f64::NAN);
+            let [a, b, c] = coordinates::<3>(point)?;
             Ok(a + times(b, b) + math::sin(times(3.0, c))?)
         },
     )?;
@@ -665,9 +672,10 @@ pub fn search_numeric() -> Result<Value> {
         },
         |point| {
             let x: Vec<f64> = point.iter().map(|u| -pi + times(2.0 * pi, *u)).collect();
-            let first = math::sin(x.first().copied().unwrap_or(f64::NAN))?;
-            let second = math::sin(x.get(1).copied().unwrap_or(f64::NAN))?;
-            let third = math::pow_int(x.get(2).copied().unwrap_or(f64::NAN), 4);
+            let [x1, x2, x3] = coordinates::<3>(&x)?;
+            let first = math::sin(x1)?;
+            let second = math::sin(x2)?;
+            let third = math::pow_int(x3, 4);
             Ok(first + times(7.0, times(second, second)) + times(times(0.1, third), first))
         },
     )?;
@@ -738,7 +746,7 @@ pub fn files() -> Result<Vec<(&'static str, Value)>> {
 /// The text of a golden file: `JSON.stringify(value, null, 2)` form (two-space indentation, one member or element per line) with sorted keys and a final newline, the canonical form the repository's JSON lint enforces.
 #[must_use]
 pub fn render(value: &Value) -> String {
-    let mut text = serde_json::to_string_pretty(value).unwrap_or_default();
+    let mut text = format!("{value:#}");
     text.push('\n');
     text
 }

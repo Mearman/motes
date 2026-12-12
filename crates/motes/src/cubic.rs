@@ -185,14 +185,15 @@ fn offsets(dimensions: usize, neighbourhood: Neighbourhood) -> Result<Vec<Vec<i6
         .map_err(|_| Error::InvalidSpec("the lattice has too many axes".to_owned()))?;
     let combinations = js::exact_u64(pow_int(js::usize_to_f64(STEPS.len()), exponent))
         .ok_or_else(|| Error::InvalidSpec("the lattice has too many axes".to_owned()))?;
-    let step_count = u64::try_from(STEPS.len()).unwrap_or(1);
+    let outside = || Error::InvalidSpec("a lattice step is outside the table of steps".to_owned());
+    let step_count = u64::try_from(STEPS.len()).map_err(|_| outside())?;
     let mut offsets = Vec::new();
     for count in 0..combinations {
         let mut remainder = count;
         let mut offset = Vec::with_capacity(dimensions);
         for _ in 0..dimensions {
-            let index = usize::try_from(remainder % step_count).unwrap_or(0);
-            offset.push(STEPS.get(index).copied().unwrap_or(0));
+            let index = usize::try_from(remainder % step_count).map_err(|_| outside())?;
+            offset.push(STEPS.get(index).copied().ok_or_else(outside)?);
             remainder /= step_count;
         }
         let moved = offset.iter().filter(|step| **step != 0).count();

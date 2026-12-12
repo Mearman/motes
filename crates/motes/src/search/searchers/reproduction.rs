@@ -55,8 +55,8 @@ impl Reproduction {
             let first = select(rng)?;
             let second = select(rng)?;
             let (a, b) = simulated_binary_crossover(rng, first, second, shape)?;
-            let probability =
-                self.mutation_probability.unwrap_or_else(|| 1.0 / js::usize_to_f64(first.len()));
+            let per_gene = 1.0 / js::usize_to_f64(first.len());
+            let probability = self.mutation_probability.unwrap_or(per_gene);
             children.push(polynomial_mutation(rng, &a, self.mutation_index, probability));
             children.push(polynomial_mutation(rng, &b, self.mutation_index, probability));
         }

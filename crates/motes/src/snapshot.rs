@@ -43,19 +43,21 @@ fn generated_bytes(
     space: &dyn Space,
     out: &mut Vec<u8>,
 ) -> Result<()> {
+    // A stored field has no generator and so no realised chunks.
     let realised = store
         .generated
         .get(field)
         .and_then(Option::as_ref)
-        .map(|state| state.realised.clone())
-        .unwrap_or_default();
-    let chunk_size = store.chunk_size(field).unwrap_or(1);
+        .map_or_else(Vec::new, |state| state.realised.clone());
     let column = store.column(field)?;
     let mut edits: Vec<(usize, f64)> = Vec::new();
     for (chunk, flag) in realised.iter().enumerate() {
         if *flag != 1 {
             continue;
         }
+        let chunk_size = store.chunk_size(field).ok_or_else(|| {
+            Error::Snapshot(format!("field {field} has realised chunks but no generator"))
+        })?;
         let first = chunk * chunk_size;
         let last = (first + chunk_size).min(store.high_water);
         for cell in first..last {
@@ -264,7 +266,7 @@ pub(crate) fn read_snapshot(
         store.live_count = 0;
         for slot in 0..high_water {
             if store.is_alive(slot) {
-                let id = store.ids.get(slot).copied().unwrap_or(0);
+                let id = store.ids.get(slot).copied().ok_or_else(|| store.no_slot(slot))?;
                 store.slot_of_id.insert(id, slot);
                 store.live_count += 1;
             } else {

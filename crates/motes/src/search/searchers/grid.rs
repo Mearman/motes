@@ -124,8 +124,10 @@ impl GridSearcher {
                 ParameterSpec::Integer { min, max, .. } => {
                     let requested = level_count(name, &levels)?;
                     // A range too wide for a `usize` is wider than any level count.
-                    let available = js::exact_usize(max - min + 1.0).unwrap_or(requested);
-                    axis(requested.min(available))
+                    axis(
+                        js::exact_usize(max - min + 1.0)
+                            .map_or(requested, |available| requested.min(available)),
+                    )
                 }
                 ParameterSpec::Real { .. } => axis(level_count(name, &levels)?),
             });

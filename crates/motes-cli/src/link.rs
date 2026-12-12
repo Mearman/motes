@@ -13,8 +13,9 @@ pub const ENGINE_MAJOR_VERSION: u32 = 1;
 pub const RUN_PREFIX: &str = "#/run/";
 
 const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
-const SEXTET_BITS: u32 = 6;
-const SEXTET_MASK: u32 = 0x3f;
+/// The shift of each of the four sextets of a group of three bytes, first to last.
+const SEXTET_SHIFTS: [u32; 4] = [18, 12, 6, 0];
+const SEXTET_MASK: u8 = 0x3f;
 const BYTE_BITS: u32 = 8;
 const GROUP_BYTES: usize = 3;
 const EXPONENT_LIMIT_HIGH: i32 = 21;
@@ -59,54 +60,66 @@ pub struct LinkState<'a> {
 }
 
 /// Unpadded base64url (RFC 4648 section 5) of some bytes.
-#[must_use]
-pub fn base64url(bytes: &[u8]) -> String {
+///
+/// # Errors
+///
+/// [`CliError::Failure`] when a sextet is beyond the alphabet, which no input produces.
+pub fn base64url(bytes: &[u8]) -> Result<String> {
     let mut out = String::with_capacity(bytes.len().div_ceil(GROUP_BYTES) * 4);
     for chunk in bytes.chunks(GROUP_BYTES) {
         let mut group = 0_u32;
-        for index in 0..GROUP_BYTES {
-            group = (group << BYTE_BITS) | u32::from(chunk.get(index).copied().unwrap_or(0));
+        // A short final chunk is padded with zero bytes.
+        for &byte in chunk.iter().chain(core::iter::repeat(&0)).take(GROUP_BYTES) {
+            group = (group << BYTE_BITS) | u32::from(byte);
         }
-        for index in 0..=chunk.len() {
-            let shift = SEXTET_BITS * u32::try_from(GROUP_BYTES - index).unwrap_or(0);
-            let sextet = usize::try_from((group >> shift) & SEXTET_MASK).unwrap_or(0);
-            out.push(char::from(ALPHABET.get(sextet).copied().unwrap_or(b'A')));
+        for shift in SEXTET_SHIFTS.into_iter().take(chunk.len() + 1) {
+            let [low, ..] = (group >> shift).to_le_bytes();
+            let sextet = usize::from(low & SEXTET_MASK);
+            let symbol = ALPHABET
+                .get(sextet)
+                .copied()
+                .ok_or_else(|| CliError::failure(format!("no base64url symbol {sextet}")))?;
+            out.push(char::from(symbol));
         }
     }
-    out
+    Ok(out)
 }
 
 /// A finite number spelled as JavaScript's `Number.prototype.toString` spells it: shortest digits that read back, positional between 1e-6 and 1e21, exponential outside, and `0` for either zero.
-#[must_use]
-pub fn js_number(number: f64) -> String {
+///
+/// # Errors
+///
+/// [`CliError::Failure`] when the number is not finite.
+pub fn js_number(number: f64) -> Result<String> {
     if number == 0.0 {
-        return "0".to_owned();
+        return Ok("0".to_owned());
     }
+    let malformed = || CliError::failure(format!("{number} has no JavaScript spelling"));
     let scientific = format!("{:e}", number.abs());
-    let (mantissa, exponent) = scientific.split_once('e').unwrap_or((&scientific, "0"));
-    let exponent: i32 = exponent.parse().unwrap_or(0);
+    let (mantissa, exponent) = scientific.split_once('e').ok_or_else(malformed)?;
+    let exponent: i32 = exponent.parse().map_err(|_| malformed())?;
     let digits: String = mantissa.chars().filter(char::is_ascii_digit).collect();
-    let count = i32::try_from(digits.len()).unwrap_or(i32::MAX);
+    let count = i32::try_from(digits.len()).map_err(|_| malformed())?;
     // The decimal point sits after `point` digits of the number 0.DIGITS x 10^point.
     let point = exponent + 1;
     let sign = if number < 0.0 { "-" } else { "" };
     let body = if count <= point && point <= EXPONENT_LIMIT_HIGH {
-        let zeros = usize::try_from(point - count).unwrap_or(0);
+        let zeros = usize::try_from(point - count).map_err(|_| malformed())?;
         format!("{digits}{}", "0".repeat(zeros))
     } else if 0 < point && point <= EXPONENT_LIMIT_HIGH {
-        let split = usize::try_from(point).unwrap_or(0);
-        format!("{}.{}", digits.get(..split).unwrap_or(""), digits.get(split..).unwrap_or(""))
+        let split = usize::try_from(point).map_err(|_| malformed())?;
+        let (whole, fraction) = digits.split_at_checked(split).ok_or_else(malformed)?;
+        format!("{whole}.{fraction}")
     } else if EXPONENT_LIMIT_LOW < point && point <= 0 {
-        let zeros = usize::try_from(-point).unwrap_or(0);
+        let zeros = usize::try_from(-point).map_err(|_| malformed())?;
         format!("0.{}{digits}", "0".repeat(zeros))
     } else {
         let exponent_sign = if exponent < 0 { '-' } else { '+' };
-        let first = digits.get(..1).unwrap_or("");
-        let rest = digits.get(1..).unwrap_or("");
+        let (first, rest) = digits.split_at_checked(1).ok_or_else(malformed)?;
         let fraction = if rest.is_empty() { String::new() } else { format!(".{rest}") };
         format!("{first}{fraction}e{exponent_sign}{}", exponent.abs())
     };
-    format!("{sign}{body}")
+    Ok(format!("{sign}{body}"))
 }
 
 fn json_string(text: &str) -> Result<String> {
@@ -123,9 +136,12 @@ fn json_value(name: &str, value: &ParameterValue) -> Result<String> {
         if !number.is_finite() {
             return Err(CliError::failure(format!("the parameter {name} must be finite")));
         }
-        return Ok(js_number(number));
+        return js_number(number);
     }
-    json_string(value.as_text().unwrap_or(""))
+    let text = value.as_text().ok_or_else(|| {
+        CliError::failure(format!("the parameter {name} is neither a number nor text"))
+    })?;
+    json_string(text)
 }
 
 /// The text after `#/run/` for a state: the engine version, a dot and the encoded payload.
@@ -150,7 +166,7 @@ pub fn fragment(state: &LinkState<'_>) -> Result<String> {
         list(&state.view.fixed),
         state.view.layer,
     );
-    Ok(format!("{ENGINE_MAJOR_VERSION}.{}", base64url(payload.as_bytes())))
+    Ok(format!("{ENGINE_MAJOR_VERSION}.{}", base64url(payload.as_bytes())?))
 }
 
 /// The share link of a state: the fragment prefixed with the run route, and with `base_url` in front when one is given.
@@ -159,7 +175,8 @@ pub fn fragment(state: &LinkState<'_>) -> Result<String> {
 ///
 /// As [`fragment`].
 pub fn share_link(state: &LinkState<'_>, base_url: Option<&str>) -> Result<String> {
-    Ok(format!("{}{RUN_PREFIX}{}", base_url.unwrap_or(""), fragment(state)?))
+    let base = base_url.unwrap_or("");
+    Ok(format!("{base}{RUN_PREFIX}{}", fragment(state)?))
 }
 
 /// The share link of a model run with a value for every parameter, opened as the app opens a system: the default view of the space the model builds.

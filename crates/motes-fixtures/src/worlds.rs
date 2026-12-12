@@ -3,6 +3,7 @@
 /// The rich world: a synchronous conserved diffusion on anchored cells, a sequential system of free walkers that move, breed and die, and a slower system on another period.
 pub mod rich {
     use motes::cubic::{Axis, CubicLattice, Neighbourhood};
+    use motes::topology::coordinates;
     use motes::{FieldSpec, KindSpec, Pass, Result, SystemSpec, WorldSpec};
     use motes::{SpawnInit, World, js};
     use std::sync::Arc;
@@ -36,8 +37,7 @@ pub mod rich {
 
     fn wander(mote: &mut Pass<'_>) -> Result<()> {
         let position = mote.position()?;
-        let x = position.first().copied().unwrap_or(0.0);
-        let y = position.get(1).copied().unwrap_or(0.0);
+        let [x, y] = coordinates::<2>(&position)?;
         let step_x = f64::from(mote.rng().next_int(STEP_CHOICES)?);
         let step_y = f64::from(mote.rng().next_int(STEP_CHOICES)?);
         mote.move_to(&[x + step_x - 1.0, y + step_y - 1.0])?;
@@ -129,6 +129,7 @@ pub mod rich {
 pub mod generated {
     use motes::cubic::{Axis, CubicLattice, Neighbourhood};
     use motes::noise::{FractalOptions, fractal_noise};
+    use motes::topology::coordinates;
     use motes::{FieldSpec, KindSpec, Pass, Result, SystemSpec, WorldSpec};
     use motes::{GeneratorSpec, Space};
     use std::sync::Arc;
@@ -156,8 +157,7 @@ pub mod generated {
     /// Whatever building the space or the world, or a behaviour, returns; none for these models.
     pub fn height(cell: usize, space: &dyn Space, seed: u32) -> Result<f64> {
         let centre = space.centre_of(cell)?;
-        let x = centre.first().copied().unwrap_or(0.0);
-        let y = centre.get(1).copied().unwrap_or(0.0);
+        let [x, y] = coordinates::<2>(&centre)?;
         Ok(fractal_noise(seed, &[x / NOISE_SCALE, y / NOISE_SCALE], FractalOptions::new(OCTAVES))?
             * HEIGHT_RANGE)
     }
@@ -188,7 +188,9 @@ pub mod generated {
         mote.set("mark", mark + added)?;
         let slot = mote.slot();
         let neighbours = mote.space().neighbours(slot).to_vec();
-        let mut lowest = neighbours.first().copied().unwrap_or(slot);
+        // A cell with no neighbours has none lower than itself.
+        let lowest_found = neighbours.first().copied();
+        let mut lowest = lowest_found.unwrap_or(slot);
         for cell in neighbours {
             if mote.read("ground", cell, "height")? < mote.read("ground", lowest, "height")? {
                 lowest = cell;
@@ -235,8 +237,9 @@ pub mod generated {
 /// Free walkers on a small torus that count the crowd in their cell, exercising the occupant index.
 pub mod occupants {
     use motes::cubic::{Axis, CubicLattice, Neighbourhood};
+    use motes::topology::coordinates;
+    use motes::{Error, SpawnInit, World, js};
     use motes::{FieldSpec, KindSpec, Pass, Result, SystemSpec, WorldSpec};
-    use motes::{SpawnInit, World, js};
     use std::sync::Arc;
 
     /// The side of the square torus.
@@ -247,15 +250,15 @@ pub mod occupants {
 
     fn wander(mote: &mut Pass<'_>) -> Result<()> {
         let position = mote.position()?;
-        let x = position.first().copied().unwrap_or(0.0);
-        let y = position.get(1).copied().unwrap_or(0.0);
+        let [x, y] = coordinates::<2>(&position)?;
         let step_x = f64::from(mote.rng().next_int(STEP_CHOICES)?);
         let step_y = f64::from(mote.rng().next_int(STEP_CHOICES)?);
         mote.move_to(&[
             (x + step_x - 1.0 + SIDE_FLOAT) % SIDE_FLOAT,
             (y + step_y - 1.0 + SIDE_FLOAT) % SIDE_FLOAT,
         ])?;
-        let cell = mote.cell()?.unwrap_or(0);
+        let cell =
+            mote.cell()?.ok_or_else(|| Error::OutOfRange("a walker left the world".to_owned()))?;
         let crowd = js::usize_to_f64(mote.occupants("walker", cell)?.len());
         mote.set("tag", mote.get("tag")? + crowd)
     }
@@ -295,8 +298,9 @@ pub mod occupants {
 /// Walkers that trample the patches they stand on, writing another kind's field from a sequential pass.
 pub mod cross_writes {
     use motes::cubic::{Axis, CubicLattice, Neighbourhood};
+    use motes::topology::coordinates;
+    use motes::{Error, SpawnInit, World, js};
     use motes::{FieldSpec, KindSpec, Pass, Result, SystemSpec, WorldSpec};
-    use motes::{SpawnInit, World, js};
     use std::sync::Arc;
 
     /// The side of the square torus.
@@ -309,15 +313,15 @@ pub mod cross_writes {
 
     fn trample(mote: &mut Pass<'_>) -> Result<()> {
         let position = mote.position()?;
-        let x = position.first().copied().unwrap_or(0.0);
-        let y = position.get(1).copied().unwrap_or(0.0);
+        let [x, y] = coordinates::<2>(&position)?;
         let step_x = f64::from(mote.rng().next_int(STEP_CHOICES)?);
         let step_y = f64::from(mote.rng().next_int(STEP_CHOICES)?);
         mote.move_to(&[
             (x + step_x - 1.0 + SIDE_FLOAT) % SIDE_FLOAT,
             (y + step_y - 1.0 + SIDE_FLOAT) % SIDE_FLOAT,
         ])?;
-        let cell = mote.cell()?.unwrap_or(0);
+        let cell =
+            mote.cell()?.ok_or_else(|| Error::OutOfRange("a walker left the world".to_owned()))?;
         let mud = mote.read("patch", cell, "mud")?;
         mote.write("patch", cell, "mud", mud + 1.0)
     }

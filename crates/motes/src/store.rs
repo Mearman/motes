@@ -332,7 +332,7 @@ impl KindStore {
 
     /// The living free motes in a cell, in ascending slot order.
     pub(crate) fn occupants_of(&self, cell: usize) -> Vec<usize> {
-        let mut slots = self.buckets.get(&cell).cloned().unwrap_or_default();
+        let mut slots = self.buckets.get(&cell).map_or_else(Vec::new, Clone::clone);
         slots.sort_unstable();
         slots
     }
@@ -344,7 +344,7 @@ impl KindStore {
         let mut sum = 0.0;
         for slot in 0..self.high_water {
             if self.is_alive(slot) {
-                sum += column.get(slot).unwrap_or(0.0);
+                sum += column.get(slot).ok_or_else(|| self.no_slot(slot))?;
             }
         }
         Ok(sum)

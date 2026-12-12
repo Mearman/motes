@@ -4,7 +4,7 @@ use crate::cubic::Neighbourhood;
 use crate::error::{Error, Result};
 use crate::js;
 use crate::kind::{FieldSpec, KindSpec};
-use crate::model::shared::{count, layer, pick, square_torus};
+use crate::model::shared::{at, count, layer, pick, square_torus};
 use crate::model::{
     LayerRange, ModelCategory, ModelDefinition, ModelInstance, PaletteName, define_model,
 };
@@ -78,7 +78,7 @@ fn step(mote: &mut Pass<'_>) -> Result<usize> {
     let here =
         mote.cell()?.ok_or_else(|| Error::OutOfRange("an animal left the world".to_owned()))?;
     let neighbours = mote.space().neighbours(here).to_vec();
-    let target = neighbours.get(pick(mote.rng(), neighbours.len())?).copied().unwrap_or(here);
+    let target = at(&neighbours, pick(mote.rng(), neighbours.len())?, "a neighbouring cell")?;
     let centre = mote.space().centre_of(target)?;
     mote.move_to(&centre)?;
     Ok(target)

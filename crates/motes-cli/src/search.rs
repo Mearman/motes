@@ -89,6 +89,12 @@ fn build_searcher(
     })
 }
 
+/// A count read as a `usize`, saturating at the largest when it does not fit.
+fn saturating_count(count: u32) -> usize {
+    let fitting = usize::try_from(count).ok();
+    fitting.unwrap_or(usize::MAX)
+}
+
 /// The number of points a grid of `levels` levels per real or integer parameter holds.
 fn grid_size(space: &ParameterSpace, levels: usize) -> usize {
     space.iter().fold(1_usize, |size, (_, spec)| {
@@ -97,7 +103,10 @@ fn grid_size(space: &ParameterSpace, levels: usize) -> usize {
             ParameterSpec::Integer { min, max, .. } => {
                 // The bounds of an integer parameter are whole numbers, so the count of its values is exact.
                 let values = js::max(max - min, 0.0) + 1.0;
-                levels.min(js::exact_usize(values).unwrap_or(usize::MAX))
+                // A count beyond a `usize` is above any number of levels.
+                let available_found = js::exact_usize(values);
+                let available = available_found.unwrap_or(usize::MAX);
+                levels.min(available)
             }
             ParameterSpec::Choice { choices } => choices.len(),
         };
@@ -143,7 +152,8 @@ fn check_counts(args: &SearchArgs) -> Result<()> {
     if args.batch_size < 1 {
         return Err(CliError::usage("--batch-size must be at least 1"));
     }
-    let affordable = usize::try_from(args.replicates).unwrap_or(usize::MAX);
+    // Replicates beyond a `usize` are more than any budget affords.
+    let affordable = saturating_count(args.replicates);
     if args.budget < affordable {
         return Err(CliError::usage(format!(
             "--budget {} cannot pay for one candidate of {} replicates",
@@ -227,13 +237,16 @@ pub fn search(args: &SearchArgs) -> Result<()> {
         require_metric(&known, &model.id, &objective.name)?;
     }
     let ticks = args.ticks.unwrap_or(model.baseline_ticks);
-    let candidates = args.budget / usize::try_from(args.replicates).unwrap_or(usize::MAX);
+    let candidates = args.budget / saturating_count(args.replicates);
+    let derived_levels = grid_levels(&space, candidates);
+    let levels = args.levels.unwrap_or(derived_levels);
+    let cooling = u32::try_from(candidates).ok();
     let settings = Settings {
         kind: args.searcher,
-        levels: args.levels.unwrap_or_else(|| grid_levels(&space, candidates)),
+        levels,
         samples: candidates,
         population: args.population,
-        cooling_moves: u32::try_from(candidates).unwrap_or(u32::MAX).max(1),
+        cooling_moves: cooling.unwrap_or(u32::MAX).max(1),
         initial_temperature: args.initial_temperature,
         final_temperature: args.final_temperature,
         step_size: args.step_size,

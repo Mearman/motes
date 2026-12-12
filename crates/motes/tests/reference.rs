@@ -50,9 +50,13 @@ fn elementary_functions_match_the_reference_digests() -> Result<()> {
         .iter()
         .enumerate()
         .map(|(index, y)| {
-            atan2(*y, angles.get((index * ATAN2_STRIDE) % GRID).copied().unwrap_or(1.0))
+            let x = angles
+                .get((index * ATAN2_STRIDE) % GRID)
+                .copied()
+                .ok_or_else(|| motes::Error::OutOfRange(format!("no angle {index}")))?;
+            Ok(atan2(*y, x))
         })
-        .collect();
+        .collect::<Result<_>>()?;
     assert_eq!(digest_doubles(&atan2_values), "1acab092f1444daf", "atan2");
     assert_eq!(digest_doubles(&map(&exponents, cbrt)), "360818a5f0363b97", "cbrt");
     assert_eq!(digest_doubles(&map(&exponents, exp)), "33f05a2e45a74d1e", "exp");
