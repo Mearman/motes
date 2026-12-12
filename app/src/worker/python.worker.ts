@@ -10,13 +10,19 @@ const INDEX_URL = new URL(`${import.meta.env.BASE_URL}pyodide/`, self.location.o
 let runtime: Promise<PythonRuntime> | undefined;
 
 async function started(): Promise<PythonRuntime> {
-  runtime ??= (async () =>
+  const starting = (runtime ??= (async () =>
     createPythonRuntime(
       await loadPyodide({ indexURL: INDEX_URL }),
       `${INDEX_URL}${__MOTES_PYODIDE_WHEEL__}`,
-    ))();
+    ))());
+  // A start that failed, such as a download cut off while offline, is not kept: the next run tries again.
+  void starting.catch(() => {
+    if (runtime === starting) {
+      runtime = undefined;
+    }
+  });
 
-  return runtime;
+  return starting;
 }
 
 function post(response: PythonResponse): void {
