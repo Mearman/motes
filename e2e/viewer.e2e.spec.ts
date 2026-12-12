@@ -25,7 +25,10 @@ function tickOf(text: string): number {
 async function runLife(page: Page): Promise<string> {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Models" })).toBeVisible();
-  await page.getByRole("link", { name: /Game of Life/u }).click();
+  await page
+    .getByRole("main")
+    .getByRole("link", { name: /Game of Life/u })
+    .click();
   await expect(page.getByRole("heading", { name: "Game of Life" })).toBeVisible();
   await expect(page.getByRole("img", { name: /^Alive at tick/u })).toBeVisible();
   await page.getByRole("button", { name: "Play" }).click();

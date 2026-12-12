@@ -136,7 +136,10 @@ test("a worked example opens filled in and finds the reservoir's lowest safe dam
 }, testInfo) => {
   test.setTimeout(SEARCH_MS);
   await page.goto("/#/experiments");
-  await page.getByRole("link", { name: /Reservoir valley/u }).click();
+  await page
+    .getByRole("main")
+    .getByRole("link", { name: /Reservoir valley/u })
+    .click();
   await page.getByRole("button", { name: "Run the search" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Done." })).toBeVisible({
     timeout: SEARCH_MS,
