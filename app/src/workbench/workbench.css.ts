@@ -10,6 +10,8 @@ export const ACTIVITY_WIDTH = 52;
 const ACCENT_BAR = rem(2);
 /** How far the open activity's accent bar stops short of its button's top and bottom, in pixels. */
 const ACCENT_INSET_PX = 6;
+/** The width of the side panel's resize handle's target, in pixels: the WCAG 2.2 least target size. */
+const RESIZE_TARGET_PX = 24;
 /** The height of a panel's title row, in pixels. */
 const TITLE_HEIGHT_PX = 36;
 /** The gap between an icon and its text in the status bar, in pixels. */
@@ -55,6 +57,8 @@ export const paletteButton = style({
 export const navbar = style({
   backgroundColor: workbench.panel,
   flexDirection: "row",
+  // The side panel's resize handle is drawn as a thin line but takes the pointer across the WCAG 2.2 least target size.
+  vars: { "--app-shell-resize-handle-size": rem(RESIZE_TARGET_PX) },
 });
 
 /** The column of activity buttons down the left edge. */
