@@ -142,7 +142,10 @@ globalStyle(`${workspace} .blockly-minimap .blocklyMainBackground`, {
   stroke: workbench.divider,
 });
 
-globalStyle(`${workspace} .blockly-minimap`, {
+globalStyle(`${workspace} .blockly-minimap, ${workspace} .blockly-minimap .injectionDiv`, {
+  backgroundColor: workbench.panel,
   borderRadius: vars.radius.sm,
   boxShadow: vars.shadows.sm,
 });
+
+globalStyle(`${workspace} .blockly-minimap svg`, { backgroundColor: workbench.panel });
