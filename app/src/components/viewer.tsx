@@ -57,13 +57,19 @@ function formatMetric(value: number): string {
 
 /** The elements that use the arrow keys themselves. */
 const ARROW_OWNERS: readonly string[] = ["INPUT", "SELECT", "TEXTAREA"];
+/** The roles whose elements use the arrow keys themselves, such as a slider's thumb. */
+const ARROW_ROLES: readonly string[] = ["slider", "radio", "listbox", "option"];
 
 /** Whether the focused element uses this key itself: a field uses the arrows and the space bar, a button the space bar. */
 function ownsKey(target: EventTarget | null, key: string): boolean {
   if (!(target instanceof HTMLElement)) {
     return false;
   }
-  if (target.isContentEditable || ARROW_OWNERS.includes(target.tagName)) {
+  if (
+    target.isContentEditable ||
+    ARROW_OWNERS.includes(target.tagName) ||
+    ARROW_ROLES.includes(target.getAttribute("role") ?? "")
+  ) {
     return true;
   }
 
