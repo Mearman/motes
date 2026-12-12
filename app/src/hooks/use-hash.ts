@@ -7,8 +7,9 @@ import { useEffect, useState } from "react";
 export function useHash(): string {
   const [hash, setHash] = useState(() => window.location.hash);
   useEffect(() => {
-    const onChange = (): void => {
-      setHash(window.location.hash);
+    // The fragment the navigation led to, never a fresh read of the address: the viewer rewrites the fragment in place, and a rewrite that lands between the navigation and this event would otherwise be taken for the page the user chose.
+    const onChange = (event: HashChangeEvent): void => {
+      setHash(new URL(event.newURL).hash);
     };
     window.addEventListener("hashchange", onChange);
 
