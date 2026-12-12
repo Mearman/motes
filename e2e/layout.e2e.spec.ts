@@ -264,3 +264,17 @@ for (const size of SIZES) {
     expect(await controlBoxes(page), "while running").toEqual(first);
   });
 }
+
+test("the model's tabs keep to one row on a phone", async ({ page }) => {
+  const [, , , phone] = SIZES;
+  await page.setViewportSize(phone);
+  await page.goto("/#/model/life");
+  const tabs = page.getByRole("tab");
+  await expect(page.getByRole("tab", { name: "Run table" })).toBeAttached({ timeout: DRAW_MS });
+  const tops = new Set(
+    (await Promise.all((await tabs.all()).map(async (tab) => tab.boundingBox()))).map((box) =>
+      box === null ? "not laid out" : box.y.toFixed(0),
+    ),
+  );
+  expect([...tops]).toHaveLength(1);
+});
