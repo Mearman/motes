@@ -308,7 +308,7 @@ impl ModelInstance {
     ///
     /// # Errors
     ///
-    /// [`Error::OutOfRange`] for an index past the last agent layer or a slot that does not fit 32 bits; [`Error::UnknownKind`](crate::Error::UnknownKind) or [`Error::UnknownField`](crate::Error::UnknownField) for a layer naming what the world lacks, which the model tests rule out.
+    /// [`Error::OutOfRange`] for an index past the last agent layer or a slot that does not fit 32 bits; [`Error::UnknownKind`] or [`Error::UnknownField`] for a layer naming what the world lacks, which the model tests rule out.
     pub fn agent_data(&mut self, index: usize) -> Result<AgentData> {
         let layer = self.agents.get(index).cloned().ok_or_else(|| {
             Error::OutOfRange(format!("no agent layer {index} of {}", self.agents.len()))
