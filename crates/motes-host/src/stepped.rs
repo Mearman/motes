@@ -14,7 +14,12 @@ use motes::search::run::{
 use motes::{Error, Result};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
+
+/// The refusal when an earlier panic left the frontier's state unusable.
+fn poisoned() -> Error {
+    Error::NotAllowed("an earlier panic left the search frontier unusable".to_owned())
+}
 
 /// One run the caller is asked to perform: the candidate, the replicate and the seed the model is to receive.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -80,7 +85,7 @@ impl Executor for Frontier {
             .cloned()
             .collect();
         if !missing.is_empty() {
-            *self.waiting.lock().unwrap_or_else(PoisonError::into_inner) = Some(missing);
+            *self.waiting.lock().map_err(|_| poisoned())? = Some(missing);
             return Err(Error::NotAllowed(AT_FRONTIER.to_owned()));
         }
         // The library's work returns the logged record after checking its values and seed against the run it replays into.
@@ -172,7 +177,7 @@ impl SteppedSearch {
         let options = self.options.clone().with_executor(executor);
         let log: Vec<EvaluationRecord> = self.known.values().cloned().collect();
         let result = resume_from(&options, &log);
-        let waiting = frontier.waiting.lock().unwrap_or_else(PoisonError::into_inner).take();
+        let waiting = frontier.waiting.lock().map_err(|_| poisoned())?.take();
         match (result, waiting) {
             (Ok(result), _) => self.finished = Some(result),
             (Err(_), Some(jobs)) => self.frontier = Some(jobs),
@@ -365,7 +370,9 @@ pub fn merge_logs(logs: Vec<Vec<EvaluationRecord>>) -> Result<Vec<EvaluationReco
             )));
         }
     }
-    if !merged.len().is_multiple_of(usize::try_from(replicates).unwrap_or(1).max(1)) {
+    let runs = u64::try_from(merged.len())
+        .map_err(|_| Error::Range("too many runs to number".to_owned()))?;
+    if !runs.is_multiple_of(u64::from(replicates.max(1))) {
         return Err(Error::Range("the last candidate lacks replicates".to_owned()));
     }
     Ok(merged.into_values().collect())
