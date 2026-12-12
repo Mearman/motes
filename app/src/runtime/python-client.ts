@@ -17,6 +17,22 @@ function started(): Worker {
         pending.delete(response.id);
       }
     });
+    // A worker whose script or one of its imports does not load, as after the site is updated under an open page, reports only an error event and never answers: every run waiting on it fails, and the next run starts a new worker.
+    created.addEventListener("error", (event) => {
+      const message =
+        event instanceof ErrorEvent && event.message !== "" ? `: ${event.message}` : "";
+      created.terminate();
+      worker = undefined;
+      const waiting = [...pending.values()];
+      pending.clear();
+      for (const resolve of waiting) {
+        resolve({
+          line: undefined,
+          message: `Python stopped${message}. Reloading the page fetches it again.`,
+          type: "failed",
+        });
+      }
+    });
     worker = created;
   }
 
@@ -26,7 +42,7 @@ function started(): Worker {
 /**
  * Runs a Python model in a worker, starting Pyodide and installing the motes engine on first use; the page stays responsive while it loads and runs.
  * @param request - The model's source, the seed and the ticks.
- * @returns The world's tick and snapshot, or the exception the model raised.
+ * @returns The world's tick and snapshot, the exception the model raised, or why Python did not run.
  */
 export async function runPythonModel(request: PythonRunRequest): Promise<PythonRunResult> {
   next += 1;
