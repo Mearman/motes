@@ -178,45 +178,6 @@ test("the layer switches sit beside the world without scrolling at 1440x900", as
   expect(problems.filter((problem) => problem !== "")).toEqual([]);
 });
 
-for (const size of SIZES) {
-  test(`a first visit at ${size.name} shows every control to run and tune the model without opening anything`, async ({
-    page,
-  }) => {
-    await page.setViewportSize(size);
-    await page.goto("/#/model/life");
-    await expect(page.getByRole("img", { name: / at tick \d+$/u })).toBeVisible({
-      timeout: DRAW_MS,
-    });
-    const controls = page.getByRole("toolbar", { name: "Run controls" });
-    const fundamental: readonly (readonly [string, Locator])[] = [
-      ["Play", controls.getByRole("button", { name: "Play" })],
-      ["Step", controls.getByRole("button", { name: "Step" })],
-      ["back one tick", controls.getByRole("button", { name: "Back one tick" })],
-      ["tick scrubber", controls.getByRole("slider", { name: "Tick" })],
-      ["speed", controls.getByRole("slider", { name: "Speed" })],
-      ["seed", controls.getByRole("textbox", { name: "Seed" })],
-      ["reroll", controls.getByRole("button", { name: "Reroll the seed" })],
-      ["Copy link", controls.getByRole("button", { name: "Copy link" })],
-      ["first parameter", page.getByRole("slider", { name: "density" })],
-    ];
-    await Promise.all(fundamental.map(async ([, control]) => expect(control).toBeVisible()));
-    const problems = await fundamental.reduce<Promise<string[]>>(
-      async (previous, [name, control]) => {
-        const found = await previous;
-        const problem = await unreachable(control);
-
-        return problem === "" ? found : [...found, `${name}: ${problem}`];
-      },
-      Promise.resolve([]),
-    );
-    expect(problems).toEqual([]);
-    mkdirSync(SCREENSHOTS, { recursive: true });
-    await page.screenshot({
-      path: join(SCREENSHOTS, `first-visit-${test.info().project.name}-${size.name}.png`),
-    });
-  });
-}
-
 /** The ticks the model runs for in the shift check before the controls are measured again. */
 const SHIFT_TICKS = 5;
 
@@ -255,18 +216,45 @@ async function controlBoxes(page: Page): Promise<Record<string, string>> {
 }
 
 for (const size of SIZES) {
-  test(`the run controls hold still at ${size.name} as the first frame, the plots and the run arrive`, async ({
+  test(`a first visit at ${size.name} shows every control to run and tune the model without opening anything, and they hold still as it loads and runs`, async ({
     page,
   }) => {
     await page.setViewportSize(size);
     await page.goto("/#/model/life");
     const controls = page.getByRole("toolbar", { name: "Run controls" });
+    // The run controls are recorded the moment the page shows them, and must not move as the first frame, the plots and the run arrive, or a press could land on one control and be released on another.
     await expect(controls.getByRole("button", { name: "Play" })).toBeVisible({ timeout: DRAW_MS });
     const first = await controlBoxes(page);
     await expect(page.getByRole("img", { name: / at tick \d+$/u })).toBeVisible({
       timeout: DRAW_MS,
     });
     expect(await controlBoxes(page), "after the first frame").toEqual(first);
+    const fundamental: readonly (readonly [string, Locator])[] = [
+      ["Play", controls.getByRole("button", { name: "Play" })],
+      ["Step", controls.getByRole("button", { name: "Step" })],
+      ["back one tick", controls.getByRole("button", { name: "Back one tick" })],
+      ["tick scrubber", controls.getByRole("slider", { name: "Tick" })],
+      ["speed", controls.getByRole("slider", { name: "Speed" })],
+      ["seed", controls.getByRole("textbox", { name: "Seed" })],
+      ["reroll", controls.getByRole("button", { name: "Reroll the seed" })],
+      ["Copy link", controls.getByRole("button", { name: "Copy link" })],
+      ["first parameter", page.getByRole("slider", { name: "density" })],
+    ];
+    await Promise.all(fundamental.map(async ([, control]) => expect(control).toBeVisible()));
+    const problems = await fundamental.reduce<Promise<string[]>>(
+      async (previous, [name, control]) => {
+        const found = await previous;
+        const problem = await unreachable(control);
+
+        return problem === "" ? found : [...found, `${name}: ${problem}`];
+      },
+      Promise.resolve([]),
+    );
+    expect(problems).toEqual([]);
+    mkdirSync(SCREENSHOTS, { recursive: true });
+    await page.screenshot({
+      path: join(SCREENSHOTS, `first-visit-${test.info().project.name}-${size.name}.png`),
+    });
     await controls.getByRole("button", { name: "Play" }).click();
     await expect
       .poll(async () =>
