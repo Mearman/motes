@@ -188,3 +188,23 @@ test("keeps the offline notice and the editor's controls clear of each other whe
   expect(overlaps).toEqual([]);
   expect(await overlapping(dismiss, scrollbars)).toBe(false);
 });
+
+test("moves the minimap's frame with the part of the workspace in view", async ({ page }) => {
+  test.setTimeout(DRAW_MS * 2);
+  await page.setViewportSize(PAGE_SIZE);
+  await page.goto("./#/model/flocking");
+  const source = page.getByRole("region", { name: "Model source" });
+  await drawn(source, "ts");
+  const frame = source.locator(".blockly-minimap mask rect[fill='black']");
+  await expect(frame).toHaveAttribute("width", /^[1-9]/u);
+  const before = await frame.getAttribute("transform");
+  if (before === null) {
+    throw new Error("the minimap's frame has no position");
+  }
+  // The minimap pans the workspace with the arrow keys.
+  await source.locator(".blockly-minimap").focus();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await expect(frame).not.toHaveAttribute("transform", before);
+  await expect(frame).not.toHaveAttribute("transform", /NaN/u);
+});
