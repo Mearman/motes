@@ -1,0 +1,235 @@
+import { createSearch, listModels } from "@mearman/motes-wasm";
+import type { CandidateSummary, ParameterSpec } from "@mearman/motes-wasm";
+import { describe, expect, it } from "vitest";
+import {
+  bestCandidate,
+  convergence,
+  formatNumber,
+  paretoPlane,
+  positionOnAxis,
+  sensitivityBars,
+} from "../src/experiments/chart-data.ts";
+import {
+  canonicalJson,
+  decodeExperiment,
+  encodeExperiment,
+  ExperimentLinkError,
+  parseSearcher,
+} from "../src/experiments/codec.ts";
+import { defaultExperiment, problems, searchOptions } from "../src/experiments/experiment.ts";
+import { byteOrder } from "../src/experiments/log-files.ts";
+import { PRESETS } from "../src/experiments/presets.ts";
+import { displayDouble, jsonDouble } from "../src/experiments/rust-format.ts";
+import cases from "./fixtures/cli/rust-format-cases.json" with { type: "json" };
+
+const [PRESET] = PRESETS;
+const TWO_REPLICATES = 2;
+const LOG_SPEC: ParameterSpec = { kind: "real", max: 100, min: 1, scale: "log" };
+const TEN = 10;
+const HALF = 0.5;
+const PRECISION = 12;
+const TWO = 2;
+const THREE = 3;
+const HUNDRED = 100;
+
+/** Rebuilds plain data with every object's keys in reverse order. */
+function reversedKeys(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map(reversedKeys);
+  }
+  if (typeof value === "object" && value !== null) {
+    return Object.fromEntries(
+      Object.entries(value)
+        .toReversed()
+        .map(([key, entry]) => [key, reversedKeys(entry)]),
+    );
+  }
+
+  return value;
+}
+
+/** How a test candidate differs from a feasible one on the Pareto front. */
+interface Standing {
+  readonly rank?: number;
+  readonly feasible?: boolean;
+}
+
+function candidate(
+  id: number,
+  objectives: readonly number[],
+  standing: Standing = {},
+): CandidateSummary {
+  const { feasible = true, rank = 0 } = standing;
+
+  return {
+    candidate: { id, values: { x: id } },
+    feasible,
+    metrics: {},
+    objectives,
+    rank,
+    replicates: {},
+  };
+}
+
+const INFEASIBLE: Standing = { feasible: false };
+
+describe("numbers as the command line spells them", () => {
+  it.each(cases)("spells $input as serde_json and Display do", ({ display, input, json }) => {
+    expect(jsonDouble(Number(input))).toBe(json);
+    expect(displayDouble(Number(input))).toBe(display);
+  });
+
+  it("refuses a number a log cannot hold", () => {
+    expect(() => jsonDouble(Number.NaN)).toThrow(RangeError);
+    expect(() => displayDouble(Number.POSITIVE_INFINITY)).toThrow(RangeError);
+  });
+
+  it("orders names by their UTF-8 bytes, beyond the basic plane too", () => {
+    expect(["b", "a", "\u{1F600}", "！"].toSorted(byteOrder)).toEqual([
+      "a",
+      "b",
+      "！",
+      "\u{1F600}",
+    ]);
+  });
+});
+
+describe("experiment links", () => {
+  it.each(PRESETS.map((preset) => [preset.id, preset] as const))(
+    "round-trips the %s preset",
+    async (_, preset) => {
+      const text = await encodeExperiment(preset.experiment);
+      expect(text.startsWith("1.")).toBe(true);
+      expect(await decodeExperiment(text)).toEqual(preset.experiment);
+    },
+  );
+
+  it("writes the same link for the same experiment whatever its keys' order", () => {
+    if (PRESET === undefined) {
+      throw new Error("no presets");
+    }
+    const reordered = reversedKeys(PRESET.experiment);
+    expect(JSON.stringify(reordered)).not.toBe(JSON.stringify(PRESET.experiment));
+    expect(canonicalJson(reordered)).toBe(canonicalJson(PRESET.experiment));
+  });
+
+  it("refuses a link of another format, a broken payload and a missing field, naming the problem", async () => {
+    await expect(decodeExperiment("2.AAAA")).rejects.toThrow(/format 2/u);
+    await expect(decodeExperiment("1.%%%")).rejects.toThrow(ExperimentLinkError);
+    await expect(decodeExperiment("1")).rejects.toThrow(ExperimentLinkError);
+    expect(() => parseSearcher({ name: "hill-climbing" })).toThrow(/no searcher hill-climbing/u);
+  });
+});
+
+describe("experiments", () => {
+  it("are valid searches for every registered model at their defaults", () => {
+    for (const model of listModels()) {
+      const experiment = defaultExperiment(model, ["placeholder"]);
+      if (Object.keys(experiment.ranges).length > 0) {
+        expect(Object.keys(experiment.ranges).every((name) => name in model.parameters)).toBe(true);
+      }
+    }
+  });
+
+  it("ship presets the engine accepts", () => {
+    for (const preset of PRESETS) {
+      expect(problems(preset.experiment)).toEqual([]);
+      const search = createSearch(searchOptions(preset.experiment));
+      expect(search.done).toBe(false);
+      search[Symbol.dispose]();
+    }
+  });
+
+  it("name what the command line would refuse", () => {
+    if (PRESET === undefined) {
+      throw new Error("no presets");
+    }
+    const bad = {
+      ...PRESET.experiment,
+      budget: 1,
+      objectives: [PRESET.experiment.objectives[0], PRESET.experiment.objectives[0]].flatMap(
+        (objective) => (objective === undefined ? [] : [objective]),
+      ),
+      ranges: {},
+      replicates: TWO_REPLICATES,
+      searcher: { name: "cmaes" as const },
+    };
+    expect(problems(bad)).toEqual([
+      "Vary at least one parameter.",
+      "This searcher optimises one objective, but 2 are chosen.",
+      "An objective appears twice.",
+      "A budget of 1 cannot pay for one candidate of 2 replicates.",
+    ]);
+  });
+});
+
+describe("chart data", () => {
+  const minimise = { direction: "minimise", name: "cost" } as const;
+  const maximise = { direction: "maximise", name: "yield" } as const;
+
+  it("traces the best feasible objective against the runs spent, in the metric's units", () => {
+    const candidates = [
+      candidate(0, [THREE]),
+      candidate(1, [1], INFEASIBLE),
+      candidate(2, [2]),
+      candidate(THREE, [TEN]),
+    ];
+    expect(convergence(candidates, minimise, TWO_REPLICATES)).toEqual([
+      { x: 2, y: THREE },
+      { x: 6, y: 2 },
+      { x: 8, y: 2 },
+    ]);
+    expect(convergence([candidate(0, [-TEN])], maximise, 1)).toEqual([{ x: 1, y: TEN }]);
+    expect(bestCandidate(candidates)?.candidate.id).toBe(2);
+    expect(bestCandidate([candidate(0, [1], INFEASIBLE)])).toBeUndefined();
+  });
+
+  it("places a log-scaled parameter by its logarithm and a choice by its position", () => {
+    expect(positionOnAxis(LOG_SPEC, TEN)).toBeCloseTo(HALF, PRECISION);
+    expect(positionOnAxis({ kind: "real", max: HUNDRED, min: 0 }, TEN)).toBeCloseTo(
+      TEN / HUNDRED,
+      PRECISION,
+    );
+    expect(positionOnAxis({ choices: ["a", "b", "c"], kind: "choice" }, "b")).toBe(HALF);
+  });
+
+  it("lays the feasible candidates in an objective plane with the front traced in order", () => {
+    const plane = paretoPlane(
+      [
+        candidate(0, [2, -1]),
+        candidate(1, [1, -TWO]),
+        candidate(2, [THREE, -THREE], { rank: 1 }),
+        candidate(THREE, [0, 0], INFEASIBLE),
+      ],
+      [minimise, maximise],
+      [0, 1],
+    );
+    expect(plane.points.map((point) => point.id)).toEqual([0, 1, 2]);
+    expect(plane.front.map((point) => [point.x, point.y])).toEqual([
+      [1, 2],
+      [2, 1],
+    ]);
+  });
+
+  it("gives Morris mu* and sigma, and Sobol indices with their intervals", () => {
+    const morris = sensitivityBars({
+      method: "morris",
+      parameters: { a: { effects: [], mu: 1, muStar: 2, sigma: THREE } },
+    });
+    expect(morris.map((group) => group.bars.map((bar) => bar.value))).toEqual([[2], [THREE]]);
+    const sobol = sensitivityBars({
+      method: "sobol",
+      parameters: {
+        a: { firstOrder: { interval: [0, 1], value: HALF }, total: { interval: [0, 1], value: 1 } },
+      },
+      variance: 1,
+    });
+    expect(sobol[0]?.bars[0]?.interval).toEqual([0, 1]);
+  });
+
+  it("labels numbers briefly", () => {
+    expect(formatNumber(TEN)).toBe("10");
+    expect(formatNumber(1 / THREE)).toBe("0.3333");
+    expect(formatNumber(Number.NaN)).toBe("-");
+  });
+});

@@ -1,0 +1,155 @@
+[
+  {
+    "experiment": {
+      "batchSize": 8,
+      "budget": 32,
+      "model": "predator-prey",
+      "objectives": [
+        {
+          "bound": 1,
+          "direction": "maximise",
+          "name": "sheep"
+        },
+        {
+          "bound": 1,
+          "direction": "maximise",
+          "name": "wolves"
+        }
+      ],
+      "ranges": {
+        "sheep_reproduction": {
+          "max": 0.2,
+          "min": 0.01
+        },
+        "wolf_reproduction": {
+          "max": 0.2,
+          "min": 0.01
+        }
+      },
+      "replicates": 2,
+      "searcher": {
+        "name": "latin-hypercube"
+      },
+      "seed": 1,
+      "sensitivity": {
+        "method": {
+          "levels": 4,
+          "name": "morris",
+          "trajectories": 6
+        },
+        "metric": "wolves"
+      },
+      "shard": {
+        "count": 1,
+        "index": 1
+      },
+      "ticks": 100,
+      "values": {
+        "initial_sheep": 100,
+        "initial_wolves": 30,
+        "regrowth_time": 30,
+        "sheep_gain": 4,
+        "size": 32,
+        "wolf_gain": 30
+      }
+    },
+    "id": "predator-prey-coexistence",
+    "question": "Wolves and sheep each reproduce at some rate. Too few births and a population dies out; too many sheep and the wolves boom then starve. This search samples both rates and keeps only the runs where both populations survive (at least one of each), then looks for the trade-off between more sheep and more wolves.",
+    "title": "Predator and prey: which reproduction rates keep both alive?"
+  },
+  {
+    "experiment": {
+      "batchSize": 8,
+      "budget": 14,
+      "model": "sandpile",
+      "objectives": [
+        {
+          "direction": "maximise",
+          "name": "topplings"
+        }
+      ],
+      "ranges": {
+        "drive": {
+          "choices": [
+            "random",
+            "centre"
+          ]
+        },
+        "size": {
+          "max": 16,
+          "min": 4
+        }
+      },
+      "replicates": 1,
+      "searcher": {
+        "name": "grid"
+      },
+      "seed": 1,
+      "sensitivity": {
+        "method": {
+          "levels": 4,
+          "name": "morris",
+          "trajectories": 4
+        },
+        "metric": "topplings"
+      },
+      "shard": {
+        "count": 1,
+        "index": 1
+      },
+      "ticks": 200,
+      "values": {}
+    },
+    "id": "sandpile-threshold",
+    "question": "Grains fall onto a pile and any cell holding four or more topples. Small piles lose grains over the edge before any cell reaches the threshold; larger ones fill up until topplings begin. This grid over the pile's size and how it is fed shows where toppling starts within a fixed number of grains.",
+    "title": "Sandpile: when do avalanches start?"
+  },
+  {
+    "answer": {
+      "parameter": "damHeight",
+      "value": 4
+    },
+    "experiment": {
+      "batchSize": 8,
+      "budget": 9,
+      "model": "reservoir-valley",
+      "objectives": [
+        {
+          "direction": "minimise",
+          "name": "floodedArea"
+        }
+      ],
+      "ranges": {
+        "damHeight": {
+          "max": 8,
+          "min": 0
+        }
+      },
+      "replicates": 1,
+      "searcher": {
+        "name": "grid"
+      },
+      "seed": 7,
+      "sensitivity": {
+        "method": {
+          "levels": 4,
+          "name": "morris",
+          "trajectories": 4
+        },
+        "metric": "floodedArea"
+      },
+      "shard": {
+        "count": 1,
+        "index": 1
+      },
+      "ticks": 400,
+      "values": {
+        "rain": 0.01,
+        "size": 16
+      }
+    },
+    "id": "reservoir-dam-height",
+    "question": "A storm rains on a valley above a dam. A low dam overflows and floods the valley below; a high enough one holds the whole storm. This grid tries every whole dam height on a 16-cell valley and minimises the flooded area downstream: the lowest dam with no flood is the answer.",
+    "title": "Reservoir valley: how high a dam floods the least land?"
+  }
+]

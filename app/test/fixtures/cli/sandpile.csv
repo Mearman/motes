@@ -1,0 +1,5 @@
+index,candidate,replicate,seed,parameter.drive,parameter.size,metric.avalanche,metric.grains,metric.lost,metric.topplings,link
+0,0,0,477975848,random,4,0.0,19.0,1.0,1.0,https://mearman.github.io/motes/#/run/1.eyJtIjoic2FuZHBpbGUiLCJwIjp7ImRyaXZlIjoicmFuZG9tIiwic2l6ZSI6NH0sInMiOjQ3Nzk3NTg0OCwidCI6MjAsInYiOnsiYSI6WzAsMV0sImYiOlszLDNdLCJsIjowfX0
+1,1,0,477975848,random,8,0.0,20.0,0.0,0.0,https://mearman.github.io/motes/#/run/1.eyJtIjoic2FuZHBpbGUiLCJwIjp7ImRyaXZlIjoicmFuZG9tIiwic2l6ZSI6OH0sInMiOjQ3Nzk3NTg0OCwidCI6MjAsInYiOnsiYSI6WzAsMV0sImYiOls1LDVdLCJsIjowfX0
+2,2,0,477975848,centre,4,0.0,16.0,2.0,9.0,https://mearman.github.io/motes/#/run/1.eyJtIjoic2FuZHBpbGUiLCJwIjp7ImRyaXZlIjoiY2VudHJlIiwic2l6ZSI6NH0sInMiOjQ3Nzk3NTg0OCwidCI6MjAsInYiOnsiYSI6WzAsMV0sImYiOlszLDNdLCJsIjowfX0
+3,3,0,477975848,centre,8,0.0,18.0,0.0,9.0,https://mearman.github.io/motes/#/run/1.eyJtIjoic2FuZHBpbGUiLCJwIjp7ImRyaXZlIjoiY2VudHJlIiwic2l6ZSI6OH0sInMiOjQ3Nzk3NTg0OCwidCI6MjAsInYiOnsiYSI6WzAsMV0sImYiOls1LDVdLCJsIjowfX0
