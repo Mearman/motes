@@ -292,6 +292,18 @@ describe("the model editor", () => {
     },
   );
 
+  it("draws in the colour scheme the app is drawn in when given none", () => {
+    act(() => {
+      root.render(
+        themed(
+          createElement(ModelEditor, { fileName: "model.ts", loadAsset, onChange: change(), source: "" }),
+          "dark",
+        ),
+      );
+    });
+    expect(blockProps.at(-1)?.dark).toBe(true);
+  });
+
   it("offers every registered language, the file's first", () => {
     act(() => {
       root.render(
