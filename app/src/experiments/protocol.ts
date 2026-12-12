@@ -11,3 +11,8 @@ export interface EvaluateMessage {
 export type EvaluatedMessage =
   | { readonly id: number; readonly kind: "record"; readonly record: EvaluationRecord }
   | { readonly id: number; readonly kind: "error"; readonly message: string };
+
+/** What a worker says once its engine has loaded or failed to, after which the pool starts the next worker. */
+export interface StartedMessage {
+  readonly kind: "started";
+}
