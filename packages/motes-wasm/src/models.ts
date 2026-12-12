@@ -67,7 +67,7 @@ export interface SpaceDescription {
   readonly dimensions: number;
   /** The number of cells. */
   readonly cellCount: number;
-  /** The centre of every cell in cell order, `dimensions` coordinates each: the embedding a renderer draws, a slice of a higher-dimensional space included. */
+  /** The centre of every cell in cell order, `dimensions` coordinates each: the embedding a renderer draws. */
   readonly centres: Float64Array;
   /** The cells along each axis of a cubic lattice, in axis order, so a renderer can lay it out as a grid; empty for a space without axes (a hexagonal lattice, a sphere). */
   readonly axisSizes: Uint32Array;
