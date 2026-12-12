@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { models } from "@mearman/motes/models";
 import type { WorkerResponse } from "@mearman/motes/web";
+import { models } from "../src/catalogue.ts";
 import { createRunner } from "../src/runner.ts";
 import { renderThumbnail } from "../src/thumbnail.ts";
 import { defaultState } from "../src/viewer-state.ts";

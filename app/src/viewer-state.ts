@@ -1,39 +1,40 @@
 import { defaultSlice, ENGINE_MAJOR_VERSION } from "@mearman/motes/web";
-import { instantiate, resolveValues } from "@mearman/motes/models";
-import type { ModelDefinition } from "@mearman/motes/models";
 import type { ViewerState, ViewOptions } from "@mearman/motes/web";
+import type { ModelDefinition } from "@mearman/motes-wasm";
+import { withModelWorld } from "./catalogue.ts";
 
 /** The seed a model starts with when a link does not give one. */
 export const DEFAULT_SEED = 1;
 
 /**
- * The state of a model at its defaults: tick 0, the first layer, the first two axes cut through the middle.
+ * The state of a model at its defaults: tick 0, the first layer, the first two axes cut through the middle of the others (the centre of a model of three or four dimensions).
  * @param model - The model.
  * @returns The state.
  */
 export function defaultState(model: ModelDefinition): ViewerState {
-  const { space } = instantiate(model, {}, DEFAULT_SEED);
-  const slice = defaultSlice(space);
+  return withModelWorld(model, { seed: DEFAULT_SEED, values: {} }, (world) => {
+    const slice = defaultSlice(world);
 
-  return {
-    engine: ENGINE_MAJOR_VERSION,
-    model: { id: model.id, kind: "id" },
-    seed: DEFAULT_SEED,
-    tick: 0,
-    values: resolveValues(model, {}),
-    view: { axes: slice.axes, fixed: slice.fixed, layer: 0 },
-  };
+    return {
+      engine: ENGINE_MAJOR_VERSION,
+      model: { id: model.id, kind: "id" },
+      seed: DEFAULT_SEED,
+      tick: 0,
+      values: world.values,
+      view: { axes: slice.axes, fixed: slice.fixed, layer: 0 },
+    };
+  });
 }
 
 /**
- * Makes a stored state complete and checks it against the model, so a link made for an older revision of the model still opens.
+ * Makes a stored state complete and has the engine check it against the model, so a link made for an older revision of the model still opens.
  * @param model - The model the state names.
  * @param state - The state, whose parameters may be a subset.
  * @returns The state with every parameter present.
  * @throws RangeError when a parameter is unknown or outside its range.
  */
 export function completeState(model: ModelDefinition, state: ViewerState): ViewerState {
-  return { ...state, values: resolveValues(model, state.values) };
+  return { ...state, values: withModelWorld(model, state, (world) => world.values) };
 }
 
 /**

@@ -1,8 +1,9 @@
-import { instantiate, modelById, resolveValues } from "@mearman/motes/models";
-import type { ModelInstance } from "@mearman/motes/models";
+import { createModelWorld } from "@mearman/motes-wasm";
+import type { ModelWorld } from "@mearman/motes-wasm";
 import {
   axisSizes,
   createTimeTravel,
+  fnv1a64,
   readSlice,
   sampleHistory,
   sliceLayout,
@@ -28,12 +29,12 @@ const MILLISECONDS_PER_SECOND = 1000;
 const MAX_FRAMES_PER_SECOND = 60;
 
 interface Running {
-  readonly instance: ModelInstance;
+  readonly world: ModelWorld;
   readonly run: TimeTravel;
 }
 
 /**
- * The part of the worker that does not depend on the worker: it takes requests, owns the system and says what to draw. The module worker wires it to `postMessage`, and the tests drive it directly.
+ * The part of the worker that does not depend on the worker: it takes requests, owns the system (a registered model's world in the WebAssembly engine) and says what to draw. The module worker wires it to `postMessage`, and the tests drive it directly.
  * @param emit - Receives each response.
  * @returns A function that takes one request.
  */
@@ -63,21 +64,22 @@ export function createRunner(
   }
 
   function frame(): void {
-    const { instance, run } = running();
-    const layer = instance.layers[view.layer];
+    const { run, world } = running();
+    const layer = world.layers[view.layer];
     if (layer === undefined) {
       throw new RangeError(`there is no layer ${String(view.layer)}`);
     }
     const key = JSON.stringify([view.axes, view.fixed]);
     if (layout === undefined || key !== layoutKey) {
-      layout = sliceLayout(instance.space, { axes: view.axes, fixed: view.fixed });
+      layout = sliceLayout(world, { axes: view.axes, fixed: view.fixed });
       layoutKey = key;
     }
-    const slice = readSlice(instance.world, layout, layer);
+    const slice = readSlice(world, layout, layer);
     const { series, ticks } = sampleHistory(run.history, PLOT_POINTS);
     emit({
+      digest: fnv1a64(world.serialise()),
       height: slice.height,
-      metrics: instance.metrics(),
+      metrics: world.metrics(),
       playing: timer !== undefined,
       series,
       tick: run.tick,
@@ -102,27 +104,33 @@ export function createRunner(
 
   function init(request: Extract<WorkerRequest, { type: "init" }>): void {
     stop();
-    const model = modelById(request.model);
-    const values = resolveValues(model, request.values);
-    let instance: ModelInstance | undefined;
+    const world = createModelWorld(request.model, request.values, request.seed);
     const run = createTimeTravel({
       budgetBytes: SNAPSHOT_BUDGET_BYTES,
-      build: () => {
-        instance = instantiate(model, values, request.seed);
-
-        return { metrics: instance.metrics, world: instance.world };
-      },
+      build: () => ({
+        metrics: () => world.metrics(),
+        world: {
+          load: (bytes) => {
+            world.restore(bytes);
+          },
+          serialise: () => world.serialise(),
+          step: () => {
+            world.step();
+          },
+          get tick() {
+            return world.tick;
+          },
+        },
+      }),
       interval: SNAPSHOT_INTERVAL,
     });
-    if (instance === undefined) {
-      throw new Error("the model was not built");
-    }
-    current = { instance, run };
+    current?.world[Symbol.dispose]();
+    current = { run, world };
     view = request.view;
     layout = undefined;
     emit({
-      axisSizes: axisSizes(instance.space),
-      layers: instance.layers.map(({ label, palette, range }) => ({ label, palette, range })),
+      axisSizes: axisSizes(world),
+      layers: world.layers.map(({ label, palette, range }) => ({ label, palette, range })),
       type: "ready",
     });
     run.seek(request.tick);

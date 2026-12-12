@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { encodeState, deflateCodec } from "@mearman/motes/web";
-import { life } from "@mearman/motes/models";
+import { findModel } from "../src/catalogue.ts";
 import { openRoute } from "../src/open.ts";
 import { defaultState } from "../src/viewer-state.ts";
 
+const life = findModel("life");
+if (life === undefined) {
+  throw new Error("the engine registers no life model");
+}
 const FUTURE_ENGINE = 99;
 const LATER_TICK = 40;
 const BAD_SIZE = -1;

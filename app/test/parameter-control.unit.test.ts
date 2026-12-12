@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ParameterSpec } from "@mearman/motes/search";
+import type { ParameterSpec } from "@mearman/motes-wasm";
 import { formatValue, positionOf, valueAt } from "../src/parameter-control.ts";
 
 const LINEAR: ParameterSpec = { kind: "real", max: 1, min: 0 };

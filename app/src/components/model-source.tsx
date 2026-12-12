@@ -1,5 +1,5 @@
 import type { SourceDiagnostic } from "@mearman/motes/blocks";
-import type { ModelDefinition } from "@mearman/motes/models";
+import type { ModelDefinition } from "@mearman/motes-wasm";
 import { fnv1a64 } from "@mearman/motes/web";
 import { useEffect, useState } from "react";
 import type { ReactElement, SyntheticEvent } from "react";

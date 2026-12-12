@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import type { ReactElement } from "react";
-import { models } from "@mearman/motes/models";
-import type { ModelCategory, ModelDefinition } from "@mearman/motes/models";
+import type { ModelCategory, ModelDefinition } from "@mearman/motes-wasm";
+import { models } from "../catalogue.ts";
 import { modelHash } from "../route.ts";
 import { renderThumbnail } from "../thumbnail.ts";
 
