@@ -125,7 +125,7 @@ pub fn host_threw(thrown: JsValue) -> Error {
     Error::NotAllowed(HOST_THREW.to_owned())
 }
 
-/// The exception to throw for an engine error: the original value when a JavaScript function threw it, otherwise a `RangeError` with the engine's message, as the TypeScript engine throws.
+/// The exception to throw for an engine error: the original value when a JavaScript function threw it, otherwise a `RangeError` with the engine's message, the error JavaScript throws for an argument out of range.
 #[must_use]
 pub fn to_js(error: &Error) -> JsValue {
     let thrown = THROWN.with(RefCell::take);

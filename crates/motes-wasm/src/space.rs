@@ -29,7 +29,7 @@ fn js_result<T>(result: Result<T, Error>) -> Result<T, JsValue> {
     result.map_err(|error| to_js(&error))
 }
 
-/// One topology array as 32-bit integers, the type the TypeScript engine uses.
+/// One topology array as 32-bit integers, the type the TypeScript layer exposes.
 fn int32(values: &[usize]) -> Result<Vec<i32>, JsValue> {
     js_result(
         values

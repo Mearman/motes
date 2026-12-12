@@ -18,6 +18,11 @@ function readPackage(): PackageJson {
   return parsed as PackageJson;
 }
 
+/** An entry of the engine package's build, as a path of the bundle's inputs ends. */
+const ENGINE_ENTRY = /motes-wasm\/pkg\/(?<entry>browser|node)\.js$/u;
+/** The entries that run nothing of the engine: the block editor's model works on source text alone. */
+const BLOCK_ONLY = new Set(["./blocks"]);
+
 /** The entries a browser may import: every export except the one that is allowed to use Node. */
 const NODE_ONLY = new Set(["./node"]);
 
@@ -47,6 +52,11 @@ describe("isomorphic entries", () => {
         input.imports.map((entry) => entry.path),
       );
       expect(imported.filter((path) => path.startsWith("node:"))).toEqual([]);
+      // The engine runs in the browser through its browser entry, which fetches its WebAssembly beside it, never through the Node entry that reads the file from disk.
+      const engineEntries = Object.keys(result.metafile.inputs)
+        .map((path) => ENGINE_ENTRY.exec(path)?.groups?.entry)
+        .filter((entry) => entry !== undefined);
+      expect(engineEntries).toEqual(BLOCK_ONLY.has(name) ? [] : ["browser"]);
     });
   }
 });

@@ -43,7 +43,7 @@ export const DEFAULT_QUANTUM = 0.000_000_953_674_316_406_25;
 export const MAX_TRIG_ARGUMENT = 1_000_000;
 
 /**
- * A generator state as the tuple the TypeScript engine uses.
+ * A generator state as a tuple of its words, the form a state is saved and restored in.
  * @param words - The four words.
  * @returns The state.
  */
