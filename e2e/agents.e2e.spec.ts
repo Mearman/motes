@@ -75,6 +75,11 @@ for (const { id, layer } of MODELS) {
     await page.goto(`/#/model/${id}`);
     const agents = page.getByRole("checkbox", { name: new RegExp(`^${layer}`, "u") });
     await expect(agents).toBeChecked({ timeout: FIRST_FRAME_MS });
+    // These checks are of the flat picture's overlay: a model that opens in three dimensions (the planet's globe) is switched to its flat view.
+    const flat = page.getByRole("radiogroup", { name: "View mode" }).getByText(/^(?:Map|Slice)$/u);
+    if ((await flat.count()) > 0) {
+      await flat.click();
+    }
     await expect.poll(async () => drawnCount(page), { timeout: FIRST_FRAME_MS }).toBeGreaterThan(0);
     await expect.poll(async () => paintedPixels(page)).toBeGreaterThan(0);
     await expect(
