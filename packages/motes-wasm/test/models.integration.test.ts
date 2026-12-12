@@ -181,12 +181,20 @@ describe("the step API", () => {
     const outcome = motes.runSearch(options, { evaluate: nearFar });
     const summary = motes.summariseLog(options, outcome.log);
     expect(summary.pending).toBe(0);
-    expect(summary.candidates.map(({ candidate, objectives }) => ({ candidate, objectives }))).toEqual(
-      outcome.evaluations,
+    expect(
+      summary.candidates.map(({ candidate, objectives }) => ({ candidate, objectives })),
+    ).toEqual(outcome.evaluations);
+    expect(
+      summary.candidates.every((candidate) => candidate.replicates.near?.count === REPLICATES),
+    ).toBe(true);
+    const best = Math.min(
+      ...summary.candidates.map((candidate) => candidate.objectives[0] ?? Number.NaN),
     );
-    expect(summary.candidates.every((candidate) => candidate.replicates.near?.count === REPLICATES)).toBe(true);
-    const best = Math.min(...summary.candidates.map((candidate) => candidate.objectives[0] ?? Number.NaN));
-    expect(summary.candidates.filter((candidate) => candidate.rank === 0).map((candidate) => candidate.objectives[0])).toEqual([best]);
+    expect(
+      summary.candidates
+        .filter((candidate) => candidate.rank === 0)
+        .map((candidate) => candidate.objectives[0]),
+    ).toEqual([best]);
     const partial = motes.summariseLog(options, outcome.log.slice(0, REPLICATES + 1));
     expect(partial.candidates).toHaveLength(1);
     expect(partial.pending).toBe(1);
