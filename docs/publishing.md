@@ -1,6 +1,8 @@
-# Publishing the Rust packages
+# Publishing the packages
 
-The Rust engine is published as three packages at the version of each release tag: the crate `motes` on crates.io, the Python package `motes` on PyPI (abi3 wheels for Linux x86_64 and aarch64, macOS universal2 and Windows x64, and an sdist) and `@mearman/motes-wasm` on npm. `.github/workflows/release-rust.yml` builds, smoke-tests and publishes them. The `release` job of `.github/workflows/ci.yml` dispatches it on the tag semantic-release creates, because a tag pushed with `GITHUB_TOKEN` starts no workflow of its own. `scripts/stamp-version.ts` writes the tag's version into `Cargo.toml` (which the crate and, through maturin, the Python package take their version from), `Cargo.lock` and `packages/motes-wasm/package.json` for the build only; nothing is committed back.
+Every package is published at the version of each release tag: the crate `motes` and the command line `motes-cli` on crates.io, the Python package `motes` on PyPI (abi3 wheels for Linux x86_64 and aarch64, macOS universal2 and Windows x64, and an sdist), and `@mearman/motes-wasm` and `@mearman/motes` on npm. semantic-release, in the `release` job of `.github/workflows/ci.yml`, reads the conventional commits since the last tag, creates the tag and the GitHub Release, and publishes nothing. That job then dispatches `.github/workflows/release-rust.yml` on the tag, because a tag pushed with `GITHUB_TOKEN` starts no workflow of its own, and that workflow builds, smoke-tests and publishes every package. `scripts/stamp-version.ts` writes the tag's version into `Cargo.toml` (which the crate and, through maturin, the Python package take their version from), `Cargo.lock`, `packages/motes-wasm/package.json` and the root `package.json` (`@mearman/motes`) for the build only; nothing is committed back.
+
+`@mearman/motes` is published by its own job (`publish-facade`), which needs the job that publishes `@mearman/motes-wasm` (`publish-npm`), so a version of `@mearman/motes` that depends on `@mearman/motes-wasm` at the same version never reaches the registry before it. When a publish job fails, re-run the failed jobs of the same run (`gh run rerun <run-id> --failed`) or dispatch the workflow on the tag again; the tag already exists, so semantic-release would not try again.
 
 Every registry authenticates through OIDC trusted publishing, so no token is stored in the repository. Each publish job runs in its own GitHub environment, and each registry must trust this repository, the workflow file `release-rust.yml` and that environment. Registering a publisher needs the owner's registry account, so it is a one-time manual setup:
 
@@ -10,6 +12,7 @@ Every registry authenticates through OIDC trusted publishing, so no token is sto
 | crates.io | `motes-cli`           | `release-rust.yml` | `crates-io` |
 | PyPI      | `motes`               | `release-rust.yml` | `pypi`      |
 | npm       | `@mearman/motes-wasm` | `release-rust.yml` | `npm`       |
+| npm       | `@mearman/motes`      | `release-rust.yml` | `npm`       |
 
 Until each is registered, its publish job fails and the others are unaffected. To publish a tag again after registering, dispatch the workflow on it: `gh workflow run release-rust.yml --repo Mearman/motes --ref v1.2.3`.
 
@@ -48,6 +51,12 @@ npm accepts a trusted publisher only for a package that already exists. `npm-res
 npm-reserve @mearman/motes-wasm --trust Mearman/motes --workflow release-rust.yml --environment npm
 ```
 
+`@mearman/motes` already exists and used to be published by semantic-release from `ci.yml` (no environment); it is now published by `release-rust.yml` in the `npm` environment, so its trusted publisher must be registered again. npm cannot edit a trusted publisher in place, and a package may hold several at once ([npm documentation](https://docs.npmjs.com/trusted-publishers)). In the package's settings on npmjs.com (Settings, Trusted Publisher, GitHub Actions), add one with organization or user `Mearman`, repository `motes`, workflow filename `release-rust.yml` and environment name `npm`, allowing `npm publish`; then delete the one for `ci.yml`, which no longer publishes. From the command line:
+
+```sh
+npm trust github @mearman/motes --repo Mearman/motes --file release-rust.yml --env npm --allow-publish
+```
+
 Without `npm-reserve`, publish a first version by hand from a checkout of its release tag (`node scripts/stamp-version.ts v1.2.3`, `pnpm build:wasm`, then `npm publish --access public` in `packages/motes-wasm/pkg`, so the placeholder development version is never published) and register the publisher with:
 
 ```sh
@@ -56,4 +65,4 @@ npm trust github @mearman/motes-wasm --repo Mearman/motes --file release-rust.ym
 
 ## Checking a release without publishing
 
-Each build job runs its registry's dry run: `cargo publish --package motes --dry-run`, `maturin build` and `maturin sdist`, and `npm publish --dry-run` on the packed tarball. `scripts/consumer-smoke.sh <tarball> <wheel-directory>` installs the built artefacts into throwaway projects (Node, a Vite build, a Python virtual environment and a new Cargo project) and checks they all print the same snapshot digest; CI runs it on every change and the release runs it before publishing.
+Each build job runs its registry's dry run: `cargo publish --package motes --dry-run`, `maturin build` and `maturin sdist`, and `npm publish --dry-run` on each packed npm tarball. `scripts/consumer-smoke.sh <tarball> <wheel-directory>` installs the built artefacts into throwaway projects (Node, a Vite build, a Python virtual environment and a new Cargo project) and checks they all print the same snapshot digest; CI runs it on every change and the release runs it before publishing.

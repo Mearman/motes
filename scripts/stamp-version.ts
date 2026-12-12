@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 /**
- * Stamps the version of a release tag into the Rust workspace (and so the crate and the Python package, whose version maturin takes from it), Cargo.lock and the npm package's manifest, for the release build only: nothing is committed back, so the tag stays the one record of the version.
+ * Stamps the version of a release tag into the Rust workspace (and so the crate and the Python package, whose version maturin takes from it), Cargo.lock and the manifests of both npm packages (`@mearman/motes-wasm` and `@mearman/motes`), for the release build only: nothing is committed back, so the tag stays the one record of the version.
  *
  * Usage: `node scripts/stamp-version.ts v1.2.3`.
  */
@@ -69,4 +69,5 @@ for (const member of members) {
   );
 }
 replaceIn("packages/motes-wasm/package.json", /("version": )"[^"]*"/u, `$1"${version}"`);
+replaceIn("package.json", /("version": )"[^"]*"/u, `$1"${version}"`);
 process.stdout.write(`${version}\n`);
