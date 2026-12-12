@@ -9,7 +9,7 @@ import type {
 } from "@mearman/motes/blocks";
 import { Group, NativeSelect, SegmentedControl, Text, useComputedColorScheme } from "@mantine/core";
 import { IconCode, IconLayoutColumns, IconPuzzle } from "@tabler/icons-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import type { ReactElement } from "react";
 import { BlocksView } from "./blocks-view.tsx";
 import { CodeView } from "./code-view.tsx";
@@ -46,7 +46,7 @@ export interface ModelEditorProps {
    */
   readonly loadApiTypes?: () => Promise<ApiTypes>;
   /** Palette services that load their own declarations and check off the page's thread, by language id: a language listed here is checked by its service and never by the language's own palette source, which runs on the page's thread. */
-  readonly paletteServices?: Readonly<Record<string, () => Promise<PaletteService>>>;
+  readonly paletteServices?: Readonly<Record<string, (owner: string) => Promise<PaletteService>>>;
   /** The colour scheme. Defaults to the one the app is drawn in. */
   readonly colourScheme?: "dark" | "light";
   /** Whether the bar offers a choice of the language the source is parsed in. Defaults to true; a page that picks the language itself, such as by showing another file, turns it off so the two choices do not repeat each other. */
@@ -74,9 +74,12 @@ function isEditorView(value: string): value is EditorView {
 interface Palette {
   readonly entries: readonly PaletteEntry[];
   readonly problems: readonly SourceDiagnostic[];
+  /** Why the last check did not give a palette, which the editor shows; the next change of the source checks again. */
+  readonly failure?: string;
 }
 /** The palette before one has been checked in the language shown: no names and no problems. */
 const NO_PALETTE: Palette = { entries: [], problems: [] };
+/** What a palette is while it is being checked again: the one before, and no failure. */
 /** How long the source must be still before it is checked again, in milliseconds. */
 const CHECK_SETTLE_MS = 500;
 /**
@@ -112,10 +115,12 @@ function usePalette(
   context: Readonly<{
     fileName: string;
     loadApiTypes: (() => Promise<ApiTypes>) | undefined;
-    paletteServices: Readonly<Record<string, () => Promise<PaletteService>>> | undefined;
+    paletteServices:
+      Readonly<Record<string, (owner: string) => Promise<PaletteService>>> | undefined;
+    owner: string;
   }>,
 ): Palette {
-  const { fileName, loadApiTypes, paletteServices } = context;
+  const { fileName, loadApiTypes, owner, paletteServices } = context;
   // The result remembers the language it was checked in: a palette's names and problems are that language's syntax kinds, which another language cannot draw.
   const [result, setResult] = useState<Palette & { readonly languageId: string }>();
   useEffect(() => {
@@ -124,32 +129,40 @@ function usePalette(
     }
     const offloaded = paletteServices?.[language.id];
     const loadService =
-      offloaded ??
-      (loadApiTypes === undefined
-        ? undefined
-        : async () => language.paletteSource(await loadApiTypes()));
+      offloaded === undefined
+        ? loadApiTypes === undefined
+          ? undefined
+          : async () => language.paletteSource(await loadApiTypes())
+        : async () => offloaded(owner);
     if (loadService === undefined) {
       return undefined;
     }
     let live = true;
     const timer = setTimeout(() => {
       void (async () => {
-        const service = await loadService();
-        let palette;
         try {
-          palette = await service.paletteFor(source, { fileName: `/${fileName}` });
+          const palette = await (
+            await loadService()
+          ).paletteFor(source, {
+            fileName: `/${fileName}`,
+          });
+          if (live) {
+            setResult({
+              entries: palette.entries,
+              languageId: language.id,
+              problems: palette.diagnostics,
+            });
+          }
         } catch (error: unknown) {
-          // A newer source replaced this one while it was being checked; its own check follows.
-          if (error instanceof PaletteSupersededError) {
+          // A newer source of this editor replaced this one while it was being checked; its own check follows.
+          if (error instanceof PaletteSupersededError || !live) {
             return;
           }
-          throw error;
-        }
-        if (live) {
           setResult({
-            entries: palette.entries,
+            entries: [],
+            failure: error instanceof Error ? error.message : String(error),
             languageId: language.id,
-            problems: palette.diagnostics,
+            problems: [],
           });
         }
       })();
@@ -159,7 +172,7 @@ function usePalette(
       live = false;
       clearTimeout(timer);
     };
-  }, [fileName, language, loadApiTypes, paletteServices, source]);
+  }, [fileName, language, loadApiTypes, owner, paletteServices, source]);
 
   return result === undefined || result.languageId !== language?.id ? NO_PALETTE : result;
 }
@@ -247,13 +260,19 @@ export function ModelEditor(props: ModelEditorProps): ReactElement {
   );
   const drawn = useComputedColorScheme("light");
   const dark = (colourScheme ?? drawn) === "dark";
+  const owner = useId();
   const { failure, ready } = useLoadedLanguage(language, loadAsset);
   const shownName = fileNameIn(language, fileName);
   const syntaxErrors = useMemo(
     () => (ready === undefined ? [] : ready.syntaxErrors(source, shownName)),
     [ready, shownName, source],
   );
-  const palette = usePalette(ready, source, { fileName: shownName, loadApiTypes, paletteServices });
+  const palette = usePalette(ready, source, {
+    fileName: shownName,
+    loadApiTypes,
+    owner,
+    paletteServices,
+  });
   const problems = useMemo(
     () => [
       ...syntaxErrors,
@@ -276,7 +295,11 @@ export function ModelEditor(props: ModelEditorProps): ReactElement {
         : `${String(syntaxErrors.length)} syntax ${syntaxErrors.length === 1 ? "error" : "errors"}`;
   }
 
-  const troubled = failure !== undefined || syntaxErrors.length > 0;
+  if (palette.failure !== undefined) {
+    status = `${status}. The type check did not run: ${palette.failure}`;
+  }
+  const troubled =
+    failure !== undefined || syntaxErrors.length > 0 || palette.failure !== undefined;
 
   return (
     <section aria-label="Model editor" className={editor} data-language={language.id}>

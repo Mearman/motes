@@ -9,7 +9,8 @@ import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Mock } from "vitest";
-import type { ApiTypes, LoadAsset } from "@mearman/motes/blocks";
+import { PaletteSupersededError } from "@mearman/motes/blocks";
+import type { ApiTypes, LoadAsset, PaletteService } from "@mearman/motes/blocks";
 import type { BlocksViewProps } from "../src/editor/blocks-view.tsx";
 import { ModelEditor } from "../src/editor/editor.tsx";
 import { stubMatchMedia, themed } from "./themed.ts";
@@ -235,6 +236,83 @@ describe("the model editor", () => {
     expect(blockProps.at(-1)?.language.id).toBe("py");
     expect(blockProps.every((props) => props.source === LIFE_PYTHON)).toBe(true);
     expect(codeEditor().state.doc.toString()).toBe(LIFE_PYTHON);
+  });
+
+  it(
+    "shows why a palette was not checked, and checks again when the source changes",
+    async () => {
+      const outcomes: (Error | undefined)[] = [new Error("the worker stopped"), undefined];
+      const service: PaletteService = {
+        paletteFor: async () => {
+          const failure = outcomes.shift();
+          if (failure !== undefined) {
+            return Promise.reject(failure);
+          }
+
+          return Promise.resolve({ diagnostics: [], entries: [] });
+        },
+      };
+      const render = (source: string): void => {
+        act(() => {
+          root.render(
+            themed(
+              createElement(ModelEditor, {
+                colourScheme: "light",
+                fileName: "life.ts",
+                loadAsset,
+                onChange: change(),
+                paletteServices: { ts: async () => Promise.resolve(service) },
+                source,
+              }),
+            ),
+          );
+        });
+      };
+      const status = (): string | null | undefined =>
+        container.querySelector('[data-testid="editor-status"]')?.textContent;
+      render(LIFE);
+      await vi.waitFor(
+        () => {
+          expect(status()).toContain("The type check did not run: the worker stopped");
+        },
+        { timeout: PALETTE_WAIT_MS },
+      );
+      render(`${LIFE}\n`);
+      await vi.waitFor(
+        () => {
+          expect(status()).toBe("No syntax errors");
+        },
+        { timeout: PALETTE_WAIT_MS },
+      );
+    },
+    PALETTE_TEST_MS,
+  );
+
+  it("shows nothing for a check a newer one replaced", async () => {
+    const service: PaletteService = {
+      paletteFor: async () => Promise.reject(new PaletteSupersededError()),
+    };
+    act(() => {
+      root.render(
+        themed(
+          createElement(ModelEditor, {
+            colourScheme: "light",
+            fileName: "life.ts",
+            loadAsset,
+            onChange: change(),
+            paletteServices: { ts: async () => Promise.resolve(service) },
+            source: LIFE,
+          }),
+        ),
+      );
+    });
+    await new Promise((resolve) => {
+      setTimeout(resolve, PALETTE_RECHECK_MS);
+    });
+
+    expect(container.querySelector('[data-testid="editor-status"]')?.textContent).toBe(
+      "No syntax errors",
+    );
   });
 
   it.each([

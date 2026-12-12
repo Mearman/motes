@@ -6,37 +6,27 @@ const MODEL_ROUTE = "#/model/life";
 const EDITOR_OPEN_MS = 60_000;
 /** The palette is checked once the source has been still for half a second, then the check itself runs; this is long enough for both on a loaded machine. */
 const PALETTE_SETTLE_MS = 5_000;
-/** The longest the page may go without drawing a frame while the editor mounts and its palette is built. Building the palette on the page's thread (the TypeScript program over the library declarations) holds it far longer than this; the bound leaves room for drawing the blocks. */
-const MAX_FRAME_GAP_MS = 750;
 /** The file names of the library declaration chunks the build writes, which only the palette's worker loads. */
 const LIBRARY_CHUNK = /\/lib\.[\w.]+\.d-[\w-]+\.js$/u;
 
-/** Run in the page before its own scripts: records the longest gap between two animation frames, which is how long the page's thread was held, in every engine (the Long Tasks API is Chromium's alone). It is page script, so it is written as text, outside this file's types. */
-const FRAME_GAP_PROBE = `
-globalThis.motesFrameGap = { max: 0 };
-let last = performance.now();
-const tick = (now) => {
-  globalThis.motesFrameGap.max = Math.max(globalThis.motesFrameGap.max, now - last);
-  last = now;
-  requestAnimationFrame(tick);
-};
-requestAnimationFrame(tick);
-`;
+/** Run in the page before its own scripts. The default resource timing buffer holds 250 entries, which the application's own files and the library chunks overflow, dropping entries the check reads. It is page script, so it is written as text, outside this file's types. */
+const ENLARGE_RESOURCE_BUFFER = "performance.setResourceTimingBufferSize(100000);";
 
-test("the TypeScript palette is built in a worker and never holds the page's thread", async ({
+/**
+ * Time is no measure of whether the palette holds the page's thread (a loaded runner stretches every task), so this checks the structure that keeps it off: the page starts the palette worker, and the library declarations the language service reads, which are about a hundred chunks, are fetched by the worker and never by the page.
+ */
+test("the TypeScript palette is built in a worker, which alone loads the library declarations", async ({
   page,
 }) => {
   const workers: string[] = [];
   page.on("worker", (worker) => {
     workers.push(worker.url());
   });
-  await page.addInitScript(FRAME_GAP_PROBE);
+  await page.addInitScript(ENLARGE_RESOURCE_BUFFER);
   await page.goto(`/${MODEL_ROUTE}`);
   await expect(page.getByRole("region", { name: "Model editor" })).toBeVisible({
     timeout: EDITOR_OPEN_MS,
   });
-  // The page's own start-up, which parses and runs the application, is not the palette's: measure from here.
-  await page.evaluate("globalThis.motesFrameGap.max = 0");
   await expect
     .poll(() => workers.some((url) => url.includes("palette.worker")), {
       timeout: EDITOR_OPEN_MS,
@@ -44,11 +34,11 @@ test("the TypeScript palette is built in a worker and never holds the page's thr
     .toBe(true);
   await page.waitForTimeout(PALETTE_SETTLE_MS);
 
-  // A script the page loads shows in its resource timing, a script a worker loads does not: the library declarations are the worker's alone.
+  // A script the page loads shows in its resource timing, a script a worker loads does not.
   const loadedByPage = await page.evaluate<string[]>(
     "performance.getEntriesByType('resource').map((entry) => entry.name)",
   );
+  // The buffer holds the page's own files, so an empty one would make the next assertion pass for nothing.
+  expect(loadedByPage.length).toBeGreaterThan(0);
   expect(loadedByPage.filter((url) => LIBRARY_CHUNK.test(new URL(url).pathname))).toEqual([]);
-  const longestGap = await page.evaluate<number>("globalThis.motesFrameGap.max");
-  expect(longestGap).toBeLessThan(MAX_FRAME_GAP_MS);
 });

@@ -61,7 +61,7 @@ describe("palette protocol", () => {
     async () => {
       const inProcess = await (await loadPaletteService(API)).paletteFor(PROGRAM);
       const client = joined(async () => loadPaletteService(API));
-      const viaChannel = await client.paletteFor(PROGRAM);
+      const viaChannel = await client.serviceFor("a").paletteFor(PROGRAM);
 
       expect(viaChannel).toEqual(inProcess);
       expect(viaChannel.entries.length).toBeGreaterThan(0);
@@ -80,7 +80,7 @@ describe("palette protocol", () => {
       },
     };
     const client = joined(async () => Promise.resolve(service));
-    await client.paletteFor("a", { fileName: "/m.ts", position: 1 });
+    await client.serviceFor("a").paletteFor("a", { fileName: "/m.ts", position: 1 });
 
     expect(seen).toEqual(["a@1:/m.ts"]);
   });
@@ -95,9 +95,9 @@ describe("palette protocol", () => {
       },
     };
     const client = joined(async () => Promise.resolve(service));
-    const first = client.paletteFor("first");
-    const second = client.paletteFor("second");
-    const third = client.paletteFor("third");
+    const first = client.serviceFor("a").paletteFor("first");
+    const second = client.serviceFor("a").paletteFor("second");
+    const third = client.serviceFor("a").paletteFor("third");
 
     await expect(first).rejects.toBeInstanceOf(PaletteSupersededError);
     await expect(second).rejects.toBeInstanceOf(PaletteSupersededError);
@@ -129,6 +129,7 @@ describe("palette protocol", () => {
       channel.port1.postMessage({
         id,
         options: {},
+        owner: "a",
         program,
         version: PALETTE_PROTOCOL_VERSION,
       });
@@ -154,21 +155,32 @@ describe("palette protocol", () => {
       });
     });
 
-    await expect(client.paletteFor("a")).rejects.toThrow("the declarations did not load");
-    await expect(client.paletteFor("b")).resolves.toEqual({ diagnostics: [], entries: [] });
+    await expect(client.serviceFor("a").paletteFor("a")).rejects.toThrow(
+      "the declarations did not load",
+    );
+    await expect(client.serviceFor("a").paletteFor("b")).resolves.toEqual({
+      diagnostics: [],
+      entries: [],
+    });
   });
 
   it("rejects every waiting request when the channel fails", async () => {
     const { port1 } = new MessageChannel();
     const client = createPaletteClient(port1);
-    const waiting = client.paletteFor("a");
+    const waiting = client.serviceFor("a").paletteFor("a");
     client.fail(new Error("the worker stopped"));
 
     await expect(waiting).rejects.toThrow("the worker stopped");
   });
 
   it("recognises only messages of its own version", () => {
-    const request = { id: 1, options: {}, program: "a", version: PALETTE_PROTOCOL_VERSION };
+    const request = {
+      id: 1,
+      options: {},
+      owner: "a",
+      program: "a",
+      version: PALETTE_PROTOCOL_VERSION,
+    };
     const reply = { id: 1, outcome: { kind: "superseded" }, version: PALETTE_PROTOCOL_VERSION };
 
     expect(isPaletteRequest(request)).toBe(true);
@@ -178,5 +190,56 @@ describe("palette protocol", () => {
     expect(isPaletteReply({ ...reply, version: PALETTE_PROTOCOL_VERSION + 1 })).toBe(false);
     expect(isPaletteReply({ ...reply, outcome: { kind: "other" } })).toBe(false);
     expect(isPaletteReply({ ...reply, outcome: { kind: "palette", palette: {} } })).toBe(false);
+  });
+
+  it("supersedes only the earlier requests of the same owner", async () => {
+    const checked: string[] = [];
+    const service: PaletteService = {
+      paletteFor: async (program) => {
+        checked.push(program);
+
+        return Promise.resolve({ diagnostics: [], entries: [] });
+      },
+    };
+    const client = joined(async () => Promise.resolve(service));
+    const one = client.serviceFor("one");
+    const two = client.serviceFor("two");
+    const first = one.paletteFor("one-first");
+    const other = two.paletteFor("two-only");
+    const second = one.paletteFor("one-second");
+
+    await expect(first).rejects.toBeInstanceOf(PaletteSupersededError);
+    await expect(other).resolves.toEqual({ diagnostics: [], entries: [] });
+    await expect(second).resolves.toEqual({ diagnostics: [], entries: [] });
+    expect(checked.toSorted()).toEqual(["one-second", "two-only"]);
+  });
+
+  it("fails a request sent in another protocol version instead of leaving it waiting", async () => {
+    const channel = new MessageChannel();
+    servePalette(channel.port2, async () => Promise.reject(new Error("unused")), letMessagesArrive);
+    const replies: unknown[] = [];
+    channel.port1.addEventListener("message", (event) => {
+      replies.push(event.data);
+    });
+    channel.port1.start();
+    channel.port2.start();
+    channel.port1.postMessage({ id: 7, options: {}, owner: "a", program: "a", version: 0 });
+    await expect.poll(() => replies.length).toBe(1);
+
+    expect(replies[0]).toMatchObject({ id: 7, outcome: { kind: "failed" } });
+  });
+
+  it("fails every waiting request on a reply in another protocol version", async () => {
+    const channel = new MessageChannel();
+    const client = createPaletteClient(channel.port1);
+    channel.port1.start();
+    channel.port2.start();
+    channel.port2.addEventListener("message", (event) => {
+      const id: unknown = Reflect.get(Object(event.data), "id");
+      channel.port2.postMessage({ id, outcome: { kind: "superseded" }, version: 0 });
+    });
+    const waiting = client.serviceFor("a").paletteFor("a");
+
+    await expect(waiting).rejects.toThrow("protocol version");
   });
 });
