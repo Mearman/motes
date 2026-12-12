@@ -21,6 +21,8 @@ const POPULATION = 4;
 const POOL = 3;
 /** The coordinates of a point of a plane. */
 const PLANE = 2;
+/** The recomputation runs every registered model to its baseline twice (its metrics, then its agent readout through a model world) and every golden search, far more work than a unit test, so the time limit only guards against a hang. */
+const GOLDEN_MS = 120_000;
 /** The cells of the README's 32 by 32 Game of Life. */
 const README_CELLS = 1024;
 /** Bytes that are no snapshot. */
@@ -33,7 +35,7 @@ test("the Node build reproduces every model's baseline and every search golden t
   expect(computed.searches).toEqual(stored.searches);
   expect(computed.numeric).toEqual(stored.numeric);
   expect(computed.logsMatchText).toBe(true);
-});
+}, GOLDEN_MS);
 
 describe("model worlds", () => {
   test("list every registered model with its parameters and layers", () => {
