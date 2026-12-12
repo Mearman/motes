@@ -2,7 +2,7 @@ import { useId } from "react";
 import type { ReactElement } from "react";
 import type { AgentLayerMarks, LayerInfo, ViewOptions } from "@mearman/motes/web";
 import type { AgentLayerSpec } from "@mearman/motes-wasm";
-import { agentSwatch } from "../agent-drawing.ts";
+import { agentSwatch, paletteSwatch } from "../agent-drawing.ts";
 import { agentSummary } from "../agent-summary.ts";
 
 /** The properties of the panel that says what is drawn and switches each layer on and off. */
@@ -42,7 +42,10 @@ export function LayerPanel(props: LayerPanelProps): ReactElement {
           }}
           type="checkbox"
         />
-        <span className="swatch cells-swatch" />
+        <span
+          className="swatch cells-swatch"
+          style={{ background: paletteSwatch(cells.palette) }}
+        />
         {cells.label}
       </label>
       {agentLayers.length === 0 ? (
