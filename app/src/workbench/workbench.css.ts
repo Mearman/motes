@@ -156,6 +156,7 @@ export const statusBar = style({
   display: "flex",
   fontSize: vars.fontSizes.xs,
   gap: rem(2),
+  overflow: "hidden",
   paddingInline: vars.spacing.xs,
   whiteSpace: "nowrap",
 });
