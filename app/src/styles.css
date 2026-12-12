@@ -298,3 +298,13 @@ input[type="range"] {
     transition: border-color 150ms ease-out;
   }
 }
+
+/* The digest that shows two engines reached the same world: small, and in a fixed-width face so its digits line up. */
+.digest {
+  font-size: 0.8rem;
+  opacity: 0.75;
+}
+
+.digest output {
+  font-family: ui-monospace, monospace;
+}

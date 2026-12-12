@@ -1,7 +1,9 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
-import { instantiate, life, modelById } from "@mearman/motes/models";
+import { createModelWorld } from "@mearman/motes-wasm";
+import type { ModelDefinition } from "@mearman/motes-wasm";
 import { decodeState, deflateCodec, encodeState, UrlStateVersionError } from "@mearman/motes/web";
 import type { WorkerResponse } from "@mearman/motes/web";
+import { findModel } from "../src/catalogue.ts";
 import { createRunner } from "../src/runner.ts";
 import { renderThumbnail, THUMBNAIL_SIDE } from "../src/thumbnail.ts";
 import { completeState, defaultState, normaliseView } from "../src/viewer-state.ts";
@@ -16,6 +18,17 @@ const SIZES_ONE = 1;
 const ERROR_COUNT = 3;
 const OTHER_ENGINE = 99;
 const CUBE_AXES = 3;
+
+function registered(id: string): ModelDefinition {
+  const model = findModel(id);
+  if (model === undefined) {
+    throw new Error(`no model ${id}`);
+  }
+
+  return model;
+}
+
+const life = registered("life");
 
 function view(layer = 0): { axes: [number, number]; fixed: number[]; layer: number } {
   return { axes: [0, 1], fixed: [0, 0], layer };
@@ -45,14 +58,12 @@ describe("the runner", () => {
     });
     expect(received[0]?.type).toBe("ready");
     const [shown] = frames(received);
-    const reference = instantiate(life, { size: SMALL_SIZE }, SEED);
-    reference.world.run(TICK);
+    using reference = createModelWorld("life", { size: SMALL_SIZE }, SEED);
+    reference.run(TICK);
     expect(shown?.tick).toBe(TICK);
     expect(shown?.metrics).toEqual(reference.metrics());
     expect(Array.from(shown?.values ?? [])).toEqual(
-      Array.from({ length: SMALL_SIZE * SMALL_SIZE }, (_, cell) =>
-        reference.world.read("cell", cell, "alive"),
-      ),
+      Array.from(reference.layerData("cell", "alive").values),
     );
   });
 
@@ -120,7 +131,7 @@ describe("the runner", () => {
 
 describe("thumbnails and link states", () => {
   it("renders every model's initial state as opaque pixels within the size limit", () => {
-    const thumbnail = renderThumbnail(modelById("life"));
+    const thumbnail = renderThumbnail(life);
     expect(thumbnail.width).toBeLessThanOrEqual(THUMBNAIL_SIDE);
     expect(thumbnail.pixels).toHaveLength(thumbnail.width * thumbnail.height * PIXEL_BYTES);
     expect(

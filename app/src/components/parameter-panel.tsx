@@ -1,8 +1,6 @@
 import { useId } from "react";
 import type { ReactElement } from "react";
-import { parameterNames } from "@mearman/motes/search";
-import type { ParameterSpec, ParameterValue } from "@mearman/motes/search";
-import type { ModelDefinition } from "@mearman/motes/models";
+import type { ModelDefinition, ParameterSpec, ParameterValue } from "@mearman/motes-wasm";
 import { formatValue, positionOf, SLIDER_STEPS, valueAt } from "../parameter-control.ts";
 
 /** The properties of the parameter panel. */
@@ -83,7 +81,7 @@ export function ParameterPanel(props: ParameterPanelProps): ReactElement {
   return (
     <fieldset className="panel">
       <legend>Parameters</legend>
-      {parameterNames(model.parameters).map((name) => {
+      {Object.keys(model.parameters).map((name) => {
         const spec = model.parameters[name];
         const value = values[name];
         if (spec === undefined || value === undefined) {

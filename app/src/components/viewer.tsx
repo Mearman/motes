@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import type { ReactElement } from "react";
 import { deflateCodec, encodeState } from "@mearman/motes/web";
 import type { ViewerState, ViewOptions } from "@mearman/motes/web";
-import type { ModelDefinition } from "@mearman/motes/models";
+import type { ModelDefinition } from "@mearman/motes-wasm";
 import { useDebounced } from "../hooks/use-debounced.ts";
 import { useRunner } from "../hooks/use-runner.ts";
 import { runHash } from "../route.ts";
@@ -207,6 +207,11 @@ export function Viewer(props: ViewerProps): ReactElement {
           </p>
           {frame === undefined ? undefined : (
             <MetricsPlot series={frame.series} ticks={frame.ticks} />
+          )}
+          {frame === undefined ? undefined : (
+            <p className="digest">
+              Snapshot digest <output aria-label="Snapshot digest">{frame.digest}</output>
+            </p>
           )}
         </div>
         <div className="controls">

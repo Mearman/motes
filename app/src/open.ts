@@ -1,7 +1,7 @@
-import { modelById } from "@mearman/motes/models";
-import type { ModelDefinition } from "@mearman/motes/models";
+import type { ModelDefinition } from "@mearman/motes-wasm";
 import { decodeState, deflateCodec, UrlStateError, UrlStateVersionError } from "@mearman/motes/web";
 import type { ViewerState } from "@mearman/motes/web";
+import { findModel as registered } from "./catalogue.ts";
 import type { Route } from "./route.ts";
 import { completeState, defaultState } from "./viewer-state.ts";
 
@@ -15,11 +15,7 @@ function problem(title: string, message: string): Opened {
 }
 
 function findModel(id: string): ModelDefinition | Opened {
-  try {
-    return modelById(id);
-  } catch {
-    return problem("No such model", `The library has no model called ${id}.`);
-  }
+  return registered(id) ?? problem("No such model", `The library has no model called ${id}.`);
 }
 
 /**
