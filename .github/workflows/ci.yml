@@ -238,7 +238,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # The built npm package, wheel and crate, installed into clean projects outside the repository as a user would, must all print the same snapshot digest and the same digest of a registered model's metrics: in Node, in a Vite build, in Python and in a new Cargo project.
+  # The built npm packages (the engine and the TypeScript package over it), wheel and crate, installed into clean projects outside the repository as a user would, must all print the same snapshot digest and the same digest of a registered model's metrics: in Node and in a Vite build through each npm package, in Python and in a new Cargo project.
   smoke:
     name: Clean-consumer smoke test
     needs: [wasm, python]
@@ -248,9 +248,12 @@ jobs:
       - uses: actions/checkout@v4
       - run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
+      - run: corepack enable
       - uses: actions/setup-node@v4
         with:
           node-version: 26
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
       - uses: astral-sh/setup-uv@v7
       - uses: actions/download-artifact@v4
         with:
@@ -262,7 +265,11 @@ jobs:
           path: ${{ runner.temp }}/wheels
       - run: mkdir -p "$RUNNER_TEMP/npm" && npm pack --pack-destination "$RUNNER_TEMP/npm"
         working-directory: packages/motes-wasm/pkg
-      - run: scripts/consumer-smoke.sh "$RUNNER_TEMP"/npm/*.tgz "$RUNNER_TEMP/wheels"
+      # The TypeScript package, packed by pnpm so its dependency on the engine names the engine's version rather than the workspace.
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: mkdir -p "$RUNNER_TEMP/facade" && pnpm pack --pack-destination "$RUNNER_TEMP/facade"
+      - run: scripts/consumer-smoke.sh "$RUNNER_TEMP"/npm/*.tgz "$RUNNER_TEMP"/facade/*.tgz "$RUNNER_TEMP/wheels"
 
   # Releases only what the check, WebAssembly, Python, smoke, engines and Rust jobs passed, so a red commit is never tagged or published. semantic-release cuts the tag and the GitHub Release and publishes nothing; release-rust.yml, dispatched on the tag, publishes every package, `@mearman/motes` after `@mearman/motes-wasm`. A release commits nothing: the tag is the version.
   release:
