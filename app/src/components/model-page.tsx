@@ -1,17 +1,24 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import type { ReactElement } from "react";
+import type { LazyExoticComponent, ReactElement } from "react";
 import { openRoute } from "../open.ts";
 import type { Opened } from "../open.ts";
 import { newExperimentHash } from "../route.ts";
 import type { Route } from "../route.ts";
+import { Contained } from "./error-boundary.tsx";
+import type { ModelSource as ModelSourceComponent } from "./model-source.tsx";
 import { Viewer } from "./viewer.tsx";
 
-/** The model's source in the block editor, loaded apart from the viewer: the editor brings Blockly and the TypeScript compiler, which the viewer does not need. */
-const ModelSource = lazy(async () => {
-  const module = await import("./model-source.tsx");
+/**
+ * The model's source in the block editor, loaded apart from the viewer: the editor brings Blockly and the TypeScript compiler, which the viewer does not need. React keeps a failed load, so trying again needs a new component.
+ * @returns The lazily loaded component.
+ */
+function lazySource(): LazyExoticComponent<typeof ModelSourceComponent> {
+  return lazy(async () => {
+    const module = await import("./model-source.tsx");
 
-  return { default: module.ModelSource };
-});
+    return { default: module.ModelSource };
+  });
+}
 
 /** The properties of the model page. */
 interface ModelPageProps {
@@ -27,6 +34,7 @@ interface ModelPageProps {
 export function ModelPage(props: ModelPageProps): ReactElement {
   const { route } = props;
   const [opened, setOpened] = useState<Opened>();
+  const [ModelSource, setModelSource] = useState(lazySource);
 
   useEffect(() => {
     let current = true;
@@ -64,9 +72,16 @@ export function ModelPage(props: ModelPageProps): ReactElement {
           Search this model&apos;s parameters in an experiment
         </a>
       </p>
-      <Suspense fallback={<p role="status">Loading the editor.</p>}>
-        <ModelSource model={opened.model} />
-      </Suspense>
+      <Contained
+        name="The editor"
+        onRetry={() => {
+          setModelSource(lazySource);
+        }}
+      >
+        <Suspense fallback={<p role="status">Loading the editor.</p>}>
+          <ModelSource model={opened.model} />
+        </Suspense>
+      </Contained>
     </>
   );
 }
