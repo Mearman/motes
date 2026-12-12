@@ -349,10 +349,51 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      page_url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
         uses: actions/deploy-pages@v5
 
+  # The live site, once this commit's build is what Pages serves: one visit caches everything, then every route, a model, a Python model and an experiment run with the network cut, in three engines. A failure here fails the run, since it is the deployed app that is broken.
+  pages-offline:
+    name: Deployed site offline
+    needs: pages-deploy
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      MOTES_DEPLOYED_URL: ${{ needs.pages-deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      # The spec computes the expected digests and logs with the engine in Node.
+      - uses: actions/download-artifact@v4
+        with:
+          name: motes-wasm
+          path: packages/motes-wasm/pkg
+      - run: corepack enable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      # A browser download that stalls is abandoned and tried again instead of holding the job for hours.
+      - name: Install the browsers
+        run: |
+          for _ in 1 2 3; do
+            timeout 300 pnpm exec playwright install --with-deps chromium firefox webkit && exit 0
+          done
+          exit 1
+      # Pages serves a deployment some time after it is made and caches responses for minutes, so the check waits, with a query no cache has seen, until the live build is this commit's.
+      - name: Wait for this commit's build to be live
+        run: |
+          timeout 600 bash -c 'until [ "$(curl -fsS "${MOTES_DEPLOYED_URL}version.json?commit=${GITHUB_SHA}&t=$(date +%s)" | jq -r .build)" = "$GITHUB_SHA" ]; do sleep 10; done'
+      - run: pnpm exec playwright test e2e/offline.e2e.spec.ts
 
   # Releases only what the check, WebAssembly, Python, smoke, engines and Rust jobs passed, so a red commit is never tagged or published. semantic-release cuts the tag and the GitHub Release and publishes nothing; the tag it cuts, if any, is this job's output, which the packaging jobs below build and publish. A release commits nothing: the tag is the version.
   release:
