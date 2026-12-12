@@ -364,7 +364,7 @@ export function pythonPaletteOver(apiTypes: ApiTypes): PaletteService {
   const api = apiOf(stubs.map(([, text]) => text));
 
   return {
-    paletteFor: (program: string, options: PaletteOptions = {}): Palette => {
+    paletteFor: async (program: string, options: PaletteOptions = {}): Promise<Palette> => {
       const position = options.position ?? program.length;
       const syntax = pythonSyntaxErrors(program);
       const tree = parsePython(program);
@@ -376,10 +376,10 @@ export function pythonPaletteOver(apiTypes: ApiTypes): PaletteService {
       };
       const entries = entriesAt(program, position, scope, api).toSorted(byRank);
 
-      return {
+      return Promise.resolve({
         diagnostics: [...syntax, ...attributeProblems(tree, scope, api)],
         entries,
-      };
+      });
     },
   };
 }
