@@ -10,6 +10,8 @@ const ADDRESS_MS = 10_000;
 const NARROW = { height: 800, width: 320 };
 const WIDE = { height: 900, width: 1280 };
 const SCREENSHOTS = join(import.meta.dirname, "screenshots");
+/** How long a model's first frame may take after the page opens: the worker starts the engine and builds the world, which on a loaded runner, and in WebKit, can outlast the default wait. */
+const FIRST_FRAME_MS = 30_000;
 /** An agent layer index no model has. */
 const MISSING_LAYER = 7;
 
@@ -72,8 +74,8 @@ for (const { id, layer } of MODELS) {
   }) => {
     await page.goto(`/#/model/${id}`);
     const agents = page.getByRole("checkbox", { name: new RegExp(`^${layer}`, "u") });
-    await expect(agents).toBeChecked();
-    await expect.poll(async () => drawnCount(page)).toBeGreaterThan(0);
+    await expect(agents).toBeChecked({ timeout: FIRST_FRAME_MS });
+    await expect.poll(async () => drawnCount(page), { timeout: FIRST_FRAME_MS }).toBeGreaterThan(0);
     await expect.poll(async () => paintedPixels(page)).toBeGreaterThan(0);
     await expect(
       page.getByRole("img", { name: new RegExp(`${layer}: \\d+ of \\d+ shown`, "u") }),
@@ -90,7 +92,7 @@ for (const { id, layer } of MODELS) {
       .toBe(false);
 
     await page.reload();
-    await expect(agents).not.toBeChecked();
+    await expect(agents).not.toBeChecked({ timeout: FIRST_FRAME_MS });
     await expect(patches).not.toBeChecked();
     await expect(page.getByRole("img", { name: /^Patches hidden at tick/u })).toBeVisible();
 
@@ -108,14 +110,16 @@ for (const { id, layer } of MODELS) {
 
 test("a model without free motes draws no agent overlay and says so", async ({ page }) => {
   await page.goto("/#/model/life");
-  await expect(page.getByRole("img", { name: /^Alive at tick/u })).toBeVisible();
+  await expect(page.getByRole("img", { name: /^Alive at tick/u })).toBeVisible({
+    timeout: FIRST_FRAME_MS,
+  });
   await expect(page.getByTestId("agent-canvas")).toHaveCount(0);
   await expect(page.getByText("This model has no free agents")).toBeVisible();
 });
 
 test("the keyboard switches an agent layer off and on", async ({ page }) => {
   await page.goto("/#/model/flocking");
-  await expect.poll(async () => drawnCount(page)).toBeGreaterThan(0);
+  await expect.poll(async () => drawnCount(page), { timeout: FIRST_FRAME_MS }).toBeGreaterThan(0);
   const boids = page.getByRole("checkbox", { name: /^Boids/u });
   await boids.focus();
   await page.keyboard.press("Space");
@@ -143,7 +147,9 @@ test("a link hiding an agent layer the model does not have still opens with ever
     },
   };
   await page.goto(`/#/run/${await encodeState(state, deflateCodec)}`);
-  await expect(page.getByRole("checkbox", { name: /^Boids/u })).toBeChecked();
+  await expect(page.getByRole("checkbox", { name: /^Boids/u })).toBeChecked({
+    timeout: FIRST_FRAME_MS,
+  });
   await expect.poll(async () => drawnCount(page)).toBeGreaterThan(0);
 });
 
@@ -166,7 +172,9 @@ for (const [name, size, scheme] of LAYOUTS) {
     await SHOWN.reduce(async (previous, id) => {
       await previous;
       await page.goto(`/#/model/${id}`);
-      await expect(page.getByRole("group", { name: "Layers" })).toBeVisible();
+      await expect(page.getByRole("group", { name: "Layers" })).toBeVisible({
+        timeout: FIRST_FRAME_MS,
+      });
       await page.getByRole("button", { name: "Step" }).click();
       await expect(page.getByTestId("metrics")).toContainText("Tick 1");
       expect(
