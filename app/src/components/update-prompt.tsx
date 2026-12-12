@@ -2,13 +2,12 @@ import { Button, Group } from "@mantine/core";
 import { useEffect, useSyncExternalStore } from "react";
 import type { ReactElement } from "react";
 import { useRegisterSW } from "virtual:pwa-register/react";
-import { announce, log } from "../workbench/output-log.ts";
+import { log } from "../workbench/output-log.ts";
 
-/** A waiting new version: how to take it up and how to put it off. */
-interface WaitingUpdate {
-  readonly reload: () => void;
-  readonly dismiss: () => void;
-}
+/** What the service worker has to say: the app works offline, or a new version waits and can be taken up. */
+type WaitingUpdate =
+  | { readonly kind: "offline"; readonly dismiss: () => void }
+  | { readonly kind: "update"; readonly dismiss: () => void; readonly reload: () => void };
 
 let waiting: WaitingUpdate | undefined;
 const listeners = new Set<() => void>();
@@ -29,7 +28,7 @@ function subscribe(listener: () => void): () => void {
 }
 
 /**
- * Registers the service worker and tells the user when the app can work offline, in a toast, and when a new version is waiting, in the status bar where it covers nothing. The new version never takes over by itself, so an update cannot interrupt a running simulation.
+ * Registers the service worker and tells the user, in the status bar where it covers nothing, when the app can work offline and when a new version is waiting. The new version never takes over by itself, so an update cannot interrupt a running simulation.
  */
 export function useUpdateNotice(): void {
   const {
@@ -39,33 +38,34 @@ export function useUpdateNotice(): void {
   } = useRegisterSW();
 
   useEffect(() => {
-    if (offlineReady) {
-      announce("success", "Ready to work offline.");
-      setOfflineReady(false);
-    }
-  }, [offlineReady, setOfflineReady]);
-
-  useEffect(() => {
-    if (!needRefresh) {
+    if (needRefresh) {
+      log("info", "A new version is available. Reload from the status bar to use it.");
+      setWaiting({
+        dismiss: () => {
+          setNeedRefresh(false);
+        },
+        kind: "update",
+        reload: () => {
+          void updateServiceWorker(true);
+        },
+      });
+    } else if (offlineReady) {
+      log("success", "Ready to work offline.");
+      setWaiting({
+        dismiss: () => {
+          setOfflineReady(false);
+        },
+        kind: "offline",
+      });
+    } else {
       setWaiting(undefined);
-
-      return;
     }
-    log("info", "A new version is available. Reload from the status bar to use it.");
-    setWaiting({
-      dismiss: () => {
-        setNeedRefresh(false);
-      },
-      reload: () => {
-        void updateServiceWorker(true);
-      },
-    });
-  }, [needRefresh, setNeedRefresh, updateServiceWorker]);
+  }, [needRefresh, offlineReady, setNeedRefresh, setOfflineReady, updateServiceWorker]);
 }
 
 /**
- * The status bar's notice of a waiting new version, with its two choices.
- * @returns The notice, or nothing while no version waits.
+ * The status bar's notice from the service worker, with its choices.
+ * @returns The notice, or nothing while there is none.
  */
 export function UpdateStatus(): ReactElement | undefined {
   const update = useSyncExternalStore(subscribe, () => waiting);
@@ -75,10 +75,14 @@ export function UpdateStatus(): ReactElement | undefined {
 
   return (
     <Group gap={4} role="status" wrap="nowrap">
-      <span>A new version is available.</span>
-      <Button onClick={update.reload} size="compact-xs" variant="filled">
-        Reload
-      </Button>
+      <span>
+        {update.kind === "update" ? "A new version is available." : "Ready to work offline."}
+      </span>
+      {update.kind === "update" ? (
+        <Button onClick={update.reload} size="compact-xs" variant="filled">
+          Reload
+        </Button>
+      ) : undefined}
       <Button color="gray" onClick={update.dismiss} size="compact-xs" variant="subtle">
         Dismiss
       </Button>
