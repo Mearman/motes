@@ -12,7 +12,8 @@ use crate::math::{cos, log, sin};
 use crate::model::shared::{at, count, plane, square_torus};
 use crate::model::torus::{Point, mean_nearest_neighbour, torus_distance, wrap_delta};
 use crate::model::{
-    LayerRange, LayerSpec, ModelCategory, ModelDefinition, ModelInstance, PaletteName, define_model,
+    AgentLayerSpec, LayerRange, LayerSpec, ModelCategory, ModelDefinition, ModelInstance,
+    PaletteName, define_model,
 };
 use crate::rng::Rng;
 use crate::search::parameter::{ParameterSpace, ParameterSpec, Values};
@@ -161,7 +162,14 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
     }];
     let span = js::usize_to_f64(size);
     let cells = space.cell_count();
-    Ok(ModelInstance::new(world, space, layers, move |world| measure(world, cells, span)))
+    let agents = vec![AgentLayerSpec::field(
+        PLANT,
+        "Plants",
+        AGE,
+        PaletteName::Sequential,
+        LayerRange::Auto,
+    )];
+    Ok(ModelInstance::new(world, space, layers, agents, move |world| measure(world, cells, span)))
 }
 
 /// The plants' number, how clumped they lie and how far their seeds flew.

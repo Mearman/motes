@@ -146,7 +146,7 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
         range: LayerRange::Fixed([0.0, TOPPLING_THRESHOLD]),
     }];
     let cell_count = space.cell_count();
-    Ok(ModelInstance::new(world, space, layers, move |world| {
+    Ok(ModelInstance::new(world, space, layers, Vec::new(), move |world| {
         let mut pile = 0.0;
         let mut sunk = 0.0;
         for cell in 0..cell_count {

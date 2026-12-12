@@ -14,7 +14,7 @@
 //!
 //! # Writing a model
 //!
-//! A model is a function returning its [`ModelDefinition`] through [`define_model`], which checks the defaults. Where the model's world needs nothing beyond its [`WorldSpec`](crate::WorldSpec), it also exposes a `..._spec(values, seed)` function, so a saved world can be rebuilt with [`World::restore`](crate::World::restore); initial state that is written after the world is built takes its randomness from a stream separate from the world's own. See [`life`] for the template, and add the model to [`models`].
+//! A model is a function returning its [`ModelDefinition`] through [`define_model`], which checks the defaults. Where the model's world needs nothing beyond its [`WorldSpec`](crate::WorldSpec), it also exposes a `..._spec(values, seed)` function, so a saved world can be rebuilt with [`World::restore`](crate::World::restore); initial state that is written after the world is built takes its randomness from a stream separate from the world's own. Its [`ModelInstance`] lists the cell layers a renderer offers and an [`AgentLayerSpec`] for every free kind, saying how its motes are drawn over the cells (the model tests fail for a free kind without one). See [`life`] for the template, and add the model to [`models`].
 
 pub mod ant_foraging;
 pub mod canal_builders;
@@ -121,6 +121,130 @@ pub struct LayerSpec {
     pub range: LayerRange,
 }
 
+/// How the marks of an agent layer are coloured.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "by", rename_all = "camelCase")]
+pub enum AgentColour {
+    /// A field of the kind mapped through a palette over a range, as a cell layer maps its field.
+    #[serde(rename_all = "camelCase")]
+    Field {
+        /// The field.
+        field: String,
+        /// How values become colours.
+        palette: PaletteName,
+        /// The values mapped to the ends of the palette.
+        range: LayerRange,
+    },
+    /// One colour for every mote of the kind: a class of the categorical palette, counted from 0, so the kinds of one model can be told apart.
+    Class {
+        /// The class.
+        class: u32,
+    },
+}
+
+/// How the marks of an agent layer are sized: a field over a range, its low end drawn at the smallest mark and its high end at the largest.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct AgentSize {
+    /// The field.
+    pub field: String,
+    /// The values drawn smallest and largest; values beyond are clamped.
+    pub range: LayerRange,
+}
+
+/// One drawable layer of free motes: each living mote of a kind drawn as a mark at its position, coloured, optionally sized by a field and optionally pointed along a heading.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct AgentLayerSpec {
+    /// The free kind whose motes are drawn.
+    pub kind: String,
+    /// What the layer is called in an interface.
+    pub label: String,
+    /// How each mark is coloured.
+    pub colour: AgentColour,
+    /// How each mark is sized; every mark is the same size when absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub size: Option<AgentSize>,
+    /// The fields holding the components of each mote's heading, one per coordinate of the space, drawn as an arrow; a mark without a heading is a dot.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub heading: Option<Vec<String>>,
+}
+
+impl AgentLayerSpec {
+    /// A layer drawing every mote of a kind in one categorical class, the same size and without a heading.
+    #[must_use]
+    pub fn class(kind: &str, label: &str, class: u32) -> Self {
+        Self {
+            kind: kind.to_owned(),
+            label: label.to_owned(),
+            colour: AgentColour::Class { class },
+            size: None,
+            heading: None,
+        }
+    }
+
+    /// A layer colouring every mote of a kind by a field.
+    #[must_use]
+    pub fn field(
+        kind: &str,
+        label: &str,
+        field: &str,
+        palette: PaletteName,
+        range: LayerRange,
+    ) -> Self {
+        Self {
+            kind: kind.to_owned(),
+            label: label.to_owned(),
+            colour: AgentColour::Field { field: field.to_owned(), palette, range },
+            size: None,
+            heading: None,
+        }
+    }
+
+    /// The layer with its marks sized by a field.
+    #[must_use]
+    pub fn sized_by(mut self, field: &str, range: LayerRange) -> Self {
+        self.size = Some(AgentSize { field: field.to_owned(), range });
+        self
+    }
+
+    /// The layer with its marks pointed along the heading the fields give, one per coordinate of the space.
+    #[must_use]
+    pub fn heading(mut self, fields: &[&str]) -> Self {
+        self.heading = Some(fields.iter().map(|field| (*field).to_owned()).collect());
+        self
+    }
+
+    /// Every field the layer reads: the colour's, the size's and the heading's.
+    #[must_use]
+    pub fn fields(&self) -> Vec<&str> {
+        let mut fields = Vec::new();
+        if let AgentColour::Field { field, .. } = &self.colour {
+            fields.push(field.as_str());
+        }
+        if let Some(size) = &self.size {
+            fields.push(size.field.as_str());
+        }
+        for field in self.heading.iter().flatten() {
+            fields.push(field.as_str());
+        }
+        fields
+    }
+}
+
+/// The living motes of an agent layer's kind, for drawing, as one array per quantity aligned by mote.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct AgentData {
+    /// The slot of each living mote, ascending.
+    pub slots: Vec<u32>,
+    /// The position of each, `dimensions` coordinates each: the embedding of the space, so a lattice coordinate is in cells and a point of a sphere is on the unit sphere.
+    pub positions: Vec<f64>,
+    /// The value of the colour field of each; empty when the layer draws one class.
+    pub colour: Vec<f64>,
+    /// The value of the size field of each; empty when the layer has none.
+    pub size: Vec<f64>,
+    /// The heading of each, `dimensions` components each; empty when the layer has none.
+    pub heading: Vec<f64>,
+}
+
 /// The family a model belongs to, for browsing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -152,6 +276,8 @@ pub struct ModelInstance {
     pub space: Arc<dyn Space>,
     /// The layers a renderer should offer, first the one shown by default.
     pub layers: Vec<LayerSpec>,
+    /// The layers of free motes a renderer draws over the cell layer, in drawing order: every free kind of the world has at least one (the model tests check it), and a model with no free kind has none.
+    pub agents: Vec<AgentLayerSpec>,
     measure: Arc<Measure>,
 }
 
@@ -161,19 +287,58 @@ impl core::fmt::Debug for ModelInstance {
             .debug_struct("ModelInstance")
             .field("world", &self.world)
             .field("layers", &self.layers)
+            .field("agents", &self.agents)
             .finish_non_exhaustive()
     }
 }
 
 impl ModelInstance {
-    /// An instance from its world, space, layers and the function that reads its metrics.
+    /// An instance from its world, space, cell layers, agent layers and the function that reads its metrics.
     pub fn new(
         world: World,
         space: Arc<dyn Space>,
         layers: Vec<LayerSpec>,
+        agents: Vec<AgentLayerSpec>,
         measure: impl Fn(&mut World) -> Result<Metrics> + Send + Sync + 'static,
     ) -> Self {
-        Self { world, space, layers, measure: Arc::new(measure) }
+        Self { world, space, layers, agents, measure: Arc::new(measure) }
+    }
+
+    /// Reads the living motes of an agent layer: their slots, positions and the fields the layer draws, in ascending slot order.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::OutOfRange`] for an index past the last agent layer or a slot that does not fit 32 bits; [`Error::UnknownKind`](crate::Error::UnknownKind) or [`Error::UnknownField`](crate::Error::UnknownField) for a layer naming what the world lacks, which the model tests rule out.
+    pub fn agent_data(&mut self, index: usize) -> Result<AgentData> {
+        let layer = self.agents.get(index).cloned().ok_or_else(|| {
+            Error::OutOfRange(format!("no agent layer {index} of {}", self.agents.len()))
+        })?;
+        let world = &mut self.world;
+        let living = world.living_slots(&layer.kind)?;
+        let mut data = AgentData {
+            slots: Vec::with_capacity(living.len()),
+            positions: Vec::new(),
+            colour: Vec::new(),
+            size: Vec::new(),
+            heading: Vec::new(),
+        };
+        for slot in living {
+            data.slots.push(
+                u32::try_from(slot)
+                    .map_err(|_| Error::OutOfRange(format!("slot {slot} exceeds 32 bits")))?,
+            );
+            data.positions.extend(world.position_of(&layer.kind, slot)?);
+            if let AgentColour::Field { field, .. } = &layer.colour {
+                data.colour.push(world.read(&layer.kind, slot, field)?);
+            }
+            if let Some(size) = &layer.size {
+                data.size.push(world.read(&layer.kind, slot, &size.field)?);
+            }
+            for field in layer.heading.iter().flatten() {
+                data.heading.push(world.read(&layer.kind, slot, field)?);
+            }
+        }
+        Ok(data)
     }
 
     /// Named numbers that summarise the current state: what a search optimises, what an interface plots and what the stored baselines pin. Reading may realise generated chunks, hence `&mut self`.

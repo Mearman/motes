@@ -133,7 +133,7 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
             range: LayerRange::Fixed([0.0, 1.0]),
         },
     ];
-    Ok(ModelInstance::new(world, space, layers, move |world| {
+    Ok(ModelInstance::new(world, space, layers, Vec::new(), move |world| {
         let mean_v = world.total(CELL, V)? / cells;
         let mut squares = 0.0;
         for cell in 0..cell_count {

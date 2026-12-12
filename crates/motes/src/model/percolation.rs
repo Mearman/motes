@@ -134,7 +134,7 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
         range: LayerRange::Fixed([0.0, 1.0]),
     }];
     let measured = Arc::clone(&space);
-    Ok(ModelInstance::new(world, space, layers, move |world| {
+    Ok(ModelInstance::new(world, space, layers, Vec::new(), move |world| {
         let statistics = cluster_statistics(
             measured.as_ref(),
             &mut |cell| Ok(js::equal(world.read(CELL, cell, OCCUPIED)?, 1.0)),

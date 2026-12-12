@@ -6,7 +6,8 @@ use crate::js;
 use crate::kind::{FieldSpec, KindSpec};
 use crate::model::shared::{at, count, layer, pick, square_torus};
 use crate::model::{
-    LayerRange, ModelCategory, ModelDefinition, ModelInstance, PaletteName, define_model,
+    AgentLayerSpec, LayerRange, ModelCategory, ModelDefinition, ModelInstance, PaletteName,
+    define_model,
 };
 use crate::rng::Rng;
 use crate::search::parameter::{ParameterSpace, ParameterSpec, Values};
@@ -17,6 +18,8 @@ use std::sync::Arc;
 #[cfg(test)]
 mod tests;
 
+/// The categorical class rabbits are drawn in: sky blue.
+const RABBIT_CLASS: u32 = 1;
 const SIZE_MIN: f64 = 8.0;
 const SIZE_MAX: f64 = 128.0;
 const SIZE_DEFAULT: f64 = 32.0;
@@ -133,7 +136,10 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
     }
     let layers =
         vec![layer(PATCH, GRASS, "Grass", PaletteName::Binary, LayerRange::Fixed([0.0, 1.0]))];
-    Ok(ModelInstance::new(world, space, layers, |world| {
+    let agents = vec![
+        AgentLayerSpec::class(RABBIT, "Rabbits", RABBIT_CLASS).sized_by(ENERGY, LayerRange::Auto),
+    ];
+    Ok(ModelInstance::new(world, space, layers, agents, |world| {
         Ok(Metrics::from([
             ("rabbits".to_owned(), js::usize_to_f64(world.count(RABBIT)?)),
             ("grass".to_owned(), world.total(PATCH, GRASS)?),

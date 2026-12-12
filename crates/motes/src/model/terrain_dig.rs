@@ -8,7 +8,8 @@ use crate::js;
 use crate::kind::{FieldSpec, GeneratorSpec, KindSpec};
 use crate::model::shared::count;
 use crate::model::{
-    LayerRange, LayerSpec, ModelCategory, ModelDefinition, ModelInstance, PaletteName, define_model,
+    AgentLayerSpec, LayerRange, LayerSpec, ModelCategory, ModelDefinition, ModelInstance,
+    PaletteName, define_model,
 };
 use crate::noise::{FractalOptions, fractal_noise};
 use crate::rng::Rng;
@@ -191,7 +192,14 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
         range: LayerRange::Fixed([0.0, AMPLITUDE]),
     }];
     let measure_space = Arc::clone(&space);
-    Ok(ModelInstance::new(world, space, layers, move |world| {
+    let agents = vec![AgentLayerSpec::field(
+        DIGGER,
+        "Diggers",
+        DUG,
+        PaletteName::Sequential,
+        LayerRange::Auto,
+    )];
+    Ok(ModelInstance::new(world, space, layers, agents, move |world| {
         let (mut volume, mut deepest, mut edits) = (0.0, 0.0, 0.0);
         for cell in 0..measure_space.cell_count() {
             let base =

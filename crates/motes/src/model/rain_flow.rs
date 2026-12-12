@@ -75,7 +75,7 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
             range: LayerRange::Auto,
         },
     ];
-    Ok(ModelInstance::new(world, space, layers, move |world| measure(world, size)))
+    Ok(ModelInstance::new(world, space, layers, Vec::new(), move |world| measure(world, size)))
 }
 
 /// The water by account, and how it lies on the land.

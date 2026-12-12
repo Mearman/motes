@@ -107,7 +107,7 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
     let layers =
         vec![layer(CELL, GROUP, "Group", PaletteName::Categorical, LayerRange::Fixed([0.0, 2.0]))];
     let measured_space = Arc::clone(&space);
-    Ok(ModelInstance::new(world, space, layers, move |world| {
+    Ok(ModelInstance::new(world, space, layers, Vec::new(), move |world| {
         let cells = measured_space.cell_count();
         let mut agents = 0.0;
         let mut unhappy = 0.0;

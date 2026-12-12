@@ -110,7 +110,7 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
         range: LayerRange::Auto,
     }];
     let cell_count = space.cell_count();
-    Ok(ModelInstance::new(world, space, layers, move |world| {
+    Ok(ModelInstance::new(world, space, layers, Vec::new(), move |world| {
         let mut hottest = f64::NEG_INFINITY;
         let mut coolest = f64::INFINITY;
         for cell in 0..cell_count {

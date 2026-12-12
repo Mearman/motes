@@ -190,7 +190,7 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
     let layers =
         vec![layer(NODE, STATE, "State", PaletteName::Categorical, LayerRange::Fixed([0.0, 2.0]))];
     let population = js::usize_to_f64(nodes);
-    Ok(ModelInstance::new(world, space, layers, move |world| {
+    Ok(ModelInstance::new(world, space, layers, Vec::new(), move |world| {
         let mut tally = [0.0; 3];
         for node in 0..nodes {
             let state = world.read(NODE, node, STATE)?;

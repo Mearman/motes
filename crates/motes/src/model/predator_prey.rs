@@ -6,7 +6,8 @@ use crate::js;
 use crate::kind::{FieldSpec, KindSpec};
 use crate::model::shared::{at, count, layer, pick, square_torus};
 use crate::model::{
-    LayerRange, ModelCategory, ModelDefinition, ModelInstance, PaletteName, define_model,
+    AgentLayerSpec, LayerRange, ModelCategory, ModelDefinition, ModelInstance, PaletteName,
+    define_model,
 };
 use crate::rng::Rng;
 use crate::search::parameter::{ParameterSpace, ParameterSpec, Values};
@@ -17,6 +18,10 @@ use std::sync::Arc;
 #[cfg(test)]
 mod tests;
 
+/// The categorical class sheep are drawn in: sky blue.
+const SHEEP_CLASS: u32 = 1;
+/// The categorical class wolves are drawn in: vermillion.
+const WOLF_CLASS: u32 = 5;
 const SIZE_MIN: f64 = 8.0;
 const SIZE_MAX: f64 = 128.0;
 const SIZE_DEFAULT: f64 = 32.0;
@@ -196,7 +201,11 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
         layer(PATCH, SHEEP_HERE, "Sheep", PaletteName::Sequential, LayerRange::Fixed([0.0, 4.0])),
         layer(PATCH, WOLVES_HERE, "Wolves", PaletteName::Sequential, LayerRange::Fixed([0.0, 4.0])),
     ];
-    Ok(ModelInstance::new(world, space, layers, |world| {
+    let agents = vec![
+        AgentLayerSpec::class(SHEEP, "Sheep", SHEEP_CLASS).sized_by(ENERGY, LayerRange::Auto),
+        AgentLayerSpec::class(WOLF, "Wolves", WOLF_CLASS).sized_by(ENERGY, LayerRange::Auto),
+    ];
+    Ok(ModelInstance::new(world, space, layers, agents, |world| {
         Ok(Metrics::from([
             ("sheep".to_owned(), js::usize_to_f64(world.count(SHEEP)?)),
             ("wolves".to_owned(), js::usize_to_f64(world.count(WOLF)?)),

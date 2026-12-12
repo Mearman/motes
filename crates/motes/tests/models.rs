@@ -3,7 +3,7 @@
 use motes::cubic::{Axis, CubicLattice, Neighbourhood};
 use motes::model::life::{ALIVE, CELL, life, life_spec};
 use motes::model::{
-    LayerRange, LayerSpec, ModelCategory, ModelDefinition, ModelInstance, PaletteName,
+    AgentColour, LayerRange, LayerSpec, ModelCategory, ModelDefinition, ModelInstance, PaletteName,
     define_model, evaluate_model, instantiate, models, resolve_values,
 };
 use motes::search::parameter::{ParameterSpace, ParameterSpec, Values};
@@ -74,7 +74,7 @@ fn toy() -> ModelDefinition {
                 palette: PaletteName::Sequential,
                 range: LayerRange::Auto,
             }];
-            Ok(ModelInstance::new(World::new(spec)?, space, layers, |world| {
+            Ok(ModelInstance::new(World::new(spec)?, space, layers, Vec::new(), |world| {
                 Ok(Metrics::from([("total".to_owned(), world.total("c", "n")?)]))
             }))
         }),
@@ -342,6 +342,70 @@ fn every_model_reports_finite_metrics_and_draws_fields_that_exist() -> TestResul
         let infinite: Vec<&String> =
             metrics.iter().filter(|(_, value)| !value.is_finite()).map(|(name, _)| name).collect();
         assert!(infinite.is_empty(), "{}: non-finite metrics {infinite:?}", model.id);
+    }
+    Ok(())
+}
+
+#[test]
+fn every_free_kind_of_every_model_is_drawn_by_an_agent_layer_of_fields_that_exist() -> TestResult {
+    for model in models()? {
+        let instance = instantiate(&model, &Values::new(), baselines::BASELINE_SEED)?;
+        let dimensions = instance.space.dimensions();
+        let kinds = instance.world.kinds();
+        for kind in kinds.iter().filter(|kind| !kind.anchored) {
+            assert!(
+                instance.agents.iter().any(|agents| agents.kind == kind.name),
+                "{}: the free kind {} has no agent layer",
+                model.id,
+                kind.name
+            );
+        }
+        for agents in &instance.agents {
+            let kind = kinds
+                .iter()
+                .find(|kind| kind.name == agents.kind)
+                .ok_or_else(|| format!("{}: no kind {}", model.id, agents.kind))?;
+            assert!(
+                !kind.anchored,
+                "{}: the agent layer {} is of an anchored kind",
+                model.id, agents.label
+            );
+            for field in agents.fields() {
+                assert!(
+                    kind.fields.iter().any(|(name, _)| name == field),
+                    "{}: the agent layer {} reads {field}, which {} does not have",
+                    model.id,
+                    agents.label,
+                    kind.name
+                );
+            }
+            if let Some(heading) = &agents.heading {
+                assert_eq!(
+                    heading.len(),
+                    dimensions,
+                    "{}: one heading field per coordinate",
+                    model.id
+                );
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn the_kinds_of_one_model_drawn_in_fixed_classes_are_drawn_in_different_classes() -> TestResult {
+    for model in models()? {
+        let instance = instantiate(&model, &Values::new(), baselines::BASELINE_SEED)?;
+        let classes: Vec<u32> = instance
+            .agents
+            .iter()
+            .filter_map(|agents| match agents.colour {
+                AgentColour::Class { class } => Some(class),
+                AgentColour::Field { .. } => None,
+            })
+            .collect();
+        let distinct: BTreeSet<u32> = classes.iter().copied().collect();
+        assert_eq!(distinct.len(), classes.len(), "{}: two kinds share a class", model.id);
     }
     Ok(())
 }

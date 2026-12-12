@@ -9,7 +9,8 @@ use crate::kind::{FieldSpec, KindSpec};
 use crate::model::shared::{at, count, plane, square_torus};
 use crate::model::torus::{Point, torus_distance};
 use crate::model::{
-    LayerRange, LayerSpec, ModelCategory, ModelDefinition, ModelInstance, PaletteName, define_model,
+    AgentLayerSpec, LayerRange, LayerSpec, ModelCategory, ModelDefinition, ModelInstance,
+    PaletteName, define_model,
 };
 use crate::rng::Rng;
 use crate::search::parameter::{ParameterSpace, ParameterSpec, Values};
@@ -187,7 +188,8 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
     }];
     let side = js::usize_to_f64(size);
     let measured = Arc::clone(&space);
-    Ok(ModelInstance::new(world, space, layers, move |world| {
+    let agents = vec![AgentLayerSpec::class(BUG, "Bugs", 0)];
+    Ok(ModelInstance::new(world, space, layers, agents, move |world| {
         let mut near = 0.0;
         let mut temperature = 0.0;
         let living = world.count(BUG)?;

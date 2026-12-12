@@ -763,6 +763,12 @@ impl World {
         Ok((0..store.high_water).filter(|slot| store.is_alive(*slot)).collect())
     }
 
+    /// The specification of every kind, in the order the world was given them.
+    #[must_use]
+    pub fn kinds(&self) -> Vec<&KindSpec> {
+        self.state.stores.iter().map(|store| &store.spec).collect()
+    }
+
     /// Whether a kind is anchored, one mote per cell whose slot is its cell.
     ///
     /// # Errors

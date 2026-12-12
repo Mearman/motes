@@ -10,7 +10,8 @@ use crate::math::exp;
 use crate::model::shared::{count, plane, square_torus};
 use crate::model::torus::{Point, group_sizes, mean_nearest_neighbour};
 use crate::model::{
-    LayerRange, LayerSpec, ModelCategory, ModelDefinition, ModelInstance, PaletteName, define_model,
+    AgentLayerSpec, LayerRange, LayerSpec, ModelCategory, ModelDefinition, ModelInstance,
+    PaletteName, define_model,
 };
 use crate::rng::Rng;
 use crate::search::parameter::{ParameterSpace, ParameterSpec, Values};
@@ -159,7 +160,8 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
         range: LayerRange::Auto,
     }];
     let side = js::usize_to_f64(size);
-    Ok(ModelInstance::new(world, space, layers, move |world| {
+    let agents = vec![AgentLayerSpec::class(SLIME, "Slime", 0)];
+    Ok(ModelInstance::new(world, space, layers, agents, move |world| {
         let mut points = Vec::new();
         for slot in 0..world.count(SLIME)? {
             let position = world.position_of(SLIME, slot)?;
