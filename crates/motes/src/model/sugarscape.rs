@@ -7,7 +7,8 @@ use crate::js;
 use crate::kind::{FieldSpec, GeneratorSpec, KindSpec};
 use crate::model::shared::{at, count, layer, pick, square_torus};
 use crate::model::{
-    LayerRange, ModelCategory, ModelDefinition, ModelInstance, PaletteName, define_model,
+    AgentLayerSpec, LayerRange, ModelCategory, ModelDefinition, ModelInstance, PaletteName,
+    define_model,
 };
 use crate::noise::{FractalOptions, fractal_noise};
 use crate::rng::Rng;
@@ -216,7 +217,11 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
         ),
         layer(PATCH, AGENTS_HERE, "Agents", PaletteName::Sequential, LayerRange::Fixed([0.0, 1.0])),
     ];
-    Ok(ModelInstance::new(world, space, layers, move |world| {
+    let agents = vec![
+        AgentLayerSpec::field(AGENT, "Agents", WEALTH, PaletteName::Sequential, LayerRange::Auto)
+            .sized_by(VISION, LayerRange::Auto),
+    ];
+    Ok(ModelInstance::new(world, space, layers, agents, move |world| {
         let mut held = wealths(world, cells)?;
         let population = js::usize_to_f64(held.len());
         let total: f64 = held.iter().sum();

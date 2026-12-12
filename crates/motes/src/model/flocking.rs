@@ -13,7 +13,8 @@ use crate::model::torus::{
     Point, group_sizes, mean_nearest_neighbour, wrap_coordinate, wrap_delta,
 };
 use crate::model::{
-    LayerRange, LayerSpec, ModelCategory, ModelDefinition, ModelInstance, PaletteName, define_model,
+    AgentLayerSpec, LayerRange, LayerSpec, ModelCategory, ModelDefinition, ModelInstance,
+    PaletteName, define_model,
 };
 use crate::rng::Rng;
 use crate::search::parameter::{ParameterSpace, ParameterSpec, Values};
@@ -211,7 +212,8 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
         range: LayerRange::Fixed([-speed_limit, speed_limit]),
     }];
     let link = js::usize_to_f64(vision);
-    Ok(ModelInstance::new(world, space, layers, move |world| {
+    let agents = vec![AgentLayerSpec::class(BOID, "Boids", 0).heading(&["vx", "vy"])];
+    Ok(ModelInstance::new(world, space, layers, agents, move |world| {
         let points = boid_points(world)?;
         let (mut heading_x, mut heading_y) = (0.0, 0.0);
         for slot in 0..points.len() {

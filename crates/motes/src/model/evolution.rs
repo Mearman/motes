@@ -7,7 +7,8 @@ use crate::kind::{FieldSpec, KindSpec};
 use crate::math::exp;
 use crate::model::shared::{approximate_normal, at, count, layer, pick, square_torus};
 use crate::model::{
-    LayerRange, ModelCategory, ModelDefinition, ModelInstance, PaletteName, define_model,
+    AgentLayerSpec, LayerRange, ModelCategory, ModelDefinition, ModelInstance, PaletteName,
+    define_model,
 };
 use crate::rng::Rng;
 use crate::search::parameter::{ParameterSpace, ParameterSpec, Values};
@@ -164,7 +165,17 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
         PaletteName::Sequential,
         LayerRange::Fixed([0.0, 1.0]),
     )];
-    Ok(ModelInstance::new(world, space, layers, move |world| {
+    let agents = vec![
+        AgentLayerSpec::field(
+            ORGANISM,
+            "Organisms",
+            TRAIT,
+            PaletteName::Sequential,
+            LayerRange::Fixed([0.0, 1.0]),
+        )
+        .sized_by(ENERGY, LayerRange::Auto),
+    ];
+    Ok(ModelInstance::new(world, space, layers, agents, move |world| {
         let (mean, variance) = mean_and_variance(&traits(world, cells)?);
         Ok(Metrics::from([
             ("mean_trait".to_owned(), mean),

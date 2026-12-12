@@ -90,7 +90,7 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
     let layers =
         vec![layer(CELL, OPINION, "Opinion", PaletteName::Binary, LayerRange::Fixed([0.0, 1.0]))];
     let measured_space = Arc::clone(&space);
-    Ok(ModelInstance::new(world, space, layers, move |world| {
+    Ok(ModelInstance::new(world, space, layers, Vec::new(), move |world| {
         let cells = measured_space.cell_count();
         let mut ones = 0.0;
         let mut pairs = 0.0;

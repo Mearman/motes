@@ -8,7 +8,8 @@ use crate::js;
 use crate::kind::{FieldSpec, KindSpec};
 use crate::model::shared::{at, count, square_torus};
 use crate::model::{
-    LayerRange, LayerSpec, ModelCategory, ModelDefinition, ModelInstance, PaletteName, define_model,
+    AgentLayerSpec, LayerRange, LayerSpec, ModelCategory, ModelDefinition, ModelInstance,
+    PaletteName, define_model,
 };
 use crate::rng::Rng;
 use crate::search::parameter::{ParameterSpace, ParameterSpec, Values};
@@ -221,7 +222,14 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
         range: LayerRange::Fixed([0.0, 1.0]),
     }];
     let measured = Arc::clone(&space);
-    Ok(ModelInstance::new(world, space, layers, move |world| {
+    let agents = vec![AgentLayerSpec::field(
+        TERMITE,
+        "Termites",
+        CARRYING,
+        PaletteName::Categorical,
+        LayerRange::Fixed([0.0, 1.0]),
+    )];
+    Ok(ModelInstance::new(world, space, layers, agents, move |world| {
         let sizes = piles(world, measured.as_ref())?;
         let on_ground: usize = sizes.iter().sum();
         let ground = js::usize_to_f64(on_ground);

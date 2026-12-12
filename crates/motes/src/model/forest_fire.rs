@@ -118,7 +118,7 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
         palette: PaletteName::Categorical,
         range: LayerRange::Fixed([EMPTY, BURNING]),
     }];
-    Ok(ModelInstance::new(world, space, layers, move |world| {
+    Ok(ModelInstance::new(world, space, layers, Vec::new(), move |world| {
         let mut trees = 0.0;
         let mut burning = 0.0;
         for cell in 0..world.count(CELL)? {

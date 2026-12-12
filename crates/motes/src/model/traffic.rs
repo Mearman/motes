@@ -157,7 +157,7 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
         },
     ];
     let road = js::usize_to_f64(length);
-    Ok(ModelInstance::new(world, space, layers, move |world| {
+    Ok(ModelInstance::new(world, space, layers, Vec::new(), move |world| {
         let mut present = 0.0;
         let mut stopped = 0.0;
         let mut total = 0.0;

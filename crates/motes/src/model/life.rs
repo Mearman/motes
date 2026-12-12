@@ -83,7 +83,7 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
         palette: PaletteName::Binary,
         range: LayerRange::Fixed([0.0, 1.0]),
     }];
-    Ok(ModelInstance::new(world, space, layers, move |world| {
+    Ok(ModelInstance::new(world, space, layers, Vec::new(), move |world| {
         let living = world.total(CELL, ALIVE)?;
         Ok(Metrics::from([
             ("alive".to_owned(), living),

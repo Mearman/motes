@@ -161,7 +161,7 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
             range: LayerRange::Fixed([0.0, 1.0]),
         },
     ];
-    Ok(ModelInstance::new(world, space, layers, move |world| measure(world, size)))
+    Ok(ModelInstance::new(world, space, layers, Vec::new(), move |world| measure(world, size)))
 }
 
 /// The lake, the flood below the dam and the water by account.

@@ -10,7 +10,8 @@ use crate::js;
 use crate::kind::{FieldSpec, KindSpec};
 use crate::model::shared::count;
 use crate::model::{
-    LayerRange, LayerSpec, ModelCategory, ModelDefinition, ModelInstance, PaletteName, define_model,
+    AgentLayerSpec, LayerRange, LayerSpec, ModelCategory, ModelDefinition, ModelInstance,
+    PaletteName, define_model,
 };
 use crate::noise::{FractalOptions, fractal_noise};
 use crate::rng::Rng;
@@ -526,7 +527,17 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
             range: LayerRange::Fixed([0.0, GENE_MAX]),
         },
     ];
-    Ok(ModelInstance::new(world, space, layers, move |world| measure(world, cells)))
+    let agents = vec![
+        AgentLayerSpec::field(
+            ORGANISM,
+            "Organisms",
+            APPETITE,
+            PaletteName::Sequential,
+            LayerRange::Fixed([0.0, GENE_MAX]),
+        )
+        .sized_by(BIOMASS, LayerRange::Auto),
+    ];
+    Ok(ModelInstance::new(world, space, layers, agents, move |world| measure(world, cells)))
 }
 
 /// Total water, the units on the surface and in the air.

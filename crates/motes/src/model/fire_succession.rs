@@ -158,7 +158,7 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
         range: LayerRange::Fixed([GRASS, BURNING]),
     }];
     let cell_count = js::usize_to_f64(space.cell_count());
-    Ok(ModelInstance::new(world, space, layers, move |world| {
+    Ok(ModelInstance::new(world, space, layers, Vec::new(), move |world| {
         let (mut grass, mut shrub, mut forest, mut burning) = (0.0, 0.0, 0.0, 0.0);
         for cell in 0..world.count(CELL)? {
             let state = world.read(CELL, cell, STATE)?;

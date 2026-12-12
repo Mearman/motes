@@ -137,7 +137,9 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
         },
     ];
     let cells = space.cell_count();
-    Ok(ModelInstance::new(world, space, layers, move |world| measure(world, size, cells)))
+    Ok(ModelInstance::new(world, space, layers, Vec::new(), move |world| {
+        measure(world, size, cells)
+    }))
 }
 
 /// The basins found so far, how big the largest is, how many cells lie on a divide and how many labels are still unsettled.

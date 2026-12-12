@@ -9,7 +9,8 @@ use crate::kind::{FieldSpec, KindSpec};
 use crate::model::shared::{at, count, plane, square_torus};
 use crate::model::torus::{Point, torus_distance, wrap_delta};
 use crate::model::{
-    LayerRange, LayerSpec, ModelCategory, ModelDefinition, ModelInstance, PaletteName, define_model,
+    AgentLayerSpec, LayerRange, LayerSpec, ModelCategory, ModelDefinition, ModelInstance,
+    PaletteName, define_model,
 };
 use crate::search::parameter::{ParameterSpace, ParameterSpec, Values};
 use crate::search::run::Metrics;
@@ -288,7 +289,14 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
             range: LayerRange::Fixed([0.0, food]),
         },
     ];
-    Ok(ModelInstance::new(world, space, layers, move |world| {
+    let agents = vec![AgentLayerSpec::field(
+        ANT,
+        "Ants",
+        CARRYING,
+        PaletteName::Categorical,
+        LayerRange::Fixed([0.0, 1.0]),
+    )];
+    Ok(ModelInstance::new(world, space, layers, agents, move |world| {
         Ok(Metrics::from([
             ("foodCarried".to_owned(), world.total(ANT, CARRYING)?),
             ("foodInNest".to_owned(), world.total(ANT, DELIVERED)?),

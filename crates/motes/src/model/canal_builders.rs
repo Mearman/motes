@@ -13,7 +13,8 @@ use crate::model::terrain::{
     ledger, reservoir_water, ring_space,
 };
 use crate::model::{
-    LayerRange, LayerSpec, ModelCategory, ModelDefinition, ModelInstance, PaletteName, define_model,
+    AgentLayerSpec, LayerRange, LayerSpec, ModelCategory, ModelDefinition, ModelInstance,
+    PaletteName, define_model,
 };
 use crate::rng::Rng;
 use crate::search::parameter::{ParameterSpace, ParameterSpec, Values};
@@ -242,7 +243,8 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
             range: LayerRange::Auto,
         },
     ];
-    Ok(ModelInstance::new(world, space, layers, move |world| measure(world, size)))
+    let agents = vec![AgentLayerSpec::class(DIGGER, "Diggers", 0)];
+    Ok(ModelInstance::new(world, space, layers, agents, move |world| measure(world, size)))
 }
 
 /// The water by account, how much has reached the target and how the diggers have changed the land.

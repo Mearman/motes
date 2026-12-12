@@ -173,7 +173,7 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
             range: LayerRange::Auto,
         },
     ];
-    Ok(ModelInstance::new(world, space, layers, move |world| measure(world, size)))
+    Ok(ModelInstance::new(world, space, layers, Vec::new(), move |world| measure(world, size)))
 }
 
 /// The Gini coefficient of sizes, 0 for equal sizes and approaching 1 when one holds everything.
