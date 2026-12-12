@@ -228,6 +228,7 @@ function Workbench(props: {
   const shown = view.experiment ?? experiment;
   const links = useRunLinks(view.experiment, view.records);
   const found = problems(experiment);
+  const command = commandLine(experiment);
   const busy = view.status === "running" || view.status === "paused";
   const space = useMemo(() => {
     const declared: Record<string, ParameterSpec> = {};
@@ -392,7 +393,15 @@ function Workbench(props: {
             )}
             <details>
               <summary>The same search on the command line</summary>
-              <pre className="command">{commandLine(experiment)}</pre>
+              <pre className="command">{command.command}</pre>
+              {command.unsupported.length === 0 ? (
+                <p className="hint">This command runs the same search and writes the same log.</p>
+              ) : (
+                <p className="hint">
+                  The command line has no flag for {command.unsupported.join(", ")}, so this command
+                  runs a different search; set them here instead.
+                </p>
+              )}
             </details>
           </section>
           {view.summary === undefined || view.experiment === undefined ? (
