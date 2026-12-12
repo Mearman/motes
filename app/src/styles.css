@@ -59,6 +59,11 @@ main {
   border-bottom: 1px solid var(--border);
 }
 
+.site-header nav {
+  display: flex;
+  gap: 1rem;
+}
+
 .brand {
   font-weight: 700;
   font-size: 1.25rem;
