@@ -3,7 +3,7 @@ import { style } from "@vanilla-extract/css";
 import { vars } from "../theme/theme.ts";
 
 /** The width of a parameter's number field, in pixels: room for a value and its unit. */
-const FIELD_PX = 112;
+const FIELD_PX = 84;
 
 /** A parameter's exact value beside its name: narrow, with digits that line up. */
 export const numberField = style({

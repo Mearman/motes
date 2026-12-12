@@ -70,7 +70,7 @@ const NARROW_TABS = [
   { label: "Layers", value: "layers" },
   { label: "Inspector", value: "inspector" },
   { label: "Plots", value: "plots" },
-  { label: "Run table", value: "table" },
+  { label: "Table", name: "Run table", value: "table" },
 ] as const;
 
 /** The properties of {@link Source}. */
@@ -234,7 +234,13 @@ export function ModelPage(props: ModelPageProps): ReactElement {
           >
             <Tabs.List className={narrowTabList}>
               {NARROW_TABS.map((tab) => (
-                <Tabs.Tab className={narrowTab} key={tab.value} size="xs" value={tab.value}>
+                <Tabs.Tab
+                  aria-label={"name" in tab ? tab.name : undefined}
+                  className={narrowTab}
+                  key={tab.value}
+                  size="xs"
+                  value={tab.value}
+                >
                   {tab.label}
                 </Tabs.Tab>
               ))}
