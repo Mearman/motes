@@ -99,8 +99,11 @@ test.describe("the three-dimensional views", () => {
     );
     await expect(page.getByTestId("world-summary")).toContainText(`${String(cells)} drawn`);
     // Turning the camera redraws without uploading anything.
+    const before = await work(canvas, "frames");
     await canvas.focus();
     await canvas.press("ArrowUp");
+    // The work attributes follow the frame drawn after the turn, which lands after the summary changes.
+    await expect.poll(async () => work(canvas, "frames")).toBeGreaterThan(before);
     await expect(page.getByTestId("world-summary")).not.toContainText("26 degrees above");
     expect(await work(canvas, "bytes-uploaded")).toBe(0);
     await expect

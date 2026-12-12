@@ -129,6 +129,8 @@ export function WorldViewCanvas(props: WorldViewProps): ReactElement {
   const [camera, setCamera] = useState<OrbitCamera>(world.camera);
   const [labels, setLabels] = useState<readonly GizmoLabel[]>([]);
   const [work, setWork] = useState<RenderWork | undefined>();
+  /** The frames drawn so far, so a check can wait for the frame after a change before reading its work. */
+  const [frames, setFrames] = useState(0);
   const [colours, setColours] = useState<SchemeColours | undefined>();
   const [size, setSize] = useState({ height: 0, width: 0 });
   const scheme = useComputedColorScheme("light");
@@ -249,6 +251,7 @@ export function WorldViewCanvas(props: WorldViewProps): ReactElement {
       const drawn = current.draw(camera, colours);
       setLabels(drawn.labels);
       setWork(drawn.work);
+      setFrames((count) => count + 1);
     });
 
     return () => {
@@ -428,14 +431,19 @@ export function WorldViewCanvas(props: WorldViewProps): ReactElement {
 
   return (
     <>
-      <div className={classes.stage} ref={stageRef}>
+      <div
+        aria-label={`${world.mode === "globe" ? "Globe" : "Box"} of ${layer.label}. Drag or use the arrow keys to turn, the wheel or plus and minus to zoom, Home to reset; click a cell to inspect it.`}
+        className={classes.stage}
+        ref={stageRef}
+        role="region"
+      >
         <canvas
-          aria-label={`${world.mode === "globe" ? "Globe" : "Box"} of ${layer.label}. Drag or use the arrow keys to turn, the wheel or plus and minus to zoom, Home to reset; click a cell to inspect it.`}
           className={classes.canvas}
           data-agents={work?.agents}
           data-bytes-uploaded={work?.bytesUploaded}
           data-cells={work?.cells}
           data-draw-calls={work?.drawCalls}
+          data-frames={frames}
           data-testid="world-canvas"
           onKeyDown={onKeyDown}
           onKeyUp={(event) => {
