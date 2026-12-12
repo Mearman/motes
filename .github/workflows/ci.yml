@@ -259,7 +259,7 @@ jobs:
         working-directory: packages/motes-wasm/pkg
       - run: scripts/consumer-smoke.sh "$RUNNER_TEMP"/npm/*.tgz "$RUNNER_TEMP/wheels"
 
-  # Releases only what the check, WebAssembly, Python, smoke, engines and Rust jobs passed, so a red commit is never tagged or published. A release commits nothing: the tag is the version. npm publishing authenticates through OIDC trusted publishing (the repository and this workflow file are registered as the package's trusted publisher), so no npm token is stored.
+  # Releases only what the check, WebAssembly, Python, smoke, engines and Rust jobs passed, so a red commit is never tagged or published. semantic-release cuts the tag and the GitHub Release and publishes nothing; release-rust.yml, dispatched on the tag, publishes every package, `@mearman/motes` after `@mearman/motes-wasm`. A release commits nothing: the tag is the version.
   release:
     needs: [check, wasm, pyodide, python, smoke, engines, rust, rust-platforms]
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
@@ -268,7 +268,6 @@ jobs:
     permissions:
       actions: write
       contents: write
-      id-token: write
       issues: write
       pull-requests: write
     steps:
@@ -282,15 +281,13 @@ jobs:
           node-version: 26
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
-          registry-url: https://registry.npmjs.org
       - run: pnpm install --frozen-lockfile
-      - run: pnpm build
       - run: pnpm exec semantic-release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      # A tag pushed with GITHUB_TOKEN starts no workflow, so the Rust packages' release is dispatched on the tag semantic-release just created, when it created one.
-      - name: Release the Rust packages
+      # A tag pushed with GITHUB_TOKEN starts no workflow, so the packages' release is dispatched on the tag semantic-release just created, when it created one.
+      - name: Publish the packages
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |

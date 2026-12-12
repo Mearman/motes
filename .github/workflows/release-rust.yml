@@ -1,6 +1,6 @@
-name: Release Rust packages
+name: Release packages
 
-# Publishes the Rust engine's three packages at the version of a release tag: the crate `motes` to crates.io, the wheels and sdist of `motes` to PyPI, and `@mearman/motes-wasm` to npm. Every registry authenticates through OIDC trusted publishing, registered for this file and the environment of each publish job, so no token is stored. The release job of ci.yml dispatches this workflow on the tag semantic-release creates: a tag pushed with GITHUB_TOKEN starts no workflow, but a dispatch does. Nothing is committed back; the tag is the version.
+# Publishes every package at the version of a release tag: the crate `motes` and the command line `motes-cli` to crates.io, the wheels and sdist of `motes` to PyPI, and `@mearman/motes-wasm` and then `@mearman/motes` to npm. `@mearman/motes` is published only after `@mearman/motes-wasm` at the same version is on the registry, so a facade that depends on that engine version can never be installed before the engine. Every registry authenticates through OIDC trusted publishing, registered for this file and the environment of each publish job, so no token is stored. The release job of ci.yml dispatches this workflow on the tag semantic-release creates: a tag pushed with GITHUB_TOKEN starts no workflow, but a dispatch does. A failed job is re-run on the same tag (`gh run rerun --failed`), which semantic-release cannot do once the tag exists. Nothing is committed back; the tag is the version.
 on:
   workflow_dispatch:
 
@@ -138,10 +138,38 @@ jobs:
           path: ${{ runner.temp }}/npm/*.tgz
           if-no-files-found: error
 
+  # The TypeScript package: the facade over the WebAssembly package, built from the stamped sources and packed as npm would publish it.
+  facade:
+    name: npm facade package
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      # The stamp reads the workspace members through cargo.
+      - run: rustup toolchain install
+      - run: corepack enable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: node scripts/stamp-version.ts "${{ needs.version.outputs.tag }}"
+      - run: pnpm build
+      # The repository's own install hooks are no part of the package, so packing runs no scripts.
+      - run: mkdir -p "$RUNNER_TEMP/facade" && npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP/facade"
+      - run: npm publish --dry-run "$RUNNER_TEMP"/facade/*.tgz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: facade
+          path: ${{ runner.temp }}/facade/*.tgz
+          if-no-files-found: error
+
   # The built artefacts, installed into clean projects as a user would, must agree before any is published.
   smoke:
     name: Clean-consumer smoke test
-    needs: [crate, wheels, npm]
+    needs: [crate, wheels, npm, facade]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -244,6 +272,31 @@ jobs:
           path: npm
       # Trusted publishing authenticates through OIDC; blank tokens keep an inherited one from taking over.
       - run: npm publish --access public npm/*.tgz
+        env:
+          NODE_AUTH_TOKEN: ""
+          NPM_TOKEN: ""
+
+  # `@mearman/motes` is published only once `@mearman/motes-wasm` at the same version is on the registry.
+  publish-facade:
+    name: Publish the facade to npm
+    needs: publish-npm
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          registry-url: https://registry.npmjs.org
+      - uses: actions/download-artifact@v4
+        with:
+          name: facade
+          path: facade
+      # Trusted publishing authenticates through OIDC; blank tokens keep an inherited one from taking over.
+      - run: npm publish --access public facade/*.tgz
         env:
           NODE_AUTH_TOKEN: ""
           NPM_TOKEN: ""
