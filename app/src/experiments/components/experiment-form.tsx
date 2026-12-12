@@ -1,3 +1,16 @@
+import {
+  Button,
+  Checkbox,
+  Fieldset,
+  NativeSelect,
+  NumberInput,
+  Paper,
+  SimpleGrid,
+  Text,
+  Title,
+  VisuallyHidden,
+} from "@mantine/core";
+import { IconPlus } from "@tabler/icons-react";
 import { useId } from "react";
 import type { ReactElement } from "react";
 import type {
@@ -11,6 +24,7 @@ import type {
 import { parseSearcher } from "../codec.ts";
 import { fullRange, SEARCHERS, singleObjective } from "../experiment.ts";
 import type { Experiment } from "../experiment.ts";
+import { form, panel, row } from "./experiments.css.ts";
 
 /** The properties of the experiment form. */
 interface ExperimentFormProps {
@@ -50,41 +64,29 @@ function NumberField(props: {
   readonly optional?: boolean;
 }): ReactElement {
   const { hint, label, max, min, onChange, optional = false, step = 1, value } = props;
-  const id = useId();
-  const hintId = useId();
 
   return (
-    <div className="field">
-      <label htmlFor={id}>{label}</label>
-      <input
-        aria-describedby={hint === undefined ? undefined : hintId}
-        id={id}
-        inputMode={step === 1 ? "numeric" : "decimal"}
-        max={max}
-        min={min}
-        onChange={(event) => {
-          const text = event.target.value.trim();
-          if (text === "" && optional) {
-            onChange(undefined);
+    <NumberInput
+      allowDecimal={step !== 1}
+      clampBehavior="none"
+      description={hint}
+      label={label}
+      onChange={(next) => {
+        if (next === "" && optional) {
+          onChange(undefined);
 
-            return;
-          }
-          const parsed = Number(text);
-          if (text !== "" && Number.isFinite(parsed)) {
-            onChange(parsed);
-          }
-        }}
-        placeholder={optional ? "default" : undefined}
-        step={step}
-        type="number"
-        value={value ?? ""}
-      />
-      {hint === undefined ? undefined : (
-        <p className="hint" id={hintId}>
-          {hint}
-        </p>
-      )}
-    </div>
+          return;
+        }
+        if (typeof next === "number" && Number.isFinite(next)) {
+          onChange(next);
+        }
+      }}
+      placeholder={optional ? "default" : undefined}
+      value={value ?? ""}
+      {...(max === undefined ? {} : { max })}
+      {...(min === undefined ? {} : { min })}
+      {...(step === "any" ? {} : { step })}
+    />
   );
 }
 
@@ -107,7 +109,6 @@ function ParameterRow(props: {
   readonly onChange: (experiment: Experiment) => void;
 }): ReactElement {
   const { experiment, fallback, name, onChange, spec } = props;
-  const modeId = useId();
   const range = experiment.ranges[name];
   const value = experiment.values[name] ?? fallback;
   const otherRanges = without(experiment.ranges, name);
@@ -125,26 +126,24 @@ function ParameterRow(props: {
   const step = spec.kind === "integer" ? 1 : "any";
 
   return (
-    <fieldset className="parameter-row">
-      <legend>{name}</legend>
-      <p className="hint">Declared: {declared(spec)}.</p>
-      <div className="field">
-        <label htmlFor={modeId}>Treatment</label>
-        <select
-          id={modeId}
-          onChange={(event) => {
-            if (event.target.value === "vary") {
-              setRange(fullRange(spec));
-            } else {
-              setValue(value);
-            }
-          }}
-          value={range === undefined ? "fix" : "vary"}
-        >
-          <option value="fix">Hold at a value</option>
-          <option value="vary">Vary over a range</option>
-        </select>
-      </div>
+    <Fieldset className={row} legend={name}>
+      <Text c="dimmed" size="xs">
+        Declared: {declared(spec)}.
+      </Text>
+      <NativeSelect
+        label="Treatment"
+        onChange={(event) => {
+          if (event.target.value === "vary") {
+            setRange(fullRange(spec));
+          } else {
+            setValue(value);
+          }
+        }}
+        value={range === undefined ? "fix" : "vary"}
+      >
+        <option value="fix">Hold at a value</option>
+        <option value="vary">Vary over a range</option>
+      </NativeSelect>
       {range === undefined && spec.kind === "choice" ? (
         <ChoiceField
           choices={spec.choices}
@@ -168,29 +167,26 @@ function ParameterRow(props: {
         />
       ) : undefined}
       {range !== undefined && "choices" in range && spec.kind === "choice" ? (
-        <fieldset className="choices">
-          <legend>Choices searched</legend>
+        <Fieldset className={row} legend="Choices searched" variant="unstyled">
           {spec.choices.map((choice) => (
-            <label key={String(choice)}>
-              <input
-                checked={range.choices.includes(choice)}
-                onChange={(event) => {
-                  const chosen = spec.choices.filter((entry) =>
-                    entry === choice ? event.target.checked : range.choices.includes(entry),
-                  );
-                  if (chosen.length > 0) {
-                    setRange({ choices: chosen });
-                  }
-                }}
-                type="checkbox"
-              />{" "}
-              {String(choice)}
-            </label>
+            <Checkbox
+              checked={range.choices.includes(choice)}
+              key={String(choice)}
+              label={String(choice)}
+              onChange={(event) => {
+                const chosen = spec.choices.filter((entry) =>
+                  entry === choice ? event.currentTarget.checked : range.choices.includes(entry),
+                );
+                if (chosen.length > 0) {
+                  setRange({ choices: chosen });
+                }
+              }}
+            />
           ))}
-        </fieldset>
+        </Fieldset>
       ) : undefined}
       {range !== undefined && "min" in range && spec.kind !== "choice" ? (
-        <div className="pair">
+        <SimpleGrid cols={2} spacing="sm">
           <NumberField
             label={`${name} from`}
             max={spec.max}
@@ -215,9 +211,9 @@ function ParameterRow(props: {
             step={step}
             value={range.max}
           />
-        </div>
+        </SimpleGrid>
       ) : undefined}
-    </fieldset>
+    </Fieldset>
   );
 }
 
@@ -228,28 +224,24 @@ function ChoiceField(props: {
   readonly onChange: (value: ParameterValue) => void;
 }): ReactElement {
   const { choices, label, onChange, value } = props;
-  const id = useId();
 
   return (
-    <div className="field">
-      <label htmlFor={id}>{label}</label>
-      <select
-        id={id}
-        onChange={(event) => {
-          const chosen = choices.find((choice) => String(choice) === event.target.value);
-          if (chosen !== undefined) {
-            onChange(chosen);
-          }
-        }}
-        value={String(value)}
-      >
-        {choices.map((choice) => (
-          <option key={String(choice)} value={String(choice)}>
-            {String(choice)}
-          </option>
-        ))}
-      </select>
-    </div>
+    <NativeSelect
+      label={label}
+      onChange={(event) => {
+        const chosen = choices.find((choice) => String(choice) === event.target.value);
+        if (chosen !== undefined) {
+          onChange(chosen);
+        }
+      }}
+      value={String(value)}
+    >
+      {choices.map((choice) => (
+        <option key={String(choice)} value={String(choice)}>
+          {String(choice)}
+        </option>
+      ))}
+    </NativeSelect>
   );
 }
 
@@ -260,45 +252,36 @@ function ObjectiveRow(props: {
   readonly onChange: (objective: ObjectiveSpec | undefined) => void;
 }): ReactElement {
   const { metrics, objective, onChange, position } = props;
-  const metricId = useId();
-  const directionId = useId();
   const options = metrics.includes(objective.name) ? metrics : [objective.name, ...metrics];
 
   return (
-    <fieldset className="objective-row">
-      <legend>Objective {position + 1}</legend>
-      <div className="field">
-        <label htmlFor={metricId}>Metric</label>
-        <select
-          id={metricId}
-          onChange={(event) => {
-            onChange({ ...objective, name: event.target.value });
-          }}
-          value={objective.name}
-        >
-          {options.map((name) => (
-            <option key={name} value={name}>
-              {name}
-            </option>
-          ))}
-        </select>
-      </div>
-      <div className="field">
-        <label htmlFor={directionId}>Direction</label>
-        <select
-          id={directionId}
-          onChange={(event) => {
-            onChange({
-              ...objective,
-              direction: event.target.value === "maximise" ? "maximise" : "minimise",
-            });
-          }}
-          value={objective.direction}
-        >
-          <option value="minimise">Minimise</option>
-          <option value="maximise">Maximise</option>
-        </select>
-      </div>
+    <Fieldset className={row} legend={`Objective ${String(position + 1)}`}>
+      <NativeSelect
+        label="Metric"
+        onChange={(event) => {
+          onChange({ ...objective, name: event.target.value });
+        }}
+        value={objective.name}
+      >
+        {options.map((name) => (
+          <option key={name} value={name}>
+            {name}
+          </option>
+        ))}
+      </NativeSelect>
+      <NativeSelect
+        label="Direction"
+        onChange={(event) => {
+          onChange({
+            ...objective,
+            direction: event.target.value === "maximise" ? "maximise" : "minimise",
+          });
+        }}
+        value={objective.direction}
+      >
+        <option value="minimise">Minimise</option>
+        <option value="maximise">Maximise</option>
+      </NativeSelect>
       <NumberField
         hint={
           objective.direction === "minimise"
@@ -314,15 +297,17 @@ function ObjectiveRow(props: {
         step="any"
         value={objective.bound}
       />
-      <button
+      <Button
+        color="red"
         onClick={() => {
           onChange(undefined);
         }}
-        type="button"
+        size="xs"
+        variant="subtle"
       >
         Remove objective {position + 1}
-      </button>
-    </fieldset>
+      </Button>
+    </Fieldset>
   );
 }
 
@@ -374,8 +359,6 @@ function setting(searcher: SearcherSpec, key: string): number | undefined {
 export function ExperimentForm(props: ExperimentFormProps): ReactElement {
   const { experiment, locked, metrics, model, onChange } = props;
   const searcherId = useId();
-  const methodId = useId();
-  const sensitivityMetricId = useId();
   const multi = !singleObjective(experiment.searcher);
   const set = (change: Partial<Experiment>): void => {
     onChange({ ...experiment, ...change });
@@ -383,10 +366,21 @@ export function ExperimentForm(props: ExperimentFormProps): ReactElement {
   const { method } = experiment.sensitivity;
 
   return (
-    <fieldset className="experiment-form" disabled={locked}>
-      <legend className="visually-hidden">Experiment settings</legend>
-      <section aria-labelledby={`${searcherId}-parameters`} className="panel">
-        <h2 id={`${searcherId}-parameters`}>Parameters</h2>
+    <Fieldset
+      className={form}
+      disabled={locked}
+      legend={<VisuallyHidden>Experiment settings</VisuallyHidden>}
+      variant="unstyled"
+    >
+      <Paper
+        aria-labelledby={`${searcherId}-parameters`}
+        className={panel}
+        component="section"
+        withBorder
+      >
+        <Title id={`${searcherId}-parameters`} order={2} size="h5">
+          Parameters
+        </Title>
         {Object.entries(model.parameters).map(([name, spec]) => {
           const fallback = model.defaults[name];
           if (fallback === undefined) {
@@ -404,9 +398,16 @@ export function ExperimentForm(props: ExperimentFormProps): ReactElement {
             />
           );
         })}
-      </section>
-      <section aria-labelledby={`${searcherId}-objectives`} className="panel">
-        <h2 id={`${searcherId}-objectives`}>Objectives</h2>
+      </Paper>
+      <Paper
+        aria-labelledby={`${searcherId}-objectives`}
+        className={panel}
+        component="section"
+        withBorder
+      >
+        <Title id={`${searcherId}-objectives`} order={2} size="h5">
+          Objectives
+        </Title>
         {experiment.objectives.map((objective, position) => (
           <ObjectiveRow
             key={objective.name}
@@ -426,8 +427,11 @@ export function ExperimentForm(props: ExperimentFormProps): ReactElement {
             position={position}
           />
         ))}
-        <button
+        <Button
           disabled={!multi && experiment.objectives.length > 0}
+          leftSection={<IconPlus aria-hidden size={16} />}
+          size="xs"
+          variant="light"
           onClick={() => {
             const unused = metrics.find(
               (name) => !experiment.objectives.some((objective) => objective.name === name),
@@ -438,35 +442,38 @@ export function ExperimentForm(props: ExperimentFormProps): ReactElement {
               });
             }
           }}
-          type="button"
         >
           Add an objective
-        </button>
+        </Button>
         {multi ? undefined : (
-          <p className="hint">
+          <Text c="dimmed" size="xs">
             This searcher optimises one objective; choose a grid, random, Latin hypercube, Sobol or
             NSGA-II search for several.
-          </p>
+          </Text>
         )}
-      </section>
-      <section aria-labelledby={`${searcherId}-search`} className="panel">
-        <h2 id={`${searcherId}-search`}>Search</h2>
-        <div className="field">
-          <label htmlFor={searcherId}>Searcher</label>
-          <select
-            id={searcherId}
-            onChange={(event) => {
-              set({ searcher: parseSearcher({ name: event.target.value }) });
-            }}
-            value={experiment.searcher.name}
-          >
-            {SEARCHERS.map((entry) => (
-              <option key={entry.name} value={entry.name}>
-                {entry.label}
-              </option>
-            ))}
-          </select>
-        </div>
+      </Paper>
+      <Paper
+        aria-labelledby={`${searcherId}-search`}
+        className={panel}
+        component="section"
+        withBorder
+      >
+        <Title id={`${searcherId}-search`} order={2} size="h5">
+          Search
+        </Title>
+        <NativeSelect
+          label="Searcher"
+          onChange={(event) => {
+            set({ searcher: parseSearcher({ name: event.target.value }) });
+          }}
+          value={experiment.searcher.name}
+        >
+          {SEARCHERS.map((entry) => (
+            <option key={entry.name} value={entry.name}>
+              {entry.label}
+            </option>
+          ))}
+        </NativeSelect>
         {SETTINGS[experiment.searcher.name].map((entry) => (
           <NumberField
             key={entry.key}
@@ -480,7 +487,7 @@ export function ExperimentForm(props: ExperimentFormProps): ReactElement {
             value={setting(experiment.searcher, entry.key)}
           />
         ))}
-        <div className="pair">
+        <SimpleGrid cols={2} spacing="sm">
           <NumberField
             hint="The most model runs to spend."
             label="Budget"
@@ -503,8 +510,8 @@ export function ExperimentForm(props: ExperimentFormProps): ReactElement {
             }}
             value={experiment.replicates}
           />
-        </div>
-        <div className="pair">
+        </SimpleGrid>
+        <SimpleGrid cols={2} spacing="sm">
           <NumberField
             label="Search seed"
             min={0}
@@ -526,7 +533,7 @@ export function ExperimentForm(props: ExperimentFormProps): ReactElement {
             }}
             value={experiment.batchSize}
           />
-        </div>
+        </SimpleGrid>
         <NumberField
           hint={`Ticks each run lasts before its metrics are read; the model's baseline is ${String(model.baselineTicks)}.`}
           label="Ticks per run"
@@ -538,7 +545,7 @@ export function ExperimentForm(props: ExperimentFormProps): ReactElement {
           }}
           value={experiment.ticks}
         />
-        <div className="pair">
+        <SimpleGrid cols={2} spacing="sm">
           <NumberField
             hint="Run only this shard of the search, as motes search --shard i/n."
             label="Shard"
@@ -560,46 +567,47 @@ export function ExperimentForm(props: ExperimentFormProps): ReactElement {
             }}
             value={experiment.shard.count}
           />
-        </div>
-      </section>
-      <section aria-labelledby={`${searcherId}-sensitivity`} className="panel">
-        <h2 id={`${searcherId}-sensitivity`}>Sensitivity analysis</h2>
-        <div className="field">
-          <label htmlFor={sensitivityMetricId}>Metric</label>
-          <select
-            id={sensitivityMetricId}
-            onChange={(event) => {
-              set({ sensitivity: { ...experiment.sensitivity, metric: event.target.value } });
-            }}
-            value={experiment.sensitivity.metric}
-          >
-            {metrics.map((name) => (
-              <option key={name} value={name}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="field">
-          <label htmlFor={methodId}>Method</label>
-          <select
-            id={methodId}
-            onChange={(event) => {
-              set({
-                sensitivity: {
-                  ...experiment.sensitivity,
-                  method: event.target.value === "sobol" ? SOBOL_DEFAULT : MORRIS_DEFAULT,
-                },
-              });
-            }}
-            value={method.name}
-          >
-            <option value="morris">Morris elementary effects</option>
-            <option value="sobol">Sobol indices</option>
-          </select>
-        </div>
+        </SimpleGrid>
+      </Paper>
+      <Paper
+        aria-labelledby={`${searcherId}-sensitivity`}
+        className={panel}
+        component="section"
+        withBorder
+      >
+        <Title id={`${searcherId}-sensitivity`} order={2} size="h5">
+          Sensitivity analysis
+        </Title>
+        <NativeSelect
+          label="Metric"
+          onChange={(event) => {
+            set({ sensitivity: { ...experiment.sensitivity, metric: event.target.value } });
+          }}
+          value={experiment.sensitivity.metric}
+        >
+          {metrics.map((name) => (
+            <option key={name} value={name}>
+              {name}
+            </option>
+          ))}
+        </NativeSelect>
+        <NativeSelect
+          label="Method"
+          onChange={(event) => {
+            set({
+              sensitivity: {
+                ...experiment.sensitivity,
+                method: event.target.value === "sobol" ? SOBOL_DEFAULT : MORRIS_DEFAULT,
+              },
+            });
+          }}
+          value={method.name}
+        >
+          <option value="morris">Morris elementary effects</option>
+          <option value="sobol">Sobol indices</option>
+        </NativeSelect>
         {method.name === "morris" ? (
-          <div className="pair">
+          <SimpleGrid cols={2} spacing="sm">
             <NumberField
               label="Levels"
               min={2}
@@ -624,7 +632,7 @@ export function ExperimentForm(props: ExperimentFormProps): ReactElement {
               }}
               value={method.trajectories}
             />
-          </div>
+          </SimpleGrid>
         ) : (
           <NumberField
             hint="Base samples; the analysis runs the model samples times (parameters + 2)."
@@ -638,7 +646,7 @@ export function ExperimentForm(props: ExperimentFormProps): ReactElement {
             value={method.samples}
           />
         )}
-      </section>
-    </fieldset>
+      </Paper>
+    </Fieldset>
   );
 }

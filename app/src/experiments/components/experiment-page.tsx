@@ -1,3 +1,19 @@
+import {
+  Accordion,
+  Alert,
+  Anchor,
+  Button,
+  Code,
+  Group,
+  List,
+  NumberInput,
+  Paper,
+  Progress,
+  Stack,
+  Text,
+  Title,
+} from "@mantine/core";
+import { IconPlayerPlay } from "@tabler/icons-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { ReactElement } from "react";
 import { mergeLogs } from "@mearman/motes-wasm";
@@ -8,7 +24,9 @@ import type {
   RangeSpec,
 } from "@mearman/motes-wasm";
 import { findModel, withModelWorld } from "../../catalogue.ts";
-import { experimentHash, modelHash } from "../../route.ts";
+import { LoadingState, ProblemState } from "../../components/states.tsx";
+import { documentPage } from "../../components/pages.css.ts";
+import { experimentHash, experimentsHash, modelHash } from "../../route.ts";
 import type { Route } from "../../route.ts";
 import { DEFAULT_SEED } from "../../viewer-state.ts";
 import { decodeExperiment, encodeExperiment } from "../codec.ts";
@@ -21,6 +39,15 @@ import { defaultWorkerCount, MAX_WORKERS } from "../workers.ts";
 import { ConvergenceChart, ParallelChart, ParetoChart, SensitivityCharts } from "./charts.tsx";
 import { ExperimentForm } from "./experiment-form.tsx";
 import {
+  chartGrid,
+  command as commandStyle,
+  container,
+  fileInput,
+  layout,
+  panel,
+  results,
+} from "./experiments.css.ts";
+import {
   BestResult,
   candidateLink,
   Downloads,
@@ -28,7 +55,10 @@ import {
   RunTable,
   useRunLinks,
 } from "./results.tsx";
-import "../experiments.css";
+
+const ICON = 16;
+/** The scale of a progress bar. */
+const PERCENT = 100;
 
 /** What an experiment route opens to. */
 type Opened =
@@ -190,17 +220,15 @@ export function ExperimentPage(props: ExperimentPageProps): ReactElement {
   }, [route]);
 
   if (opened === undefined) {
-    return <p role="status">Opening the experiment.</p>;
+    return <LoadingState label="Opening the experiment" />;
   }
   if (opened.kind === "problem") {
     return (
-      <div className="problem-page" role="alert">
-        <h1>{opened.title}</h1>
-        <p>{opened.message}</p>
-        <p>
-          <a href="#/experiments">Back to the experiments</a>
-        </p>
-      </div>
+      <ProblemState
+        back={{ href: experimentsHash(), label: "Back to the experiments" }}
+        message={opened.message}
+        title={opened.title}
+      />
     );
   }
 
@@ -217,7 +245,6 @@ function Workbench(props: {
   const [workers, setWorkers] = useState(() => defaultWorkerCount(navigator.hardwareConcurrency));
   const [fileProblem, setFileProblem] = useState<string>();
   const [merged, setMerged] = useState<string>();
-  const workersId = useId();
   const filesId = useId();
   const filesInput = useRef<HTMLInputElement>(null);
   const run = useExperimentRun();
@@ -230,6 +257,7 @@ function Workbench(props: {
   const found = problems(experiment);
   const command = commandLine(experiment);
   const busy = view.status === "running" || view.status === "paused";
+  const total = Math.floor(shown.budget / Math.max(1, shown.replicates)) * shown.replicates;
   const space = useMemo(() => {
     const declared: Record<string, ParameterSpec> = {};
     for (const [name, range] of Object.entries(shown.ranges)) {
@@ -274,16 +302,16 @@ function Workbench(props: {
   };
 
   return (
-    <div className="experiment-page">
-      <header className="experiment-header">
-        <h1>Experiment: {model.title}</h1>
-        {question === undefined ? undefined : <p>{question}</p>}
-        <p className="hint">
+    <div className={`${documentPage} ${container}`}>
+      <Stack component="header" gap={6} mb="md">
+        <Title order={1}>Experiment: {model.title}</Title>
+        {question === undefined ? undefined : <Text size="lg">{question}</Text>}
+        <Text c="dimmed" size="sm">
           The address is a link to this experiment: open it anywhere to rerun the same search to the
-          same results. <a href={modelHash(model.id)}>Open the model on its own</a>.
-        </p>
-      </header>
-      <div className="experiment-layout">
+          same results. <Anchor href={modelHash(model.id)}>Open the model on its own</Anchor>.
+        </Text>
+      </Stack>
+      <div className={layout}>
         <ExperimentForm
           experiment={experiment}
           locked={busy}
@@ -291,76 +319,87 @@ function Workbench(props: {
           model={model}
           onChange={setExperiment}
         />
-        <div className="experiment-results">
-          <section aria-labelledby="run-controls" className="panel">
-            <h2 id="run-controls">Run</h2>
+        <div className={results}>
+          <Paper aria-labelledby="run-controls" className={panel} component="section" withBorder>
+            <Title id="run-controls" order={2} size="h5">
+              Run
+            </Title>
             {found.length === 0 ? undefined : (
-              <ul className="problem" role="alert">
-                {found.map((problem) => (
-                  <li key={problem}>{problem}</li>
-                ))}
-              </ul>
+              <Alert color="red" role="alert" title="The settings need fixing" variant="light">
+                <List size="sm">
+                  {found.map((problem) => (
+                    <List.Item key={problem}>{problem}</List.Item>
+                  ))}
+                </List>
+              </Alert>
             )}
-            <div className="field">
-              <label htmlFor={workersId}>Workers</label>
-              <input
-                disabled={busy}
-                id={workersId}
-                max={MAX_WORKERS}
-                min={1}
-                onChange={(event) => {
-                  const count = Number(event.target.value);
-                  if (Number.isInteger(count) && count >= 1 && count <= MAX_WORKERS) {
-                    setWorkers(count);
-                  }
-                }}
-                type="number"
-                value={workers}
-              />
-              <p className="hint">
-                The number of workers changes how fast the search runs, never its results.
-              </p>
-            </div>
-            <div className="buttons">
-              <button
-                className="primary"
+            <NumberInput
+              allowDecimal={false}
+              description="The number of workers changes how fast the search runs, never its results."
+              disabled={busy}
+              label="Workers"
+              max={MAX_WORKERS}
+              min={1}
+              onChange={(count) => {
+                if (
+                  typeof count === "number" &&
+                  Number.isInteger(count) &&
+                  count >= 1 &&
+                  count <= MAX_WORKERS
+                ) {
+                  setWorkers(count);
+                }
+              }}
+              value={workers}
+            />
+            <Group gap="xs">
+              <Button
                 disabled={busy || found.length > 0}
+                leftSection={<IconPlayerPlay aria-hidden size={ICON} />}
                 onClick={() => {
                   run.start(experiment, workers);
                 }}
-                type="button"
               >
                 Run the search
-              </button>
-              <button disabled={view.status !== "running"} onClick={run.pause} type="button">
+              </Button>
+              <Button disabled={view.status !== "running"} onClick={run.pause} variant="default">
                 Pause
-              </button>
-              <button disabled={view.status !== "paused"} onClick={run.resume} type="button">
+              </Button>
+              <Button disabled={view.status !== "paused"} onClick={run.resume} variant="default">
                 Resume
-              </button>
-              <button disabled={!busy} onClick={run.cancel} type="button">
+              </Button>
+              <Button color="red" disabled={!busy} onClick={run.cancel} variant="subtle">
                 Cancel
-              </button>
-            </div>
-            <p aria-live="polite" role="status">
-              {statusText[view.status]} {view.records.length} of{" "}
-              {Math.floor(shown.budget / Math.max(1, shown.replicates)) * shown.replicates} runs
-              told
+              </Button>
+            </Group>
+            {busy ? (
+              <Progress
+                animated={view.status === "running"}
+                aria-label="Runs told"
+                value={(PERCENT * view.records.length) / Math.max(1, total)}
+              />
+            ) : undefined}
+            <Text aria-live="polite" role="status" size="sm">
+              {statusText[view.status]} {view.records.length} of {total} runs told
               {shown.shard.count > 1
                 ? ` (shard ${String(shown.shard.index)} of ${String(shown.shard.count)})`
                 : ""}
               .
-            </p>
-            {view.notice === undefined ? undefined : <p className="hint">{view.notice}</p>}
-            {view.error === undefined ? undefined : (
-              <p className="problem" role="alert">
-                {view.error}
-              </p>
+            </Text>
+            {view.notice === undefined ? undefined : (
+              <Text c="dimmed" size="sm">
+                {view.notice}
+              </Text>
             )}
-            <div className="field">
-              <label htmlFor={filesId}>
+            {view.error === undefined ? undefined : (
+              <Alert color="red" role="alert" variant="light">
+                {view.error}
+              </Alert>
+            )}
+            <Stack gap={4}>
+              <Text component="label" fw={500} htmlFor={filesId} size="sm">
                 Resume from a log, or merge shard logs (choose or drop files)
-              </label>
+              </Text>
               <input
                 accept=".jsonl,.json,application/jsonl,text/plain"
                 disabled={busy}
@@ -374,45 +413,58 @@ function Workbench(props: {
                   }
                 }}
                 ref={filesInput}
+                className={fileInput}
                 type="file"
               />
-              <p className="hint">
+              <Text c="dimmed" size="xs">
                 One log (from this app or motes search --out) resumes the search where it stopped
                 and reproduces the uninterrupted run. Several are merged as the shards of one search
                 and must hold every run exactly once.
-              </p>
-              {merged === undefined ? undefined : <p role="status">{merged}</p>}
-              {fileProblem === undefined ? undefined : (
-                <p className="problem" role="alert">
-                  {fileProblem}
-                </p>
+              </Text>
+              {merged === undefined ? undefined : (
+                <Text role="status" size="sm">
+                  {merged}
+                </Text>
               )}
-            </div>
+              {fileProblem === undefined ? undefined : (
+                <Alert color="red" role="alert" variant="light">
+                  {fileProblem}
+                </Alert>
+              )}
+            </Stack>
             {view.log === undefined || view.experiment === undefined ? undefined : (
               <Downloads experiment={view.experiment} log={view.log} />
             )}
-            <details>
-              <summary>The same search on the command line</summary>
-              <pre className="command">{command.command}</pre>
-              {command.unsupported.length === 0 ? (
-                <p className="hint">This command runs the same search and writes the same log.</p>
-              ) : (
-                <p className="hint">
-                  The command line has no flag for {command.unsupported.join(", ")}, so this command
-                  runs a different search; set them here instead.
-                </p>
-              )}
-            </details>
-          </section>
+            <Accordion chevronPosition="left">
+              <Accordion.Item value="command">
+                <Accordion.Control>The same search on the command line</Accordion.Control>
+                <Accordion.Panel>
+                  <Code block className={commandStyle}>
+                    {command.command}
+                  </Code>
+                  {command.unsupported.length === 0 ? (
+                    <Text c="dimmed" size="sm">
+                      This command runs the same search and writes the same log.
+                    </Text>
+                  ) : (
+                    <Text c="dimmed" size="sm">
+                      The command line has no flag for {command.unsupported.join(", ")}, so this
+                      command runs a different search; set them here instead.
+                    </Text>
+                  )}
+                </Accordion.Panel>
+              </Accordion.Item>
+            </Accordion>
+          </Paper>
           {view.summary === undefined || view.experiment === undefined ? (
-            <p className="hint">
+            <Text c="dimmed" size="sm">
               Run the search to see its convergence, every run, the candidates in parallel
               coordinates and, with several objectives, the Pareto front.
-            </p>
+            </Text>
           ) : (
             <>
               <BestResult experiment={view.experiment} links={links} summary={view.summary} />
-              <div className="chart-grid">
+              <div className={chartGrid}>
                 <ConvergenceChart
                   candidates={view.summary.candidates}
                   linkOf={(id) => candidateLink(links, id)}
@@ -442,45 +494,53 @@ function Workbench(props: {
               />
             </>
           )}
-          <section aria-labelledby="sensitivity-results" className="panel">
-            <h2 id="sensitivity-results">Sensitivity</h2>
-            <p className="hint">
+          <Paper
+            aria-labelledby="sensitivity-results"
+            className={panel}
+            component="section"
+            withBorder
+          >
+            <Title id="sensitivity-results" order={2} size="h5">
+              Sensitivity
+            </Title>
+            <Text c="dimmed" size="sm">
               How much each varied parameter moves {experiment.sensitivity.metric}, by the{" "}
               {experiment.sensitivity.method.name === "morris" ? "Morris" : "Sobol"} method set in
               the form.
-            </p>
-            <div className="buttons">
-              <button
+            </Text>
+            <Group gap="xs">
+              <Button
                 disabled={sensitivity.view.status === "running" || found.length > 0}
                 onClick={() => {
                   sensitivity.analyse(experiment, workers);
                 }}
-                type="button"
+                variant="light"
               >
                 Analyse sensitivity
-              </button>
-              <button
+              </Button>
+              <Button
+                color="red"
                 disabled={sensitivity.view.status !== "running"}
                 onClick={sensitivity.cancel}
-                type="button"
+                variant="subtle"
               >
                 Cancel the analysis
-              </button>
-            </div>
+              </Button>
+            </Group>
             {sensitivity.view.status === "running" ? (
-              <p role="status">
+              <Text role="status" size="sm">
                 {sensitivity.view.done} of {sensitivity.view.total} runs done.
-              </p>
+              </Text>
             ) : undefined}
             {sensitivity.view.status === "failed" ? (
-              <p className="problem" role="alert">
+              <Alert color="red" role="alert" variant="light">
                 {sensitivity.view.error}
-              </p>
+              </Alert>
             ) : undefined}
             {sensitivity.view.status === "done" ? (
               <SensitivityCharts outcome={sensitivity.view.outcome} />
             ) : undefined}
-          </section>
+          </Paper>
         </div>
       </div>
     </div>

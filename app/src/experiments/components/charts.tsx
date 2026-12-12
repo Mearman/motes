@@ -1,5 +1,20 @@
+import { Accordion, Group, NativeSelect, Table, Text, Title } from "@mantine/core";
 import { useId, useState } from "react";
 import type { ReactElement, ReactNode } from "react";
+import {
+  axisLine,
+  bar as barStyle,
+  chart as chartStyle,
+  chartGrid,
+  chartSvg,
+  chartText,
+  dominatedMark,
+  mark as markStyle,
+  parallelLine,
+  plotFrame,
+  seriesLine,
+  whisker,
+} from "./experiments.css.ts";
 import type {
   AnalysisOutcome,
   CandidateSummary,
@@ -49,22 +64,24 @@ function Figure(props: {
   const descriptionId = useId();
 
   return (
-    <figure className="chart">
+    <figure className={chartStyle}>
       <figcaption>
-        <h3 id={titleId}>{title}</h3>
-        <p className="hint" id={descriptionId}>
+        <Title id={titleId} order={3} size="h6">
+          {title}
+        </Title>
+        <Text c="dimmed" id={descriptionId} size="xs">
           {description}
-        </p>
+        </Text>
       </figcaption>
       <svg
         aria-describedby={descriptionId}
         aria-labelledby={titleId}
-        className="chart-svg"
+        className={chartSvg}
         role="img"
         viewBox={`0 0 ${String(WIDTH)} ${String(HEIGHT)}`}
       >
         <rect
-          className="plot-frame"
+          className={plotFrame}
           height={HEIGHT - TOP - BOTTOM}
           width={WIDTH - LEFT - RIGHT}
           x={LEFT}
@@ -72,10 +89,14 @@ function Figure(props: {
         />
         {children}
       </svg>
-      <details className="chart-data">
-        <summary>The numbers as a table</summary>
-        {table}
-      </details>
+      <Accordion chevronPosition="left" variant="default">
+        <Accordion.Item value="table">
+          <Accordion.Control>The numbers as a table</Accordion.Control>
+          <Accordion.Panel>
+            <Table.ScrollContainer minWidth={0}>{table}</Table.ScrollContainer>
+          </Accordion.Panel>
+        </Accordion.Item>
+      </Accordion>
     </figure>
   );
 }
@@ -105,7 +126,7 @@ function Axes(props: {
   const bottom = HEIGHT - BOTTOM;
 
   return (
-    <g className="axis-labels">
+    <g className={chartText}>
       <text textAnchor="start" x={left} y={bottom + TICK_LABEL_DROP}>
         {formatNumber(x.low)}
       </text>
@@ -156,14 +177,18 @@ export function ConvergenceChart(
   const { candidates, objectives, replicates } = props;
   const [objective] = objectives;
   if (objective === undefined) {
-    return <p className="hint">No objective is chosen.</p>;
+    return (
+      <Text c="dimmed" size="sm">
+        No objective is chosen.
+      </Text>
+    );
   }
   const points = convergence(candidates, objective, replicates);
   if (points.length === 0) {
     return (
-      <p className="hint">
+      <Text c="dimmed" size="sm">
         The convergence chart appears once a feasible candidate has all its runs.
-      </p>
+      </Text>
     );
   }
   const spent = candidates.length * replicates;
@@ -186,22 +211,22 @@ export function ConvergenceChart(
     <Figure
       description={`The best ${objective.name} found so far (${objective.direction === "minimise" ? "lower" : "higher"} is better) against the model runs spent: a step down or up marks each improvement.`}
       table={
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">Runs spent</th>
-              <th scope="col">Best {objective.name}</th>
-            </tr>
-          </thead>
-          <tbody>
+        <Table highlightOnHover striped>
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th scope="col">Runs spent</Table.Th>
+              <Table.Th scope="col">Best {objective.name}</Table.Th>
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
             {points.map((point) => (
-              <tr key={point.x}>
-                <td>{point.x}</td>
-                <td>{formatNumber(point.y)}</td>
-              </tr>
+              <Table.Tr key={point.x}>
+                <Table.Td>{point.x}</Table.Td>
+                <Table.Td>{formatNumber(point.y)}</Table.Td>
+              </Table.Tr>
             ))}
-          </tbody>
-        </table>
+          </Table.Tbody>
+        </Table>
       }
       title="Convergence"
     >
@@ -209,10 +234,10 @@ export function ConvergenceChart(
         x={{ high: x.high, low: x.low, title: "model runs" }}
         y={{ high: y.high, low: y.low, title: `best ${objective.name}` }}
       />
-      <path className="series-line" d={path} />
+      <path className={seriesLine} d={path} />
       {points.map((point) => (
         <circle
-          className="series-mark"
+          className={markStyle}
           cx={x.at(point.x)}
           cy={y.at(point.y)}
           key={point.x}
@@ -247,42 +272,42 @@ export function ParallelChart(
     <Figure
       description="Each candidate is a line through its value on every axis: the varied parameters over their declared ranges, then the objectives over the values found. Pareto-front candidates are thick solid lines, others thin, and candidates that break a bound are dashed and stop at the parameters."
       table={
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">Candidate</th>
+        <Table highlightOnHover striped>
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th scope="col">Candidate</Table.Th>
               {chart.axes.map((axis) => (
-                <th key={axis.name} scope="col">
+                <Table.Th key={axis.name} scope="col">
                   {axis.label}
-                </th>
+                </Table.Th>
               ))}
-              <th scope="col">Pareto front</th>
-            </tr>
-          </thead>
-          <tbody>
+              <Table.Th scope="col">Pareto front</Table.Th>
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
             {candidates.map((candidate) => (
-              <tr key={candidate.candidate.id}>
-                <td>{candidate.candidate.id}</td>
+              <Table.Tr key={candidate.candidate.id}>
+                <Table.Td>{candidate.candidate.id}</Table.Td>
                 {Object.keys(space).map((name) => (
-                  <td key={name}>{String(candidate.candidate.values[name])}</td>
+                  <Table.Td key={name}>{String(candidate.candidate.values[name])}</Table.Td>
                 ))}
                 {objectives.map((objective) => (
-                  <td key={objective.name}>
+                  <Table.Td key={objective.name}>
                     {candidate.feasible ? metricText(candidate, objective.name) : "breaks a bound"}
-                  </td>
+                  </Table.Td>
                 ))}
-                <td>{candidate.rank === 0 ? "yes" : "no"}</td>
-              </tr>
+                <Table.Td>{candidate.rank === 0 ? "yes" : "no"}</Table.Td>
+              </Table.Tr>
             ))}
-          </tbody>
-        </table>
+          </Table.Tbody>
+        </Table>
       }
       title="Parallel coordinates"
     >
       {chart.axes.map((axis, index) => (
-        <g className="axis-labels" key={axis.name}>
+        <g className={chartText} key={axis.name}>
           <line
-            className="axis-line"
+            className={axisLine}
             x1={xOf(index)}
             x2={xOf(index)}
             y1={TOP}
@@ -306,16 +331,15 @@ export function ParallelChart(
           )
           .filter((point) => point !== "")
           .join(" ");
-        let className = "parallel-line";
-        if (line.front) {
-          className += " front";
-        }
-        if (!line.feasible) {
-          className += " infeasible";
-        }
 
         return (
-          <polyline className={className} key={line.id} points={points}>
+          <polyline
+            className={parallelLine}
+            data-front={line.front ? "" : undefined}
+            data-infeasible={line.feasible ? undefined : ""}
+            key={line.id}
+            points={points}
+          >
             <title>{`candidate ${String(line.id)}${line.front ? ", on the Pareto front" : ""}${line.feasible ? "" : ", breaks a bound"}`}</title>
           </polyline>
         );
@@ -332,12 +356,14 @@ export function ParallelChart(
 export function ParetoChart(props: CandidateChartProps): ReactElement {
   const { candidates, linkOf, objectives } = props;
   const [pair, setPair] = useState<readonly [number, number]>([0, 1]);
-  const acrossId = useId();
-  const upId = useId();
   const across = objectives[pair[0]];
   const up = objectives[pair[1]];
   if (across === undefined || up === undefined) {
-    return <p className="hint">A Pareto front needs two or more objectives.</p>;
+    return (
+      <Text c="dimmed" size="sm">
+        A Pareto front needs two or more objectives.
+      </Text>
+    );
   }
   const plane = paretoPlane(candidates, objectives, pair);
   const x = linearScale(
@@ -355,10 +381,9 @@ export function ParetoChart(props: CandidateChartProps): ReactElement {
   };
   const picker =
     objectives.length > 2 ? (
-      <div className="buttons">
-        <label htmlFor={acrossId}>Across</label>
-        <select
-          id={acrossId}
+      <Group gap="sm">
+        <NativeSelect
+          label="Across"
           onChange={(event) => {
             choose(0, event.target.value);
           }}
@@ -369,10 +394,9 @@ export function ParetoChart(props: CandidateChartProps): ReactElement {
               {objective.name}
             </option>
           ))}
-        </select>
-        <label htmlFor={upId}>Up</label>
-        <select
-          id={upId}
+        </NativeSelect>
+        <NativeSelect
+          label="Up"
           onChange={(event) => {
             choose(1, event.target.value);
           }}
@@ -383,8 +407,8 @@ export function ParetoChart(props: CandidateChartProps): ReactElement {
               {objective.name}
             </option>
           ))}
-        </select>
-      </div>
+        </NativeSelect>
+      </Group>
     ) : undefined;
   const diamond = (cx: number, cy: number): string =>
     `${String(cx)},${String(cy - MARK)} ${String(cx + MARK)},${String(cy)} ${String(cx)},${String(cy + MARK)} ${String(cx - MARK)},${String(cy)}`;
@@ -395,26 +419,26 @@ export function ParetoChart(props: CandidateChartProps): ReactElement {
       <Figure
         description={`Feasible candidates by ${across.name} (${across.direction}) across and ${up.name} (${up.direction}) up. Pareto-front candidates, which no other candidate beats on every objective, are filled diamonds joined by a line and link to their run; the others are hollow circles.`}
         table={
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">Candidate</th>
-                <th scope="col">{across.name}</th>
-                <th scope="col">{up.name}</th>
-                <th scope="col">Pareto front</th>
-              </tr>
-            </thead>
-            <tbody>
+          <Table highlightOnHover striped>
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th scope="col">Candidate</Table.Th>
+                <Table.Th scope="col">{across.name}</Table.Th>
+                <Table.Th scope="col">{up.name}</Table.Th>
+                <Table.Th scope="col">Pareto front</Table.Th>
+              </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody>
               {plane.points.map((point) => (
-                <tr key={point.id}>
-                  <td>{point.id}</td>
-                  <td>{formatNumber(point.x)}</td>
-                  <td>{formatNumber(point.y)}</td>
-                  <td>{point.rank === 0 ? "yes" : "no"}</td>
-                </tr>
+                <Table.Tr key={point.id}>
+                  <Table.Td>{point.id}</Table.Td>
+                  <Table.Td>{formatNumber(point.x)}</Table.Td>
+                  <Table.Td>{formatNumber(point.y)}</Table.Td>
+                  <Table.Td>{point.rank === 0 ? "yes" : "no"}</Table.Td>
+                </Table.Tr>
               ))}
-            </tbody>
-          </table>
+            </Table.Tbody>
+          </Table>
         }
         title="Pareto front"
       >
@@ -423,7 +447,7 @@ export function ParetoChart(props: CandidateChartProps): ReactElement {
           y={{ high: y.high, low: y.low, title: up.name }}
         />
         <polyline
-          className="series-line"
+          className={seriesLine}
           points={plane.front
             .map((point) => `${String(x.at(point.x))},${String(y.at(point.y))}`)
             .join(" ")}
@@ -432,7 +456,7 @@ export function ParetoChart(props: CandidateChartProps): ReactElement {
           .filter((point) => point.rank !== 0)
           .map((point) => (
             <circle
-              className="dominated-mark"
+              className={dominatedMark}
               cx={x.at(point.x)}
               cy={y.at(point.y)}
               key={point.id}
@@ -444,7 +468,7 @@ export function ParetoChart(props: CandidateChartProps): ReactElement {
         {plane.front.map((point) => {
           const label = `candidate ${String(point.id)} on the front: ${across.name} ${formatNumber(point.x)}, ${up.name} ${formatNumber(point.y)}`;
           const mark = (
-            <polygon className="front-mark" points={diamond(x.at(point.x), y.at(point.y))} />
+            <polygon className={markStyle} points={diamond(x.at(point.x), y.at(point.y))} />
           );
           const link = linkOf(point.id);
 
@@ -477,28 +501,28 @@ function BarChart(props: { readonly group: BarGroup }): ReactElement {
     <Figure
       description={`${group.title} of each varied parameter${group.bars.some((bar) => bar.interval !== undefined) ? ", with a whisker for its bootstrap interval" : ""}; the value is also written at the end of each bar.`}
       table={
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">Parameter</th>
-              <th scope="col">{group.title}</th>
-              <th scope="col">Interval</th>
-            </tr>
-          </thead>
-          <tbody>
+        <Table highlightOnHover striped>
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th scope="col">Parameter</Table.Th>
+              <Table.Th scope="col">{group.title}</Table.Th>
+              <Table.Th scope="col">Interval</Table.Th>
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
             {group.bars.map((bar) => (
-              <tr key={bar.label}>
-                <td>{bar.label}</td>
-                <td>{formatNumber(bar.value)}</td>
-                <td>
+              <Table.Tr key={bar.label}>
+                <Table.Td>{bar.label}</Table.Td>
+                <Table.Td>{formatNumber(bar.value)}</Table.Td>
+                <Table.Td>
                   {bar.interval === undefined
                     ? "-"
                     : `${formatNumber(bar.interval[0])} to ${formatNumber(bar.interval[1])}`}
-                </td>
-              </tr>
+                </Table.Td>
+              </Table.Tr>
             ))}
-          </tbody>
-        </table>
+          </Table.Tbody>
+        </Table>
       }
       title={group.title}
     >
@@ -514,7 +538,7 @@ function BarChart(props: { readonly group: BarGroup }): ReactElement {
         return (
           <g key={bar.label}>
             <rect
-              className="bar"
+              className={barStyle}
               height={half}
               width={Math.abs(x.at(bar.value) - x.at(0))}
               x={start}
@@ -522,7 +546,7 @@ function BarChart(props: { readonly group: BarGroup }): ReactElement {
             />
             {bar.interval === undefined ? undefined : (
               <line
-                className="whisker"
+                className={whisker}
                 x1={x.at(bar.interval[0])}
                 x2={x.at(bar.interval[1])}
                 y1={top + half}
@@ -530,7 +554,7 @@ function BarChart(props: { readonly group: BarGroup }): ReactElement {
               />
             )}
             <text
-              className="axis-labels"
+              className={chartText}
               dominantBaseline="middle"
               textAnchor="end"
               x={BAR_LEFT - LABEL_GAP}
@@ -539,7 +563,7 @@ function BarChart(props: { readonly group: BarGroup }): ReactElement {
               {bar.label}
             </text>
             <text
-              className="axis-labels"
+              className={chartText}
               dominantBaseline="middle"
               x={Math.max(x.at(0), x.at(bar.value)) + LABEL_GAP}
               y={top + half}
@@ -568,7 +592,7 @@ export function SensitivityCharts(props: SensitivityChartsProps): ReactElement {
   const { outcome } = props;
 
   return (
-    <div className="chart-grid">
+    <div className={chartGrid}>
       {sensitivityBars(outcome).map((group) => (
         <BarChart group={group} key={group.title} />
       ))}

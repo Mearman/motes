@@ -1,9 +1,14 @@
-import { useId, useState } from "react";
+import { Button, Card, Group, NativeSelect, Paper, Stack, Text, Title } from "@mantine/core";
+import { IconArrowRight, IconFlask } from "@tabler/icons-react";
+import { useState } from "react";
 import type { ReactElement } from "react";
 import { models } from "../../catalogue.ts";
+import { card, cardGrid, documentPage } from "../../components/pages.css.ts";
 import { newExperimentHash, presetHash } from "../../route.ts";
 import { PRESETS } from "../presets.ts";
-import "../experiments.css";
+import { panel } from "./experiments.css.ts";
+
+const ICON = 18;
 
 /**
  * The experiments page: the worked examples, each opening pre-filled and runnable in one click, and a new experiment on any model.
@@ -11,53 +16,80 @@ import "../experiments.css";
  */
 export function ExperimentsIndex(): ReactElement {
   const [model, setModel] = useState(models[0]?.id);
-  const modelId = useId();
 
   return (
-    <div className="experiments-index">
-      <h1>Experiments</h1>
-      <p>
-        An experiment searches a model&apos;s parameters for the values that best meet your
-        objectives, running the model many times in parallel workers on this device. Every
-        experiment is a link: open it again to rerun the same search to the same results.
-      </p>
-      <section aria-labelledby="worked-examples">
-        <h2 id="worked-examples">Worked examples</h2>
-        <ul className="cards">
-          {PRESETS.map((preset) => (
-            <li key={preset.id}>
-              <a className="card" href={presetHash(preset.id)}>
-                <span className="card-title">{preset.title}</span>
-                <span className="card-summary">{preset.question}</span>
-              </a>
-            </li>
-          ))}
-        </ul>
-      </section>
-      <section aria-labelledby="new-experiment">
-        <h2 id="new-experiment">A new experiment</h2>
-        <div className="buttons">
-          <label htmlFor={modelId}>Model</label>
-          <select
-            id={modelId}
-            onChange={(event) => {
-              setModel(event.target.value);
-            }}
-            value={model}
-          >
-            {models.map((entry) => (
-              <option key={entry.id} value={entry.id}>
-                {entry.title}
-              </option>
+    <div className={documentPage}>
+      <Stack gap="xs" mb="lg">
+        <Title order={1}>Experiments</Title>
+        <Text c="dimmed" maw="44rem">
+          An experiment searches a model&apos;s parameters for the values that best meet your
+          objectives, running the model many times in parallel workers on this device. Every
+          experiment is a link: open it again to rerun the same search to the same results.
+        </Text>
+      </Stack>
+      <Stack gap="xl">
+        <section aria-labelledby="worked-examples">
+          <Title id="worked-examples" mb="sm" order={2} size="h4">
+            Worked examples
+          </Title>
+          <ul className={cardGrid}>
+            {PRESETS.map((preset) => (
+              <li key={preset.id}>
+                <Card className={card} component="a" href={presetHash(preset.id)} withBorder>
+                  <Group gap="xs" wrap="nowrap">
+                    <IconFlask
+                      aria-hidden
+                      color="var(--mantine-primary-color-filled)"
+                      size={ICON}
+                    />
+                    <Text fw={650}>{preset.title}</Text>
+                  </Group>
+                  <Text c="dimmed" mt={6} size="sm">
+                    {preset.question}
+                  </Text>
+                </Card>
+              </li>
             ))}
-          </select>
-          {model === undefined ? undefined : (
-            <a className="button-link" href={newExperimentHash(model)}>
-              Set up an experiment
-            </a>
-          )}
-        </div>
-      </section>
+          </ul>
+        </section>
+        <Paper
+          aria-labelledby="new-experiment"
+          className={panel}
+          component="section"
+          maw="36rem"
+          withBorder
+        >
+          <Title id="new-experiment" order={2} size="h4">
+            A new experiment
+          </Title>
+          <Group align="end" gap="sm">
+            <NativeSelect
+              flex={1}
+              label="Model"
+              miw={0}
+              onChange={(event) => {
+                setModel(event.currentTarget.value);
+              }}
+              value={model}
+            >
+              {models.map((entry) => (
+                <option key={entry.id} value={entry.id}>
+                  {entry.title}
+                </option>
+              ))}
+            </NativeSelect>
+            {model === undefined ? undefined : (
+              <Button
+                component="a"
+                href={newExperimentHash(model)}
+                rightSection={<IconArrowRight aria-hidden size={ICON - 2} />}
+              >
+                Set up an experiment
+              </Button>
+            )}
+          </Group>
+        </Paper>
+      </Stack>
     </div>
   );
 }
