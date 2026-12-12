@@ -4,7 +4,6 @@
   "version": "0.0.0-development",
   "dependencies": {
     "@blockly/plugin-workspace-search": "13.5.0",
-    "@blockly/workspace-minimap": "13.5.0",
     "@codemirror/lang-javascript": "6.2.5",
     "@codemirror/lang-python": "6.2.1",
     "@codemirror/language": "^6.13.1",

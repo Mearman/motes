@@ -1,4 +1,3 @@
-import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
@@ -10,7 +9,7 @@ interface Box {
   readonly y: number;
 }
 
-/** A flocking system paused at tick 603, as a shared link stores it: the state that showed the minimap's `NaN` frame and the crash on choosing Python. */
+/** A flocking system paused at tick 603, as a shared link stores it: the state that showed the crash on choosing Python. */
 const FLOCKING_RUN =
   "#/run/1.eyJtIjoiZmxvY2tpbmciLCJwIjp7ImFsaWdubWVudCI6MC4zLCJjb2hlc2lvbiI6MC4xLCJjb3VudCI6NjAsInNlcGFyYXRpb24iOjAuNCwic2VwYXJhdGlvbkRpc3RhbmNlIjoxLjUsInNpemUiOjI0LCJzcGVlZExpbWl0IjowLjQsInZpc2lvbiI6M30sInMiOjEsInQiOjYwMywidiI6eyJhIjpbMCwxXSwiZiI6WzEyLDEyXSwibCI6MH19";
 /** Loading Python's parser and drawing several hundred blocks on a loaded machine. */
@@ -124,11 +123,6 @@ async function overlapping(
   );
 }
 
-/** The least size in pixels of a block drawn in the minimap for it to be seen as a block rather than a line. */
-const LEGIBLE_PX = 8;
-/** Where the minimap is photographed for review. */
-const SHOTS = join(import.meta.dirname, "..", "test-results", "minimap");
-
 test("opens a shared flocking link and switches its source between TypeScript and Python, back and forth, with no error", async ({
   page,
 }) => {
@@ -181,70 +175,4 @@ test("keeps the offline status clear of the editor's controls wherever the page 
     return covered ? [...found, String(control)] : found;
   }, Promise.resolve([]));
   expect(overlaps).toEqual([]);
-});
-
-test("moves the minimap's frame with the part of the workspace in view", async ({ page }) => {
-  test.setTimeout(DRAW_MS * 2);
-  await page.setViewportSize(PAGE_SIZE);
-  await page.goto("./#/model/flocking");
-  const source = page.getByRole("region", { name: "Model source" });
-  await drawn(source, "ts");
-  const frame = source.locator(".blockly-minimap mask rect[fill='black']");
-  await expect(frame).toHaveAttribute("width", /^[1-9]/u);
-  const before = await frame.getAttribute("transform");
-  if (before === null) {
-    throw new Error("the minimap's frame has no position");
-  }
-  // The minimap pans the workspace with the arrow keys.
-  await source.locator(".blockly-minimap").focus();
-  await page.keyboard.press("ArrowDown");
-  await page.keyboard.press("ArrowDown");
-  await expect(frame).not.toHaveAttribute("transform", before);
-  await expect(frame).not.toHaveAttribute("transform", /NaN/u);
-});
-
-test("draws the program's blocks in miniature in the minimap", async ({ page }) => {
-  test.setTimeout(DRAW_MS * 2);
-  const errors: string[] = [];
-  page.on("console", (message) => {
-    if (message.type() === "error") {
-      errors.push(message.text());
-    }
-  });
-  page.on("pageerror", (error) => {
-    errors.push(error.message);
-  });
-  await page.setViewportSize(PAGE_SIZE);
-  await page.goto("./#/model/flocking");
-  const source = page.getByRole("region", { name: "Model source" });
-  await drawn(source, "ts");
-  // The minimap mirrors the workspace: each block drawn there is a path in its own block canvas, and at least one must be drawn inside the minimap's own box large enough to be seen, not as a line a pixel wide or off its edge.
-  const minimap = source.locator(".blockly-minimap");
-  await expect
-    .poll(
-      async () => {
-        const frame = await minimap.boundingBox();
-        const boxes = await Promise.all(
-          (await minimap.locator(".blocklyBlockCanvas .blocklyPath").all()).map(async (path) =>
-            path.boundingBox(),
-          ),
-        );
-
-        return boxes.filter(
-          (box) =>
-            frame !== null &&
-            box !== null &&
-            box.width >= LEGIBLE_PX &&
-            box.height >= LEGIBLE_PX &&
-            box.x < frame.x + frame.width &&
-            frame.x < box.x + box.width &&
-            box.y < frame.y + frame.height &&
-            frame.y < box.y + box.height,
-        ).length;
-      },
-      { timeout: DRAW_MS },
-    )
-    .toBeGreaterThan(0);
-  await page.screenshot({ path: join(SHOTS, `${test.info().project.name}-minimap.png`) });
-  expect(errors).toEqual([]);
 });
