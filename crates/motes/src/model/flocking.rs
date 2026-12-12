@@ -45,6 +45,8 @@ const INITIAL_STATE_SALT: u32 = 0xf10c;
 
 /// The kind of every boid.
 pub const BOID: &str = "boid";
+/// The categorical class boids are drawn in: bluish green, apart from the orange and purple of the velocity palette beneath them.
+const BOID_CLASS: u32 = 2;
 
 /// The values of the parameters of the flocking model.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -212,7 +214,7 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
         range: LayerRange::Fixed([-speed_limit, speed_limit]),
     }];
     let link = js::usize_to_f64(vision);
-    let agents = vec![AgentLayerSpec::class(BOID, "Boids", 0).heading(&["vx", "vy"])];
+    let agents = vec![AgentLayerSpec::class(BOID, "Boids", BOID_CLASS).heading(&["vx", "vy"])];
     Ok(ModelInstance::new(world, space, layers, agents, move |world| {
         let points = boid_points(world)?;
         let (mut heading_x, mut heading_y) = (0.0, 0.0);
