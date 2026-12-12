@@ -204,6 +204,11 @@ input[type="range"] {
   color: var(--muted);
 }
 
+/* A swatch keeps its size in the wrapping row of a layer's switch. */
+.layer-toggle .swatch {
+  flex: none;
+}
+
 .cells-swatch {
   border: 1px solid var(--border);
 }
