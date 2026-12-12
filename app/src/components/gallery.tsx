@@ -80,7 +80,9 @@ export function Gallery(): ReactElement {
   return (
     <div className={documentPage}>
       <Stack gap="xs" mb="lg">
-        <Title order={1}>Models</Title>
+        <Title order={1} size="h2">
+          Models
+        </Title>
         <Text c="dimmed" maw="44rem">
           Open a model to watch it run, change its parameters and edit its source as blocks or as
           code, or <Anchor href={experimentsHash()}>run an experiment</Anchor> that searches a

@@ -192,7 +192,11 @@ export const runDot = style({
   selectors: { "&[data-playing]": { backgroundColor: vars.colors.primaryColors.filled } },
 });
 
-/** The toasts' stack, lifted clear of the status bar. Doubled so it outranks the position Mantine gives the stack. */
+/** The bottom-right stack of toasts, where the app shows them, lifted clear of the status bar. Mantine renders a stack for every position, so only that one moves; the doubled class outranks the position Mantine gives it. */
 export const notifications = style({
-  selectors: { "&&": { bottom: `calc(${rem(STATUS_HEIGHT)} + ${vars.spacing.sm})` } },
+  selectors: {
+    '&&[data-position="bottom-right"]': {
+      bottom: `calc(${rem(STATUS_HEIGHT)} + ${vars.spacing.sm})`,
+    },
+  },
 });
