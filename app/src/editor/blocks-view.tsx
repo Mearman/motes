@@ -1,12 +1,12 @@
 import { WorkspaceSearch } from "@blockly/plugin-workspace-search";
 import DarkTheme from "@blockly/theme-dark";
-import { PositionedMinimap } from "@blockly/workspace-minimap";
 import type { Language, PaletteEntry, SourceDiagnostic } from "@mearman/motes/blocks";
 import * as Blockly from "blockly/core";
 import * as English from "blockly/msg/en";
 import { useEffect, useRef } from "react";
 import type { ReactElement } from "react";
 import { loadProgram, programOf } from "./blockly-blocks.ts";
+import { ViewMinimap } from "./minimap.ts";
 import type { SpanMap } from "./blockly-shape.ts";
 import { innermostSpan, SourceGate } from "./sync.ts";
 import { toolboxOf } from "./toolbox.ts";
@@ -159,7 +159,8 @@ export function BlocksView(props: BlocksViewProps): ReactElement {
     });
     const search = new WorkspaceSearch(workspace);
     search.init();
-    new PositionedMinimap(workspace).init();
+    const minimap = new ViewMinimap(workspace);
+    minimap.init();
     const current = new BlocksSession(workspace, search);
     session.current = current;
     current.redraw(first.source, first.language, first.fileName);
@@ -186,6 +187,7 @@ export function BlocksView(props: BlocksViewProps): ReactElement {
     return () => {
       clearTimeout(timer);
       resize.disconnect();
+      minimap.dispose();
       workspace.dispose();
       session.current = null;
     };
