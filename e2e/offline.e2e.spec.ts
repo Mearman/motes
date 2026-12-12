@@ -215,9 +215,10 @@ test("after one visit, every route, a model, a Python model and an experiment wo
 
     await test.step("the experiments and a worked example run on the worker pool", async () => {
       await openFresh(page, watch, "#/experiments");
-      await expect(page.getByRole("link", { name: /Reservoir valley/u })).toBeVisible({
-        timeout: VIEW_MS,
-      });
+      // The side panel's model list links the Reservoir valley model too, so the worked example's card is found in the page.
+      await expect(
+        page.getByRole("main").getByRole("link", { name: /Reservoir valley/u }),
+      ).toBeVisible({ timeout: VIEW_MS });
       await openFresh(page, watch, `#/experiments/example/${PRESET}`);
       await page.getByRole("button", { name: "Run the search" }).click();
       await expect(page.getByRole("status").filter({ hasText: "Done." })).toBeVisible({
