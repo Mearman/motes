@@ -1,0 +1,179 @@
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { expect, test } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
+
+/** The window sizes the workbench must fit without the document scrolling: a large and a small laptop, a tablet held sideways, and a phone. */
+const SIZES = [
+  { height: 900, name: "1440x900", width: 1440 },
+  { height: 720, name: "1280x720", width: 1280 },
+  { height: 768, name: "1024x768", width: 1024 },
+  { height: 812, name: "375x812", width: 375 },
+] as const;
+const SCHEMES = ["light", "dark"] as const;
+/** Where the source is docked; a narrow screen shows the panes one at a time, so the dock does not change it. */
+const DOCKS = ["right", "bottom", "main"] as const;
+/** The width below which the workbench shows one pane at a time, in pixels: Mantine's `sm` breakpoint. */
+const NARROW_PX = 768;
+/** How long the model may take to build and draw its first frame: this only guards against a hang. */
+const DRAW_MS = 60_000;
+/** The attribute that marks the element a point reaches, for a moment, so a locator can find it. */
+const HIT_MARK = "data-layout-hit";
+const SCREENSHOTS = join(import.meta.dirname, "..", "test-results", "layout");
+
+/**
+ * Writes entries to local storage before every load of the page. A string, as the e2e checks are compiled without the DOM's types.
+ * @param page - The page.
+ * @param entries - Each key and the text stored under it.
+ */
+async function store(page: Page, entries: Readonly<Record<string, string>>): Promise<void> {
+  await page.addInitScript(
+    Object.entries(entries)
+      .map(
+        ([key, value]) =>
+          `window.localStorage.setItem(${JSON.stringify(key)}, ${JSON.stringify(value)});`,
+      )
+      .join("\n"),
+  );
+}
+
+/**
+ * The layout a test opens the workbench in, written to local storage before the page loads, as a returning visitor's choices are: the source docked where the test says and shown there, and the colour scheme.
+ * @param page - The page.
+ * @param choices - The dock and the colour scheme.
+ */
+async function arrange(
+  page: Page,
+  choices: Readonly<{ dock: (typeof DOCKS)[number]; scheme: (typeof SCHEMES)[number] }>,
+): Promise<void> {
+  await store(page, {
+    "motes-color-scheme": choices.scheme,
+    "motes-layout-bottom-open": JSON.stringify(choices.dock === "bottom"),
+    "motes-layout-bottom-tab": JSON.stringify("source"),
+    "motes-layout-model-view": JSON.stringify(choices.dock === "right" ? "split" : "stage"),
+    "motes-layout-side": JSON.stringify("model"),
+    "motes-layout-source-dock": JSON.stringify(choices.dock),
+  });
+  await page.emulateMedia({ colorScheme: choices.scheme });
+}
+
+/**
+ * How far the document reaches past the window, which a fixed-viewport application never does.
+ * @param page - The page.
+ * @returns The overflow down and across, in pixels; zero when the document fits.
+ */
+async function documentOverflow(page: Page): Promise<{ down: number; across: number }> {
+  const root = "document.documentElement";
+
+  return {
+    across: Number(await page.evaluate(`${root}.scrollWidth - ${root}.clientWidth`)),
+    down: Number(await page.evaluate(`${root}.scrollHeight - ${root}.clientHeight`)),
+  };
+}
+
+/**
+ * Whether a control lies wholly in the window and is what a pointer at its centre reaches, rather than something drawn over it.
+ * @param control - The control.
+ * @returns A description of what is wrong, or an empty string when it is reachable.
+ */
+async function unreachable(control: Readonly<Locator>): Promise<string> {
+  const box = await control.boundingBox();
+  const size = control.page().viewportSize();
+  if (box === null || size === null) {
+    return "not laid out";
+  }
+  if (
+    box.x < 0 ||
+    box.y < 0 ||
+    box.x + box.width > size.width + 1 ||
+    box.y + box.height > size.height + 1
+  ) {
+    return `outside the window at ${JSON.stringify(box)}`;
+  }
+  // The element at the control's centre is marked and looked for in the control, without scrolling anything: a covered or clipped control is reached by another element there. A string, as the e2e checks are compiled without the DOM's types.
+  const page = control.page();
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  const hit = String(
+    await page.evaluate(`(() => {
+      const hit = document.elementFromPoint(${String(x)}, ${String(y)});
+      if (hit === null) return "nothing";
+      hit.setAttribute("${HIT_MARK}", "");
+      return hit.tagName.toLowerCase() + (hit.getAttribute("aria-label") ? " " + hit.getAttribute("aria-label") : "");
+    })()`),
+  );
+  const reached =
+    (await control.and(page.locator(`[${HIT_MARK}]`)).count()) +
+    (await control.locator(`[${HIT_MARK}]`).count());
+  await page.evaluate(
+    `document.querySelectorAll("[${HIT_MARK}]").forEach((each) => each.removeAttribute("${HIT_MARK}"))`,
+  );
+
+  return reached > 0 ? "" : `covered by ${hit}`;
+}
+
+/**
+ * The controls the model needs to be operated, each of which must be in view and reachable without scrolling.
+ * @param page - The model's page.
+ * @returns Each control by name.
+ */
+function keyControls(page: Page): readonly (readonly [string, Locator])[] {
+  const controls = page.getByRole("toolbar", { name: "Run controls" });
+
+  return [
+    ["Play", controls.getByRole("button", { name: "Play" })],
+    ["Step", controls.getByRole("button", { name: "Step" })],
+    ["tick scrubber", controls.getByRole("slider", { name: "Tick" })],
+    ["seed", controls.getByRole("textbox", { name: "Seed" })],
+    ["Copy link", controls.getByRole("button", { name: "Copy link" })],
+    ["world", page.getByRole("img", { name: / at tick \d+$/u })],
+    ["status bar", page.getByRole("contentinfo", { name: "Status bar" })],
+  ];
+}
+
+for (const size of SIZES) {
+  for (const scheme of SCHEMES) {
+    const docks = size.width < NARROW_PX ? DOCKS.slice(0, 1) : DOCKS;
+    for (const dock of docks) {
+      test(`the model page fits ${size.name} in the ${scheme} scheme with the source docked ${dock}, every control in view and uncovered`, async ({
+        page,
+      }, info) => {
+        await page.setViewportSize(size);
+        await arrange(page, { dock, scheme });
+        await page.goto("/#/model/flocking");
+        await expect(page.getByRole("img", { name: / at tick \d+$/u })).toBeVisible({
+          timeout: DRAW_MS,
+        });
+        mkdirSync(SCREENSHOTS, { recursive: true });
+        await page.screenshot({
+          path: join(SCREENSHOTS, `${info.project.name}-${size.name}-${scheme}-${dock}.png`),
+        });
+        expect(await documentOverflow(page)).toEqual({ across: 0, down: 0 });
+        const problems = await keyControls(page).reduce<Promise<string[]>>(
+          async (previous, [name, control]) => {
+            const found = await previous;
+            const problem = await unreachable(control);
+
+            return problem === "" ? found : [...found, `${name}: ${problem}`];
+          },
+          Promise.resolve([]),
+        );
+        expect(problems).toEqual([]);
+      });
+    }
+  }
+}
+
+test("the layer switches sit beside the world without scrolling at 1440x900", async ({ page }) => {
+  await page.setViewportSize(SIZES[0]);
+  await arrange(page, { dock: "right", scheme: "light" });
+  await store(page, { "motes-layout-model-tab": JSON.stringify("layers") });
+  await page.goto("/#/model/flocking");
+  await expect(page.getByRole("img", { name: / at tick \d+$/u })).toBeVisible({ timeout: DRAW_MS });
+  const switches = page.getByRole("group", { name: "Layers" }).getByRole("checkbox");
+  await expect(switches.first()).toBeVisible();
+  const problems = await Promise.all(
+    (await switches.all()).map(async (control) => unreachable(control)),
+  );
+  expect(problems.filter((problem) => problem !== "")).toEqual([]);
+});
