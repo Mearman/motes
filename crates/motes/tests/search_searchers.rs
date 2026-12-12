@@ -524,10 +524,9 @@ fn rosenbrock(dimensions: usize) -> Benchmark {
         evaluate: Arc::new(|values, _| {
             let x = coordinates(values);
             let sum = x
-                .windows(2)
-                .map(|pair| {
-                    let (a, b) =
-                        (pair.first().copied().unwrap_or(0.0), pair.get(1).copied().unwrap_or(0.0));
+                .iter()
+                .zip(x.iter().skip(1))
+                .map(|(&a, &b)| {
                     let steep = 100.0 * square(b - square(a));
                     steep + square(1.0 - a)
                 })
@@ -563,7 +562,10 @@ fn zdt1(dimensions: usize) -> Benchmark {
         ],
         evaluate: Arc::new(move |values, _| {
             let x = coordinates(values);
-            let first = x.first().copied().unwrap_or(0.0);
+            let first = x
+                .first()
+                .copied()
+                .ok_or_else(|| Error::OutOfRange("a point has no coordinate".to_owned()))?;
             let tail: f64 = x.iter().skip(1).sum();
             let g = 1.0 + 9.0 * tail / js::usize_to_f64(dimensions - 1);
             Ok(Metrics::from([
@@ -705,7 +707,11 @@ const SEED_COUNT: u32 = 5;
 
 fn best_value(case: &Convergence, seed: u32) -> MotesResult<f64> {
     let result = run_search(&search(&case.problem, &case.make, case.budget, case.batch, seed))?;
-    Ok(best_evaluation(&result.evaluations)?.objectives.first().copied().unwrap_or(f64::INFINITY))
+    best_evaluation(&result.evaluations)?
+        .objectives
+        .first()
+        .copied()
+        .ok_or_else(|| Error::OutOfRange("an evaluation has no objective".to_owned()))
 }
 
 #[test]

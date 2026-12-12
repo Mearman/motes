@@ -4,7 +4,7 @@ use crate::cubic::Neighbourhood;
 use crate::error::Result;
 use crate::js;
 use crate::kind::{FieldSpec, KindSpec};
-use crate::model::shared::{count, layer, pick, square_torus};
+use crate::model::shared::{at, count, layer, pick, square_torus};
 use crate::model::{
     LayerRange, ModelCategory, ModelDefinition, ModelInstance, PaletteName, define_model,
 };
@@ -80,7 +80,7 @@ pub fn segregation_spec(values: &Values, seed: u32) -> Result<WorldSpec> {
         if vacant.is_empty() {
             return Ok(());
         }
-        let target = vacant.get(pick(mote.rng(), vacant.len())?).copied().unwrap_or(slot);
+        let target = at(&vacant, pick(mote.rng(), vacant.len())?, "a vacant cell")?;
         mote.write(CELL, target, GROUP, group)?;
         mote.set(GROUP, 0.0)
     });

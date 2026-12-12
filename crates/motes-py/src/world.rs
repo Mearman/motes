@@ -194,12 +194,8 @@ impl WorldSpec {
         systems: Option<Vec<Py<System>>>,
     ) -> PyResult<Self> {
         shared_space(space)?;
-        Ok(Self {
-            space: space.clone().unbind(),
-            seed,
-            kinds,
-            systems: systems.unwrap_or_default(),
-        })
+        let all_systems: Vec<Py<System>> = systems.into_iter().flatten().collect();
+        Ok(Self { space: space.clone().unbind(), seed, kinds, systems: all_systems })
     }
 }
 

@@ -86,7 +86,9 @@ pub fn summarise(samples: &[f64]) -> Result<Summary> {
     let degrees = count - 1;
     let variance = squares / js::usize_to_f64(degrees);
     let standard_error = (variance / js::usize_to_f64(count)).sqrt();
-    let quantile = T_QUANTILES_975.get(degrees - 1).copied().unwrap_or(NORMAL_QUANTILE_975);
+    // Beyond the table the t distribution is taken as the normal one.
+    let quantile_found = T_QUANTILES_975.get(degrees - 1).copied();
+    let quantile = quantile_found.unwrap_or(NORMAL_QUANTILE_975);
     let half_width = quantile * standard_error;
     Ok(Summary {
         count,

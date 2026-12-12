@@ -166,8 +166,8 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
             let (x, y) = plane(&position)?;
             points.push(Point { x, y });
         }
-        let largest =
-            group_sizes(&points, side, AGGREGATE_LINK).first().copied().unwrap_or_default();
+        // The sizes are sorted largest first, so taking one gives the largest group, and none when nobody lives.
+        let largest: usize = group_sizes(&points, side, AGGREGATE_LINK).into_iter().take(1).sum();
         let living = js::max(js::usize_to_f64(points.len()), 1.0);
         Ok(Metrics::from([
             ("largestAggregate".to_owned(), js::usize_to_f64(largest) / living),

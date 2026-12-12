@@ -123,12 +123,13 @@ pub fn fractal_noise(
     lacunarity: Option<f64>,
     gain: Option<f64>,
 ) -> PyResult<f64> {
-    let defaults = FractalOptions::new(octaves);
-    let options = FractalOptions {
-        octaves,
-        lacunarity: lacunarity.unwrap_or(defaults.lacunarity),
-        gain: gain.unwrap_or(defaults.gain),
-    };
+    let mut options = FractalOptions::new(octaves);
+    if let Some(given) = lacunarity {
+        options.lacunarity = given;
+    }
+    if let Some(given) = gain {
+        options.gain = given;
+    }
     py_result(noise::fractal_noise(seed, &point.extract::<Vec<f64>>()?, options))
 }
 

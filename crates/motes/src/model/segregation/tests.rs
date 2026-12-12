@@ -1,7 +1,7 @@
 use super::*;
 use crate::model::instantiate;
 use crate::model::testing::{
-    TestResult, deterministic_and_seed_sensitive, measure, resumes_identically, series,
+    TestResult, deterministic_and_seed_sensitive, first, last, measure, resumes_identically, series,
 };
 
 const SEEDS: [u32; 8] = [1, 2, 3, 4, 5, 6, 7, 8];
@@ -30,8 +30,7 @@ fn the_segregation_index_rises_from_a_random_start_over_seeds() -> TestResult {
     let model = segregation()?;
     for seed in SEEDS {
         let index = series(&model, &Values::new(), seed, 30, "segregation")?;
-        let (start, end) =
-            (index.first().copied().unwrap_or(f64::NAN), index.last().copied().unwrap_or(f64::NAN));
+        let (start, end) = (first(&index, "the index")?, last(&index, "the index")?);
         assert!((start - 0.5).abs() < 0.05, "seed {seed}: random start {start}");
         assert!(end > start + 0.15, "seed {seed}: {start} to {end}");
     }
@@ -47,8 +46,7 @@ fn a_stricter_tolerance_segregates_further() -> TestResult {
         let mut total = 0.0;
         for seed in SEEDS {
             let values = Values::new().with("tolerance", tolerance);
-            total +=
-                series(&model, &values, seed, 60, "segregation")?.last().copied().unwrap_or(0.0);
+            total += last(&series(&model, &values, seed, 60, "segregation")?, "the index")?;
         }
         means.push(total / js::usize_to_f64(SEEDS.len()));
     }
@@ -64,7 +62,7 @@ fn the_unhappy_agents_are_all_housed_in_the_end() -> TestResult {
     let model = segregation()?;
     for seed in SEEDS {
         let unhappy = series(&model, &Values::new(), seed, 60, "unhappy")?;
-        assert!(unhappy.first().copied().unwrap_or(0.0) > 0.0, "seed {seed}");
+        assert!(first(&unhappy, "the unhappy count")? > 0.0, "seed {seed}");
         assert_eq!(unhappy.last().copied(), Some(0.0), "seed {seed}");
     }
     Ok(())
@@ -115,10 +113,10 @@ fn an_unhappy_agent_moves_to_a_vacant_cell_and_the_content_stay() -> TestResult 
         [1, 2].into_iter().filter(|&cell| found.get(cell) == Some(&1.0)).collect();
     assert_eq!(moved_to.len(), 1, "it took exactly one vacancy: {moved_to:?}");
     assert_eq!(census(&mut instance.world, cells)?, (2, 1, 61));
-    let moved = moved_to.first().copied().unwrap_or(0);
+    let moved = first(&moved_to, "the vacancy taken")?;
     let others_stayed = (0..cells)
         .filter(|cell| ![1, 2, 27].contains(cell))
-        .all(|cell| js::equal(found.get(cell).copied().unwrap_or(0.0), 2.0));
+        .all(|cell| found.get(cell).is_some_and(|&group| js::equal(group, 2.0)));
     assert!(others_stayed, "the content agents did not move; the newcomer is at {moved}");
     Ok(())
 }

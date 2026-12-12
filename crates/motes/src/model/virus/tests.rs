@@ -68,7 +68,9 @@ fn more_rewiring_brings_the_peak_sooner() -> TestResult {
         for seed in SEEDS {
             let values = Values::new().with("rewiring", rewiring);
             if attack(&values, seed)? > 0.5 {
-                found.push(js::usize_to_f64(peak_tick(&values, seed)?.unwrap_or(0)));
+                found.push(js::usize_to_f64(
+                    peak_tick(&values, seed)?.ok_or("the infection never peaked")?,
+                ));
             }
         }
         assert!(found.len() >= SEEDS.len() - 1, "rewiring {rewiring}: outbreaks {found:?}");

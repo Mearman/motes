@@ -179,16 +179,11 @@ impl BayesianSearcher {
             return Err(Error::Range("Bayesian optimisation optimises one objective".to_owned()));
         }
         let dimension = options.context.space.len();
-        let initial_samples = check_count(
-            "initialSamples",
-            options.initial_samples.unwrap_or(INITIAL_PER_DIMENSION * (dimension + 1)),
-            MIN_OBSERVATIONS,
-        )?;
-        let candidate_count = check_count(
-            "candidateCount",
-            options.candidate_count.unwrap_or(DEFAULT_CANDIDATE_COUNT),
-            1,
-        )?;
+        let requested_samples =
+            options.initial_samples.unwrap_or(INITIAL_PER_DIMENSION * (dimension + 1));
+        let initial_samples = check_count("initialSamples", requested_samples, MIN_OBSERVATIONS)?;
+        let requested_candidates = options.candidate_count.unwrap_or(DEFAULT_CANDIDATE_COUNT);
+        let candidate_count = check_count("candidateCount", requested_candidates, 1)?;
         let local_count = options.local_count.unwrap_or(DEFAULT_LOCAL_COUNT);
         let mut rng = Rng::new(mix_seed(options.context.seed, SEARCHER_STREAM));
         let design = SobolSequence::new(dimension, Some(draw_shifts(&mut rng, dimension)))?;

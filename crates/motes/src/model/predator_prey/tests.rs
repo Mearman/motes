@@ -87,7 +87,7 @@ fn wolf_cycles_lag_the_sheep_cycles() -> TestResult {
     for seed in SEEDS {
         let sheep = series(&model, &Values::new(), seed, LONG_RUN, "sheep")?;
         let wolves = series(&model, &Values::new(), seed, LONG_RUN, "wolves")?;
-        let balance = lead_balance(after(&sheep, 50), after(&wolves, 50), 40);
+        let balance = lead_balance(after(&sheep, 50)?, after(&wolves, 50)?, 40);
         balances.push(balance / js::usize_to_f64(sheep.len()));
     }
     assert!(balances.iter().all(|&balance| balance > MIN_BALANCE), "balances {balances:?}");

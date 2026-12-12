@@ -81,10 +81,10 @@ pub fn value_noise(seed: u32, point: &[f64]) -> f64 {
 }
 
 /// `1 << dimensions` with the reference's 32-bit semantics: the shift wraps modulo 32 and a negative result visits no corner.
-fn corner_count(dimensions: usize) -> u32 {
-    let shift = u32::try_from(dimensions % SHIFT_MODULUS).unwrap_or(0);
+const fn corner_count(dimensions: usize) -> u32 {
+    let shift = js::usize_low_word(dimensions % SHIFT_MODULUS);
     let corners = 1_i32.wrapping_shl(shift);
-    u32::try_from(corners).unwrap_or(0)
+    if corners < 0 { 0 } else { corners.cast_unsigned() }
 }
 
 /// The shape of fractal noise.

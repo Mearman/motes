@@ -11,7 +11,6 @@ const FRACTION_MASK: u64 = (1 << FRACTION_BITS) - 1;
 const HIDDEN_BIT: u64 = 1 << FRACTION_BITS;
 /// The biased exponent of 1.0 plus the fraction width: a finite double is `significand * 2^(biased - UNIT_EXPONENT)`.
 const UNIT_EXPONENT: i64 = 1075;
-const WORD_MASK: u64 = 0xffff_ffff;
 const WORD_BITS: u32 = 32;
 const TWO_POW_32: f64 = 4_294_967_296.0;
 const HALF: f64 = 0.5;
@@ -105,6 +104,18 @@ pub fn is_integer(x: f64) -> bool {
     x.is_finite() && equal(x.trunc(), x)
 }
 
+/// The low 32 bits of an unsigned integer, read from its bytes so no cast or fallible conversion is needed.
+pub(crate) const fn low_word(value: u64) -> u32 {
+    let [a, b, c, d, ..] = value.to_le_bytes();
+    u32::from_le_bytes([a, b, c, d])
+}
+
+/// The low 32 bits of a `usize`, read from its bytes as [`low_word`] reads a `u64`'s.
+pub(crate) const fn usize_low_word(value: usize) -> u32 {
+    let [a, b, c, d, ..] = value.to_le_bytes();
+    u32::from_le_bytes([a, b, c, d])
+}
+
 /// The integer part of `|x|` modulo 2^64, by reading the bits, so no cast can saturate.
 fn truncated_magnitude_bits(x: f64) -> u64 {
     if !x.is_finite() {
@@ -117,11 +128,15 @@ fn truncated_magnitude_bits(x: f64) -> u64 {
         return 0;
     }
     let significand = (bits & FRACTION_MASK) | HIDDEN_BIT;
-    let shift = i64::from(u32::try_from(biased).unwrap_or(0)) - UNIT_EXPONENT;
-    if shift >= 0 {
-        u32::try_from(shift).map_or(0, |left| significand.checked_shl(left).unwrap_or(0))
+    let shift = i64::from(low_word(biased)) - UNIT_EXPONENT;
+    // The exponent field has 11 bits, so the shift is small; a shift of 64 or more moves every bit out.
+    let amount = low_word(shift.unsigned_abs());
+    if amount >= u64::BITS {
+        0
+    } else if shift >= 0 {
+        significand << amount
     } else {
-        u32::try_from(-shift).map_or(0, |right| significand.checked_shr(right).unwrap_or(0))
+        significand >> amount
     }
 }
 
@@ -133,8 +148,7 @@ fn truncated_magnitude_bits(x: f64) -> u64 {
 /// ```
 #[must_use]
 pub fn to_uint32(x: f64) -> u32 {
-    let low = truncated_magnitude_bits(x) & WORD_MASK;
-    let magnitude = u32::try_from(low).unwrap_or(0);
+    let magnitude = low_word(truncated_magnitude_bits(x));
     if x.is_sign_negative() { magnitude.wrapping_neg() } else { magnitude }
 }
 
@@ -185,10 +199,21 @@ pub fn exact_usize(x: f64) -> Option<usize> {
 /// An unsigned integer as the nearest double, rounded once: exact below 2^53.
 #[must_use]
 pub fn u64_to_f64(value: u64) -> f64 {
-    let high = u32::try_from(value >> WORD_BITS).unwrap_or(0);
-    let low = u32::try_from(value & WORD_MASK).unwrap_or(0);
+    let high = low_word(value >> WORD_BITS);
+    let low = low_word(value);
     let scaled = f64::from(high) * TWO_POW_32;
     scaled + f64::from(low)
+}
+
+/// A 32-bit unsigned integer as an index.
+///
+/// # Errors
+///
+/// [`crate::error::Error::OutOfRange`] on a platform whose `usize` is narrower than 32 bits.
+pub fn index_of(value: u32) -> crate::error::Result<usize> {
+    usize::try_from(value).map_err(|_| {
+        crate::error::Error::OutOfRange(format!("{value} does not fit an index on this platform"))
+    })
 }
 
 /// An index as a double, exact below 2^53.

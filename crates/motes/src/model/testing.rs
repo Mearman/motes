@@ -80,9 +80,12 @@ pub fn series(
 }
 
 /// A series from its `skip`th value on.
-#[must_use]
-pub fn after(values: &[f64], skip: usize) -> &[f64] {
-    values.get(skip..).unwrap_or(&[])
+///
+/// # Errors
+///
+/// [`Error::OutOfRange`] when the series is shorter than `skip`.
+pub fn after(values: &[f64], skip: usize) -> Result<&[f64]> {
+    from(values, skip, "a series")
 }
 
 /// Whether a series never rises from one value to the next.
@@ -121,4 +124,33 @@ pub fn deterministic_and_seed_sensitive(
         evaluate_model(model, chosen, 1, ticks)? == first,
         evaluate_model(model, chosen, 2, ticks)? != first,
     ))
+}
+
+/// The first item of a slice.
+///
+/// # Errors
+///
+/// [`Error::OutOfRange`] when the slice is empty, naming what was expected.
+pub fn first<T: Copy>(items: &[T], what: &str) -> Result<T> {
+    items.first().copied().ok_or_else(|| Error::OutOfRange(format!("{what}: the series is empty")))
+}
+
+/// The last item of a slice.
+///
+/// # Errors
+///
+/// [`Error::OutOfRange`] when the slice is empty, naming what was expected.
+pub fn last<T: Copy>(items: &[T], what: &str) -> Result<T> {
+    items.last().copied().ok_or_else(|| Error::OutOfRange(format!("{what}: the series is empty")))
+}
+
+/// The items of a slice from `skip` on.
+///
+/// # Errors
+///
+/// [`Error::OutOfRange`] when `skip` is beyond the slice, naming what was sliced.
+pub fn from<'a, T>(items: &'a [T], skip: usize, what: &str) -> Result<&'a [T]> {
+    items.get(skip..).ok_or_else(|| {
+        Error::OutOfRange(format!("{what}: cannot skip {skip} of {} items", items.len()))
+    })
 }

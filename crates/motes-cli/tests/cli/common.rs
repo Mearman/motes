@@ -64,5 +64,6 @@ pub fn scratch(name: &str) -> TestResult<PathBuf> {
 
 /// The value at a JSON pointer such as `/metrics/density`, or null when there is none.
 pub fn at(value: &serde_json::Value, pointer: &str) -> serde_json::Value {
-    value.pointer(pointer).cloned().unwrap_or(serde_json::Value::Null)
+    let found = value.pointer(pointer).cloned();
+    found.unwrap_or(serde_json::Value::Null)
 }

@@ -2,7 +2,7 @@
 
 use crate::error::{Error, Result};
 use crate::js;
-use crate::topology::{Space, Topology, check_dimensions, no_cell};
+use crate::topology::{Space, Topology, coordinates, no_cell};
 use std::collections::{BTreeMap, BTreeSet};
 
 const DIMENSIONS: usize = 3;
@@ -110,14 +110,16 @@ impl GeodesicSphere {
                     return known;
                 }
                 let (wa, wb, wc) = (js::usize_to_f64(a), js::usize_to_f64(b), js::usize_to_f64(c));
-                let combine = |axis: usize| {
-                    let pick = |vector: Vector| vector.get(axis).copied().unwrap_or(0.0);
-                    let first = wa * pick(vector_a);
-                    let second = wb * pick(vector_b);
-                    let third = wc * pick(vector_c);
+                let [ax, ay, az] = vector_a;
+                let [bx, by, bz] = vector_b;
+                let [cx, cy, cz] = vector_c;
+                let combine = |a: f64, b: f64, c: f64| {
+                    let first = wa * a;
+                    let second = wb * b;
+                    let third = wc * c;
                     first + second + third
                 };
-                let (x, y, z) = (combine(0), combine(1), combine(2));
+                let (x, y, z) = (combine(ax, bx, cx), combine(ay, by, cy), combine(az, bz, cz));
                 let length = dot([x, y, z], [x, y, z]).sqrt();
                 let cell = centres.len();
                 centres.push([x / length, y / length, z / length]);
@@ -183,12 +185,7 @@ impl Space for GeodesicSphere {
     }
 
     fn cell_containing(&self, point: &[f64]) -> Result<Option<usize>> {
-        check_dimensions(point, DIMENSIONS)?;
-        let vector = [
-            point.first().copied().unwrap_or(0.0),
-            point.get(1).copied().unwrap_or(0.0),
-            point.get(2).copied().unwrap_or(0.0),
-        ];
+        let vector: Vector = coordinates(point)?;
         if vector.iter().all(|coordinate| *coordinate == 0.0) {
             return Err(Error::InvalidArgument("the zero vector has no direction".to_owned()));
         }

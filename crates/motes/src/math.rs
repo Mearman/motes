@@ -82,7 +82,8 @@ static RECIPROCAL_FACTORIALS: LazyLock<[f64; FACTORIAL_COUNT]> = LazyLock::new(|
 
 /// 1/n! at `n`, or zero beyond the table.
 fn reciprocal_factorial(n: usize) -> f64 {
-    RECIPROCAL_FACTORIALS.get(n).copied().unwrap_or(0.0)
+    let reciprocal_found = RECIPROCAL_FACTORIALS.get(n).copied();
+    reciprocal_found.unwrap_or(0.0)
 }
 
 /// The alternating sign of the series terms: + for even `index`, - for odd.
@@ -199,7 +200,7 @@ pub fn log(x: f64) -> f64 {
     }
     let bits = value.to_bits();
     let biased = (bits >> FRACTION_BITS) & EXPONENT_MASK;
-    exponent += f64::from(u32::try_from(biased).unwrap_or(0)) - f64::from(BIAS);
+    exponent += f64::from(js::low_word(biased)) - f64::from(BIAS);
     let unit_exponent = u64::from(BIAS.unsigned_abs()) << FRACTION_BITS;
     let mut mantissa = f64::from_bits((bits & FRACTION_MASK) | unit_exponent);
     if mantissa > core::f64::consts::SQRT_2 {

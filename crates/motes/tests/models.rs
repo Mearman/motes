@@ -296,7 +296,7 @@ fn every_model_reproduces_its_stored_baseline_exactly() -> TestResult {
     let built = baselines::all()?;
     assert_eq!(golden::first_difference(&stored, &built), None, "{REFRESH}");
     let stored_ids: Vec<&String> =
-        stored.as_object().map(|map| map.keys().collect()).unwrap_or_default();
+        stored.as_object().ok_or("the stored baselines are not an object")?.keys().collect();
     let mut model_ids: Vec<String> = models()?.into_iter().map(|model| model.id).collect();
     model_ids.sort();
     assert_eq!(

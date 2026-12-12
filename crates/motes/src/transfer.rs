@@ -2,7 +2,6 @@
 
 use crate::error::{Error, Result};
 use crate::js;
-use core::cmp::Ordering;
 
 /// A request to move some of a conserved quantity from one balance to another.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -61,10 +60,7 @@ pub fn settle_transfers(
         .filter(|transfer| transfer.from != transfer.to && transfer.amount > 0.0)
         .collect();
     ordered.sort_by(|a, b| {
-        a.from
-            .cmp(&b.from)
-            .then(a.to.cmp(&b.to))
-            .then(a.amount.partial_cmp(&b.amount).unwrap_or(Ordering::Equal))
+        a.from.cmp(&b.from).then(a.to.cmp(&b.to)).then(a.amount.total_cmp(&b.amount))
     });
     let mut change = vec![0.0; balances.len()];
     for group in ordered.chunk_by(|a, b| a.from == b.from) {
@@ -74,7 +70,13 @@ pub fn settle_transfers(
         for request in group {
             requested += request.amount;
         }
-        let available = js::max(balances.get(source).copied().unwrap_or(0.0), 0.0);
+        let balance = balances.get(source).copied().ok_or_else(|| {
+            Error::OutOfRange(format!(
+                "a transfer leaves account {source}, but there are only {}",
+                balances.len()
+            ))
+        })?;
+        let available = js::max(balance, 0.0);
         let scale = if requested > available { available / requested } else { 1.0 };
         let mut remaining = available;
         for request in group {

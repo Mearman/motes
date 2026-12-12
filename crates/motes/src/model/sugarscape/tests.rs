@@ -1,7 +1,7 @@
 use super::*;
 use crate::model::instantiate;
 use crate::model::testing::{
-    TestResult, deterministic_and_seed_sensitive, measure, resumes_identically, series,
+    TestResult, deterministic_and_seed_sensitive, first, last, measure, resumes_identically, series,
 };
 use std::collections::BTreeSet;
 
@@ -14,7 +14,7 @@ fn the_gini_coefficient_rises_from_an_equal_start() -> TestResult {
     for seed in SEEDS {
         let gini = series(&model, &Values::new(), seed, 60, "gini")?;
         assert_eq!(gini.first().copied(), Some(0.0), "seed {seed}");
-        let end = gini.last().copied().unwrap_or(f64::NAN);
+        let end = last(&gini, "the coefficient")?;
         assert!(end > 0.25, "seed {seed}: {end}");
     }
     Ok(())
@@ -26,12 +26,9 @@ fn some_agents_starve_and_the_survivors_grow_richer() -> TestResult {
     for seed in SEEDS {
         let population = series(&model, &Values::new(), seed, 100, "population")?;
         assert!(population.last() < population.first(), "seed {seed}");
-        assert!(population.last().copied().unwrap_or(0.0) > 0.0, "seed {seed}");
+        assert!(last(&population, "the population")? > 0.0, "seed {seed}");
         let wealth = series(&model, &Values::new(), seed, 100, "mean_wealth")?;
-        assert!(
-            wealth.last().copied().unwrap_or(0.0) > wealth.first().copied().unwrap_or(f64::NAN),
-            "seed {seed}"
-        );
+        assert!(last(&wealth, "the wealth")? > first(&wealth, "the wealth")?, "seed {seed}");
     }
     Ok(())
 }

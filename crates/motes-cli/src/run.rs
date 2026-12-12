@@ -84,6 +84,7 @@ pub fn digest(args: &DigestArgs) -> Result<()> {
     let model = lookup_model(&args.model.model)?;
     let chosen = chosen_values(&model, &args.model.param)?;
     let mut instance = instantiate(&model, &chosen, args.seed)?;
-    instance.world.run(args.ticks.unwrap_or(model.baseline_ticks))?;
+    let ticks = args.ticks.unwrap_or(model.baseline_ticks);
+    instance.world.run(ticks)?;
     output::line(&fnv1a64(&instance.world.serialise()?))
 }

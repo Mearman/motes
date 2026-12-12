@@ -78,7 +78,7 @@ fn the_command_reproduces_the_fragment_of_every_model_at_its_defaults() -> TestR
 }
 
 #[test]
-fn numbers_are_spelled_as_javascript_spells_them() {
+fn numbers_are_spelled_as_javascript_spells_them() -> TestResult {
     let table = [
         (0.1, "0.1"),
         (100.0, "100"),
@@ -97,18 +97,20 @@ fn numbers_are_spelled_as_javascript_spells_them() {
         (f64::MAX, "1.7976931348623157e+308"),
     ];
     for (number, spelling) in table {
-        assert_eq!(js_number(number), spelling);
+        assert_eq!(js_number(number)?, spelling);
     }
+    Ok(())
 }
 
 #[test]
-fn base64url_is_unpadded_and_uses_the_url_alphabet() {
-    assert_eq!(base64url(b""), "");
-    assert_eq!(base64url(b"f"), "Zg");
-    assert_eq!(base64url(b"fo"), "Zm8");
-    assert_eq!(base64url(b"foo"), "Zm9v");
-    assert_eq!(base64url(b"foob"), "Zm9vYg");
-    assert_eq!(base64url(&[0xfb, 0xff, 0xfe]), "-__-");
+fn base64url_is_unpadded_and_uses_the_url_alphabet() -> Result<(), Box<dyn std::error::Error>> {
+    assert_eq!(base64url(b"")?, "");
+    assert_eq!(base64url(b"f")?, "Zg");
+    assert_eq!(base64url(b"fo")?, "Zm8");
+    assert_eq!(base64url(b"foo")?, "Zm9v");
+    assert_eq!(base64url(b"foob")?, "Zm9vYg");
+    assert_eq!(base64url(&[0xfb, 0xff, 0xfe])?, "-__-");
+    Ok(())
 }
 
 #[test]

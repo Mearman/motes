@@ -109,6 +109,12 @@ fn cubic_neighbour_counts_and_numbering() -> Result<()> {
     Ok(())
 }
 
+/// A lattice coordinate as the signed integer the lattice is queried with.
+fn to_signed(coordinate: usize) -> Result<i64> {
+    i64::try_from(coordinate)
+        .map_err(|_| Error::OutOfRange(format!("{coordinate} does not fit a signed coordinate")))
+}
+
 #[test]
 fn every_small_hex_lattice_holds_the_invariants() -> Result<()> {
     for columns in 1..=MAX_HEX_SIZE {
@@ -119,7 +125,7 @@ fn every_small_hex_lattice_holds_the_invariants() -> Result<()> {
                     check_space(&hex)?;
                     for cell in 0..hex.cell_count() {
                         let (q, r) = hex.coordinates_of(cell)?;
-                        let (q, r) = (i64::try_from(q).unwrap_or(0), i64::try_from(r).unwrap_or(0));
+                        let (q, r) = (to_signed(q)?, to_signed(r)?);
                         assert_eq!(hex.cell_at(q, r)?, Some(cell));
                     }
                 }
@@ -193,8 +199,8 @@ fn random_batch(rng: &mut Rng) -> Result<(Vec<f64>, Vec<Transfer>)> {
     }
     let mut transfers = Vec::new();
     for _ in 0..REQUEST_COUNT {
-        let from = usize::try_from(rng.next_int(BALANCE_COUNT)?).unwrap_or(0);
-        let to = usize::try_from(rng.next_int(BALANCE_COUNT)?).unwrap_or(0);
+        let from = js::index_of(rng.next_int(BALANCE_COUNT)?)?;
+        let to = js::index_of(rng.next_int(BALANCE_COUNT)?)?;
         let amount = f64::from(rng.next_int(AMOUNT_UNITS)?) / 7.0;
         transfers.push(Transfer { from, to, amount });
     }

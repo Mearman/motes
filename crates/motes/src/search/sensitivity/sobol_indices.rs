@@ -223,8 +223,9 @@ pub fn sobol_indices(
     let mut rng = Rng::new(mix_seed(options.seed, BOOTSTRAP_STREAM));
     let bound = u32::try_from(options.samples)
         .map_err(|_| Error::Range("the number of samples does not fit 32 bits".to_owned()))?;
-    let mut resampled = Vec::with_capacity(options.resamples.unwrap_or(DEFAULT_RESAMPLES));
-    for _ in 0..options.resamples.unwrap_or(DEFAULT_RESAMPLES) {
+    let resample_count = options.resamples.unwrap_or(DEFAULT_RESAMPLES);
+    let mut resampled = Vec::with_capacity(resample_count);
+    for _ in 0..resample_count {
         let mut rows = Vec::with_capacity(options.samples);
         for _ in 0..options.samples {
             rows.push(

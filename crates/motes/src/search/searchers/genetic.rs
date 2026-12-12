@@ -92,19 +92,16 @@ impl GenerationRules for GeneticRules {
         offspring: &[Individual],
     ) -> Result<Vec<Individual>> {
         let objectives: Vec<f64> = population.iter().map(objective_of).collect::<Result<_>>()?;
-        let mut order: Vec<usize> = (0..population.len()).collect();
+        let mut keyed: Vec<(usize, f64)> = objectives.iter().copied().enumerate().collect();
         // A comparison of equal or unordered objectives falls back to population order.
-        order.sort_by(|x, y| {
-            objectives
-                .get(*x)
-                .partial_cmp(&objectives.get(*y))
-                .filter(|ordering| ordering.is_ne())
-                .unwrap_or_else(|| x.cmp(y))
+        keyed.sort_by(|(x, a), (y, b)| match a.partial_cmp(b) {
+            Some(ordering) if ordering.is_ne() => ordering,
+            _ => x.cmp(y),
         });
-        let mut next: Vec<Individual> = order
+        let mut next: Vec<Individual> = keyed
             .iter()
             .take(self.elite_count)
-            .filter_map(|index| population.get(*index).cloned())
+            .filter_map(|(index, _)| population.get(*index).cloned())
             .collect();
         next.extend_from_slice(offspring);
         Ok(next)

@@ -397,7 +397,12 @@ fn vectors(value: &Value) -> Result<Vec<Vec<f64>>, Box<dyn std::error::Error>> {
 /// The fixture writes an infinite crowding distance as null.
 fn distances(value: &Value) -> Result<Vec<f64>, Box<dyn std::error::Error>> {
     let entries: Vec<Option<f64>> = serde_json::from_value(value.clone())?;
-    Ok(entries.into_iter().map(|entry| entry.unwrap_or(f64::INFINITY)).collect())
+    let mut distances = Vec::new();
+    for entry in entries {
+        let distance = entry.unwrap_or(f64::INFINITY);
+        distances.push(distance);
+    }
+    Ok(distances)
 }
 
 #[test]
@@ -478,8 +483,10 @@ fn hypervolume_2d_measures_the_dominated_area_below_the_reference() -> TestResul
     for case in at(&cases, "/hypervolume")?.as_array().into_iter().flatten() {
         let points: Vec<[f64; 2]> = serde_json::from_value(at(case, "/points")?.clone())?;
         let reference = [
-            at(case, "/reference/first")?.as_f64().unwrap_or(f64::NAN),
-            at(case, "/reference/second")?.as_f64().unwrap_or(f64::NAN),
+            at(case, "/reference/first")?.as_f64().ok_or("the first reference is not a number")?,
+            at(case, "/reference/second")?
+                .as_f64()
+                .ok_or("the second reference is not a number")?,
         ];
         assert_eq!(Some(hypervolume_2d(&points, reference)), at(case, "/area")?.as_f64(), "{case}");
     }
@@ -538,10 +545,9 @@ impl GenerationRules for Mutating {
     ) -> MotesResult<Vec<Individual>> {
         let mut all: Vec<Individual> = population.iter().chain(offspring).cloned().collect();
         all.sort_by(|a, b| {
-            a.objectives
-                .first()
-                .partial_cmp(&b.objectives.first())
-                .unwrap_or(core::cmp::Ordering::Equal)
+            // Unordered objectives keep their order.
+            let order_found = a.objectives.first().partial_cmp(&b.objectives.first());
+            order_found.unwrap_or(core::cmp::Ordering::Equal)
         });
         all.truncate(self.size);
         Ok(all)
@@ -657,7 +663,7 @@ fn the_random_searcher_reproduces_the_reference_search_bit_for_bit() -> TestResu
     let log: Vec<Value> = result
         .log
         .iter()
-        .map(|record| {
+        .map(|record| -> Result<Value, Box<dyn std::error::Error>> {
             let values: Vec<String> = record
                 .candidate
                 .values
@@ -665,15 +671,16 @@ fn the_random_searcher_reproduces_the_reference_search_bit_for_bit() -> TestResu
                 .filter_map(|(_, v)| v.as_number())
                 .map(hex)
                 .collect();
-            serde_json::json!({
+            let value = record.metrics.get("value").copied().ok_or("a record has no value")?;
+            Ok(serde_json::json!({
                 "id": record.candidate.id,
                 "replicate": record.replicate,
                 "seed": record.seed,
                 "values": values,
-                "value": hex(record.metrics.get("value").copied().unwrap_or(f64::NAN)),
-            })
+                "value": hex(value),
+            }))
         })
-        .collect();
+        .collect::<Result<_, _>>()?;
     assert_eq!(&Value::Array(log), at(&reference, "/randomRun/log")?);
     let evaluations: Vec<Value> = result
         .evaluations
@@ -905,9 +912,9 @@ fn a_search_averages_replicates_into_the_objective_and_logs_plain_json() -> Test
             .collect();
         assert_eq!(own.len(), 3);
         let average = own.iter().sum::<f64>() / 3.0;
-        assert!(
-            (evaluation.objectives.first().copied().unwrap_or(f64::NAN) - average).abs() < 1e-12
-        );
+        let objective =
+            evaluation.objectives.first().copied().ok_or("an evaluation has no objective")?;
+        assert!((objective - average).abs() < 1e-12);
     }
     let round_trip: Vec<EvaluationRecord> =
         serde_json::from_str(&serde_json::to_string(&result.log)?)?;
@@ -928,9 +935,9 @@ fn a_search_cancels_the_noise_candidates_share_through_common_random_numbers() -
         let (Some(a), Some(b)) = (record(0, replicate), record(1, replicate)) else {
             return Err("missing records".into());
         };
-        let metric = |r: &EvaluationRecord| r.metrics.get("value").copied().unwrap_or(f64::NAN);
+        let metric = |r: &EvaluationRecord| r.metrics.get("value").copied().ok_or("no value");
         let gap =
-            metric(b) - metric(a) - (sphere(&b.candidate.values) - sphere(&a.candidate.values));
+            metric(b)? - metric(a)? - (sphere(&b.candidate.values) - sphere(&a.candidate.values));
         assert!(gap.abs() < 1e-9, "replicate {replicate}: {gap}");
     }
     Ok(())
@@ -967,7 +974,9 @@ impl Searcher for Finite {
     }
 
     fn ask(&mut self, count: usize) -> MotesResult<Vec<Candidate>> {
-        let take = self.remaining.min(u64::try_from(count).unwrap_or(u64::MAX));
+        let requested = u64::try_from(count)
+            .map_err(|_| Error::OutOfRange("the count does not fit 64 bits".to_owned()))?;
+        let take = self.remaining.min(requested);
         let candidates = (0..take)
             .map(|offset| {
                 Ok(Candidate {

@@ -1,8 +1,8 @@
 use super::*;
 use crate::model::instantiate;
 use crate::model::testing::{
-    TestResult, deterministic_and_seed_sensitive, mean, measure, metric, resumes_identically, same,
-    series,
+    TestResult, deterministic_and_seed_sensitive, first, last, mean, measure, metric,
+    resumes_identically, same, series,
 };
 
 const SEEDS: [u32; 8] = [1, 2, 3, 4, 5, 6, 7, 8];
@@ -66,10 +66,7 @@ fn under_majority_rule_a_majority_start_grows() -> TestResult {
     let values = Values::new().with("rule", MAJORITY).with("initial_share", 0.6);
     for seed in SEEDS {
         let shares = series(&model, &values, seed, 30, "share")?;
-        let (start, end) = (
-            shares.first().copied().unwrap_or(f64::NAN),
-            shares.last().copied().unwrap_or(f64::NAN),
-        );
+        let (start, end) = (first(&shares, "the share")?, last(&shares, "the share")?);
         assert!(end > start, "seed {seed}: {start} to {end}");
     }
     assert!(mean_at(&values, 30, "share")? > 0.8);

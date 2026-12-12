@@ -1,6 +1,6 @@
 //! `motes models list` and `motes models show`: what the library ships.
 
-use crate::error::Result;
+use crate::error::{CliError, Result};
 use crate::output;
 use crate::params::{lookup_model, metric_names};
 use motes::model::{LayerRange, LayerSpec, ModelDefinition, instantiate, models};
@@ -30,8 +30,17 @@ struct Detail<'a> {
     baseline_ticks: u64,
 }
 
+/// The greatest of some widths; nothing to measure is a width of zero.
+fn widest(widths: impl Iterator<Item = usize>) -> usize {
+    widths.fold(0, usize::max)
+}
+
 fn category_name(model: &ModelDefinition) -> Result<String> {
-    Ok(serde_json::to_value(model.category)?.as_str().unwrap_or_default().to_owned())
+    let value = serde_json::to_value(model.category)?;
+    let name = value
+        .as_str()
+        .ok_or_else(|| CliError::failure(format!("the category of {} is not a name", model.id)))?;
+    Ok(name.to_owned())
 }
 
 /// Prints every model of the library: as aligned text, or as a JSON array with `json`.
@@ -54,8 +63,8 @@ pub fn list(json: bool) -> Result<()> {
         return output::json_line(&listing);
     }
     let categories = all.iter().map(category_name).collect::<Result<Vec<_>>>()?;
-    let id_width = all.iter().map(|model| model.id.len()).max().unwrap_or(0);
-    let category_width = categories.iter().map(String::len).max().unwrap_or(0);
+    let id_width = widest(all.iter().map(|model| model.id.len()));
+    let category_width = widest(categories.iter().map(String::len));
     let mut text = String::new();
     for (model, category) in all.iter().zip(&categories) {
         let _ = writeln!(
@@ -89,17 +98,14 @@ fn unit_suffix(unit: Option<&str>) -> String {
 
 fn describe_layer(layer: &LayerSpec) -> Result<String> {
     let palette = serde_json::to_value(layer.palette)?;
+    let palette = palette.as_str().ok_or_else(|| {
+        CliError::failure(format!("the palette of {} is not a name", layer.label))
+    })?;
     let range = match layer.range {
         LayerRange::Fixed([low, high]) => format!("{low} to {high}"),
         LayerRange::Auto => "fitted to the view".to_owned(),
     };
-    Ok(format!(
-        "{} ({}.{}, {} palette, {range})",
-        layer.label,
-        layer.kind,
-        layer.field,
-        palette.as_str().unwrap_or_default()
-    ))
+    Ok(format!("{} ({}.{}, {} palette, {range})", layer.label, layer.kind, layer.field, palette))
 }
 
 /// Prints one model: its parameters with ranges and defaults, its layers, its metrics and its baseline length.
@@ -131,7 +137,7 @@ pub fn show(id: &str, json: bool) -> Result<()> {
         category_name(&model)?,
         model.summary
     );
-    let width = model.parameters.names().map(str::len).max().unwrap_or(0);
+    let width = widest(model.parameters.names().map(str::len));
     for (name, spec) in model.parameters.iter() {
         let default = model.defaults.get(name).map_or_else(String::new, ToString::to_string);
         let _ = writeln!(text, "  {name:width$}  {}, default {default}", describe(spec));

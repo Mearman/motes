@@ -171,10 +171,10 @@ pub fn pareto_front(evaluations: &[Evaluation]) -> Result<Vec<Evaluation>> {
     let objectives: Vec<Vec<f64>> =
         evaluations.iter().map(|evaluation| evaluation.objectives.clone()).collect();
     let fronts = non_dominated_sort(&objectives)?;
-    Ok(fronts
-        .first()
-        .map(|front| front.iter().filter_map(|index| evaluations.get(*index).cloned()).collect())
-        .unwrap_or_default())
+    // No evaluations give no fronts, and so an empty front.
+    Ok(fronts.first().map_or_else(Vec::new, |front| {
+        front.iter().filter_map(|index| evaluations.get(*index).cloned()).collect()
+    }))
 }
 
 /// The area dominated by a set of two-objective points and bounded by a reference point, both objectives minimised. Points that do not dominate the reference add nothing.

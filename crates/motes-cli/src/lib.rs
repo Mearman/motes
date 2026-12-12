@@ -69,7 +69,9 @@ pub fn main_with(arguments: impl IntoIterator<Item = OsString>) -> u8 {
     let invocation = match outcome {
         Ok(invocation) => invocation,
         Err(error) => {
-            let code = u8::try_from(error.exit_code()).unwrap_or(2);
+            // An exit code beyond a byte is reported as the usage failure code.
+            let code_found = u8::try_from(error.exit_code()).ok();
+            let code = code_found.unwrap_or(2);
             // Printing can only fail when the stream is closed, which leaves nothing to report to.
             let _ = error.print();
             return code;

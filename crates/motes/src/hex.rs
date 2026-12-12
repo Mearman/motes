@@ -2,7 +2,7 @@
 
 use crate::error::{Error, Result};
 use crate::js;
-use crate::topology::{Space, Topology, check_dimensions, fold_wrapped, no_cell};
+use crate::topology::{Space, Topology, coordinates, fold_wrapped, no_cell};
 use std::collections::BTreeSet;
 
 const THREE: f64 = 3.0;
@@ -169,9 +169,7 @@ impl Space for HexLattice {
     }
 
     fn cell_containing(&self, point: &[f64]) -> Result<Option<usize>> {
-        check_dimensions(point, POINT_LENGTH)?;
-        let across = point.first().copied().unwrap_or(0.0);
-        let down = point.get(1).copied().unwrap_or(0.0);
+        let [across, down] = coordinates::<POINT_LENGTH>(point)?;
         let fractional_r = down / ROW_SPACING;
         let shift = fractional_r * HALF;
         let fractional_q = across / self.sqrt_three - shift;

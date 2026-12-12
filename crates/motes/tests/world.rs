@@ -22,7 +22,11 @@ fn record<T>(log: &Log<T>, value: T) {
 }
 
 fn entries<T: Clone>(log: &Log<T>) -> Vec<T> {
-    log.lock().map(|entries| entries.clone()).unwrap_or_default()
+    match log.lock() {
+        Ok(entries) => entries.clone(),
+        // A poisoned log still holds every entry recorded before the panic.
+        Err(poisoned) => poisoned.into_inner().clone(),
+    }
 }
 
 /// Whether running `ticks` straight gives the same bytes as running to `cut`, snapshotting, restoring and running on.
@@ -82,7 +86,9 @@ fn a_world_loads_an_earlier_snapshot_in_place_and_continues_as_a_straight_run() 
     straight.run(LATER)?;
     assert_eq!(world.serialise()?, straight.serialise()?);
     let before = world.serialise()?;
-    assert!(world.load(bytes.get(..bytes.len() - 1).unwrap_or_default()).is_err());
+    let (_, shortened) =
+        bytes.split_last().ok_or_else(|| Error::Snapshot("no bytes".to_owned()))?;
+    assert!(world.load(shortened).is_err());
     assert_eq!(world.serialise()?, before, "a refused load leaves the world as it was");
 
     let mut terrain = World::new(generated::spec()?)?;
@@ -98,7 +104,8 @@ fn snapshots_round_trip_and_reject_foreign_bytes() -> Result<()> {
     let world = rich::seeded(7)?;
     let bytes = world.serialise()?;
     assert_eq!(World::restore(rich::spec(7)?, &bytes)?.serialise()?, bytes);
-    let truncated = bytes.get(..bytes.len() - 1).unwrap_or_default();
+    let (_, truncated) =
+        bytes.split_last().ok_or_else(|| Error::Snapshot("no bytes".to_owned()))?;
     assert!(matches!(World::restore(rich::spec(7)?, truncated), Err(Error::Snapshot(_))));
     let mut trailing = bytes.clone();
     trailing.push(0);
@@ -268,7 +275,10 @@ fn a_sequential_pass_visits_in_a_seeded_shuffled_order() -> Result<()> {
         world.run(6)?;
         let mut per_tick = vec![Vec::new(); 6];
         for (tick, id) in entries(&visits) {
-            if let Some(order) = per_tick.get_mut(usize::try_from(tick).unwrap_or(0)) {
+            if let Some(order) = per_tick.get_mut(
+                usize::try_from(tick)
+                    .map_err(|_| Error::OutOfRange("the tick does not fit an index".to_owned()))?,
+            ) {
                 order.push(id);
             }
         }
@@ -347,7 +357,10 @@ fn a_synchronous_pass_applies_kills_and_spawns_when_it_ends() -> Result<()> {
     let seen: Log<f64> = log();
     let recorder = Arc::clone(&seen);
     let swap = SystemSpec::synchronous("swap", "m", move |mote| {
-        let tick = f64::from(u32::try_from(mote.tick()).unwrap_or(0));
+        let tick = f64::from(
+            u32::try_from(mote.tick())
+                .map_err(|_| Error::OutOfRange("the tick does not fit 32 bits".to_owned()))?,
+        );
         let mark = mote.read("m", 0, "mark")?;
         let weighted = tick * 100.0;
         record(&recorder, weighted + mark);
@@ -427,7 +440,8 @@ fn a_sequential_write_to_another_kind_takes_effect_at_once() -> Result<()> {
     let seen: Log<f64> = log();
     let recorder = Arc::clone(&seen);
     let watcher = SystemSpec::sequential("watch", "walker", move |mote| {
-        let cell = mote.cell()?.unwrap_or(0);
+        let cell =
+            mote.cell()?.ok_or_else(|| Error::OutOfRange("a walker left the world".to_owned()))?;
         let mud = mote.read("patch", cell, "mud")?;
         record(&recorder, mud);
         mote.write("patch", cell, "mud", mud + 1.0)
@@ -531,7 +545,9 @@ fn occupants_are_listed_in_slot_order_and_follow_moves_and_deaths() -> Result<()
 
     // The higher slot moves in first, so a list kept in arrival order would read [1, 0].
     let arrive = SystemSpec::sequential("arrive", "walker", |mote| {
-        if u64::try_from(mote.slot()).unwrap_or(0) + mote.tick() == 1 {
+        let slot = u64::try_from(mote.slot())
+            .map_err(|_| Error::OutOfRange("the slot does not fit 64 bits".to_owned()))?;
+        if slot + mote.tick() == 1 {
             mote.move_to(&[3.0, 2.0])?;
         }
         Ok(())

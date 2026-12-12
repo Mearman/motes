@@ -93,11 +93,7 @@ pub fn rosenbrock(dimensions: usize) -> Benchmark {
         objectives: single(),
         evaluate: scored(|x| {
             let mut sum = 0.0;
-            for pair in x.windows(2) {
-                let (a, b) = (
-                    pair.first().copied().unwrap_or(f64::NAN),
-                    pair.get(1).copied().unwrap_or(f64::NAN),
-                );
+            for (&a, &b) in x.iter().zip(x.iter().skip(1)) {
                 let valley = square(b - square(a));
                 let term = times(ROSENBROCK_STEEPNESS, valley) + square(1.0 - a);
                 sum += term;

@@ -146,14 +146,15 @@ mod tests {
     }
 
     #[test]
-    fn resumes_from_its_state() {
+    fn resumes_from_its_state() -> Result<()> {
         let mut first = Rng::new(9);
         for _ in 0..10 {
             first.next_u32();
         }
-        let mut second = Rng::from_state(first.state()).unwrap_or_else(|_| Rng::new(0));
+        let mut second = Rng::from_state(first.state())?;
         assert_eq!(first.next_u32(), second.next_u32());
         assert!(Rng::from_state([0; 4]).is_err());
+        Ok(())
     }
 
     #[test]

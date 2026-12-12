@@ -490,13 +490,13 @@ pub fn symmetric_eigen(matrix: &[Vec<f64>]) -> Result<SymmetricEigen> {
         sweep += 1;
     }
     let diagonal: Vec<f64> = (0..size).map(|i| entry(&work, i, i)).collect::<Result<Vec<f64>>>()?;
-    let mut order: Vec<usize> = (0..size).collect();
-    // The comparator is the difference of the two eigenvalues, then the index, as the reference's `a - b || i - j`.
-    order.sort_by(|a, b| {
-        let difference =
-            diagonal.get(*a).copied().unwrap_or(0.0) - diagonal.get(*b).copied().unwrap_or(0.0);
-        difference.partial_cmp(&0.0).unwrap_or(Ordering::Equal).then(a.cmp(b))
+    let mut keyed: Vec<(usize, f64)> = diagonal.iter().copied().enumerate().collect();
+    // The comparator is the difference of the two eigenvalues, then the index, as the reference's `a - b || i - j`: a difference that is zero or NaN falls through to the index.
+    keyed.sort_by(|(a, x), (b, y)| match (x - y).partial_cmp(&0.0) {
+        Some(Ordering::Equal) | None => a.cmp(b),
+        Some(ordering) => ordering,
     });
+    let order: Vec<usize> = keyed.into_iter().map(|(index, _)| index).collect();
     let columns = transpose(&rotations)?;
     let mut values = Vec::with_capacity(size);
     let mut vectors = Vec::with_capacity(size);

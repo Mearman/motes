@@ -20,9 +20,13 @@ fn canonical_text(value: f64) -> Option<String> {
     let shortest = serde_json::to_string(&value).ok()?;
     let (negative, unsigned) =
         shortest.strip_prefix('-').map_or((false, shortest.as_str()), |rest| (true, rest));
-    let (mantissa, exponent) = unsigned.split_once('e').unwrap_or((unsigned, "0"));
+    let exponential_found = unsigned.split_once('e');
+    let exponential = exponential_found.unwrap_or((unsigned, "0"));
+    let (mantissa, exponent) = exponential;
     let exponent: i64 = exponent.parse().ok()?;
-    let (whole, fraction) = mantissa.split_once('.').unwrap_or((mantissa, ""));
+    let decimal_found = mantissa.split_once('.');
+    let decimal = decimal_found.unwrap_or((mantissa, ""));
+    let (whole, fraction) = decimal;
     let joined = format!("{whole}{fraction}");
     let digits = joined.trim_start_matches('0');
     let leading_zeros = i64::try_from(joined.len() - digits.len()).ok()?;
