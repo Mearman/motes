@@ -67,7 +67,7 @@ export interface PaletteService {
    * @param options - The program's path and the position.
    * @returns The palette.
    */
-  readonly paletteFor: (program: string, options?: PaletteOptions) => Palette;
+  readonly paletteFor: (program: string, options?: PaletteOptions) => Promise<Palette>;
 }
 
 const DEFAULT_FILE = "/model.ts";
@@ -172,52 +172,55 @@ function serviceOver(typescript: TypeScript, apiTypes: ApiTypes): PaletteService
   };
   const service = typescript.createLanguageService(host, typescript.createDocumentRegistry());
 
-  return {
-    paletteFor: (program, options = {}) => {
-      programFile = options.fileName ?? DEFAULT_FILE;
-      files.set(programFile, program);
-      version += 1;
-      const completions = service.getCompletionsAtPosition(
+  const check = (program: string, options: PaletteOptions): Palette => {
+    programFile = options.fileName ?? DEFAULT_FILE;
+    files.set(programFile, program);
+    version += 1;
+    const completions = service.getCompletionsAtPosition(
+      programFile,
+      options.position ?? program.length,
+      {},
+    );
+    const position = options.position ?? program.length;
+    const checker = service.getProgram()?.getTypeChecker();
+    // A property or variable holding a function is offered as a call, like a method.
+    const isCallable = (entry: ts.CompletionEntry): boolean => {
+      if (CALLABLE.has(entry.kind)) {
+        return true;
+      }
+      if (checker === undefined || !VALUE_ENTRIES.has(entry.kind)) {
+        return false;
+      }
+      const symbol = service.getCompletionEntrySymbol(
         programFile,
-        options.position ?? program.length,
-        {},
+        position,
+        entry.name,
+        entry.source,
       );
-      const position = options.position ?? program.length;
-      const checker = service.getProgram()?.getTypeChecker();
-      // A property or variable holding a function is offered as a call, like a method.
-      const isCallable = (entry: ts.CompletionEntry): boolean => {
-        if (CALLABLE.has(entry.kind)) {
-          return true;
-        }
-        if (checker === undefined || !VALUE_ENTRIES.has(entry.kind)) {
-          return false;
-        }
-        const symbol = service.getCompletionEntrySymbol(
-          programFile,
-          position,
-          entry.name,
-          entry.source,
-        );
 
-        return (
-          symbol !== undefined && checker.getTypeOfSymbol(symbol).getCallSignatures().length > 0
-        );
-      };
-      const entries = (completions?.entries ?? [])
-        .filter((entry) => !SYNTAX_ENTRIES.has(entry.kind))
-        .map((entry) => entryOf(entry, isCallable(entry)))
-        .toSorted(byRank);
-      const diagnostics = [
-        ...service
-          .getSyntacticDiagnostics(programFile)
-          .map((item) => diagnosticOf(typescript, item, true)),
-        ...service
-          .getSemanticDiagnostics(programFile)
-          .map((item) => diagnosticOf(typescript, item, false)),
-      ];
+      return symbol !== undefined && checker.getTypeOfSymbol(symbol).getCallSignatures().length > 0;
+    };
+    const entries = (completions?.entries ?? [])
+      .filter((entry) => !SYNTAX_ENTRIES.has(entry.kind))
+      .map((entry) => entryOf(entry, isCallable(entry)))
+      .toSorted(byRank);
+    const diagnostics = [
+      ...service
+        .getSyntacticDiagnostics(programFile)
+        .map((item) => diagnosticOf(typescript, item, true)),
+      ...service
+        .getSemanticDiagnostics(programFile)
+        .map((item) => diagnosticOf(typescript, item, false)),
+    ];
 
-      return { diagnostics, entries };
-    },
+    return { diagnostics, entries };
+  };
+
+  return {
+    paletteFor: async (program, options = {}) =>
+      new Promise<Palette>((resolve) => {
+        resolve(check(program, options));
+      }),
   };
 }
 

@@ -1,9 +1,10 @@
-import { languageFor, languages } from "@mearman/motes/blocks";
+import { languageFor, languages, PaletteSupersededError } from "@mearman/motes/blocks";
 import type {
   ApiTypes,
   Language,
   LoadAsset,
   PaletteEntry,
+  PaletteService,
   SourceDiagnostic,
 } from "@mearman/motes/blocks";
 import { Group, NativeSelect, SegmentedControl, Text, useComputedColorScheme } from "@mantine/core";
@@ -44,6 +45,8 @@ export interface ModelEditorProps {
    * @returns The declarations.
    */
   readonly loadApiTypes?: () => Promise<ApiTypes>;
+  /** Palette services that load their own declarations and check off the page's thread, by language id: a language listed here is checked by its service and never by the language's own palette source, which runs on the page's thread. */
+  readonly paletteServices?: Readonly<Record<string, () => Promise<PaletteService>>>;
   /** The colour scheme. Defaults to the one the app is drawn in. */
   readonly colourScheme?: "dark" | "light";
   /** Whether the bar offers a choice of the language the source is parsed in. Defaults to true; a page that picks the language itself, such as by showing another file, turns it off so the two choices do not repeat each other. */
@@ -106,20 +109,42 @@ export function fileNameIn(language: Language, fileName: string): string {
 function usePalette(
   language: Language | undefined,
   source: string,
-  context: Readonly<{ fileName: string; loadApiTypes: (() => Promise<ApiTypes>) | undefined }>,
+  context: Readonly<{
+    fileName: string;
+    loadApiTypes: (() => Promise<ApiTypes>) | undefined;
+    paletteServices: Readonly<Record<string, () => Promise<PaletteService>>> | undefined;
+  }>,
 ): Palette {
-  const { fileName, loadApiTypes } = context;
+  const { fileName, loadApiTypes, paletteServices } = context;
   // The result remembers the language it was checked in: a palette's names and problems are that language's syntax kinds, which another language cannot draw.
   const [result, setResult] = useState<Palette & { readonly languageId: string }>();
   useEffect(() => {
-    if (loadApiTypes === undefined || language === undefined) {
+    if (language === undefined) {
+      return undefined;
+    }
+    const offloaded = paletteServices?.[language.id];
+    const loadService =
+      offloaded ??
+      (loadApiTypes === undefined
+        ? undefined
+        : async () => language.paletteSource(await loadApiTypes()));
+    if (loadService === undefined) {
       return undefined;
     }
     let live = true;
     const timer = setTimeout(() => {
       void (async () => {
-        const service = await language.paletteSource(await loadApiTypes());
-        const palette = service.paletteFor(source, { fileName: `/${fileName}` });
+        const service = await loadService();
+        let palette;
+        try {
+          palette = await service.paletteFor(source, { fileName: `/${fileName}` });
+        } catch (error: unknown) {
+          // A newer source replaced this one while it was being checked; its own check follows.
+          if (error instanceof PaletteSupersededError) {
+            return;
+          }
+          throw error;
+        }
         if (live) {
           setResult({
             entries: palette.entries,
@@ -134,7 +159,7 @@ function usePalette(
       live = false;
       clearTimeout(timer);
     };
-  }, [fileName, language, loadApiTypes, source]);
+  }, [fileName, language, loadApiTypes, paletteServices, source]);
 
   return result === undefined || result.languageId !== language?.id ? NO_PALETTE : result;
 }
@@ -210,6 +235,7 @@ export function ModelEditor(props: ModelEditorProps): ReactElement {
     loadApiTypes,
     loadAsset,
     onChange,
+    paletteServices,
     onViewChange,
     source,
     view = "blocks",
@@ -227,7 +253,7 @@ export function ModelEditor(props: ModelEditorProps): ReactElement {
     () => (ready === undefined ? [] : ready.syntaxErrors(source, shownName)),
     [ready, shownName, source],
   );
-  const palette = usePalette(ready, source, { fileName: shownName, loadApiTypes });
+  const palette = usePalette(ready, source, { fileName: shownName, loadApiTypes, paletteServices });
   const problems = useMemo(
     () => [
       ...syntaxErrors,

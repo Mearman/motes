@@ -33,6 +33,14 @@ async function loadAll(
 }
 
 let loaded: Promise<ApiTypes> | undefined;
+let loadedModules: Promise<ApiTypes> | undefined;
+
+async function loadModules(): Promise<Record<string, string>> {
+  return {
+    ...(await loadAll(ENGINE, (path) => `${ENGINE_DIRECTORY}${path.slice(ENGINE_PREFIX.length)}`)),
+    ...(await loadAll(STUBS, (path) => `/${path.slice(STUB_PREFIX.length)}`)),
+  };
+}
 
 /**
  * Loads the declarations the editor's palette checks a model against: the TypeScript library, the engine package installed at `/node_modules/@mearman/motes-wasm/` so a model imports it by name, and the stubs of the motes Python package at `/motes/`. Vite splits them into their own chunks, fetched only when the editor first asks.
@@ -41,14 +49,18 @@ let loaded: Promise<ApiTypes> | undefined;
 export async function loadMotesApiTypes(): Promise<ApiTypes> {
   loaded ??= (async () => ({
     libraries: await loadAll(LIBRARIES, (path) => path.slice(LIBRARY_PREFIX.length)),
-    modules: {
-      ...(await loadAll(
-        ENGINE,
-        (path) => `${ENGINE_DIRECTORY}${path.slice(ENGINE_PREFIX.length)}`,
-      )),
-      ...(await loadAll(STUBS, (path) => `/${path.slice(STUB_PREFIX.length)}`)),
-    },
+    modules: await loadModules(),
   }))();
 
   return loaded;
+}
+
+/**
+ * Loads the declarations of the motes packages only, without the TypeScript library: what a palette that reads no TypeScript library, such as Python's, checks a model against.
+ * @returns The declarations, loaded once.
+ */
+export async function loadMotesModuleTypes(): Promise<ApiTypes> {
+  loadedModules ??= (async () => ({ libraries: {}, modules: await loadModules() }))();
+
+  return loadedModules;
 }

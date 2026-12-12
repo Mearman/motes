@@ -36,6 +36,21 @@ export type {
 } from "./language.ts";
 export { TYPESCRIPT_LAYOUTS } from "./layouts.ts";
 export { loadPaletteService, paletteFor } from "./palette.ts";
+export {
+  createPaletteClient,
+  isPaletteReply,
+  isPaletteRequest,
+  PALETTE_PROTOCOL_VERSION,
+  PaletteSupersededError,
+  servePalette,
+} from "./palette-worker.ts";
+export type {
+  PaletteChannel,
+  PaletteClient,
+  PaletteOutcome,
+  PaletteReply,
+  PaletteRequest,
+} from "./palette-worker.ts";
 export type {
   ApiTypes,
   Palette,

@@ -1,3 +1,4 @@
+import { typescriptLanguage } from "@mearman/motes/blocks";
 import type { SourceDiagnostic } from "@mearman/motes/blocks";
 import type { ModelDefinition } from "@mearman/motes-wasm";
 import { fnv1a64 } from "@mearman/motes/web";
@@ -26,7 +27,8 @@ import {
 } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
 import type { ReactElement, SyntheticEvent } from "react";
-import { loadMotesApiTypes } from "../editor/api-types.ts";
+import { loadMotesModuleTypes } from "../editor/api-types.ts";
+import { loadWorkerPalette } from "../editor/palette-worker.ts";
 import { ModelEditor } from "../editor/editor.tsx";
 import { loadLanguageAsset } from "../editor/language-assets.ts";
 import { runPythonModel } from "../runtime/python-client.ts";
@@ -45,6 +47,8 @@ const PYTHON_SOURCES = import.meta.glob<string>("../../../examples/python/*.py",
   import: "default",
   query: "?raw",
 });
+/** TypeScript's palette is built by its language service in a worker, since checking a program against the library declarations takes long enough to freeze the page; Python's reads stubs and is quick. */
+const PALETTE_SERVICES = { [typescriptLanguage.id]: loadWorkerPalette };
 const DEFAULT_SEED = 1;
 const DEFAULT_TICKS = 50;
 const ICON = 14;
@@ -316,12 +320,13 @@ export function ModelSource(props: ModelSourceProps): ReactElement {
           fileName={file.fileName}
           key={language}
           languageSelect={false}
-          loadApiTypes={loadMotesApiTypes}
+          loadApiTypes={loadMotesModuleTypes}
           loadAsset={loadLanguageAsset}
           onChange={(text) => {
             setSources((known) => ({ ...known, [language]: text }));
           }}
           onViewChange={layout.setEditorView}
+          paletteServices={PALETTE_SERVICES}
           source={source}
           view={layout.editorView}
         />
