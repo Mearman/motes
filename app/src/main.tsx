@@ -7,7 +7,6 @@ import { Notifications } from "@mantine/notifications";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App.tsx";
-import "./styles.css";
 import { notifications } from "./workbench/workbench.css.ts";
 import { colorSchemeManager, defaultColorScheme, resolver, theme } from "./theme/theme.ts";
 

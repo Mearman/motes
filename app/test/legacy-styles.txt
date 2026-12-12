@@ -1,4 +1,3 @@
-# The styling the Mantine migration has not reached yet, which the styling guard lets through.
-# One path per line, relative to app/. The guard fails when a listed file no longer exists, so
-# each entry goes as its component moves to the theme, until the list is empty.
-src/styles.css
+# Styling outside Mantine and vanilla-extract that the styling guard lets through: one path per line,
+# relative to app/. The Mantine migration is complete, so the guard holds this list empty; a file
+# added here fails it.

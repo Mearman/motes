@@ -68,11 +68,11 @@ const CODE = /\.(?:ts|tsx)$/u;
 
 describe("styling guard", () => {
   it("lists only files that exist, so a migrated file must leave the allowlist", () => {
-    const entries = allowlist();
-    console.info(
-      `Legacy styling still allowed (${String(entries.length)}):\n${entries.join("\n")}`,
-    );
-    expect(entries.filter((path) => !existsSync(join(APP, path)))).toEqual([]);
+    expect(allowlist().filter((path) => !existsSync(join(APP, path)))).toEqual([]);
+  });
+
+  it("allows nothing: the whole app is on Mantine and vanilla-extract", () => {
+    expect(allowlist()).toEqual([]);
   });
 
   it("keeps stylesheets to the allowlist: every other style is vanilla-extract", () => {
