@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { join } from "node:path";
@@ -9,7 +9,7 @@ import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Mock } from "vitest";
-import type { LoadAsset } from "@mearman/motes/blocks";
+import type { ApiTypes, LoadAsset } from "@mearman/motes/blocks";
 import type { BlocksViewProps } from "../src/editor/blocks-view.tsx";
 import { ModelEditor } from "../src/editor/editor.tsx";
 
@@ -35,6 +35,23 @@ const LIFE_PYTHON = readFileSync(
 const resolveAsset = createRequire(import.meta.url).resolve;
 /** Reads a parser's files from the installed packages, as the build serves them to the browser. */
 const loadAsset: LoadAsset = async (path) => new Uint8Array(await readFile(resolveAsset(path)));
+
+const STUBS = join(import.meta.dirname, "..", "..", "crates", "motes-py", "python", "motes");
+/** The declarations the palettes check against: the Python package's stubs, at the paths the app serves them from, and no TypeScript library, since a program's own names are enough to fill the palette. */
+const API_TYPES: ApiTypes = {
+  libraries: {},
+  modules: Object.fromEntries(
+    readdirSync(STUBS)
+      .filter((name) => name.endsWith(".pyi"))
+      .map((name) => [`/motes/${name}`, readFileSync(join(STUBS, name), "utf8")]),
+  ),
+};
+/** How long to wait for a palette to be checked: the editor waits for the source to settle, then loads a language's checker, which for Python means its parser and stubs. */
+const PALETTE_WAIT_MS = 30_000;
+/** Long enough for the editor to check the palette again after a change of language: it waits half a second for the source to settle, then checks. */
+const PALETTE_RECHECK_MS = 2000;
+/** A test that waits for two palettes, the first language's and then the next one's. */
+const PALETTE_TEST_MS = PALETTE_WAIT_MS * 2;
 
 /** A model whose spacing, comments and blank lines a careless printer would change. */
 const ODD = "// keep me\nconst  a=1 ;  /* and me */\n\n\n\tlet b = [ 1,2 ,];\n";
@@ -200,6 +217,59 @@ describe("the model editor", () => {
     expect(blockProps.every((props) => props.source === LIFE_PYTHON)).toBe(true);
     expect(codeEditor().state.doc.toString()).toBe(LIFE_PYTHON);
   });
+
+  it.each([
+    ["life.ts", "py", LIFE],
+    ["life.py", "ts", LIFE_PYTHON],
+  ])(
+    "never hands the block view the names or problems found for another language after the language select changes, from %s to %s",
+    { timeout: PALETTE_TEST_MS },
+    async (fileName, next, source) => {
+      const loadApiTypes = async (): Promise<ApiTypes> => Promise.resolve(API_TYPES);
+      act(() => {
+        root.render(
+          createElement(ModelEditor, {
+            colourScheme: "light",
+            fileName,
+            loadApiTypes,
+            loadAsset,
+            onChange: change(),
+            source,
+          }),
+        );
+      });
+      await vi.waitFor(
+        () => {
+          expect(blockProps.at(-1)?.entries.length).toBeGreaterThan(0);
+        },
+        { timeout: PALETTE_WAIT_MS },
+      );
+      const select = container.querySelector("select");
+      if (select === null) {
+        throw new Error("no language select");
+      }
+      act(() => {
+        select.value = next;
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      await vi.waitFor(
+        () => {
+          expect(blockProps.at(-1)?.language.id).toBe(next);
+        },
+        { timeout: PALETTE_WAIT_MS },
+      );
+      // The palette is checked again in the language chosen once the source has settled; a check that throws fails the run as an unhandled rejection.
+      await new Promise((resolve) => {
+        setTimeout(resolve, PALETTE_RECHECK_MS);
+      });
+      // Every kind the block view was given must belong to the language it was given with, or the block definitions cannot colour it.
+      for (const props of blockProps) {
+        for (const entry of props.entries) {
+          expect(() => props.language.categoryOf(entry.blockKind)).not.toThrow();
+        }
+      }
+    },
+  );
 
   it("offers every registered language, the file's first", () => {
     act(() => {
