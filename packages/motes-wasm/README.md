@@ -1,6 +1,6 @@
 # @mearman/motes-wasm
 
-The [motes](https://github.com/Mearman/motes) engine compiled to WebAssembly: agent-based modelling with one primitive for agents and environment, deterministic to the last bit in Node and in every browser. The engine is the Rust crate `motes`; behaviours are TypeScript functions it calls once per mote, and the API is that of the TypeScript engine (`createCubicLattice`, `createWorld`, `restoreWorld`, `world.step`, `run`, `spawn`, `read`, `write`, `serialise`).
+The [motes](https://github.com/Mearman/motes) engine compiled to WebAssembly: agent-based modelling with one primitive for agents and environment, deterministic to the last bit in Node and in every browser. The engine is the Rust crate `motes`; behaviours are TypeScript functions it calls once per mote, and the API builds and runs worlds through `createCubicLattice`, `createWorld`, `restoreWorld`, `world.step`, `run`, `spawn`, `read`, `write` and `serialise`. The TypeScript package [`@mearman/motes`](https://www.npmjs.com/package/@mearman/motes) re-exports this surface beside the renderers and the block editor's model.
 
 ```sh
 npm install @mearman/motes-wasm

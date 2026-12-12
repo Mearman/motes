@@ -1,5 +1,5 @@
-import { createCubicLattice, createWorld } from "../../src/core/index.ts";
-import type { SystemSpec, World, WorldSpec } from "../../src/core/index.ts";
+import { createCubicLattice, createWorld } from "@mearman/motes-wasm";
+import type { SystemSpec, World, WorldSpec } from "@mearman/motes-wasm";
 
 /** A model that exercises every feature at once, shared by the unit tests and the cross-engine checks. */
 export const SIDE = 8;

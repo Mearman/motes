@@ -1,43 +1,62 @@
-export { cellsWithin } from "./cells-within.ts";
-export { createCubicLattice } from "./cubic-lattice.ts";
-export type { Axis, CubicLattice, Neighbourhood } from "./cubic-lattice.ts";
+/**
+ * The engine: spaces, worlds of motes, the deterministic elementary functions, noise and random streams. Every name is the WebAssembly engine's (`@mearman/motes-wasm`), the Rust library compiled once, so a world built here is identical bit for bit to one built in Rust, in Python or in any browser.
+ */
 export {
   acos,
   asin,
   atan,
   atan2,
   cbrt,
+  cellsWithin,
   cos,
+  createCubicLattice,
+  createGeodesicSphere,
+  createHexLattice,
+  createRng,
+  createRngFromState,
+  createWorld,
+  DEFAULT_QUANTUM,
   exactPowerOfTwo,
   exp,
+  fractalNoise,
+  hashToUnit,
   hypot,
   log,
   MAX_TRIG_ARGUMENT,
   pow,
   powInt,
+  restoreWorld,
+  seedState,
+  settleTransfers,
   sin,
   tan,
-} from "./math.ts";
-export { fractalNoise, hashToUnit, valueNoise } from "./noise.ts";
-export type { FractalOptions } from "./noise.ts";
-export { createRng, createRngFromState, seedState } from "./rng.ts";
-export type { Rng, RngState } from "./rng.ts";
-export { createTopology } from "./topology.ts";
-export type { Cell, Edge, Embedding, Space, Topology } from "./topology.ts";
-export { DEFAULT_QUANTUM, settleTransfers } from "./transfer.ts";
-export type { Transfer } from "./transfer.ts";
-export { createWorld, restoreWorld } from "./world.ts";
-export type { Column, FieldSpec, FieldType, GeneratorSpec, KindSpec } from "./kind.ts";
+  valueNoise,
+} from "@mearman/motes-wasm";
 export type {
+  Axis,
+  Cell,
   Context,
+  CubicLattice,
+  Embedding,
+  FieldSpec,
+  FieldType,
+  FractalOptions,
+  GeneratorSpec,
+  GeodesicOptions,
+  GeodesicSphere,
+  HexLattice,
+  HexLatticeOptions,
+  KindSpec,
   Mote,
+  Neighbourhood,
+  Rng,
+  RngState,
+  Space,
   SpawnInit,
   SystemSpec,
+  Topology,
+  Transfer,
   UpdateMode,
   World,
   WorldSpec,
-} from "./world-types.ts";
-export { createHexLattice } from "./hex-lattice.ts";
-export type { HexLattice, HexLatticeOptions } from "./hex-lattice.ts";
-export { createGeodesicSphere } from "./geodesic.ts";
-export type { GeodesicOptions, GeodesicSphere } from "./geodesic.ts";
+} from "@mearman/motes-wasm";

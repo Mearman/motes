@@ -65,7 +65,7 @@ switch (x) { case 1: case 2: break; default: throw new Error("e"); }
 try { risky(); } catch { } finally { done(); }
 try { } catch (e: unknown) { }
 if (a?.b?.[c]?.(d) ?? e) { } else if (f) { }
-x %= 1; x <<= 1; x >>= 1; x &= 1; x ||= 1; x &&= 2; x ??= 3; x **= 2; x >>>= 1;
+x %= 1; x /= 2; x <<= 1; x >>= 1; x &= 1; x ||= 1; x &&= 2; x ??= 3; x **= 2; x >>>= 1;
 const t1 = typeof x === "string" ? (x as string) : <string>x!;
 const t2 = obj satisfies Record<string, unknown> as const;
 const tagged = tag`a${1}b`;
