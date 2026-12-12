@@ -1,6 +1,14 @@
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
+/** Where an element is drawn in the window, in pixels. */
+interface Box {
+  readonly height: number;
+  readonly width: number;
+  readonly x: number;
+  readonly y: number;
+}
+
 /** A flocking system paused at tick 603, as a shared link stores it: the state that showed the minimap's `NaN` frame and the crash on choosing Python. */
 const FLOCKING_RUN =
   "#/run/1.eyJtIjoiZmxvY2tpbmciLCJwIjp7ImFsaWdubWVudCI6MC4zLCJjb2hlc2lvbiI6MC4xLCJjb3VudCI6NjAsInNlcGFyYXRpb24iOjAuNCwic2VwYXJhdGlvbkRpc3RhbmNlIjoxLjUsInNpemUiOjI0LCJzcGVlZExpbWl0IjowLjQsInZpc2lvbiI6M30sInMiOjEsInQiOjYwMywidiI6eyJhIjpbMCwxXSwiZiI6WzEyLDEyXSwibCI6MH19";
@@ -67,6 +75,54 @@ async function drawn(source: Readonly<Locator>, language: string): Promise<void>
   await source.page().waitForTimeout(PALETTE_SETTLE_MS);
 }
 
+/**
+ * The box a locator's element takes in the window.
+ * @param locator - The element.
+ * @returns Its box.
+ */
+async function boxOf(locator: Readonly<Locator>): Promise<Box> {
+  const box = await locator.boundingBox();
+  if (box === null) {
+    throw new Error(`${String(locator)} is not drawn`);
+  }
+
+  return box;
+}
+
+/**
+ * Scrolls the page so an element's lower edge meets the foot of the window.
+ * @param locator - The element.
+ */
+async function footOf(locator: Readonly<Locator>): Promise<void> {
+  const box = await boxOf(locator);
+  await locator
+    .page()
+    .evaluate(`window.scrollBy(0, ${String(box.y + box.height - PAGE_SIZE.height)})`);
+}
+
+/**
+ * Whether an element shares any of the window with another drawn element.
+ * @param locator - The element.
+ * @param others - The elements that must not overlap it.
+ * @returns True when one of them overlaps it.
+ */
+async function overlapping(
+  locator: Readonly<Locator>,
+  others: readonly Locator[],
+): Promise<boolean> {
+  const box = await boxOf(locator);
+  const boxes = await Promise.all(others.map(async (other) => other.boundingBox()));
+
+  return boxes.some(
+    (other) =>
+      other !== null &&
+      other.x < box.x + box.width &&
+      box.x < other.x + other.width &&
+      other.y < box.y + box.height &&
+      box.y < other.y + other.height,
+  );
+}
+
 test("opens a shared flocking link and switches its source between TypeScript and Python, by tab and by the language select, with no error", async ({
   page,
 }) => {
@@ -92,4 +148,43 @@ test("opens a shared flocking link and switches its source between TypeScript an
   await select.selectOption("ts");
   await drawn(source, "ts");
   expect(faults.errors).toEqual([]);
+});
+
+test("keeps the offline notice and the editor's controls clear of each other wherever the page is scrolled, so each takes its own clicks", async ({
+  page,
+}) => {
+  test.setTimeout(DRAW_MS * 2);
+  await page.setViewportSize(PAGE_SIZE);
+  await page.goto("./#/model/flocking");
+  const source = page.getByRole("region", { name: "Model source" });
+  await source
+    .getByRole("tablist", { name: "Source language" })
+    .getByRole("tab", { name: "Python" })
+    .click();
+  await drawn(source, "py");
+  const notice = page.getByRole("status").filter({ hasText: "Ready to work offline." });
+  await expect(notice).toBeVisible({ timeout: DRAW_MS });
+  const editor = source.getByRole("region", { name: "Model editor" });
+  const controls = [
+    source.getByRole("button", { name: "Run in Python" }),
+    editor.getByRole("combobox"),
+    editor.getByRole("tab", { name: "Blocks" }),
+    // The zoom controls sit at the workspace's lower right, where a notice at the window's lower right lands.
+    editor.getByRole("button", { name: "Zoom in" }),
+  ];
+  const scrollbars = await source
+    .locator(".blocklyScrollbarHorizontal, .blocklyScrollbarVertical")
+    .all();
+  // Each control is scrolled to the foot of the window, where a notice fixed or stuck there would cover it; a trial click cannot show this, since it scrolls a covered target elsewhere until it is clear.
+  const overlaps = await controls.reduce<Promise<string[]>>(async (previous, control) => {
+    const found = await previous;
+    await footOf(control);
+    const covered = await overlapping(control, [notice]);
+
+    return covered ? [...found, String(control)] : found;
+  }, Promise.resolve([]));
+  const dismiss = notice.getByRole("button", { name: "Dismiss" });
+  await footOf(dismiss);
+  expect(overlaps).toEqual([]);
+  expect(await overlapping(dismiss, scrollbars)).toBe(false);
 });

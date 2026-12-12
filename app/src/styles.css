@@ -344,9 +344,10 @@ input[type="range"] {
   color: var(--problem);
 }
 
+/* The notice sits in the page's flow under the header, so it never covers a control and nothing covers it. */
 .update {
-  position: fixed;
-  inset: auto 1rem 1rem 1rem;
+  max-width: 72rem;
+  margin: 1rem auto 0;
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;

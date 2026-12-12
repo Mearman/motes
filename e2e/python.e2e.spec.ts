@@ -62,7 +62,7 @@ async function runPython(page: Page, id: string): Promise<void> {
 }
 
 /**
- * Dismisses the service worker's notice that the app works offline, which sits over the foot of the page, where the run form is.
+ * Dismisses the service worker's notice that the app works offline, waiting for the service worker to install, which it says it has.
  * @param page - The page.
  */
 async function dismissNotice(page: Page): Promise<void> {
