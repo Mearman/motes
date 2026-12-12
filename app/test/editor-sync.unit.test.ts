@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { loadProgram, programOf } from "../src/editor/blockly-blocks.ts";
 import { innermostSpan, SourceGate } from "../src/editor/sync.ts";
 import { NAMES_SHOWN, toolboxOf } from "../src/editor/toolbox.ts";
+import { hueStyle } from "../src/theme/hue-style.ts";
 
 const LIFE = readFileSync(
   join(import.meta.dirname, "..", "..", "examples", "typescript", "life.ts"),
@@ -86,9 +87,9 @@ describe("the toolbox", () => {
     expect(
       statements !== undefined && "contents" in statements ? statements.contents.length : 0,
     ).toBeGreaterThan(1);
-    expect(statements !== undefined && "colour" in statements ? statements.colour : "").toBe(
-      String(hueOf(typescriptLanguage, "VariableStatement")),
-    );
+    expect(
+      statements !== undefined && "categorystyle" in statements ? statements.categorystyle : "",
+    ).toBe(hueStyle(hueOf(typescriptLanguage, "VariableStatement")));
   });
 
   it("adds the palette's names, at most a screenful", () => {

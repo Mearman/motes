@@ -67,8 +67,8 @@ async function watch(page: Page): Promise<Faults> {
  */
 async function drawn(source: Readonly<Locator>, language: string): Promise<void> {
   const editor = source.getByRole("region", { name: "Model editor" });
-  await expect(editor.getByRole("combobox")).toHaveValue(language, { timeout: DRAW_MS });
-  await expect(editor.locator(".motes-editor-status")).not.toHaveText(/^Loading/u, {
+  await expect(editor).toHaveAttribute("data-language", language, { timeout: DRAW_MS });
+  await expect(editor.getByTestId("editor-status")).not.toHaveText(/^Loading/u, {
     timeout: DRAW_MS,
   });
   await expect(source.locator(".blocklyDraggable").first()).toBeVisible({ timeout: DRAW_MS });
@@ -123,7 +123,7 @@ async function overlapping(
   );
 }
 
-test("opens a shared flocking link and switches its source between TypeScript and Python, by tab and by the language select, with no error", async ({
+test("opens a shared flocking link and switches its source between TypeScript and Python, back and forth, with no error", async ({
   page,
 }) => {
   test.setTimeout(SWITCHES * DRAW_MS);
@@ -132,20 +132,14 @@ test("opens a shared flocking link and switches its source between TypeScript an
   await page.goto(`./${FLOCKING_RUN}`);
   const source = page.getByRole("region", { name: "Model source" });
   await drawn(source, "ts");
-  const languages = source.getByRole("tablist", { name: "Source language" });
-  await languages.getByRole("tab", { name: "Python" }).click();
+  const languages = source.getByRole("radiogroup", { name: "Source language" });
+  await languages.getByText("Python", { exact: true }).click();
   await drawn(source, "py");
-  await languages.getByRole("tab", { name: "TypeScript" }).click();
+  await languages.getByText("TypeScript", { exact: true }).click();
   await drawn(source, "ts");
-  // The select parses the source shown in another language, keeping the same editor.
-  const select = source.getByRole("region", { name: "Model editor" }).getByRole("combobox");
-  await select.selectOption("py");
+  await languages.getByText("Python", { exact: true }).click();
   await drawn(source, "py");
-  await select.selectOption("ts");
-  await drawn(source, "ts");
-  await languages.getByRole("tab", { name: "Python" }).click();
-  await drawn(source, "py");
-  await select.selectOption("ts");
+  await languages.getByText("TypeScript", { exact: true }).click();
   await drawn(source, "ts");
   expect(faults.errors).toEqual([]);
 });
@@ -158,8 +152,8 @@ test("keeps the offline status clear of the editor's controls wherever the page 
   await page.goto("./#/model/flocking");
   const source = page.getByRole("region", { name: "Model source" });
   await source
-    .getByRole("tablist", { name: "Source language" })
-    .getByRole("tab", { name: "Python" })
+    .getByRole("radiogroup", { name: "Source language" })
+    .getByText("Python", { exact: true })
     .click();
   await drawn(source, "py");
   const notice = page.getByTestId("offline-status");
@@ -167,8 +161,8 @@ test("keeps the offline status clear of the editor's controls wherever the page 
   const editor = source.getByRole("region", { name: "Model editor" });
   const controls = [
     source.getByRole("button", { name: "Run in Python" }),
-    editor.getByRole("combobox"),
-    editor.getByRole("tab", { name: "Blocks" }),
+    source.getByRole("radiogroup", { name: "Source language" }),
+    editor.getByRole("radiogroup", { name: "View" }),
     // The zoom controls sit at the workspace's lower right, where a notice at the window's lower right lands.
     editor.getByRole("button", { name: "Zoom in" }),
   ];

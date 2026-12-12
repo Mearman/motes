@@ -6,11 +6,13 @@ import type {
   PaletteEntry,
   SourceDiagnostic,
 } from "@mearman/motes/blocks";
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { Group, NativeSelect, SegmentedControl, Text, useComputedColorScheme } from "@mantine/core";
+import { IconCode, IconLayoutColumns, IconPuzzle } from "@tabler/icons-react";
+import { useEffect, useMemo, useState } from "react";
 import type { ReactElement } from "react";
 import { BlocksView } from "./blocks-view.tsx";
 import { CodeView } from "./code-view.tsx";
-import { EDITOR_STYLES } from "./editor-styles.ts";
+import { bar, editor, pane, panes, status as statusClass } from "./editor.css.ts";
 
 /** Which views of the program the editor shows. */
 export type EditorView = "blocks" | "code" | "split";
@@ -42,17 +44,29 @@ export interface ModelEditorProps {
    * @returns The declarations.
    */
   readonly loadApiTypes?: () => Promise<ApiTypes>;
-  /** The colour scheme. Defaults to the system's. */
+  /** The colour scheme. Defaults to the one the app is drawn in. */
   readonly colourScheme?: "dark" | "light";
+  /** Whether the bar offers a choice of the language the source is parsed in. Defaults to true; a page that picks the language itself, such as by showing another file, turns it off so the two choices do not repeat each other. */
+  readonly languageSelect?: boolean;
   /** Fetches the files a language's parser loads, such as Python's grammar compiled to WebAssembly. */
   readonly loadAsset: LoadAsset;
 }
 
-const VIEWS: readonly { readonly id: EditorView; readonly label: string }[] = [
-  { id: "blocks", label: "Blocks" },
-  { id: "code", label: "Code" },
-  { id: "split", label: "Split" },
+/** The views of the program, as the view switch offers them. */
+export const EDITOR_VIEWS: readonly {
+  readonly value: EditorView;
+  readonly label: string;
+  readonly icon: typeof IconPuzzle;
+}[] = [
+  { icon: IconPuzzle, label: "Blocks", value: "blocks" },
+  { icon: IconCode, label: "Code", value: "code" },
+  { icon: IconLayoutColumns, label: "Split", value: "split" },
 ];
+const VIEW_ICON = 14;
+
+function isEditorView(value: string): value is EditorView {
+  return EDITOR_VIEWS.some((option) => option.value === value);
+}
 /** The names a palette offers, best first, and the type problems it found. */
 interface Palette {
   readonly entries: readonly PaletteEntry[];
@@ -62,25 +76,6 @@ interface Palette {
 const NO_PALETTE: Palette = { entries: [], problems: [] };
 /** How long the source must be still before it is checked again, in milliseconds. */
 const CHECK_SETTLE_MS = 500;
-const DARK_QUERY = "(prefers-color-scheme: dark)";
-
-function subscribeToScheme(notify: () => void): () => void {
-  const query = window.matchMedia(DARK_QUERY);
-  query.addEventListener("change", notify);
-
-  return () => {
-    query.removeEventListener("change", notify);
-  };
-}
-
-function systemIsDark(): boolean {
-  return window.matchMedia(DARK_QUERY).matches;
-}
-
-function serverScheme(): boolean {
-  return false;
-}
-
 /**
  * The file name a source has when shown in a language: its own when its extension is one of the language's, otherwise the same name with the language's first extension, since a language's checker finds a file only under a name of its own language.
  * @param language - The language the source is shown in.
@@ -211,6 +206,7 @@ export function ModelEditor(props: ModelEditorProps): ReactElement {
     colourScheme,
     diagnostics = [],
     fileName = "model.ts",
+    languageSelect = true,
     loadApiTypes,
     loadAsset,
     onChange,
@@ -223,8 +219,8 @@ export function ModelEditor(props: ModelEditorProps): ReactElement {
   const [language, setLanguage] = useState<Language>(
     () => languageFor(fileName) ?? languages[0] ?? languageOrThrow(),
   );
-  const systemDark = useSyncExternalStore(subscribeToScheme, systemIsDark, serverScheme);
-  const dark = colourScheme === undefined ? systemDark : colourScheme === "dark";
+  const drawn = useComputedColorScheme("light");
+  const dark = (colourScheme ?? drawn) === "dark";
   const { failure, ready } = useLoadedLanguage(language, loadAsset);
   const shownName = fileNameIn(language, fileName);
   const syntaxErrors = useMemo(
@@ -254,53 +250,60 @@ export function ModelEditor(props: ModelEditorProps): ReactElement {
         : `${String(syntaxErrors.length)} syntax ${syntaxErrors.length === 1 ? "error" : "errors"}`;
   }
 
+  const troubled = failure !== undefined || syntaxErrors.length > 0;
+
   return (
-    <section aria-label="Model editor" className="motes-editor">
-      <style>{EDITOR_STYLES}</style>
-      <div className="motes-editor-bar">
-        <div aria-label="View" role="tablist">
-          {VIEWS.map((option) => (
-            <button
-              aria-selected={shownView === option.id}
-              key={option.id}
-              onClick={() => {
-                pick(option.id);
-              }}
-              role="tab"
-              type="button"
-            >
-              {option.label}
-            </button>
-          ))}
-        </div>
-        <label>
-          Language{" "}
-          <select
+    <section aria-label="Model editor" className={editor} data-language={language.id}>
+      <div className={bar}>
+        <SegmentedControl
+          aria-label="View"
+          data={EDITOR_VIEWS.map((option) => ({
+            label: (
+              <Group component="span" gap={4} wrap="nowrap">
+                <option.icon aria-hidden size={VIEW_ICON} />
+                <span>{option.label}</span>
+              </Group>
+            ),
+            value: option.value,
+          }))}
+          onChange={(next) => {
+            if (isEditorView(next)) {
+              pick(next);
+            }
+          }}
+          size="xs"
+          value={shownView}
+        />
+        {languageSelect ? (
+          <NativeSelect
+            aria-label="Language"
+            data={languages.map((candidate) => ({ label: candidate.title, value: candidate.id }))}
             onChange={(event) => {
-              const next = languages.find((candidate) => candidate.id === event.target.value);
+              const next = languages.find(
+                (candidate) => candidate.id === event.currentTarget.value,
+              );
               if (next !== undefined) {
                 setLanguage(next);
               }
             }}
+            size="xs"
             value={language.id}
-          >
-            {languages.map((candidate) => (
-              <option key={candidate.id} value={candidate.id}>
-                {candidate.title}
-              </option>
-            ))}
-          </select>
-        </label>
-        <span
-          className="motes-editor-status"
-          data-problems={failure !== undefined || syntaxErrors.length > 0}
+          />
+        ) : undefined}
+        <Text
+          c={troubled ? "red" : "dimmed"}
+          className={statusClass}
+          data-problems={troubled}
+          data-testid="editor-status"
+          fw={troubled ? "bold" : undefined}
           role="status"
+          size="xs"
         >
           {status}
-        </span>
+        </Text>
       </div>
-      <div className="motes-editor-panes" data-view={shownView}>
-        <div className="motes-editor-pane" hidden={shownView === "code"}>
+      <div className={panes} data-view={shownView}>
+        <div className={pane} hidden={shownView === "code"}>
           {ready === undefined ? undefined : (
             <BlocksView
               dark={dark}
@@ -315,7 +318,7 @@ export function ModelEditor(props: ModelEditorProps): ReactElement {
             />
           )}
         </div>
-        <div className="motes-editor-pane" hidden={shownView === "blocks"}>
+        <div className={pane} hidden={shownView === "blocks"}>
           <CodeView
             dark={dark}
             diagnostics={problems}

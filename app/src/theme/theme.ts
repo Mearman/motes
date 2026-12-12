@@ -9,8 +9,8 @@ const PRIMARY_SHADE = { dark: 7, light: 7 } as const;
 /** How long a pointer must rest on a control before its tooltip shows, in milliseconds. */
 const TOOLTIP_DELAY_MS = 400;
 
-/** The system interface face, so the app feels native on every platform and loads no font. */
-const SANS =
+/** The system interface face, so the app feels native on every platform and loads no font; the block editor sets its blocks in it too. */
+export const SANS =
   'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans", Arial, sans-serif';
 /** The face for code, metrics and anything whose digits must line up. */
 const MONO =

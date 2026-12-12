@@ -1,8 +1,11 @@
+import "@mantine/core/styles.css";
+import { MantineProvider } from "@mantine/core";
 import type { LoadAsset } from "@mearman/motes/blocks";
 import { createElement, useEffect, useState } from "react";
 import type { ReactElement } from "react";
 import { createRoot } from "react-dom/client";
 import { ModelEditor } from "../src/editor/editor.tsx";
+import { resolver, theme } from "../src/theme/theme.ts";
 
 /** The page's handle on the editor: the source it holds after every edit, which the browser check reads. */
 interface EditorProbe {
@@ -56,4 +59,11 @@ function Harness(): ReactElement {
 
 const container = document.createElement("div");
 document.body.append(container);
-createRoot(container).render(createElement(Harness));
+// The editor draws with Mantine in the app's theme, as the app's root provides it.
+createRoot(container).render(
+  createElement(
+    MantineProvider,
+    { cssVariablesResolver: resolver, defaultColorScheme: "light", theme },
+    createElement(Harness),
+  ),
+);

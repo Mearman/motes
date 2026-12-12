@@ -1,10 +1,13 @@
 import { WorkspaceSearch } from "@blockly/plugin-workspace-search";
-import DarkTheme from "@blockly/theme-dark";
 import type { Language, PaletteEntry, SourceDiagnostic } from "@mearman/motes/blocks";
 import * as Blockly from "blockly/core";
 import * as English from "blockly/msg/en";
+import { ActionIcon, Tooltip } from "@mantine/core";
+import { IconArrowBackUp, IconArrowForwardUp, IconSearch } from "@tabler/icons-react";
 import { useEffect, useRef } from "react";
 import type { ReactElement } from "react";
+import { BLOCKS_THEMES } from "../theme/blockly-theme.ts";
+import { blocksView, tools, workspace as workspaceClass } from "./editor.css.ts";
 import { loadProgram, programOf } from "./blockly-blocks.ts";
 import { BLOCKLY_MEDIA_DIRECTORY } from "../offline/paths.ts";
 import { ViewMinimap } from "./minimap.ts";
@@ -24,6 +27,7 @@ export interface BlocksViewProps {
   readonly diagnostics: readonly SourceDiagnostic[];
   /** The names the palette offers, best first. */
   readonly entries: readonly PaletteEntry[];
+  /** Whether the view is drawn in the dark scheme; a change swaps the workspace's theme in place, keeping the blocks and the undo history. */
   readonly dark: boolean;
   /** Whether the view is shown, so it can fit itself to its box when it reappears. */
   readonly visible: boolean;
@@ -42,7 +46,9 @@ Blockly.setLocale(
 const EDIT_SETTLE_MS = 120;
 /** How long the source must be still before the blocks are redrawn from it, so typing in the code view does not redraw on every key, in milliseconds. */
 const REDRAW_SETTLE_MS = 400;
-const START_SCALE = 0.8;
+/** How the workspace first frames the program: as large as fits the program's width, between these scales, with its top left corner a margin in from the workspace's, in pixels. */
+const FIRST_FRAME = { margin: 16, maxScale: 1, minScale: 0.6 } as const;
+const ICON = 16;
 
 /** A drawn workspace and what it stands for: the text it last drew or printed, where its blocks lie in the drawn text, and the blocks it marked. */
 class BlocksSession {
@@ -59,6 +65,9 @@ class BlocksSession {
   public readonly workspace: Blockly.WorkspaceSvg;
 
   public readonly search: WorkspaceSearch;
+
+  /** Whether the program has been framed, which waits until the workspace has a size: a view drawn hidden has none. */
+  private framed = false;
 
   /**
    * Starts a session on a workspace.
@@ -88,6 +97,28 @@ class BlocksSession {
     this.gate.drew(source);
     this.drawn = source;
     this.workspace.scroll(scrollX, scrollY);
+  }
+
+  /**
+   * Frames the program the first time the workspace has a width: scaled to fit the program's width between {@link FIRST_FRAME}'s scales, with its top left corner in view, as a reader starts at the top of a file.
+   */
+  public frameOnce(): void {
+    const { width } = this.workspace.getMetricsManager().getViewMetrics();
+    const box = this.workspace.getBlocksBoundingBox();
+    const programWidth = box.right - box.left;
+    if (this.framed || width <= 0 || programWidth <= 0) {
+      return;
+    }
+    this.framed = true;
+    const scale = Math.min(
+      FIRST_FRAME.maxScale,
+      Math.max(FIRST_FRAME.minScale, (width - FIRST_FRAME.margin * 2) / programWidth),
+    );
+    this.workspace.setScale(scale);
+    this.workspace.scroll(
+      FIRST_FRAME.margin - box.left * scale,
+      FIRST_FRAME.margin - box.top * scale,
+    );
   }
 
   /**
@@ -155,10 +186,10 @@ export function BlocksView(props: BlocksViewProps): ReactElement {
       move: { drag: true, scrollbars: true, wheel: false },
       renderer: "thrasos",
       sounds: false,
-      theme: first.dark ? DarkTheme : Blockly.Themes.Classic,
+      theme: BLOCKS_THEMES[first.dark ? "dark" : "light"],
       toolbox: toolboxOf(first.language, []),
       trashcan: true,
-      zoom: { controls: true, pinch: true, startScale: START_SCALE, wheel: true },
+      zoom: { controls: true, pinch: true, startScale: FIRST_FRAME.maxScale, wheel: true },
     });
     const search = new WorkspaceSearch(workspace);
     search.init();
@@ -167,6 +198,7 @@ export function BlocksView(props: BlocksViewProps): ReactElement {
     const current = new BlocksSession(workspace, search);
     session.current = current;
     current.redraw(first.source, first.language, first.fileName);
+    current.frameOnce();
     let timer: ReturnType<typeof setTimeout> | undefined;
     const listener = (event: Blockly.Events.Abstract): void => {
       if (!current.editAfter(event)) {
@@ -184,6 +216,7 @@ export function BlocksView(props: BlocksViewProps): ReactElement {
     workspace.addChangeListener(listener);
     const resize = new ResizeObserver(() => {
       Blockly.svgResize(workspace);
+      current.frameOnce();
     });
     resize.observe(parent);
 
@@ -219,7 +252,7 @@ export function BlocksView(props: BlocksViewProps): ReactElement {
   }, [entries, language]);
 
   useEffect(() => {
-    session.current?.workspace.setTheme(dark ? DarkTheme : Blockly.Themes.Classic);
+    session.current?.workspace.setTheme(BLOCKS_THEMES[dark ? "dark" : "light"]);
   }, [dark]);
 
   useEffect(() => {
@@ -240,19 +273,25 @@ export function BlocksView(props: BlocksViewProps): ReactElement {
   };
 
   return (
-    <div className="motes-blocks-view">
-      <div aria-label="Block tools" className="motes-editor-tools" role="toolbar">
-        <button onClick={undo} type="button">
-          Undo
-        </button>
-        <button onClick={redo} type="button">
-          Redo
-        </button>
-        <button onClick={find} type="button">
-          Find
-        </button>
+    <div className={blocksView}>
+      <div aria-label="Block tools" className={tools} role="toolbar">
+        <Tooltip label="Undo">
+          <ActionIcon aria-label="Undo" color="gray" onClick={undo} size="md">
+            <IconArrowBackUp aria-hidden size={ICON} />
+          </ActionIcon>
+        </Tooltip>
+        <Tooltip label="Redo">
+          <ActionIcon aria-label="Redo" color="gray" onClick={redo} size="md">
+            <IconArrowForwardUp aria-hidden size={ICON} />
+          </ActionIcon>
+        </Tooltip>
+        <Tooltip label="Find a block">
+          <ActionIcon aria-label="Find" color="gray" onClick={find} size="md">
+            <IconSearch aria-hidden size={ICON} />
+          </ActionIcon>
+        </Tooltip>
       </div>
-      <div aria-label="Blocks" className="motes-blocks-workspace" ref={host} role="region" />
+      <div aria-label="Blocks" className={workspaceClass} ref={host} role="region" />
     </div>
   );
 }
