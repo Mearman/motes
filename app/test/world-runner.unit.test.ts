@@ -1,0 +1,145 @@
+import { describe, expect, it } from "vitest";
+import { createModelWorld } from "@mearman/motes-wasm";
+import { defaultCamera, readSlice, volumeLayout } from "@mearman/motes/web";
+import type { ViewMode, ViewSelection, WorkerResponse } from "@mearman/motes/web";
+import { createRunner } from "../src/runner.ts";
+
+const SEED = 3;
+const CUBE_SIDE = 6;
+const HYPER_SIDE = 5;
+const PLANET_FREQUENCY = 3;
+const HELD = 1;
+const OTHER_HELD = 3;
+const INSPECTED = 7;
+const UNIT_DIGITS = 5;
+const DIMENSIONS = 3;
+
+function frames(received: readonly WorkerResponse[]): Extract<WorkerResponse, { type: "frame" }>[] {
+  return received.flatMap((response) => (response.type === "frame" ? [response] : []));
+}
+
+function worldView(mode: ViewMode, fixed: readonly number[]): ViewSelection {
+  return {
+    axes: [0, 1],
+    cells: true,
+    fixed,
+    hiddenAgents: [],
+    layer: 0,
+    world: { axes: [0, 1, 2], camera: defaultCamera(mode), clip: undefined, mode },
+  };
+}
+
+function started(
+  model: string,
+  values: Readonly<Record<string, number>>,
+  view: ViewSelection,
+): { readonly received: WorkerResponse[]; readonly handle: ReturnType<typeof createRunner> } {
+  const received: WorkerResponse[] = [];
+  const handle = createRunner((response) => {
+    received.push(response);
+  });
+  handle({ model, seed: SEED, tick: 0, type: "init", values, view });
+
+  return { handle, received };
+}
+
+describe("the runner's three-dimensional drawings", () => {
+  it("offers the box for a cube and draws its every cell in box order", () => {
+    const { received } = started(
+      "life-cubic",
+      { size: CUBE_SIDE },
+      worldView("volume3d", [0, 0, 0]),
+    );
+    const ready = received.find((response) => response.type === "ready");
+    expect(ready?.type === "ready" ? ready.modes : []).toEqual(["volume3d", "slice"]);
+    expect(ready?.type === "ready" ? ready.globe : "missing").toBeUndefined();
+    const [shown] = frames(received);
+    expect(shown?.mode).toBe("volume3d");
+    expect([shown?.width, shown?.height, shown?.depth]).toEqual([CUBE_SIDE, CUBE_SIDE, CUBE_SIDE]);
+    using reference = createModelWorld("life-cubic", { size: CUBE_SIDE }, SEED);
+    const expected = readSlice(reference, volumeLayout(reference, [0, 1, 2], [0, 0, 0]), {
+      field: "alive",
+      kind: "cell",
+    });
+    expect(Array.from(shown?.values ?? [])).toEqual(Array.from(expected.values));
+  });
+
+  it("moves through the fourth axis of a hypercube by its held coordinate", () => {
+    const { handle, received } = started(
+      "life-hypercubic",
+      { density: 0.5, size: HYPER_SIDE },
+      worldView("volume4d", [0, 0, 0, HELD]),
+    );
+    handle({ type: "view", view: worldView("volume4d", [0, 0, 0, OTHER_HELD]) });
+    const [first, second] = frames(received);
+    using reference = createModelWorld("life-hypercubic", { density: 0.5, size: HYPER_SIDE }, SEED);
+    const layer = { field: "alive", kind: "cell" };
+    for (const [shown, held] of [
+      [first, HELD],
+      [second, OTHER_HELD],
+    ] as const) {
+      const expected = readSlice(
+        reference,
+        volumeLayout(reference, [0, 1, 2], [0, 0, 0, held]),
+        layer,
+      );
+      expect(Array.from(shown?.values ?? [])).toEqual(Array.from(expected.values));
+      expect(shown?.depth).toBe(HYPER_SIDE);
+    }
+  });
+
+  it("draws a planet as a globe: a mesh of its cells, its values in cell order, its organisms on the sphere", () => {
+    const { received } = started("planet", { size: PLANET_FREQUENCY }, worldView("globe", []));
+    const ready = received.find((response) => response.type === "ready");
+    if (ready?.type !== "ready" || ready.globe === undefined) {
+      throw new Error("the planet has a globe");
+    }
+    using reference = createModelWorld("planet", { size: PLANET_FREQUENCY }, SEED);
+    const { cellCount, centres } = reference.space();
+    expect(Array.from(ready.globe.centres)).toEqual(Array.from(centres));
+    expect(new Set(ready.globe.cells).size).toBe(cellCount);
+    const [shown] = frames(received);
+    expect(shown?.mode).toBe("globe");
+    expect([shown?.width, shown?.height, shown?.depth]).toEqual([cellCount, 1, 1]);
+    const [layer] = reference.layers;
+    if (layer === undefined) {
+      throw new Error("the planet has a layer");
+    }
+    expect(Array.from(shown?.values ?? [])).toEqual(
+      Array.from(Float32Array.from(reference.layerData(layer.kind, layer.field).values)),
+    );
+    for (const { marks } of shown?.agents ?? []) {
+      expect(marks.z).toHaveLength(marks.x.length);
+      for (const [index, x] of marks.x.entries()) {
+        const y = marks.y[index] ?? 0;
+        const z = marks.z[index] ?? 0;
+        expect(Math.hypot(x, y, z)).toBeCloseTo(1, UNIT_DIGITS);
+      }
+    }
+  });
+
+  it("tells what is at an entry: the cell, its coordinates and every layer's value", () => {
+    const { handle, received } = started(
+      "life-cubic",
+      { density: 0.5, size: CUBE_SIDE },
+      worldView("volume3d", [0, 0, 0]),
+    );
+    handle({ entry: INSPECTED, type: "inspect" });
+    const inspection = received.at(-1);
+    if (inspection?.type !== "inspection") {
+      throw new Error("the runner answers an inspection");
+    }
+    using reference = createModelWorld("life-cubic", { density: 0.5, size: CUBE_SIDE }, SEED);
+    const coordinates = [INSPECTED % CUBE_SIDE, Math.floor(INSPECTED / CUBE_SIDE), 0];
+    expect(inspection.centre).toEqual(coordinates);
+    expect(inspection.cell).toBe(reference.cellContaining(coordinates));
+    expect(inspection.values.map((entry) => entry.label)).toEqual(
+      reference.layers.map((layer) => layer.label),
+    );
+    const alive = reference.layerData("cell", "alive").values[inspection.cell];
+    expect(inspection.values[0]?.value).toBe(alive);
+    expect(inspection.centre).toHaveLength(DIMENSIONS);
+    handle({ entry: CUBE_SIDE ** DIMENSIONS, type: "inspect" });
+    expect(received.at(-1)?.type).toBe("error");
+  });
+});

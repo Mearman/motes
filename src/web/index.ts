@@ -1,4 +1,11 @@
-export { agentProjection, MARK_COLOUR_LEVELS, pixelsOfCells, projectAgents } from "./agents.ts";
+export {
+  agentGlobeProjection,
+  agentProjection,
+  agentVolumeProjection,
+  MARK_COLOUR_LEVELS,
+  pixelsOfCells,
+  projectAgents,
+} from "./agents.ts";
 export type { AgentMarks, AgentPlane, AgentProjection } from "./agents.ts";
 export { categoricalClassCount, colourise, extent, paletteColour } from "./palettes.ts";
 export {
@@ -30,7 +37,10 @@ export type {
   AgentLayerMarks,
   ErrorResponse,
   FrameResponse,
+  GlobeMesh,
   InitRequest,
+  InspectionResponse,
+  InspectRequest,
   LayerInfo,
   PauseRequest,
   PlayRequest,
@@ -42,5 +52,60 @@ export type {
   WorkerRequest,
   WorkerResponse,
 } from "./protocol.ts";
+export {
+  clampCamera,
+  describeCamera,
+  DISTANCE_MAX,
+  DISTANCE_MIN,
+  dragOrbit,
+  eyeOf,
+  FIELD_OF_VIEW,
+  KEY_TURN,
+  orbit,
+  PITCH_LIMIT,
+  project,
+  rayThrough,
+  viewProjection,
+  wheelSteps,
+  zoom,
+} from "./camera.ts";
+export type { Matrix4, OrbitCamera, Ray, Vector3 } from "./camera.ts";
+export {
+  boxCoordinates,
+  boxPlacement,
+  BYTES_PER_INSTANCE,
+  cellOrderLayout,
+  defaultCamera,
+  defaultWorldView,
+  insideClip,
+  MIN_OPACITY,
+  normaliseWorldView,
+  pickVoxel,
+  spaceShape,
+  VIEW_MODES,
+  viewModes,
+  volumeInstances,
+  volumeLayout,
+} from "./volume.ts";
+export type {
+  ClipPlane,
+  SpaceShape,
+  ViewMode,
+  VolumeInstances,
+  VolumeLayer,
+  VolumeLayout,
+  WorldView,
+} from "./volume.ts";
+export {
+  cellMesh,
+  cellPolygons,
+  frequencyOf,
+  hitSphere,
+  meshTriangles,
+  nearestCell,
+  neighboursAround,
+  sphericalTriangleArea,
+} from "./globe.ts";
+export type { CellMesh, CellPolygons, SphereCells } from "./globe.ts";
 export { sampleHistory } from "./series.ts";
 export type { MetricSeries } from "./series.ts";

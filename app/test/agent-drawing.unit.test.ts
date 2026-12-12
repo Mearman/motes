@@ -40,10 +40,12 @@ function marks(count: number, extras: Partial<AgentMarks>): AgentMarks {
     colour: new Uint32Array(count),
     dx: new Float32Array(0),
     dy: new Float32Array(0),
+    dz: new Float32Array(0),
     size: new Float32Array(0),
     total: TOTAL,
     x: Float32Array.from({ length: count }, (_, index) => index),
     y: Float32Array.from({ length: count }, (_, index) => index),
+    z: new Float32Array(0),
     ...extras,
   };
 }

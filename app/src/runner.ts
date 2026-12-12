@@ -1,20 +1,31 @@
-import { createModelWorld } from "@mearman/motes-wasm";
-import type { ModelWorld } from "@mearman/motes-wasm";
+import { createGeodesicSphere, createModelWorld } from "@mearman/motes-wasm";
+import type { ModelWorld, SpaceDescription } from "@mearman/motes-wasm";
 import {
+  agentGlobeProjection,
   agentProjection,
+  agentVolumeProjection,
   axisSizes,
+  cellMesh,
+  cellOrderLayout,
+  cellPolygons,
   createTimeTravel,
   fnv1a64,
+  frequencyOf,
   projectAgents,
   readSlice,
   sampleHistory,
   sliceLayout,
+  spaceShape,
+  viewModes,
+  volumeLayout,
 } from "@mearman/motes/web";
 import type {
   AgentLayerMarks,
   AgentProjection,
+  GlobeMesh,
   SliceLayout,
   TimeTravel,
+  ViewMode,
   ViewSelection,
   WorkerRequest,
   WorkerResponse,
@@ -35,6 +46,95 @@ const MAX_FRAMES_PER_SECOND = 60;
 interface Running {
   readonly world: ModelWorld;
   readonly run: TimeTravel;
+  /** The space, read once: its cells never change. */
+  readonly space: SpaceDescription;
+}
+
+/** What a frame's values are laid out as, and how free motes land on it. */
+interface Drawing {
+  readonly layout: SliceLayout;
+  readonly projection: AgentProjection;
+  readonly mode: ViewMode;
+  readonly width: number;
+  readonly height: number;
+  readonly depth: number;
+}
+
+/**
+ * The triangles of a geodesic sphere's cells, built from the engine's own sphere of the same frequency: its centres must equal the world's bit for bit, so the polygons are the world's cells.
+ * @param space - The world's space, a geodesic sphere.
+ * @returns The mesh, with the centres for picking.
+ * @throws RangeError when the engine's sphere of that frequency is not the world's space.
+ */
+function globeMesh(space: SpaceDescription): GlobeMesh {
+  const sphere = createGeodesicSphere({ frequency: frequencyOf(space.cellCount) });
+  const centres: number[] = [];
+  for (let cell = 0; cell < sphere.cellCount; cell++) {
+    centres.push(...sphere.centreOf(cell));
+  }
+  if (centres.some((value, index) => !Object.is(value, space.centres[index]))) {
+    throw new RangeError("the world's sphere is not the engine's geodesic sphere of its size");
+  }
+  const cells = {
+    cellCount: sphere.cellCount,
+    centres: space.centres,
+    neighbours: (cell: number) => sphere.neighbours(cell),
+  };
+  const mesh = cellMesh(cells, cellPolygons(cells));
+
+  return {
+    cells: mesh.cells,
+    centres: Float64Array.from(space.centres),
+    positions: mesh.positions,
+  };
+}
+
+/**
+ * How a view draws a world: the slice's picture, a box of three axes, or every cell of a globe.
+ * @param world - The model's world.
+ * @param space - Its space.
+ * @param view - The view.
+ * @returns The drawing.
+ */
+function drawingOf(world: ModelWorld, space: SpaceDescription, view: ViewSelection): Drawing {
+  const mode = view.world?.mode ?? "slice";
+  if (view.world !== undefined && (mode === "volume3d" || mode === "volume4d")) {
+    const { axes } = view.world;
+    const layout = volumeLayout(world, axes, view.fixed);
+    const [width, height, depth] = layout.size;
+
+    return {
+      depth,
+      height,
+      layout,
+      mode,
+      projection: agentVolumeProjection(world, layout, axes),
+      width,
+    };
+  }
+  if (mode === "globe") {
+    const layout = cellOrderLayout(space.cellCount);
+
+    return {
+      depth: 1,
+      height: 1,
+      layout,
+      mode,
+      projection: agentGlobeProjection(world, layout),
+      width: space.cellCount,
+    };
+  }
+  const choice = { axes: view.axes, fixed: view.fixed };
+  const layout = sliceLayout(world, choice);
+
+  return {
+    depth: 1,
+    height: layout.height,
+    layout,
+    mode: "slice",
+    projection: agentProjection(world, layout, choice),
+    width: layout.width,
+  };
 }
 
 /**
@@ -47,7 +147,7 @@ export function createRunner(
 ): (request: WorkerRequest) => void {
   let current: Running | undefined;
   let view: ViewSelection = { axes: [0, 1], cells: true, fixed: [], hiddenAgents: [], layer: 0 };
-  let sliced: { readonly layout: SliceLayout; readonly projection: AgentProjection } | undefined;
+  let sliced: Drawing | undefined;
   let layoutKey = "";
   let ticksPerSecond = 1;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -73,14 +173,12 @@ export function createRunner(
     if (layer === undefined) {
       throw new RangeError(`there is no layer ${String(view.layer)}`);
     }
-    const key = JSON.stringify([view.axes, view.fixed]);
+    const key = JSON.stringify([view.world?.mode, view.world?.axes, view.axes, view.fixed]);
     if (sliced === undefined || key !== layoutKey) {
-      const choice = { axes: view.axes, fixed: view.fixed };
-      const layout = sliceLayout(world, choice);
-      sliced = { layout, projection: agentProjection(world, layout, choice) };
+      sliced = drawingOf(world, running().space, view);
       layoutKey = key;
     }
-    const { layout, projection } = sliced;
+    const { depth, height, layout, mode, projection, width } = sliced;
     const slice = readSlice(world, layout, layer);
     const agents: AgentLayerMarks[] = [];
     for (const [index, spec] of world.agentLayers.entries()) {
@@ -91,9 +189,11 @@ export function createRunner(
     const { series, ticks } = sampleHistory(run.history, PLOT_POINTS);
     emit({
       agents,
+      depth,
       digest: fnv1a64(world.serialise()),
-      height: slice.height,
+      height,
       metrics: world.metrics(),
+      mode,
       playing: timer !== undefined,
       series,
       tick: run.tick,
@@ -101,7 +201,28 @@ export function createRunner(
       type: "frame",
       values: Float32Array.from(slice.values),
       view,
-      width: slice.width,
+      width,
+    });
+  }
+
+  function inspect(entry: number): void {
+    const { space, world } = running();
+    const cell = sliced?.layout.cells[entry];
+    if (cell === undefined) {
+      throw new RangeError(`the picture has no entry ${String(entry)}`);
+    }
+    const one = { cells: Int32Array.of(cell), height: 1, width: 1 };
+    emit({
+      cell,
+      centre: Array.from(
+        space.centres.subarray(cell * space.dimensions, (cell + 1) * space.dimensions),
+      ),
+      entry,
+      type: "inspection",
+      values: world.layers.map((layer) => ({
+        label: layer.label,
+        value: readSlice(world, one, layer).values[0] ?? Number.NaN,
+      })),
     });
   }
 
@@ -139,13 +260,17 @@ export function createRunner(
       interval: SNAPSHOT_INTERVAL,
     });
     current?.world[Symbol.dispose]();
-    current = { run, world };
+    const space = world.space();
+    current = { run, space, world };
     view = request.view;
     sliced = undefined;
+    const modes = viewModes(spaceShape(world));
     emit({
       agentLayers: world.agentLayers,
       axisSizes: axisSizes(world),
+      globe: modes.includes("globe") ? globeMesh(space) : undefined,
       layers: world.layers.map(({ label, palette, range }) => ({ label, palette, range })),
+      modes,
       type: "ready",
     });
     run.seek(request.tick);
@@ -185,6 +310,9 @@ export function createRunner(
         case "view":
           view = request.view;
           frame();
+          break;
+        case "inspect":
+          inspect(request.entry);
           break;
       }
     } catch (error) {
