@@ -2,6 +2,7 @@
   "compilerOptions": {
     "allowImportingTsExtensions": false,
     "declaration": true,
+    "lib": ["ES2023", "ESNext.Disposable"],
     "noEmit": false,
     "outDir": "dist",
     "rewriteRelativeImportExtensions": true,

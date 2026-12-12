@@ -159,6 +159,13 @@ jobs:
       - run: pnpm build
       # The repository's own install hooks are no part of the package, so packing runs no scripts.
       - run: mkdir -p "$RUNNER_TEMP/facade" && npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP/facade"
+      # The packed manifest must name the engine at exactly the tag's version, the one the publish waits for.
+      - name: Check the packed dependency on the engine
+        env:
+          TAG: ${{ needs.version.outputs.tag }}
+        run: |
+          tar --extract --gzip --to-stdout --file "$RUNNER_TEMP"/facade/*.tgz package/package.json > "$RUNNER_TEMP/facade-manifest.json"
+          node -e 'const manifest = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8")); const wanted = process.argv[2].slice(1); const engine = manifest.dependencies["@mearman/motes-wasm"]; if (manifest.version !== wanted || engine !== wanted) { console.error(`@mearman/motes ${manifest.version} depends on @mearman/motes-wasm ${engine}, not ${wanted}`); process.exit(1); }' "$RUNNER_TEMP/facade-manifest.json" "$TAG"
       - run: npm publish --dry-run "$RUNNER_TEMP"/facade/*.tgz
       - uses: actions/upload-artifact@v4
         with:

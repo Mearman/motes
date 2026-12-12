@@ -96,6 +96,8 @@ function pythonRuntime(): Plugin {
 export default defineConfig({
   // The app builds against the library's sources, so it never depends on a built `dist` and a change to the library shows at once.
   resolve: { alias: libraryAliases(import.meta.dirname) },
+  // The engine's WebAssembly file is served from beside the package's browser entry, which the dependency optimiser would move away from it.
+  optimizeDeps: { exclude: ["@mearman/motes-wasm"] },
   plugins: [
     react(),
     pythonRuntime(),
