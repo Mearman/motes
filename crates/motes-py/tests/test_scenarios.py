@@ -390,13 +390,16 @@ def test_shards_merge_into_the_unsharded_log(searcher: dict[str, object]) -> Non
 
 
 def test_a_logs_summary_gives_the_objectives_the_search_told() -> None:
-    """The summary of a finished log has the outcome's evaluations; a partial log leaves out incomplete candidates."""
+    """A finished log's summary has the evaluations; a partial one drops incomplete candidates."""
     options = model_search()
     outcome = motes.search.outcome(options)
     summary = motes.search.summarise(options, outcome["log"])
     expect.equal(summary["pending"], 0)
     expect.equal(
-        [{"candidate": c["candidate"], "objectives": c["objectives"]} for c in summary["candidates"]],
+        [
+            {"candidate": c["candidate"], "objectives": c["objectives"]}
+            for c in summary["candidates"]
+        ],
         outcome["evaluations"],
     )
     partial = motes.search.summarise(options, outcome["log"][:3])
