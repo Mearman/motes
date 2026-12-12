@@ -175,6 +175,9 @@ export const statusItem = style({
   textOverflow: "ellipsis",
 });
 
+/** A status bar item that keeps its whole width when the bar runs short. */
+export const keep = style({ flexShrink: 0 });
+
 /** Pushes the status bar's last items to its right end. */
 export const statusSpacer = style({ flex: 1 });
 
