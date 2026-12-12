@@ -1,6 +1,6 @@
 [package]
 name = "motes-host"
-description = "The glue the language bindings of the motes crate share: the mote a host-language behaviour is visiting. Not published."
+description = "The glue the language bindings of the motes crate share: the mote a host-language behaviour is visiting, and the registered models, search and analysis as plain data. Not published."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
