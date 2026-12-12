@@ -14,15 +14,20 @@ const DEVICES = {
 const PREVIEW_ORIGIN = "http://127.0.0.1:4173";
 /** Building the app and starting the preview server on a shared machine is slow, so this only guards against a hang. */
 const SERVER_START_MS = 300_000;
+/** What a check waits for is bounded by what the page does, so these limits only guard against a hang; they are generous because the suite also runs on shared runners under load, where Playwright's default of five seconds per assertion was missed. */
+const ASSERTION_HANG_GUARD_MS = 60_000;
+const TEST_HANG_GUARD_MS = 180_000;
 
 export default defineConfig({
   projects: ALL.filter((name) => requested.includes(name)).map((name) => ({
     name,
     use: DEVICES[name],
   })),
+  expect: { timeout: ASSERTION_HANG_GUARD_MS },
   reporter: "list",
   testDir: "e2e",
   testMatch: "*.e2e.spec.ts",
+  timeout: TEST_HANG_GUARD_MS,
   use: { baseURL: PREVIEW_ORIGIN },
   webServer: {
     command: "pnpm --filter motes-app build && pnpm --filter motes-app preview",
