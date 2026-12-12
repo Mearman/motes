@@ -23,10 +23,13 @@ export { deflateCodec } from "./deflate-codec.ts";
 export { fnv1a64 } from "./digest.ts";
 export {
   decodeState,
+  CAMERA_STEPS_PER_UNIT,
   ENGINE_MAJOR_VERSION,
   encodeState,
+  quantiseCamera,
   UrlStateError,
   UrlStateVersionError,
+  WORLD_VIEW_VERSION,
 } from "./url-state.ts";
 export type { ByteCodec, ModelReference, ViewerState, ViewOptions } from "./url-state.ts";
 export { utf8Decode, utf8Encode } from "./utf8.ts";
