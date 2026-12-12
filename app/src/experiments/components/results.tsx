@@ -1,9 +1,14 @@
+import { Alert, Anchor, Button, Group, List, Paper, Table, Text, Title } from "@mantine/core";
+import { IconDownload } from "@tabler/icons-react";
 import { useEffect, useMemo, useState } from "react";
 import type { ReactElement } from "react";
 import type { CandidateSummary, EvaluationRecord, LogSummary } from "@mearman/motes-wasm";
 import { bestCandidate, formatNumber, metricValue } from "../chart-data.ts";
 import type { Experiment } from "../experiment.ts";
 import { csvText, jsonlText, logRows, runLinker } from "../log-files.ts";
+import { frontRow, numericTable, panel } from "./experiments.css.ts";
+
+const ICON = 16;
 
 /** No links yet. */
 const EMPTY: ReadonlyMap<string, string> = new Map();
@@ -126,29 +131,33 @@ export function Downloads(props: DownloadsProps): ReactElement {
   };
 
   return (
-    <div className="buttons">
-      <button
+    <Group gap="xs">
+      <Button
+        leftSection={<IconDownload aria-hidden size={ICON} />}
         onClick={() => {
           save("jsonl");
         }}
-        type="button"
+        size="xs"
+        variant="default"
       >
         Download the log (JSON lines)
-      </button>
-      <button
+      </Button>
+      <Button
+        leftSection={<IconDownload aria-hidden size={ICON} />}
         onClick={() => {
           save("csv");
         }}
-        type="button"
+        size="xs"
+        variant="default"
       >
         Download the log (CSV)
-      </button>
+      </Button>
       {problem === undefined ? undefined : (
-        <p className="problem" role="alert">
+        <Alert color="red" role="alert" variant="light" w="100%">
           {problem}
-        </p>
+        </Alert>
       )}
-    </div>
+    </Group>
   );
 }
 
@@ -183,9 +192,11 @@ export function BestResult(props: BestResultProps): ReactElement {
     const link = candidateLink(links, candidate.candidate.id);
 
     return link === undefined ? (
-      <span className="hint">making link</span>
+      <Text c="dimmed" component="span" size="xs">
+        making link
+      </Text>
     ) : (
-      <a href={link}>Open candidate {candidate.candidate.id} in the viewer</a>
+      <Anchor href={link}>Open candidate {candidate.candidate.id} in the viewer</Anchor>
     );
   };
   if (experiment.objectives.length > 1) {
@@ -194,35 +205,43 @@ export function BestResult(props: BestResultProps): ReactElement {
     );
 
     return (
-      <section aria-labelledby="pareto-members" className="panel answer">
-        <h2 id="pareto-members">Pareto front ({front.length})</h2>
+      <Paper aria-labelledby="pareto-members" className={panel} component="section" withBorder>
+        <Title id="pareto-members" order={2} size="h5">
+          Pareto front ({front.length})
+        </Title>
         {front.length === 0 ? (
-          <p className="hint">No candidate meets every bound yet.</p>
+          <Text c="dimmed" size="sm">
+            No candidate meets every bound yet.
+          </Text>
         ) : (
-          <ul>
+          <List size="sm" spacing={4}>
             {front.map((candidate) => (
-              <li key={candidate.candidate.id}>
+              <List.Item key={candidate.candidate.id}>
                 {describe(candidate)}: {scores(candidate)}. {open(candidate)}
-              </li>
+              </List.Item>
             ))}
-          </ul>
+          </List>
         )}
-      </section>
+      </Paper>
     );
   }
   const best = bestCandidate(summary.candidates);
 
   return (
-    <section aria-labelledby="best-result" className="panel answer">
-      <h2 id="best-result">Best so far</h2>
+    <Paper aria-labelledby="best-result" className={panel} component="section" withBorder>
+      <Title id="best-result" order={2} size="h5">
+        Best so far
+      </Title>
       {best === undefined ? (
-        <p className="hint">No candidate meets every bound yet.</p>
+        <Text c="dimmed" size="sm">
+          No candidate meets every bound yet.
+        </Text>
       ) : (
-        <p>
+        <Text size="sm">
           {describe(best)}: {scores(best)}. {open(best)}
-        </p>
+        </Text>
       )}
-    </section>
+    </Paper>
   );
 }
 
@@ -241,50 +260,50 @@ export function ReplicateTable(props: ReplicateTableProps): ReactElement {
   const { experiment, summary } = props;
   if (experiment.replicates < 2) {
     return (
-      <p className="hint">
+      <Text c="dimmed" size="sm">
         With one replicate per candidate there is no spread to show; set two or more replicates.
-      </p>
+      </Text>
     );
   }
   const names = experiment.objectives.map((objective) => objective.name);
 
   return (
-    <div className="table-scroll" role="region" aria-label="Replicate summaries">
-      <table>
-        <caption>
+    <Table.ScrollContainer aria-label="Replicate summaries" minWidth={0} role="region">
+      <Table className={numericTable} highlightOnHover>
+        <Table.Caption>
           Replicate summaries: the mean over {experiment.replicates} replicates, its standard
           deviation and 95% confidence interval
-        </caption>
-        <thead>
-          <tr>
-            <th scope="col">Candidate</th>
+        </Table.Caption>
+        <Table.Thead>
+          <Table.Tr>
+            <Table.Th scope="col">Candidate</Table.Th>
             {names.map((name) => (
-              <th key={name} scope="col">
+              <Table.Th key={name} scope="col">
                 {name}: mean, sd, 95% interval
-              </th>
+              </Table.Th>
             ))}
-          </tr>
-        </thead>
-        <tbody>
+          </Table.Tr>
+        </Table.Thead>
+        <Table.Tbody>
           {summary.candidates.map((candidate) => (
-            <tr key={candidate.candidate.id}>
-              <th scope="row">{candidate.candidate.id}</th>
+            <Table.Tr key={candidate.candidate.id}>
+              <Table.Th scope="row">{candidate.candidate.id}</Table.Th>
               {names.map((name) => {
                 const spread = candidate.replicates[name];
 
                 return (
-                  <td key={name}>
+                  <Table.Td key={name}>
                     {spread === undefined
                       ? "-"
                       : `${formatNumber(spread.mean)}, ${formatNumber(Math.sqrt(spread.variance))}, ${formatNumber(spread.interval[0])} to ${formatNumber(spread.interval[1])}`}
-                  </td>
+                  </Table.Td>
                 );
               })}
-            </tr>
+            </Table.Tr>
           ))}
-        </tbody>
-      </table>
-    </div>
+        </Table.Tbody>
+      </Table>
+    </Table.ScrollContainer>
   );
 }
 
@@ -319,37 +338,37 @@ export function RunTable(props: RunTableProps): ReactElement {
   );
 
   return (
-    <div className="table-scroll" role="region" aria-label="Every run">
-      <table className="runs">
-        <caption>
+    <Table.ScrollContainer aria-label="Every run" minWidth={0} role="region">
+      <Table className={numericTable} highlightOnHover stickyHeader>
+        <Table.Caption>
           Every run ({records.length}); objective metrics are marked with a star, Pareto-front
           candidates with a diamond
-        </caption>
-        <thead>
-          <tr>
-            <th scope="col">Run</th>
-            <th scope="col">Candidate</th>
-            <th scope="col">Replicate</th>
-            <th scope="col">Seed</th>
+        </Table.Caption>
+        <Table.Thead>
+          <Table.Tr>
+            <Table.Th scope="col">Run</Table.Th>
+            <Table.Th scope="col">Candidate</Table.Th>
+            <Table.Th scope="col">Replicate</Table.Th>
+            <Table.Th scope="col">Seed</Table.Th>
             {parameters.map((name) => (
-              <th key={name} scope="col">
+              <Table.Th key={name} scope="col">
                 {name}
-              </th>
+              </Table.Th>
             ))}
             {objectiveNames.map((name) => (
-              <th key={name} scope="col">
+              <Table.Th key={name} scope="col">
                 {name} *
-              </th>
+              </Table.Th>
             ))}
             {others.map((name) => (
-              <th key={name} scope="col">
+              <Table.Th key={name} scope="col">
                 {name}
-              </th>
+              </Table.Th>
             ))}
-            <th scope="col">Open</th>
-          </tr>
-        </thead>
-        <tbody>
+            <Table.Th scope="col">Open</Table.Th>
+          </Table.Tr>
+        </Table.Thead>
+        <Table.Tbody>
           {ordered.map((record) => {
             const key = runKey(record);
             const link = links.get(key);
@@ -357,42 +376,50 @@ export function RunTable(props: RunTableProps): ReactElement {
             const front = candidate?.rank === 0 && candidate.feasible;
 
             return (
-              <tr className={front ? "front-row" : undefined} key={key}>
-                <td>{record.candidate.id * experiment.replicates + record.replicate}</td>
-                <td>
+              <Table.Tr className={front ? frontRow : undefined} key={key}>
+                <Table.Td>
+                  {record.candidate.id * experiment.replicates + record.replicate}
+                </Table.Td>
+                <Table.Td>
                   {record.candidate.id}
                   {front ? <span title="on the Pareto front"> ◆</span> : undefined}
-                </td>
-                <td>{record.replicate}</td>
-                <td>{record.seed}</td>
+                </Table.Td>
+                <Table.Td>{record.replicate}</Table.Td>
+                <Table.Td>{record.seed}</Table.Td>
                 {parameters.map((name) => {
                   const value = record.candidate.values[name];
 
                   return (
-                    <td key={name}>
+                    <Table.Td key={name}>
                       {typeof value === "number" ? formatNumber(value) : String(value)}
-                    </td>
+                    </Table.Td>
                   );
                 })}
                 {[...objectiveNames, ...others].map((name) => {
                   const value = record.metrics[name];
 
-                  return <td key={name}>{value === undefined ? "-" : formatNumber(value)}</td>;
+                  return (
+                    <Table.Td key={name}>
+                      {value === undefined ? "-" : formatNumber(value)}
+                    </Table.Td>
+                  );
                 })}
-                <td>
+                <Table.Td>
                   {link === undefined ? (
-                    <span className="hint">making link</span>
+                    <Text c="dimmed" component="span" size="xs">
+                      making link
+                    </Text>
                   ) : (
-                    <a aria-label={`Open run ${key} in the viewer`} href={link}>
+                    <Anchor aria-label={`Open run ${key} in the viewer`} href={link}>
                       Open
-                    </a>
+                    </Anchor>
                   )}
-                </td>
-              </tr>
+                </Table.Td>
+              </Table.Tr>
             );
           })}
-        </tbody>
-      </table>
-    </div>
+        </Table.Tbody>
+      </Table>
+    </Table.ScrollContainer>
   );
 }
