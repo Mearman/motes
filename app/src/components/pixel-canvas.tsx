@@ -1,7 +1,8 @@
-import { useEffect, useRef } from "react";
-import type { ReactElement } from "react";
+import { useEffect } from "react";
+import type { ReactElement, RefObject } from "react";
 import { colourise } from "@mearman/motes/web";
 import type { LayerInfo } from "@mearman/motes/web";
+import { pixelCanvas } from "./stage.css.ts";
 
 /** The properties of the canvas that draws a field. */
 interface PixelCanvasProps {
@@ -15,21 +16,22 @@ interface PixelCanvasProps {
   readonly layer: LayerInfo;
   /** What the picture shows, for people who cannot see it. */
   readonly label: string;
-  /** Whether the field is drawn; when not, the canvas keeps its size and shows only its background. */
+  /** Whether the field is drawn; when not, the canvas keeps its size and shows only the stage's colour behind it. */
   readonly shown: boolean;
+  /** The canvas element, which the agent overlay measures to lie over the picture. */
+  readonly ref: RefObject<HTMLCanvasElement | null>;
 }
 
 /**
  * Draws a field as a picture, one canvas pixel per cell, scaled up by the browser without smoothing.
- * @param props - The values, size, layer and description.
+ * @param props - The values, size, layer, description and the canvas's ref.
  * @returns The canvas.
  */
 export function PixelCanvas(props: PixelCanvasProps): ReactElement {
-  const { height, label, layer, shown, values, width } = props;
-  const canvas = useRef<HTMLCanvasElement>(null);
+  const { height, label, layer, ref, shown, values, width } = props;
 
   useEffect(() => {
-    const context = canvas.current?.getContext("2d");
+    const context = ref.current?.getContext("2d");
     if (context === null || context === undefined) {
       return;
     }
@@ -42,14 +44,14 @@ export function PixelCanvas(props: PixelCanvasProps): ReactElement {
     const image = new ImageData(width, height);
     image.data.set(pixels);
     context.putImageData(image, 0, 0);
-  }, [values, width, height, layer, shown]);
+  }, [values, width, height, layer, ref, shown]);
 
   return (
     <canvas
       aria-label={label}
-      className="pixel-canvas"
+      className={pixelCanvas}
       height={height}
-      ref={canvas}
+      ref={ref}
       role="img"
       style={{ aspectRatio: `${String(width)} / ${String(height)}` }}
       width={width}

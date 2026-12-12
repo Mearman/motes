@@ -1,5 +1,9 @@
+import { Alert, Button, Group, Text } from "@mantine/core";
+import { IconAlertTriangle, IconRefresh } from "@tabler/icons-react";
 import { Component } from "react";
 import type { ReactNode } from "react";
+
+const ICON = 16;
 
 /** The properties of a contained part of the page. */
 export interface ContainedProps {
@@ -60,28 +64,38 @@ export class Contained extends Component<ContainedProps, ContainedState> {
     }
 
     return (
-      <div className="contained-error" role="alert">
-        <p>
-          {name} stopped: {describeError(error)}
-        </p>
-        <button
-          onClick={() => {
-            onRetry?.();
-            this.setState({ error: undefined });
-          }}
-          type="button"
-        >
-          Try again
-        </button>
-        <button
-          onClick={() => {
-            window.location.reload();
-          }}
-          type="button"
-        >
-          Reload the page
-        </button>
-      </div>
+      <Alert
+        color="red"
+        icon={<IconAlertTriangle aria-hidden size={ICON} />}
+        m="sm"
+        role="alert"
+        title={`${name} stopped`}
+        variant="light"
+      >
+        <Text size="sm">{describeError(error)}</Text>
+        <Group gap="xs" mt="sm">
+          <Button
+            leftSection={<IconRefresh aria-hidden size={ICON} />}
+            onClick={() => {
+              onRetry?.();
+              this.setState({ error: undefined });
+            }}
+            size="xs"
+          >
+            Try again
+          </Button>
+          <Button
+            color="gray"
+            onClick={() => {
+              window.location.reload();
+            }}
+            size="xs"
+            variant="default"
+          >
+            Reload the page
+          </Button>
+        </Group>
+      </Alert>
     );
   }
 }

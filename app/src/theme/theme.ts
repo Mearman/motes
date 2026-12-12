@@ -2,7 +2,7 @@ import { createTheme, localStorageColorSchemeManager } from "@mantine/core";
 import type { CSSVariablesResolver, MantineColorScheme } from "@mantine/core";
 import { themeToVars } from "@mantine/vanilla-extract";
 import { COLOR_SCHEME_KEY, DEFAULT_COLOR_SCHEME } from "./color-scheme.ts";
-import { charcoal, moss } from "./palette.ts";
+import { charcoal, MARK_COLOURS, moss } from "./palette.ts";
 
 /** The shade of the primary colour used for fills in each scheme: white text on it passes AA, and it stands out from the white and the charcoal bodies alike. */
 const PRIMARY_SHADE = { dark: 7, light: 7 } as const;
@@ -54,7 +54,14 @@ const WORKBENCH = {
   stage: "--motes-stage",
   /** Text on the chrome that is quieter than body text but still readable. */
   quiet: "--motes-quiet",
+  /** The halo drawn under every agent's mark on the world, so a mark stands apart from any patch colour. */
+  markHalo: "--motes-mark-halo",
+  /** The outline drawn over every agent's mark. */
+  markOutline: "--motes-mark-outline",
 } as const;
+
+/** The custom properties a canvas reads when it draws, since a canvas takes colours as values rather than as `var()` references. */
+export const CANVAS_PROPERTIES = { markHalo: WORKBENCH.markHalo, markOutline: WORKBENCH.markOutline } as const;
 
 /**
  * The workbench's semantic colours as CSS variable references, for `*.css.ts` files; each resolves per scheme through {@link resolver}.
@@ -62,6 +69,8 @@ const WORKBENCH = {
 export const workbench = {
   chrome: `var(${WORKBENCH.chrome})`,
   divider: `var(${WORKBENCH.divider})`,
+  markHalo: `var(${WORKBENCH.markHalo})`,
+  markOutline: `var(${WORKBENCH.markOutline})`,
   panel: `var(${WORKBENCH.panel})`,
   quiet: `var(${WORKBENCH.quiet})`,
   stage: `var(${WORKBENCH.stage})`,
@@ -75,6 +84,8 @@ export const resolver: CSSVariablesResolver = () => ({
   dark: {
     [WORKBENCH.chrome]: "var(--mantine-color-dark-9)",
     [WORKBENCH.divider]: "var(--mantine-color-dark-5)",
+    [WORKBENCH.markHalo]: MARK_COLOURS.dark.halo,
+    [WORKBENCH.markOutline]: MARK_COLOURS.dark.outline,
     [WORKBENCH.panel]: "var(--mantine-color-dark-8)",
     [WORKBENCH.quiet]: "var(--mantine-color-dark-1)",
     [WORKBENCH.stage]: "var(--mantine-color-dark-9)",
@@ -83,6 +94,8 @@ export const resolver: CSSVariablesResolver = () => ({
     "--mantine-color-dimmed": "var(--mantine-color-gray-7)",
     [WORKBENCH.chrome]: "var(--mantine-color-gray-1)",
     [WORKBENCH.divider]: "var(--mantine-color-gray-3)",
+    [WORKBENCH.markHalo]: MARK_COLOURS.light.halo,
+    [WORKBENCH.markOutline]: MARK_COLOURS.light.outline,
     [WORKBENCH.panel]: "var(--mantine-color-gray-0)",
     [WORKBENCH.quiet]: "var(--mantine-color-gray-7)",
     [WORKBENCH.stage]: "var(--mantine-color-gray-1)",

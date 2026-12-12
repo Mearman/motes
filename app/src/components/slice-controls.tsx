@@ -1,5 +1,6 @@
+import { Group, NativeSelect, Slider, Stack, Text } from "@mantine/core";
 import { useId } from "react";
-import type { ReactElement } from "react";
+import type { KeyboardEvent, ReactElement } from "react";
 import type { ViewOptions } from "@mearman/motes/web";
 
 /** The properties of the slice controls. */
@@ -18,6 +19,11 @@ function axisName(index: number): string {
   return AXIS_NAMES[index] ?? `axis ${String(index + 1)}`;
 }
 
+/** The viewer steps on the arrow keys anywhere on its page; a key meant for a slider stops at the slider. */
+function keepKey(event: KeyboardEvent): void {
+  event.stopPropagation();
+}
+
 /**
  * Chooses which two axes of a lattice of more than two dimensions are drawn, and where the picture cuts through each of the others.
  * @param props - The axis sizes, the view and the change handler.
@@ -25,77 +31,69 @@ function axisName(index: number): string {
  */
 export function SliceControls(props: SliceControlsProps): ReactElement | undefined {
   const { onChange, sizes, view } = props;
-  const acrossId = useId();
-  const downId = useId();
   const positionId = useId();
   if (sizes.length <= 2) {
     return undefined;
   }
   const [across, down] = view.axes;
-  const axisOptions = sizes.map((_, index) => (
-    <option key={axisName(index)} value={index}>
-      {axisName(index)}
-    </option>
-  ));
+  const axisOptions = sizes.map((_, index) => ({ label: axisName(index), value: String(index) }));
 
   return (
-    <fieldset className="panel">
-      <legend>Slice</legend>
-      <div className="field">
-        <label htmlFor={acrossId}>Horizontal axis</label>
-        <select
-          id={acrossId}
+    <Stack gap="sm">
+      <Group gap="sm" grow>
+        <NativeSelect
+          data={axisOptions}
+          label="Horizontal axis"
           onChange={(event) => {
-            onChange({ ...view, axes: [Number(event.target.value), down] });
+            onChange({ ...view, axes: [Number(event.currentTarget.value), down] });
           }}
-          value={across}
-        >
-          {axisOptions}
-        </select>
-      </div>
-      <div className="field">
-        <label htmlFor={downId}>Vertical axis</label>
-        <select
-          id={downId}
+          size="xs"
+          value={String(across)}
+        />
+        <NativeSelect
+          data={axisOptions}
+          label="Vertical axis"
           onChange={(event) => {
-            onChange({ ...view, axes: [across, Number(event.target.value)] });
+            onChange({ ...view, axes: [across, Number(event.currentTarget.value)] });
           }}
-          value={down}
-        >
-          {axisOptions}
-        </select>
-      </div>
+          size="xs"
+          value={String(down)}
+        />
+      </Group>
       {sizes.map((size, index) => {
         if (index === across || index === down) {
           return undefined;
         }
         const position = view.fixed[index] ?? 0;
-        const id = `${positionId}-${String(index)}`;
+        const labelId = `${positionId}-${String(index)}`;
 
         return (
-          <div className="field" key={axisName(index)}>
-            <label htmlFor={id}>
-              Position along {axisName(index)}
-              <output className="readout">{position}</output>
-            </label>
-            <input
-              id={id}
+          <Stack gap={4} key={axisName(index)}>
+            <Group justify="space-between">
+              <Text fw={600} id={labelId} size="sm">
+                Position along {axisName(index)}
+              </Text>
+              <Text c="dimmed" ff="monospace" size="xs">
+                {position} of {size - 1}
+              </Text>
+            </Group>
+            <Slider
               max={size - 1}
               min={0}
-              onChange={(event) => {
+              onChange={(next) => {
                 onChange({
                   ...view,
-                  fixed: view.fixed.map((entry, at) =>
-                    at === index ? Number(event.target.value) : entry,
-                  ),
+                  fixed: view.fixed.map((entry, at) => (at === index ? next : entry)),
                 });
               }}
-              type="range"
+              onKeyDown={keepKey}
+              size="sm"
+              thumbLabel={`Position along ${axisName(index)}`}
               value={position}
             />
-          </div>
+          </Stack>
         );
       })}
-    </fieldset>
+    </Stack>
   );
 }

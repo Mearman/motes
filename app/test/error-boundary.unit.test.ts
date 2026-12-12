@@ -5,6 +5,7 @@ import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Contained, describeError } from "../src/components/error-boundary.tsx";
+import { stubMatchMedia, themed } from "./themed.ts";
 
 let container: HTMLDivElement;
 let root: Root;
@@ -41,6 +42,7 @@ beforeEach(() => {
   Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
   // React reports an error a boundary caught on the console; the test checks what the page shows instead.
   vi.spyOn(console, "error").mockImplementation(() => undefined);
+  stubMatchMedia();
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -60,18 +62,24 @@ describe("a contained part of the page", () => {
     const onRetry = vi.fn<() => void>();
     act(() => {
       root.render(
-        createElement(
-          "main",
-          null,
-          createElement("h1", null, "Flocking"),
-          createElement(Contained, { children: createElement(Part), name: "The editor", onRetry }),
+        themed(
+          createElement(
+            "main",
+            null,
+            createElement("h1", null, "Flocking"),
+            createElement(Contained, {
+              children: createElement(Part),
+              name: "The editor",
+              onRetry,
+            }),
+          ),
         ),
       );
     });
     expect(container.querySelector("h1")?.textContent).toBe("Flocking");
-    expect(container.querySelector('[role="alert"]')?.textContent).toContain(
-      "The editor stopped: Identifier is not a Python syntax kind",
-    );
+    const alert = container.querySelector('[role="alert"]');
+    expect(alert?.textContent).toContain("The editor stopped");
+    expect(alert?.textContent).toContain("Identifier is not a Python syntax kind");
     broken = false;
     act(() => {
       button("Try again").click();
