@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import type { ReactElement } from "react";
 import { openRoute } from "../open.ts";
 import type { Opened } from "../open.ts";
+import { newExperimentHash } from "../route.ts";
 import type { Route } from "../route.ts";
 import { Viewer } from "./viewer.tsx";
 
@@ -58,6 +59,11 @@ export function ModelPage(props: ModelPageProps): ReactElement {
   return (
     <>
       <Viewer initial={opened.state} model={opened.model} />
+      <p>
+        <a href={newExperimentHash(opened.model.id)}>
+          Search this model&apos;s parameters in an experiment
+        </a>
+      </p>
       <Suspense fallback={<p role="status">Loading the editor.</p>}>
         <ModelSource model={opened.model} />
       </Suspense>
