@@ -4,8 +4,8 @@ import type { BrowserContext, Page } from "@playwright/test";
 /** One visit's download of the whole app, the Python runtime included, about thirty megabytes, on a shared machine or across the internet; this only guards against a hang. */
 export const READY_MS = 300_000;
 
-/** The failure texts each engine gives a request that a navigation cancelled, which is the page moving on and not the network failing: Chromium's, Firefox's and WebKit's. */
-const CANCELLED = ["net::ERR_ABORTED", "NS_BINDING_ABORTED", "cancelled"];
+/** The failure texts each engine gives a request that a navigation cancelled, which is the page moving on and not the network failing: Chromium's, Firefox's and WebKit's two, the second its text for the loads of a document it is leaving, such as the editor's TypeScript libraries a model page is still importing when it is left. */
+const CANCELLED = ["net::ERR_ABORTED", "NS_BINDING_ABORTED", "cancelled", "Load request cancelled"];
 
 /** What went wrong while the app ran: requests that failed, requests to another origin, console errors and uncaught exceptions. */
 export interface Faults {
