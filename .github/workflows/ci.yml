@@ -32,11 +32,16 @@ jobs:
 
   check:
     name: Lint, typecheck, test, build
-    needs: [pyodide]
+    needs: [pyodide, wasm]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      # The renderers, their tests and the app run on the engine's WebAssembly package.
+      - uses: actions/download-artifact@v4
+        with:
+          name: motes-wasm
+          path: packages/motes-wasm/pkg
       # The app runs Python models on the engine built for Pyodide: its tests run them and its build serves the wheel.
       - uses: actions/download-artifact@v4
         with:
