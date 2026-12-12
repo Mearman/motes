@@ -287,7 +287,7 @@ test("the side panel's and the bottom panel's separators resize by keyboard, and
   );
 });
 
-test("a narrow screen shows the world, the model's panels and its source one at a time", async ({
+test("a narrow screen shows the world with the model's panels under it, or the source", async ({
   page,
 }) => {
   await page.setViewportSize(NARROW);
@@ -295,8 +295,8 @@ test("a narrow screen shows the world, the model's panels and its source one at 
   const show = page.getByRole("radiogroup", { name: "Show" });
   await expect(show.getByRole("radio", { name: "World" })).toBeChecked();
   await expect(page.getByTestId("metrics")).toBeVisible();
-  await show.getByText("Model", { exact: true }).click();
-  await expect(page.getByTestId("metrics")).toBeHidden();
+  // The model's panels are tabs under the world, on screen with the run controls.
+  await expect(page.getByRole("slider", { name: "density" })).toBeVisible();
   await page.getByRole("tab", { name: "Layers" }).click();
   await expect(page.getByRole("group", { name: "Layers" })).toBeVisible();
   await show.getByText("Source", { exact: true }).click();

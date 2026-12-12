@@ -11,12 +11,22 @@ import { log } from "../workbench/output-log.ts";
 import { Splitter } from "../workbench/splitter.tsx";
 import { Docked, Slot } from "../workbench/slots.tsx";
 import { setOpenModel } from "../workbench/status-store.ts";
-import { panelTabs, tabPanel } from "../workbench/workbench.css.ts";
+import { tabPanel } from "../workbench/workbench.css.ts";
 import { NARROW_QUERY } from "../workbench/workbench.tsx";
 import { Contained } from "./error-boundary.tsx";
 import type { ModelSource as ModelSourceComponent } from "./model-source.tsx";
 import { EditorSkeleton, ModelSkeleton, ProblemState } from "./states.tsx";
-import { fullPane, page, panes, paneSwitch, sourcePane, stagePane } from "./pages.css.ts";
+import {
+  fullPane,
+  narrowPanes,
+  narrowStage,
+  narrowTabs,
+  page,
+  panes,
+  paneSwitch,
+  sourcePane,
+  stagePane,
+} from "./pages.css.ts";
 import { Viewer } from "./viewer.tsx";
 
 /**
@@ -41,11 +51,10 @@ interface ModelPageProps {
 const STAGE_MIN_PX = 400;
 
 /** What a narrow screen shows of the model page, one at a time. */
-type NarrowPane = "model" | "source" | "stage";
+type NarrowPane = "source" | "stage";
 
 const NARROW_PANES: readonly { readonly label: string; readonly value: NarrowPane }[] = [
   { label: "World", value: "stage" },
-  { label: "Model", value: "model" },
   { label: "Source", value: "source" },
 ];
 
@@ -53,7 +62,7 @@ function isNarrowPane(value: string): value is NarrowPane {
   return NARROW_PANES.some((pane) => pane.value === value);
 }
 
-/** The model's panels as tabs, for a narrow screen, where the side and bottom panels are drawers. */
+/** The model's panels as tabs under the world, for a narrow screen, where the side and bottom panels are drawers: the parameters are on screen with the run controls, never behind a menu. */
 const NARROW_TABS = [
   { label: "Parameters", value: "parameters" },
   { label: "Layers", value: "layers" },
@@ -89,7 +98,7 @@ function Source(props: SourceProps): ReactElement {
   );
 }
 /**
- * Opens a route to a model and lays it out across the workbench: the world on the stage in the main area, the parameters, layers and inspector in the side panel's model view, the plots and run table in the bottom panel, and the source where the user docks it (on the right of the world with a separator between them, in the bottom panel, or as a tab of the main area). A narrow screen shows the world, the model's panels and the source one at a time. Everything stays mounted, so moving a pane never stops the simulation or loses an edit.
+ * Opens a route to a model and lays it out across the workbench: the world on the stage in the main area, the parameters, layers and inspector in the side panel's model view, the plots and run table in the bottom panel, and the source where the user docks it (on the right of the world with a separator between them, in the bottom panel, or as a tab of the main area). A narrow screen shows the world with the model's panels as tabs under it, or the source. Everything stays mounted, so moving a pane never stops the simulation or loses an edit.
  * @param props - The route.
  * @returns The page.
  */
@@ -202,19 +211,19 @@ export function ModelPage(props: ModelPageProps): ReactElement {
           value={stageShown ? "stage" : "source"}
         />
       ) : undefined}
-      <div className={panes} ref={panesRef}>
+      <div className={narrow ? narrowPanes : panes} ref={panesRef}>
         <section
           aria-label="Model pane"
-          className={split ? stagePane : fullPane}
+          className={narrow ? narrowStage : split ? stagePane : fullPane}
           hidden={!stageShown}
         >
           <Viewer initial={state} model={model} />
         </section>
         {narrow ? (
           <Tabs
-            className={panelTabs}
+            className={narrowTabs}
             defaultValue="parameters"
-            hidden={narrowPane !== "model"}
+            hidden={narrowPane !== "stage"}
             keepMounted
           >
             <Tabs.List grow>

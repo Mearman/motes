@@ -14,7 +14,7 @@ import { useDisclosure, useHotkeys, useMediaQuery } from "@mantine/hooks";
 import type { HotkeyItem } from "@mantine/hooks";
 import { spotlight } from "@mantine/spotlight";
 import {
-  IconAdjustments,
+  IconSettings,
   IconAdjustmentsHorizontal,
   IconBox,
   IconCode,
@@ -42,6 +42,7 @@ import {
   ACTIVITY_WIDTH,
   activity,
   activityBar,
+  activityLabel,
   activitySpacer,
   bottomPanel,
   brand,
@@ -60,6 +61,8 @@ import {
 export const NARROW_QUERY = "(max-width: 47.99em)";
 
 const ICON = 22;
+/** The size of an activity button, in pixels: its icon and, on a wide screen, its label under it. */
+const ACTIVITY_BUTTON = 56;
 const SMALL_ICON = 16;
 
 /** Each activity of the bar: the side view it opens, its icon and its label. */
@@ -85,7 +88,7 @@ const MODEL_ACTIVITY: (typeof ACTIVITIES)[number] = {
 
 const LOWER_ACTIVITIES: typeof ACTIVITIES = [
   {
-    icon: <IconAdjustments aria-hidden size={ICON} stroke={1.5} />,
+    icon: <IconSettings aria-hidden size={ICON} stroke={1.5} />,
     label: "Settings",
     view: "settings",
   },
@@ -189,10 +192,12 @@ export function Workbench(props: WorkbenchProps): ReactElement {
               layout.toggleSide(entry.view);
             }
           }}
-          size={40}
+          w={ACTIVITY_BUTTON}
+          h={ACTIVITY_BUTTON}
           variant={pressed ? "light" : "subtle"}
         >
           {entry.icon}
+          <span className={activityLabel}>{entry.label}</span>
         </ActionIcon>
       </Tooltip>
     );
@@ -291,10 +296,12 @@ export function Workbench(props: WorkbenchProps): ReactElement {
                 layout.toggleSource();
                 nav.close();
               }}
-              size={40}
+              w={ACTIVITY_BUTTON}
+              h={ACTIVITY_BUTTON}
               variant={modelOpen && sourceShown ? "light" : "subtle"}
             >
               <IconCode aria-hidden size={ICON} stroke={1.5} />
+              <span className={activityLabel}>Source</span>
             </ActionIcon>
           </Tooltip>
           <span className={activitySpacer} />

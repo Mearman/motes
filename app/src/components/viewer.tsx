@@ -257,7 +257,10 @@ export function Viewer(props: ViewerProps): ReactElement {
         state={{
           agentLayers,
           error,
-          fallback: fallback === undefined || ready === undefined || ready.modes.length <= 1 ? undefined : fallback,
+          fallback:
+            fallback === undefined || ready === undefined || ready.modes.length <= 1
+              ? undefined
+              : fallback,
           frame,
           layer,
           model,
