@@ -18,6 +18,7 @@ jobs:
     # Pages needs a public repository (or a paid plan): a private repository's runs skip instead of failing.
     if: github.event.repository.private == false
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - run: corepack enable
@@ -26,7 +27,12 @@ jobs:
           node-version: 26
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - uses: astral-sh/setup-uv@v7
       - run: pnpm install --frozen-lockfile
+      # The app serves the Python package built for Pyodide and fails its build without it.
+      - run: pnpm build:pyodide
       # The app consumes the package through its built exports, so this precedes the app build.
       - run: pnpm build
       - run: pnpm --filter motes-app build
