@@ -28,14 +28,18 @@ const README_CELLS = 1024;
 /** Bytes that are no snapshot. */
 const GARBAGE = Uint8Array.from({ length: POOL }, (_, index) => index + 1);
 
-test("the Node build reproduces every model's baseline and every search golden through the step API", () => {
-  const computed = goldenModels(motes);
-  const stored = storedSearches();
-  expect(computed.baselines).toEqual(storedBaselines());
-  expect(computed.searches).toEqual(stored.searches);
-  expect(computed.numeric).toEqual(stored.numeric);
-  expect(computed.logsMatchText).toBe(true);
-}, GOLDEN_MS);
+test(
+  "the Node build reproduces every model's baseline and every search golden through the step API",
+  () => {
+    const computed = goldenModels(motes);
+    const stored = storedSearches();
+    expect(computed.baselines).toEqual(storedBaselines());
+    expect(computed.searches).toEqual(stored.searches);
+    expect(computed.numeric).toEqual(stored.numeric);
+    expect(computed.logsMatchText).toBe(true);
+  },
+  GOLDEN_MS,
+);
 
 describe("model worlds", () => {
   test("list every registered model with its parameters and layers", () => {
