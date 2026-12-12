@@ -216,3 +216,63 @@ for (const size of SIZES) {
     });
   });
 }
+
+/** The ticks the model runs for in the shift check before the controls are measured again. */
+const SHIFT_TICKS = 5;
+
+/**
+ * Where each run control lies, to the pixel, as a press would find it.
+ * @param page - The model's page.
+ * @returns Each control's name and box.
+ */
+async function controlBoxes(page: Page): Promise<Record<string, string>> {
+  const controls = page.getByRole("toolbar", { name: "Run controls" });
+  // A slider is measured by its track, which holds still; its thumb moves with the value by design.
+  const sliders = controls.locator(".mantine-Slider-root");
+  const named: readonly (readonly [string, Locator])[] = [
+    ["Play or Pause", controls.getByRole("button", { name: /^(?:Play|Pause)$/u })],
+    ["Step", controls.getByRole("button", { name: "Step" })],
+    ["back one tick", controls.getByRole("button", { name: "Back one tick" })],
+    ["tick scrubber", sliders.nth(0)],
+    ["speed", sliders.nth(1)],
+    ["seed", controls.getByRole("textbox", { name: "Seed" })],
+    ["Copy link", controls.getByRole("button", { name: "Copy link" })],
+  ];
+  const boxes = await Promise.all(named.map(async ([, control]) => control.boundingBox()));
+
+  return Object.fromEntries(
+    named.map(([name], index) => {
+      const box = boxes[index];
+
+      return [
+        name,
+        box === null || box === undefined
+          ? "not laid out"
+          : [box.x, box.y, box.width, box.height].map((value) => value.toFixed(1)).join(" "),
+      ];
+    }),
+  );
+}
+
+for (const size of SIZES) {
+  test(`the run controls hold still at ${size.name} as the first frame, the plots and the run arrive`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(size);
+    await page.goto("/#/model/life");
+    const controls = page.getByRole("toolbar", { name: "Run controls" });
+    await expect(controls.getByRole("button", { name: "Play" })).toBeVisible({ timeout: DRAW_MS });
+    const first = await controlBoxes(page);
+    await expect(page.getByRole("img", { name: / at tick \d+$/u })).toBeVisible({
+      timeout: DRAW_MS,
+    });
+    expect(await controlBoxes(page), "after the first frame").toEqual(first);
+    await controls.getByRole("button", { name: "Play" }).click();
+    await expect
+      .poll(async () =>
+        Number(/Tick (\d+)/u.exec((await page.getByTestId("metrics").textContent()) ?? "")?.[1]),
+      )
+      .toBeGreaterThan(SHIFT_TICKS);
+    expect(await controlBoxes(page), "while running").toEqual(first);
+  });
+}
