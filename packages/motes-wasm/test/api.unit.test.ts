@@ -25,6 +25,20 @@ const HEAT = 64;
 const TICKS = 3;
 const ICOSAHEDRON_CORNERS = 12;
 const SPHERE_DIMENSIONS = 3;
+/** One past the largest 32-bit word: the largest bound `nextInt` accepts. */
+const TWO_POW_32 = 4_294_967_296;
+/** A bound between two integers. */
+const FRACTIONAL_BOUND = 1.5;
+/** Bounds outside [1, 2^32] or not integers, each of which a 32-bit argument would silently wrap or truncate. */
+const INVALID_BOUNDS = [
+  0,
+  -1,
+  FRACTIONAL_BOUND,
+  TWO_POW_32 + 1,
+  Number.NaN,
+  Number.POSITIVE_INFINITY,
+];
+
 /** The heat the README example starts with and keeps. */
 const README_HEAT = 100;
 
@@ -242,6 +256,34 @@ describe("spaces and functions", () => {
     const lattice = createCubicLattice([{ size: SIDE, wrap: false }], "moore");
     expect(Array.from(lattice.neighbours(0))).toEqual([1]);
     expect(lattice.cellContaining([SIDE + 1])).toBeUndefined();
+  });
+
+  test("an integer draw accepts every bound in [1, 2^32] and refuses the rest", () => {
+    const rng = createRng(RNG_SEED);
+    const words = createRng(RNG_SEED);
+    expect(rng.nextInt(TWO_POW_32)).toBe(words.nextU32());
+    expect(rng.nextInt(1)).toBe(0);
+    words.nextU32();
+    expect(rng.state()).toEqual(words.state());
+    for (const bound of INVALID_BOUNDS) {
+      expect(() => rng.nextInt(bound)).toThrow(RangeError);
+    }
+    const drawn: number[] = [];
+    const world = createWorld(
+      cellsWith([
+        {
+          kind: "cell",
+          mode: "sequential",
+          name: "draw",
+          run: (_mote, context) => {
+            drawn.push(context.rng.nextInt(TWO_POW_32));
+            expect(() => context.rng.nextInt(0)).toThrow(RangeError);
+          },
+        },
+      ]),
+    );
+    world.step();
+    expect(drawn).toHaveLength(SIDE);
   });
 
   test("a space not made by the package is refused", () => {
