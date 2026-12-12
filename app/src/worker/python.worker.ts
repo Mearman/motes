@@ -1,20 +1,15 @@
 import { loadPyodide } from "pyodide";
 import { createPythonRuntime } from "../runtime/python.ts";
 import type { PythonRuntime } from "../runtime/python.ts";
+import { pythonIndexUrl, pythonWheelUrl } from "../runtime/python-files.ts";
 import { isPythonRequest } from "../runtime/python-protocol.ts";
 import type { PythonResponse } from "../runtime/python-protocol.ts";
-
-/** Where the build serves Pyodide and the motes wheel: copied there from their packages by the app's build, and cached for offline use by the service worker on first use. */
-const INDEX_URL = new URL(`${import.meta.env.BASE_URL}pyodide/`, self.location.origin).href;
 
 let runtime: Promise<PythonRuntime> | undefined;
 
 async function started(): Promise<PythonRuntime> {
   const starting = (runtime ??= (async () =>
-    createPythonRuntime(
-      await loadPyodide({ indexURL: INDEX_URL }),
-      `${INDEX_URL}${__MOTES_PYODIDE_WHEEL__}`,
-    ))());
+    createPythonRuntime(await loadPyodide({ indexURL: pythonIndexUrl() }), pythonWheelUrl()))());
   // A start that failed, such as a download cut off while offline, is not kept: the next run tries again.
   void starting.catch(() => {
     if (runtime === starting) {

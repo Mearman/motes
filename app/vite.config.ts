@@ -7,62 +7,43 @@ import { defineConfig } from "vite";
 import type { Plugin } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 import { basePathFrom } from "./base-path.ts";
+import { buildIdFrom } from "./build-id.ts";
 import { libraryAliases } from "./library-aliases.ts";
+import { precacheGlobs } from "./offline-assets.ts";
+import { pythonRuntime } from "./python-runtime.ts";
+import { BLOCKLY_MEDIA_DIRECTORY, PYODIDE_DIRECTORY, VERSION_FILE } from "./src/offline/paths.ts";
 import { colorSchemeScript } from "./src/theme/color-scheme.ts";
 import { BROWSER_CHROME } from "./src/theme/palette.ts";
 
 /** Where the build is served from: `/` for local use, `/<repository>/` on a GitHub Pages project site. */
 const BASE_PATH = basePathFrom(process.env);
-/** The directory the Pyodide runtime and the motes wheel are served from, below the base. */
-const PYODIDE_DIRECTORY = "pyodide/";
-/** The files of Pyodide's npm package that it loads from its index URL at run time. */
-const PYODIDE_FILES = [
-  "pyodide-lock.json",
-  "pyodide.asm.mjs",
-  "pyodide.asm.wasm",
-  "python_stdlib.zip",
-];
-/** Where `pnpm build:pyodide` puts the motes wheel built for Pyodide. */
-const WHEELS = join(import.meta.dirname, "..", "crates", "motes-py", "dist-pyodide");
-const WHEEL = /^motes-.+-pyemscripten_\d+_\d+_wasm32\.whl$/u;
 const BYTES_PER_MEBIBYTE = 1_048_576;
 /** The largest file the service worker precaches. The editor's chunks hold the TypeScript compiler its palette checks with and the TypeScript library declarations, a few mebibytes each, and the editor must work offline. */
 const PRECACHE_LIMIT_MEBIBYTES = 8;
+/** The build's id: the page shows it and `version.json` carries it. */
+const BUILD_ID = buildIdFrom(process.env);
+/** The Python runtime the build serves, caches and fetches for offline use. */
+const PYTHON = pythonRuntime();
+/** Blockly's media directory in its package. Only its images and cursors are served: the editor turns Blockly's sounds off, so the audio is never requested. */
+const BLOCKLY_MEDIA = join(dirname(createRequire(import.meta.url).resolve("blockly")), "media");
+const AUDIO = /\.(?:mp3|ogg|wav)$/u;
 
 /**
- * The files the Python runtime is served from, by the name they are served as: Pyodide's runtime and the motes wheel.
- * @returns Each served name and the path it is read from.
- * @throws Error when the wheel has not been built, since a build without it could not run Python models.
- */
-function pythonRuntimeFiles(): ReadonlyMap<string, string> {
-  const pyodide = dirname(createRequire(import.meta.url).resolve("pyodide/package.json"));
-  const wheels = readdirSync(WHEELS, { withFileTypes: true })
-    .filter((entry) => entry.isFile() && WHEEL.test(entry.name))
-    .map((entry) => entry.name);
-  const [wheel] = wheels;
-  if (wheel === undefined || wheels.length > 1) {
-    throw new Error(
-      `expected one motes wheel for Pyodide in ${WHEELS}, found ${JSON.stringify(wheels)}: run pnpm build:pyodide`,
-    );
-  }
-
-  return new Map([
-    ...PYODIDE_FILES.map((name) => [name, join(pyodide, name)] as const),
-    [wheel, join(WHEELS, wheel)],
-  ]);
-}
-
-/**
- * Serves Pyodide and the motes wheel under `pyodide/`, with their own names, which Pyodide's loader and its wheel installer read: copied into the build, served from their packages by the development server, and the wheel's name given to the worker as `__MOTES_PYODIDE_WHEEL__`.
+ * Serves Pyodide and the motes wheel under `pyodide/`, with their own names, which Pyodide's loader and its wheel installer read: copied into the build and served from their packages by the development server. The page and the worker read the runtime's files, sizes, wheel and cache name from `__MOTES_PYTHON_RUNTIME__`.
  * @returns The plugin.
  */
-function pythonRuntime(): Plugin {
-  const files = pythonRuntimeFiles();
-  const wheel = [...files.keys()].find((name) => WHEEL.test(name));
+function pythonRuntimePlugin(): Plugin {
+  const files = new Map(PYTHON.files.map((file) => [file.name, file.path]));
 
   return {
     config: () => ({
-      define: { __MOTES_PYODIDE_WHEEL__: JSON.stringify(wheel) },
+      define: {
+        __MOTES_PYTHON_RUNTIME__: JSON.stringify({
+          cache: PYTHON.cache,
+          files: PYTHON.files.map(({ bytes, name }) => ({ bytes, name })),
+          wheel: PYTHON.wheel,
+        }),
+      },
       optimizeDeps: { exclude: ["pyodide"] },
     }),
     configureServer: (server) => {
@@ -90,6 +71,46 @@ function pythonRuntime(): Plugin {
       }
     },
     name: "motes-python-runtime",
+  };
+}
+
+/**
+ * Serves Blockly's images and cursors from the app's own origin under `blockly-media/`, where the block editor's `media` option points, so the editor needs no other site and is precached with the rest of the shell.
+ * @returns The plugin.
+ */
+function blocklyMedia(): Plugin {
+  return {
+    generateBundle() {
+      for (const name of readdirSync(BLOCKLY_MEDIA).filter((file) => !AUDIO.test(file))) {
+        this.emitFile({
+          fileName: `${BLOCKLY_MEDIA_DIRECTORY}${name}`,
+          source: readFileSync(join(BLOCKLY_MEDIA, name)),
+          type: "asset",
+        });
+      }
+    },
+    name: "motes-blockly-media",
+  };
+}
+
+/**
+ * Names the build: `__MOTES_BUILD_ID__` for the page, a `motes-build` meta tag in the HTML, and `version.json`, which the deployed-site check polls until the deployment it verifies is live.
+ * @returns The plugin.
+ */
+function buildId(): Plugin {
+  return {
+    config: () => ({ define: { __MOTES_BUILD_ID__: JSON.stringify(BUILD_ID) } }),
+    generateBundle() {
+      this.emitFile({
+        fileName: VERSION_FILE,
+        source: `${JSON.stringify({ build: BUILD_ID })}\n`,
+        type: "asset",
+      });
+    },
+    name: "motes-build-id",
+    transformIndexHtml: () => [
+      { attrs: { content: BUILD_ID, name: "motes-build" }, injectTo: "head" as const, tag: "meta" },
+    ],
   };
 }
 
@@ -124,7 +145,9 @@ export default defineConfig({
     react(),
     vanillaExtractPlugin(),
     colourScheme(),
-    pythonRuntime(),
+    pythonRuntimePlugin(),
+    blocklyMedia(),
+    buildId(),
     VitePWA({
       // A new service worker waits until the page tells it to take over, so an update never interrupts a running simulation.
       registerType: "prompt",
@@ -143,15 +166,14 @@ export default defineConfig({
         background_color: BROWSER_CHROME.dark,
       },
       workbox: {
-        // The whole shell and the generated icons are precached. The manifest is added by the plugin and not globbed, because listing it twice with two revisions makes Workbox's install fail.
-        globPatterns: ["**/*.{js,css,html,svg,png,ico,json,wasm}"],
-        // Pyodide and the motes wheel are over Workbox's precache size limit and only a page that runs Python needs them, so they are cached on first use instead and served from the cache afterwards, offline included.
-        globIgnores: [`${PYODIDE_DIRECTORY}**`],
+        // Every file the build writes is precached except the Python runtime, which is cached at run time, and the files `offline-assets.ts` leaves out.
+        ...precacheGlobs(PYODIDE_DIRECTORY),
         maximumFileSizeToCacheInBytes: PRECACHE_LIMIT_MEBIBYTES * BYTES_PER_MEBIBYTE,
         runtimeCaching: [
           {
+            // Pyodide and the motes wheel are over Workbox's precache size limit and a visitor on a metered connection may not want them, so they are stored here as they are first fetched: by the page in the background once the shell is cached (see `src/offline/`), or by the Python worker. The service worker is this cache's only writer.
             handler: "CacheFirst",
-            options: { cacheName: "motes-python-runtime" },
+            options: { cacheName: PYTHON.cache },
             // A regular expression, which Workbox writes into the service worker as it is; a function would lose the names it closes over.
             urlPattern: new RegExp(
               `${BASE_PATH}${PYODIDE_DIRECTORY}`.replaceAll(/[$()*+.?[\\\]^{|}]/gu, "\\$&"),
@@ -159,6 +181,10 @@ export default defineConfig({
             ),
           },
         ],
+        // The first service worker takes control of the page that installed it, so that page's fetches of the Python runtime go through it and are stored in its cache; a later worker activates only when the user takes the update, so claiming then interrupts nothing.
+        clientsClaim: true,
+        // The Workbox runtime is written into the service worker itself, so the worker never imports a second script it would have to fetch again when the browser restarts it.
+        inlineWorkboxRuntime: true,
         navigateFallback: "index.html",
         cleanupOutdatedCaches: true,
       },

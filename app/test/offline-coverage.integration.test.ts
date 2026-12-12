@@ -1,0 +1,123 @@
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join, relative } from "node:path";
+import { describe, expect, it } from "vitest";
+import { basePathFrom } from "../base-path.ts";
+import { NEVER_CACHED } from "../offline-assets.ts";
+import { pythonRuntime } from "../python-runtime.ts";
+import { PYODIDE_DIRECTORY, VERSION_FILE } from "../src/offline/paths.ts";
+
+/** The app's build, which this check reads: `pnpm --filter motes-app build` writes it. */
+const DIST = join(import.meta.dirname, "..", "dist");
+const SERVICE_WORKER = join(DIST, "sw.js");
+/** Where the build under test is served from: an origin of no consequence and the base path it was built for. */
+const SERVED_AT = new URL(basePathFrom(process.env), "https://motes.invalid/");
+
+/**
+ * Every file the build wrote, by its path below the build's root.
+ * @returns The paths, with `/` separators.
+ */
+function builtFiles(): string[] {
+  return readdirSync(DIST, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => relative(DIST, join(entry.parentPath, entry.name)).replaceAll("\\", "/"));
+}
+
+/**
+ * The service worker's source, read once the build is known to exist.
+ * @returns The generated `sw.js`.
+ * @throws Error when the app has not been built, which is a failure of this check, never a skip.
+ */
+function serviceWorker(): string {
+  if (!existsSync(SERVICE_WORKER)) {
+    throw new Error(
+      `no service worker at ${SERVICE_WORKER}: run pnpm --filter motes-app build first`,
+    );
+  }
+
+  return readFileSync(SERVICE_WORKER, "utf8");
+}
+
+/**
+ * The files the generated service worker precaches, read from its precache manifest.
+ * @param source - The service worker's source.
+ * @returns The precached paths.
+ */
+function precached(source: string): string[] {
+  return [...source.matchAll(/\{url:"(?<url>[^"]+)",revision:/gu)].map(
+    (match) => match.groups?.url ?? "",
+  );
+}
+
+/**
+ * The pattern of the route the generated service worker serves from a cache: the regular expression literal of the last route registered (`register(/pattern/flags, new Strategy(...))`) before the strategy that names that cache, however Workbox's code is minified or inlined.
+ * @param source - The service worker's source.
+ * @param cache - The cache's name.
+ * @returns The route's pattern, or `undefined` when no route serves from that cache.
+ */
+function routeTo(source: string, cache: string): RegExp | undefined {
+  const naming = source.indexOf(`cacheName:"${cache}"`);
+  if (naming < 0) {
+    return undefined;
+  }
+  const routes = [
+    ...source.slice(0, naming).matchAll(/\(\/(?<body>(?:\\.|[^/\\\n])+)\/(?<flags>[a-z]*),new /gu),
+  ];
+  const last = routes.at(-1)?.groups;
+
+  return last?.body === undefined ? undefined : new RegExp(last.body, last.flags);
+}
+
+describe("the offline coverage of the app's build", () => {
+  const source = serviceWorker();
+  const runtime = pythonRuntime();
+  const runtimePaths = runtime.files.map((file) => `${PYODIDE_DIRECTORY}${file.name}`);
+  const files = builtFiles();
+
+  it("precaches every built file except the runtime-cached Python files and those never cached", () => {
+    const covered = new Set([...precached(source), ...runtimePaths]);
+    const uncovered = files.filter(
+      (file) => !covered.has(file) && !NEVER_CACHED.some(({ pattern }) => pattern.test(file)),
+    );
+    expect(uncovered).toEqual([]);
+  });
+
+  it("precaches only files the build wrote, and the shell's entry points among them", () => {
+    const entries = precached(source);
+    expect(entries).toEqual(expect.arrayContaining(["index.html", "manifest.webmanifest"]));
+    expect(entries.filter((entry) => !files.includes(entry))).toEqual([]);
+    expect(entries.some((entry) => entry.endsWith(".wasm"))).toBe(true);
+  });
+
+  it("builds every Python runtime file and caches each in the runtime's cache on first request", () => {
+    expect(runtimePaths.filter((path) => !files.includes(path))).toEqual([]);
+    const route = routeTo(source, runtime.cache);
+    if (route === undefined) {
+      throw new Error(`the service worker serves nothing from ${runtime.cache}`);
+    }
+    expect(runtimePaths.filter((path) => !route.test(new URL(path, SERVED_AT).href))).toEqual([]);
+  });
+
+  it("gives the page the cache name the service worker serves the Python runtime from", () => {
+    const pages = files.filter((file) => file.startsWith("assets/") && file.endsWith(".js"));
+    const naming = pages.filter((file) =>
+      readFileSync(join(DIST, file), "utf8").includes(runtime.cache),
+    );
+    expect(naming).not.toEqual([]);
+  });
+
+  it("names the build in version.json and the page's meta tag", () => {
+    const version: unknown = JSON.parse(readFileSync(join(DIST, VERSION_FILE), "utf8"));
+    if (
+      typeof version !== "object" ||
+      version === null ||
+      !("build" in version) ||
+      typeof version.build !== "string"
+    ) {
+      throw new Error(`${VERSION_FILE} names no build`);
+    }
+    expect(version.build).not.toBe("");
+    expect(readFileSync(join(DIST, "index.html"), "utf8")).toContain(
+      `<meta content="${version.build}" name="motes-build">`,
+    );
+  });
+});

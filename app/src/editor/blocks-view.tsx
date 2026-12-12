@@ -6,6 +6,7 @@ import * as English from "blockly/msg/en";
 import { useEffect, useRef } from "react";
 import type { ReactElement } from "react";
 import { loadProgram, programOf } from "./blockly-blocks.ts";
+import { BLOCKLY_MEDIA_DIRECTORY } from "../offline/paths.ts";
 import { ViewMinimap } from "./minimap.ts";
 import type { SpanMap } from "./blockly-shape.ts";
 import { innermostSpan, SourceGate } from "./sync.ts";
@@ -149,6 +150,8 @@ export function BlocksView(props: BlocksViewProps): ReactElement {
     const workspace = Blockly.inject(parent, {
       collapse: true,
       comments: true,
+      // Blockly's images and cursors come from the app's own origin, which the service worker precaches; Blockly's default is its own site, which is out of reach offline.
+      media: `${import.meta.env.BASE_URL}${BLOCKLY_MEDIA_DIRECTORY}`,
       move: { drag: true, scrollbars: true, wheel: false },
       renderer: "thrasos",
       sounds: false,
