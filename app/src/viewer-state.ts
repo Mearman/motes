@@ -1,4 +1,9 @@
-import { defaultSlice, ENGINE_MAJOR_VERSION } from "@mearman/motes/web";
+import {
+  defaultSlice,
+  defaultWorldView,
+  ENGINE_MAJOR_VERSION,
+  spaceShape,
+} from "@mearman/motes/web";
 import type { ViewerState, ViewOptions } from "@mearman/motes/web";
 import type { ModelDefinition } from "@mearman/motes-wasm";
 import { withModelWorld } from "./catalogue.ts";
@@ -7,7 +12,7 @@ import { withModelWorld } from "./catalogue.ts";
 export const DEFAULT_SEED = 1;
 
 /**
- * The state of a model at its defaults: tick 0, the first layer, the first two axes cut through the middle of the others (the centre of a model of three or four dimensions).
+ * The state of a model at its defaults: tick 0, the first layer, the first two axes cut through the middle of the others (the centre of a model of three or four dimensions), and the space's preferred three-dimensional view (a box of a lattice of three or more axes, a globe of a sphere) where it has one.
  * @param model - The model.
  * @returns The state.
  */
@@ -21,7 +26,14 @@ export function defaultState(model: ModelDefinition): ViewerState {
       seed: DEFAULT_SEED,
       tick: 0,
       values: world.values,
-      view: { axes: slice.axes, cells: true, fixed: slice.fixed, hiddenAgents: [], layer: 0 },
+      view: {
+        axes: slice.axes,
+        cells: true,
+        fixed: slice.fixed,
+        hiddenAgents: [],
+        layer: 0,
+        world: defaultWorldView(spaceShape(world)),
+      },
     };
   });
 }

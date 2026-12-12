@@ -1,0 +1,235 @@
+import { describeCamera, normaliseWorldView, project, ZOOM_STEP } from "@mearman/motes/web";
+import type { AgentLayerSpec } from "@mearman/motes-wasm";
+import type {
+  AgentMarks,
+  InspectionResponse,
+  Matrix4,
+  OrbitCamera,
+  ReadyResponse,
+  Vector3,
+  ViewMode,
+  WorldView,
+} from "@mearman/motes/web";
+
+/** The names of the first lattice axes; later axes are numbered. */
+const AXIS_NAMES: readonly string[] = ["x", "y", "z", "w"];
+
+/**
+ * The name of a lattice axis.
+ * @param index - The axis.
+ * @returns Its name, such as `x` or `axis 5`.
+ */
+export function axisName(index: number): string {
+  return AXIS_NAMES[index] ?? `axis ${String(index + 1)}`;
+}
+
+/** What the mode switch calls each mode. */
+const MODE_LABELS: Readonly<Record<ViewMode, string>> = {
+  globe: "Globe",
+  slice: "Slice",
+  volume3d: "3D",
+  volume4d: "4D",
+};
+
+/**
+ * What the mode switch calls a mode.
+ * @param mode - The mode.
+ * @param sphere - Whether the space is a sphere, whose slice is its map.
+ * @returns The label.
+ */
+export function modeLabel(mode: ViewMode, sphere: boolean): string {
+  return mode === "slice" && sphere ? "Map" : MODE_LABELS[mode];
+}
+
+const SPHERE_DIMENSIONS = 3;
+
+/**
+ * Fits a link's three-dimensional view to the system the worker built, or drops it for the slice: when the browser cannot draw in three dimensions, the space does not offer the mode, or the view is the slice.
+ * @param world - The view from the link or the controls.
+ * @param ready - What the worker said the system offers.
+ * @param drawable - Whether this browser has WebGL2.
+ * @returns The view the worker draws, or `undefined` for the slice.
+ */
+export function fitWorldView(
+  world: WorldView | undefined,
+  ready: ReadyResponse,
+  drawable: boolean,
+): WorldView | undefined {
+  if (!drawable || world === undefined || !ready.modes.includes(world.mode)) {
+    return undefined;
+  }
+  const dimensions = ready.modes.includes("globe") ? SPHERE_DIMENSIONS : ready.axisSizes.length;
+
+  return normaliseWorldView(world, { axisSizes: ready.axisSizes, dimensions });
+}
+
+/**
+ * The lattice axes a box does not draw, each held at a coordinate: the fourth axis of a hypercube, and so on.
+ * @param axisCount - The lattice's number of axes.
+ * @param drawn - The three drawn axes.
+ * @returns The held axes, ascending.
+ */
+export function heldAxes(axisCount: number, drawn: readonly number[]): number[] {
+  return Array.from({ length: axisCount }, (_, axis) => axis).filter(
+    (axis) => !drawn.includes(axis),
+  );
+}
+
+/**
+ * The zoom steps of a pinch.
+ * @param before - The distance between the two touches when the last step was taken, in pixels.
+ * @param after - The distance now.
+ * @returns The steps: spreading the fingers comes closer.
+ */
+export function pinchSteps(before: number, after: number): number {
+  return before <= 0 || after <= 0 ? 0 : Math.log(after / before) / Math.log(ZOOM_STEP);
+}
+
+/** What the inspector shows: a cell and every layer's value there, or an agent mark. */
+export type Readout =
+  | {
+      readonly kind: "cell";
+      /** The cell of the space. */
+      readonly cell: number;
+      /** Its centre: lattice coordinates, or a point of the unit sphere. */
+      readonly coordinates: readonly number[];
+      /** Each layer's label and value there. */
+      readonly values: readonly { readonly label: string; readonly value: number }[];
+    }
+  | {
+      readonly kind: "agent";
+      /** The agent layer's label. */
+      readonly layer: string;
+      /** The mark's index among the layer's shown marks. */
+      readonly index: number;
+      /** Where it is drawn: box coordinates, or a point of the unit sphere. */
+      readonly position: Vector3;
+    };
+
+/**
+ * The readout of an inspection.
+ * @param inspection - What the worker said is at a cell.
+ * @returns The readout.
+ */
+export function cellReadout(inspection: InspectionResponse): Readout {
+  return {
+    cell: inspection.cell,
+    coordinates: inspection.centre,
+    kind: "cell",
+    values: inspection.values,
+  };
+}
+
+const DECIMALS = 3;
+
+function formatNumber(value: number): string {
+  return Number.isInteger(value) ? String(value) : value.toFixed(DECIMALS);
+}
+
+/**
+ * A readout as one line of text, for the built-in readout and for screen readers.
+ * @param readout - The readout.
+ * @returns The text.
+ */
+export function readoutText(readout: Readout): string {
+  if (readout.kind === "agent") {
+    return `${readout.layer} ${String(readout.index + 1)} at (${readout.position.map(formatNumber).join(", ")})`;
+  }
+  const values = readout.values.map((entry) => `${entry.label} ${formatNumber(entry.value)}`);
+
+  return `Cell ${String(readout.cell)} at (${readout.coordinates.map(formatNumber).join(", ")}): ${values.join(", ")}`;
+}
+
+/** The pointer in normalised device coordinates, with the picture's size in pixels. */
+export interface PointerOnPicture {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/** A mark found under the pointer. */
+export interface AgentHit {
+  /** Which drawn layer, in the frame's order. */
+  readonly layer: number;
+  /** The mark's index in that layer. */
+  readonly index: number;
+  /** Its scene position. */
+  readonly position: Vector3;
+}
+
+/**
+ * The agent mark nearest the pointer within a radius, by projecting every mark.
+ * @param marks - Each drawn layer's marks with a function placing a mark in the scene.
+ * @param matrix - The view-projection matrix.
+ * @param pointer - The pointer.
+ * @param radius - How far from the pointer a mark may be, in pixels.
+ * @returns The mark, or `undefined` when none is near.
+ */
+export function agentUnderPointer(
+  marks: readonly { readonly marks: AgentMarks; readonly place: (index: number) => Vector3 }[],
+  matrix: Readonly<Matrix4>,
+  pointer: PointerOnPicture,
+  radius: number,
+): AgentHit | undefined {
+  let best: AgentHit | undefined;
+  let bestDistance = radius;
+  let nearestDepth = Number.POSITIVE_INFINITY;
+  for (const [layer, entry] of marks.entries()) {
+    for (let index = 0; index < entry.marks.x.length; index++) {
+      const position = entry.place(index);
+      const landed = project(matrix, position);
+      if (landed !== undefined) {
+        const dx = ((landed.x - pointer.x) * pointer.width) / 2;
+        const dy = ((landed.y - pointer.y) * pointer.height) / 2;
+        const distance = Math.hypot(dx, dy);
+        if (distance < bestDistance || (distance === bestDistance && landed.w < nearestDepth)) {
+          best = { index, layer, position };
+          bestDistance = distance;
+          nearestDepth = landed.w;
+        }
+      }
+    }
+  }
+
+  return best;
+}
+
+/** What the summary of a three-dimensional view describes. */
+export interface SummaryInput {
+  readonly mode: ViewMode;
+  /** A box's cells along its three axes, or the globe's number of cells first. */
+  readonly size: readonly number[];
+  /** The drawn lattice axes of a box. */
+  readonly axes: readonly number[];
+  /** The cells drawn. */
+  readonly drawn: number;
+  /** The layer's label and the range of its values in the frame. */
+  readonly layer: { readonly label: string; readonly low: number; readonly high: number };
+  /** Each agent layer drawn, with its number of marks shown. */
+  readonly agents: readonly { readonly spec: AgentLayerSpec; readonly shown: number }[];
+  readonly camera: OrbitCamera;
+}
+
+/**
+ * A text alternative for a three-dimensional view: what it shows, how many cells and agents, the layer's range and the camera.
+ * @param input - The view's facts.
+ * @returns Sentences a screen reader reads as the live summary.
+ */
+export function worldSummary(input: SummaryInput): string {
+  const shape =
+    input.mode === "globe"
+      ? `Globe of ${String(input.size[0] ?? 0)} cells`
+      : `Box of ${input.size.join(" by ")} cells over axes ${input.axes.map(axisName).join(", ")}`;
+  const agents = input.agents.map(
+    (entry) => `${String(entry.shown)} ${entry.spec.label.toLowerCase()}`,
+  );
+  const parts = [
+    `${shape}, ${String(input.drawn)} drawn.`,
+    `${input.layer.label} from ${formatNumber(input.layer.low)} to ${formatNumber(input.layer.high)}.`,
+    agents.length === 0 ? "" : `Agents: ${agents.join(", ")}.`,
+    `${describeCamera(input.camera)}.`,
+  ];
+
+  return parts.filter((part) => part !== "").join(" ");
+}

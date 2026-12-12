@@ -1,0 +1,464 @@
+import { useComputedColorScheme, VisuallyHidden } from "@mantine/core";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { KeyboardEvent, PointerEvent, ReactElement } from "react";
+import {
+  boxPlacement,
+  defaultCamera,
+  dragOrbit,
+  extent,
+  hitSphere,
+  KEY_TURN,
+  nearestCell,
+  orbit,
+  pickVoxel,
+  quantiseCamera,
+  rayThrough,
+  viewProjection,
+  volumeInstances,
+  wheelSteps,
+  zoom,
+} from "@mearman/motes/web";
+import type { AgentLayerSpec } from "@mearman/motes-wasm";
+import type {
+  AgentMarks,
+  FrameResponse,
+  GlobeMesh,
+  LayerInfo,
+  OrbitCamera,
+  Vector3,
+  VolumeInstances,
+  WorldView,
+} from "@mearman/motes/web";
+import { createSceneRenderer } from "./renderer.ts";
+import type { GizmoLabel, RenderWork, SceneRenderer } from "./renderer.ts";
+import { resolveSchemeColours } from "./scheme-colours.ts";
+import type { SchemeColours } from "./scheme-colours.ts";
+import {
+  agentUnderPointer,
+  axisName,
+  pinchSteps,
+  readoutText,
+  worldSummary,
+} from "./view-model.ts";
+import type { Readout } from "./view-model.ts";
+import * as classes from "./world-view.css.ts";
+
+/** The properties of the three-dimensional view. */
+export interface WorldViewProps {
+  /** The frame to draw, in a box or globe mode. */
+  readonly frame: FrameResponse;
+  /** The view: its three-dimensional part sets the mode, the drawn axes, the clip plane and the camera the view opens with. */
+  readonly world: WorldView;
+  /** The layer the cells show. */
+  readonly layer: LayerInfo;
+  /** Whether the cells are drawn. */
+  readonly cells: boolean;
+  /** The model's agent layers, in the frame's `agents` index order. */
+  readonly agentLayers: readonly AgentLayerSpec[];
+  /** The globe's mesh, for the globe mode. */
+  readonly globe: GlobeMesh | undefined;
+  /** The readout to show, the last inspection's or a picked agent's. */
+  readonly readout: Readout | undefined;
+  /**
+   * Called with the camera once an interaction ends, so the link keeps it.
+   * @param camera - The camera, on the link's grid.
+   */
+  readonly onCamera: (camera: OrbitCamera) => void;
+  /**
+   * Called when a cell is picked, with its entry in the frame's layout.
+   * @param entry - The entry.
+   */
+  readonly onPickCell: (entry: number) => void;
+  /**
+   * Called when an agent mark is picked, or with `undefined` when a pick found nothing.
+   * @param readout - The agent's readout.
+   */
+  readonly onPickAgent: (readout: Readout | undefined) => void;
+  /**
+   * Called when WebGL2 cannot draw the view after all, so the viewer falls back to the slice.
+   * @param message - What failed.
+   */
+  readonly onFailure: (message: string) => void;
+}
+
+/** A press that moves less than this many pixels is a click, which picks; more is a drag, which turns. */
+const CLICK_SLOP_PX = 4;
+/** How far from a mark, in pixels, a click still picks it. */
+const AGENT_PICK_PX = 8;
+/** How long after the last wheel notch the camera is written to the link. */
+const WHEEL_SETTLE_MS = 250;
+const TWO_FINGERS = 2;
+/** The instances of a box whose cells are hidden: none. */
+const NO_INSTANCES = volumeInstances(
+  [],
+  [0, 0, 0],
+  { palette: "binary", range: [0, 1] },
+  undefined,
+);
+
+/** The camera keys: arrows turn, plus and minus zoom, Home resets. */
+const KEY_ACTIONS: Readonly<
+  Record<string, (camera: OrbitCamera, home: OrbitCamera) => OrbitCamera>
+> = {
+  "+": (camera) => zoom(camera, 1),
+  "-": (camera) => zoom(camera, -1),
+  "=": (camera) => zoom(camera, 1),
+  ArrowDown: (camera) => orbit(camera, 0, -KEY_TURN),
+  ArrowLeft: (camera) => orbit(camera, KEY_TURN, 0),
+  ArrowRight: (camera) => orbit(camera, -KEY_TURN, 0),
+  ArrowUp: (camera) => orbit(camera, 0, KEY_TURN),
+  Home: (_camera, home) => home,
+};
+
+function boxSize(frame: FrameResponse): [number, number, number] {
+  return [frame.width, frame.height, frame.depth];
+}
+
+/**
+ * Draws a box of cells or a globe with WebGL2, turned by the pointer, the wheel, a pinch and the keyboard, with the agents over it. Nothing turns on its own, so a reduced-motion preference needs nothing turned off.
+ * @param props - The frame, view and handlers.
+ * @returns The view.
+ */
+export function WorldViewCanvas(props: WorldViewProps): ReactElement {
+  const { agentLayers, cells, frame, globe, layer, onCamera, onFailure, onPickAgent, onPickCell } =
+    props;
+  const { readout, world } = props;
+  const stageRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const renderer = useRef<SceneRenderer | undefined>(undefined);
+  const [camera, setCamera] = useState<OrbitCamera>(world.camera);
+  const [labels, setLabels] = useState<readonly GizmoLabel[]>([]);
+  const [work, setWork] = useState<RenderWork | undefined>();
+  const [colours, setColours] = useState<SchemeColours | undefined>();
+  const [size, setSize] = useState({ height: 0, width: 0 });
+  const scheme = useComputedColorScheme("light");
+  const cameraNow = useRef(camera);
+  const pointers = useRef(new Map<number, { x: number; y: number }>());
+  const press = useRef<{ x: number; y: number; moved: boolean } | undefined>(undefined);
+  const pinch = useRef(0);
+  const wheelTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const home = useMemo(() => defaultCamera(world.mode), [world.mode]);
+
+  // A new camera from the view (a reset, a mode switch, a link) replaces the one being turned.
+  const [cameraSource, setCameraSource] = useState(world.camera);
+  if (cameraSource !== world.camera) {
+    setCameraSource(world.camera);
+    setCamera(world.camera);
+  }
+  useEffect(() => {
+    cameraNow.current = camera;
+  }, [camera]);
+
+  const commit = useCallback(() => {
+    onCamera(quantiseCamera(cameraNow.current));
+  }, [onCamera]);
+
+  const turn = useCallback((next: OrbitCamera) => {
+    cameraNow.current = next;
+    setCamera(next);
+  }, []);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (canvas === null) {
+      return undefined;
+    }
+    try {
+      renderer.current = createSceneRenderer(canvas);
+    } catch (error) {
+      onFailure(error instanceof Error ? error.message : String(error));
+    }
+
+    return () => {
+      renderer.current?.dispose();
+      renderer.current = undefined;
+    };
+  }, [onFailure]);
+
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (stage !== null) {
+      setColours(resolveSchemeColours(stage));
+    }
+  }, [scheme]);
+
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (stage === null) {
+      return undefined;
+    }
+    const observer = new ResizeObserver(() => {
+      setSize({ height: stage.clientHeight, width: stage.clientWidth });
+    });
+    observer.observe(stage);
+
+    return () => {
+      observer.disconnect();
+    };
+  }, []);
+
+  const isBox = world.mode === "volume3d" || world.mode === "volume4d";
+  const instances: VolumeInstances = useMemo(
+    () =>
+      isBox && cells
+        ? volumeInstances(frame.values, boxSize(frame), layer, world.clip)
+        : NO_INSTANCES,
+    [cells, frame, isBox, layer, world.clip],
+  );
+  const drawnEntries = useMemo(() => new Set(instances.entries), [instances]);
+
+  useEffect(() => {
+    const current = renderer.current;
+    if (current === undefined) {
+      return;
+    }
+    if (isBox) {
+      current.setCells({ instances, kind: "box", size: boxSize(frame) });
+    } else if (globe !== undefined) {
+      const shown = cells ? frame.values : new Float32Array(frame.values.length).fill(Number.NaN);
+      current.setCells({ kind: "globe", layer, mesh: globe, values: shown });
+    }
+    current.setAgents({ marks: frame.agents.map((entry) => entry.marks) });
+  }, [cells, frame, globe, instances, isBox, layer]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const current = renderer.current;
+    if (canvas === null || current === undefined || colours === undefined || size.width === 0) {
+      return undefined;
+    }
+    const ratio = window.devicePixelRatio;
+    canvas.width = Math.round(size.width * ratio);
+    canvas.height = Math.round(size.height * ratio);
+    const handle = requestAnimationFrame(() => {
+      const drawn = current.draw(camera, colours);
+      setLabels(drawn.labels);
+      setWork(drawn.work);
+    });
+
+    return () => {
+      cancelAnimationFrame(handle);
+    };
+  }, [camera, colours, frame, size, cells, instances]);
+
+  const aspect = size.width / Math.max(1, size.height);
+
+  /** The scene position of a mark: box coordinates placed in the box, or a point of the sphere. */
+  const placeMark = useCallback(
+    (marks: AgentMarks, index: number): Vector3 => {
+      const x = marks.x[index] ?? 0;
+      const y = marks.y[index] ?? 0;
+      const z = marks.z[index] ?? 0;
+      if (!isBox) {
+        return [x, y, z];
+      }
+      const { corner, unit } = boxPlacement(boxSize(frame));
+
+      return [corner[0] + x * unit, corner[1] + y * unit, corner[2] + z * unit];
+    },
+    [frame, isBox],
+  );
+
+  function pick(clientX: number, clientY: number): void {
+    const canvas = canvasRef.current;
+    if (canvas === null) {
+      return;
+    }
+    const bounds = canvas.getBoundingClientRect();
+    const ndc = {
+      x: ((clientX - bounds.left) / bounds.width) * 2 - 1,
+      y: 1 - ((clientY - bounds.top) / bounds.height) * 2,
+    };
+    const matrix = viewProjection(camera, aspect);
+    const hit = agentUnderPointer(
+      frame.agents.map((entry) => ({
+        marks: entry.marks,
+        place: (index: number) => placeMark(entry.marks, index),
+      })),
+      matrix,
+      { ...ndc, height: bounds.height, width: bounds.width },
+      AGENT_PICK_PX,
+    );
+    if (hit !== undefined) {
+      const drawnLayer = frame.agents[hit.layer];
+      const spec = drawnLayer === undefined ? undefined : agentLayers[drawnLayer.index];
+      const marks = drawnLayer?.marks;
+      onPickAgent({
+        index: hit.index,
+        kind: "agent",
+        layer: spec?.label ?? "Agent",
+        position: [marks?.x[hit.index] ?? 0, marks?.y[hit.index] ?? 0, marks?.z[hit.index] ?? 0],
+      });
+
+      return;
+    }
+    const ray = rayThrough(camera, aspect, ndc);
+    if (isBox) {
+      const entry = pickVoxel(ray, boxSize(frame), (at) => drawnEntries.has(at));
+      if (entry === undefined) {
+        onPickAgent(undefined);
+      } else {
+        onPickCell(entry);
+      }
+
+      return;
+    }
+    const point = hitSphere(ray);
+    if (point === undefined || globe === undefined) {
+      onPickAgent(undefined);
+    } else {
+      onPickCell(nearestCell(globe.centres, point));
+    }
+  }
+
+  function onPointerDown(event: PointerEvent<HTMLCanvasElement>): void {
+    event.currentTarget.setPointerCapture(event.pointerId);
+    pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    press.current = { moved: false, x: event.clientX, y: event.clientY };
+    pinch.current = 0;
+  }
+
+  function onPointerMove(event: PointerEvent<HTMLCanvasElement>): void {
+    const last = pointers.current.get(event.pointerId);
+    if (last === undefined) {
+      return;
+    }
+    pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    const start = press.current;
+    if (
+      start !== undefined &&
+      Math.hypot(event.clientX - start.x, event.clientY - start.y) > CLICK_SLOP_PX
+    ) {
+      start.moved = true;
+    }
+    if (pointers.current.size >= TWO_FINGERS) {
+      const [first, second] = [...pointers.current.values()];
+      if (first !== undefined && second !== undefined) {
+        const spread = Math.hypot(first.x - second.x, first.y - second.y);
+        if (pinch.current > 0) {
+          turn(zoom(cameraNow.current, pinchSteps(pinch.current, spread)));
+        }
+        pinch.current = spread;
+      }
+
+      return;
+    }
+    turn(
+      dragOrbit(
+        cameraNow.current,
+        { x: event.clientX - last.x, y: event.clientY - last.y },
+        event.currentTarget.clientHeight,
+      ),
+    );
+  }
+
+  function onPointerUp(event: PointerEvent<HTMLCanvasElement>): void {
+    pointers.current.delete(event.pointerId);
+    const start = press.current;
+    if (pointers.current.size === 0) {
+      press.current = undefined;
+      if (start !== undefined && !start.moved) {
+        pick(event.clientX, event.clientY);
+      } else {
+        commit();
+      }
+    }
+  }
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (canvas === null) {
+      return undefined;
+    }
+    // A wheel listener must not be passive to keep the page from scrolling, which React's onWheel cannot ask for.
+    const onWheel = (event: WheelEvent): void => {
+      event.preventDefault();
+      turn(zoom(cameraNow.current, wheelSteps(event.deltaY)));
+      clearTimeout(wheelTimer.current);
+      wheelTimer.current = setTimeout(commit, WHEEL_SETTLE_MS);
+    };
+    canvas.addEventListener("wheel", onWheel, { passive: false });
+
+    return () => {
+      canvas.removeEventListener("wheel", onWheel);
+      clearTimeout(wheelTimer.current);
+    };
+  }, [commit, turn]);
+
+  function onKeyDown(event: KeyboardEvent<HTMLCanvasElement>): void {
+    const action = KEY_ACTIONS[event.key];
+    if (action === undefined || event.ctrlKey || event.metaKey || event.altKey) {
+      return;
+    }
+    // The viewer's own keys (the arrows step the system) must not also act on a key the camera took.
+    event.preventDefault();
+    event.stopPropagation();
+    turn(action(cameraNow.current, home));
+  }
+
+  const [low, high] = extent(frame.values);
+  const summary = worldSummary({
+    agents: frame.agents.flatMap((entry) => {
+      const spec = agentLayers[entry.index];
+
+      return spec === undefined ? [] : [{ shown: entry.marks.x.length, spec }];
+    }),
+    axes: world.axes,
+    camera,
+    drawn: isBox ? instances.count : frame.width,
+    layer: { high, label: layer.label, low },
+    mode: world.mode,
+    size: isBox ? boxSize(frame) : [frame.width],
+  });
+
+  return (
+    <>
+      <div className={classes.stage} ref={stageRef}>
+        <canvas
+          aria-label={`${world.mode === "globe" ? "Globe" : "Box"} of ${layer.label}. Drag or use the arrow keys to turn, the wheel or plus and minus to zoom, Home to reset; click a cell to inspect it.`}
+          className={classes.canvas}
+          data-agents={work?.agents}
+          data-bytes-uploaded={work?.bytesUploaded}
+          data-cells={work?.cells}
+          data-draw-calls={work?.drawCalls}
+          data-testid="world-canvas"
+          onKeyDown={onKeyDown}
+          onKeyUp={(event) => {
+            if (KEY_ACTIONS[event.key] !== undefined) {
+              commit();
+            }
+          }}
+          onPointerCancel={onPointerUp}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          ref={canvasRef}
+          tabIndex={0}
+        />
+        {labels.map((label) => (
+          <span
+            className={classes.gizmoLabel}
+            key={label.text}
+            style={{ left: label.x, top: label.y }}
+          >
+            {axisName(world.axes[Number(label.text)] ?? 0)}
+          </span>
+        ))}
+        {readout === undefined ? undefined : (
+          <output aria-live="polite" className={classes.readout} data-testid="inspector-readout">
+            {readoutText(readout)}
+          </output>
+        )}
+        <VisuallyHidden aria-live="polite" data-testid="world-summary">
+          {summary}
+        </VisuallyHidden>
+      </div>
+      {work === undefined ? undefined : (
+        <p className={classes.work} data-testid="render-work">
+          {work.drawCalls} draw calls, {work.cells} cells, {work.agents} agents,{" "}
+          {work.bytesUploaded} bytes uploaded
+        </p>
+      )}
+    </>
+  );
+}
