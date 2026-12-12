@@ -21,6 +21,8 @@ const POPULATION = 4;
 const POOL = 3;
 /** The coordinates of a point of a plane. */
 const PLANE = 2;
+/** The categorical class flocking draws its boids in. */
+const BOID_CLASS = 2;
 /** The recomputation runs every registered model to its baseline twice (its metrics, then its agent readout through a model world) and every golden search, far more work than a unit test, so the time limit only guards against a hang. */
 const GOLDEN_MS = 120_000;
 /** The cells of the README's 32 by 32 Game of Life. */
@@ -88,7 +90,12 @@ describe("model worlds", () => {
   test("read out agents as typed arrays aligned by mote", () => {
     using world = motes.createModelWorld("flocking", {}, SEED);
     expect(world.agentLayers).toEqual([
-      { colour: { by: "class", class: 0 }, heading: ["vx", "vy"], kind: "boid", label: "Boids" },
+      {
+        colour: { by: "class", class: BOID_CLASS },
+        heading: ["vx", "vy"],
+        kind: "boid",
+        label: "Boids",
+      },
     ]);
     const data = world.agentData(0);
     const count = data.slots.length;
