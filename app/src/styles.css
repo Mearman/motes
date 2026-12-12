@@ -1,5 +1,9 @@
-:root {
-  /* The legacy names the components still on this stylesheet read, resolved through the theme's variables so they follow the colour scheme toggle as the migrated components do. */
+/* The stylesheet of the components not yet on the theme (the viewer and the Source panel), which the model page wraps in .legacy-ui. Every element rule is scoped to that wrapper and skips Mantine's elements, so nothing here reaches a migrated component; each rule goes as its component moves to the theme. */
+
+.legacy-ui {
+  /* The stage lays out by the width of its pane, which the workbench resizes, not by the window's. */
+  container-type: inline-size;
+  /* The legacy names these components read, resolved through the theme's variables so they follow the colour scheme toggle as the migrated components do. */
   --background: var(--mantine-color-body);
   --surface: var(--motes-panel);
   --text: var(--mantine-color-text);
@@ -11,56 +15,20 @@
   line-height: 1.4;
 }
 
-* {
-  box-sizing: border-box;
-}
-
-body {
-  min-width: 320px;
-}
-
-a {
+.legacy-ui a {
   color: var(--mantine-color-anchor);
 }
 
-main {
-  max-width: 72rem;
-  margin: 0 auto;
-  padding: 1rem;
-}
-
-.site-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 1rem;
-  padding: 0.75rem 1rem;
-  border-bottom: 1px solid var(--border);
-}
-
-.site-header nav {
-  display: flex;
-  gap: 1rem;
-}
-
-.brand {
-  font-weight: 700;
-  font-size: 1.25rem;
-  text-decoration: none;
-}
-
-h1 {
+.legacy-ui h1 {
   font-size: 1.5rem;
   margin: 0.25rem 0;
 }
 
-h2 {
+.legacy-ui h2 {
   font-size: 1.15rem;
 }
 
-button,
-select,
-input[type="number"] {
+.legacy-ui :is(button, select, input[type="number"]):not([class*="mantine-"]) {
   font: inherit;
   color: var(--text);
   background: var(--surface);
@@ -70,7 +38,7 @@ input[type="number"] {
   min-height: 2.5rem;
 }
 
-button {
+.legacy-ui button:not([class*="mantine-"]) {
   cursor: pointer;
   background: var(--accent);
   color: var(--accent-text);
@@ -78,55 +46,15 @@ button {
   font-weight: 600;
 }
 
-:focus-visible {
+.legacy-ui :focus-visible:not([class*="mantine-"]) {
   outline: 3px solid var(--accent);
   outline-offset: 2px;
 }
 
-input[type="range"] {
+.legacy-ui input[type="range"]:not([class*="mantine-"]) {
   width: 100%;
   min-height: 2rem;
   accent-color: var(--accent);
-}
-
-.cards {
-  list-style: none;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
-  gap: 1rem;
-}
-
-.card {
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-  height: 100%;
-  padding: 0.75rem;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 0.5rem;
-  color: var(--text);
-  text-decoration: none;
-}
-
-.card:hover {
-  border-color: var(--accent);
-}
-
-.card-title {
-  font-weight: 700;
-}
-
-.card-summary {
-  color: var(--muted);
-  font-size: 0.9rem;
-}
-
-.thumbnail {
-  width: 100%;
-  max-height: 10rem;
-  object-fit: contain;
 }
 
 .pixel-canvas {
@@ -143,7 +71,7 @@ input[type="range"] {
   align-items: start;
 }
 
-@media (max-width: 760px) {
+@container (max-width: 760px) {
   .stage {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -339,29 +267,8 @@ input[type="range"] {
   margin-left: 0.5rem;
 }
 
-.problem,
-.problem-page h1 {
+.problem {
   color: var(--problem);
-}
-
-/* The notice sits in the page's flow under the header, so it never covers a control and nothing covers it. */
-.update {
-  max-width: 72rem;
-  margin: 1rem auto 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  align-items: center;
-  padding: 0.75rem 1rem;
-  background: var(--surface);
-  border: 1px solid var(--accent);
-  border-radius: 0.5rem;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .card {
-    transition: border-color 150ms ease-out;
-  }
 }
 
 /* The digest that shows two engines reached the same world: small, and in a fixed-width face so its digits line up. */

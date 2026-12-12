@@ -4,7 +4,7 @@ import type { MantineColorsTuple } from "@mantine/core";
  * The colour data of the interface, kept apart from the theme so the build configuration can read the browser chrome colours without loading Mantine. Every other module takes its colours from the theme's CSS variables, never from these literals.
  */
 
-/** The brand colour: a moss green, from the lightest shade to the darkest. Shade 7 is the light scheme's primary and passes AA against white; shade 4 is the dark scheme's primary. */
+/** The brand colour: a moss green, from the lightest shade to the darkest. Shade 7 is the primary in both schemes: white text on it passes AA. */
 export const moss: MantineColorsTuple = [
   "#e8f8f0",
   "#d3efe1",

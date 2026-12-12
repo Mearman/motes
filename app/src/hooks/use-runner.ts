@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { parseResponse } from "@mearman/motes/web";
 import type { FrameResponse, ReadyResponse, WorkerRequest } from "@mearman/motes/web";
+import { setRunState } from "../workbench/status-store.ts";
 
 /** What the worker last reported. */
 export interface RunnerSnapshot {
@@ -44,9 +45,25 @@ export function useRunner(): { snapshot: RunnerSnapshot; send: (request: WorkerR
     };
   }, []);
 
+  const [seed, setSeed] = useState<number>();
   const send = useCallback((request: WorkerRequest) => {
+    if (request.type === "init") {
+      setSeed(request.seed);
+    }
     worker.current?.postMessage(request);
   }, []);
+
+  // The workbench's status bar and command palette read the simulation through the status store, since the viewer that owns this hook is one component among the panes.
+  const { error, frame } = snapshot;
+  useEffect(() => {
+    setRunState({ error, playing: frame?.playing === true, seed, tick: frame?.tick }, send);
+  }, [error, frame, seed, send]);
+  useEffect(
+    () => () => {
+      setRunState(undefined, undefined);
+    },
+    [],
+  );
 
   return { send, snapshot };
 }

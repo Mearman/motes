@@ -1,7 +1,18 @@
+import {
+  Fieldset,
+  Group,
+  NumberInput,
+  SegmentedControl,
+  Select,
+  Slider,
+  Stack,
+  Text,
+} from "@mantine/core";
 import { useId } from "react";
-import type { ReactElement } from "react";
+import type { KeyboardEvent, ReactElement } from "react";
 import type { ModelDefinition, ParameterSpec, ParameterValue } from "@mearman/motes-wasm";
 import { formatValue, positionOf, SLIDER_STEPS, valueAt } from "../parameter-control.ts";
+import { numberField } from "./parameter-panel.css.ts";
 
 /** The properties of the parameter panel. */
 interface ParameterPanelProps {
@@ -20,58 +31,121 @@ interface ControlProps {
   readonly onChange: (value: ParameterValue) => void;
 }
 
-function Control(props: ControlProps): ReactElement {
+/** The most choices shown as a segmented control; more open a select, so the row never overflows. */
+const MAX_SEGMENTS = 3;
+/** The most characters of a choice shown as a segment. */
+const MAX_SEGMENT_LENGTH = 10;
+
+/** The viewer plays and steps on the space bar and the arrow keys anywhere on its page; a key meant for a control stops at the control. */
+function keepKey(event: KeyboardEvent): void {
+  event.stopPropagation();
+}
+
+function ChoiceControl(
+  props: ControlProps & { readonly spec: Extract<ParameterSpec, { kind: "choice" }> },
+): ReactElement {
   const { name, onChange, spec, value } = props;
-  const id = useId();
-  if (spec.kind === "choice") {
+  const labelId = useId();
+  const data = spec.choices.map((choice) => String(choice));
+  const choose = (text: string | null): void => {
+    const chosen = spec.choices.find((choice) => String(choice) === text);
+    if (chosen !== undefined) {
+      onChange(chosen);
+    }
+  };
+  if (data.length <= MAX_SEGMENTS && data.every((choice) => choice.length <= MAX_SEGMENT_LENGTH)) {
     return (
-      <div className="field">
-        <label htmlFor={id}>{name}</label>
-        <select
-          id={id}
-          onChange={(event) => {
-            const chosen = spec.choices.find((choice) => String(choice) === event.target.value);
-            if (chosen !== undefined) {
-              onChange(chosen);
-            }
-          }}
+      <Stack gap={4}>
+        <Text fw={600} id={labelId} size="sm">
+          {name}
+        </Text>
+        <SegmentedControl
+          aria-labelledby={labelId}
+          data={data}
+          fullWidth
+          onChange={choose}
+          size="xs"
           value={String(value)}
-        >
-          {spec.choices.map((choice) => (
-            <option key={String(choice)} value={String(choice)}>
-              {String(choice)}
-            </option>
-          ))}
-        </select>
-      </div>
+        />
+      </Stack>
     );
   }
-  const text = formatValue(spec, value);
 
   return (
-    <div className="field">
-      <label htmlFor={id}>
-        {name}
-        <output className="readout">{text}</output>
-      </label>
-      <input
-        aria-valuetext={text}
-        id={id}
+    <Select
+      allowDeselect={false}
+      data={data}
+      label={name}
+      onChange={choose}
+      onKeyDown={keepKey}
+      size="xs"
+      value={String(value)}
+    />
+  );
+}
+
+function NumberControl(
+  props: ControlProps & { readonly spec: Exclude<ParameterSpec, { kind: "choice" }> },
+): ReactElement {
+  const { name, onChange, spec, value } = props;
+  const inputId = useId();
+  const text = formatValue(spec, value);
+  if (typeof value !== "number") {
+    throw new RangeError(`the parameter ${name} holds ${value}, not a number`);
+  }
+
+  return (
+    <Stack gap={2}>
+      <Group gap="xs" justify="space-between" wrap="nowrap">
+        <Text component="label" fw={600} htmlFor={inputId} size="sm">
+          {name}
+        </Text>
+        <NumberInput
+          allowDecimal={spec.kind === "real"}
+          className={numberField}
+          clampBehavior="blur"
+          hideControls
+          id={inputId}
+          max={spec.max}
+          min={spec.min}
+          onChange={(next) => {
+            if (typeof next === "number" && next >= spec.min && next <= spec.max) {
+              onChange(next);
+            }
+          }}
+          rightSection={
+            spec.unit === undefined ? undefined : (
+              <Text c="dimmed" size="xs">
+                {spec.unit}
+              </Text>
+            )
+          }
+          size="xs"
+          value={value}
+        />
+      </Group>
+      <Slider
+        label={() => text}
         max={SLIDER_STEPS}
         min={0}
-        onChange={(event) => {
-          onChange(valueAt(spec, Number(event.target.value) / SLIDER_STEPS));
+        onChange={(position) => {
+          onChange(valueAt(spec, position / SLIDER_STEPS));
         }}
+        onKeyDown={keepKey}
+        size="sm"
         step={1}
-        type="range"
+        thumbLabel={
+          spec.kind === "real" && spec.scale === "log" ? `${name}, on a logarithmic scale` : name
+        }
+        thumbValueText={() => text}
         value={Math.round(positionOf(spec, value) * SLIDER_STEPS)}
       />
-    </div>
+    </Stack>
   );
 }
 
 /**
- * The sliders and selects of a model's parameters, generated from its parameter space: a slider for each real (on its logarithm when the parameter says so) and integer, a select for each choice, with units shown.
+ * The controls of a model's parameters, generated from its parameter space: for each real and integer a slider (on its logarithm when the parameter says so) with an exact number field showing its unit, and for each choice a segmented control or, with many choices, a select.
  * @param props - The model, the values and the change handler.
  * @returns The panel.
  */
@@ -79,27 +153,25 @@ export function ParameterPanel(props: ParameterPanelProps): ReactElement {
   const { model, onChange, values } = props;
 
   return (
-    <fieldset className="panel">
-      <legend>Parameters</legend>
-      {Object.keys(model.parameters).map((name) => {
-        const spec = model.parameters[name];
-        const value = values[name];
-        if (spec === undefined || value === undefined) {
-          throw new RangeError(`the parameter ${name} has no spec or no value`);
-        }
+    <Fieldset legend="Parameters" variant="filled">
+      <Stack gap="md">
+        {Object.keys(model.parameters).map((name) => {
+          const spec = model.parameters[name];
+          const value = values[name];
+          if (spec === undefined || value === undefined) {
+            throw new RangeError(`the parameter ${name} has no spec or no value`);
+          }
+          const change = (next: ParameterValue): void => {
+            onChange({ ...values, [name]: next });
+          };
 
-        return (
-          <Control
-            key={name}
-            name={name}
-            onChange={(next) => {
-              onChange({ ...values, [name]: next });
-            }}
-            spec={spec}
-            value={value}
-          />
-        );
-      })}
-    </fieldset>
+          return spec.kind === "choice" ? (
+            <ChoiceControl key={name} name={name} onChange={change} spec={spec} value={value} />
+          ) : (
+            <NumberControl key={name} name={name} onChange={change} spec={spec} value={value} />
+          );
+        })}
+      </Stack>
+    </Fieldset>
   );
 }

@@ -1,11 +1,14 @@
-import { lazy, Suspense, useMemo } from "react";
+import { lazy, Suspense, useEffect, useMemo } from "react";
 import type { ReactElement } from "react";
 import { Gallery } from "./components/gallery.tsx";
 import { ModelPage } from "./components/model-page.tsx";
-import { UpdatePrompt } from "./components/update-prompt.tsx";
+import { LoadingState, PageErrorBoundary, ProblemState } from "./components/states.tsx";
+import { useUpdateNotice } from "./components/update-prompt.tsx";
 import { useHash } from "./hooks/use-hash.ts";
-import { experimentsHash, parseRoute } from "./route.ts";
+import { parseRoute } from "./route.ts";
 import type { Route } from "./route.ts";
+import { LayoutProvider } from "./workbench/layout.tsx";
+import { Workbench } from "./workbench/workbench.tsx";
 
 /** The experiments, loaded apart from the viewer since most visits never open them. */
 const ExperimentPage = lazy(async () => {
@@ -19,6 +22,18 @@ const ExperimentsIndex = lazy(async () => {
   return { default: module.ExperimentsIndex };
 });
 
+/** The title of the document on each kind of page, so history and tabs say where they lead. */
+const DOCUMENT_TITLES: Readonly<Record<Route["kind"], string>> = {
+  experiment: "Experiment · motes",
+  experiments: "Experiments · motes",
+  gallery: "motes",
+  model: "Model · motes",
+  "new-experiment": "Experiment · motes",
+  preset: "Experiment · motes",
+  run: "Model · motes",
+  unknown: "Page not found · motes",
+};
+
 function Page(props: { readonly route: Route }): ReactElement {
   const { route } = props;
   switch (route.kind) {
@@ -29,7 +44,7 @@ function Page(props: { readonly route: Route }): ReactElement {
       return <ModelPage route={route} />;
     case "experiments":
       return (
-        <Suspense fallback={<p role="status">Loading the experiments.</p>}>
+        <Suspense fallback={<LoadingState label="Loading the experiments" />}>
           <ExperimentsIndex />
         </Suspense>
       );
@@ -37,47 +52,35 @@ function Page(props: { readonly route: Route }): ReactElement {
     case "new-experiment":
     case "preset":
       return (
-        <Suspense fallback={<p role="status">Loading the experiment.</p>}>
+        <Suspense fallback={<LoadingState label="Loading the experiment" />}>
           <ExperimentPage route={route} />
         </Suspense>
       );
     case "unknown":
-      return (
-        <div className="problem-page" role="alert">
-          <h1>Page not found</h1>
-          <p>There is nothing at {route.hash}.</p>
-          <p>
-            <a href="#/">Back to the models</a>
-          </p>
-        </div>
-      );
+      return <ProblemState message={`There is nothing at ${route.hash}.`} title="Page not found" />;
   }
 }
 
 /**
- * The application: a header, the offline and update notice under it, and the page the address names.
+ * The application: the workbench around the page the address names.
  * @returns The page content.
  */
 export function App(): ReactElement {
   const hash = useHash();
   // The route is parsed once per fragment the user arrives at. The viewer rewrites the fragment in place without a hashchange event, so it never reopens itself.
   const route = useMemo(() => parseRoute(hash), [hash]);
+  useUpdateNotice();
+  useEffect(() => {
+    document.title = DOCUMENT_TITLES[route.kind];
+  }, [route]);
 
   return (
-    <>
-      <header className="site-header">
-        <a className="brand" href="#/">
-          motes
-        </a>
-        <nav aria-label="Main">
-          <a href="#/">Models</a>
-          <a href={experimentsHash()}>Experiments</a>
-        </nav>
-      </header>
-      <UpdatePrompt />
-      <main>
-        <Page key={hash} route={route} />
-      </main>
-    </>
+    <LayoutProvider>
+      <Workbench route={route}>
+        <PageErrorBoundary key={hash}>
+          <Page key={hash} route={route} />
+        </PageErrorBoundary>
+      </Workbench>
+    </LayoutProvider>
   );
 }
