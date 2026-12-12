@@ -1,0 +1,106 @@
+import { readFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import type { Server } from "node:http";
+import { extname, join, normalize, sep } from "node:path";
+
+/** The types the app's files are served with; WebAssembly needs its own for the browser to compile it as it streams in. */
+const TYPES: Readonly<Record<string, string>> = {
+  ".css": "text/css",
+  ".cur": "image/x-icon",
+  ".gif": "image/gif",
+  ".html": "text/html",
+  ".ico": "image/x-icon",
+  ".js": "text/javascript",
+  ".json": "application/json",
+  ".mjs": "text/javascript",
+  ".png": "image/png",
+  ".svg": "image/svg+xml",
+  ".wasm": "application/wasm",
+  ".webmanifest": "application/manifest+json",
+  ".whl": "application/zip",
+  ".zip": "application/zip",
+};
+const OK = 200;
+const NOT_FOUND = 404;
+
+/** A static server for a built app, whose directory can be swapped for another build and whose network can be cut. */
+export interface BuildServer {
+  /** The address the app is served at, ending in `/`. */
+  readonly origin: string;
+  /** Serves another build from now on, as a deployment does. */
+  serve: (directory: string) => void;
+  /** Cuts every connection from now on, as when the network is gone: no request is answered. */
+  cut: () => void;
+  /** The paths of the requests that reached the server after the cut, each one a request the service worker did not answer from its caches. */
+  readonly refused: () => readonly string[];
+  close: () => Promise<void>;
+}
+
+/**
+ * Serves a built app from a directory on a free local port. Every response is sent with `no-cache`, so the browser revalidates the service worker and the pages and only the service worker's caches keep the app when the network is cut.
+ * @param directory - The build to serve first.
+ * @returns The server.
+ */
+export async function serveBuild(directory: string): Promise<BuildServer> {
+  let root = directory;
+  let cut = false;
+  const refused: string[] = [];
+  const server: Server = createServer((request, response) => {
+    if (cut) {
+      refused.push(request.url ?? "");
+      request.socket.destroy();
+
+      return;
+    }
+    const path = new URL(request.url ?? "/", "http://localhost").pathname;
+    const file = normalize(join(root, path === "/" ? "index.html" : decodeURIComponent(path)));
+    if (!file.startsWith(`${root}${sep}`)) {
+      response.writeHead(NOT_FOUND).end();
+
+      return;
+    }
+    readFile(file).then(
+      (body) => {
+        response
+          .writeHead(OK, {
+            "Cache-Control": "no-cache",
+            "Content-Type": TYPES[extname(file)] ?? "application/octet-stream",
+          })
+          .end(body);
+      },
+      () => {
+        response.writeHead(NOT_FOUND).end();
+      },
+    );
+  });
+  await new Promise<void>((resolve) => {
+    server.listen(0, "127.0.0.1", resolve);
+  });
+  const address = server.address();
+  if (address === null || typeof address === "string") {
+    throw new Error("the build server has no port");
+  }
+
+  return {
+    refused: () => [...refused],
+    close: async () =>
+      new Promise<void>((resolve, reject) => {
+        server.closeAllConnections();
+        server.close((error) => {
+          if (error === undefined) {
+            resolve();
+          } else {
+            reject(error);
+          }
+        });
+      }),
+    cut: () => {
+      cut = true;
+      server.closeAllConnections();
+    },
+    origin: `http://127.0.0.1:${String(address.port)}/`,
+    serve: (next) => {
+      root = next;
+    },
+  };
+}
