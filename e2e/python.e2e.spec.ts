@@ -61,14 +61,6 @@ async function runPython(page: Page, id: string): Promise<void> {
   );
 }
 
-/**
- * Dismisses the service worker's notice that the app works offline, waiting for the service worker to install, which it says it has.
- * @param page - The page.
- */
-async function dismissNotice(page: Page): Promise<void> {
-  await page.getByRole("button", { name: "Dismiss" }).click({ timeout: PYTHON_START_MS });
-}
-
 for (const id of ["life", "forest-fire", "flocking"]) {
   test(`opens the Python ${id} model, switches blocks and code without a change, and runs it in Pyodide to the registered model's world`, async ({
     page,
@@ -80,7 +72,6 @@ for (const id of ["life", "forest-fire", "flocking"]) {
     });
     await page.goto(`./#/model/${id}`);
     await openPython(page);
-    await dismissNotice(page);
     await runPython(page, id);
     expect(errors).toEqual([]);
   });
@@ -92,7 +83,6 @@ test("runs a Python model offline once Pyodide and the engine have been fetched"
 }) => {
   test.setTimeout(PYTHON_START_MS);
   await page.goto("./#/model/life");
-  await dismissNotice(page);
   // The service worker takes control on the load after it installs, and only then caches what the Python worker fetches.
   await page.evaluate("navigator.serviceWorker.ready.then(() => true)");
   await page.reload();
