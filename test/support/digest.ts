@@ -1,4 +1,4 @@
-import { fnv1a64 } from "../../src/web/index.ts";
+import { fnv1a64 } from "../../src/web/digest.ts";
 
 /**
  * The hash of the exact bit patterns of some doubles.
