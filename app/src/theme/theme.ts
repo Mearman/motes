@@ -61,7 +61,10 @@ const WORKBENCH = {
 } as const;
 
 /** The custom properties a canvas reads when it draws, since a canvas takes colours as values rather than as `var()` references. */
-export const CANVAS_PROPERTIES = { markHalo: WORKBENCH.markHalo, markOutline: WORKBENCH.markOutline } as const;
+export const CANVAS_PROPERTIES = {
+  markHalo: WORKBENCH.markHalo,
+  markOutline: WORKBENCH.markOutline,
+} as const;
 
 /**
  * The workbench's semantic colours as CSS variable references, for `*.css.ts` files; each resolves per scheme through {@link resolver}.
