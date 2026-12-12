@@ -20,6 +20,8 @@ const DEPLOYED = process.env.MOTES_DEPLOYED_URL;
 /** What a check waits for is bounded by what the page does, so these limits only guard against a hang; they are generous because the suite also runs on shared runners under load, where Playwright's default of five seconds per assertion was missed. */
 const ASSERTION_HANG_GUARD_MS = 60_000;
 const TEST_HANG_GUARD_MS = 180_000;
+/** A click, fill, navigation or awaited event that never settles fails at that call, naming it, instead of holding the test until a spec's own longer limit: Playwright leaves both unbounded by default. */
+const ACTION_HANG_GUARD_MS = 60_000;
 
 export default defineConfig({
   projects: ALL.filter((name) => requested.includes(name)).map((name) => ({
@@ -31,7 +33,11 @@ export default defineConfig({
   testDir: "e2e",
   testMatch: "*.e2e.spec.ts",
   timeout: TEST_HANG_GUARD_MS,
-  use: { baseURL: DEPLOYED ?? PREVIEW_ORIGIN },
+  use: {
+    actionTimeout: ACTION_HANG_GUARD_MS,
+    baseURL: DEPLOYED ?? PREVIEW_ORIGIN,
+    navigationTimeout: ACTION_HANG_GUARD_MS,
+  },
   ...(DEPLOYED === undefined
     ? {
         webServer: {
