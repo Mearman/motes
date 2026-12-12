@@ -1,6 +1,6 @@
 import { categoricalClassCount, paletteColour } from "@mearman/motes/web";
 import type { AgentMarks } from "@mearman/motes/web";
-import type { AgentLayerSpec } from "@mearman/motes-wasm";
+import type { AgentLayerSpec, PaletteName } from "@mearman/motes-wasm";
 
 /** The radius of a mark in CSS pixels: the smallest a sized mark is drawn, and the one an unsized mark is drawn at a cell's own scale. */
 export const MARK_RADIUS_MIN = 2.5;
@@ -229,6 +229,19 @@ export function agentSwatch(spec: AgentLayerSpec): string {
     const second = rgbText(paletteColour(palette, (1 + HALF) / classes));
 
     return `linear-gradient(to right, ${first} 50%, ${second} 50%)`;
+  }
+
+  return paletteSwatch(palette);
+}
+
+/**
+ * The CSS background of a legend swatch for a palette: a gradient across it, or its two colours side by side for `binary`.
+ * @param palette - The palette.
+ * @returns A CSS `background` value.
+ */
+export function paletteSwatch(palette: PaletteName): string {
+  if (palette === "binary") {
+    return `linear-gradient(to right, ${rgbText(paletteColour(palette, 0))} 50%, ${rgbText(paletteColour(palette, 1))} 50%)`;
   }
   const stops = Array.from({ length: SWATCH_STOPS }, (_, index) =>
     rgbText(paletteColour(palette, index / (SWATCH_STOPS - 1))),
