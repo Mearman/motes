@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
@@ -123,6 +124,11 @@ async function overlapping(
   );
 }
 
+/** The least size in pixels of a block drawn in the minimap for it to be seen as a block rather than a line. */
+const LEGIBLE_PX = 8;
+/** Where the minimap is photographed for review. */
+const SHOTS = join(import.meta.dirname, "..", "test-results", "minimap");
+
 test("opens a shared flocking link and switches its source between TypeScript and Python, back and forth, with no error", async ({
   page,
 }) => {
@@ -195,4 +201,50 @@ test("moves the minimap's frame with the part of the workspace in view", async (
   await page.keyboard.press("ArrowDown");
   await expect(frame).not.toHaveAttribute("transform", before);
   await expect(frame).not.toHaveAttribute("transform", /NaN/u);
+});
+
+test("draws the program's blocks in miniature in the minimap", async ({ page }) => {
+  test.setTimeout(DRAW_MS * 2);
+  const errors: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") {
+      errors.push(message.text());
+    }
+  });
+  page.on("pageerror", (error) => {
+    errors.push(error.message);
+  });
+  await page.setViewportSize(PAGE_SIZE);
+  await page.goto("./#/model/flocking");
+  const source = page.getByRole("region", { name: "Model source" });
+  await drawn(source, "ts");
+  // The minimap mirrors the workspace: each block drawn there is a path in its own block canvas, and at least one must be drawn inside the minimap's own box large enough to be seen, not as a line a pixel wide or off its edge.
+  const minimap = source.locator(".blockly-minimap");
+  await expect
+    .poll(
+      async () => {
+        const frame = await minimap.boundingBox();
+        const boxes = await Promise.all(
+          (await minimap.locator(".blocklyBlockCanvas .blocklyPath").all()).map(async (path) =>
+            path.boundingBox(),
+          ),
+        );
+
+        return boxes.filter(
+          (box) =>
+            frame !== null &&
+            box !== null &&
+            box.width >= LEGIBLE_PX &&
+            box.height >= LEGIBLE_PX &&
+            box.x < frame.x + frame.width &&
+            frame.x < box.x + box.width &&
+            box.y < frame.y + frame.height &&
+            frame.y < box.y + box.height,
+        ).length;
+      },
+      { timeout: DRAW_MS },
+    )
+    .toBeGreaterThan(0);
+  await page.screenshot({ path: join(SHOTS, `${test.info().project.name}-minimap.png`) });
+  expect(errors).toEqual([]);
 });

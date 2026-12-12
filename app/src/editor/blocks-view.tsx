@@ -97,6 +97,8 @@ class BlocksSession {
     this.gate.drew(source);
     this.drawn = source;
     this.workspace.scroll(scrollX, scrollY);
+    // The workspace's positioned parts, the minimap among them, are placed again, since the minimap takes the new program's shape.
+    this.workspace.resize();
   }
 
   /**

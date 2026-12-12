@@ -142,10 +142,9 @@ globalStyle(`${workspace} .blockly-minimap .blocklyMainBackground`, {
   stroke: workbench.divider,
 });
 
-globalStyle(`${workspace} .blockly-minimap, ${workspace} .blockly-minimap .injectionDiv`, {
+// Only the minimap's box takes a background: its injection holds more than one SVG layer stacked over the blocks, and a background on those hid the miniature.
+globalStyle(`${workspace} .blockly-minimap`, {
   backgroundColor: workbench.panel,
   borderRadius: vars.radius.sm,
   boxShadow: vars.shadows.sm,
 });
-
-globalStyle(`${workspace} .blockly-minimap svg`, { backgroundColor: workbench.panel });
