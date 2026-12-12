@@ -282,7 +282,7 @@ jobs:
           name: npm
           path: npm
       # Trusted publishing authenticates through OIDC; blank tokens keep an inherited one from taking over.
-      - run: npm publish --access public npm/*.tgz
+      - run: npm publish --access public ./npm/*.tgz
         env:
           NODE_AUTH_TOKEN: ""
           NPM_TOKEN: ""
@@ -322,7 +322,7 @@ jobs:
           name: facade
           path: facade
       # Trusted publishing authenticates through OIDC; blank tokens keep an inherited one from taking over.
-      - run: npm publish --access public facade/*.tgz
+      - run: npm publish --access public ./facade/*.tgz
         env:
           NODE_AUTH_TOKEN: ""
           NPM_TOKEN: ""
