@@ -186,6 +186,8 @@ test("after one visit, every route, a model, a Python model and an experiment wo
 
     await test.step("a model run and its source in TypeScript and Python", async () => {
       await openFresh(page, watch, "#/model/life");
+      // The first frame draws the metrics plot and the snapshot digest above the buttons and moves them down, so a click begun before it can press Play and release elsewhere, which is no click; the layer controls show once that frame is drawn.
+      await expect(page.getByRole("group", { name: "Layers" })).toBeVisible({ timeout: VIEW_MS });
       await page.getByRole("button", { name: "Play" }).click();
       await expect
         .poll(async () =>
