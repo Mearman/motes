@@ -346,3 +346,87 @@ test("no model's parameter name is cut short in the side panel at its first widt
   );
   expect(cut).toEqual([]);
 });
+
+/** The most empty space in pixels between the run controls and the world, or the world and the metrics, on a stage taller than wide: the gaps of the layout, not a band. */
+const STAGE_GAP_PX = 24;
+/** The least share of a parameter's row its slider spans. */
+const SLIDER_SHARE = 0.7;
+/** How far apart in pixels controls on one row may sit, for their different heights. */
+const ONE_ROW_PX = 8;
+
+for (const size of [SIZES[0], SIZES[2]]) {
+  test(`a stage taller than wide at ${size.name} keeps the world under the controls, with the metrics and the plot below it`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(size);
+    await arrange(page, { dock: "right", scheme: "light" });
+    await page.goto("/#/model/flocking");
+    const world = page.getByRole("img", { name: / at tick \d+$/u });
+    await expect(world).toBeVisible({ timeout: DRAW_MS });
+    const [controls, drawn, metrics] = await Promise.all([
+      page.getByRole("toolbar", { name: "Run controls" }).boundingBox(),
+      world.boundingBox(),
+      page.getByTestId("metrics").boundingBox(),
+    ]);
+    if (controls === null || drawn === null || metrics === null) {
+      throw new Error("the stage is not laid out");
+    }
+    expect(drawn.y - (controls.y + controls.height)).toBeLessThanOrEqual(STAGE_GAP_PX);
+    expect(metrics.y - (drawn.y + drawn.height)).toBeLessThanOrEqual(STAGE_GAP_PX);
+  });
+}
+
+test("a parameter's slider spans its row, with the value beside the name", async ({ page }) => {
+  await page.setViewportSize(SIZES[0]);
+  await page.goto("/#/model/flocking");
+  const label = page.locator("[data-parameter-label]").first();
+  await expect(label).toBeVisible({ timeout: DRAW_MS });
+  const shares: unknown = await page.evaluate(
+    "[...document.querySelectorAll('[data-parameter-label]')].map((label) => { const row = label.parentElement.parentElement; const slider = row.querySelector('.mantine-Slider-root'); return slider === null ? 0 : slider.getBoundingClientRect().width / row.getBoundingClientRect().width; })",
+  );
+  expect(Array.isArray(shares) && shares.length > 0).toBe(true);
+  expect(
+    (Array.isArray(shares) ? shares : []).filter((share) => Number(share) < SLIDER_SHARE),
+  ).toEqual([]);
+});
+
+test("the Source panel's header keeps to one row beside the world at 1024x768, and its workspace to the pane", async ({
+  page,
+}) => {
+  await page.setViewportSize(SIZES[2]);
+  await arrange(page, { dock: "right", scheme: "light" });
+  await page.goto("/#/model/flocking");
+  const source = page.getByRole("region", { name: "Model source" });
+  const run = source.getByRole("button", { exact: true, name: "Run" });
+  await expect(run).toBeVisible({ timeout: DRAW_MS });
+  const tops = await Promise.all(
+    [
+      run,
+      source.getByRole("radiogroup", { name: "Source language" }),
+      source.getByRole("button", { name: "Dock the source" }),
+    ].map(async (control) => (await control.boundingBox())?.y ?? Number.NaN),
+  );
+  expect(Math.max(...tops) - Math.min(...tops)).toBeLessThanOrEqual(ONE_ROW_PX);
+  const workspace = source.locator(".injectionDiv").first();
+  await expect(workspace).toBeVisible({ timeout: DRAW_MS });
+  const [pane, drawn] = await Promise.all([
+    page.getByRole("region", { name: "Source pane" }).boundingBox(),
+    workspace.boundingBox(),
+  ]);
+  expect((drawn?.x ?? 0) + (drawn?.width ?? 0)).toBeLessThanOrEqual(
+    (pane?.x ?? 0) + (pane?.width ?? 0) + 1,
+  );
+});
+
+test("the model's five tabs fit a phone's width without scrolling", async ({ page }) => {
+  const [, , , phone] = SIZES;
+  await page.setViewportSize(phone);
+  await page.goto("/#/model/life");
+  await expect(page.getByRole("tab", { name: "Run table" })).toBeVisible({ timeout: DRAW_MS });
+  const overflow = Number(
+    await page.evaluate(
+      "(() => { const list = document.querySelector('[role=tablist]'); return list.scrollWidth - list.clientWidth; })()",
+    ),
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+});

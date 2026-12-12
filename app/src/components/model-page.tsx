@@ -66,9 +66,9 @@ function isNarrowPane(value: string): value is NarrowPane {
 
 /** The model's panels as tabs under the world, for a narrow screen, where the side and bottom panels are drawers: the parameters are on screen with the run controls, never behind a menu. */
 const NARROW_TABS = [
-  { label: "Parameters", value: "parameters" },
+  { label: "Params", name: "Parameters", value: "parameters" },
   { label: "Layers", value: "layers" },
-  { label: "Inspector", value: "inspector" },
+  { label: "Inspect", name: "Inspector", value: "inspector" },
   { label: "Plots", value: "plots" },
   { label: "Table", name: "Run table", value: "table" },
 ] as const;
