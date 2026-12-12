@@ -26,7 +26,7 @@ const cases: Case[] = listModels().map((model) => {
       seed: 1,
       tick: 0,
       values: world.values,
-      view: { axes: slice.axes, fixed: slice.fixed, layer: 0 },
+      view: { axes: slice.axes, cells: true, fixed: slice.fixed, hiddenAgents: [], layer: 0 },
     },
   };
 });
@@ -35,7 +35,7 @@ const MIDDLE = 24;
 const life: Pick<ViewerState, "engine" | "model" | "view"> = {
   engine: ENGINE_MAJOR_VERSION,
   model: { id: "life", kind: "id" },
-  view: { axes: [0, 1], fixed: [MIDDLE, MIDDLE], layer: 0 },
+  view: { axes: [0, 1], cells: true, fixed: [MIDDLE, MIDDLE], hiddenAgents: [], layer: 0 },
 };
 cases.push(
   {
@@ -82,7 +82,8 @@ const rows = await Promise.all(
     seed: state.seed,
     tick: state.tick,
     values: state.values,
-    view: state.view,
+    // The command line writes every layer drawn, so the fixture holds only the view keys it spells.
+    view: { axes: state.view.axes, fixed: state.view.fixed, layer: state.view.layer },
     fragment: await encodeState(state, deflateCodec),
   })),
 );

@@ -77,7 +77,11 @@ function randomState(rng: Readonly<ReturnType<typeof createRng>>): ViewerState {
     values,
     view: {
       axes: [rng.nextInt(AXIS_LIMIT), rng.nextInt(AXIS_LIMIT)],
+      cells: rng.nextInt(2) === 1,
       fixed: Array.from({ length: rng.nextInt(FIXED_LIMIT) }, () => rng.nextInt(COORDINATE_LIMIT)),
+      hiddenAgents: Array.from({ length: LAYER_LIMIT }, (_, index) => index).filter(
+        () => rng.nextInt(2) === 1,
+      ),
       layer: rng.nextInt(LAYER_LIMIT),
     },
   };
@@ -92,10 +96,47 @@ function fromGolden(item: (typeof cases.golden)[number]): ViewerState {
     values: item.values,
     view: {
       axes: [item.view.axes[0] ?? 0, item.view.axes[1] ?? 1],
+      cells: true,
       fixed: item.view.fixed,
+      hiddenAgents: [],
       layer: item.view.layer,
     },
   };
+}
+
+/**
+ * The first golden state.
+ * @returns The state.
+ */
+function firstGolden(): ViewerState {
+  const [item] = cases.golden;
+  if (item === undefined) {
+    throw new RangeError("no golden link");
+  }
+
+  return fromGolden(item);
+}
+
+/**
+ * The view object of a library model's link.
+ * @param text - The link's fragment text.
+ * @returns The view as written.
+ */
+function viewOf(text: string): Record<string, unknown> {
+  const [, payload] = text.split(".");
+  if (payload === undefined) {
+    throw new RangeError("the link has no payload");
+  }
+  const parsed: unknown = JSON.parse(utf8Decode(base64urlDecode(payload)));
+  if (typeof parsed !== "object" || parsed === null || !("v" in parsed)) {
+    throw new TypeError("the payload has no view");
+  }
+  const { v } = parsed;
+  if (typeof v !== "object" || v === null) {
+    throw new TypeError("the view is not an object");
+  }
+
+  return Object.fromEntries(Object.entries(v));
 }
 
 describe("base64url and UTF-8", () => {
@@ -204,7 +245,30 @@ describe("the shareable url state", () => {
   it("ignores keys it does not know within the same version", async () => {
     const state = await decodeState(cases.sameVersionWithExtraKeys, REVERSING);
     expect(state.model).toEqual({ id: "life", kind: "id" });
-    expect(state.view).toEqual({ axes: [0, 1], fixed: [0, 0], layer: 0 });
+    expect(state.view).toEqual({
+      axes: [0, 1],
+      cells: true,
+      fixed: [0, 0],
+      hiddenAgents: [],
+      layer: 0,
+    });
+  });
+
+  it("writes what is drawn only when something is hidden, and reads it back", async () => {
+    const shown = firstGolden();
+    const plain = await encodeState(shown, REVERSING);
+    expect(Object.keys(viewOf(plain))).toEqual(["a", "f", "l"]);
+    const hidden = { ...shown, view: { ...shown.view, cells: false, hiddenAgents: [2, 0, 2] } };
+    const text = await encodeState(hidden, REVERSING);
+    expect(viewOf(text)).toMatchObject({ c: 0, h: [0, 2] });
+    const back = await decodeState(text, REVERSING);
+    expect(back.view).toEqual({ ...hidden.view, hiddenAgents: [0, 2] });
+  });
+
+  it("rejects a cells switch other than 0 or 1", async () => {
+    const forged = { m: "life", p: {}, s: 1, t: 0, v: { a: [0, 1], c: 2, f: [], l: 0 } };
+    const link = `${String(ENGINE_MAJOR_VERSION)}.${base64urlEncode(utf8Encode(JSON.stringify(forged)))}`;
+    await expect(decodeState(link, REVERSING)).rejects.toBeInstanceOf(UrlStateError);
   });
 
   for (const item of cases.malformed) {

@@ -1,0 +1,332 @@
+import { asin, atan2, cos, sin } from "@mearman/motes-wasm";
+import type { AgentData, AgentLayerSpec, ModelWorld } from "@mearman/motes-wasm";
+import { categoricalClassCount, paletteColour } from "./palettes.ts";
+import type { SliceChoice, SliceLayout } from "./slice.ts";
+
+/**
+ * How the positions of free motes land on the picture of a slice. Each kind matches a layout of `sliceLayout`, so a mote is drawn over the pixels of the cell it is in.
+ *
+ * - `lattice`: a cubic lattice of two or more axes, drawn through two of them; a mote sits within its cell by its offset from the cell's centre along each drawn axis.
+ * - `line`: a one-dimensional lattice, drawn as a strip; the offset along the axis is kept and the mote sits on the strip's middle row.
+ * - `sphere`: a geodesic sphere, drawn as an equirectangular map; a mote sits at its own longitude and latitude.
+ * - `cells`: any other space with a strip of cells (a network): a mote sits at the centre of its cell's pixel.
+ */
+export type AgentPlane =
+  | { readonly kind: "cells" }
+  | { readonly kind: "lattice"; readonly across: number; readonly down: number }
+  | { readonly kind: "line" }
+  | { readonly kind: "sphere" };
+
+/** What projecting motes onto a slice needs to know of the space and the picture. */
+export interface AgentProjection {
+  /** The picture's pixel grid. */
+  readonly layout: SliceLayout;
+  /** For each cell of the space, the first pixel showing it, or -1 for a cell the slice does not show. */
+  readonly pixelOf: Readonly<Int32Array>;
+  /** How positions land on the picture. */
+  readonly plane: AgentPlane;
+  /** Coordinates per point. */
+  readonly dimensions: number;
+  /** The cell of the space containing a point, `undefined` outside a bounded space. */
+  readonly cellContaining: (point: readonly number[]) => number | undefined;
+}
+
+/**
+ * The marks of one agent layer on a slice, as one typed array per quantity aligned by mark: what a renderer draws in a single pass.
+ *
+ * Coordinates are in pixels of the slice's layout, with (0, 0) the top left corner of the picture and the centre of pixel (x, y) at (x + 0.5, y + 0.5).
+ */
+export interface AgentMarks {
+  /** The horizontal position of each mark. */
+  readonly x: Float32Array;
+  /** The vertical position of each mark, growing downwards. */
+  readonly y: Float32Array;
+  /** The colour of each mark as `0xRRGGBB`. */
+  readonly colour: Uint32Array;
+  /** Each mark's size in [0, 1], 0 the smallest; empty when the layer sizes every mark the same. */
+  readonly size: Float32Array;
+  /** The horizontal component of each mark's unit heading on the picture; empty when the layer has no heading, and 0 with `dy` 0 for a mote at rest. */
+  readonly dx: Float32Array;
+  /** The vertical component of each mark's unit heading on the picture, growing downwards. */
+  readonly dy: Float32Array;
+  /** The number of living motes of the kind, shown or not. */
+  readonly total: number;
+}
+
+/** The levels a continuous palette is cut into for marks, so a renderer fills a bounded number of colours however many marks there are. */
+export const MARK_COLOUR_LEVELS = 32;
+
+const HALF = 0.5;
+const SPHERE_DIMENSIONS = 3;
+const BITS_PER_CHANNEL = 8;
+const RED_SHIFT = BITS_PER_CHANNEL * 2;
+const HALF_TURN = Math.PI;
+const FULL_TURN = 2 * Math.PI;
+
+/**
+ * For each cell, the first pixel of a layout showing it.
+ * @param layout - The layout.
+ * @param cellCount - The number of cells of the space.
+ * @returns One entry per cell, -1 for a cell the layout does not show.
+ */
+export function pixelsOfCells(layout: SliceLayout, cellCount: number): Int32Array {
+  const pixelOf = new Int32Array(cellCount).fill(-1);
+  for (const [pixel, cell] of layout.cells.entries()) {
+    if (pixelOf[cell] === -1) {
+      pixelOf[cell] = pixel;
+    }
+  }
+
+  return pixelOf;
+}
+
+/**
+ * How a model's world lays out free motes on a slice, matching `sliceLayout` for the same world and choice.
+ * @param world - The model's world.
+ * @param layout - The slice's layout, from `sliceLayout(world, choice)`.
+ * @param choice - The slice.
+ * @returns The frame.
+ */
+export function agentProjection(
+  world: ModelWorld,
+  layout: SliceLayout,
+  choice: SliceChoice,
+): AgentProjection {
+  const { axisSizes, cellCount, dimensions } = world.space();
+  let plane: AgentPlane = { kind: "cells" };
+  if (axisSizes.length === 1) {
+    plane = { kind: "line" };
+  } else if (axisSizes.length > 1) {
+    plane = { across: choice.axes[0], down: choice.axes[1], kind: "lattice" };
+  } else if (dimensions === SPHERE_DIMENSIONS) {
+    plane = { kind: "sphere" };
+  }
+
+  return {
+    cellContaining: (point) => world.cellContaining(point),
+    dimensions,
+    layout,
+    pixelOf: pixelsOfCells(layout, cellCount),
+    plane,
+  };
+}
+
+function at(values: ArrayLike<number>, index: number): number {
+  const value = values[index];
+  if (value === undefined) {
+    throw new RangeError(`no entry ${String(index)} in an array of ${String(values.length)}`);
+  }
+
+  return value;
+}
+
+/** The offset of a coordinate from the centre of the cell containing it: in [-0.5, 0.5), as the engine rounds a coordinate to its cell half up. */
+function offsetFromCentre(coordinate: number): number {
+  return coordinate - Math.round(coordinate);
+}
+
+/** A point on the picture and the two unit directions there along which a heading's components are read, or `undefined` for a mote the slice does not show. */
+interface Placed {
+  readonly x: number;
+  readonly y: number;
+  /** The heading's horizontal component on the picture. */
+  readonly across: (heading: readonly number[]) => number;
+  /** The heading's vertical component on the picture, growing downwards. */
+  readonly down: (heading: readonly number[]) => number;
+}
+
+function dot(a: readonly number[], b: readonly number[]): number {
+  let total = 0;
+  for (const [index, value] of a.entries()) {
+    total += value * at(b, index);
+  }
+
+  return total;
+}
+
+function placeOnSphere(point: readonly number[], frame: AgentProjection): Placed {
+  const px = at(point, 0);
+  const py = at(point, 1);
+  const pz = at(point, 2);
+  const reach = Math.sqrt(px * px + py * py + pz * pz);
+  const longitude = atan2(py, px);
+  const latitude = reach === 0 ? 0 : asin(Math.min(1, Math.max(-1, pz / reach)));
+  const { height, width } = frame.layout;
+  const east = [-sin(longitude), cos(longitude), 0];
+  const north = [-sin(latitude) * cos(longitude), -sin(latitude) * sin(longitude), cos(latitude)];
+
+  return {
+    across: (heading) => dot(east, heading),
+    down: (heading) => -dot(north, heading),
+    x: ((longitude + HALF_TURN) / FULL_TURN) * width,
+    y: ((HALF_TURN * HALF - latitude) / HALF_TURN) * height,
+  };
+}
+
+/**
+ * Where a mote lands on the picture.
+ * @param point - The mote's position.
+ * @param frame - The frame.
+ * @returns The place, or `undefined` when the cell the mote is in is not shown by the slice (on a lattice of three or more axes, a mote more than half a cell from the cut).
+ */
+function place(point: readonly number[], frame: AgentProjection): Placed | undefined {
+  const cell = frame.cellContaining(point);
+  if (cell === undefined) {
+    return undefined;
+  }
+  const pixel = at(frame.pixelOf, cell);
+  if (pixel < 0) {
+    return undefined;
+  }
+  const { plane } = frame;
+  if (plane.kind === "sphere") {
+    return placeOnSphere(point, frame);
+  }
+  const { width } = frame.layout;
+  const column = pixel % width;
+  const row = Math.floor(pixel / width);
+  if (plane.kind === "lattice") {
+    const { across, down } = plane;
+
+    return {
+      across: (heading) => at(heading, across),
+      down: (heading) => at(heading, down),
+      x: column + HALF + offsetFromCentre(at(point, across)),
+      y: row + HALF + offsetFromCentre(at(point, down)),
+    };
+  }
+  if (plane.kind === "line") {
+    return {
+      across: (heading) => at(heading, 0),
+      down: () => 0,
+      x: column + HALF + offsetFromCentre(at(point, 0)),
+      y: row + HALF,
+    };
+  }
+
+  return { across: (heading) => at(heading, 0), down: () => 0, x: column + HALF, y: row + HALF };
+}
+
+function packed(rgb: readonly [number, number, number]): number {
+  const [red, green, blue] = rgb;
+
+  return (red << RED_SHIFT) | (green << BITS_PER_CHANNEL) | blue;
+}
+
+/**
+ * The low and high ends of a range over some values: a fixed range as given, and `auto` fitted to the finite values.
+ * @param range - The declared range.
+ * @param values - The values.
+ * @returns The ends, `[0, 1]` for `auto` over no finite value.
+ */
+function ends(
+  range: readonly [number, number] | "auto",
+  values: readonly number[],
+): [number, number] {
+  if (range !== "auto") {
+    return [range[0], range[1]];
+  }
+  const finite = values.filter((value) => Number.isFinite(value));
+  if (finite.length === 0) {
+    return [0, 1];
+  }
+
+  return [Math.min(...finite), Math.max(...finite)];
+}
+
+/**
+ * The colour of every shown mark.
+ * @param spec - The layer.
+ * @param values - The colour field of each shown mote; unused for a layer of one class.
+ * @param count - The number of shown motes.
+ * @returns One packed colour per mark.
+ */
+function colours(spec: AgentLayerSpec, values: readonly number[], count: number): Uint32Array {
+  const classes = categoricalClassCount();
+  if (spec.colour.by === "class") {
+    const slot = ((spec.colour.class % classes) + HALF) / classes;
+
+    return new Uint32Array(count).fill(packed(paletteColour("categorical", slot)));
+  }
+  const { palette, range } = spec.colour;
+  const [low, high] = ends(range, values);
+  const span = high - low;
+
+  return Uint32Array.from(values, (value) => {
+    if (palette === "categorical") {
+      const cycle = ((Math.round(value - low) % classes) + classes) % classes;
+
+      return packed(paletteColour(palette, (cycle + HALF) / classes));
+    }
+    const normalised = span === 0 ? HALF : (value - low) / span;
+    const level = Math.round(Math.min(1, Math.max(0, normalised)) * MARK_COLOUR_LEVELS);
+
+    return packed(paletteColour(palette, level / MARK_COLOUR_LEVELS));
+  });
+}
+
+/**
+ * Projects the motes of an agent layer onto a slice: the motes in cells the slice shows become marks there, coloured, sized and pointed as the layer declares.
+ *
+ * On a lattice the rule is the one the cell layer follows: a mote is shown exactly when the cell containing it is a cell of the slice, so on three or more axes only motes within half a cell of the cut plane appear, and a mote across a wrapping edge is drawn in the cell it is in. A sphere shows every mote at its own longitude and latitude. Fitted (`auto`) colour and size ranges are fitted to the shown motes.
+ * @param data - The motes, from `ModelWorld.agentData`.
+ * @param spec - The layer.
+ * @param frame - The slice, from {@link agentProjection}.
+ * @returns The marks.
+ */
+export function projectAgents(
+  data: AgentData,
+  spec: AgentLayerSpec,
+  frame: AgentProjection,
+): AgentMarks {
+  const { dimensions } = frame;
+  const total = data.slots.length;
+  const xs: number[] = [];
+  const ys: number[] = [];
+  const colourValues: number[] = [];
+  const sizeValues: number[] = [];
+  const dxs: number[] = [];
+  const dys: number[] = [];
+  const headed = spec.heading !== undefined;
+  for (let index = 0; index < total; index++) {
+    const start = index * dimensions;
+    const placed = place(Array.from(data.positions.subarray(start, start + dimensions)), frame);
+    if (placed === undefined) {
+      continue;
+    }
+    xs.push(placed.x);
+    ys.push(placed.y);
+    if (spec.colour.by === "field") {
+      colourValues.push(at(data.colour, index));
+    }
+    if (spec.size !== undefined) {
+      sizeValues.push(at(data.size, index));
+    }
+    if (headed) {
+      const heading = Array.from(data.heading.subarray(start, start + dimensions));
+      const across = placed.across(heading);
+      const down = placed.down(heading);
+      const length = Math.sqrt(across * across + down * down);
+      dxs.push(length === 0 ? 0 : across / length);
+      dys.push(length === 0 ? 0 : down / length);
+    }
+  }
+  let size = new Float32Array(0);
+  if (spec.size !== undefined) {
+    const [low, high] = ends(spec.size.range, sizeValues);
+    const span = high - low;
+    size = Float32Array.from(sizeValues, (value) =>
+      span === 0 ? HALF : Math.min(1, Math.max(0, (value - low) / span)),
+    );
+  }
+
+  return {
+    colour: colours(spec, colourValues, xs.length),
+    dx: Float32Array.from(dxs),
+    dy: Float32Array.from(dys),
+    size,
+    total,
+    x: Float32Array.from(xs),
+    y: Float32Array.from(ys),
+  };
+}

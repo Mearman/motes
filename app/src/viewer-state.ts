@@ -21,7 +21,7 @@ export function defaultState(model: ModelDefinition): ViewerState {
       seed: DEFAULT_SEED,
       tick: 0,
       values: world.values,
-      view: { axes: slice.axes, fixed: slice.fixed, layer: 0 },
+      view: { axes: slice.axes, cells: true, fixed: slice.fixed, hiddenAgents: [], layer: 0 },
     };
   });
 }
@@ -48,16 +48,18 @@ export function withView(state: ViewerState, view: ViewOptions): ViewerState {
 }
 
 /**
- * Fits a view to the system it is shown on, so a link edited by hand or made for another shape of lattice still draws: axes are clamped to the axes that exist and made different, each fixed coordinate is clamped into its axis and a missing one is the middle, and a layer past the last is the first.
+ * Fits a view to the system it is shown on, so a link edited by hand or made for another shape of lattice still draws: axes are clamped to the axes that exist and made different, each fixed coordinate is clamped into its axis and a missing one is the middle, a layer past the last is the first, and a hidden agent layer the model does not have is dropped.
  * @param view - The view, possibly from a link.
  * @param sizes - The number of cells along each lattice axis, or an empty list for a space that is not a lattice.
- * @param layers - How many layers the model has.
+ * @param layers - How many cell layers the model has.
+ * @param agentLayers - How many agent layers the model has.
  * @returns A view that `sliceLayout` accepts.
  */
 export function normaliseView(
   view: ViewOptions,
   sizes: readonly number[],
   layers: number,
+  agentLayers: number,
 ): ViewOptions {
   const last = Math.max(0, sizes.length - 1);
   const across = Math.min(view.axes[0], last);
@@ -68,9 +70,11 @@ export function normaliseView(
 
   return {
     axes: [across, down],
+    cells: view.cells,
     fixed: sizes.map((size, index) =>
       Math.min(size - 1, Math.max(0, view.fixed[index] ?? Math.floor(size / 2))),
     ),
+    hiddenAgents: view.hiddenAgents.filter((index) => index < agentLayers),
     layer: view.layer < layers ? view.layer : 0,
   };
 }
