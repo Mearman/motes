@@ -182,6 +182,17 @@ describe("the step API", () => {
     expect(outcome.log.every((record) => Object.is(record.metrics.near, -0))).toBe(true);
   });
 
+  test("give a caller's evaluate each run's own values and seed", () => {
+    const log = motes.runSearch(spaceSearch({ name: "random" }), {
+      evaluate: (values, seed) => ({ near: seed + Number(values.x0) }),
+    }).log;
+    expect(
+      log.every(
+        (record) => record.metrics.near === record.seed + Number(record.candidate.values.x0),
+      ),
+    ).toBe(true);
+  });
+
   test("refuse a record that was not asked for, with a RangeError", () => {
     using search = motes.createSearch(spaceSearch({ name: "random" }));
     const [run] = search.ask(1);

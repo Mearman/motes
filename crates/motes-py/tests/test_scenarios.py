@@ -407,6 +407,27 @@ def test_records_keep_every_bit_and_batches_are_reported() -> None:
     )
 
 
+def test_evaluate_receives_each_runs_values_and_seed() -> None:
+    """A caller's evaluate is given the run's own values and seed, for searches and analyses."""
+    options = {
+        "space": box(2, 1.0),
+        "objectives": [{"name": "near", "direction": "minimise"}],
+        "searcher": {"name": "random"},
+        "budget": 6,
+        "replicates": 2,
+        "seed": 1,
+    }
+    log = motes.search.run(options, lambda values, seed: {"near": seed + number(values["x0"])})
+    expect.true(
+        all(
+            record["metrics"]["near"]
+            == record["seed"] + number(record["candidate"]["values"]["x0"])
+            for record in log
+        ),
+        "each record's metric to come from its own seed and values",
+    )
+
+
 def test_refused_requests_raise_the_engines_errors() -> None:
     """Invalid options, records and values raise MotesError subclasses with the engine's message."""
     with pytest.raises(motes.MotesError, match="no model has the id"):
