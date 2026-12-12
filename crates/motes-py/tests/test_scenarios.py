@@ -443,8 +443,10 @@ def test_refused_requests_raise_the_engines_errors() -> None:
         search.tell([record])
     with pytest.raises(motes.MotesError):
         search.outcome()
-    with pytest.raises(KeyError):
+    with pytest.raises(motes.MotesError, match="no model has the id"):
         motes.models.get("no-such-model")
+    listed = {model["id"]: model for model in motes.models.list()}
+    expect.equal(motes.models.get("life"), listed["life"])
 
 
 def test_a_model_world_steps_saves_restores_and_reads_out_layers() -> None:

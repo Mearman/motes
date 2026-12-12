@@ -53,6 +53,7 @@ __all__ = [
     "atan2",
     "cbrt",
     "cos",
+    "describe_model",
     "evaluate_model",
     "evaluate_run",
     "exact_power_of_two",
@@ -385,11 +386,12 @@ class Search:
     def log_json(self) -> str: ...
 
 def list_models() -> list[ModelDefinition]: ...
+def describe_model(model_id: str) -> ModelDefinition: ...
 def evaluate_model(
     model_id: str,
     values: Mapping[str, ParameterValue],
     seed: int,
-    ticks: int,
+    ticks: int | None = None,
 ) -> Metrics: ...
 def run_model_search(options: Mapping[str, object]) -> SearchOutcome: ...
 def evaluate_run(options: Mapping[str, object], run: RunRequest) -> EvaluationRecord: ...

@@ -61,16 +61,8 @@ class Models:
         return _motes.list_models()
 
     def get(self, model_id: str) -> ModelDefinition:
-        """Return the registered model with an id.
-
-        Raises:
-            KeyError: when no model has the id.
-
-        """
-        for model in self.list():
-            if model["id"] == model_id:
-                return model
-        raise KeyError(model_id)
+        """Return the registered model with an id, building only that model."""
+        return _motes.describe_model(model_id)
 
     def create(
         self,
@@ -100,8 +92,7 @@ class Models:
         **named: ParameterValue,
     ) -> Metrics:
         """Run a model for `ticks` ticks, its baseline ticks by default, and return its metrics."""
-        count = self.get(model_id)["baselineTicks"] if ticks is None else ticks
-        return _motes.evaluate_model(model_id, _merged(values, named), seed, count)
+        return _motes.evaluate_model(model_id, _merged(values, named), seed, ticks)
 
 
 class Searches:
