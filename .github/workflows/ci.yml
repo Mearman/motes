@@ -136,12 +136,17 @@ jobs:
           retention-days: 7
 
   # The same sources are bundled for the browser and run in three engines; every digest of the elementary functions, noise, random stream and simulated worlds must equal Node's, so a shared link opens to the same system everywhere. The WebAssembly package's browser build must reproduce the Rust engine's golden worlds, every model's baseline and the search goldens there too, on a page and in a worker.
-  engines:
-    name: Browser engines
+  # Each engine runs in a job of its own, in parallel; every job installs all three browsers, since the cross-engine checks open a link made in one engine in the others.
+  engine:
+    name: Browser engine (${{ matrix.engine }})
     if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.tag != '') }}
     needs: [wasm, pyodide]
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, firefox, webkit]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -171,17 +176,28 @@ jobs:
             timeout 300 pnpm exec playwright install --with-deps chromium firefox webkit && exit 0
           done
           exit 1
-      - run: pnpm e2e
+      - run: pnpm e2e --project=${{ matrix.engine }}
       # A failing check leaves its trace and the report, so a flake that cannot be reproduced still leaves evidence.
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-failure
+          name: playwright-failure-${{ matrix.engine }}
           path: |
             test-results
             playwright-report
           if-no-files-found: ignore
           retention-days: 7
+
+  # The one check the jobs below and the merge gate wait on: it passes only when every engine's job passed.
+  engines:
+    name: Browser engines
+    if: ${{ always() && !(github.event_name == 'workflow_dispatch' && inputs.tag != '') }}
+    needs: [engine]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every engine passed
+        run: test "${{ needs.engine.result }}" = success
 
   # The Rust engine: formatting, the strict lints (clippy.toml bans every float function a platform may approximate), the tests and the documentation. The toolchain and its components come from rust-toolchain.toml.
   rust:
