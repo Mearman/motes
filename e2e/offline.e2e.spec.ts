@@ -121,8 +121,8 @@ async function stepModel(page: Page, watch: FaultWatch, id: string): Promise<voi
     timeout: VIEW_MS,
   });
   await expect(page.getByTestId("metrics")).toContainText("Tick 0", { timeout: VIEW_MS });
-  // The layer controls show once the runner has drawn its first frame, and a step sent before then is not taken.
-  await expect(page.getByRole("group", { name: "Layers" })).toBeVisible({ timeout: VIEW_MS });
+  // The world shows once the runner has drawn its first frame, and a step sent before then is not taken.
+  await expect(page.getByRole("img", { name: / at tick \d+$/u })).toBeVisible({ timeout: VIEW_MS });
   await page.getByRole("button", { name: "Step" }).click();
   await expect(page.getByTestId("metrics")).toContainText("Tick 1");
 }

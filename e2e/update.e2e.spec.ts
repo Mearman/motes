@@ -66,7 +66,7 @@ test("a redeployment is offered without interrupting a running simulation, and o
     await watch.leave();
     await page.goto(`${server.origin}#/model/life`);
     expect(await controlled(page)).toBe(true);
-    await expect(page.getByRole("group", { name: "Layers" })).toBeVisible({ timeout: VIEW_MS });
+    await expect(page.getByRole("img", { name: / at tick \d+$/u })).toBeVisible({ timeout: VIEW_MS });
     await page.getByRole("button", { name: "Play" }).click();
     await expect.poll(async () => tickOf(page)).toBeGreaterThan(0);
     // A mark on this document: a reload, which would end the run, would lose it.
@@ -97,7 +97,7 @@ test("a redeployment is offered without interrupting a running simulation, and o
     await page.goto(`${server.origin}#/model/life`);
     expect(await controlled(page)).toBe(true);
     await expect(status).toHaveAttribute("data-build", second);
-    await expect(page.getByRole("group", { name: "Layers" })).toBeVisible({ timeout: VIEW_MS });
+    await expect(page.getByRole("img", { name: / at tick \d+$/u })).toBeVisible({ timeout: VIEW_MS });
     await page.getByRole("button", { name: "Step" }).click();
     await expect(page.getByTestId("metrics")).toContainText("Tick 1");
     expect(watch.faults).toEqual({ errors: [], failed: [], foreign: [] });

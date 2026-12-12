@@ -75,11 +75,14 @@ describe("the workbench's slots", () => {
     act(() => {
       root.render(page(true));
     });
-    expect(container.querySelector('[data-slot="plots"]')?.textContent).toBe("the plot");
+    const slot = container.querySelector('[data-slot="plots"]');
+    expect(slot?.textContent).toBe("the plot");
     act(() => {
       root.render(page(false));
     });
+    // The portal leaves the slot's element too, not only the document, so nothing is drawn into a slot the workbench no longer shows.
     expect(container.textContent).toBe("");
+    expect(slot?.textContent).toBe("");
     registerSlot("plots", null);
   });
 });
@@ -159,6 +162,11 @@ describe("the workbench's layout", () => {
     });
     expect(current()).toMatchObject({ modelTab: "inspector", side: "model" });
     window.localStorage.setItem("motes-layout-source-dock", JSON.stringify("left"));
+    // A new provider reads local storage afresh, as a page load does.
+    act(() => {
+      root.unmount();
+    });
+    root = createRoot(container);
     act(() => {
       root.render(themed(createElement(LayoutProvider, null, createElement(Probe))));
     });
