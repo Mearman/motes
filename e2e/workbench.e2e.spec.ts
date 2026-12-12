@@ -1,3 +1,5 @@
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
@@ -17,12 +19,18 @@ const ROUTES = [
 ] as const;
 
 const SCHEMES = ["light", "dark"] as const;
+/** Where the Source panel's views are photographed for review. */
+const SCREENSHOTS = join(import.meta.dirname, "..", "test-results", "source");
 const NARROW = { height: 800, width: 375 };
 const WIDE = { height: 900, width: 1440 };
 /** How long a page may take to show its heading: a lazily loaded page on a loaded machine is slow, so this only guards against a hang. */
 const PAGE_OPEN_MS = 30_000;
 /** The WCAG levels the accessibility check holds every page to. */
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+/** How much of each offending element's markup a violation shows, enough to tell what it is. */
+const HTML_SHOWN = 160;
+/** A check that loads the editor waits for Blockly and a language's parser on a loaded machine, so this only guards against a hang. */
+const TEST_WITH_EDITOR_MS = 240_000;
 
 /**
  * Collects every console error and uncaught exception of a page from now on.
@@ -88,19 +96,82 @@ async function open(page: Page, route: (typeof ROUTES)[number]): Promise<void> {
   ).toBeVisible({ timeout: PAGE_OPEN_MS });
 }
 
+/**
+ * The accessibility violations axe finds on the page at WCAG 2.2 AA, colour contrast among them.
+ * @param page - The page.
+ * @returns Each violation's id and summary, with the elements it was found on.
+ */
+async function violations(page: Page): Promise<string[]> {
+  const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
+
+  return results.violations.map(
+    (violation) =>
+      `${violation.id}: ${violation.help} (${violation.nodes
+        .map(
+          (node) =>
+            `${node.html.slice(0, HTML_SHOWN)}: ${node.failureSummary ?? ""} [${node.any
+              .flatMap((check) => check.relatedNodes ?? [])
+              .map((related) => related.html.slice(0, HTML_SHOWN))
+              .join(" | ")}]`,
+        )
+        .join(", ")})`,
+  );
+}
+
 for (const scheme of SCHEMES) {
   for (const route of ROUTES) {
-    test(`the ${route.name} page renders in the ${scheme} scheme with no console error and passes axe`, async ({
+    test(`the ${route.name} page renders in the ${scheme} scheme with no console error`, async ({
       page,
     }) => {
       const errors = errorsOf(page);
       await page.emulateMedia({ colorScheme: scheme });
       await open(page, route);
       expect(await drawnScheme(page)).toBe(scheme);
-      const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
-      expect(results.violations.map((violation) => `${violation.id}: ${violation.help}`)).toEqual(
-        [],
-      );
+      expect(errors).toEqual([]);
+    });
+
+    test(`the ${route.name} page passes axe in the ${scheme} scheme`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await open(page, route);
+      expect(await violations(page)).toEqual([]);
+    });
+  }
+
+  for (const language of ["TypeScript", "Python"] as const) {
+    test(`the Source panel shows ${language} as blocks, code and both in the ${scheme} scheme with no console error and passes axe`, async ({
+      browserName,
+      page,
+    }) => {
+      test.setTimeout(TEST_WITH_EDITOR_MS);
+      const errors = errorsOf(page);
+      mkdirSync(SCREENSHOTS, { recursive: true });
+      await page.setViewportSize(WIDE);
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.goto("/#/model/flocking");
+      const source = page.getByRole("region", { name: "Model source" });
+      await source
+        .getByRole("radiogroup", { name: "Source language" })
+        .getByText(language, { exact: true })
+        .click();
+      const editor = source.getByRole("region", { name: "Model editor" });
+      await expect(editor).toHaveAttribute("data-language", language === "Python" ? "py" : "ts", {
+        timeout: PAGE_OPEN_MS,
+      });
+      await expect(source.locator(".blocklyDraggable").first()).toBeVisible({
+        timeout: PAGE_OPEN_MS,
+      });
+      await ["Blocks", "Code", "Split"].reduce(async (previous, view) => {
+        await previous;
+        await editor
+          .getByRole("radiogroup", { name: "View" })
+          .getByText(view, { exact: true })
+          .click();
+        await expect(editor.getByRole("radio", { name: view })).toBeChecked();
+        await page.screenshot({
+          path: join(SCREENSHOTS, `${browserName}-source-${language}-${view}-${scheme}.png`),
+        });
+        expect(await violations(page), view).toEqual([]);
+      }, Promise.resolve());
       expect(errors).toEqual([]);
     });
   }
@@ -133,8 +204,7 @@ test("the colour scheme toggle switches every page, keeps the choice and passes 
   await eachRoute(async (route) => {
     await open(page, route);
     expect(await drawnScheme(page), route.name).toBe("dark");
-    const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
-    expect(results.violations.map((violation) => `${route.name}: ${violation.id}`)).toEqual([]);
+    expect(await violations(page), route.name).toEqual([]);
   });
   await page.reload();
   expect(await drawnScheme(page)).toBe("dark");
@@ -186,7 +256,7 @@ test("the source pane's separator resizes by keyboard without stepping the model
   await expect(page.getByRole("slider", { name: "Resize the source pane" })).toHaveValue(resized);
 });
 
-test("the side panel's separator resizes by keyboard and the output panel's by keyboard too", async ({
+test("the side panel's and the bottom panel's separators resize by keyboard, and both sizes are kept", async ({
   page,
 }) => {
   await page.setViewportSize(WIDE);
@@ -200,20 +270,36 @@ test("the side panel's separator resizes by keyboard and the output panel's by k
     .toBeGreaterThan(before);
 
   await page.keyboard.press("Control+J");
-  const bottom = page.getByRole("slider", { name: "Resize the output panel" });
+  const bottom = page.getByRole("slider", { name: "Resize the bottom panel" });
   const height = Number(await bottom.inputValue());
   await bottom.focus();
   await page.keyboard.press("ArrowUp");
   await expect.poll(async () => Number(await bottom.inputValue())).toBeGreaterThan(height);
+  const sideWidth = await side.getAttribute("aria-valuenow");
+  const bottomHeight = await bottom.inputValue();
+  await page.reload();
+  await expect(page.getByRole("separator", { name: "Resize the side panel" })).toHaveAttribute(
+    "aria-valuenow",
+    sideWidth ?? "",
+  );
+  await expect(page.getByRole("slider", { name: "Resize the bottom panel" })).toHaveValue(
+    bottomHeight,
+  );
 });
 
-test("a narrow screen shows the model and its source one at a time", async ({ page }) => {
+test("a narrow screen shows the world, the model's panels and its source one at a time", async ({
+  page,
+}) => {
   await page.setViewportSize(NARROW);
   await open(page, ROUTES[1]);
   const show = page.getByRole("radiogroup", { name: "Show" });
+  await expect(show.getByRole("radio", { name: "World" })).toBeChecked();
   await expect(page.getByTestId("metrics")).toBeVisible();
-  await show.getByText("Source").click();
+  await show.getByText("Model", { exact: true }).click();
   await expect(page.getByTestId("metrics")).toBeHidden();
+  await page.getByRole("tab", { name: "Layers" }).click();
+  await expect(page.getByRole("group", { name: "Layers" })).toBeVisible();
+  await show.getByText("Source", { exact: true }).click();
   await expect(page.getByRole("region", { name: "Model source" })).toBeVisible();
 });
 
