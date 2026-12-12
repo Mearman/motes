@@ -15,6 +15,12 @@ import { ParameterPanel } from "./parameter-panel.tsx";
 import { PixelCanvas } from "./pixel-canvas.tsx";
 import { SliceControls } from "./slice-controls.tsx";
 import { pictureFrame } from "./stage.css.ts";
+import { Alert } from "@mantine/core";
+import { supportsWebGL2 } from "./world-view/renderer.ts";
+import { cellReadout, fitWorldView, readoutText } from "./world-view/view-model.ts";
+import type { Readout } from "./world-view/view-model.ts";
+import { WorldControls } from "./world-view/world-controls.tsx";
+import { WorldViewCanvas } from "./world-view/world-view.tsx";
 
 /** The properties of the viewer. */
 interface ViewerProps {
@@ -22,7 +28,16 @@ interface ViewerProps {
   readonly model: ModelDefinition;
   /** The state to open it at: parameters, seed, tick and view. */
   readonly initial: ViewerState;
+  /**
+   * Called with what the user picked (a cell and its values, or an agent), for an inspector panel; the viewer also shows it itself.
+   * @param readout - The readout, or `undefined` when a pick found nothing.
+   */
+  readonly onInspect?: (readout: Readout | undefined) => void;
 }
+
+/** What the viewer says when it cannot draw in three dimensions. */
+const NO_WEBGL =
+  "This browser cannot draw in 3D (WebGL2 is unavailable), so the model is shown as a slice.";
 
 /** Ticks per second the speed slider offers. */
 const SPEED_MIN = 1;
@@ -61,8 +76,11 @@ function ownsKey(target: EventTarget | null, key: string): boolean {
  * @returns The viewer.
  */
 export function Viewer(props: ViewerProps): ReactElement {
-  const { initial, model } = props;
+  const { initial, model, onInspect } = props;
   const { send, snapshot } = useRunner();
+  const [drawable, setDrawable] = useState(supportsWebGL2);
+  const [fallback, setFallback] = useState(drawable ? undefined : NO_WEBGL);
+  const [agentReadout, setAgentReadout] = useState<Readout | undefined>();
   const [build, setBuild] = useState({ seed: initial.seed, values: initial.values });
   const [rawView, setRawView] = useState<ViewOptions>(initial.view);
   const [speed, setSpeed] = useState(SPEED_DEFAULT);
@@ -75,26 +93,58 @@ export function Viewer(props: ViewerProps): ReactElement {
   const tickId = useId();
   const layerId = useId();
   const cells = useRef<HTMLCanvasElement>(null);
-  const { error, frame, ready } = snapshot;
+  const { error, frame, inspection, ready } = snapshot;
   const { seed, values } = build;
   const [firstBuild] = useState(build);
 
-  // A link may be edited by hand or made for another shape of lattice, so the view is fitted to the system once its axes are known.
+  // A link may be edited by hand or made for another shape of lattice, so the view is fitted to the system once its axes are known; its three-dimensional part is drawn only where the space offers it and the browser can, and the link keeps the one asked for either way.
   const view = useMemo(
     () =>
       ready === undefined
         ? rawView
-        : normaliseView(rawView, ready.axisSizes, ready.layers.length, ready.agentLayers.length),
-    [rawView, ready],
+        : {
+            ...normaliseView(
+              rawView,
+              ready.axisSizes,
+              ready.layers.length,
+              ready.agentLayers.length,
+            ),
+            world: fitWorldView(rawView.world, ready, drawable),
+          },
+    [drawable, rawView, ready],
   );
+  const linkView = useMemo(
+    () =>
+      ready === undefined ? rawView : { ...view, world: fitWorldView(rawView.world, ready, true) },
+    [rawView, ready, view],
+  );
+  const readout = agentReadout ?? (inspection === undefined ? undefined : cellReadout(inspection));
+  useEffect(() => {
+    onInspect?.(readout);
+  }, [onInspect, readout]);
+  const pickCell = useCallback(
+    (entry: number) => {
+      setAgentReadout(undefined);
+      send({ entry, type: "inspect" });
+    },
+    [send],
+  );
+  const failWorld = useCallback((message: string) => {
+    setDrawable(false);
+    setFallback(`${NO_WEBGL} ${message}`);
+  }, []);
   const updateView = useCallback((next: ViewOptions) => {
     viewNow.current = next;
     setRawView(next);
   }, []);
+  // The camera is the page's alone: the worker is sent a view only when what it draws changes, so turning the camera never recomputes or re-uploads a frame.
+  const drawnKey = JSON.stringify({ ...view, world: view.world && { ...view.world, camera: 0 } });
   useEffect(() => {
     viewNow.current = view;
-    send({ type: "view", view });
-  }, [send, view]);
+  }, [view]);
+  useEffect(() => {
+    send({ type: "view", view: viewNow.current });
+  }, [drawnKey, send]);
 
   // The system is rebuilt from its parameters and seed once they have stopped changing; the first build opens at the tick of the link, later ones at tick 0.
   const settledBuild = useDebounced(build, REBUILD_DELAY_MS);
@@ -126,8 +176,15 @@ export function Viewer(props: ViewerProps): ReactElement {
     () =>
       tick === undefined
         ? undefined
-        : { engine, model: { id: modelId, kind: "id" as const }, seed, tick, values, view },
-    [engine, modelId, seed, tick, values, view],
+        : {
+            engine,
+            model: { id: modelId, kind: "id" as const },
+            seed,
+            tick,
+            values,
+            view: linkView,
+          },
+    [engine, linkView, modelId, seed, tick, values],
   );
   const writeAddress = useCallback(async (state: ViewerState): Promise<void> => {
     window.history.replaceState(null, "", runHash(await encodeState(state, deflateCodec)));
@@ -192,10 +249,47 @@ export function Viewer(props: ViewerProps): ReactElement {
           {error}
         </p>
       )}
+      {fallback === undefined || ready === undefined || ready.modes.length <= 1 ? undefined : (
+        <Alert data-testid="world-fallback" title="Shown as a slice" variant="light">
+          {fallback}
+        </Alert>
+      )}
       <div className="stage">
         <div className="picture">
-          {frame !== undefined && layer !== undefined ? (
-            <div className={pictureFrame}>
+          {frame !== undefined &&
+          layer !== undefined &&
+          view.world !== undefined &&
+          frame.mode !== "slice" ? (
+            <WorldViewCanvas
+              agentLayers={agentLayers}
+              cells={view.cells}
+              frame={frame}
+              globe={ready?.globe}
+              layer={layer}
+              onCamera={(camera) => {
+                const world = view.world;
+                if (world !== undefined) {
+                  updateView({ ...view, world: { ...world, camera } });
+                }
+              }}
+              onFailure={failWorld}
+              onPickAgent={setAgentReadout}
+              onPickCell={pickCell}
+              readout={readout}
+              world={view.world}
+            />
+          ) : frame !== undefined && layer !== undefined && frame.mode === "slice" ? (
+            <div
+              className={pictureFrame}
+              onPointerUp={(event) => {
+                const bounds = event.currentTarget.getBoundingClientRect();
+                const x = Math.floor(((event.clientX - bounds.left) / bounds.width) * frame.width);
+                const y = Math.floor(((event.clientY - bounds.top) / bounds.height) * frame.height);
+                if (x >= 0 && y >= 0 && x < frame.width && y < frame.height) {
+                  pickCell(y * frame.width + x);
+                }
+              }}
+            >
               <PixelCanvas
                 height={frame.height}
                 label={
@@ -222,6 +316,11 @@ export function Viewer(props: ViewerProps): ReactElement {
           ) : (
             <p role="status">Building the model.</p>
           )}
+          {view.world === undefined && readout !== undefined ? (
+            <output aria-live="polite" data-testid="inspector-readout">
+              {readoutText(readout)}
+            </output>
+          ) : undefined}
           <p className="metrics" data-testid="metrics" role="status">
             <span>Tick {frame?.tick ?? 0}</span>
             {Object.entries(frame?.metrics ?? {}).map(([name, value]) => (
@@ -353,7 +452,16 @@ export function Viewer(props: ViewerProps): ReactElement {
               view={view}
             />
           )}
-          {sizes === undefined ? undefined : (
+          {ready === undefined ? undefined : (
+            <WorldControls
+              drawable={drawable}
+              modes={ready.modes}
+              onChange={updateView}
+              sizes={ready.axisSizes}
+              view={view}
+            />
+          )}
+          {sizes === undefined || view.world !== undefined ? undefined : (
             <SliceControls onChange={updateView} sizes={sizes} view={view} />
           )}
           <ParameterPanel

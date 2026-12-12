@@ -71,6 +71,7 @@ export {
   viewProjection,
   wheelSteps,
   zoom,
+  ZOOM_STEP,
 } from "./camera.ts";
 export type { Matrix4, OrbitCamera, Ray, Vector3 } from "./camera.ts";
 export {
