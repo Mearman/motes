@@ -1,12 +1,15 @@
-//! The stored baselines of the shipped models: the metrics each model reaches from its default parameters, the baseline seed and its own tick count.
+//! The stored baselines of the shipped models: the metrics each model reaches from its default parameters, the baseline seed and its tick count.
+//!
+//! Each baseline also holds the readout of each agent layer then, in layer order: the kind, the number of motes and an FNV-1a digest of the little-endian bytes of each array, the slots taken as doubles.
 //!
 //! The file is canonical JSON with sorted keys, like the golden files. Each metric holds its double twice: `bits`, the 16 hex digits of its bit pattern, which the test compares, and `value`, the same number as JSON for a reader, written in its RFC 8785 form (the shortest decimal that parses back to those bits) and left out in the rare case `serde_json` cannot write that form. Regenerate the file with `cargo run -p motes --example baselines` after a deliberate change to a model, and review the diff: a baseline moving is a behaviour change.
 
-use motes::model::{ModelDefinition, evaluate_model, models};
+use motes::model::{AgentData, ModelDefinition, instantiate, models};
 use motes::search::parameter::Values;
 use motes::{Result, js};
 use serde_json::{Map, Value, json};
 
+use crate::digest::digest_doubles;
 use crate::golden::bits;
 
 /// The seed every stored baseline is computed from.
@@ -64,13 +67,29 @@ fn readable(value: f64) -> Option<Value> {
     (Some(number.to_string()) == canonical_text(value)).then_some(number)
 }
 
-/// The baseline of one model: its metrics after `baseline_ticks` ticks from its defaults and [`BASELINE_SEED`].
+/// The readout of one agent layer as a baseline holds it: the number of motes and a digest of each array, so every bit of every position and drawn field is pinned in a few lines.
+fn agents_entry(kind: &str, data: &AgentData) -> Value {
+    let slots: Vec<f64> = data.slots.iter().map(|slot| f64::from(*slot)).collect();
+    json!({
+        "colour": digest_doubles(&data.colour),
+        "count": data.slots.len(),
+        "heading": digest_doubles(&data.heading),
+        "kind": kind,
+        "positions": digest_doubles(&data.positions),
+        "size": digest_doubles(&data.size),
+        "slots": digest_doubles(&slots),
+    })
+}
+
+/// The baseline of one model: its metrics and the readout of each of its agent layers after `baseline_ticks` ticks from its defaults and [`BASELINE_SEED`].
 ///
 /// # Errors
 ///
-/// Whatever building or running the model returns.
+/// Whatever building or running the model, or reading its agents, returns.
 pub fn baseline_for(model: &ModelDefinition) -> Result<Value> {
-    let metrics = evaluate_model(model, &Values::new(), BASELINE_SEED, model.baseline_ticks)?;
+    let mut instance = instantiate(model, &Values::new(), BASELINE_SEED)?;
+    instance.world.run(model.baseline_ticks)?;
+    let metrics = instance.metrics()?;
     let mut entries = Map::new();
     for (name, value) in metrics {
         let mut metric = Map::new();
@@ -80,7 +99,17 @@ pub fn baseline_for(model: &ModelDefinition) -> Result<Value> {
         }
         entries.insert(name, Value::Object(metric));
     }
-    Ok(json!({ "metrics": entries, "seed": BASELINE_SEED, "ticks": model.baseline_ticks }))
+    let kinds: Vec<String> = instance.agents.iter().map(|layer| layer.kind.clone()).collect();
+    let mut agents = Vec::with_capacity(kinds.len());
+    for (index, kind) in kinds.iter().enumerate() {
+        agents.push(agents_entry(kind, &instance.agent_data(index)?));
+    }
+    Ok(json!({
+        "agents": agents,
+        "metrics": entries,
+        "seed": BASELINE_SEED,
+        "ticks": model.baseline_ticks,
+    }))
 }
 
 /// The baselines of every registered model, keyed by model id.
