@@ -237,7 +237,6 @@ const GIZMO_DISTANCE = 3.4;
 const GIZMO_INSET = 8;
 const GIZMO_LABEL_REACH = 1.28;
 const HALF = 0.5;
-const BOX_EDGES = 12;
 const BYTES_PER_FLOAT = 4;
 const BOX_CORNERS = 8;
 /** The bit of a box corner's index that selects its far side along each axis. */
@@ -245,8 +244,10 @@ const CORNER_BITS = Array.from({ length: XYZ }, (_, axis) => 1 << axis);
 /** Where the red and green bytes sit in a packed 0xRRGGBB colour. */
 const RED_SHIFT = 16;
 const GREEN_SHIFT = 8;
-/** The faint grid in the floor of a box: every this many cells. */
-const AXIS_COLOUR_COUNT = 3;
+/** The floor grid has at most this many squares along a side, so a large box's grid stays faint. */
+const GRID_SQUARES = 16;
+/** The floor grid's opacity over the stage. */
+const GRID_ALPHA = 0.35;
 
 /** Where each kind of attribute lives in a program, matching the shaders' `layout(location)`. */
 const LOCATION = { first: 0, fourth: 3, second: 1, third: 2 } as const;
@@ -375,9 +376,6 @@ function webgl2(canvas: HTMLCanvasElement): WebGL2RenderingContext {
 
   return context;
 }
-
-/** The number of box edges a box adds to the line pass, for the work counted per frame. */
-export const LINES_PER_BOX = BOX_EDGES;
 
 /**
  * Creates a renderer drawing into a canvas.
@@ -573,6 +571,9 @@ export function createSceneRenderer(canvas: HTMLCanvasElement): SceneRenderer {
     }
     gl.useProgram(lines.program);
     gl.uniformMatrix4fv(uniform(gl, lines, "uViewProjection"), false, matrix);
+    // Lines blend, so the floor grid's faint colour lets the stage show through.
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     attribute(
       LOCATION.first,
       { buffer: source.positions, normalised: false, size: XYZ, type: gl.FLOAT },
@@ -584,6 +585,7 @@ export function createSceneRenderer(canvas: HTMLCanvasElement): SceneRenderer {
       PER_VERTEX,
     );
     gl.drawArrays(gl.LINES, 0, vertices);
+    gl.disable(gl.BLEND);
     resetAttributes();
 
     return 1;
@@ -751,6 +753,18 @@ export function createSceneRenderer(canvas: HTMLCanvasElement): SceneRenderer {
         corner[2] + cells.size[2] * unit,
       ];
       boxEdges(frame, corner, far, rgbaBytes(colours.frame, OPAQUE));
+      // A faint grid on the floor of the box (its low side along the second axis), in whole cells.
+      const grid = rgbaBytes(colours.frame, Math.round(GRID_ALPHA * OPAQUE));
+      const [across, , deep] = cells.size;
+      const step = Math.max(1, Math.ceil(Math.max(across, deep) / GRID_SQUARES));
+      for (let x = step; x < across; x += step) {
+        const at = corner[0] + x * unit;
+        pushLine(frame, [at, corner[1], corner[2]], [at, corner[1], far[2]], grid);
+      }
+      for (let z = step; z < deep; z += step) {
+        const at = corner[2] + z * unit;
+        pushLine(frame, [corner[0], corner[1], at], [far[0], corner[1], at], grid);
+      }
     }
 
     return {
@@ -790,7 +804,7 @@ export function createSceneRenderer(canvas: HTMLCanvasElement): SceneRenderer {
         axis[1] * GIZMO_LABEL_REACH,
         axis[2] * GIZMO_LABEL_REACH,
       ]);
-      if (tip !== undefined && index < AXIS_COLOUR_COUNT) {
+      if (tip !== undefined) {
         labels.push({
           text: String(index),
           x: GIZMO_INSET + (tip.x + 1) * HALF * GIZMO_PIXELS,
