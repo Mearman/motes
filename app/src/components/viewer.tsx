@@ -3,6 +3,7 @@ import type { ReactElement } from "react";
 import { deflateCodec, encodeState } from "@mearman/motes/web";
 import type { ViewerState, ViewOptions } from "@mearman/motes/web";
 import type { ModelDefinition } from "@mearman/motes-wasm";
+import { replaceAddress } from "../hooks/replace-address.ts";
 import { useDebounced } from "../hooks/use-debounced.ts";
 import { useRunner } from "../hooks/use-runner.ts";
 import { runHash } from "../route.ts";
@@ -169,7 +170,7 @@ export function Viewer(props: ViewerProps): ReactElement {
     [engine, linkView, modelId, seed, tick, values],
   );
   const writeAddress = useCallback(async (state: ViewerState): Promise<void> => {
-    window.history.replaceState(null, "", runHash(await encodeState(state, deflateCodec)));
+    await replaceAddress(async () => runHash(await encodeState(state, deflateCodec)));
   }, []);
   const addressState = useDebounced(snapshotOfState, ADDRESS_DELAY_MS);
   useEffect(() => {
