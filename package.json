@@ -2,6 +2,9 @@
   "name": "@mearman/motes",
   "description": "Agent-based modelling in TypeScript: one primitive for agents and environment, in N dimensions.",
   "version": "0.0.0-development",
+  "dependencies": {
+    "@mearman/motes-wasm": "workspace:*"
+  },
   "devDependencies": {
     "@commitlint/cli": "21.3.0",
     "@commitlint/config-conventional": "21.3.0",
