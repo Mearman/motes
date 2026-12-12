@@ -1,14 +1,22 @@
-import { evaluateRun } from "@mearman/motes-wasm";
 import type { EvaluatedMessage, EvaluateMessage } from "./protocol.ts";
 
-// Importing the package instantiates the engine once for the life of the worker; every run after that reuses it.
+// The listener is registered before the engine loads: the package instantiates its WebAssembly with a top-level await, and a module worker that imported it statically would not yet be listening when the first runs arrive, so a browser may deliver them to no one. Each run waits for the one load instead, in the order it arrived.
+const engine = import("@mearman/motes-wasm");
+
 self.addEventListener("message", (event: MessageEvent<EvaluateMessage>) => {
   const { id, options, run } = event.data;
-  let answer: EvaluatedMessage;
-  try {
-    answer = { id, kind: "record", record: evaluateRun(options, run) };
-  } catch (error) {
-    answer = { id, kind: "error", message: error instanceof Error ? error.message : String(error) };
-  }
-  self.postMessage(answer);
+  void engine
+    .then(({ evaluateRun }): EvaluatedMessage => ({
+      id,
+      kind: "record",
+      record: evaluateRun(options, run),
+    }))
+    .catch((error: unknown): EvaluatedMessage => ({
+      id,
+      kind: "error",
+      message: error instanceof Error ? error.message : String(error),
+    }))
+    .then((answer) => {
+      self.postMessage(answer);
+    });
 });
