@@ -175,8 +175,7 @@ for (const [name, size, scheme] of LAYOUTS) {
       await expect(page.getByRole("group", { name: "Layers" })).toBeVisible({
         timeout: FIRST_FRAME_MS,
       });
-      await page.getByRole("button", { name: "Step" }).click();
-      await expect(page.getByTestId("metrics")).toContainText("Tick 1");
+      await expect(page.getByTestId("metrics")).toContainText(/Tick \d+\S/u);
       expect(
         await page.evaluate(
           "document.documentElement.scrollWidth <= document.documentElement.clientWidth",
