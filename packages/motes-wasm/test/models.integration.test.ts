@@ -7,6 +7,9 @@ import { goldenModels } from "./golden-models.ts";
 import { storedBaselines, storedSearches } from "./stored-goldens.ts";
 
 const SIZE = 8;
+/** A cell of a lattice by its coordinates, which differ so a swapped axis shows. */
+const COLUMN = 2;
+const ROW = 3;
 const SEED = 3;
 const TICKS = 4;
 const HALF_TICKS = 2;
@@ -59,7 +62,7 @@ describe("model worlds", () => {
     expect([...space.axisSizes]).toEqual([SIZE, SIZE]);
     expect(space.centres).toBeInstanceOf(Float64Array);
     expect(space.centres.length).toBe(space.cellCount * space.dimensions);
-    expect(world.cellContaining([2, 3])).toBe(3 * SIZE + 2);
+    expect(world.cellContaining([COLUMN, ROW])).toBe(ROW * SIZE + COLUMN);
     expect(world.cellContaining([SIZE, 0])).toBe(0);
     expect(() => world.cellContaining([0])).toThrow(RangeError);
     const [layer] = world.layers;
