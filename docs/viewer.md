@@ -15,7 +15,7 @@ The viewer draws a model's space in the way that suits it. Each space offers a s
 
 Drag to turn, use the wheel or a pinch to zoom, or focus the picture and use the arrow keys to turn, plus and minus to zoom and Home to reset. Nothing turns on its own, so a preference for reduced motion needs nothing switched off. A box can be cut away along any of its drawn axes. Clicking a cell asks the worker for the cell, its coordinates and every layer's value there; clicking an agent reads out its layer and position. The `Viewer` component also passes each readout to an `onInspect` callback for an inspector panel.
 
-The background, the box's edges, the axis gizmo and the outline of agent marks take the theme's colours, read from its CSS variables, so they follow the colour scheme. Cells keep their palette colours in either scheme, so they match the legend and the slice; the globe is drawn without lighting for the same reason, and a box shades its faces by a fixed amount per side so it reads as a solid.
+The background, the box's edges and floor grid, the axis gizmo and the outline of agent marks take the theme's colours, read from its CSS variables, so they follow the colour scheme. Cells keep their palette colours in either scheme, so they match the legend and the slice; the globe is drawn without lighting for the same reason, and a box shades its faces by a fixed amount per side so it reads as a solid.
 
 ## How the box and the globe are drawn
 
