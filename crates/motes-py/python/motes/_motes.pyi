@@ -9,6 +9,7 @@ from .types import (
     EvaluationRecord,
     LayerData,
     LayerSpec,
+    LogSummary,
     Metrics,
     ModelDefinition,
     ParameterValue,
@@ -68,6 +69,7 @@ __all__ = [
     "power",
     "run_model_analysis",
     "run_model_search",
+    "summarise_search_log",
     "seed_state",
     "settle_transfers",
     "sin",
@@ -397,6 +399,9 @@ def evaluate_model(
 def run_model_search(options: Mapping[str, object]) -> SearchOutcome: ...
 def evaluate_run(options: Mapping[str, object], run: RunRequest) -> EvaluationRecord: ...
 def merge_logs(logs: Sequence[Sequence[EvaluationRecord]]) -> list[EvaluationRecord]: ...
+def summarise_search_log(
+    options: Mapping[str, object], records: Sequence[EvaluationRecord]
+) -> LogSummary: ...
 def analysis_runs(options: Mapping[str, object]) -> list[RunRequest]: ...
 def analysis_finish(
     options: Mapping[str, object],

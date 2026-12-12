@@ -15,6 +15,7 @@ use motes_host::scenario::{
 use motes_host::stepped::{
     RunRequest, SteppedSearch, evaluate_run, merge_logs as merge, run_model_search as search,
 };
+use motes_host::summary::summarise_log;
 use pyo3::exceptions::PyRuntimeError;
 use pyo3::prelude::*;
 use pyo3::types::{PyBytes, PyDict};
@@ -281,6 +282,18 @@ pub fn evaluate_search_run(
 pub fn merge_logs(py: Python<'_>, logs: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
     let logs: Vec<Vec<EvaluationRecord>> = read(logs)?;
     loads(py, merge(logs))
+}
+
+/// The statistics of the complete candidates of a search's log, which may still be growing.
+#[pyfunction]
+pub fn summarise_search_log(
+    py: Python<'_>,
+    options: &Bound<'_, PyAny>,
+    records: &Bound<'_, PyAny>,
+) -> PyResult<Py<PyAny>> {
+    let request: SearchRequest = read(options)?;
+    let records: Vec<EvaluationRecord> = read(records)?;
+    loads(py, summarise_log(&request, &records))
 }
 
 /// The runs of an analysis's design.

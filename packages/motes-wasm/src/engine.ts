@@ -3,7 +3,13 @@
  */
 
 import type { LayerSpec, Metrics, ModelDefinition, Values } from "./models.ts";
-import type { AnalysisOutcome, EvaluationRecord, RunRequest, SearchOutcome } from "./search.ts";
+import type {
+  AnalysisOutcome,
+  EvaluationRecord,
+  LogSummary,
+  RunRequest,
+  SearchOutcome,
+} from "./search.ts";
 
 /** A space held by the engine. Handles are passed back into the engine, so they declare every member of the generated class. */
 export interface EngineSpaceHandle extends Disposable {
@@ -156,6 +162,7 @@ export interface Engine {
   runModelSearch: (request: string) => SearchOutcome;
   evaluateRun: (request: string, run: string) => EvaluationRecord;
   mergeLogs: (logs: string) => readonly EvaluationRecord[];
+  summariseLog: (request: string, records: string) => LogSummary;
   analysisRuns: (request: string) => readonly RunRequest[];
   analysisFinish: (request: string, records: string) => AnalysisOutcome;
   runModelAnalysis: (request: string) => AnalysisOutcome;

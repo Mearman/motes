@@ -9,6 +9,7 @@ The Rust crate [`motes`](../crates/motes) is the one implementation of the headl
 - `scenario`: the registry described as data (`listModels` / `motes.models.list`), and a model's world with metrics, snapshots, its space (dimensions, cell count, cell centres, axis sizes, the cell containing a point) and layer readout.
 - `request`: a search or analysis as plain data, read from JSON text straight into typed structs. Text is never read through `serde_json::Value`, whose objects sort their keys, because the order of a space's parameters is part of the search.
 - `stepped`: a search driven a step at a time, shard numbering and the merge of shard logs.
+- `summary`: the statistics of a search's log, finished or still growing: averaged metrics, the objectives the searcher is told, feasibility, non-dominated rank and replicate confidence intervals (`summariseLog` / `motes.search.summarise`).
 - `analysis`: Morris and Sobol analysis in two steps, the design's runs and then the indices.
 
 Options and results have the same keys in both packages (camelCase, such as `batchSize`), so a search configured for one runs unchanged in the other and in the `motes` command line, whose `--shard i/n` numbering the shards share. Every double crosses with its bits: results are the engine's JSON text parsed by `JSON.parse` or `json.loads`, and requests are written by `json.dumps` or by the TypeScript layer's writer, which keeps the `-0` that `JSON.stringify` drops. New models need no binding change: both packages enumerate the registry.

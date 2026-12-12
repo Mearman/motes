@@ -389,6 +389,20 @@ def test_shards_merge_into_the_unsharded_log(searcher: dict[str, object]) -> Non
         motes.search.merge([shards[0]["log"]])
 
 
+def test_a_logs_summary_gives_the_objectives_the_search_told() -> None:
+    """The summary of a finished log has the outcome's evaluations; a partial log leaves out incomplete candidates."""
+    options = model_search()
+    outcome = motes.search.outcome(options)
+    summary = motes.search.summarise(options, outcome["log"])
+    expect.equal(summary["pending"], 0)
+    expect.equal(
+        [{"candidate": c["candidate"], "objectives": c["objectives"]} for c in summary["candidates"]],
+        outcome["evaluations"],
+    )
+    partial = motes.search.summarise(options, outcome["log"][:3])
+    expect.equal((len(partial["candidates"]), partial["pending"]), (1, 1))
+
+
 def test_records_keep_every_bit_and_batches_are_reported() -> None:
     """A metric of -0.0 crosses both ways, and on_batch sees every record once."""
     seen: list[EvaluationRecord] = []

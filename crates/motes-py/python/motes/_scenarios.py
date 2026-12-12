@@ -24,6 +24,7 @@ if TYPE_CHECKING:
         AnalysisOutcome,
         Evaluate,
         EvaluationRecord,
+        LogSummary,
         Metrics,
         ModelDefinition,
         ParameterValue,
@@ -150,6 +151,12 @@ class Searches:
     def merge(self, logs: Sequence[Sequence[EvaluationRecord]]) -> builtins.list[EvaluationRecord]:
         """Merge the logs of every shard of one search into the unsharded log."""
         return _motes.merge_logs(logs)
+
+    def summarise(
+        self, options: Mapping[str, object], records: Sequence[EvaluationRecord]
+    ) -> LogSummary:
+        """Summarise the complete candidates of a search's log, which may still be growing."""
+        return _motes.summarise_search_log(options, records)
 
     def analysis_runs(self, options: Mapping[str, object]) -> builtins.list[RunRequest]:
         """Return every run of a sensitivity analysis's design."""

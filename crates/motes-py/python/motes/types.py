@@ -125,6 +125,34 @@ class SearchOutcome(_OutcomeLog, total=False):
     evaluations: list[Evaluation]
 
 
+class ReplicateSummary(TypedDict):
+    """The mean and spread of one metric over a candidate's replicates, with the 95% confidence interval of the mean."""
+
+    count: int
+    mean: float
+    variance: float
+    standardError: float
+    interval: tuple[float, float]
+
+
+class CandidateSummary(TypedDict):
+    """A candidate whose every replicate is known: averaged metrics, the objectives the searcher is told, feasibility, Pareto rank and replicate spread."""
+
+    candidate: Candidate
+    metrics: Metrics
+    objectives: list[float]
+    feasible: bool
+    rank: int
+    replicates: dict[str, ReplicateSummary]
+
+
+class LogSummary(TypedDict):
+    """The complete candidates of a search's log, and how many runs of incomplete candidates were left out."""
+
+    candidates: list[CandidateSummary]
+    pending: int
+
+
 class Estimate(TypedDict):
     """An index and its bootstrap interval."""
 
