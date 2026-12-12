@@ -6,7 +6,7 @@
 
 A mote is the single primitive. A patch, a turtle and a terrain generator are all motes, anchored to a cell of a space or free to move through it, so the environment is built from the same parts as the agents that act on it.
 
-The web app is at <https://mearman.github.io/motes/>. Its address always holds the whole reproducible state (model, parameters, seed and tick), so a link shares a running system.
+The web app is at <https://mearman.github.io/motes/>. Its address always holds the whole reproducible state (model, parameters, seed and tick), so a link shares a running system. Its experiments page searches a model's parameters on a pool of workers in the browser, with live charts, downloads identical to `motes search` and links that rerun an experiment ([`docs/experiments.md`](docs/experiments.md)).
 
 ## Development
 
