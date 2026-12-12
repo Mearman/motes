@@ -33,7 +33,7 @@ function highlightOf(scheme: CodeScheme): HighlightStyle {
       color: colors.primaryColors[ink],
       tag: [tags.string, tags.special(tags.string), tags.regexp],
     },
-    { color: colors.orange[ink], tag: [tags.number, tags.bool, tags.null, tags.atom] },
+    { color: colors.pink[ink], tag: [tags.number, tags.bool, tags.null, tags.atom] },
     {
       color: colors.blue[ink],
       tag: [tags.function(tags.variableName), tags.function(tags.propertyName)],

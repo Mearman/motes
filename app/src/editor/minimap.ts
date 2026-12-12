@@ -158,6 +158,14 @@ export class ViewMinimap extends PositionedMinimap {
   }
 
   /**
+   * Draws the minimap in a theme, as the workspace it mirrors is drawn, so it follows the colour scheme.
+   * @param theme - The theme.
+   */
+  setTheme(theme: Blockly.Theme): void {
+    this.minimapWorkspace?.setTheme(theme);
+  }
+
+  /**
    * Whether the frame is drawn.
    * @returns True while the frame is drawn.
    */

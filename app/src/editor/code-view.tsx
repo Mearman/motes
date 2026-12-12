@@ -93,7 +93,8 @@ export function CodeView(props: CodeViewProps): ReactElement {
           lintGutter(),
           highlighting.current.of([]),
           theme.current.of(codeTheme(initial.current.dark ? "dark" : "light")),
-          EditorView.contentAttributes.of({ "aria-label": "Code" }),
+          // The content is a tab stop of its own, so the scroller around it holds focusable content, as a scrollable region must for keyboard users.
+          EditorView.contentAttributes.of({ "aria-label": "Code", tabindex: "0" }),
           EditorView.updateListener.of((update) => {
             const outside = update.transactions.some(
               (transaction) => transaction.annotation(FROM_SOURCE) === true,

@@ -166,6 +166,7 @@ export function BlocksView(props: BlocksViewProps): ReactElement {
   const { dark, diagnostics, entries, fileName, language, onEdit, source, visible } = props;
   const host = useRef<HTMLDivElement>(null);
   const session = useRef<BlocksSession | null>(null);
+  const minimapOf = useRef<ViewMinimap | null>(null);
   const initial = useRef({ dark, fileName, language, source });
   const edit = useRef(onEdit);
   useEffect(() => {
@@ -188,13 +189,16 @@ export function BlocksView(props: BlocksViewProps): ReactElement {
       sounds: false,
       theme: BLOCKS_THEMES[first.dark ? "dark" : "light"],
       toolbox: toolboxOf(first.language, []),
-      trashcan: true,
+      // Blocks are deleted by dropping them on the toolbox or with the Delete key, and Undo brings them back; with no trashcan the zoom controls fit a short workspace, such as one half of the split view.
+      trashcan: false,
       zoom: { controls: true, pinch: true, startScale: FIRST_FRAME.maxScale, wheel: true },
     });
     const search = new WorkspaceSearch(workspace);
     search.init();
     const minimap = new ViewMinimap(workspace);
     minimap.init();
+    minimap.setTheme(BLOCKS_THEMES[first.dark ? "dark" : "light"]);
+    minimapOf.current = minimap;
     const current = new BlocksSession(workspace, search);
     session.current = current;
     current.redraw(first.source, first.language, first.fileName);
@@ -224,6 +228,7 @@ export function BlocksView(props: BlocksViewProps): ReactElement {
       clearTimeout(timer);
       resize.disconnect();
       minimap.dispose();
+      minimapOf.current = null;
       workspace.dispose();
       session.current = null;
     };
@@ -252,7 +257,9 @@ export function BlocksView(props: BlocksViewProps): ReactElement {
   }, [entries, language]);
 
   useEffect(() => {
-    session.current?.workspace.setTheme(BLOCKS_THEMES[dark ? "dark" : "light"]);
+    const theme = BLOCKS_THEMES[dark ? "dark" : "light"];
+    session.current?.workspace.setTheme(theme);
+    minimapOf.current?.setTheme(theme);
   }, [dark]);
 
   useEffect(() => {
