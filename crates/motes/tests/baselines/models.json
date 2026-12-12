@@ -1,5 +1,16 @@
 {
   "ant-foraging": {
+    "agents": [
+      {
+        "colour": "cfe512d2d25c4238",
+        "count": 30,
+        "heading": "cbf29ce484222325",
+        "kind": "ant",
+        "positions": "c36e9ae3bcff08a1",
+        "size": "cbf29ce484222325",
+        "slots": "d328b8bdb8d45779"
+      }
+    ],
     "metrics": {
       "foodCarried": {
         "bits": "4008000000000000",
@@ -18,6 +29,17 @@
     "ticks": 300
   },
   "canal-builders": {
+    "agents": [
+      {
+        "colour": "cbf29ce484222325",
+        "count": 4,
+        "heading": "cbf29ce484222325",
+        "kind": "digger",
+        "positions": "c89e3d2beef4d025",
+        "size": "cbf29ce484222325",
+        "slots": "b90557cfd5e83390"
+      }
+    ],
     "metrics": {
       "delivered": {
         "bits": "40172d6400000000",
@@ -44,6 +66,17 @@
     "ticks": 400
   },
   "droplets": {
+    "agents": [
+      {
+        "colour": "84944d2da062b1c5",
+        "count": 193,
+        "heading": "cbf29ce484222325",
+        "kind": "drop",
+        "positions": "fd9a7cee679784a6",
+        "size": "cbf29ce484222325",
+        "slots": "fdddbbfff8966ed6"
+      }
+    ],
     "metrics": {
       "airborne": {
         "bits": "4048200000000000",
@@ -82,6 +115,7 @@
     "ticks": 300
   },
   "erosion": {
+    "agents": [],
     "metrics": {
       "drained": {
         "bits": "40a3e2fc6c000000",
@@ -120,6 +154,17 @@
     "ticks": 300
   },
   "evolution": {
+    "agents": [
+      {
+        "colour": "a3457f11aa567644",
+        "count": 363,
+        "heading": "cbf29ce484222325",
+        "kind": "organism",
+        "positions": "97165391ee59dcd6",
+        "size": "02d549602e0dc9f9",
+        "slots": "1a2705f263506a3d"
+      }
+    ],
     "metrics": {
       "mean_trait": {
         "bits": "3fde9615a563ff9f",
@@ -138,6 +183,7 @@
     "ticks": 200
   },
   "fire-succession": {
+    "agents": [],
     "metrics": {
       "burning": {
         "bits": "0000000000000000",
@@ -168,6 +214,17 @@
     "ticks": 300
   },
   "flocking": {
+    "agents": [
+      {
+        "colour": "cbf29ce484222325",
+        "count": 60,
+        "heading": "2bd8e7e4b224530f",
+        "kind": "boid",
+        "positions": "3c582cf4bc07d05a",
+        "size": "cbf29ce484222325",
+        "slots": "bb3ed48290314bf0"
+      }
+    ],
     "metrics": {
       "flocks": {
         "bits": "4000000000000000",
@@ -186,6 +243,7 @@
     "ticks": 100
   },
   "forest-fire": {
+    "agents": [],
     "metrics": {
       "burning": {
         "bits": "0000000000000000",
@@ -204,6 +262,7 @@
     "ticks": 200
   },
   "heat-diffusion": {
+    "agents": [],
     "metrics": {
       "coolest": {
         "bits": "3fd3400000000000",
@@ -226,6 +285,17 @@
     "ticks": 200
   },
   "heat-seekers": {
+    "agents": [
+      {
+        "colour": "cbf29ce484222325",
+        "count": 40,
+        "heading": "cbf29ce484222325",
+        "kind": "bug",
+        "positions": "5c63e9d72460bc45",
+        "size": "cbf29ce484222325",
+        "slots": "013391d1a4d3b8d0"
+      }
+    ],
     "metrics": {
       "meanTemperature": {
         "bits": "40542630b6df184a",
@@ -240,6 +310,7 @@
     "ticks": 100
   },
   "life": {
+    "agents": [],
     "metrics": {
       "alive": {
         "bits": "4072d00000000000",
@@ -254,6 +325,7 @@
     "ticks": 60
   },
   "life-cubic": {
+    "agents": [],
     "metrics": {
       "alive": {
         "bits": "4042800000000000",
@@ -268,6 +340,7 @@
     "ticks": 40
   },
   "life-hypercubic": {
+    "agents": [],
     "metrics": {
       "alive": {
         "bits": "407a700000000000",
@@ -282,6 +355,7 @@
     "ticks": 40
   },
   "light-competition": {
+    "agents": [],
     "metrics": {
       "air": {
         "bits": "4089306bd0000000",
@@ -324,6 +398,7 @@
     "ticks": 300
   },
   "percolation": {
+    "agents": [],
     "metrics": {
       "clusters": {
         "bits": "4058400000000000",
@@ -346,6 +421,17 @@
     "ticks": 0
   },
   "planet": {
+    "agents": [
+      {
+        "colour": "c53b995fb35c3bd5",
+        "count": 139,
+        "heading": "cbf29ce484222325",
+        "kind": "organism",
+        "positions": "187e45e2b53f473a",
+        "size": "195918a73c41f142",
+        "slots": "8a6ae87d12a844ec"
+      }
+    ],
     "metrics": {
       "appetite": {
         "bits": "3ffa3e9e6374075e",
@@ -384,6 +470,26 @@
     "ticks": 200
   },
   "predator-prey": {
+    "agents": [
+      {
+        "colour": "cbf29ce484222325",
+        "count": 38,
+        "heading": "cbf29ce484222325",
+        "kind": "sheep",
+        "positions": "51a2bfe1ecaf3654",
+        "size": "b291678d37865201",
+        "slots": "cb766a605b770381"
+      },
+      {
+        "colour": "cbf29ce484222325",
+        "count": 18,
+        "heading": "cbf29ce484222325",
+        "kind": "wolf",
+        "positions": "da2cac0cb957fc4b",
+        "size": "4024fee7c3e81142",
+        "slots": "44ff10146b8609f0"
+      }
+    ],
     "metrics": {
       "grass": {
         "bits": "4085b00000000000",
@@ -402,6 +508,17 @@
     "ticks": 100
   },
   "rabbits-grass": {
+    "agents": [
+      {
+        "colour": "cbf29ce484222325",
+        "count": 116,
+        "heading": "cbf29ce484222325",
+        "kind": "rabbit",
+        "positions": "244f28d5d1b7f7b3",
+        "size": "f12abf271cb017c4",
+        "slots": "413ac8dcb9ecfa2d"
+      }
+    ],
     "metrics": {
       "grass": {
         "bits": "4075b00000000000",
@@ -416,6 +533,7 @@
     "ticks": 150
   },
   "rain-flow": {
+    "agents": [],
     "metrics": {
       "deepest": {
         "bits": "3fffdaf000000000",
@@ -446,6 +564,7 @@
     "ticks": 300
   },
   "reaction-diffusion": {
+    "agents": [],
     "metrics": {
       "meanU": {
         "bits": "3fef049c354c622e",
@@ -464,6 +583,7 @@
     "ticks": 300
   },
   "reservoir-valley": {
+    "agents": [],
     "metrics": {
       "drained": {
         "bits": "405424bd00000000",
@@ -494,6 +614,7 @@
     "ticks": 400
   },
   "sandpile": {
+    "agents": [],
     "metrics": {
       "avalanche": {
         "bits": "3ff0000000000000",
@@ -516,6 +637,17 @@
     "ticks": 2000
   },
   "seed-dispersal": {
+    "agents": [
+      {
+        "colour": "32de5b762382f9c7",
+        "count": 2146,
+        "heading": "cbf29ce484222325",
+        "kind": "plant",
+        "positions": "1edc413bf997e5b2",
+        "size": "cbf29ce484222325",
+        "slots": "17f048666d18a2ff"
+      }
+    ],
     "metrics": {
       "clumping": {
         "bits": "3fe0941b659e37a8",
@@ -538,6 +670,7 @@
     "ticks": 200
   },
   "segregation": {
+    "agents": [],
     "metrics": {
       "agents": {
         "bits": "408cf00000000000",
@@ -556,6 +689,17 @@
     "ticks": 40
   },
   "slime-mould": {
+    "agents": [
+      {
+        "colour": "cbf29ce484222325",
+        "count": 80,
+        "heading": "cbf29ce484222325",
+        "kind": "slime",
+        "positions": "138625bafd752719",
+        "size": "cbf29ce484222325",
+        "slots": "fafbce225ba8f910"
+      }
+    ],
     "metrics": {
       "largestAggregate": {
         "bits": "3fd0000000000000",
@@ -570,6 +714,17 @@
     "ticks": 100
   },
   "sugarscape": {
+    "agents": [
+      {
+        "colour": "b8b7135b3066128f",
+        "count": 82,
+        "heading": "cbf29ce484222325",
+        "kind": "agent",
+        "positions": "aa221708013a2188",
+        "size": "fccbc1e1bbd25de0",
+        "slots": "5f0eefe9d226adf9"
+      }
+    ],
     "metrics": {
       "gini": {
         "bits": "3fd73145b3744d1c",
@@ -592,6 +747,17 @@
     "ticks": 100
   },
   "termites": {
+    "agents": [
+      {
+        "colour": "f91da3e53ec44c65",
+        "count": 40,
+        "heading": "cbf29ce484222325",
+        "kind": "termite",
+        "positions": "29546577ae596617",
+        "size": "cbf29ce484222325",
+        "slots": "013391d1a4d3b8d0"
+      }
+    ],
     "metrics": {
       "chips": {
         "bits": "4060800000000000",
@@ -610,6 +776,17 @@
     "ticks": 200
   },
   "terrain-dig": {
+    "agents": [
+      {
+        "colour": "598641edfc696a25",
+        "count": 8,
+        "heading": "cbf29ce484222325",
+        "kind": "digger",
+        "positions": "6894938948387acb",
+        "size": "cbf29ce484222325",
+        "slots": "20062299e1827990"
+      }
+    ],
     "metrics": {
       "deepest": {
         "bits": "4008000000000000",
@@ -628,6 +805,7 @@
     "ticks": 120
   },
   "traffic": {
+    "agents": [],
     "metrics": {
       "cars": {
         "bits": "4034000000000000",
@@ -650,6 +828,7 @@
     "ticks": 100
   },
   "virus": {
+    "agents": [],
     "metrics": {
       "attack_rate": {
         "bits": "3fedd70a3d70a3d7",
@@ -676,6 +855,7 @@
     "ticks": 60
   },
   "voting": {
+    "agents": [],
     "metrics": {
       "consensus": {
         "bits": "0000000000000000",
@@ -694,6 +874,7 @@
     "ticks": 100
   },
   "watershed": {
+    "agents": [],
     "metrics": {
       "basins": {
         "bits": "4042000000000000",

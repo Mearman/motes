@@ -15,7 +15,7 @@ Both features are on by default; the core engine needs neither, and `default-fea
 
 ## Model baselines
 
-Every shipped model has a stored baseline in `tests/baselines/models.json`: the metrics it reaches from its default parameters with seed 1 after its own `baseline_ticks`. Each metric is kept twice, as the 16 hex digits of its bit pattern (which the test compares) and as a readable JSON number. The `models` integration test checks that every registered model reproduces its baseline exactly, has finite metrics and a unique id, and that the file lists exactly the registered models. After a deliberate change to a model, regenerate the file and review the diff, since a baseline moving is a behaviour change:
+Every shipped model has a stored baseline in `tests/baselines/models.json`: the metrics it reaches from its default parameters with seed 1 after its own `baseline_ticks`, and the readout of each of its agent layers then (the number of motes and an FNV-1a digest of each array). Each metric is kept twice, as the 16 hex digits of its bit pattern (which the test compares) and as a readable JSON number. The `models` integration test checks that every registered model reproduces its baseline exactly, has finite metrics and a unique id, draws every free kind through an agent layer of fields the kind has, and that the file lists exactly the registered models. After a deliberate change to a model, regenerate the file and review the diff, since a baseline moving is a behaviour change:
 
 ```sh
 cargo run -p motes --example baselines
