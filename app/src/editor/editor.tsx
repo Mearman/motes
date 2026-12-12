@@ -53,6 +53,13 @@ const VIEWS: readonly { readonly id: EditorView; readonly label: string }[] = [
   { id: "code", label: "Code" },
   { id: "split", label: "Split" },
 ];
+/** The names a palette offers, best first, and the type problems it found. */
+interface Palette {
+  readonly entries: readonly PaletteEntry[];
+  readonly problems: readonly SourceDiagnostic[];
+}
+/** The palette before one has been checked in the language shown: no names and no problems. */
+const NO_PALETTE: Palette = { entries: [], problems: [] };
 /** How long the source must be still before it is checked again, in milliseconds. */
 const CHECK_SETTLE_MS = 500;
 const DARK_QUERY = "(prefers-color-scheme: dark)";
@@ -75,6 +82,26 @@ function serverScheme(): boolean {
 }
 
 /**
+ * The file name a source has when shown in a language: its own when its extension is one of the language's, otherwise the same name with the language's first extension, since a language's checker finds a file only under a name of its own language.
+ * @param language - The language the source is shown in.
+ * @param fileName - The source's file name.
+ * @returns The file name in that language.
+ * @throws Error when the language reads no file extension.
+ */
+export function fileNameIn(language: Language, fileName: string): string {
+  if (language.extensions.some((extension) => fileName.endsWith(extension))) {
+    return fileName;
+  }
+  const [extension] = language.extensions;
+  if (extension === undefined) {
+    throw new Error(`${language.title} reads no file extension`);
+  }
+  const dot = fileName.lastIndexOf(".");
+
+  return `${dot === -1 ? fileName : fileName.slice(0, dot)}${extension}`;
+}
+
+/**
  * The palette's names and type problems for a source, checked once the source has settled.
  * @param language - The language.
  * @param source - The source.
@@ -85,12 +112,10 @@ function usePalette(
   language: Language | undefined,
   source: string,
   context: Readonly<{ fileName: string; loadApiTypes: (() => Promise<ApiTypes>) | undefined }>,
-): { readonly entries: readonly PaletteEntry[]; readonly problems: readonly SourceDiagnostic[] } {
+): Palette {
   const { fileName, loadApiTypes } = context;
-  const [result, setResult] = useState<{
-    readonly entries: readonly PaletteEntry[];
-    readonly problems: readonly SourceDiagnostic[];
-  }>({ entries: [], problems: [] });
+  // The result remembers the language it was checked in: a palette's names and problems are that language's syntax kinds, which another language cannot draw.
+  const [result, setResult] = useState<Palette & { readonly languageId: string }>();
   useEffect(() => {
     if (loadApiTypes === undefined || language === undefined) {
       return undefined;
@@ -101,7 +126,11 @@ function usePalette(
         const service = await language.paletteSource(await loadApiTypes());
         const palette = service.paletteFor(source, { fileName: `/${fileName}` });
         if (live) {
-          setResult({ entries: palette.entries, problems: palette.diagnostics });
+          setResult({
+            entries: palette.entries,
+            languageId: language.id,
+            problems: palette.diagnostics,
+          });
         }
       })();
     }, CHECK_SETTLE_MS);
@@ -112,7 +141,7 @@ function usePalette(
     };
   }, [fileName, language, loadApiTypes, source]);
 
-  return result;
+  return result === undefined || result.languageId !== language?.id ? NO_PALETTE : result;
 }
 
 /** Languages whose parsers have loaded, shared by every editor on the page. */
@@ -197,11 +226,12 @@ export function ModelEditor(props: ModelEditorProps): ReactElement {
   const systemDark = useSyncExternalStore(subscribeToScheme, systemIsDark, serverScheme);
   const dark = colourScheme === undefined ? systemDark : colourScheme === "dark";
   const { failure, ready } = useLoadedLanguage(language, loadAsset);
+  const shownName = fileNameIn(language, fileName);
   const syntaxErrors = useMemo(
-    () => (ready === undefined ? [] : ready.syntaxErrors(source, fileName)),
-    [fileName, ready, source],
+    () => (ready === undefined ? [] : ready.syntaxErrors(source, shownName)),
+    [ready, shownName, source],
   );
-  const palette = usePalette(ready, source, { fileName, loadApiTypes });
+  const palette = usePalette(ready, source, { fileName: shownName, loadApiTypes });
   const problems = useMemo(
     () => [
       ...syntaxErrors,
@@ -276,7 +306,7 @@ export function ModelEditor(props: ModelEditorProps): ReactElement {
               dark={dark}
               diagnostics={problems}
               entries={palette.entries}
-              fileName={fileName}
+              fileName={shownName}
               key={ready.id}
               language={ready}
               onEdit={onChange}
@@ -289,7 +319,7 @@ export function ModelEditor(props: ModelEditorProps): ReactElement {
           <CodeView
             dark={dark}
             diagnostics={problems}
-            fileName={fileName}
+            fileName={shownName}
             language={language}
             onEdit={onChange}
             source={source}
