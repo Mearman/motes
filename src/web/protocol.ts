@@ -1,4 +1,5 @@
-import type { LayerSpec, PaletteName, ParameterValue } from "@mearman/motes-wasm";
+import type { AgentLayerSpec, LayerSpec, PaletteName, ParameterValue } from "@mearman/motes-wasm";
+import type { AgentMarks } from "./agents.ts";
 
 /**
  * How the system is shown: which layer, and the slice of a lattice of more than two dimensions.
@@ -10,6 +11,10 @@ export interface ViewSelection {
   readonly axes: readonly [number, number];
   /** One coordinate per lattice axis; the entries at the drawn axes are ignored. */
   readonly fixed: readonly number[];
+  /** Whether the cell layer is drawn. */
+  readonly cells: boolean;
+  /** The indices of the agent layers not drawn. */
+  readonly hiddenAgents: readonly number[];
 }
 
 /** Builds a model and puts it at a tick; every later message refers to this system. */
@@ -80,6 +85,16 @@ export interface ReadyResponse {
   readonly layers: readonly LayerInfo[];
   /** The number of cells along each lattice axis, or an empty list for a space that is not a lattice. */
   readonly axisSizes: readonly number[];
+  /** The layers of free motes drawn over the cells, in drawing order. */
+  readonly agentLayers: readonly AgentLayerSpec[];
+}
+
+/** The marks of one drawn agent layer in a frame. */
+export interface AgentLayerMarks {
+  /** The layer's index in the model's agent layers. */
+  readonly index: number;
+  /** The marks; their typed arrays are transferred, not copied. */
+  readonly marks: AgentMarks;
 }
 
 /** One picture of the system and what goes with it. The typed arrays are transferred, not copied. */
@@ -97,6 +112,8 @@ export interface FrameResponse {
   readonly height: number;
   /** One value per pixel, row by row from the top. */
   readonly values: Float32Array;
+  /** The marks of every drawn agent layer, in drawing order. */
+  readonly agents: readonly AgentLayerMarks[];
   /** The metrics at this tick. */
   readonly metrics: Readonly<Record<string, number>>;
   /** The sampled ticks of the metrics history. */
@@ -128,6 +145,16 @@ export function transferablesOf(response: WorkerResponse): ArrayBuffer[] {
     return [];
   }
   const buffers = [response.values.buffer, response.ticks.buffer];
+  for (const { marks } of response.agents) {
+    buffers.push(
+      marks.x.buffer,
+      marks.y.buffer,
+      marks.colour.buffer,
+      marks.size.buffer,
+      marks.dx.buffer,
+      marks.dy.buffer,
+    );
+  }
   for (const values of Object.values(response.series)) {
     buffers.push(values.buffer);
   }
@@ -149,7 +176,9 @@ function isView(value: unknown): value is ViewSelection {
     typeof value.layer === "number" &&
     isNumberList(value.axes) &&
     value.axes.length === 2 &&
-    isNumberList(value.fixed)
+    isNumberList(value.fixed) &&
+    typeof value.cells === "boolean" &&
+    isNumberList(value.hiddenAgents)
   );
 }
 
@@ -236,6 +265,47 @@ function isRange(value: unknown): value is readonly [number, number] {
   return isNumberList(value) && value.length === 2;
 }
 
+function isMarks(value: unknown): value is AgentMarks {
+  return (
+    isRecord(value) &&
+    value.x instanceof Float32Array &&
+    value.y instanceof Float32Array &&
+    value.colour instanceof Uint32Array &&
+    value.size instanceof Float32Array &&
+    value.dx instanceof Float32Array &&
+    value.dy instanceof Float32Array &&
+    typeof value.total === "number"
+  );
+}
+
+function isLayerMarks(value: unknown): value is AgentLayerMarks {
+  return isRecord(value) && typeof value.index === "number" && isMarks(value.marks);
+}
+
+function isAgentLayer(value: unknown): value is AgentLayerSpec {
+  if (!isRecord(value) || typeof value.kind !== "string" || typeof value.label !== "string") {
+    return false;
+  }
+  const { colour } = value;
+  const coloured =
+    isRecord(colour) &&
+    ((colour.by === "class" && typeof colour.class === "number") ||
+      (colour.by === "field" &&
+        typeof colour.field === "string" &&
+        PALETTE_NAMES.includes(colour.palette) &&
+        (colour.range === "auto" || isRange(colour.range))));
+  const sized =
+    !("size" in value) ||
+    (isRecord(value.size) &&
+      typeof value.size.field === "string" &&
+      (value.size.range === "auto" || isRange(value.size.range)));
+  const headed =
+    !("heading" in value) ||
+    (Array.isArray(value.heading) && value.heading.every((field) => typeof field === "string"));
+
+  return coloured && sized && headed;
+}
+
 function isLayerInfo(value: unknown): value is LayerInfo {
   return (
     isRecord(value) &&
@@ -258,9 +328,16 @@ export function parseResponse(data: unknown): WorkerResponse {
         if (
           Array.isArray(data.layers) &&
           data.layers.every(isLayerInfo) &&
-          isNumberList(data.axisSizes)
+          isNumberList(data.axisSizes) &&
+          Array.isArray(data.agentLayers) &&
+          data.agentLayers.every(isAgentLayer)
         ) {
-          return { axisSizes: data.axisSizes, layers: data.layers, type: "ready" };
+          return {
+            agentLayers: data.agentLayers,
+            axisSizes: data.axisSizes,
+            layers: data.layers,
+            type: "ready",
+          };
         }
         break;
       case "frame":
@@ -274,9 +351,12 @@ export function parseResponse(data: unknown): WorkerResponse {
           isMetrics(data.metrics) &&
           data.ticks instanceof Float64Array &&
           isSeries(data.series) &&
-          typeof data.digest === "string"
+          typeof data.digest === "string" &&
+          Array.isArray(data.agents) &&
+          data.agents.every(isLayerMarks)
         ) {
           return {
+            agents: data.agents,
             digest: data.digest,
             height: data.height,
             metrics: data.metrics,

@@ -2,7 +2,7 @@ import { describe, expect, it, vi, afterEach } from "vitest";
 import { createModelWorld } from "@mearman/motes-wasm";
 import type { ModelDefinition } from "@mearman/motes-wasm";
 import { decodeState, deflateCodec, encodeState, UrlStateVersionError } from "@mearman/motes/web";
-import type { WorkerResponse } from "@mearman/motes/web";
+import type { ViewSelection, WorkerResponse } from "@mearman/motes/web";
 import { findModel } from "../src/catalogue.ts";
 import { createRunner } from "../src/runner.ts";
 import { renderThumbnail, THUMBNAIL_SIDE } from "../src/thumbnail.ts";
@@ -30,8 +30,8 @@ function registered(id: string): ModelDefinition {
 
 const life = registered("life");
 
-function view(layer = 0): { axes: [number, number]; fixed: number[]; layer: number } {
-  return { axes: [0, 1], fixed: [0, 0], layer };
+function view(layer = 0): ViewSelection {
+  return { axes: [0, 1], cells: true, fixed: [0, 0], hiddenAgents: [], layer };
 }
 
 function frames(received: readonly WorkerResponse[]): Extract<WorkerResponse, { type: "frame" }>[] {
@@ -83,6 +83,32 @@ describe("the runner", () => {
     expect(again?.tick).toBe(TICK);
     expect(Array.from(again?.values ?? [])).toEqual(Array.from(forwards?.values ?? []));
     expect(again?.metrics).toEqual(forwards?.metrics);
+  });
+
+  it("projects every agent of each drawn agent layer and leaves out the hidden ones", () => {
+    const received: WorkerResponse[] = [];
+    const handle = createRunner((response) => {
+      received.push(response);
+    });
+    handle({ model: "predator-prey", seed: SEED, tick: 0, type: "init", values: {}, view: view() });
+    const ready = received.find((response) => response.type === "ready");
+    expect(ready?.type === "ready" ? ready.agentLayers.map((layer) => layer.kind) : []).toEqual([
+      "sheep",
+      "wolf",
+    ]);
+    using world = createModelWorld("predator-prey", {}, SEED);
+    const shown = frames(received).at(-1);
+    expect(shown?.agents.map((entry) => entry.index)).toEqual([0, 1]);
+    expect(shown?.agents.map((entry) => entry.marks.x.length)).toEqual([
+      world.agentData(0).slots.length,
+      world.agentData(1).slots.length,
+    ]);
+    handle({ type: "view", view: { ...view(), hiddenAgents: [0] } });
+    expect(
+      frames(received)
+        .at(-1)
+        ?.agents.map((entry) => entry.index),
+    ).toEqual([1]);
   });
 
   it("goes back exactly one tick from the tick it is at, and stays at tick 0", () => {
@@ -160,20 +186,30 @@ describe("thumbnails and link states", () => {
   it("fits a view to the lattice it is shown on", () => {
     expect(
       normaliseView(
-        { axes: [SIZES_ONE, SIZES_ONE], fixed: [], layer: PLAY_SPEED },
+        {
+          axes: [SIZES_ONE, SIZES_ONE],
+          cells: false,
+          fixed: [],
+          hiddenAgents: [0, 1, PLAY_SPEED],
+          layer: PLAY_SPEED,
+        },
         Array.from({ length: CUBE_AXES }, () => SMALL_SIZE),
         1,
+        2,
       ),
     ).toEqual({
       axes: [1, 2],
+      cells: false,
       fixed: [SMALL_SIZE / 2, SMALL_SIZE / 2, SMALL_SIZE / 2],
+      hiddenAgents: [0, 1],
       layer: 0,
     });
     expect(
       normaliseView(
-        { axes: [PLAY_SPEED, 0], fixed: [PLAY_SPEED], layer: 0 },
+        { ...view(), axes: [PLAY_SPEED, 0], fixed: [PLAY_SPEED] },
         [SMALL_SIZE, SMALL_SIZE],
         1,
+        0,
       ).fixed,
     ).toEqual([SMALL_SIZE - 1, SMALL_SIZE / 2]);
   });

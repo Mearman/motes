@@ -1,3 +1,5 @@
+export { agentProjection, MARK_COLOUR_LEVELS, pixelsOfCells, projectAgents } from "./agents.ts";
+export type { AgentMarks, AgentPlane, AgentProjection } from "./agents.ts";
 export { categoricalClassCount, colourise, extent, paletteColour } from "./palettes.ts";
 export {
   axisSizes,
@@ -25,6 +27,7 @@ export { createTimeTravel } from "./time-travel.ts";
 export type { TimeTravel, TimeTravelOptions, TravelInstance, TravelWorld } from "./time-travel.ts";
 export { parseRequest, parseResponse, transferablesOf } from "./protocol.ts";
 export type {
+  AgentLayerMarks,
   ErrorResponse,
   FrameResponse,
   InitRequest,

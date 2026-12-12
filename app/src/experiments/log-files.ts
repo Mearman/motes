@@ -21,14 +21,16 @@ export interface LogRow {
 }
 
 /**
- * The view a run link opens with, as the command line chooses it: the first layer, the first two lattice axes, every axis cut through its middle; axes `[0, 0]` and nothing fixed for a space without axes.
+ * The view a run link opens with, as the command line chooses it: the first layer, the first two lattice axes, every axis cut through its middle, every layer drawn; axes `[0, 0]` and nothing fixed for a space without axes.
  * @param axisSizes - The cells along each lattice axis of the run's world.
  * @returns The view.
  */
 export function linkView(axisSizes: readonly number[]): ViewOptions {
   return {
     axes: [0, Math.min(1, Math.max(0, axisSizes.length - 1))],
+    cells: true,
     fixed: axisSizes.map((size) => Math.floor(size / 2)),
+    hiddenAgents: [],
     layer: 0,
   };
 }

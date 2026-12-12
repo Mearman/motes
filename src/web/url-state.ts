@@ -17,6 +17,10 @@ export interface ViewOptions {
   readonly axes: readonly [number, number];
   /** One coordinate per lattice axis: where the slice cuts the axes that are not drawn. */
   readonly fixed: readonly number[];
+  /** Whether the cell layer (the patches) is drawn. */
+  readonly cells: boolean;
+  /** The indices of the agent layers not drawn, ascending, in the order of the model's agent layers; every other agent layer is drawn over the cells. */
+  readonly hiddenAgents: readonly number[];
 }
 
 /**
@@ -137,9 +141,17 @@ function parseView(value: unknown): ViewOptions {
     return fail("the axes must be a pair");
   }
 
+  const cells = "c" in value ? integer(value.c, "the cells switch") : 1;
+  if (cells > 1) {
+    return fail("the cells switch must be 0 or 1");
+  }
+  const hidden = "h" in value ? integerList(value.h, "the hidden agent layers") : [];
+
   return {
     axes: [across, down],
+    cells: cells === 1,
     fixed: integerList(requireKey(value, "f"), "the fixed coordinates"),
+    hiddenAgents: [...new Set(hidden)].toSorted((a, b) => a - b),
     layer: integer(requireKey(value, "l"), "the layer"),
   };
 }
@@ -181,6 +193,7 @@ function checkCounts(state: ViewerState): void {
     ["the layer", state.view.layer],
     ...state.view.axes.map((axis): [string, number] => ["an axis", axis]),
     ...state.view.fixed.map((fixed): [string, number] => ["a fixed coordinate", fixed]),
+    ...state.view.hiddenAgents.map((index): [string, number] => ["a hidden agent layer", index]),
   ] as const) {
     if (!Number.isSafeInteger(value) || value < 0) {
       throw new UrlStateError(`${name} must be a non-negative integer.`);
@@ -191,7 +204,7 @@ function checkCounts(state: ViewerState): void {
 /**
  * Encodes a state as the text of a URL fragment.
  *
- * The text is `<engine>.<payload>` for a library model, and `<engine>.<payload>.<source>` for a model written by the user. The payload is base64url of the UTF-8 of a JSON object whose keys are in a fixed order (`m` the model id, `p` the parameters sorted by name, `s` the seed, `t` the tick, `v` the view), so equal states give equal strings. The source is base64url of the compressed UTF-8 of the model text. Compressed bytes depend on the compressor, so two engines may spell the same custom source differently; both spellings decode to the same state.
+ * The text is `<engine>.<payload>` for a library model, and `<engine>.<payload>.<source>` for a model written by the user. The payload is base64url of the UTF-8 of a JSON object whose keys are in a fixed order (`m` the model id, `p` the parameters sorted by name, `s` the seed, `t` the tick, `v` the view: `a` the axes, `f` the fixed coordinates, `l` the layer, and only when something is not drawn `c` 0 for hidden cells and `h` the hidden agent layers, ascending), so equal states give equal strings. The source is base64url of the compressed UTF-8 of the model text. Compressed bytes depend on the compressor, so two engines may spell the same custom source differently; both spellings decode to the same state.
  * @param state - The state.
  * @param codec - Compresses a custom model's source. Not called for a library model.
  * @returns The fragment text, without a leading `#`.
@@ -216,11 +229,19 @@ export async function encodeState(state: ViewerState, codec: Readonly<ByteCodec>
   payload.p = parameters;
   payload.s = state.seed;
   payload.t = state.tick;
-  payload.v = {
+  const view: Record<string, Json> = {
     a: [...state.view.axes],
     f: [...state.view.fixed],
     l: state.view.layer,
   };
+  // What is drawn is written only when it differs from the default, everything drawn, so a link of that view is the one an earlier revision wrote.
+  if (!state.view.cells) {
+    view.c = 0;
+  }
+  if (state.view.hiddenAgents.length > 0) {
+    view.h = [...new Set(state.view.hiddenAgents)].toSorted((a, b) => a - b);
+  }
+  payload.v = view;
   const segments = [String(state.engine), base64urlEncode(utf8Encode(JSON.stringify(payload)))];
   if (state.model.kind === "source") {
     segments.push(base64urlEncode(await codec.compress(utf8Encode(state.model.source))));

@@ -1,14 +1,18 @@
 import { createModelWorld } from "@mearman/motes-wasm";
 import type { ModelWorld } from "@mearman/motes-wasm";
 import {
+  agentProjection,
   axisSizes,
   createTimeTravel,
   fnv1a64,
+  projectAgents,
   readSlice,
   sampleHistory,
   sliceLayout,
 } from "@mearman/motes/web";
 import type {
+  AgentLayerMarks,
+  AgentProjection,
   SliceLayout,
   TimeTravel,
   ViewSelection,
@@ -42,8 +46,8 @@ export function createRunner(
   emit: (response: WorkerResponse) => void,
 ): (request: WorkerRequest) => void {
   let current: Running | undefined;
-  let view: ViewSelection = { axes: [0, 1], fixed: [], layer: 0 };
-  let layout: SliceLayout | undefined;
+  let view: ViewSelection = { axes: [0, 1], cells: true, fixed: [], hiddenAgents: [], layer: 0 };
+  let sliced: { readonly layout: SliceLayout; readonly projection: AgentProjection } | undefined;
   let layoutKey = "";
   let ticksPerSecond = 1;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -70,13 +74,23 @@ export function createRunner(
       throw new RangeError(`there is no layer ${String(view.layer)}`);
     }
     const key = JSON.stringify([view.axes, view.fixed]);
-    if (layout === undefined || key !== layoutKey) {
-      layout = sliceLayout(world, { axes: view.axes, fixed: view.fixed });
+    if (sliced === undefined || key !== layoutKey) {
+      const choice = { axes: view.axes, fixed: view.fixed };
+      const layout = sliceLayout(world, choice);
+      sliced = { layout, projection: agentProjection(world, layout, choice) };
       layoutKey = key;
     }
+    const { layout, projection } = sliced;
     const slice = readSlice(world, layout, layer);
+    const agents: AgentLayerMarks[] = [];
+    for (const [index, spec] of world.agentLayers.entries()) {
+      if (!view.hiddenAgents.includes(index)) {
+        agents.push({ index, marks: projectAgents(world.agentData(index), spec, projection) });
+      }
+    }
     const { series, ticks } = sampleHistory(run.history, PLOT_POINTS);
     emit({
+      agents,
       digest: fnv1a64(world.serialise()),
       height: slice.height,
       metrics: world.metrics(),
@@ -127,8 +141,9 @@ export function createRunner(
     current?.world[Symbol.dispose]();
     current = { run, world };
     view = request.view;
-    layout = undefined;
+    sliced = undefined;
     emit({
+      agentLayers: world.agentLayers,
       axisSizes: axisSizes(world),
       layers: world.layers.map(({ label, palette, range }) => ({ label, palette, range })),
       type: "ready",

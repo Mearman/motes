@@ -1,6 +1,6 @@
 //! The share link of a run: the URL fragment the web app opens, in the encoding of `src/web/url-state.ts` for a model of the library.
 //!
-//! The fragment is `<engine>.<payload>`, where the payload is unpadded base64url of the UTF-8 of a JSON object with the keys `m` (the model id), `p` (the parameters sorted by name), `s` (the seed), `t` (the tick) and `v` (the view: `a` the two axes drawn, `f` the coordinate fixed along each lattice axis, `l` the layer). Numbers are spelled as JavaScript's `JSON.stringify` spells them.
+//! The fragment is `<engine>.<payload>`, where the payload is unpadded base64url of the UTF-8 of a JSON object with the keys `m` (the model id), `p` (the parameters sorted by name), `s` (the seed), `t` (the tick) and `v` (the view: `a` the two axes drawn, `f` the coordinate fixed along each lattice axis, `l` the layer; the app's `c` and `h` keys, which hide the cells or agent layers, are left out, so every layer is drawn). Numbers are spelled as JavaScript's `JSON.stringify` spells them.
 
 use crate::error::{CliError, Result};
 use motes::model::ModelDefinition;

@@ -4,7 +4,17 @@ import { sampleHistory } from "../src/web/series.ts";
 import type { WorkerRequest, WorkerResponse } from "../src/web/protocol.ts";
 
 const SIZE = 3;
-const VIEW = { axes: [0, 1] as [number, number], fixed: [SIZE, SIZE + 1], layer: 0 };
+const HALF = 0.5;
+const RED = 0xff_00_00;
+const VIEW = {
+  axes: [0, 1] as [number, number],
+  cells: false,
+  fixed: [SIZE, SIZE + 1],
+  hiddenAgents: [1],
+  layer: 0,
+};
+/** The typed arrays of one layer of marks. */
+const MARK_ARRAYS = 6;
 const SPEED = 30;
 const SEED = 9;
 const TICK = 12;
@@ -32,6 +42,20 @@ const REQUESTS: readonly WorkerRequest[] = [
 
 function frame(): WorkerResponse {
   return {
+    agents: [
+      {
+        index: 0,
+        marks: {
+          colour: Uint32Array.of(RED, 0),
+          dx: Float32Array.of(1, 0),
+          dy: Float32Array.of(0, 1),
+          size: new Float32Array(0),
+          total: SIZE,
+          x: Float32Array.of(HALF, 1),
+          y: Float32Array.of(HALF, 2),
+        },
+      },
+    ],
     digest: "0123456789abcdef",
     height: SIZE,
     metrics: { alive: SIZE },
@@ -49,6 +73,15 @@ function frame(): WorkerResponse {
 function responses(): readonly WorkerResponse[] {
   return [
     {
+      agentLayers: [
+        { colour: { by: "class", class: 1 }, heading: ["vx", "vy"], kind: "boid", label: "Boids" },
+        {
+          colour: { by: "field", field: "energy", palette: "sequential", range: "auto" },
+          kind: "sheep",
+          label: "Sheep",
+          size: { field: "energy", range: [0, 1] },
+        },
+      ],
       axisSizes: [SIZE, SIZE],
       layers: [
         { label: "Alive", palette: "binary", range: [0, 1] },
@@ -77,7 +110,7 @@ describe("worker protocol", () => {
     }
     const sent = frame();
     const buffers = transferablesOf(sent);
-    expect(buffers).toHaveLength(SIZE);
+    expect(buffers).toHaveLength(SIZE + MARK_ARRAYS);
     structuredClone(sent, { transfer: buffers });
     expect(sent.type === "frame" && sent.values.byteLength).toBe(0);
   });
@@ -103,6 +136,13 @@ describe("worker protocol", () => {
       null,
       { type: "frame" },
       { type: "ready", layers: [{ label: "x", palette: "mauve", range: "auto" }], axisSizes: [] },
+      {
+        agentLayers: [{ colour: { by: "class" }, kind: "boid", label: "Boids" }],
+        axisSizes: [],
+        layers: [],
+        type: "ready",
+      },
+      { ...frame(), agents: [{ index: 0, marks: { x: [1] } }] },
       { type: "error" },
     ]) {
       expect(() => parseResponse(data)).toThrow(TypeError);
