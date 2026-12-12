@@ -159,3 +159,15 @@ export const narrowTabs = style({
   minHeight: 0,
   selectors: { "&[hidden]": { display: "none" } },
 });
+
+/** The model's tab list on a narrow screen: one row that scrolls sideways rather than wrapping, so no tab sits alone on a second row. */
+export const narrowTabList = style({
+  // The doubled class outranks the wrapping Mantine gives the list.
+  selectors: { "&&": { flexWrap: "nowrap", overflowX: "auto", scrollbarWidth: "none" } },
+});
+
+/** A tab of the model on a narrow screen: as narrow as its label allows, so the five fit the row of a phone. */
+export const narrowTab = style({
+  flex: "none",
+  paddingInline: vars.spacing.xs,
+});

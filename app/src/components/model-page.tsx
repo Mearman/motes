@@ -20,6 +20,8 @@ import {
   fullPane,
   narrowPanes,
   narrowStage,
+  narrowTab,
+  narrowTabList,
   narrowTabs,
   page,
   panes,
@@ -230,9 +232,9 @@ export function ModelPage(props: ModelPageProps): ReactElement {
             hidden={narrowPane !== "stage"}
             keepMounted
           >
-            <Tabs.List grow>
+            <Tabs.List className={narrowTabList}>
               {NARROW_TABS.map((tab) => (
-                <Tabs.Tab key={tab.value} size="xs" value={tab.value}>
+                <Tabs.Tab className={narrowTab} key={tab.value} size="xs" value={tab.value}>
                   {tab.label}
                 </Tabs.Tab>
               ))}
