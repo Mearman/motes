@@ -252,7 +252,7 @@ export function BlocksView(props: BlocksViewProps): ReactElement {
           Find
         </button>
       </div>
-      <div aria-label="Blocks" className="motes-blocks-workspace" ref={host} />
+      <div aria-label="Blocks" className="motes-blocks-workspace" ref={host} role="region" />
     </div>
   );
 }
