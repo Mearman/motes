@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { createCubicLattice, createGeodesicSphere, createHexLattice } from "../src/core/index.ts";
+import {
+  createCubicLattice,
+  createGeodesicSphere,
+  createHexLattice,
+  createModelWorld,
+  listModels,
+} from "@mearman/motes-wasm";
 import {
   axisSizes,
   defaultSlice,
@@ -7,12 +13,14 @@ import {
   readSlice,
   sliceField,
   sliceLayout,
+  sliceModel,
 } from "../src/web/slice.ts";
 import cases from "./fixtures/web-slice-cases.json" with { type: "json" };
 
 /** A reader whose value at a cell is the cell's own number, so a slice shows which cells it picked. */
 const IDENTITY = { read: (_kind: string, cell: number): number => cell };
 const LAYER = { field: "value", kind: "cell" };
+const LAYER_OF_LIFE = { field: "alive", kind: "cell" };
 const FREQUENCY = 3;
 const SMALL_MAP_WIDTH = 24;
 const ROWS_COMPARED = 4;
@@ -130,5 +138,87 @@ describe("slices of other spaces", () => {
     const west = yOf(Math.floor(first.width / QUARTERS));
     const east = yOf(Math.floor((first.width * (QUARTERS - 1)) / QUARTERS));
     expect(west).toBeLessThan(east);
+  });
+});
+
+describe("slices of registered models' worlds", () => {
+  const SEED = 3;
+
+  it("draws every registered model's first layer over its default slice", () => {
+    for (const model of listModels()) {
+      using world = createModelWorld(model.id, {}, SEED);
+      const [layer] = model.layers;
+      if (layer === undefined) {
+        throw new Error(`${model.id} has no layer`);
+      }
+      const slice = sliceModel(world, layer, defaultSlice(world));
+      expect(slice.values).toHaveLength(slice.width * slice.height);
+      expect(slice.width * slice.height, model.id).toBeGreaterThan(1);
+    }
+  });
+
+  it("cuts a model of three or four dimensions through its centre and reads each cell's value", () => {
+    for (const id of ["life-cubic", "life-hypercubic"]) {
+      using world = createModelWorld(id, {}, SEED);
+      const sizes = axisSizes(world);
+      const choice = defaultSlice(world);
+      expect(choice.fixed).toEqual(sizes.map((size) => Math.floor(size / 2)));
+      const layout = sliceLayout(world, choice);
+      expect([layout.width, layout.height]).toEqual([sizes[0], sizes[1]]);
+      const { values } = world.layerData("cell", "alive");
+      expect(Array.from(readSlice(world, layout, LAYER_OF_LIFE).values)).toEqual(
+        Array.from(layout.cells, (cell) => values[cell]),
+      );
+      const corner = [...choice.fixed];
+      corner[0] = 1;
+      corner[1] = 2;
+      expect(layout.cells[2 * layout.width + 1]).toBe(world.cellContaining(corner));
+    }
+  });
+
+  it("maps the planet's sphere through the engine and caches the map", () => {
+    using world = createModelWorld("planet", {}, SEED);
+    const layout = sliceLayout(world, { axes: [0, 1], fixed: [], mapWidth: SMALL_MAP_WIDTH });
+    expect([layout.width, layout.height]).toEqual([SMALL_MAP_WIDTH, SMALL_MAP_WIDTH / 2]);
+    expect(new Set(layout.cells).size).toBeGreaterThan(1);
+    expect(sliceLayout(world, { axes: [0, 1], fixed: [], mapWidth: SMALL_MAP_WIDTH }).cells).toBe(
+      layout.cells,
+    );
+  });
+
+  it("shows a network as a strip of its cells", () => {
+    using world = createModelWorld("virus", {}, SEED);
+    const layout = sliceLayout(world, defaultSlice(world));
+    expect(layout.height).toBe(1);
+    expect(Array.from(layout.cells)).toEqual(
+      Array.from({ length: world.space().cellCount }, (_, cell) => cell),
+    );
+  });
+
+  it("shows a free kind as the mean over the motes in each cell and nothing where there are none", () => {
+    using world = createModelWorld("flocking", {}, SEED);
+    const [layer] = world.layers;
+    if (layer === undefined) {
+      throw new Error("flocking has no layer");
+    }
+    const { dimensions } = world.space();
+    const data = world.layerData(layer.kind, layer.field);
+    expect(data.anchored).toBe(false);
+    const sums = new Map<number, number[]>();
+    for (const [index, value] of data.values.entries()) {
+      const cell = world.cellContaining(
+        Array.from(data.positions.subarray(index * dimensions, (index + 1) * dimensions)),
+      );
+      if (cell !== undefined) {
+        sums.set(cell, [...(sums.get(cell) ?? []), value]);
+      }
+    }
+    const slice = sliceModel(world, layer, defaultSlice(world));
+    for (const [pixel, cell] of slice.cells.entries()) {
+      const inCell = sums.get(cell);
+      const expected =
+        inCell === undefined ? Number.NaN : inCell.reduce((a, b) => a + b, 0) / inCell.length;
+      expect(slice.values[pixel]).toBe(expected);
+    }
   });
 });

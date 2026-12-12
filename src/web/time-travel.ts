@@ -1,11 +1,26 @@
-import type { World } from "../core/world-types.ts";
+/**
+ * What time travel needs of a world: a world built with `createWorld` has it, and a registered model's world has it with `restore` as `load`.
+ */
+export interface TravelWorld {
+  /** The ticks computed so far. */
+  readonly tick: number;
+  /** Computes one tick. */
+  step: () => void;
+  /** The state as bytes. */
+  serialise: () => Uint8Array;
+  /**
+   * Replaces the whole state in place with bytes `serialise` gave.
+   * @param bytes - The snapshot.
+   */
+  load: (bytes: Uint8Array) => void;
+}
 
 /**
  * What time travel needs of a built model: a world it can step, snapshot and load into, and the metrics that read that same world.
  */
 export interface TravelInstance {
   /** The world. `load` must replace its whole state in place, so `metrics` keeps reading it. */
-  readonly world: Pick<World, "load" | "serialise" | "step" | "tick">;
+  readonly world: TravelWorld;
   /**
    * Named numbers that summarise the current state.
    * @returns The metrics.

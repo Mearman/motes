@@ -1,7 +1,13 @@
-import { cos, sin } from "../core/math.ts";
-import type { CubicLattice } from "../core/cubic-lattice.ts";
-import type { Cell, Space } from "../core/topology.ts";
-import type { World } from "../core/world-types.ts";
+import { cos, sin } from "@mearman/motes-wasm";
+import type {
+  Cell,
+  CubicLattice,
+  HexLattice,
+  LayerData,
+  ModelWorld,
+  Space,
+  World,
+} from "@mearman/motes-wasm";
 
 /**
  * Which two dimensions of a space to show and where to cut through the others.
@@ -36,7 +42,7 @@ export interface Slice extends SliceLayout {
 }
 
 /**
- * The field of an anchored kind that a slice reads.
+ * The field a slice reads: of an anchored kind, or for a registered model's world of a free kind too.
  */
 export interface LayerField {
   /** The kind's name. */
@@ -48,23 +54,103 @@ export interface LayerField {
 /** The width of a geodesic sphere's map unless a choice says otherwise. */
 export const GEODESIC_MAP_WIDTH = 128;
 
+/** What a slice is drawn from: a space a world was built in, or a registered model's world, which knows its own space. */
+export type Sliceable = ModelWorld | Space;
+
 const HALF = 0.5;
 const FULL_TURN = 2 * Math.PI;
 const HALF_TURN = Math.PI;
 const MAP_ASPECT = 2;
-const VECTOR_LENGTH = 3;
+const SPHERE_DIMENSIONS = 3;
+
+/** How a space is laid out as a picture: a lattice by its axes, a hexagonal lattice by its axial grid, a sphere by an equirectangular map, and a space of cells with one coordinate and no axes (a network) as a strip in cell order. */
+type Shape =
+  | { readonly kind: "hex"; readonly lattice: HexLattice }
+  | {
+      readonly kind: "lattice";
+      readonly sizes: readonly number[];
+      readonly cellAt: (coordinates: readonly number[]) => Cell | undefined;
+    }
+  | {
+      readonly kind: "sphere";
+      /** What the map is cached under: the space or the model's world. */
+      readonly source: Sliceable;
+      readonly cellContaining: (point: readonly number[]) => Cell | undefined;
+    }
+  | { readonly kind: "strip"; readonly cellCount: number };
+
+function isModelWorld(source: Sliceable): source is ModelWorld {
+  return "layerData" in source;
+}
 
 function isCubic(space: Space): space is CubicLattice {
   return "axes" in space && "cellAt" in space && "coordinatesOf" in space;
 }
 
-type HexLike = Space & {
-  readonly cellAt: (q: number, r: number) => Cell | undefined;
-  readonly coordinatesOf: (cell: Cell) => readonly [number, number];
-};
-
-function isHex(space: Space): space is HexLike {
+function isHex(space: Space): space is HexLattice {
   return !("axes" in space) && "cellAt" in space && "coordinatesOf" in space;
+}
+
+/**
+ * An entry of a typed array the caller indexes within its length.
+ * @param values - The array.
+ * @param index - The index.
+ * @returns The entry.
+ * @throws RangeError when the index is outside the array, which would be a broken invariant of the caller.
+ */
+function entry(values: Readonly<Float64Array> | Readonly<Uint32Array>, index: number): number {
+  const value = values[index];
+  if (value === undefined) {
+    throw new RangeError(`no entry ${String(index)} in an array of ${String(values.length)}`);
+  }
+
+  return value;
+}
+
+function noSlice(): RangeError {
+  return new RangeError("this space has no known slice");
+}
+
+function modelShape(world: ModelWorld): Shape {
+  const { axisSizes: sizes, cellCount, dimensions } = world.space();
+  if (sizes.length > 0) {
+    // A lattice cell's centre is its integer coordinates, so the cell containing the coordinates is the cell at them.
+    return {
+      cellAt: (coordinates) => world.cellContaining(coordinates),
+      kind: "lattice",
+      sizes: [...sizes],
+    };
+  }
+  if (dimensions === SPHERE_DIMENSIONS) {
+    return {
+      cellContaining: (point) => world.cellContaining(point),
+      kind: "sphere",
+      source: world,
+    };
+  }
+  if (dimensions === 1) {
+    return { cellCount, kind: "strip" };
+  }
+  throw noSlice();
+}
+
+function shapeOf(source: Sliceable): Shape {
+  if (isModelWorld(source)) {
+    return modelShape(source);
+  }
+  if (isCubic(source)) {
+    return { cellAt: source.cellAt, kind: "lattice", sizes: source.axes.map((axis) => axis.size) };
+  }
+  if (isHex(source)) {
+    return { kind: "hex", lattice: source };
+  }
+  if (source.dimensions === SPHERE_DIMENSIONS) {
+    return { cellContaining: source.cellContaining, kind: "sphere", source };
+  }
+  if (source.dimensions === 1) {
+    return { cellCount: source.cellCount, kind: "strip" };
+  }
+  throw noSlice();
 }
 
 function checkInteger(name: string, value: number, low: number, high: number): void {
@@ -73,23 +159,30 @@ function checkInteger(name: string, value: number, low: number, high: number): v
   }
 }
 
-function cubicLayout(lattice: CubicLattice, choice: SliceChoice): SliceLayout {
-  const { axes } = lattice;
-  const sizeOf = (index: number): number => axes[index]?.size ?? 1;
-  if (axes.length === 1) {
-    return {
-      cells: Int32Array.from({ length: sizeOf(0) }, (_, cell) => cell),
-      height: 1,
-      width: sizeOf(0),
-    };
+function stripLayout(cellCount: number): SliceLayout {
+  return {
+    cells: Int32Array.from({ length: cellCount }, (_, cell) => cell),
+    height: 1,
+    width: cellCount,
+  };
+}
+
+function latticeLayout(
+  sizes: readonly number[],
+  cellAt: (coordinates: readonly number[]) => Cell | undefined,
+  choice: SliceChoice,
+): SliceLayout {
+  const sizeOf = (index: number): number => sizes[index] ?? 1;
+  if (sizes.length === 1) {
+    return stripLayout(sizeOf(0));
   }
   const [across, down] = choice.axes;
-  checkInteger("the horizontal axis", across, 0, axes.length - 1);
-  checkInteger("the vertical axis", down, 0, axes.length - 1);
+  checkInteger("the horizontal axis", across, 0, sizes.length - 1);
+  checkInteger("the vertical axis", down, 0, sizes.length - 1);
   if (across === down) {
     throw new RangeError("a slice needs two different axes");
   }
-  if (choice.fixed.length !== axes.length) {
+  if (choice.fixed.length !== sizes.length) {
     throw new RangeError(
       `a slice needs one fixed coordinate per axis, received ${String(choice.fixed.length)}`,
     );
@@ -107,7 +200,7 @@ function cubicLayout(lattice: CubicLattice, choice: SliceChoice): SliceLayout {
     for (let x = 0; x < width; x++) {
       point[across] = x;
       point[down] = y;
-      const cell = lattice.cellAt(point);
+      const cell = cellAt(point);
       if (cell === undefined) {
         throw new RangeError("a slice coordinate fell outside the lattice");
       }
@@ -118,7 +211,7 @@ function cubicLayout(lattice: CubicLattice, choice: SliceChoice): SliceLayout {
   return { cells, height, width };
 }
 
-function hexLayout(lattice: HexLike): SliceLayout {
+function hexLayout(lattice: HexLattice): SliceLayout {
   // The lattice does not publish its shape, so the columns are the cells before the first of row 1 (all of them for a single row).
   let width = 0;
   while (width < lattice.cellCount && lattice.coordinatesOf(width)[1] === 0) {
@@ -132,28 +225,29 @@ function hexLayout(lattice: HexLike): SliceLayout {
   };
 }
 
-const geodesicMaps = new WeakMap<Space, Map<number, Int32Array>>();
+/** The maps already computed, by what they were drawn from and their width: a sphere's map costs one engine query per pixel, and its cells never change. */
+const sphereMaps = new WeakMap<Sliceable, Map<number, Int32Array>>();
 
-function geodesicLayout(sphere: Space, mapWidth: number): SliceLayout {
+function sphereLayout(
+  shape: Extract<Shape, { readonly kind: "sphere" }>,
+  mapWidth: number,
+): SliceLayout {
   checkInteger("the map width", mapWidth, 1, Number.MAX_SAFE_INTEGER);
   const height = Math.max(1, Math.round(mapWidth / MAP_ASPECT));
-  const known = geodesicMaps.get(sphere) ?? new Map<number, Int32Array>();
-  geodesicMaps.set(sphere, known);
+  const known = sphereMaps.get(shape.source) ?? new Map<number, Int32Array>();
+  sphereMaps.set(shape.source, known);
   const cached = known.get(mapWidth);
   if (cached !== undefined) {
     return { cells: cached, height, width: mapWidth };
   }
+  const { cellContaining } = shape;
   const cells = new Int32Array(mapWidth * height);
   for (let y = 0; y < height; y++) {
     const latitude = HALF_TURN * HALF - ((y + HALF) / height) * HALF_TURN;
     for (let x = 0; x < mapWidth; x++) {
       const longitude = ((x + HALF) / mapWidth) * FULL_TURN - HALF_TURN;
       const reach = cos(latitude);
-      const cell = sphere.cellContaining([
-        reach * cos(longitude),
-        reach * sin(longitude),
-        sin(latitude),
-      ]);
+      const cell = cellContaining([reach * cos(longitude), reach * sin(longitude), sin(latitude)]);
       if (cell === undefined) {
         throw new RangeError("a sphere has no cell for a point on it");
       }
@@ -167,73 +261,127 @@ function geodesicLayout(sphere: Space, mapWidth: number): SliceLayout {
 
 /**
  * The number of cells along each axis of a cubic lattice, which tells an interface how many axes a slice can choose from.
- * @param space - The space.
+ * @param source - The space, or a registered model's world.
  * @returns The sizes in axis order, or an empty list for a space that is not a cubic lattice.
  */
-export function axisSizes(space: Space): number[] {
-  return isCubic(space) ? space.axes.map((axis) => axis.size) : [];
+export function axisSizes(source: Sliceable): number[] {
+  if (isModelWorld(source)) {
+    return [...source.space().axisSizes];
+  }
+
+  return isCubic(source) ? source.axes.map((axis) => axis.size) : [];
 }
 
 /**
- * The slice shown when nothing else is chosen: the first two axes, cut through the middle of every other axis.
- * @param space - The space.
+ * The slice shown when nothing else is chosen: the first two axes, cut through the middle of every other axis (for a model of three or four dimensions, the plane through its centre).
+ * @param source - The space, or a registered model's world.
  * @returns The choice.
  */
-export function defaultSlice(space: Space): SliceChoice {
-  if (!isCubic(space)) {
+export function defaultSlice(source: Sliceable): SliceChoice {
+  const sizes = axisSizes(source);
+  if (sizes.length === 0) {
     return { axes: [0, 1], fixed: [] };
   }
 
   return {
-    axes: [0, Math.min(1, space.axes.length - 1)],
-    fixed: space.axes.map((axis) => Math.floor(axis.size / 2)),
+    axes: [0, Math.min(1, sizes.length - 1)],
+    fixed: sizes.map((size) => Math.floor(size / 2)),
   };
 }
 
 /**
  * Chooses which cell each pixel of a two-dimensional picture of a space shows.
  *
- * A cubic lattice of N dimensions shows the plane spanned by two of its axes at fixed coordinates along the others; a one-dimensional lattice is a strip one pixel high. A hexagonal lattice shows its axial grid: pixel (q, r) is the cell with axial coordinates (q, r), so the rows are not shifted by the half cell the true layout shifts them by, and the picture is the lattice sheared into a rectangle. A geodesic sphere shows an equirectangular map, twice as wide as tall, with longitude running left to right from -180 to 180 degrees and latitude from 90 degrees at the top to -90 at the bottom; each pixel shows the cell nearest the point at its centre.
- * @param space - The space.
+ * A cubic lattice of N dimensions shows the plane spanned by two of its axes at fixed coordinates along the others; a one-dimensional lattice is a strip one pixel high, and so is a space of cells with one coordinate and no axes (a network), in cell order. A hexagonal lattice shows its axial grid: pixel (q, r) is the cell with axial coordinates (q, r), so the rows are not shifted by the half cell the true layout shifts them by, and the picture is the lattice sheared into a rectangle. A geodesic sphere shows an equirectangular map, twice as wide as tall, with longitude running left to right from -180 to 180 degrees and latitude from 90 degrees at the top to -90 at the bottom; each pixel shows the cell the engine finds containing the point at its centre. A registered model's world is laid out by its own space, which it describes; such a space with two coordinates and no axes has no slice.
+ * @param source - The space, or a registered model's world.
  * @param choice - The axes and cut of a cubic lattice and the map width of a sphere.
  * @returns The pixel grid.
- * @throws RangeError when a cubic choice names an axis that does not exist, the same axis twice, or a coordinate outside the lattice.
+ * @throws RangeError when a cubic choice names an axis that does not exist, the same axis twice, or a coordinate outside the lattice, or the space has no slice.
  */
-export function sliceLayout(space: Space, choice: SliceChoice): SliceLayout {
-  if (isCubic(space)) {
-    return cubicLayout(space, choice);
+export function sliceLayout(source: Sliceable, choice: SliceChoice): SliceLayout {
+  const shape = shapeOf(source);
+  if (shape.kind === "hex") {
+    return hexLayout(shape.lattice);
   }
-  if (isHex(space)) {
-    return hexLayout(space);
+  if (shape.kind === "lattice") {
+    return latticeLayout(shape.sizes, shape.cellAt, choice);
   }
-  if (space.dimensions === VECTOR_LENGTH) {
-    return geodesicLayout(space, choice.mapWidth ?? GEODESIC_MAP_WIDTH);
+  if (shape.kind === "sphere") {
+    return sphereLayout(shape, choice.mapWidth ?? GEODESIC_MAP_WIDTH);
   }
-  throw new RangeError("this space has no known slice");
+
+  return stripLayout(shape.cellCount);
 }
 
 /**
- * Reads a field of an anchored kind through a layout.
- * @param world - The world.
+ * The value of a free kind's field at each cell: the mean over the motes in the cell, and `NaN` for a cell no mote is in, which the palettes draw as background.
+ * @param world - The model's world.
+ * @param data - The free kind's field.
+ * @returns One value per cell.
+ */
+function freeValues(world: ModelWorld, data: LayerData): Float64Array {
+  const { cellCount, dimensions } = world.space();
+  const { positions, values } = data;
+  const sums = new Float64Array(cellCount);
+  const counts = new Uint32Array(cellCount);
+  for (const [index, value] of values.entries()) {
+    const start = index * dimensions;
+    const cell = world.cellContaining(Array.from(positions.subarray(start, start + dimensions)));
+    if (cell !== undefined) {
+      sums[cell] = entry(sums, cell) + value;
+      counts[cell] = entry(counts, cell) + 1;
+    }
+  }
+
+  return sums.map((sum, cell) => {
+    const count = entry(counts, cell);
+
+    return count === 0 ? Number.NaN : sum / count;
+  });
+}
+
+/**
+ * The value of a layer at each cell of a registered model's world.
+ * @param world - The model's world.
+ * @param layer - The kind and the field.
+ * @returns One value per cell.
+ */
+function cellValues(world: ModelWorld, layer: LayerField): Float64Array {
+  const data = world.layerData(layer.kind, layer.field);
+
+  // An anchored kind's slots are every cell in order, so its values are already by cell.
+  return data.anchored ? data.values : freeValues(world, data);
+}
+
+/**
+ * Reads a field through a layout: of an anchored kind of a world, or of any kind of a registered model's world, where a free kind shows at each cell the mean over the motes in it and nothing where it has none.
+ * @param world - The world, or a registered model's world.
  * @param layout - The pixel grid.
  * @param layer - The kind and the field to read.
  * @returns A slice.
  */
 export function readSlice(
-  world: Readonly<Pick<World, "read">>,
+  world: ModelWorld | Readonly<Pick<World, "read">>,
   layout: SliceLayout,
   layer: LayerField,
 ): Slice {
   const values = new Float64Array(layout.cells.length);
-  for (const [pixel, cell] of layout.cells.entries()) {
-    values[pixel] = world.read(layer.kind, cell, layer.field);
+  if ("layerData" in world) {
+    const byCell = cellValues(world, layer);
+    for (const [pixel, cell] of layout.cells.entries()) {
+      values[pixel] = entry(byCell, cell);
+    }
+  } else {
+    for (const [pixel, cell] of layout.cells.entries()) {
+      values[pixel] = world.read(layer.kind, cell, layer.field);
+    }
   }
 
   return { ...layout, values };
 }
 
 /**
- * Slices a field of an anchored kind: {@link sliceLayout} followed by {@link readSlice}.
+ * Slices a field: {@link sliceLayout} followed by {@link readSlice}.
  * @param world - The world.
  * @param space - The world's space.
  * @param layer - The kind and the field.
@@ -247,4 +395,15 @@ export function sliceField(
   choice: SliceChoice,
 ): Slice {
   return readSlice(world, sliceLayout(space, choice), layer);
+}
+
+/**
+ * Slices a layer of a registered model's world: {@link sliceLayout} followed by {@link readSlice}.
+ * @param world - The model's world.
+ * @param layer - The kind and the field.
+ * @param choice - The slice.
+ * @returns The width, height and values.
+ */
+export function sliceModel(world: ModelWorld, layer: LayerField, choice: SliceChoice): Slice {
+  return readSlice(world, sliceLayout(world, choice), layer);
 }
