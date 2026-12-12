@@ -21,7 +21,11 @@ import { readFixture, SINKS } from "./corpus.ts";
 
 const ROOT = join(import.meta.dirname, "..", "..");
 /** Real files of the repository that a quick check round-trips besides the fixtures. */
-const QUICK_FILES = ["src/models/life.ts", "src/blocks/block-model.ts", "test/support/mutate.ts"];
+const QUICK_FILES = [
+  "examples/typescript/life.ts",
+  "src/blocks/block-model.ts",
+  "test/support/mutate.ts",
+];
 
 const EDITS: readonly EditCase[] = [
   {

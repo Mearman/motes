@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createRng } from "../src/core/index.ts";
-import { instantiate, life } from "../src/models/index.ts";
+import { createModelWorld, createRng } from "@mearman/motes-wasm";
 import { createTimeTravel } from "../src/web/time-travel.ts";
 import { seeded } from "./support/rich-world.ts";
 import type { TravelInstance } from "../src/web/time-travel.ts";
@@ -24,9 +23,23 @@ function richInstance(): TravelInstance {
 }
 
 function lifeInstance(): TravelInstance {
-  const instance = instantiate(life, { density: LIFE_DENSITY, size: LIFE_SIZE }, SEED);
+  const world = createModelWorld("life", { density: LIFE_DENSITY, size: LIFE_SIZE }, SEED);
 
-  return { metrics: instance.metrics, world: instance.world };
+  return {
+    metrics: () => world.metrics(),
+    world: {
+      load: (bytes) => {
+        world.restore(bytes);
+      },
+      serialise: () => world.serialise(),
+      step: () => {
+        world.step();
+      },
+      get tick() {
+        return world.tick;
+      },
+    },
+  };
 }
 
 /** The bytes and metrics of a straight run at every tick from 0 to the final one. */

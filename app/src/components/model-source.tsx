@@ -8,13 +8,13 @@ import { ModelEditor } from "../editor/editor.tsx";
 import { loadLanguageAsset } from "../editor/language-assets.ts";
 import { runPythonModel } from "../runtime/python-client.ts";
 
-/** The TypeScript sources of the models, by file name, each loaded as text on first use. */
-const TYPESCRIPT_SOURCES = import.meta.glob<string>("../../../src/models/*.ts", {
+/** The TypeScript sources of the models written as examples on the engine package, by file name, each loaded as text on first use. A registered model without one shows no TypeScript source. */
+const TYPESCRIPT_SOURCES = import.meta.glob<string>("../../../examples/typescript/*.ts", {
   import: "default",
   query: "?raw",
 });
-/** The Python sources of the models, by file name. */
-const PYTHON_SOURCES = import.meta.glob<string>("../../../src/models/python/*.py", {
+/** The Python sources of the models written as examples on the Python package, by file name. */
+const PYTHON_SOURCES = import.meta.glob<string>("../../../examples/python/*.py", {
   import: "default",
   query: "?raw",
 });
@@ -30,18 +30,18 @@ interface SourceFile {
 }
 
 /**
- * The source files of a model, by language: its TypeScript module, and its Python module when it has one.
+ * The source files of a model, by language: its TypeScript module and its Python module, each when the examples hold one.
  * @param model - The model.
  * @returns The files.
  */
 function sourcesOf(model: ModelDefinition): ReadonlyMap<SourceLanguage, SourceFile> {
   const files = new Map<SourceLanguage, SourceFile>();
-  const typescript = TYPESCRIPT_SOURCES[`../../../src/models/${model.id}.ts`];
+  const typescript = TYPESCRIPT_SOURCES[`../../../examples/typescript/${model.id}.ts`];
   if (typescript !== undefined) {
     files.set("typescript", { fileName: `${model.id}.ts`, load: typescript });
   }
   const module = model.id.replaceAll("-", "_");
-  const python = PYTHON_SOURCES[`../../../src/models/python/${module}.py`];
+  const python = PYTHON_SOURCES[`../../../examples/python/${module}.py`];
   if (python !== undefined) {
     files.set("python", { fileName: `${module}.py`, load: python });
   }
@@ -82,7 +82,7 @@ interface ModelSourceProps {
 }
 
 /**
- * The source of a model in the block editor, with a switch between its TypeScript and its Python module when it has both. A Python model runs in Pyodide on the motes engine for a number of ticks from a seed, giving the world's tick and the digest of its snapshot, which equal the TypeScript model's for the same seed; an exception it raises is marked on its line.
+ * The source of a model in the block editor, with a switch between its TypeScript and its Python module when it has both. A Python model runs in Pyodide on the motes engine for a number of ticks from a seed, giving the world's tick and the digest of its snapshot, which equal the registered model's for the same seed; an exception it raises is marked on its line.
  * @param props - The model.
  * @returns The section.
  */

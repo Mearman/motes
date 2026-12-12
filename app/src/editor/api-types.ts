@@ -5,18 +5,20 @@ const LIBRARIES = import.meta.glob<string>("../../node_modules/typescript/lib/li
   import: "default",
   query: "?raw",
 });
-/** The motes library's sources, each loaded as text on first use. */
-const MODULES = import.meta.glob<string>("../../../src/**/*.ts", {
-  import: "default",
-  query: "?raw",
-});
+/** The engine package's manifest and the sources its declarations are, each loaded as text on first use: a model imports the engine by its package name, `@mearman/motes-wasm`. */
+const ENGINE = import.meta.glob<string>(
+  ["../../../packages/motes-wasm/package.json", "../../../packages/motes-wasm/src/*.ts"],
+  { import: "default", query: "?raw" },
+);
 /** The stubs of the motes Python package, which the Python palette reads. */
 const STUBS = import.meta.glob<string>("../../../crates/motes-py/python/motes/*.pyi", {
   import: "default",
   query: "?raw",
 });
 const LIBRARY_PREFIX = "../../node_modules/typescript/lib/";
-const MODULE_PREFIX = "../../../";
+const ENGINE_PREFIX = "../../../packages/motes-wasm/";
+/** Where the engine package is installed in the files a model is checked against, so a bare import of its name resolves there. */
+const ENGINE_DIRECTORY = "/node_modules/@mearman/motes-wasm/";
 const STUB_PREFIX = "../../../crates/motes-py/python/";
 
 async function loadAll(
@@ -33,14 +35,17 @@ async function loadAll(
 let loaded: Promise<ApiTypes> | undefined;
 
 /**
- * Loads the declarations the editor's palette checks a model against: the TypeScript library and the motes sources, which a model imports by the same relative paths as in the repository (`/src/models/<model>.ts` importing `../core/world.ts`), and the stubs of the motes Python package at `/motes/`. Vite splits them into their own chunks, fetched only when the editor first asks.
+ * Loads the declarations the editor's palette checks a model against: the TypeScript library, the engine package installed at `/node_modules/@mearman/motes-wasm/` so a model imports it by name, and the stubs of the motes Python package at `/motes/`. Vite splits them into their own chunks, fetched only when the editor first asks.
  * @returns The declarations, loaded once.
  */
 export async function loadMotesApiTypes(): Promise<ApiTypes> {
   loaded ??= (async () => ({
     libraries: await loadAll(LIBRARIES, (path) => path.slice(LIBRARY_PREFIX.length)),
     modules: {
-      ...(await loadAll(MODULES, (path) => `/${path.slice(MODULE_PREFIX.length)}`)),
+      ...(await loadAll(
+        ENGINE,
+        (path) => `${ENGINE_DIRECTORY}${path.slice(ENGINE_PREFIX.length)}`,
+      )),
       ...(await loadAll(STUBS, (path) => `/${path.slice(STUB_PREFIX.length)}`)),
     },
   }))();

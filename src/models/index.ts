@@ -1,36 +1,16 @@
-export { defineModel, evaluateModel, instantiate, resolveValues } from "./define.ts";
+/**
+ * The scenario models the engine registers: described as plain data, built as worlds and evaluated by the WebAssembly engine (`@mearman/motes-wasm`), whose registry is the Rust library's.
+ */
+export { createModelWorld, evaluateModel, listModels } from "@mearman/motes-wasm";
 export type {
+  LayerData,
   LayerSpec,
+  Metrics,
   ModelCategory,
   ModelDefinition,
-  ModelInstance,
+  ModelWorld,
   PaletteName,
-} from "./define.ts";
-export { antForaging } from "./ant-foraging.ts";
-export { flocking } from "./flocking.ts";
-export { forestFire, forestFireSpec } from "./forest-fire.ts";
-export { HEAT_QUANTUM, heatDiffusion, heatDiffusionSpec } from "./heat-diffusion.ts";
-export { heatSeekers } from "./heat-seekers.ts";
-export { life } from "./life.ts";
-export { clusterStatistics, percolation, percolationSpec } from "./percolation.ts";
-export {
-  reactionDiffusion,
-  reactionDiffusionSpec,
-  SPOTS_FEED,
-  SPOTS_KILL,
-  STRIPES_FEED,
-  STRIPES_KILL,
-} from "./reaction-diffusion.ts";
-export {
-  isPileCell,
-  pileCell,
-  RESERVOIR_CELL,
-  RESERVOIR_GRAINS,
-  sandpile,
-  sandpileSpec,
-  TOPPLING_THRESHOLD,
-} from "./sandpile.ts";
-export { slimeMould } from "./slime-mould.ts";
-export { termites } from "./termites.ts";
-export { traffic } from "./traffic.ts";
+  SpaceDescription,
+  Values,
+} from "@mearman/motes-wasm";
 export { modelById, models } from "./registry.ts";

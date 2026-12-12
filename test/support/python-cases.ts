@@ -22,7 +22,7 @@ const ROOT = join(import.meta.dirname, "..", "..");
 /** The Python fixtures: a program using every construct of the grammar, broken code, and Python 2 code. */
 export const PYTHON_FIXTURES = join(ROOT, "test", "fixtures", "python");
 /** The Python versions of shipped models, written against the `motes` Python API. */
-export const PYTHON_MODELS = join(ROOT, "src", "models", "python");
+export const PYTHON_MODELS = join(ROOT, "examples", "python");
 
 /**
  * The Python sources of a directory.
