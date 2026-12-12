@@ -24,6 +24,9 @@ const LEFT = 64;
 const RIGHT = 16;
 const TOP = 16;
 const BOTTOM = 44;
+/** Room a bar chart keeps left for parameter names and right for the value written after a bar. */
+const BAR_LEFT = 160;
+const VALUE_ROOM = 56;
 /** The radius of a candidate's mark. */
 const MARK = 5;
 /** The lowest a label sits below the plot, and the gap between a label and its mark. */
@@ -94,23 +97,22 @@ function Axes(props: {
   readonly x: { readonly low: number; readonly high: number; readonly title: string };
   /** Absent for a chart whose rows are labelled instead, such as a bar chart. */
   readonly y?: { readonly low: number; readonly high: number; readonly title: string };
+  /** Where the horizontal axis starts and ends, when not the plot's edges. */
+  readonly left?: number;
+  readonly right?: number;
 }): ReactElement {
-  const { x, y } = props;
+  const { left = LEFT, right = WIDTH - RIGHT, x, y } = props;
   const bottom = HEIGHT - BOTTOM;
 
   return (
     <g className="axis-labels">
-      <text textAnchor="start" x={LEFT} y={bottom + TICK_LABEL_DROP}>
+      <text textAnchor="start" x={left} y={bottom + TICK_LABEL_DROP}>
         {formatNumber(x.low)}
       </text>
-      <text textAnchor="end" x={WIDTH - RIGHT} y={bottom + TICK_LABEL_DROP}>
+      <text textAnchor="end" x={right} y={bottom + TICK_LABEL_DROP}>
         {formatNumber(x.high)}
       </text>
-      <text
-        textAnchor="middle"
-        x={(LEFT + WIDTH - RIGHT) / 2}
-        y={bottom + AXIS_TITLE_GAP + LABEL_GAP}
-      >
+      <text textAnchor="middle" x={(left + right) / 2} y={bottom + AXIS_TITLE_GAP + LABEL_GAP}>
         {x.title}
       </text>
       {y === undefined ? undefined : (
@@ -468,7 +470,7 @@ function BarChart(props: { readonly group: BarGroup }): ReactElement {
   const values = group.bars.flatMap((bar) =>
     bar.interval === undefined ? [0, bar.value] : [0, bar.value, ...bar.interval],
   );
-  const x = linearScale(values, [LEFT, WIDTH - RIGHT]);
+  const x = linearScale(values, [BAR_LEFT, WIDTH - RIGHT - VALUE_ROOM]);
   const half = rowHeight / 2;
 
   return (
@@ -500,7 +502,11 @@ function BarChart(props: { readonly group: BarGroup }): ReactElement {
       }
       title={group.title}
     >
-      <Axes x={{ high: x.high, low: x.low, title: group.title }} />
+      <Axes
+        left={BAR_LEFT}
+        right={WIDTH - RIGHT - VALUE_ROOM}
+        x={{ high: x.high, low: x.low, title: group.title }}
+      />
       {group.bars.map((bar, index) => {
         const top = TOP + index * rowHeight;
         const start = Math.min(x.at(0), x.at(bar.value));
@@ -527,7 +533,7 @@ function BarChart(props: { readonly group: BarGroup }): ReactElement {
               className="axis-labels"
               dominantBaseline="middle"
               textAnchor="end"
-              x={LEFT - LABEL_GAP}
+              x={BAR_LEFT - LABEL_GAP}
               y={top + half}
             >
               {bar.label}
