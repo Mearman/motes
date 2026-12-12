@@ -1,6 +1,7 @@
 import { blockDefinitions, blockFromSource, hueOf } from "@mearman/motes/blocks";
 import type { Language, PaletteEntry } from "@mearman/motes/blocks";
 import type * as Blockly from "blockly/core";
+import { hueStyle } from "../theme/hue-style.ts";
 import { toolboxStateOf } from "./blockly-shape.ts";
 import type { BlockState } from "./blockly-shape.ts";
 
@@ -26,8 +27,8 @@ function category(
   contents: readonly ToolboxBlock[],
 ): Blockly.utils.toolbox.StaticCategoryInfo {
   return {
-    categorystyle: undefined,
-    colour: String(colour),
+    categorystyle: hueStyle(colour),
+    colour: undefined,
     contents: [...contents],
     cssconfig: undefined,
     hidden: undefined,

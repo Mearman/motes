@@ -12,6 +12,7 @@ import type { Mock } from "vitest";
 import type { ApiTypes, LoadAsset } from "@mearman/motes/blocks";
 import type { BlocksViewProps } from "../src/editor/blocks-view.tsx";
 import { ModelEditor } from "../src/editor/editor.tsx";
+import { stubMatchMedia, themed } from "./themed.ts";
 
 /** What the block view was last given, recorded by a stand-in, since Blockly cannot draw in jsdom; the stand-in reports no edit of its own, as the real view does when nothing is edited. */
 const blockProps: BlocksViewProps[] = [];
@@ -66,10 +67,7 @@ let root: Root;
 beforeEach(() => {
   // React reads this global to know that updates are wrapped in act.
   Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
-  Object.defineProperty(window, "matchMedia", {
-    configurable: true,
-    value: () => ({ addEventListener: vi.fn(), matches: false, removeEventListener: vi.fn() }),
-  });
+  stubMatchMedia();
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -83,12 +81,19 @@ afterEach(() => {
   container.remove();
 });
 
-function tab(name: string): HTMLButtonElement {
-  const found = [...container.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find(
-    (button) => button.textContent === name,
-  );
-  if (found === undefined) {
-    throw new Error(`no ${name} tab`);
+/**
+ * The view switch's option with a given name.
+ * @param name - The option's label.
+ * @returns Its radio button.
+ */
+function tab(name: string): HTMLInputElement {
+  const label = [...container.querySelectorAll("label")].find((each) => each.textContent === name);
+  const found =
+    label === undefined
+      ? null
+      : container.querySelector<HTMLInputElement>(`#${CSS.escape(label.htmlFor)}`);
+  if (found === null) {
+    throw new Error(`no ${name} view`);
   }
 
   return found;
@@ -113,20 +118,22 @@ describe("the model editor", () => {
     const onChange = change();
     act(() => {
       root.render(
-        createElement(ModelEditor, {
-          loadAsset,
-          colourScheme: "light",
-          fileName,
-          onChange,
-          source,
-        }),
+        themed(
+          createElement(ModelEditor, {
+            loadAsset,
+            colourScheme: "light",
+            fileName,
+            onChange,
+            source,
+          }),
+        ),
       );
     });
     for (const name of ["Code", "Split", "Blocks", "Code", "Blocks", "Split"]) {
       act(() => {
         tab(name).click();
       });
-      expect(tab(name).getAttribute("aria-selected")).toBe("true");
+      expect(tab(name).checked).toBe(true);
     }
     expect(onChange).not.toHaveBeenCalled();
     expect(blockProps.every((props) => props.source === source)).toBe(true);
@@ -136,15 +143,19 @@ describe("the model editor", () => {
   it("shows the syntax errors of broken code, which still reaches the block view", () => {
     act(() => {
       root.render(
-        createElement(ModelEditor, {
-          loadAsset,
-          colourScheme: "dark",
-          onChange: change(),
-          source: "const = 1;\n",
-        }),
+        themed(
+          createElement(ModelEditor, {
+            loadAsset,
+            colourScheme: "dark",
+            onChange: change(),
+            source: "const = 1;\n",
+          }),
+        ),
       );
     });
-    expect(container.querySelector('[role="status"]')?.textContent).toMatch(/^\d+ syntax errors?$/);
+    expect(container.querySelector('[data-testid="editor-status"]')?.textContent).toMatch(
+      /^\d+ syntax errors?$/,
+    );
     const last = blockProps.at(-1);
     expect(last?.source).toBe("const = 1;\n");
     expect(last?.diagnostics.length).toBeGreaterThan(0);
@@ -154,13 +165,15 @@ describe("the model editor", () => {
     const onChange = change();
     act(() => {
       root.render(
-        createElement(ModelEditor, {
-          loadAsset,
-          colourScheme: "light",
-          onChange,
-          source: "a;\n",
-          view: "code",
-        }),
+        themed(
+          createElement(ModelEditor, {
+            loadAsset,
+            colourScheme: "light",
+            onChange,
+            source: "a;\n",
+            view: "code",
+          }),
+        ),
       );
     });
     act(() => {
@@ -175,16 +188,18 @@ describe("the model editor", () => {
       new Uint8Array(await readFile(join(import.meta.dirname, "missing", path)));
     act(() => {
       root.render(
-        createElement(ModelEditor, {
-          fileName: "broken.py",
-          loadAsset: failing,
-          onChange: change(),
-          source: "x = 1\n",
-        }),
+        themed(
+          createElement(ModelEditor, {
+            fileName: "broken.py",
+            loadAsset: failing,
+            onChange: change(),
+            source: "x = 1\n",
+          }),
+        ),
       );
     });
     await vi.waitFor(() => {
-      expect(container.querySelector('[role="status"]')?.textContent).toMatch(
+      expect(container.querySelector('[data-testid="editor-status"]')?.textContent).toMatch(
         /^The Python parser did not load: ENOENT/u,
       );
     });
@@ -194,18 +209,22 @@ describe("the model editor", () => {
     const onChange = change();
     act(() => {
       root.render(
-        createElement(ModelEditor, {
-          loadAsset,
-          colourScheme: "light",
-          fileName: "life.py",
-          onChange,
-          source: LIFE_PYTHON,
-        }),
+        themed(
+          createElement(ModelEditor, {
+            loadAsset,
+            colourScheme: "light",
+            fileName: "life.py",
+            onChange,
+            source: LIFE_PYTHON,
+          }),
+        ),
       );
     });
     expect(container.querySelector("select")?.value).toBe("py");
     await vi.waitFor(() => {
-      expect(container.querySelector('[role="status"]')?.textContent).toBe("No syntax errors");
+      expect(container.querySelector('[data-testid="editor-status"]')?.textContent).toBe(
+        "No syntax errors",
+      );
     });
     for (const name of ["Code", "Split", "Blocks"]) {
       act(() => {
@@ -228,14 +247,16 @@ describe("the model editor", () => {
       const loadApiTypes = async (): Promise<ApiTypes> => Promise.resolve(API_TYPES);
       act(() => {
         root.render(
-          createElement(ModelEditor, {
-            colourScheme: "light",
-            fileName,
-            loadApiTypes,
-            loadAsset,
-            onChange: change(),
-            source,
-          }),
+          themed(
+            createElement(ModelEditor, {
+              colourScheme: "light",
+              fileName,
+              loadApiTypes,
+              loadAsset,
+              onChange: change(),
+              source,
+            }),
+          ),
         );
       });
       await vi.waitFor(
@@ -274,12 +295,14 @@ describe("the model editor", () => {
   it("offers every registered language, the file's first", () => {
     act(() => {
       root.render(
-        createElement(ModelEditor, {
-          loadAsset,
-          onChange: change(),
-          source: "",
-          fileName: "model.ts",
-        }),
+        themed(
+          createElement(ModelEditor, {
+            loadAsset,
+            onChange: change(),
+            source: "",
+            fileName: "model.ts",
+          }),
+        ),
       );
     });
     const select = container.querySelector("select");

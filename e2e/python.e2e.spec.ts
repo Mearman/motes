@@ -27,18 +27,18 @@ function registeredDigest(id: string): string {
 async function openPython(page: Page): Promise<void> {
   const source = page.getByRole("region", { name: "Model source" });
   await source
-    .getByRole("tablist", { name: "Source language" })
-    .getByRole("tab", { name: "Python" })
+    .getByRole("radiogroup", { name: "Source language" })
+    .getByText("Python", { exact: true })
     .click();
   const editor = source.getByRole("region", { name: "Model editor" });
-  await expect(editor.getByRole("combobox")).toHaveValue("py");
-  await expect(editor.locator(".motes-editor-status")).toHaveText("No syntax errors");
+  await expect(editor).toHaveAttribute("data-language", "py");
+  await expect(editor.getByTestId("editor-status")).toHaveText("No syntax errors");
   await expect(page.locator(".blocklyDraggable").first()).toBeVisible();
   // The views are switched one after another, each switch checked before the next.
   await ["Code", "Split", "Blocks", "Code", "Blocks"].reduce(async (previous, view) => {
     await previous;
-    await editor.getByRole("tab", { name: view }).click();
-    await expect(editor.getByRole("tab", { name: view })).toHaveAttribute("aria-selected", "true");
+    await editor.getByRole("radiogroup", { name: "View" }).getByText(view, { exact: true }).click();
+    await expect(editor.getByRole("radio", { name: view })).toBeChecked();
   }, Promise.resolve());
   await expect(source.getByRole("button", { name: "Restore the shipped source" })).toHaveCount(0);
 }

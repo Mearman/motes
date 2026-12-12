@@ -6,6 +6,7 @@ import {
   toBlockModel,
 } from "@mearman/motes/blocks";
 import type { BlockDefinition, Language } from "@mearman/motes/blocks";
+import { hueStyle } from "../theme/hue-style.ts";
 import { blockFromState, partName, readShape, shapeOf, workspaceStateOf } from "./blockly-shape.ts";
 import type { BlockShape, SlotShape, SpanMap, TokenShape } from "./blockly-shape.ts";
 
@@ -239,7 +240,7 @@ export function registerBlockTypes(language: Language): void {
     LANGUAGES.set(definition.type, language);
     Blockly.Blocks[definition.type] = {
       init(this: Blockly.Block): void {
-        this.setColour(definition.colour);
+        this.setStyle(hueStyle(definition.colour));
         this.setTooltip(definition.tooltip);
         this.setInputsInline(definition.inputsInline);
         applyShape(this, defaultShape(language, definition));

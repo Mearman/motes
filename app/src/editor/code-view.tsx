@@ -4,12 +4,13 @@ import { lintGutter, setDiagnostics } from "@codemirror/lint";
 import type { Diagnostic } from "@codemirror/lint";
 import { Annotation, Compartment, EditorState } from "@codemirror/state";
 import type { Extension } from "@codemirror/state";
-import { oneDark } from "@codemirror/theme-one-dark";
 import { EditorView } from "@codemirror/view";
 import type { Language, SourceDiagnostic } from "@mearman/motes/blocks";
 import { basicSetup } from "codemirror";
 import { useEffect, useRef } from "react";
 import type { ReactElement } from "react";
+import { codeTheme } from "../theme/code-theme.ts";
+import { codeView } from "./editor.css.ts";
 
 /** The props of the code view. */
 export interface CodeViewProps {
@@ -20,6 +21,7 @@ export interface CodeViewProps {
   /** Called with the text after each edit the user makes, never for a change of `source`. */
   readonly onEdit: (source: string) => void;
   readonly diagnostics: readonly SourceDiagnostic[];
+  /** Whether the view is drawn in the dark scheme; a change swaps the theme in place, keeping the text, selection and undo history. */
   readonly dark: boolean;
 }
 
@@ -70,7 +72,7 @@ export function CodeView(props: CodeViewProps): ReactElement {
   const view = useRef<EditorView | null>(null);
   const theme = useRef(new Compartment());
   const highlighting = useRef(new Compartment());
-  const initial = useRef(source);
+  const initial = useRef({ dark, source });
   const edit = useRef(onEdit);
   useEffect(() => {
     edit.current = onEdit;
@@ -85,12 +87,12 @@ export function CodeView(props: CodeViewProps): ReactElement {
       parent,
       state: EditorState.create({
         // The editor is made once, with the first source; later sources, themes and diagnostics are dispatched to it below.
-        doc: initial.current,
+        doc: initial.current.source,
         extensions: [
           basicSetup,
           lintGutter(),
           highlighting.current.of([]),
-          theme.current.of([]),
+          theme.current.of(codeTheme(initial.current.dark ? "dark" : "light")),
           EditorView.contentAttributes.of({ "aria-label": "Code" }),
           EditorView.updateListener.of((update) => {
             const outside = update.transactions.some(
@@ -128,7 +130,7 @@ export function CodeView(props: CodeViewProps): ReactElement {
   useEffect(() => {
     view.current?.dispatch({
       effects: [
-        theme.current.reconfigure(dark ? oneDark : []),
+        theme.current.reconfigure(codeTheme(dark ? "dark" : "light")),
         highlighting.current.reconfigure(highlightingOf(language, fileName)),
       ],
     });
@@ -141,5 +143,5 @@ export function CodeView(props: CodeViewProps): ReactElement {
     }
   }, [diagnostics, source]);
 
-  return <div className="motes-code-view" ref={host} />;
+  return <div className={codeView} ref={host} />;
 }

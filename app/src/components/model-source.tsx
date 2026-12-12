@@ -1,6 +1,18 @@
 import type { SourceDiagnostic } from "@mearman/motes/blocks";
 import type { ModelDefinition } from "@mearman/motes-wasm";
 import { fnv1a64 } from "@mearman/motes/web";
+import {
+  Button,
+  Group,
+  NumberInput,
+  SegmentedControl,
+  Skeleton,
+  Stack,
+  Text,
+  Title,
+  VisuallyHidden,
+} from "@mantine/core";
+import { IconPlayerPlay, IconRestore } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
 import type { ReactElement, SyntheticEvent } from "react";
 import { loadMotesApiTypes } from "../editor/api-types.ts";
@@ -20,6 +32,27 @@ const PYTHON_SOURCES = import.meta.glob<string>("../../../examples/python/*.py",
 });
 const DEFAULT_SEED = 1;
 const DEFAULT_TICKS = 50;
+const ICON = 14;
+/** The height the editor is drawn at while its source loads, in pixels, so the panel does not jump when it arrives. */
+const EDITOR_PLACEHOLDER_PX = 420;
+/** The names of the languages a model's source is shown in. */
+const LANGUAGE_TITLES: Readonly<Record<SourceLanguage, string>> = {
+  python: "Python",
+  typescript: "TypeScript",
+};
+
+function isSourceLanguage(value: string): value is SourceLanguage {
+  return value === "python" || value === "typescript";
+}
+
+/**
+ * A whole number typed into a field, or undefined while the field holds no number.
+ * @param value - What the field gives: a number, or the text it holds.
+ * @returns The number.
+ */
+function wholeNumber(value: number | string): number | undefined {
+  return typeof value === "number" && Number.isInteger(value) ? value : undefined;
+}
 
 /** A language a model's source is shown in. */
 type SourceLanguage = "python" | "typescript";
@@ -146,33 +179,54 @@ export function ModelSource(props: ModelSourceProps): ReactElement | null {
     outcome = run.message;
   }
 
+  const restore = (): void => {
+    setSources((known) => ({ ...known, [language]: shipped[language] }));
+  };
+
   return (
-    <section aria-label="Model source" className="model-source">
-      <h2>Source</h2>
-      {files.size > 1 ? (
-        <div aria-label="Source language" role="tablist">
-          {[...files.keys()].map((choice) => (
-            <button
-              aria-selected={choice === language}
-              key={choice}
-              onClick={() => {
-                setLanguage(choice);
-                setRun({ kind: "idle" });
-                setDiagnostics([]);
-              }}
-              role="tab"
-              type="button"
+    <Stack aria-label="Model source" component="section" flex={1} gap="xs" mih={0}>
+      <Group gap="xs" justify="space-between">
+        <Title order={2} size="h5">
+          Source
+        </Title>
+        <Group gap="xs">
+          {source !== undefined && source !== shipped[language] ? (
+            <Button
+              color="gray"
+              leftSection={<IconRestore aria-hidden size={ICON} />}
+              onClick={restore}
+              size="compact-xs"
+              variant="subtle"
             >
-              {choice === "python" ? "Python" : "TypeScript"}
-            </button>
-          ))}
-        </div>
-      ) : undefined}
+              Restore the shipped source
+            </Button>
+          ) : undefined}
+          {files.size > 1 ? (
+            <SegmentedControl
+              aria-label="Source language"
+              data={[...files.keys()].map((choice) => ({
+                label: LANGUAGE_TITLES[choice],
+                value: choice,
+              }))}
+              onChange={(choice) => {
+                if (isSourceLanguage(choice)) {
+                  setLanguage(choice);
+                  setRun({ kind: "idle" });
+                  setDiagnostics([]);
+                }
+              }}
+              size="xs"
+              value={language}
+            />
+          ) : undefined}
+        </Group>
+      </Group>
       {source !== undefined && file !== undefined ? (
         <ModelEditor
           diagnostics={diagnostics}
           fileName={file.fileName}
           key={language}
+          languageSelect={false}
           loadApiTypes={loadMotesApiTypes}
           loadAsset={loadLanguageAsset}
           onChange={(text) => {
@@ -181,48 +235,64 @@ export function ModelSource(props: ModelSourceProps): ReactElement | null {
           source={source}
         />
       ) : (
-        <p role="status">Loading the source.</p>
+        <div role="status">
+          <VisuallyHidden>Loading the source.</VisuallyHidden>
+          <Skeleton h={EDITOR_PLACEHOLDER_PX} radius="md" />
+        </div>
       )}
-      {source !== undefined && source !== shipped[language] ? (
-        <button
-          onClick={() => {
-            setSources((known) => ({ ...known, [language]: shipped[language] }));
-          }}
-          type="button"
-        >
-          Restore the shipped source
-        </button>
-      ) : undefined}
       {language === "python" ? (
-        <form aria-label="Run in Python" className="python-run" onSubmit={runModel}>
-          <label>
-            Seed{" "}
-            <input
+        <form aria-label="Run in Python" onSubmit={runModel}>
+          <Group align="end" gap="xs">
+            <NumberInput
+              allowDecimal={false}
+              label="Seed"
               min={0}
-              onChange={(event) => {
-                setSeed(Number(event.target.value));
+              onChange={(value) => {
+                const next = wholeNumber(value);
+                if (next !== undefined) {
+                  setSeed(next);
+                }
               }}
-              type="number"
+              size="xs"
               value={seed}
+              w={110}
             />
-          </label>
-          <label>
-            Ticks{" "}
-            <input
+            <NumberInput
+              allowDecimal={false}
+              label="Ticks"
               min={0}
-              onChange={(event) => {
-                setTicks(Number(event.target.value));
+              onChange={(value) => {
+                const next = wholeNumber(value);
+                if (next !== undefined) {
+                  setTicks(next);
+                }
               }}
-              type="number"
+              size="xs"
               value={ticks}
+              w={90}
             />
-          </label>
-          <button disabled={run.kind === "running" || source === undefined} type="submit">
-            Run in Python
-          </button>
-          <output aria-label="Python run">{outcome}</output>
+            <Button
+              disabled={run.kind === "running" || source === undefined}
+              leftSection={<IconPlayerPlay aria-hidden size={ICON} />}
+              size="xs"
+              type="submit"
+            >
+              Run in Python
+            </Button>
+          </Group>
+          <Text
+            aria-label="Python run"
+            c={run.kind === "failed" ? "red" : "dimmed"}
+            component="output"
+            display="block"
+            ff="monospace"
+            mt={4}
+            size="xs"
+          >
+            {outcome}
+          </Text>
         </form>
       ) : undefined}
-    </section>
+    </Stack>
   );
 }

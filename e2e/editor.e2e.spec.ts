@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { vanillaExtractPlugin } from "@vanilla-extract/esbuild-plugin";
 import { build } from "esbuild";
 import { PYTHON_GRAMMAR, TREE_SITTER_RUNTIME } from "../src/blocks/index.ts";
 
@@ -15,8 +16,17 @@ const SIZE_AFTER = "const SIZE_DEFAULT = 64;";
 const SIZE_FIELD = "48";
 const PAGE_SIZE = { height: 900, width: 1400 };
 
-/** Bundles the editor as the model page would load it, with the library resolved to its sources. */
-async function bundle(): Promise<string> {
+/** The editor bundled for a blank page: its script and its styles. */
+interface Bundle {
+  readonly script: string;
+  readonly styles: string;
+}
+
+/**
+ * Bundles the editor as the model page would load it, with the library resolved to its sources and the theme's vanilla-extract styles compiled, as the app's build compiles them.
+ * @returns The script and the stylesheet.
+ */
+async function bundle(): Promise<Bundle> {
   const result = await build({
     alias: { "@mearman/motes/blocks": join(ROOT, "src", "blocks", "index.ts") },
     bundle: true,
@@ -28,16 +38,29 @@ async function bundle(): Promise<string> {
     entryPoints: [join(ROOT, "app", "e2e", "editor-entry.tsx")],
     format: "iife",
     jsx: "automatic",
+    outdir: join(ROOT, "app", "e2e", "bundle"),
     platform: "browser",
+    plugins: [vanillaExtractPlugin()],
     target: "es2023",
     write: false,
   });
-  const code = result.outputFiles[0]?.text;
-  if (code === undefined) {
-    throw new Error("the bundle produced no output");
+  const script = result.outputFiles.find((file) => file.path.endsWith(".js"))?.text;
+  const styles = result.outputFiles.find((file) => file.path.endsWith(".css"))?.text;
+  if (script === undefined || styles === undefined) {
+    throw new Error("the bundle produced no script or no stylesheet");
   }
 
-  return code;
+  return { script, styles };
+}
+
+/**
+ * Loads the bundled editor into the page: its styles, then its script.
+ * @param page - The blank page.
+ */
+async function loadEditor(page: Page): Promise<void> {
+  const { script, styles } = await bundle();
+  await page.addStyleTag({ content: styles });
+  await page.addScriptTag({ content: script });
 }
 
 async function editorSource(page: Page): Promise<unknown> {
@@ -45,8 +68,8 @@ async function editorSource(page: Page): Promise<unknown> {
 }
 
 async function show(page: Page, view: string): Promise<void> {
-  await page.getByRole("tab", { name: view }).click();
-  await expect(page.getByRole("tab", { name: view })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("radiogroup", { name: "View" }).getByText(view, { exact: true }).click();
+  await expect(page.getByRole("radio", { name: view })).toBeChecked();
 }
 
 test("switches the Game of Life between blocks and code without changing it, and prints a block edit", async ({
@@ -67,12 +90,12 @@ test("switches the Game of Life between blocks and code without changing it, and
     },
     [LIFE_PATH, LIFE],
   );
-  await page.addScriptTag({ content: await bundle() });
+  await loadEditor(page);
 
   const editor = page.getByRole("region", { name: "Model editor" });
   await expect(editor, errors.join("\n")).toBeVisible();
   await expect(page.locator(".blocklyDraggable").first()).toBeVisible();
-  await expect(editor.locator(".motes-editor-status")).toHaveText("No syntax errors");
+  await expect(editor.getByTestId("editor-status")).toHaveText("No syntax errors");
   await page.screenshot({ path: shot("blocks") });
 
   // The views are switched one after another, each switch checked before the next.
@@ -149,12 +172,12 @@ test("loads Python's parser in the browser and switches the Python Game of Life 
     },
     [LIFE_PYTHON_PATH, LIFE_PYTHON, pythonAssets()] as const,
   );
-  await page.addScriptTag({ content: await bundle() });
+  await loadEditor(page);
 
   const editor = page.getByRole("region", { name: "Model editor" });
   await expect(editor, errors.join("\n")).toBeVisible();
   await expect(editor.getByRole("combobox")).toHaveValue("py");
-  await expect(editor.locator(".motes-editor-status")).toHaveText("No syntax errors");
+  await expect(editor.getByTestId("editor-status")).toHaveText("No syntax errors");
   await expect(page.locator(".blocklyDraggable").first()).toBeVisible();
   await page.screenshot({ path: shot("blocks") });
 
