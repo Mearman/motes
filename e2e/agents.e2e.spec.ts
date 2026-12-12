@@ -36,12 +36,18 @@ async function drawnCount(page: Page): Promise<number> {
  * @returns The count.
  */
 async function paintedPixels(page: Page): Promise<number> {
-  // The tests are type-checked without the DOM's types, so the page-side function is source text, as the other checks' page scripts are. Every fourth byte of the image is a pixel's alpha.
-  const painted: unknown = await page
-    .getByTestId("agent-canvas")
-    .evaluate(
-      "(canvas) => { const { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height); let painted = 0; for (let alpha = 3; alpha < data.length; alpha += 4) { if (data[alpha] !== 0) { painted += 1; } } return painted; }",
-    );
+  // The tests are type-checked without the DOM's types, so the page-side code is source text, as the other checks' page scripts are. Every fourth byte of the image is a pixel's alpha.
+  const painted: unknown = await page.evaluate(`(() => {
+    const canvas = document.querySelector("[data-testid=agent-canvas]");
+    const { data } = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height);
+    let painted = 0;
+    for (let alpha = 3; alpha < data.length; alpha += 4) {
+      if (data[alpha] !== 0) {
+        painted += 1;
+      }
+    }
+    return painted;
+  })()`);
 
   return Number(painted);
 }
