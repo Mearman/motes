@@ -176,3 +176,34 @@ test("keeps the offline status clear of the editor's controls wherever the page 
   }, Promise.resolve([]));
   expect(overlaps).toEqual([]);
 });
+
+/** The least height in pixels of a block's text as the workspace first frames the program: as large as the app's small print. */
+const BLOCK_TEXT_MIN_PX = 11;
+/** The largest a toolbox category's label is set, in pixels: the app's small text, Mantine's `sm` at the default scale. */
+const TOOLBOX_LABEL_MAX_PX = 14;
+
+test("draws the blocks at a readable size, with the toolbox in the app's type and the zoom buttons in the view's tools", async ({
+  page,
+}) => {
+  test.setTimeout(DRAW_MS * 2);
+  await page.setViewportSize(PAGE_SIZE);
+  await page.goto("./#/model/flocking");
+  const source = page.getByRole("region", { name: "Model source" });
+  await drawn(source, "ts");
+  const text = source.locator(".blocklyBlockCanvas .blocklyText").first();
+  await expect
+    .poll(async () => (await text.boundingBox())?.height ?? 0)
+    .toBeGreaterThanOrEqual(BLOCK_TEXT_MIN_PX);
+  const labelSize = Number.parseFloat(
+    String(
+      await page.evaluate(
+        "getComputedStyle(document.querySelector('.blocklyToolboxCategoryLabel, .blocklyTreeLabel')).fontSize",
+      ),
+    ),
+  );
+  expect(labelSize).toBeLessThanOrEqual(TOOLBOX_LABEL_MAX_PX);
+  await expect(source.locator(".blocklyZoom")).toHaveCount(0);
+  const tools = source.getByRole("toolbar", { name: "Block tools" });
+  await expect(tools.getByRole("button", { name: "Zoom in" })).toBeVisible();
+  await expect(tools.getByRole("button", { name: "Zoom out" })).toBeVisible();
+});

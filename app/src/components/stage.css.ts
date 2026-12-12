@@ -11,6 +11,12 @@ const ARROW_TURN = "rotate(45deg)";
 const SCRUBBER_MIN_PX = 160;
 const SPEED_WIDTH_PX = 96;
 const SEED_WIDTH_PX = 150;
+const NARROW_SEED_WIDTH_PX = 96;
+const PLAY_WIDTH_PX = 96;
+/** The most of a phone's window height the world takes, in hundredths: with the run controls above and the model's first parameter below it, all in view. */
+const NARROW_WORLD_VH = 38;
+/** A phone's width: Mantine's `sm` breakpoint, as the workbench's. */
+const NARROW = "screen and (max-width: 47.99em)";
 /** The toolbar's padding above and below its controls, in pixels. */
 const TOOLBAR_PAD_PX = 4;
 
@@ -55,14 +61,31 @@ export const tickSlider = style({
 /** The speed slider. */
 export const speedSlider = style({ width: rem(SPEED_WIDTH_PX) });
 
-/** The seed field, wide enough for the largest seed. */
-export const seedField = style({ width: rem(SEED_WIDTH_PX) });
+/** The seed field, wide enough for the largest seed, and narrower on a phone so the transport and the seed share a row. */
+export const seedField = style({
+  width: rem(SEED_WIDTH_PX),
+  "@media": { [NARROW]: { width: rem(NARROW_SEED_WIDTH_PX) } },
+});
+
+/** The play button: its icon and word, and on a phone its icon alone, with its name kept for assistive technology. */
+export const playButton = style({
+  // A fixed width, so Play and Pause take the same room and the controls beside it hold still.
+  width: rem(PLAY_WIDTH_PX),
+  "@media": { [NARROW]: { paddingInline: vars.spacing.xs, width: "auto" } },
+});
+
+/** The model's summary under its name: two lines, and one on a phone, where the inspector holds it whole. */
+export const summary = style({
+  // The doubled class outranks the clamp Mantine sets from the line count.
+  "@media": { [NARROW]: { selectors: { "&&": { WebkitLineClamp: "1" } } } },
+});
+
+/** The play button's word, hidden on a phone. */
+export const playLabel = style({ "@media": { [NARROW]: { display: "none" } } });
 
 /** The area the world is drawn in: the stage's colour, sized by what the stage leaves, and a container whose size the picture fits itself to. */
 export const canvasArea = style({
   alignItems: "center",
-  backgroundColor: workbench.stage,
-  borderRadius: vars.radius.md,
   containerType: "size",
   display: "flex",
   flex: 1,
@@ -70,6 +93,13 @@ export const canvasArea = style({
   minHeight: 0,
   minWidth: 0,
   overflow: "hidden",
+  "@media": {
+    // A phone gives the world a square of its width, up to a share of the window's height, ahead of the model's tabs below it.
+    [NARROW]: {
+      flex: "none",
+      height: `min(calc(100vw - 2 * ${vars.spacing.sm}), ${String(NARROW_WORLD_VH)}dvh)`,
+    },
+  },
 });
 
 /** The positioned box that holds the cell canvas with the agent canvas laid exactly over it, sized by the stage to the largest box of the picture's shape the area holds. */

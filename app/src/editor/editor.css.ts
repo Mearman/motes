@@ -130,6 +130,12 @@ globalStyle("body .blocklyComment .blocklyCommentTopbarBackground", {
   fill: vars.colors.yellow[2],
 });
 
+// The toolbox's categories are set in the app's type scale, as its other lists are, rather than Blockly's larger default.
+globalStyle(`${workspace} .blocklyToolboxCategoryLabel, ${workspace} .blocklyTreeLabel`, {
+  fontFamily: vars.fontFamily,
+  fontSize: vars.fontSizes.sm,
+});
+
 globalStyle("body .blocklyTreeRow:focus-visible, body .blocklyToolboxCategory:focus-visible", {
   outline: `${rem(2)} solid ${vars.colors.primaryColors.filled}`,
 });

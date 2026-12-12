@@ -111,10 +111,34 @@ function NumberControl(
 
   return (
     <Stack gap={2}>
-      <Group gap="xs" justify="space-between" wrap="nowrap">
-        <Text component="label" fw={600} htmlFor={inputId} miw={0} size="sm" title={name} truncate>
-          {name}
-        </Text>
+      <Text
+        component="label"
+        data-parameter-label
+        fw={600}
+        htmlFor={inputId}
+        size="sm"
+        style={{ overflowWrap: "anywhere" }}
+      >
+        {name}
+      </Text>
+      <Group gap="xs" wrap="nowrap">
+        <Slider
+          flex={1}
+          label={() => text}
+          max={SLIDER_STEPS}
+          min={0}
+          onChange={(position) => {
+            onChange(valueAt(spec, position / SLIDER_STEPS));
+          }}
+          onKeyDown={keepKey}
+          size="sm"
+          step={1}
+          thumbLabel={
+            spec.kind === "real" && spec.scale === "log" ? `${name}, on a logarithmic scale` : name
+          }
+          thumbValueText={() => text}
+          value={Math.round(positionOf(spec, value) * SLIDER_STEPS)}
+        />
         <NumberInput
           allowDecimal={spec.kind === "real"}
           className={numberField}
@@ -139,22 +163,6 @@ function NumberControl(
           value={value}
         />
       </Group>
-      <Slider
-        label={() => text}
-        max={SLIDER_STEPS}
-        min={0}
-        onChange={(position) => {
-          onChange(valueAt(spec, position / SLIDER_STEPS));
-        }}
-        onKeyDown={keepKey}
-        size="sm"
-        step={1}
-        thumbLabel={
-          spec.kind === "real" && spec.scale === "log" ? `${name}, on a logarithmic scale` : name
-        }
-        thumbValueText={() => text}
-        value={Math.round(positionOf(spec, value) * SLIDER_STEPS)}
-      />
     </Stack>
   );
 }
