@@ -1,6 +1,8 @@
 /** The editor's own styles, which follow the app's colours where it sets them and read well in light and dark alike. */
 export const EDITOR_STYLES = `
+/* Blockly layers its toolbox, scrollbars and minimap with z-index; isolating the editor keeps those layers inside it, so nothing of the editor draws over the page's own notices. */
 .motes-editor {
+  isolation: isolate;
   --motes-editor-height: 36rem;
   display: flex;
   flex-direction: column;

@@ -55,7 +55,7 @@ function Page(props: { readonly route: Route }): ReactElement {
 }
 
 /**
- * The application: a header, the page the address names, and the offline and update notice.
+ * The application: a header, the offline and update notice under it, and the page the address names.
  * @returns The page content.
  */
 export function App(): ReactElement {
@@ -74,10 +74,10 @@ export function App(): ReactElement {
           <a href={experimentsHash()}>Experiments</a>
         </nav>
       </header>
+      <UpdatePrompt />
       <main>
         <Page key={hash} route={route} />
       </main>
-      <UpdatePrompt />
     </>
   );
 }
