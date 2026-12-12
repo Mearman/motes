@@ -173,6 +173,7 @@ export function InspectorPanel(props: InspectorPanelProps): ReactElement {
 
   return (
     <div className={modelPanel}>
+      <Text size="sm">{model.summary}</Text>
       {readout === undefined ? (
         <Text c="dimmed" size="xs">
           Click a cell or an agent on the world to read it here.

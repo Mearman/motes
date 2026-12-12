@@ -278,3 +278,71 @@ test("the model's tabs keep to one row on a phone", async ({ page }) => {
   );
   expect([...tops]).toHaveLength(1);
 });
+
+/** The least share of a phone's window height the world is drawn at, as the stage reserves it (a square of the width, up to 38% of the height), less a margin for the frame's border. */
+const PHONE_WORLD_SHARE = 0.36;
+/** The hang guard of the check that visits every model, in multiples of one model's: the gallery's models open one after another on one page. */
+const MODEL_VISITS_BUDGET = 4;
+/** The least share of the stage's smaller side a wide screen draws the world at. */
+const WIDE_WORLD_SHARE = 0.6;
+
+test("the world takes its share of a phone and of a wide stage", async ({ page }) => {
+  const [wide, , , phone] = SIZES;
+  const world = page.getByRole("img", { name: / at tick \d+$/u });
+  await page.setViewportSize(phone);
+  await page.goto("/#/model/life");
+  await expect(world).toBeVisible({ timeout: DRAW_MS });
+  const small = await world.boundingBox();
+  expect(small?.height ?? 0).toBeGreaterThanOrEqual(phone.height * PHONE_WORLD_SHARE);
+  // The model's summary, cut short under its name, is whole in the inspector, so a touch screen reaches it without hovering.
+  const summary = await page.locator("header p[title]").getAttribute("title");
+  await page.getByRole("tab", { name: "Inspector" }).click();
+  await expect(page.getByRole("tabpanel", { name: "Inspector" })).toContainText(
+    summary ?? "no summary",
+  );
+  await page.setViewportSize(wide);
+  const stage = page.getByRole("region", { name: "Model pane" });
+  await expect
+    .poll(async () => {
+      const [drawn, pane] = await Promise.all([world.boundingBox(), stage.boundingBox()]);
+
+      return drawn === null || pane === null
+        ? 0
+        : Math.max(drawn.width, drawn.height) / Math.min(pane.width, pane.height);
+    })
+    .toBeGreaterThanOrEqual(WIDE_WORLD_SHARE);
+});
+
+test("no model's parameter name is cut short in the side panel at its first width", async ({
+  page,
+}) => {
+  test.setTimeout(DRAW_MS * MODEL_VISITS_BUDGET);
+  await page.setViewportSize(SIZES[0]);
+  await page.goto("/");
+  await expect(page.getByRole("main").getByRole("link").first()).toBeVisible({ timeout: DRAW_MS });
+  // Strings, as the e2e checks are compiled without the DOM's types.
+  const models: unknown = await page.evaluate(
+    "[...new Set([...document.querySelectorAll('main a[href^=\"#/model/\"]')].map((link) => link.getAttribute('href')))]",
+  );
+  expect(Array.isArray(models) && models.length > 0).toBe(true);
+  const cut = await (Array.isArray(models) ? models : []).reduce<Promise<string[]>>(
+    async (previous, href) => {
+      const found = await previous;
+      await page.goto(`/${String(href)}`);
+      const labels = page.locator("[data-parameter-label]");
+      await expect(labels.first()).toBeVisible({ timeout: DRAW_MS });
+      const clipped: unknown = await page.evaluate(
+        "[...document.querySelectorAll('[data-parameter-label]')].filter((label) => label.scrollWidth > label.clientWidth).map((label) => label.textContent)",
+      );
+
+      return [
+        ...found,
+        ...(Array.isArray(clipped)
+          ? clipped.map((name) => `${String(href)}: ${String(name)}`)
+          : []),
+      ];
+    },
+    Promise.resolve([]),
+  );
+  expect(cut).toEqual([]);
+});

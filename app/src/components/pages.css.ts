@@ -136,9 +136,6 @@ export const skeletonPage = style({ flex: 1, minHeight: 0 });
 /** The part of a skeleton that takes the space left, as the world or the workspace will. */
 export const skeletonFill = style({ flex: 1, minHeight: rem(SKELETON_FILL_MIN_PX) });
 
-/** The share of a narrow screen's height the world takes, its run controls included; the model's tabs take the rest. */
-const NARROW_STAGE_SHARE = "55%";
-
 /** A narrow screen's panes: the world above the model's tabs, or the source alone. */
 export const narrowPanes = style({
   display: "flex",
@@ -148,13 +145,13 @@ export const narrowPanes = style({
 });
 
 /** The world on a narrow screen, above the model's tabs. */
-export const narrowStage = style([pane, { flex: `1 1 ${NARROW_STAGE_SHARE}`, overflow: "hidden" }]);
+export const narrowStage = style([pane, { flex: "none", overflow: "hidden" }]);
 
 /** The model's tabs under the world on a narrow screen, scrolling inside themselves. */
 export const narrowTabs = style({
   borderTop: `${rem(1)} solid ${workbench.divider}`,
   display: "flex",
-  flex: "1 1 45%",
+  flex: 1,
   flexDirection: "column",
   minHeight: 0,
   selectors: { "&[hidden]": { display: "none" } },

@@ -37,10 +37,13 @@ import {
   readoutLine,
   worldFrame,
   pictureFrame,
+  playButton,
+  playLabel,
   seedField,
   speedSlider,
   stage,
   stageHeader,
+  summary as summaryClass,
   tickSlider,
   toolbar,
 } from "./stage.css.ts";
@@ -50,6 +53,8 @@ export const SPEED = { default: 20, max: 240, min: 1 } as const;
 /** The largest seed, the largest unsigned 32-bit integer. */
 export const SEED_MAX = 4_294_967_295;
 const ICON = 18;
+/** The lines the model's summary takes under its name; the whole of it is also the inspector's first line, so nothing is reachable only by hovering. */
+const SUMMARY_LINES = 2;
 const PRECISION = 4;
 
 /**
@@ -129,12 +134,13 @@ function RunControls(props: Omit<StageProps, "cells">): ReactElement {
               <IconPlayerPlay aria-hidden size={ICON} />
             )
           }
+          aria-label={state.playing ? "Pause" : "Play"}
+          className={playButton}
           onClick={actions.togglePlay}
           size="sm"
           variant={state.playing ? "light" : "filled"}
-          w={96}
         >
-          {state.playing ? "Pause" : "Play"}
+          <span className={playLabel}>{state.playing ? "Pause" : "Play"}</span>
         </Button>
         <Tooltip label="Back to tick 0">
           <ActionIcon
@@ -158,34 +164,6 @@ function RunControls(props: Omit<StageProps, "cells">): ReactElement {
             <IconPlayerTrackNext aria-hidden size={ICON} />
           </ActionIcon>
         </Tooltip>
-      </Group>
-      <Slider
-        className={tickSlider}
-        label={(value) => `Tick ${String(value)}`}
-        max={furthest}
-        min={0}
-        onChange={actions.seek}
-        onKeyDown={keepKey}
-        size="sm"
-        thumbLabel="Tick"
-        value={tick}
-      />
-      <Group gap={6} wrap="nowrap">
-        <Text c="dimmed" component="span" size="xs">
-          Speed
-        </Text>
-        <Slider
-          className={speedSlider}
-          label={(value) => `${String(value)} ticks per second`}
-          max={SPEED.max}
-          min={SPEED.min}
-          onChange={actions.setSpeed}
-          onKeyDown={keepKey}
-          size="sm"
-          thumbLabel="Speed"
-          thumbValueText={() => `${String(state.speed)} ticks per second`}
-          value={state.speed}
-        />
       </Group>
       <Group gap={4} wrap="nowrap">
         <NumberInput
@@ -223,6 +201,34 @@ function RunControls(props: Omit<StageProps, "cells">): ReactElement {
           </ActionIcon>
         </Tooltip>
       </Group>
+      <Slider
+        className={tickSlider}
+        label={(value) => `Tick ${String(value)}`}
+        max={furthest}
+        min={0}
+        onChange={actions.seek}
+        onKeyDown={keepKey}
+        size="sm"
+        thumbLabel="Tick"
+        value={tick}
+      />
+      <Group gap={6} wrap="nowrap">
+        <Text c="dimmed" component="span" size="xs">
+          Speed
+        </Text>
+        <Slider
+          className={speedSlider}
+          label={(value) => `${String(value)} ticks per second`}
+          max={SPEED.max}
+          min={SPEED.min}
+          onChange={actions.setSpeed}
+          onKeyDown={keepKey}
+          size="sm"
+          thumbLabel="Speed"
+          thumbValueText={() => `${String(state.speed)} ticks per second`}
+          value={state.speed}
+        />
+      </Group>
     </div>
   );
 }
@@ -259,7 +265,13 @@ export function Stage(props: StageProps): ReactElement {
         <Title order={1} size="h4">
           {model.title}
         </Title>
-        <Text c="dimmed" lineClamp={1} size="sm" title={model.summary}>
+        <Text
+          c="dimmed"
+          className={summaryClass}
+          lineClamp={SUMMARY_LINES}
+          size="sm"
+          title={model.summary}
+        >
           {model.summary}
         </Text>
       </header>

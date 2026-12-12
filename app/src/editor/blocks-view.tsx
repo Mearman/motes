@@ -3,7 +3,14 @@ import type { Language, PaletteEntry, SourceDiagnostic } from "@mearman/motes/bl
 import * as Blockly from "blockly/core";
 import * as English from "blockly/msg/en";
 import { ActionIcon, Tooltip } from "@mantine/core";
-import { IconArrowBackUp, IconArrowForwardUp, IconSearch } from "@tabler/icons-react";
+import {
+  IconArrowBackUp,
+  IconArrowForwardUp,
+  IconFocusCentered,
+  IconSearch,
+  IconZoomIn,
+  IconZoomOut,
+} from "@tabler/icons-react";
 import { useEffect, useRef } from "react";
 import type { ReactElement } from "react";
 import { BLOCKS_THEMES } from "../theme/blockly-theme.ts";
@@ -46,7 +53,9 @@ const EDIT_SETTLE_MS = 120;
 /** How long the source must be still before the blocks are redrawn from it, so typing in the code view does not redraw on every key, in milliseconds. */
 const REDRAW_SETTLE_MS = 400;
 /** How the workspace first frames the program: as large as fits the program's width, between these scales, with its top left corner a margin in from the workspace's, in pixels. */
-const FIRST_FRAME = { margin: 16, maxScale: 1, minScale: 0.6 } as const;
+const FIRST_FRAME = { margin: 16, maxScale: 1, minScale: 0.9 } as const;
+/** How much one press of a zoom button scales the workspace, as Blockly's own zoom controls do. */
+const ZOOM_STEP = 1;
 const ICON = 16;
 
 /** A drawn workspace and what it stands for: the text it last drew or printed, where its blocks lie in the drawn text, and the blocks it marked. */
@@ -187,9 +196,10 @@ export function BlocksView(props: BlocksViewProps): ReactElement {
       sounds: false,
       theme: BLOCKS_THEMES[first.dark ? "dark" : "light"],
       toolbox: toolboxOf(first.language, []),
-      // Blocks are deleted by dropping them on the toolbox or with the Delete key, and Undo brings them back; with no trashcan the zoom controls fit a short workspace, such as one half of the split view.
+      // Blocks are deleted by dropping them on the toolbox or with the Delete key, and Undo brings them back; with no trashcan nothing of Blockly's own sits over the blocks.
       trashcan: false,
-      zoom: { controls: true, pinch: true, startScale: FIRST_FRAME.maxScale, wheel: true },
+      // The zoom buttons are the view's own, in its tools beside undo and search, so none sits over the blocks.
+      zoom: { controls: false, pinch: true, startScale: FIRST_FRAME.maxScale, wheel: true },
     });
     const search = new WorkspaceSearch(workspace);
     search.init();
@@ -269,6 +279,12 @@ export function BlocksView(props: BlocksViewProps): ReactElement {
   const find = (): void => {
     session.current?.search.open();
   };
+  const zoom = (steps: number): void => {
+    session.current?.workspace.zoomCenter(steps);
+  };
+  const recentre = (): void => {
+    session.current?.workspace.scrollCenter();
+  };
 
   return (
     <div className={blocksView}>
@@ -286,6 +302,35 @@ export function BlocksView(props: BlocksViewProps): ReactElement {
         <Tooltip label="Find a block">
           <ActionIcon aria-label="Find" color="gray" onClick={find} size="md">
             <IconSearch aria-hidden size={ICON} />
+          </ActionIcon>
+        </Tooltip>
+        <Tooltip label="Zoom in">
+          <ActionIcon
+            aria-label="Zoom in"
+            color="gray"
+            onClick={() => {
+              zoom(ZOOM_STEP);
+            }}
+            size="md"
+          >
+            <IconZoomIn aria-hidden size={ICON} />
+          </ActionIcon>
+        </Tooltip>
+        <Tooltip label="Zoom out">
+          <ActionIcon
+            aria-label="Zoom out"
+            color="gray"
+            onClick={() => {
+              zoom(-ZOOM_STEP);
+            }}
+            size="md"
+          >
+            <IconZoomOut aria-hidden size={ICON} />
+          </ActionIcon>
+        </Tooltip>
+        <Tooltip label="Centre the blocks">
+          <ActionIcon aria-label="Centre the blocks" color="gray" onClick={recentre} size="md">
+            <IconFocusCentered aria-hidden size={ICON} />
           </ActionIcon>
         </Tooltip>
       </div>
