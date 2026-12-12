@@ -18,6 +18,8 @@ const LINE_BYTES = 2 * (XYZ * Float32Array.BYTES_PER_ELEMENT + RGBA);
 const BOX_EDGES = 12;
 /** The gizmo's three axis lines, uploaded once per renderer. */
 const GIZMO_LINES = 3;
+/** The floor grid's lines: at most sixteen squares a side, so fifteen lines across and fifteen in depth. */
+const GRID_LINES = 30;
 /** The browser engines the cross-engine check opens a link in, by Playwright's name. */
 const ENGINES: Readonly<Record<string, BrowserType>> = { chromium, firefox, webkit };
 const requested = (process.env.MOTES_BROWSERS ?? Object.keys(ENGINES).join(",")).split(",");
@@ -93,7 +95,7 @@ test.describe("the three-dimensional views", () => {
     expect(cells).toBe(alive);
     expect(await work(canvas, "draw-calls")).toBeLessThanOrEqual(BOX_DRAW_CALLS);
     expect(await work(canvas, "bytes-uploaded")).toBeLessThanOrEqual(
-      cells * BYTES_PER_INSTANCE + (BOX_EDGES + GIZMO_LINES) * LINE_BYTES,
+      cells * BYTES_PER_INSTANCE + (BOX_EDGES + GIZMO_LINES + GRID_LINES) * LINE_BYTES,
     );
     await expect(page.getByTestId("world-summary")).toContainText(`${String(cells)} drawn`);
     // Turning the camera redraws without uploading anything.
@@ -122,6 +124,8 @@ test.describe("the three-dimensional views", () => {
     const slider = page.getByRole("slider", { name: /Position along w/u });
     await slider.focus();
     await slider.press("ArrowRight");
+    // The slider takes the arrow key; the viewer must not also step the system with it.
+    await expect(page.getByTestId("metrics")).toContainText("Tick 0");
     await canvas.focus();
     await canvas.press("+");
     await expect
@@ -148,6 +152,24 @@ test.describe("the three-dimensional views", () => {
     await expect.poll(async () => work(canvas, "agents")).toBe(0);
     await canvas.click();
     await expect(page.getByTestId("inspector-readout")).toContainText(/^Cell \d+ at \(/u);
+  });
+
+  test("falls back to the slice with a notice when WebGL2 is missing, keeping the link's 3D view", async ({
+    page,
+  }) => {
+    // The page script is text, since the checks are compiled without the DOM's types.
+    await page.addInitScript(`{
+      const original = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (kind, ...rest) {
+        return kind === "webgl2" ? null : original.call(this, kind, ...rest);
+      };
+    }`);
+    await page.goto("/#/model/life-cubic");
+    await expect(page.getByTestId("world-fallback")).toBeVisible();
+    await expect(page.getByTestId("world-fallback")).toContainText("WebGL2 is unavailable");
+    await expect(page.getByRole("img", { name: /^Alive at tick/u })).toBeVisible();
+    await expect(page.getByTestId("world-canvas")).toHaveCount(0);
+    expect((await addressState(page)).view.world?.mode).toBe("volume3d");
   });
 
   test("inspects a cell of a flat model's slice", async ({ page }) => {
@@ -192,7 +214,7 @@ async function openIn(
   if (engine === undefined) {
     throw new Error(`MOTES_BROWSERS names an unknown engine ${name}`);
   }
-  const browser = await engine.launch(name === "chromium" ? { args: SWIFTSHADER } : {});
+  const browser = await engine.launch({ args: name === "chromium" ? SWIFTSHADER : [] });
   try {
     const page = await browser.newPage({ baseURL });
     await page.goto(link);
@@ -212,6 +234,7 @@ async function openIn(
 
 test("opens a 3D link made in one engine with the same view in every engine", async ({
   baseURL,
+  browserName,
   page,
 }) => {
   test.skip(baseURL === undefined, "the configuration names the address the app is served at");
@@ -227,7 +250,10 @@ test("opens a 3D link made in one engine with the same view in every engine", as
     .toBeGreaterThan(OPENING.pitch);
   const made = await addressState(page);
   const link = new URL(page.url()).hash;
-  const names = Object.keys(ENGINES).filter((engine) => requested.includes(engine));
+  // The link is made in this project's engine and opened in each of the others, as the address checks do.
+  const names = Object.keys(ENGINES).filter(
+    (engine) => requested.includes(engine) && engine !== browserName,
+  );
   const opened = await Promise.all(
     names.map(async (name) => openIn(name, baseURL ?? "", `/${link}`)),
   );

@@ -66,7 +66,8 @@ async function openIn(name: string, baseURL: string, link: string): Promise<stri
   if (engine === undefined) {
     throw new Error(`MOTES_BROWSERS names an unknown engine ${name}`);
   }
-  const browser = await engine.launch();
+  // Explicit arguments, since the configuration's Chromium-only launch arguments would otherwise reach every engine launched from that project.
+  const browser = await engine.launch({ args: [] });
   try {
     const page = await browser.newPage({ baseURL });
     await page.goto(link);
