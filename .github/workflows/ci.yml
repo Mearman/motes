@@ -176,7 +176,8 @@ jobs:
             timeout 300 pnpm exec playwright install --with-deps chromium firefox webkit && exit 0
           done
           exit 1
-      - run: pnpm e2e --project=${{ matrix.engine }}
+      # A display, so Firefox runs headed and draws WebGL2 with Mesa's software rasteriser (`e2e/engine-launch.ts`); the browser install's system dependencies include Xvfb.
+      - run: xvfb-run --auto-servernum pnpm e2e --project=${{ matrix.engine }}
       # A failing check leaves its trace and the report, so a flake that cannot be reproduced still leaves evidence.
       - if: failure()
         uses: actions/upload-artifact@v4
@@ -419,7 +420,8 @@ jobs:
       - name: Wait for this commit's build to be live
         run: |
           timeout 600 bash -c 'until [ "$(curl -fsS "${MOTES_DEPLOYED_URL}version.json?commit=${GITHUB_SHA}&t=$(date +%s)" | jq -r .build)" = "$GITHUB_SHA" ]; do sleep 10; done'
-      - run: pnpm exec playwright test e2e/offline.e2e.spec.ts
+      # Under a display, as the pull request's browser jobs run, so Firefox draws as it does there.
+      - run: xvfb-run --auto-servernum pnpm exec playwright test e2e/offline.e2e.spec.ts
 
   # Releases only what the check, WebAssembly, Python, smoke, engines and Rust jobs passed, so a red commit is never tagged or published. semantic-release cuts the tag and the GitHub Release and publishes nothing; the tag it cuts, if any, is this job's output, which the packaging jobs below build and publish. A release commits nothing: the tag is the version.
   release:

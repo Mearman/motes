@@ -1,17 +1,20 @@
 import { defineConfig, devices } from "@playwright/test";
+import { FIREFOX_HEADLESS, launchOptionsFor } from "./e2e/engine-launch.ts";
 import { NEXT_BUILD_COMMAND } from "./e2e/support/next-build.ts";
 
 /** The browser engines the cross-engine checks run in; `MOTES_BROWSERS=chromium` limits a local run to engines that are installed. */
 const ALL = ["chromium", "firefox", "webkit"] as const;
 const requested = (process.env.MOTES_BROWSERS ?? ALL.join(",")).split(",");
 
-/** A Chromium without a GPU draws WebGL2 with SwiftShader only when asked to, and the 3D views need WebGL2. */
-const SWIFTSHADER = { launchOptions: { args: ["--enable-unsafe-swiftshader"] } };
+/** Each engine as a desktop browser, launched to draw WebGL2 without a GPU (`e2e/engine-launch.ts`). */
 
 const DEVICES = {
-  chromium: { ...devices["Desktop Chrome"], ...SWIFTSHADER },
-  firefox: devices["Desktop Firefox"],
-  webkit: devices["Desktop Safari"],
+  chromium: { ...devices["Desktop Chrome"], launchOptions: launchOptionsFor("chromium") },
+  firefox: {
+    ...devices["Desktop Firefox"],
+    headless: FIREFOX_HEADLESS,
+  },
+  webkit: { ...devices["Desktop Safari"], launchOptions: launchOptionsFor("webkit") },
 };
 
 /** The address the built app is previewed at. The viewer checks run against the production build, since the service worker exists only there. */
