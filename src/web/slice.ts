@@ -273,14 +273,14 @@ export function axisSizes(source: Sliceable): number[] {
 }
 
 /**
- * The slice shown when nothing else is chosen: the first two axes, cut through the middle of every other axis (for a model of three or four dimensions, the plane through its centre).
+ * The slice shown when nothing else is chosen: the first two axes, cut through the middle of every other axis (for a model of three or four dimensions, the plane through its centre). A one-dimensional lattice and a space without axes have axes `[0, 0]`, the view the command line writes for them.
  * @param source - The space, or a registered model's world.
  * @returns The choice.
  */
 export function defaultSlice(source: Sliceable): SliceChoice {
   const sizes = axisSizes(source);
   if (sizes.length === 0) {
-    return { axes: [0, 1], fixed: [] };
+    return { axes: [0, 0], fixed: [] };
   }
 
   return {
