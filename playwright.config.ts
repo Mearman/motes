@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import { NEXT_BUILD_COMMAND } from "./e2e/support/next-build.ts";
 
 /** The browser engines the cross-engine checks run in; `MOTES_BROWSERS=chromium` limits a local run to engines that are installed. */
 const ALL = ["chromium", "firefox", "webkit"] as const;
@@ -14,6 +15,8 @@ const DEVICES = {
 const PREVIEW_ORIGIN = "http://127.0.0.1:4173";
 /** Building the app and starting the preview server on a shared machine is slow, so this only guards against a hang. */
 const SERVER_START_MS = 300_000;
+/** The deployed site to check instead of a local build (`e2e/offline.e2e.spec.ts` only): nothing is built or served locally then. */
+const DEPLOYED = process.env.MOTES_DEPLOYED_URL;
 /** What a check waits for is bounded by what the page does, so these limits only guard against a hang; they are generous because the suite also runs on shared runners under load, where Playwright's default of five seconds per assertion was missed. */
 const ASSERTION_HANG_GUARD_MS = 60_000;
 const TEST_HANG_GUARD_MS = 180_000;
@@ -28,11 +31,16 @@ export default defineConfig({
   testDir: "e2e",
   testMatch: "*.e2e.spec.ts",
   timeout: TEST_HANG_GUARD_MS,
-  use: { baseURL: PREVIEW_ORIGIN },
-  webServer: {
-    command: "pnpm --filter motes-app build && pnpm --filter motes-app preview",
-    reuseExistingServer: process.env.CI === undefined,
-    timeout: SERVER_START_MS,
-    url: PREVIEW_ORIGIN,
-  },
+  use: { baseURL: DEPLOYED ?? PREVIEW_ORIGIN },
+  ...(DEPLOYED === undefined
+    ? {
+        webServer: {
+          // The first version is previewed; the second is built for the update check.
+          command: `pnpm --filter motes-app build && ${NEXT_BUILD_COMMAND} && pnpm --filter motes-app preview`,
+          reuseExistingServer: process.env.CI === undefined,
+          timeout: SERVER_START_MS,
+          url: PREVIEW_ORIGIN,
+        },
+      }
+    : {}),
 });
