@@ -5,8 +5,11 @@ import { NEXT_BUILD_COMMAND } from "./e2e/support/next-build.ts";
 const ALL = ["chromium", "firefox", "webkit"] as const;
 const requested = (process.env.MOTES_BROWSERS ?? ALL.join(",")).split(",");
 
+/** A Chromium without a GPU draws WebGL2 with SwiftShader only when asked to, and the 3D views need WebGL2. */
+const SWIFTSHADER = { launchOptions: { args: ["--enable-unsafe-swiftshader"] } };
+
 const DEVICES = {
-  chromium: devices["Desktop Chrome"],
+  chromium: { ...devices["Desktop Chrome"], ...SWIFTSHADER },
   firefox: devices["Desktop Firefox"],
   webkit: devices["Desktop Safari"],
 };
