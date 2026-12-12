@@ -7,10 +7,14 @@ import {
   ENGINE_MAJOR_VERSION,
   encodeState,
   UrlStateError,
+  quantiseCamera,
   UrlStateVersionError,
+  WORLD_VIEW_VERSION,
 } from "../src/web/url-state.ts";
 import { utf8Decode, utf8Encode } from "../src/web/utf8.ts";
 import cases from "./fixtures/web-url-state-cases.json" with { type: "json" };
+import worldCases from "./fixtures/web-world-view-cases.json" with { type: "json" };
+import type { WorldView } from "../src/web/volume.ts";
 import type { ByteCodec, ViewerState } from "../src/web/url-state.ts";
 import type { ParameterValue } from "@mearman/motes-wasm";
 
@@ -295,5 +299,104 @@ describe("the shareable url state", () => {
     await expect(
       encodeState({ ...state, model: { id: "Not Valid", kind: "id" } }, REVERSING),
     ).rejects.toBeInstanceOf(UrlStateError);
+  });
+});
+
+const LINK = worldCases.link;
+
+/** A three-dimensional view with every field set, the camera already on the link's grid. */
+function volumeView(): WorldView {
+  const { axes, camera, clip } = LINK.view;
+  const [a = 0, b = 0, c = 0] = axes;
+  const [x = 0, y = 0, z = 0] = camera.target;
+
+  return { axes: [a, b, c], camera: { ...camera, target: [x, y, z] }, clip, mode: "volume4d" };
+}
+
+/**
+ * A link whose view is written by hand.
+ * @param view - The view object.
+ * @returns The fragment text.
+ */
+function forgedLink(view: Record<string, unknown>): string {
+  const payload = { m: "life-hypercubic", p: {}, s: 1, t: 0, v: view };
+
+  return `${String(ENGINE_MAJOR_VERSION)}.${base64urlEncode(utf8Encode(JSON.stringify(payload)))}`;
+}
+
+describe("the three-dimensional view in a link", () => {
+  it("round trips mode, drawn axes, clip plane and camera exactly", async () => {
+    const shown = firstGolden();
+    const state = { ...shown, view: { ...shown.view, fixed: LINK.fixed, world: volumeView() } };
+    const text = await encodeState(state, REVERSING);
+    expect(viewOf(text)).toMatchObject({ g: LINK.written });
+    const back = await decodeState(text, REVERSING);
+    expect(back.view).toEqual(state.view);
+    expect(await encodeState(back, REVERSING)).toBe(text);
+  });
+
+  it("writes no three-dimensional view for the slice, so a slice's link is unchanged", async () => {
+    const shown = firstGolden();
+    const plain = await encodeState(shown, REVERSING);
+    const world: WorldView = { ...volumeView(), mode: "slice" };
+    expect(await encodeState({ ...shown, view: { ...shown.view, world } }, REVERSING)).toBe(plain);
+    expect((await decodeState(plain, REVERSING)).view.world).toBeUndefined();
+  });
+
+  it("opens a link of a later view version as the slice", async () => {
+    const view = {
+      a: [0, 1],
+      f: LINK.laterFixed,
+      g: { n: WORLD_VIEW_VERSION + 1, z: "new" },
+      l: 0,
+    };
+    expect((await decodeState(forgedLink(view), REVERSING)).view.world).toBeUndefined();
+  });
+
+  it("rejects a malformed three-dimensional view of its own version", async () => {
+    await Promise.all(
+      LINK.malformed.map(async (change) =>
+        expect(
+          decodeState(
+            forgedLink({ a: [0, 1], f: LINK.goodFixed, g: { ...LINK.good, ...change }, l: 0 }),
+            REVERSING,
+          ),
+        ).rejects.toBeInstanceOf(UrlStateError),
+      ),
+    );
+    const read = await decodeState(
+      forgedLink({ a: [0, 1], f: LINK.goodFixed, g: LINK.good, l: 0 }),
+      REVERSING,
+    );
+    expect(read.view.world?.camera.distance).toBe(LINK.goodDistance);
+  });
+
+  it("quantises a camera to the link's grid, so a quantised camera round trips", async () => {
+    const [x = 0, y = 0, z = 0] = LINK.raw.target;
+    const quantised = quantiseCamera({ ...LINK.raw, target: [x, y, z] });
+    expect(quantised).toEqual(LINK.quantised);
+    const shown = firstGolden();
+    const world: WorldView = { ...volumeView(), camera: quantised, clip: undefined };
+    const back = await decodeState(
+      await encodeState({ ...shown, view: { ...shown.view, world } }, REVERSING),
+      REVERSING,
+    );
+    expect(back.view.world?.camera).toEqual(quantised);
+  });
+
+  it("refuses to encode a camera that is not finite or a negative drawn axis", async () => {
+    const shown = firstGolden();
+    const good = volumeView();
+    const broken: WorldView[] = [
+      { ...good, camera: { ...good.camera, yaw: Number.NaN } },
+      { ...good, axes: [0, -1, 2] },
+    ];
+    await Promise.all(
+      broken.map(async (world) =>
+        expect(
+          encodeState({ ...shown, view: { ...shown.view, world } }, REVERSING),
+        ).rejects.toBeInstanceOf(UrlStateError),
+      ),
+    );
   });
 });

@@ -1,6 +1,8 @@
 import { base64urlDecode, base64urlEncode } from "./base64url.ts";
 import { utf8Decode, utf8Encode } from "./utf8.ts";
 import type { ParameterValue } from "@mearman/motes-wasm";
+import type { OrbitCamera } from "./camera.ts";
+import type { ClipPlane, ViewMode, WorldView } from "./volume.ts";
 
 /**
  * The major version of the engine and of the link format. A link made by another major version is rejected, because the same state would not rebuild the same system.
@@ -21,7 +23,14 @@ export interface ViewOptions {
   readonly cells: boolean;
   /** The indices of the agent layers not drawn, ascending, in the order of the model's agent layers; every other agent layer is drawn over the cells. */
   readonly hiddenAgents: readonly number[];
+  /** The three-dimensional view (mode, drawn axes, clip plane and camera), or `undefined` (or absent) for the slice. */
+  readonly world?: WorldView | undefined;
 }
+
+/** The version of the link's three-dimensional view (the view's `g` key). A link whose `g` has another version opens as the slice, as a link without one does. */
+export const WORLD_VIEW_VERSION = 1;
+/** The link keeps the camera's angles in milliradians and its distance and target in thousandths of a unit, as integers, so a view round-trips exactly. */
+export const CAMERA_STEPS_PER_UNIT = 1000;
 
 /**
  * Which model a link opens: one of the library by identifier, or the text of a model written by the user.
@@ -124,12 +133,88 @@ function requireKey(record: Readonly<Record<string, unknown>>, key: string): unk
   return record[key];
 }
 
+function signedInteger(value: unknown, name: string): number {
+  if (typeof value !== "number" || !Number.isSafeInteger(value)) {
+    return fail(`${name} must be an integer`);
+  }
+
+  return value;
+}
+
 function integerList(value: unknown, name: string): number[] {
   if (!Array.isArray(value) || value.length > MAX_DIMENSIONS) {
     return fail(`${name} must be a short list`);
   }
 
   return value.map((entry: unknown) => integer(entry, name));
+}
+
+const LINK_MODES: readonly ViewMode[] = ["globe", "slice", "volume3d", "volume4d"];
+const CAMERA_FIELDS = 6;
+const VOLUME_AXES = 3;
+
+/**
+ * A camera on the link's integer grid: angles to the milliradian, distance and target to the thousandth.
+ * @param camera - A camera.
+ * @returns The camera as a link reproduces it.
+ */
+export function quantiseCamera(camera: OrbitCamera): OrbitCamera {
+  const step = (value: number): number =>
+    Math.round(value * CAMERA_STEPS_PER_UNIT) / CAMERA_STEPS_PER_UNIT;
+  const [x, y, z] = camera.target;
+
+  return {
+    distance: step(camera.distance),
+    pitch: step(camera.pitch),
+    target: [step(x), step(y), step(z)],
+    yaw: step(camera.yaw),
+  };
+}
+
+function cameraIntegers(camera: OrbitCamera): number[] {
+  const [x, y, z] = camera.target;
+
+  return [camera.yaw, camera.pitch, camera.distance, x, y, z].map((value) => {
+    const scaled = Math.round(value * CAMERA_STEPS_PER_UNIT);
+
+    // -0 and 0 are the same position, and JSON has one spelling for them.
+    return scaled === 0 ? 0 : scaled;
+  });
+}
+
+function parseWorld(value: unknown): WorldView | undefined {
+  if (!isRecord(value)) {
+    return fail("the three-dimensional view must be an object");
+  }
+  if (value.n !== WORLD_VIEW_VERSION) {
+    // A later revision of the view: what it means is unknown here, so the link opens as the slice it also holds.
+    return undefined;
+  }
+  const mode = LINK_MODES.find((name) => name === value.m);
+  if (mode === undefined) {
+    return fail("the view mode is not known");
+  }
+  const [a, b, c, ...extra] = integerList(requireKey(value, "d"), "the drawn axes");
+  if (a === undefined || b === undefined || c === undefined || extra.length > 0) {
+    return fail("the drawn axes must be three");
+  }
+  const cameraList = requireKey(value, "c");
+  if (!Array.isArray(cameraList) || cameraList.length !== CAMERA_FIELDS) {
+    return fail(`the camera must be ${String(CAMERA_FIELDS)} integers`);
+  }
+  const [yaw = 0, pitch = 0, distance = 0, x = 0, y = 0, z = 0] = cameraList.map(
+    (entry: unknown) => signedInteger(entry, "a camera value") / CAMERA_STEPS_PER_UNIT,
+  );
+  let clip: ClipPlane | undefined;
+  if ("k" in value) {
+    const [axis, position, ...rest] = integerList(value.k, "the clip plane");
+    if (axis === undefined || position === undefined || rest.length > 0 || axis >= VOLUME_AXES) {
+      return fail("the clip plane must be a drawn axis and a position");
+    }
+    clip = { axis, position };
+  }
+
+  return { axes: [a, b, c], camera: { distance, pitch, target: [x, y, z], yaw }, clip, mode };
 }
 
 function parseView(value: unknown): ViewOptions {
@@ -153,6 +238,7 @@ function parseView(value: unknown): ViewOptions {
     fixed: integerList(requireKey(value, "f"), "the fixed coordinates"),
     hiddenAgents: [...new Set(hidden)].toSorted((a, b) => a - b),
     layer: integer(requireKey(value, "l"), "the layer"),
+    world: "g" in value ? parseWorld(value.g) : undefined,
   };
 }
 
@@ -186,6 +272,14 @@ function canonicalValue(value: ParameterValue, name: string): ParameterValue {
 }
 
 function checkCounts(state: ViewerState): void {
+  const clip = state.view.world?.clip;
+  const clipCounts: readonly [string, number][] =
+    clip === undefined
+      ? []
+      : [
+          ["the clip axis", clip.axis],
+          ["the clip position", clip.position],
+        ];
   for (const [name, value] of [
     ["the engine version", state.engine],
     ["the seed", state.seed],
@@ -194,17 +288,26 @@ function checkCounts(state: ViewerState): void {
     ...state.view.axes.map((axis): [string, number] => ["an axis", axis]),
     ...state.view.fixed.map((fixed): [string, number] => ["a fixed coordinate", fixed]),
     ...state.view.hiddenAgents.map((index): [string, number] => ["a hidden agent layer", index]),
+    ...(state.view.world?.axes ?? []).map((axis): [string, number] => ["a drawn axis", axis]),
+    ...clipCounts,
   ] as const) {
     if (!Number.isSafeInteger(value) || value < 0) {
       throw new UrlStateError(`${name} must be a non-negative integer.`);
     }
+  }
+  const camera = state.view.world?.camera;
+  if (
+    camera !== undefined &&
+    ![camera.yaw, camera.pitch, camera.distance, ...camera.target].every(Number.isFinite)
+  ) {
+    throw new UrlStateError("the camera must be finite.");
   }
 }
 
 /**
  * Encodes a state as the text of a URL fragment.
  *
- * The text is `<engine>.<payload>` for a library model, and `<engine>.<payload>.<source>` for a model written by the user. The payload is base64url of the UTF-8 of a JSON object whose keys are in a fixed order (`m` the model id, `p` the parameters sorted by name, `s` the seed, `t` the tick, `v` the view: `a` the axes, `f` the fixed coordinates, `l` the layer, and only when something is not drawn `c` 0 for hidden cells and `h` the hidden agent layers, ascending), so equal states give equal strings. The source is base64url of the compressed UTF-8 of the model text. Compressed bytes depend on the compressor, so two engines may spell the same custom source differently; both spellings decode to the same state.
+ * The text is `<engine>.<payload>` for a library model, and `<engine>.<payload>.<source>` for a model written by the user. The payload is base64url of the UTF-8 of a JSON object whose keys are in a fixed order (`m` the model id, `p` the parameters sorted by name, `s` the seed, `t` the tick, `v` the view: `a` the axes, `f` the fixed coordinates, `l` the layer, only when something is not drawn `c` 0 for hidden cells and `h` the hidden agent layers, ascending, and only when the system is drawn in three dimensions `g` the three-dimensional view: `c` the camera's yaw, pitch, distance and target x, y and z as integers per {@link CAMERA_STEPS_PER_UNIT}, `d` the three drawn axes, `k` the clip plane's drawn axis and last kept position when there is one, `m` the mode and `n` {@link WORLD_VIEW_VERSION}), so equal states give equal strings. The source is base64url of the compressed UTF-8 of the model text. Compressed bytes depend on the compressor, so two engines may spell the same custom source differently; both spellings decode to the same state.
  * @param state - The state.
  * @param codec - Compresses a custom model's source. Not called for a library model.
  * @returns The fragment text, without a leading `#`.
@@ -240,6 +343,20 @@ export async function encodeState(state: ViewerState, codec: Readonly<ByteCodec>
   }
   if (state.view.hiddenAgents.length > 0) {
     view.h = [...new Set(state.view.hiddenAgents)].toSorted((a, b) => a - b);
+  }
+  // The three-dimensional view is written only when the system is not drawn as the slice, so a slice's link is the one an earlier revision wrote.
+  const world = state.view.world;
+  if (world !== undefined && world.mode !== "slice") {
+    const written: Record<string, Json> = {
+      c: cameraIntegers(world.camera),
+      d: [...world.axes],
+    };
+    if (world.clip !== undefined) {
+      written.k = [world.clip.axis, world.clip.position];
+    }
+    written.m = world.mode;
+    written.n = WORLD_VIEW_VERSION;
+    view.g = written;
   }
   payload.v = view;
   const segments = [String(state.engine), base64urlEncode(utf8Encode(JSON.stringify(payload)))];
