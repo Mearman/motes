@@ -1,0 +1,190 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { createSearch } from "@mearman/motes-wasm";
+import type { EvaluationRecord } from "@mearman/motes-wasm";
+
+/** The command line's log of `motes search life --param size=8 --param-range density=0.1:0.6 --searcher random --objective density:max --budget 6 --replicates 2 --seed 3 --ticks 5 --batch-size 2 --base-url https://mearman.github.io/motes/`. */
+const CLI_LOG = readFileSync(
+  join(import.meta.dirname, "..", "app", "test", "fixtures", "cli", "life.jsonl"),
+  "utf8",
+);
+const CLI_BASE = "https://mearman.github.io/motes/";
+/** The same search as the engine's options, run sequentially in Node for comparison. */
+const LIFE_SEARCH = {
+  batchSize: 2,
+  budget: 6,
+  model: "life",
+  objectives: [{ direction: "maximise", name: "density" }],
+  ranges: { density: { max: 0.6, min: 0.1 } },
+  replicates: 2,
+  searcher: { name: "random" },
+  seed: 3,
+  ticks: 5,
+  values: { size: 8 },
+} as const;
+const WORKERS = "3";
+/** The viewer builds and steps the run before it shows the digest. */
+const VIEWER_MS = 30_000;
+/** A search of a few hundred ticks per run on a shared CI machine is slow; this only guards against a hang. */
+const SEARCH_MS = 120_000;
+const NARROW = { height: 900, width: 375 } as const;
+const WIDE = { height: 1000, width: 1280 } as const;
+
+function sequentialLog(): readonly EvaluationRecord[] {
+  const search = createSearch(LIFE_SEARCH);
+  try {
+    while (!search.done) {
+      search.runBatch();
+    }
+
+    return search.outcome().log;
+  } finally {
+    search[Symbol.dispose]();
+  }
+}
+
+/**
+ * Sets the life experiment of the command line's fixture through the form.
+ * @param page - The experiment page of a new life experiment.
+ */
+async function fillLifeSearch(page: Page): Promise<void> {
+  const size = page.getByRole("group", { name: "size", exact: true });
+  await size.getByLabel("Treatment").selectOption("fix");
+  await size.getByLabel("size value").fill("8");
+  const density = page.getByRole("group", { name: "density", exact: true });
+  await density.getByLabel("Treatment").selectOption("vary");
+  await density.getByLabel("density from").fill("0.1");
+  await density.getByLabel("density to").fill("0.6");
+  const objective = page.getByRole("group", { name: "Objective 1" });
+  await objective.getByLabel("Metric").selectOption("density");
+  await objective.getByLabel("Direction").selectOption("maximise");
+  await page.getByLabel("Searcher").selectOption("random");
+  await page.getByLabel("Budget").fill("6");
+  await page.getByLabel("Replicates").fill("2");
+  await page.getByLabel("Search seed").fill("3");
+  await page.getByLabel("Batch size").fill("2");
+  await page.getByLabel("Ticks per run").fill("5");
+}
+
+test("a search on a real worker pool writes the sequential log, the command line's bytes, and links that open each run", async ({
+  page,
+}) => {
+  test.setTimeout(SEARCH_MS);
+  await page.goto("/#/experiments/model/life");
+  await fillLifeSearch(page);
+  // The address follows the form, so the experiment survives a reload as a link.
+  await expect(page).toHaveURL(/#\/experiment\/1\./u);
+  await page.reload();
+  await expect(page.getByLabel("Search seed")).toHaveValue("3");
+  await page.getByLabel("Workers").fill(WORKERS);
+  await page.getByRole("button", { name: "Run the search" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Done." })).toBeVisible({
+    timeout: SEARCH_MS,
+  });
+
+  const downloading = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download the log (JSON lines)" }).click();
+  const path = await (await downloading).path();
+  const written = readFileSync(path, "utf8");
+  const base = new URL("/", page.url()).href;
+  expect(written.replaceAll(base, CLI_BASE)).toBe(CLI_LOG);
+  const rows: unknown[] = written
+    .trimEnd()
+    .split("\n")
+    .map((line): unknown => JSON.parse(line));
+  expect(rows).toEqual(
+    sequentialLog().map((record) => ({
+      candidate: record.candidate.id,
+      index: record.candidate.id * LIFE_SEARCH.replicates + record.replicate,
+      link: expect.any(String),
+      metrics: record.metrics,
+      parameters: record.candidate.values,
+      replicate: record.replicate,
+      seed: record.seed,
+    })),
+  );
+
+  const firstLink = /"link":"(?<link>[^"]+)"/u.exec(CLI_LOG)?.groups?.link;
+  if (firstLink === undefined) {
+    throw new Error("the command line's log has no link");
+  }
+  await page.getByRole("link", { name: "Open run 0/0 in the viewer" }).click();
+  await expect.poll(() => new URL(page.url()).hash).toBe(new URL(firstLink).hash);
+  await expect(page.getByRole("status", { name: "Snapshot digest" })).toHaveText(
+    /^[0-9a-f]{16}$/u,
+    {
+      timeout: VIEWER_MS,
+    },
+  );
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+test("a worked example opens filled in and finds the reservoir's lowest safe dam in one click", async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(SEARCH_MS);
+  await page.goto("/#/experiments");
+  await page.getByRole("link", { name: /Reservoir valley/u }).click();
+  await page.getByRole("button", { name: "Run the search" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Done." })).toBeVisible({
+    timeout: SEARCH_MS,
+  });
+  await expect(page.getByRole("region", { name: "Best so far" })).toContainText("damHeight 4");
+  await page.getByRole("button", { name: "Analyse sensitivity" }).click();
+  await expect(page.getByRole("heading", { name: "mu* (importance)" })).toBeVisible({
+    timeout: SEARCH_MS,
+  });
+
+  const shots = (["light", "dark"] as const).flatMap((scheme) =>
+    (
+      [
+        ["narrow", NARROW],
+        ["wide", WIDE],
+      ] as const
+    ).map(([name, size]) => ({ name, scheme, size })),
+  );
+  // One after another: each changes the page's size and colour scheme.
+  await shots.reduce(async (previous, { name, scheme, size }) => {
+    await previous;
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.setViewportSize(size);
+    const overflow = await page.evaluate<number>(
+      "document.documentElement.scrollWidth - document.documentElement.clientWidth",
+    );
+    expect(overflow, `${name} ${scheme} scrolls sideways`).toBeLessThanOrEqual(0);
+    await page.screenshot({
+      fullPage: true,
+      path: testInfo.outputPath(`experiment-${name}-${scheme}.png`),
+    });
+  }, Promise.resolve());
+});
+
+test("a predator-prey example draws its Pareto front with links to each member", async ({
+  page,
+}) => {
+  test.setTimeout(SEARCH_MS);
+  await page.goto("/#/experiments/example/predator-prey-coexistence");
+  await page.getByRole("button", { name: "Run the search" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Done." })).toBeVisible({
+    timeout: SEARCH_MS,
+  });
+  await expect(page.getByRole("img", { name: "Pareto front" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Pareto front \(/u })).toBeVisible();
+});
+
+test("shard logs that leave a run out are refused with a plain reason", async ({ page }) => {
+  await page.goto("/#/experiments/model/life");
+  const one =
+    '{"index":0,"candidate":0,"replicate":0,"seed":1,"parameters":{"density":0.5},"metrics":{"alive":1.0,"density":0.1},"link":""}\n';
+  const three =
+    '{"index":2,"candidate":2,"replicate":0,"seed":1,"parameters":{"density":0.5},"metrics":{"alive":1.0,"density":0.1},"link":""}\n';
+  await page.getByLabel(/Resume from a log/u).setInputFiles([
+    { buffer: Buffer.from(one), mimeType: "text/plain", name: "shard-1.jsonl" },
+    { buffer: Buffer.from(three), mimeType: "text/plain", name: "shard-3.jsonl" },
+  ]);
+  await expect(
+    page.getByRole("alert").filter({ hasText: "The shard logs do not make one complete search" }),
+  ).toBeVisible();
+});
