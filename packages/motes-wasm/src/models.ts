@@ -39,6 +39,43 @@ export interface LayerSpec {
   readonly range: readonly [number, number] | "auto";
 }
 
+/** How the marks of an agent layer are coloured: by a field through a palette over a range, or all in one class of the categorical palette, counted from 0. */
+export type AgentColour =
+  | {
+      readonly by: "field";
+      readonly field: string;
+      readonly palette: PaletteName;
+      readonly range: readonly [number, number] | "auto";
+    }
+  | { readonly by: "class"; readonly class: number };
+
+/** One drawable layer of free motes: each living mote of a kind drawn as a mark at its position. */
+export interface AgentLayerSpec {
+  /** The free kind whose motes are drawn. */
+  readonly kind: string;
+  readonly label: string;
+  /** How each mark is coloured. */
+  readonly colour: AgentColour;
+  /** The field sizing each mark over a range, its low end smallest; absent when every mark is the same size. */
+  readonly size?: { readonly field: string; readonly range: readonly [number, number] | "auto" };
+  /** The fields holding each mote's heading, one per coordinate of the space; absent for marks without a direction. */
+  readonly heading?: readonly string[];
+}
+
+/** The living motes of an agent layer, one typed array per quantity, aligned by mote in ascending slot order. */
+export interface AgentData {
+  /** The slot of each living mote. */
+  readonly slots: Uint32Array;
+  /** The position of each, `dimensions` coordinates each, in the space's embedding: lattice coordinates in cells (a cell's centre is its integer coordinates), a point of a sphere on the unit sphere. */
+  readonly positions: Float64Array;
+  /** The colour field of each; empty for a layer drawn in one class. */
+  readonly colour: Float64Array;
+  /** The size field of each; empty for a layer without one. */
+  readonly size: Float64Array;
+  /** The heading of each, `dimensions` components each; empty for a layer without one. */
+  readonly heading: Float64Array;
+}
+
 /** The family a model belongs to. */
 export type ModelCategory =
   "collective" | "ecology" | "fluids" | "lattice" | "plants" | "showcase" | "social";
@@ -59,6 +96,8 @@ export interface ModelDefinition {
   readonly baselineTicks: number;
   /** The layers a renderer offers, first the one shown by default. */
   readonly layers: readonly LayerSpec[];
+  /** The layers of free motes a renderer draws over the cell layer, in drawing order; empty for a model without free motes. */
+  readonly agentLayers: readonly AgentLayerSpec[];
 }
 
 /** The space of a model's world as a renderer needs it. */
@@ -93,6 +132,8 @@ export interface ModelWorld extends Disposable {
   readonly values: Values;
   /** The layers a renderer offers. */
   readonly layers: readonly LayerSpec[];
+  /** The layers of free motes a renderer draws over the cell layer. */
+  readonly agentLayers: readonly AgentLayerSpec[];
   /** The ticks computed so far. */
   readonly tick: number;
   /**
@@ -135,6 +176,12 @@ export interface ModelWorld extends Disposable {
    * @param field - The field.
    */
   layerBytes: (kind: string, field: string) => Uint8Array;
+  /**
+   * The living motes of an agent layer.
+   * @param index - The layer's index in `agentLayers`.
+   * @throws RangeError for an index past the last agent layer.
+   */
+  agentData: (index: number) => AgentData;
 }
 
 /** The default number of ticks of `step`. */
@@ -156,6 +203,7 @@ export function listModels(): readonly ModelDefinition[] {
 function modelWorld(handle: Readonly<EngineModelWorldHandle>): ModelWorld {
   const values = handle.values();
   const layers = handle.layers();
+  const agentLayers = handle.agentLayers();
   const space = (): SpaceDescription => {
     const centres = handle.centres();
     const dimensions = handle.dimensions();
@@ -181,7 +229,24 @@ function modelWorld(handle: Readonly<EngineModelWorldHandle>): ModelWorld {
     }
   };
 
+  const agentData = (index: number): AgentData => {
+    const agents = handle.agents(index);
+    try {
+      return {
+        colour: agents.colour(),
+        heading: agents.heading(),
+        positions: agents.positions(),
+        size: agents.size(),
+        slots: agents.slots(),
+      };
+    } finally {
+      agents.free();
+    }
+  };
+
   return {
+    agentData,
+    agentLayers,
     cellContaining: (point) => handle.cellContaining(Float64Array.from(point)),
     get id() {
       return handle.id;

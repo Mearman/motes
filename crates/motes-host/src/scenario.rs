@@ -1,8 +1,8 @@
 //! The registered models as plain data, and a model's world as a binding holds it: stepped, measured, saved and read out layer by layer for a renderer.
 
 use motes::model::{
-    LayerSpec, ModelCategory, ModelDefinition, ModelInstance, instantiate, model_by_id, models,
-    resolve_values,
+    AgentData, AgentLayerSpec, LayerSpec, ModelCategory, ModelDefinition, ModelInstance,
+    instantiate, model_by_id, models, resolve_values,
 };
 use motes::search::parameter::{ParameterSpace, Values};
 use motes::search::run::Metrics;
@@ -32,6 +32,8 @@ pub struct ModelDescription {
     pub baseline_ticks: u64,
     /// The layers a renderer offers at the defaults, first the one shown by default.
     pub layers: Vec<LayerSpec>,
+    /// The layers of free motes a renderer draws over the cell layer, in drawing order.
+    pub agent_layers: Vec<AgentLayerSpec>,
 }
 
 /// Describes one model.
@@ -50,6 +52,7 @@ pub fn describe(model: &ModelDefinition) -> Result<ModelDescription> {
         defaults: model.defaults.clone(),
         baseline_ticks: model.baseline_ticks,
         layers: instance.layers,
+        agent_layers: instance.agents,
     })
 }
 
@@ -177,6 +180,12 @@ impl ModelWorld {
         &self.instance.layers
     }
 
+    /// The layers of free motes a renderer draws over the cell layer, in drawing order.
+    #[must_use]
+    pub fn agent_layers(&self) -> &[AgentLayerSpec] {
+        &self.instance.agents
+    }
+
     /// The ticks computed so far.
     #[must_use]
     pub const fn tick(&self) -> u64 {
@@ -260,5 +269,14 @@ impl ModelWorld {
             }
         }
         Ok(LayerData { anchored, slots, values, positions })
+    }
+
+    /// Reads the living motes of an agent layer: their slots, positions and the fields the layer draws.
+    ///
+    /// # Errors
+    ///
+    /// As [`ModelInstance::agent_data`].
+    pub fn agents(&mut self, index: usize) -> Result<AgentData> {
+        self.instance.agent_data(index)
     }
 }

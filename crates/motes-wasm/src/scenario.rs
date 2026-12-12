@@ -3,6 +3,7 @@
 //! Requests arrive as JSON text the TypeScript layer writes (keeping `-0`), and results leave as values `JSON.parse` builds from the engine's JSON text, so every double crosses with its bits and every result is structured-cloneable. The work itself is [`motes_host`]'s, shared with the Python bindings.
 
 use crate::host::to_js;
+use motes::model::AgentData;
 use motes::search::parameter::Values;
 use motes::search::run::EvaluationRecord;
 use motes::{Error, js};
@@ -85,6 +86,46 @@ impl EngineLayer {
     }
 }
 
+/// The living motes of an agent layer, one array per quantity, aligned by mote.
+#[wasm_bindgen]
+#[derive(Debug)]
+pub struct EngineAgents {
+    inner: AgentData,
+}
+
+#[wasm_bindgen]
+impl EngineAgents {
+    /// The slot of each living mote, ascending.
+    #[must_use]
+    pub fn slots(&self) -> Vec<u32> {
+        self.inner.slots.clone()
+    }
+
+    /// The position of each, flattened.
+    #[must_use]
+    pub fn positions(&self) -> Vec<f64> {
+        self.inner.positions.clone()
+    }
+
+    /// The colour field of each; empty for a layer drawn in one class.
+    #[must_use]
+    pub fn colour(&self) -> Vec<f64> {
+        self.inner.colour.clone()
+    }
+
+    /// The size field of each; empty for a layer without one.
+    #[must_use]
+    pub fn size(&self) -> Vec<f64> {
+        self.inner.size.clone()
+    }
+
+    /// The heading of each, flattened; empty for a layer without one.
+    #[must_use]
+    pub fn heading(&self) -> Vec<f64> {
+        self.inner.heading.clone()
+    }
+}
+
 /// A registered model's world.
 #[wasm_bindgen]
 #[derive(Debug)]
@@ -134,6 +175,25 @@ impl EngineModelWorld {
     /// Never in practice.
     pub fn layers(&self) -> Result<JsValue, JsValue> {
         data(Ok(self.inner.layers()))
+    }
+
+    /// The layers of free motes a renderer draws over the cell layer.
+    ///
+    /// # Errors
+    ///
+    /// Never in practice.
+    #[wasm_bindgen(js_name = agentLayers)]
+    pub fn agent_layers(&self) -> Result<JsValue, JsValue> {
+        data(Ok(self.inner.agent_layers()))
+    }
+
+    /// The living motes of an agent layer.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` for an index past the last agent layer.
+    pub fn agents(&mut self, index: usize) -> Result<EngineAgents, JsValue> {
+        Ok(EngineAgents { inner: engine(self.inner.agents(index))? })
     }
 
     /// The ticks computed so far.

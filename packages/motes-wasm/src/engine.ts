@@ -2,7 +2,7 @@
  * The WebAssembly engine as the TypeScript layer uses it. The build generates the bindings from `crates/motes-wasm` and type-checks them against {@link Engine}, so a change on either side that breaks the other fails the build.
  */
 
-import type { LayerSpec, Metrics, ModelDefinition, Values } from "./models.ts";
+import type { AgentLayerSpec, LayerSpec, Metrics, ModelDefinition, Values } from "./models.ts";
 import type {
   AnalysisOutcome,
   EvaluationRecord,
@@ -99,6 +99,16 @@ export interface EngineLayerHandle {
   positions: () => Float64Array;
 }
 
+/** The living motes of an agent layer, held by the engine until freed. */
+export interface EngineAgentsHandle {
+  free: () => void;
+  slots: () => Uint32Array;
+  positions: () => Float64Array;
+  colour: () => Float64Array;
+  size: () => Float64Array;
+  heading: () => Float64Array;
+}
+
 /** A registered model's world held by the engine. Plain-data results are built by `JSON.parse` from the engine's JSON text. */
 export interface EngineModelWorldHandle {
   free: () => void;
@@ -107,6 +117,8 @@ export interface EngineModelWorldHandle {
   readonly tick: number;
   values: () => Values;
   layers: () => readonly LayerSpec[];
+  agentLayers: () => readonly AgentLayerSpec[];
+  agents: (index: number) => EngineAgentsHandle;
   run: (ticks: number) => void;
   metrics: () => Metrics;
   serialise: () => Uint8Array;

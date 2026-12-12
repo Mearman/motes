@@ -59,6 +59,9 @@ export type {
 } from "./world.ts";
 export { createModelWorld, evaluateModel, listModels } from "./models.ts";
 export type {
+  AgentColour,
+  AgentData,
+  AgentLayerSpec,
   LayerData,
   LayerSpec,
   Metrics,

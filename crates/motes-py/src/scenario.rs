@@ -128,6 +128,13 @@ impl ModelWorld {
         loads(py, Ok(layers))
     }
 
+    /// The layers of free motes a renderer draws over the cell layer, in drawing order.
+    #[getter]
+    fn agent_layers(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+        let layers = self.with(|world| Ok(world.agent_layers().to_vec()))?;
+        loads(py, Ok(layers))
+    }
+
     /// The ticks computed so far.
     #[getter]
     fn tick(&self) -> PyResult<u64> {
@@ -186,6 +193,18 @@ impl ModelWorld {
         data.set_item("slots", layer.slots)?;
         data.set_item("values", layer.values)?;
         data.set_item("positions", layer.positions)?;
+        Ok(data)
+    }
+
+    /// The living motes of the agent layer at `index`: `slots`, flattened `positions`, and the `colour`, `size` and flattened `heading` fields the layer draws (each empty when the layer has none).
+    fn agents<'py>(&self, py: Python<'py>, index: usize) -> PyResult<Bound<'py, PyDict>> {
+        let agents = self.with(|world| world.agents(index))?;
+        let data = PyDict::new(py);
+        data.set_item("slots", agents.slots)?;
+        data.set_item("positions", agents.positions)?;
+        data.set_item("colour", agents.colour)?;
+        data.set_item("size", agents.size)?;
+        data.set_item("heading", agents.heading)?;
         Ok(data)
     }
 }
