@@ -284,7 +284,10 @@ export function Stage(props: StageProps): ReactElement {
         {state.worldView === undefined ? undefined : (
           <div className={worldFrame}>{state.worldView}</div>
         )}
-        {state.worldView !== undefined ? undefined : frame !== undefined && layer !== undefined ? (
+        {/* A frame laid out for a box or a globe is not a picture: until the worker sends the slice the view asks for, the stage waits. */}
+        {state.worldView !== undefined ? undefined : frame !== undefined &&
+          layer !== undefined &&
+          frame.mode === "slice" ? (
           <div
             className={pictureFrame}
             onPointerUp={pick}

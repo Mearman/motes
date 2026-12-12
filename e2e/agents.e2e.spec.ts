@@ -184,8 +184,10 @@ for (const [name, size, scheme] of LAYOUTS) {
     await SHOWN.reduce(async (previous, id) => {
       await previous;
       await page.goto(`/#/model/${id}`);
-      // A narrow screen shows the world alone, its layers a tab of the Model pane; the world is drawn at both widths.
-      await expect(page.getByRole("img", { name: / at tick \d+$/u })).toBeVisible({
+      // The world is drawn as a slice, or as a box or a globe where the space offers one and the browser can draw it.
+      await expect(
+        page.getByRole("img", { name: / at tick \d+$/u }).or(page.getByTestId("world-canvas")),
+      ).toBeVisible({
         timeout: FIRST_FRAME_MS,
       });
       await expect(page.getByTestId("metrics")).toContainText(/Tick \d+\S/u);
