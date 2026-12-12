@@ -296,7 +296,12 @@ describe("the model editor", () => {
     act(() => {
       root.render(
         themed(
-          createElement(ModelEditor, { fileName: "model.ts", loadAsset, onChange: change(), source: "" }),
+          createElement(ModelEditor, {
+            fileName: "model.ts",
+            loadAsset,
+            onChange: change(),
+            source: "",
+          }),
           "dark",
         ),
       );
