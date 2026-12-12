@@ -32,7 +32,7 @@ fn request(preset: &Value) -> Result<SearchRequest> {
 #[test]
 fn every_preset_is_a_search_the_engine_accepts() -> Result<()> {
     let all = presets()?;
-    assert!(!all.is_empty());
+    assert_ne!(all.len(), 0, "the app ships no presets");
     for preset in &all {
         request(preset)?.subject().resolve()?;
     }
