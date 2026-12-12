@@ -6,6 +6,7 @@
     "@mearman/motes-wasm": "workspace:*"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@commitlint/cli": "21.3.0",
     "@commitlint/config-conventional": "21.3.0",
     "@eslint/js": "10.0.1",

@@ -1,32 +1,14 @@
 :root {
-  color-scheme: light dark;
-  --background: #f4f8f6;
-  --surface: #ffffff;
-  --text: #12261f;
-  --muted: #4a5f57;
-  --border: #b9cbc3;
-  --accent: #0b6b4d;
-  --accent-text: #ffffff;
-  --problem: #9b1c1c;
-  font-family:
-    system-ui,
-    -apple-system,
-    "Segoe UI",
-    sans-serif;
+  /* The legacy names the components still on this stylesheet read, resolved through the theme's variables so they follow the colour scheme toggle as the migrated components do. */
+  --background: var(--mantine-color-body);
+  --surface: var(--motes-panel);
+  --text: var(--mantine-color-text);
+  --muted: var(--mantine-color-dimmed);
+  --border: var(--motes-divider);
+  --accent: var(--mantine-primary-color-filled);
+  --accent-text: var(--mantine-primary-color-contrast);
+  --problem: var(--mantine-color-error);
   line-height: 1.4;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0e1a15;
-    --surface: #16261f;
-    --text: #e6f0eb;
-    --muted: #a3b8ae;
-    --border: #35504446;
-    --accent: #5fd0a3;
-    --accent-text: #0e1a15;
-    --problem: #ff9b9b;
-  }
 }
 
 * {
@@ -34,14 +16,11 @@
 }
 
 body {
-  margin: 0;
-  background: var(--background);
-  color: var(--text);
   min-width: 320px;
 }
 
 a {
-  color: var(--accent);
+  color: var(--mantine-color-anchor);
 }
 
 main {
