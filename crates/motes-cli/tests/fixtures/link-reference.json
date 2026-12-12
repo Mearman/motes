@@ -400,7 +400,7 @@
     }
   },
   {
-    "fragment": "1.eyJtIjoicGxhbmV0IiwicCI6eyJldmFwb3JhdGlvbiI6MSwiaGFyc2huZXNzIjoyLCJtdXRhdGlvbiI6MC4xLCJvcmdhbmlzbXMiOjYwLCJzaXplIjo2LCJzb2lsIjoxMiwidXBsaWZ0IjoxfSwicyI6MSwidCI6MCwidiI6eyJhIjpbMCwxXSwiZiI6W10sImwiOjB9fQ",
+    "fragment": "1.eyJtIjoicGxhbmV0IiwicCI6eyJldmFwb3JhdGlvbiI6MSwiaGFyc2huZXNzIjoyLCJtdXRhdGlvbiI6MC4xLCJvcmdhbmlzbXMiOjYwLCJzaXplIjo2LCJzb2lsIjoxMiwidXBsaWZ0IjoxfSwicyI6MSwidCI6MCwidiI6eyJhIjpbMCwwXSwiZiI6W10sImwiOjB9fQ",
     "fromModel": true,
     "model": "planet",
     "name": "planet defaults",
@@ -418,7 +418,7 @@
     "view": {
       "axes": [
         0,
-        1
+        0
       ],
       "fixed": [],
       "layer": 0
@@ -758,7 +758,7 @@
     }
   },
   {
-    "fragment": "1.eyJtIjoidmlydXMiLCJwIjp7ImluaXRpYWxfaW5mZWN0ZWQiOjQsIm5vZGVzIjo0MDAsInJlYWNoIjoyLCJyZWNvdmVyeSI6MC4xLCJyZXdpcmluZyI6MC4wNSwidHJhbnNtaXNzaW9uIjowLjI1fSwicyI6MSwidCI6MCwidiI6eyJhIjpbMCwxXSwiZiI6W10sImwiOjB9fQ",
+    "fragment": "1.eyJtIjoidmlydXMiLCJwIjp7ImluaXRpYWxfaW5mZWN0ZWQiOjQsIm5vZGVzIjo0MDAsInJlYWNoIjoyLCJyZWNvdmVyeSI6MC4xLCJyZXdpcmluZyI6MC4wNSwidHJhbnNtaXNzaW9uIjowLjI1fSwicyI6MSwidCI6MCwidiI6eyJhIjpbMCwwXSwiZiI6W10sImwiOjB9fQ",
     "fromModel": true,
     "model": "virus",
     "name": "virus defaults",
@@ -775,7 +775,7 @@
     "view": {
       "axes": [
         0,
-        1
+        0
       ],
       "fixed": [],
       "layer": 0
