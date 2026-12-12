@@ -150,6 +150,28 @@ def test_every_registered_model_reproduces_its_baseline() -> None:
             {name: bits(value) for name, value in metrics.items()},
             {name: metric["bits"] for name, metric in entry["metrics"].items()},
         )
+        expect.equal(agent_readouts(model_id, entry["seed"], entry["ticks"]), entry["agents"])
+
+
+def agent_readouts(model_id: str, seed: int, ticks: int) -> list[dict[str, object]]:
+    """Read out every agent layer of a model after some ticks, as a baseline holds it."""
+    world = motes.models.create(model_id, seed=seed)
+    world.run(ticks)
+    readouts: list[dict[str, object]] = []
+    for index, layer in enumerate(world.agent_layers):
+        data = world.agents(index)
+        readouts.append(
+            {
+                "colour": digest_doubles(data["colour"]),
+                "count": len(data["slots"]),
+                "heading": digest_doubles(data["heading"]),
+                "kind": layer["kind"],
+                "positions": digest_doubles(data["positions"]),
+                "size": digest_doubles(data["size"]),
+                "slots": digest_doubles([float(slot) for slot in data["slots"]]),
+            },
+        )
+    return readouts
 
 
 SEARCHERS: list[tuple[str, dict[str, object], int]] = [
@@ -491,6 +513,23 @@ def test_a_model_world_steps_saves_restores_and_reads_out_layers() -> None:
     expect.true(data["anchored"], "life's cells to be anchored")
     expect.equal(data["slots"], list(range(SIZE * SIZE)))
     expect.equal(data["positions"], [])
+
+
+def test_a_model_world_reads_out_its_agents_as_aligned_lists() -> None:
+    """Flocking's boids come out with a position and a heading per coordinate."""
+    world = motes.models.create("flocking", seed=SEED)
+    layers = world.agent_layers
+    expect.equal([layer["kind"] for layer in layers], ["boid"])
+    expect.equal(layers[0]["heading"], ["vx", "vy"])
+    data = world.agents(0)
+    count = len(data["slots"])
+    expect.true(count > 0, "flocking to start with boids")
+    expect.equal(len(data["positions"]), 2 * count)
+    expect.equal(len(data["heading"]), 2 * count)
+    expect.equal(data["colour"], [])
+    expect.equal(motes.models.create("life", seed=SEED).agent_layers, [])
+    with pytest.raises(motes.OutOfRangeError):
+        world.agents(1)
 
 
 def test_a_model_analysis_equals_the_one_performed_by_the_caller() -> None:

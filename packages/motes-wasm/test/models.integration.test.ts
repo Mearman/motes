@@ -19,6 +19,8 @@ const REPLICATES = 2;
 const BATCH = 4;
 const POPULATION = 4;
 const POOL = 3;
+/** The coordinates of a point of a plane. */
+const PLANE = 2;
 /** The cells of the README's 32 by 32 Game of Life. */
 const README_CELLS = 1024;
 /** Bytes that are no snapshot. */
@@ -75,6 +77,26 @@ describe("model worlds", () => {
     expect([...data.slots]).toEqual(Array.from({ length: space.cellCount }, (_, cell) => cell));
     expect(data.positions.length).toBe(0);
     expect([...world.layerBytes(layer.kind, layer.field)]).toEqual([...data.values]);
+  });
+
+  test("read out agents as typed arrays aligned by mote", () => {
+    using world = motes.createModelWorld("flocking", {}, SEED);
+    expect(world.agentLayers).toEqual([
+      { colour: { by: "class", class: 0 }, heading: ["vx", "vy"], kind: "boid", label: "Boids" },
+    ]);
+    const data = world.agentData(0);
+    const count = data.slots.length;
+    expect(count).toBeGreaterThan(0);
+    expect(data.positions).toBeInstanceOf(Float64Array);
+    expect(data.positions.length).toBe(PLANE * count);
+    expect(data.heading.length).toBe(PLANE * count);
+    expect(data.colour.length).toBe(0);
+    expect(data.size.length).toBe(0);
+    expect(() => world.agentData(1)).toThrow(RangeError);
+    using life = motes.createModelWorld("life", {}, SEED);
+    expect(life.agentLayers).toEqual([]);
+    const predators = motes.listModels().find((model) => model.id === "predator-prey");
+    expect(predators?.agentLayers.map((layer) => layer.kind)).toEqual(["sheep", "wolf"]);
   });
 
   test("refuse an unknown model, parameter or value with a RangeError", () => {

@@ -49,9 +49,26 @@ const WORD_BITS = 64n;
 const HEX = 16;
 const HEX_DIGITS = 16;
 
+/** The readout of one agent layer as a baseline holds it: its kind, the number of motes and a digest of each array. */
+export interface AgentsEntry {
+  readonly kind: string;
+  readonly count: number;
+  readonly slots: string;
+  readonly positions: string;
+  readonly colour: string;
+  readonly size: string;
+  readonly heading: string;
+}
+
+/** A model's baseline: the bits of each metric and the readout of each agent layer. */
+export interface Baseline {
+  readonly metrics: Readonly<Record<string, string>>;
+  readonly agents: readonly AgentsEntry[];
+}
+
 /** What the module computes, in the shape of the committed files. */
 export interface GoldenModels {
-  readonly baselines: Readonly<Record<string, Readonly<Record<string, string>>>>;
+  readonly baselines: Readonly<Record<string, Baseline>>;
   readonly searches: Readonly<Record<string, unknown>>;
   readonly numeric: Readonly<Record<string, unknown>>;
   /** Whether every finished search's plain log equals `JSON.parse` of the engine's log text. */
@@ -342,6 +359,31 @@ function numericEntries(
 }
 
 /**
+ * Reads out every agent layer of a model after its baseline ticks from its defaults and seed 1, through a model world.
+ * @param motes - The package.
+ * @param model - The model.
+ * @returns One entry per agent layer, in layer order.
+ */
+function agentEntries(motes: typeof Motes, model: Motes.ModelDefinition): AgentsEntry[] {
+  using world = motes.createModelWorld(model.id, {}, 1);
+  world.run(model.baselineTicks);
+
+  return world.agentLayers.map((layer, index) => {
+    const data = world.agentData(index);
+
+    return {
+      colour: digestDoubles(Array.from(data.colour)),
+      count: data.slots.length,
+      heading: digestDoubles(Array.from(data.heading)),
+      kind: layer.kind,
+      positions: digestDoubles(Array.from(data.positions)),
+      size: digestDoubles(Array.from(data.size)),
+      slots: digestDoubles(Array.from(data.slots)),
+    };
+  });
+}
+
+/**
  * Recomputes the baselines and search goldens through the package.
  * @param motes - The package, the Node or the browser build.
  * @returns What the committed files must hold.
@@ -353,7 +395,12 @@ export function goldenModels(motes: typeof Motes): GoldenModels {
 
       return [
         model.id,
-        Object.fromEntries(Object.entries(metrics).map(([name, value]) => [name, bits(value)])),
+        {
+          agents: agentEntries(motes, model),
+          metrics: Object.fromEntries(
+            Object.entries(metrics).map(([name, value]) => [name, bits(value)]),
+          ),
+        },
       ];
     }),
   );

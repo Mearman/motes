@@ -32,10 +32,13 @@ function member(value: unknown, key: string): unknown {
 }
 
 /**
- * The stored baselines as metric bits by model id.
+ * The stored baselines by model id: the bits of each metric and the readout of each agent layer.
  * @returns The baselines.
  */
-export function storedBaselines(): Record<string, Record<string, unknown>> {
+export function storedBaselines(): Record<
+  string,
+  { metrics: Record<string, unknown>; agents: unknown }
+> {
   const file = committed("baselines", "models.json");
   if (typeof file !== "object" || file === null) {
     throw new TypeError("models.json is not an object");
@@ -50,9 +53,12 @@ export function storedBaselines(): Record<string, Record<string, unknown>> {
 
       return [
         id,
-        Object.fromEntries(
-          Object.keys(metrics).map((name) => [name, member(member(metrics, name), "bits")]),
-        ),
+        {
+          agents: member(member(file, id), "agents"),
+          metrics: Object.fromEntries(
+            Object.keys(metrics).map((name) => [name, member(member(metrics, name), "bits")]),
+          ),
+        },
       ];
     }),
   );

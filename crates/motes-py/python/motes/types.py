@@ -48,6 +48,59 @@ class LayerSpec(TypedDict):
     range: tuple[float, float] | Literal["auto"]
 
 
+class AgentFieldColour(TypedDict):
+    """Marks coloured by a field of the kind through a palette over a range."""
+
+    by: Literal["field"]
+    field: str
+    palette: Literal["binary", "categorical", "diverging", "sequential", "terrain", "water"]
+    range: tuple[float, float] | Literal["auto"]
+
+
+AgentClassColour = TypedDict("AgentClassColour", {"by": Literal["class"], "class": int})
+"""Every mark in one class of the categorical palette, counted from 0."""
+
+
+class AgentSize(TypedDict):
+    """Marks sized by a field over a range, its low end smallest."""
+
+    field: str
+    range: tuple[float, float] | Literal["auto"]
+
+
+class _AgentLayerRequired(TypedDict):
+    kind: str
+    label: str
+    colour: AgentFieldColour | AgentClassColour
+
+
+class AgentLayerSpec(_AgentLayerRequired, total=False):
+    """One drawable layer of free motes: each living mote of a kind drawn as a mark.
+
+    `size` and `heading` (one field per coordinate of the space) are absent when the layer has none.
+    """
+
+    size: AgentSize
+    heading: list[str]
+
+
+class AgentData(TypedDict):
+    """The living motes of an agent layer, one list per quantity, aligned by mote.
+
+    The motes are in ascending slot order.
+
+    `positions` and `heading` are flattened, `dimensions` values each.
+
+    `colour`, `size` and `heading` are empty when the layer does not draw them.
+    """
+
+    slots: list[int]
+    positions: list[float]
+    colour: list[float]
+    size: list[float]
+    heading: list[float]
+
+
 class ModelDefinition(TypedDict):
     """A registered model: identity, parameters in display order, defaults and layers."""
 
@@ -59,6 +112,7 @@ class ModelDefinition(TypedDict):
     defaults: Values
     baselineTicks: int
     layers: list[LayerSpec]
+    agentLayers: list[AgentLayerSpec]
 
 
 class SpaceDescription(TypedDict):
