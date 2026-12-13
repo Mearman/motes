@@ -228,13 +228,13 @@ describe("the rename table", () => {
 describe("trivia", () => {
   it("prints comments, blank lines and trailing comments in TypeScript", () => {
     expect(printTypeScript(small("trivia")).text).toContain(
-      '// rule note\nprobe.rule("probe", cell, "synchronous", (me) => {\n\n\n  // first\n  // second\n  // above // after\n  me.set(cell.alive, 1);\n});',
+      '// rule note\nprobe.rule("probe", cell, "synchronous", (me) => {\n\n\n  // above\n\n  // first\n  // second\n  me.set(cell.alive, 1); // after\n});',
     );
   });
 
   it("prints comments, blank lines and trailing comments in Python", () => {
     expect(printPython(small("trivia")).text).toContain(
-      '# rule note\n@probe.rule("probe", cell, "synchronous")\ndef probe_rule(me):\n\n\n    # first\n    # second\n    # above  # after\n    me.set(cell.alive, 1.0)\n',
+      '# rule note\n@probe.rule("probe", cell, "synchronous")\ndef probe_rule(me):\n\n\n    # above\n\n    # first\n    # second\n    me.set(cell.alive, 1.0)  # after\n',
     );
   });
 });

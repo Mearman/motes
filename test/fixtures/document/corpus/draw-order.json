@@ -115,22 +115,11 @@
               "body": [
                 {
                   "field": "a",
-                  "k": "set",
+                  "k": "change",
                   "mote": {
                     "k": "me"
                   },
-                  "value": {
-                    "a": {
-                      "field": "a",
-                      "k": "of",
-                      "mote": {
-                        "k": "me"
-                      }
-                    },
-                    "b": 1,
-                    "k": "arith",
-                    "op": "+"
-                  }
+                  "value": 1
                 }
               ],
               "when": {
@@ -161,22 +150,11 @@
               "body": [
                 {
                   "field": "b",
-                  "k": "set",
+                  "k": "change",
                   "mote": {
                     "k": "me"
                   },
-                  "value": {
-                    "a": {
-                      "field": "b",
-                      "k": "of",
-                      "mote": {
-                        "k": "me"
-                      }
-                    },
-                    "b": 1,
-                    "k": "arith",
-                    "op": "+"
-                  }
+                  "value": 1
                 }
               ],
               "when": {
@@ -207,22 +185,11 @@
               "body": [
                 {
                   "field": "e",
-                  "k": "set",
+                  "k": "change",
                   "mote": {
                     "k": "me"
                   },
-                  "value": {
-                    "a": {
-                      "field": "e",
-                      "k": "of",
-                      "mote": {
-                        "k": "me"
-                      }
-                    },
-                    "b": 1,
-                    "k": "arith",
-                    "op": "+"
-                  }
+                  "value": 1
                 }
               ],
               "when": {
@@ -260,22 +227,11 @@
               "body": [
                 {
                   "field": "f",
-                  "k": "set",
+                  "k": "change",
                   "mote": {
                     "k": "me"
                   },
-                  "value": {
-                    "a": {
-                      "field": "f",
-                      "k": "of",
-                      "mote": {
-                        "k": "me"
-                      }
-                    },
-                    "b": 1,
-                    "k": "arith",
-                    "op": "+"
-                  }
+                  "value": 1
                 }
               ],
               "when": {
@@ -303,22 +259,11 @@
               "body": [
                 {
                   "field": "f",
-                  "k": "set",
+                  "k": "change",
                   "mote": {
                     "k": "me"
                   },
-                  "value": {
-                    "a": {
-                      "field": "f",
-                      "k": "of",
-                      "mote": {
-                        "k": "me"
-                      }
-                    },
-                    "b": 1,
-                    "k": "arith",
-                    "op": "+"
-                  }
+                  "value": 1
                 }
               ],
               "when": {
@@ -403,23 +348,12 @@
           "body": [
             {
               "field": "d",
-              "k": "set",
+              "k": "change",
               "mote": {
                 "k": "me"
               },
               "value": {
-                "a": {
-                  "field": "d",
-                  "k": "of",
-                  "mote": {
-                    "k": "me"
-                  }
-                },
-                "b": {
-                  "k": "random"
-                },
-                "k": "arith",
-                "op": "+"
+                "k": "random"
               }
             }
           ],

@@ -6,6 +6,10 @@ export type DocumentPath = readonly (number | string)[];
  */
 export const VALIDATION_RULES = {
   "colour-class": "An agent layer's colour class is one of the categorical palette's classes.",
+  "change-form":
+    "A write of a field to the same field of the same mote plus an amount is a change block, never a set block, since both print as the same text and a program is read back as a change.",
+  "comment-form":
+    "A comment block carries blank lines before it and nothing else, and is not directly followed (no blank line between) by a block that is not a comment, since the comment would read back as that block's own comment line.",
   "conserved-write": "A conserved field changes only through a transfer, never by a write.",
   "duplicate-name":
     "A name is declared once in its namespace: parameters and kinds share one, fields are per kind, rules and metrics are one each, and a spawn names a field once.",

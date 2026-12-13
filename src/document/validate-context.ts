@@ -132,3 +132,30 @@ export function expect(type: Ty | undefined, wanted: Ty["t"], c: Context, at: Si
 
   return true;
 }
+
+/**
+ * Whether two values of the document are the same, member by member.
+ * @param left - A value.
+ * @param right - Another.
+ * @returns True when they have the same members with the same values.
+ */
+export function equal(left: unknown, right: unknown): boolean {
+  if (Array.isArray(left) || Array.isArray(right)) {
+    return (
+      Array.isArray(left) &&
+      Array.isArray(right) &&
+      left.length === right.length &&
+      left.every((entry, index) => equal(entry, right[index]))
+    );
+  }
+  if (typeof left === "object" && left !== null && typeof right === "object" && right !== null) {
+    const keys = Object.keys(left);
+
+    return (
+      keys.length === Object.keys(right).length &&
+      keys.every((key) => equal(Reflect.get(left, key), Reflect.get(right, key)))
+    );
+  }
+
+  return Object.is(left, right);
+}
