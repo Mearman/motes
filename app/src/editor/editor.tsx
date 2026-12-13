@@ -7,13 +7,35 @@ import type {
   PaletteService,
   SourceDiagnostic,
 } from "@mearman/motes/blocks";
-import { Group, NativeSelect, SegmentedControl, Text, useComputedColorScheme } from "@mantine/core";
-import { IconCode, IconLayoutColumns, IconPuzzle } from "@tabler/icons-react";
+import {
+  Group,
+  Loader,
+  NativeSelect,
+  SegmentedControl,
+  Text,
+  Tooltip,
+  useComputedColorScheme,
+} from "@mantine/core";
+import {
+  IconAlertTriangle,
+  IconCircleCheck,
+  IconCode,
+  IconLayoutColumns,
+  IconPuzzle,
+} from "@tabler/icons-react";
 import { useEffect, useId, useMemo, useState } from "react";
 import type { ReactElement } from "react";
 import { BlocksView } from "./blocks-view.tsx";
 import { CodeView } from "./code-view.tsx";
-import { bar, editor, pane, panes, status as statusClass } from "./editor.css.ts";
+import {
+  bar,
+  editor,
+  pane,
+  panes,
+  status as statusClass,
+  statusCount,
+  statusText,
+} from "./editor.css.ts";
 
 /** Which views of the program the editor shows. */
 export type EditorView = "blocks" | "code" | "split";
@@ -66,6 +88,31 @@ export const EDITOR_VIEWS: readonly {
   { icon: IconLayoutColumns, label: "Split", value: "split" },
 ];
 const VIEW_ICON = 14;
+
+/** The state {@link StatusIcon} shows. */
+interface StatusIconProps {
+  /** Whether the parser, the source or the type check reported a problem. */
+  readonly failed: boolean;
+  /** Whether the parser has loaded. */
+  readonly ready: boolean;
+}
+
+/**
+ * The syntax status's icon: a spinner while the parser loads, a warning when anything is wrong, a tick when the source parses cleanly.
+ * @param props - The status.
+ * @returns The icon, hidden from assistive technology, which reads the status's text.
+ */
+function StatusIcon(props: StatusIconProps): ReactElement {
+  if (props.failed) {
+    return <IconAlertTriangle aria-hidden size={VIEW_ICON} />;
+  }
+
+  return props.ready ? (
+    <IconCircleCheck aria-hidden size={VIEW_ICON} />
+  ) : (
+    <Loader aria-hidden size={VIEW_ICON} />
+  );
+}
 
 function isEditorView(value: string): value is EditorView {
   return EDITOR_VIEWS.some((option) => option.value === value);
@@ -339,17 +386,27 @@ export function ModelEditor(props: ModelEditorProps): ReactElement {
             value={language.id}
           />
         ) : undefined}
-        <Text
-          c={troubled ? "red" : "dimmed"}
-          className={statusClass}
-          data-problems={troubled}
-          data-testid="editor-status"
-          fw={troubled ? "bold" : undefined}
-          role="status"
-          size="xs"
-        >
-          {status}
-        </Text>
+        <Tooltip label={status}>
+          <Text
+            c={troubled ? "red" : "dimmed"}
+            className={statusClass}
+            component="div"
+            data-problems={troubled}
+            fw={troubled ? "bold" : undefined}
+            role="status"
+            size="xs"
+          >
+            <StatusIcon failed={troubled} ready={ready !== undefined} />
+            {ready === undefined || failure !== undefined ? undefined : (
+              <span aria-hidden className={statusCount}>
+                {syntaxErrors.length}
+              </span>
+            )}
+            <span className={statusText} data-testid="editor-status">
+              {status}
+            </span>
+          </Text>
+        </Tooltip>
       </div>
       <div className={panes} data-view={shownView}>
         <div className={pane} hidden={shownView === "code"}>
