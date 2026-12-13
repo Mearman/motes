@@ -1,0 +1,149 @@
+import {
+  cellIndex,
+  conserved,
+  coordinate,
+  floor,
+  generated,
+  itemAt,
+  max,
+  min,
+  model,
+  nearest,
+  seed,
+  tick,
+  transfer,
+  u8,
+  valueNoise,
+} from "@mearman/motes-wasm/model";
+
+// A storm rains on a valley with an adjustable dam: the lake behind it fills and the overflow floods the valley below.
+const reservoir_valley = model("reservoir-valley");
+const damHeight = reservoir_valley.integer("damHeight", { initial: 3, min: 0, max: 8 });
+const rain = reservoir_valley.real("rain", { initial: 0.01, min: 0, max: 0.05 });
+const size = reservoir_valley.integer("size", { initial: 24, min: 12, max: 48 });
+reservoir_valley.bounded([() => size.value + 2, () => size.value + 2], "von-neumann");
+const cell = reservoir_valley.patches("cell", { height: generated(64, (me) => valley_height(cellIndex(me), coordinate(me.position, 0) - 1, coordinate(me.position, 1) - 1)), depth: conserved(0, -16), flooded: u8(0) });
+// Whether a cell is land rather than the ring around it.
+function is_land(index: number): boolean {
+  let width = size.value + 2;
+  let x = index % width;
+  let y = floor(index / width);
+  return x >= 1 && x <= size.value && y >= 1 && y <= size.value;
+}
+// Whether a cell is on the ring but not at a corner: the cells water drains into.
+function is_edge(index: number): boolean {
+  let width = size.value + 2;
+  let x = index % width;
+  let y = floor(index / width);
+  return !is_land(index) && !((x === 0 || x === size.value + 1) && (y === 0 || y === size.value + 1));
+}
+// The column of the dam, two thirds of the way along the land, rounded down.
+function dam_column(): number {
+  return floor(size.value * 2 / 3);
+}
+// The land the storm rains on: the columns above the dam, without a quarter of the rows at each side.
+function in_catchment(index: number): boolean {
+  let column = index % (size.value + 2) - 1;
+  let row = floor(index / (size.value + 2)) - 1;
+  return column < dam_column() && row >= floor(size.value / 4) && row < size.value - floor(size.value / 4);
+}
+// The valley: a floor that falls along it, walls that rise to each side, a ripple of noise and a dam across it, rounded to a 256th. The ring is 0.
+function valley_height(index: number, x: number, y: number): number {
+  let length = size.value;
+  let centre = (length - 1) / 2;
+  let across = (y - centre) / centre;
+  let ground = 4 * (1 - x / length);
+  let wall = 12 * across * across;
+  let ripple = 0.3 * valueNoise(seed(), [x / 3, y / 3]);
+  let natural = ground + wall + ripple;
+  let column = index % (size.value + 2) - 1;
+  let fall = 4 * (1 - dam_column() / length);
+  let crest = fall + damHeight.value;
+  let height = column >= dam_column() && column < dam_column() + 2 ? max(natural, crest) : natural;
+  return is_land(index) ? nearest(height / 0.00390625) * 0.00390625 : 0;
+}
+reservoir_valley.setup(0x1, () => {
+  // The reservoir is the top left corner of the ring and holds all the water there will be.
+  let reservoir = itemAt(cell.all(), 0);
+  reservoir.set(cell.depth, 1073741824);
+});
+reservoir_valley.rule("storm", cell, "synchronous", (me) => {
+  if (tick() < 120 && is_land(cellIndex(me)) && in_catchment(cellIndex(me))) {
+    transfer(cell.depth, itemAt(cell.all(), 0), me, rain.value);
+  }
+});
+reservoir_valley.rule("flow", cell, "synchronous", (me) => {
+  if (is_land(cellIndex(me)) && me.depth > 0) {
+    let depth = me.depth;
+    let surface = me.height + depth;
+    for (const n of me.neighbours()) {
+      let drop = is_land(cellIndex(n)) ? surface - (n.height + n.depth) : depth;
+      if (drop > 0) {
+        transfer(cell.depth, me, n, 0.25 * min(depth, drop));
+      }
+    }
+  }
+});
+reservoir_valley.rule("mark", cell, "synchronous", (me) => {
+  if (is_land(cellIndex(me)) && me.depth >= 0.05) {
+    me.set(cell.flooded, 1);
+  }
+});
+reservoir_valley.metric("drained", () => {
+  let drained = 0;
+  for (const c of cell.all()) {
+    if (is_edge(cellIndex(c))) {
+      drained += c.depth;
+    }
+  }
+  return drained;
+});
+reservoir_valley.metric("floodedArea", () => {
+  let flooded_area = 0;
+  for (const c of cell.all()) {
+    let column = cellIndex(c) % (size.value + 2) - 1;
+    if (is_land(cellIndex(c)) && column >= dam_column() + 2) {
+      flooded_area += c.flooded;
+    }
+  }
+  return flooded_area;
+});
+reservoir_valley.metric("lakeArea", () => {
+  let lake_area = 0;
+  for (const c of cell.all()) {
+    let column = cellIndex(c) % (size.value + 2) - 1;
+    if (is_land(cellIndex(c)) && column < dam_column() && c.depth >= 0.05) {
+      lake_area += 1;
+    }
+  }
+  return lake_area;
+});
+reservoir_valley.metric("overflow", () => {
+  let downstream = 0;
+  let drained = 0;
+  for (const c of cell.all()) {
+    let column = cellIndex(c) % (size.value + 2) - 1;
+    if (is_land(cellIndex(c)) && column >= dam_column()) {
+      downstream += c.depth;
+    }
+    if (is_edge(cellIndex(c))) {
+      drained += c.depth;
+    }
+  }
+  return downstream + drained;
+});
+reservoir_valley.metric("rained", () => 1073741824 - itemAt(cell.all(), 0).depth);
+reservoir_valley.metric("storedVolume", () => {
+  let stored_volume = 0;
+  for (const c of cell.all()) {
+    let column = cellIndex(c) % (size.value + 2) - 1;
+    if (is_land(cellIndex(c)) && column < dam_column()) {
+      stored_volume += c.depth;
+    }
+  }
+  return stored_volume;
+});
+reservoir_valley.layer(cell.depth, "Water depth", "water");
+reservoir_valley.layer(cell.height, "Terrain", "terrain");
+reservoir_valley.layer(cell.flooded, "Ever flooded", "binary", [0, 1]);
+export const build = reservoir_valley.build;
