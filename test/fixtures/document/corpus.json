@@ -314,6 +314,24 @@
         "occupation": 0.59,
         "size": 24
       }
+    },
+    {
+      "id": "fire-succession",
+      "registered": "fire-succession",
+      "seed": 1,
+      "template": "fire-succession",
+      "ticks": 300
+    },
+    {
+      "id": "fire-succession-moore",
+      "registered": "fire-succession",
+      "seed": 1,
+      "template": "fire-succession",
+      "ticks": 120,
+      "values": {
+        "lightning": 0.001,
+        "neighbourhood": "moore"
+      }
     }
   ]
 }

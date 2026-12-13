@@ -1,0 +1,636 @@
+{
+  "agentLayers": [],
+  "kinds": [
+    {
+      "fields": [
+        {
+          "id": "age",
+          "init": 0,
+          "t": "i32"
+        },
+        {
+          "id": "burnt",
+          "init": 0,
+          "t": "i32"
+        },
+        {
+          "id": "state",
+          "init": 0,
+          "t": "u8"
+        }
+      ],
+      "id": "cell",
+      "patch": true,
+      "trivia": {
+        "c": [
+          "The state is 0 for grass, 1 for shrub, 2 for forest and 3 for a cell on fire; the age counts ticks since the cell last burnt."
+        ]
+      }
+    }
+  ],
+  "layers": [
+    {
+      "field": "state",
+      "kind": "cell",
+      "label": "Stage",
+      "palette": "categorical",
+      "range": [
+        0,
+        3
+      ]
+    }
+  ],
+  "metrics": [
+    {
+      "body": [],
+      "e": {
+        "a": {
+          "field": "state",
+          "k": "countWhere",
+          "kind": "cell",
+          "list": {
+            "k": "all",
+            "kind": "cell"
+          },
+          "value": 3
+        },
+        "b": {
+          "k": "count",
+          "kind": "cell"
+        },
+        "k": "arith",
+        "op": "/"
+      },
+      "id": "burning"
+    },
+    {
+      "body": [],
+      "e": {
+        "field": "burnt",
+        "k": "total",
+        "kind": "cell"
+      },
+      "id": "burnt"
+    },
+    {
+      "body": [],
+      "e": {
+        "a": {
+          "field": "state",
+          "k": "countWhere",
+          "kind": "cell",
+          "list": {
+            "k": "all",
+            "kind": "cell"
+          },
+          "value": 2
+        },
+        "b": {
+          "k": "count",
+          "kind": "cell"
+        },
+        "k": "arith",
+        "op": "/"
+      },
+      "id": "forest"
+    },
+    {
+      "body": [],
+      "e": {
+        "a": {
+          "field": "state",
+          "k": "countWhere",
+          "kind": "cell",
+          "list": {
+            "k": "all",
+            "kind": "cell"
+          },
+          "value": 0
+        },
+        "b": {
+          "k": "count",
+          "kind": "cell"
+        },
+        "k": "arith",
+        "op": "/"
+      },
+      "id": "grass"
+    },
+    {
+      "body": [],
+      "e": {
+        "a": {
+          "field": "age",
+          "k": "total",
+          "kind": "cell"
+        },
+        "b": {
+          "k": "count",
+          "kind": "cell"
+        },
+        "k": "arith",
+        "op": "/"
+      },
+      "id": "meanAge"
+    },
+    {
+      "body": [],
+      "e": {
+        "a": {
+          "field": "state",
+          "k": "countWhere",
+          "kind": "cell",
+          "list": {
+            "k": "all",
+            "kind": "cell"
+          },
+          "value": 1
+        },
+        "b": {
+          "k": "count",
+          "kind": "cell"
+        },
+        "k": "arith",
+        "op": "/"
+      },
+      "id": "shrub"
+    }
+  ],
+  "name": "fire-succession",
+  "params": [
+    {
+      "def": 0.000002,
+      "id": "lightning",
+      "max": 0.01,
+      "min": 0,
+      "t": "real"
+    },
+    {
+      "def": 60,
+      "id": "maturity",
+      "max": 300,
+      "min": 6,
+      "t": "int"
+    },
+    {
+      "choices": [
+        "von-neumann",
+        "moore"
+      ],
+      "def": "von-neumann",
+      "id": "neighbourhood",
+      "t": "choice"
+    },
+    {
+      "def": 48,
+      "id": "size",
+      "max": 256,
+      "min": 8,
+      "t": "int"
+    },
+    {
+      "def": 0.6,
+      "id": "spread",
+      "max": 1,
+      "min": 0,
+      "t": "real"
+    }
+  ],
+  "routines": [],
+  "rules": [
+    {
+      "body": [
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "field": "state",
+                  "k": "set",
+                  "mote": {
+                    "k": "me"
+                  },
+                  "value": 0
+                },
+                {
+                  "field": "age",
+                  "k": "set",
+                  "mote": {
+                    "k": "me"
+                  },
+                  "value": 0
+                },
+                {
+                  "k": "stop"
+                }
+              ],
+              "when": {
+                "a": {
+                  "field": "state",
+                  "k": "of",
+                  "mote": {
+                    "k": "me"
+                  }
+                },
+                "b": 3,
+                "k": "cmp",
+                "op": "=="
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        },
+        {
+          "k": "let",
+          "name": "age",
+          "value": {
+            "a": {
+              "field": "age",
+              "k": "of",
+              "mote": {
+                "k": "me"
+              }
+            },
+            "b": 1,
+            "k": "arith",
+            "op": "+"
+          }
+        },
+        {
+          "field": "age",
+          "k": "set",
+          "mote": {
+            "k": "me"
+          },
+          "value": {
+            "k": "local",
+            "name": "age"
+          }
+        },
+        {
+          "k": "let",
+          "name": "stage",
+          "value": {
+            "k": "cond",
+            "otherwise": {
+              "k": "cond",
+              "otherwise": 0,
+              "then": 1,
+              "when": {
+                "a": {
+                  "k": "local",
+                  "name": "age"
+                },
+                "b": {
+                  "a": {
+                    "k": "param",
+                    "name": "maturity"
+                  },
+                  "b": {
+                    "a": 1,
+                    "b": 3,
+                    "k": "arith",
+                    "op": "/"
+                  },
+                  "k": "arith",
+                  "op": "*"
+                },
+                "k": "cmp",
+                "op": ">="
+              }
+            },
+            "then": 2,
+            "when": {
+              "a": {
+                "k": "local",
+                "name": "age"
+              },
+              "b": {
+                "k": "param",
+                "name": "maturity"
+              },
+              "k": "cmp",
+              "op": ">="
+            }
+          }
+        },
+        {
+          "field": "state",
+          "k": "set",
+          "mote": {
+            "k": "me"
+          },
+          "value": {
+            "k": "local",
+            "name": "stage"
+          }
+        },
+        {
+          "k": "let",
+          "name": "flammability",
+          "trivia": {
+            "c": [
+              "Older stands are drier: grass ignites at 0.3 of the forest's rate and shrub at 0.6."
+            ]
+          },
+          "value": {
+            "k": "cond",
+            "otherwise": {
+              "k": "cond",
+              "otherwise": 0.3,
+              "then": 0.6,
+              "when": {
+                "a": {
+                  "k": "local",
+                  "name": "stage"
+                },
+                "b": 1,
+                "k": "cmp",
+                "op": "=="
+              }
+            },
+            "then": 1,
+            "when": {
+              "a": {
+                "k": "local",
+                "name": "stage"
+              },
+              "b": 2,
+              "k": "cmp",
+              "op": "=="
+            }
+          }
+        },
+        {
+          "k": "let",
+          "name": "ignited",
+          "trivia": {
+            "c": [
+              "The lightning draw is always taken, and a draw is taken for a burning neighbour only until the first that ignites the cell."
+            ]
+          },
+          "value": {
+            "k": "cond",
+            "otherwise": 0,
+            "then": 1,
+            "when": {
+              "a": {
+                "k": "random"
+              },
+              "b": {
+                "a": {
+                  "k": "param",
+                  "name": "lightning"
+                },
+                "b": {
+                  "k": "local",
+                  "name": "flammability"
+                },
+                "k": "arith",
+                "op": "*"
+              },
+              "k": "cmp",
+              "op": "<"
+            }
+          }
+        },
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "body": [
+                    {
+                      "clauses": [
+                        {
+                          "body": [
+                            {
+                              "k": "assign",
+                              "name": "ignited",
+                              "value": 1
+                            },
+                            {
+                              "k": "break"
+                            }
+                          ],
+                          "when": {
+                            "a": {
+                              "a": {
+                                "field": "state",
+                                "k": "of",
+                                "mote": {
+                                  "k": "local",
+                                  "name": "n"
+                                }
+                              },
+                              "b": 3,
+                              "k": "cmp",
+                              "op": "=="
+                            },
+                            "b": {
+                              "a": {
+                                "k": "random"
+                              },
+                              "b": {
+                                "a": {
+                                  "k": "param",
+                                  "name": "spread"
+                                },
+                                "b": {
+                                  "k": "local",
+                                  "name": "flammability"
+                                },
+                                "k": "arith",
+                                "op": "*"
+                              },
+                              "k": "cmp",
+                              "op": "<"
+                            },
+                            "k": "and"
+                          }
+                        }
+                      ],
+                      "k": "if",
+                      "otherwise": []
+                    }
+                  ],
+                  "k": "each",
+                  "list": {
+                    "k": "neighbours",
+                    "of": {
+                      "k": "me"
+                    }
+                  },
+                  "var": "n"
+                }
+              ],
+              "when": {
+                "a": {
+                  "k": "local",
+                  "name": "ignited"
+                },
+                "b": 0,
+                "k": "cmp",
+                "op": "=="
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        },
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "field": "state",
+                  "k": "set",
+                  "mote": {
+                    "k": "me"
+                  },
+                  "value": 3
+                },
+                {
+                  "field": "burnt",
+                  "k": "change",
+                  "mote": {
+                    "k": "me"
+                  },
+                  "value": 1
+                }
+              ],
+              "when": {
+                "a": {
+                  "k": "local",
+                  "name": "ignited"
+                },
+                "b": 1,
+                "k": "cmp",
+                "op": "=="
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        }
+      ],
+      "mode": "sync",
+      "name": "succession",
+      "on": "cell"
+    }
+  ],
+  "setup": {
+    "body": [
+      {
+        "body": [
+          {
+            "k": "let",
+            "name": "age",
+            "value": {
+              "k": "below",
+              "n": {
+                "a": {
+                  "k": "param",
+                  "name": "maturity"
+                },
+                "b": 2,
+                "k": "arith",
+                "op": "*"
+              }
+            }
+          },
+          {
+            "field": "age",
+            "k": "set",
+            "mote": {
+              "k": "local",
+              "name": "c"
+            },
+            "value": {
+              "k": "local",
+              "name": "age"
+            }
+          },
+          {
+            "field": "state",
+            "k": "set",
+            "mote": {
+              "k": "local",
+              "name": "c"
+            },
+            "value": {
+              "k": "cond",
+              "otherwise": {
+                "k": "cond",
+                "otherwise": 0,
+                "then": 1,
+                "when": {
+                  "a": {
+                    "k": "local",
+                    "name": "age"
+                  },
+                  "b": {
+                    "a": {
+                      "k": "param",
+                      "name": "maturity"
+                    },
+                    "b": {
+                      "a": 1,
+                      "b": 3,
+                      "k": "arith",
+                      "op": "/"
+                    },
+                    "k": "arith",
+                    "op": "*"
+                  },
+                  "k": "cmp",
+                  "op": ">="
+                }
+              },
+              "then": 2,
+              "when": {
+                "a": {
+                  "k": "local",
+                  "name": "age"
+                },
+                "b": {
+                  "k": "param",
+                  "name": "maturity"
+                },
+                "k": "cmp",
+                "op": ">="
+              }
+            }
+          }
+        ],
+        "k": "each",
+        "list": {
+          "k": "all",
+          "kind": "cell"
+        },
+        "var": "c"
+      }
+    ],
+    "salt": 24270
+  },
+  "space": {
+    "edge": "torus",
+    "nbr": {
+      "k": "param",
+      "name": "neighbourhood"
+    },
+    "sizes": [
+      {
+        "k": "param",
+        "name": "size"
+      },
+      {
+        "k": "param",
+        "name": "size"
+      }
+    ]
+  },
+  "title": "Grass, shrub and forest on a torus: stands age from grass to forest and burn more readily as they do, and fire sets them back to grass, so large burns are followed by waves of regrowth.",
+  "v": 2
+}
