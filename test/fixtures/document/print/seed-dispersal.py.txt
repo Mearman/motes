@@ -1,0 +1,116 @@
+from motes.model import (
+    attempts,
+    below,
+    cell_of,
+    centre_of,
+    coordinate,
+    cos,
+    count,
+    divide,
+    f64,
+    floor,
+    hypot,
+    i32,
+    length_of,
+    log,
+    mean_nearest_neighbour,
+    minimum,
+    model,
+    position,
+    random,
+    sin,
+    spawn,
+    sqrt,
+    u8,
+    upto,
+)
+
+# Plants that never move scatter seeds across a torus with a wind-biased distance kernel; a seed anchors where it lands if the cell is free, so the dispersal distance sets how clumped the plants lie.
+seed_dispersal = model("seed-dispersal")
+dispersal = seed_dispersal.real("dispersal", initial=3, minimum=0.5, maximum=24)
+fecundity = seed_dispersal.real("fecundity", initial=0.5, minimum=0, maximum=8)
+founders = seed_dispersal.integer("founders", initial=12, minimum=1, maximum=500)
+maturity = seed_dispersal.integer("maturity", initial=8, minimum=1, maximum=60)
+mortality = seed_dispersal.real("mortality", initial=0.02, minimum=0, maximum=0.5)
+size = seed_dispersal.integer("size", initial=48, minimum=16, maximum=128)
+wind = seed_dispersal.real("wind", initial=0, minimum=0, maximum=1)
+seed_dispersal.torus([size, size], "von-neumann")
+plant = seed_dispersal.agents("plant", age=i32(0), drift=f64(0), flight=f64(0), seeded=u8(0))
+# The shortest signed difference along an axis of the torus, between minus half and plus half of its side.
+def wrap_delta(difference: float, side: float) -> float:
+    half = divide(side, 2.0)
+    wrapped = difference
+    if difference > half:
+        wrapped = difference - side
+    elif difference < 0.0 - half:
+        wrapped = difference + side
+    return wrapped
+# The plants counted, how clumped they lie (the Clark and Evans ratio of the nearest-neighbour distance a random scatter would have to the one measured), and the mean flight and drift of the plants that grew from seeds, summed in cell order.
+def census(which: float) -> float:
+    flights = 0.0
+    drifts = 0.0
+    seeded = 0.0
+    for each in plant.by_cell():
+        if each.seeded > 0.0:
+            seeded += 1.0
+            flights += each.flight
+            drifts += each.drift
+    population = count(plant)
+    closest = mean_nearest_neighbour(plant.by_cell(), size.value)
+    expected = divide(0.5, sqrt(divide(population, size.value * size.value)))
+    answer = divide(drifts, seeded) if seeded > 0.0 else 0.0
+    if which == 0.0:
+        answer = divide(expected, closest) if population >= 2.0 and closest > 0.0 else 0.0
+    if which == 2.0:
+        answer = divide(flights, seeded) if seeded > 0.0 else 0.0
+    if which == 3.0:
+        answer = population
+    return answer
+# The founders stand on distinct cells, found by rejection, already grown.
+@seed_dispersal.setup(0x5eed)
+def setup():
+    cells = size.value * size.value
+    wanted = minimum(founders.value, cells)
+    placed = 0.0
+    for attempt in attempts(16384, lambda: placed >= wanted):
+        site = below(cells)
+        if length_of(plant.occupants_at(site)) == 0.0:
+            spawn(plant, {"age": maturity.value}, centre_of(site))
+            placed += 1.0
+# A plant ages, may die (a seedling at twice the rate), and once grown scatters its seeds: each flies an exponential distance in a random direction, pushed downwind, and anchors where it lands if no plant stands on that cell.
+@seed_dispersal.rule("live", plant, "sequential")
+def live_rule(me):
+    age = me.age + 1.0
+    me.set(plant.age, age)
+    risk = mortality.value * 2.0
+    if age >= maturity.value:
+        risk = mortality.value
+    if random() < risk:
+        me.die()
+        return
+    if age < maturity.value:
+        return
+    x = coordinate(me.position, 0.0)
+    y = coordinate(me.position, 1.0)
+    seeds = floor(fecundity.value)
+    if random() < fecundity.value - floor(fecundity.value):
+        seeds += 1.0
+    for each in upto(seeds):
+        reach = (0.0 - dispersal.value) * log(1.0 - random())
+        angle = 6.283185307179586 * random()
+        drift = wind.value * dispersal.value
+        across = reach * cos(angle)
+        along = reach * sin(angle)
+        site = cell_of(position(x + across + drift, y + along))
+        if length_of(plant.occupants_at(site)) == 0.0:
+            centre = centre_of(site)
+            landed_x = coordinate(centre, 0.0)
+            flight = hypot(wrap_delta(landed_x - x, size.value), wrap_delta(coordinate(centre, 1.0) - y, size.value))
+            spawn(plant, {"flight": flight, "drift": wrap_delta(landed_x - x, size.value), "seeded": 1.0}, centre)
+seed_dispersal.metric("clumping", lambda: census(0.0))
+seed_dispersal.metric("meanDrift", lambda: census(1.0))
+seed_dispersal.metric("meanFlight", lambda: census(2.0))
+seed_dispersal.metric("population", lambda: census(3.0))
+seed_dispersal.layer(plant.age, "Age", "sequential")
+seed_dispersal.agent_layer(plant, "Plants", colour_by="age", palette="sequential")
+build = seed_dispersal.build
