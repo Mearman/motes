@@ -81,6 +81,13 @@
       }
     },
     {
+      "id": "segregation",
+      "registered": "segregation",
+      "seed": 1,
+      "template": "segregation",
+      "ticks": 40
+    },
+    {
       "document": "corpus/ieee-edges.json",
       "expect": {
         "absnegzero": 0,

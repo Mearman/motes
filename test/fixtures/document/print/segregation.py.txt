@@ -1,0 +1,78 @@
+from motes.model import divide, empty_motes, length_of, model, pick, random, u8, with_appended
+
+# Schelling's segregation model: an agent whose share of like neighbours is below its tolerance moves to a random vacant cell.
+segregation = model("segregation")
+size = segregation.integer("size", initial=32, minimum=8, maximum=128)
+vacancy = segregation.real("vacancy", initial=0.1, minimum=0, maximum=0.9)
+tolerance = segregation.real("tolerance", initial=0.375, minimum=0, maximum=1)
+segregation.torus([size, size], "moore")
+# 0 is vacant, 1 and 2 are the two kinds of agent.
+cell = segregation.patches("cell", group=u8(0))
+@segregation.setup(0x5eed0004)
+def setup():
+    for c in cell.all():
+        if random() >= vacancy.value:
+            c.set(cell.group, 1.0 if random() < 0.5 else 2.0)
+@segregation.rule("relocate", cell, "sequential")
+def relocate_rule(me):
+    group = me.group
+    if group > 0.0:
+        occupied = 0.0
+        alike = 0.0
+        for n in me.neighbours():
+            if n.group > 0.0:
+                occupied += 1.0
+            if n.group == group:
+                alike += 1.0
+        if occupied > 0.0 and divide(alike, occupied) < tolerance.value:
+            # The vacancies are scanned again at every move, so an earlier move in the same pass is seen.
+            vacant = empty_motes(cell)
+            for c in cell.all():
+                if c.group <= 0.0:
+                    vacant = with_appended(vacant, c)
+            if length_of(vacant) > 0.0:
+                target = pick(vacant)
+                target.set(cell.group, group)
+                me.set(cell.group, 0.0)
+@segregation.metric("agents")
+def agents_metric():
+    agents = 0.0
+    for c in cell.all():
+        if c.group > 0.0:
+            agents += 1.0
+    return agents
+@segregation.metric("segregation")
+def segregation_metric():
+    shares = 0.0
+    with_neighbours = 0.0
+    # The shares are added in cell order, one per agent that has an occupied neighbour.
+    for c in cell.all():
+        if c.group > 0.0:
+            occupied = 0.0
+            alike = 0.0
+            for n in c.neighbours():
+                if n.group > 0.0:
+                    occupied += 1.0
+                if n.group == c.group:
+                    alike += 1.0
+            if occupied > 0.0:
+                shares += divide(alike, occupied)
+                with_neighbours += 1.0
+    return divide(shares, with_neighbours) if with_neighbours > 0.0 else 0.0
+@segregation.metric("unhappy")
+def unhappy_metric():
+    unhappy = 0.0
+    for c in cell.all():
+        if c.group > 0.0:
+            occupied = 0.0
+            alike = 0.0
+            for n in c.neighbours():
+                if n.group > 0.0:
+                    occupied += 1.0
+                if n.group == c.group:
+                    alike += 1.0
+            if occupied > 0.0 and divide(alike, occupied) < tolerance.value:
+                unhappy += 1.0
+    return unhappy
+segregation.layer(cell.group, "Group", "categorical", (0, 2))
+build = segregation.build

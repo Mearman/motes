@@ -1,0 +1,110 @@
+import {
+  emptyMotes,
+  lengthOf,
+  model,
+  pick,
+  random,
+  u8,
+  withAppended,
+} from "@mearman/motes-wasm/model";
+
+// Schelling's segregation model: an agent whose share of like neighbours is below its tolerance moves to a random vacant cell.
+const segregation = model("segregation");
+const size = segregation.integer("size", { initial: 32, min: 8, max: 128 });
+const vacancy = segregation.real("vacancy", { initial: 0.1, min: 0, max: 0.9 });
+const tolerance = segregation.real("tolerance", { initial: 0.375, min: 0, max: 1 });
+segregation.torus([size, size], "moore");
+// 0 is vacant, 1 and 2 are the two kinds of agent.
+const cell = segregation.patches("cell", { group: u8(0) });
+segregation.setup(0x5eed0004, () => {
+  for (const c of cell.all()) {
+    if (random() >= vacancy.value) {
+      c.set(cell.group, random() < 0.5 ? 1 : 2);
+    }
+  }
+});
+segregation.rule("relocate", cell, "sequential", (me) => {
+  let group = me.group;
+  if (group > 0) {
+    let occupied = 0;
+    let alike = 0;
+    for (const n of me.neighbours()) {
+      if (n.group > 0) {
+        occupied += 1;
+      }
+      if (n.group === group) {
+        alike += 1;
+      }
+    }
+    if (occupied > 0 && alike / occupied < tolerance.value) {
+      // The vacancies are scanned again at every move, so an earlier move in the same pass is seen.
+      let vacant = emptyMotes(cell);
+      for (const c of cell.all()) {
+        if (c.group <= 0) {
+          vacant = withAppended(vacant, c);
+        }
+      }
+      if (lengthOf(vacant) > 0) {
+        let target = pick(vacant);
+        target.set(cell.group, group);
+        me.set(cell.group, 0);
+      }
+    }
+  }
+});
+segregation.metric("agents", () => {
+  let agents = 0;
+  for (const c of cell.all()) {
+    if (c.group > 0) {
+      agents += 1;
+    }
+  }
+  return agents;
+});
+segregation.metric("segregation", () => {
+  let shares = 0;
+  let with_neighbours = 0;
+  // The shares are added in cell order, one per agent that has an occupied neighbour.
+  for (const c of cell.all()) {
+    if (c.group > 0) {
+      let occupied = 0;
+      let alike = 0;
+      for (const n of c.neighbours()) {
+        if (n.group > 0) {
+          occupied += 1;
+        }
+        if (n.group === c.group) {
+          alike += 1;
+        }
+      }
+      if (occupied > 0) {
+        shares += alike / occupied;
+        with_neighbours += 1;
+      }
+    }
+  }
+  return with_neighbours > 0 ? shares / with_neighbours : 0;
+});
+segregation.metric("unhappy", () => {
+  let unhappy = 0;
+  for (const c of cell.all()) {
+    if (c.group > 0) {
+      let occupied = 0;
+      let alike = 0;
+      for (const n of c.neighbours()) {
+        if (n.group > 0) {
+          occupied += 1;
+        }
+        if (n.group === c.group) {
+          alike += 1;
+        }
+      }
+      if (occupied > 0 && alike / occupied < tolerance.value) {
+        unhappy += 1;
+      }
+    }
+  }
+  return unhappy;
+});
+segregation.layer(cell.group, "Group", "categorical", [0, 2]);
+export const build = segregation.build;
