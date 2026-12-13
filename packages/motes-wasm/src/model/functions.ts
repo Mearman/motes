@@ -510,6 +510,17 @@ export function fmod(a: number, b: number): number {
 }
 
 /**
+ * The exclusive or of two whole numbers as unsigned 32-bit integers, which is how the engine combines a seed with a salt.
+ * @param a - The first whole number, converted to 32 bits as a seed is.
+ * @param b - The second whole number.
+ * @returns The exclusive or, an unsigned 32-bit integer.
+ * @throws RangeError for a number that is not whole.
+ */
+export function xor(a: number, b: number): number {
+  return (wholeSeed("xor", a) ^ wholeSeed("xor", b)) >>> NONE;
+}
+
+/**
  * The length of the vector `(x, y)`, identical on every platform.
  * @param x - The first coordinate.
  * @param y - The second coordinate.

@@ -204,6 +204,11 @@
       "typescript": "without"
     },
     {
+      "python": "xor",
+      "scope": "module",
+      "typescript": "xor"
+    },
+    {
       "python": "id",
       "scope": "model",
       "typescript": "id"
@@ -1644,6 +1649,36 @@
         "result": [
           "NaN"
         ]
+      }
+    ],
+    "module.xor": [
+      {
+        "args": [
+          5,
+          3
+        ],
+        "result": 6
+      },
+      {
+        "args": [
+          4294967295,
+          1
+        ],
+        "result": 4294967294
+      },
+      {
+        "args": [
+          1,
+          4294967296
+        ],
+        "result": 1
+      },
+      {
+        "args": [
+          1.5,
+          1
+        ],
+        "throws": true
       }
     ]
   }

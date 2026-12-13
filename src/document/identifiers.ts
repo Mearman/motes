@@ -126,6 +126,7 @@ export const RESERVED_IDENTIFIERS: readonly string[] = [
   "u8",
   "below",
   "without",
+  "xor",
 ];
 
 /** The names a field may not take, because the printed program reads them as members of a mote (`me.neighbours()`, `me.cell`) and the field would shadow the member in one language or both. */
