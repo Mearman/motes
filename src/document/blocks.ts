@@ -1,0 +1,95 @@
+import { DECLARATION_KINDS, EXPRESSION_KINDS, STATEMENT_KINDS } from "./schema.ts";
+import type { BlockKind } from "./schema.ts";
+
+/** The categories of the block language, as the toolbox lists them. */
+export type BlockCategory =
+  "Agents and patches" | "Control" | "Metrics" | "Model" | "Neighbours" | "Operators" | "Random";
+
+/** What the block language says about one kind of block. */
+export interface BlockInfo {
+  /** The toolbox category. */
+  readonly category: BlockCategory;
+  /** The number of the block's row in the design's block table (issue 110, section A); a row may hold several kinds (the three occupant blocks share row 28), and row 18 has none of its own because writing to another mote is the `set` or `change` block of row 16. */
+  readonly row: number;
+}
+
+/** Whether a block is a declaration of the document, a step of a body or a value. */
+export type BlockForm = "declaration" | "expression" | "statement";
+
+/** One kind of block with its form. */
+export interface BlockKindEntry {
+  /** The kind. */
+  readonly kind: BlockKind;
+  /** The form. */
+  readonly form: BlockForm;
+}
+
+/**
+ * The category and table row of every kind of block. The type is a mapped type over the kinds the schema defines, so a kind the schema adds without an entry here fails to compile, and so does an entry for a kind it lacks.
+ */
+export const BLOCK_CATALOGUE: Readonly<Record<BlockKind, BlockInfo>> = {
+  agentLayer: { category: "Metrics", row: 10 },
+  all: { category: "Neighbours", row: 30 },
+  and: { category: "Operators", row: 39 },
+  arith: { category: "Operators", row: 36 },
+  assign: { category: "Control", row: 14 },
+  at: { category: "Agents and patches", row: 22 },
+  below: { category: "Random", row: 34 },
+  best: { category: "Neighbours", row: 31 },
+  bump: { category: "Control", row: 14 },
+  cell: { category: "Agents and patches", row: 22 },
+  chance: { category: "Random", row: 33 },
+  change: { category: "Agents and patches", row: 16 },
+  cmp: { category: "Operators", row: 38 },
+  comment: { category: "Control", row: 15 },
+  cond: { category: "Operators", row: 40 },
+  count: { category: "Metrics", row: 43 },
+  countWhere: { category: "Neighbours", row: 27 },
+  die: { category: "Agents and patches", row: 19 },
+  each: { category: "Control", row: 13 },
+  false: { category: "Operators", row: 42 },
+  field: { category: "Model", row: 5 },
+  firstOccupant: { category: "Neighbours", row: 28 },
+  if: { category: "Control", row: 11 },
+  kind: { category: "Model", row: 4 },
+  layer: { category: "Metrics", row: 9 },
+  let: { category: "Control", row: 14 },
+  local: { category: "Operators", row: 42 },
+  math: { category: "Operators", row: 41 },
+  me: { category: "Agents and patches", row: 17 },
+  metric: { category: "Metrics", row: 8 },
+  model: { category: "Model", row: 1 },
+  move: { category: "Agents and patches", row: 21 },
+  neighbours: { category: "Neighbours", row: 25 },
+  not: { category: "Operators", row: 39 },
+  number: { category: "Operators", row: 42 },
+  occupantCount: { category: "Neighbours", row: 28 },
+  occupants: { category: "Neighbours", row: 28 },
+  of: { category: "Agents and patches", row: 17 },
+  or: { category: "Operators", row: 39 },
+  param: { category: "Operators", row: 42 },
+  parameter: { category: "Model", row: 2 },
+  pick: { category: "Random", row: 35 },
+  pos: { category: "Agents and patches", row: 23 },
+  random: { category: "Random", row: 32 },
+  rem: { category: "Operators", row: 37 },
+  repeat: { category: "Control", row: 12 },
+  rule: { category: "Model", row: 7 },
+  set: { category: "Agents and patches", row: 16 },
+  setup: { category: "Model", row: 6 },
+  space: { category: "Model", row: 3 },
+  spawn: { category: "Agents and patches", row: 20 },
+  sum: { category: "Neighbours", row: 26 },
+  tick: { category: "Metrics", row: 43 },
+  total: { category: "Metrics", row: 43 },
+  transfer: { category: "Agents and patches", row: 24 },
+  true: { category: "Operators", row: 42 },
+  within: { category: "Neighbours", row: 29 },
+};
+
+/** Every kind of block with its form, read from the schema: declarations, then statements, then expressions. This is the list per-kind tests are generated from. */
+export const BLOCK_KINDS: readonly BlockKindEntry[] = [
+  ...DECLARATION_KINDS.map((kind): BlockKindEntry => ({ form: "declaration", kind })),
+  ...STATEMENT_KINDS.map((kind): BlockKindEntry => ({ form: "statement", kind })),
+  ...EXPRESSION_KINDS.map((kind): BlockKindEntry => ({ form: "expression", kind })),
+];

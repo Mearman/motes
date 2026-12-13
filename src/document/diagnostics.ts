@@ -1,0 +1,59 @@
+/** Where a diagnostic points: the keys and indices from the document's root to the value at fault. */
+export type DocumentPath = readonly (number | string)[];
+
+/**
+ * Every rule a document is checked against, with what it demands. `version` and `schema` come from reading the document; the others are the validator's. A rule has one entry here, and the tests cover each one.
+ */
+export const VALIDATION_RULES = {
+  "colour-class": "An agent layer's colour class is one of the categorical palette's classes.",
+  "conserved-write": "A conserved field changes only through a transfer, never by a write.",
+  "duplicate-name":
+    "A name is declared once in its namespace: parameters and kinds share one, fields are per kind, rules and metrics are one each, and a spawn names a field once.",
+  "field-init":
+    "A field's initial value fits its type (u8 in 0 to 255, i32 in the 32-bit range) and a conserved field's lies on its quantum.",
+  "immutable-local": "A loop variable is never assigned.",
+  "kind-mismatch": "A list or mote has the kind the block names.",
+  "layer-range": "A layer's fixed range has its low end below its high end.",
+  "math-arity": "A maths function gets the number of arguments it takes.",
+  "metric-reporter":
+    "A metric reads only constants, parameters, the tick, counts and totals and arithmetic on them, so its summation order is the engine's.",
+  "no-patches": "A block that needs the patches is used only when a patches kind is declared.",
+  "no-visited-mote": "The visited mote exists only inside a rule.",
+  "parameter-range":
+    "A parameter's default lies within its range (or among its choices), an integer parameter is integral and a range has its low end below its high end.",
+  "patch-kind-count": "At most one kind is a patches kind.",
+  "position-arity":
+    "A position and an agent layer's heading have one component per axis of the space.",
+  "redeclared-local":
+    "A local is declared once, never again while it is in scope, and never under the name of a parameter or kind.",
+  "repeat-count": "A constant repeat count is a non-negative integer.",
+  "reserved-identifier":
+    "A name the user writes is not a keyword or a name of the model API in either language, nor, for a field, a member of a mote.",
+  schema: "The document has the shape its version defines.",
+  "sequential-only":
+    "A rule that runs all motes at once writes only the visited mote, so a write to another mote or the death of another mote needs a sequential rule.",
+  "space-size":
+    "A size given by a parameter names an integer parameter whose smallest value is at least 1.",
+  "transfer-field": "A transfer moves a conserved field.",
+  "type-mismatch":
+    "Every input has the type its block takes: number, condition, mote, list or position.",
+  "unknown-field": "A field named is declared on the kind.",
+  "unknown-kind": "A kind named is declared.",
+  "unknown-local": "A local named is declared earlier in the same or an enclosing block.",
+  "unknown-parameter": "A parameter named is declared.",
+  version: "The document's version is one this library reads.",
+  "wrong-kind-class": "A block that needs patches or agents gets the one it needs.",
+} as const;
+
+/** The identifier of a rule. */
+export type RuleId = keyof typeof VALIDATION_RULES;
+
+/** One finding: where, which rule and why. */
+export interface Diagnostic {
+  /** The path from the document's root to the value at fault. */
+  readonly path: DocumentPath;
+  /** The rule broken. */
+  readonly rule: RuleId;
+  /** Why, naming the values involved. */
+  readonly message: string;
+}
