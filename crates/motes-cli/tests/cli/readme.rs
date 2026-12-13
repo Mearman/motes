@@ -1,6 +1,8 @@
 //! The examples in README.md run: every `$ motes ...` line of a `console` block is executed in a scratch directory (one per block, the lines of a block in order) and must succeed, and the lines printed below it, when there are any, must be exactly what it prints.
 
 use crate::common::{TestResult, motes_in, scratch};
+use clap::{Command, CommandFactory};
+use motes_cli::args::{Cli, MergeArgs};
 
 const README: &str = include_str!("../../README.md");
 
@@ -62,4 +64,54 @@ fn every_example_in_the_readme_runs_and_prints_what_it_shows() -> TestResult {
         assert!(first_words.iter().any(|words| words == command), "no example of {command}");
     }
     Ok(())
+}
+
+/// Every command with its own flags, as the heading its README section carries: `motes run`, `motes models show`, `motes search merge`.
+fn documented_commands() -> Vec<(String, Command)> {
+    fn walk(prefix: &str, command: &Command, found: &mut Vec<(String, Command)>) {
+        for sub in command.get_subcommands() {
+            let path = format!("{prefix} {}", sub.get_name());
+            found.push((path.clone(), sub.clone()));
+            walk(&path, sub, found);
+        }
+    }
+    let mut found = vec![("motes".to_owned(), Cli::command())];
+    walk("motes", &Cli::command(), &mut found);
+    found.push(("motes search merge".to_owned(), MergeArgs::command()));
+    found
+}
+
+/// The text of the README section whose heading is `### `path``.
+fn section(path: &str) -> Option<&'static str> {
+    let heading = format!("### `{path}`\n");
+    let start = README.find(&heading)? + heading.len();
+    let rest = &README[start..];
+    Some(rest.find("\n#").map_or(rest, |end| &rest[..end]))
+}
+
+#[test]
+fn every_flag_of_every_command_is_in_its_readme_reference_table() {
+    let mut missing = Vec::new();
+    for (path, command) in documented_commands() {
+        let Some(text) = section(&path) else {
+            missing.push(format!("no section `### `{path}`` in the README reference"));
+            continue;
+        };
+        for argument in command.get_arguments() {
+            let Some(long) = argument.get_long() else { continue };
+            // clap adds `--help` and `--version` to every command that has them: the README documents them once.
+            if long == "help" || long == "version" {
+                continue;
+            }
+            if !text.contains(&format!("| `--{long}`")) {
+                missing.push(format!("`--{long}` has no row under `{path}`"));
+            }
+        }
+        for sub in command.get_subcommands() {
+            if !text.contains(&format!("`{}`", sub.get_name())) {
+                missing.push(format!("`{}` is not named under `{path}`", sub.get_name()));
+            }
+        }
+    }
+    assert!(missing.is_empty(), "the README reference lacks:\n{}", missing.join("\n"));
 }

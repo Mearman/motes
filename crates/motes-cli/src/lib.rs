@@ -16,7 +16,8 @@ pub mod run;
 pub mod search;
 pub mod shard;
 
-use args::{Command, MergeArgs, ModelsCommand};
+use args::{Cli, Command, HelpArgs, MergeArgs, ModelsCommand};
+use clap::CommandFactory;
 use error::Result;
 use std::ffi::OsString;
 
@@ -29,6 +30,8 @@ pub fn execute(command: &Command) -> Result<()> {
     match command {
         Command::Models { command: ModelsCommand::List { json } } => models::list(*json),
         Command::Models { command: ModelsCommand::Show { id, json } } => models::show(id, *json),
+        Command::Models { command: ModelsCommand::Help(help) } => print_help(&["models"], help),
+        Command::Help(help) => print_help(&[], help),
         Command::Run(args) => run::run(args),
         Command::Search(args) => search::search(args),
         Command::Analyse(args) => analyse::analyse(args),
@@ -42,6 +45,23 @@ pub fn execute(command: &Command) -> Result<()> {
         }
         Command::Digest(args) => run::digest(args),
     }
+}
+
+/// Prints the help of the command named by `under` followed by the topic: `motes help run` and `motes models help show`.
+///
+/// # Errors
+///
+/// [`error::CliError::Usage`] when a word names no command.
+fn print_help(under: &[&str], help: &HelpArgs) -> Result<()> {
+    let mut root = Cli::command();
+    root.build();
+    let mut command = &mut root;
+    for word in under.iter().copied().chain(help.topic.iter().map(String::as_str)) {
+        command = command
+            .find_subcommand_mut(word)
+            .ok_or_else(|| error::CliError::usage(format!("no command named `{word}`")))?;
+    }
+    command.print_help().map_err(|source| error::CliError::failure(source.to_string()))
 }
 
 /// Merges shard logs: `motes search merge`.

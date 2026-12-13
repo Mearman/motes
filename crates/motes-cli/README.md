@@ -17,7 +17,7 @@ motes link <model> [--param NAME=VALUE ...] [--seed N] [--tick N] [--base-url UR
 motes digest <model> [--param NAME=VALUE ...] [--seed N] [--ticks N]
 ```
 
-`motes <command> --help` prints the flags and examples of one command. Standard output carries the result; errors are one line on standard error. The exit status is 0 on success, 1 when the work failed (a file cannot be read, a log is incomplete, the library refused a run) and 2 when the command line is wrong (an unknown model, a malformed or out-of-range value, a bad shard such as `0/3`).
+`motes <command> --help` prints the flags and examples of one command, and the [Reference](#reference) lists every flag. Standard output carries the result; errors are one line on standard error. The exit status is 0 on success, 1 when the work failed (a file cannot be read, a log is incomplete, the library refused a run) and 2 when the command line is wrong (an unknown model, a malformed or out-of-range value, a bad shard such as `0/3`).
 
 ## Models
 
@@ -137,6 +137,131 @@ $ motes analyse life --method morris --objective density --param-range density=0
 {"method":"morris","metric":"density","seed":1,"replicates":1,"ticks":5,"samples":3,"levels":4,"parameters":[{"name":"density","mu":0.06296551372308949,"mu_star":0.21172584430160188,"sigma":0.24778588521267716,"effects":[0.20833333333333334,-0.22314049586776857,0.2037037037037037]},{"name":"size","mu":0.07134077517600244,"mu_star":0.07134077517600244,"sigma":0.03943692753163366,"effects":[0.04629629629629629,0.11680010330578514,0.05092592592592594]}]}
 $ motes analyse life --method sobol --objective density --param-range density=0.1:0.6 --param-range size=8:12 --samples 8 --ticks 5 --jobs 2
 ```
+
+## Reference
+
+Every command, flag and default, in the order `motes <command> --help` lists them. A flag marked "repeat" may appear more than once. A default of "none" means the flag is optional and absent unless given.
+
+Every command accepts `-h` and `--help`, which print its help and exit with status 0. `motes --version` prints the version. `motes help` prints the top-level help, and `motes help <command>` prints the help of one command, such as `motes help run`.
+
+### `motes`
+
+The commands are `models`, `run`, `search`, `analyse`, `link`, `digest` and `help`. `motes search merge` merges shard logs and is documented under its own heading.
+
+### `motes models`
+
+The subcommands are `list`, `show` and `help`. `motes models help show` prints the help of `motes models show`.
+
+### `motes models list`
+
+Prints one line per model with its id, category, title and summary.
+
+| Flag     | Value | Default | What it does                              |
+| -------- | ----- | ------- | ----------------------------------------- |
+| `--json` | none  | off     | Prints a JSON array instead of text.      |
+
+### `motes models show`
+
+Takes one positional argument, the model's id as `motes models list` prints it.
+
+| Flag     | Value | Default | What it does                             |
+| -------- | ----- | ------- | ---------------------------------------- |
+| `--json` | none  | off     | Prints a JSON object instead of text.    |
+
+### `motes help`
+
+Takes an optional command path, such as `run` or `models show`, and prints that command's help.
+
+### `motes models help`
+
+Takes an optional command path under `models`, such as `show`, and prints that command's help.
+
+### `motes run`
+
+Takes the model's id as a positional argument and prints the final metrics as one JSON line.
+
+| Flag              | Value        | Default               | What it does                                                                                   |
+| ----------------- | ------------ | --------------------- | ---------------------------------------------------------------------------------------------- |
+| `--param`         | `NAME=VALUE` | model defaults        | Fixes a parameter. Repeat for several. The others keep their defaults.                         |
+| `--seed`          | `N`          | `1`                   | The seed of the world.                                                                         |
+| `--ticks`         | `N`          | the model's baseline  | How many ticks to run. With `--resume` these are further ticks.                                |
+| `--snapshot`      | `FILE`       | none                  | Saves the final world to this file.                                                            |
+| `--metrics-every` | `K`          | none                  | Also prints the metrics at every multiple of `K` ticks.                                        |
+| `--resume`        | `FILE`       | none                  | Continues the world saved by an earlier run of the same model, parameters and seed.            |
+
+### `motes search`
+
+Takes the model's id as a positional argument and writes one JSON line per model run.
+
+| Flag                    | Value                | Default                  | What it does                                                                                         |
+| ----------------------- | -------------------- | ------------------------ | ---------------------------------------------------------------------------------------------------- |
+| `--param`               | `NAME=VALUE`         | model defaults           | Fixes a parameter. Repeat for several.                                                               |
+| `--searcher`            | one of the nine names | required                 | The strategy: `grid`, `random`, `lhs`, `sobol`, `annealing`, `genetic`, `nsga2`, `cmaes`, `bayesian`. |
+| `--objective`           | `METRIC:min` or `METRIC:max` | required, repeat  | What to optimise. One objective for `annealing`, `genetic`, `cmaes` and `bayesian`.                  |
+| `--budget`              | `N`                  | required                 | The most model runs to spend. A candidate costs `--replicates` of them.                              |
+| `--replicates`          | `R`                  | `1`                      | Model runs per candidate, averaged. Replicate `r` uses the same seed for every candidate.            |
+| `--seed`                | `S`                  | `1`                      | The seed of the search.                                                                              |
+| `--ticks`               | `N`                  | the model's baseline     | How many ticks each run lasts.                                                                       |
+| `--param-range`         | `NAME=MIN:MAX` or `NAME=A,B,C` | none, repeat   | Searches a parameter over a range, or over listed choices. At least one is required.                 |
+| `--shard`               | `i/n`                | `1/1`                    | Keeps the records of shard `i` of `n`, with 1 <= i <= n.                                             |
+| `--out`                 | `FILE`               | standard output          | Writes the log here.                                                                                 |
+| `--resume`              | `FILE`               | none                     | Continues from the log of an earlier run with the same flags. Only the runs it lacks are evaluated.  |
+| `--csv`                 | `FILE`               | none                     | Also writes the log as CSV.                                                                          |
+| `--batch-size`          | `B`                  | `8`                      | How many candidates the searcher proposes at once. Use the same value to resume or to shard.         |
+| `--jobs`                | `J`                  | `1`                      | Worker threads. The log is the same whatever the number.                                             |
+| `--levels`              | `L`                  | derived from the budget  | Grid levels per parameter. `grid` only.                                                              |
+| `--population`          | `P`                  | the searcher's own       | Individuals per generation for `genetic`, `nsga2` and `cmaes`.                                       |
+| `--initial-temperature` | `T`                  | `1.0`                    | `annealing`: the temperature at the first move, in the units of the objective.                       |
+| `--final-temperature`   | `T`                  | `0.01`                   | `annealing`: the temperature the schedule cools to.                                                  |
+| `--step-size`           | `S`                  | `0.1`                    | `annealing`: the standard deviation of a step in each coordinate of the unit cube.                   |
+| `--base-url`            | `URL`                | none                     | Puts this address before every row's share link.                                                     |
+
+### `motes search merge`
+
+Takes the shard logs as positional arguments. It reads them, checks that together they hold every record of one search exactly once, and writes them in index order.
+
+| Flag       | Value  | Default         | What it does                                          |
+| ---------- | ------ | --------------- | ----------------------------------------------------- |
+| `--out`    | `FILE` | standard output | Writes the merged log here.                           |
+| `--expect` | `N`    | none            | Fails unless the merged log has exactly `N` records.  |
+
+### `motes analyse`
+
+Takes the model's id as a positional argument and prints one JSON object.
+
+| Flag            | Value                          | Default                  | What it does                                                                         |
+| --------------- | ------------------------------ | ------------------------ | ------------------------------------------------------------------------------------ |
+| `--param`       | `NAME=VALUE`                   | model defaults           | Fixes a parameter. Repeat for several.                                               |
+| `--method`      | `morris` or `sobol`            | required                 | The analysis method.                                                                 |
+| `--objective`   | `METRIC`                       | required                 | The metric whose sensitivity is analysed.                                            |
+| `--samples`     | `N`                            | `10` for Morris, `64` for Sobol | Morris: the number of trajectories. Sobol: the rows of each sample matrix.   |
+| `--levels`      | `L`                            | `4`                      | Morris: the levels per parameter, an even number.                                    |
+| `--seed`        | `S`                            | `1`                      | The seed of the design and of the replicates.                                        |
+| `--replicates`  | `R`                            | `1`                      | Model runs per design point, averaged.                                               |
+| `--ticks`       | `N`                            | the model's baseline     | How many ticks each run lasts.                                                       |
+| `--param-range` | `NAME=MIN:MAX` or `NAME=A,B,C` | none, repeat             | Analyses a parameter. At least one is required.                                      |
+| `--jobs`        | `J`                            | `1`                      | Worker threads. The result is the same whatever the number.                          |
+
+### `motes link`
+
+Takes the model's id as a positional argument and prints the share link of a run.
+
+| Flag         | Value        | Default        | What it does                                                          |
+| ------------ | ------------ | -------------- | --------------------------------------------------------------------- |
+| `--param`    | `NAME=VALUE` | model defaults | Fixes a parameter. Repeat for several.                                |
+| `--seed`     | `N`          | `1`            | The seed of the world.                                                |
+| `--tick`     | `N`          | `0`            | The tick the link opens at. This is a position, not a count of ticks. |
+| `--base-url` | `URL`        | none           | Puts this address before the fragment.                                |
+
+### `motes digest`
+
+Takes the model's id as a positional argument and prints the 64-bit FNV-1a hash of the run's snapshot as 16 hexadecimal digits.
+
+| Flag      | Value        | Default              | What it does                       |
+| --------- | ------------ | -------------------- | ---------------------------------- |
+| `--param` | `NAME=VALUE` | model defaults       | Fixes a parameter. Repeat for several. |
+| `--seed`  | `N`          | `1`                  | The seed of the world.             |
+| `--ticks` | `N`          | the model's baseline | How many ticks to run.             |
 
 ## Determinism
 
