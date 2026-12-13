@@ -182,7 +182,7 @@ Takes the model's id as a positional argument and prints the final metrics as on
 
 | Flag              | Value        | Default              | What it does                                                                        |
 | ----------------- | ------------ | -------------------- | ----------------------------------------------------------------------------------- |
-| `--param`         | `NAME=VALUE` | model defaults       | Fixes a parameter. Repeat once per parameter. The others keep their defaults.              |
+| `--param`         | `NAME=VALUE` | model defaults       | Fixes a parameter. Repeat once per parameter. The others keep their defaults.       |
 | `--seed`          | `N`          | `1`                  | The seed of the world.                                                              |
 | `--ticks`         | `N`          | the model's baseline | How many ticks to run. With `--resume` these are further ticks.                     |
 | `--snapshot`      | `FILE`       | none                 | Saves the final world to this file.                                                 |
@@ -195,7 +195,7 @@ Takes the model's id as a positional argument and writes one JSON line per model
 
 | Flag                    | Value                          | Default                 | What it does                                                                                          |
 | ----------------------- | ------------------------------ | ----------------------- | ----------------------------------------------------------------------------------------------------- |
-| `--param`               | `NAME=VALUE`                   | model defaults          | Fixes a parameter. Repeat once per parameter.                                                                |
+| `--param`               | `NAME=VALUE`                   | model defaults          | Fixes a parameter. Repeat once per parameter.                                                         |
 | `--searcher`            | one of the nine names          | required                | The strategy: `grid`, `random`, `lhs`, `sobol`, `annealing`, `genetic`, `nsga2`, `cmaes`, `bayesian`. |
 | `--objective`           | `METRIC:min` or `METRIC:max`   | required, repeat        | What to optimise. One objective for `annealing`, `genetic`, `cmaes` and `bayesian`.                   |
 | `--budget`              | `N`                            | required                | The most model runs to spend. A candidate costs `--replicates` of them.                               |
@@ -231,7 +231,7 @@ Takes the model's id as a positional argument and prints one JSON object.
 
 | Flag            | Value                          | Default                         | What it does                                                               |
 | --------------- | ------------------------------ | ------------------------------- | -------------------------------------------------------------------------- |
-| `--param`       | `NAME=VALUE`                   | model defaults                  | Fixes a parameter. Repeat once per parameter.                                     |
+| `--param`       | `NAME=VALUE`                   | model defaults                  | Fixes a parameter. Repeat once per parameter.                              |
 | `--method`      | `morris` or `sobol`            | required                        | The analysis method.                                                       |
 | `--objective`   | `METRIC`                       | required                        | The metric whose sensitivity is analysed.                                  |
 | `--samples`     | `N`                            | `10` for Morris, `64` for Sobol | Morris: the number of trajectories. Sobol: the rows of each sample matrix. |
@@ -248,7 +248,7 @@ Takes the model's id as a positional argument and prints the share link of a run
 
 | Flag         | Value        | Default        | What it does                                                          |
 | ------------ | ------------ | -------------- | --------------------------------------------------------------------- |
-| `--param`    | `NAME=VALUE` | model defaults | Fixes a parameter. Repeat once per parameter.                                |
+| `--param`    | `NAME=VALUE` | model defaults | Fixes a parameter. Repeat once per parameter.                         |
 | `--seed`     | `N`          | `1`            | The seed of the world.                                                |
 | `--tick`     | `N`          | `0`            | The tick the link opens at. This is a position, not a count of ticks. |
 | `--base-url` | `URL`        | none           | Puts this address before the fragment.                                |
@@ -257,11 +257,11 @@ Takes the model's id as a positional argument and prints the share link of a run
 
 Takes the model's id as a positional argument and prints the 64-bit FNV-1a hash of the run's snapshot as 16 hexadecimal digits.
 
-| Flag      | Value        | Default              | What it does                           |
-| --------- | ------------ | -------------------- | -------------------------------------- |
+| Flag      | Value        | Default              | What it does                                  |
+| --------- | ------------ | -------------------- | --------------------------------------------- |
 | `--param` | `NAME=VALUE` | model defaults       | Fixes a parameter. Repeat once per parameter. |
-| `--seed`  | `N`          | `1`                  | The seed of the world.                 |
-| `--ticks` | `N`          | the model's baseline | How many ticks to run.                 |
+| `--seed`  | `N`          | `1`                  | The seed of the world.                        |
+| `--ticks` | `N`          | the model's baseline | How many ticks to run.                        |
 
 ## Determinism
 
