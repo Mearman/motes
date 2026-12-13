@@ -457,8 +457,12 @@ for (const width of [SIZES[3].width, SMALL_PHONE_PX]) {
 /** How far in pixels a block may sit past the edge of the workspace for rounding. */
 const EDGE_PX = 1;
 
-/** The framing of the program on first show, as measured in the page: the visible block area beside the toolbox, the scale, and the left and right edges of the blocks the first screen shows, each block measured without the blocks inside or below it. */
+/** How far the measured scale may sit from the one the framing rule gives, for rounding in the measurement. */
+const SCALE_TOLERANCE = 0.01;
+
+/** The framing of the program on first show, as measured in the page: the visible block area beside the toolbox, the scale, the left and right edges of the blocks in view, each measured without the blocks inside or below it, and the scale the framing rule gives for the blocks the first screen can show. */
 interface Framing {
+  readonly expected: number;
   readonly lefts: readonly number[];
   readonly right: number;
   readonly scale: number;
@@ -466,7 +470,7 @@ interface Framing {
 }
 
 /**
- * Measures how the block view framed the program on first show.
+ * Measures how the block view framed the program on first show, and works out from the drawn blocks the scale the framing rule gives: the width of the blocks the first screen can show at the least scale, fitted to the visible width less a margin each side, between the least and the greatest scales.
  * @param page - A model's page with its source docked beside the stage.
  * @returns The framing.
  */
@@ -475,26 +479,34 @@ async function framing(page: Page): Promise<Framing> {
     const svg = document.querySelector(".blocklySvg").getBoundingClientRect();
     const toolbox = document.querySelector(".blocklyToolbox");
     const canvas = document.querySelector(".blocklySvg > .blocklyWorkspace > .blocklyBlockCanvas");
-    const shapes = [...canvas.querySelectorAll(".blocklyBlock")]
-      .map((block) => block.querySelector(":scope > .blocklyPath").getBoundingClientRect())
-      .filter((rect) => rect.top < svg.bottom && rect.bottom > svg.top);
     const scale = Number(/scale\\(([0-9.]+)\\)/u.exec(canvas.getAttribute("transform"))[1]);
+    const left = toolbox === null ? svg.left : toolbox.getBoundingClientRect().right;
+    const all = [...canvas.querySelectorAll(".blocklyBlock")].map((block) => block.querySelector(":scope > .blocklyPath").getBoundingClientRect());
+    const top = Math.min(...all.map((rect) => rect.top));
+    const start = Math.min(...all.map((rect) => rect.left));
+    const firstScreen = all.filter((rect) => (rect.top - top) / scale < svg.height / ${String(FIRST_FRAME.minScale)});
+    const need = (Math.max(...firstScreen.map((rect) => rect.right)) - start) / scale;
+    const fit = (svg.right - left - 2 * ${String(FIRST_FRAME.margin)}) / need;
+    const shown = all.filter((rect) => rect.top < svg.bottom && rect.bottom > svg.top);
     return {
-      lefts: shapes.map((rect) => rect.left),
-      right: Math.max(...shapes.map((rect) => rect.right)),
+      expected: Math.min(${String(FIRST_FRAME.maxScale)}, Math.max(${String(FIRST_FRAME.minScale)}, fit)),
+      lefts: shown.map((rect) => rect.left),
+      right: Math.max(...shown.map((rect) => rect.right)),
       scale,
-      visible: [toolbox === null ? svg.left : toolbox.getBoundingClientRect().right, svg.right],
+      visible: [left, svg.right],
     };
   })()`);
   if (
     typeof measured !== "object" ||
     measured === null ||
+    !("expected" in measured) ||
     !("lefts" in measured) ||
     !("right" in measured) ||
     !("scale" in measured) ||
     !("visible" in measured) ||
     !Array.isArray(measured.lefts) ||
     !Array.isArray(measured.visible) ||
+    typeof measured.expected !== "number" ||
     typeof measured.right !== "number" ||
     typeof measured.scale !== "number"
   ) {
@@ -502,11 +514,34 @@ async function framing(page: Page): Promise<Framing> {
   }
 
   return {
+    expected: measured.expected,
     lefts: measured.lefts.map(Number),
     right: measured.right,
     scale: measured.scale,
     visible: [Number(measured.visible[0]), Number(measured.visible[1])],
   };
+}
+
+/**
+ * What is wrong with a program's framing on first show: a block in view that starts left of the workspace, a scale other than the framing rule's, or, where the rule fitted the blocks above the least scale, a block in view that ends past the workspace.
+ * @param framed - The measured framing.
+ * @returns A description of each problem, none when the framing is right.
+ */
+function framingProblems(framed: Framing): readonly string[] {
+  const [left, right] = framed.visible;
+  const cut = framed.lefts.filter((edge) => edge < left - EDGE_PX).length;
+
+  return [
+    ...(cut > 0 ? [`${String(cut)} blocks start left of the workspace`] : []),
+    ...(Math.abs(framed.scale - framed.expected) > SCALE_TOLERANCE
+      ? [`drawn at ${String(framed.scale)}, not ${String(framed.expected)}`]
+      : []),
+    ...(framed.scale > FIRST_FRAME.minScale && framed.right > right + EDGE_PX
+      ? [
+          `fitted at ${String(framed.scale)} yet ends ${String(framed.right - right)} px past the workspace`,
+        ]
+      : []),
+  ];
 }
 
 for (const size of [SIZES[1], SIZES[2]]) {
@@ -528,43 +563,32 @@ for (const size of [SIZES[1], SIZES[2]]) {
       if (!(await blocks.isVisible())) {
         return found;
       }
-      const framed = await framing(page);
-      const [left, right] = framed.visible;
-      const cut = framed.lefts.filter((edge) => edge < left - EDGE_PX);
-      const fitted = framed.scale > FIRST_FRAME.minScale;
 
       return [
         ...found,
-        ...(cut.length > 0
-          ? [`${href}: ${String(cut.length)} blocks start left of the workspace`]
-          : []),
-        ...(fitted && framed.right > right + EDGE_PX
-          ? [
-              `${href}: fitted at ${String(framed.scale)} yet ends ${String(framed.right - right)} px past the workspace`,
-            ]
-          : []),
+        ...framingProblems(await framing(page)).map((problem) => `${href}: ${problem}`),
       ];
     }, Promise.resolve([]));
     expect(problems).toEqual([]);
   });
 }
 
-/** A source pane wide enough beside a wide stage that the first screen's blocks fit at more than the least scale. */
-const WIDE_SOURCE_PX = 900;
-const WIDE_WINDOW = { height: 1080, width: 1920 } as const;
+/** The widest source pane the workbench keeps, in pixels: the most room the blocks can be given. */
+const WIDEST_SOURCE_PX = 1400;
+/** A window wide enough to hold the widest source pane beside the stage and the side panel. */
+const WIDE_WINDOW = { height: 1440, width: 2560 } as const;
 
-test("a wide source pane draws the first screen's blocks as large as fits them, each ending inside the workspace", async ({
+test("the widest source pane draws the first screen's blocks above the least scale, as large as fits them", async ({
   page,
 }) => {
   await page.setViewportSize(WIDE_WINDOW);
   await arrange(page, { dock: "right", scheme: "light" });
-  await store(page, { "motes-layout-source-width": JSON.stringify(WIDE_SOURCE_PX) });
+  await store(page, { "motes-layout-source-width": JSON.stringify(WIDEST_SOURCE_PX) });
   await page.goto("/#/model/flocking");
   await expect(page.locator(SOURCE_SHOWN).first()).toBeVisible({ timeout: DRAW_MS });
   const framed = await framing(page);
-  expect(framed.scale).toBeGreaterThan(FIRST_FRAME.minScale);
-  expect(framed.right).toBeLessThanOrEqual(framed.visible[1] + EDGE_PX);
-  expect(Math.min(...framed.lefts)).toBeGreaterThanOrEqual(framed.visible[0] - EDGE_PX);
+  expect(framed.expected).toBeGreaterThan(FIRST_FRAME.minScale);
+  expect(framingProblems(framed)).toEqual([]);
 });
 
 /** Finds, in the page, each parameter label whose wrapped lines break inside a word: a line may start only after a space, an underscore or a hyphen, or at a capital that follows a small letter or a digit, where a camelCase name's next word starts. */
@@ -589,24 +613,39 @@ const MID_WORD_BREAKS = `[...document.querySelectorAll("[data-parameter-label]")
   });
 })`;
 
-test("no model's parameter name wraps inside a word in the side panel", async ({ page }) => {
-  test.setTimeout(DRAW_MS * MODEL_VISITS_BUDGET);
-  await page.setViewportSize(SIZES[1]);
-  const broken = await (
-    await galleryModels(page)
-  ).reduce<Promise<string[]>>(async (previous, href) => {
-    const found = await previous;
-    await page.goto(`/${href}`);
-    await expect(page.locator("[data-parameter-label]").first()).toBeVisible({ timeout: DRAW_MS });
-    const breaks: unknown = await page.evaluate(MID_WORD_BREAKS);
+/** The narrowest side panel the workbench keeps, in pixels, where a parameter's name has the least room. */
+const NARROWEST_SIDE_PX = 208;
+/** Finds, in the page, each parameter label whose text reaches past its box, or whose value field its name pushes out of the row. */
+const CLIPPED_LABELS =
+  "[...document.querySelectorAll('[data-parameter-label]')].flatMap((label) => { const row = label.parentElement.getBoundingClientRect(); const field = label.parentElement.querySelector('.mantine-NumberInput-root'); return [...(label.scrollWidth > label.clientWidth ? [label.textContent + ' is cut short'] : []), ...(field !== null && field.getBoundingClientRect().right > row.right + 1 ? [label.textContent + ' pushes its value out of the row'] : [])]; })";
 
-    return [
-      ...found,
-      ...(Array.isArray(breaks) ? breaks.map((name) => `${href}: ${String(name)}`) : []),
-    ];
-  }, Promise.resolve([]));
-  expect(broken).toEqual([]);
-});
+for (const side of [undefined, NARROWEST_SIDE_PX]) {
+  test(`no model's parameter name wraps inside a word or is cut short in the ${side === undefined ? "first" : "narrowest"} side panel`, async ({
+    page,
+  }) => {
+    test.setTimeout(DRAW_MS * MODEL_VISITS_BUDGET);
+    await page.setViewportSize(SIZES[1]);
+    if (side !== undefined) {
+      await store(page, { "motes-layout-side-width": JSON.stringify(side) });
+    }
+    const broken = await (
+      await galleryModels(page)
+    ).reduce<Promise<string[]>>(async (previous, href) => {
+      const found = await previous;
+      await page.goto(`/${href}`);
+      await expect(page.locator("[data-parameter-label]").first()).toBeVisible({
+        timeout: DRAW_MS,
+      });
+      const breaks: unknown = await page.evaluate(`[...${MID_WORD_BREAKS}, ...${CLIPPED_LABELS}]`);
+
+      return [
+        ...found,
+        ...(Array.isArray(breaks) ? breaks.map((name) => `${href}: ${String(name)}`) : []),
+      ];
+    }, Promise.resolve([]));
+    expect(broken).toEqual([]);
+  });
+}
 
 for (const size of [SIZES[1], SIZES[2]]) {
   test(`the Source toolbar keeps the view switch and the syntax status to one row at ${size.name}`, async ({
