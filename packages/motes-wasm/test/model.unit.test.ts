@@ -2,122 +2,36 @@ import { describe, expect, test } from "vitest";
 import { createRng } from "@mearman/motes-wasm";
 import * as api from "@mearman/motes-wasm/model";
 import { readTable } from "./support/model-table.ts";
+import {
+  CELLS,
+  EIGHT,
+  FIVE,
+  FOUR,
+  HALF,
+  MOORE_NEIGHBOURS,
+  NINE,
+  PICKS,
+  QUARTER,
+  SALT,
+  SEED,
+  SEVEN,
+  SIDE,
+  SIX,
+  SIX_BY_SIX,
+  TEN,
+  THREE,
+  TICKS,
+  UINT32_MAX,
+  VON_NEUMANN_NEIGHBOURS,
+  capture,
+  cells,
+  chainNames,
+  declare,
+  withWalkers,
+  captured,
+} from "./support/model-probe.ts";
 
-const SEED = 7;
-const SALT = 0x51;
-const SIDE = 4;
-const CELLS = SIDE * SIDE;
-const MOORE_NEIGHBOURS = 8;
-const VON_NEUMANN_NEIGHBOURS = 4;
-const TICKS = 3;
-const THREE = 3;
-const FOUR = 4;
-const FIVE = 5;
-const SIX = 6;
-const SEVEN = 7;
-const EIGHT = 8;
-const NINE = 9;
-const TEN = 10;
-const HALF = 0.5;
-const QUARTER = 0.25;
-const UINT32_MAX = 0xff_ff_ff_ff;
-const QUANTUM_EXPONENT = -4;
-const SIX_BY_SIX = SIX * SIX;
-const PICKS = [SEVEN, EIGHT, NINE];
-
-/**
- * A small model: a torus of `cell` patches (`heat`, `mark`, a conserved `store`) and free `walker`s (`energy`), with parameters `rate`, `size` and `shape`.
- * @returns The model, its kinds and its parameters.
- */
-function declare(): {
-  readonly m: api.Model;
-  readonly cell: api.PatchKind<{
-    heat: api.FieldSpec;
-    mark: api.FieldSpec;
-    store: api.FieldSpec;
-  }>;
-  readonly walker: api.AgentKind<{ energy: api.FieldSpec }>;
-  readonly rate: api.Parameter<number>;
-  readonly size: api.Parameter<number>;
-  readonly shape: api.Parameter;
-} {
-  const m = api.model("probe");
-  const rate = m.real("rate", { initial: 0.5, max: 1, min: 0 });
-  const size = m.integer("size", { initial: SIDE, max: 8, min: 2, unit: "cells" });
-  const shape = m.choice("shape", { choices: ["moore", "von-neumann"], initial: "moore" });
-  m.torus([size, size], shape);
-  const cell = m.patches("cell", {
-    heat: api.f64(1),
-    mark: api.u8(0),
-    store: api.conserved(EIGHT, QUANTUM_EXPONENT),
-  });
-  const walker = m.agents("walker", { energy: api.f64(2) });
-
-  return { cell, m, rate, shape, size, walker };
-}
-
-/** The probe with walkers spawned by its setup at the given points. */
-function withWalkers(points: readonly (readonly number[])[]): ReturnType<typeof declare> {
-  const probe = declare();
-  probe.m.setup(SALT, () => {
-    for (const point of points) {
-      api.spawn(probe.walker, {}, point);
-    }
-  });
-
-  return probe;
-}
-
-/**
- * The field of every cell, in slot order.
- * @param world - A world of the probe.
- * @param field - A field of `cell`.
- * @returns The values.
- */
-function cells(
-  world: Readonly<{ layerData: (kind: string, field: string) => { values: Float64Array } }>,
-  field: string,
-): number[] {
-  return Array.from(world.layerData("cell", field).values);
-}
-
-/** The names of the members of an object and of its prototypes, other than the object's own. */
-function chainNames(value: object, skip: ReadonlySet<string>): string[] {
-  const names = new Set<string>();
-  for (
-    let proto = Reflect.getPrototypeOf(value);
-    proto !== null && proto !== Object.prototype;
-    proto = Reflect.getPrototypeOf(proto)
-  ) {
-    for (const name of Object.getOwnPropertyNames(proto)) {
-      if (name !== "constructor" && !skip.has(name)) {
-        names.add(name);
-      }
-    }
-  }
-
-  return [...names];
-}
-
-/** What the probe's callbacks captured, by scope. */
-const captured: { mote: string[]; list: string[]; kind: string[] } = {
-  kind: [],
-  list: [],
-  mote: [],
-};
-
-/** The probe, built with callbacks that capture the members of a mote, a list and a kind. */
-function capture(): void {
-  const probe = withWalkers([[0, 0]]);
-  const fields = new Set(["heat", "mark", "store"]);
-  probe.m.rule("capture", probe.cell, "sequential", (me) => {
-    captured.mote = chainNames(me, fields);
-    captured.list = chainNames(me.neighbours(), new Set());
-  });
-  captured.kind = Object.keys(probe.cell).filter((name) => !fields.has(name));
-  probe.m.build(SEED).step();
-}
-
+const NEGATIVE_ZERO = "-0";
 const table = readTable();
 
 /** The hand-written cases of members that are not pure functions, keyed by `scope.typescript`. */
@@ -848,7 +762,8 @@ describe("the model API's members", () => {
         throw new TypeError(`${name} is not a function`);
       }
       for (const each of cases) {
-        expect(Reflect.apply(fn, undefined, each.args)).toStrictEqual(each.result);
+        const expected = each.result === NEGATIVE_ZERO ? -0 : each.result;
+        expect(Reflect.apply(fn, undefined, each.args)).toStrictEqual(expected);
       }
 
       return;
