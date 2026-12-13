@@ -2,7 +2,6 @@ import { optionName } from "./print-api.ts";
 import {
   agentLayerOptions,
   fieldCall,
-  layerRange,
   parameterCall,
   renderValue,
   writeEdge,
@@ -98,11 +97,19 @@ export const typescriptDeclarations: DeclarationTable = {
     w.dedent();
     w.write("});");
   },
-  layer: (node, p) => {
-    const bounds = layerRange(node);
-    p.writer.write(
-      `${p.modelVariable}.layer(${p.fieldRef(node.kind, node.field)}, ${p.string(node.label)}, ${p.string(node.palette)}${bounds === undefined ? "" : `, ${value(p, bounds)}`});`,
+  layer: (node, p, path) => {
+    const w = p.writer;
+    w.write(
+      `${p.modelVariable}.layer(${p.fieldRef(node.kind, node.field)}, ${p.string(node.label)}, ${p.string(node.palette)}`,
     );
+    if (node.range !== "auto") {
+      w.write(", [");
+      writeSize(p, node.range[0], [...path, "range", 0], "() => ");
+      w.write(", ");
+      writeSize(p, node.range[1], [...path, "range", 1], "() => ");
+      w.write("]");
+    }
+    w.write(");");
   },
   metric: (node, p, path) => {
     const w = p.writer;

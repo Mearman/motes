@@ -9,7 +9,15 @@ import type {
 } from "../models.ts";
 import type { SpawnInit } from "../world.ts";
 import type { HandleClass, MoteHandle } from "./motes.ts";
-import type { Fields, FieldRef, ModelOptions, SpaceSize, Parameter, RuleMode } from "./types.ts";
+import type {
+  Fields,
+  FieldRef,
+  LayerBound,
+  ModelOptions,
+  SpaceSize,
+  Parameter,
+  RuleMode,
+} from "./types.ts";
 import type { Neighbourhood } from "../space.ts";
 
 /** A kind as declared. */
@@ -59,13 +67,18 @@ export interface Declaration {
   readonly kinds: Map<string, KindDeclaration>;
   readonly rules: RuleDeclaration[];
   readonly metrics: Map<string, () => number>;
-  readonly layers: LayerSpec[];
+  readonly layers: DeclaredLayer[];
   readonly agentLayers: AgentLayerSpec[];
   /** The handle class of each kind, made on first use. */
   readonly handles: Map<string, HandleClass>;
   space: SpaceDeclaration | undefined;
   setup: { readonly salt: number; readonly run: () => void } | undefined;
 }
+
+/** A layer as declared: its range's ends are not yet evaluated, since they may read parameters. */
+export type DeclaredLayer = Omit<LayerSpec, "range"> & {
+  readonly range: "auto" | readonly [LayerBound, LayerBound];
+};
 
 /** What a callback may do to the world it runs in; each member refuses what its callback may not do. */
 export interface Access {

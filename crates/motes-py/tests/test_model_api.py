@@ -358,7 +358,7 @@ def case_model_integer() -> None:
 
 
 def case_model_layer() -> None:
-    """Check that a layer draws a field of patches."""
+    """Check that a layer draws a field, with a range that may read the parameters."""
     probe = Probe()
     probe.m.layer(probe.cell.mark, "Mark", "categorical", (0, 2))
     expect.equal(
@@ -373,7 +373,23 @@ def case_model_layer() -> None:
             },
         ],
     )
-    raises(ValueError, lambda: probe.m.layer(probe.walker.energy, "Energy", "binary"))
+    probe.m.layer(probe.walker.energy, "Energy", "binary")
+    probe.m.layer(probe.cell.heat, "Heat", "sequential", (probe.rate, lambda: probe.size.value + 1))
+    probe.m.layer(probe.cell.store, "Store", "water", (0, probe.size))
+    ranges = [layer["range"] for layer in probe.m.definition()["layers"]]
+    expect.equal(ranges, [(0, 2), "auto", (HALF, SIDE + 1), (0, SIDE)])
+    chosen = probe.m.build(SEED, {"size": SIDE + 2})
+    expect.equal(
+        [layer["range"] for layer in chosen.layers],
+        [(0, 2), "auto", (HALF, SIDE + 3), (0, SIDE + 2)],
+    )
+    inverted = Probe()
+    inverted.m.layer(inverted.cell.heat, "Heat", "sequential", (inverted.size, inverted.rate))
+    raises(ValueError, inverted.m.definition)
+    raises(ValueError, lambda: inverted.m.build(SEED))
+    unordered = Probe()
+    unordered.m.layer(unordered.cell.heat, "Heat", "sequential", (0, lambda: math.nan))
+    raises(ValueError, lambda: unordered.m.build(SEED))
 
 
 def case_model_metric() -> None:

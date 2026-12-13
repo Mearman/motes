@@ -65,6 +65,7 @@ export type {
   IntegerOptions,
   KindMembers,
   KindRef,
+  LayerBound,
   Model,
   ModelOptions,
   Mote,

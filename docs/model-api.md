@@ -81,7 +81,7 @@ A model is declared with `model(id)`, then given its parts in any order:
 - A setup: runs once when a world is built. Its random draws come from a stream seeded `seed ^ salt`, never the world's own, as the registered models do.
 - Rules: each visits every mote of a kind each tick, in a mode and optionally with a period.
 - Metrics: named numbers summarising the state, reported in declaration order. A metric is an expression or a function body that reads the world and returns a number.
-- Layers: `layer` draws a field of patches, and `agentLayer` draws the free motes of a kind with a colour, a size and a heading.
+- Layers: `layer` draws a field of a kind, over every patch of a patches kind and every living mote, in slot order, of a free kind. Its range ends are each a number, a parameter or a function of the parameters (`[0, maxSpeed]`, `[() => 0 - limit.value, limit]`), evaluated for each world built, so a world's `layers` hold the ends for its own values and `definition()` those of the defaults; a low end that is not below the high end is an error when the world is built. `agentLayer` draws the free motes of a kind with a colour, a size and a heading.
 
 `definition()` gives the declaration as plain data, shaped like a registered model's entry in `listModels`.
 
