@@ -69,9 +69,9 @@ def module_of(path: Path) -> ModuleType:
     return loaded
 
 
-def build_of(path: Path) -> Callable[[int], Simulation]:
-    """Load a printed program and return its `build`."""
-    return cast("Callable[[int], Simulation]", module_of(path).build)
+def build_of(path: Path) -> Callable[[int, dict[str, object] | None], Simulation]:
+    """Load a printed program and return its `build`, of a seed and values chosen over defaults."""
+    return cast("Callable[[int, dict[str, object] | None], Simulation]", module_of(path).build)
 
 
 def readouts(world: Simulation) -> list[dict[str, object]]:
@@ -94,8 +94,8 @@ def readouts(world: Simulation) -> list[dict[str, object]]:
 
 
 def registered_cases() -> list[dict[str, object]]:
-    """Return the cases that must reproduce a registered model."""
-    return [case for case in cases() if "registered" in case]
+    """Return the cases of a registered model's defaults, which its baseline is of."""
+    return [case for case in cases() if "registered" in case and "values" not in case]
 
 
 @pytest.mark.parametrize("case", cases(), ids=lambda case: str(case["id"]))
@@ -103,7 +103,8 @@ def test_the_printed_python_matches_the_printed_typescript(case: dict[str, objec
     """Each program's metrics and snapshot digest equal the TypeScript run's, bit for bit."""
     directory = corpus_directory()
     expected = json.loads((directory / f"{case['id']}.expected.json").read_text(encoding="utf-8"))
-    world = build_of(directory / f"{case['id']}.py")(cast("int", case["seed"]))
+    values = cast("dict[str, object] | None", case.get("values"))
+    world = build_of(directory / f"{case['id']}.py")(cast("int", case["seed"]), values)
     world.run(cast("int", case["ticks"]))
     metrics = {name: describe(value) for name, value in world.metrics().items()}
     expect.equal(metrics, expected["metrics"])
@@ -118,7 +119,7 @@ def test_the_printed_python_reproduces_the_stored_baseline(case: dict[str, objec
     baseline = baselines[str(case["registered"])]
     expect.equal(case["seed"], baseline["seed"])
     expect.equal(case["ticks"], baseline["ticks"])
-    world = build_of(corpus_directory() / f"{case['id']}.py")(cast("int", case["seed"]))
+    world = build_of(corpus_directory() / f"{case['id']}.py")(cast("int", case["seed"]), None)
     world.run(cast("int", case["ticks"]))
     expect.equal(
         {name: bits(value) for name, value in world.metrics().items()},

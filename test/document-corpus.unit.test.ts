@@ -101,9 +101,9 @@ describe("the printed TypeScript on the engine", () => {
 
     for (const entry of registeredCases) {
       const id = entry.registered ?? "";
-      it(`${id}: the snapshot digest and every metric the registered model reports`, async () => {
+      it(`${entry.id}: the snapshot digest and every metric the registered model reports`, async () => {
         const outcome = await outcomeOf(entry);
-        using registered = createModelWorld(id, {}, entry.seed);
+        using registered = createModelWorld(id, entry.values ?? {}, entry.seed);
         registered.run(entry.ticks);
         // Metrics first, as the printed programs are run: reading a generated field realises its chunks, which the snapshot records.
         const metrics = registered.metrics();
@@ -113,7 +113,11 @@ describe("the printed TypeScript on the engine", () => {
           expect(outcome.metrics[name], name).toBe(describeNumber(value));
         }
       });
+    }
 
+    // The stored baseline and the declaration are of the registered model's defaults, so a case run with other values has neither.
+    for (const entry of registeredCases.filter((found) => found.values === undefined)) {
+      const id = entry.registered ?? "";
       it(`${id}: the stored baseline, the bits of every metric and each agent layer's readout`, async () => {
         const baseline = baselines[id];
         if (baseline === undefined) {
@@ -152,7 +156,10 @@ describe("the printed TypeScript on the engine", () => {
       .filter((file) => file.endsWith(".json"))
       .map((file) => file.slice(0, -".json".length))
       .toSorted();
-    const templated = corpusCases().filter((found) => found.template !== undefined);
+    // A case with values runs a template again somewhere its defaults do not reach, so it is not the template's own case.
+    const templated = corpusCases().filter(
+      (found) => found.template !== undefined && found.values === undefined,
+    );
     expect(
       templated
         .flatMap((found) => (found.template === undefined ? [] : [found.template]))
