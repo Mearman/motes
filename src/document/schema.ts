@@ -66,12 +66,21 @@ const parameterSchema = z.discriminatedUnion("t", [
     trivia,
   }),
 ]);
-const spaceSchema = z.strictObject({
+const latticeSchema = z.strictObject({
   edge: z.union([z.enum(["torus", "bounded"]), choiceNode]),
   nbr: z.union([neighbourhood, paramNode]),
   sizes: z.array(expression).check(z.minLength(1)),
   trivia,
 });
+const smallWorldSchema = z.strictObject({
+  nodes: expression,
+  reach: expression,
+  rewiring: expression,
+  salt: z.int().check(z.gte(0), z.lte(MAX_SALT)),
+  shape: z.literal("smallWorld"),
+  trivia,
+});
+const spaceSchema = z.union([latticeSchema, smallWorldSchema]);
 const fieldSchema = z.discriminatedUnion("t", [
   z.strictObject({
     chunk: z.int().check(z.gte(1)),
@@ -205,6 +214,10 @@ export type MotesDocument = z.infer<typeof documentSchema>;
 export type Parameter = z.infer<typeof parameterSchema>;
 /** The space declaration. */
 export type Space = z.infer<typeof spaceSchema>;
+/** A cubic lattice space: its edge, neighbourhood and the size of each axis. */
+export type Lattice = z.infer<typeof latticeSchema>;
+/** A small-world network space: a ring of nodes, each linked to its nearest neighbours, with some links rewired from a stream seeded `seed ^ salt`. */
+export type SmallWorldSpace = z.infer<typeof smallWorldSchema>;
 /** A kind declaration: patches (anchored) or agents (free). */
 export type Kind = z.infer<typeof kindSchema>;
 /** A field of a kind. */
@@ -228,6 +241,15 @@ export type AgentLayer = z.infer<typeof agentLayerSchema>;
 export type DeclarationKind = keyof typeof declarationSchemas;
 /** Every kind of block. */
 export type BlockKind = ExpressionKind | StatementKind | DeclarationKind;
+
+/**
+ * Whether a space is a small-world network rather than a cubic lattice.
+ * @param space - The space declaration.
+ * @returns True for a network.
+ */
+export function isSmallWorld(space: Space): space is SmallWorldSpace {
+  return "shape" in space;
+}
 
 function isDeclarationKind(key: string): key is DeclarationKind {
   return Object.hasOwn(declarationSchemas, key);

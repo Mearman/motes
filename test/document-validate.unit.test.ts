@@ -229,6 +229,15 @@ const REJECTIONS: Readonly<Record<RuleId, Rejection>> = {
     edits: [{ path: ["metrics", 0, "e"], value: { k: "random" } }],
     path: ["metrics", 0, "e"],
   },
+  "network-space": {
+    edits: [
+      {
+        path: ["space"],
+        value: { nodes: 6, reach: 3, rewiring: 0.1, salt: 1, shape: "smallWorld" },
+      },
+    ],
+    path: ["space", "nodes"],
+  },
   "no-patches": {
     edits: [
       { path: ["kinds", 0, "patch"], value: false },
@@ -487,6 +496,46 @@ describe("what the rules allow of the space", () => {
     expect(findings(edge("ghost", "periodic"))).toContainEqual(
       expect.objectContaining({ path: ["space", "edge", "param"], rule: "unknown-parameter" }),
     );
+  });
+});
+
+describe("what the rules allow of a network space", () => {
+  const SPARSE = 0.25;
+  const TOO_MUCH = 1.5;
+  const NODES = { def: 40, id: "nodes", max: 200, min: 8, t: "int" };
+  const network = (rewiring: unknown, nodes: unknown = { k: "param", name: "nodes" }): Edit[] => [
+    { path: ["params", 2], value: NODES },
+    {
+      path: ["space"],
+      value: { nodes, reach: 2, rewiring, salt: 1, shape: "smallWorld" },
+    },
+  ];
+  const rules = (edits: readonly Edit[]): readonly string[] =>
+    findings(edits).map((found) => found.rule);
+
+  it("lets a ring of a parameter's nodes hold its reach, with a rewiring from 0 to 1", () => {
+    expect(rules(network(SPARSE))).toEqual([]);
+  });
+
+  it("refuses a rewiring that is not a probability, and points at it", () => {
+    expect(findings(network(TOO_MUCH))).toContainEqual(
+      expect.objectContaining({ path: ["space", "rewiring"], rule: "network-space" }),
+    );
+  });
+
+  it("refuses a parameter whose range lets the ring be too small for its reach", () => {
+    const small = { ...NODES, min: 5 };
+    expect(
+      findings([{ path: ["params", 2], value: small }, ...network(SPARSE).slice(1)]),
+    ).toContainEqual(expect.objectContaining({ path: ["space", "nodes"], rule: "network-space" }));
+  });
+
+  it("has one axis, the node's index, so a position of two coordinates is refused", () => {
+    const position = {
+      path: [...RULE_BODY, 2],
+      value: { k: "let", name: "here", value: { coords: [0, 0], k: "pos" } },
+    };
+    expect(rules([...network(SPARSE), position])).toContain("position-arity");
   });
 });
 

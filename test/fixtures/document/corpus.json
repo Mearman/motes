@@ -520,6 +520,16 @@
         "relief": 20,
         "size": 10
       }
+    },
+    {
+      "document": "corpus/small-world.json",
+      "expect": {
+        "firstNeighbours": 42,
+        "links": 160
+      },
+      "id": "small-world",
+      "seed": 4,
+      "ticks": 12
     }
   ]
 }

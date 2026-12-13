@@ -161,6 +161,16 @@ A rule has an optional `every`, a whole number of ticks of at least 1 (the schem
 
 The corpus checks both on the engine and on the wheel. `wrap-periodic` and `wrap-insulating` are one document that differs only in the default of the choice, and give the neighbours of a corner and of every cell on a torus and on open edges. `period` has three rules of period 3, 2 and 1 and counts how often each ran.
 
+## A small-world network as the space
+
+A space is a cubic lattice (`edge`, `nbr` and `sizes`) or a small-world network, which has `shape: "smallWorld"` in place of them and takes `nodes`, `reach`, `rewiring` and a `salt`. The three counts are sizes as an axis's is: a number, an integer or real parameter, or arithmetic and maths over parameters, which prints as a function the model API calls when a world is built. The network is a ring of `nodes` where each node is linked to the `reach` nodes either side, and then each link to a farther node is rewired to a random node with probability `rewiring` (the Watts and Strogatz construction the registered virus model uses).
+
+The engine wires it from its own stream, seeded `seed ^ salt` with the world's seed, so the world's stream is untouched and a network is the same on the engine, in TypeScript and in Python. A cell is a node and a position is one coordinate, the node's index, so a document with a network has one axis for `coordinate` and `pos`, and `cellIndex` of a node is its slot. The printers write `smallWorld(nodes, reach, rewiring, 0x5eed0006)` in TypeScript and `small_world(...)` in Python.
+
+The validator checks a network from what it can prove (`network-space`): a constant or a parameter's range has at least four nodes, a ring that holds its reach (at least twice the reach plus two nodes) and a rewiring from 0 to 1. A computed count is checked when the world is built, by the engine. Sizes keep their own rule (`space-size`).
+
+The corpus has `small-world`, an epidemic that spreads along the links with the first node infected, and its metrics include the indices of the first node's neighbours, which only the rewired network can give. It is equal on the engine and the wheel, and the registered virus model, which is built on the same network, keeps its stored baseline.
+
 ## Generated fields, noise and the engine's functions
 
 These add no version to the format, because every document of version 2 keeps its meaning: they only add blocks. They let a model written in blocks use what the registered terrain and sugar models use.
@@ -330,7 +340,7 @@ The JavaScript grammar does not read `0X` (an upper-case prefix) as a number, so
 ## What the package exports
 
 - Reading and checking: `checkDocument` and `CheckResult`, `validateDocument`, `Diagnostic`, `DocumentPath`, `RuleId` and `VALIDATION_RULES`.
-- The schema: `documentSchema`, `declarationSchemas`, `triviaSchema`, `documentJsonSchema`, `DOCUMENT_VERSION`, `MAX_SALT`, `PALETTES`, `MATH_FUNCTIONS`, `BINARY_MATH` and the types `MotesDocument`, `Expression`, `Statement`, `Parameter`, `Space`, `Kind`, `Field`, `Setup`, `Rule`, `Metric`, `Layer`, `AgentLayer` and `Trivia`.
+- The schema: `documentSchema`, `declarationSchemas`, `triviaSchema`, `documentJsonSchema`, `DOCUMENT_VERSION`, `MAX_SALT`, `PALETTES`, `isSmallWorld`, `MATH_FUNCTIONS`, `BINARY_MATH` and the types `MotesDocument`, `Expression`, `Statement`, `Parameter`, `Space`, `Lattice`, `SmallWorldSpace`, `Kind`, `Field`, `Setup`, `Rule`, `Metric`, `Layer`, `AgentLayer` and `Trivia`.
 - The kinds: `BLOCK_KINDS`, `BLOCK_CATALOGUE`, `DECLARATION_KINDS`, `STATEMENT_KINDS`, `EXPRESSION_KINDS`, `VALIDATED_DECLARATION_KINDS`, `VALIDATED_STATEMENT_KINDS` and `VALIDATED_EXPRESSION_KINDS`, with their types.
 - Equality: `canonicalJson`, `identityJson` and `documentHash`.
 - Links: `encodeDocumentPayload`, `decodeDocumentPayload`, `LinkPayloadError`, `MAX_LINK_PAYLOAD_CHARACTERS`, `MAX_COMPRESSED_BYTES`, `deflateBound` and `payloadCharactersBound`.

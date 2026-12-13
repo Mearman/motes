@@ -1,0 +1,270 @@
+{
+  "agentLayers": [],
+  "kinds": [
+    {
+      "fields": [
+        {
+          "id": "state",
+          "init": 0,
+          "t": "u8"
+        }
+      ],
+      "id": "node",
+      "patch": true
+    }
+  ],
+  "layers": [
+    {
+      "field": "state",
+      "kind": "node",
+      "label": "State",
+      "palette": "categorical",
+      "range": [
+        0,
+        1
+      ]
+    }
+  ],
+  "metrics": [
+    {
+      "body": [],
+      "e": {
+        "field": "state",
+        "k": "total",
+        "kind": "node"
+      },
+      "id": "infected"
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "sum",
+          "value": 0
+        },
+        {
+          "body": [
+            {
+              "k": "bump",
+              "name": "sum",
+              "value": {
+                "k": "cellIndex",
+                "mote": {
+                  "k": "local",
+                  "name": "n"
+                }
+              }
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "neighbours",
+            "of": {
+              "index": 0,
+              "k": "item",
+              "list": {
+                "k": "all",
+                "kind": "node"
+              }
+            }
+          },
+          "var": "n"
+        }
+      ],
+      "e": {
+        "k": "local",
+        "name": "sum"
+      },
+      "id": "firstNeighbours"
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "links",
+          "value": 0
+        },
+        {
+          "body": [
+            {
+              "k": "bump",
+              "name": "links",
+              "value": {
+                "k": "length",
+                "list": {
+                  "k": "neighbours",
+                  "of": {
+                    "k": "local",
+                    "name": "n"
+                  }
+                }
+              }
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "all",
+            "kind": "node"
+          },
+          "var": "n"
+        }
+      ],
+      "e": {
+        "k": "local",
+        "name": "links"
+      },
+      "id": "links"
+    }
+  ],
+  "name": "small-world",
+  "params": [
+    {
+      "def": 40,
+      "id": "nodes",
+      "max": 200,
+      "min": 8,
+      "t": "int"
+    },
+    {
+      "def": 2,
+      "id": "reach",
+      "max": 3,
+      "min": 1,
+      "t": "int"
+    },
+    {
+      "def": 0.2,
+      "id": "rewiring",
+      "max": 1,
+      "min": 0,
+      "t": "real"
+    }
+  ],
+  "routines": [],
+  "rules": [
+    {
+      "body": [
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "body": [
+                    {
+                      "clauses": [
+                        {
+                          "body": [
+                            {
+                              "clauses": [
+                                {
+                                  "body": [
+                                    {
+                                      "field": "state",
+                                      "k": "set",
+                                      "mote": {
+                                        "k": "me"
+                                      },
+                                      "value": 1
+                                    },
+                                    {
+                                      "k": "stop"
+                                    }
+                                  ],
+                                  "when": {
+                                    "k": "chance",
+                                    "p": 0.4
+                                  }
+                                }
+                              ],
+                              "k": "if",
+                              "otherwise": []
+                            }
+                          ],
+                          "when": {
+                            "a": {
+                              "field": "state",
+                              "k": "of",
+                              "mote": {
+                                "k": "local",
+                                "name": "n"
+                              }
+                            },
+                            "b": 1,
+                            "k": "cmp",
+                            "op": "=="
+                          }
+                        }
+                      ],
+                      "k": "if",
+                      "otherwise": []
+                    }
+                  ],
+                  "k": "each",
+                  "list": {
+                    "k": "neighbours",
+                    "of": {
+                      "k": "me"
+                    }
+                  },
+                  "var": "n"
+                }
+              ],
+              "when": {
+                "a": {
+                  "field": "state",
+                  "k": "of",
+                  "mote": {
+                    "k": "me"
+                  }
+                },
+                "b": 0,
+                "k": "cmp",
+                "op": "=="
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        }
+      ],
+      "mode": "sync",
+      "name": "spread",
+      "on": "node"
+    }
+  ],
+  "setup": {
+    "body": [
+      {
+        "field": "state",
+        "k": "set",
+        "mote": {
+          "index": 0,
+          "k": "item",
+          "list": {
+            "k": "all",
+            "kind": "node"
+          }
+        },
+        "value": 1
+      }
+    ],
+    "salt": 3
+  },
+  "space": {
+    "nodes": {
+      "k": "param",
+      "name": "nodes"
+    },
+    "reach": {
+      "k": "param",
+      "name": "reach"
+    },
+    "rewiring": {
+      "k": "param",
+      "name": "rewiring"
+    },
+    "salt": 1592590342,
+    "shape": "smallWorld"
+  },
+  "v": 2
+}
