@@ -234,6 +234,11 @@
       "typescript": "bounded"
     },
     {
+      "python": "sphere",
+      "scope": "model",
+      "typescript": "sphere"
+    },
+    {
       "python": "small_world",
       "scope": "model",
       "typescript": "smallWorld"
