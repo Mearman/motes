@@ -101,7 +101,7 @@ It prints:
 { alive: 24, density: 0.09375 }
 ```
 
-The arguments are the model id, the parameters, the seed and the number of ticks. For the engine alone, import `evaluateModel` from `@mearman/motes-wasm` instead. The call is the same. The facade also exports the renderers (`@mearman/motes/web`), the block editor's model (`@mearman/motes/blocks`) and search (`@mearman/motes/search`).
+The arguments are the model id, the parameters, the seed and the number of ticks. For the engine alone, import `evaluateModel` from `@mearman/motes-wasm` instead. The call is the same. The facade also exports the renderers (`@mearman/motes/web`), the block editor's model (`@mearman/motes/blocks`), the block document format (`@mearman/motes/document`, see [`docs/document.md`](docs/document.md)) and search (`@mearman/motes/search`).
 
 ### Python
 
@@ -239,6 +239,7 @@ The app's experiments page runs the same search in the browser and writes the sa
 | ----------------------------- | ---------------------------------------------------------------- |
 | The web app and its workbench | [`docs/app.md`](docs/app.md)                                     |
 | The blocks editor             | [`docs/app.md`](docs/app.md#editing-a-model-as-blocks-or-code)   |
+| The block document format     | [`docs/document.md`](docs/document.md)                           |
 | The model viewer              | [`docs/viewer.md`](docs/viewer.md)                               |
 | Experiments in the app        | [`docs/experiments.md`](docs/experiments.md)                     |
 | The language bindings         | [`docs/bindings.md`](docs/bindings.md)                           |
