@@ -1764,7 +1764,11 @@ class Simulation:
             ],
             "colour": read(colour["field"]) if colour["by"] == "field" else [],
             "size": read(size["field"]) if size is not None else [],
-            "heading": [value for name in layer.get("heading", []) for value in read(name)],
+            "heading": [
+                self._live().read(kind, slot, name)
+                for slot in slots
+                for name in layer.get("heading", [])
+            ],
         }
 
     def close(self) -> None:

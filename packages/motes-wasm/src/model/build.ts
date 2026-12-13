@@ -457,7 +457,11 @@ export function buildWorld(
 
     return {
       colour: Float64Array.from(layer.colour.by === "field" ? read(layer.colour.field) : []),
-      heading: Float64Array.from((layer.heading ?? []).flatMap((field) => read(field))),
+      heading: Float64Array.from(
+        Array.from(slots, (slot) =>
+          (layer.heading ?? []).map((field) => world.read(layer.kind, slot, field)),
+        ).flat(),
+      ),
       positions: Float64Array.from(
         Array.from(slots, (slot) => world.positionOf(layer.kind, slot)).flat(),
       ),
