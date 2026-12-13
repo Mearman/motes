@@ -6,6 +6,7 @@
     },
     "forest-fire": {
       "digest": "5284a7bad8327190",
+      "modelApi": true,
       "module": "forest_fire"
     },
     "heat-diffusion": {
@@ -14,6 +15,7 @@
     },
     "life": {
       "digest": "40db661748530ef4",
+      "modelApi": true,
       "module": "life"
     }
   },
