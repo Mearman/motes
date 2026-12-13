@@ -63,7 +63,7 @@ The schema checks shape: the members, their types and the tag of every node. `ch
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `version`             | The version is one the library reads (older ones migrate, newer ones are refused).                                                                                       |
 | `schema`              | The document has the shape its version defines.                                                                                                                          |
-| `reserved-identifier` | A name is not a keyword or API name in either language.                                                                                                                  |
+| `reserved-identifier` | A name is not a keyword or API name in either language, except a parameter's, which the printers rename.                                                                 |
 | `duplicate-name`      | A name is declared once in its namespace.                                                                                                                                |
 | `parameter-range`     | A default lies within the range or the choices.                                                                                                                          |
 | `loop-control`        | A break or a continue is inside a loop of the same rule, setup, procedure or metric.                                                                                     |
