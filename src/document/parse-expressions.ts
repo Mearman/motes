@@ -1,5 +1,6 @@
 import { RESERVED_FIELD_NAMES } from "./identifiers.ts";
-import { BINARY_MATH, MATH_FUNCTIONS } from "./schema-nodes.ts";
+import { BINARY_MATH, MATH_FUNCTIONS } from "./schema-types.ts";
+import { nearest } from "./parse-suggestions.ts";
 import { spell, unspell } from "./print-api.ts";
 import type { DocumentPath } from "./diagnostics.ts";
 import type { ParseContext } from "./parse-context.ts";
@@ -8,6 +9,8 @@ import type { Expression, ExpressionKind, ExpressionNode } from "./schema-nodes.
 
 /** The operands of `fractalNoise`: the seed, the point and the number of octaves. */
 const FRACTAL_NOISE_ARITY = 3;
+/** The operands of the engine's group sizes: the motes, the side of the torus and the link distance. */
+const GROUP_SIZES_ARITY = 3;
 
 type RecognisedKind = Exclude<ExpressionKind, "number">;
 type ArithmeticOperator = "*" | "+" | "-" | "/";
@@ -265,6 +268,7 @@ const MEMBERS_OF_A_LIST = [
   "first",
   "neighbours",
   "occupants",
+  "occupantsAt",
   "sum",
   "within",
 ];
@@ -331,6 +335,13 @@ export const EXPRESSION_RECOGNISERS: { readonly [K in RecognisedKind]: Recognise
   call: { form: { t: "routine" } },
   cell: { form: { t: "member" } },
   cellIndex: apiCall(["cellIndex"], 1, (a) => ({ k: "cellIndex", mote: a.expression(0, "mote") })),
+  cellOf: apiCall(["cellOf"], 1, (a) => ({ k: "cellOf", point: a.expression(0, "point") })),
+  cellsWithin: apiCall(["cellsWithin"], 2, (a) => ({
+    cell: a.expression(0, "cell"),
+    k: "cellsWithin",
+    radius: a.expression(1, "radius"),
+  })),
+  centreOf: apiCall(["centreOf"], 1, (a) => ({ cell: a.expression(0, "cell"), k: "centreOf" })),
   chance: apiCall(["chance"], 1, (a) => ({ k: "chance", p: a.expression(0, "p") })),
   choice: { form: { t: "operator" } },
   cmp: { form: { t: "operator" } },
@@ -369,6 +380,12 @@ export const EXPRESSION_RECOGNISERS: { readonly [K in RecognisedKind]: Recognise
     point: a.expression(1, "point"),
     seed: a.expression(0, "seed"),
   })),
+  groupSizes: apiCall(["groupSizes"], GROUP_SIZES_ARITY, (a) => ({
+    k: "groupSizes",
+    link: a.expression(2, "link"),
+    list: a.expression(0, "list"),
+    size: a.expression(1, "size"),
+  })),
   infinity: { form: { t: "atom" } },
   item: apiCall(["itemAt"], 2, (a) => ({
     index: a.expression(1, "index"),
@@ -387,6 +404,11 @@ export const EXPRESSION_RECOGNISERS: { readonly [K in RecognisedKind]: Recognise
       : { fn: name, k: "math", x: a.expression(0, "x") };
   }),
   me: { form: { t: "atom" } },
+  meanNearestNeighbour: apiCall(["meanNearestNeighbour"], 2, (a) => ({
+    k: "meanNearestNeighbour",
+    list: a.expression(0, "list"),
+    size: a.expression(1, "size"),
+  })),
   minus: apiCall(["without"], 2, (a) => ({
     k: "minus",
     list: a.expression(0, "list"),
@@ -394,6 +416,10 @@ export const EXPRESSION_RECOGNISERS: { readonly [K in RecognisedKind]: Recognise
   })),
   motes: apiCall(["emptyMotes"], 1, (a) => ({ k: "motes", kind: a.kind(0) })),
   neighbours: apiMethod("neighbours", 0, (a) => ({ k: "neighbours", of: a.receiver("of") })),
+  neighboursOf: apiCall(["neighboursOf"], 1, (a) => ({
+    cell: a.expression(0, "cell"),
+    k: "neighboursOf",
+  })),
   not: { form: { t: "operator" } },
   numbers: { form: { t: "list" } },
   occupantCount: apiMethod("count", 1, (a) => ({
@@ -401,6 +427,7 @@ export const EXPRESSION_RECOGNISERS: { readonly [K in RecognisedKind]: Recognise
     k: "occupantCount",
     kind: a.kind(0),
   })),
+  occupantsAt: { form: { t: "member" } },
   occupants: apiMethod("occupants", 1, (a) => ({
     at: a.receiver("at"),
     k: "occupants",
@@ -528,44 +555,6 @@ function isComparison(context: ParseContext, operator: string): boolean {
   const form = OPERATORS[context.language][operator];
 
   return form !== undefined && "kind" in form && form.kind === "cmp";
-}
-
-const MAX_EDIT_DISTANCE = 2;
-
-function distance(a: string, b: string): number {
-  let previous = Array.from({ length: b.length + 1 }, (_value, index) => index);
-  for (let row = 1; row <= a.length; row += 1) {
-    const current = [row];
-    for (let column = 1; column <= b.length; column += 1) {
-      current.push(
-        Math.min(
-          (previous[column] ?? 0) + 1,
-          (current[column - 1] ?? 0) + 1,
-          (previous[column - 1] ?? 0) + (a.charAt(row - 1) === b.charAt(column - 1) ? 0 : 1),
-        ),
-      );
-    }
-    previous = current;
-  }
-
-  return previous[b.length] ?? 0;
-}
-
-/**
- * The name of a member of the model API a misspelt name is nearest to.
- * @param name - The name written.
- * @param candidates - The names the dialect has.
- * @returns The nearest, when one is within two edits.
- */
-function nearest(name: string, candidates: readonly string[]): string | undefined {
-  const best = candidates
-    .map((candidate) => ({
-      candidate,
-      edits: distance(name.toLowerCase(), candidate.toLowerCase()),
-    }))
-    .toSorted((a, b) => a.edits - b.edits)[0];
-
-  return best !== undefined && best.edits <= MAX_EDIT_DISTANCE ? best.candidate : undefined;
 }
 
 /** The functions the dialect calls in an expression, as the language spells them. */
@@ -722,6 +711,15 @@ function methodCall(
 ): Expression {
   const { context, node } = call;
   const typescript = unspell(target.name, context.language);
+  if (typescript === "occupantsAt" && target.receiver.t === "name") {
+    checkArity(call, target.name, 1, operands.length);
+
+    return {
+      cell: new Args(call, operands, target.receiver).expression(0, "cell"),
+      k: "occupantsAt",
+      kind: kindNamed(context, target.receiver),
+    };
+  }
   if ((typescript === "all" || typescript === "byCell") && target.receiver.t === "name") {
     checkArity(call, target.name, 0, operands.length);
 

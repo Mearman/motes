@@ -309,6 +309,11 @@
       "typescript": "byCell"
     },
     {
+      "python": "occupants_at",
+      "scope": "kind",
+      "typescript": "occupantsAt"
+    },
+    {
       "python": "at",
       "scope": "kind",
       "typescript": "at"
@@ -527,6 +532,36 @@
       "python": "cell_index",
       "scope": "module",
       "typescript": "cellIndex"
+    },
+    {
+      "python": "cell_of",
+      "scope": "module",
+      "typescript": "cellOf"
+    },
+    {
+      "python": "centre_of",
+      "scope": "module",
+      "typescript": "centreOf"
+    },
+    {
+      "python": "neighbours_of",
+      "scope": "module",
+      "typescript": "neighboursOf"
+    },
+    {
+      "python": "cells_within",
+      "scope": "module",
+      "typescript": "cellsWithin"
+    },
+    {
+      "python": "mean_nearest_neighbour",
+      "scope": "module",
+      "typescript": "meanNearestNeighbour"
+    },
+    {
+      "python": "group_sizes",
+      "scope": "module",
+      "typescript": "groupSizes"
     },
     {
       "python": "generated",

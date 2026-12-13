@@ -197,6 +197,18 @@ export function expressionTable(syntax: ExpressionSyntax): ExpressionTable {
     cellIndex: (node, p, path) => {
       callApi(p, "cellIndex", [argument(p, node.mote, [...path, "mote"])]);
     },
+    cellOf: (node, p, path) => {
+      callApi(p, "cellOf", [argument(p, node.point, [...path, "point"])]);
+    },
+    cellsWithin: (node, p, path) => {
+      callApi(p, "cellsWithin", [
+        argument(p, node.cell, [...path, "cell"]),
+        argument(p, node.radius, [...path, "radius"]),
+      ]);
+    },
+    centreOf: (node, p, path) => {
+      callApi(p, "centreOf", [argument(p, node.cell, [...path, "cell"])]);
+    },
     chance: (node, p, path) => {
       callApi(p, "chance", [argument(p, node.p, [...path, "p"])]);
     },
@@ -253,6 +265,13 @@ export function expressionTable(syntax: ExpressionSyntax): ExpressionTable {
         argument(p, node.octaves, [...path, "octaves"]),
       ]);
     },
+    groupSizes: (node, p, path) => {
+      callApi(p, "groupSizes", [
+        argument(p, node.list, [...path, "list"]),
+        argument(p, node.size, [...path, "size"]),
+        argument(p, node.link, [...path, "link"]),
+      ]);
+    },
     infinity: (node, p) => {
       p.writer.write(`${node.negative === true ? "-" : ""}${p.api("INFINITY")}`);
     },
@@ -278,6 +297,12 @@ export function expressionTable(syntax: ExpressionSyntax): ExpressionTable {
     me: (_node, p) => {
       p.writer.write("me");
     },
+    meanNearestNeighbour: (node, p, path) => {
+      callApi(p, "meanNearestNeighbour", [
+        argument(p, node.list, [...path, "list"]),
+        argument(p, node.size, [...path, "size"]),
+      ]);
+    },
     minus: (node, p, path) => {
       callApi(p, "without", [
         argument(p, node.list, [...path, "list"]),
@@ -293,6 +318,9 @@ export function expressionTable(syntax: ExpressionSyntax): ExpressionTable {
     },
     neighbours: (node, p, path) => {
       callMember(p, { base: node.of, path: [...path, "of"] }, "neighbours", []);
+    },
+    neighboursOf: (node, p, path) => {
+      callApi(p, "neighboursOf", [argument(p, node.cell, [...path, "cell"])]);
     },
     not: (node, p, path) => {
       p.writer.write(syntax.not);
@@ -312,6 +340,11 @@ export function expressionTable(syntax: ExpressionSyntax): ExpressionTable {
           p.writer.write(p.name(node.kind));
         },
       ]);
+    },
+    occupantsAt: (node, p, path) => {
+      p.writer.write(`${p.name(node.kind)}.${p.member("occupantsAt")}(`);
+      p.expression(node.cell, [...path, "cell"], ANYWHERE);
+      p.writer.write(")");
     },
     occupants: (node, p, path) => {
       callMember(p, { base: node.at, path: [...path, "at"] }, "occupants", [

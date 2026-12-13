@@ -1,4 +1,4 @@
-import { BINARY_MATH } from "./schema-nodes.ts";
+import { BINARY_MATH } from "./schema-types.ts";
 import { PURE_EXPRESSIONS } from "./validate-routines.ts";
 import {
   CONDITION,
@@ -8,6 +8,7 @@ import {
   describe,
   expect,
   fieldNamed,
+  isMe,
   kindNamed,
   patchKind,
   same,
@@ -27,6 +28,8 @@ const METRIC_FORBIDDEN: ReadonlySet<ExpressionKind> = new Set<ExpressionKind>([
 
 /** The number of octaves of fractal noise is at least 1, and a constant one is a whole number. */
 const FIRST_OCTAVE = 1;
+/** The axes of the square torus whose points a distance helper reads. */
+const TORUS_AXES = 2;
 
 export function asNumber(node: Expression, path: DocumentPath, c: Context, what: string): void {
   expect(expression(node, path, c), "number", c, { path, what });
@@ -192,7 +195,7 @@ const expressionHandlers: {
     return NUMBERS;
   },
   at: (node, path, c) => {
-    asMote(node.mote, [...path, "mote"], c, "The mote");
+    ownPosition(node.mote, asMote(node.mote, [...path, "mote"], c, "The mote"), path, c);
 
     return POSITION;
   },
@@ -215,9 +218,32 @@ const expressionHandlers: {
     return patch === undefined ? undefined : { kind: patch.id, t: "mote" };
   },
   cellIndex: (node, path, c) => {
-    asMote(node.mote, [...path, "mote"], c, "The mote");
+    ownPosition(node.mote, asMote(node.mote, [...path, "mote"], c, "The mote"), path, c);
 
     return NUMBER;
+  },
+  cellOf: (node, path, c) => {
+    asPosition(node.point, [...path, "point"], c, "The point");
+
+    return NUMBER;
+  },
+  cellsWithin: (node, path, c) => {
+    asNumber(node.cell, [...path, "cell"], c, "The cell");
+    asNumber(node.radius, [...path, "radius"], c, "The radius");
+    if (typeof node.radius === "number" && !(Number.isInteger(node.radius) && node.radius >= 0)) {
+      c.report(
+        [...path, "radius"],
+        "repeat-count",
+        `The radius ${String(node.radius)} is not a non-negative whole number of steps.`,
+      );
+    }
+
+    return NUMBERS;
+  },
+  centreOf: (node, path, c) => {
+    asNumber(node.cell, [...path, "cell"], c, "The cell");
+
+    return POSITION;
   },
   chance: (node, path, c) => {
     asNumber(node.p, [...path, "p"], c, "The probability");
@@ -320,6 +346,37 @@ const expressionHandlers: {
   },
   false: () => CONDITION,
   firstOccupant: (node, path, c) => occupantsOf(node, path, c, "mote"),
+  groupSizes: (node, path, c) => {
+    freeMoteList(node.list, [...path, "list"], c);
+    asNumber(node.size, [...path, "size"], c, "The side of the torus");
+    asNumber(node.link, [...path, "link"], c, "The link distance");
+
+    return NUMBERS;
+  },
+  meanNearestNeighbour: (node, path, c) => {
+    freeMoteList(node.list, [...path, "list"], c);
+    asNumber(node.size, [...path, "size"], c, "The side of the torus");
+
+    return NUMBER;
+  },
+  neighboursOf: (node, path, c) => {
+    asNumber(node.cell, [...path, "cell"], c, "The cell");
+
+    return NUMBERS;
+  },
+  occupantsAt: (node, path, c) => {
+    asNumber(node.cell, [...path, "cell"], c, "The cell");
+    const kind = kindNamed(node.kind, [...path, "kind"], c);
+    if (kind?.patch === true) {
+      c.report(
+        [...path, "kind"],
+        "wrong-kind-class",
+        `${kind.id} is a patches kind, and only agents occupy a cell by index.`,
+      );
+    }
+
+    return kind === undefined ? undefined : { kind: kind.id, t: "list" };
+  },
   fractalNoise: (node, path, c) => {
     asNumber(node.seed, [...path, "seed"], c, "The seed");
     asNumbers(node.point, [...path, "point"], c, "The point");
@@ -619,6 +676,58 @@ function checkArgument(
 }
 
 /** The agents of a kind on a patch: the list of them, how many, or the first. */
+/**
+ * Refuses the position of a free mote that a rule does not visit: the model API reads it only for the mote the rule visits.
+ * @param node - The mote expression.
+ * @param mote - Its type, or `undefined` once an error was reported.
+ * @param path - The path of the block that reads the position.
+ * @param c - The context.
+ */
+function ownPosition(
+  node: Expression,
+  mote: MoteTy | undefined,
+  path: DocumentPath,
+  c: Context,
+): void {
+  if (mote === undefined || c.visited === undefined || isMe(node)) {
+    return;
+  }
+  if (c.model.kinds.get(mote.kind)?.patch === false) {
+    c.report(
+      [...path, "mote"],
+      "free-position",
+      `The position of a ${mote.kind} is read only for the mote the rule visits, not for another.`,
+    );
+  }
+}
+
+/**
+ * Checks a list of the motes of a free kind whose positions are points of a torus of two axes.
+ * @param node - The list.
+ * @param path - Its path.
+ * @param c - The context.
+ */
+function freeMoteList(node: Expression, path: DocumentPath, c: Context): void {
+  const type = expression(node, path, c);
+  if (!expect(type, "list", c, { path, what: "The motes" }) || type?.t !== "list") {
+    return;
+  }
+  if (c.model.kinds.get(type.kind)?.patch === true) {
+    c.report(
+      path,
+      "wrong-kind-class",
+      `${type.kind} is a patches kind, which has no points on a torus.`,
+    );
+  }
+  if (c.model.axes < TORUS_AXES) {
+    c.report(
+      path,
+      "position-arity",
+      `A point of a torus has ${String(TORUS_AXES)} coordinates, and the space has ${String(c.model.axes)} axes.`,
+    );
+  }
+}
+
 function occupantsOf(
   node: { readonly at: Expression; readonly kind: string },
   path: DocumentPath,

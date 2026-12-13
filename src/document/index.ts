@@ -45,7 +45,8 @@ export {
   MAX_SALT,
   PALETTES,
 } from "./schema.ts";
-export { BINARY_MATH, EXPRESSION_KINDS, MATH_FUNCTIONS, STATEMENT_KINDS } from "./schema-nodes.ts";
+export { EXPRESSION_KINDS, STATEMENT_KINDS } from "./schema-nodes.ts";
+export { BINARY_MATH, MATH_FUNCTIONS } from "./schema-types.ts";
 export { triviaSchema } from "./schema-primitives.ts";
 export type {
   AgentLayer,

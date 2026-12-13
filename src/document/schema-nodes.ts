@@ -1,108 +1,17 @@
 import * as z from "zod/mini";
 import { MAX_LOOP_COUNT } from "./loop-bounds.ts";
 import { camelName, identifier, singleLine, trivia } from "./schema-primitives.ts";
+import { MATH_FUNCTIONS } from "./schema-types.ts";
+import type { ExpressionMembers, StatementMembers } from "./schema-types.ts";
 import type { Trivia } from "./schema-primitives.ts";
 
 // Expressions. A number is its own node; every other node is an object tagged by `k`. The nodes are objects rather than tagged tuples because `discriminatedUnion` takes objects only, and it is what lets a diagnostic name the one member of one node that is wrong. A node refers to `expression` or `statement` from a getter, the one form of self-reference zod keeps typed.
 
 // The recursive types are written out because a schema that refers to itself cannot give its type through a declaration file (the compiler would have to print a type that grows with every level). The schema is still what validates, and the checks below fail the build when a node's schema and its entry here differ in either direction, so the two cannot drift apart.
 
-type MathFunction = (typeof MATH_FUNCTIONS)[number];
-
-/** The members of each kind of expression node besides its tag `k`; `unknown` is a node with no members, which intersects with the tag to the tag alone. */
-interface ExpressionMembers {
-  all: { kind: string };
-  and: { a: Expression; b: Expression };
-  arith: { a: Expression; b: Expression; op: "*" | "+" | "-" | "/" };
-  ascending: { list: Expression };
-  at: { mote: Expression };
-  below: { n: Expression };
-  best: { field: string; kind: string; list: Expression };
-  byCell: { kind: string };
-  call: { args: Expression[]; name: string };
-  cell: { mote: Expression };
-  cellIndex: { mote: Expression };
-  chance: { p: Expression };
-  choice: { is: string; param: string };
-  cmp: { a: Expression; b: Expression; op: "!=" | "<" | "<=" | "==" | ">" | ">=" };
-  cond: { otherwise: Expression; then: Expression; when: Expression };
-  contains: { list: Expression; value: Expression };
-  coordinate: { at: Expression; axis: Expression };
-  count: { kind: string };
-  countWhere: { field: string; kind: string; list: Expression; value: Expression };
-  false: unknown;
-  firstOccupant: { at: Expression; kind: string };
-  fractalNoise: { octaves: Expression; point: Expression; seed: Expression };
-  infinity: { negative?: true | undefined };
-  item: { index: Expression; list: Expression };
-  length: { list: Expression };
-  local: { name: string };
-  math: { fn: MathFunction; x: Expression; y?: Expression | undefined };
-  me: unknown;
-  minus: { list: Expression; removed: Expression };
-  motes: { kind: string };
-  neighbours: { of: Expression };
-  not: { a: Expression };
-  numbers: { items: Expression[] };
-  occupantCount: { at: Expression; kind: string };
-  occupants: { at: Expression; kind: string };
-  of: { field: string; mote: Expression };
-  or: { a: Expression; b: Expression };
-  param: { name: string };
-  pick: { list: Expression };
-  pos: { coords: [Expression, ...Expression[]] };
-  random: unknown;
-  rem: { a: Expression; b: Expression };
-  seed: unknown;
-  sum: { field: string; kind: string; list: Expression };
-  take: { count: Expression; list: Expression };
-  tick: unknown;
-  total: { field: string; kind: string };
-  true: unknown;
-  valueNoise: { point: Expression; seed: Expression };
-  within: { of: Expression; radius: Expression };
-}
-
-/** A value: a number, or a node that reads, computes or draws one. */
 export type Expression =
   | number
   | { [K in keyof ExpressionMembers]: { k: K } & ExpressionMembers[K] }[keyof ExpressionMembers];
-
-/** One branch of an `if` block. */
-interface Clause {
-  body: Statement[];
-  when: Expression;
-}
-
-/** A field of a spawned mote and the value it starts with. */
-interface FieldValue {
-  field: string;
-  value: Expression;
-}
-
-/** The members of each kind of statement node besides its tag `k` and its trivia. */
-interface StatementMembers {
-  append: { name: string; value: Expression };
-  assign: { name: string; value: Expression };
-  break: unknown;
-  bump: { name: string; value: Expression };
-  change: { field: string; mote: Expression; value: Expression };
-  comment: { text: string };
-  continue: unknown;
-  die: { mote: Expression };
-  each: { body: Statement[]; list: Expression; var: string };
-  if: { clauses: Clause[]; otherwise: Statement[] };
-  invoke: { args: Expression[]; name: string };
-  let: { name: string; value: Expression };
-  move: { to: Expression };
-  repeat: { body: Statement[]; count: Expression; var: string };
-  repeatUntil: { body: Statement[]; limit: number; until: Expression; var: string };
-  set: { field: string; mote: Expression; value: Expression };
-  setItem: { index: Expression; name: string; value: Expression };
-  spawn: { at: Expression; fields: FieldValue[]; kind: string };
-  stop: unknown;
-  transfer: { amount: Expression; field: string; from: Expression; kind: string; to: Expression };
-}
 
 /** A step of a setup block or a rule. */
 export type Statement = {
@@ -136,6 +45,9 @@ export const EXPRESSION_TYPES_AGREE: {
   call: true,
   cell: true,
   cellIndex: true,
+  cellOf: true,
+  cellsWithin: true,
+  centreOf: true,
   chance: true,
   choice: true,
   cmp: true,
@@ -147,19 +59,23 @@ export const EXPRESSION_TYPES_AGREE: {
   false: true,
   firstOccupant: true,
   fractalNoise: true,
+  groupSizes: true,
   infinity: true,
   item: true,
   length: true,
   local: true,
   math: true,
   me: true,
+  meanNearestNeighbour: true,
   minus: true,
   motes: true,
   neighbours: true,
+  neighboursOf: true,
   not: true,
   numbers: true,
   occupantCount: true,
   occupants: true,
+  occupantsAt: true,
   of: true,
   or: true,
   param: true,
@@ -221,30 +137,6 @@ export const choiceNode = z.strictObject({
 /** An empty list of the motes of a kind, which `append` adds motes to. */
 const motesNode = z.strictObject({ k: z.literal("motes"), kind: identifier });
 
-/** The maths functions of the model API, each taking one number except the ones in `BINARY_MATH`, which take two. */
-export const MATH_FUNCTIONS = [
-  "abs",
-  "ceil",
-  "cos",
-  "exp",
-  "floor",
-  "hypot",
-  "log",
-  "max",
-  "min",
-  "nearest",
-  "pow",
-  "sin",
-  "sqrt",
-] as const;
-/** The maths functions that take two numbers. */
-export const BINARY_MATH: readonly (typeof MATH_FUNCTIONS)[number][] = [
-  "hypot",
-  "max",
-  "min",
-  "pow",
-];
-
 const trueNode = z.strictObject({ k: z.literal("true") });
 
 const falseNode = z.strictObject({ k: z.literal("false") });
@@ -283,6 +175,68 @@ const coordinateNode = z.strictObject({
     return expressionSchema();
   },
   k: z.literal("coordinate"),
+});
+
+const cellOfNode = z.strictObject({
+  get point(): ExpressionSchema {
+    return expressionSchema();
+  },
+  k: z.literal("cellOf"),
+});
+
+const cellsWithinNode = z.strictObject({
+  get cell(): ExpressionSchema {
+    return expressionSchema();
+  },
+  get radius(): ExpressionSchema {
+    return expressionSchema();
+  },
+  k: z.literal("cellsWithin"),
+});
+
+const centreOfNode = z.strictObject({
+  get cell(): ExpressionSchema {
+    return expressionSchema();
+  },
+  k: z.literal("centreOf"),
+});
+
+const groupSizesNode = z.strictObject({
+  get link(): ExpressionSchema {
+    return expressionSchema();
+  },
+  get list(): ExpressionSchema {
+    return expressionSchema();
+  },
+  get size(): ExpressionSchema {
+    return expressionSchema();
+  },
+  k: z.literal("groupSizes"),
+});
+
+const meanNearestNeighbourNode = z.strictObject({
+  get list(): ExpressionSchema {
+    return expressionSchema();
+  },
+  get size(): ExpressionSchema {
+    return expressionSchema();
+  },
+  k: z.literal("meanNearestNeighbour"),
+});
+
+const neighboursOfNode = z.strictObject({
+  get cell(): ExpressionSchema {
+    return expressionSchema();
+  },
+  k: z.literal("neighboursOf"),
+});
+
+const occupantsAtNode = z.strictObject({
+  get cell(): ExpressionSchema {
+    return expressionSchema();
+  },
+  kind: identifier,
+  k: z.literal("occupantsAt"),
 });
 
 const infinityNode = z.strictObject({
@@ -599,6 +553,13 @@ const expressionNodes = [
   ofNode,
   cellNode,
   cellIndexNode,
+  cellOfNode,
+  cellsWithinNode,
+  centreOfNode,
+  groupSizesNode,
+  meanNearestNeighbourNode,
+  neighboursOfNode,
+  occupantsAtNode,
   coordinateNode,
   atNode,
   posNode,

@@ -5,10 +5,13 @@ import {
   fractalNoise as engineFractalNoise,
   hypot as engineHypot,
   log as engineLog,
+  meanNearestNeighbour as engineMeanNearestNeighbour,
+  groupSizes as engineGroupSizes,
   pow as enginePow,
   sin as engineSin,
   valueNoise as engineValueNoise,
 } from "../functions.ts";
+import { cellsWithin as engineCellsWithin } from "../space.ts";
 import type { FieldSpec } from "../world.ts";
 import { current, kindOf } from "./frame.ts";
 import { handleOf, isPoint, listOf, moteOf } from "./motes.ts";
@@ -673,4 +676,113 @@ export function generated(chunkSize: number, generate: (cell: MoteMembers) => nu
     initial: FIRST,
     type: "f64",
   };
+}
+
+/**
+ * Checks a cell index against the running world's space.
+ * @param cell - A cell index.
+ * @returns The same index.
+ * @throws RangeError unless it is a whole number from 0 below the number of cells.
+ */
+export function checkedCell(cell: number): number {
+  const { cellCount } = current().space;
+  if (!Number.isInteger(cell) || cell < NONE || cell >= cellCount) {
+    throw new RangeError(
+      `a cell is a whole number from 0 below ${String(cellCount)}, not ${String(cell)}`,
+    );
+  }
+
+  return cell;
+}
+
+/**
+ * The cell of the space that contains a point, for a model with no patches kind to name a cell by.
+ * @param point - A position of the space, one coordinate per axis.
+ * @returns The cell's index.
+ * @throws RangeError for a point outside a bounded space or of the wrong dimension.
+ */
+export function cellOf(point: readonly number[]): number {
+  const cell = current().space.cellContaining(point);
+  if (cell === undefined) {
+    throw new RangeError(`the point (${point.join(", ")}) is outside the space`);
+  }
+
+  return cell;
+}
+
+/**
+ * The point at the centre of a cell.
+ * @param cell - A cell index.
+ * @returns The position, one coordinate per axis.
+ * @throws RangeError for a cell outside the space.
+ */
+export function centreOf(cell: number): number[] {
+  return [...current().space.centreOf(checkedCell(cell))];
+}
+
+/**
+ * The cells that share an edge with a cell, in ascending order, as the engine lists them.
+ * @param cell - A cell index.
+ * @returns Their indices.
+ * @throws RangeError for a cell outside the space.
+ */
+export function neighboursOf(cell: number): number[] {
+  return Array.from(current().space.neighbours(checkedCell(cell)));
+}
+
+/**
+ * The cells within some rings of a cell, the cell itself first, by breadth-first search over the space's neighbours.
+ * @param cell - A cell index.
+ * @param radius - How many steps out, a non-negative whole number.
+ * @returns Their indices.
+ * @throws RangeError for a cell outside the space or a radius that is not a non-negative whole number.
+ */
+export function cellsWithin(cell: number, radius: number): number[] {
+  if (!Number.isInteger(radius) || radius < NONE) {
+    throw new RangeError(
+      `cellsWithin takes a non-negative whole number of steps, not ${String(radius)}`,
+    );
+  }
+
+  return engineCellsWithin(current().space, checkedCell(cell), radius);
+}
+
+/**
+ * The first two coordinates of a mote's position.
+ * @param mote - A mote whose position the running callback may read.
+ * @returns The point.
+ * @throws RangeError when the space has fewer than two axes.
+ */
+function pointOfMote(mote: MoteMembers): readonly [number, number] {
+  const [x, y] = mote.position;
+  if (x === undefined || y === undefined) {
+    throw new RangeError("a point of a torus has two coordinates, and the space has fewer axes");
+  }
+
+  return [x, y];
+}
+
+/**
+ * The mean over motes of the distance to the nearest other mote, along the shortest way round a square torus, or 0 for fewer than two. The motes are summed in the order of the list.
+ * @param motes - A list of motes whose positions the running callback may read, such as `kind.byCell()`.
+ * @param size - The side of the torus, in cells.
+ * @returns The mean.
+ */
+export function meanNearestNeighbour(motes: Readonly<Iterable<MoteMembers>>, size: number): number {
+  return engineMeanNearestNeighbour(Array.from(motes, pointOfMote), size);
+}
+
+/**
+ * The sizes of the groups of motes linked, directly or through others, by lying within a distance of each other on a square torus.
+ * @param motes - A list of motes whose positions the running callback may read.
+ * @param size - The side of the torus, in cells.
+ * @param link - The greatest distance between two linked motes.
+ * @returns The size of each group, largest first.
+ */
+export function groupSizes(
+  motes: Readonly<Iterable<MoteMembers>>,
+  size: number,
+  link: number,
+): number[] {
+  return engineGroupSizes(Array.from(motes, pointOfMote), size, link);
 }

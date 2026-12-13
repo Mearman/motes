@@ -31,17 +31,17 @@ Nodes are objects tagged by `k` rather than tuples, because `discriminatedUnion`
 
 The kinds are read from the schema, in one place, as `BLOCK_KINDS`, each with its form (declaration, statement or expression). `BLOCK_CATALOGUE` gives each kind its toolbox category and its row in the block table of the design, and it is typed over the schema's kinds, so a kind without an entry does not compile. Tests that need one case per kind iterate `BLOCK_KINDS`.
 
-| Category           | Kinds                                                                                                               |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------- |
-| Model              | `model`, `parameter`, `space`, `kind`, `field`, `setup`, `rule`, `routine`                                          |
-| Metrics            | `metric`, `layer`, `agentLayer`, `tick`, `count`, `total`                                                           |
-| Control            | `if`, `repeat`, `repeatUntil`, `each`, `stop`, `break`, `continue`, `let`, `assign`, `bump`, `comment`              |
-| Agents and patches | `set`, `change`, `me`, `of`, `die`, `spawn`, `move`, `cell`, `at`, `pos`, `transfer`                                |
-| Neighbours         | `neighbours`, `sum`, `countWhere`, `occupants`, `occupantCount`, `firstOccupant`, `within`, `all`, `byCell`, `best` |
-| Lists              | `numbers`, `motes`, `length`, `item`, `ascending`, `take`, `minus`, `contains`, `append`, `setItem`                 |
-| Routines           | `call`, `invoke`                                                                                                    |
-| Random             | `random`, `chance`, `below`, `pick`                                                                                 |
-| Operators          | `arith`, `rem`, `cmp`, `choice`, `and`, `or`, `not`, `cond`, `math`, `number`, `true`, `false`, `param`, `local`    |
+| Category           | Kinds                                                                                                                                                                                                                         |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Model              | `model`, `parameter`, `space`, `kind`, `field`, `setup`, `rule`, `routine`                                                                                                                                                    |
+| Metrics            | `metric`, `layer`, `agentLayer`, `tick`, `count`, `total`                                                                                                                                                                     |
+| Control            | `if`, `repeat`, `repeatUntil`, `each`, `stop`, `break`, `continue`, `let`, `assign`, `bump`, `comment`                                                                                                                        |
+| Agents and patches | `set`, `change`, `me`, `of`, `die`, `spawn`, `move`, `cell`, `at`, `pos`, `transfer`                                                                                                                                          |
+| Neighbours         | `neighbours`, `sum`, `countWhere`, `occupants`, `occupantCount`, `firstOccupant`, `within`, `all`, `byCell`, `best`, `cellOf`, `centreOf`, `neighboursOf`, `cellsWithin`, `occupantsAt`, `meanNearestNeighbour`, `groupSizes` |
+| Lists              | `numbers`, `motes`, `length`, `item`, `ascending`, `take`, `minus`, `contains`, `append`, `setItem`                                                                                                                           |
+| Routines           | `call`, `invoke`                                                                                                                                                                                                              |
+| Random             | `random`, `chance`, `below`, `pick`                                                                                                                                                                                           |
+| Operators          | `arith`, `rem`, `cmp`, `choice`, `and`, `or`, `not`, `cond`, `math`, `number`, `true`, `false`, `param`, `local`                                                                                                              |
 
 Writing to another mote is the `set` or `change` block with a mote that is not the visited one, so the design's row for it has no kind of its own.
 
@@ -93,6 +93,7 @@ The schema checks shape: the members, their types and the tag of every node. `ch
 | `axis-range`          | A constant axis of a coordinate is a whole number from 0 below the space's axes.                                                                                         |
 | `noise-octaves`       | A constant number of octaves of fractal noise is a whole number of at least 1.                                                                                           |
 | `generated-field`     | A generated field belongs to a patches kind.                                                                                                                             |
+| `free-position`       | A rule reads `at` and `cellIndex` of a free mote only for the mote it visits, as the model API does.                                                                     |
 | `generator-purity`    | A generated field is computed from its cell's position, the parameters and the seed alone.                                                                               |
 
 ## Metric bodies, lists and routines
@@ -170,6 +171,14 @@ The engine wires it from its own stream, seeded `seed ^ salt` with the world's s
 The validator checks a network from what it can prove (`network-space`): a constant or a parameter's range has at least four nodes, a ring that holds its reach (at least twice the reach plus two nodes) and a rewiring from 0 to 1. A computed count is checked when the world is built, by the engine. Sizes keep their own rule (`space-size`).
 
 The corpus has `small-world`, an epidemic that spreads along the links with the first node infected, and its metrics include the indices of the first node's neighbours, which only the rewired network can give. It is equal on the engine and the wheel, and the registered virus model, which is built on the same network, keeps its stored baseline.
+
+## Cells by index, and the engine's two analysis helpers
+
+A model with no patches kind, or a free kind, has no patch to call `within`, `occupants` or `neighbours` on, so the space has its own forms that take a cell index. `cellOf` is the cell containing a point (a `pos` or an `at`), and a point outside a bounded space is a run-time error in both languages. `centreOf` is the position at a cell's centre, `neighboursOf` the cells that neighbour a cell in ascending order, and `cellsWithin` the cells within a whole number of steps of a cell, the cell first. `occupantsAt` is a kind's motes in a cell by index: a free kind's in slot order, and a patches kind's own patch. Every cell index is checked to be a whole number from 0 below the number of cells, and a constant radius is checked to be a non-negative whole number (`repeat-count`).
+
+`meanNearestNeighbour` and `groupSizes` are the engine's own helpers, exported from the Rust core and reached the same way from TypeScript and from Python. Both take a list of free motes, summed in the order of the list (`byCell` for a model that visits cell by cell), the side of a square torus, and for `groupSizes` the link distance; they read the first two coordinates of each position. `meanNearestNeighbour` is 0 for fewer than two motes, and `groupSizes` gives the group sizes largest first. They are exported rather than written in the dialect because the order the sum is taken in decides the bits, and a union-find in blocks would be long and carry its own order risk. Connected components of a lattice are written in the dialect with `repeatUntil`.
+
+A rule reads the position of a free mote (`at` and `cellIndex`) only for the mote it visits, since the model API refuses the position of another free mote at run time, so the validator refuses it first (`free-position`); another agent's cell is found through a cell it stands in.
 
 ## Generated fields, noise and the engine's functions
 

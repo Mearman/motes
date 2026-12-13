@@ -620,6 +620,132 @@ def case_module_attempts() -> None:
         raises(ValueError, partial(lambda lim: list(api.attempts(lim, lambda: True)), limit))
 
 
+def run_metric(probe: Probe, read: Callable[[], float]) -> None:
+    """Build the probe's world and run a metric that reads the world with `read`."""
+    probe.metric_of("read", read)
+    probe.m.build(SEED).metrics()
+
+
+def case_kind_occupants_at() -> None:
+    """Check that a kind lists its motes in a cell, a patch kind its own patch."""
+    probe = with_walkers([[1, 2], [3, 0]])
+    seen: list[float] = []
+
+    def read() -> float:
+        seen.append(len(probe.walker.occupants_at(2 * SIDE + 1)))
+        seen.append(sum(each.slot for each in probe.walker.occupants_at(3)))
+        seen.append(len(probe.walker.occupants_at(0)))
+        seen.append(sum(each.slot for each in probe.cell.occupants_at(5)))
+        return 0.0
+
+    run_metric(probe, read)
+    expect.equal(seen, [1, 1, 0, 5])
+    probe.metric_of("outside", lambda: len(probe.walker.occupants_at(CELLS)))
+    raises(ValueError, lambda: probe.m.build(SEED).metrics())
+
+
+def case_module_cell_of() -> None:
+    """Check that `cell_of` is the cell holding a point, wrapping on a torus."""
+    probe = with_walkers([])
+    seen: list[float] = []
+
+    def read() -> float:
+        seen.extend([api.cell_of([1, 2]), api.cell_of([SIDE, 0]), api.cell_of([-1, 0])])
+        return 0.0
+
+    run_metric(probe, read)
+    expect.equal(seen, [2 * SIDE + 1, 0, SIDE - 1])
+    open_model = api.model("open")
+    open_model.bounded([SIDE, SIDE])
+    open_model.patches("cell", mark=api.u8())
+    open_model.metric("outside", lambda: api.cell_of([SIDE, 0]))
+    raises(ValueError, lambda: open_model.build(SEED).metrics())
+
+
+def case_module_cells_within() -> None:
+    """Check that `cells_within` lists a cell and then the cells within some steps of it."""
+    probe = with_walkers([])
+    seen: list[list[float]] = []
+
+    def read() -> float:
+        seen.extend([api.cells_within(0, 0), api.cells_within(0, 1)])
+        return 0.0
+
+    run_metric(probe, read)
+    expect.equal(seen[0], [0])
+    expect.equal(seen[1][0], 0)
+    expect.equal(sorted(seen[1]), [0, 1, 3, 4, 5, 7, 12, 13, 15])
+    probe.metric_of("fraction", lambda: len(api.cells_within(0, 1.5)))
+    raises(ValueError, lambda: probe.m.build(SEED).metrics())
+
+
+def case_module_centre_of() -> None:
+    """Check that `centre_of` is the position at the centre of a cell."""
+    probe = with_walkers([])
+    seen: list[list[float]] = []
+
+    def read() -> float:
+        seen.extend([api.centre_of(5), api.centre_of(CELLS - 1)])
+        return 0.0
+
+    run_metric(probe, read)
+    expect.equal(seen, [[1, 1], [3, 3]])
+    probe.metric_of("outside", lambda: len(api.centre_of(CELLS)))
+    raises(ValueError, lambda: probe.m.build(SEED).metrics())
+
+
+def case_module_group_sizes() -> None:
+    """Check that `group_sizes` groups motes linked within a distance on a torus."""
+    probe = with_walkers([[1, 2], [3, 0]])
+    seen: list[list[float]] = []
+
+    def read() -> float:
+        seen.extend(
+            [
+                api.group_sizes(probe.walker.all(), 4, 3),
+                api.group_sizes(probe.walker.all(), 4, 1),
+                api.group_sizes(probe.walker.by_cell(), 4, 3),
+            ],
+        )
+        return 0.0
+
+    run_metric(probe, read)
+    expect.equal(seen, [[2], [1, 1], [2]])
+
+
+def case_module_mean_nearest_neighbour() -> None:
+    """Check that `mean_nearest_neighbour` is the mean distance to the nearest other mote."""
+    probe = with_walkers([[1, 2], [3, 0]])
+    seen: list[float] = []
+
+    def read() -> float:
+        seen.extend(
+            [
+                api.mean_nearest_neighbour(probe.walker.all(), 4),
+                api.mean_nearest_neighbour(probe.walker.occupants_at(0), 4),
+            ],
+        )
+        return 0.0
+
+    run_metric(probe, read)
+    expect.equal(seen, [api.hypot(2, 2), 0])
+
+
+def case_module_neighbours_of() -> None:
+    """Check that `neighbours_of` lists a cell's neighbours in ascending order."""
+    probe = with_walkers([])
+    seen: list[list[float]] = []
+
+    def read() -> float:
+        seen.append(api.neighbours_of(0))
+        return 0.0
+
+    run_metric(probe, read)
+    expect.equal(seen, [[1, 3, 4, 5, 7, 12, 13, 15]])
+    probe.metric_of("outside", lambda: len(api.neighbours_of(-1)))
+    raises(ValueError, lambda: probe.m.build(SEED).metrics())
+
+
 def case_module_cell_index() -> None:
     """Check that `cell_index` is the patch's slot and the cell holding a free mote."""
     probe = with_walkers([[1, 2], [3, 0]])
@@ -1130,7 +1256,14 @@ CASES: dict[str, Callable[[], None]] = {
     "module.INFINITY": case_module_infinity,
     "module.below": case_module_below,
     "module.attempts": case_module_attempts,
+    "kind.occupantsAt": case_kind_occupants_at,
     "module.cellIndex": case_module_cell_index,
+    "module.cellOf": case_module_cell_of,
+    "module.cellsWithin": case_module_cells_within,
+    "module.centreOf": case_module_centre_of,
+    "module.groupSizes": case_module_group_sizes,
+    "module.meanNearestNeighbour": case_module_mean_nearest_neighbour,
+    "module.neighboursOf": case_module_neighbours_of,
     "module.emptyMotes": case_module_empty_motes,
     "module.generated": case_module_generated,
     "module.seed": case_module_seed,

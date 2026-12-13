@@ -548,6 +548,31 @@
       "id": "small-world",
       "seed": 4,
       "ticks": 12
+    },
+    {
+      "document": "corpus/cells.json",
+      "equalMetrics": [
+        [
+          "nearest",
+          "nearestSlotOrder"
+        ]
+      ],
+      "expect": {
+        "cellOfPoint": 54,
+        "centreY": 6,
+        "crowd": 1,
+        "empty": 0,
+        "everyoneLinked": 3,
+        "firstNeighbour": 1,
+        "flocks": 2,
+        "largestFlock": 2,
+        "marked": 73,
+        "neighbourCount": 8,
+        "withinCount": 25
+      },
+      "id": "cells",
+      "seed": 3,
+      "ticks": 2
     }
   ]
 }

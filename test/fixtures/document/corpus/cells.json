@@ -1,0 +1,298 @@
+{
+  "agentLayers": [],
+  "kinds": [
+    {
+      "fields": [
+        {
+          "id": "mark",
+          "init": 0,
+          "t": "f64"
+        }
+      ],
+      "id": "bug",
+      "patch": false
+    }
+  ],
+  "layers": [],
+  "metrics": [
+    {
+      "body": [],
+      "e": {
+        "k": "cellOf",
+        "point": {
+          "coords": [
+            6,
+            6
+          ],
+          "k": "pos"
+        }
+      },
+      "id": "cellOfPoint"
+    },
+    {
+      "body": [],
+      "e": {
+        "k": "length",
+        "list": {
+          "cell": {
+            "k": "cellOf",
+            "point": {
+              "coords": [
+                1,
+                1
+              ],
+              "k": "pos"
+            }
+          },
+          "k": "occupantsAt",
+          "kind": "bug"
+        }
+      },
+      "id": "crowd"
+    },
+    {
+      "body": [],
+      "e": {
+        "k": "length",
+        "list": {
+          "cell": 0,
+          "k": "occupantsAt",
+          "kind": "bug"
+        }
+      },
+      "id": "empty"
+    },
+    {
+      "body": [],
+      "e": {
+        "at": {
+          "cell": 54,
+          "k": "centreOf"
+        },
+        "axis": 1,
+        "k": "coordinate"
+      },
+      "id": "centreY"
+    },
+    {
+      "body": [],
+      "e": {
+        "k": "length",
+        "list": {
+          "cell": 0,
+          "k": "neighboursOf"
+        }
+      },
+      "id": "neighbourCount"
+    },
+    {
+      "body": [],
+      "e": {
+        "index": 0,
+        "k": "item",
+        "list": {
+          "cell": 0,
+          "k": "neighboursOf"
+        }
+      },
+      "id": "firstNeighbour"
+    },
+    {
+      "body": [],
+      "e": {
+        "k": "length",
+        "list": {
+          "cell": 0,
+          "k": "cellsWithin",
+          "radius": 2
+        }
+      },
+      "id": "withinCount"
+    },
+    {
+      "body": [],
+      "e": {
+        "k": "meanNearestNeighbour",
+        "list": {
+          "k": "byCell",
+          "kind": "bug"
+        },
+        "size": 8
+      },
+      "id": "nearest"
+    },
+    {
+      "body": [],
+      "e": {
+        "k": "meanNearestNeighbour",
+        "list": {
+          "k": "all",
+          "kind": "bug"
+        },
+        "size": 8
+      },
+      "id": "nearestSlotOrder"
+    },
+    {
+      "body": [],
+      "e": {
+        "k": "length",
+        "list": {
+          "k": "groupSizes",
+          "link": 1.5,
+          "list": {
+            "k": "all",
+            "kind": "bug"
+          },
+          "size": 8
+        }
+      },
+      "id": "flocks"
+    },
+    {
+      "body": [],
+      "e": {
+        "index": 0,
+        "k": "item",
+        "list": {
+          "k": "groupSizes",
+          "link": 1.5,
+          "list": {
+            "k": "all",
+            "kind": "bug"
+          },
+          "size": 8
+        }
+      },
+      "id": "largestFlock"
+    },
+    {
+      "body": [],
+      "e": {
+        "index": 0,
+        "k": "item",
+        "list": {
+          "k": "groupSizes",
+          "link": 100,
+          "list": {
+            "k": "all",
+            "kind": "bug"
+          },
+          "size": 8
+        }
+      },
+      "id": "everyoneLinked"
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "sum",
+          "value": 0
+        },
+        {
+          "body": [
+            {
+              "k": "bump",
+              "name": "sum",
+              "value": {
+                "field": "mark",
+                "k": "of",
+                "mote": {
+                  "k": "local",
+                  "name": "b"
+                }
+              }
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "all",
+            "kind": "bug"
+          },
+          "var": "b"
+        }
+      ],
+      "e": {
+        "k": "local",
+        "name": "sum"
+      },
+      "id": "marked"
+    }
+  ],
+  "name": "cells",
+  "params": [],
+  "routines": [],
+  "rules": [
+    {
+      "body": [
+        {
+          "field": "mark",
+          "k": "set",
+          "mote": {
+            "k": "me"
+          },
+          "value": {
+            "k": "cellIndex",
+            "mote": {
+              "k": "me"
+            }
+          }
+        }
+      ],
+      "mode": "sync",
+      "name": "tag",
+      "on": "bug"
+    }
+  ],
+  "setup": {
+    "body": [
+      {
+        "at": {
+          "coords": [
+            1,
+            1
+          ],
+          "k": "pos"
+        },
+        "fields": [],
+        "k": "spawn",
+        "kind": "bug"
+      },
+      {
+        "at": {
+          "coords": [
+            2,
+            1
+          ],
+          "k": "pos"
+        },
+        "fields": [],
+        "k": "spawn",
+        "kind": "bug"
+      },
+      {
+        "at": {
+          "coords": [
+            6,
+            6
+          ],
+          "k": "pos"
+        },
+        "fields": [],
+        "k": "spawn",
+        "kind": "bug"
+      }
+    ],
+    "salt": 1
+  },
+  "space": {
+    "edge": "torus",
+    "nbr": "moore",
+    "sizes": [
+      8,
+      8
+    ]
+  },
+  "v": 2
+}
