@@ -1,0 +1,121 @@
+{
+  "agentLayers": [],
+  "kinds": [
+    {
+      "fields": [
+        {
+          "id": "every_three",
+          "init": 0,
+          "t": "i32"
+        },
+        {
+          "id": "every_two",
+          "init": 0,
+          "t": "i32"
+        },
+        {
+          "id": "every_tick",
+          "init": 0,
+          "t": "i32"
+        }
+      ],
+      "id": "cell",
+      "patch": true
+    }
+  ],
+  "layers": [],
+  "metrics": [
+    {
+      "body": [],
+      "e": {
+        "field": "every_three",
+        "k": "total",
+        "kind": "cell"
+      },
+      "id": "everyThree"
+    },
+    {
+      "body": [],
+      "e": {
+        "field": "every_two",
+        "k": "total",
+        "kind": "cell"
+      },
+      "id": "everyTwo"
+    },
+    {
+      "body": [],
+      "e": {
+        "field": "every_tick",
+        "k": "total",
+        "kind": "cell"
+      },
+      "id": "everyTick"
+    }
+  ],
+  "name": "period",
+  "params": [],
+  "routines": [],
+  "rules": [
+    {
+      "body": [
+        {
+          "field": "every_three",
+          "k": "change",
+          "mote": {
+            "k": "me"
+          },
+          "value": 1
+        }
+      ],
+      "every": 3,
+      "mode": "sync",
+      "name": "slow",
+      "on": "cell"
+    },
+    {
+      "body": [
+        {
+          "field": "every_two",
+          "k": "change",
+          "mote": {
+            "k": "me"
+          },
+          "value": 1
+        }
+      ],
+      "every": 2,
+      "mode": "seq",
+      "name": "middling",
+      "on": "cell"
+    },
+    {
+      "body": [
+        {
+          "field": "every_tick",
+          "k": "change",
+          "mote": {
+            "k": "me"
+          },
+          "value": 1
+        }
+      ],
+      "mode": "sync",
+      "name": "steady",
+      "on": "cell"
+    }
+  ],
+  "setup": {
+    "body": [],
+    "salt": 1
+  },
+  "space": {
+    "edge": "torus",
+    "nbr": "moore",
+    "sizes": [
+      4,
+      4
+    ]
+  },
+  "v": 2
+}
