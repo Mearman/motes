@@ -2,7 +2,7 @@ import { DEFAULT_THEME } from "@mantine/core";
 import type { MantineColorsTuple } from "@mantine/core";
 import * as Blockly from "blockly/core";
 import { charcoal, moss } from "./palette.ts";
-import { HUES, hueStyle } from "./hue-style.ts";
+import { hatStyle, HUES, hueStyle } from "./hue-style.ts";
 import { SANS } from "./theme.ts";
 
 /** A colour scheme the block editor is drawn in. */
@@ -158,11 +158,14 @@ function themeOf(scheme: BlocksScheme): Blockly.Theme {
   const categoryStyles: Record<string, Blockly.Theme.CategoryStyle> = {};
   for (let hue = 0; hue < HUES; hue += 1) {
     const primary = toneOf(hue, tones.primary);
-    blockStyles[hueStyle(hue)] = {
+    const style = {
       colourPrimary: primary,
       colourSecondary: toneOf(hue, tones.secondary),
       colourTertiary: toneOf(hue, tones.tertiary),
     };
+    blockStyles[hueStyle(hue)] = style;
+    // A hat takes its cap from its style, which a change of theme applies again, so the cap is part of the style rather than set on the block.
+    blockStyles[hatStyle(hue)] = { ...style, hat: "cap" };
     categoryStyles[hueStyle(hue)] = { colour: primary };
   }
   const motes = new Blockly.Theme(

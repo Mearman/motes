@@ -1,0 +1,357 @@
+import { BINARY_MATH } from "@mearman/motes/document";
+import { messageParts, SETTING_OPTIONS } from "./specs.ts";
+import type { BlockSpec, Member, Options, StackCheck } from "./spec-types.ts";
+
+/** What a block keeps beside its fields and child blocks, as its extra state: the trivia of its node, which optional members are present, how many items each list member has, the order of a hat among its kind, and on the model hat the positions the document gave and the ones it was drawn at. */
+export interface BlockExtra {
+  readonly counts?: Readonly<Record<string, number>>;
+  readonly layout?: HatLayout;
+  readonly order?: number;
+  readonly present?: readonly string[];
+  readonly trivia?: unknown;
+}
+
+/** Where a hat sits on the workspace. */
+export interface Position {
+  readonly x: number;
+  readonly y: number;
+}
+
+/** The model hat's record of the hats' positions: the document's `ui` as it was given, if it was, and where each hat was put when the document was drawn, so a hat the user moves can be told from one left where it was drawn. */
+export interface HatLayout {
+  readonly placed: Readonly<Record<string, Position>>;
+  readonly ui?: Readonly<Record<string, Position>>;
+}
+
+/** A field of a block: fixed words, typed text, a typed number or a dropdown. */
+export type FieldPlan =
+  | { readonly field: "dropdown"; readonly name: string; readonly options: Options }
+  | { readonly field: "label"; readonly text: string }
+  | { readonly field: "number"; readonly name: string }
+  | { readonly field: "text"; readonly name: string };
+
+/** An input of a block with the fields drawn before it. */
+export interface InputPlan {
+  readonly name: string;
+  readonly input: "dummy" | "statement" | "value";
+  /** The connection check: the declarations a statement input takes, or `Boolean` for a condition socket so it is drawn as one. */
+  readonly check: readonly string[] | null;
+  readonly fields: readonly FieldPlan[];
+}
+
+/** The check of a socket for a condition: it names `Value`, which every value block's output names too, so any expression still fits and a document whose condition is a number reads back as it was. */
+export const CONDITION_CHECK = ["Boolean", "Value"] as const;
+/** The output check of a value block. */
+export const VALUE_OUTPUT = ["Value"] as const;
+/** The check of a statement connection. */
+export const STATEMENT_CHECK = "Statement";
+
+/** The value of a dropdown for an optional member that is absent. */
+export const ABSENT = "";
+/** The values of a flag dropdown. */
+export const FLAG = { false: "FALSE", true: "TRUE" } as const;
+
+/**
+ * The name of the input of one item of a list member.
+ * @param key - The member.
+ * @param index - The item's position.
+ * @returns The input's name.
+ */
+export function itemName(key: string, index: number): string {
+  return `${key}${String(index)}`;
+}
+
+/** The names of the parts of the `index`th branch of an `if`. */
+export function clauseNames(index: number): { readonly body: string; readonly when: string } {
+  return { body: itemName("do", index), when: itemName("when", index) };
+}
+
+/** The names of the parts of the `index`th field a spawn sets. */
+export function fieldValueNames(index: number): { readonly field: string; readonly value: string } {
+  return { field: itemName("field", index), value: itemName("value", index) };
+}
+
+/** The names of the fields of a range member. */
+export function rangeNames(key: string): {
+  readonly max: string;
+  readonly min: string;
+  readonly mode: string;
+} {
+  return { max: `${key}_max`, min: `${key}_min`, mode: `${key}_mode` };
+}
+
+/** The name of the dummy input that starts a list member, holding the words before its items. */
+export function headName(key: string): string {
+  return `${key}_head`;
+}
+
+/** The modes of a range: automatic, or the two numbers the fields hold. */
+export const RANGE_OPTIONS: Options = [
+  ["automatic", "auto"],
+  ["from", "fixed"],
+];
+
+/** The document sections a hat holds, beside the members of its own node: the model hat holds the parameters, the space and the kinds, and the outputs hat the metrics and layers. */
+export interface Section {
+  readonly key: "agentLayers" | "kinds" | "layers" | "metrics" | "params" | "space";
+  readonly check: StackCheck;
+  readonly label: string;
+}
+
+/** The type of the hat that holds the metrics and the layers, which no node of its own stands for. */
+export const OUTPUTS_TYPE = "motes_outputs";
+
+/** The sections each hat holds, by its type. */
+export const SECTIONS: Readonly<Record<string, readonly Section[]>> = {
+  [OUTPUTS_TYPE]: [
+    { check: "Metric", key: "metrics", label: "metrics" },
+    { check: "Layer", key: "layers", label: "layers" },
+    { check: "AgentLayer", key: "agentLayers", label: "agent layers" },
+  ],
+  motes_model: [
+    { check: "Parameter", key: "params", label: "parameters" },
+    { check: "Space", key: "space", label: "space" },
+    { check: "Kind", key: "kinds", label: "kinds" },
+  ],
+};
+
+/** The outputs hat as a block type of its own: its text and its tooltip. */
+export const OUTPUTS_SPEC: BlockSpec = {
+  members: {},
+  message: "show",
+  shape: { as: "hat" },
+  tooltip: "What the model plots and draws: its metrics and layers.",
+  type: OUTPUTS_TYPE,
+};
+
+/** Collects fields until an input takes them. */
+class Planner {
+  public readonly inputs: InputPlan[] = [];
+
+  private pending: FieldPlan[] = [];
+
+  public field(field: FieldPlan): void {
+    this.pending.push(field);
+  }
+
+  public input(name: string, input: InputPlan["input"], check: InputPlan["check"] = null): void {
+    // The words before a slot of steps head a row of their own, as a hat's or a C block's do, rather than sitting beside the slot's mouth.
+    if (input === "statement" && this.pending.length > 0) {
+      this.inputs.push({
+        check: null,
+        fields: this.pending,
+        input: "dummy",
+        name: `${name}_label`,
+      });
+      this.pending = [];
+    }
+    this.inputs.push({ check, fields: this.pending, input, name });
+    this.pending = [];
+  }
+
+  /** Drops the words gathered for an input that is not drawn. */
+  public drop(): void {
+    this.pending = [];
+  }
+
+  public finish(): void {
+    if (this.pending.length > 0) {
+      this.input("tail", "dummy");
+    }
+  }
+}
+
+function count(extra: BlockExtra, key: string, start: number): number {
+  return extra.counts?.[key] ?? start;
+}
+
+function present(extra: BlockExtra, key: string): boolean {
+  return extra.present?.includes(key) === true;
+}
+
+function socketCheck(member: Extract<Member, { m: "value" | "values" }>): InputPlan["check"] {
+  return member.socket === "condition" ? CONDITION_CHECK : null;
+}
+
+/** Plans the fields and inputs one member draws. */
+function planMember(planner: Planner, key: string, member: Member, extra: BlockExtra): void {
+  switch (member.m) {
+    case "body": {
+      planner.input(key, "statement", [STATEMENT_CHECK]);
+      break;
+    }
+    case "stack": {
+      planner.input(key, "statement", [member.check]);
+      break;
+    }
+    case "value": {
+      if (member.optional === true && !present(extra, key)) {
+        planner.drop();
+      } else {
+        planner.input(key, "value", socketCheck(member));
+      }
+      break;
+    }
+    case "setting": {
+      planner.input(key, "value");
+      break;
+    }
+    case "values": {
+      planner.input(headName(key), "dummy");
+      for (let index = 0; index < count(extra, key, member.start); index++) {
+        planner.input(itemName(key, index), "value", socketCheck(member));
+      }
+      break;
+    }
+    case "clauses": {
+      planner.input(headName(key), "dummy");
+      for (let index = 0; index < count(extra, key, 1); index++) {
+        const names = clauseNames(index);
+        planner.field({ field: "label", text: index === 0 ? "if" : "else if" });
+        planner.input(names.when, "value", CONDITION_CHECK);
+        planner.input(names.body, "statement", [STATEMENT_CHECK]);
+      }
+      break;
+    }
+    case "fieldValues": {
+      planner.input(headName(key), "dummy");
+      for (let index = 0; index < count(extra, key, 0); index++) {
+        const names = fieldValueNames(index);
+        planner.field({ field: "label", text: "with" });
+        planner.field({ field: "text", name: names.field });
+        planner.field({ field: "label", text: "=" });
+        planner.input(names.value, "value");
+      }
+      break;
+    }
+    case "name":
+    case "text":
+    case "json": {
+      planner.field({ field: "text", name: key });
+      break;
+    }
+    case "number": {
+      planner.field({ field: "number", name: key });
+      break;
+    }
+    case "option": {
+      planner.field({
+        field: "dropdown",
+        name: key,
+        options:
+          member.optional === true ? [["default", ABSENT], ...member.options] : member.options,
+      });
+      break;
+    }
+    case "flag": {
+      planner.field({
+        field: "dropdown",
+        name: key,
+        options: [
+          [member.labels[0], FLAG.false],
+          [member.labels[1], FLAG.true],
+        ],
+      });
+      break;
+    }
+    case "mark": {
+      planner.field({
+        field: "dropdown",
+        name: key,
+        options: [
+          [member.labels[0], ABSENT],
+          [member.labels[1], FLAG.true],
+        ],
+      });
+      break;
+    }
+    case "range": {
+      const names = rangeNames(key);
+      planner.field({ field: "dropdown", name: names.mode, options: RANGE_OPTIONS });
+      planner.field({ field: "number", name: names.min });
+      planner.field({ field: "label", text: "to" });
+      planner.field({ field: "number", name: names.max });
+      break;
+    }
+    case "const": {
+      break;
+    }
+  }
+}
+
+/**
+ * The inputs of a block in order, each with the fields drawn before it, for the extra state it holds: lists draw as many items as it counts and an optional socket draws only when present. The block editor builds a block from this, and on a change of extra state adds and removes only the inputs that differ, so the blocks in the others stay.
+ * @param spec - The block's spec.
+ * @param extra - Its extra state.
+ * @returns The inputs.
+ */
+export function planBlock(spec: BlockSpec, extra: BlockExtra): readonly InputPlan[] {
+  const planner = new Planner();
+  if (spec.type === "motes_number") {
+    planner.field({ field: "number", name: "value" });
+  }
+  for (const part of messageParts(spec.message)) {
+    if ("text" in part) {
+      planner.field({ field: "label", text: part.text });
+    } else {
+      const member = spec.members[part.member];
+      if (member === undefined) {
+        throw new Error(`${spec.type} shows ${part.member}, which it has no member for`);
+      }
+      planMember(planner, part.member, member, extra);
+    }
+  }
+  planner.finish();
+  for (const section of SECTIONS[spec.type] ?? []) {
+    planner.field({ field: "label", text: section.label });
+    planner.input(section.key, "statement", [section.check]);
+  }
+
+  return planner.inputs;
+}
+
+/** The block types of the shadows of setting slots, by setting. */
+export const SETTING_TYPES = {
+  edge: "motes_setting_edge",
+  neighbourhood: "motes_setting_neighbourhood",
+} as const;
+
+/** The setting shadows as block specs: one dropdown each. */
+export const SETTING_SPECS: readonly BlockSpec[] = Object.entries(SETTING_TYPES).map(
+  ([setting, type]) => ({
+    members: {},
+    message: "",
+    shape: { as: "value" },
+    tooltip:
+      setting === "edge" ? "What happens at the grid's edge." : "Which patches are neighbours.",
+    type,
+  }),
+);
+
+/** The name of the one field of a setting shadow. */
+export const SETTING_FIELD = "value";
+
+/**
+ * The options of a setting shadow by its type.
+ * @param type - A setting shadow's type.
+ * @returns Its options, or undefined for any other type.
+ */
+export function settingOptions(type: string): Options | undefined {
+  if (type === SETTING_TYPES.edge) {
+    return SETTING_OPTIONS.edge;
+  }
+  if (type === SETTING_TYPES.neighbourhood) {
+    return SETTING_OPTIONS.neighbourhood;
+  }
+
+  return undefined;
+}
+
+/**
+ * Whether a maths function takes two numbers, so its block shows a second socket.
+ * @param fn - The function's name.
+ * @returns Whether it does.
+ */
+export function takesTwo(fn: string): boolean {
+  return BINARY_MATH.some((binary) => binary === fn);
+}
