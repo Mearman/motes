@@ -6,6 +6,7 @@ import type { ModelWorld } from "@mearman/motes-wasm";
 import { checkDocument, printPython, printTypeScript } from "../../src/document/index.ts";
 import { fnv1a64 } from "../../src/web/index.ts";
 import { isRecord } from "./records.ts";
+import { withoutTypes } from "./strip-types.ts";
 import type { MotesDocument } from "../../src/document/index.ts";
 
 const FIXTURES = join(import.meta.dirname, "..", "fixtures", "document");
@@ -19,7 +20,11 @@ export type Described = "-0" | "-inf" | "inf" | "nan" | number;
 export interface CorpusCase {
   /** The path of the document under `test/fixtures/document`. */
   readonly document: string;
-  /** What each metric must give, for a case whose results are known without running anything. */
+  /** Pairs of metrics of the case that must give the same number, whatever it is. */
+  readonly equalMetrics?: readonly (readonly [string, string])[];
+  /** The id of another case this one must equal: the same metrics and the same snapshot digest, the way a program using routines equals the same program with them written out. */
+  readonly equals?: string;
+  /** What the named metrics must give, for a case whose results are known without running anything. */
   readonly expect?: Readonly<Record<string, Described>>;
   /** The case's name, which names its files. */
   readonly id: string;
@@ -37,13 +42,24 @@ export interface Outcome {
   readonly metrics: Readonly<Record<string, Described>>;
 }
 
+function isPair(value: unknown): value is readonly [string, string] {
+  return (
+    Array.isArray(value) &&
+    value.length === 2 &&
+    value.every((entry): entry is string => typeof entry === "string")
+  );
+}
+
 function isCase(value: unknown): value is CorpusCase {
   return (
     isRecord(value) &&
     typeof value.document === "string" &&
     typeof value.id === "string" &&
     typeof value.seed === "number" &&
-    typeof value.ticks === "number"
+    typeof value.ticks === "number" &&
+    (value.equalMetrics === undefined ||
+      (Array.isArray(value.equalMetrics) && value.equalMetrics.every(isPair))) &&
+    (value.equals === undefined || typeof value.equals === "string")
   );
 }
 
@@ -117,12 +133,14 @@ export async function runTypeScript(
   directory: string,
 ): Promise<Outcome> {
   const entryPoint = createRequire(import.meta.url).resolve(MODEL_ENTRY);
-  const program = printTypeScript(corpusDocument(entry), {
+  const printed = printTypeScript(corpusDocument(entry), {
     moduleSpecifier: pathToFileURL(entryPoint).href,
   });
+  // The printed program annotates a routine's parameters, which the runtime does not read.
+  const program = withoutTypes(printed.text);
   mkdirSync(directory, { recursive: true });
   const file = join(directory, `${entry.id}.mjs`);
-  writeFileSync(file, program.text);
+  writeFileSync(file, program);
   const loaded: unknown = await import(pathToFileURL(file).href);
   const build: unknown = isRecord(loaded) ? loaded.build : undefined;
   if (typeof build !== "function") {

@@ -9,23 +9,26 @@ import type { Language, Slot } from "./print-precedence.ts";
 import type {
   AgentLayer,
   DeclarationKind,
-  Expression,
-  ExpressionKind,
-  ExpressionNode,
   Field,
   Kind,
   Layer,
   Metric,
   MotesDocument,
   Parameter,
+  Routine,
   Rule,
   Setup,
   Space,
+} from "./schema.ts";
+import type {
+  Expression,
+  ExpressionKind,
+  ExpressionNode,
   Statement,
   StatementKind,
   StatementNode,
-  Trivia,
-} from "./schema.ts";
+} from "./schema-nodes.ts";
+import type { Trivia } from "./schema-primitives.ts";
 
 /** What each kind of declaration is printed from: the document for the model, and the node of the kind otherwise. */
 export interface DeclarationNodes {
@@ -36,6 +39,7 @@ export interface DeclarationNodes {
   readonly metric: Metric;
   readonly model: MotesDocument;
   readonly parameter: Parameter;
+  readonly routine: Routine;
   readonly rule: Rule;
   readonly setup: Setup;
   readonly space: Space;
@@ -90,7 +94,7 @@ export interface Dialect {
 
 /** The names the program gives what the document does not name. */
 export interface ProgramNames {
-  /** The names of the functions Python declares, by `setup` and by `rule:` and the rule's name. */
+  /** The names of the functions Python declares, by `setup`, by `rule:` and the rule's name and by `metric:` and the metric's id. */
   readonly functions: ReadonlyMap<string, string>;
   /** The variable the model is bound to. */
   readonly model: string;
@@ -139,7 +143,7 @@ export class Printer {
   /** The name the program gives the model it declares. */
   public readonly modelVariable: string;
 
-  /** The names Python gives the functions of the setup and of each rule, by `setup` and by `rule:` and the rule's name. */
+  /** The names Python gives the functions of the setup, of each rule and of each metric with a body, by `setup`, `rule:` and the rule's name, and `metric:` and the metric's id. */
   public readonly functions: ReadonlyMap<string, string>;
 
   readonly #dialect: Dialect;

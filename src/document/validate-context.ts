@@ -1,17 +1,20 @@
 import type { DocumentPath, RuleId } from "./diagnostics.ts";
-import type { Expression, Field, Kind, Parameter } from "./schema.ts";
+import type { Field, Kind, Parameter, Routine } from "./schema.ts";
+import type { Expression } from "./schema-nodes.ts";
 
-/** What a value is: a number, a condition (never stored), a position, a mote of a kind or a list of motes of a kind. */
+/** What a value is: a number, a list of numbers, a condition (never stored), a position, a mote of a kind or a list of motes of a kind. */
 export type Ty =
   | { readonly t: "condition" }
   | { readonly t: "list"; readonly kind: string }
   | { readonly t: "mote"; readonly kind: string }
   | { readonly t: "number" }
+  | { readonly t: "numbers" }
   | { readonly t: "position" };
 export type MoteTy = Extract<Ty, { readonly t: "mote" }>;
 export type ListTy = Extract<Ty, { readonly t: "list" }>;
 
 export const NUMBER: Ty = { t: "number" };
+export const NUMBERS: Ty = { t: "numbers" };
 export const CONDITION: Ty = { t: "condition" };
 export const POSITION: Ty = { t: "position" };
 
@@ -43,17 +46,27 @@ export class Scope {
 /** Where a body runs: the setup block (every effect immediate, no visited mote), or a rule that visits the motes one by one or all at once. */
 export type Mode = "seq" | "setup" | "sync";
 
+/** A reporter or procedure and what running it may do, which includes what the routines it calls may do. */
+export interface RoutineInfo {
+  /** Whether running it draws from the random stream. */
+  readonly draws: boolean;
+  readonly routine: Routine;
+  /** Whether running it writes, removes, moves, spawns or transfers. */
+  readonly writes: boolean;
+}
+
 /** The document's own names, read once so every block checks against the same tables. */
 export interface Model {
   readonly axes: number;
   readonly kinds: ReadonlyMap<string, Kind>;
   readonly params: ReadonlyMap<string, Parameter>;
   readonly patch: Kind | undefined;
+  readonly routines: ReadonlyMap<string, RoutineInfo>;
 }
 
 /** Everything a check needs to know about where it is. */
 export interface Context {
-  /** Whether the expression is a metric's reporter. */
+  /** Whether the block is part of a metric, which reads the world and never writes it or draws. */
   readonly metric: boolean;
   readonly mode: Mode;
   readonly model: Model;

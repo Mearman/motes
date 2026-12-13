@@ -6,7 +6,7 @@ import {
   checkDocument,
   migrateDocument,
 } from "../src/document/index.ts";
-import { documentFixtures, fixture, withValue, withoutKey } from "./support/documents.ts";
+import { documentFixtures, fixture, readAt, withValue, withoutKey } from "./support/documents.ts";
 
 /** A version that is not an integer. */
 const FRACTIONAL = 1.5;
@@ -30,6 +30,20 @@ describe("the migrations", () => {
       expect(result.ok ? result.document.v : undefined).toBe(DOCUMENT_VERSION);
     });
   }
+
+  it("gives a version 1 document the empty metric bodies and routines version 2 holds, and nothing else", () => {
+    const old = fixture("life", 1);
+    const migrated = migrateDocument(old);
+    const metric = readAt(old, ["metrics", 0]);
+    expect(readAt(migrated, ["metrics"])).toEqual([
+      { ...(typeof metric === "object" ? metric : {}), body: [] },
+    ]);
+    expect(readAt(migrated, ["routines"])).toEqual([]);
+    expect(readAt(migrated, ["v"])).toBe(DOCUMENT_VERSION);
+    const others = (document: unknown, keys: readonly string[]): unknown =>
+      keys.reduce((rest, key) => withoutKey(rest, [], key), document);
+    expect(others(migrated, ["metrics", "routines", "v"])).toEqual(others(old, ["metrics", "v"]));
+  });
 
   it("leaves a document of the current version as it is", () => {
     const raw = fixture("life", DOCUMENT_VERSION);

@@ -13,22 +13,30 @@ const EXPRESSION_MEMBERS: Readonly<Record<Exclude<ExpressionKind, "number">, rea
   all: [],
   and: ["a", "b"],
   arith: ["a", "b"],
+  ascending: ["list"],
   at: ["mote"],
   below: ["n"],
   best: ["list"],
+  byCell: [],
+  call: ["args"],
   cell: ["mote"],
   chance: ["p"],
   cmp: ["a", "b"],
   cond: ["when", "then", "otherwise"],
+  contains: ["list", "value"],
   count: [],
   countWhere: ["list", "value"],
   false: [],
   firstOccupant: ["at"],
+  item: ["list", "index"],
+  length: ["list"],
   local: [],
   math: ["x", "y"],
   me: [],
+  minus: ["list", "removed"],
   neighbours: ["of"],
   not: ["a"],
+  numbers: ["items"],
   occupantCount: ["at"],
   occupants: ["at"],
   of: ["mote"],
@@ -39,6 +47,7 @@ const EXPRESSION_MEMBERS: Readonly<Record<Exclude<ExpressionKind, "number">, rea
   random: [],
   rem: ["a", "b"],
   sum: ["list"],
+  take: ["list", "count"],
   tick: [],
   total: [],
   true: [],
@@ -52,6 +61,7 @@ const STATEMENT_MEMBERS: Readonly<
     { readonly bodies: readonly string[]; readonly expressions: readonly string[] }
   >
 > = {
+  append: { bodies: [], expressions: ["value"] },
   assign: { bodies: [], expressions: ["value"] },
   bump: { bodies: [], expressions: ["value"] },
   change: { bodies: [], expressions: ["mote", "value"] },
@@ -59,10 +69,12 @@ const STATEMENT_MEMBERS: Readonly<
   die: { bodies: [], expressions: ["mote"] },
   each: { bodies: ["body"], expressions: ["list"] },
   if: { bodies: ["otherwise"], expressions: [] },
+  invoke: { bodies: [], expressions: ["args"] },
   let: { bodies: [], expressions: ["value"] },
   move: { bodies: [], expressions: ["to"] },
   repeat: { bodies: ["body"], expressions: ["count"] },
   set: { bodies: [], expressions: ["mote", "value"] },
+  setItem: { bodies: [], expressions: ["index", "value"] },
   spawn: { bodies: [], expressions: ["at"] },
   transfer: { bodies: [], expressions: ["from", "to", "amount"] },
 };
@@ -109,7 +121,11 @@ function statementPaths(steps: readonly Statement[], path: DocumentPath): Docume
     const members = STATEMENT_MEMBERS[step.k];
     for (const key of members.expressions) {
       const member: unknown = Reflect.get(step, key);
-      if (isExpression(member)) {
+      if (Array.isArray(member)) {
+        member.filter(isExpression).forEach((entry, number) => {
+          found.push(...expressionPaths(entry, [...at, key, number]));
+        });
+      } else if (isExpression(member)) {
         found.push(...expressionPaths(member, [...at, key]));
       }
     }
@@ -170,9 +186,16 @@ export function printedPaths(document: MotesDocument): DocumentPath[] {
       ...triviaPaths(["rules", index], rule),
       ...statementPaths(rule.body, ["rules", index, "body"]),
     ]),
+    ...document.routines.flatMap((routine, index) => [
+      ["routines", index],
+      ...triviaPaths(["routines", index], routine),
+      ...statementPaths(routine.body, ["routines", index, "body"]),
+      ...(routine.t === "reporter" ? expressionPaths(routine.e, ["routines", index, "e"]) : []),
+    ]),
     ...document.metrics.flatMap((metric, index) => [
       ["metrics", index],
       ...triviaPaths(["metrics", index], metric),
+      ...statementPaths(metric.body, ["metrics", index, "body"]),
       ...expressionPaths(metric.e, ["metrics", index, "e"]),
     ]),
     ...listed("layers", document.layers),

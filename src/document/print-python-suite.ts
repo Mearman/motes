@@ -1,6 +1,6 @@
 import type { DocumentPath } from "./diagnostics.ts";
 import type { Printer } from "./print-context.ts";
-import type { Statement } from "./schema.ts";
+import type { Statement } from "./schema-nodes.ts";
 
 /**
  * Prints the colon and the indented body of a compound statement, which ends without its line break. A body that holds no statement besides comments ends with `pass`, since Python needs a statement.

@@ -36,39 +36,40 @@ export {
 export { DocumentVersionError, MIGRATIONS, migrateDocument } from "./migrations.ts";
 export type { Migration } from "./migrations.ts";
 export {
-  BINARY_MATH,
   DECLARATION_KINDS,
   declarationSchemas,
   DOCUMENT_VERSION,
   documentSchema,
-  EXPRESSION_KINDS,
-  MATH_FUNCTIONS,
   MAX_SALT,
   PALETTES,
-  STATEMENT_KINDS,
-  triviaSchema,
 } from "./schema.ts";
+export { BINARY_MATH, EXPRESSION_KINDS, MATH_FUNCTIONS, STATEMENT_KINDS } from "./schema-nodes.ts";
+export { triviaSchema } from "./schema-primitives.ts";
 export type {
   AgentLayer,
   BlockKind,
   DeclarationKind,
-  Expression,
-  ExpressionKind,
-  ExpressionNode,
   Field,
   Kind,
   Layer,
   Metric,
   MotesDocument,
   Parameter,
+  Routine,
+  RoutineParameter,
   Rule,
   Setup,
   Space,
+} from "./schema.ts";
+export type {
+  Expression,
+  ExpressionKind,
+  ExpressionNode,
   Statement,
   StatementKind,
   StatementNode,
-  Trivia,
-} from "./schema.ts";
+} from "./schema-nodes.ts";
+export type { Trivia } from "./schema-primitives.ts";
 export { VALIDATED_EXPRESSION_KINDS } from "./validate-expressions.ts";
 export { VALIDATED_STATEMENT_KINDS } from "./validate-statements.ts";
 export { VALIDATED_DECLARATION_KINDS, validateDocument } from "./validate.ts";

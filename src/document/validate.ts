@@ -1,7 +1,8 @@
 import { categoricalClassCount } from "../web/palettes.ts";
 import { RESERVED_FIELD_NAMES, RESERVED_IDENTIFIERS } from "./identifiers.ts";
 import { expression } from "./validate-expressions.ts";
-import { body } from "./validate-statements.ts";
+import { body, declareLocal } from "./validate-statements.ts";
+import { recursiveRoutines, routineInfos } from "./validate-routines.ts";
 import { Scope, expect, fieldNamed, kindNamed } from "./validate-context.ts";
 import type { Diagnostic, DocumentPath } from "./diagnostics.ts";
 import type {
@@ -12,6 +13,7 @@ import type {
   Metric,
   MotesDocument,
   Parameter,
+  Routine,
   Rule,
 } from "./schema.ts";
 import type { Context } from "./validate-context.ts";
@@ -152,7 +154,10 @@ function checkAgentLayer(layer: AgentLayer, path: DocumentPath, c: Context): voi
 }
 
 function checkMetric(metric: Metric, path: DocumentPath, c: Context): void {
-  const type = expression(metric.e, [...path, "e"], { ...c, metric: true });
+  const inside: Context = { ...c, metric: true };
+  const scope = new Scope(undefined);
+  body(metric.body, [...path, "body"], inside, scope);
+  const type = expression(metric.e, [...path, "e"], { ...inside, scope });
   expect(type, "number", c, { path: [...path, "e"], what: "A metric's reporter" });
 }
 
@@ -167,6 +172,33 @@ function checkRule(rule: Rule, path: DocumentPath, c: Context): void {
     { ...c, mode: rule.mode, visited: kind },
     new Scope(undefined),
   );
+}
+
+function checkRoutine(routine: Routine, path: DocumentPath, c: Context): void {
+  const scope = new Scope(undefined);
+  const inside: Context = { ...c, mode: "seq", scope, visited: undefined };
+  routine.params.forEach((param, index) => {
+    declareLocal(
+      param.name,
+      {
+        mutable: true,
+        type: param.t === "mote" ? { kind: param.kind, t: "mote" } : { t: param.t },
+      },
+      [...path, "params", index, "name"],
+      inside,
+    );
+    if (param.t === "mote") {
+      kindNamed(param.kind, [...path, "params", index, "kind"], c);
+    }
+  });
+  body(routine.body, [...path, "body"], inside, scope);
+  if (routine.t === "reporter") {
+    const type = expression(routine.e, [...path, "e"], inside);
+    expect(type, routine.gives, c, { path: [...path, "e"], what: "A reporter's result" });
+    if (c.model.routines.get(routine.id)?.writes === true) {
+      c.report(path, "reporter-effect", `The reporter ${routine.id} writes.`);
+    }
+  }
 }
 
 /** The names declared in one namespace, and the words none of them may be. */
@@ -274,6 +306,20 @@ const declarationChecks: Record<DeclarationKind, DeclarationCheck> = {
   setup: (document, c) => {
     body(document.setup.body, ["setup", "body"], c, new Scope(undefined));
   },
+  routine: (document, c, names) => {
+    const recursive = recursiveRoutines(document.routines);
+    document.routines.forEach((routine, index) => {
+      declareName(names, routine.id, ["routines", index, "id"], c.report);
+      if (recursive.has(routine.id)) {
+        c.report(
+          ["routines", index, "id"],
+          "routine-recursion",
+          `${routine.id} calls itself, directly or through other routines.`,
+        );
+      }
+      checkRoutine(routine, ["routines", index], c);
+    });
+  },
   rule: (document, c) => {
     const ruleNames = namespace([]);
     document.rules.forEach((rule, index) => {
@@ -323,6 +369,7 @@ export function validateDocument(document: MotesDocument): readonly Diagnostic[]
       kinds: new Map(document.kinds.map((kind) => [kind.id, kind])),
       params: new Map(document.params.map((parameter) => [parameter.id, parameter])),
       patch: document.kinds.find((kind) => kind.patch),
+      routines: routineInfos(document.routines),
     },
     report: (path, rule, message) => {
       diagnostics.push({ message, path, rule });

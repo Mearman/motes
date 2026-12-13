@@ -13,12 +13,6 @@ import {
 import { evaluate } from "./support/reference-evaluator.ts";
 import type { CorpusCase, Outcome } from "./support/printed-corpus.ts";
 
-/** What the gallery forms among the corpus lack of the registered model they reproduce. The dialect cannot yet express a count over every cell as a metric (`countWhere` is not a metric reporter), which is what two of forest fire's three metrics are; Life's fixture declares one of its two. An extension of the dialect closes each gap and its entry goes then: the test fails when a gap closes or another opens. */
-const REGISTERED_METRIC_GAPS: Readonly<Record<string, readonly string[]>> = {
-  "forest-fire": ["burning", "treeFraction"],
-  life: ["density"],
-};
-
 const directory = mkdtempSync(join(tmpdir(), "motes-corpus-"));
 afterAll(() => {
   rmSync(directory, { force: true, recursive: true });
@@ -58,10 +52,33 @@ describe("the printed TypeScript on the engine", () => {
     },
   );
 
-  it("gives the IEEE result of every operation whose Python builtin differs, as the manifest states", async () => {
-    const entry = caseNamed("ieee-edges");
-    expect(entry.expect).toBeDefined();
-    expect((await outcomeOf(entry)).metrics).toEqual(entry.expect);
+  describe("gives what the manifest states", () => {
+    for (const entry of corpusCases().filter((found) => found.expect !== undefined)) {
+      it(`${entry.id}: the metrics it names, with the sign of every zero`, async () => {
+        const { metrics } = await outcomeOf(entry);
+        for (const [name, value] of Object.entries(entry.expect ?? {})) {
+          expect(metrics[name], name).toEqual(value);
+        }
+      });
+    }
+
+    for (const entry of corpusCases().filter((found) => found.equalMetrics !== undefined)) {
+      it(`${entry.id}: the metrics it says are equal, to the bit`, async () => {
+        const { metrics } = await outcomeOf(entry);
+        for (const [first, second] of entry.equalMetrics ?? []) {
+          expect(metrics[first], `${first} and ${second}`).toEqual(metrics[second]);
+        }
+      });
+    }
+
+    for (const entry of corpusCases().filter((found) => found.equals !== undefined)) {
+      it(`${entry.id}: the same metrics and snapshot as ${entry.equals ?? ""}`, async () => {
+        const other = caseNamed(entry.equals ?? "");
+        const [mine, theirs] = await Promise.all([outcomeOf(entry), outcomeOf(other)]);
+        expect(mine.digest).toBe(theirs.digest);
+        expect(mine.metrics).toEqual(theirs.metrics);
+      });
+    }
   });
 
   it("gives what the tree gives when evaluated directly, so no parenthesis changed a meaning", async () => {
@@ -77,24 +94,16 @@ describe("the printed TypeScript on the engine", () => {
   describe("reproduces the registered model", () => {
     for (const entry of corpusCases().filter((found) => found.registered !== undefined)) {
       const id = entry.registered ?? "";
-      it(`${id}: the snapshot digest and every metric the document declares`, async () => {
+      it(`${id}: the snapshot digest and every metric the registered model reports`, async () => {
         const outcome = await outcomeOf(entry);
         using registered = createModelWorld(id, {}, entry.seed);
         registered.run(entry.ticks);
         expect(outcome.digest).toBe(fnv1a64(registered.serialise()));
         const metrics = registered.metrics();
-        for (const [name, value] of Object.entries(outcome.metrics)) {
-          expect(value, name).toBe(describeNumber(metrics[name] ?? Number.NaN));
+        expect(Object.keys(outcome.metrics).toSorted()).toEqual(Object.keys(metrics).toSorted());
+        for (const [name, value] of Object.entries(metrics)) {
+          expect(outcome.metrics[name], name).toBe(describeNumber(value));
         }
-      });
-
-      it(`${id}: lacks exactly the metrics the dialect cannot yet express`, () => {
-        using registered = createModelWorld(id, {}, entry.seed);
-        const declared = corpusDocument(entry).metrics.map((metric) => metric.id);
-        const missing = Object.keys(registered.metrics())
-          .filter((name) => !declared.includes(name))
-          .toSorted();
-        expect(missing).toEqual(REGISTERED_METRIC_GAPS[id]);
       });
     }
   });

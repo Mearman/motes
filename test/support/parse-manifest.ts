@@ -120,12 +120,14 @@ export function fixtureDocument(path: string): MotesDocument {
 
 /**
  * The printed program of a base document.
- * @param base - The name of a version 1 fixture.
+ * @param base - The name of a version 1 fixture, or the path of a document under `test/fixtures/document` without its extension.
  * @param language - The language.
  * @returns The program's text.
  */
 export function printedBase(base: string, language: Language): string {
-  const document = fixtureDocument(join("v1", `${base}.json`));
+  const document = fixtureDocument(
+    base.includes("/") ? `${base}.json` : join("v1", `${base}.json`),
+  );
 
   return (language === "python" ? printPython : printTypeScript)(document).text;
 }

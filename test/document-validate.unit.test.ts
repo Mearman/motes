@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { VALIDATION_RULES, checkDocument } from "../src/document/index.ts";
+import { DOCUMENT_VERSION, VALIDATION_RULES, checkDocument } from "../src/document/index.ts";
 import type { Diagnostic, RuleId } from "../src/document/index.ts";
 import { fixture, withValue } from "./support/documents.ts";
 import type { Step } from "./support/documents.ts";
@@ -27,6 +27,20 @@ const FOLLOWING = 3;
 /** A second kind, free, for the cases that need an agent. */
 const AGENT_KIND = { fields: [{ id: "energy", init: 0, t: "f64" }], id: "ant", patch: false };
 const KINDS_END = ["kinds", 1] as const;
+/** A reporter that gives its argument, and the first routine of a document. */
+const ECHO = {
+  body: [],
+  e: { k: "local", name: "x" },
+  gives: "number",
+  id: "echo",
+  params: [{ name: "x", t: "number" }],
+  t: "reporter",
+};
+const FIRST_ROUTINE = ["routines", 0] as const;
+const LET_CALL = (name: string, args: readonly unknown[]): Edit => ({
+  path: [...RULE_BODY, 2],
+  value: { k: "let", name: "got", value: { args, k: "call", name } },
+});
 
 /** One rejection per rule of the validator, keyed by the rule so a rule without one fails the coverage test below. */
 const REJECTIONS: Readonly<Record<RuleId, Rejection>> = {
@@ -43,6 +57,10 @@ const REJECTIONS: Readonly<Record<RuleId, Rejection>> = {
       },
     ],
     path: [...RULE_BODY, 2],
+  },
+  "call-arity": {
+    edits: [{ path: FIRST_ROUTINE, value: ECHO }, LET_CALL("echo", [])],
+    path: [...RULE_BODY, 2, "value", "args"],
   },
   "colour-class": {
     edits: [
@@ -134,6 +152,22 @@ const REJECTIONS: Readonly<Record<RuleId, Rejection>> = {
     edits: [{ path: [...RULE_BODY, 2], value: { k: "let", name: "neighbours", value: 1 } }],
     path: [...RULE_BODY, 2, "name"],
   },
+  "reporter-effect": {
+    edits: [
+      {
+        path: FIRST_ROUTINE,
+        value: {
+          body: [{ field: "alive", k: "set", mote: { k: "local", name: "t" }, value: 1 }],
+          e: 1,
+          gives: "number",
+          id: "writer",
+          params: [{ kind: "cell", name: "t", t: "mote" }],
+          t: "reporter",
+        },
+      },
+    ],
+    path: FIRST_ROUTINE,
+  },
   "repeat-count": {
     edits: [{ path: [...RULE_BODY, 2], value: { body: [], count: 1.5, k: "repeat", var: "i" } }],
     path: [...RULE_BODY, 2, "count"],
@@ -143,6 +177,20 @@ const REJECTIONS: Readonly<Record<RuleId, Rejection>> = {
     path: ["params", 0, "id"],
   },
   schema: { edits: [{ path: ["rules", 0, "mode"], value: "both" }], path: ["rules", 0, "mode"] },
+  "routine-recursion": {
+    edits: [
+      {
+        path: FIRST_ROUTINE,
+        value: {
+          body: [{ args: [], k: "invoke", name: "again" }],
+          id: "again",
+          params: [],
+          t: "procedure",
+        },
+      },
+    ],
+    path: [...FIRST_ROUTINE, "id"],
+  },
   "sequential-only": {
     edits: [
       {
@@ -194,6 +242,10 @@ const REJECTIONS: Readonly<Record<RuleId, Rejection>> = {
     edits: [{ path: ["metrics", 0, "e"], value: { k: "param", name: "ghost" } }],
     path: ["metrics", 0, "e"],
   },
+  "unknown-routine": {
+    edits: [LET_CALL("ghost", [])],
+    path: [...RULE_BODY, 2, "value", "name"],
+  },
   version: { edits: [{ path: ["v"], value: 99 }], path: ["v"] },
   "wrong-kind-class": {
     edits: [{ path: [...RULE_BODY, 2], value: { k: "die", mote: ME } }],
@@ -205,7 +257,7 @@ const REJECTIONS: Readonly<Record<RuleId, Rejection>> = {
 function findings(edits: readonly Edit[]): readonly Diagnostic[] {
   const edited = edits.reduce(
     (document, edit) => withValue(document, edit.path, edit.value),
-    fixture("life", 1),
+    fixture("life", DOCUMENT_VERSION),
   );
   const result = checkDocument(edited);
 
@@ -231,6 +283,99 @@ describe("the validator's rules", () => {
         expect(finding.message.length).toBeGreaterThan(0);
       }
     }
+  });
+});
+
+describe("what the rules allow of metrics, lists and routines", () => {
+  const sum = [
+    { k: "let", name: "s", value: 0 },
+    {
+      body: [
+        {
+          k: "bump",
+          name: "s",
+          value: { field: "alive", k: "of", mote: { k: "local", name: "c" } },
+        },
+      ],
+      k: "each",
+      list: { k: "all", kind: "cell" },
+      var: "c",
+    },
+  ];
+  const metric = (body: readonly unknown[], e: unknown): Edit => ({
+    path: ["metrics", 1],
+    value: { body, e, id: "folded" },
+  });
+  const rules = (edit: Edit): readonly string[] => findings([edit]).map((found) => found.rule);
+
+  it("lets a metric fold over the cells and read a local", () => {
+    expect(rules(metric(sum, { k: "local", name: "s" }))).toEqual([]);
+  });
+
+  it("refuses a metric that writes", () => {
+    const write = { field: "alive", k: "set", mote: { k: "all", kind: "cell" }, value: 1 };
+    expect(rules(metric([write], 0))).toContain("metric-reporter");
+  });
+
+  it("refuses a metric that calls a routine that draws, and lets it call one that does not", () => {
+    const reporter = (e: unknown): Edit => ({
+      path: FIRST_ROUTINE,
+      value: {
+        body: [],
+        e,
+        gives: e === 1 ? "number" : "condition",
+        id: "roll",
+        params: [],
+        t: "reporter",
+      },
+    });
+    const call = { args: [], k: "call", name: "roll" };
+    const drawing = findings([
+      reporter({ k: "chance", p: 0.5 }),
+      metric([], { k: "cond", otherwise: 0, then: 1, when: call }),
+    ]);
+    expect(drawing.map((found) => found.rule)).toEqual(["metric-reporter"]);
+    const plain = findings([reporter(1), metric([], { args: [], k: "call", name: "roll" })]);
+    expect(plain).toEqual([]);
+  });
+
+  it("lets a sequential rule call a procedure that writes, and refuses a synchronous one", () => {
+    const clear = {
+      body: [{ field: "alive", k: "set", mote: { k: "local", name: "t" }, value: 0 }],
+      id: "clear",
+      params: [{ kind: "cell", name: "t", t: "mote" }],
+      t: "procedure",
+    };
+    const invoke = { path: [...RULE_BODY, 2], value: { args: [ME], k: "invoke", name: "clear" } };
+    const sync = findings([{ path: FIRST_ROUTINE, value: clear }, invoke]);
+    expect(sync.map((found) => found.rule)).toEqual(["sequential-only"]);
+    const sequential = findings([
+      { path: FIRST_ROUTINE, value: clear },
+      invoke,
+      { path: ["rules", 0, "mode"], value: "seq" },
+    ]);
+    expect(sequential).toEqual([]);
+  });
+
+  it("holds a list of numbers in a local, and refuses one in a condition or where a number goes", () => {
+    const list = { items: [1, 2], k: "numbers" };
+    const used = [
+      { k: "let", name: "l", value: list },
+      { k: "append", name: "l", value: 3 },
+      { index: 0, k: "setItem", name: "l", value: 4 },
+    ];
+    expect(rules(metric(used, { k: "length", list: { k: "local", name: "l" } }))).toEqual([]);
+    expect(rules(metric(used, { k: "local", name: "l" }))).toEqual(["type-mismatch"]);
+    expect(rules(metric([...used, { k: "append", name: "s", value: 1 }], 0))).toEqual([
+      "unknown-local",
+    ]);
+  });
+
+  it("picks from a list of numbers as from a list of motes", () => {
+    const pick = { k: "pick", list: { items: [1, 2], k: "numbers" } };
+    expect(
+      rules({ path: [...RULE_BODY, 2], value: { k: "let", name: "got", value: pick } }),
+    ).toEqual([]);
   });
 });
 

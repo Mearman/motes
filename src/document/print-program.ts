@@ -35,6 +35,7 @@ class Names {
       "me",
       ...document.params.map((parameter) => renameIdentifier(parameter.id)),
       ...document.kinds.map((kind) => renameIdentifier(kind.id)),
+      ...document.routines.map((routine) => renameIdentifier(routine.id)),
     ]);
   }
 
@@ -61,6 +62,9 @@ function programNames(document: MotesDocument): ProgramNames {
   for (const rule of document.rules) {
     functions.set(`rule:${rule.name}`, names.fresh(`${rule.name.replaceAll("-", "_")}_rule`));
   }
+  for (const metric of document.metrics) {
+    functions.set(`metric:${metric.id}`, names.fresh(`${metric.id}_metric`));
+  }
 
   return { functions, model };
 }
@@ -83,6 +87,12 @@ function printBody(p: Printer, document: MotesDocument, dialect: Dialect): void 
     const path = ["kinds", index];
     p.trivia(kind.trivia, path, () => {
       table.kind(kind, p, path);
+    });
+  });
+  document.routines.forEach((routine, index) => {
+    const path = ["routines", index];
+    p.trivia(routine.trivia, path, () => {
+      table.routine(routine, p, path);
     });
   });
   p.trivia(document.setup.trivia, ["setup"], () => {

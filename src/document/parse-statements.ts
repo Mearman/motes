@@ -11,7 +11,7 @@ import { unspell } from "./print-api.ts";
 import type { DocumentPath } from "./diagnostics.ts";
 import type { ParseContext } from "./parse-context.ts";
 import type { Block, Expr, Range, Stmt } from "./parse-syntax.ts";
-import type { Expression, Statement, StatementKind } from "./schema.ts";
+import type { Expression, Statement, StatementKind } from "./schema-nodes.ts";
 
 /** Two lines of a program that make one statement: a value held in a temporary and a write through it, which is how the printers write a change of a mote that is drawn at random. */
 interface Fused extends Range {
@@ -43,6 +43,7 @@ const TRANSFER_ARGUMENTS = 4;
 
 /** How a program writes each kind of statement, one entry per kind the schema defines: a method of a mote or a function of the model API, or the language's own syntax. A change is a set whose value adds to the field being set. */
 export const STATEMENT_FORMS: Readonly<Record<StatementKind, "call" | "method" | "syntax">> = {
+  append: "syntax",
   assign: "syntax",
   bump: "syntax",
   change: "syntax",
@@ -50,10 +51,12 @@ export const STATEMENT_FORMS: Readonly<Record<StatementKind, "call" | "method" |
   die: "method",
   each: "syntax",
   if: "syntax",
+  invoke: "call",
   let: "syntax",
   move: "method",
   repeat: "syntax",
   set: "method",
+  setItem: "syntax",
   spawn: "call",
   transfer: "call",
 };
@@ -213,6 +216,12 @@ function assignment(
       `the update ${item.operator} is not part of the motes dialect; only += is, and ${local} = ${local} ${item.operator.slice(0, -1)} value says the rest`,
     );
   }
+  if (context.kinds.declared(local)) {
+    const listed = listWrite(context, item.value, local, path);
+    if (listed !== undefined) {
+      return done(listed);
+    }
+  }
   const value = expression(context, item.value, [...path, "value"]);
   if (context.kinds.declared(local)) {
     return done({ k: "assign", name: local, value });
@@ -228,6 +237,55 @@ function assignment(
   declare(context, local, value);
 
   return done({ k: "let", name: local, value });
+}
+
+/** The statement that gives a local a list with an element added or replaced, written `l = withAppended(l, v)` or `l = withItemAt(l, i, v)`; `undefined` for any other value. */
+function listWrite(
+  context: ParseContext,
+  value: Expr,
+  local: string,
+  path: DocumentPath,
+): Statement | undefined {
+  if (value.t !== "call" || value.callee.t !== "name") {
+    return undefined;
+  }
+  const member = context.member(value.callee.name);
+  const [list, ...rest] = value.args.map((argument) => argument.value);
+  if (member !== "withAppended" && member !== "withItemAt") {
+    return undefined;
+  }
+  if (!context.imported.has(member)) {
+    return context.reject(
+      value.callee,
+      `${value.callee.name} without an import`,
+      `${value.callee.name} is a function of the model API; import it before using it`,
+    );
+  }
+  const count = member === "withAppended" ? 1 : 2;
+  if (list?.t !== "name" || list.name !== local || rest.length !== count) {
+    return context.reject(
+      value,
+      `a call of ${value.callee.name} that does not update the list it is given`,
+      `${value.callee.name} is written as a statement that gives a list back to itself: ${local} = ${value.callee.name}(${local}, ${member === "withAppended" ? "value" : "index, value"})`,
+    );
+  }
+  const [first, second] = rest;
+  if (first === undefined) {
+    throw new Error("a list write has an operand");
+  }
+  if (member === "withAppended") {
+    return { k: "append", name: local, value: expression(context, first, [...path, "value"]) };
+  }
+  if (second === undefined) {
+    throw new Error("a list write has two operands");
+  }
+
+  return {
+    index: expression(context, first, [...path, "index"]),
+    k: "setItem",
+    name: local,
+    value: expression(context, second, [...path, "value"]),
+  };
 }
 
 function checkNotShadowing(context: ParseContext, at: Range, local: string): void {
@@ -345,6 +403,19 @@ function call(context: ParseContext, node: Expr, path: DocumentPath): Read {
     );
   }
   if (callee.t === "name") {
+    const routine = context.routineNamed(callee.name);
+    if (routine !== undefined) {
+      return {
+        end,
+        statement: {
+          args: node.args.map((argument, index) =>
+            expression(context, argument.value, [...path, "args", index]),
+          ),
+          k: "invoke",
+          name: routine,
+        },
+      };
+    }
     const member = context.member(callee.name);
     if (member === "spawn" || member === "transfer") {
       if (!context.imported.has(member)) {
@@ -486,6 +557,20 @@ function refuse(context: ParseContext, item: Item): never {
       "pass stands only for an empty block; leave it out where there are statements",
     );
   }
+  if (item.t === "definition") {
+    return context.reject(
+      item,
+      "a function definition inside a block",
+      "a routine is defined at the top of a program, between the kinds and the setup, and not inside another block",
+    );
+  }
+  if (item.t === "return") {
+    return context.reject(
+      item,
+      "return",
+      "return ends the body of a metric or a reporter and is not part of the motes dialect anywhere else; a block holds assignments, calls that write, ifs and loops over a list or a count",
+    );
+  }
   if (item.t === "unsupported") {
     return context.reject(
       item,
@@ -538,6 +623,7 @@ function statement(context: ParseContext, item: Item, path: DocumentPath, next: 
     case "for":
       return loop(context, item, path, next);
     case "pass":
+    case "return":
     case "unsupported":
     case "definition":
     case "export":

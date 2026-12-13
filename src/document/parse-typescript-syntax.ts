@@ -1,4 +1,4 @@
-import { parser } from "@lezer/javascript";
+import { parser as javascript } from "@lezer/javascript";
 import { childrenOf, commentsAndErrors, stringValue, textOf } from "./parse-lezer.ts";
 import type { NodeLike as SyntaxNode } from "./parse-lezer.ts";
 import type {
@@ -16,6 +16,8 @@ import type {
 } from "./parse-syntax.ts";
 
 /** What a node of the JavaScript grammar is called to a person who wrote it. */
+const parser = javascript.configure({ dialect: "ts" });
+
 const CONSTRUCTS: Readonly<Record<string, string>> = {
   ArrayPattern: "a destructuring pattern",
   AwaitExpression: "await",
@@ -67,11 +69,15 @@ const OPERATOR_NODES: ReadonlySet<string> = new Set([
   "satisfies",
 ]);
 
+function annotationOf(text: string, node: SyntaxNode): string {
+  return textOf(text, node).replace(/^:\s*/u, "").trim();
+}
+
 function construct(node: SyntaxNode): string {
   return CONSTRUCTS[node.name] ?? `a ${node.name} construct`;
 }
 
-/** Reads a program as the JavaScript grammar sees it: the dialect's TypeScript has no type annotations, so none are read. */
+/** Reads a program as the TypeScript grammar sees it: the dialect has type annotations only on the parameters and the result of a routine. */
 class Reader {
   readonly #text: string;
 
@@ -125,6 +131,16 @@ class Reader {
         return this.loop(kids, done);
       case "ImportDeclaration":
         return this.importing(kids, done);
+      case "FunctionDeclaration":
+        return this.defined(kids, done);
+      case "ReturnStatement": {
+        const value = kids.find((kid) => kid.name !== "return" && kid.name !== ";");
+
+        return done({
+          t: "return",
+          value: value === undefined ? undefined : this.expression(value),
+        });
+      }
       case "ExportDeclaration": {
         const inner = kids.find((kid) => kid.name === "VariableDeclaration");
 
@@ -135,6 +151,47 @@ class Reader {
       default:
         return done({ construct: construct(node), t: "unsupported" });
     }
+  }
+
+  defined(kids: readonly SyntaxNode[], done: (shape: StmtShape, head?: number) => Stmt): Stmt {
+    const [word, name, params, ...rest] = kids;
+    const annotation = rest.find((kid) => kid.name === "TypeAnnotation");
+    const body = rest.find((kid) => kid.name === "Block");
+    if (
+      word?.name !== "function" ||
+      name?.name !== "VariableDefinition" ||
+      params?.name !== "ParamList" ||
+      body === undefined ||
+      rest.some((kid) => kid !== annotation && kid !== body)
+    ) {
+      return done({ construct: "a function declaration", t: "unsupported" });
+    }
+    const names: string[] = [];
+    const types: (string | undefined)[] = [];
+    for (const part of childrenOf(params)) {
+      if (part.name === "VariableDefinition") {
+        names.push(textOf(this.#text, part));
+        types.push(undefined);
+      } else if (part.name === "TypeAnnotation" && types.length > 0) {
+        types[types.length - 1] = annotationOf(this.#text, part);
+      } else if (part.name !== "(" && part.name !== ")" && part.name !== ",") {
+        return done({ construct: "a parameter of this form", t: "unsupported" });
+      }
+    }
+    const block = this.block(body);
+
+    return done(
+      {
+        body: block,
+        decorators: [],
+        name: textOf(this.#text, name),
+        params: names,
+        returns: annotation === undefined ? undefined : annotationOf(this.#text, annotation),
+        t: "definition",
+        types,
+      },
+      block.open,
+    );
   }
 
   declaration(

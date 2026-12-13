@@ -681,7 +681,19 @@ export function randomDocument(seed: number): MotesDocument {
     ],
     metrics: [
       {
-        e: blocks.number({ ...EMPTY, reporter: true }, 1),
+        ...(d.chance(ODDS.coinFlip)
+          ? {
+              body: [
+                { k: "let", name: "samples", value: { items: [1, 2], k: "numbers" } },
+                {
+                  k: "append",
+                  name: "samples",
+                  value: blocks.number({ ...EMPTY, reporter: true }, 1),
+                },
+              ],
+              e: { k: "length", list: { k: "local", name: "samples" } },
+            }
+          : { body: [], e: blocks.number({ ...EMPTY, reporter: true }, 1) }),
         id: "measure",
         ...(metricTrivia === undefined ? {} : { trivia: metricTrivia }),
       },
@@ -691,7 +703,19 @@ export function randomDocument(seed: number): MotesDocument {
     rules,
     setup: setupTrivia === undefined ? setupNode : { ...setupNode, trivia: setupTrivia },
     space: space(d, params),
-    v: 1,
+    routines: d.chance(ODDS.coinFlip)
+      ? [
+          {
+            body: [],
+            e: { a: { k: "local", name: "x" }, b: 2, k: "arith", op: "*" },
+            gives: "number",
+            id: "twice",
+            params: [{ name: "x", t: "number" }],
+            t: "reporter",
+          },
+        ]
+      : [],
+    v: 2,
     ...(d.chance(ODDS.title) ? { title: d.pick(COMMENT_WORDS) } : {}),
   };
   const checked = checkDocument(document);

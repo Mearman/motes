@@ -19,11 +19,11 @@ if (result.ok) {
 
 ## What a document holds
 
-A name the user writes is lower case words joined by underscores (`IDENTIFIER_PATTERN`), except a parameter's and a metric's, which may be camel case (`NAME_PATTERN`), as the model API allows. A document is a JSON object with a version `v` and these members: the model's `name` and optional `title`, its `params` (the sliders), the `space`, the `kinds` with their fields, the `setup` block, the `rules`, the `metrics`, the patch `layers` and the `agentLayers`. An optional `ui` object holds where each hat block sits on the workspace.
+A name the user writes is lower case words joined by underscores (`IDENTIFIER_PATTERN`), except a parameter's and a metric's, which may be camel case (`NAME_PATTERN`), as the model API allows. A document is a JSON object with a version `v` and these members: the model's `name` and optional `title`, its `params` (the sliders), the `space`, the `kinds` with their fields, the `routines` (reporters and procedures), the `setup` block, the `rules`, the `metrics`, the patch `layers` and the `agentLayers`. An optional `ui` object holds where each hat block sits on the workspace.
 
 A statement or an expression is an object tagged by `k`. A number is its own expression. Every statement and declaration may carry `trivia`: the comment lines above it (`c`), the count of blank lines before it (`b`) and a comment after it on the same line (`t`). That is what lets a comment survive every direction between blocks, TypeScript and Python.
 
-The two fixtures under `test/fixtures/document/v1` are the Game of Life and the forest fire, written out in full.
+The Game of Life and the forest fire are written out in full under `test/fixtures/document/v2`, with every metric the registered models report. `v1` holds them as the first version wrote them, which the migration opens.
 
 Nodes are objects tagged by `k` rather than tuples, because `discriminatedUnion` takes objects only, and that is what lets a finding name the one member of one node that is wrong. `MotesDocument`, the validator and the JSON Schema come from the one schema. The recursive types of statements and expressions are written out beside it, because a schema that refers to itself cannot be printed into a declaration file, and the build fails when a node's schema and its written type differ in either direction. Objects cost size in a link: the Game of Life is 727 characters as a payload.
 
@@ -31,15 +31,17 @@ Nodes are objects tagged by `k` rather than tuples, because `discriminatedUnion`
 
 The kinds are read from the schema, in one place, as `BLOCK_KINDS`, each with its form (declaration, statement or expression). `BLOCK_CATALOGUE` gives each kind its toolbox category and its row in the block table of the design, and it is typed over the schema's kinds, so a kind without an entry does not compile. Tests that need one case per kind iterate `BLOCK_KINDS`.
 
-| Category           | Kinds                                                                                                     |
-| ------------------ | --------------------------------------------------------------------------------------------------------- |
-| Model              | `model`, `parameter`, `space`, `kind`, `field`, `setup`, `rule`                                           |
-| Metrics            | `metric`, `layer`, `agentLayer`, `tick`, `count`, `total`                                                 |
-| Control            | `if`, `repeat`, `each`, `let`, `assign`, `bump`, `comment`                                                |
-| Agents and patches | `set`, `change`, `me`, `of`, `die`, `spawn`, `move`, `cell`, `at`, `pos`, `transfer`                      |
-| Neighbours         | `neighbours`, `sum`, `countWhere`, `occupants`, `occupantCount`, `firstOccupant`, `within`, `all`, `best` |
-| Random             | `random`, `chance`, `below`, `pick`                                                                       |
-| Operators          | `arith`, `rem`, `cmp`, `and`, `or`, `not`, `cond`, `math`, `number`, `true`, `false`, `param`, `local`    |
+| Category           | Kinds                                                                                                               |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| Model              | `model`, `parameter`, `space`, `kind`, `field`, `setup`, `rule`, `routine`                                          |
+| Metrics            | `metric`, `layer`, `agentLayer`, `tick`, `count`, `total`                                                           |
+| Control            | `if`, `repeat`, `each`, `let`, `assign`, `bump`, `comment`                                                          |
+| Agents and patches | `set`, `change`, `me`, `of`, `die`, `spawn`, `move`, `cell`, `at`, `pos`, `transfer`                                |
+| Neighbours         | `neighbours`, `sum`, `countWhere`, `occupants`, `occupantCount`, `firstOccupant`, `within`, `all`, `byCell`, `best` |
+| Lists              | `numbers`, `length`, `item`, `ascending`, `take`, `minus`, `contains`, `append`, `setItem`                          |
+| Routines           | `call`, `invoke`                                                                                                    |
+| Random             | `random`, `chance`, `below`, `pick`                                                                                 |
+| Operators          | `arith`, `rem`, `cmp`, `and`, `or`, `not`, `cond`, `math`, `number`, `true`, `false`, `param`, `local`              |
 
 Writing to another mote is the `set` or `change` block with a mote that is not the visited one, so the design's row for it has no kind of its own.
 
@@ -74,12 +76,44 @@ The schema checks shape: the members, their types and the tag of every node. `ch
 | `comment-form`        | A comment block carries only blank lines before it and is not directly followed by a block that is not a comment, since it would read back as that block's comment line. |
 | `conserved-write`     | A conserved field changes only through a transfer.                                                                                                                       |
 | `transfer-field`      | A transfer moves a conserved field.                                                                                                                                      |
-| `metric-reporter`     | A metric reads only constants, parameters, the tick, counts, totals and arithmetic.                                                                                      |
+| `metric-reporter`     | A metric reads the world and computes: it never writes and never draws.                                                                                                  |
+| `reporter-effect`     | A reporter never writes.                                                                                                                                                 |
+| `routine-recursion`   | A routine never calls itself, directly or through others.                                                                                                                |
+| `unknown-routine`     | A reporter or procedure called is declared.                                                                                                                              |
+| `call-arity`          | A call gives a routine the arguments it takes, each of its parameter's type.                                                                                             |
 | `math-arity`          | A maths function gets the arguments it takes.                                                                                                                            |
 | `position-arity`      | A position and a heading have one component per axis.                                                                                                                    |
 | `repeat-count`        | A constant repeat count is a non-negative integer.                                                                                                                       |
 | `layer-range`         | A fixed range has its low end below its high end.                                                                                                                        |
 | `colour-class`        | A colour class is one of the categorical palette's.                                                                                                                      |
+
+## Metric bodies, lists and routines
+
+These came with version 2 of the format. They let a model written in blocks report what a registered model reports.
+
+A metric is a body and a reporter. The `body` is steps (`let`, `each`, `repeat`, `if`, `bump`, `assign`, `append` and `setItem`), and `e` is the number the metric gives, read after them in the same scope. A metric with no body prints as a single expression, as it always did.
+
+A metric reads the world and never changes it. A write, a spawn, a removal or a transfer is refused, and so is anything that draws from the random stream, since a metric that drew would move the stream the world is stepped from (`metric-reporter`). A metric may loop over `all` of a kind, over `byCell` and over the `neighbours` of a patch, and it may call a reporter that neither writes nor draws.
+
+A fold adds in the order of the list it loops over, left to right, as IEEE doubles, with no pairwise or compensated summing in either language. `all` lists a kind in slot order, which is the order `total` adds in. `byCell` lists the living motes of a free kind by the cell they stand in and then by slot, which is the order a registered model adds in when it visits cell by cell.
+
+A fold starts from a literal `0`, which is positive zero, so a fold over nothing gives `+0`. It never starts from `-0`, because the canonical form writes `-0` as `0` and a sign carried in a literal would not survive a hash or a link. The registered models' own loops start from `+0` too. A registered model that sums an empty list with `Iterator::sum` gives `-0` instead, and its template guards the empty case.
+
+A number list is a local made with `numbers` (its elements, none for an empty list). It is changed by `append` and `setItem` and read by `length`, `item`, `ascending`, `take`, `minus` and `contains`. `length` also takes a list of motes. `each` loops over a list of numbers as it does over motes, and `pick` chooses an element with one draw as it does a mote.
+
+An index is a whole number from 0 below the length, and a negative index never counts from the end. `ascending` returns a copy in the total order that puts `-0` before `+0` and NaN last, with equal numbers in their original order. `minus` and `contains` compare by IEEE equality, so NaN is never found and `-0` equals `+0`. A list is a value: `append` and `setItem` give the local a new list, and a routine that is passed a list never changes the caller's.
+
+The printers call the model API's functions for lists (`lengthOf`, `itemAt`, `withAppended`, `withItemAt`, `ascending`, `takeFirst`, `without` and `includesValue`) and never a builtin, so the two languages agree where their own would not.
+
+A routine is a reporter or a procedure with typed parameters: a number, a list of numbers or a mote of a kind. A reporter has a `body` and an `e` result that is a number or a condition, and an expression uses it with `call`. A procedure has only a `body`, and a statement runs it with `invoke`.
+
+A routine sees the world of whoever calls it, so there is no `me` in one: a mote the routine needs is a parameter. A routine writes when its body does or a routine it calls does, however deep, and draws likewise. A call graph with a cycle is refused (`routine-recursion`), so every program terminates.
+
+Where a routine may be called follows from that. A reporter never writes (`reporter-effect`). A metric calls only routines that neither write nor draw (`metric-reporter`). A rule that runs all motes at once calls no routine that writes, because which mote it writes cannot be checked from the call (`sequential-only`), so a sequential rule or the setup calls those.
+
+TypeScript prints a routine as a function and Python as a `def`. Both annotate a routine's parameters, which is how a parser reads their types back: `number`, `number[]` and `ReturnType<typeof kind.at>` in TypeScript, and `float`, `list[float]` and the kind's variable in Python. A mote is annotated with its kind because the kind is a value and not a type. A reporter and the same expression written out give the same digest, which the corpus checks.
+
+Not in this version, each with its reason: `stop`, `break` and `continue` wait for the loops that need them, once a template needs a draw count that depends on stopping. Constants and expression sizes for the space wait because no template of these extensions needs them. The world's `seed` as a reporter, lists of motes that are built or changed (`minus` of two `within` lists, a vacancy list) and a mote or a list as a reporter's result wait for the same reason. Each is a later extension of the plan in issue 110.
 
 Booleans are never stored, which `type-mismatch` enforces: a condition is the type of a comparison, `and`, `or`, `not`, `chance`, `true` and `false`, and no local, field or parameter holds one. A field is set from a `cond` with a number on each side.
 
@@ -97,7 +131,7 @@ The payload is bounded. `MAX_LINK_PAYLOAD_CHARACTERS` is 8000, the length RFC 91
 
 ## Versions and migrations
 
-`v` is the format version, `DOCUMENT_VERSION` the one the library writes. Every change to the schema raises it, adds a step to `MIGRATIONS` and adds a fixture of the old version under `test/fixtures/document`, so any older document still opens. `migrateDocument` applies the steps in order, and a document from a newer library is refused with `DocumentVersionError`.
+`v` is the format version, `DOCUMENT_VERSION` the one the library writes. Every change to the schema raises it, adds a step to `MIGRATIONS` and adds a fixture of the old version under `test/fixtures/document`, so any older document still opens. The step to version 2 gives every metric an empty `body` and the document an empty `routines` list, so a version 1 document means what it did. `migrateDocument` applies the steps in order, and a document from a newer library is refused with `DocumentVersionError`.
 
 ## The JSON Schema
 
@@ -107,7 +141,9 @@ The payload is bounded. `MAX_LINK_PAYLOAD_CHARACTERS` is 8000, the length RFC 91
 
 `printTypeScript` and `printPython` print a document as a program that calls the model API (`@mearman/motes-wasm/model` and `motes.model`, see [declaring models](model-api.md)): the same code path as a model written by hand. Both give `{ text, spans }`, and the same document gives the same bytes: the output depends on the document and on the `moduleSpecifier` option (where the API is imported from), on nothing else, and not on the order of the document's keys. The input must have passed `checkDocument`; the printers assume its names, types and modes are valid.
 
-The program has a fixed shape: the import of the API names it uses, then the title as a comment, the model, the parameters, the space, the kinds, the setup, the rules, the metrics, the layers, the agent layers, and a last line that exports `build`. Comments and blank lines are the document's trivia, printed in each language's comment syntax: comment lines above, the count of blank lines before, a comment after the statement on its first line.
+The program has a fixed shape: the import of the API names it uses, then the title as a comment, the model, the parameters, the space, the kinds, the routines, the setup, the rules, the metrics, the layers, the agent layers, and a last line that exports `build`.
+
+A metric with a body is a function: an arrow function with a block in TypeScript and a `def` under `@model.metric("name")` in Python. Comments and blank lines are the document's trivia, printed in each language's comment syntax: comment lines above, the count of blank lines before, a comment after the statement on its first line.
 
 A document is printed from tables, one entry per kind of block in each language, so a new kind is one entry in each language's table and its tests. `PRECEDENCE` is the one table of how tightly each form binds, which decides every parenthesis in both languages: an operand is parenthesised when it binds looser than its slot, a right operand of a left associative operator when it binds as loosely, and `and` beside `or` always.
 
@@ -119,7 +155,9 @@ Python is held to the engine's arithmetic, never to its builtins. Every number i
 
 `spans` holds one range of the text for each declaration, statement, expression and comment, as UTF-16 offsets, each with the path of its node in the document; the imports and the last line have the empty path. Ranges nest and never partly overlap, every character that is not white space is in one, and every node a program prints a form of has one. `pathAt` gives the innermost node at an offset and `spansOf` the ranges of a node.
 
-The corpus checks that a printed program means what its document means. `test/fixtures/document/corpus.json` lists the programs, and both language runs read it: vitest prints each as TypeScript and runs it on the WebAssembly engine, and `scripts/emit-corpus.ts` prints each as Python into a directory beside the TypeScript run's metrics and snapshot digest, which `crates/motes-py/tests` run on the wheel and compare. Nothing printed is committed. Life and forest fire also reproduce the registered models' snapshot digest and every metric they declare. Forest fire's document lacks two of the registered metrics and Life's one, because a count over every cell is not yet a metric reporter, and the test names the gap so an extension that closes it must remove the entry.
+The corpus checks that a printed program means what its document means. `test/fixtures/document/corpus.json` lists the programs, and both language runs read it: vitest prints each as TypeScript and runs it on the WebAssembly engine, and `scripts/emit-corpus.ts` prints each as Python into a directory beside the TypeScript run's metrics and snapshot digest, which `crates/motes-py/tests` run on the wheel and compare. Nothing printed is committed.
+
+Life and forest fire also reproduce the registered models' snapshot digest and every metric those models report, no more and no fewer. The corpus also holds a program for each construct of the metric, list and routine extension, with results known without running anything (the sign of an empty sum, the order of a sort). A program using routines sits beside the same program with them written out, and the two must give the same digest.
 
 ## The parsers
 
@@ -153,13 +191,13 @@ A syntax error is reported at every place the grammar found one. A construct out
 
 ### The dialect
 
-A program is one import of the model API's functions, the model, then the parameters, the space, the kinds, the setup, the rules, the metrics, the layers and the agent layers in that order, and the last line that exports `build`. Each declaration is a call of the model API, bound to a variable when it is a model, a parameter or a kind. The dialect is the printers' output and these variations of it:
+A program is one import of the model API's functions, the model, then the parameters, the space, the kinds, the routines, the setup, the rules, the metrics, the layers and the agent layers in that order, and the last line that exports `build`. Each declaration is a call of the model API, bound to a variable when it is a model, a parameter or a kind. The dialect is the printers' output and these variations of it:
 
 - Any white space, line breaks inside brackets, tabs or spaces for indentation, carriage returns and line feeds, and a backslash continuation in Python.
 - Single or double quotes, and the escapes JSON writes. Semicolons are optional in TypeScript and allowed in Python at the end of a line, and a stray semicolon is ignored.
 - Trailing commas in calls, lists, tuples and objects. A tuple or a list for a range, and the options of a declaration in any order and either as an object (TypeScript) or as keywords (Python).
 - Redundant parentheses anywhere in an expression, and `==` or `!=` for `===` or `!==` in TypeScript.
-- A salt in decimal or in hexadecimal, a number as `.5`, `1.0`, `5e-1` or `1e21`, and a whole number as a float or as an integer in Python (the printers write a float, since every number is one).
+- A metric as a one-line lambda or arrow function or as a function that ends with `return`, and a list written `[a, b]` with a trailing comma or spaces inside the brackets. A salt in decimal or in hexadecimal, a number as `.5`, `1.0`, `5e-1` or `1e21`, and a whole number as a float or as an integer in Python (the printers write a float, since every number is one).
 - A number is a finite decimal; a negative number is written with a minus sign directly before it.
 
 Comments and blank lines are the document's trivia:
@@ -178,12 +216,13 @@ The validator's `change-form` and `comment-form` rules exist because two documen
 Everything else, each with the exact position and a reason that names what the dialect has in its place:
 
 - Imports other than the one, and aliases.
-- Function and class definitions, lambdas outside a metric, decorators other than the model's setup and rule, `async`, `await`, `yield` and generators.
-- Loops other than a loop over a list and a repeat of a count, and `while`, `try`, `with`, `return`, `break`, `del`, `assert`, `switch` and `throw`.
+- Function definitions other than a routine at the top of a program and a metric's decorated `def`, class definitions, lambdas outside a metric, decorators other than the model's setup, rule and metric, `async`, `await`, `yield` and generators.
+- Loops other than a loop over a list and a repeat of a count, and `while`, `try`, `with`, `break`, `del`, `assert`, `switch` and `throw`.
 - Calls of functions the model API does not have, keyword arguments in expressions, spread and starred arguments, comprehensions, the walrus operator, `eval`, `exec` and `new`.
 - Assignments to a name that is not declared, to a member and to a field of a kind, and updates other than `+=`.
 - Members the model API does not have, subscripts, optional chaining and computed members.
-- Strings, lists, objects and `None` or `null` as values.
+- A `return` anywhere but at the end of a metric's body or a reporter, a routine whose parameters or result carry no annotation of the dialect, and a list changed in place (`push`, `append`): a list is changed by `l = withAppended(l, v)` and `l = withItemAt(l, i, v)`.
+- Strings, tuples, objects and `None` or `null` as values.
 - Operators the document has no block for: `**`, the bit operators, `typeof`, `in`, `is`, a chained comparison, and in Python `/` and `%`, which are `divide` and `fmod`.
 - Numbers in hexadecimal inside an expression, with a separator or as a big integer.
 - Declarations out of order, a second setup or space, a rule of an unknown kind and an option the declaration does not take.
@@ -194,7 +233,9 @@ The grammar gives a syntax tree with exact offsets. The readers turn the tree in
 
 - `EXPRESSION_RECOGNISERS` has one entry per kind of expression, with the call or method it is written as.
 - `STATEMENT_FORMS` has one entry per kind of statement.
-- `DECLARATION_RECOGNISERS` has one entry per kind of declaration.
+- `DECLARATION_RECOGNISERS` has one entry per kind of declaration. A routine is a function definition and not a call of the model API, so its entry has no methods and is chosen by the shape of the statement.
+
+A routine's parameters and result are annotated in the printed program (`number`, `number[]`, `ReturnType<typeof kind.at>` and `boolean` or `void` in TypeScript, `float`, `list[float]`, the kind's variable and `bool` or `None` in Python), and the parser reads the types from them. The TypeScript grammar is Lezer's TypeScript dialect for that reason.
 
 Each table is typed over the schema's kinds, so a kind without an entry does not compile. A new kind of block is an entry in each table and its tests, as it is in the printers'. The names a program binds for the model API are the printers' own (`API_SPELLINGS`, `renameIdentifier`), so a rename is undone one to one, and the kinds of locals are read by the scope the printers use (`MoteKinds`).
 

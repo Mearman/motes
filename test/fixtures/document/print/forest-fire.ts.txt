@@ -1,4 +1,4 @@
-import { chance, i32, model, total, u8 } from "@mearman/motes-wasm/model";
+import { chance, count, i32, model, total, u8 } from "@mearman/motes-wasm/model";
 
 // A forest on a torus where trees grow, lightning ignites them at random and fire spreads to neighbouring trees, leaving empty ground.
 const forest_fire = model("forest-fire");
@@ -29,6 +29,8 @@ forest_fire.rule("forest-fire", cell, "synchronous", (me) => {
     }
   }
 });
+forest_fire.metric("burning", () => cell.all().countWhere(cell.state, 2));
 forest_fire.metric("burnt", () => total(cell.burnt));
+forest_fire.metric("treeFraction", () => cell.all().countWhere(cell.state, 1) / count(cell));
 forest_fire.layer(cell.state, "Forest", "categorical", [0, 2]);
 export const build = forest_fire.build;

@@ -1,4 +1,5 @@
-import type { Expression, Kind } from "./schema.ts";
+import type { Kind } from "./schema.ts";
+import type { Expression } from "./schema-nodes.ts";
 
 /** What printing or parsing a document needs to know of the document: its kinds. */
 export interface Facts {
@@ -110,7 +111,12 @@ export class MoteKinds {
     if (node.k === "neighbours" || node.k === "within") {
       return this.moteKind(node.of);
     }
-    if (node.k === "firstOccupant" || node.k === "occupants" || node.k === "all") {
+    if (
+      node.k === "firstOccupant" ||
+      node.k === "occupants" ||
+      node.k === "all" ||
+      node.k === "byCell"
+    ) {
       return node.kind;
     }
     if (node.k === "cell") {

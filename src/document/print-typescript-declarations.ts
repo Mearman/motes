@@ -10,7 +10,7 @@ import { declarationNumber, hexSalt } from "./print-literals.ts";
 import { ANYWHERE } from "./print-precedence.ts";
 import type { DeclarationTable, Printer } from "./print-context.ts";
 import type { Options, Value } from "./print-declarations.ts";
-import type { Field } from "./schema.ts";
+import type { Field, RoutineParameter } from "./schema.ts";
 
 const RANGE = ["[", "]"] as const;
 
@@ -29,6 +29,15 @@ function fieldText(p: Printer, field: Field): string {
   const { args, fn } = fieldCall(field);
 
   return `${field.id}: ${p.api(fn)}(${args.map(declarationNumber).join(", ")})`;
+}
+
+/** A routine parameter's type as TypeScript writes it: a mote is what its kind's `at` gives, since the kind is a value and not a type. */
+function typeText(p: Printer, param: RoutineParameter): string {
+  if (param.t === "mote") {
+    return `ReturnType<typeof ${p.name(param.kind)}.at>`;
+  }
+
+  return param.t === "number" ? "number" : "number[]";
 }
 
 /** The declarations of the document as TypeScript. */
@@ -80,9 +89,25 @@ export const typescriptDeclarations: DeclarationTable = {
   },
   metric: (node, p, path) => {
     const w = p.writer;
-    w.write(`${p.modelVariable}.metric(${p.string(node.id)}, () => `);
-    p.expression(node.e, [...path, "e"], ANYWHERE);
-    w.write(");");
+    if (node.body.length === 0) {
+      w.write(`${p.modelVariable}.metric(${p.string(node.id)}, () => `);
+      p.expression(node.e, [...path, "e"], ANYWHERE);
+      w.write(");");
+
+      return;
+    }
+    w.write(`${p.modelVariable}.metric(${p.string(node.id)}, () => {`);
+    w.newline();
+    w.indent();
+    p.scoped(() => {
+      p.statements(node.body, [...path, "body"]);
+      w.write("return ");
+      p.expression(node.e, [...path, "e"], ANYWHERE);
+      w.write(";");
+    });
+    w.newline();
+    w.dedent();
+    w.write("});");
   },
   model: (node, p) => {
     if (node.title !== undefined) {
@@ -95,6 +120,28 @@ export const typescriptDeclarations: DeclarationTable = {
     p.writer.write(
       `const ${p.name(node.id)} = ${p.modelVariable}.${method}(${p.string(node.id)}, ${options(p, entries)});`,
     );
+  },
+  routine: (node, p, path) => {
+    const w = p.writer;
+    const params = node.params.map((param) => `${p.name(param.name)}: ${typeText(p, param)}`);
+    const result = node.t === "procedure" ? "void" : node.gives === "number" ? "number" : "boolean";
+    w.write(`function ${p.name(node.id)}(${params.join(", ")}): ${result} {`);
+    w.newline();
+    w.indent();
+    p.scoped(() => {
+      for (const param of node.params) {
+        p.bind(param.name, param.t === "mote" ? param.kind : undefined);
+      }
+      p.statements(node.body, [...path, "body"]);
+      if (node.t === "reporter") {
+        w.write("return ");
+        p.expression(node.e, [...path, "e"], ANYWHERE);
+        w.write(";");
+        w.newline();
+      }
+    });
+    w.dedent();
+    w.write("}");
   },
   rule: (node, p, path) => {
     const w = p.writer;

@@ -1,6 +1,7 @@
 import { RESERVED_FIELD_NAMES } from "./identifiers.ts";
 import { describe, kindNamed, literalNumber } from "./parse-expressions.ts";
 import { metric, rule, setup } from "./parse-callbacks.ts";
+import { routine } from "./parse-routines.ts";
 import { bound, modelCall, stringOf, unbound, withTrivia } from "./parse-site.ts";
 import { triviaOf } from "./parse-trivia.ts";
 import { optionName, spell, unspell } from "./print-api.ts";
@@ -173,14 +174,15 @@ function choiceValue(context: ParseContext, node: Expr): number | string {
 }
 
 const SECTIONS = {
-  agentLayer: 8,
+  agentLayer: 9,
   kind: 3,
-  layer: 7,
-  metric: 6,
+  layer: 8,
+  metric: 7,
   model: 0,
   parameter: 1,
-  rule: 5,
-  setup: 4,
+  routine: 4,
+  rule: 6,
+  setup: 5,
   space: 2,
 } as const;
 
@@ -594,6 +596,7 @@ export const DECLARATION_RECOGNISERS: Readonly<
     read: parameter,
     section: SECTIONS.parameter,
   },
+  routine: { methods: [], read: routine, section: SECTIONS.routine },
   rule: { methods: ["rule"], read: rule, section: SECTIONS.rule },
   setup: { methods: ["setup"], read: setup, section: SECTIONS.setup },
   space: { methods: ["bounded", "torus"], read: space, section: SECTIONS.space },

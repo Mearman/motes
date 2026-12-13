@@ -21,7 +21,7 @@ const NOT_TEXT = 7;
 const CURRENT = documentFixtures().filter((entry) => entry.version === DOCUMENT_VERSION);
 /** The rows of the design's block table (issue 110, section A): the first and the last, and the one row that is not a kind of its own: row 18 writes to another mote, which is the `set` or `change` block of row 16 with a mote that is not the visited one (the validator's `sequential-only` rule). */
 const FIRST_ROW = 1;
-const LAST_ROW = 43;
+const LAST_ROW = 46;
 const WRITE_TO_OTHER_ROW = 18;
 
 describe("the schema round trip", () => {
@@ -45,7 +45,7 @@ describe("the schema round trip", () => {
   }
 
   it("rejects a member the schema does not define, naming where", () => {
-    const result = checkDocument(withValue(fixture("life", 1), ["extra"], 1));
+    const result = checkDocument(withValue(fixture("life", DOCUMENT_VERSION), ["extra"], 1));
     expect(result.ok ? [] : result.diagnostics).toEqual([
       expect.objectContaining({ path: [], rule: "schema" }),
     ]);
@@ -55,7 +55,11 @@ describe("the schema round trip", () => {
     "rejects a comment with the line break %j, which ends a JavaScript comment and would let text out of one",
     (lineBreak) => {
       const result = checkDocument(
-        withValue(fixture("life", 1), ["params", 1, "trivia", "c"], [`a${lineBreak}b`]),
+        withValue(
+          fixture("life", DOCUMENT_VERSION),
+          ["params", 1, "trivia", "c"],
+          [`a${lineBreak}b`],
+        ),
       );
       expect(result.ok ? [] : result.diagnostics).toEqual([
         expect.objectContaining({ path: ["params", 1, "trivia", "c", 0], rule: "schema" }),
@@ -65,7 +69,11 @@ describe("the schema round trip", () => {
 
   it("says which member of a node is wrong rather than that a union failed", () => {
     const result = checkDocument(
-      withValue(fixture("life", 1), ["rules", 0, "body", 0, "value", "kind"], NOT_TEXT),
+      withValue(
+        fixture("life", DOCUMENT_VERSION),
+        ["rules", 0, "body", 0, "value", "kind"],
+        NOT_TEXT,
+      ),
     );
     expect(result.ok ? [] : result.diagnostics).toEqual([
       expect.objectContaining({
@@ -77,7 +85,7 @@ describe("the schema round trip", () => {
 
   it("says when a node's kind is not one of the dialect's", () => {
     const result = checkDocument(
-      withValue(fixture("life", 1), ["rules", 0, "body", 0], { k: "while" }),
+      withValue(fixture("life", DOCUMENT_VERSION), ["rules", 0, "body", 0], { k: "while" }),
     );
     expect(result.ok ? [] : result.diagnostics).toEqual([
       expect.objectContaining({ path: ["rules", 0, "body", 0, "k"], rule: "schema" }),
@@ -142,7 +150,7 @@ describe("the JSON Schema", () => {
 describe("the names of parameters and metrics", () => {
   const named = (parameter: string, metric: string): unknown =>
     withValue(
-      withValue(fixture("life", 1), ["params", 1, "id"], parameter),
+      withValue(fixture("life", DOCUMENT_VERSION), ["params", 1, "id"], parameter),
       ["metrics", 0, "id"],
       metric,
     );

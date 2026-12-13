@@ -128,7 +128,9 @@ describe("the formatting the dialect accepts", () => {
         variation.all ?? false,
       );
       expect(parsed(language.parse(text)).document).toEqual(
-        fixtureDocument(`v1/${variation.base}.json`),
+        fixtureDocument(
+          variation.base.includes("/") ? `${variation.base}.json` : `v1/${variation.base}.json`,
+        ),
       );
     });
   }

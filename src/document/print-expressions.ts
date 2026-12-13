@@ -9,7 +9,7 @@ import {
 import type { DocumentPath } from "./diagnostics.ts";
 import type { ExpressionTable, Printer } from "./print-context.ts";
 import type { Language, Slot } from "./print-precedence.ts";
-import type { Expression, ExpressionNode } from "./schema.ts";
+import type { Expression, ExpressionNode } from "./schema-nodes.ts";
 
 /** The parts of the expression syntax that differ between the languages beyond spelling: every other kind of expression is a name, a call or a member read, written once for both. */
 export interface ExpressionSyntax {
@@ -162,6 +162,9 @@ export function expressionTable(syntax: ExpressionSyntax): ExpressionTable {
         operator: ` ${node.op} `,
       });
     },
+    ascending: (node, p, path) => {
+      callApi(p, "ascending", [argument(p, node.list, [...path, "list"])]);
+    },
     at: (node, p, path) => {
       p.base(node.mote, [...path, "mote"]);
       p.writer.write(".position");
@@ -176,6 +179,17 @@ export function expressionTable(syntax: ExpressionSyntax): ExpressionTable {
         },
       ]);
     },
+    byCell: (node, p) => {
+      p.writer.write(`${p.name(node.kind)}.${p.member("byCell")}()`);
+    },
+    call: (node, p, path) => {
+      p.writer.write(`${p.name(node.name)}(`);
+      separated(
+        p,
+        node.args.map((arg, index) => argument(p, arg, [...path, "args", index])),
+      );
+      p.writer.write(")");
+    },
     cell: (node, p, path) => {
       p.base(node.mote, [...path, "mote"]);
       p.writer.write(".cell");
@@ -189,6 +203,12 @@ export function expressionTable(syntax: ExpressionSyntax): ExpressionTable {
       p.expression(node.b, [...path, "b"], rightOperand(comparison));
     },
     cond: syntax.cond,
+    contains: (node, p, path) => {
+      callApi(p, "includesValue", [
+        argument(p, node.list, [...path, "list"]),
+        argument(p, node.value, [...path, "value"]),
+      ]);
+    },
     count: (node, p) => {
       callApi(p, "count", [
         () => {
@@ -214,6 +234,15 @@ export function expressionTable(syntax: ExpressionSyntax): ExpressionTable {
         },
       ]);
     },
+    item: (node, p, path) => {
+      callApi(p, "itemAt", [
+        argument(p, node.list, [...path, "list"]),
+        argument(p, node.index, [...path, "index"]),
+      ]);
+    },
+    length: (node, p, path) => {
+      callApi(p, "lengthOf", [argument(p, node.list, [...path, "list"])]);
+    },
     local: (node, p) => {
       p.writer.write(p.name(node.name));
     },
@@ -227,12 +256,26 @@ export function expressionTable(syntax: ExpressionSyntax): ExpressionTable {
     me: (_node, p) => {
       p.writer.write("me");
     },
+    minus: (node, p, path) => {
+      callApi(p, "without", [
+        argument(p, node.list, [...path, "list"]),
+        argument(p, node.removed, [...path, "removed"]),
+      ]);
+    },
     neighbours: (node, p, path) => {
       callMember(p, { base: node.of, path: [...path, "of"] }, "neighbours", []);
     },
     not: (node, p, path) => {
       p.writer.write(syntax.not);
       p.expression(node.a, [...path, "a"], { min: notLevel });
+    },
+    numbers: (node, p, path) => {
+      p.writer.write("[");
+      separated(
+        p,
+        node.items.map((item, index) => argument(p, item, [...path, "items", index])),
+      );
+      p.writer.write("]");
     },
     occupantCount: (node, p, path) => {
       callMember(p, { base: node.at, path: [...path, "at"] }, "count", [
@@ -282,6 +325,12 @@ export function expressionTable(syntax: ExpressionSyntax): ExpressionTable {
         () => {
           p.writer.write(p.fieldRef(node.kind, node.field));
         },
+      ]);
+    },
+    take: (node, p, path) => {
+      callApi(p, "takeFirst", [
+        argument(p, node.list, [...path, "list"]),
+        argument(p, node.count, [...path, "count"]),
       ]);
     },
     tick: (_node, p) => {

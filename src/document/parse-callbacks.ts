@@ -1,5 +1,6 @@
 import { kindNamed, expression, literalNumber } from "./parse-expressions.ts";
 import { modelCall, stringOf, unbound, withTrivia } from "./parse-site.ts";
+import { readReturning } from "./parse-routines.ts";
 import { readBody } from "./parse-statements.ts";
 import type { ParseContext } from "./parse-context.ts";
 import type { Reading, Request } from "./parse-site.ts";
@@ -159,25 +160,35 @@ export function metric(request: Request): Reading {
   if (
     idNode === undefined ||
     rest.length > 0 ||
-    callback?.result === undefined ||
+    (callback?.result === undefined && callback?.block === undefined) ||
     callback.params.length > 0
   ) {
     return context.reject(
       site,
       "a metric of this form",
-      `a metric takes its name and ${context.language === "python" ? "a lambda" : "an arrow function"} of one expression, with no parameters`,
+      `a metric takes its name and ${context.language === "python" ? "a lambda of one expression, or a decorated def that ends with return" : "an arrow function of one expression, or with a block that ends with return"}, with no parameters`,
     );
   }
-  const node: Metric = {
-    e: expression(context, callback.result, [...path, "e"]),
-    id: stringOf(context, idNode, "a metric's name"),
-  };
+  const id = stringOf(context, idNode, "a metric's name");
+  let node: Metric = { body: [], e: 0, id };
+  let head = site.to;
+  if (callback.result !== undefined) {
+    node = { body: [], e: expression(context, callback.result, [...path, "e"]), id };
+  } else if (callback.block !== undefined) {
+    const { block } = callback;
+    context.kinds.scoped(() => {
+      const read = readReturning(context, block, path, "a metric with a body");
+      node = { body: read.body, e: read.e, id };
+    });
+    head = site.decorator === undefined ? block.open : site.call.to;
+  }
+  const read = node;
 
   return {
     commit: (trivia) => {
-      program.metrics.push(withTrivia(node, trivia));
+      program.metrics.push(withTrivia(read, trivia));
     },
     end: site.to,
-    head: site.to,
+    head,
   };
 }

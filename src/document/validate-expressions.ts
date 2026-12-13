@@ -1,7 +1,8 @@
-import { BINARY_MATH } from "./schema.ts";
+import { BINARY_MATH } from "./schema-nodes.ts";
 import {
   CONDITION,
   NUMBER,
+  NUMBERS,
   POSITION,
   describe,
   expect,
@@ -11,30 +12,24 @@ import {
   same,
 } from "./validate-context.ts";
 import type { DocumentPath } from "./diagnostics.ts";
-import type { Expression, ExpressionKind, ExpressionNode } from "./schema.ts";
+import type { RoutineParameter } from "./schema.ts";
+import type { Expression, ExpressionKind, ExpressionNode } from "./schema-nodes.ts";
 import type { Context, ListTy, MoteTy, Ty } from "./validate-context.ts";
 
-/** The reporters a metric may use: constants, parameters, the tick, counts and totals, and arithmetic and conditions on them. */
-const METRIC_KINDS: ReadonlySet<ExpressionKind> = new Set<ExpressionKind>([
-  "and",
-  "arith",
-  "cmp",
-  "cond",
-  "count",
-  "false",
-  "math",
-  "not",
-  "number",
-  "or",
-  "param",
-  "rem",
-  "tick",
-  "total",
-  "true",
+/** The blocks a metric may not use because they draw from the random stream, which a metric would move without anything having happened. Writes are refused in the statements. */
+const METRIC_FORBIDDEN: ReadonlySet<ExpressionKind> = new Set<ExpressionKind>([
+  "below",
+  "chance",
+  "pick",
+  "random",
 ]);
 
 export function asNumber(node: Expression, path: DocumentPath, c: Context, what: string): void {
   expect(expression(node, path, c), "number", c, { path, what });
+}
+
+export function asNumbers(node: Expression, path: DocumentPath, c: Context, what: string): void {
+  expect(expression(node, path, c), "numbers", c, { path, what });
 }
 
 export function asCondition(node: Expression, path: DocumentPath, c: Context, what: string): void {
@@ -154,6 +149,11 @@ const expressionHandlers: {
 
     return NUMBER;
   },
+  ascending: (node, path, c) => {
+    asNumbers(node.list, [...path, "list"], c, "The list");
+
+    return NUMBERS;
+  },
   at: (node, path, c) => {
     asMote(node.mote, [...path, "mote"], c, "The mote");
 
@@ -165,6 +165,12 @@ const expressionHandlers: {
     return NUMBER;
   },
   best: (node, path, c) => listWithField(node, path, c),
+  byCell: (node, path, c) => {
+    const kind = kindNamed(node.kind, [...path, "kind"], c);
+
+    return kind === undefined ? undefined : { kind: kind.id, t: "list" };
+  },
+  call: (node, path, c) => checkCall(node, path, c, "reporter"),
   cell: (node, path, c) => {
     asAgentMote(node.mote, [...path, "mote"], c, "The mote");
     const patch = patchKind(path, c);
@@ -189,7 +195,7 @@ const expressionHandlers: {
     if (then === undefined || otherwise === undefined) {
       return undefined;
     }
-    if (then.t === "condition" || then.t === "list") {
+    if (then.t === "condition" || then.t === "list" || then.t === "numbers") {
       c.report(
         [...path, "then"],
         "type-mismatch",
@@ -210,6 +216,12 @@ const expressionHandlers: {
 
     return then;
   },
+  contains: (node, path, c) => {
+    asNumbers(node.list, [...path, "list"], c, "The list");
+    asNumber(node.value, [...path, "value"], c, "The value looked for");
+
+    return CONDITION;
+  },
   count: (node, path, c) => {
     kindNamed(node.kind, [...path, "kind"], c);
 
@@ -223,6 +235,24 @@ const expressionHandlers: {
   },
   false: () => CONDITION,
   firstOccupant: (node, path, c) => occupantsOf(node, path, c, "mote"),
+  item: (node, path, c) => {
+    asNumbers(node.list, [...path, "list"], c, "The list");
+    asNumber(node.index, [...path, "index"], c, "The index");
+
+    return NUMBER;
+  },
+  length: (node, path, c) => {
+    const type = expression(node.list, [...path, "list"], c);
+    if (type !== undefined && type.t !== "list" && type.t !== "numbers") {
+      c.report(
+        [...path, "list"],
+        "type-mismatch",
+        `The length is of a list of numbers or of motes, not a ${describe(type)}.`,
+      );
+    }
+
+    return NUMBER;
+  },
   local: (node, path, c) => {
     const binding = c.scope.lookup(node.name);
     if (binding === undefined) {
@@ -258,6 +288,12 @@ const expressionHandlers: {
 
     return { kind: c.visited.id, t: "mote" };
   },
+  minus: (node, path, c) => {
+    asNumbers(node.list, [...path, "list"], c, "The list");
+    asNumbers(node.removed, [...path, "removed"], c, "The numbers left out");
+
+    return NUMBERS;
+  },
   neighbours: (node, path, c) => {
     const mote = asPatchMote(node.of, [...path, "of"], c, "The patch");
 
@@ -267,6 +303,13 @@ const expressionHandlers: {
     asCondition(node.a, [...path, "a"], c, "The operand of not");
 
     return CONDITION;
+  },
+  numbers: (node, path, c) => {
+    node.items.forEach((item, index) => {
+      asNumber(item, [...path, "items", index], c, "An element");
+    });
+
+    return NUMBERS;
   },
   occupantCount: (node, path, c) => occupantsOf(node, path, c, "number"),
   occupants: (node, path, c) => occupantsOf(node, path, c, "list"),
@@ -296,9 +339,13 @@ const expressionHandlers: {
     return NUMBER;
   },
   pick: (node, path, c) => {
-    const list = asList(node.list, [...path, "list"], c, "The list");
+    const type = expression(node.list, [...path, "list"], c);
+    if (type?.t === "numbers") {
+      return NUMBER;
+    }
+    const isList = expect(type, "list", c, { path: [...path, "list"], what: "The list" });
 
-    return list === undefined ? undefined : { kind: list.kind, t: "mote" };
+    return isList && type?.t === "list" ? { kind: type.kind, t: "mote" } : undefined;
   },
   pos: (node, path, c) => {
     node.coords.forEach((coordinate, index) => {
@@ -326,6 +373,12 @@ const expressionHandlers: {
 
     return NUMBER;
   },
+  take: (node, path, c) => {
+    asNumbers(node.list, [...path, "list"], c, "The list");
+    asNumber(node.count, [...path, "count"], c, "The count");
+
+    return NUMBERS;
+  },
   tick: () => NUMBER,
   total: (node, path, c) => {
     const kind = kindNamed(node.kind, [...path, "kind"], c);
@@ -343,6 +396,98 @@ const expressionHandlers: {
     return mote === undefined ? undefined : { kind: mote.kind, t: "list" };
   },
 };
+
+/** Where a call is checked: the call's name and arguments, which are the same members in the expression `call` and the statement `invoke`. */
+export interface CallNode {
+  readonly args: readonly Expression[];
+  readonly name: string;
+}
+
+/**
+ * Checks a call of a reporter or a procedure: that it exists, is the kind the block calls, gets the arguments its parameters take and may run where it is called.
+ * @param node - The call.
+ * @param path - Its path.
+ * @param c - The context.
+ * @param wanted - The kind of routine the block calls.
+ * @returns What a reporter gives; `undefined` for a procedure or an error already reported.
+ */
+export function checkCall(
+  node: CallNode,
+  path: DocumentPath,
+  c: Context,
+  wanted: "procedure" | "reporter",
+): Ty | undefined {
+  const types = node.args.map((arg, index) => expression(arg, [...path, "args", index], c));
+  const info = c.model.routines.get(node.name);
+  if (info === undefined) {
+    c.report([...path, "name"], "unknown-routine", `The ${wanted} ${node.name} is not declared.`);
+
+    return undefined;
+  }
+  const { routine } = info;
+  if (routine.t !== wanted) {
+    c.report(
+      [...path, "name"],
+      "type-mismatch",
+      wanted === "reporter"
+        ? `${node.name} is a procedure and gives no value.`
+        : `${node.name} is a reporter, and a statement runs a procedure.`,
+    );
+
+    return undefined;
+  }
+  if (types.length !== routine.params.length) {
+    c.report(
+      [...path, "args"],
+      "call-arity",
+      `${node.name} takes ${String(routine.params.length)} arguments, not ${String(types.length)}.`,
+    );
+  } else {
+    routine.params.forEach((param, index) => {
+      checkArgument(param, types[index], [...path, "args", index], c);
+    });
+  }
+  if (c.metric && (info.writes || info.draws)) {
+    c.report(
+      path,
+      "metric-reporter",
+      `A metric may not call ${node.name}, which ${info.writes ? "writes" : "draws"}.`,
+    );
+  }
+  if (c.mode === "sync" && info.writes) {
+    c.report(
+      path,
+      "sequential-only",
+      `${node.name} writes, and a rule that runs all motes at once cannot call it; use a sequential rule.`,
+    );
+  }
+
+  return routine.t === "reporter" ? (routine.gives === "number" ? NUMBER : CONDITION) : undefined;
+}
+
+function checkArgument(
+  param: RoutineParameter,
+  type: Ty | undefined,
+  path: DocumentPath,
+  c: Context,
+): void {
+  if (type === undefined) {
+    return;
+  }
+  if (param.t === "mote") {
+    if (type.t !== "mote") {
+      c.report(path, "type-mismatch", `${param.name} is a mote, not a ${describe(type)}.`);
+    } else if (type.kind !== param.kind) {
+      c.report(
+        path,
+        "kind-mismatch",
+        `${param.name} is a mote of ${param.kind}, and the argument is of ${type.kind}.`,
+      );
+    }
+  } else if (type.t !== param.t) {
+    c.report(path, "type-mismatch", `${param.name} is a ${param.t}, not a ${describe(type)}.`);
+  }
+}
 
 /** The agents of a kind on a patch: the list of them, how many, or the first. */
 function occupantsOf(
@@ -383,8 +528,8 @@ function evaluate<K extends Exclude<ExpressionKind, "number">>(
   path: DocumentPath,
   c: Context,
 ): Ty | undefined {
-  if (c.metric && !METRIC_KINDS.has(kind)) {
-    c.report(path, "metric-reporter", `A metric may not read with a ${kind} block.`);
+  if (c.metric && METRIC_FORBIDDEN.has(kind)) {
+    c.report(path, "metric-reporter", `A metric may not draw, and ${kind} does.`);
   }
 
   return expressionHandlers[kind](node, path, c);

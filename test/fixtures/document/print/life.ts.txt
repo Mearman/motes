@@ -1,4 +1,4 @@
-import { chance, model, total, u8 } from "@mearman/motes-wasm/model";
+import { chance, count, model, total, u8 } from "@mearman/motes-wasm/model";
 
 // Conway's Game of Life on a torus.
 const life = model("life");
@@ -20,5 +20,6 @@ life.rule("life", cell, "synchronous", (me) => {
 });
 
 life.metric("alive", () => total(cell.alive));
+life.metric("density", () => total(cell.alive) / count(cell));
 life.layer(cell.alive, "Alive", "binary", [0, 1]);
 export const build = life.build;

@@ -7,12 +7,19 @@ import type { Language } from "./print-precedence.ts";
 export const API_SPELLINGS: Readonly<Record<string, string>> = {
   abs: "absolute",
   agentLayer: "agent_layer",
+  byCell: "by_cell",
   countWhere: "count_where",
+  includesValue: "includes_value",
+  itemAt: "item_at",
+  lengthOf: "length_of",
   max: "maximum",
   min: "minimum",
   moveTo: "move_to",
   pow: "power",
   range: "upto",
+  takeFirst: "take_first",
+  withAppended: "with_appended",
+  withItemAt: "with_item_at",
 };
 
 /** The names of the options the model API's declarations take, by the TypeScript name, where the Python keyword differs. */
@@ -39,6 +46,7 @@ export function optionName(name: string, language: Language): string {
 /** The functions and constructors a printed program imports from the model API, by TypeScript name. */
 const MODULE_MEMBERS: readonly string[] = [
   "abs",
+  "ascending",
   "below",
   "ceil",
   "chance",
@@ -51,6 +59,9 @@ const MODULE_MEMBERS: readonly string[] = [
   "fmod",
   "hypot",
   "i32",
+  "includesValue",
+  "itemAt",
+  "lengthOf",
   "max",
   "min",
   "model",
@@ -63,10 +74,14 @@ const MODULE_MEMBERS: readonly string[] = [
   "sin",
   "spawn",
   "sqrt",
+  "takeFirst",
   "tick",
   "total",
   "transfer",
   "u8",
+  "withAppended",
+  "withItemAt",
+  "without",
 ];
 
 /** The TypeScript names of the functions and constructors a printed program imports from the model API. */

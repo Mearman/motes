@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  DOCUMENT_VERSION,
   LinkPayloadError,
   MAX_COMPRESSED_BYTES,
   MAX_LINK_PAYLOAD_CHARACTERS,
@@ -62,7 +63,9 @@ function noisy(comments: number): MotesDocument {
     ).join(""),
   );
 
-  return documentOf(withValue(fixture("life", 1), ["setup", "trivia"], { c: lines }));
+  return documentOf(
+    withValue(fixture("life", DOCUMENT_VERSION), ["setup", "trivia"], { c: lines }),
+  );
 }
 
 describe("the limits of a link", () => {
