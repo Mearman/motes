@@ -1,0 +1,286 @@
+import { renameIdentifier } from "./print-api.ts";
+import { describe } from "./parse-expressions.ts";
+import type { DocumentPath } from "./diagnostics.ts";
+import type { ParseContext } from "./parse-context.ts";
+import type { Argument, Block, Expr, Range, Stmt } from "./parse-syntax.ts";
+import type {
+  AgentLayer,
+  Kind,
+  Layer,
+  Metric,
+  Parameter,
+  Rule,
+  Setup,
+  Space,
+  Trivia,
+} from "./schema.ts";
+
+/** The function a model's setup or a rule is written as: an arrow function in TypeScript, a decorated function in Python. */
+export interface Callback {
+  /** The body of a block, when it has one. */
+  readonly block: Block | undefined;
+  /** The names of the parameters. */
+  readonly params: readonly string[];
+  /** The value of a function that is one expression. */
+  readonly result: Expr | undefined;
+}
+
+/** A top-level statement of the program read as a call of the model API. */
+export interface Site extends Range {
+  /** The arguments, without the callback. */
+  readonly args: readonly Argument[];
+  /** The variable the call's result is bound to. */
+  readonly binds: { readonly name: string; readonly range: Range } | undefined;
+  /** The call. */
+  readonly call: Expr & { readonly t: "call" };
+  /** The callback. */
+  readonly callback: Callback | undefined;
+  /** The method called and the name it is called on: the model's variable, or none for the function `model`. */
+  readonly callee: { readonly method: string; readonly object: string | undefined };
+  /** The offset after the first line of the declaration the comment at its end follows, for a declaration that is written over several lines. */
+  readonly headLine: number;
+  /** Python: the offset of the decorator's `@`. */
+  readonly decorator: number | undefined;
+}
+
+/** What the declarations of a program read so far make of the document. */
+export class Program {
+  /** The agent layers, in order. */
+  public readonly agentLayers: AgentLayer[] = [];
+
+  /** The kinds, in order. */
+  public readonly kinds: Kind[] = [];
+
+  /** The layers, in order. */
+  public readonly layers: Layer[] = [];
+
+  /** The metrics, in order. */
+  public readonly metrics: Metric[] = [];
+
+  /** The model's id. */
+  public name: string | undefined;
+
+  /** The parameters, in order. */
+  public readonly params: Parameter[] = [];
+
+  /** The rules, in order. */
+  public readonly rules: Rule[] = [];
+
+  /** The setup, once read. */
+  public setup: Setup | undefined;
+
+  /** The space, once read. */
+  public space: Space | undefined;
+
+  /** The comment above the model. */
+  public title: string | undefined;
+}
+
+/**
+ * A node with the trivia a program keeps beside it.
+ * @param node - The node.
+ * @param trivia - The trivia, or `undefined` for none.
+ * @returns The node, with its trivia when there is any.
+ */
+export function withTrivia<T extends object>(node: T, trivia: Trivia | undefined): T {
+  return trivia === undefined ? node : { ...node, trivia };
+}
+
+/** What a reader of a declaration is given. */
+export interface Request {
+  /** The parse. */
+  readonly context: ParseContext;
+  /** Where the next top-level statement starts, or the end of the text. */
+  readonly next: number;
+  /** The path of the declaration in the document, without its index when it is a member of a list. */
+  readonly path: DocumentPath;
+  /** What has been read so far. */
+  readonly program: Program;
+  /** The declaration, read as a call of the model API. */
+  readonly site: Site;
+}
+
+/** What reading a declaration gives: where its first line's own text ends, for the comment after it, where it ends, and how to put it in the program once its trivia is known. */
+export interface Reading {
+  /** Puts the declaration in the program, with the trivia the program keeps beside it. */
+  readonly commit: (trivia: Trivia | undefined) => void;
+  /** Where the declaration ends in the text. */
+  readonly end: number;
+  /** Where its first line's own text ends. */
+  readonly head: number;
+}
+
+/**
+ * The value of a string literal an option or an argument is written as.
+ * @param context - The parse.
+ * @param argument - The expression.
+ * @param what - What it is, for the message.
+ * @returns The value.
+ * @throws Rejection when it is not a string.
+ */
+export function stringOf(context: ParseContext, argument: Expr, what: string): string {
+  if (argument.t !== "string") {
+    return context.reject(
+      argument,
+      `${describe(context, argument)} where ${what} is expected`,
+      `${what} is a string in quotes here`,
+    );
+  }
+
+  return argument.value;
+}
+
+/**
+ * Checks that a declaration is a call on the model.
+ * @param context - The parse.
+ * @param site - The declaration.
+ * @param name - What it declares, for the message.
+ * @throws Rejection when it is called on anything else.
+ */
+export function modelCall(context: ParseContext, site: Site, name: string): void {
+  if (site.callee.object !== context.modelVariable) {
+    context.reject(
+      site,
+      `a call of ${name} on something other than the model`,
+      `${name} is called on the model, ${context.modelVariable ?? "the variable the model is declared into"}`,
+    );
+  }
+}
+
+/**
+ * Checks that a declaration is bound to the variable the program refers to it by.
+ * @param context - The parse.
+ * @param site - The declaration.
+ * @param id - The identifier it declares.
+ * @returns The variable.
+ * @throws Rejection when it is not bound, or bound to another name.
+ */
+export function bound(context: ParseContext, site: Site, id: string): string {
+  const name = site.binds?.name;
+  if (name === undefined || site.binds === undefined) {
+    return context.reject(
+      site,
+      "a declaration that is not bound to a name",
+      `bind the declaration to a variable named ${renameIdentifier(id)}, since the program reads it by that name`,
+    );
+  }
+  if (name !== renameIdentifier(id)) {
+    return context.reject(
+      site.binds.range,
+      `the variable ${name} for ${id}`,
+      `the variable that holds ${id} is named ${renameIdentifier(id)}, which is how the program refers to it`,
+    );
+  }
+
+  return name;
+}
+
+/**
+ * Checks that a declaration is not bound to a variable.
+ * @param context - The parse.
+ * @param site - The declaration.
+ * @throws Rejection when it is bound.
+ */
+export function unbound(context: ParseContext, site: Site): void {
+  if (site.binds !== undefined) {
+    context.reject(
+      site.binds.range,
+      "a declaration bound to a name",
+      "only the model, a parameter and a kind are bound to a variable; this call stands on its own",
+    );
+  }
+}
+
+/**
+ * Reads a top-level statement as a call of the model API.
+ * @param context - The parse.
+ * @param item - The statement.
+ * @returns The call, what it binds and its callback.
+ * @throws Rejection when the statement is not a call of the model API.
+ */
+export function siteOf(context: ParseContext, item: Stmt): Site {
+  const reject = (what: string): never =>
+    context.reject(
+      item,
+      what,
+      `${what} is not part of the motes dialect at the top of a program; the top level declares the model, its parameters, space, kinds, setup, rules, metrics and layers with calls of the model API`,
+    );
+  let call: Expr | undefined;
+  let binds: Site["binds"];
+  let decorator: number | undefined;
+  let callback: Callback | undefined;
+  let headLine = item.to;
+  switch (item.t) {
+    case "declaration":
+      if (item.keyword !== "const" || item.value === undefined) {
+        return reject(`a declaration with ${item.keyword}`);
+      }
+      call = item.value;
+      binds = { name: item.name, range: item.nameRange };
+      break;
+    case "assignment":
+      if (item.operator !== "=" || item.target.t !== "name") {
+        return reject("an assignment of this form");
+      }
+      call = item.value;
+      binds = { name: item.target.name, range: item.target };
+      break;
+    case "expression":
+      call = item.expr;
+      break;
+    case "definition": {
+      const [only, ...more] = item.decorators;
+      if (only === undefined || more.length > 0) {
+        return reject("a function with other than one decorator");
+      }
+      call = only.call;
+      decorator = only.at;
+      callback = { block: item.body, params: item.params, result: undefined };
+      headLine = only.call.to;
+      break;
+    }
+    case "unsupported":
+      return reject(item.construct);
+    case "import":
+      return reject("a second import");
+    case "export":
+      return reject("an export before the last line");
+    case "for":
+      return reject("a loop at the top level");
+    case "if":
+      return reject("an if at the top level");
+    case "pass":
+      return reject("pass at the top level");
+  }
+  if (call.t !== "call") {
+    return reject("something that is not a call");
+  }
+  const { callee } = call;
+  const method =
+    callee.t === "name"
+      ? { method: callee.name, object: undefined }
+      : callee.t === "member" && callee.object.t === "name"
+        ? { method: callee.property, object: callee.object.name }
+        : undefined;
+  if (method === undefined) {
+    return reject("a call of this form");
+  }
+  const last = call.args.at(-1);
+  let args = call.args;
+  if (callback === undefined && last?.value.t === "function") {
+    callback = { block: last.value.block, params: last.value.params, result: last.value.result };
+    args = call.args.slice(0, -1);
+  }
+
+  return {
+    args,
+    binds,
+    call,
+    callback,
+    callee: method,
+    decorator,
+    from: item.from,
+    headLine,
+    to: item.to,
+  };
+}

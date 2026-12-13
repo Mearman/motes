@@ -1,0 +1,128 @@
+import { API_MEMBER_NAMES, restoreIdentifier, spell, unspell } from "./print-api.ts";
+import { Layout } from "./parse-layout.ts";
+import { MoteKinds } from "./mote-kinds.ts";
+import { Rejection } from "./parse-syntax.ts";
+import type { DocumentPath } from "./diagnostics.ts";
+import type { Facts } from "./mote-kinds.ts";
+import type { Language } from "./print-precedence.ts";
+import type { Range, Syntax } from "./parse-syntax.ts";
+import type { Kind } from "./schema.ts";
+import type { Span } from "./print-writer.ts";
+
+/** What a parse knows while it reads a program: the language, the text, the names the program has declared so far, the comments claimed and the source map being built. */
+export class ParseContext {
+  /** The names the program imported from the model API, by their TypeScript names. */
+  public readonly imported = new Set<string>();
+
+  /** The kinds of the motes the locals hold and the local scopes. */
+  public readonly kinds: MoteKinds;
+
+  /** The kinds declared, by the variable that holds each. */
+  public readonly kindVariables = new Map<string, string>();
+
+  /** The kinds declared, by id. */
+  public readonly kindsById = new Map<string, Kind>();
+
+  /** The language. */
+  public readonly language: Language;
+
+  /** The comments and the lines of the text. */
+  public readonly layout: Layout;
+
+  /** The parameters declared, by the variable that holds each. */
+  public readonly parameterVariables = new Map<string, string>();
+
+  /** The text. */
+  public readonly text: string;
+
+  /** The variable the model is bound to, once it is declared. */
+  public modelVariable: string | undefined;
+
+  readonly #spans: Span[] = [];
+
+  /**
+   * Starts a parse of a text read as a syntax tree.
+   * @param language - The language.
+   * @param text - The text.
+   * @param syntax - What the language's tree says of it.
+   */
+  public constructor(language: Language, text: string, syntax: Syntax) {
+    this.language = language;
+    this.text = text;
+    this.layout = new Layout(text, syntax.comments);
+    const kindsById = this.kindsById;
+    const facts: Facts = {
+      kinds: kindsById,
+      get patch(): Kind | undefined {
+        return [...kindsById.values()].find((kind) => kind.patch);
+      },
+    };
+    this.kinds = new MoteKinds(facts);
+  }
+
+  /** The source map built so far, outermost first and in the order of the starts, as the printers give theirs. */
+  public get spans(): readonly Span[] {
+    return this.#spans.toSorted((a, b) => a.start - b.start || b.end - a.end);
+  }
+
+  /**
+   * Records the variable the model is declared into.
+   * @param variable - Its name.
+   */
+  public declareModel(variable: string): void {
+    this.modelVariable = variable;
+  }
+
+  /**
+   * Records that a range of the text is a node of the document.
+   * @param range - The range.
+   * @param path - The node's path.
+   */
+  public span(range: Range, path: DocumentPath): void {
+    this.#spans.push({ end: range.to, path, start: range.from });
+  }
+
+  /**
+   * Refuses the program.
+   * @param range - Where.
+   * @param construct - What is there.
+   * @param reason - Why it is refused and what the dialect has instead.
+   * @throws Rejection always.
+   */
+  public reject(range: Range, construct: string, reason: string): never {
+    throw new Rejection(range, construct, reason);
+  }
+
+  /**
+   * The identifier a name written in the program stands for.
+   * @param range - Where the name is.
+   * @param printed - The name as written.
+   * @returns The document's identifier.
+   * @throws Rejection when the name is a reserved word or a member of the model API that the dialect writes with an added underscore.
+   */
+  public identifier(range: Range, printed: string): string {
+    const restored = restoreIdentifier(printed);
+    if (restored === undefined) {
+      this.reject(
+        range,
+        `the name ${printed}`,
+        `${printed} is a reserved word or a name of the model API, which the dialect writes as ${printed}_ when a model uses it as its own name`,
+      );
+    }
+
+    return restored;
+  }
+
+  /**
+   * The TypeScript name of a member of the model API as the program wrote it.
+   * @param name - The name as written.
+   * @returns The TypeScript name, or `undefined` when the model API has no member by that name in the language.
+   */
+  public member(name: string): string | undefined {
+    const typescript = unspell(name, this.language);
+
+    return API_MEMBER_NAMES.has(typescript) && spell(typescript, this.language) === name
+      ? typescript
+      : undefined;
+  }
+}

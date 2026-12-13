@@ -3,6 +3,9 @@
   "description": "Agent-based modelling in TypeScript: one primitive for agents and environment, in N dimensions.",
   "version": "0.0.0-development",
   "dependencies": {
+    "@lezer/common": "1.5.7",
+    "@lezer/javascript": "1.5.7",
+    "@lezer/python": "1.1.21",
     "@mearman/motes-wasm": "workspace:*",
     "zod": "4.6.7"
   },
