@@ -13,7 +13,6 @@ import type { AgentKind, FieldRef, Fields, Indexed, KindRef, MoteMembers } from 
 /** The ticks of a model's baseline when it does not say. */
 export const DEFAULT_BASELINE_TICKS = 100;
 
-const HALF = 0.5;
 const FIRST = 0;
 const NONE = 0;
 
@@ -199,12 +198,12 @@ export function ceil(x: number): number {
 }
 
 /**
- * The nearest whole number, halves rounding up: `floor(x + 0.5)`.
+ * The nearest whole number, halves rounding towards positive infinity, as the engine's `js::round`: `Math.round`, so -0.25 gives -0 and 0.49999999999999994 gives 0.
  * @param x - The number.
  * @returns The rounded number.
  */
 export function nearest(x: number): number {
-  return Math.floor(x + HALF);
+  return Math.round(x);
 }
 
 /**

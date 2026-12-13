@@ -127,6 +127,7 @@ _RESERVED_MEMBERS = frozenset(
     },
 )
 _UINT32_MASK = 0xFFFFFFFF
+HALF = 0.5
 
 
 class IntegerOptions(TypedDict, total=False):
@@ -853,8 +854,16 @@ def ceil(x: float) -> float:
 
 
 def nearest(x: float) -> float:
-    """Return the nearest whole number, halves rounding up: `floor(x + 0.5)`."""
-    return floor(x + 0.5)
+    """Return the nearest whole number, halves rounding towards positive infinity.
+
+    It is the engine's `js::round`: -0.25 gives -0 and 0.49999999999999994 gives 0.
+    """
+    if not math.isfinite(x) or x == 0:
+        return x
+    if -HALF <= x < 0:
+        return -0.0
+    below = math.floor(x)
+    return float(below + 1 if x - below >= HALF else below)
 
 
 def absolute(x: float) -> float:
