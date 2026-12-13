@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 import { FIRST_FRAME } from "../app/src/editor/framing.ts";
+import { BLOCKS_MIN_PX, THREE_COLUMNS_PX } from "../app/src/workbench/sizes.ts";
 
 /** The window sizes the workbench must fit without the document scrolling: a large and a small laptop, a tablet held sideways, and a phone. */
 const SIZES = [
@@ -673,3 +674,72 @@ for (const size of [SIZES[1], SIZES[2]]) {
     );
   });
 }
+
+for (const size of [SIZES[1], SIZES[2]]) {
+  test(`a first visit at ${size.name}, narrower than three columns, opens the source below the stage with room for its first blocks`, async ({
+    page,
+  }) => {
+    expect(size.width).toBeLessThan(THREE_COLUMNS_PX);
+    await page.setViewportSize(size);
+    await page.goto("/#/model/flocking");
+    await expect(page.locator(SOURCE_SHOWN).first()).toBeVisible({ timeout: DRAW_MS });
+    const source = page.getByRole("region", { name: "Model source" });
+    await expect(source.getByRole("heading", { name: "Source" })).toBeVisible();
+    await expect(source.getByRole("button", { exact: true, name: "Run" })).toContainText("Run");
+    await expect(source.getByRole("button", { exact: true, name: "Run" })).toBeVisible();
+    const framed = await framing(page);
+    expect(framed.visible[1] - framed.visible[0]).toBeGreaterThanOrEqual(BLOCKS_MIN_PX);
+    expect(framed.right).toBeLessThanOrEqual(framed.visible[1] + EDGE_PX);
+    expect(framingProblems(framed)).toEqual([]);
+    expect(await documentOverflow(page)).toEqual({ across: 0, down: 0 });
+    const problems = await keyControls(page).reduce<Promise<string[]>>(
+      async (previous, [name, control]) => {
+        const found = await previous;
+        const problem = await unreachable(control);
+
+        return problem === "" ? found : [...found, `${name}: ${problem}`];
+      },
+      Promise.resolve([]),
+    );
+    expect(problems).toEqual([]);
+    await expect(page.locator("[data-parameter-label]").first()).toBeInViewport();
+  });
+}
+
+test("the activity bar names its activities at 1024x768", async ({ page }) => {
+  await page.setViewportSize(SIZES[2]);
+  await page.goto("/#/model/flocking");
+  const activities = page.getByRole("navigation", { name: "Activities" });
+  await expect(activities.getByRole("button", { name: "Models" })).toBeVisible({
+    timeout: DRAW_MS,
+  });
+  await Promise.all(
+    ["Models", "Experiments", "Model", "Source", "Settings", "Help"].map(async (name) => {
+      await expect(
+        activities.getByRole("button", { exact: true, name }).getByText(name, { exact: true }),
+      ).toBeVisible();
+    }),
+  );
+});
+
+/** How far in pixels the Play button's sides and height may differ from a square the transport buttons' height, for rounding. */
+const SQUARE_PX = 1;
+
+test("on a phone the Play button is a square the height of the transport buttons beside it", async ({
+  page,
+}) => {
+  await page.setViewportSize(SIZES[3]);
+  await page.goto("/#/model/flocking");
+  const controls = page.getByRole("toolbar", { name: "Run controls" });
+  const play = controls.getByRole("button", { name: "Play" });
+  await expect(play).toBeVisible({ timeout: DRAW_MS });
+  const [played, stepped] = await Promise.all([
+    play.boundingBox(),
+    controls.getByRole("button", { name: "Step" }).boundingBox(),
+  ]);
+  if (played === null || stepped === null) {
+    throw new Error("the run controls are not laid out");
+  }
+  expect(Math.abs(played.width - played.height)).toBeLessThanOrEqual(SQUARE_PX);
+  expect(Math.abs(played.height - stepped.height)).toBeLessThanOrEqual(SQUARE_PX);
+});
