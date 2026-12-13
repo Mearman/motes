@@ -18,7 +18,7 @@ import type { ModelDefinition, ParameterSpec, ParameterValue } from "@mearman/mo
 import { formatValue, positionOf, SLIDER_STEPS, valueAt } from "../parameter-control.ts";
 import { IdentifierText } from "./identifier-words.tsx";
 import { filterParameters } from "./parameter-filter.ts";
-import { numberField } from "./parameter-panel.css.ts";
+import { numberField, parameterLabel } from "./parameter-panel.css.ts";
 
 /** The properties of the parameter panel. */
 interface ParameterPanelProps {
@@ -112,14 +112,14 @@ function NumberControl(
 
   return (
     <Stack gap={2}>
-      <Group align="center" gap="xs" justify="space-between" wrap="nowrap">
+      {/* The value drops below the name only where the panel is too narrow for the name's longest word beside it. */}
+      <Group align="center" gap="xs" justify="space-between" wrap="wrap">
         <Text
+          className={parameterLabel}
           component="label"
           data-parameter-label
-          flex={1}
           fw={600}
           htmlFor={inputId}
-          miw={0}
           size="sm"
         >
           <IdentifierText name={name} />
