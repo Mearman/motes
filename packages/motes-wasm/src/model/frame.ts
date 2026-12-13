@@ -28,13 +28,27 @@ export interface RuleDeclaration {
   readonly run: (handle: MoteHandle) => void;
 }
 
-/** The space as declared: its sizes and neighbourhood may be parameters, resolved when a world is built. */
-export interface SpaceDeclaration {
+/** A cubic lattice as declared: its sizes and neighbourhood may be parameters, resolved when a world is built. */
+export interface LatticeDeclaration {
+  readonly shape: "lattice";
   /** Whether every axis wraps, or a function of the parameters that says so, called when a world is built. */
   readonly wrap: boolean | (() => boolean);
   readonly sizes: readonly SpaceSize[];
   readonly neighbourhood: Neighbourhood | Parameter;
 }
+
+/** A small-world network as declared: each count and the rewiring may be a parameter or a function of the parameters, resolved when a world is built. */
+export interface SmallWorldDeclaration {
+  readonly shape: "smallWorld";
+  readonly nodes: SpaceSize;
+  readonly reach: SpaceSize;
+  readonly rewiring: SpaceSize;
+  /** Combined with the world's seed to seed the stream that wires the network, so it is separate from the world's own. */
+  readonly salt: number;
+}
+
+/** The space as declared. */
+export type SpaceDeclaration = LatticeDeclaration | SmallWorldDeclaration;
 
 /** Everything `build` needs, collected by the declaring members. */
 export interface Declaration {

@@ -3,6 +3,7 @@ import { createRng } from "@mearman/motes-wasm";
 import * as api from "@mearman/motes-wasm/model";
 import { byCellCase } from "./support/model-cases.ts";
 import { GENERATION_CASES } from "./support/model-generation-cases.ts";
+import { SPACE_CASES } from "./support/model-space-cases.ts";
 import { decoded, readTable } from "./support/model-table.ts";
 import {
   CELLS,
@@ -38,6 +39,7 @@ const table = readTable();
 /** The hand-written cases of members that are not pure functions, keyed by `scope.typescript`. */
 const CASES: Readonly<Record<string, () => void>> = {
   ...GENERATION_CASES,
+  ...SPACE_CASES,
   "kind.all": () => {
     const probe = withWalkers([
       [0, 0],
@@ -303,15 +305,6 @@ const CASES: Readonly<Record<string, () => void>> = {
       });
     }).toThrow(Error);
     expect(cells(probe.m.build(SEED), "mark")[0]).toBe(NINE);
-  },
-  "model.space": () => {
-    const m = api.model("chosen");
-    const choices = ["periodic", "insulating"];
-    const boundary = m.choice("boundary", { choices, initial: "periodic" });
-    m.space(() => boundary.value === "periodic", [SIDE, SIDE], "von-neumann");
-    m.patches("cell", { mark: api.u8() });
-    expect(m.build(SEED).cellContaining([SIDE, 0])).toBe(0);
-    expect(m.build(SEED, { boundary: "insulating" }).cellContaining([SIDE, 0])).toBeUndefined();
   },
   "model.torus": () => {
     const probe = declare();
