@@ -43,9 +43,12 @@ import {
   seedField,
   speedSlider,
   stage,
+  stageBody,
+  stageBodyLayout,
   stageHeader,
   stagePlot,
   stagePlotFigure,
+  stageSide,
   summary as summaryClass,
   tickSlider,
   toolbar,
@@ -295,85 +298,91 @@ export function Stage(props: StageProps): ReactElement {
           {state.fallback}
         </Alert>
       )}
-      <div className={canvasArea}>
-        {state.worldView === undefined ? undefined : (
-          <div className={worldFrame}>{state.worldView}</div>
-        )}
-        {/* A frame laid out for a box or a globe is not a picture: until the worker sends the slice the view asks for, the stage waits. */}
-        {state.worldView !== undefined ? undefined : frame !== undefined &&
-          layer !== undefined &&
-          frame.mode === "slice" ? (
-          <div
-            className={pictureFrame}
-            onPointerUp={pick}
-            style={{
-              aspectRatio: `${String(frame.width)} / ${String(frame.height)}`,
-              width: `min(100cqw, calc(100cqh * ${String(frame.width / frame.height)}))`,
-            }}
-          >
-            <PixelCanvas
-              height={frame.height}
-              label={
-                view.cells
-                  ? `${layer.label} at tick ${String(frame.tick)}`
-                  : `Patches hidden at tick ${String(frame.tick)}`
-              }
-              layer={layer}
-              ref={cells}
-              shown={view.cells}
-              values={frame.values}
-              width={frame.width}
-            />
-            {agentLayers.length === 0 ? undefined : (
-              <AgentCanvas
-                cells={cells}
-                height={frame.height}
-                label={overlayLabel(agentLayers, frame.agents)}
-                layers={frame.agents.map((entry) => entry.marks)}
-                width={frame.width}
-              />
+      <div className={stageBody}>
+        <div className={stageBodyLayout}>
+          <div className={canvasArea}>
+            {state.worldView === undefined ? undefined : (
+              <div className={worldFrame}>{state.worldView}</div>
+            )}
+            {/* A frame laid out for a box or a globe is not a picture: until the worker sends the slice the view asks for, the stage waits. */}
+            {state.worldView !== undefined ? undefined : frame !== undefined &&
+              layer !== undefined &&
+              frame.mode === "slice" ? (
+              <div
+                className={pictureFrame}
+                onPointerUp={pick}
+                style={{
+                  aspectRatio: `${String(frame.width)} / ${String(frame.height)}`,
+                  width: `min(100cqw, calc(100cqh * ${String(frame.width / frame.height)}))`,
+                }}
+              >
+                <PixelCanvas
+                  height={frame.height}
+                  label={
+                    view.cells
+                      ? `${layer.label} at tick ${String(frame.tick)}`
+                      : `Patches hidden at tick ${String(frame.tick)}`
+                  }
+                  layer={layer}
+                  ref={cells}
+                  shown={view.cells}
+                  values={frame.values}
+                  width={frame.width}
+                />
+                {agentLayers.length === 0 ? undefined : (
+                  <AgentCanvas
+                    cells={cells}
+                    height={frame.height}
+                    label={overlayLabel(agentLayers, frame.agents)}
+                    layers={frame.agents.map((entry) => entry.marks)}
+                    width={frame.width}
+                  />
+                )}
+              </div>
+            ) : (
+              <div role="status">
+                <VisuallyHidden>Building the model.</VisuallyHidden>
+                <Skeleton h="min(60cqh, 60cqw)" w="min(60cqh, 60cqw)" />
+              </div>
             )}
           </div>
-        ) : (
-          <div role="status">
-            <VisuallyHidden>Building the model.</VisuallyHidden>
-            <Skeleton h="min(60cqh, 60cqw)" w="min(60cqh, 60cqw)" />
+          <div className={stageSide}>
+            {state.worldView !== undefined || state.readout === undefined ? undefined : (
+              <Text
+                aria-live="polite"
+                className={readoutLine}
+                component="output"
+                data-testid="inspector-readout"
+                ff="monospace"
+                size="xs"
+              >
+                {readoutText(state.readout)}
+              </Text>
+            )}
+            <div className={metricsStrip}>
+              <Text component="p" data-testid="metrics" role="status" size="sm">
+                <span>Tick {frame?.tick ?? 0}</span>
+                {Object.entries(frame?.metrics ?? {}).map(([name, value]) => (
+                  <span key={name}>
+                    {name} {formatMetric(value)}
+                  </span>
+                ))}
+              </Text>
+              {frame === undefined ? undefined : (
+                <Text c="dimmed" className={digest} component="p" size="xs">
+                  Digest <output aria-label="Snapshot digest">{frame.digest}</output>
+                </Text>
+              )}
+            </div>
+            <div className={stagePlot}>
+              {frame === undefined || frame.ticks.length === 0 ? undefined : (
+                <div className={stagePlotFigure}>
+                  <MetricsPlot series={frame.series} ticks={frame.ticks} />
+                </div>
+              )}
+            </div>
           </div>
-        )}
-      </div>
-      {state.worldView !== undefined || state.readout === undefined ? undefined : (
-        <Text
-          aria-live="polite"
-          className={readoutLine}
-          component="output"
-          data-testid="inspector-readout"
-          ff="monospace"
-          size="xs"
-        >
-          {readoutText(state.readout)}
-        </Text>
-      )}
-      <div className={metricsStrip}>
-        <Text component="p" data-testid="metrics" role="status" size="sm">
-          <span>Tick {frame?.tick ?? 0}</span>
-          {Object.entries(frame?.metrics ?? {}).map(([name, value]) => (
-            <span key={name}>
-              {name} {formatMetric(value)}
-            </span>
-          ))}
-        </Text>
-        {frame === undefined ? undefined : (
-          <Text c="dimmed" className={digest} component="p" size="xs">
-            Digest <output aria-label="Snapshot digest">{frame.digest}</output>
-          </Text>
-        )}
-      </div>
-      <div className={stagePlot}>
-        {frame === undefined || frame.ticks.length === 0 ? undefined : (
-          <div className={stagePlotFigure}>
-            <MetricsPlot series={frame.series} ticks={frame.ticks} />
-          </div>
-        )}
+        </div>
       </div>
     </div>
   );

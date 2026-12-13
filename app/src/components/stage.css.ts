@@ -23,6 +23,8 @@ const NARROW_WORLD_VH = 38;
 const NARROW = "screen and (max-width: 47.99em)";
 /** The toolbar's padding above and below its controls, in pixels. */
 const TOOLBAR_PAD_PX = 4;
+/** The least width of the readouts beside the world where the stage is wider than tall, in pixels: room for a metric's name and value on a line. */
+const SIDE_READOUT_MIN_PX = 160;
 
 /** The stage fills the main area as a column: the model's name, the run controls, the world taking what is left, and the metrics. It never scrolls: the world shrinks to fit. */
 export const stage = style({
@@ -94,6 +96,42 @@ export const summary = style({
 /** The play button's word, hidden on a phone. */
 export const playLabel = style({ "@media": { [NARROW]: { display: "none" } } });
 
+/** The stage below its run controls, a container whose shape decides whether the world's readouts sit under it or beside it. */
+export const stageBody = style({
+  containerName: "stage-body",
+  containerType: "size",
+  display: "flex",
+  flex: 1,
+  minHeight: 0,
+  minWidth: 0,
+  "@media": { [NARROW]: { containerType: "normal", flex: "none" } },
+});
+
+/** Where the stage below its run controls is wider than tall, the world and its readouts side by side, so the height goes to the world. */
+const LANDSCAPE = "stage-body (orientation: landscape)";
+
+/** The world over its readouts, or beside them where the stage is wider than tall. */
+export const stageBodyLayout = style({
+  display: "flex",
+  flex: 1,
+  flexDirection: "column",
+  gap: vars.spacing.xs,
+  minHeight: 0,
+  minWidth: 0,
+  "@container": { [LANDSCAPE]: { flexDirection: "row" } },
+});
+
+/** The world's readouts: the inspected cell, the metrics, the digest and the plot, under the world or in a column beside it. */
+export const stageSide = style({
+  display: "flex",
+  flex: 1,
+  flexDirection: "column",
+  gap: vars.spacing.xs,
+  minHeight: 0,
+  minWidth: 0,
+  "@container": { [LANDSCAPE]: { flex: `1 1 ${rem(SIDE_READOUT_MIN_PX)}` } },
+});
+
 /** The area the world is drawn in: the stage's colour, sized by what the stage leaves, and a container whose size the picture fits itself to. */
 export const canvasArea = style({
   alignItems: "center",
@@ -106,6 +144,10 @@ export const canvasArea = style({
   minHeight: 0,
   minWidth: 0,
   overflow: "hidden",
+  // Beside its readouts, a square of the stage's full height.
+  "@container": {
+    [LANDSCAPE]: { height: "100%", maxWidth: `calc(100% - ${rem(SIDE_READOUT_MIN_PX)})` },
+  },
   "@media": {
     // A phone gives the world a square of its width, up to a share of the window's height, ahead of the model's tabs below it.
     [NARROW]: {
