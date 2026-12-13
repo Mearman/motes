@@ -10,6 +10,11 @@
       "types": "./src/index.ts",
       "node": "./pkg/node.js",
       "default": "./pkg/browser.js"
+    },
+    "./model": {
+      "types": "./src/model.ts",
+      "node": "./pkg/node-model.js",
+      "default": "./pkg/browser-model.js"
     }
   },
   "homepage": "https://mearman.github.io/motes/",
