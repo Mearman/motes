@@ -1,8 +1,22 @@
 # motes-cli
 
+> The `motes` command line runs the scenario models of the motes library, searches their parameters and measures their sensitivity, deterministically. It is for anyone scripting experiments or checking results across machines.
+
 `motes` is the command line of [motes](https://github.com/Mearman/motes): it runs the scenario models the library ships, searches their parameters with nine strategies and measures how sensitive a metric is to them. Every command is deterministic, so the same arguments give the same bytes on every platform, and a long search can be split into shards and merged back into exactly the log one process would have written.
 
 Each example below runs as a test: a line starting with `$ motes` is executed, and the lines under it, when there are any, are exactly what it prints.
+
+Contents: [Install](#install), [Synopsis](#synopsis), [Models](#models), [Running a model](#running-a-model), [Digest](#digest), [Share links](#share-links), [Searching](#searching), [Sensitivity analysis](#sensitivity-analysis), [Reference](#reference), [Determinism](#determinism), [Licence](#licence).
+
+## Install
+
+Install Rust and cargo with [rustup](https://rustup.rs/). The crate needs Rust 1.99 or later, so run `rustup update` when `rustc --version` reports an older version. Then build the `motes` binary from source:
+
+```sh
+cargo install motes-cli
+```
+
+Releases publish no prebuilt binaries. Check the install with `motes --version`, then try `motes models list`.
 
 ## Synopsis
 
@@ -88,7 +102,18 @@ https://mearman.github.io/motes/#/run/1.eyJtIjoibGlmZSIsInAiOnsiZGVuc2l0eSI6MC4z
 
 ## Searching
 
-`motes search` explores the parameters that have a range (`--param-range NAME=MIN:MAX` for a real or integer parameter, `NAME=A,B,C` to choose among values; a range keeps the scale of the parameter it narrows) and keeps the others at their defaults or at their `--param` value. `--objective METRIC:min` or `METRIC:max` says what to optimise: one objective for annealing, genetic, cmaes and bayesian, any number for grid, random, lhs, sobol and nsga2. `--budget N` is the most model runs to spend, `--replicates R` runs each candidate R times with seeds shared between candidates and averages them, `--seed S` seeds the search and `--ticks` sets the length of each run. The tuning flags are few: `--levels` for grid, `--population` for genetic, nsga2 and cmaes, and `--initial-temperature`, `--final-temperature` and `--step-size` for annealing.
+`motes search` explores the parameters that have a range and keeps the others at their defaults or at their `--param` value. A range is `--param-range NAME=MIN:MAX` for a real or integer parameter, or `NAME=A,B,C` to choose among values. A range keeps the scale of the parameter it narrows.
+
+`--objective METRIC:min` or `METRIC:max` says what to optimise. Use one objective for annealing, genetic, cmaes and bayesian, and any number for grid, random, lhs, sobol and nsga2.
+
+The other flags that shape a search are:
+
+- `--budget N` is the most model runs to spend.
+- `--replicates R` runs each candidate R times with seeds shared between candidates, and averages the runs.
+- `--seed S` seeds the search.
+- `--ticks` sets the length of each run.
+
+The tuning flags are `--levels` for grid, `--population` for genetic, nsga2 and cmaes, and `--initial-temperature`, `--final-temperature` and `--step-size` for annealing.
 
 Every model run is one line of JSON with its `index` in the log, its `candidate` and `replicate`, the `seed` the model received, the searched `parameters`, the `metrics` and a `link` that opens the run in the web app. The log is a deterministic function of the flags and does not depend on `--jobs`, the number of worker threads. `--out FILE` writes the log to a file instead of standard output, and `--csv FILE` also writes it as CSV.
 
@@ -117,7 +142,13 @@ $ motes search life --searcher random --objective density:max --param-range dens
 
 ### Sharding
 
-The log of a search is numbered from 0 by `index = candidate * replicates + replicate`. `--shard i/n` (with 1 <= i <= n) keeps only the records whose index leaves remainder `i - 1` on division by `n`. The shards are disjoint and cover every record, so merging all `n` of them with `motes search merge` gives the unsharded log byte for byte: the merge sorts the lines by index, keeps each line as it is, and fails when an index is missing or appears twice, when a candidate lacks replicates, or when `--expect N` does not match the count.
+The log of a search is numbered from 0 by `index = candidate * replicates + replicate`. `--shard i/n` (with 1 <= i <= n) keeps only the records whose index leaves remainder `i - 1` on division by `n`.
+
+The shards are disjoint and cover every record. Merging all `n` of them with `motes search merge` gives the unsharded log byte for byte. The merge sorts the lines by index and keeps each line as it is. It fails in three cases:
+
+- An index is missing or appears twice.
+- A candidate lacks replicates.
+- `--expect N` does not match the count.
 
 `grid`, `random`, `lhs` and `sobol` propose the same candidates whatever the results, so a shard skips every record that is not its own and the shards share the work. The adaptive searchers (`annealing`, `genetic`, `nsga2`, `cmaes`, `bayesian`) choose each batch from the results of the last, so a shard has to run every record to reach the same candidates and only keeps its own slice: it reproduces its part of the log exactly but is not faster. Every shard must be given the same flags, `--batch-size` included.
 
@@ -266,3 +297,7 @@ Takes the model's id as a positional argument and prints the 64-bit FNV-1a hash 
 ## Determinism
 
 Arithmetic goes through the library's exact functions, floats are printed with the shortest digits that read back to the same bits, and no output depends on a hash order, the clock, the number of threads or the platform. The digest of a run and the log of a search are therefore comparable across machines.
+
+## Licence
+
+MIT
