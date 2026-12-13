@@ -1,4 +1,10 @@
-import { createTheme, localStorageColorSchemeManager } from "@mantine/core";
+import {
+  ActionIcon,
+  CloseButton,
+  createTheme,
+  localStorageColorSchemeManager,
+  rem,
+} from "@mantine/core";
 import type { CSSVariablesResolver, MantineColorScheme } from "@mantine/core";
 import { themeToVars } from "@mantine/vanilla-extract";
 import { COLOR_SCHEME_KEY, DEFAULT_COLOR_SCHEME } from "./color-scheme.ts";
@@ -8,6 +14,10 @@ import { charcoal, MARK_COLOURS, moss } from "./palette.ts";
 const PRIMARY_SHADE = { dark: 7, light: 7 } as const;
 /** The diameter of a slider's thumb, in pixels: the WCAG 2.2 least target size, so a thumb is easy to take by touch and never too close to a neighbouring control. */
 const SLIDER_THUMB_PX = 24;
+/** The least side of an icon button, in pixels: the WCAG 2.2 least target size (SC 2.5.8), which Mantine's two smallest sizes fall under. */
+const TARGET_MIN_PX = 24;
+/** The icon button sizes Mantine draws under the least target size. */
+const UNDERSIZED = new Set<unknown>(["xs", "sm"]);
 /** How long a pointer must rest on a control before its tooltip shows, in milliseconds. */
 const TOOLTIP_DELAY_MS = 400;
 
@@ -25,9 +35,22 @@ export const theme = createTheme({
   autoContrast: true,
   colors: { dark: charcoal, moss },
   components: {
-    ActionIcon: { defaultProps: { variant: "subtle" } },
+    // The two smallest sizes keep their look but take the least target size, so no icon button is too small to hit.
+    ActionIcon: ActionIcon.extend({
+      defaultProps: { variant: "subtle" },
+      vars: (_theme, props) => ({
+        group: {},
+        groupSection: {},
+        root: UNDERSIZED.has(props.size) ? { "--ai-size": rem(TARGET_MIN_PX) } : {},
+      }),
+    }),
     // A link inside text is told apart by more than its colour, which axe's link-in-text-block rule requires.
     Anchor: { defaultProps: { underline: "always" } },
+    CloseButton: CloseButton.extend({
+      vars: (_theme, props) => ({
+        root: UNDERSIZED.has(props.size) ? { "--cb-size": rem(TARGET_MIN_PX) } : {},
+      }),
+    }),
     Notification: { defaultProps: { closeButtonProps: { "aria-label": "Dismiss" } } },
     Slider: { defaultProps: { thumbSize: SLIDER_THUMB_PX } },
     Tooltip: { defaultProps: { openDelay: TOOLTIP_DELAY_MS, withArrow: true } },
