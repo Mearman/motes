@@ -93,6 +93,7 @@ export const RESERVED_IDENTIFIERS: readonly string[] = [
   "raise",
   // The model API's functions, constructors and field types, in both languages.
   "abs",
+  "ascending",
   "ceil",
   "chance",
   "conserved",
@@ -119,12 +120,15 @@ export const RESERVED_IDENTIFIERS: readonly string[] = [
   "transfer",
   "u8",
   "below",
+  "without",
 ];
 
 /** The names a field may not take, because the printed program reads them as members of a mote (`me.neighbours()`, `me.cell`) and the field would shadow the member in one language or both. */
 export const RESERVED_FIELD_NAMES: readonly string[] = [
   "all",
   "best",
+  "by_cell",
+  "bycell",
   "cell",
   "count_where",
   "countwhere",

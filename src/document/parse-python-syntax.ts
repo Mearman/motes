@@ -63,6 +63,12 @@ const OPERATOR_NODES: ReadonlySet<string> = new Set([
 ]);
 const TOKENS: ReadonlySet<string> = new Set(["(", ")", ",", "[", "]", "{", "}"]);
 
+function annotationOf(text: string, node: SyntaxNode): string {
+  return textOf(text, node)
+    .replace(/^(?:->|:)\s*/u, "")
+    .trim();
+}
+
 function construct(node: SyntaxNode): string {
   return CONSTRUCTS[node.name] ?? `a ${node.name} construct`;
 }
@@ -149,6 +155,16 @@ class Reader {
         return this.importing(node, kids);
       case "DecoratedStatement":
         return this.decorated(node, kids);
+      case "FunctionDefinition":
+        return this.defined(node, []);
+      case "ReturnStatement": {
+        const value = kids.find((kid) => kid.name !== "return");
+
+        return plain({
+          t: "return",
+          value: value === undefined ? undefined : this.expression(value),
+        });
+      }
       default:
         return plain({ construct: construct(node), t: "unsupported" });
     }
@@ -248,50 +264,71 @@ class Reader {
       .filter((kid) => kid.name === "Decorator")
       .map((kid) => this.decorator(kid));
     const definition = kids.find((kid) => kid.name === "FunctionDefinition");
-    const fail = (what: string): Stmt => ({
-      construct: what,
-      from: node.from,
-      head: node.to,
-      t: "unsupported",
-      to: node.to,
-    });
     if (definition === undefined) {
-      return fail(
+      return this.failed(
+        node,
         kids.some((kid) => kid.name === "ClassDefinition")
           ? "a decorated class"
           : "a decoration of this form",
       );
     }
     if (decorators.some((decorator) => decorator === undefined)) {
-      return fail("a decorator that is not a call");
+      return this.failed(node, "a decorator that is not a call");
     }
-    const [def, name, params, body, ...rest] = childrenOf(definition);
-    const names =
-      params === undefined ? [] : childrenOf(params).filter((kid) => !TOKENS.has(kid.name));
+
+    return this.defined(
+      node,
+      decorators.filter((decorator) => decorator !== undefined),
+      definition,
+    );
+  }
+
+  failed(node: SyntaxNode, what: string): Stmt {
+    return { construct: what, from: node.from, head: node.to, t: "unsupported", to: node.to };
+  }
+
+  defined(node: SyntaxNode, calls: readonly Decorator[], found?: SyntaxNode): Stmt {
+    const definition = found ?? node;
+    const [def, name, params, ...more] = childrenOf(definition);
+    const returned = more.find((kid) => kid.name === "TypeDef");
+    const body = more.find((kid) => kid.name === "Body");
     if (
       def?.name !== "def" ||
       name?.name !== "VariableName" ||
       params?.name !== "ParamList" ||
-      body?.name !== "Body" ||
-      rest.length > 0 ||
-      names.some((kid) => kid.name !== "VariableName")
+      body === undefined ||
+      more.some((kid) => kid !== returned && kid !== body)
     ) {
-      return fail(
+      return this.failed(
+        node,
         definition.firstChild?.name === "async" ? "async" : "a function definition of this form",
       );
     }
+    const names: string[] = [];
+    const types: (string | undefined)[] = [];
+    for (const part of childrenOf(params)) {
+      if (part.name === "VariableName") {
+        names.push(textOf(this.#text, part));
+        types.push(undefined);
+      } else if (part.name === "TypeDef" && types.length > 0) {
+        types[types.length - 1] = annotationOf(this.#text, part);
+      } else if (!TOKENS.has(part.name)) {
+        return this.failed(node, "a parameter of this form");
+      }
+    }
     const block = this.block(body);
-    const calls = decorators.filter((decorator) => decorator !== undefined);
 
     return {
       body: block,
       decorators: calls,
       from: node.from,
-      head: calls.at(-1)?.call.to ?? node.from,
+      head: calls.at(-1)?.call.to ?? block.open,
       name: textOf(this.#text, name),
-      params: names.map((kid) => textOf(this.#text, kid)),
+      params: names,
+      returns: returned === undefined ? undefined : annotationOf(this.#text, returned),
       t: "definition",
       to: this.blockEnd(block, node.to),
+      types,
     };
   }
 

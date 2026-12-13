@@ -1,0 +1,765 @@
+{
+  "agentLayers": [
+    {
+      "colour": {
+        "by": "class",
+        "class": 1
+      },
+      "kind": "sheep",
+      "label": "Sheep",
+      "size": {
+        "field": "energy",
+        "range": "auto"
+      }
+    }
+  ],
+  "kinds": [
+    {
+      "fields": [
+        {
+          "id": "grass",
+          "init": 1,
+          "t": "u8"
+        },
+        {
+          "id": "timer",
+          "init": 0,
+          "t": "f64"
+        }
+      ],
+      "id": "cell",
+      "patch": true
+    },
+    {
+      "fields": [
+        {
+          "id": "energy",
+          "init": 5,
+          "t": "f64"
+        }
+      ],
+      "id": "sheep",
+      "patch": false
+    }
+  ],
+  "layers": [
+    {
+      "field": "grass",
+      "kind": "cell",
+      "label": "Grass",
+      "palette": "binary",
+      "range": [
+        0,
+        1
+      ]
+    }
+  ],
+  "metrics": [
+    {
+      "body": [],
+      "e": {
+        "k": "count",
+        "kind": "sheep"
+      },
+      "id": "sheep"
+    },
+    {
+      "body": [],
+      "e": {
+        "field": "grass",
+        "k": "total",
+        "kind": "cell"
+      },
+      "id": "grass"
+    },
+    {
+      "body": [],
+      "e": {
+        "field": "energy",
+        "k": "total",
+        "kind": "sheep"
+      },
+      "id": "energy"
+    },
+    {
+      "body": [],
+      "e": {
+        "args": [
+          {
+            "field": "energy",
+            "k": "total",
+            "kind": "sheep"
+          },
+          100
+        ],
+        "k": "call",
+        "name": "limited"
+      },
+      "id": "cappedEnergy"
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "acc",
+          "value": {
+            "items": [],
+            "k": "numbers"
+          }
+        },
+        {
+          "body": [
+            {
+              "k": "append",
+              "name": "acc",
+              "value": {
+                "a": {
+                  "k": "local",
+                  "name": "i"
+                },
+                "b": {
+                  "k": "local",
+                  "name": "i"
+                },
+                "k": "arith",
+                "op": "*"
+              }
+            }
+          ],
+          "count": 4,
+          "k": "repeat",
+          "var": "i"
+        }
+      ],
+      "e": {
+        "args": [
+          {
+            "k": "local",
+            "name": "acc"
+          }
+        ],
+        "k": "call",
+        "name": "sum_of"
+      },
+      "id": "squares"
+    }
+  ],
+  "name": "routines",
+  "params": [
+    {
+      "def": 12,
+      "id": "size",
+      "max": 24,
+      "min": 4,
+      "t": "int"
+    },
+    {
+      "def": 0.3,
+      "id": "density",
+      "max": 1,
+      "min": 0,
+      "t": "real"
+    },
+    {
+      "def": 4,
+      "id": "gain",
+      "max": 10,
+      "min": 0,
+      "t": "real"
+    },
+    {
+      "def": 0.1,
+      "id": "reproduction",
+      "max": 1,
+      "min": 0,
+      "t": "real"
+    }
+  ],
+  "routines": [
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "over",
+          "value": {
+            "a": {
+              "k": "local",
+              "name": "x"
+            },
+            "b": {
+              "k": "local",
+              "name": "cap"
+            },
+            "k": "arith",
+            "op": "-"
+          }
+        }
+      ],
+      "e": {
+        "k": "cond",
+        "otherwise": {
+          "k": "local",
+          "name": "x"
+        },
+        "then": {
+          "k": "local",
+          "name": "cap"
+        },
+        "when": {
+          "a": {
+            "k": "local",
+            "name": "over"
+          },
+          "b": 0,
+          "k": "cmp",
+          "op": ">"
+        }
+      },
+      "gives": "number",
+      "id": "limited",
+      "params": [
+        {
+          "name": "x",
+          "t": "number"
+        },
+        {
+          "name": "cap",
+          "t": "number"
+        }
+      ],
+      "t": "reporter"
+    },
+    {
+      "body": [],
+      "e": {
+        "k": "chance",
+        "p": {
+          "k": "local",
+          "name": "p"
+        }
+      },
+      "gives": "condition",
+      "id": "roll",
+      "params": [
+        {
+          "name": "p",
+          "t": "number"
+        }
+      ],
+      "t": "reporter"
+    },
+    {
+      "body": [
+        {
+          "field": "grass",
+          "k": "set",
+          "mote": {
+            "k": "local",
+            "name": "patch"
+          },
+          "value": 0
+        },
+        {
+          "field": "timer",
+          "k": "set",
+          "mote": {
+            "k": "local",
+            "name": "patch"
+          },
+          "value": 0
+        }
+      ],
+      "id": "eat",
+      "params": [
+        {
+          "kind": "cell",
+          "name": "patch",
+          "t": "mote"
+        }
+      ],
+      "t": "procedure"
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "s",
+          "value": 0
+        },
+        {
+          "body": [
+            {
+              "k": "bump",
+              "name": "s",
+              "value": {
+                "k": "local",
+                "name": "v"
+              }
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "local",
+            "name": "values"
+          },
+          "var": "v"
+        }
+      ],
+      "e": {
+        "k": "local",
+        "name": "s"
+      },
+      "gives": "number",
+      "id": "sum_of",
+      "params": [
+        {
+          "name": "values",
+          "t": "numbers"
+        }
+      ],
+      "t": "reporter"
+    }
+  ],
+  "rules": [
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "target",
+          "value": {
+            "k": "pick",
+            "list": {
+              "k": "neighbours",
+              "of": {
+                "k": "cell",
+                "mote": {
+                  "k": "me"
+                }
+              }
+            }
+          }
+        },
+        {
+          "k": "move",
+          "to": {
+            "k": "local",
+            "name": "target"
+          }
+        },
+        {
+          "k": "let",
+          "name": "energy",
+          "value": {
+            "a": {
+              "field": "energy",
+              "k": "of",
+              "mote": {
+                "k": "me"
+              }
+            },
+            "b": 1,
+            "k": "arith",
+            "op": "-"
+          }
+        },
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "args": [
+                    {
+                      "k": "local",
+                      "name": "target"
+                    }
+                  ],
+                  "k": "invoke",
+                  "name": "eat"
+                },
+                {
+                  "k": "assign",
+                  "name": "energy",
+                  "value": {
+                    "args": [
+                      {
+                        "a": {
+                          "k": "local",
+                          "name": "energy"
+                        },
+                        "b": {
+                          "k": "param",
+                          "name": "gain"
+                        },
+                        "k": "arith",
+                        "op": "+"
+                      },
+                      12
+                    ],
+                    "k": "call",
+                    "name": "limited"
+                  }
+                }
+              ],
+              "when": {
+                "a": {
+                  "field": "grass",
+                  "k": "of",
+                  "mote": {
+                    "k": "local",
+                    "name": "target"
+                  }
+                },
+                "b": 1,
+                "k": "cmp",
+                "op": "=="
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        },
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "k": "die",
+                  "mote": {
+                    "k": "me"
+                  }
+                }
+              ],
+              "when": {
+                "a": {
+                  "k": "local",
+                  "name": "energy"
+                },
+                "b": 0,
+                "k": "cmp",
+                "op": "<="
+              }
+            },
+            {
+              "body": [
+                {
+                  "field": "energy",
+                  "k": "set",
+                  "mote": {
+                    "k": "me"
+                  },
+                  "value": {
+                    "a": {
+                      "k": "local",
+                      "name": "energy"
+                    },
+                    "b": 2,
+                    "k": "arith",
+                    "op": "/"
+                  }
+                },
+                {
+                  "at": {
+                    "k": "at",
+                    "mote": {
+                      "k": "me"
+                    }
+                  },
+                  "fields": [
+                    {
+                      "field": "energy",
+                      "value": {
+                        "a": {
+                          "k": "local",
+                          "name": "energy"
+                        },
+                        "b": 2,
+                        "k": "arith",
+                        "op": "/"
+                      }
+                    }
+                  ],
+                  "k": "spawn",
+                  "kind": "sheep"
+                }
+              ],
+              "when": {
+                "args": [
+                  {
+                    "k": "param",
+                    "name": "reproduction"
+                  }
+                ],
+                "k": "call",
+                "name": "roll"
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": [
+            {
+              "field": "energy",
+              "k": "set",
+              "mote": {
+                "k": "me"
+              },
+              "value": {
+                "k": "local",
+                "name": "energy"
+              }
+            }
+          ]
+        }
+      ],
+      "mode": "seq",
+      "name": "graze",
+      "on": "sheep"
+    },
+    {
+      "body": [
+        {
+          "field": "timer",
+          "k": "change",
+          "mote": {
+            "k": "pick",
+            "list": {
+              "k": "neighbours",
+              "of": {
+                "k": "cell",
+                "mote": {
+                  "k": "me"
+                }
+              }
+            }
+          },
+          "value": 1
+        }
+      ],
+      "mode": "seq",
+      "name": "wander",
+      "on": "sheep"
+    },
+    {
+      "body": [
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "field": "timer",
+                  "k": "change",
+                  "mote": {
+                    "k": "me"
+                  },
+                  "value": 1
+                },
+                {
+                  "clauses": [
+                    {
+                      "body": [
+                        {
+                          "field": "grass",
+                          "k": "set",
+                          "mote": {
+                            "k": "me"
+                          },
+                          "value": 1
+                        },
+                        {
+                          "field": "timer",
+                          "k": "set",
+                          "mote": {
+                            "k": "me"
+                          },
+                          "value": 0
+                        }
+                      ],
+                      "when": {
+                        "a": {
+                          "field": "timer",
+                          "k": "of",
+                          "mote": {
+                            "k": "me"
+                          }
+                        },
+                        "b": 8,
+                        "k": "cmp",
+                        "op": ">="
+                      }
+                    }
+                  ],
+                  "k": "if",
+                  "otherwise": []
+                }
+              ],
+              "when": {
+                "a": {
+                  "field": "grass",
+                  "k": "of",
+                  "mote": {
+                    "k": "me"
+                  }
+                },
+                "b": 0,
+                "k": "cmp",
+                "op": "=="
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        },
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "k": "let",
+                  "name": "guest",
+                  "value": {
+                    "at": {
+                      "k": "me"
+                    },
+                    "k": "firstOccupant",
+                    "kind": "sheep"
+                  }
+                },
+                {
+                  "field": "grass",
+                  "k": "set",
+                  "mote": {
+                    "k": "me"
+                  },
+                  "value": {
+                    "k": "cond",
+                    "otherwise": 0,
+                    "then": 1,
+                    "when": {
+                      "a": {
+                        "field": "energy",
+                        "k": "of",
+                        "mote": {
+                          "k": "local",
+                          "name": "guest"
+                        }
+                      },
+                      "b": 1,
+                      "k": "cmp",
+                      "op": "<"
+                    }
+                  }
+                }
+              ],
+              "when": {
+                "a": {
+                  "at": {
+                    "k": "me"
+                  },
+                  "k": "occupantCount",
+                  "kind": "sheep"
+                },
+                "b": 0,
+                "k": "cmp",
+                "op": ">"
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        }
+      ],
+      "mode": "sync",
+      "name": "regrow",
+      "on": "cell"
+    }
+  ],
+  "setup": {
+    "body": [
+      {
+        "body": [
+          {
+            "field": "grass",
+            "k": "set",
+            "mote": {
+              "k": "local",
+              "name": "c"
+            },
+            "value": {
+              "k": "cond",
+              "otherwise": 0,
+              "then": 1,
+              "when": {
+                "k": "chance",
+                "p": 0.5
+              }
+            }
+          },
+          {
+            "clauses": [
+              {
+                "body": [
+                  {
+                    "at": {
+                      "k": "local",
+                      "name": "c"
+                    },
+                    "fields": [
+                      {
+                        "field": "energy",
+                        "value": 5
+                      }
+                    ],
+                    "k": "spawn",
+                    "kind": "sheep"
+                  }
+                ],
+                "when": {
+                  "k": "chance",
+                  "p": {
+                    "k": "param",
+                    "name": "density"
+                  }
+                }
+              }
+            ],
+            "k": "if",
+            "otherwise": []
+          }
+        ],
+        "k": "each",
+        "list": {
+          "k": "all",
+          "kind": "cell"
+        },
+        "var": "c"
+      },
+      {
+        "at": {
+          "coords": [
+            0.5,
+            0.5
+          ],
+          "k": "pos"
+        },
+        "fields": [],
+        "k": "spawn",
+        "kind": "sheep"
+      }
+    ],
+    "salt": 7
+  },
+  "space": {
+    "edge": "torus",
+    "nbr": "moore",
+    "sizes": [
+      {
+        "k": "param",
+        "name": "size"
+      },
+      {
+        "k": "param",
+        "name": "size"
+      }
+    ]
+  },
+  "v": 2
+}

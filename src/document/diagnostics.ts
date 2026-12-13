@@ -5,6 +5,8 @@ export type DocumentPath = readonly (number | string)[];
  * Every rule a document is checked against, with what it demands. `version` and `schema` come from reading the document; the others are the validator's. A rule has one entry here, and the tests cover each one.
  */
 export const VALIDATION_RULES = {
+  "call-arity":
+    "A call gives a routine the number of arguments it takes, each of the type of its parameter.",
   "colour-class": "An agent layer's colour class is one of the categorical palette's classes.",
   "change-form":
     "A write of a field to the same field of the same mote plus an amount is a change block, never a set block, since both print as the same text and a program is read back as a change.",
@@ -20,7 +22,7 @@ export const VALIDATION_RULES = {
   "layer-range": "A layer's fixed range has its low end below its high end.",
   "math-arity": "A maths function gets the number of arguments it takes.",
   "metric-reporter":
-    "A metric reads only constants, parameters, the tick, counts and totals and arithmetic on them, so its summation order is the engine's.",
+    "A metric reads the world and computes, so it never writes and never draws, and a fold in it runs in the order of the list it loops over.",
   "no-patches": "A block that needs the patches is used only when a patches kind is declared.",
   "no-visited-mote": "The visited mote exists only inside a rule.",
   "parameter-range":
@@ -31,9 +33,13 @@ export const VALIDATION_RULES = {
   "redeclared-local":
     "A local is declared once, never again while it is in scope, and never under the name of a parameter or kind.",
   "repeat-count": "A constant repeat count is a non-negative integer.",
+  "reporter-effect":
+    "A reporter reads and computes: it never writes, so the order its caller evaluates it in is not part of the meaning.",
   "reserved-identifier":
     "A name the user writes is not a keyword or a name of the model API in either language, nor, for a field, a member of a mote.",
   schema: "The document has the shape its version defines.",
+  "routine-recursion":
+    "A routine never calls itself, directly or through others, so every program terminates.",
   "sequential-only":
     "A rule that runs all motes at once writes only the visited mote, so a write to another mote or the death of another mote needs a sequential rule.",
   "space-neighbourhood":
@@ -47,6 +53,7 @@ export const VALIDATION_RULES = {
   "unknown-kind": "A kind named is declared.",
   "unknown-local": "A local named is declared earlier in the same or an enclosing block.",
   "unknown-parameter": "A parameter named is declared.",
+  "unknown-routine": "A reporter or procedure called is declared.",
   version: "The document's version is one this library reads.",
   "wrong-kind-class": "A block that needs patches or agents gets the one it needs.",
 } as const;

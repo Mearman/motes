@@ -1,4 +1,4 @@
-from motes.model import chance, model, total, u8
+from motes.model import chance, count, divide, model, total, u8
 
 # Conway's Game of Life on a torus.
 life = model("life")
@@ -19,5 +19,6 @@ def life_rule(me):
     me.set(cell.alive, 1.0 if neighbours == 3.0 or (me.alive == 1.0 and neighbours == 2.0) else 0.0)
 
 life.metric("alive", lambda: total(cell.alive))
+life.metric("density", lambda: divide(total(cell.alive), count(cell)))
 life.layer(cell.alive, "Alive", "binary", (0, 1))
 build = life.build

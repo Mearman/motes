@@ -1,7 +1,7 @@
 import type { DocumentPath } from "./diagnostics.ts";
 import type { ParseContext } from "./parse-context.ts";
 import type { SourceComment } from "./parse-syntax.ts";
-import type { Trivia } from "./schema.ts";
+import type { Trivia } from "./schema-primitives.ts";
 
 /** What stands around a statement or declaration in the text. */
 export interface Around {

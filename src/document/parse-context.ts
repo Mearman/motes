@@ -29,6 +29,9 @@ export class ParseContext {
   /** The comments and the lines of the text. */
   public readonly layout: Layout;
 
+  /** The ids of the reporters and procedures the program defines, which a call may name. */
+  public readonly routines = new Set<string>();
+
   /** The parameters declared, by the variable that holds each. */
   public readonly parameterVariables = new Map<string, string>();
 
@@ -111,6 +114,17 @@ export class ParseContext {
     }
 
     return restored;
+  }
+
+  /**
+   * The routine a name written in the program calls.
+   * @param printed - The name as written.
+   * @returns The routine's id, or `undefined` when the program defines no routine by that name.
+   */
+  public routineNamed(printed: string): string | undefined {
+    const restored = restoreIdentifier(printed);
+
+    return restored !== undefined && this.routines.has(restored) ? restored : undefined;
   }
 
   /**

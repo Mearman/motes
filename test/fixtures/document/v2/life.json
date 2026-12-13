@@ -1,0 +1,211 @@
+{
+  "agentLayers": [],
+  "kinds": [
+    {
+      "fields": [
+        {
+          "id": "alive",
+          "init": 0,
+          "t": "u8"
+        }
+      ],
+      "id": "cell",
+      "patch": true
+    }
+  ],
+  "layers": [
+    {
+      "field": "alive",
+      "kind": "cell",
+      "label": "Alive",
+      "palette": "binary",
+      "range": [
+        0,
+        1
+      ]
+    }
+  ],
+  "metrics": [
+    {
+      "body": [],
+      "e": {
+        "field": "alive",
+        "k": "total",
+        "kind": "cell"
+      },
+      "id": "alive",
+      "trivia": {
+        "b": 1
+      }
+    },
+    {
+      "body": [],
+      "e": {
+        "a": {
+          "field": "alive",
+          "k": "total",
+          "kind": "cell"
+        },
+        "b": {
+          "k": "count",
+          "kind": "cell"
+        },
+        "k": "arith",
+        "op": "/"
+      },
+      "id": "density"
+    }
+  ],
+  "name": "life",
+  "params": [
+    {
+      "def": 48,
+      "id": "size",
+      "max": 256,
+      "min": 8,
+      "t": "int"
+    },
+    {
+      "def": 0.3,
+      "id": "density",
+      "max": 1,
+      "min": 0,
+      "t": "real",
+      "trivia": {
+        "c": [
+          "How crowded the starting grid is."
+        ]
+      }
+    }
+  ],
+  "routines": [],
+  "rules": [
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "neighbours",
+          "value": {
+            "field": "alive",
+            "k": "sum",
+            "kind": "cell",
+            "list": {
+              "k": "neighbours",
+              "of": {
+                "k": "me"
+              }
+            }
+          }
+        },
+        {
+          "field": "alive",
+          "k": "set",
+          "mote": {
+            "k": "me"
+          },
+          "value": {
+            "k": "cond",
+            "otherwise": 0,
+            "then": 1,
+            "when": {
+              "a": {
+                "a": {
+                  "k": "local",
+                  "name": "neighbours"
+                },
+                "b": 3,
+                "k": "cmp",
+                "op": "=="
+              },
+              "b": {
+                "a": {
+                  "a": {
+                    "field": "alive",
+                    "k": "of",
+                    "mote": {
+                      "k": "me"
+                    }
+                  },
+                  "b": 1,
+                  "k": "cmp",
+                  "op": "=="
+                },
+                "b": {
+                  "a": {
+                    "k": "local",
+                    "name": "neighbours"
+                  },
+                  "b": 2,
+                  "k": "cmp",
+                  "op": "=="
+                },
+                "k": "and"
+              },
+              "k": "or"
+            }
+          }
+        }
+      ],
+      "mode": "sync",
+      "name": "life",
+      "on": "cell",
+      "trivia": {
+        "b": 1
+      }
+    }
+  ],
+  "setup": {
+    "body": [
+      {
+        "body": [
+          {
+            "field": "alive",
+            "k": "set",
+            "mote": {
+              "k": "local",
+              "name": "c"
+            },
+            "value": {
+              "k": "cond",
+              "otherwise": 0,
+              "then": 1,
+              "when": {
+                "k": "chance",
+                "p": {
+                  "k": "param",
+                  "name": "density"
+                }
+              }
+            }
+          }
+        ],
+        "k": "each",
+        "list": {
+          "k": "all",
+          "kind": "cell"
+        },
+        "var": "c"
+      }
+    ],
+    "salt": 10794,
+    "trivia": {
+      "b": 1
+    }
+  },
+  "space": {
+    "edge": "torus",
+    "nbr": "moore",
+    "sizes": [
+      {
+        "k": "param",
+        "name": "size"
+      },
+      {
+        "k": "param",
+        "name": "size"
+      }
+    ]
+  },
+  "title": "Conway's Game of Life on a torus.",
+  "v": 2
+}

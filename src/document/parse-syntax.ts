@@ -116,9 +116,14 @@ export type StmtShape =
       readonly decorators: readonly Decorator[];
       readonly name: string;
       readonly params: readonly string[];
+      /** The annotation written after each parameter's name, without its colon, or `undefined` for none. */
+      readonly types: readonly (string | undefined)[];
+      /** The annotation written after the parameters, without its arrow or colon, or `undefined` for none. */
+      readonly returns: string | undefined;
       readonly body: Block;
       readonly t: "definition";
     }
+  | { readonly t: "return"; readonly value: Expr | undefined }
   | { readonly declaration: Stmt; readonly t: "export" }
   | { readonly expr: Expr; readonly t: "expression" }
   | {

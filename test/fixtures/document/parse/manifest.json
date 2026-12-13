@@ -145,7 +145,7 @@
     {
       "base": "life",
       "column": 3,
-      "construct": "a function declaration",
+      "construct": "a function definition inside a block",
       "edits": [
         [
           "let neighbours = me.neighbours().sum(cell.alive);",
@@ -156,12 +156,12 @@
       "language": "typescript",
       "line": 18,
       "origin": "dialect",
-      "reason": "a function declaration is not part of the motes dialect; a block holds assignments, calls that write, ifs and loops over a list or a count"
+      "reason": "a routine is defined at the top of a program, between the kinds and the setup, and not inside another block"
     },
     {
       "base": "life",
       "column": 1,
-      "construct": "a function definition",
+      "construct": "routine after a rule",
       "edits": [
         [
           "life.metric(\"alive\", lambda: total(cell.alive))",
@@ -172,7 +172,7 @@
       "language": "python",
       "line": 21,
       "origin": "dialect",
-      "reason": "a function definition is not part of the motes dialect at the top of a program; the top level declares the model, its parameters, space, kinds, setup, rules, metrics and layers with calls of the model API"
+      "reason": "a program declares in this order: parameters, the space, kinds, routines, the setup, rules, metrics, layers and agent layers; the routine comes before a rule"
     },
     {
       "base": "life",
@@ -396,7 +396,7 @@
       "language": "typescript",
       "line": 22,
       "origin": "dialect",
-      "reason": "frobnicate is not a function of the motes dialect, which calls only the model API's functions (below, chance, count, abs, ceil, cos, floor, hypot, max, min, nearest, pow, sin, sqrt, pick, position, random, tick, total)"
+      "reason": "frobnicate is not a function of the motes dialect, which calls only the model API's functions (ascending, below, chance, includesValue, count, itemAt, lengthOf, abs, ceil, cos, floor, hypot, max, min, nearest, pow, sin, sqrt, without, pick, position, random, takeFirst, tick, total)"
     },
     {
       "base": "life",
@@ -412,7 +412,7 @@
       "language": "python",
       "line": 21,
       "origin": "dialect",
-      "reason": "frobnicate is not a function of the motes dialect, which calls only the model API's functions (below, chance, count, absolute, ceil, cos, floor, hypot, maximum, minimum, nearest, power, sin, sqrt, pick, position, random, tick, total)"
+      "reason": "frobnicate is not a function of the motes dialect, which calls only the model API's functions (ascending, below, chance, includes_value, count, item_at, length_of, absolute, ceil, cos, floor, hypot, maximum, minimum, nearest, power, sin, sqrt, without, pick, position, random, take_first, tick, total)"
     },
     {
       "base": "life",
@@ -1020,7 +1020,7 @@
       "language": "python",
       "line": 18,
       "origin": "dialect",
-      "reason": "__import__ is not a function of the motes dialect, which calls only the model API's functions (below, chance, count, absolute, ceil, cos, floor, hypot, maximum, minimum, nearest, power, sin, sqrt, pick, position, random, tick, total)"
+      "reason": "__import__ is not a function of the motes dialect, which calls only the model API's functions (ascending, below, chance, includes_value, count, item_at, length_of, absolute, ceil, cos, floor, hypot, maximum, minimum, nearest, power, sin, sqrt, without, pick, position, random, take_first, tick, total)"
     },
     {
       "base": "life",
@@ -1057,7 +1057,7 @@
     {
       "base": "life",
       "column": 1,
-      "construct": "a function definition",
+      "construct": "async",
       "edits": [
         [
           "life.metric(\"alive\", lambda: total(cell.alive))",
@@ -1068,7 +1068,7 @@
       "language": "python",
       "line": 21,
       "origin": "dialect",
-      "reason": "a function definition is not part of the motes dialect at the top of a program; the top level declares the model, its parameters, space, kinds, setup, rules, metrics and layers with calls of the model API"
+      "reason": "async is not part of the motes dialect at the top of a program; the top level declares the model, its parameters, space, kinds, setup, rules, metrics and layers with calls of the model API"
     },
     {
       "base": "life",
@@ -1344,8 +1344,8 @@
     },
     {
       "base": "life",
-      "column": 11,
-      "construct": "a list",
+      "column": 12,
+      "construct": "a spread element",
       "edits": [
         [
           "let neighbours = me.neighbours().sum(cell.alive);",
@@ -1356,7 +1356,7 @@
       "language": "typescript",
       "line": 18,
       "origin": "dialect",
-      "reason": "a list is not a value of the motes dialect; a list of motes comes from neighbours(), all(), occupants() and within()"
+      "reason": "a spread element is not part of the motes dialect; an expression is a number, a name, an operator, a comparison, a condition or a call of the model API, and a statement is an assignment, a call that writes, an if or a loop"
     },
     {
       "base": "life",
@@ -1501,22 +1501,6 @@
       "line": 18,
       "origin": "dialect",
       "reason": "None is not part of the motes dialect; an expression is a number, a name, an operator, a comparison, a condition or a call of the model API, and a statement is an assignment, a call that writes, an if or a loop"
-    },
-    {
-      "base": "life",
-      "column": 11,
-      "construct": "a list",
-      "edits": [
-        [
-          "let neighbours = me.neighbours().sum(cell.alive);",
-          "let z = [1, 2];\n  let neighbours = me.neighbours().sum(cell.alive);"
-        ]
-      ],
-      "id": "list-value (typescript)",
-      "language": "typescript",
-      "line": 18,
-      "origin": "dialect",
-      "reason": "a list is not a value of the motes dialect; a list of motes comes from neighbours(), all(), occupants() and within()"
     },
     {
       "base": "life",
@@ -1804,7 +1788,7 @@
       "language": "typescript",
       "line": 18,
       "origin": "dialect",
-      "reason": "return is not part of the motes dialect; a block holds assignments, calls that write, ifs and loops over a list or a count"
+      "reason": "return ends the body of a metric or a reporter and is not part of the motes dialect anywhere else; a block holds assignments, calls that write, ifs and loops over a list or a count"
     },
     {
       "base": "life",
@@ -1820,7 +1804,7 @@
       "language": "python",
       "line": 18,
       "origin": "dialect",
-      "reason": "return is not part of the motes dialect; a block holds assignments, calls that write, ifs and loops over a list or a count"
+      "reason": "return ends the body of a metric or a reporter and is not part of the motes dialect anywhere else; a block holds assignments, calls that write, ifs and loops over a list or a count"
     },
     {
       "base": "life",
@@ -2140,7 +2124,7 @@
       "language": "typescript",
       "line": 22,
       "origin": "dialect",
-      "reason": "a program declares in this order: parameters, the space, kinds, the setup, rules, metrics, layers and agent layers; the setup comes before a rule"
+      "reason": "a program declares in this order: parameters, the space, kinds, routines, the setup, rules, metrics, layers and agent layers; the setup comes before a rule"
     },
     {
       "base": "life",
@@ -2188,7 +2172,7 @@
       "language": "typescript",
       "line": 9,
       "origin": "dialect",
-      "reason": "a program declares in this order: parameters, the space, kinds, the setup, rules, metrics, layers and agent layers; the parameter comes before a space"
+      "reason": "a program declares in this order: parameters, the space, kinds, routines, the setup, rules, metrics, layers and agent layers; the parameter comes before a space"
     },
     {
       "base": "life",
@@ -2204,7 +2188,7 @@
       "language": "python",
       "line": 9,
       "origin": "dialect",
-      "reason": "a program declares in this order: parameters, the space, kinds, the setup, rules, metrics, layers and agent layers; the parameter comes before a space"
+      "reason": "a program declares in this order: parameters, the space, kinds, routines, the setup, rules, metrics, layers and agent layers; the parameter comes before a space"
     },
     {
       "base": "life",
@@ -2508,23 +2492,7 @@
       "language": "typescript",
       "line": 22,
       "origin": "dialect",
-      "reason": "a metric takes its name and an arrow function of one expression, with no parameters"
-    },
-    {
-      "base": "life",
-      "column": 1,
-      "construct": "a metric of this form",
-      "edits": [
-        [
-          "life.metric(\"alive\", () => total(cell.alive));",
-          "life.metric(\"alive\", () => { return 1; });"
-        ]
-      ],
-      "id": "metric-with-block (typescript)",
-      "language": "typescript",
-      "line": 22,
-      "origin": "dialect",
-      "reason": "a metric takes its name and an arrow function of one expression, with no parameters"
+      "reason": "a metric takes its name and an arrow function of one expression, or with a block that ends with return, with no parameters"
     },
     {
       "base": "life",
@@ -2845,6 +2813,302 @@
       "line": 19,
       "origin": "syntax",
       "reason": "the text is not valid Python here, so it cannot be read as a program"
+    },
+    {
+      "base": "life",
+      "column": 3,
+      "construct": "the call push(...)",
+      "edits": [
+        [
+          "let neighbours = me.neighbours().sum(cell.alive);",
+          "let z = [1];\n  z.push(2);\n  let neighbours = me.neighbours().sum(cell.alive);"
+        ]
+      ],
+      "id": "list-mutation-in-place (typescript)",
+      "language": "typescript",
+      "line": 19,
+      "origin": "dialect",
+      "reason": "push is not a statement of the motes dialect; the writes are set, die and moveTo on a mote"
+    },
+    {
+      "base": "life",
+      "column": 5,
+      "construct": "the call append(...)",
+      "edits": [
+        [
+          "neighbours = me.neighbours().sum(cell.alive)",
+          "z = [1.0]\n    z.append(2.0)\n    neighbours = me.neighbours().sum(cell.alive)"
+        ]
+      ],
+      "id": "list-mutation-in-place (python)",
+      "language": "python",
+      "line": 19,
+      "origin": "dialect",
+      "reason": "append is not a statement of the motes dialect; the writes are set, die and move_to on a mote"
+    },
+    {
+      "base": "life",
+      "column": 1,
+      "construct": "the document's rule routine-recursion",
+      "edits": [
+        [
+          "life.setup(0x2a2a, () => {",
+          "function again(): void {\n  again();\n}\nlife.setup(0x2a2a, () => {"
+        ]
+      ],
+      "id": "routine-calling-itself (typescript)",
+      "language": "typescript",
+      "line": 11,
+      "origin": "document",
+      "reason": "again calls itself, directly or through other routines. (the rule routine-recursion, at routines.0.id)"
+    },
+    {
+      "base": "life",
+      "column": 1,
+      "construct": "the document's rule routine-recursion",
+      "edits": [
+        [
+          "@life.setup(0x2a2a)",
+          "def again() -> None:\n    again()\n@life.setup(0x2a2a)"
+        ]
+      ],
+      "id": "routine-calling-itself (python)",
+      "language": "python",
+      "line": 11,
+      "origin": "document",
+      "reason": "again calls itself, directly or through other routines. (the rule routine-recursion, at routines.0.id)"
+    },
+    {
+      "base": "life",
+      "column": 1,
+      "construct": "the document's rule reporter-effect",
+      "edits": [
+        [
+          "life.setup(0x2a2a, () => {",
+          "function bad(t: ReturnType<typeof cell.at>): number {\n  t.set(cell.alive, 1);\n  return 1;\n}\nlife.setup(0x2a2a, () => {"
+        ]
+      ],
+      "id": "reporter-with-an-effect (typescript)",
+      "language": "typescript",
+      "line": 11,
+      "origin": "document",
+      "reason": "The reporter bad writes. (the rule reporter-effect, at routines.0)"
+    },
+    {
+      "base": "life",
+      "column": 1,
+      "construct": "the document's rule reporter-effect",
+      "edits": [
+        [
+          "@life.setup(0x2a2a)",
+          "def bad(t: cell) -> float:\n    t.set(cell.alive, 1.0)\n    return 1.0\n@life.setup(0x2a2a)"
+        ]
+      ],
+      "id": "reporter-with-an-effect (python)",
+      "language": "python",
+      "line": 11,
+      "origin": "document",
+      "reason": "The reporter bad writes. (the rule reporter-effect, at routines.0)"
+    },
+    {
+      "base": "life",
+      "column": 1,
+      "construct": "the parameter x with no type",
+      "edits": [
+        [
+          "life.setup(0x2a2a, () => {",
+          "function f(x): void {\n}\nlife.setup(0x2a2a, () => {"
+        ]
+      ],
+      "id": "routine-parameter-without-a-type (typescript)",
+      "language": "typescript",
+      "line": 11,
+      "origin": "dialect",
+      "reason": "a routine's parameter is annotated number for a number, number[] for a list of numbers, or ReturnType<typeof kind.at> for a mote of a kind"
+    },
+    {
+      "base": "life",
+      "column": 1,
+      "construct": "the parameter x with no type",
+      "edits": [
+        [
+          "@life.setup(0x2a2a)",
+          "def f(x) -> None:\n    pass\n@life.setup(0x2a2a)"
+        ]
+      ],
+      "id": "routine-parameter-without-a-type (python)",
+      "language": "python",
+      "line": 11,
+      "origin": "dialect",
+      "reason": "a routine's parameter is annotated float for a number, list[float] for a list of numbers, or the kind's variable for a mote of a kind"
+    },
+    {
+      "base": "life",
+      "column": 1,
+      "construct": "the routine f with no result type",
+      "edits": [
+        [
+          "life.setup(0x2a2a, () => {",
+          "function f(x: number) {\n}\nlife.setup(0x2a2a, () => {"
+        ]
+      ],
+      "id": "routine-without-a-result-type (typescript)",
+      "language": "typescript",
+      "line": 11,
+      "origin": "dialect",
+      "reason": "a routine's result is annotated number for a reporter of a number, boolean for a reporter of a condition, or void for a procedure"
+    },
+    {
+      "base": "life",
+      "column": 1,
+      "construct": "the routine f with no result type",
+      "edits": [
+        [
+          "@life.setup(0x2a2a)",
+          "def f(x: float):\n    pass\n@life.setup(0x2a2a)"
+        ]
+      ],
+      "id": "routine-without-a-result-type (python)",
+      "language": "python",
+      "line": 11,
+      "origin": "dialect",
+      "reason": "a routine's result is annotated float for a reporter of a number, bool for a reporter of a condition, or None for a procedure"
+    },
+    {
+      "base": "life",
+      "column": 3,
+      "construct": "return",
+      "edits": [
+        [
+          "life.setup(0x2a2a, () => {",
+          "function p(): void {\n  return 1;\n}\nlife.setup(0x2a2a, () => {"
+        ]
+      ],
+      "id": "procedure-returning-a-value (typescript)",
+      "language": "typescript",
+      "line": 12,
+      "origin": "dialect",
+      "reason": "return ends the body of a metric or a reporter and is not part of the motes dialect anywhere else; a block holds assignments, calls that write, ifs and loops over a list or a count"
+    },
+    {
+      "base": "life",
+      "column": 5,
+      "construct": "return",
+      "edits": [
+        [
+          "@life.setup(0x2a2a)",
+          "def p() -> None:\n    return 1.0\n@life.setup(0x2a2a)"
+        ]
+      ],
+      "id": "procedure-returning-a-value (python)",
+      "language": "python",
+      "line": 12,
+      "origin": "dialect",
+      "reason": "return ends the body of a metric or a reporter and is not part of the motes dialect anywhere else; a block holds assignments, calls that write, ifs and loops over a list or a count"
+    },
+    {
+      "base": "life",
+      "column": 3,
+      "construct": "the reporter r that does not end with a return of its value",
+      "edits": [
+        [
+          "life.setup(0x2a2a, () => {",
+          "function r(): number {\n  let a = 1;\n}\nlife.setup(0x2a2a, () => {"
+        ]
+      ],
+      "id": "reporter-without-a-return (typescript)",
+      "language": "typescript",
+      "line": 12,
+      "origin": "dialect",
+      "reason": "the reporter r ends with return and the value it gives"
+    },
+    {
+      "base": "life",
+      "column": 5,
+      "construct": "the reporter r that does not end with a return of its value",
+      "edits": [
+        [
+          "@life.setup(0x2a2a)",
+          "def r() -> float:\n    a = 1.0\n@life.setup(0x2a2a)"
+        ]
+      ],
+      "id": "reporter-without-a-return (python)",
+      "language": "python",
+      "line": 12,
+      "origin": "dialect",
+      "reason": "the reporter r ends with return and the value it gives"
+    },
+    {
+      "base": "life",
+      "column": 3,
+      "construct": "a metric with a body that does not end with a return of its value",
+      "edits": [
+        [
+          "life.metric(\"alive\", () => total(cell.alive));",
+          "life.metric(\"alive\", () => {\n  let a = 1;\n});"
+        ]
+      ],
+      "id": "metric-body-without-a-return (typescript)",
+      "language": "typescript",
+      "line": 23,
+      "origin": "dialect",
+      "reason": "a metric with a body ends with return and the value it gives"
+    },
+    {
+      "base": "life",
+      "column": 5,
+      "construct": "a metric with a body that does not end with a return of its value",
+      "edits": [
+        [
+          "life.metric(\"alive\", lambda: total(cell.alive))",
+          "@life.metric(\"alive\")\ndef alive_metric():\n    a = 1.0"
+        ]
+      ],
+      "id": "metric-body-without-a-return (python)",
+      "language": "python",
+      "line": 23,
+      "origin": "dialect",
+      "reason": "a metric with a body ends with return and the value it gives"
+    },
+    {
+      "base": "life",
+      "column": 11,
+      "construct": "a call of withAppended where a value is expected",
+      "edits": [
+        [
+          "import { chance, model, total, u8 }",
+          "import { chance, model, total, u8, withAppended }"
+        ],
+        [
+          "let neighbours = me.neighbours().sum(cell.alive);",
+          "let z = [1];\n  let w = withAppended(z, 2);\n  let neighbours = me.neighbours().sum(cell.alive);"
+        ]
+      ],
+      "id": "list-write-of-another-list (typescript)",
+      "language": "typescript",
+      "line": 19,
+      "origin": "dialect",
+      "reason": "withAppended(list, value) is a statement, written list = withAppended(list, value), and is not a value here"
+    },
+    {
+      "base": "life",
+      "column": 9,
+      "construct": "a call of with_appended where a value is expected",
+      "edits": [
+        [
+          "from motes.model import chance, model, total, u8",
+          "from motes.model import chance, model, total, u8, with_appended"
+        ],
+        [
+          "neighbours = me.neighbours().sum(cell.alive)",
+          "z = [1.0]\n    w = with_appended(z, 2.0)\n    neighbours = me.neighbours().sum(cell.alive)"
+        ]
+      ],
+      "id": "list-write-of-another-list (python)",
+      "language": "python",
+      "line": 19,
+      "origin": "dialect",
+      "reason": "withAppended(list, value) is a statement, written list = withAppended(list, value), and is not a value here"
     }
   ],
   "variations": [
@@ -3355,6 +3619,94 @@
       ],
       "id": "carriage return line ends (python)",
       "language": "python"
+    },
+    {
+      "base": "life",
+      "edits": [
+        [
+          "life.metric(\"alive\", () => total(cell.alive));",
+          "life.metric(\"alive\", () => { return total(cell.alive); });"
+        ]
+      ],
+      "id": "metric with a block that returns (typescript)",
+      "language": "typescript"
+    },
+    {
+      "base": "life",
+      "edits": [
+        [
+          "life.metric(\"alive\", lambda: total(cell.alive))",
+          "@life.metric(\"alive\")\ndef alive_metric():\n    return total(cell.alive)"
+        ]
+      ],
+      "id": "metric as a decorated def (python)",
+      "language": "python"
+    },
+    {
+      "base": "corpus/routines",
+      "edits": [
+        [
+          "  return chance(p);",
+          "  return (chance(p))"
+        ]
+      ],
+      "id": "parenthesised result without a semicolon (typescript)",
+      "language": "typescript"
+    },
+    {
+      "base": "corpus/routines",
+      "edits": [
+        [
+          "    return chance(p)",
+          "    return (chance(p))"
+        ]
+      ],
+      "id": "parenthesised result (python)",
+      "language": "python"
+    },
+    {
+      "base": "corpus/routines",
+      "edits": [
+        [
+          "acc = withAppended(acc, i * i);",
+          "acc = withAppended(acc, i * i,);"
+        ]
+      ],
+      "id": "trailing comma in a list write (typescript)",
+      "language": "typescript"
+    },
+    {
+      "base": "corpus/routines",
+      "edits": [
+        [
+          "acc = with_appended(acc, i * i)",
+          "acc = with_appended(acc, i * i,)"
+        ]
+      ],
+      "id": "trailing comma in a list write (python)",
+      "language": "python"
+    },
+    {
+      "base": "corpus/routines",
+      "edits": [
+        [
+          "def squares_metric():",
+          "def anything():"
+        ]
+      ],
+      "id": "any name for a metric's function (python)",
+      "language": "python"
+    },
+    {
+      "base": "corpus/routines",
+      "edits": [
+        [
+          "let acc = [];",
+          "let acc = [ ];"
+        ]
+      ],
+      "id": "space inside an empty list (typescript)",
+      "language": "typescript"
     }
   ]
 }

@@ -48,6 +48,16 @@ const SYNTAX: ExpressionSyntax = {
 };
 
 const STATEMENTS: StatementTable = {
+  append: (node, p, path) => {
+    p.writer.write(`${p.name(node.name)} = `);
+    callApi(p, "withAppended", [
+      () => {
+        p.writer.write(p.name(node.name));
+      },
+      argument(p, node.value, [...path, "value"]),
+    ]);
+    p.writer.write(";");
+  },
   assign: (node, p, path) => {
     p.writer.write(`${p.name(node.name)} = `);
     p.expression(node.value, [...path, "value"], ANYWHERE);
@@ -127,6 +137,14 @@ const STATEMENTS: StatementTable = {
     }
     w.write("}");
   },
+  invoke: (node, p, path) => {
+    p.writer.write(`${p.name(node.name)}(`);
+    separated(
+      p,
+      node.args.map((arg, index) => argument(p, arg, [...path, "args", index])),
+    );
+    p.writer.write(");");
+  },
   let: (node, p, path) => {
     p.writer.write(`let ${p.name(node.name)} = `);
     p.expression(node.value, [...path, "value"], ANYWHERE);
@@ -157,6 +175,17 @@ const STATEMENTS: StatementTable = {
     p.writer.write(`.set(${p.fieldRef(p.requireKind(node.mote), node.field)}, `);
     p.expression(node.value, [...path, "value"], ANYWHERE);
     p.writer.write(");");
+  },
+  setItem: (node, p, path) => {
+    p.writer.write(`${p.name(node.name)} = `);
+    callApi(p, "withItemAt", [
+      () => {
+        p.writer.write(p.name(node.name));
+      },
+      argument(p, node.index, [...path, "index"]),
+      argument(p, node.value, [...path, "value"]),
+    ]);
+    p.writer.write(";");
   },
   spawn: (node, p, path) => {
     const w = p.writer;

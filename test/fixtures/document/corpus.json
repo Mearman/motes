@@ -1,14 +1,14 @@
 {
   "cases": [
     {
-      "document": "v1/life.json",
+      "document": "v2/life.json",
       "id": "life",
       "registered": "life",
       "seed": 1,
       "ticks": 60
     },
     {
-      "document": "v1/forest-fire.json",
+      "document": "v2/forest-fire.json",
       "id": "forest-fire",
       "registered": "forest-fire",
       "seed": 1,
@@ -78,6 +78,57 @@
       "id": "precedence",
       "seed": 1,
       "ticks": 0
+    },
+    {
+      "document": "corpus/metric-bodies.json",
+      "equalMetrics": [
+        [
+          "cellOrder",
+          "nested"
+        ]
+      ],
+      "expect": {
+        "emptySum": 0,
+        "triangle": 10
+      },
+      "id": "metric-bodies",
+      "seed": 5,
+      "ticks": 20
+    },
+    {
+      "document": "corpus/number-lists.json",
+      "expect": {
+        "built": 27,
+        "empty": 0,
+        "first": -1,
+        "hasNan": 0,
+        "hasThree": 1,
+        "kept": 3,
+        "last": "nan",
+        "leading": 2,
+        "leadingAll": 5,
+        "negZero": "-inf",
+        "posZero": "inf"
+      },
+      "id": "number-lists",
+      "seed": 1,
+      "ticks": 0
+    },
+    {
+      "document": "corpus/routines.json",
+      "equals": "routines-inlined",
+      "id": "routines",
+      "seed": 5,
+      "ticks": 40
+    },
+    {
+      "document": "corpus/routines-inlined.json",
+      "expect": {
+        "squares": 14
+      },
+      "id": "routines-inlined",
+      "seed": 5,
+      "ticks": 40
     }
   ]
 }

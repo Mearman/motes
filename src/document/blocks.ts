@@ -1,9 +1,18 @@
-import { DECLARATION_KINDS, EXPRESSION_KINDS, STATEMENT_KINDS } from "./schema.ts";
+import { DECLARATION_KINDS } from "./schema.ts";
+import { EXPRESSION_KINDS, STATEMENT_KINDS } from "./schema-nodes.ts";
 import type { BlockKind } from "./schema.ts";
 
 /** The categories of the block language, as the toolbox lists them. */
 export type BlockCategory =
-  "Agents and patches" | "Control" | "Metrics" | "Model" | "Neighbours" | "Operators" | "Random";
+  | "Agents and patches"
+  | "Control"
+  | "Lists"
+  | "Metrics"
+  | "Model"
+  | "Neighbours"
+  | "Operators"
+  | "Random"
+  | "Routines";
 
 /** What the block language says about one kind of block. */
 export interface BlockInfo {
@@ -31,18 +40,23 @@ export const BLOCK_CATALOGUE: Readonly<Record<BlockKind, BlockInfo>> = {
   agentLayer: { category: "Metrics", row: 10 },
   all: { category: "Neighbours", row: 30 },
   and: { category: "Operators", row: 39 },
+  append: { category: "Lists", row: 45 },
   arith: { category: "Operators", row: 36 },
+  ascending: { category: "Lists", row: 45 },
   assign: { category: "Control", row: 14 },
   at: { category: "Agents and patches", row: 22 },
   below: { category: "Random", row: 34 },
   best: { category: "Neighbours", row: 31 },
   bump: { category: "Control", row: 14 },
+  byCell: { category: "Neighbours", row: 44 },
+  call: { category: "Routines", row: 46 },
   cell: { category: "Agents and patches", row: 22 },
   chance: { category: "Random", row: 33 },
   change: { category: "Agents and patches", row: 16 },
   cmp: { category: "Operators", row: 38 },
   comment: { category: "Control", row: 15 },
   cond: { category: "Operators", row: 40 },
+  contains: { category: "Lists", row: 45 },
   count: { category: "Metrics", row: 43 },
   countWhere: { category: "Neighbours", row: 27 },
   die: { category: "Agents and patches", row: 19 },
@@ -51,18 +65,23 @@ export const BLOCK_CATALOGUE: Readonly<Record<BlockKind, BlockInfo>> = {
   field: { category: "Model", row: 5 },
   firstOccupant: { category: "Neighbours", row: 28 },
   if: { category: "Control", row: 11 },
+  invoke: { category: "Routines", row: 46 },
+  item: { category: "Lists", row: 45 },
   kind: { category: "Model", row: 4 },
   layer: { category: "Metrics", row: 9 },
+  length: { category: "Lists", row: 45 },
   let: { category: "Control", row: 14 },
   local: { category: "Operators", row: 42 },
   math: { category: "Operators", row: 41 },
   me: { category: "Agents and patches", row: 17 },
   metric: { category: "Metrics", row: 8 },
+  minus: { category: "Lists", row: 45 },
   model: { category: "Model", row: 1 },
   move: { category: "Agents and patches", row: 21 },
   neighbours: { category: "Neighbours", row: 25 },
   not: { category: "Operators", row: 39 },
   number: { category: "Operators", row: 42 },
+  numbers: { category: "Lists", row: 45 },
   occupantCount: { category: "Neighbours", row: 28 },
   occupants: { category: "Neighbours", row: 28 },
   of: { category: "Agents and patches", row: 17 },
@@ -74,12 +93,15 @@ export const BLOCK_CATALOGUE: Readonly<Record<BlockKind, BlockInfo>> = {
   random: { category: "Random", row: 32 },
   rem: { category: "Operators", row: 37 },
   repeat: { category: "Control", row: 12 },
+  routine: { category: "Routines", row: 46 },
   rule: { category: "Model", row: 7 },
   set: { category: "Agents and patches", row: 16 },
+  setItem: { category: "Lists", row: 45 },
   setup: { category: "Model", row: 6 },
   space: { category: "Model", row: 3 },
   spawn: { category: "Agents and patches", row: 20 },
   sum: { category: "Neighbours", row: 26 },
+  take: { category: "Lists", row: 45 },
   tick: { category: "Metrics", row: 43 },
   total: { category: "Metrics", row: 43 },
   transfer: { category: "Agents and patches", row: 24 },

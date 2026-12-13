@@ -147,6 +147,7 @@ const KEYS: Readonly<Record<string, string>> = {
   layer: "layers",
   metric: "metrics",
   parameter: "params",
+  routine: "routines",
   rule: "rules",
 };
 
@@ -158,6 +159,7 @@ function pathOf(program: Program, kind: string): DocumentPath {
     layer: program.layers,
     metric: program.metrics,
     parameter: program.params,
+    routine: program.routines,
     rule: program.rules,
   };
   const key = KEYS[kind];
@@ -170,11 +172,15 @@ function recogniserOf(
   item: Stmt,
 ): { kind: string; recogniser: Recogniser; site: Site } {
   const site = siteOf(context, item);
-  const entry = Object.entries(DECLARATION_RECOGNISERS).find(([, recogniser]) =>
-    recogniser.methods.some(
-      (method) =>
-        site.callee.object !== undefined && spell(method, context.language) === site.callee.method,
-    ),
+  const entry = Object.entries(DECLARATION_RECOGNISERS).find(([kind, recogniser]) =>
+    site.definition === undefined
+      ? kind !== "routine" &&
+        recogniser.methods.some(
+          (method) =>
+            site.callee.object !== undefined &&
+            spell(method, context.language) === site.callee.method,
+        )
+      : kind === "routine",
   );
   if (entry === undefined) {
     const name = site.callee.method;
@@ -200,7 +206,7 @@ class Sequence {
       context.reject(
         item,
         `${kind} after ${this.#placed.what}`,
-        `a program declares in this order: parameters, the space, kinds, the setup, rules, metrics, layers and agent layers; the ${kind} comes before ${this.#placed.what}`,
+        `a program declares in this order: parameters, the space, kinds, routines, the setup, rules, metrics, layers and agent layers; the ${kind} comes before ${this.#placed.what}`,
       );
     }
     const seen = this.#counts.get(kind) ?? 0;
@@ -280,6 +286,11 @@ export function readProgram(
     );
   }
   const body = rest.slice(0, -1);
+  for (const item of body) {
+    if (item.t === "definition" && item.decorators.length === 0) {
+      context.routines.add(context.identifier(item, item.name));
+    }
+  }
   let cursor = model.end;
   body.forEach((item, index) => {
     const { kind, recogniser } = recogniserOf(context, item);
@@ -302,6 +313,7 @@ export function readProgram(
     metrics: program.metrics,
     name: model.name,
     params: program.params,
+    routines: program.routines,
     rules: program.rules,
     setup: program.setup,
     space: program.space,

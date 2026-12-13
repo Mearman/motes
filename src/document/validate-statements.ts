@@ -3,36 +3,50 @@ import { draws } from "./print-context.ts";
 import {
   asAgentMote,
   asCondition,
-  asList,
   asMote,
   asNumber,
+  checkCall,
   expression,
 } from "./validate-expressions.ts";
 import {
   NUMBER,
+  NUMBERS,
   Scope,
   describe,
   equal,
+  expect,
   fieldNamed,
   isMe,
   kindNamed,
   same,
 } from "./validate-context.ts";
 import type { DocumentPath } from "./diagnostics.ts";
-import type { Expression, Statement, StatementKind, StatementNode } from "./schema.ts";
+import type { Expression, Statement, StatementKind, StatementNode } from "./schema-nodes.ts";
 import type { Binding, Context, Ty } from "./validate-context.ts";
 
 // Statements.
 
-function declareLocal(name: string, binding: Binding, path: DocumentPath, c: Context): void {
+/**
+ * Declares a local, or reports that its name is reserved or already taken.
+ * @param name - The local's name.
+ * @param binding - Its type and whether it may be assigned.
+ * @param path - Where the name is written.
+ * @param c - The context, whose scope takes the local.
+ */
+export function declareLocal(name: string, binding: Binding, path: DocumentPath, c: Context): void {
   if (RESERVED_IDENTIFIERS.includes(name)) {
     c.report(path, "reserved-identifier", `${name} is a reserved name.`);
   }
-  if (c.scope.lookup(name) !== undefined || c.model.params.has(name) || c.model.kinds.has(name)) {
+  if (
+    c.scope.lookup(name) !== undefined ||
+    c.model.params.has(name) ||
+    c.model.kinds.has(name) ||
+    c.model.routines.has(name)
+  ) {
     c.report(
       path,
       "redeclared-local",
-      `${name} is already a local in scope, a parameter or a kind.`,
+      `${name} is already a local in scope, a parameter, a kind or a routine.`,
     );
 
     return;
@@ -112,7 +126,7 @@ function storable(
     c.report(
       path,
       "type-mismatch",
-      `A local holds a number, a mote or a position, never a ${describe(type)}.`,
+      `A local holds a number, a list of numbers, a mote or a position, never a ${describe(type)}.`,
     );
 
     return false;
@@ -148,6 +162,34 @@ function writeTarget(
   asNumber(node.value, [...path, "value"], c, "The value written");
 }
 
+/** Checks that a statement changes a local that holds a list of numbers. */
+function numbersLocal(name: string, path: DocumentPath, c: Context): void {
+  const binding = c.scope.lookup(name);
+  if (binding === undefined) {
+    c.report(
+      [...path, "name"],
+      "unknown-local",
+      `The local ${name} is not declared in this block or one around it.`,
+    );
+  } else if (!same(binding.type, NUMBERS)) {
+    c.report(
+      [...path, "name"],
+      "type-mismatch",
+      `${name} is a ${describe(binding.type)}, and only a list of numbers is changed here.`,
+    );
+  }
+}
+
+/** The statements that change the world, which a metric never runs. */
+const WRITING: ReadonlySet<StatementKind> = new Set<StatementKind>([
+  "change",
+  "die",
+  "move",
+  "set",
+  "spawn",
+  "transfer",
+]);
+
 type StatementHandler<K extends StatementKind> = (
   node: StatementNode<K>,
   path: DocumentPath,
@@ -156,6 +198,10 @@ type StatementHandler<K extends StatementKind> = (
 
 /** How each kind of statement is checked. The mapped type makes this table exactly the kinds the schema defines. */
 const statementHandlers: { readonly [K in StatementKind]: StatementHandler<K> } = {
+  append: (node, path, c) => {
+    numbersLocal(node.name, path, c);
+    asNumber(node.value, [...path, "value"], c, "The element");
+  },
   assign: (node, path, c) => {
     const binding = c.scope.lookup(node.name);
     const value = expression(node.value, [...path, "value"], c);
@@ -217,15 +263,17 @@ const statementHandlers: { readonly [K in StatementKind]: StatementHandler<K> } 
     }
   },
   each: (node, path, c) => {
-    const list = asList(node.list, [...path, "list"], c, "The list");
+    const list = expression(node.list, [...path, "list"], c);
     const scope = new Scope(c.scope);
-    if (list !== undefined) {
+    if (list?.t === "list" || list?.t === "numbers") {
       declareLocal(
         node.var,
-        { mutable: false, type: { kind: list.kind, t: "mote" } },
+        { mutable: false, type: list.t === "list" ? { kind: list.kind, t: "mote" } : NUMBER },
         [...path, "var"],
         { ...c, scope },
       );
+    } else {
+      expect(list, "list", c, { path: [...path, "list"], what: "The list" });
     }
     body(node.body, [...path, "body"], c, scope);
   },
@@ -236,6 +284,9 @@ const statementHandlers: { readonly [K in StatementKind]: StatementHandler<K> } 
       body(clause.body, [...at, "body"], c, new Scope(c.scope));
     });
     body(node.otherwise, [...path, "otherwise"], c, new Scope(c.scope));
+  },
+  invoke: (node, path, c) => {
+    checkCall(node, path, c, "procedure");
   },
   let: (node, path, c) => {
     const value = expression(node.value, [...path, "value"], c);
@@ -276,6 +327,11 @@ const statementHandlers: { readonly [K in StatementKind]: StatementHandler<K> } 
         `A write of ${node.field} to itself plus an amount is a change block, not a set block.`,
       );
     }
+  },
+  setItem: (node, path, c) => {
+    numbersLocal(node.name, path, c);
+    asNumber(node.index, [...path, "index"], c, "The index");
+    asNumber(node.value, [...path, "value"], c, "The element");
   },
   spawn: (node, path, c) => {
     const kind = kindNamed(node.kind, [...path, "kind"], c);
@@ -356,5 +412,8 @@ function run<K extends StatementKind>(
 }
 
 function statement(node: Statement, path: DocumentPath, c: Context): void {
+  if (c.metric && WRITING.has(node.k)) {
+    c.report(path, "metric-reporter", `A metric may not write, and ${node.k} does.`);
+  }
   run(node.k, node, path, c);
 }

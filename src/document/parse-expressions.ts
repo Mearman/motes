@@ -1,10 +1,10 @@
 import { RESERVED_FIELD_NAMES } from "./identifiers.ts";
-import { BINARY_MATH, MATH_FUNCTIONS } from "./schema.ts";
+import { BINARY_MATH, MATH_FUNCTIONS } from "./schema-nodes.ts";
 import { spell, unspell } from "./print-api.ts";
 import type { DocumentPath } from "./diagnostics.ts";
 import type { ParseContext } from "./parse-context.ts";
 import type { Expr } from "./parse-syntax.ts";
-import type { Expression, ExpressionKind, ExpressionNode } from "./schema.ts";
+import type { Expression, ExpressionKind, ExpressionNode } from "./schema-nodes.ts";
 
 type RecognisedKind = Exclude<ExpressionKind, "number">;
 type ArithmeticOperator = "*" | "+" | "-" | "/";
@@ -256,6 +256,7 @@ export function literalNumber(context: ParseContext, node: Expr): number {
 const MEMBERS_OF_A_LIST = [
   "all",
   "best",
+  "byCell",
   "count",
   "countWhere",
   "first",
@@ -272,6 +273,10 @@ const NOT_A_VALUE: Readonly<Record<string, string>> = {
   i32: "i32(...) declares a field, inside a kind",
   model: "model(...) declares the model, once, at the top",
   range: "range(n) is the count of a repeat, in for (const i of range(n))",
+  withAppended:
+    "withAppended(list, value) is a statement, written list = withAppended(list, value)",
+  withItemAt:
+    "withItemAt(list, index, value) is a statement, written list = withItemAt(list, index, value)",
   spawn: "spawn(...) is a statement",
   transfer: "transfer(...) is a statement",
   u8: "u8(...) declares a field, inside a kind",
@@ -283,7 +288,7 @@ interface Recogniser<K extends RecognisedKind> {
   readonly form:
     | { readonly arity: number; readonly method: string; readonly t: "method" }
     | { readonly arity: number | undefined; readonly names: readonly string[]; readonly t: "call" }
-    | { readonly t: "atom" | "member" | "operator" };
+    | { readonly t: "atom" | "list" | "member" | "operator" | "routine" };
   /** Makes the node from the call's operands, where the form is a call or a method. */
   readonly build?: (args: Args, name: string) => ExpressionNode<K>;
 }
@@ -310,6 +315,7 @@ export const EXPRESSION_RECOGNISERS: { readonly [K in RecognisedKind]: Recognise
   all: { form: { t: "member" } },
   and: { form: { t: "operator" } },
   arith: { form: { t: "operator" } },
+  ascending: apiCall(["ascending"], 1, (a) => ({ k: "ascending", list: a.expression(0, "list") })),
   at: { form: { t: "member" } },
   below: apiCall(["below"], 1, (a) => ({ k: "below", n: a.expression(0, "n") })),
   best: apiMethod("best", 1, (a) => {
@@ -317,10 +323,17 @@ export const EXPRESSION_RECOGNISERS: { readonly [K in RecognisedKind]: Recognise
 
     return { field, k: "best", kind, list: a.receiver("list") };
   }),
+  byCell: { form: { t: "member" } },
+  call: { form: { t: "routine" } },
   cell: { form: { t: "member" } },
   chance: apiCall(["chance"], 1, (a) => ({ k: "chance", p: a.expression(0, "p") })),
   cmp: { form: { t: "operator" } },
   cond: { form: { t: "operator" } },
+  contains: apiCall(["includesValue"], 2, (a) => ({
+    k: "contains",
+    list: a.expression(0, "list"),
+    value: a.expression(1, "value"),
+  })),
   count: apiCall(["count"], 1, (a) => ({ k: "count", kind: a.kind(0) })),
   countWhere: apiMethod("countWhere", 2, (a) => {
     const { field, kind } = a.reference(0);
@@ -339,6 +352,12 @@ export const EXPRESSION_RECOGNISERS: { readonly [K in RecognisedKind]: Recognise
     k: "firstOccupant",
     kind: a.kind(0),
   })),
+  item: apiCall(["itemAt"], 2, (a) => ({
+    index: a.expression(1, "index"),
+    k: "item",
+    list: a.expression(0, "list"),
+  })),
+  length: apiCall(["lengthOf"], 1, (a) => ({ k: "length", list: a.expression(0, "list") })),
   local: { form: { t: "atom" } },
   math: apiCall(MATH_FUNCTIONS, undefined, (a, name) => {
     if (!isMath(name)) {
@@ -350,8 +369,14 @@ export const EXPRESSION_RECOGNISERS: { readonly [K in RecognisedKind]: Recognise
       : { fn: name, k: "math", x: a.expression(0, "x") };
   }),
   me: { form: { t: "atom" } },
+  minus: apiCall(["without"], 2, (a) => ({
+    k: "minus",
+    list: a.expression(0, "list"),
+    removed: a.expression(1, "removed"),
+  })),
   neighbours: apiMethod("neighbours", 0, (a) => ({ k: "neighbours", of: a.receiver("of") })),
   not: { form: { t: "operator" } },
+  numbers: { form: { t: "list" } },
   occupantCount: apiMethod("count", 1, (a) => ({
     at: a.receiver("at"),
     k: "occupantCount",
@@ -381,6 +406,11 @@ export const EXPRESSION_RECOGNISERS: { readonly [K in RecognisedKind]: Recognise
 
     return { field, k: "sum", kind, list: a.receiver("list") };
   }),
+  take: apiCall(["takeFirst"], 2, (a) => ({
+    count: a.expression(1, "count"),
+    k: "take",
+    list: a.expression(0, "list"),
+  })),
   tick: apiCall(["tick"], 0, () => ({ k: "tick" })),
   total: apiCall(["total"], 1, (a) => {
     const { field, kind } = a.reference(0);
@@ -604,6 +634,16 @@ function freeCall(
   operands: readonly Expr[],
 ): Expression {
   const { context, node } = call;
+  const routine = context.routineNamed(target.name);
+  if (routine !== undefined) {
+    return {
+      args: operands.map((operand, index) =>
+        expression(context, operand, [...call.path, "args", index]),
+      ),
+      k: "call",
+      name: routine,
+    };
+  }
   const typescript = context.member(target.name);
   if (typescript !== undefined && !context.imported.has(typescript)) {
     return context.reject(
@@ -657,10 +697,10 @@ function methodCall(
 ): Expression {
   const { context, node } = call;
   const typescript = unspell(target.name, context.language);
-  if (typescript === "all" && target.receiver.t === "name") {
+  if ((typescript === "all" || typescript === "byCell") && target.receiver.t === "name") {
     checkArity(call, target.name, 0, operands.length);
 
-    return { k: "all", kind: kindNamed(context, target.receiver) };
+    return { k: typescript, kind: kindNamed(context, target.receiver) };
   }
   const found =
     spell(typescript, context.language) === target.name
@@ -832,12 +872,18 @@ function recognise(context: ParseContext, node: Expr, path: DocumentPath): Expre
         "a string is not a value of the motes dialect; strings name things in declarations",
       );
     case "list":
+      return {
+        items: node.items.map((item, index) =>
+          expression(context, item, [...path, "items", index]),
+        ),
+        k: "numbers",
+      };
     case "tuple":
     case "object":
       return context.reject(
         node,
-        node.t === "object" ? "an object or a dictionary" : "a list",
-        `${node.t === "object" ? "an object or a dictionary" : "a list"} is not a value of the motes dialect; a list of motes comes from neighbours(), all(), occupants() and within()`,
+        node.t === "object" ? "an object or a dictionary" : "a tuple",
+        `${node.t === "object" ? "an object or a dictionary" : "a tuple"} is not a value of the motes dialect; a list of motes comes from neighbours(), all(), occupants() and within()`,
       );
     case "function":
       return context.reject(

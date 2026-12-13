@@ -1,4 +1,4 @@
-import type { Expression, ExpressionKind } from "./schema.ts";
+import type { Expression, ExpressionKind } from "./schema-nodes.ts";
 
 /** The languages the document prints to. */
 export type Language = "python" | "typescript";
@@ -39,22 +39,30 @@ export interface Slot {
 export const PRECEDENCE: Readonly<Record<Exclude<ExpressionKind, "arith" | "number">, Binding>> = {
   all: ATOM,
   and: BOTH(LEVEL.and),
+  ascending: ATOM,
   at: ATOM,
   below: ATOM,
   best: ATOM,
+  byCell: ATOM,
+  call: ATOM,
   cell: ATOM,
   chance: ATOM,
   cmp: BOTH(LEVEL.comparison),
   cond: BOTH(LEVEL.conditional),
+  contains: ATOM,
   count: ATOM,
   countWhere: ATOM,
   false: ATOM,
   firstOccupant: ATOM,
+  item: ATOM,
+  length: ATOM,
   local: ATOM,
   math: ATOM,
   me: ATOM,
+  minus: ATOM,
   neighbours: ATOM,
   not: { python: LEVEL.not, typescript: LEVEL.unary },
+  numbers: ATOM,
   occupantCount: ATOM,
   occupants: ATOM,
   of: ATOM,
@@ -65,6 +73,7 @@ export const PRECEDENCE: Readonly<Record<Exclude<ExpressionKind, "arith" | "numb
   random: ATOM,
   rem: { python: LEVEL.atom, typescript: LEVEL.multiplicative },
   sum: ATOM,
+  take: ATOM,
   tick: ATOM,
   total: ATOM,
   true: ATOM,

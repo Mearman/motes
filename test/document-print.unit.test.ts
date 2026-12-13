@@ -4,6 +4,7 @@ import { Linter } from "eslint";
 import { describe, expect, it } from "vitest";
 import { DETERMINISM_RULES } from "../determinism.config.ts";
 import {
+  DOCUMENT_VERSION,
   API_SPELLINGS,
   pathAt,
   printPython,
@@ -16,6 +17,7 @@ import { documentFixtures, readAt, withValue } from "./support/documents.ts";
 import { kindCases, printDocuments, validDocument } from "./support/print-cases.ts";
 import { corpusCases, corpusDocument } from "./support/printed-corpus.ts";
 import { isRecord } from "./support/records.ts";
+import { withoutTypes } from "./support/strip-types.ts";
 import type { MotesDocument, PrintedProgram } from "../src/document/index.ts";
 
 const FIXTURES = join(import.meta.dirname, "fixtures", "document");
@@ -71,7 +73,7 @@ function small(name: string): MotesDocument {
 }
 
 describe("the golden programs of the fixtures", () => {
-  for (const entry of documentFixtures()) {
+  for (const entry of documentFixtures().filter((found) => found.version === DOCUMENT_VERSION)) {
     for (const [language, print, extension] of PRINTERS) {
       it(`prints ${entry.name} as ${language} as the golden text`, () => {
         expect(print(validDocument(entry.raw)).text).toBe(
@@ -106,7 +108,7 @@ describe("the determinism of the printed programs", () => {
   });
 
   it.each(DOCUMENTS)("passes the lint of the examples: %s", (_name, document) => {
-    expect(lint(printTypeScript(document).text)).toEqual([]);
+    expect(lint(withoutTypes(printTypeScript(document).text))).toEqual([]);
   });
 
   it.each(DOCUMENTS)("calls no platform maths or clock in Python: %s", (_name, document) => {

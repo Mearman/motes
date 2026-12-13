@@ -9,11 +9,12 @@ import type {
   Layer,
   Metric,
   Parameter,
+  Routine,
   Rule,
   Setup,
   Space,
-  Trivia,
 } from "./schema.ts";
+import type { Trivia } from "./schema-primitives.ts";
 
 /** The function a model's setup or a rule is written as: an arrow function in TypeScript, a decorated function in Python. */
 export interface Callback {
@@ -41,6 +42,8 @@ export interface Site extends Range {
   readonly headLine: number;
   /** Python: the offset of the decorator's `@`. */
   readonly decorator: number | undefined;
+  /** The function definition, for a declaration that is a routine and has no call of the model API. */
+  readonly definition: (Stmt & { readonly t: "definition" }) | undefined;
 }
 
 /** What the declarations of a program read so far make of the document. */
@@ -62,6 +65,9 @@ export class Program {
 
   /** The parameters, in order. */
   public readonly params: Parameter[] = [];
+
+  /** The reporters and procedures, in order. */
+  public readonly routines: Routine[] = [];
 
   /** The rules, in order. */
   public readonly rules: Rule[] = [];
@@ -192,6 +198,34 @@ export function unbound(context: ParseContext, site: Site): void {
 }
 
 /**
+ * The declaration of a routine, which is a function definition and not a call of the model API.
+ * @param item - The definition.
+ * @returns A site with no arguments, whose call stands for the head of the definition.
+ */
+function definitionSite(item: Stmt & { readonly t: "definition" }): Site {
+  const head = { from: item.from, parenthesised: false, to: item.head };
+  const call: Site["call"] = {
+    ...head,
+    args: [],
+    callee: { ...head, name: item.name, t: "name" },
+    t: "call",
+  };
+
+  return {
+    args: [],
+    binds: undefined,
+    call,
+    callback: undefined,
+    callee: { method: "function", object: undefined },
+    decorator: undefined,
+    definition: item,
+    from: item.from,
+    headLine: item.head,
+    to: item.to,
+  };
+}
+
+/**
  * Reads a top-level statement as a call of the model API.
  * @param context - The parse.
  * @param item - The statement.
@@ -230,6 +264,9 @@ export function siteOf(context: ParseContext, item: Stmt): Site {
       break;
     case "definition": {
       const [only, ...more] = item.decorators;
+      if (only === undefined && more.length === 0) {
+        return definitionSite(item);
+      }
       if (only === undefined || more.length > 0) {
         return reject("a function with other than one decorator");
       }
@@ -241,6 +278,8 @@ export function siteOf(context: ParseContext, item: Stmt): Site {
     }
     case "unsupported":
       return reject(item.construct);
+    case "return":
+      return reject("a return at the top level");
     case "import":
       return reject("a second import");
     case "export":
@@ -279,6 +318,7 @@ export function siteOf(context: ParseContext, item: Stmt): Site {
     callback,
     callee: method,
     decorator,
+    definition: undefined,
     from: item.from,
     headLine,
     to: item.to,

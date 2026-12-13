@@ -1,14 +1,37 @@
 import { DOCUMENT_VERSION } from "./schema.ts";
 
 /**
+ * Version 2 gives every metric a body (the steps before its reporter) and the document its reporters and procedures, all empty in a document of version 1.
+ * @param document - A document of version 1.
+ * @returns The document at version 2.
+ */
+function secondVersion(document: unknown): unknown {
+  if (typeof document !== "object" || document === null) {
+    return document;
+  }
+  const metrics: unknown = Reflect.get(document, "metrics");
+
+  return {
+    ...document,
+    metrics: Array.isArray(metrics)
+      ? metrics.map((metric: unknown) =>
+          typeof metric === "object" && metric !== null ? { body: [], ...metric } : metric,
+        )
+      : metrics,
+    routines: [],
+    v: 2,
+  };
+}
+
+/**
  * A step from one version of the document to the next: it takes the whole document as read from storage or a link and returns it at the next version. It never sees the current type, because the version it reads is gone from the schema.
  */
 export type Migration = (document: unknown) => unknown;
 
 /**
- * The migrations in order: entry `i` takes a document at version `i + 1` to version `i + 2`. The format's first version needs none. Every change to the schema adds an entry here and a fixture of the old version under `test/fixtures/document/`.
+ * The migrations in order: entry `i` takes a document at version `i + 1` to version `i + 2`. Version 2 adds metric bodies, number lists, reporters and procedures. Every change to the schema adds an entry here and a fixture of the old version under `test/fixtures/document/`.
  */
-export const MIGRATIONS: readonly Migration[] = [];
+export const MIGRATIONS: readonly Migration[] = [secondVersion];
 
 /** A document whose version this library cannot read: it has none, or it is newer than the library. */
 export class DocumentVersionError extends Error {

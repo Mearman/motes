@@ -1,0 +1,320 @@
+{
+  "agentLayers": [],
+  "kinds": [
+    {
+      "fields": [
+        {
+          "id": "burnt",
+          "init": 0,
+          "t": "i32"
+        },
+        {
+          "id": "state",
+          "init": 0,
+          "t": "u8"
+        }
+      ],
+      "id": "cell",
+      "patch": true
+    }
+  ],
+  "layers": [
+    {
+      "field": "state",
+      "kind": "cell",
+      "label": "Forest",
+      "palette": "categorical",
+      "range": [
+        0,
+        2
+      ]
+    }
+  ],
+  "metrics": [
+    {
+      "body": [],
+      "e": {
+        "field": "state",
+        "k": "countWhere",
+        "kind": "cell",
+        "list": {
+          "k": "all",
+          "kind": "cell"
+        },
+        "value": 2
+      },
+      "id": "burning"
+    },
+    {
+      "body": [],
+      "e": {
+        "field": "burnt",
+        "k": "total",
+        "kind": "cell"
+      },
+      "id": "burnt"
+    },
+    {
+      "body": [],
+      "e": {
+        "a": {
+          "field": "state",
+          "k": "countWhere",
+          "kind": "cell",
+          "list": {
+            "k": "all",
+            "kind": "cell"
+          },
+          "value": 1
+        },
+        "b": {
+          "k": "count",
+          "kind": "cell"
+        },
+        "k": "arith",
+        "op": "/"
+      },
+      "id": "treeFraction"
+    }
+  ],
+  "name": "forest-fire",
+  "params": [
+    {
+      "def": 0.5,
+      "id": "density",
+      "max": 1,
+      "min": 0,
+      "t": "real"
+    },
+    {
+      "def": 0.01,
+      "id": "growth",
+      "max": 0.2,
+      "min": 0,
+      "t": "real"
+    },
+    {
+      "def": 0.0001,
+      "id": "lightning",
+      "max": 0.01,
+      "min": 0,
+      "t": "real"
+    },
+    {
+      "choices": [
+        "von-neumann",
+        "moore"
+      ],
+      "def": "von-neumann",
+      "id": "neighbourhood",
+      "t": "choice"
+    },
+    {
+      "def": 48,
+      "id": "size",
+      "max": 256,
+      "min": 8,
+      "t": "int"
+    }
+  ],
+  "routines": [],
+  "rules": [
+    {
+      "body": [
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "field": "state",
+                  "k": "set",
+                  "mote": {
+                    "k": "me"
+                  },
+                  "value": 0
+                }
+              ],
+              "when": {
+                "a": {
+                  "field": "state",
+                  "k": "of",
+                  "mote": {
+                    "k": "me"
+                  }
+                },
+                "b": 2,
+                "k": "cmp",
+                "op": "=="
+              }
+            },
+            {
+              "body": [
+                {
+                  "clauses": [
+                    {
+                      "body": [
+                        {
+                          "field": "state",
+                          "k": "set",
+                          "mote": {
+                            "k": "me"
+                          },
+                          "value": 1
+                        }
+                      ],
+                      "when": {
+                        "k": "chance",
+                        "p": {
+                          "k": "param",
+                          "name": "growth"
+                        }
+                      }
+                    }
+                  ],
+                  "k": "if",
+                  "otherwise": []
+                }
+              ],
+              "when": {
+                "a": {
+                  "field": "state",
+                  "k": "of",
+                  "mote": {
+                    "k": "me"
+                  }
+                },
+                "b": 0,
+                "k": "cmp",
+                "op": "=="
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": [
+            {
+              "k": "let",
+              "name": "burning",
+              "value": {
+                "field": "state",
+                "k": "countWhere",
+                "kind": "cell",
+                "list": {
+                  "k": "neighbours",
+                  "of": {
+                    "k": "me"
+                  }
+                },
+                "value": 2
+              }
+            },
+            {
+              "clauses": [
+                {
+                  "body": [
+                    {
+                      "field": "state",
+                      "k": "set",
+                      "mote": {
+                        "k": "me"
+                      },
+                      "value": 2
+                    },
+                    {
+                      "field": "burnt",
+                      "k": "change",
+                      "mote": {
+                        "k": "me"
+                      },
+                      "trivia": {
+                        "t": "Counts each time a cell burns."
+                      },
+                      "value": 1
+                    }
+                  ],
+                  "when": {
+                    "a": {
+                      "a": {
+                        "k": "local",
+                        "name": "burning"
+                      },
+                      "b": 0,
+                      "k": "cmp",
+                      "op": ">"
+                    },
+                    "b": {
+                      "k": "chance",
+                      "p": {
+                        "k": "param",
+                        "name": "lightning"
+                      }
+                    },
+                    "k": "or"
+                  }
+                }
+              ],
+              "k": "if",
+              "otherwise": []
+            }
+          ]
+        }
+      ],
+      "mode": "sync",
+      "name": "forest-fire",
+      "on": "cell"
+    }
+  ],
+  "setup": {
+    "body": [
+      {
+        "body": [
+          {
+            "field": "state",
+            "k": "set",
+            "mote": {
+              "k": "local",
+              "name": "c"
+            },
+            "value": {
+              "k": "cond",
+              "otherwise": 0,
+              "then": 1,
+              "when": {
+                "k": "chance",
+                "p": {
+                  "k": "param",
+                  "name": "density"
+                }
+              }
+            }
+          }
+        ],
+        "k": "each",
+        "list": {
+          "k": "all",
+          "kind": "cell"
+        },
+        "var": "c"
+      }
+    ],
+    "salt": 16191
+  },
+  "space": {
+    "edge": "torus",
+    "nbr": {
+      "k": "param",
+      "name": "neighbourhood"
+    },
+    "sizes": [
+      {
+        "k": "param",
+        "name": "size"
+      },
+      {
+        "k": "param",
+        "name": "size"
+      }
+    ]
+  },
+  "title": "A forest on a torus where trees grow, lightning ignites them at random and fire spreads to neighbouring trees, leaving empty ground.",
+  "v": 2
+}
