@@ -1,0 +1,1255 @@
+{
+  "agentLayers": [
+    {
+      "colour": {
+        "by": "field",
+        "field": "age",
+        "palette": "sequential",
+        "range": "auto"
+      },
+      "kind": "plant",
+      "label": "Plants"
+    }
+  ],
+  "kinds": [
+    {
+      "fields": [
+        {
+          "id": "age",
+          "init": 0,
+          "t": "i32"
+        },
+        {
+          "id": "drift",
+          "init": 0,
+          "t": "f64"
+        },
+        {
+          "id": "flight",
+          "init": 0,
+          "t": "f64"
+        },
+        {
+          "id": "seeded",
+          "init": 0,
+          "t": "u8"
+        }
+      ],
+      "id": "plant",
+      "patch": false
+    }
+  ],
+  "layers": [
+    {
+      "field": "age",
+      "kind": "plant",
+      "label": "Age",
+      "palette": "sequential",
+      "range": "auto"
+    }
+  ],
+  "metrics": [
+    {
+      "body": [],
+      "e": {
+        "args": [
+          0
+        ],
+        "k": "call",
+        "name": "census"
+      },
+      "id": "clumping"
+    },
+    {
+      "body": [],
+      "e": {
+        "args": [
+          1
+        ],
+        "k": "call",
+        "name": "census"
+      },
+      "id": "meanDrift"
+    },
+    {
+      "body": [],
+      "e": {
+        "args": [
+          2
+        ],
+        "k": "call",
+        "name": "census"
+      },
+      "id": "meanFlight"
+    },
+    {
+      "body": [],
+      "e": {
+        "args": [
+          3
+        ],
+        "k": "call",
+        "name": "census"
+      },
+      "id": "population"
+    }
+  ],
+  "name": "seed-dispersal",
+  "params": [
+    {
+      "def": 3,
+      "id": "dispersal",
+      "max": 24,
+      "min": 0.5,
+      "t": "real"
+    },
+    {
+      "def": 0.5,
+      "id": "fecundity",
+      "max": 8,
+      "min": 0,
+      "t": "real"
+    },
+    {
+      "def": 12,
+      "id": "founders",
+      "max": 500,
+      "min": 1,
+      "t": "int"
+    },
+    {
+      "def": 8,
+      "id": "maturity",
+      "max": 60,
+      "min": 1,
+      "t": "int"
+    },
+    {
+      "def": 0.02,
+      "id": "mortality",
+      "max": 0.5,
+      "min": 0,
+      "t": "real"
+    },
+    {
+      "def": 48,
+      "id": "size",
+      "max": 128,
+      "min": 16,
+      "t": "int"
+    },
+    {
+      "def": 0,
+      "id": "wind",
+      "max": 1,
+      "min": 0,
+      "t": "real"
+    }
+  ],
+  "routines": [
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "half",
+          "value": {
+            "a": {
+              "k": "local",
+              "name": "side"
+            },
+            "b": 2,
+            "k": "arith",
+            "op": "/"
+          }
+        },
+        {
+          "k": "let",
+          "name": "wrapped",
+          "value": {
+            "k": "local",
+            "name": "difference"
+          }
+        },
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "k": "assign",
+                  "name": "wrapped",
+                  "value": {
+                    "a": {
+                      "k": "local",
+                      "name": "difference"
+                    },
+                    "b": {
+                      "k": "local",
+                      "name": "side"
+                    },
+                    "k": "arith",
+                    "op": "-"
+                  }
+                }
+              ],
+              "when": {
+                "a": {
+                  "k": "local",
+                  "name": "difference"
+                },
+                "b": {
+                  "k": "local",
+                  "name": "half"
+                },
+                "k": "cmp",
+                "op": ">"
+              }
+            },
+            {
+              "body": [
+                {
+                  "k": "assign",
+                  "name": "wrapped",
+                  "value": {
+                    "a": {
+                      "k": "local",
+                      "name": "difference"
+                    },
+                    "b": {
+                      "k": "local",
+                      "name": "side"
+                    },
+                    "k": "arith",
+                    "op": "+"
+                  }
+                }
+              ],
+              "when": {
+                "a": {
+                  "k": "local",
+                  "name": "difference"
+                },
+                "b": {
+                  "a": 0,
+                  "b": {
+                    "k": "local",
+                    "name": "half"
+                  },
+                  "k": "arith",
+                  "op": "-"
+                },
+                "k": "cmp",
+                "op": "<"
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        }
+      ],
+      "e": {
+        "k": "local",
+        "name": "wrapped"
+      },
+      "gives": "number",
+      "id": "wrap_delta",
+      "params": [
+        {
+          "name": "difference",
+          "t": "number"
+        },
+        {
+          "name": "side",
+          "t": "number"
+        }
+      ],
+      "t": "reporter",
+      "trivia": {
+        "c": [
+          "The shortest signed difference along an axis of the torus, between minus half and plus half of its side."
+        ]
+      }
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "flights",
+          "value": 0
+        },
+        {
+          "k": "let",
+          "name": "drifts",
+          "value": 0
+        },
+        {
+          "k": "let",
+          "name": "seeded",
+          "value": 0
+        },
+        {
+          "body": [
+            {
+              "clauses": [
+                {
+                  "body": [
+                    {
+                      "k": "bump",
+                      "name": "seeded",
+                      "value": 1
+                    },
+                    {
+                      "k": "bump",
+                      "name": "flights",
+                      "value": {
+                        "field": "flight",
+                        "k": "of",
+                        "mote": {
+                          "k": "local",
+                          "name": "each"
+                        }
+                      }
+                    },
+                    {
+                      "k": "bump",
+                      "name": "drifts",
+                      "value": {
+                        "field": "drift",
+                        "k": "of",
+                        "mote": {
+                          "k": "local",
+                          "name": "each"
+                        }
+                      }
+                    }
+                  ],
+                  "when": {
+                    "a": {
+                      "field": "seeded",
+                      "k": "of",
+                      "mote": {
+                        "k": "local",
+                        "name": "each"
+                      }
+                    },
+                    "b": 0,
+                    "k": "cmp",
+                    "op": ">"
+                  }
+                }
+              ],
+              "k": "if",
+              "otherwise": []
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "byCell",
+            "kind": "plant"
+          },
+          "var": "each"
+        },
+        {
+          "k": "let",
+          "name": "population",
+          "value": {
+            "k": "count",
+            "kind": "plant"
+          }
+        },
+        {
+          "k": "let",
+          "name": "closest",
+          "value": {
+            "k": "meanNearestNeighbour",
+            "list": {
+              "k": "byCell",
+              "kind": "plant"
+            },
+            "size": {
+              "k": "param",
+              "name": "size"
+            }
+          }
+        },
+        {
+          "k": "let",
+          "name": "expected",
+          "value": {
+            "a": 0.5,
+            "b": {
+              "fn": "sqrt",
+              "k": "math",
+              "x": {
+                "a": {
+                  "k": "local",
+                  "name": "population"
+                },
+                "b": {
+                  "a": {
+                    "k": "param",
+                    "name": "size"
+                  },
+                  "b": {
+                    "k": "param",
+                    "name": "size"
+                  },
+                  "k": "arith",
+                  "op": "*"
+                },
+                "k": "arith",
+                "op": "/"
+              }
+            },
+            "k": "arith",
+            "op": "/"
+          }
+        },
+        {
+          "k": "let",
+          "name": "answer",
+          "value": {
+            "k": "cond",
+            "otherwise": 0,
+            "then": {
+              "a": {
+                "k": "local",
+                "name": "drifts"
+              },
+              "b": {
+                "k": "local",
+                "name": "seeded"
+              },
+              "k": "arith",
+              "op": "/"
+            },
+            "when": {
+              "a": {
+                "k": "local",
+                "name": "seeded"
+              },
+              "b": 0,
+              "k": "cmp",
+              "op": ">"
+            }
+          }
+        },
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "k": "assign",
+                  "name": "answer",
+                  "value": {
+                    "k": "cond",
+                    "otherwise": 0,
+                    "then": {
+                      "a": {
+                        "k": "local",
+                        "name": "expected"
+                      },
+                      "b": {
+                        "k": "local",
+                        "name": "closest"
+                      },
+                      "k": "arith",
+                      "op": "/"
+                    },
+                    "when": {
+                      "a": {
+                        "a": {
+                          "k": "local",
+                          "name": "population"
+                        },
+                        "b": 2,
+                        "k": "cmp",
+                        "op": ">="
+                      },
+                      "b": {
+                        "a": {
+                          "k": "local",
+                          "name": "closest"
+                        },
+                        "b": 0,
+                        "k": "cmp",
+                        "op": ">"
+                      },
+                      "k": "and"
+                    }
+                  }
+                }
+              ],
+              "when": {
+                "a": {
+                  "k": "local",
+                  "name": "which"
+                },
+                "b": 0,
+                "k": "cmp",
+                "op": "=="
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        },
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "k": "assign",
+                  "name": "answer",
+                  "value": {
+                    "k": "cond",
+                    "otherwise": 0,
+                    "then": {
+                      "a": {
+                        "k": "local",
+                        "name": "flights"
+                      },
+                      "b": {
+                        "k": "local",
+                        "name": "seeded"
+                      },
+                      "k": "arith",
+                      "op": "/"
+                    },
+                    "when": {
+                      "a": {
+                        "k": "local",
+                        "name": "seeded"
+                      },
+                      "b": 0,
+                      "k": "cmp",
+                      "op": ">"
+                    }
+                  }
+                }
+              ],
+              "when": {
+                "a": {
+                  "k": "local",
+                  "name": "which"
+                },
+                "b": 2,
+                "k": "cmp",
+                "op": "=="
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        },
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "k": "assign",
+                  "name": "answer",
+                  "value": {
+                    "k": "local",
+                    "name": "population"
+                  }
+                }
+              ],
+              "when": {
+                "a": {
+                  "k": "local",
+                  "name": "which"
+                },
+                "b": 3,
+                "k": "cmp",
+                "op": "=="
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        }
+      ],
+      "e": {
+        "k": "local",
+        "name": "answer"
+      },
+      "gives": "number",
+      "id": "census",
+      "params": [
+        {
+          "name": "which",
+          "t": "number"
+        }
+      ],
+      "t": "reporter",
+      "trivia": {
+        "c": [
+          "The plants counted, how clumped they lie (the Clark and Evans ratio of the nearest-neighbour distance a random scatter would have to the one measured), and the mean flight and drift of the plants that grew from seeds, summed in cell order."
+        ]
+      }
+    }
+  ],
+  "rules": [
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "age",
+          "value": {
+            "a": {
+              "field": "age",
+              "k": "of",
+              "mote": {
+                "k": "me"
+              }
+            },
+            "b": 1,
+            "k": "arith",
+            "op": "+"
+          }
+        },
+        {
+          "field": "age",
+          "k": "set",
+          "mote": {
+            "k": "me"
+          },
+          "value": {
+            "k": "local",
+            "name": "age"
+          }
+        },
+        {
+          "k": "let",
+          "name": "risk",
+          "value": {
+            "a": {
+              "k": "param",
+              "name": "mortality"
+            },
+            "b": 2,
+            "k": "arith",
+            "op": "*"
+          }
+        },
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "k": "assign",
+                  "name": "risk",
+                  "value": {
+                    "k": "param",
+                    "name": "mortality"
+                  }
+                }
+              ],
+              "when": {
+                "a": {
+                  "k": "local",
+                  "name": "age"
+                },
+                "b": {
+                  "k": "param",
+                  "name": "maturity"
+                },
+                "k": "cmp",
+                "op": ">="
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        },
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "k": "die",
+                  "mote": {
+                    "k": "me"
+                  }
+                },
+                {
+                  "k": "stop"
+                }
+              ],
+              "when": {
+                "a": {
+                  "k": "random"
+                },
+                "b": {
+                  "k": "local",
+                  "name": "risk"
+                },
+                "k": "cmp",
+                "op": "<"
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        },
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "k": "stop"
+                }
+              ],
+              "when": {
+                "a": {
+                  "k": "local",
+                  "name": "age"
+                },
+                "b": {
+                  "k": "param",
+                  "name": "maturity"
+                },
+                "k": "cmp",
+                "op": "<"
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        },
+        {
+          "k": "let",
+          "name": "x",
+          "value": {
+            "at": {
+              "k": "at",
+              "mote": {
+                "k": "me"
+              }
+            },
+            "axis": 0,
+            "k": "coordinate"
+          }
+        },
+        {
+          "k": "let",
+          "name": "y",
+          "value": {
+            "at": {
+              "k": "at",
+              "mote": {
+                "k": "me"
+              }
+            },
+            "axis": 1,
+            "k": "coordinate"
+          }
+        },
+        {
+          "k": "let",
+          "name": "seeds",
+          "value": {
+            "fn": "floor",
+            "k": "math",
+            "x": {
+              "k": "param",
+              "name": "fecundity"
+            }
+          }
+        },
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "k": "bump",
+                  "name": "seeds",
+                  "value": 1
+                }
+              ],
+              "when": {
+                "a": {
+                  "k": "random"
+                },
+                "b": {
+                  "a": {
+                    "k": "param",
+                    "name": "fecundity"
+                  },
+                  "b": {
+                    "fn": "floor",
+                    "k": "math",
+                    "x": {
+                      "k": "param",
+                      "name": "fecundity"
+                    }
+                  },
+                  "k": "arith",
+                  "op": "-"
+                },
+                "k": "cmp",
+                "op": "<"
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        },
+        {
+          "body": [
+            {
+              "k": "let",
+              "name": "reach",
+              "value": {
+                "a": {
+                  "a": 0,
+                  "b": {
+                    "k": "param",
+                    "name": "dispersal"
+                  },
+                  "k": "arith",
+                  "op": "-"
+                },
+                "b": {
+                  "fn": "log",
+                  "k": "math",
+                  "x": {
+                    "a": 1,
+                    "b": {
+                      "k": "random"
+                    },
+                    "k": "arith",
+                    "op": "-"
+                  }
+                },
+                "k": "arith",
+                "op": "*"
+              }
+            },
+            {
+              "k": "let",
+              "name": "angle",
+              "value": {
+                "a": 6.283185307179586,
+                "b": {
+                  "k": "random"
+                },
+                "k": "arith",
+                "op": "*"
+              }
+            },
+            {
+              "k": "let",
+              "name": "drift",
+              "value": {
+                "a": {
+                  "k": "param",
+                  "name": "wind"
+                },
+                "b": {
+                  "k": "param",
+                  "name": "dispersal"
+                },
+                "k": "arith",
+                "op": "*"
+              }
+            },
+            {
+              "k": "let",
+              "name": "across",
+              "value": {
+                "a": {
+                  "k": "local",
+                  "name": "reach"
+                },
+                "b": {
+                  "fn": "cos",
+                  "k": "math",
+                  "x": {
+                    "k": "local",
+                    "name": "angle"
+                  }
+                },
+                "k": "arith",
+                "op": "*"
+              }
+            },
+            {
+              "k": "let",
+              "name": "along",
+              "value": {
+                "a": {
+                  "k": "local",
+                  "name": "reach"
+                },
+                "b": {
+                  "fn": "sin",
+                  "k": "math",
+                  "x": {
+                    "k": "local",
+                    "name": "angle"
+                  }
+                },
+                "k": "arith",
+                "op": "*"
+              }
+            },
+            {
+              "k": "let",
+              "name": "site",
+              "value": {
+                "k": "cellOf",
+                "point": {
+                  "coords": [
+                    {
+                      "a": {
+                        "a": {
+                          "k": "local",
+                          "name": "x"
+                        },
+                        "b": {
+                          "k": "local",
+                          "name": "across"
+                        },
+                        "k": "arith",
+                        "op": "+"
+                      },
+                      "b": {
+                        "k": "local",
+                        "name": "drift"
+                      },
+                      "k": "arith",
+                      "op": "+"
+                    },
+                    {
+                      "a": {
+                        "k": "local",
+                        "name": "y"
+                      },
+                      "b": {
+                        "k": "local",
+                        "name": "along"
+                      },
+                      "k": "arith",
+                      "op": "+"
+                    }
+                  ],
+                  "k": "pos"
+                }
+              }
+            },
+            {
+              "clauses": [
+                {
+                  "body": [
+                    {
+                      "k": "let",
+                      "name": "centre",
+                      "value": {
+                        "cell": {
+                          "k": "local",
+                          "name": "site"
+                        },
+                        "k": "centreOf"
+                      }
+                    },
+                    {
+                      "k": "let",
+                      "name": "landed_x",
+                      "value": {
+                        "at": {
+                          "k": "local",
+                          "name": "centre"
+                        },
+                        "axis": 0,
+                        "k": "coordinate"
+                      }
+                    },
+                    {
+                      "k": "let",
+                      "name": "flight",
+                      "value": {
+                        "fn": "hypot",
+                        "k": "math",
+                        "x": {
+                          "args": [
+                            {
+                              "a": {
+                                "k": "local",
+                                "name": "landed_x"
+                              },
+                              "b": {
+                                "k": "local",
+                                "name": "x"
+                              },
+                              "k": "arith",
+                              "op": "-"
+                            },
+                            {
+                              "k": "param",
+                              "name": "size"
+                            }
+                          ],
+                          "k": "call",
+                          "name": "wrap_delta"
+                        },
+                        "y": {
+                          "args": [
+                            {
+                              "a": {
+                                "at": {
+                                  "k": "local",
+                                  "name": "centre"
+                                },
+                                "axis": 1,
+                                "k": "coordinate"
+                              },
+                              "b": {
+                                "k": "local",
+                                "name": "y"
+                              },
+                              "k": "arith",
+                              "op": "-"
+                            },
+                            {
+                              "k": "param",
+                              "name": "size"
+                            }
+                          ],
+                          "k": "call",
+                          "name": "wrap_delta"
+                        }
+                      }
+                    },
+                    {
+                      "at": {
+                        "k": "local",
+                        "name": "centre"
+                      },
+                      "fields": [
+                        {
+                          "field": "flight",
+                          "value": {
+                            "k": "local",
+                            "name": "flight"
+                          }
+                        },
+                        {
+                          "field": "drift",
+                          "value": {
+                            "args": [
+                              {
+                                "a": {
+                                  "k": "local",
+                                  "name": "landed_x"
+                                },
+                                "b": {
+                                  "k": "local",
+                                  "name": "x"
+                                },
+                                "k": "arith",
+                                "op": "-"
+                              },
+                              {
+                                "k": "param",
+                                "name": "size"
+                              }
+                            ],
+                            "k": "call",
+                            "name": "wrap_delta"
+                          }
+                        },
+                        {
+                          "field": "seeded",
+                          "value": 1
+                        }
+                      ],
+                      "k": "spawn",
+                      "kind": "plant"
+                    }
+                  ],
+                  "when": {
+                    "a": {
+                      "k": "length",
+                      "list": {
+                        "cell": {
+                          "k": "local",
+                          "name": "site"
+                        },
+                        "k": "occupantsAt",
+                        "kind": "plant"
+                      }
+                    },
+                    "b": 0,
+                    "k": "cmp",
+                    "op": "=="
+                  }
+                }
+              ],
+              "k": "if",
+              "otherwise": []
+            }
+          ],
+          "count": {
+            "k": "local",
+            "name": "seeds"
+          },
+          "k": "repeat",
+          "var": "each"
+        }
+      ],
+      "mode": "seq",
+      "name": "live",
+      "on": "plant",
+      "trivia": {
+        "c": [
+          "A plant ages, may die (a seedling at twice the rate), and once grown scatters its seeds: each flies an exponential distance in a random direction, pushed downwind, and anchors where it lands if no plant stands on that cell."
+        ]
+      }
+    }
+  ],
+  "setup": {
+    "body": [
+      {
+        "k": "let",
+        "name": "cells",
+        "value": {
+          "a": {
+            "k": "param",
+            "name": "size"
+          },
+          "b": {
+            "k": "param",
+            "name": "size"
+          },
+          "k": "arith",
+          "op": "*"
+        }
+      },
+      {
+        "k": "let",
+        "name": "wanted",
+        "value": {
+          "fn": "min",
+          "k": "math",
+          "x": {
+            "k": "param",
+            "name": "founders"
+          },
+          "y": {
+            "k": "local",
+            "name": "cells"
+          }
+        }
+      },
+      {
+        "k": "let",
+        "name": "placed",
+        "value": 0
+      },
+      {
+        "body": [
+          {
+            "k": "let",
+            "name": "site",
+            "value": {
+              "k": "below",
+              "n": {
+                "k": "local",
+                "name": "cells"
+              }
+            }
+          },
+          {
+            "clauses": [
+              {
+                "body": [
+                  {
+                    "at": {
+                      "cell": {
+                        "k": "local",
+                        "name": "site"
+                      },
+                      "k": "centreOf"
+                    },
+                    "fields": [
+                      {
+                        "field": "age",
+                        "value": {
+                          "k": "param",
+                          "name": "maturity"
+                        }
+                      }
+                    ],
+                    "k": "spawn",
+                    "kind": "plant"
+                  },
+                  {
+                    "k": "bump",
+                    "name": "placed",
+                    "value": 1
+                  }
+                ],
+                "when": {
+                  "a": {
+                    "k": "length",
+                    "list": {
+                      "cell": {
+                        "k": "local",
+                        "name": "site"
+                      },
+                      "k": "occupantsAt",
+                      "kind": "plant"
+                    }
+                  },
+                  "b": 0,
+                  "k": "cmp",
+                  "op": "=="
+                }
+              }
+            ],
+            "k": "if",
+            "otherwise": []
+          }
+        ],
+        "k": "repeatUntil",
+        "limit": 16384,
+        "until": {
+          "a": {
+            "k": "local",
+            "name": "placed"
+          },
+          "b": {
+            "k": "local",
+            "name": "wanted"
+          },
+          "k": "cmp",
+          "op": ">="
+        },
+        "var": "attempt"
+      }
+    ],
+    "salt": 24301,
+    "trivia": {
+      "c": [
+        "The founders stand on distinct cells, found by rejection, already grown."
+      ]
+    }
+  },
+  "space": {
+    "edge": "torus",
+    "nbr": "von-neumann",
+    "sizes": [
+      {
+        "k": "param",
+        "name": "size"
+      },
+      {
+        "k": "param",
+        "name": "size"
+      }
+    ]
+  },
+  "title": "Plants that never move scatter seeds across a torus with a wind-biased distance kernel; a seed anchors where it lands if the cell is free, so the dispersal distance sets how clumped the plants lie.",
+  "v": 2
+}

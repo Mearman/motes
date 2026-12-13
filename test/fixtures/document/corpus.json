@@ -650,6 +650,27 @@
       }
     },
     {
+      "id": "seed-dispersal",
+      "registered": "seed-dispersal",
+      "seed": 1,
+      "template": "seed-dispersal",
+      "ticks": 200
+    },
+    {
+      "id": "seed-dispersal-windy",
+      "registered": "seed-dispersal",
+      "seed": 2,
+      "template": "seed-dispersal",
+      "ticks": 120,
+      "values": {
+        "dispersal": 6,
+        "fecundity": 2.5,
+        "founders": 30,
+        "size": 24,
+        "wind": 0.5
+      }
+    },
+    {
       "document": "corpus/small-world.json",
       "expect": {
         "firstNeighbours": 42,

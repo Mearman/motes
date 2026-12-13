@@ -1,0 +1,131 @@
+import {
+  attempts,
+  below,
+  cellOf,
+  centreOf,
+  coordinate,
+  cos,
+  count,
+  f64,
+  floor,
+  hypot,
+  i32,
+  lengthOf,
+  log,
+  meanNearestNeighbour,
+  min,
+  model,
+  position,
+  random,
+  range,
+  sin,
+  spawn,
+  sqrt,
+  u8,
+} from "@mearman/motes-wasm/model";
+
+// Plants that never move scatter seeds across a torus with a wind-biased distance kernel; a seed anchors where it lands if the cell is free, so the dispersal distance sets how clumped the plants lie.
+const seed_dispersal = model("seed-dispersal");
+const dispersal = seed_dispersal.real("dispersal", { initial: 3, min: 0.5, max: 24 });
+const fecundity = seed_dispersal.real("fecundity", { initial: 0.5, min: 0, max: 8 });
+const founders = seed_dispersal.integer("founders", { initial: 12, min: 1, max: 500 });
+const maturity = seed_dispersal.integer("maturity", { initial: 8, min: 1, max: 60 });
+const mortality = seed_dispersal.real("mortality", { initial: 0.02, min: 0, max: 0.5 });
+const size = seed_dispersal.integer("size", { initial: 48, min: 16, max: 128 });
+const wind = seed_dispersal.real("wind", { initial: 0, min: 0, max: 1 });
+seed_dispersal.torus([size, size], "von-neumann");
+const plant = seed_dispersal.agents("plant", { age: i32(0), drift: f64(0), flight: f64(0), seeded: u8(0) });
+// The shortest signed difference along an axis of the torus, between minus half and plus half of its side.
+function wrap_delta(difference: number, side: number): number {
+  let half = side / 2;
+  let wrapped = difference;
+  if (difference > half) {
+    wrapped = difference - side;
+  } else if (difference < 0 - half) {
+    wrapped = difference + side;
+  }
+  return wrapped;
+}
+// The plants counted, how clumped they lie (the Clark and Evans ratio of the nearest-neighbour distance a random scatter would have to the one measured), and the mean flight and drift of the plants that grew from seeds, summed in cell order.
+function census(which: number): number {
+  let flights = 0;
+  let drifts = 0;
+  let seeded = 0;
+  for (const each of plant.byCell()) {
+    if (each.seeded > 0) {
+      seeded += 1;
+      flights += each.flight;
+      drifts += each.drift;
+    }
+  }
+  let population = count(plant);
+  let closest = meanNearestNeighbour(plant.byCell(), size.value);
+  let expected = 0.5 / sqrt(population / (size.value * size.value));
+  let answer = seeded > 0 ? drifts / seeded : 0;
+  if (which === 0) {
+    answer = population >= 2 && closest > 0 ? expected / closest : 0;
+  }
+  if (which === 2) {
+    answer = seeded > 0 ? flights / seeded : 0;
+  }
+  if (which === 3) {
+    answer = population;
+  }
+  return answer;
+}
+// The founders stand on distinct cells, found by rejection, already grown.
+seed_dispersal.setup(0x5eed, () => {
+  let cells = size.value * size.value;
+  let wanted = min(founders.value, cells);
+  let placed = 0;
+  for (const attempt of attempts(16384, () => placed >= wanted)) {
+    let site = below(cells);
+    if (lengthOf(plant.occupantsAt(site)) === 0) {
+      spawn(plant, { age: maturity.value }, centreOf(site));
+      placed += 1;
+    }
+  }
+});
+// A plant ages, may die (a seedling at twice the rate), and once grown scatters its seeds: each flies an exponential distance in a random direction, pushed downwind, and anchors where it lands if no plant stands on that cell.
+seed_dispersal.rule("live", plant, "sequential", (me) => {
+  let age = me.age + 1;
+  me.set(plant.age, age);
+  let risk = mortality.value * 2;
+  if (age >= maturity.value) {
+    risk = mortality.value;
+  }
+  if (random() < risk) {
+    me.die();
+    return;
+  }
+  if (age < maturity.value) {
+    return;
+  }
+  let x = coordinate(me.position, 0);
+  let y = coordinate(me.position, 1);
+  let seeds = floor(fecundity.value);
+  if (random() < fecundity.value - floor(fecundity.value)) {
+    seeds += 1;
+  }
+  for (const each of range(seeds)) {
+    let reach = (0 - dispersal.value) * log(1 - random());
+    let angle = 6.283185307179586 * random();
+    let drift = wind.value * dispersal.value;
+    let across = reach * cos(angle);
+    let along = reach * sin(angle);
+    let site = cellOf(position(x + across + drift, y + along));
+    if (lengthOf(plant.occupantsAt(site)) === 0) {
+      let centre = centreOf(site);
+      let landed_x = coordinate(centre, 0);
+      let flight = hypot(wrap_delta(landed_x - x, size.value), wrap_delta(coordinate(centre, 1) - y, size.value));
+      spawn(plant, { flight: flight, drift: wrap_delta(landed_x - x, size.value), seeded: 1 }, centre);
+    }
+  }
+});
+seed_dispersal.metric("clumping", () => census(0));
+seed_dispersal.metric("meanDrift", () => census(1));
+seed_dispersal.metric("meanFlight", () => census(2));
+seed_dispersal.metric("population", () => census(3));
+seed_dispersal.layer(plant.age, "Age", "sequential");
+seed_dispersal.agentLayer(plant, "Plants", { colourBy: "age", palette: "sequential" });
+export const build = seed_dispersal.build;
