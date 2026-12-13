@@ -1,0 +1,163 @@
+import {
+  ascending,
+  cellIndex,
+  conserved,
+  f64,
+  floor,
+  itemAt,
+  lengthOf,
+  model,
+  random,
+  transfer,
+  u8,
+  withAppended,
+} from "@mearman/motes-wasm/model";
+
+// Rooted plants draw soil water and shade one another: growth depends on both water and light, so a size hierarchy emerges.
+const light_competition = model("light-competition");
+const density = light_competition.real("density", { initial: 0.25, min: 0, max: 1 });
+const rain = light_competition.real("rain", { initial: 0.02, min: 0, max: 0.125 });
+const shade = light_competition.real("shade", { initial: 1, min: 0, max: 4 });
+const size = light_competition.integer("size", { initial: 24, min: 8, max: 64 });
+light_competition.bounded([() => size.value + 2, () => size.value + 2], "von-neumann");
+const cell = light_competition.patches("cell", { depth: conserved(0, -16), mass: f64(0), rooted: u8(0) });
+// Whether a cell is land rather than the ring around it.
+function is_land(index: number): boolean {
+  let width = size.value + 2;
+  let x = index % width;
+  let y = floor(index / width);
+  return x >= 1 && x <= size.value && y >= 1 && y <= size.value;
+}
+// An amount of water rounded down to a multiple of a 65536th, the quantum of the water.
+function whole(amount: number): number {
+  return floor(amount / 0.0000152587890625) * 0.0000152587890625;
+}
+light_competition.setup(0x119d71, () => {
+  // The reservoir is the top left corner of the ring and holds all the water there will be.
+  let reservoir = itemAt(cell.all(), 0);
+  reservoir.set(cell.depth, 1073741824);
+  for (const c of cell.all()) {
+    if (is_land(cellIndex(c)) && random() < density.value) {
+      let spread = whole(random() * 0.25);
+      c.set(cell.rooted, 1);
+      c.set(cell.mass, 0.25 + spread);
+    }
+  }
+});
+light_competition.rule("rain", cell, "synchronous", (me) => {
+  if (is_land(cellIndex(me))) {
+    transfer(cell.depth, itemAt(cell.all(), 0), me, rain.value);
+  }
+});
+light_competition.rule("leak", cell, "synchronous", (me) => {
+  if (is_land(cellIndex(me))) {
+    // The drain is the bottom left corner of the ring.
+    let drain = itemAt(cell.all(), (size.value + 1) * (size.value + 2));
+    let water = me.depth;
+    transfer(cell.depth, me, drain, 0.02 * water);
+  }
+});
+light_competition.rule("grow", cell, "synchronous", (me) => {
+  if (is_land(cellIndex(me)) && me.rooted >= 1) {
+    // The water locked up in plants is the top right corner and what was drawn but unused is the bottom right.
+    let locked = itemAt(cell.all(), size.value + 1);
+    let lost = itemAt(cell.all(), size.value + 1 + (size.value + 1) * (size.value + 2));
+    let own = me.mass;
+    let taller = 0;
+    for (const other of me.within(2)) {
+      if (cellIndex(other) !== cellIndex(me) && is_land(cellIndex(other)) && other.rooted >= 1) {
+        let theirs = other.mass;
+        if (theirs > own || (theirs === own && cellIndex(other) < cellIndex(me))) {
+          taller += 1;
+        }
+      }
+    }
+    let dimming = shade.value * taller;
+    let light = 1 / (1 + dimming);
+    let grown = 0;
+    // The roots reach the four neighbours and then the cell itself.
+    for (const source of me.neighbours()) {
+      if (is_land(cellIndex(source))) {
+        let drawn = whole(0.5 / 5 * source.depth);
+        let used = whole(drawn * light);
+        transfer(cell.depth, source, locked, used);
+        transfer(cell.depth, source, lost, drawn - used);
+        grown += used;
+      }
+    }
+    let own_drawn = whole(0.5 / 5 * me.depth);
+    let own_used = whole(own_drawn * light);
+    transfer(cell.depth, me, locked, own_used);
+    transfer(cell.depth, me, lost, own_drawn - own_used);
+    grown += own_used;
+    me.set(cell.mass, own + grown);
+  }
+});
+light_competition.metric("air", () => itemAt(cell.all(), size.value + 1 + (size.value + 1) * (size.value + 2)).depth);
+light_competition.metric("drained", () => itemAt(cell.all(), (size.value + 1) * (size.value + 2)).depth);
+light_competition.metric("inequality", () => {
+  let plants = [];
+  for (const c of cell.all()) {
+    if (is_land(cellIndex(c)) && c.mass > 0) {
+      plants = withAppended(plants, c.mass);
+    }
+  }
+  let ranked = ascending(plants);
+  // The registered mass_sum starts from negative zero and adds in rank order.
+  let mass_sum = -1 * 0;
+  for (const m of ranked) {
+    mass_sum += m;
+  }
+  let n = lengthOf(ranked);
+  let weighted = 0;
+  let rank = 0;
+  for (const m of ranked) {
+    weighted += (2 * (rank + 1) - n - 1) * m;
+    rank += 1;
+  }
+  return n < 2 || mass_sum <= 0 ? 0 : weighted / (n * mass_sum);
+});
+light_competition.metric("meanMass", () => {
+  let counted = 0;
+  let mass_sum = -1 * 0;
+  for (const c of cell.all()) {
+    if (is_land(cellIndex(c)) && c.mass > 0) {
+      counted += 1;
+      mass_sum += c.mass;
+    }
+  }
+  return counted > 0 ? mass_sum / counted : 0;
+});
+light_competition.metric("plantWater", () => itemAt(cell.all(), size.value + 1).depth);
+light_competition.metric("plants", () => {
+  let counted = 0;
+  for (const c of cell.all()) {
+    if (is_land(cellIndex(c)) && c.mass > 0) {
+      counted += 1;
+    }
+  }
+  return counted;
+});
+light_competition.metric("rained", () => 1073741824 - itemAt(cell.all(), 0).depth);
+light_competition.metric("soil", () => {
+  let soil = 0;
+  for (const c of cell.all()) {
+    if (is_land(cellIndex(c))) {
+      soil += c.depth;
+    }
+  }
+  return soil;
+});
+light_competition.metric("totalMass", () => {
+  // The registered mass_sum starts from negative zero, so a world with no plants reports negative zero.
+  let mass_sum = -1 * 0;
+  for (const c of cell.all()) {
+    if (is_land(cellIndex(c)) && c.mass > 0) {
+      mass_sum += c.mass;
+    }
+  }
+  return mass_sum;
+});
+light_competition.layer(cell.mass, "Plant mass", "sequential");
+light_competition.layer(cell.depth, "Soil water", "water");
+export const build = light_competition.build;
