@@ -34,7 +34,6 @@ const range = z.union([z.tuple([z.number(), z.number()]), z.literal("auto")]);
 
 // Declarations: one schema per kind of declaration, keyed by the kind the block language shows. The document is composed from these, so the key set is the list of declaration kinds.
 
-const sizeSchema = z.union([z.int().check(z.gte(1)), paramNode]);
 const modelSchema = z.strictObject({
   name: slug,
   title: z.optional(singleLine),
@@ -70,7 +69,7 @@ const parameterSchema = z.discriminatedUnion("t", [
 const spaceSchema = z.strictObject({
   edge: z.enum(["torus", "bounded"]),
   nbr: z.union([neighbourhood, paramNode]),
-  sizes: z.array(sizeSchema).check(z.minLength(1)),
+  sizes: z.array(expression).check(z.minLength(1)),
   trivia,
 });
 const fieldSchema = z.discriminatedUnion("t", [

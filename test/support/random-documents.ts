@@ -84,6 +84,9 @@ const SIZE = { def: 8, max: 16, min: 4 } as const;
 const REAL = { def: 0.5, max: 1, min: 0 } as const;
 const BOUNDS_OF_UNIT: [number, number] = [0, 1];
 const AXIS_SIZE = 8;
+
+/** What a computed second axis adds to the first, which is the parameter. */
+const COMPUTED_SIZE_EXTRA = 2;
 const CONSERVED_EXPONENT = -20;
 const AGENT_CLASS = 1;
 const I32_INITS = { negative: -5, positive: 3, zero: 0 } as const;
@@ -222,8 +225,21 @@ class Blocks {
 
   readonly #patch: Kind;
 
+  /** The text each choice parameter with text choices can be compared with: the parameter and one of its texts to draw from. */
+  readonly #texts: readonly { readonly id: string; readonly texts: readonly string[] }[];
+
   public constructor(draw: Draw, kindsOf: Kinds, params: readonly Parameter[]) {
     this.#draw = draw;
+    this.#texts = params.flatMap((parameter) =>
+      parameter.t === "choice"
+        ? [
+            {
+              id: parameter.id,
+              texts: parameter.choices.filter((choice) => typeof choice === "string"),
+            },
+          ]
+        : [],
+    );
     this.#agent = kindsOf.agent;
     this.#patch = kindsOf.patch;
     this.#numeric = params.filter((parameter) => parameter.t !== "choice");
@@ -359,6 +375,13 @@ class Blocks {
     if (!scope.reporter) {
       leaves.push(() => ({ k: "chance", p: this.number(scope, 0) }));
     }
+    if (this.#texts.length > 0) {
+      leaves.push(() => {
+        const parameter = d.pick(this.#texts);
+
+        return { is: d.pick(parameter.texts), k: "choice", param: parameter.id };
+      });
+    }
     if (depth <= 0) {
       return d.pick(leaves)();
     }
@@ -416,6 +439,25 @@ class Blocks {
         };
       },
     ];
+    if (!scope.reporter) {
+      forms.push(() => {
+        const kind = d.pick([this.#patch, ...(this.#agent === undefined ? [] : [this.#agent])]);
+        const name = d.local();
+
+        return {
+          scope: { ...scope, lists: [...scope.lists, { kind: kind.id, name }] },
+          statement: { k: "let", name, value: { k: "motes", kind: kind.id } },
+        };
+      });
+    }
+    if (!scope.reporter && scope.lists.length > 0) {
+      forms.push(() => {
+        const held = d.pick(scope.lists);
+        const kind = held.kind === this.#patch.id ? this.#patch : (this.#agent ?? this.#patch);
+
+        return same({ k: "append", name: held.name, value: this.mote(kind, scope, 1) });
+      });
+    }
     if (scope.numbers.length > 0) {
       forms.push(
         () => same({ k: "assign", name: d.pick(scope.numbers), value: this.number(scope, 1) }),
@@ -599,13 +641,16 @@ function fields(d: Draw, ids: readonly string[]): Field[] {
 function space(d: Draw, params: readonly Parameter[]): MotesDocument["space"] {
   const size = params.find((parameter) => parameter.t === "int");
   const shape = params.find((parameter) => parameter.t === "choice");
-  const axis: number | { k: "param"; name: string } =
-    size === undefined ? AXIS_SIZE : { k: "param", name: size.id };
+  const axis: Expression = size === undefined ? AXIS_SIZE : { k: "param", name: size.id };
+  const second: Expression =
+    size !== undefined && d.chance(ODDS.coinFlip)
+      ? { a: axis, b: COMPUTED_SIZE_EXTRA, k: "arith", op: "+" }
+      : axis;
   const trivia = d.trivia();
   const plain: MotesDocument["space"] = {
     edge: d.chance(ODDS.coinFlip) ? "torus" : "bounded",
     nbr: shape === undefined ? d.pick(NEIGHBOURHOODS) : { k: "param", name: shape.id },
-    sizes: [axis, axis],
+    sizes: [axis, second],
   };
 
   return trivia === undefined ? plain : { ...plain, trivia };

@@ -22,6 +22,7 @@ interface ExpressionMembers {
   cell: { mote: Expression };
   cellIndex: { mote: Expression };
   chance: { p: Expression };
+  choice: { is: string; param: string };
   cmp: { a: Expression; b: Expression; op: "!=" | "<" | "<=" | "==" | ">" | ">=" };
   cond: { otherwise: Expression; then: Expression; when: Expression };
   contains: { list: Expression; value: Expression };
@@ -38,6 +39,7 @@ interface ExpressionMembers {
   math: { fn: MathFunction; x: Expression; y?: Expression | undefined };
   me: unknown;
   minus: { list: Expression; removed: Expression };
+  motes: { kind: string };
   neighbours: { of: Expression };
   not: { a: Expression };
   numbers: { items: Expression[] };
@@ -130,6 +132,7 @@ export const EXPRESSION_TYPES_AGREE: {
   cell: true,
   cellIndex: true,
   chance: true,
+  choice: true,
   cmp: true,
   cond: true,
   contains: true,
@@ -146,6 +149,7 @@ export const EXPRESSION_TYPES_AGREE: {
   math: true,
   me: true,
   minus: true,
+  motes: true,
   neighbours: true,
   not: true,
   numbers: true,
@@ -197,6 +201,16 @@ type StatementSchema = z.ZodMiniType<Statement>;
 type BodySchema = z.ZodMiniArray<StatementSchema>;
 
 export const paramNode = z.strictObject({ k: z.literal("param"), name: camelName });
+
+/** A test that a choice parameter has a chosen text: true when the parameter's value is that text. */
+export const choiceNode = z.strictObject({
+  is: singleLine,
+  k: z.literal("choice"),
+  param: camelName,
+});
+
+/** An empty list of the motes of a kind, which `append` adds motes to. */
+const motesNode = z.strictObject({ k: z.literal("motes"), kind: identifier });
 
 /** The maths functions of the model API, each taking one number except the ones in `BINARY_MATH`, which take two. */
 export const MATH_FUNCTIONS = [
@@ -570,6 +584,7 @@ const expressionNodes = [
   trueNode,
   falseNode,
   paramNode,
+  choiceNode,
   localNode,
   meNode,
   ofNode,
@@ -587,6 +602,7 @@ const expressionNodes = [
   withinNode,
   allNode,
   byCellNode,
+  motesNode,
   bestNode,
   numbersNode,
   lengthNode,

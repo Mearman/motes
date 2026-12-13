@@ -37,6 +37,22 @@ const ECHO = {
   t: "reporter",
 };
 const FIRST_ROUTINE = ["routines", 0] as const;
+/** A text choice parameter, which Game of Life lacks, and a test of one of its choices. */
+const RULE_CHOICE = {
+  choices: ["voter", "majority"],
+  def: "voter",
+  id: "rule",
+  t: "choice",
+};
+const ADD_RULE_PARAMETER: Edit = { path: ["params", 2], value: RULE_CHOICE };
+const CHOICE_TEST = (is: string, param = "rule"): Edit => ({
+  path: [...RULE_BODY, 2],
+  value: {
+    k: "let",
+    name: "got",
+    value: { k: "cond", otherwise: 0, then: 1, when: { is, k: "choice", param } },
+  },
+});
 const LET_CALL = (name: string, args: readonly unknown[]): Edit => ({
   path: [...RULE_BODY, 2],
   value: { k: "let", name: "got", value: { args, k: "call", name } },
@@ -101,6 +117,10 @@ const REJECTIONS: Readonly<Record<RuleId, Rejection>> = {
   "call-arity": {
     edits: [{ path: FIRST_ROUTINE, value: ECHO }, LET_CALL("echo", [])],
     path: [...RULE_BODY, 2, "value", "args"],
+  },
+  "choice-literal": {
+    edits: [ADD_RULE_PARAMETER, CHOICE_TEST("minority")],
+    path: [...RULE_BODY, 2, "value", "when", "is"],
   },
   "colour-class": {
     edits: [

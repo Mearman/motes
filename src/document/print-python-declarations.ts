@@ -5,6 +5,7 @@ import {
   layerRange,
   parameterCall,
   renderValue,
+  writeSize,
 } from "./print-declarations.ts";
 import { declarationNumber, hexSalt } from "./print-literals.ts";
 import { ANYWHERE } from "./print-precedence.ts";
@@ -184,9 +185,7 @@ export const pythonDeclarations: DeclarationTable = {
       if (index > 0) {
         w.write(", ");
       }
-      w.node([...path, "sizes", index], () => {
-        w.write(typeof size === "number" ? declarationNumber(size) : p.name(size.name));
-      });
+      writeSize(p, size, [...path, "sizes", index], "lambda: ");
     });
     w.write("], ");
     if (typeof node.nbr === "string") {

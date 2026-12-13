@@ -232,6 +232,31 @@
       "id": "generated-capacity",
       "seed": 3,
       "ticks": 0
+    },
+    {
+      "document": "corpus/choice-lists.json",
+      "equalMetrics": [
+        [
+          "vacant",
+          "vacantCounted"
+        ],
+        [
+          "occupied",
+          "occupiedCounted"
+        ],
+        [
+          "cells",
+          "cellsComputed"
+        ]
+      ],
+      "expect": {
+        "isA": 0,
+        "isB": 1,
+        "taken": 3
+      },
+      "id": "choice-lists",
+      "seed": 5,
+      "ticks": 4
     }
   ]
 }

@@ -8,6 +8,8 @@ export const VALIDATION_RULES = {
   "axis-range": "A constant axis of a coordinate is a whole number from 0 below the space's axes.",
   "call-arity":
     "A call gives a routine the number of arguments it takes, each of the type of its parameter.",
+  "choice-literal":
+    "A test of a choice parameter names a choice parameter with text choices and one of its choices.",
   "colour-class": "An agent layer's colour class is one of the categorical palette's classes.",
   "change-form":
     "A write of a field to the same field of the same mote plus an amount is a change block, never a set block, since both print as the same text and a program is read back as a change.",
@@ -50,7 +52,7 @@ export const VALIDATION_RULES = {
   "space-neighbourhood":
     "A neighbourhood given by a parameter names a choice parameter whose choices are all moore or von-neumann.",
   "space-size":
-    "A size given by a parameter names an integer parameter whose smallest value is at least 1.",
+    "A size is a whole number of at least 1, an integer parameter whose smallest value is at least 1, or arithmetic and maths over numbers and parameters, which is computed when a world is built.",
   "transfer-field": "A transfer moves a conserved field.",
   "type-mismatch":
     "Every input has the type its block takes: number, condition, mote, list or position.",

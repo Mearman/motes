@@ -1,6 +1,9 @@
 import { declarationNumber } from "./print-literals.ts";
+import { ANYWHERE } from "./print-precedence.ts";
+import type { DocumentPath } from "./diagnostics.ts";
 import type { Printer } from "./print-context.ts";
 import type { AgentLayer, Field, Layer, Parameter } from "./schema.ts";
+import type { Expression } from "./schema-nodes.ts";
 
 /** A value in a declaration, which each language writes in its own syntax. */
 export type Value =
@@ -138,4 +141,27 @@ export function renderValue(p: Printer, value: Value, brackets: readonly [string
   }
 
   return p.string(value.value);
+}
+
+/**
+ * Writes the size of an axis: a number or a parameter as itself, and any other expression as a function of no arguments that the model API calls when a world is built.
+ * @param p - The printer.
+ * @param size - The size.
+ * @param path - Its path.
+ * @param head - What starts a function of no arguments in the language: `() => ` or `lambda: `.
+ */
+export function writeSize(p: Printer, size: Expression, path: DocumentPath, head: string): void {
+  if (typeof size === "number") {
+    p.writer.node(path, () => {
+      p.writer.write(declarationNumber(size));
+    });
+  } else if (size.k === "param") {
+    const { name } = size;
+    p.writer.node(path, () => {
+      p.writer.write(p.name(name));
+    });
+  } else {
+    p.writer.write(head);
+    p.expression(size, path, ANYWHERE);
+  }
 }

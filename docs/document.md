@@ -38,10 +38,10 @@ The kinds are read from the schema, in one place, as `BLOCK_KINDS`, each with it
 | Control            | `if`, `repeat`, `each`, `let`, `assign`, `bump`, `comment`                                                          |
 | Agents and patches | `set`, `change`, `me`, `of`, `die`, `spawn`, `move`, `cell`, `at`, `pos`, `transfer`                                |
 | Neighbours         | `neighbours`, `sum`, `countWhere`, `occupants`, `occupantCount`, `firstOccupant`, `within`, `all`, `byCell`, `best` |
-| Lists              | `numbers`, `length`, `item`, `ascending`, `take`, `minus`, `contains`, `append`, `setItem`                          |
+| Lists              | `numbers`, `motes`, `length`, `item`, `ascending`, `take`, `minus`, `contains`, `append`, `setItem`                 |
 | Routines           | `call`, `invoke`                                                                                                    |
 | Random             | `random`, `chance`, `below`, `pick`                                                                                 |
-| Operators          | `arith`, `rem`, `cmp`, `and`, `or`, `not`, `cond`, `math`, `number`, `true`, `false`, `param`, `local`              |
+| Operators          | `arith`, `rem`, `cmp`, `choice`, `and`, `or`, `not`, `cond`, `math`, `number`, `true`, `false`, `param`, `local`    |
 
 Writing to another mote is the `set` or `change` block with a mote that is not the visited one, so the design's row for it has no kind of its own.
 
@@ -56,8 +56,9 @@ The schema checks shape: the members, their types and the tag of every node. `ch
 | `reserved-identifier` | A name is not a keyword or API name in either language.                                                                                                                  |
 | `duplicate-name`      | A name is declared once in its namespace.                                                                                                                                |
 | `parameter-range`     | A default lies within the range or the choices.                                                                                                                          |
+| `choice-literal`      | A test of a choice parameter names a parameter with text choices and one of its choices.                                                                                 |
 | `space-neighbourhood` | A neighbourhood given by a parameter names a choice of moore or von-neumann only.                                                                                        |
-| `space-size`          | A size given by a parameter names an integer parameter that is at least 1.                                                                                               |
+| `space-size`          | A size is a whole number of at least 1, an integer parameter that is at least 1, or arithmetic and maths over numbers and parameters.                                    |
 | `field-init`          | An initial value fits its field type.                                                                                                                                    |
 | `patch-kind-count`    | At most one kind has patches.                                                                                                                                            |
 | `unknown-kind`        | A kind named is declared.                                                                                                                                                |
@@ -103,7 +104,13 @@ A fold adds in the order of the list it loops over, left to right, as IEEE doubl
 
 A fold starts from a literal `0`, which is positive zero, so a fold over nothing gives `+0`. It never starts from `-0`, because the canonical form writes `-0` as `0` and a sign carried in a literal would not survive a hash or a link. The registered models' own loops start from `+0` too. A registered model that sums an empty list with `Iterator::sum` gives `-0` instead, and its template guards the empty case.
 
-A number list is a local made with `numbers` (its elements, none for an empty list). It is changed by `append` and `setItem` and read by `length`, `item`, `ascending`, `take`, `minus` and `contains`. `length` also takes a list of motes. `each` loops over a list of numbers as it does over motes, and `pick` chooses an element with one draw as it does a mote.
+A number list is a local made with `numbers` (its elements, none for an empty list). It is changed by `append` and `setItem` and read by `length`, `item`, `ascending`, `take`, `minus` and `contains`. `each` loops over a list of numbers as it does over motes, and `pick` chooses an element with one draw as it does a mote.
+
+A list of motes is built the same way. `motes` is an empty list of the motes of a kind, and `append` adds a mote of that kind to a local that holds it, so a rule or the setup can scan cells into a vacancy list and `pick` from it. `length`, `item`, `take`, `minus` and `pick` take a list of motes as they take a list of numbers, and give a mote or a list of motes. `minus` leaves out the motes of the second list by identity, keeping the first list's order.
+
+A local may hold a list of motes, a mote chosen from it and a list made from it. The printers write them with the same model API functions, which take both kinds of list, and the list is the engine's own list type, so `sum`, `countWhere` and `best` read it as they read a list the engine gave.
+
+`pick` is one draw of `below(length)`, even for a list of one, so a list of one still moves the stream. A pick from an empty list is a runtime error in both languages and takes no draw, since the engine refuses a bound of zero. A model that must draw for an empty list, as the termites do, writes `below(max(length, 1))` and checks the length before it takes the item.
 
 An index is a whole number from 0 below the length, and a negative index never counts from the end. `ascending` returns a copy in the total order that puts `-0` before `+0` and NaN last, with equal numbers in their original order. `minus` and `contains` compare by IEEE equality, so NaN is never found and `-0` equals `+0`. A list is a value: `append` and `setItem` give the local a new list, and a routine that is passed a list never changes the caller's.
 
@@ -117,9 +124,17 @@ Where a routine may be called follows from that. A reporter never writes (`repor
 
 TypeScript prints a routine as a function and Python as a `def`. Both annotate a routine's parameters, which is how a parser reads their types back: `number`, `number[]` and `ReturnType<typeof kind.at>` in TypeScript, and `float`, `list[float]` and the kind's variable in Python. A mote is annotated with its kind because the kind is a value and not a type. A reporter and the same expression written out give the same digest, which the corpus checks.
 
-Not in this version, each with its reason: `stop`, `break` and `continue` wait for the loops that need them, once a template needs a draw count that depends on stopping. Constants and expression sizes for the space are issue 122. Lists of motes that are built or changed (`minus` of two `within` lists, a vacancy list) and a mote or a list as a reporter's result wait for the same reason. Each is a later extension of the plan in issue 110.
+Not in this version, each with its reason: `stop`, `break` and `continue` wait for the loops that need them, once a template needs a draw count that depends on stopping. A mote or a list as a reporter's result waits for a template that needs one. Each is a later extension of the plan in issue 110.
 
 Booleans are never stored, which `type-mismatch` enforces: a condition is the type of a comparison, `and`, `or`, `not`, `chance`, `true` and `false`, and no local, field or parameter holds one. A field is set from a `cond` with a number on each side.
+
+## Text choices and computed sizes
+
+A choice parameter whose choices are texts is read only through a test. `choice` is true when the parameter's value is the text it names (`rule.value === "majority"` in TypeScript and `rule.value == "majority"` in Python), and the text must be one of the parameter's choices (`choice-literal`). Reading such a parameter as a number is still refused, since it has none. The test is pure, so a generated field may use it, and the dialect has no other use of a string in an expression.
+
+A size of the space is a whole number, an integer parameter, or arithmetic and maths over numbers and parameters, so a ring of `size + 2` cells a side is `[size + 2, size + 2]`. A bare number or parameter prints as itself; any other size prints as a function of no arguments that the model API calls when a world is built (`() => size.value + 2` in TypeScript and `lambda: size.value + 2.0` in Python), so each parameter is read with the values the world is built from.
+
+A size that is not a whole number of at least 1 is refused when the world is built, in both languages, since a parameter's range cannot always prove it. A constant size is checked by the validator (`space-size`).
 
 ## Generated fields, noise and the engine's functions
 
@@ -262,7 +277,7 @@ Everything else, each with the exact position and a reason that names what the d
 - Assignments to a name that is not declared, to a member and to a field of a kind, and updates other than `+=`.
 - Members the model API does not have, subscripts, optional chaining and computed members.
 - A `return` anywhere but at the end of a metric's body or a reporter, a routine whose parameters or result carry no annotation of the dialect, and a list changed in place (`push`, `append`): a list is changed by `l = withAppended(l, v)` and `l = withItemAt(l, i, v)`.
-- Strings, tuples, objects and `None` or `null` as values.
+- Strings, tuples, objects and `None` or `null` as values, except the text a choice parameter is compared with.
 - Operators the document has no block for: `**`, the bit operators, `typeof`, `in`, `is`, a chained comparison, and in Python `/` and `%`, which are `divide` and `fmod`.
 - Numbers in hexadecimal inside an expression, with a separator or as a big integer.
 - Declarations out of order, a second setup or space, a rule of an unknown kind and an option the declaration does not take.

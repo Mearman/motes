@@ -396,7 +396,7 @@
       "language": "typescript",
       "line": 22,
       "origin": "dialect",
-      "reason": "frobnicate is not a function of the motes dialect, which calls only the model API's functions (ascending, below, cellIndex, chance, includesValue, coordinate, count, fractalNoise, itemAt, lengthOf, abs, ceil, cos, exp, floor, hypot, log, max, min, nearest, pow, sin, sqrt, without, pick, position, random, seed, takeFirst, tick, total, valueNoise)"
+      "reason": "frobnicate is not a function of the motes dialect, which calls only the model API's functions (ascending, below, cellIndex, chance, includesValue, coordinate, count, fractalNoise, itemAt, lengthOf, abs, ceil, cos, exp, floor, hypot, log, max, min, nearest, pow, sin, sqrt, without, emptyMotes, pick, position, random, seed, takeFirst, tick, total, valueNoise)"
     },
     {
       "base": "life",
@@ -412,7 +412,7 @@
       "language": "python",
       "line": 21,
       "origin": "dialect",
-      "reason": "frobnicate is not a function of the motes dialect, which calls only the model API's functions (ascending, below, cell_index, chance, includes_value, coordinate, count, fractal_noise, item_at, length_of, absolute, ceil, cos, exp, floor, hypot, log, maximum, minimum, nearest, power, sin, sqrt, without, pick, position, random, seed, take_first, tick, total, value_noise)"
+      "reason": "frobnicate is not a function of the motes dialect, which calls only the model API's functions (ascending, below, cell_index, chance, includes_value, coordinate, count, fractal_noise, item_at, length_of, absolute, ceil, cos, exp, floor, hypot, log, maximum, minimum, nearest, power, sin, sqrt, without, empty_motes, pick, position, random, seed, take_first, tick, total, value_noise)"
     },
     {
       "base": "life",
@@ -1020,7 +1020,7 @@
       "language": "python",
       "line": 18,
       "origin": "dialect",
-      "reason": "__import__ is not a function of the motes dialect, which calls only the model API's functions (ascending, below, cell_index, chance, includes_value, coordinate, count, fractal_noise, item_at, length_of, absolute, ceil, cos, exp, floor, hypot, log, maximum, minimum, nearest, power, sin, sqrt, without, pick, position, random, seed, take_first, tick, total, value_noise)"
+      "reason": "__import__ is not a function of the motes dialect, which calls only the model API's functions (ascending, below, cell_index, chance, includes_value, coordinate, count, fractal_noise, item_at, length_of, absolute, ceil, cos, exp, floor, hypot, log, maximum, minimum, nearest, power, sin, sqrt, without, empty_motes, pick, position, random, seed, take_first, tick, total, value_noise)"
     },
     {
       "base": "life",
@@ -2337,7 +2337,7 @@
     {
       "base": "life",
       "column": 19,
-      "construct": "the document's rule schema",
+      "construct": "the document's rule space-size",
       "edits": [
         [
           "life.torus([size, size], \"moore\");",
@@ -2348,7 +2348,7 @@
       "language": "typescript",
       "line": 8,
       "origin": "document",
-      "reason": "Invalid input (the rule schema, at space.sizes.1)"
+      "reason": "0 is not a whole number of at least 1. (the rule space-size, at space.sizes.1)"
     },
     {
       "base": "life",
@@ -3345,6 +3345,134 @@
       "line": 21,
       "origin": "dialect",
       "reason": "the operator - is not part of the motes dialect; a negative number is written out (-1), and a negation is not (not x)"
+    },
+    {
+      "base": "corpus/choice-lists",
+      "column": 7,
+      "construct": "a comparison with a string",
+      "edits": [
+        [
+          "if (mode.value === \"b\") {",
+          "if (mode.value !== \"b\") {"
+        ]
+      ],
+      "id": "choice-not-equal (typescript)",
+      "language": "typescript",
+      "line": 40,
+      "origin": "dialect",
+      "reason": "a string is compared only with the value of a choice parameter for equality, as in rule.value === \"majority\""
+    },
+    {
+      "base": "corpus/choice-lists",
+      "column": 8,
+      "construct": "a comparison with a string",
+      "edits": [
+        [
+          "if mode.value == \"b\":",
+          "if mode.value != \"b\":"
+        ]
+      ],
+      "id": "choice-not-equal (python)",
+      "language": "python",
+      "line": 37,
+      "origin": "dialect",
+      "reason": "a string is compared only with the value of a choice parameter for equality, as in rule.value == \"majority\""
+    },
+    {
+      "base": "corpus/choice-lists",
+      "column": 7,
+      "construct": "a string",
+      "edits": [
+        [
+          "if (mode.value === \"b\") {",
+          "if (\"b\" === mode.value) {"
+        ]
+      ],
+      "id": "string-on-the-left (typescript)",
+      "language": "typescript",
+      "line": 40,
+      "origin": "dialect",
+      "reason": "a string is not a value of the motes dialect; strings name things in declarations"
+    },
+    {
+      "base": "corpus/choice-lists",
+      "column": 7,
+      "construct": "the document's rule choice-literal",
+      "edits": [
+        [
+          "if (mode.value === \"b\") {",
+          "if (size.value === \"b\") {"
+        ]
+      ],
+      "id": "string-compared-with-a-local (typescript)",
+      "language": "typescript",
+      "line": 40,
+      "origin": "document",
+      "reason": "size is not a choice parameter with text choices. (the rule choice-literal, at rules.0.body.0.clauses.0.when.param)"
+    },
+    {
+      "base": "corpus/choice-lists",
+      "column": 29,
+      "construct": "a size of this form",
+      "edits": [
+        [
+          "() => size.value + 2",
+          "(x) => size.value + 2"
+        ]
+      ],
+      "id": "size-function-with-parameters (typescript)",
+      "language": "typescript",
+      "line": 20,
+      "origin": "dialect",
+      "reason": "a computed size is () => followed by an expression of the parameters"
+    },
+    {
+      "base": "corpus/choice-lists",
+      "column": 29,
+      "construct": "a size of this form",
+      "edits": [
+        [
+          "lambda: size.value + 2.0",
+          "lambda x: size.value + 2.0"
+        ]
+      ],
+      "id": "size-lambda-with-parameters (python)",
+      "language": "python",
+      "line": 20,
+      "origin": "dialect",
+      "reason": "a computed size is lambda: followed by an expression of the parameters"
+    },
+    {
+      "base": "corpus/choice-lists",
+      "column": 27,
+      "construct": "a name that is not a kind",
+      "edits": [
+        [
+          "let vacant = emptyMotes(cell);",
+          "let vacant = emptyMotes(2);"
+        ]
+      ],
+      "id": "empty-motes-of-a-number (typescript)",
+      "language": "typescript",
+      "line": 28,
+      "origin": "dialect",
+      "reason": "2 is not a declared kind; name the variable a kind was declared into"
+    },
+    {
+      "base": "corpus/choice-lists",
+      "column": 29,
+      "construct": "something that is not a number",
+      "edits": [
+        [
+          "[size, lambda: size.value + 2.0]",
+          "[size, \"x\"]"
+        ]
+      ],
+      "id": "size-of-a-string (python)",
+      "language": "python",
+      "line": 20,
+      "origin": "dialect",
+      "reason": "\"x\" is not a number; a declaration takes a number written out"
     }
   ],
   "variations": [
@@ -3999,6 +4127,73 @@
         ]
       ],
       "id": "noise point on its own lines (typescript)",
+      "language": "typescript"
+    },
+    {
+      "base": "corpus/choice-lists",
+      "edits": [
+        [
+          "if (mode.value === \"b\") {",
+          "if (mode.value == \"b\") {"
+        ]
+      ],
+      "id": "loose equality of a choice (typescript)",
+      "language": "typescript"
+    },
+    {
+      "base": "corpus/choice-lists",
+      "edits": [
+        [
+          "if (mode.value === \"b\") {",
+          "if ((mode.value === \"b\")) {"
+        ]
+      ],
+      "id": "parenthesised choice test (typescript)",
+      "language": "typescript"
+    },
+    {
+      "base": "corpus/choice-lists",
+      "edits": [
+        [
+          "if mode.value == \"b\":",
+          "if mode.value == 'b':"
+        ]
+      ],
+      "id": "single-quoted choice text (python)",
+      "language": "python"
+    },
+    {
+      "base": "corpus/choice-lists",
+      "edits": [
+        [
+          "() => size.value + 2",
+          "() => (size.value + 2)"
+        ]
+      ],
+      "id": "parenthesised computed size (typescript)",
+      "language": "typescript"
+    },
+    {
+      "base": "corpus/choice-lists",
+      "edits": [
+        [
+          "lambda: size.value + 2.0",
+          "lambda : (size.value + 2)"
+        ]
+      ],
+      "id": "parenthesised computed size (python)",
+      "language": "python"
+    },
+    {
+      "all": true,
+      "base": "corpus/choice-lists",
+      "edits": [
+        [
+          "emptyMotes(cell)",
+          "emptyMotes( cell )"
+        ]
+      ],
+      "id": "spaces inside an empty list of motes (typescript)",
       "language": "typescript"
     }
   ]
