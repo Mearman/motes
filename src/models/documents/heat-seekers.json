@@ -1,0 +1,1043 @@
+{
+  "agentLayers": [
+    {
+      "colour": {
+        "by": "class",
+        "class": 0
+      },
+      "kind": "bug",
+      "label": "Bugs"
+    }
+  ],
+  "kinds": [
+    {
+      "fields": [
+        {
+          "id": "heat",
+          "init": 0,
+          "t": "f64"
+        },
+        {
+          "id": "source",
+          "init": 0,
+          "t": "u8"
+        }
+      ],
+      "id": "patch",
+      "patch": true
+    },
+    {
+      "fields": [],
+      "id": "bug",
+      "patch": false
+    }
+  ],
+  "layers": [
+    {
+      "field": "heat",
+      "kind": "patch",
+      "label": "Temperature",
+      "palette": "sequential",
+      "range": [
+        0,
+        100
+      ]
+    }
+  ],
+  "metrics": [
+    {
+      "body": [],
+      "e": {
+        "args": [
+          1
+        ],
+        "k": "call",
+        "name": "census"
+      },
+      "id": "meanTemperature"
+    },
+    {
+      "body": [],
+      "e": {
+        "args": [
+          0
+        ],
+        "k": "call",
+        "name": "census"
+      },
+      "id": "nearSource"
+    }
+  ],
+  "name": "heat-seekers",
+  "params": [
+    {
+      "def": 40,
+      "id": "bugs",
+      "max": 500,
+      "min": 1,
+      "t": "int"
+    },
+    {
+      "def": 0.02,
+      "id": "cooling",
+      "max": 0.5,
+      "min": 0,
+      "t": "real"
+    },
+    {
+      "def": 0.5,
+      "id": "diffusion",
+      "max": 1,
+      "min": 0,
+      "t": "real"
+    },
+    {
+      "def": 0.9,
+      "id": "drive",
+      "max": 1,
+      "min": 0,
+      "t": "real"
+    },
+    {
+      "def": 4,
+      "id": "radius",
+      "max": 128,
+      "min": 1,
+      "t": "real"
+    },
+    {
+      "def": 32,
+      "id": "size",
+      "max": 128,
+      "min": 16,
+      "t": "int"
+    },
+    {
+      "def": 0.01,
+      "id": "tolerance",
+      "max": 10,
+      "min": 0,
+      "t": "real"
+    },
+    {
+      "def": 0.1,
+      "id": "wiggle",
+      "max": 1,
+      "min": 0,
+      "t": "real"
+    }
+  ],
+  "routines": [
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "half",
+          "value": {
+            "a": {
+              "k": "local",
+              "name": "side"
+            },
+            "b": 2,
+            "k": "arith",
+            "op": "/"
+          }
+        },
+        {
+          "k": "let",
+          "name": "wrapped",
+          "value": {
+            "k": "local",
+            "name": "difference"
+          }
+        },
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "k": "assign",
+                  "name": "wrapped",
+                  "value": {
+                    "a": {
+                      "k": "local",
+                      "name": "difference"
+                    },
+                    "b": {
+                      "k": "local",
+                      "name": "side"
+                    },
+                    "k": "arith",
+                    "op": "-"
+                  }
+                }
+              ],
+              "when": {
+                "a": {
+                  "k": "local",
+                  "name": "difference"
+                },
+                "b": {
+                  "k": "local",
+                  "name": "half"
+                },
+                "k": "cmp",
+                "op": ">"
+              }
+            },
+            {
+              "body": [
+                {
+                  "k": "assign",
+                  "name": "wrapped",
+                  "value": {
+                    "a": {
+                      "k": "local",
+                      "name": "difference"
+                    },
+                    "b": {
+                      "k": "local",
+                      "name": "side"
+                    },
+                    "k": "arith",
+                    "op": "+"
+                  }
+                }
+              ],
+              "when": {
+                "a": {
+                  "k": "local",
+                  "name": "difference"
+                },
+                "b": {
+                  "a": 0,
+                  "b": {
+                    "k": "local",
+                    "name": "half"
+                  },
+                  "k": "arith",
+                  "op": "-"
+                },
+                "k": "cmp",
+                "op": "<"
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        }
+      ],
+      "e": {
+        "k": "local",
+        "name": "wrapped"
+      },
+      "gives": "number",
+      "id": "wrap_delta",
+      "params": [
+        {
+          "name": "difference",
+          "t": "number"
+        },
+        {
+          "name": "side",
+          "t": "number"
+        }
+      ],
+      "t": "reporter",
+      "trivia": {
+        "c": [
+          "The shortest signed difference along an axis of the torus, between minus half and plus half of its side."
+        ]
+      }
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "middle",
+          "value": {
+            "fn": "floor",
+            "k": "math",
+            "x": {
+              "a": {
+                "k": "param",
+                "name": "size"
+              },
+              "b": 2,
+              "k": "arith",
+              "op": "/"
+            }
+          }
+        },
+        {
+          "k": "let",
+          "name": "near",
+          "value": 0
+        },
+        {
+          "k": "let",
+          "name": "temperature",
+          "value": 0
+        },
+        {
+          "body": [
+            {
+              "k": "let",
+              "name": "x",
+              "value": {
+                "at": {
+                  "k": "at",
+                  "mote": {
+                    "k": "local",
+                    "name": "b"
+                  }
+                },
+                "axis": 0,
+                "k": "coordinate"
+              }
+            },
+            {
+              "k": "let",
+              "name": "y",
+              "value": {
+                "at": {
+                  "k": "at",
+                  "mote": {
+                    "k": "local",
+                    "name": "b"
+                  }
+                },
+                "axis": 1,
+                "k": "coordinate"
+              }
+            },
+            {
+              "clauses": [
+                {
+                  "body": [
+                    {
+                      "k": "bump",
+                      "name": "near",
+                      "value": 1
+                    }
+                  ],
+                  "when": {
+                    "a": {
+                      "fn": "hypot",
+                      "k": "math",
+                      "x": {
+                        "args": [
+                          {
+                            "a": {
+                              "k": "local",
+                              "name": "middle"
+                            },
+                            "b": {
+                              "k": "local",
+                              "name": "x"
+                            },
+                            "k": "arith",
+                            "op": "-"
+                          },
+                          {
+                            "k": "param",
+                            "name": "size"
+                          }
+                        ],
+                        "k": "call",
+                        "name": "wrap_delta"
+                      },
+                      "y": {
+                        "args": [
+                          {
+                            "a": {
+                              "k": "local",
+                              "name": "middle"
+                            },
+                            "b": {
+                              "k": "local",
+                              "name": "y"
+                            },
+                            "k": "arith",
+                            "op": "-"
+                          },
+                          {
+                            "k": "param",
+                            "name": "size"
+                          }
+                        ],
+                        "k": "call",
+                        "name": "wrap_delta"
+                      }
+                    },
+                    "b": {
+                      "k": "param",
+                      "name": "radius"
+                    },
+                    "k": "cmp",
+                    "op": "<="
+                  }
+                }
+              ],
+              "k": "if",
+              "otherwise": []
+            },
+            {
+              "k": "bump",
+              "name": "temperature",
+              "value": {
+                "field": "heat",
+                "k": "of",
+                "mote": {
+                  "k": "cell",
+                  "mote": {
+                    "k": "local",
+                    "name": "b"
+                  }
+                }
+              }
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "all",
+            "kind": "bug"
+          },
+          "var": "b"
+        },
+        {
+          "k": "let",
+          "name": "living",
+          "value": {
+            "fn": "max",
+            "k": "math",
+            "x": {
+              "k": "count",
+              "kind": "bug"
+            },
+            "y": 1
+          }
+        }
+      ],
+      "e": {
+        "k": "cond",
+        "otherwise": {
+          "a": {
+            "k": "local",
+            "name": "temperature"
+          },
+          "b": {
+            "k": "local",
+            "name": "living"
+          },
+          "k": "arith",
+          "op": "/"
+        },
+        "then": {
+          "a": {
+            "k": "local",
+            "name": "near"
+          },
+          "b": {
+            "k": "local",
+            "name": "living"
+          },
+          "k": "arith",
+          "op": "/"
+        },
+        "when": {
+          "a": {
+            "k": "local",
+            "name": "which"
+          },
+          "b": 0,
+          "k": "cmp",
+          "op": "=="
+        }
+      },
+      "gives": "number",
+      "id": "census",
+      "params": [
+        {
+          "name": "which",
+          "t": "number"
+        }
+      ],
+      "t": "reporter",
+      "trivia": {
+        "c": [
+          "How the bugs stand: the share within the radius of the source and the mean temperature of the ground they stand on, which a bug counts for none of when there are no bugs."
+        ]
+      }
+    }
+  ],
+  "rules": [
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "around",
+          "value": {
+            "k": "neighbours",
+            "of": {
+              "k": "cell",
+              "mote": {
+                "k": "me"
+              }
+            }
+          }
+        },
+        {
+          "k": "let",
+          "name": "random_target",
+          "value": {
+            "k": "pick",
+            "list": {
+              "k": "local",
+              "name": "around"
+            }
+          }
+        },
+        {
+          "k": "let",
+          "name": "target",
+          "value": {
+            "k": "local",
+            "name": "random_target"
+          }
+        },
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "k": "let",
+                  "name": "here",
+                  "value": {
+                    "field": "heat",
+                    "k": "of",
+                    "mote": {
+                      "k": "cell",
+                      "mote": {
+                        "k": "me"
+                      }
+                    }
+                  }
+                },
+                {
+                  "k": "let",
+                  "name": "warmest",
+                  "value": {
+                    "a": {
+                      "k": "local",
+                      "name": "here"
+                    },
+                    "b": {
+                      "k": "param",
+                      "name": "tolerance"
+                    },
+                    "k": "arith",
+                    "op": "+"
+                  }
+                },
+                {
+                  "k": "let",
+                  "name": "best",
+                  "value": {
+                    "k": "motes",
+                    "kind": "patch"
+                  }
+                },
+                {
+                  "body": [
+                    {
+                      "k": "let",
+                      "name": "heat",
+                      "value": {
+                        "field": "heat",
+                        "k": "of",
+                        "mote": {
+                          "k": "local",
+                          "name": "n"
+                        }
+                      }
+                    },
+                    {
+                      "clauses": [
+                        {
+                          "body": [
+                            {
+                              "k": "assign",
+                              "name": "warmest",
+                              "value": {
+                                "k": "local",
+                                "name": "heat"
+                              }
+                            },
+                            {
+                              "k": "assign",
+                              "name": "best",
+                              "value": {
+                                "k": "motes",
+                                "kind": "patch"
+                              }
+                            },
+                            {
+                              "k": "append",
+                              "name": "best",
+                              "value": {
+                                "k": "local",
+                                "name": "n"
+                              }
+                            }
+                          ],
+                          "when": {
+                            "a": {
+                              "k": "local",
+                              "name": "heat"
+                            },
+                            "b": {
+                              "k": "local",
+                              "name": "warmest"
+                            },
+                            "k": "cmp",
+                            "op": ">"
+                          }
+                        },
+                        {
+                          "body": [
+                            {
+                              "k": "append",
+                              "name": "best",
+                              "value": {
+                                "k": "local",
+                                "name": "n"
+                              }
+                            }
+                          ],
+                          "when": {
+                            "a": {
+                              "a": {
+                                "k": "local",
+                                "name": "heat"
+                              },
+                              "b": {
+                                "k": "local",
+                                "name": "warmest"
+                              },
+                              "k": "cmp",
+                              "op": "=="
+                            },
+                            "b": {
+                              "a": {
+                                "k": "length",
+                                "list": {
+                                  "k": "local",
+                                  "name": "best"
+                                }
+                              },
+                              "b": 0,
+                              "k": "cmp",
+                              "op": ">"
+                            },
+                            "k": "and"
+                          }
+                        }
+                      ],
+                      "k": "if",
+                      "otherwise": []
+                    }
+                  ],
+                  "k": "each",
+                  "list": {
+                    "k": "local",
+                    "name": "around"
+                  },
+                  "var": "n"
+                },
+                {
+                  "clauses": [
+                    {
+                      "body": [
+                        {
+                          "k": "assign",
+                          "name": "target",
+                          "value": {
+                            "k": "cell",
+                            "mote": {
+                              "k": "me"
+                            }
+                          }
+                        }
+                      ],
+                      "when": {
+                        "a": {
+                          "k": "length",
+                          "list": {
+                            "k": "local",
+                            "name": "best"
+                          }
+                        },
+                        "b": 0,
+                        "k": "cmp",
+                        "op": "=="
+                      }
+                    }
+                  ],
+                  "k": "if",
+                  "otherwise": [
+                    {
+                      "k": "assign",
+                      "name": "target",
+                      "value": {
+                        "k": "pick",
+                        "list": {
+                          "k": "local",
+                          "name": "best"
+                        }
+                      }
+                    }
+                  ]
+                }
+              ],
+              "when": {
+                "a": {
+                  "a": {
+                    "k": "random"
+                  },
+                  "b": {
+                    "k": "param",
+                    "name": "wiggle"
+                  },
+                  "k": "cmp",
+                  "op": ">="
+                },
+                "b": {
+                  "a": {
+                    "k": "random"
+                  },
+                  "b": {
+                    "k": "param",
+                    "name": "drive"
+                  },
+                  "k": "cmp",
+                  "op": "<"
+                },
+                "k": "and"
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        },
+        {
+          "k": "move",
+          "to": {
+            "k": "local",
+            "name": "target"
+          }
+        }
+      ],
+      "mode": "seq",
+      "name": "seek",
+      "on": "bug"
+    },
+    {
+      "body": [
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "field": "heat",
+                  "k": "set",
+                  "mote": {
+                    "k": "me"
+                  },
+                  "value": 100
+                },
+                {
+                  "k": "stop"
+                }
+              ],
+              "when": {
+                "a": {
+                  "field": "source",
+                  "k": "of",
+                  "mote": {
+                    "k": "me"
+                  }
+                },
+                "b": 1,
+                "k": "cmp",
+                "op": "=="
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        },
+        {
+          "k": "let",
+          "name": "around",
+          "value": {
+            "k": "neighbours",
+            "of": {
+              "k": "me"
+            }
+          }
+        },
+        {
+          "k": "let",
+          "name": "neighbours",
+          "value": 0
+        },
+        {
+          "body": [
+            {
+              "k": "bump",
+              "name": "neighbours",
+              "value": {
+                "field": "heat",
+                "k": "of",
+                "mote": {
+                  "k": "local",
+                  "name": "n"
+                }
+              }
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "local",
+            "name": "around"
+          },
+          "var": "n"
+        },
+        {
+          "k": "let",
+          "name": "kept",
+          "value": {
+            "a": {
+              "field": "heat",
+              "k": "of",
+              "mote": {
+                "k": "me"
+              }
+            },
+            "b": {
+              "a": 1,
+              "b": {
+                "k": "param",
+                "name": "diffusion"
+              },
+              "k": "arith",
+              "op": "-"
+            },
+            "k": "arith",
+            "op": "*"
+          }
+        },
+        {
+          "k": "let",
+          "name": "shared",
+          "value": {
+            "a": {
+              "a": {
+                "k": "param",
+                "name": "diffusion"
+              },
+              "b": {
+                "k": "local",
+                "name": "neighbours"
+              },
+              "k": "arith",
+              "op": "*"
+            },
+            "b": {
+              "k": "length",
+              "list": {
+                "k": "local",
+                "name": "around"
+              }
+            },
+            "k": "arith",
+            "op": "/"
+          }
+        },
+        {
+          "k": "let",
+          "name": "mixed",
+          "value": {
+            "a": {
+              "k": "local",
+              "name": "kept"
+            },
+            "b": {
+              "k": "local",
+              "name": "shared"
+            },
+            "k": "arith",
+            "op": "+"
+          }
+        },
+        {
+          "field": "heat",
+          "k": "set",
+          "mote": {
+            "k": "me"
+          },
+          "value": {
+            "a": {
+              "k": "local",
+              "name": "mixed"
+            },
+            "b": {
+              "a": 1,
+              "b": {
+                "k": "param",
+                "name": "cooling"
+              },
+              "k": "arith",
+              "op": "-"
+            },
+            "k": "arith",
+            "op": "*"
+          }
+        }
+      ],
+      "mode": "sync",
+      "name": "spread",
+      "on": "patch"
+    }
+  ],
+  "setup": {
+    "body": [
+      {
+        "k": "let",
+        "name": "middle",
+        "value": {
+          "fn": "floor",
+          "k": "math",
+          "x": {
+            "a": {
+              "k": "param",
+              "name": "size"
+            },
+            "b": 2,
+            "k": "arith",
+            "op": "/"
+          }
+        }
+      },
+      {
+        "k": "let",
+        "name": "source",
+        "value": {
+          "k": "cellOf",
+          "point": {
+            "coords": [
+              {
+                "k": "local",
+                "name": "middle"
+              },
+              {
+                "k": "local",
+                "name": "middle"
+              }
+            ],
+            "k": "pos"
+          }
+        }
+      },
+      {
+        "field": "source",
+        "k": "set",
+        "mote": {
+          "index": {
+            "k": "local",
+            "name": "source"
+          },
+          "k": "item",
+          "list": {
+            "k": "all",
+            "kind": "patch"
+          }
+        },
+        "value": 1
+      },
+      {
+        "field": "heat",
+        "k": "set",
+        "mote": {
+          "index": {
+            "k": "local",
+            "name": "source"
+          },
+          "k": "item",
+          "list": {
+            "k": "all",
+            "kind": "patch"
+          }
+        },
+        "value": 100
+      },
+      {
+        "body": [
+          {
+            "at": {
+              "coords": [
+                {
+                  "k": "below",
+                  "n": {
+                    "k": "param",
+                    "name": "size"
+                  }
+                },
+                {
+                  "k": "below",
+                  "n": {
+                    "k": "param",
+                    "name": "size"
+                  }
+                }
+              ],
+              "k": "pos"
+            },
+            "fields": [],
+            "k": "spawn",
+            "kind": "bug"
+          }
+        ],
+        "count": {
+          "k": "param",
+          "name": "bugs"
+        },
+        "k": "repeat",
+        "var": "placed"
+      }
+    ],
+    "salt": 20135,
+    "trivia": {
+      "c": [
+        "The source is the cell in the middle, held at its temperature; bugs scatter over the torus."
+      ]
+    }
+  },
+  "space": {
+    "edge": "torus",
+    "nbr": "moore",
+    "sizes": [
+      {
+        "k": "param",
+        "name": "size"
+      },
+      {
+        "k": "param",
+        "name": "size"
+      }
+    ]
+  },
+  "title": "Bugs climb the temperature gradient of a diffusing, cooling heat field to its source, with a tolerance and a random wiggle.",
+  "v": 2
+}

@@ -561,6 +561,13 @@
       }
     },
     {
+      "id": "heat-seekers",
+      "registered": "heat-seekers",
+      "seed": 1,
+      "template": "heat-seekers",
+      "ticks": 100
+    },
+    {
       "document": "corpus/small-world.json",
       "expect": {
         "firstNeighbours": 42,

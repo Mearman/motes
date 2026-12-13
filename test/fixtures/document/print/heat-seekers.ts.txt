@@ -1,0 +1,118 @@
+import {
+  below,
+  cellOf,
+  coordinate,
+  count,
+  emptyMotes,
+  f64,
+  floor,
+  hypot,
+  itemAt,
+  lengthOf,
+  max,
+  model,
+  pick,
+  position,
+  random,
+  range,
+  spawn,
+  u8,
+  withAppended,
+} from "@mearman/motes-wasm/model";
+
+// Bugs climb the temperature gradient of a diffusing, cooling heat field to its source, with a tolerance and a random wiggle.
+const heat_seekers = model("heat-seekers");
+const bugs = heat_seekers.integer("bugs", { initial: 40, min: 1, max: 500 });
+const cooling = heat_seekers.real("cooling", { initial: 0.02, min: 0, max: 0.5 });
+const diffusion = heat_seekers.real("diffusion", { initial: 0.5, min: 0, max: 1 });
+const drive = heat_seekers.real("drive", { initial: 0.9, min: 0, max: 1 });
+const radius = heat_seekers.real("radius", { initial: 4, min: 1, max: 128 });
+const size = heat_seekers.integer("size", { initial: 32, min: 16, max: 128 });
+const tolerance = heat_seekers.real("tolerance", { initial: 0.01, min: 0, max: 10 });
+const wiggle = heat_seekers.real("wiggle", { initial: 0.1, min: 0, max: 1 });
+heat_seekers.torus([size, size], "moore");
+const patch = heat_seekers.patches("patch", { heat: f64(0), source: u8(0) });
+const bug = heat_seekers.agents("bug", {});
+// The shortest signed difference along an axis of the torus, between minus half and plus half of its side.
+function wrap_delta(difference: number, side: number): number {
+  let half = side / 2;
+  let wrapped = difference;
+  if (difference > half) {
+    wrapped = difference - side;
+  } else if (difference < 0 - half) {
+    wrapped = difference + side;
+  }
+  return wrapped;
+}
+// How the bugs stand: the share within the radius of the source and the mean temperature of the ground they stand on, which a bug counts for none of when there are no bugs.
+function census(which: number): number {
+  let middle = floor(size.value / 2);
+  let near = 0;
+  let temperature = 0;
+  for (const b of bug.all()) {
+    let x = coordinate(b.position, 0);
+    let y = coordinate(b.position, 1);
+    if (hypot(wrap_delta(middle - x, size.value), wrap_delta(middle - y, size.value)) <= radius.value) {
+      near += 1;
+    }
+    temperature += b.cell.heat;
+  }
+  let living = max(count(bug), 1);
+  return which === 0 ? near / living : temperature / living;
+}
+// The source is the cell in the middle, held at its temperature; bugs scatter over the torus.
+heat_seekers.setup(0x4ea7, () => {
+  let middle = floor(size.value / 2);
+  let source = cellOf(position(middle, middle));
+  itemAt(patch.all(), source).set(patch.source, 1);
+  itemAt(patch.all(), source).set(patch.heat, 100);
+  for (const placed of range(bugs.value)) {
+    spawn(bug, {}, position(below(size.value), below(size.value)));
+  }
+});
+heat_seekers.rule("seek", bug, "sequential", (me) => {
+  let around = me.cell.neighbours();
+  let random_target = pick(around);
+  let target = random_target;
+  if (random() >= wiggle.value && random() < drive.value) {
+    let here = me.cell.heat;
+    let warmest = here + tolerance.value;
+    let best = emptyMotes(patch);
+    for (const n of around) {
+      let heat = n.heat;
+      if (heat > warmest) {
+        warmest = heat;
+        best = emptyMotes(patch);
+        best = withAppended(best, n);
+      } else if (heat === warmest && lengthOf(best) > 0) {
+        best = withAppended(best, n);
+      }
+    }
+    if (lengthOf(best) === 0) {
+      target = me.cell;
+    } else {
+      target = pick(best);
+    }
+  }
+  me.moveTo(target);
+});
+heat_seekers.rule("spread", patch, "synchronous", (me) => {
+  if (me.source === 1) {
+    me.set(patch.heat, 100);
+    return;
+  }
+  let around = me.neighbours();
+  let neighbours = 0;
+  for (const n of around) {
+    neighbours += n.heat;
+  }
+  let kept = me.heat * (1 - diffusion.value);
+  let shared = diffusion.value * neighbours / lengthOf(around);
+  let mixed = kept + shared;
+  me.set(patch.heat, mixed * (1 - cooling.value));
+});
+heat_seekers.metric("meanTemperature", () => census(1));
+heat_seekers.metric("nearSource", () => census(0));
+heat_seekers.layer(patch.heat, "Temperature", "sequential", [0, 100]);
+heat_seekers.agentLayer(bug, "Bugs", { class: 0 });
+export const build = heat_seekers.build;
