@@ -379,6 +379,26 @@
         }
       },
       "id": "floornegzero"
+    },
+    {
+      "body": [],
+      "e": {
+        "fn": "xor",
+        "k": "math",
+        "x": 5,
+        "y": 3
+      },
+      "id": "xorsmall"
+    },
+    {
+      "body": [],
+      "e": {
+        "fn": "xor",
+        "k": "math",
+        "x": 4294967295,
+        "y": 1
+      },
+      "id": "xorhigh"
     }
   ],
   "name": "ieee-edges",

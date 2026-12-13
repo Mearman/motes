@@ -125,6 +125,7 @@ __all__ = [
     "with_appended",
     "with_item_at",
     "without",
+    "xor",
 ]
 
 DEFAULT_BASELINE_TICKS = 100
@@ -1244,6 +1245,18 @@ def fmod(a: float, b: float) -> float:
     if b == 0 or math.isinf(a) or math.isnan(a) or math.isnan(b):
         return math.nan
     return math.fmod(a, b)
+
+
+def xor(a: float, b: float) -> float:
+    """Return the exclusive or of two whole numbers as unsigned 32-bit integers.
+
+    This is how the engine combines a seed with a salt.
+
+    Raises:
+        ValueError: For a number that is not whole.
+
+    """
+    return float((_whole("xor", a) & _UINT32_MASK) ^ (_whole("xor", b) & _UINT32_MASK))
 
 
 hypot = _motes.hypot

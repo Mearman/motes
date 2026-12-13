@@ -111,6 +111,7 @@ const MODULE_MEMBERS: readonly string[] = [
   "withAppended",
   "withItemAt",
   "without",
+  "xor",
 ];
 
 /** The TypeScript names of the functions and constructors a printed program imports from the model API. */

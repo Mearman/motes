@@ -1,6 +1,6 @@
 import type { Expression, Statement } from "./schema-nodes.ts";
 
-/** The maths functions of the model API, each taking one number except the ones in `BINARY_MATH`, which take two. */
+/** The maths functions of the model API, each taking one number except the ones in `BINARY_MATH`, which take two. `xor` is the exclusive or of two whole numbers as unsigned 32-bit integers, which combines a seed with a salt. */
 export const MATH_FUNCTIONS = [
   "abs",
   "ceil",
@@ -15,6 +15,7 @@ export const MATH_FUNCTIONS = [
   "pow",
   "sin",
   "sqrt",
+  "xor",
 ] as const;
 /** The maths functions that take two numbers. */
 export const BINARY_MATH: readonly (typeof MATH_FUNCTIONS)[number][] = [
@@ -22,6 +23,7 @@ export const BINARY_MATH: readonly (typeof MATH_FUNCTIONS)[number][] = [
   "max",
   "min",
   "pow",
+  "xor",
 ];
 
 type MathFunction = (typeof MATH_FUNCTIONS)[number];

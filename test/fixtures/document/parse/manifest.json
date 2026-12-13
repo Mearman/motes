@@ -396,7 +396,7 @@
       "language": "typescript",
       "line": 22,
       "origin": "dialect",
-      "reason": "frobnicate is not a function of the motes dialect, which calls only the model API's functions (ascending, below, cellIndex, cellOf, cellsWithin, centreOf, chance, includesValue, coordinate, count, fractalNoise, groupSizes, itemAt, lengthOf, abs, ceil, cos, exp, floor, hypot, log, max, min, nearest, pow, sin, sqrt, meanNearestNeighbour, without, emptyMotes, neighboursOf, pick, position, random, seed, takeFirst, tick, total, valueNoise)"
+      "reason": "frobnicate is not a function of the motes dialect, which calls only the model API's functions (ascending, below, cellIndex, cellOf, cellsWithin, centreOf, chance, includesValue, coordinate, count, fractalNoise, groupSizes, itemAt, lengthOf, abs, ceil, cos, exp, floor, hypot, log, max, min, nearest, pow, sin, sqrt, xor, meanNearestNeighbour, without, emptyMotes, neighboursOf, pick, position, random, seed, takeFirst, tick, total, valueNoise)"
     },
     {
       "base": "life",
@@ -412,7 +412,7 @@
       "language": "python",
       "line": 21,
       "origin": "dialect",
-      "reason": "frobnicate is not a function of the motes dialect, which calls only the model API's functions (ascending, below, cell_index, cell_of, cells_within, centre_of, chance, includes_value, coordinate, count, fractal_noise, group_sizes, item_at, length_of, absolute, ceil, cos, exp, floor, hypot, log, maximum, minimum, nearest, power, sin, sqrt, mean_nearest_neighbour, without, empty_motes, neighbours_of, pick, position, random, seed, take_first, tick, total, value_noise)"
+      "reason": "frobnicate is not a function of the motes dialect, which calls only the model API's functions (ascending, below, cell_index, cell_of, cells_within, centre_of, chance, includes_value, coordinate, count, fractal_noise, group_sizes, item_at, length_of, absolute, ceil, cos, exp, floor, hypot, log, maximum, minimum, nearest, power, sin, sqrt, xor, mean_nearest_neighbour, without, empty_motes, neighbours_of, pick, position, random, seed, take_first, tick, total, value_noise)"
     },
     {
       "base": "life",
@@ -1020,7 +1020,7 @@
       "language": "python",
       "line": 18,
       "origin": "dialect",
-      "reason": "__import__ is not a function of the motes dialect, which calls only the model API's functions (ascending, below, cell_index, cell_of, cells_within, centre_of, chance, includes_value, coordinate, count, fractal_noise, group_sizes, item_at, length_of, absolute, ceil, cos, exp, floor, hypot, log, maximum, minimum, nearest, power, sin, sqrt, mean_nearest_neighbour, without, empty_motes, neighbours_of, pick, position, random, seed, take_first, tick, total, value_noise)"
+      "reason": "__import__ is not a function of the motes dialect, which calls only the model API's functions (ascending, below, cell_index, cell_of, cells_within, centre_of, chance, includes_value, coordinate, count, fractal_noise, group_sizes, item_at, length_of, absolute, ceil, cos, exp, floor, hypot, log, maximum, minimum, nearest, power, sin, sqrt, xor, mean_nearest_neighbour, without, empty_motes, neighbours_of, pick, position, random, seed, take_first, tick, total, value_noise)"
     },
     {
       "base": "life",

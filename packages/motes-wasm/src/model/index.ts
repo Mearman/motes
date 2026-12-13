@@ -54,6 +54,7 @@ export {
   withAppended,
   withItemAt,
   without,
+  xor,
 } from "./functions.ts";
 export type {
   AgentKind,

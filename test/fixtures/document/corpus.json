@@ -189,7 +189,9 @@
         "remzero": "nan",
         "rounding": 0.30000000000000004,
         "sqrtexact": 1.5,
-        "sqrtneg": "nan"
+        "sqrtneg": "nan",
+        "xorhigh": 4294967294,
+        "xorsmall": 6
       },
       "id": "ieee-edges",
       "seed": 1,
