@@ -2,7 +2,7 @@ import { typescriptLanguage } from "@mearman/motes/blocks";
 import type { SourceDiagnostic } from "@mearman/motes/blocks";
 import type { ModelDefinition } from "@mearman/motes-wasm";
 import { fnv1a64 } from "@mearman/motes/web";
-import { checkDocument } from "@mearman/motes/document";
+import { checkDocument, printPython } from "@mearman/motes/document";
 import type { MotesDocument } from "@mearman/motes/document";
 import { DocumentEditor } from "../document-editor/document-editor.tsx";
 import {
@@ -141,12 +141,18 @@ function diagnosticAt(source: string, line: number, message: string): SourceDiag
   };
 }
 
+/** The props of {@link SourceHeader}. */
+interface SourceHeaderProps {
+  /** What the view of the source adds to the header, between the Run button and the dock menu. */
+  readonly children?: ReactNode;
+}
+
 /**
  * The source panel's header: its title, the Run button, what the view of the source adds, and the menu that docks the source.
  * @param props - What the view of the source adds to the header.
  * @returns The header.
  */
-function SourceHeader(props: { readonly children?: ReactNode }): ReactElement {
+function SourceHeader(props: SourceHeaderProps): ReactElement {
   const { children } = props;
   const layout = useLayout();
   const { run: simulation } = useWorkbenchStatus();
@@ -222,6 +228,106 @@ function SourceHeader(props: { readonly children?: ReactNode }): ReactElement {
   );
 }
 
+/** The props of {@link PythonRunForm}. */
+interface PythonRunFormProps {
+  /** The Python model to run, or undefined while it loads. */
+  readonly source: string | undefined;
+  /** Called with the line of an exception the model raised, marked in its source, or with none after a run that ends. */
+  readonly onDiagnostics?: (diagnostics: readonly SourceDiagnostic[]) => void;
+}
+
+/**
+ * Runs a Python model in Pyodide on the motes engine for a number of ticks from a seed, giving the world's tick and the digest of its snapshot, which equal the registered model's for the same seed; an exception it raises is reported with its line.
+ * @param props - The source, and where an exception's line goes.
+ * @returns The form.
+ */
+function PythonRunForm(props: PythonRunFormProps): ReactElement {
+  const { onDiagnostics, source } = props;
+  const [seed, setSeed] = useState(DEFAULT_SEED);
+  const [ticks, setTicks] = useState(DEFAULT_TICKS);
+  const [run, setRun] = useState<RunState>({ kind: "idle" });
+  const runModel = (event: SyntheticEvent): void => {
+    event.preventDefault();
+    if (source === undefined) {
+      return;
+    }
+    setRun({ kind: "running" });
+    void runPythonModel({ seed, source, ticks }).then((result) => {
+      if (result.type === "ran") {
+        onDiagnostics?.([]);
+        setRun({ digest: fnv1a64(result.snapshot), kind: "ran", tick: result.tick });
+      } else {
+        onDiagnostics?.(
+          result.line === undefined ? [] : [diagnosticAt(source, result.line, result.message)],
+        );
+        setRun({ kind: "failed", message: result.message });
+      }
+    });
+  };
+  let outcome = "";
+  if (run.kind === "running") {
+    outcome = "Running in Python";
+  } else if (run.kind === "ran") {
+    outcome = `Tick ${String(run.tick)}, snapshot digest ${run.digest}`;
+  } else if (run.kind === "failed") {
+    outcome = run.message;
+  }
+
+  return (
+    <form aria-label="Run in Python" onSubmit={runModel}>
+      <Group align="end" gap="xs">
+        <NumberInput
+          allowDecimal={false}
+          label="Seed"
+          min={0}
+          onChange={(value) => {
+            const next = wholeNumber(value);
+            if (next !== undefined) {
+              setSeed(next);
+            }
+          }}
+          size="xs"
+          value={seed}
+          w={110}
+        />
+        <NumberInput
+          allowDecimal={false}
+          label="Ticks"
+          min={0}
+          onChange={(value) => {
+            const next = wholeNumber(value);
+            if (next !== undefined) {
+              setTicks(next);
+            }
+          }}
+          size="xs"
+          value={ticks}
+          w={90}
+        />
+        <Button
+          disabled={run.kind === "running" || source === undefined}
+          leftSection={<IconPlayerPlay aria-hidden size={ICON} />}
+          size="xs"
+          type="submit"
+        >
+          Run in Python
+        </Button>
+      </Group>
+      <Text
+        aria-label="Python run"
+        c={run.kind === "failed" ? "red" : "dimmed"}
+        component="output"
+        display="block"
+        ff="monospace"
+        mt={4}
+        size="xs"
+      >
+        {outcome}
+      </Text>
+    </form>
+  );
+}
+
 /** The documents of the models with a block form, by file name, each loaded on first use. */
 const DOCUMENTS = import.meta.glob<unknown>("../../../src/models/documents/*.json", {
   import: "default",
@@ -233,12 +339,20 @@ type DocumentLoad =
   | { readonly kind: "loading" }
   | { readonly kind: "none" };
 
+/** The props of {@link BlockModelSource}. */
+interface BlockModelSourceProps {
+  /** The model's document. */
+  readonly document: MotesDocument;
+}
+
 /**
  * The block form of a model in the editor of its three views, under the source panel's header.
  * @param props - The document.
  * @returns The section.
  */
-function BlockModelSource(props: { readonly document: MotesDocument }): ReactElement {
+function BlockModelSource(props: BlockModelSourceProps): ReactElement {
+  const [document, setDocument] = useState(props.document);
+
   return (
     <Stack
       aria-label="Model source"
@@ -250,7 +364,8 @@ function BlockModelSource(props: { readonly document: MotesDocument }): ReactEle
       p="xs"
     >
       <SourceHeader />
-      <DocumentEditor document={props.document} />
+      <DocumentEditor document={props.document} onDocument={setDocument} />
+      <PythonRunForm source={printPython(document).text} />
     </Stack>
   );
 }
@@ -314,9 +429,6 @@ function CodeModelSource(props: ModelSourceProps): ReactElement {
   const [language, setLanguage] = useState<SourceLanguage>("typescript");
   const [sources, setSources] = useState<Partial<Record<SourceLanguage, string>>>({});
   const [shipped, setShipped] = useState<Partial<Record<SourceLanguage, string>>>({});
-  const [seed, setSeed] = useState(DEFAULT_SEED);
-  const [ticks, setTicks] = useState(DEFAULT_TICKS);
-  const [run, setRun] = useState<RunState>({ kind: "idle" });
   const [diagnostics, setDiagnostics] = useState<readonly SourceDiagnostic[]>([]);
   const file = files.get(language);
   const source = sources[language];
@@ -347,33 +459,6 @@ function CodeModelSource(props: ModelSourceProps): ReactElement {
       </Text>
     );
   }
-  const runModel = (event: SyntheticEvent): void => {
-    event.preventDefault();
-    if (source === undefined) {
-      return;
-    }
-    setRun({ kind: "running" });
-    void runPythonModel({ seed, source, ticks }).then((result) => {
-      if (result.type === "ran") {
-        setDiagnostics([]);
-        setRun({ digest: fnv1a64(result.snapshot), kind: "ran", tick: result.tick });
-      } else {
-        setDiagnostics(
-          result.line === undefined ? [] : [diagnosticAt(source, result.line, result.message)],
-        );
-        setRun({ kind: "failed", message: result.message });
-      }
-    });
-  };
-  let outcome = "";
-  if (run.kind === "running") {
-    outcome = "Running in Python";
-  } else if (run.kind === "ran") {
-    outcome = `Tick ${String(run.tick)}, snapshot digest ${run.digest}`;
-  } else if (run.kind === "failed") {
-    outcome = run.message;
-  }
-
   const restore = (): void => {
     setSources((known) => ({ ...known, [language]: shipped[language] }));
   };
@@ -443,57 +528,7 @@ function CodeModelSource(props: ModelSourceProps): ReactElement {
         </div>
       )}
       {language === "python" ? (
-        <form aria-label="Run in Python" onSubmit={runModel}>
-          <Group align="end" gap="xs">
-            <NumberInput
-              allowDecimal={false}
-              label="Seed"
-              min={0}
-              onChange={(value) => {
-                const next = wholeNumber(value);
-                if (next !== undefined) {
-                  setSeed(next);
-                }
-              }}
-              size="xs"
-              value={seed}
-              w={110}
-            />
-            <NumberInput
-              allowDecimal={false}
-              label="Ticks"
-              min={0}
-              onChange={(value) => {
-                const next = wholeNumber(value);
-                if (next !== undefined) {
-                  setTicks(next);
-                }
-              }}
-              size="xs"
-              value={ticks}
-              w={90}
-            />
-            <Button
-              disabled={run.kind === "running" || source === undefined}
-              leftSection={<IconPlayerPlay aria-hidden size={ICON} />}
-              size="xs"
-              type="submit"
-            >
-              Run in Python
-            </Button>
-          </Group>
-          <Text
-            aria-label="Python run"
-            c={run.kind === "failed" ? "red" : "dimmed"}
-            component="output"
-            display="block"
-            ff="monospace"
-            mt={4}
-            size="xs"
-          >
-            {outcome}
-          </Text>
-        </form>
+        <PythonRunForm onDiagnostics={setDiagnostics} source={source} />
       ) : undefined}
     </Stack>
   );

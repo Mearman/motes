@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
-/** The model whose editor is opened: its source is checked against the whole TypeScript library. */
-const MODEL_ROUTE = "#/model/life";
+/** A model shown as its example source, with no block form yet, whose source is checked against the whole TypeScript library. */
+const MODEL_ROUTE = "#/model/flocking";
 /** Loading the editor's chunks, the parser and drawing the blocks on a loaded machine. */
 const EDITOR_OPEN_MS = 60_000;
 /** The palette is checked once the source has been still for half a second, then the check itself runs; this is long enough for both on a loaded machine. */

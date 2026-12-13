@@ -6,7 +6,7 @@ import type { ReactElement } from "react";
 import { DocumentBlocksView } from "../blocks/document-blocks-view.tsx";
 import { Splitter } from "../workbench/splitter.tsx";
 import { editable, editBlocks, editCode, editorState, PANES } from "./controller.ts";
-import type { CodeLanguage, EditorState, Pane } from "./controller.ts";
+import type { EditorState, Pane } from "./controller.ts";
 import { DocumentCodeView } from "./document-code-view.tsx";
 import { documentEditor, paneBar, paneFrame, paneRow } from "./document-editor.css.ts";
 import { PANE_MIN_PX, shownPanes, togglePane } from "./panes.ts";
@@ -123,16 +123,15 @@ export function DocumentEditor(props: DocumentEditorProps): ReactElement {
         />
       );
     }
-    const language: CodeLanguage = pane;
-    const code = state.code[language];
+    const code = state.code[pane];
 
     return (
       <DocumentCodeView
         dark={dark}
         diagnostics={code.diagnostics}
-        language={language}
+        language={pane}
         onEdit={(text) => {
-          update(editCode(state, language, text));
+          update(editCode(state, pane, text));
         }}
         readOnly={!editable(state, pane)}
         text={code.text}
@@ -148,12 +147,12 @@ export function DocumentEditor(props: DocumentEditorProps): ReactElement {
             aria-label="View shown"
             data={chosen.map((pane) => ({ label: PANE_TITLES[pane], value: pane }))}
             onChange={(value) => {
-              if (isPane(value)) {
+              if (typeof value === "string" && isPane(value)) {
                 choose([...chosen.filter((pane) => pane !== value), value]);
               }
             }}
             size="xs"
-            value={shown[0]}
+            value={shown[0] ?? chosen[0] ?? "blocks"}
           />
         ) : (
           <Group aria-label="Views" gap={4} role="group">
