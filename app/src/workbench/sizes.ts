@@ -25,3 +25,7 @@ export const THREE_COLUMNS_PX =
   ACTIVITY_WIDTH + SIDE_WIDTH.initial + STAGE_MIN_PX + SOURCE_USABLE_PX;
 /** The least width of a window that shows the workbench's panes rather than one at a time, in pixels: Mantine's `sm` breakpoint, as the workbench's. */
 export const PANES_PX = 768;
+/** The share of the main area's height the bottom panel takes when a first visit opens the source below the stage, so the stage keeps the larger part for the world. */
+export const SOURCE_BELOW_SHARE = 0.33;
+/** The least share of the stage's height the world's drawn side takes when the source is below the stage: the rest is the model's name, its run controls and the stage's padding. */
+export const WORLD_STAGE_SHARE = 0.6;
