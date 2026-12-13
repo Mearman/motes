@@ -1,6 +1,6 @@
 import type { AgentLayerSpec, LayerSpec, ParameterSpec, ParameterValue } from "../models.ts";
 import type { Neighbourhood } from "../space.ts";
-import { checkValue, buildWorld } from "./build.ts";
+import { checkValue, buildWorld, layersOf } from "./build.ts";
 import { current, currentValues, kindOf } from "./frame.ts";
 import type { Declaration, KindDeclaration } from "./frame.ts";
 import { DEFAULT_BASELINE_TICKS, checkedCell, range } from "./functions.ts";
@@ -329,7 +329,7 @@ export function model(id: string, options: Readonly<ModelOptions> = {}): Model {
       category: options.category ?? "showcase",
       defaults: Object.fromEntries(declaration.defaults),
       id,
-      layers: declaration.layers.map((layer) => ({ ...layer })),
+      layers: layersOf(declaration, Object.fromEntries(declaration.defaults)),
       parameters: Object.fromEntries(declaration.parameters),
       summary: options.summary ?? "",
       title: options.title ?? id,
@@ -347,15 +347,12 @@ export function model(id: string, options: Readonly<ModelOptions> = {}): Model {
         integerOptions.initial,
       ),
     layer: (field, label, palette, bounds) => {
-      if (!kindOf(declaration, field.kind).anchored) {
-        throw new RangeError(`${field.kind} is a free kind: draw it with agentLayer`);
-      }
       declaration.layers.push({
         field: field.field,
         kind: field.kind,
         label,
         palette,
-        range: rangeOf(bounds),
+        range: bounds === undefined ? "auto" : [bounds[0], bounds[1]],
       });
     },
     metric: (name, run) => {

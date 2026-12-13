@@ -96,6 +96,6 @@ traffic.metric("cars", () => census(0));
 traffic.metric("flow", () => census(1) / length.value);
 traffic.metric("jams", () => census(2));
 traffic.metric("meanSpeed", () => census(0) === 0 ? 0 : census(1) / census(0));
-traffic.layer(road.pace, "Speed", "sequential", [0, 5]);
+traffic.layer(road.pace, "Speed", "sequential", [0, maxSpeed]);
 traffic.layer(road.label, "Car", "categorical");
 export const build = traffic.build;

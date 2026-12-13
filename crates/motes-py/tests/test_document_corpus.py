@@ -144,6 +144,29 @@ def test_the_printed_python_declares_the_registered_model(case: dict[str, object
     expect.equal(case["ticks"], registered["baselineTicks"])
 
 
+@pytest.mark.parametrize(
+    "case",
+    [case for case in registered_cases() if "values" in case],
+    ids=lambda case: str(case["id"]),
+)
+def test_the_printed_python_lays_out_the_registered_model_at_its_values(
+    case: dict[str, object],
+) -> None:
+    """A layer's range may follow a parameter, so the layers at chosen values are the registered."""
+    values = cast("dict[str, object]", case["values"])
+    world = build_of(corpus_directory() / f"{case['id']}.py")(cast("int", case["seed"]), values)
+    chosen = cast("dict[str, float | str]", values)
+    registered = motes.models.create(
+        str(case["registered"]),
+        chosen,
+        seed=cast("int", case["seed"]),
+    )
+    expect.equal(
+        json.loads(json.dumps(world.layers)),
+        json.loads(json.dumps(registered.layers)),
+    )
+
+
 def test_the_corpus_has_a_program_for_every_case() -> None:
     """Every case of the manifest was printed, so a case cannot be missing from the Python run."""
     printed = {path.stem for path in corpus_directory().glob("*.py")}

@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { createRng } from "@mearman/motes-wasm";
 import * as api from "@mearman/motes-wasm/model";
 import { byCellCase } from "./support/model-cases.ts";
+import { LAYER_CASES } from "./support/model-layer-cases.ts";
 import { GENERATION_CASES } from "./support/model-generation-cases.ts";
 import { SPACE_CASES } from "./support/model-space-cases.ts";
 import { decoded, readTable } from "./support/model-table.ts";
@@ -39,6 +40,7 @@ const table = readTable();
 /** The hand-written cases of members that are not pure functions, keyed by `scope.typescript`. */
 const CASES: Readonly<Record<string, () => void>> = {
   ...GENERATION_CASES,
+  ...LAYER_CASES,
   ...SPACE_CASES,
   "kind.all": () => {
     const probe = withWalkers([
@@ -232,16 +234,6 @@ const CASES: Readonly<Record<string, () => void>> = {
     expect(probe.m.definition().defaults.size).toBe(SIDE);
     expect(() => probe.m.integer("big", { initial: 9, max: 8, min: 2 })).toThrow(RangeError);
     expect(() => probe.m.integer("size", { initial: 3, max: 8, min: 2 })).toThrow(RangeError);
-  },
-  "model.layer": () => {
-    const probe = declare();
-    probe.m.layer(probe.cell.mark, "Mark", "categorical", [0, 2]);
-    expect(probe.m.definition().layers).toStrictEqual([
-      { field: "mark", kind: "cell", label: "Mark", palette: "categorical", range: [0, 2] },
-    ]);
-    expect(() => {
-      probe.m.layer(probe.walker.energy, "Energy", "binary");
-    }).toThrow(RangeError);
   },
   "model.metric": () => {
     const probe = declare();

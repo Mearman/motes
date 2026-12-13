@@ -86,6 +86,6 @@ traffic.metric("cars", lambda: census(0.0))
 traffic.metric("flow", lambda: divide(census(1.0), length.value))
 traffic.metric("jams", lambda: census(2.0))
 traffic.metric("meanSpeed", lambda: 0.0 if census(0.0) == 0.0 else divide(census(1.0), census(0.0)))
-traffic.layer(road.pace, "Speed", "sequential", (0, 5))
+traffic.layer(road.pace, "Speed", "sequential", (0, maxSpeed))
 traffic.layer(road.label, "Car", "categorical")
 build = traffic.build

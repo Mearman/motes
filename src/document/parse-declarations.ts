@@ -258,23 +258,47 @@ function parameter(request: Request): Reading {
   };
 }
 
+/** What a number is called in a refusal, the parameter it may name and the number it may be. */
+interface SizeWording {
+  readonly noun: string;
+  readonly numberKind: string;
+  readonly parameterKind: string;
+}
+
+const SIZE_WORDING: SizeWording = {
+  noun: "size",
+  numberKind: "a whole number",
+  parameterKind: "an integer parameter",
+};
+const RANGE_END_WORDING: SizeWording = {
+  noun: "range end",
+  numberKind: "a number",
+  parameterKind: "a numeric parameter",
+};
+
 /**
  * Reads the size of an axis, or any count of a space: a number, a parameter or a function of no arguments over the parameters.
  * @param context - The parse.
  * @param node - The size.
  * @param at - Its path in the document.
+ * @param wording - How a refusal names the number.
  * @returns The size.
  * @throws Rejection when it is none of those.
  */
-function sizeOf(context: ParseContext, node: Expr, at: readonly (number | string)[]): Expression {
+function sizeOf(
+  context: ParseContext,
+  node: Expr,
+  at: readonly (number | string)[],
+  wording: SizeWording = SIZE_WORDING,
+): Expression {
   if (node.t === "function") {
     if (node.params.length > 0 || node.result === undefined) {
       return context.reject(
         node,
-        "a size of this form",
+        `a ${wording.noun} of this form`,
         context.language === "python"
-          ? "a computed size is lambda: followed by an expression of the parameters"
-          : "a computed size is () => followed by an expression of the parameters",
+          ? `a computed ${wording.noun} is lambda: followed by an expression of the parameters`
+          : `a computed ${wording.noun} is () => followed by an expression of the parameters`,
       );
     }
 
@@ -286,8 +310,8 @@ function sizeOf(context: ParseContext, node: Expr, at: readonly (number | string
     if (found === undefined) {
       return context.reject(
         node,
-        `the size ${node.name}`,
-        `${node.name} is not a declared parameter; a size is a whole number, an integer parameter or a function of the parameters`,
+        `the ${wording.noun} ${node.name}`,
+        `${node.name} is not a declared parameter; a ${wording.noun} is ${wording.numberKind}, ${wording.parameterKind} or a function of the parameters`,
       );
     }
 
@@ -592,8 +616,28 @@ function kind(request: Request): Reading {
   };
 }
 
+function layerBounds(
+  context: ParseContext,
+  node: Expr,
+  at: readonly (number | string)[],
+): [Expression, Expression] {
+  const [low, high, ...rest] = sequence(context, node, "a layer's range");
+  if (low === undefined || high === undefined || rest.length > 0) {
+    return context.reject(
+      node,
+      "a layer's range of this form",
+      "a layer's range has a low end and a high end, each a number, a parameter or a function of the parameters",
+    );
+  }
+
+  return [
+    sizeOf(context, low, [...at, 0], RANGE_END_WORDING),
+    sizeOf(context, high, [...at, 1], RANGE_END_WORDING),
+  ];
+}
+
 function layer(request: Request): Reading {
-  const { context, program, site } = request;
+  const { context, path, program, site } = request;
   modelCall(context, site, "a layer");
   unbound(context, site);
   const [reference, label, palette, bounds, ...rest] = site.args.map((argument) => argument.value);
@@ -628,7 +672,7 @@ function layer(request: Request): Reading {
 
       return found;
     })(),
-    range: bounds === undefined ? "auto" : rangeOf(context, bounds, "a layer's range"),
+    range: bounds === undefined ? "auto" : layerBounds(context, bounds, [...path, "range"]),
   };
 
   return {

@@ -258,6 +258,7 @@ class NumberParameter(Parameter):
 
 NumberOrParameter = Union[float, Parameter]
 SpaceSize = Union[float, Parameter, Callable[[], float]]
+LayerBound = Union[float, Parameter, Callable[[], float]]
 
 
 @dataclass
@@ -292,6 +293,17 @@ class _SmallWorld:
 
 
 @dataclass
+class _DeclaredLayer:
+    """A layer as declared, its range's ends not yet evaluated as they may read parameters."""
+
+    kind: str
+    field: str
+    label: str
+    palette: _Palette
+    bounds: tuple[LayerBound, LayerBound] | None
+
+
+@dataclass
 class _Declaration:
     id: str
     title: str
@@ -303,7 +315,7 @@ class _Declaration:
     kinds: dict[str, _Kind] = field(default_factory=dict)
     rules: list[_Rule] = field(default_factory=list)
     metrics: dict[str, Callable[[], float]] = field(default_factory=dict)
-    layers: list[LayerSpec] = field(default_factory=list)
+    layers: list[_DeclaredLayer] = field(default_factory=list)
     agent_layers: list[AgentLayerSpec] = field(default_factory=list)
     space: _Space | _SmallWorld | None = None
     setup: tuple[int, Callable[[], object]] | None = None
@@ -1417,6 +1429,36 @@ def _number_for(what: str, given: SpaceSize, values: Values) -> float:
     return value
 
 
+def _resolved_layers(layers: Sequence[_DeclaredLayer], values: Values) -> list[LayerSpec]:
+    """Return the layers as a registered model lists them, each end of a range evaluated.
+
+    Raises:
+        ValueError: When an end is not a number or the low end is not below the high end.
+
+    """
+    resolved: list[LayerSpec] = []
+    for layer in layers:
+        spec: LayerSpec = {
+            "kind": layer.kind,
+            "field": layer.field,
+            "label": layer.label,
+            "palette": layer.palette,
+            "range": "auto",
+        }
+        if layer.bounds is not None:
+            low = _number_for(f"the low end of the {layer.label} layer", layer.bounds[0], values)
+            high = _number_for(f"the high end of the {layer.label} layer", layer.bounds[1], values)
+            if not low < high:
+                message = (
+                    f"the range of the {layer.label} layer has its low end {low} at or above "
+                    f"its high end {high}"
+                )
+                raise ValueError(message)
+            spec["range"] = (low, high)
+        resolved.append(spec)
+    return resolved
+
+
 def _whole_count(count: float, what: str) -> int:
     """Return a count as an int.
 
@@ -1558,6 +1600,7 @@ class Simulation:
         """Build the world of a declaration at tick 0."""
         self._declaration = declaration
         self._values = _resolve_values(declaration, chosen)
+        self._layers = _resolved_layers(declaration.layers, self._values)
         self._seed = seed & _UINT32_MASK
         self._lattice, self._sizes = _lattice_of(declaration, self._values, self._seed)
         rules = _RuleAccess()
@@ -1630,7 +1673,7 @@ class Simulation:
     @property
     def layers(self) -> list[LayerSpec]:
         """The layers a renderer offers, first the one shown by default."""
-        return [layer.copy() for layer in self._declaration.layers]
+        return [layer.copy() for layer in self._layers]
 
     @property
     def agent_layers(self) -> list[AgentLayerSpec]:
@@ -2021,29 +2064,22 @@ class Model:
         field_ref: FieldRef,
         label: str,
         palette: _Palette,
-        bounds: tuple[float, float] | None = None,
+        bounds: tuple[LayerBound, LayerBound] | None = None,
     ) -> None:
-        """Declare a drawable layer of a field of patches.
+        """Declare a drawable layer of a field.
 
-        `bounds` are the values mapped to the ends of the palette.
+        A patches kind is drawn over every patch, a free kind over every living mote in slot order.
 
-        They are fitted to what is shown when absent.
+        `bounds` are the values mapped to the ends of the palette, each a number, a parameter or a
+        function of the parameters that is evaluated for each world built. They are fitted to what
+        is shown when absent.
 
         Raises:
-            ValueError: For a free kind.
+            ValueError: When a world is built whose low end is not below its high end.
 
         """
-        if not _kind_of(self._declaration, field_ref.kind).anchored:
-            message = f"{field_ref.kind} is a free kind: draw it with agent_layer"
-            raise ValueError(message)
         self._declaration.layers.append(
-            {
-                "kind": field_ref.kind,
-                "field": field_ref.field,
-                "label": label,
-                "palette": palette,
-                "range": "auto" if bounds is None else bounds,
-            },
+            _DeclaredLayer(field_ref.kind, field_ref.field, label, palette, bounds),
         )
 
     def agent_layer(
@@ -2108,7 +2144,7 @@ class Model:
             "parameters": dict(declaration.parameters),
             "defaults": dict(declaration.defaults),
             "baselineTicks": declaration.baseline_ticks,
-            "layers": [layer.copy() for layer in declaration.layers],
+            "layers": _resolved_layers(declaration.layers, declaration.defaults),
             "agentLayers": [layer.copy() for layer in declaration.agent_layers],
         }
 

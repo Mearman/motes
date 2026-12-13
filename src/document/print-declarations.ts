@@ -2,7 +2,7 @@ import { declarationNumber, hexSalt } from "./print-literals.ts";
 import { ANYWHERE } from "./print-precedence.ts";
 import type { DocumentPath } from "./diagnostics.ts";
 import type { Printer } from "./print-context.ts";
-import type { AgentLayer, Field, Layer, Lattice, Parameter, SmallWorldSpace } from "./schema.ts";
+import type { AgentLayer, Field, Lattice, Parameter, SmallWorldSpace } from "./schema.ts";
 import type { Expression } from "./schema-nodes.ts";
 
 /** A value in a declaration, which each language writes in its own syntax. */
@@ -79,15 +79,6 @@ export function fieldCall(field: Exclude<Field, { readonly t: "generated" }>): {
   return field.t === "conserved"
     ? { args: [field.init, field.exp], fn: "conserved" }
     : { args: [field.init], fn: field.t };
-}
-
-/**
- * The fourth argument of a layer: its range, absent when fitted to what is shown.
- * @param layer - The layer.
- * @returns The range, or `undefined`.
- */
-export function layerRange(layer: Layer): Value | undefined {
-  return range(layer.range);
 }
 
 /**
