@@ -1,4 +1,5 @@
 import * as z from "zod/mini";
+import { MAX_LOOP_COUNT } from "./loop-bounds.ts";
 import { camelName, identifier, singleLine, trivia } from "./schema-primitives.ts";
 import type { Trivia } from "./schema-primitives.ts";
 
@@ -690,7 +691,7 @@ const repeatUntilNode = z.strictObject({
     return z.array(statementSchema());
   },
   k: z.literal("repeatUntil"),
-  limit: z.int().check(z.gte(1)),
+  limit: z.int().check(z.gte(1), z.lte(MAX_LOOP_COUNT)),
   trivia,
   get until(): ExpressionSchema {
     return expressionSchema();

@@ -27,6 +27,8 @@ export const VALIDATION_RULES = {
   "kind-mismatch": "A list or mote has the kind the block names.",
   "layer-range": "A layer's fixed range has its low end below its high end.",
   "math-arity": "A maths function gets the number of arguments it takes.",
+  "loop-nesting":
+    "Loops nest at most four deep in one body, and the constant counts and guards of nested loops multiply to at most 256 passes for each cell of the largest registered world, so a tick has a computable ceiling.",
   "loop-control":
     "A break or a continue is inside a loop of the same rule, setup, procedure or metric, never in a routine called from a loop.",
   "metric-reporter":
@@ -41,7 +43,8 @@ export const VALIDATION_RULES = {
     "A position and an agent layer's heading have one component per axis of the space.",
   "redeclared-local":
     "A local is declared once, never again while it is in scope, and never under the name of a parameter or kind.",
-  "repeat-count": "A constant repeat count is a non-negative integer.",
+  "repeat-count":
+    "A constant repeat count is a whole number from 0 to the most passes a loop may have, which is twice the cells of the largest registered world.",
   "reporter-effect":
     "A reporter reads and computes: it never writes, so the order its caller evaluates it in is not part of the meaning.",
   "reserved-identifier":

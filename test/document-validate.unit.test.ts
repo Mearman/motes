@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { DOCUMENT_VERSION, VALIDATION_RULES, checkDocument } from "../src/document/index.ts";
+import {
+  DOCUMENT_VERSION,
+  MAX_LOOP_COUNT,
+  MAX_LOOP_DEPTH,
+  MAX_LOOP_PRODUCT,
+  VALIDATION_RULES,
+  checkDocument,
+} from "../src/document/index.ts";
 import type { Diagnostic, RuleId } from "../src/document/index.ts";
 import { fixture, withValue } from "./support/documents.ts";
 import type { Step } from "./support/documents.ts";
@@ -57,6 +64,43 @@ const LET_CALL = (name: string, args: readonly unknown[]): Edit => ({
   path: [...RULE_BODY, 2],
   value: { k: "let", name: "got", value: { args, k: "call", name } },
 });
+
+/**
+ * Loops nested to a depth, each holding the next, with the innermost holding nothing.
+ * @param depth - How many loops.
+ * @param make - Makes one loop from its variable and the statements it holds.
+ * @returns The outermost loop.
+ */
+function nestedLoops(
+  depth: number,
+  make: (variable: string, body: readonly unknown[]) => unknown,
+): unknown {
+  return Array.from({ length: depth }, (_, level) => depth - 1 - level).reduce<unknown>(
+    (inner, level) => make(`pass${String(level)}`, inner === undefined ? [] : [inner]),
+    undefined,
+  );
+}
+
+/** A counted loop of a constant count. */
+const repeating =
+  (count: number) =>
+  (variable: string, body: readonly unknown[]): unknown => ({
+    body,
+    count,
+    k: "repeat",
+    var: variable,
+  });
+
+/** A loop that repeats until a condition that never holds, with a guard. */
+const guarded =
+  (limit: number) =>
+  (variable: string, body: readonly unknown[]): unknown => ({
+    body,
+    k: "repeatUntil",
+    limit,
+    until: { k: "false" },
+    var: variable,
+  });
 
 /** One rejection per rule of the validator, keyed by the rule so a rule without one fails the coverage test below. */
 const REJECTIONS: Readonly<Record<RuleId, Rejection>> = {
@@ -236,6 +280,15 @@ const REJECTIONS: Readonly<Record<RuleId, Rejection>> = {
     ],
     path: FIRST_ROUTINE,
   },
+  "loop-nesting": {
+    edits: [
+      {
+        path: [...RULE_BODY, 2],
+        value: nestedLoops(MAX_LOOP_DEPTH + 1, repeating(1)),
+      },
+    ],
+    path: [...RULE_BODY, 2, ...Array.from({ length: MAX_LOOP_DEPTH }, () => ["body", 0]).flat()],
+  },
   "repeat-count": {
     edits: [{ path: [...RULE_BODY, 2], value: { body: [], count: 1.5, k: "repeat", var: "i" } }],
     path: [...RULE_BODY, 2, "count"],
@@ -351,6 +404,52 @@ describe("the validator's rules", () => {
         expect(finding.message.length).toBeGreaterThan(0);
       }
     }
+  });
+});
+
+describe("what bounds a loop", () => {
+  const loopPath = [...RULE_BODY, 2];
+  const accepted = (value: unknown): boolean => findings([{ path: loopPath, value }]).length === 0;
+
+  it("lets a constant count and a guard be the most a loop may have, and refuses one more", () => {
+    expect(accepted(repeating(MAX_LOOP_COUNT)("i", []))).toBe(true);
+    expect(accepted(guarded(MAX_LOOP_COUNT)("i", []))).toBe(true);
+    expect(
+      findings([{ path: loopPath, value: repeating(MAX_LOOP_COUNT + 1)("i", []) }]),
+    ).toContainEqual(
+      expect.objectContaining({ path: [...loopPath, "count"], rule: "repeat-count" }),
+    );
+    expect(
+      findings([{ path: loopPath, value: guarded(MAX_LOOP_COUNT + 1)("i", []) }]),
+    ).toContainEqual(expect.objectContaining({ path: [...loopPath, "limit"], rule: "schema" }));
+  });
+
+  it("lets loops nest to the depth bound, whatever kind they are, and refuses one deeper", () => {
+    expect(accepted(nestedLoops(MAX_LOOP_DEPTH, repeating(1)))).toBe(true);
+    expect(accepted(nestedLoops(MAX_LOOP_DEPTH, guarded(1)))).toBe(true);
+    expect(
+      findings([{ path: loopPath, value: nestedLoops(MAX_LOOP_DEPTH + 1, guarded(1)) }]),
+    ).toContainEqual(expect.objectContaining({ rule: "loop-nesting" }));
+  });
+
+  it("refuses nested counts whose product passes the bound, once, at the loop that passes it", () => {
+    const wide = Math.ceil(Math.sqrt(MAX_LOOP_PRODUCT));
+    const found = findings([
+      {
+        path: loopPath,
+        value: repeating(wide)("outer", [
+          repeating(wide)("inner", [repeating(wide)("innermost", [])]),
+        ]),
+      },
+    ]).filter((finding) => finding.rule === "loop-nesting");
+    expect(found.map((finding) => finding.path)).toEqual([[...loopPath, "body", 0, "body", 0]]);
+    expect(
+      accepted(
+        repeating(MAX_LOOP_PRODUCT / MAX_LOOP_COUNT)("outer", [
+          guarded(MAX_LOOP_COUNT)("inner", []),
+        ]),
+      ),
+    ).toBe(true);
   });
 });
 

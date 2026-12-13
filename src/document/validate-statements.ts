@@ -1,4 +1,5 @@
 import { RESERVED_IDENTIFIERS } from "./identifiers.ts";
+import { MAX_LOOP_COUNT, MAX_LOOP_DEPTH, MAX_LOOP_PRODUCT } from "./loop-bounds.ts";
 import { draws } from "./print-context.ts";
 import {
   asAgentMote,
@@ -22,9 +23,31 @@ import {
 } from "./validate-context.ts";
 import type { DocumentPath } from "./diagnostics.ts";
 import type { Expression, Statement, StatementKind, StatementNode } from "./schema-nodes.ts";
-import type { Binding, Context, Ty } from "./validate-context.ts";
+import type { Binding, Context, LoopNest, Ty } from "./validate-context.ts";
 
 // Statements.
+
+/**
+ * The nest of a loop's body, reporting the loop when it is the first of its nest to go past a bound.
+ * @param c - The context outside the loop.
+ * @param path - Where the loop is.
+ * @param passes - The passes the loop's constant count or guard allows, 1 when its count is not constant.
+ * @returns The nest inside the loop.
+ */
+function enter(c: Context, path: DocumentPath, passes: number): LoopNest {
+  const inside = { depth: c.nest.depth + 1, product: c.nest.product * passes };
+  const withinBounds = (nest: LoopNest): boolean =>
+    nest.depth <= MAX_LOOP_DEPTH && nest.product <= MAX_LOOP_PRODUCT;
+  if (withinBounds(c.nest) && !withinBounds(inside)) {
+    c.report(
+      path,
+      "loop-nesting",
+      `Loops nest at most ${String(MAX_LOOP_DEPTH)} deep, and the constant counts and guards of nested loops multiply to at most ${String(MAX_LOOP_PRODUCT)}; this loop makes ${String(inside.depth)} deep and ${String(inside.product)}.`,
+    );
+  }
+
+  return inside;
+}
 
 /**
  * Declares a local, or reports that its name is reserved or already taken.
@@ -250,7 +273,7 @@ const statementHandlers: { readonly [K in StatementKind]: StatementHandler<K> } 
     }
   },
   break: (_node, path, c) => {
-    if (!c.loop) {
+    if (c.nest.depth === 0) {
       c.report(path, "loop-control", "A break is inside a loop of the same body.");
     }
   },
@@ -282,7 +305,7 @@ const statementHandlers: { readonly [K in StatementKind]: StatementHandler<K> } 
   },
   comment: () => undefined,
   continue: (_node, path, c) => {
-    if (!c.loop) {
+    if (c.nest.depth === 0) {
       c.report(path, "loop-control", "A continue is inside a loop of the same body.");
     }
   },
@@ -309,7 +332,7 @@ const statementHandlers: { readonly [K in StatementKind]: StatementHandler<K> } 
     } else {
       expect(list, "list", c, { path: [...path, "list"], what: "The list" });
     }
-    body(node.body, [...path, "body"], { ...c, loop: true }, scope);
+    body(node.body, [...path, "body"], { ...c, nest: enter(c, path, 1) }, scope);
   },
   if: (node, path, c) => {
     node.clauses.forEach((clause, index) => {
@@ -341,22 +364,31 @@ const statementHandlers: { readonly [K in StatementKind]: StatementHandler<K> } 
   },
   repeat: (node, path, c) => {
     asNumber(node.count, [...path, "count"], c, "The count");
-    if (typeof node.count === "number" && (!Number.isInteger(node.count) || node.count < 0)) {
+    const constant = typeof node.count === "number" ? node.count : undefined;
+    if (
+      constant !== undefined &&
+      (!Number.isInteger(constant) || constant < 0 || constant > MAX_LOOP_COUNT)
+    ) {
       c.report(
         [...path, "count"],
         "repeat-count",
-        `The count ${String(node.count)} is not a non-negative integer.`,
+        `The count ${String(constant)} is not a whole number from 0 to ${String(MAX_LOOP_COUNT)}.`,
       );
     }
     const scope = new Scope(c.scope);
     declareLocal(node.var, { mutable: false, type: NUMBER }, [...path, "var"], { ...c, scope });
-    body(node.body, [...path, "body"], { ...c, loop: true }, scope);
+    body(
+      node.body,
+      [...path, "body"],
+      { ...c, nest: enter(c, path, Math.max(constant ?? 1, 1)) },
+      scope,
+    );
   },
   repeatUntil: (node, path, c) => {
     asCondition(node.until, [...path, "until"], c, "The condition");
     const scope = new Scope(c.scope);
     declareLocal(node.var, { mutable: false, type: NUMBER }, [...path, "var"], { ...c, scope });
-    body(node.body, [...path, "body"], { ...c, loop: true }, scope);
+    body(node.body, [...path, "body"], { ...c, nest: enter(c, path, node.limit) }, scope);
   },
   set: (node, path, c) => {
     writeTarget(node, path, c);
