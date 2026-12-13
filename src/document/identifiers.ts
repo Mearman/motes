@@ -1,7 +1,10 @@
 /** The shape of a name the user writes (a parameter, kind, field or local): lower case words joined by underscores, which is a valid identifier in TypeScript and Python alike and is printed verbatim. */
 export const IDENTIFIER_PATTERN = /^[a-z][a-z0-9_]*$/u;
 
-/** The shape of a model, rule or metric name: lower case words joined by hyphens, as the registered models' identifiers are. Printed only inside string literals. */
+/** The shape of a parameter's or a metric's name: a lower case letter then letters, digits and underscores, so camel case is allowed, as the model API allows. A parameter's name is printed as a variable, and a metric's only inside a string literal. */
+export const NAME_PATTERN = /^[a-z][A-Za-z0-9_]*$/u;
+
+/** The shape of a model or rule name: lower case words joined by hyphens, as the registered models' identifiers are. Printed only inside string literals. */
 export const SLUG_PATTERN = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u;
 
 /** Text with no line break, so one value is one line in every printed language: a JavaScript comment ends at a line feed, a carriage return, U+2028 or U+2029, so text holding any of them could carry code out of a printed comment. */

@@ -1,6 +1,11 @@
 import * as z from "zod/mini";
 import type { PaletteName } from "@mearman/motes-wasm";
-import { IDENTIFIER_PATTERN, SINGLE_LINE_PATTERN, SLUG_PATTERN } from "./identifiers.ts";
+import {
+  IDENTIFIER_PATTERN,
+  NAME_PATTERN,
+  SINGLE_LINE_PATTERN,
+  SLUG_PATTERN,
+} from "./identifiers.ts";
 
 /** The version of the document format this library writes. Every change to the schema raises it and adds a migration from the version before. */
 export const DOCUMENT_VERSION = 1;
@@ -23,6 +28,8 @@ type PaletteCoverage = Exclude<PaletteName, (typeof PALETTES)[number]> extends n
 export const PALETTES_COVER_THE_ENGINE: PaletteCoverage = true;
 
 const identifier = z.string().check(z.regex(IDENTIFIER_PATTERN));
+/** The name of a parameter or a metric. */
+const camelName = z.string().check(z.regex(NAME_PATTERN));
 const slug = z.string().check(z.regex(SLUG_PATTERN));
 const singleLine = z.string().check(z.regex(SINGLE_LINE_PATTERN));
 const count = z.int().check(z.gte(0));
@@ -200,7 +207,7 @@ type ExpressionSchema = z.ZodMiniType<Expression>;
 type StatementSchema = z.ZodMiniType<Statement>;
 type BodySchema = z.ZodMiniArray<StatementSchema>;
 
-const paramNode = z.strictObject({ k: z.literal("param"), name: identifier });
+const paramNode = z.strictObject({ k: z.literal("param"), name: camelName });
 
 /** The maths functions of the model API, each taking one number except the ones in `BINARY_MATH`, which take two. */
 export const MATH_FUNCTIONS = [
@@ -681,7 +688,7 @@ const modelSchema = z.strictObject({
 const parameterSchema = z.discriminatedUnion("t", [
   z.strictObject({
     def: z.int(),
-    id: identifier,
+    id: camelName,
     max: z.int(),
     min: z.int(),
     t: z.literal("int"),
@@ -690,7 +697,7 @@ const parameterSchema = z.discriminatedUnion("t", [
   }),
   z.strictObject({
     def: z.number(),
-    id: identifier,
+    id: camelName,
     max: z.number(),
     min: z.number(),
     scale: z.optional(z.enum(["linear", "log"])),
@@ -701,7 +708,7 @@ const parameterSchema = z.discriminatedUnion("t", [
   z.strictObject({
     choices: z.array(parameterValue).check(z.minLength(1)),
     def: parameterValue,
-    id: identifier,
+    id: camelName,
     t: z.literal("choice"),
     trivia,
   }),
@@ -747,7 +754,7 @@ const ruleSchema = z.strictObject({
 });
 const metricSchema = z.strictObject({
   e: expression,
-  id: slug,
+  id: camelName,
   trivia,
 });
 const layerSchema = z.strictObject({

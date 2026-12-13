@@ -19,7 +19,7 @@ if (result.ok) {
 
 ## What a document holds
 
-A document is a JSON object with a version `v` and these members: the model's `name` and optional `title`, its `params` (the sliders), the `space`, the `kinds` with their fields, the `setup` block, the `rules`, the `metrics`, the patch `layers` and the `agentLayers`. An optional `ui` object holds where each hat block sits on the workspace.
+A name the user writes is lower case words joined by underscores (`IDENTIFIER_PATTERN`), except a parameter's and a metric's, which may be camel case (`NAME_PATTERN`), as the model API allows. A document is a JSON object with a version `v` and these members: the model's `name` and optional `title`, its `params` (the sliders), the `space`, the `kinds` with their fields, the `setup` block, the `rules`, the `metrics`, the patch `layers` and the `agentLayers`. An optional `ui` object holds where each hat block sits on the workspace.
 
 A statement or an expression is an object tagged by `k`. A number is its own expression. Every statement and declaration may carry `trivia`: the comment lines above it (`c`), the count of blank lines before it (`b`) and a comment after it on the same line (`t`). That is what lets a comment survive every direction between blocks, TypeScript and Python.
 
@@ -128,4 +128,4 @@ The corpus checks that a printed program means what its document means. `test/fi
 - Links: `encodeDocumentPayload`, `decodeDocumentPayload`, `LinkPayloadError`, `MAX_LINK_PAYLOAD_CHARACTERS`, `MAX_COMPRESSED_BYTES`, `deflateBound` and `payloadCharactersBound`.
 - Versions: `MIGRATIONS`, `migrateDocument` and `DocumentVersionError`.
 - Printing: `printTypeScript`, `printPython`, `PrintedProgram`, `PrintOptions`, `Span`, `pathAt`, `spansOf`, `PRECEDENCE`, `API_SPELLINGS` and `renameIdentifier`.
-- Names: `IDENTIFIER_PATTERN`, `SLUG_PATTERN`, `SINGLE_LINE_PATTERN`, `RESERVED_IDENTIFIERS` and `RESERVED_FIELD_NAMES`.
+- Names: `IDENTIFIER_PATTERN`, `NAME_PATTERN`, `SLUG_PATTERN`, `SINGLE_LINE_PATTERN`, `RESERVED_IDENTIFIERS` and `RESERVED_FIELD_NAMES`.

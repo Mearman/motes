@@ -10,6 +10,7 @@ export { VALIDATION_RULES } from "./diagnostics.ts";
 export type { Diagnostic, DocumentPath, RuleId } from "./diagnostics.ts";
 export {
   IDENTIFIER_PATTERN,
+  NAME_PATTERN,
   RESERVED_FIELD_NAMES,
   RESERVED_IDENTIFIERS,
   SINGLE_LINE_PATTERN,

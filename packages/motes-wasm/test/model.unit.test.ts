@@ -255,6 +255,10 @@ const CASES: Readonly<Record<string, () => void>> = {
     expect(() => {
       probe.m.metric("Not A Name", () => THREE);
     }).toThrow(RangeError);
+    probe.m.metric("totalMass", () => THREE);
+    expect(() => {
+      probe.m.metric("total-mass", () => THREE);
+    }).toThrow(RangeError);
   },
   "model.patches": () => {
     const probe = declare();
@@ -273,6 +277,10 @@ const CASES: Readonly<Record<string, () => void>> = {
       unit: "per tick",
     });
     expect(() => probe.m.real("loud", { initial: 2, max: 1, min: 0 })).toThrow(RangeError);
+    probe.m.real("trailDecay", { initial: 0.5, max: 1, min: 0 });
+    expect(Object.keys(probe.m.definition().parameters)).toContain("trailDecay");
+    expect(() => probe.m.real("trail-decay", { initial: 0.5, max: 1, min: 0 })).toThrow(RangeError);
+    expect(() => probe.m.real("Trail", { initial: 0.5, max: 1, min: 0 })).toThrow(RangeError);
   },
   "model.rule": () => {
     const probe = declare();

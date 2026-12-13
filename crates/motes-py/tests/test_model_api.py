@@ -360,6 +360,8 @@ def case_model_metric() -> None:
     expect.equal(list(probe.m.build(SEED).metrics().items()), [("second", 2.0), ("first", 1.0)])
     raises(ValueError, lambda: probe.metric_of("second", lambda: 3.0))
     raises(ValueError, lambda: probe.metric_of("Not A Name", lambda: 3.0))
+    probe.metric_of("totalMass", lambda: 3.0)
+    raises(ValueError, lambda: probe.metric_of("total-mass", lambda: 3.0))
 
 
 def case_model_patches() -> None:
@@ -379,6 +381,10 @@ def case_model_real() -> None:
         {"kind": "real", "max": 1, "min": 0.01, "scale": "log", "unit": "per tick"},
     )
     raises(ValueError, lambda: probe.m.real("loud", initial=2, minimum=0, maximum=1))
+    probe.m.real("trailDecay", initial=0.5, minimum=0, maximum=1)
+    expect.equal(list(probe.m.definition()["parameters"]).count("trailDecay"), 1)
+    raises(ValueError, lambda: probe.m.real("trail-decay", initial=0.5, minimum=0, maximum=1))
+    raises(ValueError, lambda: probe.m.real("Trail", initial=0.5, minimum=0, maximum=1))
 
 
 def case_model_rule() -> None:
