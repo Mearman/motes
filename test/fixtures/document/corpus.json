@@ -43,6 +43,13 @@
       "ticks": 150
     },
     {
+      "id": "reaction-diffusion",
+      "registered": "reaction-diffusion",
+      "seed": 1,
+      "template": "reaction-diffusion",
+      "ticks": 300
+    },
+    {
       "document": "corpus/ieee-edges.json",
       "expect": {
         "absnegzero": 0,

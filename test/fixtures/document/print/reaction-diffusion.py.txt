@@ -1,0 +1,69 @@
+from motes.model import (
+    count,
+    divide,
+    f64,
+    floor,
+    fmod,
+    length_of,
+    maximum,
+    model,
+    nearest,
+    random,
+    total,
+)
+
+# The Gray-Scott reaction-diffusion system: a seeded square of one substance spreads through a field of another.
+reaction_diffusion = model("reaction-diffusion")
+feed = reaction_diffusion.real("feed", initial=0.035, minimum=0, maximum=0.1)
+kill = reaction_diffusion.real("kill", initial=0.065, minimum=0, maximum=0.1)
+size = reaction_diffusion.integer("size", initial=48, minimum=16, maximum=256)
+reaction_diffusion.torus([size, size], "von-neumann")
+cell = reaction_diffusion.patches("cell", u=f64(1), v=f64(0))
+@reaction_diffusion.setup(0x6b6b)
+def setup():
+    # The seeded square's side is the lattice side over 8, rounded, and at least 4.
+    seeded = maximum(4.0, nearest(divide(size.value, 8.0)))
+    start = floor(divide(size.value - seeded, 2.0))
+    # The cells are visited in slot order, which is the registered model's row by row order, and the square's coordinates come from a counter of the slot.
+    slot = 0.0
+    for c in cell.all():
+        x = fmod(slot, size.value)
+        y = floor(divide(slot, size.value))
+        if x >= start and x < start + seeded and (y >= start and y < start + seeded):
+            c.set(cell.u, 0.5)
+            # One draw per cell of the square, after the cell's u, as the registered model draws.
+            c.set(cell.v, 0.25 + 0.02 * random())
+        slot += 1.0
+@reaction_diffusion.rule("gray-scott", cell, "synchronous")
+def gray_scott_rule(me):
+    u = me.u
+    v = me.v
+    degree = length_of(me.neighbours())
+    # -u is written -1 * u, which has the same bits, including the sign of zero.
+    laplacian_u = -1.0 * u * degree
+    laplacian_v = -1.0 * v * degree
+    for n in me.neighbours():
+        laplacian_u += n.u
+        laplacian_v += n.v
+    reaction = u * v * v
+    # Each product is rounded on its own, with no fused multiply-add.
+    spreading_u = 0.2 * laplacian_u
+    feeding = feed.value * (1.0 - u)
+    spreading_v = 0.1 * laplacian_v
+    removal = (feed.value + kill.value) * v
+    me.set(cell.u, u + spreading_u - reaction + feeding)
+    me.set(cell.v, v + spreading_v + reaction - removal)
+reaction_diffusion.metric("meanU", lambda: divide(total(cell.u), count(cell)))
+reaction_diffusion.metric("meanV", lambda: divide(total(cell.v), count(cell)))
+@reaction_diffusion.metric("varianceV")
+def varianceV_metric():
+    mean_v = divide(total(cell.v), count(cell))
+    squares = 0.0
+    for c in cell.all():
+        deviation = c.v - mean_v
+        square = deviation * deviation
+        squares += square
+    return divide(squares, count(cell))
+reaction_diffusion.layer(cell.v, "Substance v", "sequential")
+reaction_diffusion.layer(cell.u, "Substance u", "sequential", (0, 1))
+build = reaction_diffusion.build

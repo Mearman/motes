@@ -1,0 +1,742 @@
+{
+  "agentLayers": [],
+  "kinds": [
+    {
+      "fields": [
+        {
+          "id": "u",
+          "init": 1,
+          "t": "f64"
+        },
+        {
+          "id": "v",
+          "init": 0,
+          "t": "f64"
+        }
+      ],
+      "id": "cell",
+      "patch": true
+    }
+  ],
+  "layers": [
+    {
+      "field": "v",
+      "kind": "cell",
+      "label": "Substance v",
+      "palette": "sequential",
+      "range": "auto"
+    },
+    {
+      "field": "u",
+      "kind": "cell",
+      "label": "Substance u",
+      "palette": "sequential",
+      "range": [
+        0,
+        1
+      ]
+    }
+  ],
+  "metrics": [
+    {
+      "body": [],
+      "e": {
+        "a": {
+          "field": "u",
+          "k": "total",
+          "kind": "cell"
+        },
+        "b": {
+          "k": "count",
+          "kind": "cell"
+        },
+        "k": "arith",
+        "op": "/"
+      },
+      "id": "meanU"
+    },
+    {
+      "body": [],
+      "e": {
+        "a": {
+          "field": "v",
+          "k": "total",
+          "kind": "cell"
+        },
+        "b": {
+          "k": "count",
+          "kind": "cell"
+        },
+        "k": "arith",
+        "op": "/"
+      },
+      "id": "meanV"
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "mean_v",
+          "value": {
+            "a": {
+              "field": "v",
+              "k": "total",
+              "kind": "cell"
+            },
+            "b": {
+              "k": "count",
+              "kind": "cell"
+            },
+            "k": "arith",
+            "op": "/"
+          }
+        },
+        {
+          "k": "let",
+          "name": "squares",
+          "value": 0
+        },
+        {
+          "body": [
+            {
+              "k": "let",
+              "name": "deviation",
+              "value": {
+                "a": {
+                  "field": "v",
+                  "k": "of",
+                  "mote": {
+                    "k": "local",
+                    "name": "c"
+                  }
+                },
+                "b": {
+                  "k": "local",
+                  "name": "mean_v"
+                },
+                "k": "arith",
+                "op": "-"
+              }
+            },
+            {
+              "k": "let",
+              "name": "square",
+              "value": {
+                "a": {
+                  "k": "local",
+                  "name": "deviation"
+                },
+                "b": {
+                  "k": "local",
+                  "name": "deviation"
+                },
+                "k": "arith",
+                "op": "*"
+              }
+            },
+            {
+              "k": "bump",
+              "name": "squares",
+              "value": {
+                "k": "local",
+                "name": "square"
+              }
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "all",
+            "kind": "cell"
+          },
+          "var": "c"
+        }
+      ],
+      "e": {
+        "a": {
+          "k": "local",
+          "name": "squares"
+        },
+        "b": {
+          "k": "count",
+          "kind": "cell"
+        },
+        "k": "arith",
+        "op": "/"
+      },
+      "id": "varianceV"
+    }
+  ],
+  "name": "reaction-diffusion",
+  "params": [
+    {
+      "def": 0.035,
+      "id": "feed",
+      "max": 0.1,
+      "min": 0,
+      "t": "real"
+    },
+    {
+      "def": 0.065,
+      "id": "kill",
+      "max": 0.1,
+      "min": 0,
+      "t": "real"
+    },
+    {
+      "def": 48,
+      "id": "size",
+      "max": 256,
+      "min": 16,
+      "t": "int"
+    }
+  ],
+  "routines": [],
+  "rules": [
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "u",
+          "value": {
+            "field": "u",
+            "k": "of",
+            "mote": {
+              "k": "me"
+            }
+          }
+        },
+        {
+          "k": "let",
+          "name": "v",
+          "value": {
+            "field": "v",
+            "k": "of",
+            "mote": {
+              "k": "me"
+            }
+          }
+        },
+        {
+          "k": "let",
+          "name": "degree",
+          "value": {
+            "k": "length",
+            "list": {
+              "k": "neighbours",
+              "of": {
+                "k": "me"
+              }
+            }
+          }
+        },
+        {
+          "k": "let",
+          "name": "laplacian_u",
+          "trivia": {
+            "c": [
+              "-u is written -1 * u, which has the same bits, including the sign of zero."
+            ]
+          },
+          "value": {
+            "a": {
+              "a": -1,
+              "b": {
+                "k": "local",
+                "name": "u"
+              },
+              "k": "arith",
+              "op": "*"
+            },
+            "b": {
+              "k": "local",
+              "name": "degree"
+            },
+            "k": "arith",
+            "op": "*"
+          }
+        },
+        {
+          "k": "let",
+          "name": "laplacian_v",
+          "value": {
+            "a": {
+              "a": -1,
+              "b": {
+                "k": "local",
+                "name": "v"
+              },
+              "k": "arith",
+              "op": "*"
+            },
+            "b": {
+              "k": "local",
+              "name": "degree"
+            },
+            "k": "arith",
+            "op": "*"
+          }
+        },
+        {
+          "body": [
+            {
+              "k": "bump",
+              "name": "laplacian_u",
+              "value": {
+                "field": "u",
+                "k": "of",
+                "mote": {
+                  "k": "local",
+                  "name": "n"
+                }
+              }
+            },
+            {
+              "k": "bump",
+              "name": "laplacian_v",
+              "value": {
+                "field": "v",
+                "k": "of",
+                "mote": {
+                  "k": "local",
+                  "name": "n"
+                }
+              }
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "neighbours",
+            "of": {
+              "k": "me"
+            }
+          },
+          "var": "n"
+        },
+        {
+          "k": "let",
+          "name": "reaction",
+          "value": {
+            "a": {
+              "a": {
+                "k": "local",
+                "name": "u"
+              },
+              "b": {
+                "k": "local",
+                "name": "v"
+              },
+              "k": "arith",
+              "op": "*"
+            },
+            "b": {
+              "k": "local",
+              "name": "v"
+            },
+            "k": "arith",
+            "op": "*"
+          }
+        },
+        {
+          "k": "let",
+          "name": "spreading_u",
+          "trivia": {
+            "c": [
+              "Each product is rounded on its own, with no fused multiply-add."
+            ]
+          },
+          "value": {
+            "a": 0.2,
+            "b": {
+              "k": "local",
+              "name": "laplacian_u"
+            },
+            "k": "arith",
+            "op": "*"
+          }
+        },
+        {
+          "k": "let",
+          "name": "feeding",
+          "value": {
+            "a": {
+              "k": "param",
+              "name": "feed"
+            },
+            "b": {
+              "a": 1,
+              "b": {
+                "k": "local",
+                "name": "u"
+              },
+              "k": "arith",
+              "op": "-"
+            },
+            "k": "arith",
+            "op": "*"
+          }
+        },
+        {
+          "k": "let",
+          "name": "spreading_v",
+          "value": {
+            "a": 0.1,
+            "b": {
+              "k": "local",
+              "name": "laplacian_v"
+            },
+            "k": "arith",
+            "op": "*"
+          }
+        },
+        {
+          "k": "let",
+          "name": "removal",
+          "value": {
+            "a": {
+              "a": {
+                "k": "param",
+                "name": "feed"
+              },
+              "b": {
+                "k": "param",
+                "name": "kill"
+              },
+              "k": "arith",
+              "op": "+"
+            },
+            "b": {
+              "k": "local",
+              "name": "v"
+            },
+            "k": "arith",
+            "op": "*"
+          }
+        },
+        {
+          "field": "u",
+          "k": "set",
+          "mote": {
+            "k": "me"
+          },
+          "value": {
+            "a": {
+              "a": {
+                "a": {
+                  "k": "local",
+                  "name": "u"
+                },
+                "b": {
+                  "k": "local",
+                  "name": "spreading_u"
+                },
+                "k": "arith",
+                "op": "+"
+              },
+              "b": {
+                "k": "local",
+                "name": "reaction"
+              },
+              "k": "arith",
+              "op": "-"
+            },
+            "b": {
+              "k": "local",
+              "name": "feeding"
+            },
+            "k": "arith",
+            "op": "+"
+          }
+        },
+        {
+          "field": "v",
+          "k": "set",
+          "mote": {
+            "k": "me"
+          },
+          "value": {
+            "a": {
+              "a": {
+                "a": {
+                  "k": "local",
+                  "name": "v"
+                },
+                "b": {
+                  "k": "local",
+                  "name": "spreading_v"
+                },
+                "k": "arith",
+                "op": "+"
+              },
+              "b": {
+                "k": "local",
+                "name": "reaction"
+              },
+              "k": "arith",
+              "op": "+"
+            },
+            "b": {
+              "k": "local",
+              "name": "removal"
+            },
+            "k": "arith",
+            "op": "-"
+          }
+        }
+      ],
+      "mode": "sync",
+      "name": "gray-scott",
+      "on": "cell"
+    }
+  ],
+  "setup": {
+    "body": [
+      {
+        "k": "let",
+        "name": "seeded",
+        "trivia": {
+          "c": [
+            "The seeded square's side is the lattice side over 8, rounded, and at least 4."
+          ]
+        },
+        "value": {
+          "fn": "max",
+          "k": "math",
+          "x": 4,
+          "y": {
+            "fn": "nearest",
+            "k": "math",
+            "x": {
+              "a": {
+                "k": "param",
+                "name": "size"
+              },
+              "b": 8,
+              "k": "arith",
+              "op": "/"
+            }
+          }
+        }
+      },
+      {
+        "k": "let",
+        "name": "start",
+        "value": {
+          "fn": "floor",
+          "k": "math",
+          "x": {
+            "a": {
+              "a": {
+                "k": "param",
+                "name": "size"
+              },
+              "b": {
+                "k": "local",
+                "name": "seeded"
+              },
+              "k": "arith",
+              "op": "-"
+            },
+            "b": 2,
+            "k": "arith",
+            "op": "/"
+          }
+        }
+      },
+      {
+        "k": "let",
+        "name": "slot",
+        "trivia": {
+          "c": [
+            "The cells are visited in slot order, which is the registered model's row by row order, and the square's coordinates come from a counter of the slot."
+          ]
+        },
+        "value": 0
+      },
+      {
+        "body": [
+          {
+            "k": "let",
+            "name": "x",
+            "value": {
+              "a": {
+                "k": "local",
+                "name": "slot"
+              },
+              "b": {
+                "k": "param",
+                "name": "size"
+              },
+              "k": "rem"
+            }
+          },
+          {
+            "k": "let",
+            "name": "y",
+            "value": {
+              "fn": "floor",
+              "k": "math",
+              "x": {
+                "a": {
+                  "k": "local",
+                  "name": "slot"
+                },
+                "b": {
+                  "k": "param",
+                  "name": "size"
+                },
+                "k": "arith",
+                "op": "/"
+              }
+            }
+          },
+          {
+            "clauses": [
+              {
+                "body": [
+                  {
+                    "field": "u",
+                    "k": "set",
+                    "mote": {
+                      "k": "local",
+                      "name": "c"
+                    },
+                    "value": 0.5
+                  },
+                  {
+                    "field": "v",
+                    "k": "set",
+                    "mote": {
+                      "k": "local",
+                      "name": "c"
+                    },
+                    "trivia": {
+                      "c": [
+                        "One draw per cell of the square, after the cell's u, as the registered model draws."
+                      ]
+                    },
+                    "value": {
+                      "a": 0.25,
+                      "b": {
+                        "a": 0.02,
+                        "b": {
+                          "k": "random"
+                        },
+                        "k": "arith",
+                        "op": "*"
+                      },
+                      "k": "arith",
+                      "op": "+"
+                    }
+                  }
+                ],
+                "when": {
+                  "a": {
+                    "a": {
+                      "a": {
+                        "k": "local",
+                        "name": "x"
+                      },
+                      "b": {
+                        "k": "local",
+                        "name": "start"
+                      },
+                      "k": "cmp",
+                      "op": ">="
+                    },
+                    "b": {
+                      "a": {
+                        "k": "local",
+                        "name": "x"
+                      },
+                      "b": {
+                        "a": {
+                          "k": "local",
+                          "name": "start"
+                        },
+                        "b": {
+                          "k": "local",
+                          "name": "seeded"
+                        },
+                        "k": "arith",
+                        "op": "+"
+                      },
+                      "k": "cmp",
+                      "op": "<"
+                    },
+                    "k": "and"
+                  },
+                  "b": {
+                    "a": {
+                      "a": {
+                        "k": "local",
+                        "name": "y"
+                      },
+                      "b": {
+                        "k": "local",
+                        "name": "start"
+                      },
+                      "k": "cmp",
+                      "op": ">="
+                    },
+                    "b": {
+                      "a": {
+                        "k": "local",
+                        "name": "y"
+                      },
+                      "b": {
+                        "a": {
+                          "k": "local",
+                          "name": "start"
+                        },
+                        "b": {
+                          "k": "local",
+                          "name": "seeded"
+                        },
+                        "k": "arith",
+                        "op": "+"
+                      },
+                      "k": "cmp",
+                      "op": "<"
+                    },
+                    "k": "and"
+                  },
+                  "k": "and"
+                }
+              }
+            ],
+            "k": "if",
+            "otherwise": []
+          },
+          {
+            "k": "bump",
+            "name": "slot",
+            "value": 1
+          }
+        ],
+        "k": "each",
+        "list": {
+          "k": "all",
+          "kind": "cell"
+        },
+        "var": "c"
+      }
+    ],
+    "salt": 27499
+  },
+  "space": {
+    "edge": "torus",
+    "nbr": "von-neumann",
+    "sizes": [
+      {
+        "k": "param",
+        "name": "size"
+      },
+      {
+        "k": "param",
+        "name": "size"
+      }
+    ]
+  },
+  "title": "The Gray-Scott reaction-diffusion system: a seeded square of one substance spreads through a field of another.",
+  "v": 2
+}
