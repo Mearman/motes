@@ -239,6 +239,18 @@ describe("trivia", () => {
   });
 });
 
+describe("a body of comments", () => {
+  it("ends with pass in Python, which needs a statement, and holds only the comment in TypeScript", () => {
+    const onlyComments = validDocument(
+      withValue(small("trivia"), ["rules", 0, "body"], [{ k: "comment", text: "nothing yet" }]),
+    );
+    expect(printPython(onlyComments).text).toContain(
+      "def probe_rule(me):\n    # nothing yet\n    pass\n",
+    );
+    expect(printTypeScript(onlyComments).text).toContain("(me) => {\n  // nothing yet\n});");
+  });
+});
+
 describe("the order of draws", () => {
   it("keeps the operands of a short circuit in order, so the right draw is skipped as the left decides", () => {
     expect(printTypeScript(small("draws")).text).toContain(
