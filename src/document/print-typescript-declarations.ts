@@ -160,9 +160,14 @@ export const typescriptDeclarations: DeclarationTable = {
   },
   rule: (node, p, path) => {
     const w = p.writer;
+    const mode = p.string(node.mode === "sync" ? "synchronous" : "sequential");
+    const schedule =
+      node.every === undefined
+        ? mode
+        : `{ mode: ${mode}, period: ${declarationNumber(node.every)} }`;
     w.node([...path, "name"], () => {
       w.write(
-        `${p.modelVariable}.rule(${p.string(node.name)}, ${p.name(node.on)}, ${p.string(node.mode === "sync" ? "synchronous" : "sequential")}, (me) => {`,
+        `${p.modelVariable}.rule(${p.string(node.name)}, ${p.name(node.on)}, ${schedule}, (me) => {`,
       );
     });
     w.newline();

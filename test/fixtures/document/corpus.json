@@ -412,6 +412,17 @@
       "id": "wrap-insulating",
       "seed": 1,
       "ticks": 2
+    },
+    {
+      "document": "corpus/period.json",
+      "expect": {
+        "everyThree": 64,
+        "everyTick": 160,
+        "everyTwo": 80
+      },
+      "id": "period",
+      "seed": 1,
+      "ticks": 10
     }
   ]
 }

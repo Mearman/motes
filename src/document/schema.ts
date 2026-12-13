@@ -107,6 +107,7 @@ const setupSchema = z.strictObject({
 });
 const ruleSchema = z.strictObject({
   body: z.array(statement),
+  every: z.optional(z.int().check(z.gte(1))),
   mode: z.enum(["sync", "seq"]),
   name: slug,
   on: identifier,

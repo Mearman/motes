@@ -85,6 +85,9 @@ const REAL = { def: 0.5, max: 1, min: 0 } as const;
 const BOUNDS_OF_UNIT: [number, number] = [0, 1];
 const AXIS_SIZE = 8;
 
+/** The greatest period a drawn rule may have, in ticks. */
+const MAX_PERIOD = 8;
+
 /** What a computed second axis adds to the first, which is the parameter. */
 const COMPUTED_SIZE_EXTRA = 2;
 const CONSERVED_EXPONENT = -20;
@@ -694,6 +697,7 @@ export function randomDocument(seed: number): MotesDocument {
     const trivia = d.trivia();
     const node = {
       body: blocks.body({ depth: BOUNDS.depth, rule, scope: { ...EMPTY, visited: kind } }),
+      ...(d.chance(ODDS.coinFlip) ? { every: 1 + d.int(MAX_PERIOD) } : {}),
       mode: rule.sequential ? ("seq" as const) : ("sync" as const),
       name: `rule-${String(index)}`,
       on: kind.id,

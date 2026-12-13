@@ -167,3 +167,24 @@ describe("the names of parameters and metrics", () => {
     },
   );
 });
+
+describe("the period of a rule", () => {
+  const SLOW = 16;
+  const FRACTION = 1.5;
+  const every = (value: unknown): unknown =>
+    withValue(fixture("life", DOCUMENT_VERSION), ["rules", 0, "every"], value);
+
+  it.each([1, 2, SLOW])("allows %j ticks", (ticks) => {
+    expect(documentSchema.safeParse(every(ticks)).success).toBe(true);
+  });
+
+  it.each([0, -1, FRACTION, "2"])(
+    "refuses %j, which is not a whole number of ticks of at least 1",
+    (ticks) => {
+      const result = checkDocument(every(ticks));
+      expect(result.ok ? [] : result.diagnostics).toEqual([
+        expect.objectContaining({ path: ["rules", 0, "every"], rule: "schema" }),
+      ]);
+    },
+  );
+});

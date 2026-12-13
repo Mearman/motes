@@ -4,7 +4,7 @@ import { readReturning } from "./parse-routines.ts";
 import { readBody } from "./parse-statements.ts";
 import type { ParseContext } from "./parse-context.ts";
 import type { Reading, Request } from "./parse-site.ts";
-import type { Expr } from "./parse-syntax.ts";
+import type { Argument, Expr, Range } from "./parse-syntax.ts";
 import type { Metric, Rule, Setup } from "./schema.ts";
 
 const HEXADECIMAL_SALT = /^0[xX][0-9a-fA-F]+$/u;
@@ -93,6 +93,58 @@ export function setup(request: Request): Reading {
   };
 }
 
+/** How often a rule runs, as a program states it: its mode and the whole number of ticks it names, which is absent when the program names none. */
+interface Schedule {
+  readonly every: number | undefined;
+  readonly mode: "sequential" | "synchronous";
+}
+
+/**
+ * Reads the schedule of a rule: the mode as a string with a `period` keyword in Python, or in TypeScript a string or an object holding `mode` and `period`.
+ * @param context - The parse.
+ * @param modeNode - The third positional argument.
+ * @param keywords - The keyword arguments of the call.
+ * @returns The mode and the period, which is absent when none is written.
+ * @throws Rejection when the schedule is not of that form.
+ */
+function schedule(context: ParseContext, modeNode: Expr, keywords: readonly Argument[]): Schedule {
+  const wrongForm = (at: Range, what: string): never =>
+    context.reject(
+      at,
+      what,
+      context.language === "python"
+        ? "a rule's schedule is its mode, synchronous or sequential, and optionally period= a whole number of ticks of at least 1"
+        : "a rule's schedule is its mode, synchronous or sequential, or { mode, period } with period a whole number of ticks of at least 1",
+    );
+  const entries =
+    modeNode.t === "object"
+      ? modeNode.entries.map((entry) => ({ key: entry.key, value: entry.value }))
+      : keywords.map((keyword) => ({ key: keyword.name, value: keyword.value }));
+  const modeValue =
+    modeNode.t === "object" ? entries.find((entry) => entry.key === "mode")?.value : modeNode;
+  const allowed = modeNode.t === "object" ? ["mode", "period"] : ["period"];
+  const extra = entries.find((entry) => entry.key === undefined || !allowed.includes(entry.key));
+  const given = entries.filter((entry) => entry.key === "period");
+  if (modeValue === undefined || extra !== undefined || given.length > 1) {
+    return wrongForm(extra?.value ?? modeNode, "a schedule of this form");
+  }
+  const mode = stringOf(context, modeValue, "a rule's mode");
+  if (mode !== "synchronous" && mode !== "sequential") {
+    return context.reject(
+      modeValue,
+      `the mode ${mode}`,
+      "a rule's mode is synchronous or sequential",
+    );
+  }
+  const [period] = given;
+  const every = period === undefined ? undefined : literalNumber(context, period.value);
+  if (every !== undefined && (!Number.isInteger(every) || every < 1)) {
+    return wrongForm(period?.value ?? modeNode, `the period ${String(every)}`);
+  }
+
+  return { every, mode };
+}
+
 /**
  * Reads a rule.
  * @param request - The declaration.
@@ -103,7 +155,10 @@ export function rule(request: Request): Reading {
   const { context, path, program, site } = request;
   modelCall(context, site, "a rule");
   unbound(context, site);
-  const [nameNode, kindNode, modeNode, ...rest] = site.args.map((argument) => argument.value);
+  const keywords = site.args.filter((argument) => argument.name !== undefined);
+  const [nameNode, kindNode, modeNode, ...rest] = site.args
+    .filter((argument) => argument.name === undefined)
+    .map((argument) => argument.value);
   if (
     nameNode === undefined ||
     kindNode === undefined ||
@@ -113,21 +168,20 @@ export function rule(request: Request): Reading {
     return context.reject(
       site,
       "a rule of this form",
-      "a rule takes its name, the kind it visits and its mode, synchronous or sequential, and a function",
+      "a rule takes its name, the kind it visits and its mode, synchronous or sequential, optionally with a period, and a function",
     );
   }
   const name = stringOf(context, nameNode, "a rule's name");
   const on = kindNamed(context, kindNode);
-  const mode = stringOf(context, modeNode, "a rule's mode");
-  if (mode !== "synchronous" && mode !== "sequential") {
-    return context.reject(
-      modeNode,
-      `the mode ${mode}`,
-      "a rule's mode is synchronous or sequential",
-    );
-  }
+  const { every, mode } = schedule(context, modeNode, keywords);
   const read = callbackBody(request, { params: ["me"], visiting: on, what: "a rule" });
-  const node: Rule = { body: read.body, mode: mode === "synchronous" ? "sync" : "seq", name, on };
+  const node: Rule = {
+    body: read.body,
+    ...(every === undefined ? {} : { every }),
+    mode: mode === "synchronous" ? "sync" : "seq",
+    name,
+    on,
+  };
   context.span(
     {
       from: site.decorator ?? site.from,

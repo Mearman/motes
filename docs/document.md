@@ -151,13 +151,15 @@ A size of the space is a whole number, an integer parameter, or arithmetic and m
 
 A size that is not a whole number of at least 1 is refused when the world is built, in both languages, since a parameter's range cannot always prove it. A constant size is checked by the validator (`space-size`).
 
-## The edge a parameter chooses
+## The edge a parameter chooses and the period of a rule
 
 The `edge` of a space is `torus` or `bounded`, or a `choice` test of a text choice parameter, which means a torus when the test holds and open edges when it does not (`{ "edge": { "k": "choice", "param": "boundary", "is": "periodic" } }`). The test is checked like any other `choice` (`choice-literal`, `unknown-parameter`), so a parameter with no text choices, or a text that is not one of its choices, is refused. Only that one test is an edge, never a general condition, since the engine's space has one wrap flag for every axis.
 
 A fixed edge prints as `torus` or `bounded` as before. A chosen one prints as `space(() => boundary.value === "periodic", [size, size], "von-neumann")` in TypeScript and `space(lambda: boundary.value == "periodic", [size, size], "von-neumann")` in Python. The function is one the model API calls with the values a world is built from, as it does a computed size.
 
-The corpus checks it on the engine and on the wheel: `wrap-periodic` and `wrap-insulating` are one document that differs only in the default of the choice, and give the neighbours of a corner and of every cell on a torus and on open edges.
+A rule has an optional `every`, a whole number of ticks of at least 1 (the schema enforces it) that says how often it runs: on the ticks that are a multiple of it, as the model API's `period` does. A rule with no `every` runs each tick, and `every` of 1 is the same schedule written out, which a document keeps as it was written. TypeScript prints a rule with an `every` as `{ mode: "synchronous", period: 3 }` in place of the mode string, and Python as the keyword `period=3`, since that is the model API's own name for it. A rule with none prints as before, so no earlier program changes.
+
+The corpus checks both on the engine and on the wheel. `wrap-periodic` and `wrap-insulating` are one document that differs only in the default of the choice, and give the neighbours of a corner and of every cell on a torus and on open edges. `period` has three rules of period 3, 2 and 1 and counts how often each ran.
 
 ## Generated fields, noise and the engine's functions
 

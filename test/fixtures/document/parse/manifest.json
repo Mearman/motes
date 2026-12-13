@@ -2336,6 +2336,86 @@
     },
     {
       "base": "life",
+      "column": 25,
+      "construct": "the mode parallel",
+      "edits": [
+        [
+          "\"synchronous\"",
+          "\"parallel\""
+        ]
+      ],
+      "id": "rule-mode (typescript)",
+      "language": "typescript",
+      "line": 17,
+      "origin": "dialect",
+      "reason": "a rule's mode is synchronous or sequential"
+    },
+    {
+      "base": "life",
+      "column": 26,
+      "construct": "the mode parallel",
+      "edits": [
+        [
+          "\"synchronous\"",
+          "\"parallel\""
+        ]
+      ],
+      "id": "rule-mode (python)",
+      "language": "python",
+      "line": 16,
+      "origin": "dialect",
+      "reason": "a rule's mode is synchronous or sequential"
+    },
+    {
+      "base": "life",
+      "column": 1,
+      "construct": "a rule whose function takes me, other",
+      "edits": [
+        [
+          "(me) => {",
+          "(me, other) => {"
+        ]
+      ],
+      "id": "rule-parameters (typescript)",
+      "language": "typescript",
+      "line": 17,
+      "origin": "dialect",
+      "reason": "the function of a rule takes me"
+    },
+    {
+      "base": "life",
+      "column": 1,
+      "construct": "a rule whose function takes me, other",
+      "edits": [
+        [
+          "def life_rule(me):",
+          "def life_rule(me, other):"
+        ]
+      ],
+      "id": "rule-parameters (python)",
+      "language": "python",
+      "line": 16,
+      "origin": "dialect",
+      "reason": "the function of a rule takes me"
+    },
+    {
+      "base": "life",
+      "column": 19,
+      "construct": "a name that is not a kind",
+      "edits": [
+        [
+          "life.rule(\"life\", cell,",
+          "life.rule(\"life\", ghost,"
+        ]
+      ],
+      "id": "rule-of-unknown-kind (typescript)",
+      "language": "typescript",
+      "line": 17,
+      "origin": "dialect",
+      "reason": "ghost is not a declared kind; name the variable a kind was declared into"
+    },
+    {
+      "base": "life",
       "column": 33,
       "construct": "the palette rainbow",
       "edits": [
@@ -3633,6 +3713,198 @@
       "line": 6,
       "origin": "dialect",
       "reason": "a space whose edge a parameter chooses takes a function that says whether it wraps, the size of each axis in brackets and a neighbourhood"
+    },
+    {
+      "base": "corpus/period",
+      "column": 58,
+      "construct": "the period 0",
+      "edits": [
+        [
+          "{ mode: \"synchronous\", period: 3 }",
+          "{ mode: \"synchronous\", period: 0 }"
+        ]
+      ],
+      "id": "rule-period-zero (typescript)",
+      "language": "typescript",
+      "line": 8,
+      "origin": "dialect",
+      "reason": "a rule's schedule is its mode, synchronous or sequential, or { mode, period } with period a whole number of ticks of at least 1"
+    },
+    {
+      "base": "corpus/period",
+      "column": 50,
+      "construct": "the period 0",
+      "edits": [
+        [
+          "\"synchronous\", period=3)",
+          "\"synchronous\", period=0)"
+        ]
+      ],
+      "id": "rule-period-zero (python)",
+      "language": "python",
+      "line": 9,
+      "origin": "dialect",
+      "reason": "a rule's schedule is its mode, synchronous or sequential, and optionally period= a whole number of ticks of at least 1"
+    },
+    {
+      "base": "corpus/period",
+      "column": 61,
+      "construct": "the period 1.5",
+      "edits": [
+        [
+          "{ mode: \"sequential\", period: 2 }",
+          "{ mode: \"sequential\", period: 1.5 }"
+        ]
+      ],
+      "id": "rule-period-fraction (typescript)",
+      "language": "typescript",
+      "line": 11,
+      "origin": "dialect",
+      "reason": "a rule's schedule is its mode, synchronous or sequential, or { mode, period } with period a whole number of ticks of at least 1"
+    },
+    {
+      "base": "corpus/period",
+      "column": 53,
+      "construct": "the period 1.5",
+      "edits": [
+        [
+          "\"sequential\", period=2)",
+          "\"sequential\", period=1.5)"
+        ]
+      ],
+      "id": "rule-period-fraction (python)",
+      "language": "python",
+      "line": 12,
+      "origin": "dialect",
+      "reason": "a rule's schedule is its mode, synchronous or sequential, and optionally period= a whole number of ticks of at least 1"
+    },
+    {
+      "base": "corpus/period",
+      "column": 58,
+      "construct": "something that is not a number",
+      "edits": [
+        [
+          "{ mode: \"synchronous\", period: 3 }",
+          "{ mode: \"synchronous\", period: cell }"
+        ]
+      ],
+      "id": "rule-period-not-a-number (typescript)",
+      "language": "typescript",
+      "line": 8,
+      "origin": "dialect",
+      "reason": "cell is not a number; a declaration takes a number written out"
+    },
+    {
+      "base": "corpus/period",
+      "column": 50,
+      "construct": "something that is not a number",
+      "edits": [
+        [
+          "\"synchronous\", period=3)",
+          "\"synchronous\", period=cell)"
+        ]
+      ],
+      "id": "rule-period-not-a-number (python)",
+      "language": "python",
+      "line": 9,
+      "origin": "dialect",
+      "reason": "cell is not a number; a declaration takes a number written out"
+    },
+    {
+      "base": "corpus/period",
+      "column": 27,
+      "construct": "a schedule of this form",
+      "edits": [
+        [
+          "{ mode: \"synchronous\", period: 3 }",
+          "{ mode: \"synchronous\", period: 3, period: 3 }"
+        ]
+      ],
+      "id": "rule-period-twice (typescript)",
+      "language": "typescript",
+      "line": 8,
+      "origin": "dialect",
+      "reason": "a rule's schedule is its mode, synchronous or sequential, or { mode, period } with period a whole number of ticks of at least 1"
+    },
+    {
+      "base": "corpus/period",
+      "column": 58,
+      "construct": "a schedule of this form",
+      "edits": [
+        [
+          "{ mode: \"synchronous\", period: 3 }",
+          "{ mode: \"synchronous\", offset: 3 }"
+        ]
+      ],
+      "id": "rule-schedule-unknown-member (typescript)",
+      "language": "typescript",
+      "line": 8,
+      "origin": "dialect",
+      "reason": "a rule's schedule is its mode, synchronous or sequential, or { mode, period } with period a whole number of ticks of at least 1"
+    },
+    {
+      "base": "corpus/period",
+      "column": 50,
+      "construct": "a schedule of this form",
+      "edits": [
+        [
+          "\"synchronous\", period=3)",
+          "\"synchronous\", offset=3)"
+        ]
+      ],
+      "id": "rule-schedule-unknown-keyword (python)",
+      "language": "python",
+      "line": 9,
+      "origin": "dialect",
+      "reason": "a rule's schedule is its mode, synchronous or sequential, and optionally period= a whole number of ticks of at least 1"
+    },
+    {
+      "base": "corpus/period",
+      "column": 27,
+      "construct": "a schedule of this form",
+      "edits": [
+        [
+          "{ mode: \"synchronous\", period: 3 }",
+          "{ period: 3 }"
+        ]
+      ],
+      "id": "rule-schedule-without-mode (typescript)",
+      "language": "typescript",
+      "line": 8,
+      "origin": "dialect",
+      "reason": "a rule's schedule is its mode, synchronous or sequential, or { mode, period } with period a whole number of ticks of at least 1"
+    },
+    {
+      "base": "corpus/period",
+      "column": 48,
+      "construct": "a schedule of this form",
+      "edits": [
+        [
+          "\"synchronous\", period=3)",
+          "\"synchronous\", mode=\"sequential\")"
+        ]
+      ],
+      "id": "rule-mode-keyword (python)",
+      "language": "python",
+      "line": 9,
+      "origin": "dialect",
+      "reason": "a rule's schedule is its mode, synchronous or sequential, and optionally period= a whole number of ticks of at least 1"
+    },
+    {
+      "base": "corpus/period",
+      "column": 35,
+      "construct": "the mode parallel",
+      "edits": [
+        [
+          "{ mode: \"synchronous\", period: 3 }",
+          "{ mode: \"parallel\", period: 3 }"
+        ]
+      ],
+      "id": "rule-schedule-mode-unknown (typescript)",
+      "language": "typescript",
+      "line": 8,
+      "origin": "dialect",
+      "reason": "a rule's mode is synchronous or sequential"
     }
   ],
   "variations": [
@@ -4442,6 +4714,50 @@
         ]
       ],
       "id": "space edge in single quotes (python)",
+      "language": "python"
+    },
+    {
+      "base": "corpus/period",
+      "edits": [
+        [
+          "{ mode: \"synchronous\", period: 3 }",
+          "{ period: 3, mode: \"synchronous\" }"
+        ]
+      ],
+      "id": "rule period before the mode (typescript)",
+      "language": "typescript"
+    },
+    {
+      "base": "corpus/period",
+      "edits": [
+        [
+          "{ mode: \"sequential\", period: 2 }",
+          "{\n  mode: \"sequential\",\n  period: 2,\n}"
+        ]
+      ],
+      "id": "rule period spaced out (typescript)",
+      "language": "typescript"
+    },
+    {
+      "base": "corpus/period",
+      "edits": [
+        [
+          "\"synchronous\", period=3)",
+          "\"synchronous\", period = 3)"
+        ]
+      ],
+      "id": "rule period with spaces around the sign (python)",
+      "language": "python"
+    },
+    {
+      "base": "corpus/period",
+      "edits": [
+        [
+          "\"synchronous\", period=3)",
+          "\"synchronous\", period=3.0)"
+        ]
+      ],
+      "id": "rule period as a decimal point number (python)",
       "language": "python"
     }
   ]
