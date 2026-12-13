@@ -16,6 +16,7 @@ import { useId, useState } from "react";
 import type { KeyboardEvent, ReactElement } from "react";
 import type { ModelDefinition, ParameterSpec, ParameterValue } from "@mearman/motes-wasm";
 import { formatValue, positionOf, SLIDER_STEPS, valueAt } from "../parameter-control.ts";
+import { IdentifierText } from "./identifier-words.tsx";
 import { filterParameters } from "./parameter-filter.ts";
 import { numberField } from "./parameter-panel.css.ts";
 
@@ -72,7 +73,7 @@ function ChoiceControl(
     return (
       <Stack gap={4}>
         <Text fw={600} id={labelId} size="sm">
-          {name}
+          <IdentifierText name={name} />
         </Text>
         <SegmentedControl
           aria-labelledby={labelId}
@@ -90,7 +91,7 @@ function ChoiceControl(
     <Select
       allowDeselect={false}
       data={data}
-      label={name}
+      label={<IdentifierText name={name} />}
       onChange={choose}
       onKeyDown={keepKey}
       size="xs"
@@ -120,9 +121,8 @@ function NumberControl(
           htmlFor={inputId}
           miw={0}
           size="sm"
-          style={{ overflowWrap: "anywhere" }}
         >
-          {name}
+          <IdentifierText name={name} />
         </Text>
         <NumberInput
           allowDecimal={spec.kind === "real"}
