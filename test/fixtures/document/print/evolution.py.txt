@@ -1,0 +1,81 @@
+from motes.model import count, divide, exp, f64, maximum, minimum, model, pick, random, spawn, upto
+
+# A heritable trait under selection and mutation on a regrowing resource.
+evolution = model("evolution")
+size = evolution.integer("size", initial=24, minimum=8, maximum=128)
+initial_population = evolution.integer("initial_population", initial=300, minimum=0, maximum=10000)
+initial_trait = evolution.real("initial_trait", initial=0.2, minimum=0, maximum=1)
+initial_spread = evolution.real("initial_spread", initial=0.1, minimum=0, maximum=0.5)
+optimum = evolution.real("optimum", initial=0.5, minimum=0, maximum=1)
+selection = evolution.real("selection", initial=20, minimum=0, maximum=200)
+mutation = evolution.real("mutation", initial=0.02, minimum=0, maximum=0.2)
+regrowth = evolution.real("regrowth", initial=0.2, minimum=0, maximum=1)
+evolution.torus([size, size], "moore")
+patch = evolution.patches("patch", resource=f64(1))
+organism = evolution.agents("organism", trait=f64(0), energy=f64(0))
+@evolution.setup(0x5eed0003)
+def setup():
+    # Each founder takes a random cell and a trait drawn around the starting trait.
+    for founder in upto(initial_population.value):
+        site = pick(patch.all())
+        scatter_total = 0.0
+        for term in upto(12.0):
+            scatter_total += random()
+        scatter_normal = scatter_total - divide(12.0, 2.0)
+        shift = initial_spread.value * scatter_normal
+        inherited = maximum(0.0, minimum(1.0, initial_trait.value + shift))
+        spawn(organism, {"trait": inherited, "energy": 5.0}, site)
+@evolution.rule("regrow", patch, "synchronous")
+def regrow_rule(me):
+    recovered = regrowth.value * (1.0 - me.resource)
+    me.set(patch.resource, me.resource + recovered)
+@evolution.rule("forage", organism, "sequential")
+def forage_rule(me):
+    target = pick(me.cell.neighbours())
+    me.move_to(target)
+    inherited = me.trait
+    distance = inherited - optimum.value
+    # Fitness falls with the squared distance from the optimum.
+    fitness = exp(-1.0 * selection.value * distance * distance)
+    resource = target.resource
+    target.set(patch.resource, 0.0)
+    intake = 4.0 * fitness * resource
+    energy = me.energy - 1.0 + intake
+    if energy <= 0.0:
+        me.die()
+    else:
+        if energy >= 10.0:
+            energy = divide(energy, 2.0)
+            mutate_total = 0.0
+            for term in upto(12.0):
+                mutate_total += random()
+            mutate_normal = mutate_total - divide(12.0, 2.0)
+            shift = mutation.value * mutate_normal
+            child = maximum(0.0, minimum(1.0, inherited + shift))
+            spawn(organism, {"trait": child, "energy": energy}, me.position)
+        me.set(organism.energy, energy)
+@evolution.metric("mean_trait")
+def mean_trait_metric():
+    sum = 0.0
+    n = 0.0
+    # Traits are added cell by cell and then by slot, as the registered model adds them.
+    for o in organism.by_cell():
+        sum += o.trait
+        n += 1.0
+    return 0.0 if n == 0.0 else divide(sum, n)
+evolution.metric("population", lambda: count(organism))
+@evolution.metric("variance")
+def variance_metric():
+    sum = 0.0
+    n = 0.0
+    for o in organism.by_cell():
+        sum += o.trait
+        n += 1.0
+    mean = 0.0 if n == 0.0 else divide(sum, n)
+    squares = 0.0
+    for o in organism.by_cell():
+        squares += (o.trait - mean) * (o.trait - mean)
+    return 0.0 if n == 0.0 else divide(squares, n)
+evolution.layer(patch.resource, "Resource", "sequential", (0, 1))
+evolution.agent_layer(organism, "Organisms", colour_by="trait", palette="sequential", colour_range=(0, 1), size_by="energy")
+build = evolution.build

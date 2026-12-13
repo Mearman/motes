@@ -50,6 +50,13 @@
       "ticks": 300
     },
     {
+      "id": "evolution",
+      "registered": "evolution",
+      "seed": 1,
+      "template": "evolution",
+      "ticks": 200
+    },
+    {
       "document": "corpus/ieee-edges.json",
       "expect": {
         "absnegzero": 0,

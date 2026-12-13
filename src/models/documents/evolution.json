@@ -1,0 +1,881 @@
+{
+  "agentLayers": [
+    {
+      "colour": {
+        "by": "field",
+        "field": "trait",
+        "palette": "sequential",
+        "range": [
+          0,
+          1
+        ]
+      },
+      "kind": "organism",
+      "label": "Organisms",
+      "size": {
+        "field": "energy",
+        "range": "auto"
+      }
+    }
+  ],
+  "kinds": [
+    {
+      "fields": [
+        {
+          "id": "resource",
+          "init": 1,
+          "t": "f64"
+        }
+      ],
+      "id": "patch",
+      "patch": true
+    },
+    {
+      "fields": [
+        {
+          "id": "trait",
+          "init": 0,
+          "t": "f64"
+        },
+        {
+          "id": "energy",
+          "init": 0,
+          "t": "f64"
+        }
+      ],
+      "id": "organism",
+      "patch": false
+    }
+  ],
+  "layers": [
+    {
+      "field": "resource",
+      "kind": "patch",
+      "label": "Resource",
+      "palette": "sequential",
+      "range": [
+        0,
+        1
+      ]
+    }
+  ],
+  "metrics": [
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "sum",
+          "value": 0
+        },
+        {
+          "k": "let",
+          "name": "n",
+          "value": 0
+        },
+        {
+          "body": [
+            {
+              "k": "bump",
+              "name": "sum",
+              "value": {
+                "field": "trait",
+                "k": "of",
+                "mote": {
+                  "k": "local",
+                  "name": "o"
+                }
+              }
+            },
+            {
+              "k": "bump",
+              "name": "n",
+              "value": 1
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "byCell",
+            "kind": "organism"
+          },
+          "trivia": {
+            "c": [
+              "Traits are added cell by cell and then by slot, as the registered model adds them."
+            ]
+          },
+          "var": "o"
+        }
+      ],
+      "e": {
+        "k": "cond",
+        "otherwise": {
+          "a": {
+            "k": "local",
+            "name": "sum"
+          },
+          "b": {
+            "k": "local",
+            "name": "n"
+          },
+          "k": "arith",
+          "op": "/"
+        },
+        "then": 0,
+        "when": {
+          "a": {
+            "k": "local",
+            "name": "n"
+          },
+          "b": 0,
+          "k": "cmp",
+          "op": "=="
+        }
+      },
+      "id": "mean_trait"
+    },
+    {
+      "body": [],
+      "e": {
+        "k": "count",
+        "kind": "organism"
+      },
+      "id": "population"
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "sum",
+          "value": 0
+        },
+        {
+          "k": "let",
+          "name": "n",
+          "value": 0
+        },
+        {
+          "body": [
+            {
+              "k": "bump",
+              "name": "sum",
+              "value": {
+                "field": "trait",
+                "k": "of",
+                "mote": {
+                  "k": "local",
+                  "name": "o"
+                }
+              }
+            },
+            {
+              "k": "bump",
+              "name": "n",
+              "value": 1
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "byCell",
+            "kind": "organism"
+          },
+          "var": "o"
+        },
+        {
+          "k": "let",
+          "name": "mean",
+          "value": {
+            "k": "cond",
+            "otherwise": {
+              "a": {
+                "k": "local",
+                "name": "sum"
+              },
+              "b": {
+                "k": "local",
+                "name": "n"
+              },
+              "k": "arith",
+              "op": "/"
+            },
+            "then": 0,
+            "when": {
+              "a": {
+                "k": "local",
+                "name": "n"
+              },
+              "b": 0,
+              "k": "cmp",
+              "op": "=="
+            }
+          }
+        },
+        {
+          "k": "let",
+          "name": "squares",
+          "value": 0
+        },
+        {
+          "body": [
+            {
+              "k": "bump",
+              "name": "squares",
+              "value": {
+                "a": {
+                  "a": {
+                    "field": "trait",
+                    "k": "of",
+                    "mote": {
+                      "k": "local",
+                      "name": "o"
+                    }
+                  },
+                  "b": {
+                    "k": "local",
+                    "name": "mean"
+                  },
+                  "k": "arith",
+                  "op": "-"
+                },
+                "b": {
+                  "a": {
+                    "field": "trait",
+                    "k": "of",
+                    "mote": {
+                      "k": "local",
+                      "name": "o"
+                    }
+                  },
+                  "b": {
+                    "k": "local",
+                    "name": "mean"
+                  },
+                  "k": "arith",
+                  "op": "-"
+                },
+                "k": "arith",
+                "op": "*"
+              }
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "byCell",
+            "kind": "organism"
+          },
+          "var": "o"
+        }
+      ],
+      "e": {
+        "k": "cond",
+        "otherwise": {
+          "a": {
+            "k": "local",
+            "name": "squares"
+          },
+          "b": {
+            "k": "local",
+            "name": "n"
+          },
+          "k": "arith",
+          "op": "/"
+        },
+        "then": 0,
+        "when": {
+          "a": {
+            "k": "local",
+            "name": "n"
+          },
+          "b": 0,
+          "k": "cmp",
+          "op": "=="
+        }
+      },
+      "id": "variance"
+    }
+  ],
+  "name": "evolution",
+  "params": [
+    {
+      "def": 24,
+      "id": "size",
+      "max": 128,
+      "min": 8,
+      "t": "int"
+    },
+    {
+      "def": 300,
+      "id": "initial_population",
+      "max": 10000,
+      "min": 0,
+      "t": "int"
+    },
+    {
+      "def": 0.2,
+      "id": "initial_trait",
+      "max": 1,
+      "min": 0,
+      "t": "real"
+    },
+    {
+      "def": 0.1,
+      "id": "initial_spread",
+      "max": 0.5,
+      "min": 0,
+      "t": "real"
+    },
+    {
+      "def": 0.5,
+      "id": "optimum",
+      "max": 1,
+      "min": 0,
+      "t": "real"
+    },
+    {
+      "def": 20,
+      "id": "selection",
+      "max": 200,
+      "min": 0,
+      "t": "real"
+    },
+    {
+      "def": 0.02,
+      "id": "mutation",
+      "max": 0.2,
+      "min": 0,
+      "t": "real"
+    },
+    {
+      "def": 0.2,
+      "id": "regrowth",
+      "max": 1,
+      "min": 0,
+      "t": "real"
+    }
+  ],
+  "routines": [],
+  "rules": [
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "recovered",
+          "value": {
+            "a": {
+              "k": "param",
+              "name": "regrowth"
+            },
+            "b": {
+              "a": 1,
+              "b": {
+                "field": "resource",
+                "k": "of",
+                "mote": {
+                  "k": "me"
+                }
+              },
+              "k": "arith",
+              "op": "-"
+            },
+            "k": "arith",
+            "op": "*"
+          }
+        },
+        {
+          "field": "resource",
+          "k": "change",
+          "mote": {
+            "k": "me"
+          },
+          "value": {
+            "k": "local",
+            "name": "recovered"
+          }
+        }
+      ],
+      "mode": "sync",
+      "name": "regrow",
+      "on": "patch"
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "target",
+          "value": {
+            "k": "pick",
+            "list": {
+              "k": "neighbours",
+              "of": {
+                "k": "cell",
+                "mote": {
+                  "k": "me"
+                }
+              }
+            }
+          }
+        },
+        {
+          "k": "move",
+          "to": {
+            "k": "local",
+            "name": "target"
+          }
+        },
+        {
+          "k": "let",
+          "name": "inherited",
+          "value": {
+            "field": "trait",
+            "k": "of",
+            "mote": {
+              "k": "me"
+            }
+          }
+        },
+        {
+          "k": "let",
+          "name": "distance",
+          "value": {
+            "a": {
+              "k": "local",
+              "name": "inherited"
+            },
+            "b": {
+              "k": "param",
+              "name": "optimum"
+            },
+            "k": "arith",
+            "op": "-"
+          }
+        },
+        {
+          "k": "let",
+          "name": "fitness",
+          "trivia": {
+            "c": [
+              "Fitness falls with the squared distance from the optimum."
+            ]
+          },
+          "value": {
+            "fn": "exp",
+            "k": "math",
+            "x": {
+              "a": {
+                "a": {
+                  "a": -1,
+                  "b": {
+                    "k": "param",
+                    "name": "selection"
+                  },
+                  "k": "arith",
+                  "op": "*"
+                },
+                "b": {
+                  "k": "local",
+                  "name": "distance"
+                },
+                "k": "arith",
+                "op": "*"
+              },
+              "b": {
+                "k": "local",
+                "name": "distance"
+              },
+              "k": "arith",
+              "op": "*"
+            }
+          }
+        },
+        {
+          "k": "let",
+          "name": "resource",
+          "value": {
+            "field": "resource",
+            "k": "of",
+            "mote": {
+              "k": "local",
+              "name": "target"
+            }
+          }
+        },
+        {
+          "field": "resource",
+          "k": "set",
+          "mote": {
+            "k": "local",
+            "name": "target"
+          },
+          "value": 0
+        },
+        {
+          "k": "let",
+          "name": "intake",
+          "value": {
+            "a": {
+              "a": 4,
+              "b": {
+                "k": "local",
+                "name": "fitness"
+              },
+              "k": "arith",
+              "op": "*"
+            },
+            "b": {
+              "k": "local",
+              "name": "resource"
+            },
+            "k": "arith",
+            "op": "*"
+          }
+        },
+        {
+          "k": "let",
+          "name": "energy",
+          "value": {
+            "a": {
+              "a": {
+                "field": "energy",
+                "k": "of",
+                "mote": {
+                  "k": "me"
+                }
+              },
+              "b": 1,
+              "k": "arith",
+              "op": "-"
+            },
+            "b": {
+              "k": "local",
+              "name": "intake"
+            },
+            "k": "arith",
+            "op": "+"
+          }
+        },
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "k": "die",
+                  "mote": {
+                    "k": "me"
+                  }
+                }
+              ],
+              "when": {
+                "a": {
+                  "k": "local",
+                  "name": "energy"
+                },
+                "b": 0,
+                "k": "cmp",
+                "op": "<="
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": [
+            {
+              "clauses": [
+                {
+                  "body": [
+                    {
+                      "k": "assign",
+                      "name": "energy",
+                      "value": {
+                        "a": {
+                          "k": "local",
+                          "name": "energy"
+                        },
+                        "b": 2,
+                        "k": "arith",
+                        "op": "/"
+                      }
+                    },
+                    {
+                      "k": "let",
+                      "name": "mutate_total",
+                      "value": 0
+                    },
+                    {
+                      "body": [
+                        {
+                          "k": "bump",
+                          "name": "mutate_total",
+                          "value": {
+                            "k": "random"
+                          }
+                        }
+                      ],
+                      "count": 12,
+                      "k": "repeat",
+                      "var": "term"
+                    },
+                    {
+                      "k": "let",
+                      "name": "mutate_normal",
+                      "value": {
+                        "a": {
+                          "k": "local",
+                          "name": "mutate_total"
+                        },
+                        "b": {
+                          "a": 12,
+                          "b": 2,
+                          "k": "arith",
+                          "op": "/"
+                        },
+                        "k": "arith",
+                        "op": "-"
+                      }
+                    },
+                    {
+                      "k": "let",
+                      "name": "shift",
+                      "value": {
+                        "a": {
+                          "k": "param",
+                          "name": "mutation"
+                        },
+                        "b": {
+                          "k": "local",
+                          "name": "mutate_normal"
+                        },
+                        "k": "arith",
+                        "op": "*"
+                      }
+                    },
+                    {
+                      "k": "let",
+                      "name": "child",
+                      "value": {
+                        "fn": "max",
+                        "k": "math",
+                        "x": 0,
+                        "y": {
+                          "fn": "min",
+                          "k": "math",
+                          "x": 1,
+                          "y": {
+                            "a": {
+                              "k": "local",
+                              "name": "inherited"
+                            },
+                            "b": {
+                              "k": "local",
+                              "name": "shift"
+                            },
+                            "k": "arith",
+                            "op": "+"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "at": {
+                        "k": "at",
+                        "mote": {
+                          "k": "me"
+                        }
+                      },
+                      "fields": [
+                        {
+                          "field": "trait",
+                          "value": {
+                            "k": "local",
+                            "name": "child"
+                          }
+                        },
+                        {
+                          "field": "energy",
+                          "value": {
+                            "k": "local",
+                            "name": "energy"
+                          }
+                        }
+                      ],
+                      "k": "spawn",
+                      "kind": "organism"
+                    }
+                  ],
+                  "when": {
+                    "a": {
+                      "k": "local",
+                      "name": "energy"
+                    },
+                    "b": 10,
+                    "k": "cmp",
+                    "op": ">="
+                  }
+                }
+              ],
+              "k": "if",
+              "otherwise": []
+            },
+            {
+              "field": "energy",
+              "k": "set",
+              "mote": {
+                "k": "me"
+              },
+              "value": {
+                "k": "local",
+                "name": "energy"
+              }
+            }
+          ]
+        }
+      ],
+      "mode": "seq",
+      "name": "forage",
+      "on": "organism"
+    }
+  ],
+  "setup": {
+    "body": [
+      {
+        "body": [
+          {
+            "k": "let",
+            "name": "site",
+            "value": {
+              "k": "pick",
+              "list": {
+                "k": "all",
+                "kind": "patch"
+              }
+            }
+          },
+          {
+            "k": "let",
+            "name": "scatter_total",
+            "value": 0
+          },
+          {
+            "body": [
+              {
+                "k": "bump",
+                "name": "scatter_total",
+                "value": {
+                  "k": "random"
+                }
+              }
+            ],
+            "count": 12,
+            "k": "repeat",
+            "var": "term"
+          },
+          {
+            "k": "let",
+            "name": "scatter_normal",
+            "value": {
+              "a": {
+                "k": "local",
+                "name": "scatter_total"
+              },
+              "b": {
+                "a": 12,
+                "b": 2,
+                "k": "arith",
+                "op": "/"
+              },
+              "k": "arith",
+              "op": "-"
+            }
+          },
+          {
+            "k": "let",
+            "name": "shift",
+            "value": {
+              "a": {
+                "k": "param",
+                "name": "initial_spread"
+              },
+              "b": {
+                "k": "local",
+                "name": "scatter_normal"
+              },
+              "k": "arith",
+              "op": "*"
+            }
+          },
+          {
+            "k": "let",
+            "name": "inherited",
+            "value": {
+              "fn": "max",
+              "k": "math",
+              "x": 0,
+              "y": {
+                "fn": "min",
+                "k": "math",
+                "x": 1,
+                "y": {
+                  "a": {
+                    "k": "param",
+                    "name": "initial_trait"
+                  },
+                  "b": {
+                    "k": "local",
+                    "name": "shift"
+                  },
+                  "k": "arith",
+                  "op": "+"
+                }
+              }
+            }
+          },
+          {
+            "at": {
+              "k": "local",
+              "name": "site"
+            },
+            "fields": [
+              {
+                "field": "trait",
+                "value": {
+                  "k": "local",
+                  "name": "inherited"
+                }
+              },
+              {
+                "field": "energy",
+                "value": 5
+              }
+            ],
+            "k": "spawn",
+            "kind": "organism"
+          }
+        ],
+        "count": {
+          "k": "param",
+          "name": "initial_population"
+        },
+        "k": "repeat",
+        "trivia": {
+          "c": [
+            "Each founder takes a random cell and a trait drawn around the starting trait."
+          ]
+        },
+        "var": "founder"
+      }
+    ],
+    "salt": 1592590339
+  },
+  "space": {
+    "edge": "torus",
+    "nbr": "moore",
+    "sizes": [
+      {
+        "k": "param",
+        "name": "size"
+      },
+      {
+        "k": "param",
+        "name": "size"
+      }
+    ]
+  },
+  "title": "A heritable trait under selection and mutation on a regrowing resource.",
+  "v": 2
+}
