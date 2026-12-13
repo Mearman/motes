@@ -671,6 +671,27 @@
       }
     },
     {
+      "id": "flocking",
+      "registered": "flocking",
+      "seed": 1,
+      "template": "flocking",
+      "ticks": 100
+    },
+    {
+      "id": "flocking-crowd",
+      "registered": "flocking",
+      "seed": 2,
+      "template": "flocking",
+      "ticks": 60,
+      "values": {
+        "count": 120,
+        "separation": 0.8,
+        "size": 16,
+        "speedLimit": 1.2,
+        "vision": 2
+      }
+    },
+    {
       "document": "corpus/small-world.json",
       "expect": {
         "firstNeighbours": 42,

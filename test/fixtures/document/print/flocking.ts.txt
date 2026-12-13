@@ -1,0 +1,143 @@
+import {
+  cellIndex,
+  cellsWithin,
+  emptyMotes,
+  f64,
+  groupSizes,
+  hypot,
+  lengthOf,
+  meanNearestNeighbour,
+  model,
+  position,
+  random,
+  range,
+  spawn,
+  withAppended,
+  without,
+} from "@mearman/motes-wasm/model";
+
+// Boids flock on a torus by steering away from close neighbours, toward their mean velocity and toward their centre.
+const flocking = model("flocking");
+const alignment = flocking.real("alignment", { initial: 0.3, min: 0, max: 1 });
+const cohesion = flocking.real("cohesion", { initial: 0.1, min: 0, max: 1 });
+const count_ = flocking.integer("count", { initial: 60, min: 2, max: 400 });
+const separation = flocking.real("separation", { initial: 0.4, min: 0, max: 1 });
+const separationDistance = flocking.real("separationDistance", { initial: 1.5, min: 0.5, max: 6 });
+const size = flocking.integer("size", { initial: 24, min: 16, max: 96 });
+const speedLimit = flocking.real("speedLimit", { initial: 0.4, min: 0.05, max: 2 });
+const vision = flocking.integer("vision", { initial: 3, min: 1, max: 6 });
+flocking.torus([size, size], "moore");
+const boid = flocking.agents("boid", { vx: f64(0), vy: f64(0), x: f64(0), y: f64(0) });
+// The shortest signed difference along an axis of the torus, between minus half and plus half of its side.
+function wrap_delta(difference: number, side: number): number {
+  let half = side / 2;
+  let wrapped = difference;
+  if (difference > half) {
+    wrapped = difference - side;
+  } else if (difference < 0 - half) {
+    wrapped = difference + side;
+  }
+  return wrapped;
+}
+// A coordinate folded onto an axis of the torus, into zero up to its side.
+function wrap_coordinate(value: number, side: number): number {
+  return (value % side + side) % side;
+}
+// One component of a velocity cut down to the speed limit, keeping its direction: the first when which is 0, the second otherwise.
+function limited(vx: number, vy: number, which: number): number {
+  let speed = hypot(vx, vy);
+  let component = which === 0 ? vx : vy;
+  if (speed > speedLimit.value) {
+    component = component / speed * speedLimit.value;
+  }
+  return component;
+}
+// The groups of boids linked within the vision, the mean distance to the nearest boid, and how far the boids head the same way: the length of the sum of their unit headings over their number.
+function census(which: number): number {
+  let heading_x = 0;
+  let heading_y = 0;
+  for (const each of boid.all()) {
+    let magnitude = hypot(each.vx, each.vy);
+    if (magnitude > 0) {
+      heading_x += each.vx / magnitude;
+      heading_y += each.vy / magnitude;
+    }
+  }
+  let answer = meanNearestNeighbour(boid.all(), size.value);
+  if (which === 0) {
+    answer = lengthOf(groupSizes(boid.all(), size.value, vision.value));
+  }
+  if (which === 2) {
+    answer = 0;
+    if (lengthOf(boid.all()) > 0) {
+      answer = hypot(heading_x, heading_y) / lengthOf(boid.all());
+    }
+  }
+  return answer;
+}
+// The boids scatter over the torus with a velocity of up to the speed limit in each direction.
+flocking.setup(0xf10c, () => {
+  for (const placed of range(count_.value)) {
+    let x = random() * size.value;
+    let y = random() * size.value;
+    let heading_x = (random() * 2 - 1) * speedLimit.value;
+    let heading_y = (random() * 2 - 1) * speedLimit.value;
+    spawn(boid, { vx: limited(heading_x, heading_y, 0), vy: limited(heading_x, heading_y, 1), x: x, y: y }, position(x, y));
+  }
+});
+// Every boid reads the state from the start of the tick: it pushes away from the boids closer than the separation distance, matches the mean velocity of the boids it sees and moves toward their centre, all in the order the cells and the boids of a cell come.
+flocking.rule("steer", boid, "synchronous", (me) => {
+  let x = me.x;
+  let y = me.y;
+  let visible = 0;
+  let velocity_x = 0;
+  let velocity_y = 0;
+  let offset_x = 0;
+  let offset_y = 0;
+  let push_x = 0;
+  let push_y = 0;
+  let itself = emptyMotes(boid);
+  itself = withAppended(itself, me);
+  for (const near of cellsWithin(cellIndex(me), vision.value)) {
+    for (const other of without(boid.occupantsAt(near), itself)) {
+      let dx = wrap_delta(other.x - x, size.value);
+      let dy = wrap_delta(other.y - y, size.value);
+      let distance = hypot(dx, dy);
+      visible += 1;
+      velocity_x += other.vx;
+      velocity_y += other.vy;
+      offset_x += dx;
+      offset_y += dy;
+      if (distance > 0 && distance < separationDistance.value) {
+        let push = (separationDistance.value - distance) / (separationDistance.value * distance);
+        push_x = push_x - dx * push;
+        push_y = push_y - dy * push;
+      }
+    }
+  }
+  let drive = separation.value * speedLimit.value;
+  let steer_x = push_x * drive;
+  let steer_y = push_y * drive;
+  if (visible > 0) {
+    steer_x += alignment.value * (velocity_x / visible - me.vx);
+    steer_y += alignment.value * (velocity_y / visible - me.vy);
+    let pull = cohesion.value * speedLimit.value / (vision.value * visible);
+    steer_x += offset_x * pull;
+    steer_y += offset_y * pull;
+  }
+  let vx = limited(me.vx + steer_x, me.vy + steer_y, 0);
+  let vy = limited(me.vx + steer_x, me.vy + steer_y, 1);
+  let next_x = wrap_coordinate(x + vx, size.value);
+  let next_y = wrap_coordinate(y + vy, size.value);
+  me.set(boid.vx, vx);
+  me.set(boid.vy, vy);
+  me.set(boid.x, next_x);
+  me.set(boid.y, next_y);
+  me.moveTo(position(next_x, next_y));
+});
+flocking.metric("flocks", () => census(0));
+flocking.metric("meanNearestNeighbour", () => census(1));
+flocking.metric("polarisation", () => census(2));
+flocking.layer(boid.vx, "Horizontal velocity", "diverging", [() => 0 - speedLimit.value, speedLimit]);
+flocking.agentLayer(boid, "Boids", { class: 2, heading: ["vx", "vy"] });
+export const build = flocking.build;
