@@ -1,0 +1,200 @@
+import {
+  cellIndex,
+  conserved,
+  coordinate,
+  fractalNoise,
+  generated,
+  i32,
+  itemAt,
+  lengthOf,
+  max,
+  min,
+  model,
+  nearest,
+  range,
+  seed,
+  transfer,
+  withAppended,
+  withItemAt,
+} from "@mearman/motes-wasm/model";
+
+// Every cell of a generated terrain is labelled by the basin it drains to, showing the drainage divides, while rain pools in the basins without moving them.
+const watershed = model("watershed");
+const rain = watershed.real("rain", { initial: 0.01, min: 0, max: 0.125 });
+const relief = watershed.real("relief", { initial: 6, min: 0, max: 32 });
+const size = watershed.integer("size", { initial: 24, min: 8, max: 64 });
+watershed.bounded([() => size.value + 2, () => size.value + 2], "von-neumann");
+// The land is the inner square of cells and the ring around it is the sea. The corner at cell 0 holds the rain still to fall, and the other corners touch no land. The height is the terrain the engine generates: noise plus a tilt, never stored. A cell drains to its first strictly lower neighbour, and the label of a cell is the pit it drains to or the sea, which is 0.
+const cell = watershed.patches("cell", { height: generated(64, (me) => terrain_height(cellIndex(me), coordinate(me.position, 0), coordinate(me.position, 1))), depth: conserved(0, -16), down: i32(0), outlet: i32(0) });
+// Whether a cell of the lattice is land rather than ring.
+function in_land(index: number): boolean {
+  let column = index % (size.value + 2);
+  let row = (index - column) / (size.value + 2);
+  return column >= 1 && column <= size.value && row >= 1 && row <= size.value;
+}
+// The terrain at a cell: fractal noise at the cell's centre over the wavelength plus a tilt from the top left to the bottom right, scaled by the relief and rounded to a 256th. A cell of the ring is 0.
+function terrain_height(index: number, x: number, y: number): number {
+  let wavelength = max(size.value / 3, 4);
+  let noise = fractalNoise(seed(), [x / wavelength, y / wavelength], 4);
+  let tilt = 1 - (x + y) / (2 * (size.value + 1));
+  let rough = 0.7 * noise;
+  let slope = (1 - 0.7) * tilt;
+  return in_land(index) ? nearest(relief.value * (rough + slope) / 0.00390625) * 0.00390625 : 0;
+}
+// The basins found so far, the labelled land by basin, the cells on a divide, the unsettled labels and the water in each account, by which of them is asked for.
+function census(which: number): number {
+  let width = size.value + 2;
+  let cells = cell.all();
+  let sizes = [];
+  for (const index of range(width * width)) {
+    sizes = withAppended(sizes, 0);
+  }
+  let unsettled = 0;
+  let ridges = 0;
+  let stored = 0;
+  let drained = 0;
+  for (const c of cells) {
+    let index = cellIndex(c);
+    if (in_land(index)) {
+      stored += c.depth;
+      sizes = withItemAt(sizes, c.outlet, itemAt(sizes, c.outlet) + 1);
+      let beneath = index;
+      if (c.down !== index) {
+        beneath = 0;
+        if (in_land(c.down)) {
+          beneath = itemAt(cells, c.down).outlet;
+        }
+      }
+      if (beneath !== c.outlet) {
+        unsettled += 1;
+      }
+      // Another basin lies across the divide at the cell before, the cell after, the cell above or the cell below.
+      let across = 0;
+      if (in_land(index - 1) && itemAt(cells, index - 1).outlet !== c.outlet) {
+        across = 1;
+      }
+      if (in_land(index + 1) && itemAt(cells, index + 1).outlet !== c.outlet) {
+        across = 1;
+      }
+      if (in_land(index - width) && itemAt(cells, index - width).outlet !== c.outlet) {
+        across = 1;
+      }
+      if (in_land(index + width) && itemAt(cells, index + width).outlet !== c.outlet) {
+        across = 1;
+      }
+      ridges += across;
+    } else {
+      let column = index % width;
+      let row = (index - column) / width;
+      // The corners of the ring touch no land, so only the rest of the ring has drained anything.
+      if (!((column === 0 || column === size.value + 1) && (row === 0 || row === size.value + 1))) {
+        drained += c.depth;
+      }
+    }
+  }
+  let basins = 0;
+  let largest = 0;
+  for (const label of range(lengthOf(sizes))) {
+    if (itemAt(sizes, label) > 0) {
+      basins += 1;
+    }
+    largest = max(largest, itemAt(sizes, label));
+  }
+  let land = size.value * size.value;
+  let answer = unsettled;
+  if (which === 0) {
+    answer = basins;
+  }
+  if (which === 1) {
+    answer = ridges / land;
+  }
+  if (which === 2) {
+    answer = drained;
+  }
+  if (which === 3) {
+    answer = largest / land;
+  }
+  if (which === 4) {
+    answer = itemAt(sizes, 0) / land;
+  }
+  if (which === 5) {
+    answer = stored;
+  }
+  return answer;
+}
+// The reservoir starts with a power of two of water, so every balance stays exact.
+watershed.setup(0x7a7e, () => {
+  itemAt(cell.all(), 0).set(cell.depth, 1073741824);
+});
+// The reservoir gives every land cell the rain each tick, in cell order, as each land cell asking it for the rain would.
+watershed.rule("rain", cell, "synchronous", (me) => {
+  if (cellIndex(me) !== 0) {
+    return;
+  }
+  for (const c of cell.all()) {
+    if (in_land(cellIndex(c))) {
+      transfer(cell.depth, me, c, rain.value);
+    }
+  }
+});
+// Water runs downhill: each wet land cell offers a quarter of the drop in the water surface to each lower neighbour, never more than the water it has. A neighbour in the ring takes a quarter of the depth, because the ring is a sink.
+watershed.rule("flow", cell, "synchronous", (me) => {
+  if (!in_land(cellIndex(me))) {
+    return;
+  }
+  let depth = me.depth;
+  if (depth <= 0) {
+    return;
+  }
+  let surface = me.height + depth;
+  for (const n of me.neighbours()) {
+    let drop = depth;
+    if (in_land(cellIndex(n))) {
+      drop = surface - (n.height + n.depth);
+    }
+    if (drop > 0) {
+      transfer(cell.depth, me, n, 0.25 * min(depth, drop));
+    }
+  }
+});
+// Each cell finds the neighbour it drains to and takes that neighbour's label as it stood at the start of the tick, so labels spread one cell a tick up the drainage from the pits and the sea.
+watershed.rule("route", cell, "synchronous", (me) => {
+  let slot = cellIndex(me);
+  if (!in_land(slot)) {
+    me.set(cell.down, slot);
+    me.set(cell.outlet, 0);
+    return;
+  }
+  let lowest = me.height;
+  let target = me;
+  // The first neighbour in the ring ends the search; otherwise the first strictly lowest neighbour is kept.
+  for (const n of me.neighbours()) {
+    if (!in_land(cellIndex(n))) {
+      target = n;
+      break;
+    }
+    if (n.height < lowest) {
+      lowest = n.height;
+      target = n;
+    }
+  }
+  me.set(cell.down, cellIndex(target));
+  let outlet = 0;
+  if (cellIndex(target) === slot) {
+    outlet = slot;
+  } else if (in_land(cellIndex(target))) {
+    outlet = target.outlet;
+  }
+  me.set(cell.outlet, outlet);
+});
+watershed.metric("basins", () => census(0));
+watershed.metric("divideShare", () => census(1));
+watershed.metric("drained", () => census(2));
+watershed.metric("largestShare", () => census(3));
+watershed.metric("seaShare", () => census(4));
+watershed.metric("stored", () => census(5));
+watershed.metric("unsettled", () => census(6));
+watershed.layer(cell.outlet, "Basin", "categorical");
+watershed.layer(cell.height, "Terrain", "terrain");
+watershed.layer(cell.depth, "Water depth", "water");
+export const build = watershed.build;

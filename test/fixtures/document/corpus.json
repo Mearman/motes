@@ -479,6 +479,47 @@
       "values": {
         "size": 5
       }
+    },
+    {
+      "id": "watershed",
+      "registered": "watershed",
+      "seed": 1,
+      "template": "watershed",
+      "ticks": 300
+    },
+    {
+      "id": "watershed-flat",
+      "registered": "watershed",
+      "seed": 2,
+      "template": "watershed",
+      "ticks": 60,
+      "values": {
+        "relief": 0,
+        "size": 10
+      }
+    },
+    {
+      "id": "watershed-dry",
+      "registered": "watershed",
+      "seed": 3,
+      "template": "watershed",
+      "ticks": 80,
+      "values": {
+        "rain": 0,
+        "size": 12
+      }
+    },
+    {
+      "id": "watershed-wet",
+      "registered": "watershed",
+      "seed": 4,
+      "template": "watershed",
+      "ticks": 150,
+      "values": {
+        "rain": 0.125,
+        "relief": 20,
+        "size": 10
+      }
     }
   ]
 }
