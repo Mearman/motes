@@ -1,6 +1,10 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { build } from "esbuild";
 import { chromium, expect, firefox, test, webkit } from "@playwright/test";
 import type { BrowserType, Page } from "@playwright/test";
 import { createModelWorld } from "@mearman/motes-wasm";
+import { checkDocument, documentHash, encodeDocumentPayload } from "../src/document/index.ts";
 import { decodeState, deflateCodec, fnv1a64 } from "../src/web/index.ts";
 import type { ViewerState } from "../src/web/index.ts";
 import { isEngineName, launchOptionsFor } from "./engine-launch.ts";
@@ -115,3 +119,65 @@ for (const id of MODELS) {
     );
   });
 }
+
+/** The document the engines hash: the first fixture of the document format. */
+const DOCUMENT_FIXTURE = join(
+  import.meta.dirname,
+  "..",
+  "test",
+  "fixtures",
+  "document",
+  "v1",
+  "life.json",
+);
+/** The global the bundled document entry publishes on the page. */
+const DOCUMENT_GLOBAL = "motesDocument";
+
+/**
+ * Bundles the document library and the platform compression for a page.
+ * @returns The script, which publishes its exports as one global.
+ */
+async function documentBundle(): Promise<string> {
+  const result = await build({
+    bundle: true,
+    entryPoints: [join(import.meta.dirname, "support", "document-entry.ts")],
+    format: "iife",
+    platform: "browser",
+    target: "es2023",
+    write: false,
+  });
+  const bundle = result.outputFiles[0]?.text;
+  if (bundle === undefined) {
+    throw new Error("the bundle produced no output");
+  }
+
+  return bundle;
+}
+
+test("a document has the same hash in this engine as in Node, and a payload made in Node opens here", async ({
+  page,
+}) => {
+  const raw: unknown = JSON.parse(readFileSync(DOCUMENT_FIXTURE, "utf8"));
+  const checked = checkDocument(raw);
+  if (!checked.ok) {
+    throw new Error(JSON.stringify(checked.diagnostics));
+  }
+  const expected = documentHash(checked.document);
+  const nodePayload = await encodeDocumentPayload(checked.document, deflateCodec);
+  await page.goto("about:blank");
+  await page.addScriptTag({ content: await documentBundle() });
+  // Each engine's compression may write different bytes for the same document, so the payloads are compared by what they open to, not byte for byte.
+  const hashes = await page.evaluate(`(async () => {
+    const library = globalThis.${DOCUMENT_GLOBAL};
+    const checked = library.checkDocument(${JSON.stringify(raw)});
+    const own = await library.encodeDocumentPayload(checked.document, library.deflateCodec);
+    const opened = await library.decodeDocumentPayload(${JSON.stringify(nodePayload)}, library.deflateCodec);
+    const reopened = await library.decodeDocumentPayload(own, library.deflateCodec);
+    return {
+      direct: library.documentHash(checked.document),
+      fromNode: library.documentHash(opened.document),
+      roundTrip: library.documentHash(reopened.document),
+    };
+  })()`);
+  expect(hashes).toEqual({ direct: expected, fromNode: expected, roundTrip: expected });
+});
