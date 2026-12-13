@@ -55,6 +55,23 @@ Below Mantine's `sm` breakpoint the layout changes:
 
 Every route keeps its address format, so links made before the workbench still open.
 
+## Editing a model as blocks or code
+
+The Source panel shows a model's program and lets you edit it. Open it with the "Source" button in the activity bar or with Ctrl+Shift+E. A model offers a source only when the repository holds an example for it in [`examples/typescript`](../examples/typescript) or [`examples/python`](../examples/python). Other models say they are built into the engine.
+
+The panel has these controls:
+
+- **Source language:** a "TypeScript" and "Python" switch, shown when the model has both modules.
+- **Blocks, Code and Split:** the view switch. "Blocks" draws the program as blocks, "Code" as text in a code editor, and "Split" shows both side by side. The command palette offers the same three views.
+- **Run:** plays or stops the model on the stage. It reads "Stop" while the model plays.
+- **Restore the shipped source:** appears once you have edited a module, and puts the original back.
+
+Blocks and code are two views of one program. The block model in [`@mearman/motes/blocks`](../src/blocks) is built from a lossless syntax tree, so a change in either view prints back without losing the comments and spacing around it.
+
+TypeScript is parsed by the TypeScript compiler and checked by its language service against the library's declarations. Python is parsed as Python 3.12 by tree-sitter's grammar compiled to WebAssembly and checked against the package's stubs.
+
+A Python module can also run in the page. The "Run in Python" form takes a `Seed` and a number of `Ticks`, then runs the module in Pyodide on the motes engine. It reports the world's tick and the digest of its snapshot, which equal the registered model's for the same seed. An exception the module raises is marked on its line.
+
 ## Commands and shortcuts
 
 The command palette opens with Ctrl+K, or Cmd+K on a Mac. It reaches every model, worked example and command. The commands include:
