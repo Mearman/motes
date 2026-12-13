@@ -31,11 +31,13 @@ forest = model(
     ),
     title="Forest fire",
 )
-density = forest.real("density", DENSITY_DEFAULT, 0, 1)
-growth = forest.real("growth", GROWTH_DEFAULT, 0, GROWTH_MAX)
-lightning = forest.real("lightning", LIGHTNING_DEFAULT, 0, LIGHTNING_MAX)
-neighbourhood = forest.choice("neighbourhood", "von-neumann", ["von-neumann", "moore"])
-size = forest.integer("size", SIZE_DEFAULT, SIZE_MIN, SIZE_MAX)
+density = forest.real("density", initial=DENSITY_DEFAULT, minimum=0, maximum=1)
+growth = forest.real("growth", initial=GROWTH_DEFAULT, minimum=0, maximum=GROWTH_MAX)
+lightning = forest.real("lightning", initial=LIGHTNING_DEFAULT, minimum=0, maximum=LIGHTNING_MAX)
+neighbourhood = forest.choice(
+    "neighbourhood", initial="von-neumann", choices=["von-neumann", "moore"]
+)
+size = forest.integer("size", initial=SIZE_DEFAULT, minimum=SIZE_MIN, maximum=SIZE_MAX)
 forest.torus([size, size], neighbourhood)
 cell = forest.patches("cell", burnt=i32(0), state=u8(EMPTY))
 
@@ -44,29 +46,29 @@ cell = forest.patches("cell", burnt=i32(0), state=u8(EMPTY))
 def setup() -> None:
     """Scatter the trees."""
     for each in cell.all():
-        each.state = TREE if chance(density.value) else EMPTY
+        each.set(cell.state, TREE if chance(density.value) else EMPTY)
 
 
 @forest.rule("forest-fire", cell, "synchronous")
 def burn(me: ModelMote) -> None:
     """Burn out, grow, or catch fire from a neighbour or lightning."""
     if me.state == BURNING:
-        me.state = EMPTY
+        me.set(cell.state, EMPTY)
         return
     if me.state == EMPTY:
         if chance(growth.value):
-            me.state = TREE
+            me.set(cell.state, TREE)
         return
     ignited = me.neighbours().count_where(cell.state, BURNING) > 0
     if ignited or chance(lightning.value):
-        me.state = BURNING
-        me.burnt += 1
+        me.set(cell.state, BURNING)
+        me.set(cell.burnt, me.burnt + 1)
 
 
 forest.metric("burning", lambda: cell.all().count_where(cell.state, BURNING))
 forest.metric("burnt", lambda: total(cell.burnt))
 forest.metric("treeFraction", lambda: cell.all().count_where(cell.state, TREE) / count(cell))
-forest.layer(cell.state, "Forest", "categorical", EMPTY, BURNING)
+forest.layer(cell.state, "Forest", "categorical", (EMPTY, BURNING))
 
 definition = forest.definition
 build = forest.build

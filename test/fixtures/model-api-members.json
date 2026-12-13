@@ -1,0 +1,668 @@
+{
+  "constants": {
+    "module.DEFAULT_BASELINE_TICKS": 100
+  },
+  "members": [
+    {
+      "scope": "module",
+      "typescript": "model",
+      "python": "model"
+    },
+    {
+      "scope": "module",
+      "typescript": "u8",
+      "python": "u8"
+    },
+    {
+      "scope": "module",
+      "typescript": "i32",
+      "python": "i32"
+    },
+    {
+      "scope": "module",
+      "typescript": "f64",
+      "python": "f64"
+    },
+    {
+      "scope": "module",
+      "typescript": "conserved",
+      "python": "conserved"
+    },
+    {
+      "scope": "module",
+      "typescript": "DEFAULT_BASELINE_TICKS",
+      "python": "DEFAULT_BASELINE_TICKS"
+    },
+    {
+      "scope": "module",
+      "typescript": "random",
+      "python": "random"
+    },
+    {
+      "scope": "module",
+      "typescript": "chance",
+      "python": "chance"
+    },
+    {
+      "scope": "module",
+      "typescript": "below",
+      "python": "below"
+    },
+    {
+      "scope": "module",
+      "typescript": "pick",
+      "python": "pick"
+    },
+    {
+      "scope": "module",
+      "typescript": "range",
+      "python": "upto"
+    },
+    {
+      "scope": "module",
+      "typescript": "tick",
+      "python": "tick"
+    },
+    {
+      "scope": "module",
+      "typescript": "count",
+      "python": "count"
+    },
+    {
+      "scope": "module",
+      "typescript": "total",
+      "python": "total"
+    },
+    {
+      "scope": "module",
+      "typescript": "spawn",
+      "python": "spawn"
+    },
+    {
+      "scope": "module",
+      "typescript": "position",
+      "python": "position"
+    },
+    {
+      "scope": "module",
+      "typescript": "transfer",
+      "python": "transfer"
+    },
+    {
+      "scope": "module",
+      "typescript": "floor",
+      "python": "floor"
+    },
+    {
+      "scope": "module",
+      "typescript": "ceil",
+      "python": "ceil"
+    },
+    {
+      "scope": "module",
+      "typescript": "nearest",
+      "python": "nearest"
+    },
+    {
+      "scope": "module",
+      "typescript": "abs",
+      "python": "absolute"
+    },
+    {
+      "scope": "module",
+      "typescript": "min",
+      "python": "minimum"
+    },
+    {
+      "scope": "module",
+      "typescript": "max",
+      "python": "maximum"
+    },
+    {
+      "scope": "module",
+      "typescript": "sqrt",
+      "python": "sqrt"
+    },
+    {
+      "scope": "module",
+      "typescript": "fmod",
+      "python": "fmod"
+    },
+    {
+      "scope": "module",
+      "typescript": "hypot",
+      "python": "hypot"
+    },
+    {
+      "scope": "module",
+      "typescript": "sin",
+      "python": "sin"
+    },
+    {
+      "scope": "module",
+      "typescript": "cos",
+      "python": "cos"
+    },
+    {
+      "scope": "module",
+      "typescript": "pow",
+      "python": "power"
+    },
+    {
+      "scope": "model",
+      "typescript": "id",
+      "python": "id"
+    },
+    {
+      "scope": "model",
+      "typescript": "integer",
+      "python": "integer"
+    },
+    {
+      "scope": "model",
+      "typescript": "real",
+      "python": "real"
+    },
+    {
+      "scope": "model",
+      "typescript": "choice",
+      "python": "choice"
+    },
+    {
+      "scope": "model",
+      "typescript": "torus",
+      "python": "torus"
+    },
+    {
+      "scope": "model",
+      "typescript": "bounded",
+      "python": "bounded"
+    },
+    {
+      "scope": "model",
+      "typescript": "patches",
+      "python": "patches"
+    },
+    {
+      "scope": "model",
+      "typescript": "agents",
+      "python": "agents"
+    },
+    {
+      "scope": "model",
+      "typescript": "setup",
+      "python": "setup"
+    },
+    {
+      "scope": "model",
+      "typescript": "rule",
+      "python": "rule"
+    },
+    {
+      "scope": "model",
+      "typescript": "metric",
+      "python": "metric"
+    },
+    {
+      "scope": "model",
+      "typescript": "layer",
+      "python": "layer"
+    },
+    {
+      "scope": "model",
+      "typescript": "agentLayer",
+      "python": "agent_layer"
+    },
+    {
+      "scope": "model",
+      "typescript": "definition",
+      "python": "definition"
+    },
+    {
+      "scope": "model",
+      "typescript": "build",
+      "python": "build"
+    },
+    {
+      "scope": "kind",
+      "typescript": "name",
+      "python": "name"
+    },
+    {
+      "scope": "kind",
+      "typescript": "anchored",
+      "python": "anchored"
+    },
+    {
+      "scope": "kind",
+      "typescript": "all",
+      "python": "all"
+    },
+    {
+      "scope": "kind",
+      "typescript": "at",
+      "python": "at"
+    },
+    {
+      "scope": "mote",
+      "typescript": "slot",
+      "python": "slot"
+    },
+    {
+      "scope": "mote",
+      "typescript": "position",
+      "python": "position"
+    },
+    {
+      "scope": "mote",
+      "typescript": "cell",
+      "python": "cell"
+    },
+    {
+      "scope": "mote",
+      "typescript": "neighbours",
+      "python": "neighbours"
+    },
+    {
+      "scope": "mote",
+      "typescript": "within",
+      "python": "within"
+    },
+    {
+      "scope": "mote",
+      "typescript": "occupants",
+      "python": "occupants"
+    },
+    {
+      "scope": "mote",
+      "typescript": "count",
+      "python": "count"
+    },
+    {
+      "scope": "mote",
+      "typescript": "first",
+      "python": "first"
+    },
+    {
+      "scope": "mote",
+      "typescript": "die",
+      "python": "die"
+    },
+    {
+      "scope": "mote",
+      "typescript": "moveTo",
+      "python": "move_to"
+    },
+    {
+      "scope": "list",
+      "typescript": "length",
+      "python": "__len__"
+    },
+    {
+      "scope": "list",
+      "typescript": "at",
+      "python": "at"
+    },
+    {
+      "scope": "list",
+      "typescript": "sum",
+      "python": "sum"
+    },
+    {
+      "scope": "list",
+      "typescript": "countWhere",
+      "python": "count_where"
+    },
+    {
+      "scope": "list",
+      "typescript": "best",
+      "python": "best"
+    },
+    {
+      "scope": "parameter",
+      "typescript": "name",
+      "python": "name"
+    },
+    {
+      "scope": "parameter",
+      "typescript": "value",
+      "python": "value"
+    },
+    {
+      "scope": "world",
+      "typescript": "id",
+      "python": "id"
+    },
+    {
+      "scope": "world",
+      "typescript": "seed",
+      "python": "seed"
+    },
+    {
+      "scope": "world",
+      "typescript": "values",
+      "python": "values"
+    },
+    {
+      "scope": "world",
+      "typescript": "layers",
+      "python": "layers"
+    },
+    {
+      "scope": "world",
+      "typescript": "agentLayers",
+      "python": "agent_layers"
+    },
+    {
+      "scope": "world",
+      "typescript": "tick",
+      "python": "tick"
+    },
+    {
+      "scope": "world",
+      "typescript": "step",
+      "python": "step"
+    },
+    {
+      "scope": "world",
+      "typescript": "run",
+      "python": "run"
+    },
+    {
+      "scope": "world",
+      "typescript": "metrics",
+      "python": "metrics"
+    },
+    {
+      "scope": "world",
+      "typescript": "serialise",
+      "python": "serialise"
+    },
+    {
+      "scope": "world",
+      "typescript": "restore",
+      "python": "restore"
+    },
+    {
+      "scope": "world",
+      "typescript": "space",
+      "python": "space"
+    },
+    {
+      "scope": "world",
+      "typescript": "cellContaining",
+      "python": "cell_containing"
+    },
+    {
+      "scope": "world",
+      "typescript": "layerData",
+      "python": "layer"
+    },
+    {
+      "scope": "world",
+      "typescript": "layerBytes",
+      "python": "layer_bytes"
+    },
+    {
+      "scope": "world",
+      "typescript": "agentData",
+      "python": "agents"
+    },
+    {
+      "scope": "world",
+      "typescript": "dispose",
+      "python": "close"
+    }
+  ],
+  "pure": {
+    "module.floor": [
+      {
+        "args": [
+          -1.5
+        ],
+        "result": -2
+      },
+      {
+        "args": [
+          2.5
+        ],
+        "result": 2
+      }
+    ],
+    "module.ceil": [
+      {
+        "args": [
+          -1.5
+        ],
+        "result": -1
+      },
+      {
+        "args": [
+          2.5
+        ],
+        "result": 3
+      }
+    ],
+    "module.nearest": [
+      {
+        "args": [
+          2.5
+        ],
+        "result": 3
+      },
+      {
+        "args": [
+          -2.5
+        ],
+        "result": -2
+      },
+      {
+        "args": [
+          2.4
+        ],
+        "result": 2
+      }
+    ],
+    "module.abs": [
+      {
+        "args": [
+          -3
+        ],
+        "result": 3
+      },
+      {
+        "args": [
+          3
+        ],
+        "result": 3
+      }
+    ],
+    "module.min": [
+      {
+        "args": [
+          2,
+          3
+        ],
+        "result": 2
+      },
+      {
+        "args": [
+          3,
+          2
+        ],
+        "result": 2
+      }
+    ],
+    "module.max": [
+      {
+        "args": [
+          2,
+          3
+        ],
+        "result": 3
+      },
+      {
+        "args": [
+          3,
+          2
+        ],
+        "result": 3
+      }
+    ],
+    "module.sqrt": [
+      {
+        "args": [
+          9
+        ],
+        "result": 3
+      },
+      {
+        "args": [
+          2.25
+        ],
+        "result": 1.5
+      }
+    ],
+    "module.fmod": [
+      {
+        "args": [
+          -5.5,
+          2
+        ],
+        "result": -1.5
+      },
+      {
+        "args": [
+          5.5,
+          2
+        ],
+        "result": 1.5
+      }
+    ],
+    "module.hypot": [
+      {
+        "args": [
+          3,
+          4
+        ],
+        "result": 5
+      }
+    ],
+    "module.sin": [
+      {
+        "args": [
+          0
+        ],
+        "result": 0
+      }
+    ],
+    "module.cos": [
+      {
+        "args": [
+          0
+        ],
+        "result": 1
+      }
+    ],
+    "module.pow": [
+      {
+        "args": [
+          2,
+          10
+        ],
+        "result": 1024
+      }
+    ],
+    "module.range": [
+      {
+        "args": [
+          3
+        ],
+        "result": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "args": [
+          0
+        ],
+        "result": []
+      }
+    ],
+    "module.position": [
+      {
+        "args": [
+          1,
+          2
+        ],
+        "result": [
+          1,
+          2
+        ]
+      },
+      {
+        "args": [
+          3
+        ],
+        "result": [
+          3
+        ]
+      }
+    ],
+    "module.u8": [
+      {
+        "args": [],
+        "result": {
+          "type": "u8",
+          "initial": 0
+        }
+      },
+      {
+        "args": [
+          3
+        ],
+        "result": {
+          "type": "u8",
+          "initial": 3
+        }
+      }
+    ],
+    "module.i32": [
+      {
+        "args": [
+          -2
+        ],
+        "result": {
+          "type": "i32",
+          "initial": -2
+        }
+      }
+    ],
+    "module.f64": [
+      {
+        "args": [
+          0.5
+        ],
+        "result": {
+          "type": "f64",
+          "initial": 0.5
+        }
+      }
+    ],
+    "module.conserved": [
+      {
+        "args": [
+          8,
+          -4
+        ],
+        "result": {
+          "type": "f64",
+          "initial": 8,
+          "quantum": 0.0625
+        }
+      }
+    ]
+  }
+}

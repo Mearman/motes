@@ -1,0 +1,1021 @@
+# Copyright 2026 Joseph Mearman
+"""The model API's members, one case per member of the table the WebAssembly tests share."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Callable, Literal, Union
+
+import motes
+import pytest
+from motes import model as api
+
+from . import expect
+
+TABLE = Path(__file__).resolve().parents[3] / "test" / "fixtures" / "model-api-members.json"
+SEED = 7
+SALT = 0x51
+SIDE = 4
+CELLS = SIDE * SIDE
+MASK = 0xFFFFFFFF
+MOORE_NEIGHBOURS = 8
+VON_NEUMANN_NEIGHBOURS = 4
+TICKS = 3
+PICKS = [7.0, 8.0, 9.0]
+HALF = 0.5
+PAIR = 2
+Mode = Literal["sequential", "synchronous"]
+Kind = Union[api.PatchKind, api.AgentKind]
+
+
+class Probe:
+    """A small model: `cell` patches (`heat`, `mark`, a conserved `store`) and free `walker`s."""
+
+    def __init__(self) -> None:
+        """Declare the model, its parameters `rate`, `size` and `shape`, and its two kinds."""
+        self.m = api.model("probe")
+        self.rate = self.m.real("rate", initial=0.5, minimum=0, maximum=1)
+        self.size = self.m.integer("size", initial=SIDE, minimum=2, maximum=8, unit="cells")
+        self.shape = self.m.choice("shape", initial="moore", choices=["moore", "von-neumann"])
+        self.m.torus([self.size, self.size], self.shape)
+        self.cell = self.m.patches(
+            "cell",
+            heat=api.f64(1),
+            mark=api.u8(0),
+            store=api.conserved(8, -4),
+        )
+        self.walker = self.m.agents("walker", energy=api.f64(2))
+
+    def setup(self, run: Callable[[], object]) -> None:
+        """Declare the setup."""
+        self.m.setup(SALT)(run)
+
+    def rule(
+        self,
+        name: str,
+        kind: Kind,
+        mode: Mode,
+        run: Callable[[api.ModelMote], object],
+    ) -> None:
+        """Declare a rule."""
+        self.m.rule(name, kind, mode)(run)
+
+    def metric_of(self, name: str, run: Callable[[], float]) -> None:
+        """Declare a metric."""
+        self.m.metric(name, run)
+
+
+def with_walkers(points: list[list[float]]) -> Probe:
+    """Return the probe with walkers spawned by its setup at the points."""
+    probe = Probe()
+
+    def setup() -> None:
+        for point in points:
+            api.spawn(probe.walker, {}, point)
+
+    probe.setup(setup)
+    return probe
+
+
+def cells(world: api.Simulation, name: str) -> list[float]:
+    """Return a field of every cell, in slot order."""
+    return world.layer("cell", name)["values"]
+
+
+def capture(box: list[object], value: object) -> float:
+    """Store a value for the test to read, and report a metric of 0."""
+    box.append(value)
+    return 0.0
+
+
+def raises(error: type[Exception], run: Callable[[], object]) -> None:
+    """Fail unless the call raises."""
+    with pytest.raises(error):
+        run()
+
+
+def case_kind_all() -> None:
+    """Check that a patch kind lists every cell and a free kind its living motes."""
+    probe = with_walkers([[0, 0], [1, 1]])
+    seen: list[object] = []
+
+    def report() -> float:
+        patches = [each.slot for each in probe.cell.all()]
+        agents = [each.slot for each in probe.walker.all()]
+        return capture(seen, (patches, agents))
+
+    probe.metric_of("seen", report)
+    probe.m.build(SEED).metrics()
+    expect.equal(seen, [(list(range(CELLS)), [0, 1])])
+
+
+def case_kind_anchored() -> None:
+    """Check that patches are anchored and agents are not."""
+    probe = Probe()
+    expect.equal((probe.cell.anchored, probe.walker.anchored), (True, False))
+
+
+def case_kind_at() -> None:
+    """Check that a kind gives the mote in a slot."""
+    probe = Probe()
+    seen: list[object] = []
+    probe.metric_of("heat", lambda: capture(seen, probe.cell.at(5).heat))
+    probe.m.build(SEED).metrics()
+    expect.equal(seen, [1.0])
+
+
+def case_kind_name() -> None:
+    """Check that a kind has its name."""
+    probe = Probe()
+    expect.equal((probe.cell.name, probe.walker.name), ("cell", "walker"))
+
+
+def case_list_at() -> None:
+    """Check that a list gives the mote at an index, counting back from the end."""
+    probe = Probe()
+    seen: list[object] = []
+
+    def report() -> float:
+        everyone = probe.cell.all()
+        slots = [everyone.at(0), everyone.at(-1), everyone.at(CELLS)]
+        return capture(seen, [None if each is None else each.slot for each in slots])
+
+    probe.metric_of("seen", report)
+    probe.m.build(SEED).metrics()
+    expect.equal(seen, [[0, CELLS - 1, None]])
+
+
+def case_list_best() -> None:
+    """Check that a list keeps the ties for the greatest value."""
+    probe = Probe()
+
+    def setup() -> None:
+        probe.cell.at(3).set(probe.cell.heat, 5)
+        probe.cell.at(9).set(probe.cell.heat, 5)
+        probe.cell.at(4).set(probe.cell.heat, 2)
+
+    probe.setup(setup)
+    seen: list[object] = []
+    probe.metric_of(
+        "best",
+        lambda: capture(seen, [m.slot for m in probe.cell.all().best(probe.cell.heat)]),
+    )
+    probe.m.build(SEED).metrics()
+    expect.equal(seen, [[3, 9]])
+
+
+def case_list_count_where() -> None:
+    """Check that a list counts the motes whose field equals a value."""
+    probe = Probe()
+
+    def setup() -> None:
+        probe.cell.at(1).set(probe.cell.mark, 2)
+        probe.cell.at(2).set(probe.cell.mark, 2)
+
+    probe.setup(setup)
+    probe.metric_of("twos", lambda: probe.cell.all().count_where(probe.cell.mark, 2))
+    expect.equal(probe.m.build(SEED).metrics()["twos"], 2)
+
+
+def case_list_length() -> None:
+    """Check that a list has a length."""
+    probe = Probe()
+    probe.metric_of("length", lambda: len(probe.cell.all()))
+    expect.equal(probe.m.build(SEED).metrics()["length"], CELLS)
+
+
+def case_list_sum() -> None:
+    """Check that a list sums a field."""
+    probe = Probe()
+    probe.metric_of("sum", lambda: probe.cell.all().sum(probe.cell.heat))
+    expect.equal(probe.m.build(SEED).metrics()["sum"], CELLS)
+
+
+def case_model_agent_layer() -> None:
+    """Check that an agent layer is declared by class or by colour field, and refused otherwise."""
+    probe = Probe()
+    probe.m.agent_layer(probe.walker, "Walkers", class_=1, size_by="energy")
+    probe.m.agent_layer(
+        probe.walker,
+        "Energy",
+        colour_by="energy",
+        colour_range=(0, 4),
+        heading=["energy"],
+        palette="diverging",
+    )
+    expect.equal(
+        probe.m.definition()["agentLayers"],
+        [
+            {
+                "colour": {"by": "class", "class": 1},
+                "kind": "walker",
+                "label": "Walkers",
+                "size": {"field": "energy", "range": "auto"},
+            },
+            {
+                "colour": {
+                    "by": "field",
+                    "field": "energy",
+                    "palette": "diverging",
+                    "range": (0, 4),
+                },
+                "heading": ["energy"],
+                "kind": "walker",
+                "label": "Energy",
+            },
+        ],
+    )
+    raises(ValueError, lambda: probe.m.agent_layer(probe.walker, "None"))
+    raises(
+        ValueError,
+        lambda: probe.m.agent_layer(probe.walker, "Both", class_=1, colour_by="energy"),
+    )
+    raises(
+        ValueError,
+        lambda: probe.m.agent_layer(probe.walker, "Missing", class_=1, size_by="mass"),
+    )
+
+
+def case_model_agents() -> None:
+    """Check that a kind name is used once and a field may not be named for a member."""
+    probe = Probe()
+    raises(ValueError, lambda: probe.m.agents("walker"))
+    raises(ValueError, lambda: probe.m.agents("thing", slot=api.f64()))
+
+
+def case_model_bounded() -> None:
+    """Check that a bounded space has open edges."""
+    m = api.model("open")
+    m.bounded([SIDE, SIDE], "von-neumann")
+    m.patches("cell", mark=api.u8())
+    world = m.build(SEED)
+    expect.equal(world.cell_containing([SIDE, 0]), None)
+    expect.equal(world.cell_containing([SIDE - 1, 0]), SIDE - 1)
+    expect.equal(world.space()["axisSizes"], [SIDE, SIDE])
+
+
+def case_model_build() -> None:
+    """Check that a world is built from values over the defaults, each checked."""
+    probe = Probe()
+    world = probe.m.build(SEED, {"size": 6})
+    expect.equal(world.space()["cellCount"], 36)
+    expect.equal(world.values, {"rate": 0.5, "shape": "moore", "size": 6.0})
+    raises(ValueError, lambda: probe.m.build(SEED, {"size": 9}))
+    raises(ValueError, lambda: probe.m.build(SEED, {"size": 2.5}))
+    raises(ValueError, lambda: probe.m.build(SEED, {"shape": "hex"}))
+    raises(ValueError, lambda: probe.m.build(SEED, {"nothing": 1}))
+    raises(RuntimeError, lambda: api.model("bare").build(SEED))
+    detached = probe.m.build
+    expect.equal(detached(SEED).seed, SEED)
+
+
+def case_model_choice() -> None:
+    """Check that a choice parameter has its choices and a default that is one of them."""
+    probe = Probe()
+    expect.equal(
+        probe.m.definition()["parameters"]["shape"],
+        {"kind": "choice", "choices": ["moore", "von-neumann"]},
+    )
+    raises(ValueError, lambda: probe.m.choice("other", initial="x", choices=["y"]))
+
+
+def case_model_definition() -> None:
+    """Check that the definition is the model as plain data, and a copy."""
+    probe = Probe()
+    probe.m.layer(probe.cell.heat, "Heat", "sequential")
+    definition = probe.m.definition()
+    expect.equal(
+        definition,
+        {
+            "agentLayers": [],
+            "baselineTicks": api.DEFAULT_BASELINE_TICKS,
+            "category": "showcase",
+            "defaults": {"rate": 0.5, "shape": "moore", "size": SIDE},
+            "id": "probe",
+            "layers": [
+                {
+                    "field": "heat",
+                    "kind": "cell",
+                    "label": "Heat",
+                    "palette": "sequential",
+                    "range": "auto",
+                },
+            ],
+            "parameters": {
+                "rate": {"kind": "real", "max": 1, "min": 0},
+                "shape": {"choices": ["moore", "von-neumann"], "kind": "choice"},
+                "size": {"kind": "integer", "max": 8, "min": 2, "unit": "cells"},
+            },
+            "summary": "",
+            "title": "probe",
+        },
+    )
+    expect.true(definition["layers"] is not probe.m.definition()["layers"], "a fresh list")
+
+
+def case_model_id() -> None:
+    """Check that a model has its id."""
+    expect.equal(Probe().m.id, "probe")
+
+
+def case_model_integer() -> None:
+    """Check that an integer parameter has its range, unit and default."""
+    probe = Probe()
+    expect.equal(
+        probe.m.definition()["parameters"]["size"],
+        {"kind": "integer", "max": 8, "min": 2, "unit": "cells"},
+    )
+    expect.equal(probe.m.definition()["defaults"]["size"], SIDE)
+    raises(ValueError, lambda: probe.m.integer("big", initial=9, minimum=2, maximum=8))
+    raises(ValueError, lambda: probe.m.integer("size", initial=3, minimum=2, maximum=8))
+
+
+def case_model_layer() -> None:
+    """Check that a layer draws a field of patches."""
+    probe = Probe()
+    probe.m.layer(probe.cell.mark, "Mark", "categorical", (0, 2))
+    expect.equal(
+        probe.m.definition()["layers"],
+        [
+            {
+                "field": "mark",
+                "kind": "cell",
+                "label": "Mark",
+                "palette": "categorical",
+                "range": (0, 2),
+            },
+        ],
+    )
+    raises(ValueError, lambda: probe.m.layer(probe.walker.energy, "Energy", "binary"))
+
+
+def case_model_metric() -> None:
+    """Check that metrics are reported in declaration order, each named once."""
+    probe = Probe()
+    probe.metric_of("second", lambda: 2.0)
+    probe.metric_of("first", lambda: 1.0)
+    expect.equal(list(probe.m.build(SEED).metrics().items()), [("second", 2.0), ("first", 1.0)])
+    raises(ValueError, lambda: probe.metric_of("second", lambda: 3.0))
+    raises(ValueError, lambda: probe.metric_of("Not A Name", lambda: 3.0))
+
+
+def case_model_patches() -> None:
+    """Check that a kind name is used once and names are lower case."""
+    probe = Probe()
+    raises(ValueError, lambda: probe.m.patches("cell"))
+    raises(ValueError, lambda: probe.m.patches("other", neighbours=api.f64()))
+    raises(ValueError, lambda: probe.m.patches("Other"))
+
+
+def case_model_real() -> None:
+    """Check that a real parameter may be logarithmic and have a unit."""
+    probe = Probe()
+    probe.m.real("decay", initial=0.1, minimum=0.01, maximum=1, scale="log", unit="per tick")
+    expect.equal(
+        probe.m.definition()["parameters"]["decay"],
+        {"kind": "real", "max": 1, "min": 0.01, "scale": "log", "unit": "per tick"},
+    )
+    raises(ValueError, lambda: probe.m.real("loud", initial=2, minimum=0, maximum=1))
+
+
+def case_model_rule() -> None:
+    """Check that a rule runs on the ticks of its period."""
+    probe = Probe()
+
+    def warm(me: api.ModelMote) -> None:
+        me.set(probe.cell.heat, me.heat + 1)
+
+    def cool(me: api.ModelMote) -> None:
+        me.set(probe.cell.mark, me.mark + 1)
+
+    probe.m.rule("warm", probe.cell, "synchronous", period=2)(warm)
+    probe.rule("cool", probe.cell, "sequential", cool)
+    world = probe.m.build(SEED)
+    world.run(4)
+    expect.equal(set(cells(world, "heat")), {3.0})
+    expect.equal(set(cells(world, "mark")), {4.0})
+
+
+def case_model_setup() -> None:
+    """Check that a model has one setup."""
+    probe = Probe()
+    probe.setup(lambda: probe.cell.at(0).set(probe.cell.mark, 9))
+    raises(RuntimeError, lambda: probe.setup(lambda: None))
+    expect.equal(cells(probe.m.build(SEED), "mark")[0], 9)
+
+
+def case_model_torus() -> None:
+    """Check that a torus wraps."""
+    probe = Probe()
+    world = probe.m.build(SEED)
+    expect.equal(world.cell_containing([SIDE, 0]), 0)
+    expect.equal(world.space()["dimensions"], 2)
+    raises(RuntimeError, lambda: probe.m.torus([SIDE]))
+
+
+def case_module_below() -> None:
+    """Check that `below` draws from the setup's stream."""
+    probe = Probe()
+
+    def setup() -> None:
+        for each in probe.cell.all():
+            each.set(probe.cell.heat, api.below(10))
+
+    probe.setup(setup)
+    rng = motes.Rng((SEED ^ SALT) & MASK)
+    expect.equal(cells(probe.m.build(SEED), "heat"), [rng.next_int(10) for _ in range(CELLS)])
+
+
+def case_module_chance() -> None:
+    """Check that `chance` is a draw below a probability."""
+    probe = Probe()
+
+    def setup() -> None:
+        for each in probe.cell.all():
+            each.set(probe.cell.mark, 1 if api.chance(0.5) else 0)
+
+    probe.setup(setup)
+    rng = motes.Rng((SEED ^ SALT) & MASK)
+    expect.equal(
+        cells(probe.m.build(SEED), "mark"),
+        [1 if rng.next_float() < HALF else 0 for _ in range(CELLS)],
+    )
+
+
+def case_module_count() -> None:
+    """Check that `count` is the number of living motes of a kind."""
+    probe = with_walkers([[0, 0], [1, 1], [1, 1]])
+    probe.metric_of("walkers", lambda: api.count(probe.walker))
+    probe.metric_of("cells", lambda: api.count(probe.cell))
+    expect.equal(probe.m.build(SEED).metrics(), {"walkers": 3, "cells": CELLS})
+
+
+def case_module_model() -> None:
+    """Check that a model has an id and what a registered model says about itself."""
+    m = api.model("probe", baseline_ticks=7, category="lattice", summary="S", title="T")
+    expect.equal(m.id, "probe")
+    definition = m.definition()
+    expect.equal(
+        (
+            definition["baselineTicks"],
+            definition["category"],
+            definition["summary"],
+            definition["title"],
+        ),
+        (7, "lattice", "S", "T"),
+    )
+    raises(ValueError, lambda: api.model("Bad Name"))
+
+
+def case_module_pick() -> None:
+    """Check that `pick` is one draw of `below(length)`."""
+    probe = Probe()
+
+    def setup() -> None:
+        for each in probe.cell.all():
+            each.set(probe.cell.heat, api.pick(PICKS))
+
+    probe.setup(setup)
+    rng = motes.Rng((SEED ^ SALT) & MASK)
+    expect.equal(cells(probe.m.build(SEED), "heat"), [PICKS[rng.next_int(3)] for _ in range(CELLS)])
+    probe.metric_of("empty", lambda: float(api.pick([])))
+    raises(Exception, lambda: probe.m.build(SEED).metrics())
+
+
+def case_module_random() -> None:
+    """Check that `random` draws from the setup's stream and is refused outside a callback."""
+    probe = Probe()
+
+    def setup() -> None:
+        for each in probe.cell.all():
+            each.set(probe.cell.heat, api.random())
+
+    probe.setup(setup)
+    rng = motes.Rng((SEED ^ SALT) & MASK)
+    expect.equal(cells(probe.m.build(SEED), "heat"), [rng.next_float() for _ in range(CELLS)])
+    raises(RuntimeError, api.random)
+
+
+def case_module_spawn() -> None:
+    """Check that `spawn` creates a free mote at a point or a patch's centre."""
+    probe = Probe()
+
+    def setup() -> None:
+        api.spawn(probe.walker, {"energy": 5}, api.position(1, 1))
+        api.spawn(probe.walker, {}, probe.cell.at(0))
+
+    probe.setup(setup)
+    data = probe.m.build(SEED).layer("walker", "energy")
+    expect.equal(data["values"], [5, 2])
+    expect.equal(data["positions"], [1, 1, 0, 0])
+
+
+def case_module_tick() -> None:
+    """Check that `tick` is the tick being computed."""
+    probe = Probe()
+
+    def clock(me: api.ModelMote) -> None:
+        me.set(probe.cell.heat, api.tick())
+
+    probe.rule("clock", probe.cell, "synchronous", clock)
+    probe.metric_of("tick", api.tick)
+    world = probe.m.build(SEED)
+    world.run(TICKS)
+    expect.equal(set(cells(world, "heat")), {float(TICKS - 1)})
+    expect.equal(world.metrics()["tick"], TICKS)
+
+
+def case_module_total() -> None:
+    """Check that `total` is the sum of a field in slot order."""
+    probe = Probe()
+    probe.metric_of("heat", lambda: api.total(probe.cell.heat))
+    expect.equal(probe.m.build(SEED).metrics()["heat"], CELLS)
+
+
+def case_module_transfer() -> None:
+    """Check that `transfer` moves a conserved field, keeping the total."""
+    probe = Probe()
+
+    def give(me: api.ModelMote) -> None:
+        api.transfer(probe.cell.store, me, probe.cell.at((me.slot + 1) % CELLS), 1)
+
+    probe.rule("give", probe.cell, "synchronous", give)
+    probe.metric_of("store", lambda: api.total(probe.cell.store))
+    world = probe.m.build(SEED)
+    world.run(TICKS)
+    expect.equal(world.metrics()["store"], 8 * CELLS)
+    expect.equal(set(cells(world, "store")), {8.0})
+
+
+def case_mote_cell() -> None:
+    """Check that a free mote's cell is the patch under it."""
+    probe = with_walkers([[2, 1]])
+    seen: list[object] = []
+
+    def find(me: api.ModelMote) -> None:
+        seen.append([me.cell.slot, probe.cell.at(0).cell.slot])
+
+    probe.rule("find", probe.walker, "sequential", find)
+    probe.m.build(SEED).step()
+    expect.equal(seen, [[2 + SIDE, 0]])
+
+
+def case_mote_count() -> None:
+    """Check that a patch counts the free motes on it."""
+    probe = with_walkers([[0, 0], [0, 0], [1, 0]])
+    seen: list[int] = []
+
+    def look(me: api.ModelMote) -> None:
+        if me.slot < PAIR:
+            seen.append(me.count(probe.walker))
+
+    probe.rule("look", probe.cell, "synchronous", look)
+    probe.m.build(SEED).step()
+    expect.equal(seen, [2, 1])
+
+
+def case_mote_die() -> None:
+    """Check that a rule removes a mote."""
+    probe = with_walkers([[0, 0], [1, 1]])
+
+    def reap(me: api.ModelMote) -> None:
+        if me.slot == 0:
+            me.die()
+
+    probe.rule("reap", probe.walker, "sequential", reap)
+    world = probe.m.build(SEED)
+    world.step()
+    expect.equal(world.layer("walker", "energy")["slots"], [1])
+
+
+def case_mote_first() -> None:
+    """Check that a patch gives the first free mote on it, or None."""
+    probe = with_walkers([[0, 0], [0, 0]])
+    seen: list[int | None] = []
+
+    def look(me: api.ModelMote) -> None:
+        if me.slot < PAIR:
+            first = me.first(probe.walker)
+            seen.append(None if first is None else first.slot)
+
+    probe.rule("look", probe.cell, "synchronous", look)
+    probe.m.build(SEED).step()
+    expect.equal(seen, [0, None])
+
+
+def case_mote_move_to() -> None:
+    """Check that a free mote moves to a point or a patch."""
+    probe = with_walkers([[0, 0], [1, 1]])
+
+    def go(me: api.ModelMote) -> None:
+        me.move_to([3, 3] if me.slot == 0 else probe.cell.at(2))
+
+    probe.rule("go", probe.walker, "sequential", go)
+    world = probe.m.build(SEED)
+    world.step()
+    expect.equal(world.layer("walker", "energy")["positions"], [3, 3, 2, 0])
+
+
+def case_mote_neighbours() -> None:
+    """Check that a patch has the neighbours of its neighbourhood."""
+    probe = Probe()
+    seen: list[int] = []
+
+    def report() -> float:
+        seen.append(len(probe.cell.at(0).neighbours()))
+        return 0.0
+
+    probe.metric_of("seen", report)
+    probe.m.build(SEED).metrics()
+    probe.m.build(SEED, {"shape": "von-neumann"}).metrics()
+    expect.equal(seen, [MOORE_NEIGHBOURS, VON_NEUMANN_NEIGHBOURS])
+
+
+def case_mote_occupants() -> None:
+    """Check that a patch lists the free motes on it in slot order."""
+    probe = with_walkers([[1, 0], [0, 0], [1, 0]])
+    seen: list[object] = []
+    probe.metric_of(
+        "seen",
+        lambda: capture(seen, [m.slot for m in probe.cell.at(1).occupants(probe.walker)]),
+    )
+    probe.m.build(SEED).metrics()
+    expect.equal(seen, [[0, 2]])
+
+
+def case_mote_position() -> None:
+    """Check that a patch's position is its centre and a free mote's its place."""
+    probe = with_walkers([[2, 3]])
+    seen: list[object] = []
+    probe.metric_of(
+        "seen",
+        lambda: capture(seen, [probe.cell.at(5).position, probe.walker.at(0).position]),
+    )
+    probe.m.build(SEED).metrics()
+    expect.equal(seen, [[[1, 1], [2, 3]]])
+
+
+def case_mote_set() -> None:
+    """Check that `set` writes a field of the mote and refuses another kind's field."""
+    probe = Probe()
+    probe.setup(lambda: probe.cell.at(2).set(probe.cell.mark, 6))
+    expect.equal(cells(probe.m.build(SEED), "mark")[2], 6)
+
+    def wrong() -> float:
+        probe.cell.at(0).set(probe.walker.energy, 1)
+        return 0.0
+
+    probe.metric_of("wrong", wrong)
+    raises(ValueError, lambda: probe.m.build(SEED).metrics())
+
+
+def case_mote_slot() -> None:
+    """Check that a mote has its slot."""
+    expect.equal(Probe().cell.at(6).slot, 6)
+
+
+def case_mote_within() -> None:
+    """Check that a patch lists the patches within some steps, itself first."""
+    probe = Probe()
+    seen: list[int] = []
+
+    def report() -> float:
+        seen.extend(m.slot for m in probe.cell.at(0).within(1))
+        return 0.0
+
+    probe.metric_of("seen", report)
+    probe.m.build(SEED).metrics()
+    expect.equal(seen[0], 0)
+    expect.equal(len(seen), MOORE_NEIGHBOURS + 1)
+    expect.equal(len(set(seen)), MOORE_NEIGHBOURS + 1)
+
+
+def case_parameter_name() -> None:
+    """Check that a parameter has its name."""
+    expect.equal(Probe().size.name, "size")
+
+
+def case_parameter_value() -> None:
+    """Check that a parameter's value is the chosen one in a callback and refused outside."""
+    probe = Probe()
+    raises(RuntimeError, lambda: probe.size.value)
+    seen: list[object] = []
+    probe.metric_of(
+        "seen",
+        lambda: capture(seen, [probe.size.value, probe.rate.value, probe.shape.value]),
+    )
+    probe.m.build(SEED, {"rate": 0.25, "size": 6, "shape": "von-neumann"}).metrics()
+    expect.equal(seen, [[6, 0.25, "von-neumann"]])
+
+
+def case_world_agent_data() -> None:
+    """Check that agent data is one array per quantity aligned by mote."""
+    probe = with_walkers([[1, 2], [3, 0]])
+    probe.m.agent_layer(
+        probe.walker,
+        "Energy",
+        colour_by="energy",
+        heading=["energy", "energy"],
+        size_by="energy",
+    )
+    data = probe.m.build(SEED).agents(0)
+    expect.equal(data["slots"], [0, 1])
+    expect.equal(data["positions"], [1, 2, 3, 0])
+    expect.equal(data["colour"], [2, 2])
+    expect.equal(data["size"], [2, 2])
+    expect.equal(data["heading"], [2, 2, 2, 2])
+    raises(ValueError, lambda: probe.m.build(SEED).agents(1))
+
+
+def case_world_agent_layers() -> None:
+    """Check that a world has its model's agent layers."""
+    probe = Probe()
+    probe.m.agent_layer(probe.walker, "Walkers", class_=0)
+    expect.equal(probe.m.build(SEED).agent_layers, probe.m.definition()["agentLayers"])
+
+
+def case_world_cell_containing() -> None:
+    """Check that a world finds the cell containing a point."""
+    expect.equal(Probe().m.build(SEED).cell_containing([1, 2]), 1 + 2 * SIDE)
+
+
+def case_world_dispose() -> None:
+    """Check that a closed world refuses further use."""
+    world = Probe().m.build(SEED)
+    world.close()
+    raises(RuntimeError, world.step)
+
+
+def case_world_id() -> None:
+    """Check that a world has its model's id."""
+    expect.equal(Probe().m.build(SEED).id, "probe")
+
+
+def case_world_layer_bytes() -> None:
+    """Check that a `u8` field reads as bytes."""
+    probe = Probe()
+    probe.setup(lambda: probe.cell.at(2).set(probe.cell.mark, 7))
+    data = probe.m.build(SEED).layer_bytes("cell", "mark")
+    expect.equal(len(data), CELLS)
+    expect.equal(data[2], 7)
+
+
+def case_world_layer_data() -> None:
+    """Check that layer data has slots, values and the positions of free motes."""
+    world = with_walkers([[1, 1]]).m.build(SEED)
+    patches = world.layer("cell", "heat")
+    expect.true(patches["anchored"], "a patch kind to be anchored")
+    expect.equal(patches["slots"], list(range(CELLS)))
+    expect.equal(patches["positions"], [])
+    walkers = world.layer("walker", "energy")
+    expect.true(not walkers["anchored"], "a free kind not to be anchored")
+    expect.equal(walkers["positions"], [1, 1])
+
+
+def case_world_layers() -> None:
+    """Check that a world has its model's layers."""
+    probe = Probe()
+    probe.m.layer(probe.cell.heat, "Heat", "sequential", (0, 4))
+    expect.equal(probe.m.build(SEED).layers, probe.m.definition()["layers"])
+
+
+def case_world_metrics() -> None:
+    """Check that a world reports its metrics."""
+    probe = Probe()
+    probe.metric_of("cells", lambda: api.count(probe.cell))
+    expect.equal(probe.m.build(SEED).metrics(), {"cells": CELLS})
+
+
+def case_world_restore() -> None:
+    """Check that a snapshot restores the state."""
+    probe = Probe()
+
+    def warm(me: api.ModelMote) -> None:
+        me.set(probe.cell.heat, me.heat + 1)
+
+    probe.rule("warm", probe.cell, "synchronous", warm)
+    world = probe.m.build(SEED)
+    world.run(2)
+    snapshot = world.serialise()
+    world.run(3)
+    world.restore(snapshot)
+    expect.equal(world.tick, 2)
+    expect.equal(set(cells(world, "heat")), {3.0})
+
+
+def case_world_run() -> None:
+    """Check that a world runs ticks."""
+    world = Probe().m.build(SEED)
+    world.run(TICKS)
+    expect.equal(world.tick, TICKS)
+
+
+def case_world_seed() -> None:
+    """Check that the seed is converted to 32 bits."""
+    expect.equal(Probe().m.build(-1).seed, MASK)
+
+
+def case_world_serialise() -> None:
+    """Check that a world's snapshot is deterministic."""
+    probe = Probe()
+    first = probe.m.build(SEED).serialise()
+    expect.equal(first, probe.m.build(SEED).serialise())
+    expect.true(len(first) > 0, "bytes")
+
+
+def case_world_space() -> None:
+    """Check that a world describes its space."""
+    space = Probe().m.build(SEED).space()
+    expect.equal(space["cellCount"], CELLS)
+    expect.equal(space["dimensions"], 2)
+    expect.equal(len(space["centres"]), 2 * CELLS)
+    expect.equal(space["centres"][:4], [0, 0, 1, 0])
+    expect.equal(space["axisSizes"], [SIDE, SIDE])
+
+
+def case_world_step() -> None:
+    """Check that a world steps one tick or several."""
+    world = Probe().m.build(SEED)
+    world.step()
+    world.step(2)
+    expect.equal(world.tick, TICKS)
+
+
+def case_world_tick() -> None:
+    """Check that a world starts at tick 0."""
+    expect.equal(Probe().m.build(SEED).tick, 0)
+
+
+def case_world_values() -> None:
+    """Check that a world has a value for every parameter."""
+    expect.equal(Probe().m.build(SEED).values, {"rate": 0.5, "shape": "moore", "size": SIDE})
+
+
+CASES: dict[str, Callable[[], None]] = {
+    "kind.all": case_kind_all,
+    "kind.anchored": case_kind_anchored,
+    "kind.at": case_kind_at,
+    "kind.name": case_kind_name,
+    "list.at": case_list_at,
+    "list.best": case_list_best,
+    "list.countWhere": case_list_count_where,
+    "list.length": case_list_length,
+    "list.sum": case_list_sum,
+    "model.agentLayer": case_model_agent_layer,
+    "model.agents": case_model_agents,
+    "model.bounded": case_model_bounded,
+    "model.build": case_model_build,
+    "model.choice": case_model_choice,
+    "model.definition": case_model_definition,
+    "model.id": case_model_id,
+    "model.integer": case_model_integer,
+    "model.layer": case_model_layer,
+    "model.metric": case_model_metric,
+    "model.patches": case_model_patches,
+    "model.real": case_model_real,
+    "model.rule": case_model_rule,
+    "model.setup": case_model_setup,
+    "model.torus": case_model_torus,
+    "module.below": case_module_below,
+    "module.chance": case_module_chance,
+    "module.count": case_module_count,
+    "module.model": case_module_model,
+    "module.pick": case_module_pick,
+    "module.random": case_module_random,
+    "module.spawn": case_module_spawn,
+    "module.tick": case_module_tick,
+    "module.total": case_module_total,
+    "module.transfer": case_module_transfer,
+    "mote.cell": case_mote_cell,
+    "mote.count": case_mote_count,
+    "mote.die": case_mote_die,
+    "mote.first": case_mote_first,
+    "mote.moveTo": case_mote_move_to,
+    "mote.neighbours": case_mote_neighbours,
+    "mote.occupants": case_mote_occupants,
+    "mote.position": case_mote_position,
+    "mote.set": case_mote_set,
+    "mote.slot": case_mote_slot,
+    "mote.within": case_mote_within,
+    "parameter.name": case_parameter_name,
+    "parameter.value": case_parameter_value,
+    "world.agentData": case_world_agent_data,
+    "world.agentLayers": case_world_agent_layers,
+    "world.cellContaining": case_world_cell_containing,
+    "world.dispose": case_world_dispose,
+    "world.id": case_world_id,
+    "world.layerBytes": case_world_layer_bytes,
+    "world.layerData": case_world_layer_data,
+    "world.layers": case_world_layers,
+    "world.metrics": case_world_metrics,
+    "world.restore": case_world_restore,
+    "world.run": case_world_run,
+    "world.seed": case_world_seed,
+    "world.serialise": case_world_serialise,
+    "world.space": case_world_space,
+    "world.step": case_world_step,
+    "world.tick": case_world_tick,
+    "world.values": case_world_values,
+}
+
+
+def read_table() -> dict[str, object]:
+    """Read the table of members the WebAssembly package's tests share."""
+    table: dict[str, object] = json.loads(TABLE.read_text(encoding="utf-8"))
+    return table
+
+
+def present(scope: str) -> set[str]:
+    """Return the names the Python API has under a scope."""
+    public = {
+        "model": lambda: dir(api.Model),
+        "kind": lambda: dir(api.PatchKind),
+        "mote": lambda: dir(api.ModelMote),
+        "parameter": lambda: dir(api.Parameter("x")),
+        "world": lambda: dir(api.Simulation),
+    }
+    if scope == "module":
+        return {name for name in api.__all__ if not isinstance(getattr(api, name), type)}
+    if scope == "list":
+        own = set(dir(api.MoteList)) - set(dir(list))
+        return {name for name in own if not name.startswith("_")} | {"__len__"}
+    return {name for name in public[scope]() if not name.startswith("_")}
+
+
+def rows() -> list[dict[str, str]]:
+    """Return the table's members."""
+    members = read_table()["members"]
+    if not isinstance(members, list):
+        message = "the table has no members"
+        raise TypeError(message)
+    return members
+
+
+def pure_cases() -> dict[str, list[dict[str, object]]]:
+    """Return the table's pure function cases."""
+    pure = read_table()["pure"]
+    if not isinstance(pure, dict):
+        message = "the table has no pure cases"
+        raise TypeError(message)
+    return pure
+
+
+def constants() -> dict[str, float]:
+    """Return the table's constants."""
+    found = read_table()["constants"]
+    if not isinstance(found, dict):
+        message = "the table has no constants"
+        raise TypeError(message)
+    return found
+
+
+@pytest.mark.parametrize("scope", sorted({row["scope"] for row in rows()}))
+def test_a_scope_has_exactly_the_members_the_table_lists(scope: str) -> None:
+    """A member added to the API in one language without the other fails here."""
+    listed = {row["python"] for row in rows() if row["scope"] == scope}
+    expect.equal(present(scope), listed)
+
+
+def test_every_member_has_one_case_and_no_case_is_extra() -> None:
+    """Members that are neither pure functions nor constants have a hand-written case."""
+    pure = pure_cases()
+    fixed = constants()
+    hand_written = {
+        f"{row['scope']}.{row['typescript']}"
+        for row in rows()
+        if f"{row['scope']}.{row['typescript']}" not in pure
+        and f"{row['scope']}.{row['typescript']}" not in fixed
+    }
+    expect.equal(set(CASES), hand_written)
+    listed = {f"{row['scope']}.{row['typescript']}" for row in rows()}
+    expect.true(set(pure) | set(fixed) <= listed, "every pure case and constant to be a member")
+
+
+def normal(value: object) -> object:
+    """Describe a field declaration as the table does."""
+    if isinstance(value, motes.Field):
+        described: dict[str, object] = {"type": value.type, "initial": value.initial}
+        if value.quantum is not None:
+            described["quantum"] = value.quantum
+        return described
+    return value
+
+
+@pytest.mark.parametrize("row", rows(), ids=lambda row: f"{row['scope']}.{row['typescript']}")
+def test_a_member(row: dict[str, str]) -> None:
+    """Each member behaves as its case says, in this language's names."""
+    key = f"{row['scope']}.{row['typescript']}"
+    if key in constants():
+        expect.equal(getattr(api, row["python"]), constants()[key])
+        return
+    if key in pure_cases():
+        function = getattr(api, row["python"])
+        for each in pure_cases()[key]:
+            args = each["args"]
+            if not isinstance(args, list):
+                message = "a pure case has arguments"
+                raise TypeError(message)
+            expect.equal(normal(function(*args)), each["result"])
+        return
+    CASES[key]()

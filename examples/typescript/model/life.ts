@@ -22,26 +22,26 @@ const life = model("life", {
     "Conway's Game of Life on a torus: births, survival and death from the count of living neighbours.",
   title: "Game of Life",
 });
-const density = life.real("density", DENSITY_DEFAULT, 0, 1);
-const size = life.integer("size", SIZE_DEFAULT, SIZE_MIN, SIZE_MAX);
+const density = life.real("density", { initial: DENSITY_DEFAULT, max: 1, min: 0 });
+const size = life.integer("size", { initial: SIZE_DEFAULT, max: SIZE_MAX, min: SIZE_MIN });
 life.torus([size, size], "moore");
 const cell = life.patches("cell", { alive: u8(0) });
 
 life.setup(INITIAL_STATE_SALT, () => {
   for (const each of cell.all()) {
-    each.alive = chance(density.value) ? 1 : 0;
+    each.set(cell.alive, chance(density.value) ? 1 : 0);
   }
 });
 
 life.rule("life", cell, "synchronous", (me) => {
   const neighbours = me.neighbours().sum(cell.alive);
   const survives = me.alive === 1 && neighbours === SURVIVAL_COUNT;
-  me.alive = neighbours === BIRTH_COUNT || survives ? 1 : 0;
+  me.set(cell.alive, neighbours === BIRTH_COUNT || survives ? 1 : 0);
 });
 
 life.metric("alive", () => total(cell.alive));
 life.metric("density", () => total(cell.alive) / count(cell));
-life.layer(cell.alive, "Alive", "binary", 0, 1);
+life.layer(cell.alive, "Alive", "binary", [0, 1]);
 
 /** The definition the model declares, as a registered model carries it. */
 export const definition = life.definition;
