@@ -1,0 +1,71 @@
+import {
+  count,
+  f64,
+  floor,
+  lengthOf,
+  max,
+  model,
+  nearest,
+  random,
+  total,
+} from "@mearman/motes-wasm/model";
+
+// The Gray-Scott reaction-diffusion system: a seeded square of one substance spreads through a field of another.
+const reaction_diffusion = model("reaction-diffusion");
+const feed = reaction_diffusion.real("feed", { initial: 0.035, min: 0, max: 0.1 });
+const kill = reaction_diffusion.real("kill", { initial: 0.065, min: 0, max: 0.1 });
+const size = reaction_diffusion.integer("size", { initial: 48, min: 16, max: 256 });
+reaction_diffusion.torus([size, size], "von-neumann");
+const cell = reaction_diffusion.patches("cell", { u: f64(1), v: f64(0) });
+reaction_diffusion.setup(0x6b6b, () => {
+  // The seeded square's side is the lattice side over 8, rounded, and at least 4.
+  let seeded = max(4, nearest(size.value / 8));
+  let start = floor((size.value - seeded) / 2);
+  // The cells are visited in slot order, which is the registered model's row by row order, and the square's coordinates come from a counter of the slot.
+  let slot = 0;
+  for (const c of cell.all()) {
+    let x = slot % size.value;
+    let y = floor(slot / size.value);
+    if (x >= start && x < start + seeded && (y >= start && y < start + seeded)) {
+      c.set(cell.u, 0.5);
+      // One draw per cell of the square, after the cell's u, as the registered model draws.
+      c.set(cell.v, 0.25 + 0.02 * random());
+    }
+    slot += 1;
+  }
+});
+reaction_diffusion.rule("gray-scott", cell, "synchronous", (me) => {
+  let u = me.u;
+  let v = me.v;
+  let degree = lengthOf(me.neighbours());
+  // -u is written -1 * u, which has the same bits, including the sign of zero.
+  let laplacian_u = -1 * u * degree;
+  let laplacian_v = -1 * v * degree;
+  for (const n of me.neighbours()) {
+    laplacian_u += n.u;
+    laplacian_v += n.v;
+  }
+  let reaction = u * v * v;
+  // Each product is rounded on its own, with no fused multiply-add.
+  let spreading_u = 0.2 * laplacian_u;
+  let feeding = feed.value * (1 - u);
+  let spreading_v = 0.1 * laplacian_v;
+  let removal = (feed.value + kill.value) * v;
+  me.set(cell.u, u + spreading_u - reaction + feeding);
+  me.set(cell.v, v + spreading_v + reaction - removal);
+});
+reaction_diffusion.metric("meanU", () => total(cell.u) / count(cell));
+reaction_diffusion.metric("meanV", () => total(cell.v) / count(cell));
+reaction_diffusion.metric("varianceV", () => {
+  let mean_v = total(cell.v) / count(cell);
+  let squares = 0;
+  for (const c of cell.all()) {
+    let deviation = c.v - mean_v;
+    let square = deviation * deviation;
+    squares += square;
+  }
+  return squares / count(cell);
+});
+reaction_diffusion.layer(cell.v, "Substance v", "sequential");
+reaction_diffusion.layer(cell.u, "Substance u", "sequential", [0, 1]);
+export const build = reaction_diffusion.build;
