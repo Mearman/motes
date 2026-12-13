@@ -1,0 +1,91 @@
+import {
+  INFINITY,
+  below,
+  count,
+  emptyMotes,
+  exp,
+  f64,
+  groupSizes,
+  itemAt,
+  lengthOf,
+  max,
+  meanNearestNeighbour,
+  model,
+  position,
+  random,
+  range,
+  spawn,
+  withAppended,
+} from "@mearman/motes-wasm/model";
+
+// Slime-mould cells deposit a diffusing, evaporating chemical and crawl toward higher concentrations, aggregating above a critical sensitivity.
+const slime_mould = model("slime-mould");
+const cells = slime_mould.integer("cells", { initial: 80, min: 2, max: 500 });
+const deposit = slime_mould.real("deposit", { initial: 1, min: 0, max: 10 });
+const diffusion = slime_mould.real("diffusion", { initial: 0.5, min: 0, max: 1 });
+const evaporation = slime_mould.real("evaporation", { initial: 0.05, min: 0, max: 0.5 });
+const sensitivity = slime_mould.real("sensitivity", { initial: 0.4, min: 0, max: 20 });
+const size = slime_mould.integer("size", { initial: 32, min: 16, max: 128 });
+slime_mould.torus([size, size], "moore");
+const patch = slime_mould.patches("patch", { chemical: f64(0) });
+const slime = slime_mould.agents("slime", {});
+// The share of cells in the largest clump, where cells within a cell and a half of each other, directly or through others, are one clump, and how far each cell is from its nearest neighbour on average.
+function census(which: number): number {
+  let groups = groupSizes(slime.all(), size.value, 1.5);
+  let largest = 0;
+  if (lengthOf(groups) > 0) {
+    largest = itemAt(groups, 0);
+  }
+  return which === 0 ? largest / max(count(slime), 1) : meanNearestNeighbour(slime.all(), size.value);
+}
+// The cells scatter over the torus, an x then a y each.
+slime_mould.setup(0x51a1, () => {
+  for (const placed of range(cells.value)) {
+    spawn(slime, {}, position(below(size.value), below(size.value)));
+  }
+});
+// A cell steps to its own place or a neighbour's, drawn with a probability rising exponentially with the chemical there, weighed against the strongest.
+slime_mould.rule("crawl", slime, "sequential", (me) => {
+  let options = emptyMotes(patch);
+  options = withAppended(options, me.cell);
+  for (const n of me.cell.neighbours()) {
+    options = withAppended(options, n);
+  }
+  let strongest = 0 - INFINITY;
+  for (const option of options) {
+    strongest = max(strongest, option.chemical);
+  }
+  let weighed = 0;
+  for (const option of options) {
+    weighed += exp(sensitivity.value * (option.chemical - strongest));
+  }
+  let remaining = random() * weighed;
+  let chosen = me.cell;
+  for (const option of options) {
+    chosen = option;
+    remaining = remaining - exp(sensitivity.value * (option.chemical - strongest));
+    if (remaining < 0) {
+      break;
+    }
+  }
+  me.moveTo(chosen);
+});
+// The chemical diffuses to the neighbours, evaporates and is deposited where the cells stand.
+slime_mould.rule("diffuse", patch, "synchronous", (me) => {
+  let around = me.neighbours();
+  let neighbours = 0;
+  for (const n of around) {
+    neighbours += n.chemical;
+  }
+  let kept = me.chemical * (1 - diffusion.value);
+  let shared = diffusion.value * neighbours / lengthOf(around);
+  let mixed = kept + shared;
+  let deposited = deposit.value * me.count(slime);
+  let remaining = mixed * (1 - evaporation.value);
+  me.set(patch.chemical, remaining + deposited);
+});
+slime_mould.metric("largestAggregate", () => census(0));
+slime_mould.metric("meanNearestNeighbour", () => census(1));
+slime_mould.layer(patch.chemical, "Chemical", "sequential");
+slime_mould.agentLayer(slime, "Slime", { class: 0 });
+export const build = slime_mould.build;

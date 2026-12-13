@@ -568,6 +568,13 @@
       "ticks": 100
     },
     {
+      "id": "slime-mould",
+      "registered": "slime-mould",
+      "seed": 1,
+      "template": "slime-mould",
+      "ticks": 100
+    },
+    {
       "document": "corpus/small-world.json",
       "expect": {
         "firstNeighbours": 42,
