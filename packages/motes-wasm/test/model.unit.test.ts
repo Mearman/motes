@@ -1,7 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { createRng } from "@mearman/motes-wasm";
 import * as api from "@mearman/motes-wasm/model";
-import { readTable } from "./support/model-table.ts";
+import { byCellCase } from "./support/model-cases.ts";
+import { decoded, readTable } from "./support/model-table.ts";
 import {
   CELLS,
   EIGHT,
@@ -31,13 +32,6 @@ import {
   captured,
 } from "./support/model-probe.ts";
 
-/** The results a JSON table cannot hold as numbers, by the text it writes them as. */
-const SPECIAL_RESULTS: Readonly<Record<string, number>> = {
-  "-0": -0,
-  "-Infinity": Number.NEGATIVE_INFINITY,
-  Infinity: Number.POSITIVE_INFINITY,
-  NaN: Number.NaN,
-};
 const table = readTable();
 
 /** The hand-written cases of members that are not pure functions, keyed by `scope.typescript`. */
@@ -75,6 +69,7 @@ const CASES: Readonly<Record<string, () => void>> = {
     probe.m.build(SEED).metrics();
     expect(heat).toBe(1);
   },
+  "kind.byCell": byCellCase,
   "kind.name": () => {
     const probe = declare();
     expect(probe.cell.name).toBe("cell");
@@ -776,11 +771,16 @@ describe("the model API's members", () => {
         throw new TypeError(`${name} is not a function`);
       }
       for (const each of cases) {
-        const expected =
-          typeof each.result === "string"
-            ? (SPECIAL_RESULTS[each.result] ?? each.result)
-            : each.result;
-        expect(Reflect.apply(fn, undefined, each.args)).toStrictEqual(expected);
+        const args = each.args.map(decoded);
+        if (each.throws === true) {
+          expect(() => {
+            Reflect.apply(fn, undefined, args);
+          }, JSON.stringify(each.args)).toThrow(RangeError);
+          continue;
+        }
+        expect(Reflect.apply(fn, undefined, args), JSON.stringify(each.args)).toStrictEqual(
+          decoded(each.result),
+        );
       }
 
       return;

@@ -156,6 +156,11 @@ export interface KindMembers<F extends Fields> {
    */
   all: () => MoteList<F>;
   /**
+   * The living motes of a kind ordered by the cell they stand in and then by slot, which is the order a metric sums the motes of a free kind in when it must match a registered model that visits cell by cell. Of a patch kind it is the same as `all`.
+   * @returns The motes.
+   */
+  byCell: () => MoteList<F>;
+  /**
    * The mote in a slot.
    * @param slot - A slot of the kind.
    * @returns The mote.

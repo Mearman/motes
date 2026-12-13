@@ -77,7 +77,7 @@ A model is declared with `model(id)`, then given its parts in any order:
 - Kinds: `patches` for a kind with one mote per cell and `agents` for a kind of motes that move. A kind's fields are declared with `u8`, `i32`, `f64` or `conserved`, and the kind has a reference to each field (`cell.alive`) that layers, sums and writes name.
 - A setup: runs once when a world is built. Its random draws come from a stream seeded `seed ^ salt`, never the world's own, as the registered models do.
 - Rules: each visits every mote of a kind each tick, in a mode and optionally with a period.
-- Metrics: named numbers summarising the state, reported in declaration order.
+- Metrics: named numbers summarising the state, reported in declaration order. A metric is an expression or a function body that reads the world and returns a number.
 - Layers: `layer` draws a field of patches, and `agentLayer` draws the free motes of a kind with a colour, a size and a heading.
 
 `definition()` gives the declaration as plain data, shaped like a registered model's entry in `listModels`.
@@ -86,12 +86,14 @@ A model is declared with `model(id)`, then given its parts in any order:
 
 A rule, the setup or a metric acts on the world whose callback is running, so it never names a world. The module's functions are the ones such a callback calls:
 
-- Random draws: `random`, `chance`, `below` and `pick` take the engine's stream, the world's in a rule and the setup's in the setup. A metric may not draw.
+- Random draws: `random`, `chance`, `below` and `pick` take the engine's stream, the world's in a rule and the setup's in the setup. A metric may not draw or write. In Python a metric with a body is a function under `@m.metric("name")`; in TypeScript it is an arrow function with a block.
 - Reading the world: `tick`, `count` and `total` read the world and are available in the setup and in metrics, and `tick` also in a rule.
 - Creating and moving: `spawn` creates a free mote, `position` makes a point, and `transfer` moves a conserved field between two motes of the visited kind.
 - Numbers: `floor`, `ceil`, `nearest`, `abs`, `min`, `max`, `divide`, `sqrt`, `fmod`, `hypot`, `sin`, `cos` and `pow` take and give doubles, using the engine's own functions where a platform could differ.
 
-In a rule, `me` is the visited mote. Its fields are properties to read, and `set` writes one: in a synchronous rule the write lands when the pass ends, and a write to another mote needs a sequential rule. A patch has `neighbours`, `within`, `occupants`, `count` and `first`; a free mote has `cell`, `moveTo` and `die`. Lists of motes have `sum`, `countWhere` and `best`, and iterate in the order the engine gives.
+In a rule, `me` is the visited mote. Its fields are properties to read, and `set` writes one: in a synchronous rule the write lands when the pass ends, and a write to another mote needs a sequential rule. A patch has `neighbours`, `within`, `occupants`, `count` and `first`; a free mote has `cell`, `moveTo` and `die`. Lists of motes have `sum`, `countWhere` and `best`, and iterate in the order the engine gives. A kind's `all` lists its motes in slot order and its `byCell` lists them by the cell they stand in and then by slot, the order a metric folds a free kind in when it must match a model that visits cell by cell.
+
+Lists of numbers are plain arrays in TypeScript and lists of floats in Python, treated as values: no function changes the list it is given, and `withAppended` and `withItemAt` return a new one. They are read and made through functions so that the two languages agree: `lengthOf`, `itemAt`, `withAppended`, `withItemAt`, `ascending`, `takeFirst`, `includesValue` and `without`. An index is a whole number from 0 below the length and never counts from the end, `ascending` is a total order (minus zero before plus zero, NaN last, ties in their original order) on a copy, and `includesValue` and `without` compare by IEEE equality, so NaN is never found and minus zero equals plus zero.
 
 ## The world a build returns
 
@@ -99,7 +101,7 @@ A built world has the surface of a registered model's world, so a renderer treat
 
 ## Differences between the languages
 
-The members are the same; only spelling differs, by one closed table that the tests check in both languages. Names that would shadow a Python builtin differ: `abs`, `min`, `max`, `pow` and `range` are `absolute`, `minimum`, `maximum`, `power` and `upto`. Python's snake case replaces camel case: `agentLayer`, `moveTo`, `countWhere`, `cellContaining`, `layerData`, `layerBytes`, `agentData` and the world's `dispose` are `agent_layer`, `move_to`, `count_where`, `cell_containing`, `layer`, `layer_bytes`, `agents` and `close`.
+The members are the same; only spelling differs, by one closed table that the tests check in both languages. Names that would shadow a Python builtin differ: `abs`, `min`, `max`, `pow` and `range` are `absolute`, `minimum`, `maximum`, `power` and `upto`. Python's snake case replaces camel case: `agentLayer`, `moveTo`, `countWhere`, `cellContaining`, `layerData`, `layerBytes`, `agentData` and the world's `dispose` are `agent_layer`, `move_to`, `count_where`, `by_cell`, `length_of`, `item_at`, `with_appended`, `with_item_at`, `take_first`, `includes_value`, `cell_containing`, `layer`, `layer_bytes`, `agents` and `close`.
 
 Declarations take an options object in TypeScript and keywords in Python, with `min` and `max` spelt `minimum` and `maximum`. A rule is a call in TypeScript and a decorator in Python, and Python also lets you assign a field (`me.alive = 1`) as well as call `set`.
 

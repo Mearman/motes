@@ -1,6 +1,7 @@
 export { model } from "./declare.ts";
 export {
   abs,
+  ascending,
   below,
   ceil,
   chance,
@@ -14,6 +15,9 @@ export {
   fmod,
   hypot,
   i32,
+  includesValue,
+  itemAt,
+  lengthOf,
   max,
   min,
   nearest,
@@ -25,10 +29,14 @@ export {
   sin,
   spawn,
   sqrt,
+  takeFirst,
   tick,
   total,
   transfer,
   u8,
+  withAppended,
+  withItemAt,
+  without,
 } from "./functions.ts";
 export type {
   AgentKind,

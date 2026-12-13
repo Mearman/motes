@@ -4,6 +4,8 @@
 from __future__ import annotations
 
 import json
+import math
+from functools import partial
 from pathlib import Path
 from typing import Callable, Literal, Union
 
@@ -26,6 +28,8 @@ PICKS = [7.0, 8.0, 9.0]
 HALF = 0.5
 # The results a JSON table writes as text, and the `repr` of each in Python.
 SPECIAL_RESULTS = {"-0": "-0.0", "-Infinity": "-inf", "Infinity": "inf", "NaN": "nan"}
+# The numbers a JSON table writes as text, as the floats they name.
+SPECIAL_NUMBERS = {"-0": -0.0, "-Infinity": -math.inf, "Infinity": math.inf, "NaN": math.nan}
 PAIR = 2
 Mode = Literal["sequential", "synchronous"]
 Kind = Union[api.PatchKind, api.AgentKind]
@@ -110,6 +114,21 @@ def case_kind_all() -> None:
     probe.metric_of("seen", report)
     probe.m.build(SEED).metrics()
     expect.equal(seen, [(list(range(CELLS)), [0, 1])])
+
+
+def case_kind_by_cell() -> None:
+    """Check that a kind lists its living motes by cell and then slot."""
+    probe = with_walkers([[2.5, 2.5], [0.5, 0.5], [1.5, 0.5], [0.5, 0.5]])
+    seen: list[object] = []
+
+    def report() -> float:
+        patches = [each.slot for each in probe.cell.by_cell()]
+        agents = [each.slot for each in probe.walker.by_cell()]
+        return capture(seen, (patches, agents))
+
+    probe.metric_of("seen", report)
+    probe.m.build(SEED).metrics()
+    expect.equal(seen, [(list(range(CELLS)), [1, 3, 2, 0])])
 
 
 def case_kind_anchored() -> None:
@@ -362,6 +381,16 @@ def case_model_metric() -> None:
     raises(ValueError, lambda: probe.metric_of("Not A Name", lambda: 3.0))
     probe.metric_of("totalMass", lambda: 3.0)
     raises(ValueError, lambda: probe.metric_of("total-mass", lambda: 3.0))
+
+    @probe.m.metric("withBody")
+    def with_body() -> float:
+        grown = 0.0
+        for each in probe.cell.all():
+            grown += each.heat
+        return grown
+
+    expect.equal(probe.m.build(SEED).metrics()["withBody"], CELLS)
+    raises(ValueError, lambda: probe.m.metric("withBody"))
 
 
 def case_model_patches() -> None:
@@ -880,6 +909,7 @@ def case_world_values() -> None:
 
 CASES: dict[str, Callable[[], None]] = {
     "kind.all": case_kind_all,
+    "kind.byCell": case_kind_by_cell,
     "kind.anchored": case_kind_anchored,
     "kind.at": case_kind_at,
     "kind.name": case_kind_name,
@@ -1018,6 +1048,17 @@ def test_every_member_has_one_case_and_no_case_is_extra() -> None:
     expect.true(set(pure) | set(fixed) <= listed, "every pure case and constant to be a member")
 
 
+def decoded(value: object) -> object:
+    """Return a table value with its numbers written as text given as floats, at any depth."""
+    if isinstance(value, list):
+        return [decoded(each) for each in value]
+    if isinstance(value, str) and value in SPECIAL_NUMBERS:
+        return SPECIAL_NUMBERS[value]
+    if isinstance(value, int) and not isinstance(value, bool):
+        return float(value)
+    return value
+
+
 def normal(value: object) -> object:
     """Describe a field declaration as the table does."""
     if isinstance(value, motes.Field):
@@ -1042,6 +1083,13 @@ def test_a_member(row: dict[str, str]) -> None:
             if not isinstance(args, list):
                 message = "a pure case has arguments"
                 raise TypeError(message)
+            decoded_args = [decoded(arg) for arg in args]
+            if each.get("throws") is True:
+                raises(ValueError, partial(function, *decoded_args))
+                continue
+            if any(isinstance(arg, list) for arg in args):
+                expect.equal(repr(function(*decoded_args)), repr(decoded(each["result"])))
+                continue
             result = function(*args)
             if isinstance(each["result"], str) and each["result"] in SPECIAL_RESULTS:
                 expect.equal(repr(result), SPECIAL_RESULTS[str(each["result"])])

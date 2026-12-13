@@ -21,6 +21,7 @@ const RESERVED_MEMBERS: ReadonlySet<string> = new Set([
   "all",
   "anchored",
   "at",
+  "byCell",
   "cell",
   "count",
   "die",
@@ -144,6 +145,14 @@ function declareKind<F extends Fields>(
       return listOf(slots.map((slot) => moteOf<F>(handleOf(own, name, slot), fields)));
     },
     anchored,
+    byCell: () => {
+      const { access, declaration: own, space } = current();
+      const slots = anchored
+        ? range(space.cellCount)
+        : range(space.cellCount).flatMap((cell) => access.occupants(name, cell));
+
+      return listOf(slots.map((slot) => moteOf<F>(handleOf(own, name, slot), fields)));
+    },
     at: (slot) => moteOf<F>(handleOf(declaration, name, slot), fields),
     name,
   };

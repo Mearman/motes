@@ -110,6 +110,139 @@ export function range(limit: number): number[] {
 }
 
 /**
+ * The number of elements of a list of numbers or of motes.
+ * @param list - A list.
+ * @returns Its length.
+ */
+export function lengthOf(list: Readonly<Indexed<unknown>>): number {
+  return list.length;
+}
+
+/**
+ * Checks an index into a list.
+ * @param what - The member that takes it.
+ * @param index - The index.
+ * @param length - The list's length.
+ * @throws RangeError unless the index is a whole number from 0 below the length.
+ */
+function checkIndex(what: string, index: number, length: number): void {
+  if (!Number.isInteger(index) || index < NONE || index >= length) {
+    throw new RangeError(
+      `${what} takes a whole number from 0 below ${String(length)}, not ${String(index)}`,
+    );
+  }
+}
+
+/**
+ * The element of a list of numbers at an index.
+ * @param list - The list.
+ * @param index - A whole number from 0 below the length.
+ * @returns The element.
+ * @throws RangeError for any other index; a negative one does not count from the end.
+ */
+export function itemAt(list: readonly number[], index: number): number {
+  const element = Number.isInteger(index) && index >= NONE ? list[index] : undefined;
+  if (element === undefined) {
+    throw new RangeError(
+      `itemAt takes a whole number from 0 below ${String(list.length)}, not ${String(index)}`,
+    );
+  }
+
+  return element;
+}
+
+/**
+ * A list of numbers with one number added at the end. Lists are values: the list given is left as it is.
+ * @param list - The list.
+ * @param value - The number.
+ * @returns A new list.
+ */
+export function withAppended(list: readonly number[], value: number): number[] {
+  return [...list, value];
+}
+
+/**
+ * A list of numbers with one element replaced. Lists are values: the list given is left as it is.
+ * @param list - The list.
+ * @param index - A whole number from 0 below the length.
+ * @param value - The new element.
+ * @returns A new list.
+ * @throws RangeError for any other index.
+ */
+export function withItemAt(list: readonly number[], index: number, value: number): number[] {
+  checkIndex("withItemAt", index, list.length);
+
+  return list.map((element, at) => (at === index ? value : element));
+}
+
+/**
+ * The position of a number in the total order that puts minus zero before plus zero and NaN after every other number.
+ * @param a - A number.
+ * @param b - A number.
+ * @returns A negative number when `a` comes first, a positive one when `b` does and zero when they are the same number.
+ */
+function totalOrder(a: number, b: number): number {
+  if (Number.isNaN(a) || Number.isNaN(b)) {
+    return Number(Number.isNaN(a)) - Number(Number.isNaN(b));
+  }
+  if (a === b) {
+    return a === NONE ? Number(!Object.is(a, -NONE)) - Number(!Object.is(b, -NONE)) : NONE;
+  }
+
+  return a < b ? -1 : 1;
+}
+
+/**
+ * A copy of a list of numbers in ascending order: minus zero before plus zero, NaN last, equal numbers in their original order.
+ * @param list - The list, left as it is.
+ * @returns The sorted copy.
+ */
+export function ascending(list: readonly number[]): number[] {
+  return list.toSorted(totalOrder);
+}
+
+/**
+ * The first elements of a list of numbers.
+ * @param list - The list, left as it is.
+ * @param length - A non-negative whole number; a list shorter than it is given whole.
+ * @returns A copy of at most that many leading elements.
+ * @throws RangeError for a length that is not a non-negative whole number.
+ */
+export function takeFirst(list: readonly number[], length: number): number[] {
+  if (!Number.isInteger(length) || length < NONE) {
+    throw new RangeError(`takeFirst takes a non-negative whole number, not ${String(length)}`);
+  }
+
+  return list.slice(NONE, length);
+}
+
+/**
+ * Whether a list of numbers holds a number, by IEEE equality: NaN is never found and minus zero equals plus zero.
+ * @param list - The list.
+ * @param value - The number.
+ * @returns True when some element equals it.
+ */
+export function includesValue(list: readonly number[], value: number): boolean {
+  for (const element of list) {
+    if (element === value) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+/**
+ * The elements of a list of numbers that another list does not hold, in the first list's order.
+ * @param list - The list.
+ * @param removed - The numbers to leave out, by IEEE equality.
+ * @returns A new list.
+ */
+export function without(list: readonly number[], removed: readonly number[]): number[] {
+  return list.filter((element) => !includesValue(removed, element));
+}
+
+/**
  * The tick being computed.
  * @returns The tick.
  */
