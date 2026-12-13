@@ -1,0 +1,58 @@
+import { chance, count, lengthOf, model, pick, u8 } from "@mearman/motes-wasm/model";
+
+// The voter model and its majority variant: a cell copies a random neighbour, or adopts the opinion held by most of the group made of itself and its neighbours.
+const voting = model("voting");
+const size = voting.integer("size", { initial: 32, min: 8, max: 256 });
+const initial_share = voting.real("initial_share", { initial: 0.5, min: 0, max: 1 });
+const rule = voting.choice("rule", { initial: "voter", choices: ["voter", "majority"] });
+voting.torus([size, size], "moore");
+const cell = voting.patches("cell", { opinion: u8(0) });
+voting.setup(0x5eed0005, () => {
+  for (const c of cell.all()) {
+    c.set(cell.opinion, chance(initial_share.value) ? 1 : 0);
+  }
+});
+voting.rule("update", cell, "sequential", (me) => {
+  if (rule.value === "majority") {
+    // The group is the cell and its neighbours, an odd number, so it never ties.
+    let ones = me.opinion;
+    for (const n of me.neighbours()) {
+      ones += n.opinion;
+    }
+    let group = lengthOf(me.neighbours()) + 1;
+    me.set(cell.opinion, ones * 2 > group ? 1 : 0);
+  } else {
+    // The voter draws one neighbour whichever opinion it holds.
+    let chosen = pick(me.neighbours());
+    me.set(cell.opinion, chosen.opinion);
+  }
+});
+voting.metric("consensus", () => {
+  let ones = 0;
+  for (const c of cell.all()) {
+    ones += c.opinion;
+  }
+  return ones === 0 || ones === count(cell) ? 1 : 0;
+});
+voting.metric("interface", () => {
+  let pairs = 0;
+  let split = 0;
+  for (const c of cell.all()) {
+    for (const n of c.neighbours()) {
+      pairs += 1;
+      if (c.opinion !== n.opinion) {
+        split += 1;
+      }
+    }
+  }
+  return pairs > 0 ? split / pairs : 0;
+});
+voting.metric("share", () => {
+  let ones = 0;
+  for (const c of cell.all()) {
+    ones += c.opinion;
+  }
+  return ones / count(cell);
+});
+voting.layer(cell.opinion, "Opinion", "binary", [0, 1]);
+export const build = voting.build;
