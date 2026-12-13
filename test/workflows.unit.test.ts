@@ -91,7 +91,7 @@ const EXECUTABLE = 0o755;
 /** Stand-ins for the two network tools `scripts/live-build.sh` calls: `curl` serves `version.json` naming `STUB_SERVED`, and `gh` answers the comparison API with `STUB_STATUS`. */
 const STUBS = mkdtempSync(join(tmpdir(), "live-build-stubs-"));
 writeFileSync(join(STUBS, "curl"), '#!/bin/sh\nprintf \'{"build":"%s"}\' "$STUB_SERVED"\n');
-writeFileSync(join(STUBS, "gh"), '#!/bin/sh\nprintf \'%s\\n\' "$STUB_STATUS"\n');
+writeFileSync(join(STUBS, "gh"), "#!/bin/sh\nprintf '%s\\n' \"$STUB_STATUS\"\n");
 chmodSync(join(STUBS, "curl"), EXECUTABLE);
 chmodSync(join(STUBS, "gh"), EXECUTABLE);
 
