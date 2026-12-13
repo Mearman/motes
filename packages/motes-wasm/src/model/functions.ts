@@ -1,13 +1,17 @@
 import {
   cos as engineCos,
   exactPowerOfTwo,
+  exp as engineExp,
+  fractalNoise as engineFractalNoise,
   hypot as engineHypot,
+  log as engineLog,
   pow as enginePow,
   sin as engineSin,
+  valueNoise as engineValueNoise,
 } from "../functions.ts";
 import type { FieldSpec } from "../world.ts";
-import { current } from "./frame.ts";
-import { isPoint } from "./motes.ts";
+import { current, kindOf } from "./frame.ts";
+import { handleOf, isPoint, moteOf } from "./motes.ts";
 import type { AgentKind, FieldRef, Fields, Indexed, KindRef, MoteMembers } from "./types.ts";
 
 /** The ticks of a model's baseline when it does not say. */
@@ -433,4 +437,135 @@ export function cos(x: number): number {
  */
 export function pow(base: number, exponent: number): number {
   return enginePow(base, exponent);
+}
+
+/**
+ * The exponential of `x`, identical on every platform.
+ * @param x - Any value.
+ * @returns e to the power `x`.
+ */
+export function exp(x: number): number {
+  return engineExp(x);
+}
+
+/**
+ * The natural logarithm of `x`, identical on every platform.
+ * @param x - Any value.
+ * @returns The logarithm: minus infinity for zero and NaN for a negative number, never an exception.
+ */
+export function log(x: number): number {
+  return engineLog(x);
+}
+
+/** Positive infinity: negate it for negative infinity. A fold that wants the least or the greatest of some numbers starts from it. */
+export const INFINITY = Number.POSITIVE_INFINITY;
+
+/**
+ * The seed of the world whose callback is running, as an unsigned 32-bit integer.
+ * @returns The seed.
+ */
+export function seed(): number {
+  return current().seed;
+}
+
+/**
+ * A seed as the engine's unsigned 32-bit integer.
+ * @param what - The member that takes it.
+ * @param value - The seed.
+ * @returns The seed converted to 32 bits as a world's is.
+ * @throws RangeError for a seed that is not a whole number.
+ */
+function wholeSeed(what: string, value: number): number {
+  if (!Number.isInteger(value)) {
+    throw new RangeError(`${what} takes a whole number as its seed, not ${String(value)}`);
+  }
+
+  return value >>> NONE;
+}
+
+/**
+ * Smoothly interpolated value noise at a point.
+ * @param noiseSeed - Selects the noise field: a whole number, converted to 32 bits as a world's seed is.
+ * @param point - One coordinate per dimension.
+ * @returns The noise, in [0, 1).
+ */
+export function valueNoise(noiseSeed: number, point: readonly number[]): number {
+  return engineValueNoise(wholeSeed("valueNoise", noiseSeed), point);
+}
+
+/**
+ * Octaves of value noise summed, each at the engine's default lacunarity and gain for that many octaves.
+ * @param noiseSeed - Selects the noise field: a whole number, converted to 32 bits as a world's seed is.
+ * @param point - One coordinate per dimension.
+ * @param octaves - How many layers of noise, a whole number of at least 1.
+ * @returns The noise.
+ * @throws RangeError for a seed or a number of octaves that is not a whole number, or a number of octaves the engine refuses.
+ */
+export function fractalNoise(noiseSeed: number, point: readonly number[], octaves: number): number {
+  if (!Number.isInteger(octaves)) {
+    throw new RangeError(`fractalNoise takes a whole number of octaves, not ${String(octaves)}`);
+  }
+
+  return engineFractalNoise(wholeSeed("fractalNoise", noiseSeed), point, { octaves });
+}
+
+/**
+ * One coordinate of a position.
+ * @param point - A position.
+ * @param axis - A whole number from 0 below the number of coordinates.
+ * @returns The coordinate along that axis.
+ * @throws RangeError for any other axis; a negative one does not count from the end.
+ */
+export function coordinate(point: readonly number[], axis: number): number {
+  const found = Number.isInteger(axis) && axis >= NONE ? point[axis] : undefined;
+  if (found === undefined) {
+    throw new RangeError(
+      `coordinate takes a whole number from 0 below ${String(point.length)}, not ${String(axis)}`,
+    );
+  }
+
+  return found;
+}
+
+/**
+ * The index of the cell a mote is in: the cell containing its position, which for a patch is its own cell.
+ * @param mote - A mote whose position the running callback may read.
+ * @returns The cell's index, which is the slot of the patch there.
+ * @throws RangeError for a mote outside the space.
+ */
+export function cellIndex(mote: MoteMembers): number {
+  const cell = current().space.cellContaining(mote.position);
+  if (cell === undefined) {
+    throw new RangeError(`the mote in slot ${String(mote.slot)} is outside the space`);
+  }
+
+  return cell;
+}
+
+/**
+ * Declares a generated field of a patch kind: its value in each cell is computed from the cell when something first looks at the cell's chunk, instead of being stored from the start. A write to a generated field is kept as an edit that replaces the generated value for that cell, in snapshots as well.
+ * @param chunkSize - How many consecutive cells are computed together, a whole number of at least 1.
+ * @param generate - The value in a cell: a pure function of the cell (its position), the parameters and the seed. It may not read a field, draw, read the tick or write.
+ * @returns The field.
+ */
+export function generated(chunkSize: number, generate: (cell: MoteMembers) => number): FieldSpec {
+  return {
+    generator: {
+      chunkSize,
+      generate: (cell) => {
+        const { declaration, generating } = current();
+        if (generating === undefined) {
+          throw new Error("a generated field is computed only by the engine");
+        }
+
+        return generate(
+          moteOf(handleOf(declaration, generating, cell), kindOf(declaration, generating).fields),
+        );
+      },
+      // The world's seed replaces this when the world is built: the declaration does not know it.
+      seed: NONE,
+    },
+    initial: FIRST,
+    type: "f64",
+  };
 }

@@ -26,6 +26,7 @@ VON_NEUMANN_NEIGHBOURS = 4
 TICKS = 3
 PICKS = [7.0, 8.0, 9.0]
 HALF = 0.5
+DUG = 3
 # The results a JSON table writes as text, and the `repr` of each in Python.
 SPECIAL_RESULTS = {"-0": "-0.0", "-Infinity": "-inf", "Infinity": "inf", "NaN": "nan"}
 # The numbers a JSON table writes as text, as the floats they name.
@@ -548,6 +549,70 @@ def case_module_spawn() -> None:
     expect.equal(data["positions"], [1, 1, 0, 0])
 
 
+def case_module_infinity() -> None:
+    """Check that `INFINITY` is positive infinity, whose negation is negative infinity."""
+    expect.equal(api.INFINITY, math.inf)
+    expect.equal(-api.INFINITY, -math.inf)
+
+
+def case_module_cell_index() -> None:
+    """Check that `cell_index` is the patch's slot and the cell holding a free mote."""
+    probe = with_walkers([[1, 2], [3, 0]])
+    seen: list[float] = []
+
+    def read() -> float:
+        seen.append(api.cell_index(probe.cell.at(5)))
+        seen.extend(api.cell_index(walker) for walker in probe.walker.all())
+        return 0.0
+
+    probe.metric_of("seen", read)
+    probe.m.build(SEED).metrics()
+    expect.equal(seen, [5, 2 * SIDE + 1, 3])
+
+
+def case_module_generated() -> None:
+    """Check that a generated field holds the engine's noise until a write replaces a cell."""
+    m = api.model("terrain")
+    m.bounded([SIDE, SIDE])
+    ground = m.patches(
+        "ground",
+        height=api.generated(
+            5,
+            lambda me: api.fractal_noise(api.seed(), [me.position[0] / 4, me.position[1] / 4], 3),
+        ),
+    )
+
+    def dig(me: api.ModelMote) -> None:
+        if me.slot == DUG:
+            me.set(ground.height, -1)
+
+    m.rule("dig", ground, "sequential")(dig)
+
+    def generated_at(cell: int) -> float:
+        point = [(cell % SIDE) / 4, (cell // SIDE) / 4]
+        return motes.fractal_noise(SEED, point, 3)
+
+    world = m.build(SEED)
+    expect.equal(
+        world.layer("ground", "height")["values"],
+        [generated_at(cell) for cell in range(CELLS)],
+    )
+    world.run(1)
+    after = [-1.0 if cell == DUG else generated_at(cell) for cell in range(CELLS)]
+    expect.equal(world.layer("ground", "height")["values"], after)
+    restored = m.build(SEED)
+    restored.restore(world.serialise())
+    expect.equal(restored.layer("ground", "height")["values"], after)
+
+
+def case_module_seed() -> None:
+    """Check that `seed` is the world's seed as an unsigned 32-bit integer."""
+    probe = Probe()
+    probe.metric_of("seed", api.seed)
+    expect.equal(probe.m.build(SEED).metrics()["seed"], SEED)
+    expect.equal(probe.m.build(2**32 + SEED).metrics()["seed"], SEED)
+
+
 def case_module_tick() -> None:
     """Check that `tick` is the tick being computed."""
     probe = Probe()
@@ -572,13 +637,20 @@ def test_the_numbers_the_api_gives_back_are_floats() -> None:
         seen.append(type(api.below(3.0)))
 
     def look() -> float:
-        seen.extend([type(api.tick()), type(api.count(probe.cell))])
+        seen.extend(
+            [
+                type(api.tick()),
+                type(api.count(probe.cell)),
+                type(api.seed()),
+                type(api.cell_index(probe.cell.at(0))),
+            ],
+        )
         return 0.0
 
     probe.setup(draw)
     probe.metric_of("look", look)
     probe.m.build(SEED).metrics()
-    expect.equal(seen, [float, float, float])
+    expect.equal(seen, [float, float, float, float, float])
 
 
 def case_module_total() -> None:
@@ -933,7 +1005,11 @@ CASES: dict[str, Callable[[], None]] = {
     "model.rule": case_model_rule,
     "model.setup": case_model_setup,
     "model.torus": case_model_torus,
+    "module.INFINITY": case_module_infinity,
     "module.below": case_module_below,
+    "module.cellIndex": case_module_cell_index,
+    "module.generated": case_module_generated,
+    "module.seed": case_module_seed,
     "module.chance": case_module_chance,
     "module.count": case_module_count,
     "module.model": case_module_model,
@@ -1087,7 +1163,7 @@ def test_a_member(row: dict[str, str]) -> None:
             if each.get("throws") is True:
                 raises(ValueError, partial(function, *decoded_args))
                 continue
-            if any(isinstance(arg, list) for arg in args):
+            if any(isinstance(arg, (list, str)) for arg in args):
                 expect.equal(repr(function(*decoded_args)), repr(decoded(each["result"])))
                 continue
             result = function(*args)

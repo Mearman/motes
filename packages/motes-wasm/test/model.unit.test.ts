@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { createRng } from "@mearman/motes-wasm";
 import * as api from "@mearman/motes-wasm/model";
 import { byCellCase } from "./support/model-cases.ts";
+import { GENERATION_CASES } from "./support/model-generation-cases.ts";
 import { decoded, readTable } from "./support/model-table.ts";
 import {
   CELLS,
@@ -36,6 +37,7 @@ const table = readTable();
 
 /** The hand-written cases of members that are not pure functions, keyed by `scope.typescript`. */
 const CASES: Readonly<Record<string, () => void>> = {
+  ...GENERATION_CASES,
   "kind.all": () => {
     const probe = withWalkers([
       [0, 0],

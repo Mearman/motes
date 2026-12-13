@@ -28,7 +28,7 @@ import math
 import re
 from abc import ABC, abstractmethod
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Callable, Literal, NoReturn, TypedDict, TypeVar, Union, overload
 
 from . import _motes
@@ -58,6 +58,7 @@ if TYPE_CHECKING:
 
 __all__ = [
     "DEFAULT_BASELINE_TICKS",
+    "INFINITY",
     "AgentKind",
     "AgentLayerOptions",
     "ChoiceOptions",
@@ -75,19 +76,25 @@ __all__ = [
     "ascending",
     "below",
     "ceil",
+    "cell_index",
     "chance",
     "conserved",
+    "coordinate",
     "cos",
     "count",
     "divide",
+    "exp",
     "f64",
     "floor",
     "fmod",
+    "fractal_noise",
+    "generated",
     "hypot",
     "i32",
     "includes_value",
     "item_at",
     "length_of",
+    "log",
     "maximum",
     "minimum",
     "model",
@@ -96,6 +103,7 @@ __all__ = [
     "position",
     "power",
     "random",
+    "seed",
     "sin",
     "spawn",
     "sqrt",
@@ -105,6 +113,7 @@ __all__ = [
     "transfer",
     "u8",
     "upto",
+    "value_noise",
     "with_appended",
     "with_item_at",
     "without",
@@ -138,6 +147,7 @@ _RESERVED_MEMBERS = frozenset(
     },
 )
 _UINT32_MASK = 0xFFFFFFFF
+_Lattice = Union[_motes.CubicLattice, _motes.HexLattice, _motes.GeodesicSphere]
 HALF = 0.5
 
 
@@ -461,14 +471,40 @@ class _WorldAccess(_Access):
         return self.world.total(kind, name)
 
 
+class _GeneratorAccess(_Access):
+    """A generator computes from its cell, the parameters and the seed, and does nothing else."""
+
+    _WHERE = "in a rule, the setup or a metric"
+
+    def tick(self) -> int:
+        _refuse("tick", self._WHERE)
+
+    def read(self, _kind: str, _slot: int, _name: str) -> float:
+        _refuse("a read of a field", self._WHERE)
+
+    def write(self, _kind: str, _slot: int, _name: str, _value: float) -> None:
+        _refuse("a write", self._WHERE)
+
+    def occupants(self, _kind: str, _cell: int) -> list[int]:
+        _refuse("occupants", self._WHERE)
+
+    def position(self, _kind: str, _slot: int) -> list[float]:
+        _refuse("the position of a free mote", self._WHERE)
+
+    def spawn(self, _kind: str, _at: Sequence[float], _fields: Mapping[str, float]) -> None:
+        _refuse("spawn", self._WHERE)
+
+
 @dataclass
 class _Frame:
-    """A running callback's surroundings: the declaration, the values and space of its world."""
+    """A running callback's surroundings: the declaration, the world's values, seed and space."""
 
     declaration: _Declaration
     values: Values
     space: _motes.CubicLattice
     access: _Access
+    seed: int
+    generating: str | None = None
 
 
 _frames: list[_Frame] = []
@@ -1049,6 +1085,93 @@ hypot = _motes.hypot
 sin = _motes.sin
 cos = _motes.cos
 power = _motes.power
+exp = _motes.exp
+log = _motes.log
+INFINITY = math.inf
+"""Positive infinity: negate it for negative infinity."""
+
+
+def seed() -> float:
+    """Return the seed of the world whose callback is running, as an unsigned 32-bit integer."""
+    return float(_current().seed)
+
+
+def value_noise(noise_seed: float, point: Sequence[float]) -> float:
+    """Return smoothly interpolated value noise at a point, in [0, 1).
+
+    The seed is a whole number, converted to 32 bits as a world's is.
+
+    Raises:
+        ValueError: For a seed that is not a whole number.
+
+    """
+    return _motes.value_noise(_whole("value_noise", noise_seed) & _UINT32_MASK, point)
+
+
+def fractal_noise(noise_seed: float, point: Sequence[float], octaves: float) -> float:
+    """Return octaves of value noise summed, at the engine's default lacunarity and gain.
+
+    The seed is a whole number, converted to 32 bits as a world's is.
+
+    Raises:
+        ValueError: For a seed or a number of octaves that is not a whole number.
+        ValueError: For a number of octaves the engine refuses.
+
+    """
+    return _motes.fractal_noise(
+        _whole("fractal_noise", noise_seed) & _UINT32_MASK,
+        point,
+        _whole("fractal_noise", octaves),
+    )
+
+
+def coordinate(point: Sequence[float], axis: float) -> float:
+    """Return one coordinate of a position.
+
+    Raises:
+        ValueError: For an axis that is not a whole number from 0 below the number of coordinates.
+
+    """
+    return point[_index("coordinate", axis, len(point))]
+
+
+def cell_index(mote: ModelMote) -> float:
+    """Return the index of the cell a mote is in: the cell containing its position.
+
+    For a patch that is its own cell.
+
+    Raises:
+        ValueError: For a mote outside the space.
+
+    """
+    cell = _current().space.cell_containing(mote.position)
+    if cell is None:
+        message = f"the mote in slot {mote.slot} is outside the space"
+        raise ValueError(message)
+    return float(cell)
+
+
+def generated(chunk_size: int, generate: Callable[[ModelMote], float]) -> _motes.Field:
+    """Declare a generated field of a patch kind, computed from its cell when first needed.
+
+    Its value in a cell is a pure function of the cell's position, the parameters and the seed.
+
+    It may not read a field, draw, read the tick or write.
+
+    A write to a generated field is kept as an edit that replaces the generated value for that cell.
+
+    The edit is part of a snapshot, and the generated values are not.
+    """
+
+    def compute(cell: int, _space: _Lattice, _seed: int) -> float:
+        frame = _current()
+        if frame.generating is None:
+            message = "a generated field is computed only by the engine"
+            raise RuntimeError(message)
+        return generate(ModelMote(frame.generating, cell))
+
+    # The world's seed replaces this when the world is built: the declaration does not know it.
+    return _motes.Field("f64", 0.0, generator=_motes.Generator(0, chunk_size, compute))
 
 
 # ----------------------------------------------------------------------------------------------
@@ -1119,6 +1242,29 @@ def _lattice_of(
     return _motes.CubicLattice(axes, str(neighbourhood)), sizes
 
 
+def _generated_fields(kind: _Kind, frame: _Frame, seed: int) -> dict[str, _motes.Field]:
+    """Return a kind's fields, each generator given the world's seed and run in its own frame."""
+
+    def given(field: _motes.Field) -> _motes.Field:
+        generator = field.generator
+        if generator is None:
+            return field
+        compute = generator.generate
+
+        def generate(cell: int, space: _Lattice, _seed: int) -> float:
+            with _in_frame(replace(frame, generating=kind.name)):
+                return compute(cell, space, seed)
+
+        return _motes.Field(
+            field.type,
+            field.initial,
+            quantum=field.quantum,
+            generator=_motes.Generator(seed, generator.chunk_size, generate),
+        )
+
+    return {name: given(field) for name, field in kind.fields.items()}
+
+
 class Simulation:
     """A model's world, with the surface of a registered model's `motes.ModelWorld`.
 
@@ -1137,9 +1283,20 @@ class Simulation:
         self._seed = seed & _UINT32_MASK
         self._lattice, self._sizes = _lattice_of(declaration, self._values)
         rules = _RuleAccess()
-        self._frame = _Frame(declaration, self._values, self._lattice, rules)
+        self._frame = _Frame(declaration, self._values, self._lattice, rules, self._seed)
+        generating = _Frame(
+            declaration,
+            self._values,
+            self._lattice,
+            _GeneratorAccess(),
+            self._seed,
+        )
         kinds = [
-            _motes.Kind(kind.name, anchored=kind.anchored, fields=kind.fields)
+            _motes.Kind(
+                kind.name,
+                anchored=kind.anchored,
+                fields=_generated_fields(kind, generating, self._seed),
+            )
             for kind in declaration.kinds.values()
         ]
         systems = [self._system(rule, rules) for rule in declaration.rules]
@@ -1149,13 +1306,16 @@ class Simulation:
             salt, run = declaration.setup
             stream = _motes.Rng((self._seed ^ salt) & _UINT32_MASK)
             setup_access = _WorldAccess(self._world, stream, writable=True)
-            with _in_frame(_Frame(declaration, self._values, self._lattice, setup_access)):
+            with _in_frame(
+                _Frame(declaration, self._values, self._lattice, setup_access, self._seed),
+            ):
                 run()
         self._read = _Frame(
             declaration,
             self._values,
             self._lattice,
             _WorldAccess(self._world, None, writable=False),
+            self._seed,
         )
 
     def _live(self) -> _motes.World:
