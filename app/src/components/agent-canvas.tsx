@@ -2,7 +2,7 @@ import { useComputedColorScheme } from "@mantine/core";
 import { useEffect, useRef, useState } from "react";
 import type { ReactElement, RefObject } from "react";
 import type { AgentMarks } from "@mearman/motes/web";
-import { MARK_OUTLINE, markGroups, markRadii, traceMark } from "../agent-drawing.ts";
+import { drawMarkGroups, markGroups, markRadii } from "../agent-drawing.ts";
 import { placementOf } from "../model/stage-geometry.ts";
 import { CANVAS_PROPERTIES } from "../theme/theme.ts";
 import { agentCanvas } from "./stage.css.ts";
@@ -71,30 +71,13 @@ export function AgentCanvas(props: AgentCanvasProps): ReactElement {
     const place = placementOf(picture, { height, width });
     const scale = { ratio, x: (place.width * ratio) / width, y: (place.height * ratio) / height };
     const groups = markGroups(layers, scale, markRadii(Math.min(scale.x, scale.y), ratio));
-    const all = new Path2D();
-    const fills = groups.map(({ colour, marks }): readonly [string, Path2D] => {
-      const path = new Path2D();
-      for (const mark of marks) {
-        traceMark(path, mark);
-        traceMark(all, mark);
-      }
-
-      return [colour, path];
+    drawMarkGroups(element, groups, {
+      halo: themeColour(element, CANVAS_PROPERTIES.markHalo),
+      left: place.left * ratio,
+      outline: themeColour(element, CANVAS_PROPERTIES.markOutline),
+      ratio,
+      top: place.top * ratio,
     });
-    context.save();
-    context.translate(place.left * ratio, place.top * ratio);
-    context.lineJoin = "round";
-    context.strokeStyle = themeColour(element, CANVAS_PROPERTIES.markHalo);
-    context.lineWidth = MARK_OUTLINE.haloWidth * ratio;
-    context.stroke(all);
-    for (const [colour, path] of fills) {
-      context.fillStyle = colour;
-      context.fill(path);
-    }
-    context.strokeStyle = themeColour(element, CANVAS_PROPERTIES.markOutline);
-    context.lineWidth = MARK_OUTLINE.outlineWidth * ratio;
-    context.stroke(all);
-    context.restore();
   }, [cells, height, layers, resized, scheme, width]);
 
   const drawn = layers.reduce((sum, marks) => sum + marks.x.length, 0);

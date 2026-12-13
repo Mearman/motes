@@ -194,11 +194,84 @@ export function markGroups(
   );
 }
 
-/** The widths of the halo under every mark and the outline over it, in CSS pixels; their colours come from the theme at draw time, so they follow the colour scheme. */
-export const MARK_OUTLINE = {
-  haloWidth: HALO_WIDTH,
-  outlineWidth: OUTLINE_WIDTH,
-} as const;
+/** The context's state and calls the overlay's drawing pass uses, so a pass can be counted against a recording context. */
+export type MarkContext = Pick<
+  CanvasRenderingContext2D,
+  | "fill"
+  | "fillStyle"
+  | "lineJoin"
+  | "lineWidth"
+  | "restore"
+  | "save"
+  | "stroke"
+  | "strokeStyle"
+  | "translate"
+>;
+
+/** A canvas that gives out the context a pass draws with. */
+export interface MarkCanvas {
+  /**
+   * The canvas's 2D context.
+   * @param contextId - The kind of context, always `"2d"`.
+   * @returns The context, or `null` when the canvas has none.
+   */
+  readonly getContext: (contextId: "2d") => MarkContext | null;
+}
+
+/** Where and in what colours a pass draws. */
+export interface MarkStyle {
+  /** The halo's colour, from the theme. */
+  readonly halo: string;
+  /** The outline's colour, from the theme. */
+  readonly outline: string;
+  /** The picture's left edge on the canvas, in canvas pixels. */
+  readonly left: number;
+  /** The picture's top edge on the canvas, in canvas pixels. */
+  readonly top: number;
+  /** Canvas pixels per CSS pixel, which the stroke widths follow. */
+  readonly ratio: number;
+}
+
+/**
+ * Draws grouped marks in one pass: a halo stroke and an outline stroke, each over the path of every mark, and one fill per colour group, so the draw calls are the groups plus two however many marks there are, and each mark costs only the operations that trace it, twice (into its group's path and into the path of every mark).
+ * @param canvas - The canvas, which the caller has cleared.
+ * @param groups - The marks of each colour.
+ * @param style - The picture's position and the theme's colours.
+ */
+export function drawMarkGroups(
+  canvas: MarkCanvas,
+  groups: readonly MarkGroup[],
+  style: Readonly<MarkStyle>,
+): void {
+  const context = canvas.getContext("2d");
+  if (context === null) {
+    return;
+  }
+  const all = new Path2D();
+  const fills = groups.map(({ colour, marks }): readonly [string, Path2D] => {
+    const path = new Path2D();
+    for (const mark of marks) {
+      traceMark(path, mark);
+      traceMark(all, mark);
+    }
+
+    return [colour, path];
+  });
+  context.save();
+  context.translate(style.left, style.top);
+  context.lineJoin = "round";
+  context.strokeStyle = style.halo;
+  context.lineWidth = HALO_WIDTH * style.ratio;
+  context.stroke(all);
+  for (const [colour, path] of fills) {
+    context.fillStyle = colour;
+    context.fill(path);
+  }
+  context.strokeStyle = style.outline;
+  context.lineWidth = OUTLINE_WIDTH * style.ratio;
+  context.stroke(all);
+  context.restore();
+}
 
 /** The stops a swatch of a continuous palette shows. */
 const SWATCH_STOPS = 5;
