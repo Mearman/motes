@@ -1,7 +1,7 @@
 import type { AgentLayerSpec, LayerSpec, ParameterSpec, ParameterValue } from "../models.ts";
 import type { Neighbourhood } from "../space.ts";
 import { checkValue, buildWorld } from "./build.ts";
-import { current, kindOf } from "./frame.ts";
+import { current, currentValues, kindOf } from "./frame.ts";
 import type { Declaration, KindDeclaration } from "./frame.ts";
 import { DEFAULT_BASELINE_TICKS, range } from "./functions.ts";
 import { handleOf, listOf, moteOf } from "./motes.ts";
@@ -11,7 +11,7 @@ import type {
   KindMembers,
   Model,
   ModelOptions,
-  NumberOrParameter,
+  SpaceSize,
   Parameter,
   PatchKind,
 } from "./types.ts";
@@ -62,7 +62,7 @@ function checkName(what: string, name: string, pattern: Readonly<RegExp>): void 
  * @throws Error outside a callback; RangeError when the world has no value.
  */
 function chosenValue(name: string): ParameterValue {
-  const value = current().values[name];
+  const value = currentValues()[name];
   if (value === undefined) {
     throw new RangeError(`no value for the parameter ${name}`);
   }
@@ -280,7 +280,7 @@ export function model(id: string, options: Readonly<ModelOptions> = {}): Model {
   };
   const declareSpace = (
     wrap: boolean,
-    sizes: readonly NumberOrParameter[],
+    sizes: readonly SpaceSize[],
     neighbourhood: Neighbourhood | Parameter,
   ): void => {
     if (declaration.space !== undefined) {

@@ -45,6 +45,9 @@ export interface Parameter<V extends ParameterValue = ParameterValue> {
 /** A parameter given where a number is wanted when a world is built. */
 export type NumberOrParameter = number | Parameter<number>;
 
+/** The size of an axis: a number, a parameter, or a function of no arguments that reads parameters and gives a number, called when a world is built. A size is a whole number of at least 1. */
+export type SpaceSize = NumberOrParameter | (() => number);
+
 /** Something with a length and an element at each index: an array or a list of motes. */
 export interface Indexed<T> {
   readonly length: number;
@@ -260,16 +263,16 @@ export interface Model {
   choice: (name: string, options: Readonly<ChoiceOptions>) => Parameter;
   /**
    * Declares the space: a cubic lattice whose axes all wrap.
-   * @param sizes - The cells along each axis, numbers or parameters.
+   * @param sizes - The cells along each axis: numbers, parameters or functions of the parameters.
    * @param neighbourhood - Which cells are neighbours, or a choice parameter giving it; `moore` when absent.
    */
-  torus: (sizes: readonly NumberOrParameter[], neighbourhood?: Neighbourhood | Parameter) => void;
+  torus: (sizes: readonly SpaceSize[], neighbourhood?: Neighbourhood | Parameter) => void;
   /**
    * Declares the space: a cubic lattice with open edges.
-   * @param sizes - The cells along each axis, numbers or parameters.
+   * @param sizes - The cells along each axis: numbers, parameters or functions of the parameters.
    * @param neighbourhood - Which cells are neighbours, or a choice parameter giving it; `moore` when absent.
    */
-  bounded: (sizes: readonly NumberOrParameter[], neighbourhood?: Neighbourhood | Parameter) => void;
+  bounded: (sizes: readonly SpaceSize[], neighbourhood?: Neighbourhood | Parameter) => void;
   /**
    * Declares a kind with one mote per cell.
    * @param name - A lower-case name with underscores.

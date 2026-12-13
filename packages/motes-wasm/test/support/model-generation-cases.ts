@@ -5,6 +5,8 @@ import {
   CELLS,
   FIVE,
   FOUR,
+  HALF,
+  SALT,
   SEED,
   SIDE,
   THREE,
@@ -35,6 +37,56 @@ export const GENERATION_CASES: Readonly<Record<string, () => void>> = {
     });
     probe.m.build(SEED).metrics();
     expect(seen).toStrictEqual([FIVE, 2 * SIDE + 1, THREE]);
+  },
+  "module.emptyMotes": () => {
+    const probe = declare();
+    const seen: number[][] = [];
+    const slots = (list: Readonly<Iterable<{ readonly slot: number }>>): number[] =>
+      Array.from(list, (mote) => mote.slot);
+    probe.m.setup(SALT, () => {
+      let evens = api.emptyMotes(probe.cell);
+      expect(evens.length).toBe(0);
+      expect(() => api.pick(evens)).toThrow(RangeError);
+      for (const cell of probe.cell.all()) {
+        if (cell.slot % 2 === 0) {
+          evens = api.withAppended(evens, cell);
+        }
+      }
+      seen.push(
+        slots(evens),
+        [api.itemAt(evens, 0).slot, api.itemAt(evens, 2).slot],
+        slots(api.takeFirst(evens, THREE)),
+        slots(api.takeFirst(evens, CELLS)),
+        slots(api.without(probe.cell.all(), evens)),
+        [evens.sum(probe.cell.heat)],
+      );
+      for (const index of [-1, HALF, evens.length, Number.NaN]) {
+        expect(() => api.itemAt(evens, index)).toThrow(RangeError);
+      }
+      expect(() => api.takeFirst(evens, -1)).toThrow(RangeError);
+      expect(slots(evens)).toStrictEqual(seen[0]);
+      const only = api.withAppended(api.emptyMotes(probe.cell), probe.cell.at(FIVE));
+      expect(api.pick(only).slot).toBe(FIVE);
+      seen.push([api.random()]);
+    });
+    probe.m.build(SEED);
+    const evens = api.range(CELLS).filter((cell) => cell % 2 === 0);
+    expect(seen.slice(0, -1)).toStrictEqual([
+      evens,
+      [0, FOUR],
+      [0, 2, FOUR],
+      evens,
+      api.range(CELLS).filter((cell) => cell % 2 === 1),
+      [evens.length],
+    ]);
+    const control = declare();
+    const drawn: number[] = [];
+    control.m.setup(SALT, () => {
+      api.below(1);
+      drawn.push(api.random());
+    });
+    control.m.build(SEED);
+    expect(seen[6]).toStrictEqual(drawn);
   },
   "module.generated": () => {
     const m = api.model("terrain");

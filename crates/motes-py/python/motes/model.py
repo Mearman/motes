@@ -83,6 +83,7 @@ __all__ = [
     "cos",
     "count",
     "divide",
+    "empty_motes",
     "exp",
     "f64",
     "floor",
@@ -247,6 +248,7 @@ class NumberParameter(Parameter):
 
 
 NumberOrParameter = Union[float, Parameter]
+SpaceSize = Union[float, Parameter, Callable[[], float]]
 
 
 @dataclass
@@ -268,7 +270,7 @@ class _Rule:
 @dataclass
 class _Space:
     wrap: bool
-    sizes: Sequence[NumberOrParameter]
+    sizes: Sequence[SpaceSize]
     neighbourhood: _Neighbourhood | Parameter
 
 
@@ -527,8 +529,21 @@ def _current() -> _Frame:
     return _frames[-1]
 
 
+_value_frames: list[Values] = []
+
+
+@contextmanager
+def _with_values(values: Values) -> Iterator[None]:
+    """Make some chosen values the ones parameters read while a world's space is built."""
+    _value_frames.append(values)
+    try:
+        yield
+    finally:
+        _value_frames.pop()
+
+
 def _chosen(name: str) -> ParameterValue:
-    value = _current().values.get(name)
+    value = (_value_frames[-1] if _value_frames else _current().values).get(name)
     if value is None:
         message = f"no value for the parameter {name}"
         raise ValueError(message)
@@ -899,18 +914,64 @@ def _index(what: str, index: float, length: int) -> int:
     return int(index)
 
 
-def item_at(items: Sequence[float], index: float) -> float:
-    """Return the element of a list of numbers at an index.
+@overload
+def item_at(items: Sequence[float], index: float) -> float: ...
+
+
+@overload
+def item_at(items: MoteList, index: float) -> ModelMote: ...
+
+
+def item_at(items: Sequence[float] | MoteList, index: float) -> float | ModelMote:
+    """Return the element of a list of numbers or of motes at an index.
 
     Raises:
-        ValueError: For an index that is not a whole number from 0 below the length.
+        ValueError: For an index that is not a whole number from 0 below the length; a negative one
+            does not count from the end, which a list of motes' own `at` does.
 
     """
     return items[_index("item_at", index, len(items))]
 
 
-def with_appended(items: Sequence[float], value: float) -> list[float]:
-    """Return a new list of numbers with one number added; the list given is left as it is."""
+def empty_motes(kind: _KindMembers) -> MoteList:
+    """Return an empty list of the motes of a kind, which `with_appended` adds motes to.
+
+    Raises:
+        ValueError: For a kind the model does not declare.
+
+    """
+    _kind_of(_current().declaration, kind.name)
+    return MoteList()
+
+
+@overload
+def with_appended(items: Sequence[float], value: float) -> list[float]: ...
+
+
+@overload
+def with_appended(items: MoteList, value: ModelMote) -> MoteList: ...
+
+
+def with_appended(
+    items: Sequence[float] | MoteList,
+    value: float | ModelMote,
+) -> list[float] | MoteList:
+    """Return a new list with one element added; the list given is left as it is.
+
+    A list of numbers takes a number and a list of motes takes a mote.
+
+    Raises:
+        TypeError: For a value that is not the kind of element the list holds.
+
+    """
+    if isinstance(items, MoteList):
+        if not isinstance(value, ModelMote):
+            message = "a list of motes takes a mote"
+            raise TypeError(message)
+        return MoteList([*items, value])
+    if isinstance(value, ModelMote):
+        message = "a list of numbers takes a number"
+        raise TypeError(message)
     return [*items, float(value)]
 
 
@@ -940,8 +1001,16 @@ def ascending(items: Sequence[float]) -> list[float]:
     return sorted(items, key=_total_order)
 
 
-def take_first(items: Sequence[float], length: float) -> list[float]:
-    """Return a copy of at most the first `length` elements of a list of numbers.
+@overload
+def take_first(items: Sequence[float], length: float) -> list[float]: ...
+
+
+@overload
+def take_first(items: MoteList, length: float) -> MoteList: ...
+
+
+def take_first(items: Sequence[float] | MoteList, length: float) -> list[float] | MoteList:
+    """Return a copy of at most the first `length` elements of a list of numbers or of motes.
 
     Raises:
         ValueError: For a length that is not a non-negative whole number.
@@ -950,6 +1019,8 @@ def take_first(items: Sequence[float], length: float) -> list[float]:
     if not math.isfinite(length) or length != int(length) or length < 0:
         message = f"take_first takes a non-negative whole number, not {length}"
         raise ValueError(message)
+    if isinstance(items, MoteList):
+        return MoteList(items[: int(length)])
     return list(items[: int(length)])
 
 
@@ -958,9 +1029,33 @@ def includes_value(items: Sequence[float], value: float) -> bool:
     return any(element == value for element in items)
 
 
-def without(items: Sequence[float], removed: Sequence[float]) -> list[float]:
-    """Return the elements of a list that another list does not hold, in the first list's order."""
-    return [element for element in items if not includes_value(removed, element)]
+@overload
+def without(items: Sequence[float], removed: Sequence[float]) -> list[float]: ...
+
+
+@overload
+def without(items: MoteList, removed: MoteList) -> MoteList: ...
+
+
+def without(
+    items: Sequence[float] | MoteList,
+    removed: Sequence[float] | MoteList,
+) -> list[float] | MoteList:
+    """Return the elements of a list that another list does not hold, in the first list's order.
+
+    Numbers are left out by IEEE equality and motes by identity: the same kind and slot.
+
+    Raises:
+        TypeError: For one list of numbers and one of motes.
+
+    """
+    if isinstance(items, MoteList) and isinstance(removed, MoteList):
+        slots = {mote.slot for mote in removed}
+        return MoteList([mote for mote in items if mote.slot not in slots])
+    if not isinstance(items, MoteList) and not isinstance(removed, MoteList):
+        return [element for element in items if not includes_value(removed, element)]
+    message = "without takes two lists of numbers or two lists of motes"
+    raise TypeError(message)
 
 
 def tick() -> float:
@@ -1179,12 +1274,30 @@ def generated(chunk_size: int, generate: Callable[[ModelMote], float]) -> _motes
 # ----------------------------------------------------------------------------------------------
 
 
-def _number_for(what: str, given: NumberOrParameter, values: Values) -> float:
-    value = values.get(given.name) if isinstance(given, Parameter) else given
+def _number_for(what: str, given: SpaceSize, values: Values) -> float:
+    value: float | str | None
+    if callable(given):
+        with _with_values(values):
+            value = given()
+    else:
+        value = values.get(given.name) if isinstance(given, Parameter) else given
     if value is None or isinstance(value, str):
         message = f"{what} is not a number"
         raise ValueError(message)
     return value
+
+
+def _whole_size(size: float) -> int:
+    """Return a size of an axis as an int.
+
+    Raises:
+        ValueError: Unless it is a whole number of at least 1.
+
+    """
+    if not math.isfinite(size) or size != int(size) or size < 1:
+        message = f"a size of the space is a whole number of at least 1, not {size}"
+        raise ValueError(message)
+    return int(size)
 
 
 def _check_value(declaration: _Declaration, name: str, spec: ParameterSpec, value: object) -> None:
@@ -1229,7 +1342,7 @@ def _lattice_of(
     if given is None:
         message = f"{declaration.id} has no space: declare one with torus or bounded"
         raise RuntimeError(message)
-    sizes = [int(_number_for("a size of the space", size, values)) for size in given.sizes]
+    sizes = [_whole_size(_number_for("a size of the space", size, values)) for size in given.sizes]
     neighbourhood = (
         values.get(given.neighbourhood.name)
         if isinstance(given.neighbourhood, Parameter)
@@ -1562,7 +1675,7 @@ class Model:
 
     def _space(
         self,
-        sizes: Sequence[NumberOrParameter],
+        sizes: Sequence[SpaceSize],
         neighbourhood: _Neighbourhood | Parameter,
         *,
         wrap: bool,
@@ -1574,12 +1687,14 @@ class Model:
 
     def torus(
         self,
-        sizes: Sequence[NumberOrParameter],
+        sizes: Sequence[SpaceSize],
         neighbourhood: _Neighbourhood | Parameter = "moore",
     ) -> None:
         """Declare the space: a cubic lattice whose axes all wrap.
 
-        The sizes are numbers or parameters.
+        A size is a number, a parameter or a function of no arguments that gives a number.
+        A function reads the parameters and is called when a world is built.
+        Each size is a whole number of at least 1.
 
         The neighbourhood is `"moore"`, `"von-neumann"` or a choice parameter giving one.
         """
@@ -1587,7 +1702,7 @@ class Model:
 
     def bounded(
         self,
-        sizes: Sequence[NumberOrParameter],
+        sizes: Sequence[SpaceSize],
         neighbourhood: _Neighbourhood | Parameter = "moore",
     ) -> None:
         """Declare the space: a cubic lattice with open edges; arguments as `torus`."""

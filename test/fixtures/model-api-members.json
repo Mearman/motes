@@ -79,6 +79,11 @@
       "typescript": "divide"
     },
     {
+      "python": "empty_motes",
+      "scope": "module",
+      "typescript": "emptyMotes"
+    },
+    {
       "python": "spawn",
       "scope": "module",
       "typescript": "spawn"
