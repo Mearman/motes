@@ -769,7 +769,9 @@ describe("the model API's members", () => {
       }
       for (const each of cases) {
         const expected =
-          typeof each.result === "string" ? (SPECIAL_RESULTS[each.result] ?? each.result) : each.result;
+          typeof each.result === "string"
+            ? (SPECIAL_RESULTS[each.result] ?? each.result)
+            : each.result;
         expect(Reflect.apply(fn, undefined, each.args)).toStrictEqual(expected);
       }
 

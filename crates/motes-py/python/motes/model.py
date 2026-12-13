@@ -655,13 +655,11 @@ class MoteList(list[ModelMote]):
     def count_where(self, field_ref: FieldRef, value: float) -> float:
         """Return how many motes have a field equal to a value, as a float."""
         access = _current().access
-        return float(
-            sum(
-                1
-                for item in self
-                if access.read(field_ref.kind, item.slot, field_ref.field) == value
-            )
-        )
+        matches = 0
+        for item in self:
+            if access.read(field_ref.kind, item.slot, field_ref.field) == value:
+                matches += 1
+        return float(matches)
 
     def best(self, field_ref: FieldRef) -> MoteList:
         """Return the motes with the greatest value of a field, in list order.
@@ -863,13 +861,19 @@ def transfer(field_ref: FieldRef, source: ModelMote, target: ModelMote, amount: 
 
 
 def floor(x: float) -> float:
-    """Return the greatest whole number not above a number."""
-    return float(math.floor(x)) if math.isfinite(x) else x
+    """Return the greatest whole number not above a number, keeping the sign of a zero."""
+    if not math.isfinite(x):
+        return x
+    result = float(math.floor(x))
+    return math.copysign(0.0, x) if result == 0 else result
 
 
 def ceil(x: float) -> float:
-    """Return the least whole number not below a number."""
-    return float(math.ceil(x)) if math.isfinite(x) else x
+    """Return the least whole number not below a number, keeping the sign of a zero."""
+    if not math.isfinite(x):
+        return x
+    result = float(math.ceil(x))
+    return math.copysign(0.0, x) if result == 0 else result
 
 
 def nearest(x: float) -> float:
@@ -909,7 +913,7 @@ def maximum(a: float, b: float) -> float:
 
 
 def divide(a: float, b: float) -> float:
-    """Return `a / b` as IEEE division: an infinity or NaN for a zero divisor, never an exception."""
+    """Return `a / b` as IEEE division: infinity or NaN for a zero divisor, never an exception."""
     if b == 0:
         if a == 0 or math.isnan(a):
             return math.nan
