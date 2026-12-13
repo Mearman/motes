@@ -529,7 +529,7 @@ def case_module_tick() -> None:
 
 
 def test_the_numbers_the_api_gives_back_are_floats() -> None:
-    """Check that ticks, counts and draws are floats, so no arithmetic on them is integer arithmetic."""
+    """Check that ticks, counts and draws are floats, so arithmetic on them is IEEE arithmetic."""
     probe = Probe()
     seen: list[type] = []
 
@@ -584,7 +584,7 @@ def case_mote_cell() -> None:
 def case_mote_count() -> None:
     """Check that a patch counts the free motes on it."""
     probe = with_walkers([[0, 0], [0, 0], [1, 0]])
-    seen: list[int] = []
+    seen: list[float] = []
 
     def look(me: api.ModelMote) -> None:
         if me.slot < PAIR:
@@ -1037,7 +1037,7 @@ def test_a_member(row: dict[str, str]) -> None:
                 message = "a pure case has arguments"
                 raise TypeError(message)
             result = function(*args)
-            if each["result"] in SPECIAL_RESULTS:
+            if isinstance(each["result"], str) and each["result"] in SPECIAL_RESULTS:
                 expect.equal(repr(result), SPECIAL_RESULTS[str(each["result"])])
             else:
                 expect.equal(normal(result), each["result"])

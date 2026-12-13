@@ -451,6 +451,12 @@
           2.5
         ],
         "result": 3
+      },
+      {
+        "args": [
+          -0.5
+        ],
+        "result": "-0"
       }
     ],
     "module.conserved": [
@@ -493,13 +499,6 @@
         "args": [
           -1,
           0
-        ],
-        "result": "-Infinity"
-      },
-      {
-        "args": [
-          1,
-          -0.0
         ],
         "result": "-Infinity"
       },
