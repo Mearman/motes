@@ -163,8 +163,8 @@ export const narrowTabList = style({
   selectors: { "&&": { flexWrap: "nowrap", overflowX: "auto", scrollbarWidth: "none" } },
 });
 
-/** A tab of the model on a narrow screen: as narrow as its label allows, so the five fit the row of a phone. */
+/** A tab of the model on a narrow screen: its label plus an equal share of the row's free space, with no fixed padding, so the five fit a phone's row whatever the font's metrics and overflow only if the labels alone are wider than the row. */
 export const narrowTab = style({
-  flex: "none",
-  paddingInline: vars.spacing.xs,
+  // The doubled class outranks the padding Mantine gives a tab.
+  selectors: { "&&": { flex: "1 1 auto", paddingInline: 0 } },
 });

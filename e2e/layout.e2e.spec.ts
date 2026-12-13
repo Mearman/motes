@@ -419,15 +419,21 @@ test("the Source panel's header keeps to one row beside the world at 1024x768, a
   );
 });
 
-test("the model's five tabs fit a phone's width without scrolling", async ({ page }) => {
-  const [, , , phone] = SIZES;
-  await page.setViewportSize(phone);
-  await page.goto("/#/model/life");
-  await expect(page.getByRole("tab", { name: "Run table" })).toBeVisible({ timeout: DRAW_MS });
-  const overflow = Number(
-    await page.evaluate(
-      "(() => { const list = document.querySelector('[role=tablist]'); return list.scrollWidth - list.clientWidth; })()",
-    ),
-  );
-  expect(overflow).toBeLessThanOrEqual(0);
-});
+/** The narrowest phone the tab row must fit, in pixels: the small-phone width, below the phone in {@link SIZES}. */
+const SMALL_PHONE_PX = 320;
+
+for (const width of [SIZES[3].width, SMALL_PHONE_PX]) {
+  test(`the model's five tabs fit a ${String(width)} px phone without scrolling`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ height: SIZES[3].height, width });
+    await page.goto("/#/model/life");
+    await expect(page.getByRole("tab", { name: "Run table" })).toBeVisible({ timeout: DRAW_MS });
+    const overflow = Number(
+      await page.evaluate(
+        "(() => { const list = document.querySelector('[role=tablist]'); return list.scrollWidth - list.clientWidth; })()",
+      ),
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
+  });
+}
