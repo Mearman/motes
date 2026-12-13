@@ -392,6 +392,26 @@
       "values": {
         "density": 0
       }
+    },
+    {
+      "document": "corpus/wrap-periodic.json",
+      "expect": {
+        "corner": 4,
+        "links": 144
+      },
+      "id": "wrap-periodic",
+      "seed": 1,
+      "ticks": 2
+    },
+    {
+      "document": "corpus/wrap-insulating.json",
+      "expect": {
+        "corner": 2,
+        "links": 120
+      },
+      "id": "wrap-insulating",
+      "seed": 1,
+      "ticks": 2
     }
   ]
 }

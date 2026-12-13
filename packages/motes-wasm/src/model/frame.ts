@@ -30,7 +30,8 @@ export interface RuleDeclaration {
 
 /** The space as declared: its sizes and neighbourhood may be parameters, resolved when a world is built. */
 export interface SpaceDeclaration {
-  readonly wrap: boolean;
+  /** Whether every axis wraps, or a function of the parameters that says so, called when a world is built. */
+  readonly wrap: boolean | (() => boolean);
   readonly sizes: readonly SpaceSize[];
   readonly neighbourhood: Neighbourhood | Parameter;
 }

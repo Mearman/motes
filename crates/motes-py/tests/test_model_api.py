@@ -447,6 +447,16 @@ def case_model_setup() -> None:
     expect.equal(cells(probe.m.build(SEED), "mark")[0], 9)
 
 
+def case_model_space() -> None:
+    """Check that a function of the parameters says whether the space wraps, for each world."""
+    m = api.model("chosen")
+    boundary = m.choice("boundary", initial="periodic", choices=["periodic", "insulating"])
+    m.space(lambda: boundary.value == "periodic", [SIDE, SIDE], "von-neumann")
+    m.patches("cell", mark=api.u8())
+    expect.equal(m.build(SEED).cell_containing([SIDE, 0]), 0)
+    expect.equal(m.build(SEED, {"boundary": "insulating"}).cell_containing([SIDE, 0]), None)
+
+
 def case_model_torus() -> None:
     """Check that a torus wraps."""
     probe = Probe()
@@ -1086,6 +1096,7 @@ CASES: dict[str, Callable[[], None]] = {
     "model.real": case_model_real,
     "model.rule": case_model_rule,
     "model.setup": case_model_setup,
+    "model.space": case_model_space,
     "model.torus": case_model_torus,
     "module.INFINITY": case_module_infinity,
     "module.below": case_module_below,

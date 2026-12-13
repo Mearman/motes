@@ -2336,86 +2336,6 @@
     },
     {
       "base": "life",
-      "column": 25,
-      "construct": "the mode parallel",
-      "edits": [
-        [
-          "\"synchronous\"",
-          "\"parallel\""
-        ]
-      ],
-      "id": "rule-mode (typescript)",
-      "language": "typescript",
-      "line": 17,
-      "origin": "dialect",
-      "reason": "a rule's mode is synchronous or sequential"
-    },
-    {
-      "base": "life",
-      "column": 26,
-      "construct": "the mode parallel",
-      "edits": [
-        [
-          "\"synchronous\"",
-          "\"parallel\""
-        ]
-      ],
-      "id": "rule-mode (python)",
-      "language": "python",
-      "line": 16,
-      "origin": "dialect",
-      "reason": "a rule's mode is synchronous or sequential"
-    },
-    {
-      "base": "life",
-      "column": 1,
-      "construct": "a rule whose function takes me, other",
-      "edits": [
-        [
-          "(me) => {",
-          "(me, other) => {"
-        ]
-      ],
-      "id": "rule-parameters (typescript)",
-      "language": "typescript",
-      "line": 17,
-      "origin": "dialect",
-      "reason": "the function of a rule takes me"
-    },
-    {
-      "base": "life",
-      "column": 1,
-      "construct": "a rule whose function takes me, other",
-      "edits": [
-        [
-          "def life_rule(me):",
-          "def life_rule(me, other):"
-        ]
-      ],
-      "id": "rule-parameters (python)",
-      "language": "python",
-      "line": 16,
-      "origin": "dialect",
-      "reason": "the function of a rule takes me"
-    },
-    {
-      "base": "life",
-      "column": 19,
-      "construct": "a name that is not a kind",
-      "edits": [
-        [
-          "life.rule(\"life\", cell,",
-          "life.rule(\"life\", ghost,"
-        ]
-      ],
-      "id": "rule-of-unknown-kind (typescript)",
-      "language": "typescript",
-      "line": 17,
-      "origin": "dialect",
-      "reason": "ghost is not a declared kind; name the variable a kind was declared into"
-    },
-    {
-      "base": "life",
       "column": 33,
       "construct": "the palette rainbow",
       "edits": [
@@ -3585,6 +3505,134 @@
       "line": 14,
       "origin": "dialect",
       "reason": "placed is not a number; a declaration takes a number written out"
+    },
+    {
+      "base": "corpus/wrap-periodic",
+      "column": 21,
+      "construct": "an edge of this form",
+      "edits": [
+        [
+          "wrap_periodic.space(() => boundary.value === \"periodic\", [size, size], \"von-neumann\");",
+          "wrap_periodic.space(true, [size, size], \"von-neumann\");"
+        ]
+      ],
+      "id": "space-edge-not-a-function (typescript)",
+      "language": "typescript",
+      "line": 6,
+      "origin": "dialect",
+      "reason": "the edge is () => followed by a test of a choice parameter, as in () => boundary.value === \"periodic\""
+    },
+    {
+      "base": "corpus/wrap-periodic",
+      "column": 21,
+      "construct": "an edge of this form",
+      "edits": [
+        [
+          "wrap_periodic.space(lambda: boundary.value == \"periodic\", [size, size], \"von-neumann\")",
+          "wrap_periodic.space(True, [size, size], \"von-neumann\")"
+        ]
+      ],
+      "id": "space-edge-not-a-function (python)",
+      "language": "python",
+      "line": 6,
+      "origin": "dialect",
+      "reason": "the edge is lambda: followed by a test of a choice parameter, as in lambda: boundary.value == \"periodic\""
+    },
+    {
+      "base": "corpus/wrap-periodic",
+      "column": 21,
+      "construct": "an edge of this form",
+      "edits": [
+        [
+          "wrap_periodic.space(() => boundary.value === \"periodic\", [size, size], \"von-neumann\");",
+          "wrap_periodic.space((edge) => boundary.value === \"periodic\", [size, size], \"von-neumann\");"
+        ]
+      ],
+      "id": "space-edge-takes-a-parameter (typescript)",
+      "language": "typescript",
+      "line": 6,
+      "origin": "dialect",
+      "reason": "the edge is () => followed by a test of a choice parameter, as in () => boundary.value === \"periodic\""
+    },
+    {
+      "base": "corpus/wrap-periodic",
+      "column": 21,
+      "construct": "an edge of this form",
+      "edits": [
+        [
+          "wrap_periodic.space(lambda: boundary.value == \"periodic\", [size, size], \"von-neumann\")",
+          "wrap_periodic.space(lambda edge: boundary.value == \"periodic\", [size, size], \"von-neumann\")"
+        ]
+      ],
+      "id": "space-edge-takes-a-parameter (python)",
+      "language": "python",
+      "line": 6,
+      "origin": "dialect",
+      "reason": "the edge is lambda: followed by a test of a choice parameter, as in lambda: boundary.value == \"periodic\""
+    },
+    {
+      "base": "corpus/wrap-periodic",
+      "column": 21,
+      "construct": "an edge of this form",
+      "edits": [
+        [
+          "wrap_periodic.space(() => boundary.value === \"periodic\", [size, size], \"von-neumann\");",
+          "wrap_periodic.space(() => size.value > 4, [size, size], \"von-neumann\");"
+        ]
+      ],
+      "id": "space-edge-not-a-choice-test (typescript)",
+      "language": "typescript",
+      "line": 6,
+      "origin": "dialect",
+      "reason": "the edge is a test that a choice parameter has a chosen text"
+    },
+    {
+      "base": "corpus/wrap-periodic",
+      "column": 21,
+      "construct": "an edge of this form",
+      "edits": [
+        [
+          "wrap_periodic.space(lambda: boundary.value == \"periodic\", [size, size], \"von-neumann\")",
+          "wrap_periodic.space(lambda: size.value > 4, [size, size], \"von-neumann\")"
+        ]
+      ],
+      "id": "space-edge-not-a-choice-test (python)",
+      "language": "python",
+      "line": 6,
+      "origin": "dialect",
+      "reason": "the edge is a test that a choice parameter has a chosen text"
+    },
+    {
+      "base": "corpus/wrap-periodic",
+      "column": 1,
+      "construct": "a space of this form",
+      "edits": [
+        [
+          "wrap_periodic.space(() => boundary.value === \"periodic\", [size, size], \"von-neumann\");",
+          "wrap_periodic.space(() => boundary.value === \"periodic\");"
+        ]
+      ],
+      "id": "space-edge-without-sizes (typescript)",
+      "language": "typescript",
+      "line": 6,
+      "origin": "dialect",
+      "reason": "a space whose edge a parameter chooses takes a function that says whether it wraps, the size of each axis in brackets and a neighbourhood"
+    },
+    {
+      "base": "corpus/wrap-periodic",
+      "column": 1,
+      "construct": "a space of this form",
+      "edits": [
+        [
+          "wrap_periodic.space(lambda: boundary.value == \"periodic\", [size, size], \"von-neumann\")",
+          "wrap_periodic.space(lambda: boundary.value == \"periodic\")"
+        ]
+      ],
+      "id": "space-edge-without-sizes (python)",
+      "language": "python",
+      "line": 6,
+      "origin": "dialect",
+      "reason": "a space whose edge a parameter chooses takes a function that says whether it wraps, the size of each axis in brackets and a neighbourhood"
     }
   ],
   "variations": [
@@ -4328,6 +4376,72 @@
         ]
       ],
       "id": "parenthesised condition of a repeat until (python)",
+      "language": "python"
+    },
+    {
+      "base": "corpus/wrap-periodic",
+      "edits": [
+        [
+          "wrap_periodic.space(() => boundary.value === \"periodic\", [size, size], \"von-neumann\");",
+          "wrap_periodic.space(\n  () => boundary.value === \"periodic\",\n  [size, size],\n  \"von-neumann\",\n);"
+        ]
+      ],
+      "id": "space edge across lines (typescript)",
+      "language": "typescript"
+    },
+    {
+      "base": "corpus/wrap-periodic",
+      "edits": [
+        [
+          "wrap_periodic.space(lambda: boundary.value == \"periodic\", [size, size], \"von-neumann\")",
+          "wrap_periodic.space(\n    lambda: boundary.value == \"periodic\",\n    [size, size],\n    \"von-neumann\",\n)"
+        ]
+      ],
+      "id": "space edge across lines (python)",
+      "language": "python"
+    },
+    {
+      "base": "corpus/wrap-periodic",
+      "edits": [
+        [
+          "() => boundary.value === \"periodic\"",
+          "() => (boundary.value === \"periodic\")"
+        ]
+      ],
+      "id": "space edge in parentheses (typescript)",
+      "language": "typescript"
+    },
+    {
+      "base": "corpus/wrap-periodic",
+      "edits": [
+        [
+          "lambda: boundary.value == \"periodic\"",
+          "lambda: (boundary.value == \"periodic\")"
+        ]
+      ],
+      "id": "space edge in parentheses (python)",
+      "language": "python"
+    },
+    {
+      "base": "corpus/wrap-periodic",
+      "edits": [
+        [
+          "() => boundary.value === \"periodic\"",
+          "() => boundary.value === 'periodic'"
+        ]
+      ],
+      "id": "space edge in single quotes (typescript)",
+      "language": "typescript"
+    },
+    {
+      "base": "corpus/wrap-periodic",
+      "edits": [
+        [
+          "lambda: boundary.value == \"periodic\"",
+          "lambda: boundary.value == 'periodic'"
+        ]
+      ],
+      "id": "space edge in single quotes (python)",
       "language": "python"
     }
   ]

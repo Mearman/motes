@@ -140,10 +140,12 @@ function latticeOf(
     throw new RangeError("the neighbourhood is neither moore nor von-neumann");
   }
 
+  const wrap = typeof given.wrap === "function" ? withValues(values, given.wrap) : given.wrap;
+
   return {
     sizes,
     space: createCubicLattice(
-      sizes.map((size) => ({ size, wrap: given.wrap })),
+      sizes.map((size) => ({ size, wrap })),
       neighbourhood,
     ),
   };

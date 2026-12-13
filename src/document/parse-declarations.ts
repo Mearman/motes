@@ -254,13 +254,45 @@ function space(request: Request): Reading {
   const { context, path, program, site } = request;
   modelCall(context, site, "the space");
   unbound(context, site);
-  const [sizes, neighbourhood, ...rest] = site.args.map((argument) => argument.value);
-  if (sizes === undefined || neighbourhood === undefined || rest.length > 0) {
+  const method = unspell(site.callee.method, context.language);
+  const given = site.args.map((argument) => argument.value);
+  const chosen = method === "space" ? given.shift() : undefined;
+  const [sizes, neighbourhood, ...rest] = given;
+  if (
+    (method === "space" && chosen === undefined) ||
+    sizes === undefined ||
+    neighbourhood === undefined ||
+    rest.length > 0
+  ) {
     return context.reject(
       site,
       "a space of this form",
-      "a space takes the size of each axis in brackets and a neighbourhood",
+      method === "space"
+        ? "a space whose edge a parameter chooses takes a function that says whether it wraps, the size of each axis in brackets and a neighbourhood"
+        : "a space takes the size of each axis in brackets and a neighbourhood",
     );
+  }
+  let edge: Space["edge"] = method === "torus" ? "torus" : "bounded";
+  if (chosen !== undefined) {
+    const test = chosen.t === "function" && chosen.params.length === 0 ? chosen.result : undefined;
+    if (test === undefined) {
+      return context.reject(
+        chosen,
+        "an edge of this form",
+        context.language === "python"
+          ? 'the edge is lambda: followed by a test of a choice parameter, as in lambda: boundary.value == "periodic"'
+          : 'the edge is () => followed by a test of a choice parameter, as in () => boundary.value === "periodic"',
+      );
+    }
+    const read = expression(context, test, [...path, "edge"]);
+    if (typeof read === "number" || read.k !== "choice") {
+      return context.reject(
+        chosen,
+        "an edge of this form",
+        "the edge is a test that a choice parameter has a chosen text",
+      );
+    }
+    edge = read;
   }
   const readSize = (node: Expr, at: readonly (number | string)[]): Expression => {
     if (node.t === "function") {
@@ -320,7 +352,6 @@ function space(request: Request): Reading {
     }
     nbr = named;
   }
-  const edge = unspell(site.callee.method, context.language) === "torus" ? "torus" : "bounded";
   const node: Space = { edge, nbr, sizes: [first, ...others] };
 
   return {
@@ -665,7 +696,7 @@ export const DECLARATION_RECOGNISERS: Readonly<
   routine: { methods: [], read: routine, section: SECTIONS.routine },
   rule: { methods: ["rule"], read: rule, section: SECTIONS.rule },
   setup: { methods: ["setup"], read: setup, section: SECTIONS.setup },
-  space: { methods: ["bounded", "torus"], read: space, section: SECTIONS.space },
+  space: { methods: ["bounded", "space", "torus"], read: space, section: SECTIONS.space },
 };
 
 /** The place of the model declaration, which opens the program. */

@@ -5,6 +5,7 @@ import {
   layerRange,
   parameterCall,
   renderValue,
+  writeEdge,
   writeSize,
 } from "./print-declarations.ts";
 import { declarationNumber, hexSalt } from "./print-literals.ts";
@@ -183,7 +184,8 @@ export const typescriptDeclarations: DeclarationTable = {
   },
   space: (node, p, path) => {
     const w = p.writer;
-    w.write(`${p.modelVariable}.${node.edge}([`);
+    writeEdge(p, node.edge, path, "() => ");
+    w.write("[");
     node.sizes.forEach((size, index) => {
       if (index > 0) {
         w.write(", ");

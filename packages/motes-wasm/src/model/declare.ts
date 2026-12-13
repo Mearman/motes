@@ -279,7 +279,7 @@ export function model(id: string, options: Readonly<ModelOptions> = {}): Model {
     space: undefined,
   };
   const declareSpace = (
-    wrap: boolean,
+    wrap: boolean | (() => boolean),
     sizes: readonly SpaceSize[],
     neighbourhood: Neighbourhood | Parameter,
   ): void => {
@@ -389,6 +389,9 @@ export function model(id: string, options: Readonly<ModelOptions> = {}): Model {
         throw new Error(`${id} already has a setup`);
       }
       declaration.setup = { run, salt };
+    },
+    space: (wrapped, sizes, neighbourhood = "moore") => {
+      declareSpace(wrapped, sizes, neighbourhood);
     },
     torus: (sizes, neighbourhood = "moore") => {
       declareSpace(true, sizes, neighbourhood);

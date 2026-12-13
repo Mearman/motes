@@ -361,6 +361,10 @@ function checkSize(size: Expression, path: DocumentPath, c: Context): void {
 }
 
 function checkSpace(document: MotesDocument, c: Context): void {
+  const { edge } = document.space;
+  if (typeof edge !== "string") {
+    expression(edge, ["space", "edge"], c);
+  }
   document.space.sizes.forEach((size, index) => {
     checkSize(size, ["space", "sizes", index], c);
   });

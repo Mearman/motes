@@ -270,7 +270,7 @@ class _Rule:
 
 @dataclass
 class _Space:
-    wrap: bool
+    wrap: bool | Callable[[], bool]
     sizes: Sequence[SpaceSize]
     neighbourhood: _Neighbourhood | Parameter
 
@@ -1376,7 +1376,12 @@ def _lattice_of(
     if neighbourhood not in {"moore", "von-neumann"}:
         message = "the neighbourhood is neither moore nor von-neumann"
         raise ValueError(message)
-    axes = [_motes.Axis(size, wrap=given.wrap) for size in sizes]
+    if callable(given.wrap):
+        with _with_values(values):
+            wrap = given.wrap()
+    else:
+        wrap = given.wrap
+    axes = [_motes.Axis(size, wrap=wrap) for size in sizes]
     return _motes.CubicLattice(axes, str(neighbourhood)), sizes
 
 
@@ -1703,12 +1708,26 @@ class Model:
         sizes: Sequence[SpaceSize],
         neighbourhood: _Neighbourhood | Parameter,
         *,
-        wrap: bool,
+        wrap: bool | Callable[[], bool],
     ) -> None:
         if self._declaration.space is not None:
             message = f"{self._declaration.id} already has a space"
             raise RuntimeError(message)
         self._declaration.space = _Space(wrap, list(sizes), neighbourhood)
+
+    def space(
+        self,
+        wrapped: Callable[[], bool],
+        sizes: Sequence[SpaceSize],
+        neighbourhood: _Neighbourhood | Parameter = "moore",
+    ) -> None:
+        """Declare the space: a cubic lattice whose axes all wrap or none does, as a function says.
+
+        `wrapped` reads the parameters and is called once for each world that is built, so a choice
+        parameter can select between a torus (true) and open edges (false).
+        The other arguments are those of `torus`.
+        """
+        self._space(sizes, neighbourhood, wrap=wrapped)
 
     def torus(
         self,

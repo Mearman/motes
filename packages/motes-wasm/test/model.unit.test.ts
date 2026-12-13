@@ -304,6 +304,15 @@ const CASES: Readonly<Record<string, () => void>> = {
     }).toThrow(Error);
     expect(cells(probe.m.build(SEED), "mark")[0]).toBe(NINE);
   },
+  "model.space": () => {
+    const m = api.model("chosen");
+    const choices = ["periodic", "insulating"];
+    const boundary = m.choice("boundary", { choices, initial: "periodic" });
+    m.space(() => boundary.value === "periodic", [SIDE, SIDE], "von-neumann");
+    m.patches("cell", { mark: api.u8() });
+    expect(m.build(SEED).cellContaining([SIDE, 0])).toBe(0);
+    expect(m.build(SEED, { boundary: "insulating" }).cellContaining([SIDE, 0])).toBeUndefined();
+  },
   "model.torus": () => {
     const probe = declare();
     const world = probe.m.build(SEED);

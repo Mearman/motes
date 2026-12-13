@@ -74,6 +74,7 @@ A model is declared with `model(id)`, then given its parts in any order:
 
 - Parameters: `integer`, `real` and `choice`. Each returns a parameter whose `value` is the one chosen for the world whose callback is running.
 - The space: `torus` or `bounded`, a cubic lattice of any number of axes. A size is a number, a parameter or a function of the parameters (`() => size.value + 2` in TypeScript, `lambda: size.value + 2` in Python) that is called when a world is built and must give a whole number of at least 1, and the neighbourhood may be a parameter.
+- The space with an edge a parameter chooses: `space(wrapped, sizes, neighbourhood)`, whose `wrapped` is a function of no arguments that gives true for a torus and false for open edges. It reads the parameters and is called once for each world that is built, so a choice parameter selects between them (`() => boundary.value === "periodic"` in TypeScript, `lambda: boundary.value == "periodic"` in Python).
 - Kinds: `patches` for a kind with one mote per cell and `agents` for a kind of motes that move. A kind's fields are declared with `u8`, `i32`, `f64`, `conserved` or, for a patch kind, `generated`, and the kind has a reference to each field (`cell.alive`) that layers, sums and writes name.
 - A setup: runs once when a world is built. Its random draws come from a stream seeded `seed ^ salt`, never the world's own, as the registered models do.
 - Rules: each visits every mote of a kind each tick, in a mode and optionally with a period.

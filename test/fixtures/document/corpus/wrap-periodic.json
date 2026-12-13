@@ -1,0 +1,119 @@
+{
+  "agentLayers": [],
+  "kinds": [
+    {
+      "fields": [
+        {
+          "id": "mark",
+          "init": 0,
+          "t": "u8"
+        }
+      ],
+      "id": "cell",
+      "patch": true
+    }
+  ],
+  "layers": [],
+  "metrics": [
+    {
+      "body": [],
+      "e": {
+        "k": "length",
+        "list": {
+          "k": "neighbours",
+          "of": {
+            "index": 0,
+            "k": "item",
+            "list": {
+              "k": "all",
+              "kind": "cell"
+            }
+          }
+        }
+      },
+      "id": "corner"
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "links",
+          "value": 0
+        },
+        {
+          "body": [
+            {
+              "k": "bump",
+              "name": "links",
+              "value": {
+                "k": "length",
+                "list": {
+                  "k": "neighbours",
+                  "of": {
+                    "k": "local",
+                    "name": "c"
+                  }
+                }
+              }
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "all",
+            "kind": "cell"
+          },
+          "var": "c"
+        }
+      ],
+      "e": {
+        "k": "local",
+        "name": "links"
+      },
+      "id": "links"
+    }
+  ],
+  "name": "wrap-periodic",
+  "params": [
+    {
+      "choices": [
+        "periodic",
+        "insulating"
+      ],
+      "def": "periodic",
+      "id": "boundary",
+      "t": "choice"
+    },
+    {
+      "def": 6,
+      "id": "size",
+      "max": 12,
+      "min": 3,
+      "t": "int"
+    }
+  ],
+  "routines": [],
+  "rules": [],
+  "setup": {
+    "body": [],
+    "salt": 1
+  },
+  "space": {
+    "edge": {
+      "is": "periodic",
+      "k": "choice",
+      "param": "boundary"
+    },
+    "nbr": "von-neumann",
+    "sizes": [
+      {
+        "k": "param",
+        "name": "size"
+      },
+      {
+        "k": "param",
+        "name": "size"
+      }
+    ]
+  },
+  "v": 2
+}
