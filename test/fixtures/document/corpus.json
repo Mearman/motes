@@ -600,6 +600,25 @@
       }
     },
     {
+      "id": "droplets",
+      "registered": "droplets",
+      "seed": 1,
+      "template": "droplets",
+      "ticks": 300
+    },
+    {
+      "id": "droplets-wet",
+      "registered": "droplets",
+      "seed": 2,
+      "template": "droplets",
+      "ticks": 150,
+      "values": {
+        "capacity": 0.5,
+        "rain": 0.3,
+        "size": 12
+      }
+    },
+    {
       "document": "corpus/small-world.json",
       "expect": {
         "firstNeighbours": 42,

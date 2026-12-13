@@ -1,0 +1,178 @@
+import {
+  INFINITY,
+  ascending,
+  cellIndex,
+  conserved,
+  coordinate,
+  count,
+  floor,
+  fractalNoise,
+  generated,
+  itemAt,
+  lengthOf,
+  max,
+  model,
+  nearest,
+  random,
+  seed,
+  spawn,
+  transfer,
+  u8,
+  withAppended,
+} from "@mearman/motes-wasm/model";
+
+// Rain as free droplets that roll downhill over generated terrain, settle into cells as depth and splash out again when a cell is overfull, with every drop of water accounted for exactly.
+const droplets = model("droplets");
+const capacity = droplets.real("capacity", { initial: 1, min: 0.25, max: 4 });
+const rain = droplets.real("rain", { initial: 0.04, min: 0, max: 1 });
+const relief = droplets.real("relief", { initial: 6, min: 0, max: 32 });
+const size = droplets.integer("size", { initial: 24, min: 8, max: 64 });
+droplets.bounded([() => size.value + 2, () => size.value + 2], "von-neumann");
+const cell = droplets.patches("cell", { height: generated(64, (me) => terrain(cellIndex(me), coordinate(me.position, 0), coordinate(me.position, 1))), depth: conserved(0, -16) });
+const drop = droplets.agents("drop", { settled: u8(0), splash: u8(0) });
+// Whether a cell is land rather than the ring around it.
+function is_land(index: number): boolean {
+  let width = size.value + 2;
+  let x = index % width;
+  let y = floor(index / width);
+  return x >= 1 && x <= size.value && y >= 1 && y <= size.value;
+}
+// Whether a cell is on the ring but not at a corner: the cells water drains into.
+function is_edge(index: number): boolean {
+  let width = size.value + 2;
+  let x = index % width;
+  let y = floor(index / width);
+  return !is_land(index) && !((x === 0 || x === size.value + 1) && (y === 0 || y === size.value + 1));
+}
+// The terrain: fractal noise plus a tilt from the top left down to the bottom right, scaled by the relief and rounded to a 256th. The ring is 0.
+function terrain(index: number, x: number, y: number): number {
+  let width = size.value;
+  let wavelength = max(width / 3, 4);
+  let noise = fractalNoise(seed(), [x / wavelength, y / wavelength], 4);
+  let tilt = 1 - (x + y) / (2 * (width + 1));
+  let rough = 0.7 * noise;
+  let slope = (1 - 0.7) * tilt;
+  let height = nearest(relief.value * (rough + slope) / 0.00390625) * 0.00390625;
+  return is_land(index) ? height : 0;
+}
+droplets.setup(0x1, () => {
+  // The reservoir is the top left corner of the ring and holds all the water there will be.
+  itemAt(cell.all(), 0).set(cell.depth, 1073741824);
+});
+// Each land cell makes a droplet with the chance of the rain, in a random order, drawing for land cells only; the droplet's volume moves from the reservoir to the atmosphere, the top right corner of the ring, which holds the volume of the droplets in flight.
+droplets.rule("rain", cell, "sequential", (me) => {
+  if (is_land(cellIndex(me)) && random() < rain.value) {
+    spawn(drop, {}, me);
+    transfer(cell.depth, itemAt(cell.all(), 0), itemAt(cell.all(), size.value + 1), 0.25);
+  }
+});
+// A droplet rolls to the neighbour with the lowest water surface while that is lower than its own, a splashing droplet to the lowest neighbour whatever its height, and settles when there is none; the ring has a surface of minus infinity, so a droplet that reaches it has drained.
+droplets.rule("fall", drop, "sequential", (me) => {
+  let here = me.cell;
+  if (!is_land(cellIndex(here))) {
+    me.set(drop.settled, 1);
+    return;
+  }
+  let lowest = here.height + here.depth;
+  if (me.splash > 0) {
+    lowest = INFINITY;
+  }
+  let target = here;
+  let found = 0;
+  for (const n of here.neighbours()) {
+    let level = 0 - INFINITY;
+    if (is_land(cellIndex(n))) {
+      level = n.height + n.depth;
+    }
+    if (level < lowest) {
+      lowest = level;
+      target = n;
+      found = 1;
+    }
+  }
+  if (found === 1) {
+    me.set(drop.splash, 0);
+    me.moveTo(target);
+  } else {
+    me.set(drop.settled, 1);
+  }
+});
+// A cell takes in the droplets that settled on it, and when it then holds more than its capacity releases a splashing droplet.
+droplets.rule("absorb", cell, "sequential", (me) => {
+  let landed = 0;
+  for (const d of me.occupants(drop)) {
+    if (d.settled > 0) {
+      d.die();
+      landed += 0.25;
+    }
+  }
+  if (landed > 0) {
+    transfer(cell.depth, itemAt(cell.all(), size.value + 1), me, landed);
+  }
+  if (is_land(cellIndex(me)) && me.depth > capacity.value) {
+    transfer(cell.depth, me, itemAt(cell.all(), size.value + 1), 0.25);
+    spawn(drop, { splash: 1 }, me);
+  }
+});
+droplets.metric("airborne", () => itemAt(cell.all(), size.value + 1).depth);
+droplets.metric("deepest", () => {
+  let deepest = 0;
+  for (const c of cell.all()) {
+    if (is_land(cellIndex(c))) {
+      deepest = max(deepest, c.depth);
+    }
+  }
+  return deepest;
+});
+droplets.metric("drained", () => {
+  let drained = 0;
+  for (const c of cell.all()) {
+    if (is_edge(cellIndex(c))) {
+      drained += c.depth;
+    }
+  }
+  return drained;
+});
+droplets.metric("droplets", () => count(drop));
+droplets.metric("lowlandShare", () => {
+  let stored = 0;
+  let heights = [];
+  for (const c of cell.all()) {
+    if (is_land(cellIndex(c))) {
+      stored += c.depth;
+      heights = withAppended(heights, c.height);
+    }
+  }
+  let ranked = ascending(heights);
+  let median = itemAt(ranked, floor(lengthOf(ranked) / 2));
+  let low = 0;
+  for (const c of cell.all()) {
+    if (is_land(cellIndex(c)) && c.height < median) {
+      low += c.depth;
+    }
+  }
+  return stored > 0 ? low / stored : 0;
+});
+droplets.metric("rained", () => 1073741824 - itemAt(cell.all(), 0).depth);
+droplets.metric("stored", () => {
+  let stored = 0;
+  for (const c of cell.all()) {
+    if (is_land(cellIndex(c))) {
+      stored += c.depth;
+    }
+  }
+  return stored;
+});
+droplets.metric("wetShare", () => {
+  let wet = 0;
+  for (const c of cell.all()) {
+    if (is_land(cellIndex(c)) && c.depth >= 0.05) {
+      wet += 1;
+    }
+  }
+  return wet / (size.value * size.value);
+});
+droplets.layer(cell.depth, "Settled water", "water");
+droplets.layer(cell.height, "Terrain", "terrain");
+droplets.agentLayer(drop, "Droplets", { colourBy: "settled", palette: "categorical", colourRange: [0, 1] });
+export const build = droplets.build;
