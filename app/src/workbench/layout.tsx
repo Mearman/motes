@@ -226,7 +226,12 @@ export function LayoutProvider(props: LayoutProviderProps): ReactElement {
     key: KEYS.modelView,
   });
   const bottomOpen = storedBottomOpen ?? sourceBelowFirst;
-  const [sideWidth, setSideWidth] = useStoredSize(KEYS.sideWidth, SIDE_WIDTH, SIDE_WIDTH.initial);
+  // In a window too narrow for three columns the side panel first opens at its least width, leaving the source below the stage room for its first blocks.
+  const [sideWidth, setSideWidth, forgetSideWidth] = useStoredSize(
+    KEYS.sideWidth,
+    SIDE_WIDTH,
+    belowThreeColumns ? SIDE_WIDTH.min : SIDE_WIDTH.initial,
+  );
   const [bottomHeight, setBottomHeight, forgetBottomHeight] = useStoredSize(
     KEYS.bottomHeight,
     BOTTOM_HEIGHT,
@@ -281,13 +286,13 @@ export function LayoutProvider(props: LayoutProviderProps): ReactElement {
       reset: () => {
         setStoredSide("models");
         setLastSide("models");
-        // The dock and the bottom panel go back to a first visit's, which depend on the window's width.
+        // The dock, the bottom panel and the side panel's width go back to a first visit's, which depend on the window's width.
         forgetBottomOpen();
         forgetBottomHeight();
         forgetBottomTab();
         forgetDock();
+        forgetSideWidth();
         setModelView("split");
-        setSideWidth(SIDE_WIDTH.initial);
         setSourceWidth(SOURCE_WIDTH.initial);
         setModelTab("parameters");
         setStoredEditorView("blocks");
@@ -349,6 +354,7 @@ export function LayoutProvider(props: LayoutProviderProps): ReactElement {
     forgetBottomOpen,
     forgetBottomTab,
     forgetDock,
+    forgetSideWidth,
     lastSide,
     modelTab,
     modelView,
