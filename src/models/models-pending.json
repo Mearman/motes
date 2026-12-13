@@ -1,7 +1,6 @@
 {
   "pending": [
     "ant-foraging",
-    "droplets",
     "flocking",
     "planet",
     "seed-dispersal"

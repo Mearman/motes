@@ -1,0 +1,154 @@
+from motes.model import (
+    INFINITY,
+    ascending,
+    cell_index,
+    conserved,
+    coordinate,
+    count,
+    divide,
+    floor,
+    fmod,
+    fractal_noise,
+    generated,
+    item_at,
+    length_of,
+    maximum,
+    model,
+    nearest,
+    random,
+    seed,
+    spawn,
+    transfer,
+    u8,
+    with_appended,
+)
+
+# Rain as free droplets that roll downhill over generated terrain, settle into cells as depth and splash out again when a cell is overfull, with every drop of water accounted for exactly.
+droplets = model("droplets")
+capacity = droplets.real("capacity", initial=1, minimum=0.25, maximum=4)
+rain = droplets.real("rain", initial=0.04, minimum=0, maximum=1)
+relief = droplets.real("relief", initial=6, minimum=0, maximum=32)
+size = droplets.integer("size", initial=24, minimum=8, maximum=64)
+droplets.bounded([lambda: size.value + 2.0, lambda: size.value + 2.0], "von-neumann")
+cell = droplets.patches("cell", height=generated(64, lambda me: terrain(cell_index(me), coordinate(me.position, 0.0), coordinate(me.position, 1.0))), depth=conserved(0, -16))
+drop = droplets.agents("drop", settled=u8(0), splash=u8(0))
+# Whether a cell is land rather than the ring around it.
+def is_land(index: float) -> bool:
+    width = size.value + 2.0
+    x = fmod(index, width)
+    y = floor(divide(index, width))
+    return x >= 1.0 and x <= size.value and y >= 1.0 and y <= size.value
+# Whether a cell is on the ring but not at a corner: the cells water drains into.
+def is_edge(index: float) -> bool:
+    width = size.value + 2.0
+    x = fmod(index, width)
+    y = floor(divide(index, width))
+    return not is_land(index) and not ((x == 0.0 or x == size.value + 1.0) and (y == 0.0 or y == size.value + 1.0))
+# The terrain: fractal noise plus a tilt from the top left down to the bottom right, scaled by the relief and rounded to a 256th. The ring is 0.
+def terrain(index: float, x: float, y: float) -> float:
+    width = size.value
+    wavelength = maximum(divide(width, 3.0), 4.0)
+    noise = fractal_noise(seed(), [divide(x, wavelength), divide(y, wavelength)], 4.0)
+    tilt = 1.0 - divide(x + y, 2.0 * (width + 1.0))
+    rough = 0.7 * noise
+    slope = (1.0 - 0.7) * tilt
+    height = nearest(divide(relief.value * (rough + slope), 0.00390625)) * 0.00390625
+    return height if is_land(index) else 0.0
+@droplets.setup(0x1)
+def setup():
+    # The reservoir is the top left corner of the ring and holds all the water there will be.
+    item_at(cell.all(), 0.0).set(cell.depth, 1073741824.0)
+# Each land cell makes a droplet with the chance of the rain, in a random order, drawing for land cells only; the droplet's volume moves from the reservoir to the atmosphere, the top right corner of the ring, which holds the volume of the droplets in flight.
+@droplets.rule("rain", cell, "sequential")
+def rain_rule(me):
+    if is_land(cell_index(me)) and random() < rain.value:
+        spawn(drop, {}, me)
+        transfer(cell.depth, item_at(cell.all(), 0.0), item_at(cell.all(), size.value + 1.0), 0.25)
+# A droplet rolls to the neighbour with the lowest water surface while that is lower than its own, a splashing droplet to the lowest neighbour whatever its height, and settles when there is none; the ring has a surface of minus infinity, so a droplet that reaches it has drained.
+@droplets.rule("fall", drop, "sequential")
+def fall_rule(me):
+    here = me.cell
+    if not is_land(cell_index(here)):
+        me.set(drop.settled, 1.0)
+        return
+    lowest = here.height + here.depth
+    if me.splash > 0.0:
+        lowest = INFINITY
+    target = here
+    found = 0.0
+    for n in here.neighbours():
+        level = 0.0 - INFINITY
+        if is_land(cell_index(n)):
+            level = n.height + n.depth
+        if level < lowest:
+            lowest = level
+            target = n
+            found = 1.0
+    if found == 1.0:
+        me.set(drop.splash, 0.0)
+        me.move_to(target)
+    else:
+        me.set(drop.settled, 1.0)
+# A cell takes in the droplets that settled on it, and when it then holds more than its capacity releases a splashing droplet.
+@droplets.rule("absorb", cell, "sequential")
+def absorb_rule(me):
+    landed = 0.0
+    for d in me.occupants(drop):
+        if d.settled > 0.0:
+            d.die()
+            landed += 0.25
+    if landed > 0.0:
+        transfer(cell.depth, item_at(cell.all(), size.value + 1.0), me, landed)
+    if is_land(cell_index(me)) and me.depth > capacity.value:
+        transfer(cell.depth, me, item_at(cell.all(), size.value + 1.0), 0.25)
+        spawn(drop, {"splash": 1.0}, me)
+droplets.metric("airborne", lambda: item_at(cell.all(), size.value + 1.0).depth)
+@droplets.metric("deepest")
+def deepest_metric():
+    deepest = 0.0
+    for c in cell.all():
+        if is_land(cell_index(c)):
+            deepest = maximum(deepest, c.depth)
+    return deepest
+@droplets.metric("drained")
+def drained_metric():
+    drained = 0.0
+    for c in cell.all():
+        if is_edge(cell_index(c)):
+            drained += c.depth
+    return drained
+droplets.metric("droplets", lambda: count(drop))
+@droplets.metric("lowlandShare")
+def lowlandShare_metric():
+    stored = 0.0
+    heights = []
+    for c in cell.all():
+        if is_land(cell_index(c)):
+            stored += c.depth
+            heights = with_appended(heights, c.height)
+    ranked = ascending(heights)
+    median = item_at(ranked, floor(divide(length_of(ranked), 2.0)))
+    low = 0.0
+    for c in cell.all():
+        if is_land(cell_index(c)) and c.height < median:
+            low += c.depth
+    return divide(low, stored) if stored > 0.0 else 0.0
+droplets.metric("rained", lambda: 1073741824.0 - item_at(cell.all(), 0.0).depth)
+@droplets.metric("stored")
+def stored_metric():
+    stored = 0.0
+    for c in cell.all():
+        if is_land(cell_index(c)):
+            stored += c.depth
+    return stored
+@droplets.metric("wetShare")
+def wetShare_metric():
+    wet = 0.0
+    for c in cell.all():
+        if is_land(cell_index(c)) and c.depth >= 0.05:
+            wet += 1.0
+    return divide(wet, size.value * size.value)
+droplets.layer(cell.depth, "Settled water", "water")
+droplets.layer(cell.height, "Terrain", "terrain")
+droplets.agent_layer(drop, "Droplets", colour_by="settled", palette="categorical", colour_range=(0, 1))
+build = droplets.build
