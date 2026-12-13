@@ -1,0 +1,414 @@
+{
+  "agentLayers": [],
+  "kinds": [
+    {
+      "fields": [
+        {
+          "id": "alive",
+          "init": 0,
+          "t": "u8"
+        }
+      ],
+      "id": "cell",
+      "patch": true
+    }
+  ],
+  "layers": [],
+  "metrics": [
+    {
+      "e": {
+        "fn": "abs",
+        "k": "math",
+        "x": {
+          "a": 0,
+          "b": -1,
+          "k": "arith",
+          "op": "*"
+        }
+      },
+      "id": "absnegzero"
+    },
+    {
+      "e": {
+        "a": 94906267,
+        "b": 94906267,
+        "k": "arith",
+        "op": "*"
+      },
+      "id": "bigproduct"
+    },
+    {
+      "e": {
+        "a": 9007199254740992,
+        "b": 1,
+        "k": "arith",
+        "op": "+"
+      },
+      "id": "bigsum"
+    },
+    {
+      "e": {
+        "fn": "ceil",
+        "k": "math",
+        "x": -0.5
+      },
+      "id": "ceilneg"
+    },
+    {
+      "e": {
+        "a": 5,
+        "b": 2,
+        "k": "arith",
+        "op": "/"
+      },
+      "id": "divhalf"
+    },
+    {
+      "e": {
+        "a": 0,
+        "b": 0,
+        "k": "arith",
+        "op": "/"
+      },
+      "id": "divnan"
+    },
+    {
+      "e": {
+        "a": -1,
+        "b": 0,
+        "k": "arith",
+        "op": "/"
+      },
+      "id": "divneg"
+    },
+    {
+      "e": {
+        "a": 1,
+        "b": {
+          "a": 0,
+          "b": -1,
+          "k": "arith",
+          "op": "*"
+        },
+        "k": "arith",
+        "op": "/"
+      },
+      "id": "divnegzero"
+    },
+    {
+      "e": {
+        "a": 1,
+        "b": 0,
+        "k": "arith",
+        "op": "/"
+      },
+      "id": "divpos"
+    },
+    {
+      "e": {
+        "fn": "floor",
+        "k": "math",
+        "x": {
+          "a": 1,
+          "b": 0,
+          "k": "arith",
+          "op": "/"
+        }
+      },
+      "id": "floorinf"
+    },
+    {
+      "e": {
+        "fn": "floor",
+        "k": "math",
+        "x": -0.5
+      },
+      "id": "floorneg"
+    },
+    {
+      "e": {
+        "fn": "hypot",
+        "k": "math",
+        "x": 3,
+        "y": 4
+      },
+      "id": "hypot"
+    },
+    {
+      "e": {
+        "fn": "max",
+        "k": "math",
+        "x": {
+          "a": 0,
+          "b": -1,
+          "k": "arith",
+          "op": "*"
+        },
+        "y": 0
+      },
+      "id": "maxzero"
+    },
+    {
+      "e": {
+        "fn": "min",
+        "k": "math",
+        "x": 0,
+        "y": {
+          "a": 0,
+          "b": -1,
+          "k": "arith",
+          "op": "*"
+        }
+      },
+      "id": "minzero"
+    },
+    {
+      "e": {
+        "k": "cond",
+        "otherwise": 0,
+        "then": 1,
+        "when": {
+          "a": {
+            "a": 0,
+            "b": 0,
+            "k": "arith",
+            "op": "/"
+          },
+          "b": {
+            "a": 0,
+            "b": 0,
+            "k": "arith",
+            "op": "/"
+          },
+          "k": "cmp",
+          "op": "=="
+        }
+      },
+      "id": "nanequal"
+    },
+    {
+      "e": {
+        "k": "cond",
+        "otherwise": 0,
+        "then": 1,
+        "when": {
+          "a": {
+            "a": 0,
+            "b": 0,
+            "k": "arith",
+            "op": "/"
+          },
+          "b": 1,
+          "k": "cmp",
+          "op": "<"
+        }
+      },
+      "id": "nanless"
+    },
+    {
+      "e": {
+        "k": "cond",
+        "otherwise": 0,
+        "then": 1,
+        "when": {
+          "a": {
+            "a": 0,
+            "b": 0,
+            "k": "arith",
+            "op": "/"
+          },
+          "b": {
+            "a": 0,
+            "b": 0,
+            "k": "arith",
+            "op": "/"
+          },
+          "k": "cmp",
+          "op": "!="
+        }
+      },
+      "id": "nanunequal"
+    },
+    {
+      "e": {
+        "fn": "nearest",
+        "k": "math",
+        "x": 2.5
+      },
+      "id": "nearhalf"
+    },
+    {
+      "e": {
+        "fn": "nearest",
+        "k": "math",
+        "x": 0.49999999999999994
+      },
+      "id": "nearlast"
+    },
+    {
+      "e": {
+        "fn": "nearest",
+        "k": "math",
+        "x": -2.5
+      },
+      "id": "nearneg"
+    },
+    {
+      "e": {
+        "fn": "nearest",
+        "k": "math",
+        "x": -0.5
+      },
+      "id": "nearnegzero"
+    },
+    {
+      "e": {
+        "a": 1e+308,
+        "b": 10,
+        "k": "arith",
+        "op": "*"
+      },
+      "id": "overflow"
+    },
+    {
+      "e": {
+        "fn": "pow",
+        "k": "math",
+        "x": 2,
+        "y": 10
+      },
+      "id": "powint"
+    },
+    {
+      "e": {
+        "a": -5.5,
+        "b": 2,
+        "k": "rem"
+      },
+      "id": "remneg"
+    },
+    {
+      "e": {
+        "a": {
+          "a": 1,
+          "b": 0,
+          "k": "arith",
+          "op": "/"
+        },
+        "b": 2,
+        "k": "rem"
+      },
+      "id": "reminf"
+    },
+    {
+      "e": {
+        "a": {
+          "a": 0,
+          "b": -1,
+          "k": "arith",
+          "op": "*"
+        },
+        "b": 5,
+        "k": "rem"
+      },
+      "id": "remnegzero"
+    },
+    {
+      "e": {
+        "a": 5.5,
+        "b": 2,
+        "k": "rem"
+      },
+      "id": "rempos"
+    },
+    {
+      "e": {
+        "a": 5,
+        "b": {
+          "a": 1,
+          "b": 0,
+          "k": "arith",
+          "op": "/"
+        },
+        "k": "rem"
+      },
+      "id": "remwide"
+    },
+    {
+      "e": {
+        "a": 5,
+        "b": 0,
+        "k": "rem"
+      },
+      "id": "remzero"
+    },
+    {
+      "e": {
+        "a": 0.1,
+        "b": 0.2,
+        "k": "arith",
+        "op": "+"
+      },
+      "id": "rounding"
+    },
+    {
+      "e": {
+        "fn": "sqrt",
+        "k": "math",
+        "x": 2.25
+      },
+      "id": "sqrtexact"
+    },
+    {
+      "e": {
+        "fn": "sqrt",
+        "k": "math",
+        "x": -1
+      },
+      "id": "sqrtneg"
+    },
+    {
+      "e": {
+        "fn": "floor",
+        "k": "math",
+        "x": {
+          "a": 0,
+          "b": -1,
+          "k": "arith",
+          "op": "*"
+        }
+      },
+      "id": "floornegzero"
+    }
+  ],
+  "name": "ieee-edges",
+  "params": [
+    {
+      "def": 8,
+      "id": "size",
+      "max": 16,
+      "min": 4,
+      "t": "int"
+    }
+  ],
+  "rules": [],
+  "setup": {
+    "body": [],
+    "salt": 1
+  },
+  "space": {
+    "edge": "torus",
+    "nbr": "moore",
+    "sizes": [
+      {
+        "k": "param",
+        "name": "size"
+      },
+      {
+        "k": "param",
+        "name": "size"
+      }
+    ]
+  },
+  "v": 1
+}

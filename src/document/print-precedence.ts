@@ -1,0 +1,127 @@
+import type { Expression, ExpressionKind } from "./schema.ts";
+
+/** The languages the document prints to. */
+export type Language = "python" | "typescript";
+
+/** The binding strength of an operator in one language, from the loosest to the tightest. */
+const LEVEL = {
+  additive: 6,
+  and: 3,
+  atom: 10,
+  comparison: 5,
+  conditional: 1,
+  multiplicative: 7,
+  not: 4,
+  or: 2,
+  unary: 8,
+} as const;
+
+/** The binding strength of a printed form in each language. */
+interface Binding {
+  readonly python: number;
+  readonly typescript: number;
+}
+
+const BOTH = (level: number): Binding => ({ python: level, typescript: level });
+const ATOM = BOTH(LEVEL.atom);
+
+/** The strength an operand needs to stand in a slot without parentheses, and the kind of operand that always takes them. */
+export interface Slot {
+  /** The kind of operand that is parenthesised whatever its strength: `and` under `or` and `or` under `and` mix in one condition, and a reader should never need the precedence rules to see which binds. */
+  readonly avoid?: "and" | "or";
+  /** The least strength an operand may have. */
+  readonly min: number;
+}
+
+/**
+ * The one table of how tightly each printed form binds, in both languages, which decides every parenthesis. A form that is a call or a name binds as an atom; `not` is a prefix operator that binds below comparison in Python and above it in TypeScript; remainder is the operator `%` in TypeScript and a call of `fmod` in Python, and division is the operator `/` in TypeScript and a call of `divide` in Python, where `/` raises on a zero divisor.
+ */
+export const PRECEDENCE: Readonly<Record<Exclude<ExpressionKind, "arith" | "number">, Binding>> = {
+  all: ATOM,
+  and: BOTH(LEVEL.and),
+  at: ATOM,
+  below: ATOM,
+  best: ATOM,
+  cell: ATOM,
+  chance: ATOM,
+  cmp: BOTH(LEVEL.comparison),
+  cond: BOTH(LEVEL.conditional),
+  count: ATOM,
+  countWhere: ATOM,
+  false: ATOM,
+  firstOccupant: ATOM,
+  local: ATOM,
+  math: ATOM,
+  me: ATOM,
+  neighbours: ATOM,
+  not: { python: LEVEL.not, typescript: LEVEL.unary },
+  occupantCount: ATOM,
+  occupants: ATOM,
+  of: ATOM,
+  or: BOTH(LEVEL.or),
+  param: ATOM,
+  pick: ATOM,
+  pos: ATOM,
+  random: ATOM,
+  rem: { python: LEVEL.atom, typescript: LEVEL.multiplicative },
+  sum: ATOM,
+  tick: ATOM,
+  total: ATOM,
+  true: ATOM,
+  within: ATOM,
+};
+
+/** The strength of each arithmetic operator in each language. */
+export const ARITHMETIC_PRECEDENCE: Readonly<Record<"*" | "+" | "-" | "/", Binding>> = {
+  "*": BOTH(LEVEL.multiplicative),
+  "+": BOTH(LEVEL.additive),
+  "-": BOTH(LEVEL.additive),
+  "/": { python: LEVEL.atom, typescript: LEVEL.multiplicative },
+};
+
+/** The strength of a negative number, which prints with a sign. */
+const NEGATIVE = BOTH(LEVEL.unary);
+
+/** The levels, for the operand slots of the printers. */
+export const LEVELS = LEVEL;
+
+/**
+ * How tightly an expression binds when printed.
+ * @param node - The expression.
+ * @param language - The language it prints in.
+ * @returns The level; a name, a call or a literal is the tightest.
+ */
+export function precedenceOf(node: Expression, language: Language): number {
+  if (typeof node === "number") {
+    return (Object.is(node, -0) || node < 0 ? NEGATIVE : ATOM)[language];
+  }
+  if (node.k === "arith") {
+    return ARITHMETIC_PRECEDENCE[node.op][language];
+  }
+
+  return PRECEDENCE[node.k][language];
+}
+
+/**
+ * The slot of the left operand of a left-associative operator: it may bind as loosely as the operator.
+ * @param level - The operator's level.
+ * @returns The slot.
+ */
+export function leftOperand(level: number): Slot {
+  return { min: level };
+}
+
+/**
+ * The slot of the right operand of a left-associative operator: it must bind tighter, or `a - (b - c)` would read as `(a - b) - c`.
+ * @param level - The operator's level.
+ * @returns The slot.
+ */
+export function rightOperand(level: number): Slot {
+  return { min: level + 1 };
+}
+
+/** The slot of a value that stands alone: an argument, a statement's value, a reporter's body. */
+export const ANYWHERE: Slot = { min: 0 };
+
+/** The slot of the thing a member or a call is read from: a name or a call, never an operator. */
+export const MEMBER_BASE: Slot = { min: LEVEL.atom };

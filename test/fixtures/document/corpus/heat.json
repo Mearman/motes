@@ -1,0 +1,258 @@
+{
+  "agentLayers": [],
+  "kinds": [
+    {
+      "fields": [
+        {
+          "exp": -4,
+          "id": "heat",
+          "init": 8,
+          "t": "conserved"
+        },
+        {
+          "id": "mark",
+          "init": 0,
+          "t": "u8"
+        }
+      ],
+      "id": "cell",
+      "patch": true
+    }
+  ],
+  "layers": [
+    {
+      "field": "heat",
+      "kind": "cell",
+      "label": "Heat",
+      "palette": "sequential",
+      "range": "auto"
+    }
+  ],
+  "metrics": [
+    {
+      "e": {
+        "field": "heat",
+        "k": "total",
+        "kind": "cell"
+      },
+      "id": "heat"
+    }
+  ],
+  "name": "heat",
+  "params": [
+    {
+      "def": 8,
+      "id": "size",
+      "max": 16,
+      "min": 4,
+      "t": "int"
+    }
+  ],
+  "rules": [
+    {
+      "body": [
+        {
+          "body": [
+            {
+              "amount": {
+                "fn": "max",
+                "k": "math",
+                "x": 0,
+                "y": {
+                  "a": 0.05,
+                  "b": {
+                    "a": {
+                      "field": "heat",
+                      "k": "of",
+                      "mote": {
+                        "k": "me"
+                      }
+                    },
+                    "b": {
+                      "field": "heat",
+                      "k": "of",
+                      "mote": {
+                        "k": "local",
+                        "name": "t"
+                      }
+                    },
+                    "k": "arith",
+                    "op": "-"
+                  },
+                  "k": "arith",
+                  "op": "*"
+                }
+              },
+              "field": "heat",
+              "from": {
+                "k": "me"
+              },
+              "k": "transfer",
+              "kind": "cell",
+              "to": {
+                "k": "local",
+                "name": "t"
+              }
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "neighbours",
+            "of": {
+              "k": "me"
+            }
+          },
+          "var": "t"
+        },
+        {
+          "k": "let",
+          "name": "quiet",
+          "value": {
+            "field": "mark",
+            "k": "countWhere",
+            "kind": "cell",
+            "list": {
+              "k": "within",
+              "of": {
+                "k": "me"
+              },
+              "radius": 1
+            },
+            "value": 0
+          }
+        },
+        {
+          "k": "let",
+          "name": "hottest",
+          "value": {
+            "k": "pick",
+            "list": {
+              "field": "heat",
+              "k": "best",
+              "kind": "cell",
+              "list": {
+                "k": "neighbours",
+                "of": {
+                  "k": "me"
+                }
+              }
+            }
+          }
+        },
+        {
+          "amount": {
+            "a": 0.01,
+            "b": {
+              "k": "local",
+              "name": "quiet"
+            },
+            "k": "arith",
+            "op": "*"
+          },
+          "field": "heat",
+          "from": {
+            "k": "me"
+          },
+          "k": "transfer",
+          "kind": "cell",
+          "to": {
+            "k": "local",
+            "name": "hottest"
+          }
+        },
+        {
+          "k": "let",
+          "name": "warmth",
+          "value": {
+            "field": "heat",
+            "k": "sum",
+            "kind": "cell",
+            "list": {
+              "k": "neighbours",
+              "of": {
+                "k": "me"
+              }
+            }
+          }
+        },
+        {
+          "field": "mark",
+          "k": "set",
+          "mote": {
+            "k": "me"
+          },
+          "value": {
+            "k": "cond",
+            "otherwise": 1,
+            "then": 0,
+            "when": {
+              "a": {
+                "k": "local",
+                "name": "warmth"
+              },
+              "b": 40,
+              "k": "cmp",
+              "op": ">"
+            }
+          }
+        }
+      ],
+      "mode": "sync",
+      "name": "diffuse",
+      "on": "cell"
+    }
+  ],
+  "setup": {
+    "body": [
+      {
+        "body": [
+          {
+            "clauses": [
+              {
+                "body": [
+                  {
+                    "field": "mark",
+                    "k": "set",
+                    "mote": {
+                      "k": "local",
+                      "name": "c"
+                    },
+                    "value": 1
+                  }
+                ],
+                "when": {
+                  "k": "chance",
+                  "p": 0.1
+                }
+              }
+            ],
+            "k": "if",
+            "otherwise": []
+          }
+        ],
+        "k": "each",
+        "list": {
+          "k": "all",
+          "kind": "cell"
+        },
+        "var": "c"
+      }
+    ],
+    "salt": 3
+  },
+  "space": {
+    "edge": "bounded",
+    "nbr": "moore",
+    "sizes": [
+      {
+        "k": "param",
+        "name": "size"
+      },
+      {
+        "k": "param",
+        "name": "size"
+      }
+    ]
+  },
+  "v": 1
+}

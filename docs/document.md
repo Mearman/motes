@@ -101,6 +101,22 @@ The payload is bounded. `MAX_LINK_PAYLOAD_CHARACTERS` is 8000, the length RFC 91
 
 `documentJsonSchema()` derives the JSON Schema (draft 2020-12) from the same definition. The package build writes it to `dist/document/document.schema.json`, which the `@mearman/motes/document/schema.json` export serves. It is a build output and is never committed.
 
+## The printers
+
+`printTypeScript` and `printPython` print a document as a program that calls the model API (`@mearman/motes-wasm/model` and `motes.model`, see [declaring models](model-api.md)): the same code path as a model written by hand. Both give `{ text, spans }`, and the same document gives the same bytes: the output depends on the document and on the `moduleSpecifier` option (where the API is imported from), on nothing else, and not on the order of the document's keys. The input must have passed `checkDocument`; the printers assume its names, types and modes are valid.
+
+The program has a fixed shape: the import of the API names it uses, then the title as a comment, the model, the parameters, the space, the kinds, the setup, the rules, the metrics, the layers, the agent layers, and a last line that exports `build`. Comments and blank lines are the document's trivia, printed in each language's comment syntax: comment lines above, the count of blank lines before, a comment after the statement on its first line.
+
+A document is printed from tables, one entry per kind of block in each language, so a new kind is one entry in each language's table and its tests. `PRECEDENCE` is the one table of how tightly each form binds, which decides every parenthesis in both languages: an operand is parenthesised when it binds looser than its slot, a right operand of a left associative operator when it binds as loosely, and `and` beside `or` always. Operands print in the document's order, so a draw in a condition keeps the engine's draw order and a short circuit skips the right draw in both languages. A `change` of a mote that draws first holds the mote in a local, so the draw happens once.
+
+`API_SPELLINGS` is the one rename table for API members: the names that would shadow a Python builtin and snake case for camel case (`abs` is `absolute`, `moveTo` is `move_to`), which the model API's own member table must list. `renameIdentifier` renames a user's identifier that is, or is the name of, an API member or a reserved word in either language, by one trailing underscore, one to one, so a parser can undo it.
+
+Python is held to the engine's arithmetic, never to its builtins. Every number is a float, so a whole number prints as `2.0` and no arithmetic is integer arithmetic. Division calls `divide` (a zero divisor gives an infinity or NaN as in TypeScript, where it is the operator `/`), and remainder calls `fmod` (the operator `%` in TypeScript), `abs`, `min`, `max`, `sqrt`, `floor` and `ceil` are the API's functions, and the sign of a zero is kept. The tests run these cases through both languages on the engine.
+
+`spans` holds one range of the text for each declaration, statement, expression and comment, as UTF-16 offsets, each with the path of its node in the document; the imports and the last line have the empty path. Ranges nest and never partly overlap, every character that is not white space is in one, and every node a program prints a form of has one. `pathAt` gives the innermost node at an offset and `spansOf` the ranges of a node.
+
+The corpus checks that a printed program means what its document means. `test/fixtures/document/corpus.json` lists the programs, and both language runs read it: vitest prints each as TypeScript and runs it on the WebAssembly engine, and `scripts/emit-corpus.ts` prints each as Python into a directory beside the TypeScript run's metrics and snapshot digest, which `crates/motes-py/tests` run on the wheel and compare. Nothing printed is committed. Life and forest fire also reproduce the registered models' snapshot digest and every metric they declare. Forest fire's document lacks two of the registered metrics and Life's one, because a count over every cell is not yet a metric reporter, and the test names the gap so an extension that closes it must remove the entry.
+
 ## What the package exports
 
 - Reading and checking: `checkDocument` and `CheckResult`, `validateDocument`, `Diagnostic`, `DocumentPath`, `RuleId` and `VALIDATION_RULES`.
@@ -109,4 +125,5 @@ The payload is bounded. `MAX_LINK_PAYLOAD_CHARACTERS` is 8000, the length RFC 91
 - Equality: `canonicalJson`, `identityJson` and `documentHash`.
 - Links: `encodeDocumentPayload`, `decodeDocumentPayload`, `LinkPayloadError`, `MAX_LINK_PAYLOAD_CHARACTERS`, `MAX_COMPRESSED_BYTES`, `deflateBound` and `payloadCharactersBound`.
 - Versions: `MIGRATIONS`, `migrateDocument` and `DocumentVersionError`.
+- Printing: `printTypeScript`, `printPython`, `PrintedProgram`, `PrintOptions`, `Span`, `pathAt`, `spansOf`, `PRECEDENCE`, `API_SPELLINGS` and `renameIdentifier`.
 - Names: `IDENTIFIER_PATTERN`, `SLUG_PATTERN`, `SINGLE_LINE_PATTERN`, `RESERVED_IDENTIFIERS` and `RESERVED_FIELD_NAMES`.
