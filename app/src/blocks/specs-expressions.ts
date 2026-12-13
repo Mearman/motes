@@ -1,12 +1,26 @@
 import { MATH_FUNCTIONS } from "@mearman/motes/document";
 import type { ExpressionKind } from "@mearman/motes/document";
-import { CONDITION, LIST, MOTE, NAME, NUMBER, options, single, TEST, VALUE } from "./spec-types.ts";
+import {
+  CONDITION,
+  FIELD,
+  KIND,
+  LIST,
+  MOTE,
+  NAME,
+  NUMBER,
+  options,
+  PARAMETER,
+  ROUTINE,
+  single,
+  TEST,
+  VALUE,
+} from "./spec-types.ts";
 import type { BlockSpec } from "./spec-types.ts";
 
 /** The block of every kind of expression, typed over the schema's expression kinds so a kind without a block fails to compile. */
 export const EXPRESSION_SPECS: Readonly<Record<ExpressionKind, readonly BlockSpec[]>> = {
   all: single("all", {
-    members: { kind: NAME },
+    members: { kind: KIND },
     message: "all %kind",
     shape: VALUE,
     tooltip: "Every mote of a kind.",
@@ -54,19 +68,19 @@ export const EXPRESSION_SPECS: Readonly<Record<ExpressionKind, readonly BlockSpe
     tooltip: "A whole number from 0 up to one less than n, drawn from the random stream.",
   }),
   best: single("best", {
-    members: { field: NAME, kind: NAME, list: LIST },
+    members: { field: FIELD, kind: KIND, list: LIST },
     message: "the best of %list by %kind %field",
     shape: VALUE,
     tooltip: "The motes of a list with the largest value of a field, ties kept.",
   }),
   byCell: single("byCell", {
-    members: { kind: NAME },
+    members: { kind: KIND },
     message: "%kind by patch",
     shape: VALUE,
     tooltip: "The motes of a kind, grouped by the patch they are on.",
   }),
   call: single("call", {
-    members: { args: { least: 0, m: "values", socket: "number", start: 0 }, name: NAME },
+    members: { args: { least: 0, m: "values", socket: "number", start: 0 }, name: ROUTINE },
     message: "%name with %args",
     shape: VALUE,
     tooltip: "The value a reporter gives.",
@@ -108,7 +122,7 @@ export const EXPRESSION_SPECS: Readonly<Record<ExpressionKind, readonly BlockSpe
     tooltip: "True with probability p, drawn from the random stream.",
   }),
   choice: single("choice", {
-    members: { is: { m: "text" }, param: NAME },
+    members: { is: { m: "text" }, param: PARAMETER },
     message: "%param is %is",
     shape: TEST,
     tooltip: "True when a choice parameter has this value.",
@@ -152,13 +166,13 @@ export const EXPRESSION_SPECS: Readonly<Record<ExpressionKind, readonly BlockSpe
     tooltip: "One coordinate of a patch or a position.",
   }),
   count: single("count", {
-    members: { kind: NAME },
+    members: { kind: KIND },
     message: "count of %kind",
     shape: VALUE,
     tooltip: "How many motes of a kind are alive.",
   }),
   countWhere: single("countWhere", {
-    members: { field: NAME, kind: NAME, list: LIST, value: NUMBER },
+    members: { field: FIELD, kind: KIND, list: LIST, value: NUMBER },
     message: "count of %list where %kind %field is %value",
     shape: VALUE,
     tooltip: "How many motes of a list have a field equal to a value.",
@@ -170,7 +184,7 @@ export const EXPRESSION_SPECS: Readonly<Record<ExpressionKind, readonly BlockSpe
     tooltip: "Never true.",
   }),
   firstOccupant: single("firstOccupant", {
-    members: { at: MOTE, kind: NAME },
+    members: { at: MOTE, kind: KIND },
     message: "the first %kind on %at",
     shape: VALUE,
     tooltip: "The first agent of a kind on a patch.",
@@ -242,7 +256,7 @@ export const EXPRESSION_SPECS: Readonly<Record<ExpressionKind, readonly BlockSpe
     tooltip: "A list with the items of another left out.",
   }),
   motes: single("motes", {
-    members: { kind: NAME },
+    members: { kind: KIND },
     message: "an empty list of %kind",
     shape: VALUE,
     tooltip: "A list of motes of a kind with nothing in it yet.",
@@ -278,25 +292,25 @@ export const EXPRESSION_SPECS: Readonly<Record<ExpressionKind, readonly BlockSpe
     tooltip: "A list of numbers.",
   }),
   occupantCount: single("occupantCount", {
-    members: { at: MOTE, kind: NAME },
+    members: { at: MOTE, kind: KIND },
     message: "number of %kind on %at",
     shape: VALUE,
     tooltip: "How many agents of a kind are on a patch.",
   }),
   occupantsAt: single("occupantsAt", {
-    members: { cell: NUMBER, kind: NAME },
+    members: { cell: NUMBER, kind: KIND },
     message: "the %kind in cell %cell",
     shape: VALUE,
     tooltip: "The motes of a kind in a cell, by the cell's index.",
   }),
   occupants: single("occupants", {
-    members: { at: MOTE, kind: NAME },
+    members: { at: MOTE, kind: KIND },
     message: "the %kind on %at",
     shape: VALUE,
     tooltip: "The agents of a kind on a patch, in slot order.",
   }),
   of: single("of", {
-    members: { field: NAME, mote: MOTE },
+    members: { field: FIELD, mote: MOTE },
     message: "%field of %mote",
     shape: VALUE,
     tooltip: "A field of a mote.",
@@ -308,7 +322,7 @@ export const EXPRESSION_SPECS: Readonly<Record<ExpressionKind, readonly BlockSpe
     tooltip: "True when either is; the second is not tested when the first is true.",
   }),
   param: single("param", {
-    members: { name: NAME },
+    members: { name: PARAMETER },
     message: "parameter %name",
     shape: VALUE,
     tooltip: "The value a parameter is set to.",
@@ -344,7 +358,7 @@ export const EXPRESSION_SPECS: Readonly<Record<ExpressionKind, readonly BlockSpe
     tooltip: "The seed the world was made from.",
   }),
   sum: single("sum", {
-    members: { field: NAME, kind: NAME, list: LIST },
+    members: { field: FIELD, kind: KIND, list: LIST },
     message: "sum of %kind %field over %list",
     shape: VALUE,
     tooltip: "The sum of a field over a list, added in list order.",
@@ -362,7 +376,7 @@ export const EXPRESSION_SPECS: Readonly<Record<ExpressionKind, readonly BlockSpe
     tooltip: "How many ticks the world has run.",
   }),
   total: single("total", {
-    members: { field: NAME, kind: NAME },
+    members: { field: FIELD, kind: KIND },
     message: "total %kind %field",
     shape: VALUE,
     tooltip: "The sum of a field over every mote of a kind.",

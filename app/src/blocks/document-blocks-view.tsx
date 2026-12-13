@@ -1,5 +1,5 @@
 import { WorkspaceSearch } from "@blockly/plugin-workspace-search";
-import { canonicalJson, checkDocument } from "@mearman/motes/document";
+import { checkDocument } from "@mearman/motes/document";
 import type { CheckResult, Diagnostic, DocumentPath, MotesDocument } from "@mearman/motes/document";
 import * as Blockly from "blockly/core";
 import * as English from "blockly/msg/en";
@@ -18,6 +18,8 @@ import { BLOCKLY_MEDIA_DIRECTORY } from "../offline/paths.ts";
 import { BLOCKS_THEMES } from "../theme/blockly-theme.ts";
 import { blocksView, tools, workspace as workspaceClass } from "../editor/editor.css.ts";
 import { hatKey } from "./convert.ts";
+import { EditGate } from "./edit-gate.ts";
+import { markedBlock } from "./marks.ts";
 import { blockExtra, setPlaced } from "./definitions.ts";
 import type { Position } from "./plan.ts";
 import { documentToolbox } from "./toolbox.ts";
@@ -112,12 +114,13 @@ function layOut(workspace: Blockly.WorkspaceSvg): void {
         if (key !== undefined && given[key] === undefined) {
           const { x, y } = block.getRelativeToSurfaceXY();
           block.moveBy(left - x, top - y);
-          top += size.height + LAYOUT_GAP;
+          // Blockly saves a position in whole units, so the layout keeps to them and a hat left where it was put reads back as not moved.
+          top += Math.ceil(size.height) + LAYOUT_GAP;
           width = Math.max(width, size.width);
         }
       }
     }
-    left += width + LAYOUT_GAP;
+    left += Math.ceil(width) + LAYOUT_GAP;
   }
   const placed: Record<string, Position> = {};
   for (const block of tops) {
@@ -128,32 +131,6 @@ function layOut(workspace: Blockly.WorkspaceSvg): void {
     }
   }
   setPlaced(model, placed);
-}
-
-/**
- * The block whose path holds a finding's path most tightly.
- * @param paths - The path of each block, by id.
- * @param path - The finding's path.
- * @returns The block's id, or undefined when no block's path is a prefix of it.
- */
-export function blockAt(
-  paths: ReadonlyMap<string, DocumentPath>,
-  path: DocumentPath,
-): string | undefined {
-  let best: string | undefined;
-  let depth = -1;
-  for (const [id, prefix] of paths) {
-    if (
-      prefix.length > depth &&
-      prefix.length <= path.length &&
-      prefix.every((step, index) => path[index] === step)
-    ) {
-      best = id;
-      depth = prefix.length;
-    }
-  }
-
-  return best;
 }
 
 /** What a button of the block tools does. */
@@ -203,16 +180,20 @@ class DocumentSession {
 
   public paths: ReadonlyMap<string, DocumentPath> = new Map();
 
-  /** The canonical JSON of the document the view last drew or reported as valid. */
-  public seen = "";
+  public readonly gate: EditGate;
 
   public loading = false;
 
   private marked: readonly string[] = [];
 
-  public constructor(workspace: Blockly.WorkspaceSvg, search: WorkspaceSearch) {
+  public constructor(
+    workspace: Blockly.WorkspaceSvg,
+    search: WorkspaceSearch,
+    document: MotesDocument,
+  ) {
     this.workspace = workspace;
     this.search = search;
+    this.gate = new EditGate(document);
   }
 
   /**
@@ -228,7 +209,7 @@ class DocumentSession {
     } finally {
       this.loading = false;
     }
-    this.seen = canonicalJson(document);
+    this.gate.drew(document);
   }
 
   /**
@@ -239,15 +220,8 @@ class DocumentSession {
     const { draft, paths } = readWorkspace(this.workspace);
     this.paths = paths;
     const result = checkDocument(draft);
-    if (result.ok) {
-      const text = canonicalJson(result.document);
-      if (text === this.seen) {
-        return undefined;
-      }
-      this.seen = text;
-    }
 
-    return { draft, paths, result };
+    return this.gate.report(result) ? { draft, paths, result } : undefined;
   }
 
   /**
@@ -260,7 +234,7 @@ class DocumentSession {
     }
     const messages = new Map<string, string[]>();
     for (const diagnostic of diagnostics) {
-      const id = blockAt(this.paths, diagnostic.path);
+      const id = markedBlock(this.workspace, this.paths, diagnostic.path)?.id;
       if (id !== undefined) {
         messages.set(id, [...(messages.get(id) ?? []), diagnostic.message]);
       }
@@ -315,7 +289,7 @@ export function DocumentBlocksView(props: DocumentBlocksViewProps): ReactElement
     });
     const search = new WorkspaceSearch(workspace);
     search.init();
-    const current = new DocumentSession(workspace, search);
+    const current = new DocumentSession(workspace, search, first.document);
     session.current = current;
     current.draw(first.document);
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -347,7 +321,7 @@ export function DocumentBlocksView(props: DocumentBlocksViewProps): ReactElement
 
   useEffect(() => {
     const current = session.current;
-    if (current !== null && canonicalJson(document) !== current.seen) {
+    if (current?.gate.differs(document) === true) {
       current.draw(document);
     }
   }, [document]);

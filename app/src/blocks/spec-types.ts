@@ -34,7 +34,7 @@ export type Member =
   | { readonly m: "flag"; readonly labels: readonly [whenFalse: string, whenTrue: string] }
   | { readonly m: "json"; readonly optional?: true }
   | { readonly m: "mark"; readonly labels: readonly [whenAbsent: string, whenTrue: string] }
-  | { readonly m: "name"; readonly optional?: true }
+  | { readonly m: "name"; readonly of?: NameSource; readonly optional?: true }
   | { readonly m: "number"; readonly optional?: true; readonly absent?: number }
   | { readonly m: "option"; readonly options: Options; readonly optional?: true }
   | { readonly m: "range" }
@@ -48,6 +48,9 @@ export type Member =
       readonly least: number;
       readonly start: number;
     };
+
+/** The declarations whose names a name dropdown offers: the kinds, the fields of every kind, the parameters or the routines. */
+export type NameSource = "field" | "kind" | "param" | "routine";
 
 /** The shadow block of a setting slot, by the setting it offers. */
 export type SettingShadow = "edge" | "neighbourhood";
@@ -83,6 +86,14 @@ export const CONDITION: Member = { m: "value", socket: "condition" };
 export const MOTE: Member = { m: "value", socket: "mote" };
 export const LIST: Member = { m: "value", socket: "list" };
 export const NAME: Member = { m: "name" };
+/** A kind, chosen from the declared kinds. */
+export const KIND: Member = { m: "name", of: "kind" };
+/** A field, chosen from the declared fields. */
+export const FIELD: Member = { m: "name", of: "field" };
+/** A parameter, chosen from the declared parameters. */
+export const PARAMETER: Member = { m: "name", of: "param" };
+/** A routine, chosen from the declared routines. */
+export const ROUTINE: Member = { m: "name", of: "routine" };
 export const BODY: Member = { m: "body" };
 export const VALUE: BlockShape = { as: "value" };
 export const TEST: BlockShape = { as: "value", condition: true };

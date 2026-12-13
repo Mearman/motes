@@ -2,6 +2,7 @@ import * as Blockly from "blockly/core";
 import { BLOCK_CATALOGUE } from "@mearman/motes/document";
 import { categoryHatStyle, categoryStyle } from "../theme/block-categories.ts";
 import { shadowOf } from "./convert.ts";
+import { NameField } from "./names.ts";
 import {
   OUTPUTS_SPEC,
   planBlock,
@@ -107,6 +108,9 @@ function makeField(plan: Exclude<FieldPlan, { field: "label" }>): Blockly.Field 
     }
     case "number": {
       return new Blockly.FieldNumber(0);
+    }
+    case "names": {
+      return new NameField(plan.of);
     }
     case "dropdown": {
       return new Blockly.FieldDropdown(
@@ -336,14 +340,31 @@ export function blockMenu(block: Blockly.Block): readonly BlockAction[] {
   return typed === undefined ? [] : resizeActions(block, typed.spec);
 }
 
-/** How many actions of {@link blockMenu} a block's context menu can show: a list's add and remove, and an optional socket's. */
-const MENU_SLOTS = 3;
+/**
+ * How many actions of {@link blockMenu} a block can have, the most any spec gives: two for each list member and one for each optional socket.
+ * @returns The count.
+ */
+function menuSlots(): number {
+  return Math.max(
+    ...Object.values(BLOCK_SPECS)
+      .flat()
+      .map((spec) =>
+        Object.entries(spec.members).reduce((total, [key, member]) => {
+          if (resizable(key, member) !== undefined) {
+            return total + 2;
+          }
+
+          return total + (member.m === "value" && member.optional === true ? 1 : 0);
+        }, 0),
+      ),
+  );
+}
 /** Where the actions sit in the context menu, after Blockly's own. */
 const MENU_WEIGHT = 100;
 
 /** Registers the context menu items that show a block's {@link blockMenu} actions, one item per place in the list. */
 function registerMenu(): void {
-  for (let slot = 0; slot < MENU_SLOTS; slot++) {
+  for (let slot = 0, slots = menuSlots(); slot < slots; slot++) {
     const action = (scope: Blockly.ContextMenuRegistry.Scope): BlockAction | undefined =>
       scope.block === undefined ? undefined : blockMenu(scope.block)[slot];
     Blockly.ContextMenuRegistry.registry.register({

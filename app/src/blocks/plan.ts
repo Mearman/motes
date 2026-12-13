@@ -1,6 +1,6 @@
 import { BINARY_MATH } from "@mearman/motes/document";
 import { messageParts, SETTING_OPTIONS } from "./specs.ts";
-import type { BlockSpec, Member, Options, StackCheck } from "./spec-types.ts";
+import type { BlockSpec, Member, NameSource, Options, StackCheck } from "./spec-types.ts";
 
 /** What a block keeps beside its fields and child blocks, as its extra state: the trivia of its node, which optional members are present, how many items each list member has, the order of a hat among its kind, and on the model hat the positions the document gave and the ones it was drawn at. */
 export interface BlockExtra {
@@ -27,6 +27,7 @@ export interface HatLayout {
 export type FieldPlan =
   | { readonly field: "dropdown"; readonly name: string; readonly options: Options }
   | { readonly field: "label"; readonly text: string }
+  | { readonly field: "names"; readonly name: string; readonly of: NameSource }
   | { readonly field: "number"; readonly name: string }
   | { readonly field: "text"; readonly name: string };
 
@@ -224,7 +225,14 @@ function planMember(planner: Planner, key: string, member: Member, extra: BlockE
       }
       break;
     }
-    case "name":
+    case "name": {
+      planner.field(
+        member.of === undefined
+          ? { field: "text", name: key }
+          : { field: "names", name: key, of: member.of },
+      );
+      break;
+    }
     case "text":
     case "json": {
       planner.field({ field: "text", name: key });
