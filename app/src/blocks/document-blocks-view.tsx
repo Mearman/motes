@@ -1,0 +1,399 @@
+import { WorkspaceSearch } from "@blockly/plugin-workspace-search";
+import { canonicalJson, checkDocument } from "@mearman/motes/document";
+import type { CheckResult, Diagnostic, DocumentPath, MotesDocument } from "@mearman/motes/document";
+import * as Blockly from "blockly/core";
+import * as English from "blockly/msg/en";
+import { ActionIcon, Tooltip } from "@mantine/core";
+import {
+  IconArrowBackUp,
+  IconArrowForwardUp,
+  IconFocusCentered,
+  IconSearch,
+  IconZoomIn,
+  IconZoomOut,
+} from "@tabler/icons-react";
+import { useCallback, useEffect, useRef } from "react";
+import type { ReactElement } from "react";
+import { BLOCKLY_MEDIA_DIRECTORY } from "../offline/paths.ts";
+import { BLOCKS_THEMES } from "../theme/blockly-theme.ts";
+import { blocksView, tools, workspace as workspaceClass } from "../editor/editor.css.ts";
+import { hatKey } from "./convert.ts";
+import { blockExtra, setPlaced } from "./definitions.ts";
+import type { Position } from "./plan.ts";
+import { documentToolbox } from "./toolbox.ts";
+import { loadDocument, readWorkspace } from "./workspace.ts";
+
+/** An edit made in the blocks: what the workspace now holds, the path of each block in it, and what checking it found. */
+export interface BlocksEdit {
+  /** The document the blocks read back as, which may be invalid. */
+  readonly draft: unknown;
+  /** The path of the node each block stands for, by block id. */
+  readonly paths: ReadonlyMap<string, DocumentPath>;
+  /** The draft checked: the document when it is valid, the findings when it is not. */
+  readonly result: CheckResult;
+}
+
+/** The props of the block view of a document. */
+export interface DocumentBlocksViewProps {
+  /** The document the view draws. A new document is drawn once it differs from what the view last drew or reported. */
+  readonly document: MotesDocument;
+  /** Called after each edit the user makes in the blocks, never for a change of `document`. */
+  readonly onEdit: (edit: BlocksEdit) => void;
+  /** Findings to mark on the blocks they fall in, by their paths. */
+  readonly diagnostics: readonly Diagnostic[];
+  /** Whether the view is drawn in the dark scheme; a change swaps the theme in place, keeping the blocks and the undo history. */
+  readonly dark: boolean;
+  /** Whether the view is shown, so it can fit itself to its box when it reappears. */
+  readonly visible: boolean;
+}
+
+// Blockly's core carries no messages; its labels, menus and accessible names read them from the locale.
+Blockly.setLocale(
+  Object.fromEntries(
+    Object.entries(English).flatMap(([key, value]) =>
+      typeof value === "string" ? [[key, value] as const] : [],
+    ),
+  ),
+);
+
+/** How long a burst of block events must settle before the workspace is read back, in milliseconds. */
+const EDIT_SETTLE_MS = 120;
+/** The scale the workspace opens at: Scratch's blocks at its own default zoom, large enough to read at the app's type scale and small enough to show a whole rule. */
+const START_SCALE = 0.9;
+/** The least and greatest scales the zoom reaches. */
+const SCALE_RANGE = { max: 2, min: 0.4 } as const;
+/** How much one press of a zoom button scales the workspace, as Blockly's own zoom controls do. */
+const ZOOM_STEP = 1;
+/** The space around and between the hats when the view lays them out, in workspace units. */
+const LAYOUT_GAP = 32;
+const ICON = 16;
+
+/** The order the view lays hats out in: the scripts (the setup, the rules and the routines) in the first column, where the workspace opens, and the model's declarations and outputs in the second. */
+const COLUMNS: readonly (readonly ((type: string) => boolean)[])[] = [
+  [
+    (type) => type === "motes_setup",
+    (type) => type === "motes_rule",
+    (type) => type.startsWith("motes_routine_"),
+  ],
+  [(type) => type === "motes_model", (type) => type === "motes_outputs"],
+];
+
+function keyOf(block: Blockly.Block): string | undefined {
+  const fields = Object.fromEntries(
+    block.inputList.flatMap((input) =>
+      input.fieldRow.flatMap((field) =>
+        field.name === undefined ? [] : [[field.name, field.getValue()]],
+      ),
+    ),
+  );
+
+  return hatKey(block.type, fields);
+}
+
+/**
+ * Lays out the hats the document gives no position for, in two columns by their drawn sizes, and records where every hat now is, so only a hat the user moves is written to the document's `ui`.
+ * @param workspace - A drawn workspace.
+ */
+function layOut(workspace: Blockly.WorkspaceSvg): void {
+  const tops = workspace.getTopBlocks(true);
+  const model = tops.find((block) => block.type === "motes_model");
+  if (model === undefined) {
+    return;
+  }
+  const given = blockExtra(model).layout?.ui ?? {};
+  let left = LAYOUT_GAP;
+  for (const column of COLUMNS) {
+    let top = LAYOUT_GAP;
+    let width = 0;
+    for (const test of column) {
+      for (const block of tops.filter((candidate) => test(candidate.type))) {
+        const key = keyOf(block);
+        const size = block.getHeightWidth();
+        if (key !== undefined && given[key] === undefined) {
+          const { x, y } = block.getRelativeToSurfaceXY();
+          block.moveBy(left - x, top - y);
+          top += size.height + LAYOUT_GAP;
+          width = Math.max(width, size.width);
+        }
+      }
+    }
+    left += width + LAYOUT_GAP;
+  }
+  const placed: Record<string, Position> = {};
+  for (const block of tops) {
+    const key = keyOf(block);
+    if (key !== undefined) {
+      const { x, y } = block.getRelativeToSurfaceXY();
+      placed[key] = { x, y };
+    }
+  }
+  setPlaced(model, placed);
+}
+
+/**
+ * The block whose path holds a finding's path most tightly.
+ * @param paths - The path of each block, by id.
+ * @param path - The finding's path.
+ * @returns The block's id, or undefined when no block's path is a prefix of it.
+ */
+export function blockAt(
+  paths: ReadonlyMap<string, DocumentPath>,
+  path: DocumentPath,
+): string | undefined {
+  let best: string | undefined;
+  let depth = -1;
+  for (const [id, prefix] of paths) {
+    if (
+      prefix.length > depth &&
+      prefix.length <= path.length &&
+      prefix.every((step, index) => path[index] === step)
+    ) {
+      best = id;
+      depth = prefix.length;
+    }
+  }
+
+  return best;
+}
+
+/** What a button of the block tools does. */
+type ToolAction = "centre" | "find" | "redo" | "undo" | "zoomIn" | "zoomOut";
+
+/** The block tools, in the order the toolbar shows them. */
+const TOOLS: readonly {
+  readonly action: ToolAction;
+  readonly Icon: typeof IconSearch;
+  readonly label: string;
+}[] = [
+  { Icon: IconArrowBackUp, action: "undo", label: "Undo" },
+  { Icon: IconArrowForwardUp, action: "redo", label: "Redo" },
+  { Icon: IconSearch, action: "find", label: "Find a block" },
+  { Icon: IconZoomIn, action: "zoomIn", label: "Zoom in" },
+  { Icon: IconZoomOut, action: "zoomOut", label: "Zoom out" },
+  { Icon: IconFocusCentered, action: "centre", label: "Centre the blocks" },
+];
+
+/** What each tool does to a drawn workspace. */
+const TOOL_ACTIONS: Readonly<Record<ToolAction, (session: DocumentSession) => void>> = {
+  centre: (session) => {
+    session.workspace.scrollCenter();
+  },
+  find: (session) => {
+    session.search.open();
+  },
+  redo: (session) => {
+    session.workspace.undo(true);
+  },
+  undo: (session) => {
+    session.workspace.undo(false);
+  },
+  zoomIn: (session) => {
+    session.workspace.zoomCenter(ZOOM_STEP);
+  },
+  zoomOut: (session) => {
+    session.workspace.zoomCenter(-ZOOM_STEP);
+  },
+};
+
+/** A drawn workspace and what it stands for: the document it last drew or reported, the path of each block, and the blocks it marked. */
+class DocumentSession {
+  public readonly workspace: Blockly.WorkspaceSvg;
+
+  public readonly search: WorkspaceSearch;
+
+  public paths: ReadonlyMap<string, DocumentPath> = new Map();
+
+  /** The canonical JSON of the document the view last drew or reported as valid. */
+  public seen = "";
+
+  public loading = false;
+
+  private marked: readonly string[] = [];
+
+  public constructor(workspace: Blockly.WorkspaceSvg, search: WorkspaceSearch) {
+    this.workspace = workspace;
+    this.search = search;
+  }
+
+  /**
+   * Draws a document, laying out its hats.
+   * @param document - The document.
+   */
+  public draw(document: MotesDocument): void {
+    this.loading = true;
+    try {
+      loadDocument(this.workspace, document);
+      layOut(this.workspace);
+      this.paths = readWorkspace(this.workspace).paths;
+    } finally {
+      this.loading = false;
+    }
+    this.seen = canonicalJson(document);
+  }
+
+  /**
+   * Reads the workspace back after an edit.
+   * @returns The edit, or undefined when the workspace reads back as the document already seen.
+   */
+  public edited(): BlocksEdit | undefined {
+    const { draft, paths } = readWorkspace(this.workspace);
+    this.paths = paths;
+    const result = checkDocument(draft);
+    if (result.ok) {
+      const text = canonicalJson(result.document);
+      if (text === this.seen) {
+        return undefined;
+      }
+      this.seen = text;
+    }
+
+    return { draft, paths, result };
+  }
+
+  /**
+   * Marks each finding on the block it falls in.
+   * @param diagnostics - The findings.
+   */
+  public mark(diagnostics: readonly Diagnostic[]): void {
+    for (const id of this.marked) {
+      this.workspace.getBlockById(id)?.setWarningText(null);
+    }
+    const messages = new Map<string, string[]>();
+    for (const diagnostic of diagnostics) {
+      const id = blockAt(this.paths, diagnostic.path);
+      if (id !== undefined) {
+        messages.set(id, [...(messages.get(id) ?? []), diagnostic.message]);
+      }
+    }
+    for (const [id, lines] of messages) {
+      this.workspace.getBlockById(id)?.setWarningText(lines.join("\n"));
+    }
+    this.marked = [...messages.keys()];
+  }
+}
+
+/**
+ * The block view of a document: its model, setup, rules, routines and outputs as Scratch-style blocks on a Blockly workspace, with the toolbox of the block language by category, undo and redo, zoom, search, comments on blocks and keyboard navigation. Each edit is read back into a document and reported with what checking it found; the document stays the source of truth, so a new `document` from outside is drawn afresh unless it is the one the view last reported. Findings are marked on the blocks they fall in.
+ * @param props - The view's props.
+ * @returns The view.
+ */
+export function DocumentBlocksView(props: DocumentBlocksViewProps): ReactElement {
+  const { dark, diagnostics, document, onEdit, visible } = props;
+  const host = useRef<HTMLDivElement>(null);
+  const session = useRef<DocumentSession | null>(null);
+  const initial = useRef({ dark, document });
+  const edit = useRef(onEdit);
+  useEffect(() => {
+    edit.current = onEdit;
+  }, [onEdit]);
+
+  useEffect(() => {
+    const parent = host.current;
+    if (parent === null) {
+      return undefined;
+    }
+    const first = initial.current;
+    const workspace = Blockly.inject(parent, {
+      comments: true,
+      // Blockly's images and cursors come from the app's own origin, which the service worker precaches; Blockly's default is its own site, which is out of reach offline.
+      media: `${import.meta.env.BASE_URL}${BLOCKLY_MEDIA_DIRECTORY}`,
+      move: { drag: true, scrollbars: true, wheel: false },
+      renderer: "zelos",
+      sounds: false,
+      theme: BLOCKS_THEMES[first.dark ? "dark" : "light"],
+      toolbox: documentToolbox(),
+      // Blocks are deleted by dropping them on the toolbox or with the Delete key, and Undo brings them back.
+      trashcan: false,
+      zoom: {
+        controls: false,
+        maxScale: SCALE_RANGE.max,
+        minScale: SCALE_RANGE.min,
+        pinch: true,
+        startScale: START_SCALE,
+        wheel: true,
+      },
+    });
+    const search = new WorkspaceSearch(workspace);
+    search.init();
+    const current = new DocumentSession(workspace, search);
+    session.current = current;
+    current.draw(first.document);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const listener = (event: Blockly.Events.Abstract): void => {
+      if (event.isUiEvent || current.loading) {
+        return;
+      }
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        const made = current.edited();
+        if (made !== undefined) {
+          edit.current(made);
+        }
+      }, EDIT_SETTLE_MS);
+    };
+    workspace.addChangeListener(listener);
+    const resize = new ResizeObserver(() => {
+      Blockly.svgResize(workspace);
+    });
+    resize.observe(parent);
+
+    return () => {
+      clearTimeout(timer);
+      resize.disconnect();
+      workspace.dispose();
+      session.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    const current = session.current;
+    if (current !== null && canonicalJson(document) !== current.seen) {
+      current.draw(document);
+    }
+  }, [document]);
+
+  useEffect(() => {
+    session.current?.mark(diagnostics);
+  }, [diagnostics, document]);
+
+  useEffect(() => {
+    session.current?.workspace.setTheme(BLOCKS_THEMES[dark ? "dark" : "light"]);
+  }, [dark]);
+
+  useEffect(() => {
+    const current = session.current;
+    if (visible && current !== null) {
+      Blockly.svgResize(current.workspace);
+    }
+  }, [visible]);
+
+  const act = useCallback((action: ToolAction): void => {
+    const current = session.current;
+    if (current !== null) {
+      TOOL_ACTIONS[action](current);
+    }
+  }, []);
+
+  return (
+    <div className={blocksView}>
+      <div aria-label="Block tools" className={tools} role="toolbar">
+        {TOOLS.map(({ Icon, action, label }) => (
+          <Tooltip key={action} label={label}>
+            <ActionIcon
+              aria-label={label}
+              color="gray"
+              onClick={() => {
+                act(action);
+              }}
+              size="md"
+              variant="subtle"
+            >
+              <Icon aria-hidden size={ICON} />
+            </ActionIcon>
+          </Tooltip>
+        ))}
+      </div>
+      <div aria-label="Blocks" className={workspaceClass} ref={host} role="region" />
+    </div>
+  );
+}
