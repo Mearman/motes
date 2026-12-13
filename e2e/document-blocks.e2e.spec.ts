@@ -29,6 +29,11 @@ const FOCUSED_LABEL = 'document.activeElement?.getAttribute("aria-label") ?? ""'
 /** The keys that build a step into the Game of Life's rule from the workspace's focus, as the test describes them. */
 const KEYBOARD_BUILD = [
   "ArrowDown",
+  "ArrowDown",
+  "ArrowRight",
+  "ArrowDown",
+  "ArrowDown",
+  "ArrowDown",
   "t",
   "ArrowDown",
   "ArrowRight",
@@ -238,7 +243,7 @@ test("builds a rule with the keyboard alone: a block from the toolbox put into t
       { timeout: TAB_HANG_GUARD_MS },
     )
     .toContain("stacks of blocks");
-  // Down into the first stack, the setup; T opens the toolbox; Down to Control and Right into its flyout; Down four blocks to let; Enter takes it into the workspace to be placed, Down twice moves it to the rule's first step, and Enter puts it there.
+  // Down through the setup to the end of its stack; T opens the toolbox; Down to Control and Right into its flyout; Down four blocks to let; Enter takes it into the workspace to be placed, Down twice moves it on to the rule's first step, and Enter puts it there.
   await KEYBOARD_BUILD.reduce(async (pressed, key) => {
     await pressed;
     await page.keyboard.press(key);
@@ -257,8 +262,15 @@ test("marks a refused edit on its block, and clears the mark when the edit is un
 }) => {
   const errors = await open(page, "light");
   const rule = page.locator('[data-id="b/rules/0"]');
-  await rule.locator(".blocklyEditableField").first().click();
   const input = page.locator(".blocklyHtmlInput");
+  // The first press on a block selects it, and a press on a field of the selected block opens the field's editor.
+  await expect
+    .poll(async () => {
+      await rule.locator(".blocklyEditableField").first().click();
+
+      return input.isVisible();
+    })
+    .toBe(true);
   await input.fill("Not a rule name");
   await input.press("Enter");
   await expect(rule.locator(".blocklyWarningIcon").first()).toBeVisible();
