@@ -24,9 +24,23 @@ const GRAB_PX = 8;
 const DRAG_STEPS = 12;
 /** Tabbing from the top of the page reaches the blocks after the tools and the toolbox; this only guards against a hang. */
 const TAB_HANG_GUARD_MS = 20_000;
-/** Run in the page: the id of the block holding the focus, or null. */
-const FOCUSED_BLOCK =
-  'document.activeElement?.closest("[data-id]")?.getAttribute("data-id") ?? null';
+/** Run in the page: the accessible name of what holds the focus. */
+const FOCUSED_LABEL = 'document.activeElement?.getAttribute("aria-label") ?? ""';
+/** The keys that build a step into the Game of Life's rule from the workspace's focus, as the test describes them. */
+const KEYBOARD_BUILD = [
+  "ArrowDown",
+  "t",
+  "ArrowDown",
+  "ArrowRight",
+  "ArrowDown",
+  "ArrowDown",
+  "ArrowDown",
+  "ArrowDown",
+  "Enter",
+  "ArrowDown",
+  "ArrowDown",
+  "Enter",
+] as const;
 /** Run in the page: the left edge and the bottom of the lowest step of the Game of Life's rule; a step's group holds the steps after it, so the first step's box reaches the bottom of the stack. */
 const LAST_STEP = `(() => {
   const steps = [...document.querySelectorAll('[data-id^="b/rules/0/body/"]')].filter((element) => /^b\\/rules\\/0\\/body\\/\\d+$/u.test(element.getAttribute("data-id")));
@@ -225,9 +239,10 @@ test("builds a rule with the keyboard alone: a block from the toolbox put into t
     )
     .toContain("stacks of blocks");
   // Down into the first stack, the setup; T opens the toolbox; Down to Control and Right into its flyout; Down four blocks to let; Enter takes it into the workspace to be placed, Down twice moves it to the rule's first step, and Enter puts it there.
-  for (const key of KEYBOARD_BUILD) {
+  await KEYBOARD_BUILD.reduce(async (pressed, key) => {
+    await pressed;
     await page.keyboard.press(key);
-  }
+  }, Promise.resolve());
   await expect
     .poll(async () => probe(page, "document.rules[0].body.length"))
     .toBe(JSON.stringify(Number(before) + 1));
