@@ -1,0 +1,24 @@
+from motes.model import chance, count, divide, model, total, u8
+
+# A life-like automaton on a three-dimensional torus with a Bays rule.
+life_cubic = model("life-cubic")
+birth_max = life_cubic.integer("birth_max", initial=7, minimum=0, maximum=26)
+birth_min = life_cubic.integer("birth_min", initial=7, minimum=0, maximum=26)
+density = life_cubic.real("density", initial=0.1, minimum=0, maximum=1)
+size = life_cubic.integer("size", initial=16, minimum=6, maximum=40)
+survive_max = life_cubic.integer("survive_max", initial=7, minimum=0, maximum=26)
+survive_min = life_cubic.integer("survive_min", initial=4, minimum=0, maximum=26)
+life_cubic.torus([size, size, size], "moore")
+cell = life_cubic.patches("cell", alive=u8(0))
+@life_cubic.setup(0x3d3d)
+def setup():
+    for c in cell.all():
+        c.set(cell.alive, 1.0 if chance(density.value) else 0.0)
+@life_cubic.rule("bays", cell, "synchronous")
+def bays_rule(me):
+    neighbours = me.neighbours().sum(cell.alive)
+    me.set(cell.alive, (1.0 if neighbours >= survive_min.value and neighbours <= survive_max.value else 0.0) if me.alive == 1.0 else 1.0 if neighbours >= birth_min.value and neighbours <= birth_max.value else 0.0)
+life_cubic.metric("alive", lambda: total(cell.alive))
+life_cubic.metric("density", lambda: divide(total(cell.alive), count(cell)))
+life_cubic.layer(cell.alive, "Alive", "binary", (0, 1))
+build = life_cubic.build

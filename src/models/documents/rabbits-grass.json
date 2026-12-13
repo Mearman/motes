@@ -1,0 +1,474 @@
+{
+  "agentLayers": [
+    {
+      "colour": {
+        "by": "class",
+        "class": 1
+      },
+      "kind": "rabbit",
+      "label": "Rabbits",
+      "size": {
+        "field": "energy",
+        "range": "auto"
+      }
+    }
+  ],
+  "kinds": [
+    {
+      "fields": [
+        {
+          "id": "grass",
+          "init": 0,
+          "t": "u8"
+        }
+      ],
+      "id": "patch",
+      "patch": true
+    },
+    {
+      "fields": [
+        {
+          "id": "energy",
+          "init": 0,
+          "t": "f64"
+        }
+      ],
+      "id": "rabbit",
+      "patch": false
+    }
+  ],
+  "layers": [
+    {
+      "field": "grass",
+      "kind": "patch",
+      "label": "Grass",
+      "palette": "binary",
+      "range": [
+        0,
+        1
+      ]
+    }
+  ],
+  "metrics": [
+    {
+      "body": [],
+      "e": {
+        "k": "count",
+        "kind": "rabbit"
+      },
+      "id": "rabbits"
+    },
+    {
+      "body": [],
+      "e": {
+        "field": "grass",
+        "k": "total",
+        "kind": "patch"
+      },
+      "id": "grass"
+    }
+  ],
+  "name": "rabbits-grass",
+  "params": [
+    {
+      "def": 32,
+      "id": "size",
+      "max": 128,
+      "min": 8,
+      "t": "int"
+    },
+    {
+      "def": 100,
+      "id": "initial_rabbits",
+      "max": 10000,
+      "min": 0,
+      "t": "int"
+    },
+    {
+      "def": 0.5,
+      "id": "initial_grass",
+      "max": 1,
+      "min": 0,
+      "t": "real"
+    },
+    {
+      "def": 0.05,
+      "id": "grass_growth",
+      "max": 1,
+      "min": 0,
+      "t": "real"
+    },
+    {
+      "def": 4,
+      "id": "grass_energy",
+      "max": 50,
+      "min": 0,
+      "t": "real"
+    },
+    {
+      "def": 12,
+      "id": "birth_threshold",
+      "max": 200,
+      "min": 3,
+      "t": "real"
+    },
+    {
+      "def": 6,
+      "id": "birth_cost",
+      "max": 100,
+      "min": 0,
+      "t": "real"
+    }
+  ],
+  "routines": [],
+  "rules": [
+    {
+      "body": [
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "field": "grass",
+                  "k": "set",
+                  "mote": {
+                    "k": "me"
+                  },
+                  "value": 1
+                }
+              ],
+              "when": {
+                "a": {
+                  "a": {
+                    "field": "grass",
+                    "k": "of",
+                    "mote": {
+                      "k": "me"
+                    }
+                  },
+                  "b": 0,
+                  "k": "cmp",
+                  "op": "=="
+                },
+                "b": {
+                  "k": "chance",
+                  "p": {
+                    "k": "param",
+                    "name": "grass_growth"
+                  }
+                },
+                "k": "and"
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        }
+      ],
+      "mode": "sync",
+      "name": "grow",
+      "on": "patch"
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "target",
+          "value": {
+            "k": "pick",
+            "list": {
+              "k": "neighbours",
+              "of": {
+                "k": "cell",
+                "mote": {
+                  "k": "me"
+                }
+              }
+            }
+          }
+        },
+        {
+          "k": "move",
+          "to": {
+            "k": "local",
+            "name": "target"
+          }
+        },
+        {
+          "k": "let",
+          "name": "energy",
+          "value": {
+            "a": {
+              "field": "energy",
+              "k": "of",
+              "mote": {
+                "k": "me"
+              }
+            },
+            "b": 1,
+            "k": "arith",
+            "op": "-"
+          }
+        },
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "field": "grass",
+                  "k": "set",
+                  "mote": {
+                    "k": "local",
+                    "name": "target"
+                  },
+                  "value": 0
+                },
+                {
+                  "k": "bump",
+                  "name": "energy",
+                  "value": {
+                    "k": "param",
+                    "name": "grass_energy"
+                  }
+                }
+              ],
+              "when": {
+                "a": {
+                  "field": "grass",
+                  "k": "of",
+                  "mote": {
+                    "k": "local",
+                    "name": "target"
+                  }
+                },
+                "b": 1,
+                "k": "cmp",
+                "op": "=="
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        },
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "k": "die",
+                  "mote": {
+                    "k": "me"
+                  }
+                }
+              ],
+              "when": {
+                "a": {
+                  "k": "local",
+                  "name": "energy"
+                },
+                "b": 0,
+                "k": "cmp",
+                "op": "<="
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": [
+            {
+              "clauses": [
+                {
+                  "body": [
+                    {
+                      "k": "assign",
+                      "name": "energy",
+                      "value": {
+                        "a": {
+                          "k": "local",
+                          "name": "energy"
+                        },
+                        "b": {
+                          "k": "param",
+                          "name": "birth_cost"
+                        },
+                        "k": "arith",
+                        "op": "-"
+                      }
+                    },
+                    {
+                      "at": {
+                        "k": "at",
+                        "mote": {
+                          "k": "me"
+                        }
+                      },
+                      "fields": [
+                        {
+                          "field": "energy",
+                          "value": {
+                            "a": {
+                              "k": "param",
+                              "name": "birth_cost"
+                            },
+                            "b": 2,
+                            "k": "arith",
+                            "op": "/"
+                          }
+                        }
+                      ],
+                      "k": "spawn",
+                      "kind": "rabbit"
+                    }
+                  ],
+                  "when": {
+                    "a": {
+                      "k": "local",
+                      "name": "energy"
+                    },
+                    "b": {
+                      "k": "param",
+                      "name": "birth_threshold"
+                    },
+                    "k": "cmp",
+                    "op": ">="
+                  }
+                }
+              ],
+              "k": "if",
+              "otherwise": []
+            },
+            {
+              "field": "energy",
+              "k": "set",
+              "mote": {
+                "k": "me"
+              },
+              "value": {
+                "k": "local",
+                "name": "energy"
+              }
+            }
+          ]
+        }
+      ],
+      "mode": "seq",
+      "name": "graze",
+      "on": "rabbit"
+    }
+  ],
+  "setup": {
+    "body": [
+      {
+        "body": [
+          {
+            "clauses": [
+              {
+                "body": [
+                  {
+                    "field": "grass",
+                    "k": "set",
+                    "mote": {
+                      "k": "local",
+                      "name": "c"
+                    },
+                    "value": 1
+                  }
+                ],
+                "when": {
+                  "k": "chance",
+                  "p": {
+                    "k": "param",
+                    "name": "initial_grass"
+                  }
+                }
+              }
+            ],
+            "k": "if",
+            "otherwise": []
+          }
+        ],
+        "k": "each",
+        "list": {
+          "k": "all",
+          "kind": "patch"
+        },
+        "var": "c"
+      },
+      {
+        "body": [
+          {
+            "k": "let",
+            "name": "site",
+            "value": {
+              "k": "pick",
+              "list": {
+                "k": "all",
+                "kind": "patch"
+              }
+            }
+          },
+          {
+            "at": {
+              "k": "local",
+              "name": "site"
+            },
+            "fields": [
+              {
+                "field": "energy",
+                "value": {
+                  "a": 1,
+                  "b": {
+                    "fn": "nearest",
+                    "k": "math",
+                    "x": {
+                      "a": {
+                        "k": "random"
+                      },
+                      "b": {
+                        "a": {
+                          "k": "param",
+                          "name": "birth_threshold"
+                        },
+                        "b": 2,
+                        "k": "arith",
+                        "op": "-"
+                      },
+                      "k": "arith",
+                      "op": "*"
+                    }
+                  },
+                  "k": "arith",
+                  "op": "+"
+                }
+              }
+            ],
+            "k": "spawn",
+            "kind": "rabbit"
+          }
+        ],
+        "count": {
+          "k": "param",
+          "name": "initial_rabbits"
+        },
+        "k": "repeat",
+        "var": "animal"
+      }
+    ],
+    "salt": 1592590338
+  },
+  "space": {
+    "edge": "torus",
+    "nbr": "moore",
+    "sizes": [
+      {
+        "k": "param",
+        "name": "size"
+      },
+      {
+        "k": "param",
+        "name": "size"
+      }
+    ]
+  },
+  "title": "Rabbits eat regrowing grass and reproduce at an energy cost.",
+  "v": 2
+}

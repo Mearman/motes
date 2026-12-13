@@ -33,10 +33,7 @@
         "k": "total",
         "kind": "cell"
       },
-      "id": "alive",
-      "trivia": {
-        "b": 1
-      }
+      "id": "alive"
     },
     {
       "body": [],
@@ -56,26 +53,49 @@
       "id": "density"
     }
   ],
-  "name": "life",
+  "name": "life-cubic",
   "params": [
     {
-      "def": 48,
-      "id": "size",
-      "max": 256,
-      "min": 8,
+      "def": 7,
+      "id": "birth_max",
+      "max": 26,
+      "min": 0,
       "t": "int"
     },
     {
-      "def": 0.3,
+      "def": 7,
+      "id": "birth_min",
+      "max": 26,
+      "min": 0,
+      "t": "int"
+    },
+    {
+      "def": 0.1,
       "id": "density",
       "max": 1,
       "min": 0,
-      "t": "real",
-      "trivia": {
-        "c": [
-          "How crowded the starting grid is."
-        ]
-      }
+      "t": "real"
+    },
+    {
+      "def": 16,
+      "id": "size",
+      "max": 40,
+      "min": 6,
+      "t": "int"
+    },
+    {
+      "def": 7,
+      "id": "survive_max",
+      "max": 26,
+      "min": 0,
+      "t": "int"
+    },
+    {
+      "def": 4,
+      "id": "survive_min",
+      "max": 26,
+      "min": 0,
+      "t": "int"
     }
   ],
   "routines": [],
@@ -105,53 +125,88 @@
           },
           "value": {
             "k": "cond",
-            "otherwise": 0,
-            "then": 1,
-            "when": {
-              "a": {
-                "a": {
-                  "k": "local",
-                  "name": "neighbours"
-                },
-                "b": 3,
-                "k": "cmp",
-                "op": "=="
-              },
-              "b": {
+            "otherwise": {
+              "k": "cond",
+              "otherwise": 0,
+              "then": 1,
+              "when": {
                 "a": {
                   "a": {
-                    "field": "alive",
-                    "k": "of",
-                    "mote": {
-                      "k": "me"
-                    }
+                    "k": "local",
+                    "name": "neighbours"
                   },
-                  "b": 1,
+                  "b": {
+                    "k": "param",
+                    "name": "birth_min"
+                  },
                   "k": "cmp",
-                  "op": "=="
+                  "op": ">="
                 },
                 "b": {
                   "a": {
                     "k": "local",
                     "name": "neighbours"
                   },
-                  "b": 2,
+                  "b": {
+                    "k": "param",
+                    "name": "birth_max"
+                  },
                   "k": "cmp",
-                  "op": "=="
+                  "op": "<="
                 },
                 "k": "and"
+              }
+            },
+            "then": {
+              "k": "cond",
+              "otherwise": 0,
+              "then": 1,
+              "when": {
+                "a": {
+                  "a": {
+                    "k": "local",
+                    "name": "neighbours"
+                  },
+                  "b": {
+                    "k": "param",
+                    "name": "survive_min"
+                  },
+                  "k": "cmp",
+                  "op": ">="
+                },
+                "b": {
+                  "a": {
+                    "k": "local",
+                    "name": "neighbours"
+                  },
+                  "b": {
+                    "k": "param",
+                    "name": "survive_max"
+                  },
+                  "k": "cmp",
+                  "op": "<="
+                },
+                "k": "and"
+              }
+            },
+            "when": {
+              "a": {
+                "field": "alive",
+                "k": "of",
+                "mote": {
+                  "k": "me"
+                }
               },
-              "k": "or"
+              "b": 1,
+              "k": "cmp",
+              "op": "=="
             }
           }
         }
       ],
       "mode": "sync",
-      "name": "life",
-      "on": "cell",
-      "trivia": {
-        "b": 1
-      }
+      "name": "bays",
+      "on": "cell"
     }
   ],
   "setup": {
@@ -187,10 +242,7 @@
         "var": "c"
       }
     ],
-    "salt": 10794,
-    "trivia": {
-      "b": 1
-    }
+    "salt": 15677
   },
   "space": {
     "edge": "torus",
@@ -203,9 +255,13 @@
       {
         "k": "param",
         "name": "size"
+      },
+      {
+        "k": "param",
+        "name": "size"
       }
     ]
   },
-  "title": "Conway's Game of Life on a torus.",
+  "title": "A life-like automaton on a three-dimensional torus with a Bays rule.",
   "v": 2
 }

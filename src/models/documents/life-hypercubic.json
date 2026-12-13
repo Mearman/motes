@@ -1,0 +1,271 @@
+{
+  "agentLayers": [],
+  "kinds": [
+    {
+      "fields": [
+        {
+          "id": "alive",
+          "init": 0,
+          "t": "u8"
+        }
+      ],
+      "id": "cell",
+      "patch": true
+    }
+  ],
+  "layers": [
+    {
+      "field": "alive",
+      "kind": "cell",
+      "label": "Alive",
+      "palette": "binary",
+      "range": [
+        0,
+        1
+      ]
+    }
+  ],
+  "metrics": [
+    {
+      "body": [],
+      "e": {
+        "field": "alive",
+        "k": "total",
+        "kind": "cell"
+      },
+      "id": "alive"
+    },
+    {
+      "body": [],
+      "e": {
+        "a": {
+          "field": "alive",
+          "k": "total",
+          "kind": "cell"
+        },
+        "b": {
+          "k": "count",
+          "kind": "cell"
+        },
+        "k": "arith",
+        "op": "/"
+      },
+      "id": "density"
+    }
+  ],
+  "name": "life-hypercubic",
+  "params": [
+    {
+      "def": 7,
+      "id": "birth_max",
+      "max": 80,
+      "min": 0,
+      "t": "int"
+    },
+    {
+      "def": 7,
+      "id": "birth_min",
+      "max": 80,
+      "min": 0,
+      "t": "int"
+    },
+    {
+      "def": 0.1,
+      "id": "density",
+      "max": 1,
+      "min": 0,
+      "t": "real"
+    },
+    {
+      "def": 7,
+      "id": "size",
+      "max": 14,
+      "min": 4,
+      "t": "int"
+    },
+    {
+      "def": 12,
+      "id": "survive_max",
+      "max": 80,
+      "min": 0,
+      "t": "int"
+    },
+    {
+      "def": 6,
+      "id": "survive_min",
+      "max": 80,
+      "min": 0,
+      "t": "int"
+    }
+  ],
+  "routines": [],
+  "rules": [
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "neighbours",
+          "value": {
+            "field": "alive",
+            "k": "sum",
+            "kind": "cell",
+            "list": {
+              "k": "neighbours",
+              "of": {
+                "k": "me"
+              }
+            }
+          }
+        },
+        {
+          "field": "alive",
+          "k": "set",
+          "mote": {
+            "k": "me"
+          },
+          "value": {
+            "k": "cond",
+            "otherwise": {
+              "k": "cond",
+              "otherwise": 0,
+              "then": 1,
+              "when": {
+                "a": {
+                  "a": {
+                    "k": "local",
+                    "name": "neighbours"
+                  },
+                  "b": {
+                    "k": "param",
+                    "name": "birth_min"
+                  },
+                  "k": "cmp",
+                  "op": ">="
+                },
+                "b": {
+                  "a": {
+                    "k": "local",
+                    "name": "neighbours"
+                  },
+                  "b": {
+                    "k": "param",
+                    "name": "birth_max"
+                  },
+                  "k": "cmp",
+                  "op": "<="
+                },
+                "k": "and"
+              }
+            },
+            "then": {
+              "k": "cond",
+              "otherwise": 0,
+              "then": 1,
+              "when": {
+                "a": {
+                  "a": {
+                    "k": "local",
+                    "name": "neighbours"
+                  },
+                  "b": {
+                    "k": "param",
+                    "name": "survive_min"
+                  },
+                  "k": "cmp",
+                  "op": ">="
+                },
+                "b": {
+                  "a": {
+                    "k": "local",
+                    "name": "neighbours"
+                  },
+                  "b": {
+                    "k": "param",
+                    "name": "survive_max"
+                  },
+                  "k": "cmp",
+                  "op": "<="
+                },
+                "k": "and"
+              }
+            },
+            "when": {
+              "a": {
+                "field": "alive",
+                "k": "of",
+                "mote": {
+                  "k": "me"
+                }
+              },
+              "b": 1,
+              "k": "cmp",
+              "op": "=="
+            }
+          }
+        }
+      ],
+      "mode": "sync",
+      "name": "bays",
+      "on": "cell"
+    }
+  ],
+  "setup": {
+    "body": [
+      {
+        "body": [
+          {
+            "field": "alive",
+            "k": "set",
+            "mote": {
+              "k": "local",
+              "name": "c"
+            },
+            "value": {
+              "k": "cond",
+              "otherwise": 0,
+              "then": 1,
+              "when": {
+                "k": "chance",
+                "p": {
+                  "k": "param",
+                  "name": "density"
+                }
+              }
+            }
+          }
+        ],
+        "k": "each",
+        "list": {
+          "k": "all",
+          "kind": "cell"
+        },
+        "var": "c"
+      }
+    ],
+    "salt": 15677
+  },
+  "space": {
+    "edge": "torus",
+    "nbr": "moore",
+    "sizes": [
+      {
+        "k": "param",
+        "name": "size"
+      },
+      {
+        "k": "param",
+        "name": "size"
+      },
+      {
+        "k": "param",
+        "name": "size"
+      },
+      {
+        "k": "param",
+        "name": "size"
+      }
+    ]
+  },
+  "title": "A life-like automaton on a four-dimensional torus with a Bays rule.",
+  "v": 2
+}

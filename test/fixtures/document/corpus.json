@@ -1,18 +1,46 @@
 {
   "cases": [
     {
-      "document": "v2/life.json",
       "id": "life",
       "registered": "life",
       "seed": 1,
+      "template": "life",
       "ticks": 60
     },
     {
-      "document": "v2/forest-fire.json",
       "id": "forest-fire",
       "registered": "forest-fire",
       "seed": 1,
+      "template": "forest-fire",
       "ticks": 200
+    },
+    {
+      "id": "life-cubic",
+      "registered": "life-cubic",
+      "seed": 1,
+      "template": "life-cubic",
+      "ticks": 40
+    },
+    {
+      "id": "life-hypercubic",
+      "registered": "life-hypercubic",
+      "seed": 1,
+      "template": "life-hypercubic",
+      "ticks": 40
+    },
+    {
+      "id": "predator-prey",
+      "registered": "predator-prey",
+      "seed": 1,
+      "template": "predator-prey",
+      "ticks": 100
+    },
+    {
+      "id": "rabbits-grass",
+      "registered": "rabbits-grass",
+      "seed": 1,
+      "template": "rabbits-grass",
+      "ticks": 150
     },
     {
       "document": "corpus/ieee-edges.json",

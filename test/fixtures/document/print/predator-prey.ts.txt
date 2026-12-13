@@ -1,0 +1,106 @@
+import {
+  chance,
+  count,
+  f64,
+  i32,
+  model,
+  nearest,
+  pick,
+  random,
+  range,
+  spawn,
+  total,
+  u8,
+} from "@mearman/motes-wasm/model";
+
+// Wolves hunt sheep that graze regrowing grass.
+const predator_prey = model("predator-prey");
+const size = predator_prey.integer("size", { initial: 32, min: 8, max: 128 });
+const initial_sheep = predator_prey.integer("initial_sheep", { initial: 100, min: 0, max: 10000 });
+const initial_wolves = predator_prey.integer("initial_wolves", { initial: 30, min: 0, max: 10000 });
+const sheep_gain = predator_prey.real("sheep_gain", { initial: 4, min: 0, max: 50 });
+const wolf_gain = predator_prey.real("wolf_gain", { initial: 30, min: 0, max: 100 });
+const sheep_reproduction = predator_prey.real("sheep_reproduction", { initial: 0.05, min: 0, max: 1 });
+const wolf_reproduction = predator_prey.real("wolf_reproduction", { initial: 0.05, min: 0, max: 1 });
+const regrowth_time = predator_prey.integer("regrowth_time", { initial: 30, min: 1, max: 1000 });
+predator_prey.torus([size, size], "moore");
+const patch = predator_prey.patches("patch", { grass: u8(1), timer: i32(0), sheep_here: u8(0), wolves_here: u8(0) });
+const sheep = predator_prey.agents("sheep", { energy: f64(0) });
+const wolf = predator_prey.agents("wolf", { energy: f64(0) });
+predator_prey.setup(0x5eed0001, () => {
+  for (const c of patch.all()) {
+    if (chance(0.5)) {
+      c.set(patch.grass, 0);
+      c.set(patch.timer, 1 + nearest(random() * (regrowth_time.value - 1)));
+    }
+  }
+  for (const animal of range(initial_sheep.value)) {
+    let site = pick(patch.all());
+    spawn(sheep, { energy: nearest(random() * 2 * sheep_gain.value) + 1 }, site);
+  }
+  for (const animal of range(initial_wolves.value)) {
+    let site = pick(patch.all());
+    spawn(wolf, { energy: nearest(random() * 2 * wolf_gain.value) + 1 }, site);
+  }
+});
+predator_prey.rule("grow", patch, "synchronous", (me) => {
+  if (me.grass === 0) {
+    let remaining = me.timer - 1;
+    if (remaining <= 0) {
+      me.set(patch.grass, 1);
+      me.set(patch.timer, 0);
+    } else {
+      me.set(patch.timer, remaining);
+    }
+  }
+});
+predator_prey.rule("graze", sheep, "sequential", (me) => {
+  let target = pick(me.cell.neighbours());
+  me.moveTo(target);
+  let energy = me.energy - 1;
+  if (target.grass === 1) {
+    target.set(patch.grass, 0);
+    target.set(patch.timer, regrowth_time.value);
+    energy += sheep_gain.value;
+  }
+  if (energy <= 0) {
+    me.die();
+  } else if (chance(sheep_reproduction.value)) {
+    let half = energy / 2;
+    me.set(sheep.energy, half);
+    spawn(sheep, { energy: half }, me.position);
+  } else {
+    me.set(sheep.energy, energy);
+  }
+});
+predator_prey.rule("hunt", wolf, "sequential", (me) => {
+  let target = pick(me.cell.neighbours());
+  me.moveTo(target);
+  let energy = me.energy - 1;
+  if (target.count(sheep) > 0) {
+    target.first(sheep).die();
+    energy += wolf_gain.value;
+  }
+  if (energy <= 0) {
+    me.die();
+  } else if (chance(wolf_reproduction.value)) {
+    let half = energy / 2;
+    me.set(wolf.energy, half);
+    spawn(wolf, { energy: half }, me.position);
+  } else {
+    me.set(wolf.energy, energy);
+  }
+});
+predator_prey.rule("census", patch, "synchronous", (me) => {
+  me.set(patch.sheep_here, me.count(sheep));
+  me.set(patch.wolves_here, me.count(wolf));
+});
+predator_prey.metric("sheep", () => count(sheep));
+predator_prey.metric("wolves", () => count(wolf));
+predator_prey.metric("grass", () => total(patch.grass));
+predator_prey.layer(patch.grass, "Grass", "binary", [0, 1]);
+predator_prey.layer(patch.sheep_here, "Sheep", "sequential", [0, 4]);
+predator_prey.layer(patch.wolves_here, "Wolves", "sequential", [0, 4]);
+predator_prey.agentLayer(sheep, "Sheep", { class: 1, sizeBy: "energy" });
+predator_prey.agentLayer(wolf, "Wolves", { class: 5, sizeBy: "energy" });
+export const build = predator_prey.build;

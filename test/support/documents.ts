@@ -1,8 +1,12 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { DOCUMENT_VERSION } from "../../src/document/index.ts";
 
-/** The directory of document fixtures: one subdirectory per format version, each holding documents written by that version of the library. */
+/** The directory of document fixtures: one subdirectory per format version that is no longer the current one, each holding documents written by that version of the library. */
 export const FIXTURES = join(import.meta.dirname, "..", "fixtures", "document");
+
+/** The template documents, one per registered model, which are the fixtures of the current format version. */
+export const TEMPLATES = join(import.meta.dirname, "..", "..", "src", "models", "documents");
 
 /** One fixture: the version that wrote it, its name and its parsed JSON. */
 export interface DocumentFixture {
@@ -21,24 +25,29 @@ function isArray(value: unknown): value is readonly unknown[] {
   return Array.isArray(value);
 }
 
+function jsonFixtures(directory: string, version: number): readonly DocumentFixture[] {
+  return readdirSync(directory)
+    .filter((file) => file.endsWith(".json"))
+    .toSorted()
+    .map((file) => ({
+      name: file.slice(0, -".json".length),
+      raw: parseJson(readFileSync(join(directory, file), "utf8")),
+      version,
+    }));
+}
+
 /**
- * Every document fixture of every format version, read from disk, so a fixture added later is covered by every test that iterates them.
+ * Every document fixture of every format version, read from disk, so a fixture added later is covered by every test that iterates them: the old versions' directories, then the templates as the fixtures of the current version.
  * @returns The fixtures, oldest version first.
  */
 export function documentFixtures(): readonly DocumentFixture[] {
-  return readdirSync(FIXTURES)
-    .filter((entry) => /^v\d+$/u.test(entry))
-    .toSorted()
-    .flatMap((directory) =>
-      readdirSync(join(FIXTURES, directory))
-        .filter((file) => file.endsWith(".json"))
-        .toSorted()
-        .map((file) => ({
-          name: file.slice(0, -".json".length),
-          raw: parseJson(readFileSync(join(FIXTURES, directory, file), "utf8")),
-          version: Number(directory.slice(1)),
-        })),
-    );
+  return [
+    ...readdirSync(FIXTURES)
+      .filter((entry) => /^v\d+$/u.test(entry))
+      .toSorted()
+      .flatMap((directory) => jsonFixtures(join(FIXTURES, directory), Number(directory.slice(1)))),
+    ...jsonFixtures(TEMPLATES, DOCUMENT_VERSION),
+  ];
 }
 
 /**

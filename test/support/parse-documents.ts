@@ -1,22 +1,14 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import { FIXTURES, documentFixtures } from "./documents.ts";
+import { documentFixtures } from "./documents.ts";
 import { kindCases, printDocuments, validDocument } from "./print-cases.ts";
-import { isRecord } from "./records.ts";
+import { corpusCases, corpusDocument } from "./printed-corpus.ts";
 import type { MotesDocument } from "../../src/document/index.ts";
 
 /** The documents of the corpus manifest, which the printers' corpus runs on the engine; read here without the engine, since a parser needs none. */
 function corpusDocuments(): readonly (readonly [string, MotesDocument])[] {
-  const manifest: unknown = JSON.parse(readFileSync(join(FIXTURES, "corpus.json"), "utf8"));
-  if (!isRecord(manifest) || !Array.isArray(manifest.cases)) {
-    throw new TypeError("corpus.json is malformed");
-  }
-
-  return manifest.cases.filter(isRecord).map((entry): readonly [string, MotesDocument] => {
-    const raw: unknown = JSON.parse(readFileSync(join(FIXTURES, String(entry.document)), "utf8"));
-
-    return [`corpus ${String(entry.id)}`, validDocument(raw)];
-  });
+  return corpusCases().map((entry): readonly [string, MotesDocument] => [
+    `corpus ${entry.id}`,
+    corpusDocument(entry),
+  ]);
 }
 
 /**
