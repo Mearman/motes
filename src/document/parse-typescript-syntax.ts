@@ -22,10 +22,8 @@ const CONSTRUCTS: Readonly<Record<string, string>> = {
   ArrayPattern: "a destructuring pattern",
   AwaitExpression: "await",
   Block: "a block on its own",
-  BreakStatement: "break",
   ClassDeclaration: "a class",
   ClassExpression: "a class",
-  ContinueStatement: "continue",
   DebuggerStatement: "debugger",
   DoStatement: "a do-while loop",
   DynamicImport: "a dynamic import",
@@ -133,6 +131,10 @@ class Reader {
         return this.importing(kids, done);
       case "FunctionDeclaration":
         return this.defined(kids, done);
+      case "BreakStatement":
+        return done({ t: "break" });
+      case "ContinueStatement":
+        return done({ t: "continue" });
       case "ReturnStatement": {
         const value = kids.find((kid) => kid.name !== "return" && kid.name !== ";");
 

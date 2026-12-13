@@ -48,13 +48,17 @@ export const PURE_EXPRESSIONS: ReadonlySet<string> = new Set([
 const PURE_STATEMENTS: ReadonlySet<string> = new Set([
   "append",
   "assign",
+  "break",
   "bump",
   "comment",
+  "continue",
   "each",
   "if",
   "let",
   "repeat",
+  "repeatUntil",
   "setItem",
+  "stop",
 ]);
 
 /** What a routine's own blocks do: whether they write or draw, which routines they call and whether every block computes from values alone. */

@@ -257,6 +257,21 @@
       "id": "choice-lists",
       "seed": 5,
       "ticks": 4
+    },
+    {
+      "document": "corpus/stopping.json",
+      "equalMetrics": [
+        [
+          "lit",
+          "litCounted"
+        ]
+      ],
+      "expect": {
+        "picked": 5
+      },
+      "id": "stopping",
+      "seed": 7,
+      "ticks": 6
     }
   ]
 }

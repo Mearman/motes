@@ -188,7 +188,7 @@ function checkAgentLayer(layer: AgentLayer, path: DocumentPath, c: Context): voi
 }
 
 function checkMetric(metric: Metric, path: DocumentPath, c: Context): void {
-  const inside: Context = { ...c, metric: true };
+  const inside: Context = { ...c, metric: true, returns: true };
   const scope = new Scope(undefined);
   body(metric.body, [...path, "body"], inside, scope);
   const type = expression(metric.e, [...path, "e"], { ...inside, scope });
@@ -210,7 +210,13 @@ function checkRule(rule: Rule, path: DocumentPath, c: Context): void {
 
 function checkRoutine(routine: Routine, path: DocumentPath, c: Context): void {
   const scope = new Scope(undefined);
-  const inside: Context = { ...c, mode: "seq", scope, visited: undefined };
+  const inside: Context = {
+    ...c,
+    mode: "seq",
+    returns: routine.t === "reporter",
+    scope,
+    visited: undefined,
+  };
   routine.params.forEach((param, index) => {
     declareLocal(
       param.name,
@@ -475,6 +481,7 @@ export function validateDocument(document: MotesDocument): readonly Diagnostic[]
   const diagnostics: Diagnostic[] = [];
   const context: Context = {
     generator: false,
+    loop: false,
     metric: false,
     mode: "setup",
     model: {
@@ -487,6 +494,7 @@ export function validateDocument(document: MotesDocument): readonly Diagnostic[]
     report: (path, rule, message) => {
       diagnostics.push({ message, path, rule });
     },
+    returns: false,
     scope: new Scope(undefined),
     visited: undefined,
   };

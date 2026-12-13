@@ -1,5 +1,5 @@
 import { draws } from "./print-context.ts";
-import { stringLiteral } from "./print-literals.ts";
+import { declarationNumber, stringLiteral } from "./print-literals.ts";
 import { argument, callApi, expressionTable, infix, separated } from "./print-expressions.ts";
 import {
   ANYWHERE,
@@ -63,6 +63,9 @@ const STATEMENTS: StatementTable = {
     p.expression(node.value, [...path, "value"], ANYWHERE);
     p.writer.write(";");
   },
+  break: (_node, p) => {
+    p.writer.write("break;");
+  },
   bump: (node, p, path) => {
     p.writer.write(`${p.name(node.name)} += `);
     p.expression(node.value, [...path, "value"], ANYWHERE);
@@ -97,6 +100,9 @@ const STATEMENTS: StatementTable = {
   },
   comment: (node, p) => {
     p.writer.write(p.writer.commentText(node.text));
+  },
+  continue: (_node, p) => {
+    p.writer.write("continue;");
   },
   die: (node, p, path) => {
     p.base(node.mote, [...path, "mote"]);
@@ -170,6 +176,22 @@ const STATEMENTS: StatementTable = {
     w.dedent();
     w.write("}");
   },
+  repeatUntil: (node, p, path) => {
+    const w = p.writer;
+    w.write(
+      `for (const ${p.name(node.var)} of ${p.api("attempts")}(${declarationNumber(node.limit)}, () => `,
+    );
+    p.expression(node.until, [...path, "until"], ANYWHERE);
+    w.write(")) {");
+    w.newline();
+    w.indent();
+    p.scoped(() => {
+      p.bind(node.var, undefined);
+      p.statements(node.body, [...path, "body"]);
+    });
+    w.dedent();
+    w.write("}");
+  },
   set: (node, p, path) => {
     p.base(node.mote, [...path, "mote"]);
     p.writer.write(`.set(${p.fieldRef(p.requireKind(node.mote), node.field)}, `);
@@ -204,6 +226,9 @@ const STATEMENTS: StatementTable = {
     w.write("}, ");
     p.expression(node.at, [...path, "at"], ANYWHERE);
     w.write(");");
+  },
+  stop: (_node, p) => {
+    p.writer.write("return;");
   },
   transfer: (node, p, path) => {
     callApi(p, "transfer", [

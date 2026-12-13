@@ -249,6 +249,11 @@ const statementHandlers: { readonly [K in StatementKind]: StatementHandler<K> } 
       );
     }
   },
+  break: (_node, path, c) => {
+    if (!c.loop) {
+      c.report(path, "loop-control", "A break is inside a loop of the same body.");
+    }
+  },
   bump: (node, path, c) => {
     const binding = c.scope.lookup(node.name);
     asNumber(node.value, [...path, "value"], c, "The amount");
@@ -276,6 +281,11 @@ const statementHandlers: { readonly [K in StatementKind]: StatementHandler<K> } 
     writeTarget(node, path, c);
   },
   comment: () => undefined,
+  continue: (_node, path, c) => {
+    if (!c.loop) {
+      c.report(path, "loop-control", "A continue is inside a loop of the same body.");
+    }
+  },
   die: (node, path, c) => {
     asAgentMote(node.mote, [...path, "mote"], c, "The mote");
     if (c.mode === "sync" && !isMe(node.mote)) {
@@ -299,7 +309,7 @@ const statementHandlers: { readonly [K in StatementKind]: StatementHandler<K> } 
     } else {
       expect(list, "list", c, { path: [...path, "list"], what: "The list" });
     }
-    body(node.body, [...path, "body"], c, scope);
+    body(node.body, [...path, "body"], { ...c, loop: true }, scope);
   },
   if: (node, path, c) => {
     node.clauses.forEach((clause, index) => {
@@ -340,7 +350,13 @@ const statementHandlers: { readonly [K in StatementKind]: StatementHandler<K> } 
     }
     const scope = new Scope(c.scope);
     declareLocal(node.var, { mutable: false, type: NUMBER }, [...path, "var"], { ...c, scope });
-    body(node.body, [...path, "body"], c, scope);
+    body(node.body, [...path, "body"], { ...c, loop: true }, scope);
+  },
+  repeatUntil: (node, path, c) => {
+    asCondition(node.until, [...path, "until"], c, "The condition");
+    const scope = new Scope(c.scope);
+    declareLocal(node.var, { mutable: false, type: NUMBER }, [...path, "var"], { ...c, scope });
+    body(node.body, [...path, "body"], { ...c, loop: true }, scope);
   },
   set: (node, path, c) => {
     writeTarget(node, path, c);
@@ -379,6 +395,15 @@ const statementHandlers: { readonly [K in StatementKind]: StatementHandler<K> } 
       asNumber(entry.value, [...at, "value"], c, "The value");
     });
     place(node.at, [...path, "at"], c);
+  },
+  stop: (_node, path, c) => {
+    if (c.returns) {
+      c.report(
+        path,
+        "stop-position",
+        "A metric and a reporter give a value, so a stop ends nothing there.",
+      );
+    }
   },
   transfer: (node, path, c) => {
     const kind = kindNamed(node.kind, [...path, "kind"], c);

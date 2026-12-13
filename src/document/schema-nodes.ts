@@ -83,9 +83,11 @@ interface FieldValue {
 interface StatementMembers {
   append: { name: string; value: Expression };
   assign: { name: string; value: Expression };
+  break: unknown;
   bump: { name: string; value: Expression };
   change: { field: string; mote: Expression; value: Expression };
   comment: { text: string };
+  continue: unknown;
   die: { mote: Expression };
   each: { body: Statement[]; list: Expression; var: string };
   if: { clauses: Clause[]; otherwise: Statement[] };
@@ -93,9 +95,11 @@ interface StatementMembers {
   let: { name: string; value: Expression };
   move: { to: Expression };
   repeat: { body: Statement[]; count: Expression; var: string };
+  repeatUntil: { body: Statement[]; limit: number; until: Expression; var: string };
   set: { field: string; mote: Expression; value: Expression };
   setItem: { index: Expression; name: string; value: Expression };
   spawn: { at: Expression; fields: FieldValue[]; kind: string };
+  stop: unknown;
   transfer: { amount: Expression; field: string; from: Expression; kind: string; to: Expression };
 }
 
@@ -180,9 +184,11 @@ export const STATEMENT_TYPES_AGREE: {
 } = {
   append: true,
   assign: true,
+  break: true,
   bump: true,
   change: true,
   comment: true,
+  continue: true,
   die: true,
   each: true,
   if: true,
@@ -190,9 +196,11 @@ export const STATEMENT_TYPES_AGREE: {
   let: true,
   move: true,
   repeat: true,
+  repeatUntil: true,
   set: true,
   setItem: true,
   spawn: true,
+  stop: true,
   transfer: true,
 };
 
@@ -676,6 +684,20 @@ const repeatNode = z.strictObject({
   var: identifier,
 });
 
+/** Repeats its body until a condition holds, which is tested before each pass; the body runs at most `limit` times, and a condition still false after that is an error, never a silent exit. */
+const repeatUntilNode = z.strictObject({
+  get body(): BodySchema {
+    return z.array(statementSchema());
+  },
+  k: z.literal("repeatUntil"),
+  limit: z.int().check(z.gte(1)),
+  trivia,
+  get until(): ExpressionSchema {
+    return expressionSchema();
+  },
+  var: identifier,
+});
+
 const eachNode = z.strictObject({
   get body(): BodySchema {
     return z.array(statementSchema());
@@ -744,6 +766,15 @@ const invokeNode = z.strictObject({
   name: identifier,
   trivia,
 });
+
+/** Ends the rule, the setup or the procedure that holds it, so no later step runs. */
+const stopNode = z.strictObject({ k: z.literal("stop"), trivia });
+
+/** Leaves the loop that holds it, the nearest, so no later step of the loop's body runs. */
+const breakNode = z.strictObject({ k: z.literal("break"), trivia });
+
+/** Goes on to the next pass of the loop that holds it, the nearest. */
+const continueNode = z.strictObject({ k: z.literal("continue"), trivia });
 
 const commentNode = z.strictObject({
   k: z.literal("comment"),
@@ -829,6 +860,7 @@ const transferNode = z.strictObject({
 const statementNodes = [
   ifNode,
   repeatNode,
+  repeatUntilNode,
   eachNode,
   letNode,
   assignNode,
@@ -836,6 +868,9 @@ const statementNodes = [
   appendNode,
   setItemNode,
   invokeNode,
+  stopNode,
+  breakNode,
+  continueNode,
   commentNode,
   setNode,
   changeNode,

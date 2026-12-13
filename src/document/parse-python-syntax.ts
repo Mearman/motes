@@ -22,10 +22,8 @@ const CONSTRUCTS: Readonly<Record<string, string>> = {
   ArrayComprehensionExpression: "a comprehension",
   AssertStatement: "assert",
   AwaitExpression: "await",
-  BreakStatement: "break",
   ClassDefinition: "a class",
   ComprehensionExpression: "a comprehension",
-  ContinueStatement: "continue",
   ContinuedString: "adjacent string literals",
   DeleteStatement: "del",
   DictionaryComprehensionExpression: "a comprehension",
@@ -157,6 +155,10 @@ class Reader {
         return this.decorated(node, kids);
       case "FunctionDefinition":
         return this.defined(node, []);
+      case "BreakStatement":
+        return plain({ t: "break" });
+      case "ContinueStatement":
+        return plain({ t: "continue" });
       case "ReturnStatement": {
         const value = kids.find((kid) => kid.name !== "return");
 

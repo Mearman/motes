@@ -124,6 +124,7 @@ export type StmtShape =
       readonly t: "definition";
     }
   | { readonly t: "return"; readonly value: Expr | undefined }
+  | { readonly t: "break" | "continue" }
   | { readonly declaration: Stmt; readonly t: "export" }
   | { readonly expr: Expr; readonly t: "expression" }
   | {

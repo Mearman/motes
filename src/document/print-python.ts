@@ -1,3 +1,4 @@
+import { declarationNumber } from "./print-literals.ts";
 import { draws } from "./print-context.ts";
 import { argument, callApi, expressionTable, separated } from "./print-expressions.ts";
 import { ANYWHERE, LEVELS, PRECEDENCE, rightOperand } from "./print-precedence.ts";
@@ -50,6 +51,9 @@ const STATEMENTS: StatementTable = {
     p.writer.write(`${p.name(node.name)} = `);
     p.expression(node.value, [...path, "value"], ANYWHERE);
   },
+  break: (_node, p) => {
+    p.writer.write("break");
+  },
   bump: (node, p, path) => {
     p.writer.write(`${p.name(node.name)} += `);
     p.expression(node.value, [...path, "value"], ANYWHERE);
@@ -82,6 +86,9 @@ const STATEMENTS: StatementTable = {
   },
   comment: (node, p) => {
     p.writer.write(p.writer.commentText(node.text));
+  },
+  continue: (_node, p) => {
+    p.writer.write("continue");
   },
   die: (node, p, path) => {
     p.base(node.mote, [...path, "mote"]);
@@ -141,6 +148,17 @@ const STATEMENTS: StatementTable = {
       suite(p, node.body, [...path, "body"]);
     });
   },
+  repeatUntil: (node, p, path) => {
+    p.writer.write(
+      `for ${p.name(node.var)} in ${p.api("attempts")}(${declarationNumber(node.limit)}, lambda: `,
+    );
+    p.expression(node.until, [...path, "until"], ANYWHERE);
+    p.writer.write(")");
+    p.scoped(() => {
+      p.bind(node.var, undefined);
+      suite(p, node.body, [...path, "body"]);
+    });
+  },
   set: (node, p, path) => {
     p.base(node.mote, [...path, "mote"]);
     p.writer.write(`.set(${p.fieldRef(p.requireKind(node.mote), node.field)}, `);
@@ -170,6 +188,9 @@ const STATEMENTS: StatementTable = {
     w.write("}, ");
     p.expression(node.at, [...path, "at"], ANYWHERE);
     w.write(")");
+  },
+  stop: (_node, p) => {
+    p.writer.write("return");
   },
   transfer: (node, p, path) => {
     callApi(p, "transfer", [

@@ -169,6 +169,14 @@ const REJECTIONS: Readonly<Record<RuleId, Rejection>> = {
     edits: [{ path: ["layers", 0, "range"], value: [1, 1] }],
     path: ["layers", 0, "range"],
   },
+  "loop-control": {
+    edits: [{ path: [...RULE_BODY, 2], value: { k: "break" } }],
+    path: [...RULE_BODY, 2],
+  },
+  "stop-position": {
+    edits: [{ path: ["metrics", 0, "body", 0], value: { k: "stop" } }],
+    path: ["metrics", 0, "body", 0],
+  },
   "math-arity": {
     edits: [{ path: ["metrics", 0, "e"], value: { fn: "min", k: "math", x: 1 } }],
     path: ["metrics", 0, "e"],
