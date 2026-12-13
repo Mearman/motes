@@ -26,9 +26,39 @@ export const bar = style({
   gap: vars.spacing.xs,
 });
 
-/** The syntax status, at the bar's far end. */
+/** The editor's width in pixels below which the syntax status shows as an icon and a count, so it keeps to the view switch's row: the switch and the status's text, "No syntax errors", need about this much side by side. */
+const STATUS_FULL_PX = 400;
+const STATUS_COMPACT = `(max-width: ${String(STATUS_FULL_PX)}px)`;
+/** The space between the status's icon and its count or text, in pixels: as tight as the view switch's icon and label. */
+const STATUS_GAP_PX = 4;
+
+/** The syntax status, at the bar's far end: an icon, the count of errors in a narrow editor, and the text, which a narrow editor gives only to assistive technology and the tooltip. */
 export const status = style({
+  alignItems: "center",
+  display: "flex",
+  flexShrink: 0,
+  gap: rem(STATUS_GAP_PX),
   marginInlineStart: "auto",
+});
+
+/** The count of syntax errors, drawn only in a narrow editor, where the text is not. */
+export const statusCount = style({
+  "@container": { [STATUS_COMPACT]: { display: "inline" } },
+  display: "none",
+});
+
+/** The status's text, drawn in a wide editor and read by assistive technology in a narrow one. */
+export const statusText = style({
+  "@container": {
+    [STATUS_COMPACT]: {
+      clipPath: "inset(50%)",
+      height: 1,
+      overflow: "hidden",
+      position: "absolute",
+      whiteSpace: "nowrap",
+      width: 1,
+    },
+  },
 });
 
 /** The views of the program, one or two side by side. */
