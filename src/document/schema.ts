@@ -82,7 +82,12 @@ const smallWorldSchema = z.strictObject({
   shape: z.literal("smallWorld"),
   trivia,
 });
-const spaceSchema = z.union([latticeSchema, smallWorldSchema]);
+const sphereSchema = z.strictObject({
+  frequency: expression,
+  shape: z.literal("sphere"),
+  trivia,
+});
+const spaceSchema = z.union([latticeSchema, smallWorldSchema, sphereSchema]);
 const fieldSchema = z.discriminatedUnion("t", [
   z.strictObject({
     chunk: z.int().check(z.gte(1)),
@@ -220,6 +225,8 @@ export type Space = z.infer<typeof spaceSchema>;
 export type Lattice = z.infer<typeof latticeSchema>;
 /** A small-world network space: a ring of nodes, each linked to its nearest neighbours, with some links rewired from a stream seeded `seed ^ salt`. */
 export type SmallWorldSpace = z.infer<typeof smallWorldSchema>;
+/** A geodesic sphere space: the vertices of an icosahedron with each edge divided into `frequency` segments and projected onto the unit sphere. */
+export type SphereSpace = z.infer<typeof sphereSchema>;
 /** A kind declaration: patches (anchored) or agents (free). */
 export type Kind = z.infer<typeof kindSchema>;
 /** A field of a kind. */
@@ -250,7 +257,16 @@ export type BlockKind = ExpressionKind | StatementKind | DeclarationKind;
  * @returns True for a network.
  */
 export function isSmallWorld(space: Space): space is SmallWorldSpace {
-  return "shape" in space;
+  return "shape" in space && space.shape === "smallWorld";
+}
+
+/**
+ * Whether a space is a geodesic sphere rather than a cubic lattice or a network.
+ * @param space - The space declaration.
+ * @returns True for a sphere.
+ */
+export function isSphere(space: Space): space is SphereSpace {
+  return "shape" in space && space.shape === "sphere";
 }
 
 function isDeclarationKind(key: string): key is DeclarationKind {

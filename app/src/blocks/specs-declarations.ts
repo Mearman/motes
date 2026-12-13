@@ -213,6 +213,17 @@ export const DECLARATION_SPECS: Readonly<Record<DeclarationKind, readonly BlockS
     },
     {
       members: {
+        frequency: NUMBER,
+        shape: { m: "const", value: "sphere" },
+      },
+      message: "a geodesic sphere of frequency %frequency",
+      shape: { as: "declaration", check: "Space", last: true },
+      tooltip: "The cells are the vertices of a subdivided icosahedron projected onto a sphere.",
+      type: "motes_space_sphere",
+    },
+
+    {
+      members: {
         edge: { m: "setting", shadow: "edge" },
         nbr: { m: "setting", shadow: "neighbourhood" },
         sizes: { least: 1, m: "values", socket: "number", start: 2 },

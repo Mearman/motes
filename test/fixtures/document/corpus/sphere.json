@@ -1,0 +1,246 @@
+{
+  "agentLayers": [],
+  "kinds": [
+    {
+      "fields": [
+        {
+          "id": "mark",
+          "init": 0,
+          "t": "u8"
+        }
+      ],
+      "id": "node",
+      "patch": true
+    }
+  ],
+  "layers": [],
+  "metrics": [
+    {
+      "body": [],
+      "e": {
+        "k": "count",
+        "kind": "node"
+      },
+      "id": "cells"
+    },
+    {
+      "body": [],
+      "e": {
+        "k": "length",
+        "list": {
+          "k": "neighbours",
+          "of": {
+            "index": 0,
+            "k": "item",
+            "list": {
+              "k": "all",
+              "kind": "node"
+            }
+          }
+        }
+      },
+      "id": "firstNeighbours"
+    },
+    {
+      "body": [],
+      "e": {
+        "at": {
+          "cell": 0,
+          "k": "centreOf"
+        },
+        "axis": 2,
+        "k": "coordinate"
+      },
+      "id": "centreZ"
+    },
+    {
+      "body": [],
+      "e": {
+        "k": "cellOf",
+        "point": {
+          "cell": 7,
+          "k": "centreOf"
+        }
+      },
+      "id": "roundTrip"
+    },
+    {
+      "body": [],
+      "e": {
+        "at": {
+          "k": "at",
+          "mote": {
+            "index": 11,
+            "k": "item",
+            "list": {
+              "k": "all",
+              "kind": "node"
+            }
+          }
+        },
+        "axis": 2,
+        "k": "coordinate"
+      },
+      "id": "positionZ"
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "marked",
+          "value": 0
+        },
+        {
+          "body": [
+            {
+              "k": "bump",
+              "name": "marked",
+              "value": {
+                "field": "mark",
+                "k": "of",
+                "mote": {
+                  "k": "local",
+                  "name": "c"
+                }
+              }
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "all",
+            "kind": "node"
+          },
+          "var": "c"
+        }
+      ],
+      "e": {
+        "k": "local",
+        "name": "marked"
+      },
+      "id": "marked"
+    }
+  ],
+  "name": "globe",
+  "params": [
+    {
+      "def": 3,
+      "id": "frequency",
+      "max": 6,
+      "min": 1,
+      "t": "int"
+    }
+  ],
+  "routines": [],
+  "rules": [
+    {
+      "body": [
+        {
+          "field": "mark",
+          "k": "set",
+          "mote": {
+            "k": "me"
+          },
+          "value": {
+            "a": {
+              "a": {
+                "k": "length",
+                "list": {
+                  "k": "neighbours",
+                  "of": {
+                    "k": "me"
+                  }
+                }
+              },
+              "b": {
+                "k": "length",
+                "list": {
+                  "cell": {
+                    "k": "cellIndex",
+                    "mote": {
+                      "k": "me"
+                    }
+                  },
+                  "k": "neighboursOf"
+                }
+              },
+              "k": "arith",
+              "op": "-"
+            },
+            "b": {
+              "field": "mark",
+              "k": "of",
+              "mote": {
+                "k": "me"
+              }
+            },
+            "k": "arith",
+            "op": "+"
+          }
+        }
+      ],
+      "mode": "sync",
+      "name": "count",
+      "on": "node"
+    }
+  ],
+  "setup": {
+    "body": [
+      {
+        "body": [
+          {
+            "field": "mark",
+            "k": "set",
+            "mote": {
+              "k": "local",
+              "name": "c"
+            },
+            "value": {
+              "k": "cond",
+              "otherwise": 0,
+              "then": 1,
+              "when": {
+                "a": {
+                  "k": "cellOf",
+                  "point": {
+                    "cell": {
+                      "k": "cellIndex",
+                      "mote": {
+                        "k": "local",
+                        "name": "c"
+                      }
+                    },
+                    "k": "centreOf"
+                  }
+                },
+                "b": {
+                  "k": "cellIndex",
+                  "mote": {
+                    "k": "local",
+                    "name": "c"
+                  }
+                },
+                "k": "cmp",
+                "op": "=="
+              }
+            }
+          }
+        ],
+        "k": "each",
+        "list": {
+          "k": "all",
+          "kind": "node"
+        },
+        "var": "c"
+      }
+    ],
+    "salt": 1
+  },
+  "space": {
+    "frequency": {
+      "k": "param",
+      "name": "frequency"
+    },
+    "shape": "sphere"
+  },
+  "v": 2
+}

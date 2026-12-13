@@ -4449,6 +4449,134 @@
       "line": 22,
       "origin": "dialect",
       "reason": "a computed range end is lambda: followed by an expression of the parameters"
+    },
+    {
+      "base": "corpus/sphere",
+      "column": 1,
+      "construct": "a sphere of this form",
+      "edits": [
+        [
+          "globe.sphere(frequency);",
+          "globe.sphere(frequency, 2);"
+        ]
+      ],
+      "id": "sphere-two-arguments (typescript)",
+      "language": "typescript",
+      "line": 16,
+      "origin": "dialect",
+      "reason": "a geodesic sphere takes its frequency alone"
+    },
+    {
+      "base": "corpus/sphere",
+      "column": 1,
+      "construct": "a sphere of this form",
+      "edits": [
+        [
+          "globe.sphere(frequency)",
+          "globe.sphere(frequency, 2.0)"
+        ]
+      ],
+      "id": "sphere-two-arguments (python)",
+      "language": "python",
+      "line": 16,
+      "origin": "dialect",
+      "reason": "a geodesic sphere takes its frequency alone"
+    },
+    {
+      "base": "corpus/sphere",
+      "column": 1,
+      "construct": "a sphere of this form",
+      "edits": [
+        [
+          "globe.sphere(frequency);",
+          "globe.sphere();"
+        ]
+      ],
+      "id": "sphere-no-argument (typescript)",
+      "language": "typescript",
+      "line": 16,
+      "origin": "dialect",
+      "reason": "a geodesic sphere takes its frequency alone"
+    },
+    {
+      "base": "corpus/sphere",
+      "column": 1,
+      "construct": "a sphere of this form",
+      "edits": [
+        [
+          "globe.sphere(frequency)",
+          "globe.sphere()"
+        ]
+      ],
+      "id": "sphere-no-argument (python)",
+      "language": "python",
+      "line": 16,
+      "origin": "dialect",
+      "reason": "a geodesic sphere takes its frequency alone"
+    },
+    {
+      "base": "corpus/sphere",
+      "column": 14,
+      "construct": "the size ghost",
+      "edits": [
+        [
+          "globe.sphere(frequency);",
+          "globe.sphere(ghost);"
+        ]
+      ],
+      "id": "sphere-undeclared-frequency (typescript)",
+      "language": "typescript",
+      "line": 16,
+      "origin": "dialect",
+      "reason": "ghost is not a declared parameter; a size is a whole number, an integer parameter or a function of the parameters"
+    },
+    {
+      "base": "corpus/sphere",
+      "column": 14,
+      "construct": "the size ghost",
+      "edits": [
+        [
+          "globe.sphere(frequency)",
+          "globe.sphere(ghost)"
+        ]
+      ],
+      "id": "sphere-undeclared-frequency (python)",
+      "language": "python",
+      "line": 16,
+      "origin": "dialect",
+      "reason": "ghost is not a declared parameter; a size is a whole number, an integer parameter or a function of the parameters"
+    },
+    {
+      "base": "corpus/sphere",
+      "column": 14,
+      "construct": "something that is not a number",
+      "edits": [
+        [
+          "globe.sphere(frequency);",
+          "globe.sphere(\"six\");"
+        ]
+      ],
+      "id": "sphere-text-frequency (typescript)",
+      "language": "typescript",
+      "line": 16,
+      "origin": "dialect",
+      "reason": "\"six\" is not a number; a declaration takes a number written out"
+    },
+    {
+      "base": "corpus/sphere",
+      "column": 14,
+      "construct": "something that is not a number",
+      "edits": [
+        [
+          "globe.sphere(frequency)",
+          "globe.sphere(\"six\")"
+        ]
+      ],
+      "id": "sphere-text-frequency (python)",
+      "language": "python",
+      "line": 16,
+      "origin": "dialect",
+      "reason": "\"six\" is not a number; a declaration takes a number written out"
     }
   ],
   "variations": [

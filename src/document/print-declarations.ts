@@ -2,7 +2,14 @@ import { declarationNumber, hexSalt } from "./print-literals.ts";
 import { ANYWHERE } from "./print-precedence.ts";
 import type { DocumentPath } from "./diagnostics.ts";
 import type { Printer } from "./print-context.ts";
-import type { AgentLayer, Field, Lattice, Parameter, SmallWorldSpace } from "./schema.ts";
+import type {
+  AgentLayer,
+  Field,
+  Lattice,
+  Parameter,
+  SmallWorldSpace,
+  SphereSpace,
+} from "./schema.ts";
 import type { Expression } from "./schema-nodes.ts";
 
 /** A value in a declaration, which each language writes in its own syntax. */
@@ -178,6 +185,18 @@ export function writeEdge(
   p.writer.write(`${p.modelVariable}.space(${head}`);
   p.expression(edge, [...path, "edge"], ANYWHERE);
   p.writer.write(", ");
+}
+
+/**
+ * Writes a geodesic sphere space: the frequency as a size is.
+ * @param p - The printer.
+ * @param space - The space.
+ * @param path - Its path.
+ */
+export function writeSphere(p: Printer, space: SphereSpace, path: DocumentPath): void {
+  const python = p.language === "python";
+  p.writer.write(`${p.modelVariable}.sphere(`);
+  writeSize(p, space.frequency, [...path, "frequency"], python ? "lambda: " : "() => ");
 }
 
 /**

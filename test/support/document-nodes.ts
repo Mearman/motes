@@ -6,7 +6,7 @@ import type {
   Statement,
   Trivia,
 } from "../../src/document/index.ts";
-import { isSmallWorld } from "../../src/document/index.ts";
+import { isSmallWorld, isSphere } from "../../src/document/index.ts";
 import { isRecord } from "./records.ts";
 
 /** The members of each kind of expression that hold expressions, by the kind. Written apart from the printers, so a test of their source maps does not use their own traversal. */
@@ -187,6 +187,10 @@ function spaceExpressions(space: MotesDocument["space"]): DocumentPath[] {
     return (["nodes", "reach", "rewiring"] as const).flatMap((key) =>
       expressionPaths(space[key], ["space", key]),
     );
+  }
+
+  if (isSphere(space)) {
+    return expressionPaths(space.frequency, ["space", "frequency"]);
   }
 
   return [
