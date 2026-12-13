@@ -19,6 +19,7 @@ fn motes_module(module: &Bound<'_, PyModule>) -> PyResult<()> {
     let py = module.py();
     module.add_class::<spaces::Axis>()?;
     module.add_class::<spaces::CubicLattice>()?;
+    module.add_class::<spaces::SmallWorld>()?;
     module.add_class::<spaces::HexLattice>()?;
     module.add_class::<spaces::GeodesicSphere>()?;
     module.add_class::<world::Generator>()?;

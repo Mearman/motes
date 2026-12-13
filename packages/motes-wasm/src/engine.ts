@@ -156,6 +156,7 @@ export interface Engine {
     cubic: (sizes: Uint32Array, wraps: Uint8Array, moore: boolean) => EngineSpaceHandle;
     hex: (columns: number, rows: number, wrapQ: boolean, wrapR: boolean) => EngineSpaceHandle;
     geodesic: (frequency: number) => EngineSpaceHandle;
+    smallWorld: (nodes: number, reach: number, rewiring: number, seed: number) => EngineSpaceHandle;
   };
   readonly EngineSpec: new (space: EngineSpaceHandle, seed: number) => EngineSpecHandle;
   readonly EngineWorld: {

@@ -29,6 +29,7 @@ export {
   createCubicLattice,
   createGeodesicSphere,
   createHexLattice,
+  createSmallWorld,
 } from "./space.ts";
 export type {
   Axis,
@@ -40,6 +41,8 @@ export type {
   HexLattice,
   HexLatticeOptions,
   Neighbourhood,
+  SmallWorld,
+  SmallWorldOptions,
   Space,
   Topology,
 } from "./space.ts";

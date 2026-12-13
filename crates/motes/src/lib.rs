@@ -45,6 +45,7 @@ pub mod kind;
 pub mod math;
 #[cfg(feature = "models")]
 pub mod model;
+pub mod network;
 pub mod noise;
 pub mod rng;
 #[cfg(feature = "search")]

@@ -130,7 +130,7 @@ PROBED_MARK_CELL = 777
 
 def height(
     cell: int,
-    space: motes.CubicLattice | motes.HexLattice | motes.GeodesicSphere,
+    space: motes.CubicLattice | motes.HexLattice | motes.GeodesicSphere | motes.SmallWorld,
     seed: int,
 ) -> float:
     """Return the generated height of a cell: fractal noise over its centre."""

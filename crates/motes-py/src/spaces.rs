@@ -4,6 +4,7 @@ use crate::errors::py_result;
 use motes::cubic::{Axis as EngineAxis, CubicLattice as EngineCubic, Neighbourhood};
 use motes::geodesic::GeodesicSphere as EngineSphere;
 use motes::hex::{HexLattice as EngineHex, HexLatticeOptions};
+use motes::network::Network as EngineNetwork;
 use motes::{Error, Space};
 use pyo3::exceptions::PyTypeError;
 use pyo3::prelude::*;
@@ -60,7 +61,14 @@ pub struct GeodesicSphere {
     sphere: Arc<EngineSphere>,
 }
 
-/// The methods the three space classes share, written once.
+/// A ring of nodes each linked to its nearest neighbours, some links rewired to random nodes: the cells are the nodes and a point is a node's index.
+#[pyclass(frozen, module = "motes")]
+#[derive(Debug, Clone)]
+pub struct SmallWorld {
+    network: Arc<EngineNetwork>,
+}
+
+/// The methods the space classes share, written once.
 macro_rules! space_methods {
     ($class:ident, $field:ident, { $($own:tt)* }) => {
         #[pymethods]
@@ -180,6 +188,15 @@ space_methods!(GeodesicSphere, sphere, {
     }
 });
 
+space_methods!(SmallWorld, network, {
+    #[new]
+    fn new(nodes: usize, reach: usize, rewiring: f64, seed: u32) -> PyResult<Self> {
+        Ok(Self {
+            network: Arc::new(py_result(EngineNetwork::seeded(nodes, reach, rewiring, seed))?),
+        })
+    }
+});
+
 /// The engine's space behind a Python space object.
 pub fn shared_space(space: &Bound<'_, PyAny>) -> PyResult<Arc<dyn Space>> {
     if let Ok(lattice) = space.cast::<CubicLattice>() {
@@ -191,5 +208,8 @@ pub fn shared_space(space: &Bound<'_, PyAny>) -> PyResult<Arc<dyn Space>> {
     if let Ok(sphere) = space.cast::<GeodesicSphere>() {
         return Ok(sphere.get().sphere.clone());
     }
-    Err(PyTypeError::new_err("a space is a CubicLattice, HexLattice or GeodesicSphere"))
+    if let Ok(network) = space.cast::<SmallWorld>() {
+        return Ok(network.get().network.clone());
+    }
+    Err(PyTypeError::new_err("a space is a CubicLattice, HexLattice, GeodesicSphere or SmallWorld"))
 }

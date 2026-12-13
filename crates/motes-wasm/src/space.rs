@@ -1,10 +1,11 @@
-//! The spaces a world can live in: cubic lattices of any dimension, hexagonal lattices and geodesic spheres.
+//! The spaces a world can live in: cubic lattices of any dimension, hexagonal lattices, geodesic spheres and small-world networks.
 
 use crate::host::to_js;
 use crate::pass::{index, slots};
 use motes::cubic::{Axis, CubicLattice, Neighbourhood};
 use motes::geodesic::GeodesicSphere;
 use motes::hex::{HexLattice, HexLatticeOptions};
+use motes::network::Network;
 use motes::{Error, Space, cells_within};
 use std::sync::Arc;
 use wasm_bindgen::prelude::*;
@@ -15,6 +16,7 @@ enum Shape {
     Cubic(Arc<CubicLattice>),
     Hex(Arc<HexLattice>),
     Geodesic(Arc<GeodesicSphere>),
+    Network(Arc<Network>),
 }
 
 /// A space, shared by every world built in it.
@@ -49,6 +51,7 @@ impl EngineSpace {
             Shape::Cubic(space) => space.clone(),
             Shape::Hex(space) => space.clone(),
             Shape::Geodesic(space) => space.clone(),
+            Shape::Network(space) => space.clone(),
         }
     }
 }
@@ -97,6 +100,19 @@ impl EngineSpace {
     pub fn geodesic(frequency: u32) -> Result<Self, JsValue> {
         let sphere = js_result(index(frequency).and_then(GeodesicSphere::new))?;
         Ok(Self { shape: Shape::Geodesic(Arc::new(sphere)) })
+    }
+
+    /// A small-world network: a ring of `nodes` each linked to the `reach` nodes either side, then each link to a farther node rewired with probability `rewiring`, from a stream seeded `seed`.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` for a ring that cannot hold the links, a rewiring outside 0 to 1 or a count beyond the platform's size.
+    #[wasm_bindgen(js_name = smallWorld)]
+    pub fn small_world(nodes: u32, reach: u32, rewiring: f64, seed: u32) -> Result<Self, JsValue> {
+        let network = js_result(
+            index(nodes).and_then(|nodes| Network::seeded(nodes, index(reach)?, rewiring, seed)),
+        )?;
+        Ok(Self { shape: Shape::Network(Arc::new(network)) })
     }
 
     /// The number of coordinates of a point.
@@ -190,7 +206,7 @@ impl EngineSpace {
             Shape::Cubic(lattice) => {
                 js_result(slots(lattice.axes().iter().map(|axis| axis.size).collect()))
             }
-            Shape::Hex(_) | Shape::Geodesic(_) => Ok(Vec::new()),
+            Shape::Hex(_) | Shape::Geodesic(_) | Shape::Network(_) => Ok(Vec::new()),
         }
     }
 
@@ -201,7 +217,7 @@ impl EngineSpace {
             Shape::Cubic(lattice) => {
                 lattice.axes().iter().map(|axis| u8::from(axis.wrap)).collect()
             }
-            Shape::Hex(_) | Shape::Geodesic(_) => Vec::new(),
+            Shape::Hex(_) | Shape::Geodesic(_) | Shape::Network(_) => Vec::new(),
         }
     }
 
@@ -217,6 +233,9 @@ impl EngineSpace {
             Shape::Hex(lattice) => lattice.coordinates_of(cell).map(|(q, r)| vec![q, r]),
             Shape::Geodesic(_) => {
                 Err(Error::NotAllowed("a geodesic sphere has no lattice coordinates".to_owned()))
+            }
+            Shape::Network(_) => {
+                Err(Error::NotAllowed("a network has no lattice coordinates".to_owned()))
             }
         };
         js_result(coordinates.and_then(slots))
@@ -239,6 +258,9 @@ impl EngineSpace {
             (Shape::Geodesic(_), _) => {
                 Err(Error::NotAllowed("a geodesic sphere has no lattice coordinates".to_owned()))
             }
+            (Shape::Network(_), _) => {
+                Err(Error::NotAllowed("a network has no lattice coordinates".to_owned()))
+            }
         };
         js_result(cell)
     }
@@ -248,7 +270,7 @@ impl EngineSpace {
     pub fn frequency(&self) -> Option<usize> {
         match &self.shape {
             Shape::Geodesic(sphere) => Some(sphere.frequency()),
-            Shape::Cubic(_) | Shape::Hex(_) => None,
+            Shape::Cubic(_) | Shape::Hex(_) | Shape::Network(_) => None,
         }
     }
 }
