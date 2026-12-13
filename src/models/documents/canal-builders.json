@@ -1,0 +1,2344 @@
+{
+  "agentLayers": [
+    {
+      "colour": {
+        "by": "class",
+        "class": 0
+      },
+      "kind": "digger",
+      "label": "Diggers"
+    }
+  ],
+  "kinds": [
+    {
+      "fields": [
+        {
+          "chunk": 64,
+          "e": {
+            "args": [
+              {
+                "k": "cellIndex",
+                "mote": {
+                  "k": "me"
+                }
+              },
+              {
+                "at": {
+                  "k": "at",
+                  "mote": {
+                    "k": "me"
+                  }
+                },
+                "axis": 0,
+                "k": "coordinate"
+              },
+              {
+                "at": {
+                  "k": "at",
+                  "mote": {
+                    "k": "me"
+                  }
+                },
+                "axis": 1,
+                "k": "coordinate"
+              }
+            ],
+            "k": "call",
+            "name": "terrain"
+          },
+          "id": "height",
+          "t": "generated"
+        },
+        {
+          "exp": -16,
+          "id": "depth",
+          "init": 0,
+          "t": "conserved"
+        }
+      ],
+      "id": "cell",
+      "patch": true
+    },
+    {
+      "fields": [],
+      "id": "digger",
+      "patch": false
+    }
+  ],
+  "layers": [
+    {
+      "field": "depth",
+      "kind": "cell",
+      "label": "Water depth",
+      "palette": "water",
+      "range": "auto"
+    },
+    {
+      "field": "height",
+      "kind": "cell",
+      "label": "Terrain",
+      "palette": "terrain",
+      "range": "auto"
+    }
+  ],
+  "metrics": [
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "delivered",
+          "value": 0
+        },
+        {
+          "body": [
+            {
+              "clauses": [
+                {
+                  "body": [
+                    {
+                      "k": "bump",
+                      "name": "delivered",
+                      "value": {
+                        "field": "depth",
+                        "k": "of",
+                        "mote": {
+                          "k": "local",
+                          "name": "c"
+                        }
+                      }
+                    }
+                  ],
+                  "when": {
+                    "a": {
+                      "args": [
+                        {
+                          "k": "cellIndex",
+                          "mote": {
+                            "k": "local",
+                            "name": "c"
+                          }
+                        }
+                      ],
+                      "k": "call",
+                      "name": "is_land"
+                    },
+                    "b": {
+                      "args": [
+                        {
+                          "k": "cellIndex",
+                          "mote": {
+                            "k": "local",
+                            "name": "c"
+                          }
+                        }
+                      ],
+                      "k": "call",
+                      "name": "in_target"
+                    },
+                    "k": "and"
+                  }
+                }
+              ],
+              "k": "if",
+              "otherwise": []
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "all",
+            "kind": "cell"
+          },
+          "var": "c"
+        }
+      ],
+      "e": {
+        "k": "local",
+        "name": "delivered"
+      },
+      "id": "delivered"
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "drained",
+          "value": 0
+        },
+        {
+          "body": [
+            {
+              "clauses": [
+                {
+                  "body": [
+                    {
+                      "k": "bump",
+                      "name": "drained",
+                      "value": {
+                        "field": "depth",
+                        "k": "of",
+                        "mote": {
+                          "k": "local",
+                          "name": "c"
+                        }
+                      }
+                    }
+                  ],
+                  "when": {
+                    "args": [
+                      {
+                        "k": "cellIndex",
+                        "mote": {
+                          "k": "local",
+                          "name": "c"
+                        }
+                      }
+                    ],
+                    "k": "call",
+                    "name": "is_edge"
+                  }
+                }
+              ],
+              "k": "if",
+              "otherwise": []
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "all",
+            "kind": "cell"
+          },
+          "var": "c"
+        }
+      ],
+      "e": {
+        "k": "local",
+        "name": "drained"
+      },
+      "id": "drained"
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "heights",
+          "value": 0
+        },
+        {
+          "body": [
+            {
+              "clauses": [
+                {
+                  "body": [
+                    {
+                      "k": "bump",
+                      "name": "heights",
+                      "value": {
+                        "field": "height",
+                        "k": "of",
+                        "mote": {
+                          "k": "local",
+                          "name": "c"
+                        }
+                      }
+                    }
+                  ],
+                  "when": {
+                    "args": [
+                      {
+                        "k": "cellIndex",
+                        "mote": {
+                          "k": "local",
+                          "name": "c"
+                        }
+                      }
+                    ],
+                    "k": "call",
+                    "name": "is_land"
+                  }
+                }
+              ],
+              "k": "if",
+              "otherwise": []
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "all",
+            "kind": "cell"
+          },
+          "var": "c"
+        }
+      ],
+      "e": {
+        "a": {
+          "k": "local",
+          "name": "heights"
+        },
+        "b": {
+          "a": {
+            "k": "param",
+            "name": "size"
+          },
+          "b": {
+            "k": "param",
+            "name": "size"
+          },
+          "k": "arith",
+          "op": "*"
+        },
+        "k": "arith",
+        "op": "/"
+      },
+      "id": "meanHeight"
+    },
+    {
+      "body": [],
+      "e": {
+        "a": 1073741824,
+        "b": {
+          "field": "depth",
+          "k": "of",
+          "mote": {
+            "index": 0,
+            "k": "item",
+            "list": {
+              "k": "all",
+              "kind": "cell"
+            }
+          }
+        },
+        "k": "arith",
+        "op": "-"
+      },
+      "id": "rained"
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "stored",
+          "value": 0
+        },
+        {
+          "body": [
+            {
+              "clauses": [
+                {
+                  "body": [
+                    {
+                      "k": "bump",
+                      "name": "stored",
+                      "value": {
+                        "field": "depth",
+                        "k": "of",
+                        "mote": {
+                          "k": "local",
+                          "name": "c"
+                        }
+                      }
+                    }
+                  ],
+                  "when": {
+                    "args": [
+                      {
+                        "k": "cellIndex",
+                        "mote": {
+                          "k": "local",
+                          "name": "c"
+                        }
+                      }
+                    ],
+                    "k": "call",
+                    "name": "is_land"
+                  }
+                }
+              ],
+              "k": "if",
+              "otherwise": []
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "all",
+            "kind": "cell"
+          },
+          "var": "c"
+        }
+      ],
+      "e": {
+        "k": "local",
+        "name": "stored"
+      },
+      "id": "stored"
+    }
+  ],
+  "name": "canal-builders",
+  "params": [
+    {
+      "def": 4,
+      "id": "diggers",
+      "max": 32,
+      "min": 0,
+      "t": "int"
+    },
+    {
+      "def": 0.5,
+      "id": "dig",
+      "max": 1,
+      "min": 0.0625,
+      "t": "real"
+    },
+    {
+      "choices": [
+        "canal",
+        "dam"
+      ],
+      "def": "canal",
+      "id": "mode",
+      "t": "choice"
+    },
+    {
+      "def": 0.05,
+      "id": "rain",
+      "max": 0.25,
+      "min": 0,
+      "t": "real"
+    },
+    {
+      "def": 6,
+      "id": "relief",
+      "max": 32,
+      "min": 0,
+      "t": "real"
+    },
+    {
+      "def": 24,
+      "id": "size",
+      "max": 64,
+      "min": 12,
+      "t": "int"
+    }
+  ],
+  "routines": [
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "width",
+          "value": {
+            "a": {
+              "k": "param",
+              "name": "size"
+            },
+            "b": 2,
+            "k": "arith",
+            "op": "+"
+          }
+        },
+        {
+          "k": "let",
+          "name": "x",
+          "value": {
+            "a": {
+              "k": "local",
+              "name": "index"
+            },
+            "b": {
+              "k": "local",
+              "name": "width"
+            },
+            "k": "rem"
+          }
+        },
+        {
+          "k": "let",
+          "name": "y",
+          "value": {
+            "fn": "floor",
+            "k": "math",
+            "x": {
+              "a": {
+                "k": "local",
+                "name": "index"
+              },
+              "b": {
+                "k": "local",
+                "name": "width"
+              },
+              "k": "arith",
+              "op": "/"
+            }
+          }
+        }
+      ],
+      "e": {
+        "a": {
+          "a": {
+            "a": {
+              "a": {
+                "k": "local",
+                "name": "x"
+              },
+              "b": 1,
+              "k": "cmp",
+              "op": ">="
+            },
+            "b": {
+              "a": {
+                "k": "local",
+                "name": "x"
+              },
+              "b": {
+                "k": "param",
+                "name": "size"
+              },
+              "k": "cmp",
+              "op": "<="
+            },
+            "k": "and"
+          },
+          "b": {
+            "a": {
+              "k": "local",
+              "name": "y"
+            },
+            "b": 1,
+            "k": "cmp",
+            "op": ">="
+          },
+          "k": "and"
+        },
+        "b": {
+          "a": {
+            "k": "local",
+            "name": "y"
+          },
+          "b": {
+            "k": "param",
+            "name": "size"
+          },
+          "k": "cmp",
+          "op": "<="
+        },
+        "k": "and"
+      },
+      "gives": "condition",
+      "id": "is_land",
+      "params": [
+        {
+          "name": "index",
+          "t": "number"
+        }
+      ],
+      "t": "reporter",
+      "trivia": {
+        "c": [
+          "Whether a cell is land rather than the ring around it."
+        ]
+      }
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "width",
+          "value": {
+            "a": {
+              "k": "param",
+              "name": "size"
+            },
+            "b": 2,
+            "k": "arith",
+            "op": "+"
+          }
+        },
+        {
+          "k": "let",
+          "name": "x",
+          "value": {
+            "a": {
+              "k": "local",
+              "name": "index"
+            },
+            "b": {
+              "k": "local",
+              "name": "width"
+            },
+            "k": "rem"
+          }
+        },
+        {
+          "k": "let",
+          "name": "y",
+          "value": {
+            "fn": "floor",
+            "k": "math",
+            "x": {
+              "a": {
+                "k": "local",
+                "name": "index"
+              },
+              "b": {
+                "k": "local",
+                "name": "width"
+              },
+              "k": "arith",
+              "op": "/"
+            }
+          }
+        }
+      ],
+      "e": {
+        "a": {
+          "a": {
+            "args": [
+              {
+                "k": "local",
+                "name": "index"
+              }
+            ],
+            "k": "call",
+            "name": "is_land"
+          },
+          "k": "not"
+        },
+        "b": {
+          "a": {
+            "a": {
+              "a": {
+                "a": {
+                  "k": "local",
+                  "name": "x"
+                },
+                "b": 0,
+                "k": "cmp",
+                "op": "=="
+              },
+              "b": {
+                "a": {
+                  "k": "local",
+                  "name": "x"
+                },
+                "b": {
+                  "a": {
+                    "k": "param",
+                    "name": "size"
+                  },
+                  "b": 1,
+                  "k": "arith",
+                  "op": "+"
+                },
+                "k": "cmp",
+                "op": "=="
+              },
+              "k": "or"
+            },
+            "b": {
+              "a": {
+                "a": {
+                  "k": "local",
+                  "name": "y"
+                },
+                "b": 0,
+                "k": "cmp",
+                "op": "=="
+              },
+              "b": {
+                "a": {
+                  "k": "local",
+                  "name": "y"
+                },
+                "b": {
+                  "a": {
+                    "k": "param",
+                    "name": "size"
+                  },
+                  "b": 1,
+                  "k": "arith",
+                  "op": "+"
+                },
+                "k": "cmp",
+                "op": "=="
+              },
+              "k": "or"
+            },
+            "k": "and"
+          },
+          "k": "not"
+        },
+        "k": "and"
+      },
+      "gives": "condition",
+      "id": "is_edge",
+      "params": [
+        {
+          "name": "index",
+          "t": "number"
+        }
+      ],
+      "t": "reporter",
+      "trivia": {
+        "c": [
+          "Whether a cell is on the ring but not at a corner: the cells water drains into."
+        ]
+      }
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "width",
+          "value": {
+            "k": "param",
+            "name": "size"
+          }
+        },
+        {
+          "k": "let",
+          "name": "wavelength",
+          "value": {
+            "fn": "max",
+            "k": "math",
+            "x": {
+              "a": {
+                "k": "local",
+                "name": "width"
+              },
+              "b": 3,
+              "k": "arith",
+              "op": "/"
+            },
+            "y": 4
+          }
+        },
+        {
+          "k": "let",
+          "name": "noise",
+          "value": {
+            "k": "fractalNoise",
+            "octaves": 4,
+            "point": {
+              "items": [
+                {
+                  "a": {
+                    "k": "local",
+                    "name": "x"
+                  },
+                  "b": {
+                    "k": "local",
+                    "name": "wavelength"
+                  },
+                  "k": "arith",
+                  "op": "/"
+                },
+                {
+                  "a": {
+                    "k": "local",
+                    "name": "y"
+                  },
+                  "b": {
+                    "k": "local",
+                    "name": "wavelength"
+                  },
+                  "k": "arith",
+                  "op": "/"
+                }
+              ],
+              "k": "numbers"
+            },
+            "seed": {
+              "k": "seed"
+            }
+          }
+        },
+        {
+          "k": "let",
+          "name": "tilt",
+          "value": {
+            "a": 1,
+            "b": {
+              "a": {
+                "a": {
+                  "k": "local",
+                  "name": "x"
+                },
+                "b": {
+                  "k": "local",
+                  "name": "y"
+                },
+                "k": "arith",
+                "op": "+"
+              },
+              "b": {
+                "a": 2,
+                "b": {
+                  "a": {
+                    "k": "local",
+                    "name": "width"
+                  },
+                  "b": 1,
+                  "k": "arith",
+                  "op": "+"
+                },
+                "k": "arith",
+                "op": "*"
+              },
+              "k": "arith",
+              "op": "/"
+            },
+            "k": "arith",
+            "op": "-"
+          }
+        },
+        {
+          "k": "let",
+          "name": "rough",
+          "value": {
+            "a": 0.7,
+            "b": {
+              "k": "local",
+              "name": "noise"
+            },
+            "k": "arith",
+            "op": "*"
+          }
+        },
+        {
+          "k": "let",
+          "name": "slope",
+          "value": {
+            "a": {
+              "a": 1,
+              "b": 0.7,
+              "k": "arith",
+              "op": "-"
+            },
+            "b": {
+              "k": "local",
+              "name": "tilt"
+            },
+            "k": "arith",
+            "op": "*"
+          }
+        },
+        {
+          "k": "let",
+          "name": "height",
+          "value": {
+            "a": {
+              "fn": "nearest",
+              "k": "math",
+              "x": {
+                "a": {
+                  "a": {
+                    "k": "param",
+                    "name": "relief"
+                  },
+                  "b": {
+                    "a": {
+                      "k": "local",
+                      "name": "rough"
+                    },
+                    "b": {
+                      "k": "local",
+                      "name": "slope"
+                    },
+                    "k": "arith",
+                    "op": "+"
+                  },
+                  "k": "arith",
+                  "op": "*"
+                },
+                "b": 0.00390625,
+                "k": "arith",
+                "op": "/"
+              }
+            },
+            "b": 0.00390625,
+            "k": "arith",
+            "op": "*"
+          }
+        }
+      ],
+      "e": {
+        "k": "cond",
+        "otherwise": 0,
+        "then": {
+          "k": "local",
+          "name": "height"
+        },
+        "when": {
+          "args": [
+            {
+              "k": "local",
+              "name": "index"
+            }
+          ],
+          "k": "call",
+          "name": "is_land"
+        }
+      },
+      "gives": "number",
+      "id": "terrain",
+      "params": [
+        {
+          "name": "index",
+          "t": "number"
+        },
+        {
+          "name": "x",
+          "t": "number"
+        },
+        {
+          "name": "y",
+          "t": "number"
+        }
+      ],
+      "t": "reporter",
+      "trivia": {
+        "c": [
+          "The terrain: fractal noise plus a tilt from the top left down to the bottom right, scaled by the relief and rounded to a 256th. The ring is 0."
+        ]
+      }
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "width",
+          "value": {
+            "a": {
+              "k": "param",
+              "name": "size"
+            },
+            "b": 2,
+            "k": "arith",
+            "op": "+"
+          }
+        },
+        {
+          "k": "let",
+          "name": "x",
+          "value": {
+            "a": {
+              "k": "local",
+              "name": "index"
+            },
+            "b": {
+              "k": "local",
+              "name": "width"
+            },
+            "k": "rem"
+          }
+        },
+        {
+          "k": "let",
+          "name": "y",
+          "value": {
+            "fn": "floor",
+            "k": "math",
+            "x": {
+              "a": {
+                "k": "local",
+                "name": "index"
+              },
+              "b": {
+                "k": "local",
+                "name": "width"
+              },
+              "k": "arith",
+              "op": "/"
+            }
+          }
+        }
+      ],
+      "e": {
+        "a": {
+          "a": {
+            "args": [
+              {
+                "k": "local",
+                "name": "index"
+              }
+            ],
+            "k": "call",
+            "name": "is_land"
+          },
+          "b": {
+            "a": {
+              "k": "local",
+              "name": "x"
+            },
+            "b": {
+              "fn": "floor",
+              "k": "math",
+              "x": {
+                "a": {
+                  "k": "param",
+                  "name": "size"
+                },
+                "b": 4,
+                "k": "arith",
+                "op": "/"
+              }
+            },
+            "k": "cmp",
+            "op": "<="
+          },
+          "k": "and"
+        },
+        "b": {
+          "a": {
+            "k": "local",
+            "name": "y"
+          },
+          "b": {
+            "fn": "floor",
+            "k": "math",
+            "x": {
+              "a": {
+                "k": "param",
+                "name": "size"
+              },
+              "b": 4,
+              "k": "arith",
+              "op": "/"
+            }
+          },
+          "k": "cmp",
+          "op": "<="
+        },
+        "k": "and"
+      },
+      "gives": "condition",
+      "id": "in_patch",
+      "params": [
+        {
+          "name": "index",
+          "t": "number"
+        }
+      ],
+      "t": "reporter",
+      "trivia": {
+        "c": [
+          "Whether a land cell lies in the rain patch: the quarter of the land at the top left."
+        ]
+      }
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "along",
+          "value": {
+            "fn": "floor",
+            "k": "math",
+            "x": {
+              "a": {
+                "a": {
+                  "k": "param",
+                  "name": "size"
+                },
+                "b": 3,
+                "k": "arith",
+                "op": "*"
+              },
+              "b": 4,
+              "k": "arith",
+              "op": "/"
+            }
+          }
+        }
+      ],
+      "e": {
+        "a": {
+          "a": {
+            "k": "local",
+            "name": "along"
+          },
+          "b": 1,
+          "k": "arith",
+          "op": "+"
+        },
+        "b": {
+          "a": {
+            "a": {
+              "k": "local",
+              "name": "along"
+            },
+            "b": 1,
+            "k": "arith",
+            "op": "+"
+          },
+          "b": {
+            "a": {
+              "k": "param",
+              "name": "size"
+            },
+            "b": 2,
+            "k": "arith",
+            "op": "+"
+          },
+          "k": "arith",
+          "op": "*"
+        },
+        "k": "arith",
+        "op": "+"
+      },
+      "gives": "number",
+      "id": "target_cell",
+      "params": [],
+      "t": "reporter",
+      "trivia": {
+        "c": [
+          "The cell of the target basin's centre: three quarters of the way across and down the land."
+        ]
+      }
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "width",
+          "value": {
+            "a": {
+              "k": "param",
+              "name": "size"
+            },
+            "b": 2,
+            "k": "arith",
+            "op": "+"
+          }
+        }
+      ],
+      "e": {
+        "a": {
+          "fn": "abs",
+          "k": "math",
+          "x": {
+            "a": {
+              "a": {
+                "k": "local",
+                "name": "origin"
+              },
+              "b": {
+                "k": "local",
+                "name": "width"
+              },
+              "k": "rem"
+            },
+            "b": {
+              "a": {
+                "k": "local",
+                "name": "finish"
+              },
+              "b": {
+                "k": "local",
+                "name": "width"
+              },
+              "k": "rem"
+            },
+            "k": "arith",
+            "op": "-"
+          }
+        },
+        "b": {
+          "fn": "abs",
+          "k": "math",
+          "x": {
+            "a": {
+              "fn": "floor",
+              "k": "math",
+              "x": {
+                "a": {
+                  "k": "local",
+                  "name": "origin"
+                },
+                "b": {
+                  "k": "local",
+                  "name": "width"
+                },
+                "k": "arith",
+                "op": "/"
+              }
+            },
+            "b": {
+              "fn": "floor",
+              "k": "math",
+              "x": {
+                "a": {
+                  "k": "local",
+                  "name": "finish"
+                },
+                "b": {
+                  "k": "local",
+                  "name": "width"
+                },
+                "k": "arith",
+                "op": "/"
+              }
+            },
+            "k": "arith",
+            "op": "-"
+          }
+        },
+        "k": "arith",
+        "op": "+"
+      },
+      "gives": "number",
+      "id": "grid_distance",
+      "params": [
+        {
+          "name": "origin",
+          "t": "number"
+        },
+        {
+          "name": "finish",
+          "t": "number"
+        }
+      ],
+      "t": "reporter",
+      "trivia": {
+        "c": [
+          "How many cells apart two cells are along the grid."
+        ]
+      }
+    },
+    {
+      "body": [],
+      "e": {
+        "a": {
+          "args": [
+            {
+              "k": "local",
+              "name": "index"
+            },
+            {
+              "args": [],
+              "k": "call",
+              "name": "target_cell"
+            }
+          ],
+          "k": "call",
+          "name": "grid_distance"
+        },
+        "b": 1,
+        "k": "cmp",
+        "op": "<="
+      },
+      "gives": "condition",
+      "id": "in_target",
+      "params": [
+        {
+          "name": "index",
+          "t": "number"
+        }
+      ],
+      "t": "reporter",
+      "trivia": {
+        "c": [
+          "Whether a cell belongs to the target basin, which is the centre and the cells beside it."
+        ]
+      }
+    }
+  ],
+  "rules": [
+    {
+      "body": [
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "amount": {
+                    "k": "param",
+                    "name": "rain"
+                  },
+                  "field": "depth",
+                  "from": {
+                    "index": 0,
+                    "k": "item",
+                    "list": {
+                      "k": "all",
+                      "kind": "cell"
+                    }
+                  },
+                  "k": "transfer",
+                  "kind": "cell",
+                  "to": {
+                    "k": "me"
+                  }
+                }
+              ],
+              "when": {
+                "args": [
+                  {
+                    "k": "cellIndex",
+                    "mote": {
+                      "k": "me"
+                    }
+                  }
+                ],
+                "k": "call",
+                "name": "in_patch"
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        }
+      ],
+      "mode": "sync",
+      "name": "rain",
+      "on": "cell"
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "here",
+          "value": {
+            "k": "cell",
+            "mote": {
+              "k": "me"
+            }
+          }
+        },
+        {
+          "k": "let",
+          "name": "index",
+          "value": {
+            "k": "cellIndex",
+            "mote": {
+              "k": "local",
+              "name": "here"
+            }
+          }
+        },
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "clauses": [
+                    {
+                      "body": [
+                        {
+                          "k": "stop"
+                        }
+                      ],
+                      "when": {
+                        "args": [
+                          {
+                            "k": "local",
+                            "name": "index"
+                          }
+                        ],
+                        "k": "call",
+                        "name": "in_target"
+                      }
+                    }
+                  ],
+                  "k": "if",
+                  "otherwise": []
+                },
+                {
+                  "k": "let",
+                  "name": "target",
+                  "value": {
+                    "args": [],
+                    "k": "call",
+                    "name": "target_cell"
+                  }
+                },
+                {
+                  "k": "let",
+                  "name": "distance",
+                  "value": {
+                    "args": [
+                      {
+                        "k": "local",
+                        "name": "index"
+                      },
+                      {
+                        "k": "local",
+                        "name": "target"
+                      }
+                    ],
+                    "k": "call",
+                    "name": "grid_distance"
+                  }
+                },
+                {
+                  "k": "let",
+                  "name": "level",
+                  "value": {
+                    "a": {
+                      "field": "height",
+                      "k": "of",
+                      "mote": {
+                        "index": {
+                          "k": "local",
+                          "name": "target"
+                        },
+                        "k": "item",
+                        "list": {
+                          "k": "all",
+                          "kind": "cell"
+                        }
+                      }
+                    },
+                    "b": {
+                      "a": 0.0625,
+                      "b": {
+                        "k": "local",
+                        "name": "distance"
+                      },
+                      "k": "arith",
+                      "op": "*"
+                    },
+                    "k": "arith",
+                    "op": "+"
+                  }
+                },
+                {
+                  "k": "let",
+                  "name": "height",
+                  "value": {
+                    "field": "height",
+                    "k": "of",
+                    "mote": {
+                      "k": "local",
+                      "name": "here"
+                    }
+                  }
+                },
+                {
+                  "clauses": [
+                    {
+                      "body": [
+                        {
+                          "field": "height",
+                          "k": "set",
+                          "mote": {
+                            "k": "local",
+                            "name": "here"
+                          },
+                          "value": {
+                            "a": {
+                              "k": "local",
+                              "name": "height"
+                            },
+                            "b": {
+                              "fn": "min",
+                              "k": "math",
+                              "x": {
+                                "k": "param",
+                                "name": "dig"
+                              },
+                              "y": {
+                                "a": {
+                                  "k": "local",
+                                  "name": "height"
+                                },
+                                "b": {
+                                  "k": "local",
+                                  "name": "level"
+                                },
+                                "k": "arith",
+                                "op": "-"
+                              }
+                            },
+                            "k": "arith",
+                            "op": "-"
+                          }
+                        },
+                        {
+                          "k": "stop"
+                        }
+                      ],
+                      "when": {
+                        "a": {
+                          "k": "local",
+                          "name": "height"
+                        },
+                        "b": {
+                          "k": "local",
+                          "name": "level"
+                        },
+                        "k": "cmp",
+                        "op": ">"
+                      }
+                    }
+                  ],
+                  "k": "if",
+                  "otherwise": []
+                },
+                {
+                  "k": "let",
+                  "name": "nearer",
+                  "value": {
+                    "k": "motes",
+                    "kind": "cell"
+                  }
+                },
+                {
+                  "body": [
+                    {
+                      "clauses": [
+                        {
+                          "body": [
+                            {
+                              "k": "append",
+                              "name": "nearer",
+                              "value": {
+                                "k": "local",
+                                "name": "n"
+                              }
+                            }
+                          ],
+                          "when": {
+                            "a": {
+                              "args": [
+                                {
+                                  "k": "cellIndex",
+                                  "mote": {
+                                    "k": "local",
+                                    "name": "n"
+                                  }
+                                }
+                              ],
+                              "k": "call",
+                              "name": "is_land"
+                            },
+                            "b": {
+                              "a": {
+                                "args": [
+                                  {
+                                    "k": "cellIndex",
+                                    "mote": {
+                                      "k": "local",
+                                      "name": "n"
+                                    }
+                                  },
+                                  {
+                                    "k": "local",
+                                    "name": "target"
+                                  }
+                                ],
+                                "k": "call",
+                                "name": "grid_distance"
+                              },
+                              "b": {
+                                "k": "local",
+                                "name": "distance"
+                              },
+                              "k": "cmp",
+                              "op": "<"
+                            },
+                            "k": "and"
+                          }
+                        }
+                      ],
+                      "k": "if",
+                      "otherwise": []
+                    }
+                  ],
+                  "k": "each",
+                  "list": {
+                    "k": "neighbours",
+                    "of": {
+                      "k": "local",
+                      "name": "here"
+                    }
+                  },
+                  "var": "n"
+                },
+                {
+                  "k": "let",
+                  "name": "next",
+                  "value": {
+                    "k": "pick",
+                    "list": {
+                      "k": "local",
+                      "name": "nearer"
+                    }
+                  }
+                },
+                {
+                  "k": "move",
+                  "to": {
+                    "k": "local",
+                    "name": "next"
+                  }
+                }
+              ],
+              "when": {
+                "is": "canal",
+                "k": "choice",
+                "param": "mode"
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": [
+            {
+              "k": "let",
+              "name": "standing",
+              "value": {
+                "field": "depth",
+                "k": "of",
+                "mote": {
+                  "k": "local",
+                  "name": "here"
+                }
+              }
+            },
+            {
+              "k": "let",
+              "name": "surface",
+              "value": {
+                "a": {
+                  "field": "height",
+                  "k": "of",
+                  "mote": {
+                    "k": "local",
+                    "name": "here"
+                  }
+                },
+                "b": {
+                  "k": "local",
+                  "name": "standing"
+                },
+                "k": "arith",
+                "op": "+"
+              }
+            },
+            {
+              "k": "let",
+              "name": "around",
+              "value": {
+                "k": "motes",
+                "kind": "cell"
+              }
+            },
+            {
+              "body": [
+                {
+                  "clauses": [
+                    {
+                      "body": [
+                        {
+                          "k": "append",
+                          "name": "around",
+                          "value": {
+                            "k": "local",
+                            "name": "n"
+                          }
+                        }
+                      ],
+                      "when": {
+                        "args": [
+                          {
+                            "k": "cellIndex",
+                            "mote": {
+                              "k": "local",
+                              "name": "n"
+                            }
+                          }
+                        ],
+                        "k": "call",
+                        "name": "is_land"
+                      }
+                    }
+                  ],
+                  "k": "if",
+                  "otherwise": []
+                }
+              ],
+              "k": "each",
+              "list": {
+                "k": "neighbours",
+                "of": {
+                  "k": "local",
+                  "name": "here"
+                }
+              },
+              "var": "n"
+            },
+            {
+              "k": "let",
+              "name": "ground",
+              "value": {
+                "k": "infinity"
+              }
+            },
+            {
+              "k": "let",
+              "name": "lowest",
+              "value": {
+                "k": "local",
+                "name": "here"
+              }
+            },
+            {
+              "k": "let",
+              "name": "wettest",
+              "value": {
+                "k": "local",
+                "name": "here"
+              }
+            },
+            {
+              "k": "let",
+              "name": "deepest",
+              "value": {
+                "k": "local",
+                "name": "standing"
+              }
+            },
+            {
+              "body": [
+                {
+                  "clauses": [
+                    {
+                      "body": [
+                        {
+                          "k": "assign",
+                          "name": "ground",
+                          "value": {
+                            "field": "height",
+                            "k": "of",
+                            "mote": {
+                              "k": "local",
+                              "name": "n"
+                            }
+                          }
+                        },
+                        {
+                          "k": "assign",
+                          "name": "lowest",
+                          "value": {
+                            "k": "local",
+                            "name": "n"
+                          }
+                        }
+                      ],
+                      "when": {
+                        "a": {
+                          "field": "height",
+                          "k": "of",
+                          "mote": {
+                            "k": "local",
+                            "name": "n"
+                          }
+                        },
+                        "b": {
+                          "k": "local",
+                          "name": "ground"
+                        },
+                        "k": "cmp",
+                        "op": "<"
+                      }
+                    }
+                  ],
+                  "k": "if",
+                  "otherwise": []
+                },
+                {
+                  "clauses": [
+                    {
+                      "body": [
+                        {
+                          "k": "assign",
+                          "name": "deepest",
+                          "value": {
+                            "field": "depth",
+                            "k": "of",
+                            "mote": {
+                              "k": "local",
+                              "name": "n"
+                            }
+                          }
+                        },
+                        {
+                          "k": "assign",
+                          "name": "wettest",
+                          "value": {
+                            "k": "local",
+                            "name": "n"
+                          }
+                        }
+                      ],
+                      "when": {
+                        "a": {
+                          "field": "depth",
+                          "k": "of",
+                          "mote": {
+                            "k": "local",
+                            "name": "n"
+                          }
+                        },
+                        "b": {
+                          "k": "local",
+                          "name": "deepest"
+                        },
+                        "k": "cmp",
+                        "op": ">"
+                      }
+                    }
+                  ],
+                  "k": "if",
+                  "otherwise": []
+                }
+              ],
+              "k": "each",
+              "list": {
+                "k": "local",
+                "name": "around"
+              },
+              "var": "n"
+            },
+            {
+              "clauses": [
+                {
+                  "body": [
+                    {
+                      "field": "height",
+                      "k": "set",
+                      "mote": {
+                        "k": "local",
+                        "name": "lowest"
+                      },
+                      "value": {
+                        "a": {
+                          "k": "local",
+                          "name": "ground"
+                        },
+                        "b": {
+                          "fn": "min",
+                          "k": "math",
+                          "x": {
+                            "k": "param",
+                            "name": "dig"
+                          },
+                          "y": {
+                            "a": {
+                              "k": "local",
+                              "name": "surface"
+                            },
+                            "b": {
+                              "k": "local",
+                              "name": "ground"
+                            },
+                            "k": "arith",
+                            "op": "-"
+                          }
+                        },
+                        "k": "arith",
+                        "op": "+"
+                      }
+                    }
+                  ],
+                  "when": {
+                    "a": {
+                      "a": {
+                        "k": "local",
+                        "name": "standing"
+                      },
+                      "b": 0,
+                      "k": "cmp",
+                      "op": ">"
+                    },
+                    "b": {
+                      "a": {
+                        "k": "local",
+                        "name": "ground"
+                      },
+                      "b": {
+                        "k": "local",
+                        "name": "surface"
+                      },
+                      "k": "cmp",
+                      "op": "<"
+                    },
+                    "k": "and"
+                  }
+                }
+              ],
+              "k": "if",
+              "otherwise": []
+            },
+            {
+              "k": "let",
+              "name": "next",
+              "value": {
+                "k": "local",
+                "name": "here"
+              }
+            },
+            {
+              "clauses": [
+                {
+                  "body": [
+                    {
+                      "k": "assign",
+                      "name": "next",
+                      "value": {
+                        "k": "local",
+                        "name": "wettest"
+                      }
+                    }
+                  ],
+                  "when": {
+                    "a": {
+                      "k": "cellIndex",
+                      "mote": {
+                        "k": "local",
+                        "name": "wettest"
+                      }
+                    },
+                    "b": {
+                      "k": "local",
+                      "name": "index"
+                    },
+                    "k": "cmp",
+                    "op": "!="
+                  }
+                },
+                {
+                  "body": [
+                    {
+                      "k": "assign",
+                      "name": "next",
+                      "value": {
+                        "k": "pick",
+                        "list": {
+                          "k": "local",
+                          "name": "around"
+                        }
+                      }
+                    }
+                  ],
+                  "when": {
+                    "a": {
+                      "k": "local",
+                      "name": "standing"
+                    },
+                    "b": 0,
+                    "k": "cmp",
+                    "op": "<="
+                  }
+                }
+              ],
+              "k": "if",
+              "otherwise": []
+            },
+            {
+              "k": "move",
+              "to": {
+                "k": "local",
+                "name": "next"
+              }
+            }
+          ]
+        }
+      ],
+      "mode": "seq",
+      "name": "dig",
+      "on": "digger",
+      "trivia": {
+        "c": [
+          "In canal mode a digger cuts its cell down to a bed that falls a sixteenth for each cell of distance to the target and then steps to a land neighbour nearer to it; in dam mode it raises the lowest neighbouring ground towards the water standing here and follows the water."
+        ]
+      }
+    },
+    {
+      "body": [
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "k": "let",
+                  "name": "depth",
+                  "value": {
+                    "field": "depth",
+                    "k": "of",
+                    "mote": {
+                      "k": "me"
+                    }
+                  }
+                },
+                {
+                  "k": "let",
+                  "name": "surface",
+                  "value": {
+                    "a": {
+                      "field": "height",
+                      "k": "of",
+                      "mote": {
+                        "k": "me"
+                      }
+                    },
+                    "b": {
+                      "k": "local",
+                      "name": "depth"
+                    },
+                    "k": "arith",
+                    "op": "+"
+                  }
+                },
+                {
+                  "body": [
+                    {
+                      "k": "let",
+                      "name": "drop",
+                      "value": {
+                        "k": "cond",
+                        "otherwise": {
+                          "k": "local",
+                          "name": "depth"
+                        },
+                        "then": {
+                          "a": {
+                            "k": "local",
+                            "name": "surface"
+                          },
+                          "b": {
+                            "a": {
+                              "field": "height",
+                              "k": "of",
+                              "mote": {
+                                "k": "local",
+                                "name": "n"
+                              }
+                            },
+                            "b": {
+                              "field": "depth",
+                              "k": "of",
+                              "mote": {
+                                "k": "local",
+                                "name": "n"
+                              }
+                            },
+                            "k": "arith",
+                            "op": "+"
+                          },
+                          "k": "arith",
+                          "op": "-"
+                        },
+                        "when": {
+                          "args": [
+                            {
+                              "k": "cellIndex",
+                              "mote": {
+                                "k": "local",
+                                "name": "n"
+                              }
+                            }
+                          ],
+                          "k": "call",
+                          "name": "is_land"
+                        }
+                      }
+                    },
+                    {
+                      "clauses": [
+                        {
+                          "body": [
+                            {
+                              "amount": {
+                                "a": 0.25,
+                                "b": {
+                                  "fn": "min",
+                                  "k": "math",
+                                  "x": {
+                                    "k": "local",
+                                    "name": "depth"
+                                  },
+                                  "y": {
+                                    "k": "local",
+                                    "name": "drop"
+                                  }
+                                },
+                                "k": "arith",
+                                "op": "*"
+                              },
+                              "field": "depth",
+                              "from": {
+                                "k": "me"
+                              },
+                              "k": "transfer",
+                              "kind": "cell",
+                              "to": {
+                                "k": "local",
+                                "name": "n"
+                              }
+                            }
+                          ],
+                          "when": {
+                            "a": {
+                              "k": "local",
+                              "name": "drop"
+                            },
+                            "b": 0,
+                            "k": "cmp",
+                            "op": ">"
+                          }
+                        }
+                      ],
+                      "k": "if",
+                      "otherwise": []
+                    }
+                  ],
+                  "k": "each",
+                  "list": {
+                    "k": "neighbours",
+                    "of": {
+                      "k": "me"
+                    }
+                  },
+                  "var": "n"
+                }
+              ],
+              "when": {
+                "a": {
+                  "args": [
+                    {
+                      "k": "cellIndex",
+                      "mote": {
+                        "k": "me"
+                      }
+                    }
+                  ],
+                  "k": "call",
+                  "name": "is_land"
+                },
+                "b": {
+                  "a": {
+                    "field": "depth",
+                    "k": "of",
+                    "mote": {
+                      "k": "me"
+                    }
+                  },
+                  "b": 0,
+                  "k": "cmp",
+                  "op": ">"
+                },
+                "k": "and"
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        }
+      ],
+      "mode": "sync",
+      "name": "flow",
+      "on": "cell"
+    }
+  ],
+  "setup": {
+    "body": [
+      {
+        "k": "let",
+        "name": "cells",
+        "value": {
+          "k": "all",
+          "kind": "cell"
+        }
+      },
+      {
+        "field": "depth",
+        "k": "set",
+        "mote": {
+          "index": 0,
+          "k": "item",
+          "list": {
+            "k": "local",
+            "name": "cells"
+          }
+        },
+        "trivia": {
+          "c": [
+            "The reservoir is the top left corner of the ring and holds all the water there will be."
+          ]
+        },
+        "value": 1073741824
+      },
+      {
+        "k": "let",
+        "name": "patch",
+        "trivia": {
+          "c": [
+            "The target basin is sunk below the terrain it replaces."
+          ]
+        },
+        "value": {
+          "k": "motes",
+          "kind": "cell"
+        }
+      },
+      {
+        "body": [
+          {
+            "clauses": [
+              {
+                "body": [
+                  {
+                    "field": "height",
+                    "k": "set",
+                    "mote": {
+                      "k": "local",
+                      "name": "c"
+                    },
+                    "value": {
+                      "a": {
+                        "field": "height",
+                        "k": "of",
+                        "mote": {
+                          "k": "local",
+                          "name": "c"
+                        }
+                      },
+                      "b": 2,
+                      "k": "arith",
+                      "op": "-"
+                    }
+                  }
+                ],
+                "when": {
+                  "a": {
+                    "args": [
+                      {
+                        "k": "cellIndex",
+                        "mote": {
+                          "k": "local",
+                          "name": "c"
+                        }
+                      }
+                    ],
+                    "k": "call",
+                    "name": "in_target"
+                  },
+                  "b": {
+                    "args": [
+                      {
+                        "k": "cellIndex",
+                        "mote": {
+                          "k": "local",
+                          "name": "c"
+                        }
+                      }
+                    ],
+                    "k": "call",
+                    "name": "is_land"
+                  },
+                  "k": "and"
+                }
+              }
+            ],
+            "k": "if",
+            "otherwise": []
+          },
+          {
+            "clauses": [
+              {
+                "body": [
+                  {
+                    "k": "append",
+                    "name": "patch",
+                    "value": {
+                      "k": "local",
+                      "name": "c"
+                    }
+                  }
+                ],
+                "when": {
+                  "args": [
+                    {
+                      "k": "cellIndex",
+                      "mote": {
+                        "k": "local",
+                        "name": "c"
+                      }
+                    }
+                  ],
+                  "k": "call",
+                  "name": "in_patch"
+                }
+              }
+            ],
+            "k": "if",
+            "otherwise": []
+          }
+        ],
+        "k": "each",
+        "list": {
+          "k": "local",
+          "name": "cells"
+        },
+        "var": "c"
+      },
+      {
+        "body": [
+          {
+            "k": "let",
+            "name": "site",
+            "value": {
+              "k": "pick",
+              "list": {
+                "k": "local",
+                "name": "patch"
+              }
+            }
+          },
+          {
+            "at": {
+              "k": "local",
+              "name": "site"
+            },
+            "fields": [],
+            "k": "spawn",
+            "kind": "digger"
+          }
+        ],
+        "count": {
+          "k": "param",
+          "name": "diggers"
+        },
+        "k": "repeat",
+        "var": "placed"
+      }
+    ],
+    "salt": 829345
+  },
+  "space": {
+    "edge": "bounded",
+    "nbr": "von-neumann",
+    "sizes": [
+      {
+        "a": {
+          "k": "param",
+          "name": "size"
+        },
+        "b": 2,
+        "k": "arith",
+        "op": "+"
+      },
+      {
+        "a": {
+          "k": "param",
+          "name": "size"
+        },
+        "b": 2,
+        "k": "arith",
+        "op": "+"
+      }
+    ]
+  },
+  "title": "Diggers cut canals towards a target basin or raise dams across the flow, redirecting rain over generated terrain, with all the water accounted for exactly.",
+  "v": 2
+}

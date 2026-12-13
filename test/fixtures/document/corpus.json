@@ -582,6 +582,24 @@
       "ticks": 100
     },
     {
+      "id": "canal-builders",
+      "registered": "canal-builders",
+      "seed": 1,
+      "template": "canal-builders",
+      "ticks": 400
+    },
+    {
+      "id": "canal-builders-dam",
+      "registered": "canal-builders",
+      "seed": 2,
+      "template": "canal-builders",
+      "ticks": 300,
+      "values": {
+        "mode": "dam",
+        "size": 16
+      }
+    },
+    {
       "document": "corpus/small-world.json",
       "expect": {
         "firstNeighbours": 42,

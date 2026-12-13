@@ -1,0 +1,216 @@
+import {
+  INFINITY,
+  abs,
+  cellIndex,
+  conserved,
+  coordinate,
+  emptyMotes,
+  floor,
+  fractalNoise,
+  generated,
+  itemAt,
+  max,
+  min,
+  model,
+  nearest,
+  pick,
+  range,
+  seed,
+  spawn,
+  transfer,
+  withAppended,
+} from "@mearman/motes-wasm/model";
+
+// Diggers cut canals towards a target basin or raise dams across the flow, redirecting rain over generated terrain, with all the water accounted for exactly.
+const canal_builders = model("canal-builders");
+const diggers = canal_builders.integer("diggers", { initial: 4, min: 0, max: 32 });
+const dig = canal_builders.real("dig", { initial: 0.5, min: 0.0625, max: 1 });
+const mode = canal_builders.choice("mode", { initial: "canal", choices: ["canal", "dam"] });
+const rain = canal_builders.real("rain", { initial: 0.05, min: 0, max: 0.25 });
+const relief = canal_builders.real("relief", { initial: 6, min: 0, max: 32 });
+const size = canal_builders.integer("size", { initial: 24, min: 12, max: 64 });
+canal_builders.bounded([() => size.value + 2, () => size.value + 2], "von-neumann");
+const cell = canal_builders.patches("cell", { height: generated(64, (me) => terrain(cellIndex(me), coordinate(me.position, 0), coordinate(me.position, 1))), depth: conserved(0, -16) });
+const digger = canal_builders.agents("digger", {});
+// Whether a cell is land rather than the ring around it.
+function is_land(index: number): boolean {
+  let width = size.value + 2;
+  let x = index % width;
+  let y = floor(index / width);
+  return x >= 1 && x <= size.value && y >= 1 && y <= size.value;
+}
+// Whether a cell is on the ring but not at a corner: the cells water drains into.
+function is_edge(index: number): boolean {
+  let width = size.value + 2;
+  let x = index % width;
+  let y = floor(index / width);
+  return !is_land(index) && !((x === 0 || x === size.value + 1) && (y === 0 || y === size.value + 1));
+}
+// The terrain: fractal noise plus a tilt from the top left down to the bottom right, scaled by the relief and rounded to a 256th. The ring is 0.
+function terrain(index: number, x: number, y: number): number {
+  let width = size.value;
+  let wavelength = max(width / 3, 4);
+  let noise = fractalNoise(seed(), [x / wavelength, y / wavelength], 4);
+  let tilt = 1 - (x + y) / (2 * (width + 1));
+  let rough = 0.7 * noise;
+  let slope = (1 - 0.7) * tilt;
+  let height = nearest(relief.value * (rough + slope) / 0.00390625) * 0.00390625;
+  return is_land(index) ? height : 0;
+}
+// Whether a land cell lies in the rain patch: the quarter of the land at the top left.
+function in_patch(index: number): boolean {
+  let width = size.value + 2;
+  let x = index % width;
+  let y = floor(index / width);
+  return is_land(index) && x <= floor(size.value / 4) && y <= floor(size.value / 4);
+}
+// The cell of the target basin's centre: three quarters of the way across and down the land.
+function target_cell(): number {
+  let along = floor(size.value * 3 / 4);
+  return along + 1 + (along + 1) * (size.value + 2);
+}
+// How many cells apart two cells are along the grid.
+function grid_distance(origin: number, finish: number): number {
+  let width = size.value + 2;
+  return abs(origin % width - finish % width) + abs(floor(origin / width) - floor(finish / width));
+}
+// Whether a cell belongs to the target basin, which is the centre and the cells beside it.
+function in_target(index: number): boolean {
+  return grid_distance(index, target_cell()) <= 1;
+}
+canal_builders.setup(0xca7a1, () => {
+  let cells = cell.all();
+  // The reservoir is the top left corner of the ring and holds all the water there will be.
+  itemAt(cells, 0).set(cell.depth, 1073741824);
+  // The target basin is sunk below the terrain it replaces.
+  let patch = emptyMotes(cell);
+  for (const c of cells) {
+    if (in_target(cellIndex(c)) && is_land(cellIndex(c))) {
+      c.set(cell.height, c.height - 2);
+    }
+    if (in_patch(cellIndex(c))) {
+      patch = withAppended(patch, c);
+    }
+  }
+  for (const placed of range(diggers.value)) {
+    let site = pick(patch);
+    spawn(digger, {}, site);
+  }
+});
+canal_builders.rule("rain", cell, "synchronous", (me) => {
+  if (in_patch(cellIndex(me))) {
+    transfer(cell.depth, itemAt(cell.all(), 0), me, rain.value);
+  }
+});
+// In canal mode a digger cuts its cell down to a bed that falls a sixteenth for each cell of distance to the target and then steps to a land neighbour nearer to it; in dam mode it raises the lowest neighbouring ground towards the water standing here and follows the water.
+canal_builders.rule("dig", digger, "sequential", (me) => {
+  let here = me.cell;
+  let index = cellIndex(here);
+  if (mode.value === "canal") {
+    if (in_target(index)) {
+      return;
+    }
+    let target = target_cell();
+    let distance = grid_distance(index, target);
+    let level = itemAt(cell.all(), target).height + 0.0625 * distance;
+    let height = here.height;
+    if (height > level) {
+      here.set(cell.height, height - min(dig.value, height - level));
+      return;
+    }
+    let nearer = emptyMotes(cell);
+    for (const n of here.neighbours()) {
+      if (is_land(cellIndex(n)) && grid_distance(cellIndex(n), target) < distance) {
+        nearer = withAppended(nearer, n);
+      }
+    }
+    let next = pick(nearer);
+    me.moveTo(next);
+  } else {
+    let standing = here.depth;
+    let surface = here.height + standing;
+    let around = emptyMotes(cell);
+    for (const n of here.neighbours()) {
+      if (is_land(cellIndex(n))) {
+        around = withAppended(around, n);
+      }
+    }
+    let ground = INFINITY;
+    let lowest = here;
+    let wettest = here;
+    let deepest = standing;
+    for (const n of around) {
+      if (n.height < ground) {
+        ground = n.height;
+        lowest = n;
+      }
+      if (n.depth > deepest) {
+        deepest = n.depth;
+        wettest = n;
+      }
+    }
+    if (standing > 0 && ground < surface) {
+      lowest.set(cell.height, ground + min(dig.value, surface - ground));
+    }
+    let next = here;
+    if (cellIndex(wettest) !== index) {
+      next = wettest;
+    } else if (standing <= 0) {
+      next = pick(around);
+    }
+    me.moveTo(next);
+  }
+});
+canal_builders.rule("flow", cell, "synchronous", (me) => {
+  if (is_land(cellIndex(me)) && me.depth > 0) {
+    let depth = me.depth;
+    let surface = me.height + depth;
+    for (const n of me.neighbours()) {
+      let drop = is_land(cellIndex(n)) ? surface - (n.height + n.depth) : depth;
+      if (drop > 0) {
+        transfer(cell.depth, me, n, 0.25 * min(depth, drop));
+      }
+    }
+  }
+});
+canal_builders.metric("delivered", () => {
+  let delivered = 0;
+  for (const c of cell.all()) {
+    if (is_land(cellIndex(c)) && in_target(cellIndex(c))) {
+      delivered += c.depth;
+    }
+  }
+  return delivered;
+});
+canal_builders.metric("drained", () => {
+  let drained = 0;
+  for (const c of cell.all()) {
+    if (is_edge(cellIndex(c))) {
+      drained += c.depth;
+    }
+  }
+  return drained;
+});
+canal_builders.metric("meanHeight", () => {
+  let heights = 0;
+  for (const c of cell.all()) {
+    if (is_land(cellIndex(c))) {
+      heights += c.height;
+    }
+  }
+  return heights / (size.value * size.value);
+});
+canal_builders.metric("rained", () => 1073741824 - itemAt(cell.all(), 0).depth);
+canal_builders.metric("stored", () => {
+  let stored = 0;
+  for (const c of cell.all()) {
+    if (is_land(cellIndex(c))) {
+      stored += c.depth;
+    }
+  }
+  return stored;
+});
+canal_builders.layer(cell.depth, "Water depth", "water");
+canal_builders.layer(cell.height, "Terrain", "terrain");
+canal_builders.agentLayer(digger, "Diggers", { class: 0 });
+export const build = canal_builders.build;
