@@ -1,0 +1,150 @@
+import {
+  ascending,
+  cellIndex,
+  cellsWithin,
+  coordinate,
+  emptyMotes,
+  f64,
+  floor,
+  fractalNoise,
+  generated,
+  itemAt,
+  lengthOf,
+  max,
+  min,
+  model,
+  nearest,
+  pick,
+  random,
+  range,
+  seed,
+  spawn,
+  total,
+  u8,
+  withAppended,
+  without,
+} from "@mearman/motes-wasm/model";
+
+// Agents with differing metabolism and vision forage a landscape of regrowing sugar: wealth piles up unequally and the weak starve.
+const sugarscape = model("sugarscape");
+const size = sugarscape.integer("size", { initial: 32, min: 8, max: 128 });
+const initial_agents = sugarscape.integer("initial_agents", { initial: 150, min: 0, max: 5000 });
+const initial_wealth = sugarscape.integer("initial_wealth", { initial: 20, min: 1, max: 1000 });
+const metabolism = sugarscape.integer("metabolism", { initial: 4, min: 1, max: 10 });
+const vision = sugarscape.integer("vision", { initial: 6, min: 1, max: 10 });
+const growback = sugarscape.integer("growback", { initial: 1, min: 0, max: 10 });
+sugarscape.torus([size, size], "von-neumann");
+const patch = sugarscape.patches("patch", {
+  // The most sugar the patch holds: a whole number from 0 up to four, generated from the seed by fractal noise over the patch's position, never stored.
+  capacity: generated(256, (me) => capacity_at(coordinate(me.position, 0), coordinate(me.position, 1))),
+  sugar: f64(0),
+  agents_here: u8(0),
+});
+const agent = sugarscape.agents("agent", { wealth: f64(0), metabolism: f64(0), vision: f64(0) });
+// The capacity of a patch: three octaves of noise at the patch's centre in units of eight cells, fitted from the range where such noise mostly lies onto five whole levels.
+function capacity_at(x: number, y: number): number {
+  let noise = fractalNoise(seed(), [x / 8, y / 8], 3);
+  let fitted = max(0, min(1, (noise - 0.3) / (0.7 - 0.3)));
+  return min(5 - 1, floor(fitted * 5));
+}
+// The wealth of every living agent in the order of the cells they stand in, the share of it held by the poorer (the Gini coefficient), the mean, the number alive and the sugar on the patches, by which of them is asked for.
+function census(which: number): number {
+  let held = [];
+  let sum = 0;
+  for (const each of agent.byCell()) {
+    held = withAppended(held, each.wealth);
+    sum += each.wealth;
+  }
+  let people = lengthOf(held);
+  let sorted = ascending(held);
+  let sorted_sum = 0;
+  let weighted = 0;
+  for (const rank of range(people)) {
+    sorted_sum += itemAt(sorted, rank);
+    weighted += (rank + 1) * itemAt(sorted, rank);
+  }
+  let answer = total(patch.sugar);
+  if (which === 0) {
+    answer = 0;
+    if (people > 0 && sorted_sum > 0) {
+      answer = 2 * weighted / (people * sorted_sum) - (people + 1) / people;
+    }
+  }
+  if (which === 1) {
+    answer = 0;
+    if (people > 0) {
+      answer = sum / people;
+    }
+  }
+  if (which === 2) {
+    answer = people;
+  }
+  return answer;
+}
+// Each patch starts full, and the agents scatter over the cells, each drawing a metabolism and a vision from 1 up to the parameter's value.
+sugarscape.setup(0x5eed0008, () => {
+  for (const c of patch.all()) {
+    c.set(patch.sugar, c.capacity);
+  }
+  for (const placed of range(initial_agents.value)) {
+    let site = pick(patch.all());
+    let burn = 1 + nearest(random() * (metabolism.value - 1));
+    let sight = 1 + nearest(random() * (vision.value - 1));
+    spawn(agent, { wealth: initial_wealth.value, metabolism: burn, vision: sight }, site);
+  }
+});
+// A patch regrows by the growback up to its capacity.
+sugarscape.rule("grow", patch, "synchronous", (me) => {
+  me.set(patch.sugar, min(me.capacity, me.sugar + growback.value));
+});
+// An agent searches the rings of cells out to its vision for the unoccupied patch with the most sugar, a richer patch replacing the best so far and an equally rich one joining it only within the same ring, moves to one of the best at random, harvests it, pays its metabolism and dies when its wealth is gone.
+sugarscape.rule("forage", agent, "sequential", (me) => {
+  let here = cellIndex(me);
+  let best_sugar = -1;
+  let best_ring = 0;
+  let best = emptyMotes(patch);
+  let visited = [];
+  for (const ring of range(me.vision + 1)) {
+    let reached = cellsWithin(here, ring);
+    for (const index of without(reached, visited)) {
+      let others = lengthOf(agent.occupantsAt(index));
+      if (index === here) {
+        others = others - 1;
+      }
+      if (others === 0) {
+        let candidate = itemAt(patch.all(), index);
+        if (candidate.sugar > best_sugar) {
+          best_sugar = candidate.sugar;
+          best_ring = ring;
+          best = emptyMotes(patch);
+          best = withAppended(best, candidate);
+        } else if (candidate.sugar === best_sugar && ring === best_ring) {
+          best = withAppended(best, candidate);
+        }
+      }
+    }
+    visited = reached;
+  }
+  let target = pick(best);
+  me.moveTo(target);
+  let harvest = target.sugar;
+  target.set(patch.sugar, 0);
+  let wealth = me.wealth + harvest - me.metabolism;
+  if (wealth <= 0) {
+    me.die();
+    return;
+  }
+  me.set(agent.wealth, wealth);
+});
+sugarscape.rule("census", patch, "synchronous", (me) => {
+  me.set(patch.agents_here, me.count(agent));
+});
+sugarscape.metric("gini", () => census(0));
+sugarscape.metric("mean_wealth", () => census(1));
+sugarscape.metric("population", () => census(2));
+sugarscape.metric("sugar", () => census(3));
+sugarscape.layer(patch.sugar, "Sugar", "sequential", [0, 4]);
+sugarscape.layer(patch.capacity, "Capacity", "terrain", [0, 4]);
+sugarscape.layer(patch.agents_here, "Agents", "sequential", [0, 1]);
+sugarscape.agentLayer(agent, "Agents", { colourBy: "wealth", palette: "sequential", sizeBy: "vision" });
+export const build = sugarscape.build;
