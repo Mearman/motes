@@ -7,6 +7,7 @@ import type { EvaluationRecord } from "@mearman/motes-wasm";
 import { NEVER_CACHED } from "../app/offline-assets.ts";
 import { fnv1a64 } from "../src/web/index.ts";
 import { controlled, cutNetwork, offlineReady, READY_MS, watchFaults } from "./support/offline.ts";
+import { expectPaletteName } from "./support/palette.ts";
 import type { FaultWatch } from "./support/offline.ts";
 import { serveBuild } from "./support/static-server.ts";
 import type { BuildServer } from "./support/static-server.ts";
@@ -21,6 +22,12 @@ const SEED = 7;
 const PYTHON_TICKS = 25;
 /** The ticks the system must pass before it is paused: enough to show it ran. */
 const MIN_TICKS = 5;
+/** A name the TypeScript palette offers only once the language service has read the library declarations the palette worker loads, from the ES2021 promise declarations. */
+const TYPESCRIPT_LIBRARY_NAME = "AggregateError";
+/** A name the TypeScript palette offers only once the language service has read the engine package's declarations. */
+const TYPESCRIPT_ENGINE_NAME = "createWorld";
+/** A name the Python palette offers from the model's source, which the Python palette reads. */
+const PYTHON_NAME = "alive";
 const TICK_PATTERN = /Tick (?<tick>\d+)/u;
 /** A worked example whose search is small: nine runs of one valley. */
 const PRESET = "reservoir-dam-height";
@@ -203,6 +210,14 @@ test("after one visit, every route, a model, a Python model and an experiment wo
       await page.getByRole("button", { name: "Pause" }).click();
       await showSource(page, "TypeScript", "ts");
       await showSource(page, "Python", "py");
+    });
+
+    await test.step("the palette fills in both languages from the cached worker and declarations", async () => {
+      await showSource(page, "TypeScript", "ts");
+      await expectPaletteName(page, TYPESCRIPT_LIBRARY_NAME);
+      await expectPaletteName(page, TYPESCRIPT_ENGINE_NAME);
+      await showSource(page, "Python", "py");
+      await expectPaletteName(page, PYTHON_NAME);
     });
 
     await test.step("a Python model run in Pyodide", async () => {
