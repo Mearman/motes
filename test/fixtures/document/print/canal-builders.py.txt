@@ -1,0 +1,183 @@
+from motes.model import (
+    INFINITY,
+    absolute,
+    cell_index,
+    conserved,
+    coordinate,
+    divide,
+    empty_motes,
+    floor,
+    fmod,
+    fractal_noise,
+    generated,
+    item_at,
+    maximum,
+    minimum,
+    model,
+    nearest,
+    pick,
+    seed,
+    spawn,
+    transfer,
+    upto,
+    with_appended,
+)
+
+# Diggers cut canals towards a target basin or raise dams across the flow, redirecting rain over generated terrain, with all the water accounted for exactly.
+canal_builders = model("canal-builders")
+diggers = canal_builders.integer("diggers", initial=4, minimum=0, maximum=32)
+dig = canal_builders.real("dig", initial=0.5, minimum=0.0625, maximum=1)
+mode = canal_builders.choice("mode", initial="canal", choices=["canal", "dam"])
+rain = canal_builders.real("rain", initial=0.05, minimum=0, maximum=0.25)
+relief = canal_builders.real("relief", initial=6, minimum=0, maximum=32)
+size = canal_builders.integer("size", initial=24, minimum=12, maximum=64)
+canal_builders.bounded([lambda: size.value + 2.0, lambda: size.value + 2.0], "von-neumann")
+cell = canal_builders.patches("cell", height=generated(64, lambda me: terrain(cell_index(me), coordinate(me.position, 0.0), coordinate(me.position, 1.0))), depth=conserved(0, -16))
+digger = canal_builders.agents("digger")
+# Whether a cell is land rather than the ring around it.
+def is_land(index: float) -> bool:
+    width = size.value + 2.0
+    x = fmod(index, width)
+    y = floor(divide(index, width))
+    return x >= 1.0 and x <= size.value and y >= 1.0 and y <= size.value
+# Whether a cell is on the ring but not at a corner: the cells water drains into.
+def is_edge(index: float) -> bool:
+    width = size.value + 2.0
+    x = fmod(index, width)
+    y = floor(divide(index, width))
+    return not is_land(index) and not ((x == 0.0 or x == size.value + 1.0) and (y == 0.0 or y == size.value + 1.0))
+# The terrain: fractal noise plus a tilt from the top left down to the bottom right, scaled by the relief and rounded to a 256th. The ring is 0.
+def terrain(index: float, x: float, y: float) -> float:
+    width = size.value
+    wavelength = maximum(divide(width, 3.0), 4.0)
+    noise = fractal_noise(seed(), [divide(x, wavelength), divide(y, wavelength)], 4.0)
+    tilt = 1.0 - divide(x + y, 2.0 * (width + 1.0))
+    rough = 0.7 * noise
+    slope = (1.0 - 0.7) * tilt
+    height = nearest(divide(relief.value * (rough + slope), 0.00390625)) * 0.00390625
+    return height if is_land(index) else 0.0
+# Whether a land cell lies in the rain patch: the quarter of the land at the top left.
+def in_patch(index: float) -> bool:
+    width = size.value + 2.0
+    x = fmod(index, width)
+    y = floor(divide(index, width))
+    return is_land(index) and x <= floor(divide(size.value, 4.0)) and y <= floor(divide(size.value, 4.0))
+# The cell of the target basin's centre: three quarters of the way across and down the land.
+def target_cell() -> float:
+    along = floor(divide(size.value * 3.0, 4.0))
+    return along + 1.0 + (along + 1.0) * (size.value + 2.0)
+# How many cells apart two cells are along the grid.
+def grid_distance(origin: float, finish: float) -> float:
+    width = size.value + 2.0
+    return absolute(fmod(origin, width) - fmod(finish, width)) + absolute(floor(divide(origin, width)) - floor(divide(finish, width)))
+# Whether a cell belongs to the target basin, which is the centre and the cells beside it.
+def in_target(index: float) -> bool:
+    return grid_distance(index, target_cell()) <= 1.0
+@canal_builders.setup(0xca7a1)
+def setup():
+    cells = cell.all()
+    # The reservoir is the top left corner of the ring and holds all the water there will be.
+    item_at(cells, 0.0).set(cell.depth, 1073741824.0)
+    # The target basin is sunk below the terrain it replaces.
+    patch = empty_motes(cell)
+    for c in cells:
+        if in_target(cell_index(c)) and is_land(cell_index(c)):
+            c.set(cell.height, c.height - 2.0)
+        if in_patch(cell_index(c)):
+            patch = with_appended(patch, c)
+    for placed in upto(diggers.value):
+        site = pick(patch)
+        spawn(digger, {}, site)
+@canal_builders.rule("rain", cell, "synchronous")
+def rain_rule(me):
+    if in_patch(cell_index(me)):
+        transfer(cell.depth, item_at(cell.all(), 0.0), me, rain.value)
+# In canal mode a digger cuts its cell down to a bed that falls a sixteenth for each cell of distance to the target and then steps to a land neighbour nearer to it; in dam mode it raises the lowest neighbouring ground towards the water standing here and follows the water.
+@canal_builders.rule("dig", digger, "sequential")
+def dig_rule(me):
+    here = me.cell
+    index = cell_index(here)
+    if mode.value == "canal":
+        if in_target(index):
+            return
+        target = target_cell()
+        distance = grid_distance(index, target)
+        level = item_at(cell.all(), target).height + 0.0625 * distance
+        height = here.height
+        if height > level:
+            here.set(cell.height, height - minimum(dig.value, height - level))
+            return
+        nearer = empty_motes(cell)
+        for n in here.neighbours():
+            if is_land(cell_index(n)) and grid_distance(cell_index(n), target) < distance:
+                nearer = with_appended(nearer, n)
+        next = pick(nearer)
+        me.move_to(next)
+    else:
+        standing = here.depth
+        surface = here.height + standing
+        around = empty_motes(cell)
+        for n in here.neighbours():
+            if is_land(cell_index(n)):
+                around = with_appended(around, n)
+        ground = INFINITY
+        lowest = here
+        wettest = here
+        deepest = standing
+        for n in around:
+            if n.height < ground:
+                ground = n.height
+                lowest = n
+            if n.depth > deepest:
+                deepest = n.depth
+                wettest = n
+        if standing > 0.0 and ground < surface:
+            lowest.set(cell.height, ground + minimum(dig.value, surface - ground))
+        next = here
+        if cell_index(wettest) != index:
+            next = wettest
+        elif standing <= 0.0:
+            next = pick(around)
+        me.move_to(next)
+@canal_builders.rule("flow", cell, "synchronous")
+def flow_rule(me):
+    if is_land(cell_index(me)) and me.depth > 0.0:
+        depth = me.depth
+        surface = me.height + depth
+        for n in me.neighbours():
+            drop = surface - (n.height + n.depth) if is_land(cell_index(n)) else depth
+            if drop > 0.0:
+                transfer(cell.depth, me, n, 0.25 * minimum(depth, drop))
+@canal_builders.metric("delivered")
+def delivered_metric():
+    delivered = 0.0
+    for c in cell.all():
+        if is_land(cell_index(c)) and in_target(cell_index(c)):
+            delivered += c.depth
+    return delivered
+@canal_builders.metric("drained")
+def drained_metric():
+    drained = 0.0
+    for c in cell.all():
+        if is_edge(cell_index(c)):
+            drained += c.depth
+    return drained
+@canal_builders.metric("meanHeight")
+def meanHeight_metric():
+    heights = 0.0
+    for c in cell.all():
+        if is_land(cell_index(c)):
+            heights += c.height
+    return divide(heights, size.value * size.value)
+canal_builders.metric("rained", lambda: 1073741824.0 - item_at(cell.all(), 0.0).depth)
+@canal_builders.metric("stored")
+def stored_metric():
+    stored = 0.0
+    for c in cell.all():
+        if is_land(cell_index(c)):
+            stored += c.depth
+    return stored
+canal_builders.layer(cell.depth, "Water depth", "water")
+canal_builders.layer(cell.height, "Terrain", "terrain")
+canal_builders.agent_layer(digger, "Diggers", class_=0)
+build = canal_builders.build
