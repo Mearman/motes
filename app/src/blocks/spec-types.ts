@@ -1,0 +1,105 @@
+import { PALETTES } from "@mearman/motes/document";
+
+/** What a socket takes, which picks its shadow block and its outline: a number, a condition, a mote or a list. */
+export type Socket = "condition" | "list" | "mote" | "number";
+
+/** A dropdown's choices: the value each stands for in the document and the label the block shows. */
+export type Options = readonly (readonly [label: string, value: string])[];
+
+/**
+ * One member of a document node as a block shows it.
+ * - `value`: an expression, in a socket that always holds a block (a shadow until one is dropped in).
+ * - `values`: a list of expressions, one socket each, at least `least` of them.
+ * - `body`: a list of statements, in a C-shaped slot.
+ * - `stack`: a list of declarations of one kind (a kind's fields), in a slot that takes only them.
+ * - `setting`: a fixed choice the slot's shadow offers, or an expression dropped over it (a space's edge or neighbourhood chosen by a parameter).
+ * - `name`, `text`: a word typed into the block.
+ * - `number`: a number typed into the block.
+ * - `option`: one of a fixed set of words, from a dropdown.
+ * - `flag`: a boolean, from a dropdown of two labels.
+ * - `mark`: `true` or absent, from a dropdown of two labels.
+ * - `json`: any other value, typed as JSON.
+ * - `range`: a palette range, a pair of numbers or `"auto"`.
+ * - `clauses`: the condition and body of each branch of an `if`.
+ * - `fieldValues`: the field and starting value of each field a spawn sets.
+ * - `const`: a tag the block's type stands for, shown by nothing.
+ *
+ * An `optional` member may be absent from the node; the block keeps whether it was present, so a document reads back exactly as it was.
+ */
+export type Member =
+  | { readonly m: "body" }
+  | { readonly m: "clauses" }
+  | { readonly m: "const"; readonly value: string }
+  | { readonly m: "fieldValues" }
+  | { readonly m: "flag"; readonly labels: readonly [whenFalse: string, whenTrue: string] }
+  | { readonly m: "json"; readonly optional?: true }
+  | { readonly m: "mark"; readonly labels: readonly [whenAbsent: string, whenTrue: string] }
+  | { readonly m: "name"; readonly optional?: true }
+  | { readonly m: "number"; readonly optional?: true; readonly absent?: number }
+  | { readonly m: "option"; readonly options: Options; readonly optional?: true }
+  | { readonly m: "range" }
+  | { readonly m: "setting"; readonly shadow: SettingShadow }
+  | { readonly m: "stack"; readonly check: StackCheck }
+  | { readonly m: "text"; readonly optional?: true }
+  | { readonly m: "value"; readonly socket: Socket; readonly optional?: true }
+  | {
+      readonly m: "values";
+      readonly socket: Socket;
+      readonly least: number;
+      readonly start: number;
+    };
+
+/** The shadow block of a setting slot, by the setting it offers. */
+export type SettingShadow = "edge" | "neighbourhood";
+
+/** What a declaration slot takes, so a slot holds only declarations of its own kind. */
+export type StackCheck =
+  "AgentLayer" | "Field" | "Kind" | "Layer" | "Metric" | "Parameter" | "Space";
+
+/** How a block connects: a value with an output, a step in a stack, a declaration in a section, or a hat that heads a script. */
+export type BlockShape =
+  | { readonly as: "declaration"; readonly check: StackCheck; readonly last?: true }
+  | { readonly as: "hat" }
+  | { readonly as: "statement" }
+  | { readonly as: "value"; readonly condition?: true };
+
+/**
+ * One block type: the node it stands for, its text and the members its `%name` placeholders show, in the order the text gives. A node kind with several forms (a parameter that is an integer, a real or a choice) has a block type per form, and the first form whose `const` and `option` members match a node draws it.
+ */
+export interface BlockSpec {
+  /** The Blockly type, `motes_` and the kind, and the form for a kind with several. */
+  readonly type: string;
+  /** The block's text, with `%member` where each shown member goes. */
+  readonly message: string;
+  /** Every member of the node besides its tag `k` and its trivia. */
+  readonly members: Readonly<Record<string, Member>>;
+  readonly shape: BlockShape;
+  /** What the block does, for its tooltip. */
+  readonly tooltip: string;
+}
+
+export const NUMBER: Member = { m: "value", socket: "number" };
+export const CONDITION: Member = { m: "value", socket: "condition" };
+export const MOTE: Member = { m: "value", socket: "mote" };
+export const LIST: Member = { m: "value", socket: "list" };
+export const NAME: Member = { m: "name" };
+export const BODY: Member = { m: "body" };
+export const VALUE: BlockShape = { as: "value" };
+export const TEST: BlockShape = { as: "value", condition: true };
+export const STATEMENT: BlockShape = { as: "statement" };
+
+export function options(values: readonly string[]): Options {
+  return values.map((value) => [value, value] as const);
+}
+
+export const PALETTE: Member = { m: "option", options: options(PALETTES) };
+
+/**
+ * One block type of a node kind with a single form.
+ * @param kind - The kind.
+ * @param spec - The block's text, members, shape and tooltip.
+ * @returns The kind's one form.
+ */
+export function single(kind: string, spec: Omit<BlockSpec, "type">): readonly BlockSpec[] {
+  return [{ ...spec, type: `motes_${kind}` }];
+}

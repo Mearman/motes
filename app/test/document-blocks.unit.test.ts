@@ -1,0 +1,364 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import * as Blockly from "blockly/core";
+import {
+  BLOCK_KINDS,
+  canonicalJson,
+  checkDocument,
+  declarationSchemas,
+  documentSchema,
+  migrateDocument,
+} from "@mearman/motes/document";
+import type { MotesDocument } from "@mearman/motes/document";
+import { describe, expect, it } from "vitest";
+import { kindCases } from "../../test/support/print-cases.ts";
+import { randomDocument } from "../../test/support/random-documents.ts";
+import { blockMenu, registerDocumentBlocks } from "../src/blocks/definitions.ts";
+import { BLOCKS_THEMES } from "../src/theme/blockly-theme.ts";
+import { BLOCK_SPECS, messageParts } from "../src/blocks/specs.ts";
+import { toolboxBlocks } from "../src/blocks/toolbox.ts";
+import { loadDocument, readWorkspace } from "../src/blocks/workspace.ts";
+
+const ROOT = join(import.meta.dirname, "..", "..");
+const TEMPLATES = join(ROOT, "src", "models", "documents");
+const CORPUS = join(ROOT, "test", "fixtures", "document", "corpus");
+/** How many seeded random documents go through the round trip: each is a different mix of every kind of block. */
+const RANDOM_DOCUMENTS = 60;
+/** How far the layout test drags the setup hat, in workspace units. */
+const MOVE = { x: 100, y: 50 } as const;
+/** The members of a node that no block member shows: its tag and its trivia, which the block keeps as a whole. */
+const UNSHOWN = new Set(["k", "trivia"]);
+
+function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function memberOf(value: unknown, key: string): unknown {
+  return isRecord(value) ? value[key] : undefined;
+}
+
+function listOf(value: unknown): readonly unknown[] {
+  return Array.isArray(value) ? value : [];
+}
+
+/** The options of a union schema, read from its definition. */
+function optionsOf(schema: unknown): readonly unknown[] {
+  return listOf(memberOf(memberOf(schema, "def"), "options"));
+}
+
+/** The members of an object schema besides its tag and trivia, sorted. */
+function shapeKeys(schema: unknown): readonly string[] {
+  return Object.keys(memberOf(schema, "shape") ?? {})
+    .filter((key) => !UNSHOWN.has(key))
+    .toSorted();
+}
+
+/** The tag of a node schema. */
+function tagOf(schema: unknown): unknown {
+  const tag = memberOf(memberOf(schema, "shape"), "k");
+
+  return listOf(memberOf(memberOf(tag, "def"), "values"))[0];
+}
+
+/** The node schemas of the expressions and the statements, by tag. */
+function nodeSchemas(): ReadonlyMap<unknown, unknown> {
+  const setup = memberOf(memberOf(documentSchema, "shape"), "setup");
+  const body = memberOf(memberOf(setup, "shape"), "body");
+  const statement = memberOf(memberOf(body, "def"), "element");
+  const metric = memberOf(memberOf(memberOf(documentSchema, "shape"), "metrics"), "def");
+  const expression = memberOf(memberOf(memberOf(metric, "element"), "shape"), "e");
+  const nodes = [...optionsOf(statement), ...optionsOf(optionsOf(expression)[1])];
+
+  return new Map(nodes.map((node) => [tagOf(node), node]));
+}
+
+function readJson(path: string): unknown {
+  const value: unknown = JSON.parse(readFileSync(path, "utf8"));
+
+  return value;
+}
+
+/** A document the schema accepts, migrated from the version it was written in, whether or not the validator accepts it. */
+function schemaDocument(raw: unknown): MotesDocument {
+  const parsed = documentSchema.safeParse(migrateDocument(raw));
+  if (!parsed.success) {
+    throw new Error(JSON.stringify(parsed.error.issues));
+  }
+
+  return parsed.data;
+}
+
+function drawn(document: MotesDocument): Blockly.Workspace {
+  const workspace = new Blockly.Workspace();
+  loadDocument(workspace, document);
+
+  return workspace;
+}
+
+/** Draws a document, saves the workspace, loads that into a second workspace (running every field's validation) and reads the second back. */
+function roundTrip(document: MotesDocument): MotesDocument {
+  const first = drawn(document);
+  const second = new Blockly.Workspace();
+  Blockly.serialization.workspaces.load(Blockly.serialization.workspaces.save(first), second);
+
+  return schemaDocument(readWorkspace(second).draft);
+}
+
+function expectLossless(document: MotesDocument): void {
+  const once = roundTrip(document);
+  expect(canonicalJson(once)).toBe(canonicalJson(document));
+  expect(canonicalJson(roundTrip(once))).toBe(canonicalJson(document));
+}
+
+function emptySockets(workspace: Blockly.Workspace): readonly string[] {
+  return workspace
+    .getAllBlocks(false)
+    .flatMap((block) =>
+      block.inputList
+        .filter(
+          (input) =>
+            input.type === Blockly.inputs.inputTypes.VALUE &&
+            input.connection?.targetBlock() === null,
+        )
+        .map((input) => `${block.type}.${input.name}`),
+    );
+}
+
+const TEMPLATE_DOCUMENTS = readdirSync(TEMPLATES)
+  .filter((file) => file.endsWith(".json"))
+  .map((file) => [file, schemaDocument(readJson(join(TEMPLATES, file)))] as const);
+const CORPUS_DOCUMENTS = readdirSync(CORPUS)
+  .filter((file) => file.endsWith(".json"))
+  .map((file) => [file, schemaDocument(readJson(join(CORPUS, file)))] as const);
+const LIFE = schemaDocument(readJson(join(TEMPLATES, "life.json")));
+
+registerDocumentBlocks();
+
+describe("the block language", () => {
+  it("has a block for every kind of the document and for no other", () => {
+    expect(Object.keys(BLOCK_SPECS).toSorted()).toEqual(
+      BLOCK_KINDS.map((entry) => entry.kind).toSorted(),
+    );
+  });
+
+  it("shows every member of every expression and statement node, and nothing else", () => {
+    const schemas = nodeSchemas();
+    const mismatched = BLOCK_KINDS.filter(
+      ({ form, kind }) => form !== "declaration" && kind !== "number",
+    ).flatMap(({ kind }) => {
+      const [spec] = BLOCK_SPECS[kind];
+      const schemaKeys = shapeKeys(schemas.get(kind));
+      const blockKeys = Object.keys(spec?.members ?? {}).toSorted();
+
+      return JSON.stringify(schemaKeys) === JSON.stringify(blockKeys)
+        ? []
+        : [`${kind}: ${schemaKeys.join()} / ${blockKeys.join()}`];
+    });
+    expect(mismatched).toEqual([]);
+  });
+
+  it("has a block for each form of every declaration, showing every member of that form", () => {
+    const mismatched = Object.entries(declarationSchemas).flatMap(([kind, schema]) => {
+      const forms = optionsOf(schema).length > 0 ? optionsOf(schema) : [schema];
+      const formKeys = forms.map((form) => JSON.stringify(shapeKeys(form))).toSorted();
+      const specs = Object.entries(BLOCK_SPECS).find(([name]) => name === kind)?.[1] ?? [];
+      const blockKeys = specs
+        .map((spec) => JSON.stringify(Object.keys(spec.members).toSorted()))
+        .toSorted();
+
+      return JSON.stringify(formKeys) === JSON.stringify(blockKeys) ? [] : [kind];
+    });
+    expect(mismatched).toEqual([]);
+  });
+
+  it("names in each block's text every member it shows, once, and only those", () => {
+    const wrong = Object.values(BLOCK_SPECS)
+      .flat()
+      .flatMap((spec) => {
+        const shown = messageParts(spec.message).flatMap((part) =>
+          "member" in part ? [part.member] : [],
+        );
+        const expected = Object.entries(spec.members)
+          .filter(([, member]) => member.m !== "const")
+          .map(([key]) => key);
+
+        return JSON.stringify(shown.toSorted()) === JSON.stringify(expected.toSorted())
+          ? []
+          : [spec.type];
+      });
+    expect(wrong).toEqual([]);
+  });
+
+  describe("draws each kind and reads it back exactly", () => {
+    for (const [kind, { document }] of Object.entries(kindCases())) {
+      it(kind, () => {
+        expectLossless(document);
+      });
+    }
+  });
+
+  it.each(TEMPLATE_DOCUMENTS)("draws the model %s and reads it back exactly", (_, document) => {
+    expectLossless(document);
+  });
+
+  it.each(CORPUS_DOCUMENTS)("draws the corpus case %s and reads it back exactly", (_, document) => {
+    expectLossless(document);
+  });
+
+  it("draws seeded random documents and reads them back exactly", () => {
+    for (let seed = 1; seed <= RANDOM_DOCUMENTS; seed++) {
+      expectLossless(randomDocument(seed));
+    }
+  });
+
+  it("reads back a document the validator refuses exactly, so a broken edit is never lost", () => {
+    const broken = schemaDocument({
+      ...LIFE,
+      rules: LIFE.rules.map((rule) => ({ ...rule, on: "nothing", every: 1 })),
+      title: "",
+    });
+    expect(checkDocument(broken).ok).toBe(false);
+    expectLossless(broken);
+  });
+
+  it("leaves no socket empty in any document", () => {
+    const empty = [...TEMPLATE_DOCUMENTS, ...CORPUS_DOCUMENTS].flatMap(([name, document]) =>
+      emptySockets(drawn(document)).map((socket) => `${name}: ${socket}`),
+    );
+    expect(empty).toEqual([]);
+  });
+
+  it("offers every block in the toolbox with no empty socket", () => {
+    const workspace = new Blockly.Workspace();
+    const blocks = [...toolboxBlocks().values()].flat();
+    for (const block of blocks) {
+      Blockly.serialization.blocks.append(block, workspace);
+    }
+    expect(emptySockets(workspace)).toEqual([]);
+    const offered = new Set(blocks.map((block) => block.type));
+    const missing = Object.values(BLOCK_SPECS)
+      .flat()
+      .map((spec) => spec.type)
+      .filter((type) => !offered.has(type) && type !== "motes_model" && type !== "motes_setup");
+    expect(missing).toEqual([]);
+  });
+});
+
+describe("the look of the blocks", () => {
+  it("puts each slot of a block that holds steps on its own row, and keeps every other block on one line", () => {
+    const workspace = drawn(LIFE);
+    const wrong = workspace.getAllBlocks(false).flatMap((block) => {
+      const holdsSteps = block.inputList.some(
+        (input) => input.type === Blockly.inputs.inputTypes.STATEMENT,
+      );
+
+      return block.getInputsInline() === holdsSteps ? [block.type] : [];
+    });
+    expect([...new Set(wrong)]).toEqual([]);
+  });
+
+  it("heads every slot of steps with its words on a row above it, never beside its mouth", () => {
+    const beside = drawn(LIFE)
+      .getAllBlocks(false)
+      .flatMap((block) =>
+        block.inputList
+          .filter(
+            (input) =>
+              input.type === Blockly.inputs.inputTypes.STATEMENT && input.fieldRow.length > 0,
+          )
+          .map((input) => `${block.type}.${input.name}`),
+      );
+    expect(beside).toEqual([]);
+  });
+
+  it("caps every hat, in either scheme", () => {
+    const workspace = drawn(LIFE);
+    const hats = workspace.getTopBlocks(false).filter((block) => block.previousConnection === null);
+    const styles = hats.map((block) => block.getStyleName());
+    expect(styles.filter((style) => !style.endsWith("-hat"))).toEqual([]);
+    for (const scheme of ["light", "dark"] as const) {
+      expect(styles.map((style) => BLOCKS_THEMES[scheme].blockStyles[style]?.hat)).toEqual(
+        styles.map(() => "cap"),
+      );
+    }
+  });
+
+  it("shows a number as the number alone, with no label beside it", () => {
+    const [number] = drawn(LIFE).getBlocksByType("motes_number", false);
+    const fields = number?.inputList.flatMap((input) => input.fieldRow) ?? [];
+    expect(fields.map((field) => field.name)).toEqual(["value"]);
+  });
+});
+
+describe("the layout of the hats", () => {
+  it("writes no positions for a document that had none and whose hats stay put", () => {
+    expect(LIFE.ui).toBeUndefined();
+    expect(memberOf(readWorkspace(drawn(LIFE)).draft, "ui")).toBeUndefined();
+  });
+
+  it("keeps the rules in the document's order wherever the hats sit", () => {
+    const [rule] = LIFE.rules;
+    if (rule === undefined) {
+      throw new Error("life has a rule");
+    }
+    const two = schemaDocument({
+      ...LIFE,
+      rules: [rule, { ...rule, name: "second" }],
+      ui: { "rule:life": { x: 0, y: 900 }, "rule:second": { x: 0, y: 0 } },
+    });
+    expectLossless(two);
+  });
+
+  it("records where a hat is moved to", () => {
+    const workspace = drawn(LIFE);
+    const [setup] = workspace.getBlocksByType("motes_setup", false);
+    setup?.moveBy(MOVE.x, MOVE.y);
+    const draft = readWorkspace(workspace).draft;
+    expect(Object.keys(memberOf(draft, "ui") ?? {})).toEqual(["setup"]);
+    expect(canonicalJson(schemaDocument({ ...schemaDocument(draft), ui: undefined }))).toBe(
+      canonicalJson(LIFE),
+    );
+  });
+});
+
+describe("edits in the blocks", () => {
+  it("reads an edited field into the document", () => {
+    const workspace = drawn(LIFE);
+    const [rule] = workspace.getBlocksByType("motes_rule", false);
+    rule?.setFieldValue("seq", "mode");
+    const document = schemaDocument(readWorkspace(workspace).draft);
+    expect(document.rules[0]?.mode).toBe("seq");
+  });
+
+  it("adds a list item from the block's menu with its shadow, and undo takes it away", async () => {
+    const workspace = drawn(LIFE);
+    const [space] = workspace.getBlocksByType("motes_space_grid", false);
+    if (space === undefined) {
+      throw new Error("life is on a grid");
+    }
+    const sizes = (): number =>
+      listOf(memberOf(memberOf(readWorkspace(workspace).draft, "space"), "sizes")).length;
+    const before = sizes();
+    const add = blockMenu(space).find((option) => option.text === "Add an item to sizes");
+    if (add === undefined) {
+      throw new Error("the grid offers to add a size");
+    }
+    add.run();
+    expect(sizes()).toBe(before + 1);
+    expect(emptySockets(workspace)).toEqual([]);
+    // Blockly records an event for undo once the events queued in this turn have fired.
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
+    workspace.undo(false);
+    expect(sizes()).toBe(before);
+  });
+
+  it("writes a comment edited on a block into its trivia", () => {
+    const workspace = drawn(LIFE);
+    const [rule] = workspace.getBlocksByType("motes_rule", false);
+    rule?.setCommentText("counts the neighbours");
+    const document = schemaDocument(readWorkspace(workspace).draft);
+    expect(document.rules[0]?.trivia?.c).toEqual(["counts the neighbours"]);
+  });
+});

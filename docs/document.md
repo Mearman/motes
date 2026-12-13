@@ -45,6 +45,16 @@ The kinds are read from the schema, in one place, as `BLOCK_KINDS`, each with it
 
 Writing to another mote is the `set` or `change` block with a mote that is not the visited one, so the design's row for it has no kind of its own.
 
+## The block editor
+
+The app draws a document as Scratch-style blocks on Blockly (`app/src/blocks`), and reads the workspace back into a document after every edit; the workspace is never saved. One table, `BLOCK_SPECS`, gives every kind its block: the block's text with a placeholder for each member of the node, what each member is (a socket, a list of sockets, a slot of steps, a typed word or number, a dropdown), and how the block connects. It is typed over the schema's kinds, and its tests check that every block shows exactly the members its node's schema has, so a kind or a member added to the schema without a block fails. A kind with several forms (a parameter that is a whole number, a number or a choice; a plain, conserved or generated field; a grid or a network; a reporter or a procedure) has a block per form.
+
+Every socket holds a shadow block of what it takes (zero for a number, `false` for a condition, `me` for a mote, an empty list for a list), so no socket is ever empty and a block dropped in replaces the shadow, which comes back when the block is taken out. A number is the shadow's own value. A socket for a condition is drawn as a hexagon, but takes any expression, so a document the validator refuses still draws and reads back exactly; the validator's findings are marked on the blocks they fall in.
+
+The workspace has a hat for the model (its name, title, parameters, space and kinds), one for each routine, one for the setup, one for each rule, and one for the outputs (metrics, patch layers and agent layers). The order of the routines and the rules is the document's, not the hats' places. A block keeps beside it what its fields cannot show, so a document reads back exactly: its node's trivia (the comment lines show as the block's comment), which optional members were present, and how many items each list has.
+
+`ui` holds the position of a hat that has been moved, keyed `model`, `setup`, `outputs`, `rule:<name>` or `routine:<id>`. A hat with no entry is laid out by the editor, and a document read back from a workspace gains an entry only for a hat the user moved, so drawing a document and reading it back never changes it.
+
 ## What the validator checks
 
 The schema checks shape: the members, their types and the tag of every node. `checkDocument` runs the schema and then the validator, which checks what needs the document's own names and types. Every finding has a `path` into the document, the `rule` it breaks and a `message` that names the values involved. `VALIDATION_RULES` gives each rule's statement, and every rule has a rejection test.

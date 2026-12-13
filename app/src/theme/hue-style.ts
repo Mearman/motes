@@ -9,3 +9,12 @@ export const HUES = 360;
 export function hueStyle(hue: number): string {
   return `motes-hue-${String(Math.round(hue) % HUES)}`;
 }
+
+/**
+ * The block style of a hat of a hue: the hue's colours with a cap, as Scratch draws the block that starts a script.
+ * @param hue - The hue in degrees.
+ * @returns The style's name.
+ */
+export function hatStyle(hue: number): string {
+  return `${hueStyle(hue)}-hat`;
+}

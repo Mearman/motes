@@ -1,0 +1,139 @@
+import type * as Blockly from "blockly/core";
+import { BLOCK_CATALOGUE, BLOCK_KINDS } from "@mearman/motes/document";
+import type { BlockCategory, BlockKind } from "@mearman/motes/document";
+import { CATEGORY_ORDER, categoryStyle } from "../theme/block-categories.ts";
+import { blockOfNode, SOCKET_DEFAULTS } from "./convert.ts";
+import type { BlockState } from "./convert.ts";
+import { BLOCK_SPECS, SETTING_OPTIONS } from "./specs.ts";
+import type { BlockSpec, Member } from "./spec-types.ts";
+
+/** The kinds that a document has exactly one of, whose hats every workspace already holds. */
+const SINGLETONS: ReadonlySet<BlockKind> = new Set(["model", "setup"]);
+
+/** The JSON value a `json` member starts with in the toolbox, by member. */
+const JSON_STARTS: Readonly<Record<string, unknown>> = {
+  choices: [1, 2],
+  colour: { by: "class", class: 0 },
+  def: 1,
+  params: [],
+};
+
+/** The value one member of a new block starts with. */
+function startOf(key: string, member: Member): unknown {
+  switch (member.m) {
+    case "value": {
+      return member.optional === true ? undefined : SOCKET_DEFAULTS[member.socket];
+    }
+    case "values": {
+      return Array.from({ length: member.start }, () => SOCKET_DEFAULTS[member.socket]);
+    }
+    case "body":
+    case "stack":
+    case "fieldValues": {
+      return [];
+    }
+    case "clauses": {
+      return [{ body: [], when: SOCKET_DEFAULTS.condition }];
+    }
+    case "setting": {
+      return SETTING_OPTIONS[member.shadow][0]?.[1];
+    }
+    case "name": {
+      return key;
+    }
+    case "text": {
+      return member.optional === true ? undefined : key;
+    }
+    case "number": {
+      return member.optional === true ? undefined : 1;
+    }
+    case "option": {
+      return member.optional === true ? undefined : member.options[0]?.[1];
+    }
+    case "flag": {
+      return false;
+    }
+    case "mark": {
+      return undefined;
+    }
+    case "json": {
+      return member.optional === true ? undefined : JSON_STARTS[key];
+    }
+    case "range": {
+      return "auto";
+    }
+    case "const": {
+      return member.value;
+    }
+  }
+
+  return undefined;
+}
+
+/**
+ * The node a block of a spec stands for when it is new: every socket its shadow, every name the member's own name, every list its usual length.
+ * @param kind - The node's kind.
+ * @param spec - The form of the kind.
+ * @returns The node.
+ */
+export function templateNode(kind: BlockKind, spec: BlockSpec): unknown {
+  if (kind === "number") {
+    return 0;
+  }
+  const members = Object.fromEntries(
+    Object.entries(spec.members).flatMap(([key, member]) => {
+      const value = startOf(key, member);
+
+      return value === undefined ? [] : [[key, value]];
+    }),
+  );
+
+  return BLOCK_KINDS.find((entry) => entry.kind === kind)?.form === "declaration"
+    ? members
+    : { ...members, k: kind };
+}
+
+/** A block offered in the toolbox. */
+export type ToolboxBlock = BlockState & { readonly kind: "block" };
+
+/**
+ * The blocks of each category, every form of every kind but the model and the setup, whose hats are always there.
+ * @returns The blocks by category, in the order of `BLOCK_KINDS`.
+ */
+export function toolboxBlocks(): ReadonlyMap<BlockCategory, readonly ToolboxBlock[]> {
+  const byCategory = new Map<BlockCategory, ToolboxBlock[]>();
+  for (const { kind } of BLOCK_KINDS) {
+    if (!SINGLETONS.has(kind)) {
+      const { category } = BLOCK_CATALOGUE[kind];
+      const blocks = byCategory.get(category) ?? [];
+      for (const spec of BLOCK_SPECS[kind]) {
+        blocks.push({ ...blockOfNode(kind, templateNode(kind, spec)), kind: "block" });
+      }
+      byCategory.set(category, blocks);
+    }
+  }
+
+  return byCategory;
+}
+
+/**
+ * The toolbox of the block language: a category per category of the catalogue, in the design's order, each coloured as its blocks are.
+ * @returns The toolbox.
+ */
+export function documentToolbox(): Blockly.utils.toolbox.ToolboxInfo {
+  const blocks = toolboxBlocks();
+
+  return {
+    contents: CATEGORY_ORDER.map((category) => ({
+      categorystyle: categoryStyle(category),
+      colour: undefined,
+      contents: [...(blocks.get(category) ?? [])],
+      cssconfig: undefined,
+      hidden: undefined,
+      id: undefined,
+      kind: "category",
+      name: category,
+    })),
+    kind: "categoryToolbox",
+  };
+}

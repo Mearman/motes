@@ -1,0 +1,226 @@
+import type { DeclarationKind } from "@mearman/motes/document";
+import { BODY, NAME, NUMBER, options, PALETTE, single } from "./spec-types.ts";
+import type { BlockSpec } from "./spec-types.ts";
+
+/** The blocks of every kind of declaration, a block per form of a kind with several, typed over the schema's declaration kinds so a kind without a block fails to compile. */
+export const DECLARATION_SPECS: Readonly<Record<DeclarationKind, readonly BlockSpec[]>> = {
+  agentLayer: single("agentLayer", {
+    members: {
+      colour: { m: "json" },
+      heading: { m: "json", optional: true },
+      kind: NAME,
+      label: { m: "text" },
+      size: { m: "json", optional: true },
+    },
+    message: "agent layer %label of %kind colour %colour heading %heading size %size",
+    shape: { as: "declaration", check: "AgentLayer" },
+    tooltip: "Draws the agents of a kind over the patches.",
+  }),
+  field: [
+    {
+      members: {
+        chunk: { m: "number" },
+        e: NUMBER,
+        id: NAME,
+        t: { m: "const", value: "generated" },
+      },
+      message: "field %id made in chunks of %chunk from %e",
+      shape: { as: "declaration", check: "Field" },
+      tooltip: "A field computed from its patch's coordinates.",
+      type: "motes_field_generated",
+    },
+    {
+      members: {
+        id: NAME,
+        init: { m: "number" },
+        t: {
+          m: "option",
+          options: [
+            ["whole number 0 to 255", "u8"],
+            ["whole number", "i32"],
+            ["number", "f64"],
+          ],
+        },
+      },
+      message: "field %id a %t starting at %init",
+      shape: { as: "declaration", check: "Field" },
+      tooltip: "A field each mote of the kind holds.",
+      type: "motes_field",
+    },
+    {
+      members: {
+        exp: { m: "number" },
+        id: NAME,
+        init: { m: "number" },
+        t: { m: "const", value: "conserved" },
+      },
+      message: "field %id conserved, starting at %init in steps of 2 to the %exp",
+      shape: { as: "declaration", check: "Field" },
+      tooltip: "A field that only moves between motes, never made or lost.",
+      type: "motes_field_conserved",
+    },
+  ],
+  kind: single("kind", {
+    members: {
+      fields: { check: "Field", m: "stack" },
+      id: NAME,
+      patch: { labels: ["agents", "patches"], m: "flag" },
+    },
+    message: "%patch %id with %fields",
+    shape: { as: "declaration", check: "Kind" },
+    tooltip: "A kind of mote: patches stay in their cell, agents move.",
+  }),
+  layer: single("layer", {
+    members: {
+      field: NAME,
+      kind: NAME,
+      label: { m: "text" },
+      palette: PALETTE,
+      range: { m: "range" },
+    },
+    message: "layer %label shows %kind %field in %palette over %range",
+    shape: { as: "declaration", check: "Layer" },
+    tooltip: "Draws a field of the patches.",
+  }),
+  metric: single("metric", {
+    members: { body: BODY, e: NUMBER, id: NAME },
+    message: "metric %id %body report %e",
+    shape: { as: "declaration", check: "Metric" },
+    tooltip: "A number plotted every tick.",
+  }),
+  model: single("model", {
+    members: { name: NAME, title: { m: "text", optional: true } },
+    message: "model %name titled %title",
+    shape: { as: "hat" },
+    tooltip: "The model: its name, title, parameters, space and kinds.",
+  }),
+  parameter: [
+    {
+      members: {
+        def: { m: "number" },
+        id: NAME,
+        max: { m: "number" },
+        min: { m: "number" },
+        t: { m: "const", value: "int" },
+        unit: { m: "text", optional: true },
+      },
+      message: "whole number %id starting at %def from %min to %max unit %unit",
+      shape: { as: "declaration", check: "Parameter" },
+      tooltip: "A slider of whole numbers.",
+      type: "motes_parameter_int",
+    },
+    {
+      members: {
+        def: { m: "number" },
+        id: NAME,
+        max: { m: "number" },
+        min: { m: "number" },
+        scale: {
+          m: "option",
+          optional: true,
+          options: [
+            ["even", "linear"],
+            ["by powers", "log"],
+          ],
+        },
+        t: { m: "const", value: "real" },
+        unit: { m: "text", optional: true },
+      },
+      message: "number %id starting at %def from %min to %max spaced %scale unit %unit",
+      shape: { as: "declaration", check: "Parameter" },
+      tooltip: "A slider of numbers.",
+      type: "motes_parameter_real",
+    },
+    {
+      members: {
+        choices: { m: "json" },
+        def: { m: "json" },
+        id: NAME,
+        t: { m: "const", value: "choice" },
+      },
+      message: "choice %id of %choices starting at %def",
+      shape: { as: "declaration", check: "Parameter" },
+      tooltip: "A choice between values.",
+      type: "motes_parameter_choice",
+    },
+  ],
+  routine: [
+    {
+      members: {
+        body: BODY,
+        e: NUMBER,
+        gives: { m: "option", options: options(["number", "condition"]) },
+        id: NAME,
+        params: { m: "json" },
+        t: { m: "const", value: "reporter" },
+      },
+      message: "reporter %id taking %params gives a %gives %body report %e",
+      shape: { as: "hat" },
+      tooltip: "A value worked out from its inputs.",
+      type: "motes_routine_reporter",
+    },
+    {
+      members: {
+        body: BODY,
+        id: NAME,
+        params: { m: "json" },
+        t: { m: "const", value: "procedure" },
+      },
+      message: "procedure %id taking %params %body",
+      shape: { as: "hat" },
+      tooltip: "Steps run by a do block.",
+      type: "motes_routine_procedure",
+    },
+  ],
+  rule: single("rule", {
+    members: {
+      body: BODY,
+      every: { absent: 1, m: "number", optional: true },
+      mode: {
+        m: "option",
+        options: [
+          ["all at once", "sync"],
+          ["one by one", "seq"],
+        ],
+      },
+      name: NAME,
+      on: NAME,
+    },
+    message: "rule %name: every %every ticks ask each %on %mode %body",
+    shape: { as: "hat" },
+    tooltip: "Steps each mote of a kind runs, every tick or every few ticks.",
+  }),
+  setup: single("setup", {
+    members: { body: BODY, salt: { m: "number" } },
+    message: "when set up, salt %salt %body",
+    shape: { as: "hat" },
+    tooltip: "Steps run once when the world is made.",
+  }),
+  space: [
+    {
+      members: {
+        nodes: NUMBER,
+        reach: NUMBER,
+        rewiring: NUMBER,
+        salt: { m: "number" },
+        shape: { m: "const", value: "smallWorld" },
+      },
+      message:
+        "a small-world network of %nodes nodes, reach %reach, rewiring %rewiring, salt %salt",
+      shape: { as: "declaration", check: "Space", last: true },
+      tooltip: "A ring of nodes, each linked to its nearest neighbours, with some links rewired.",
+      type: "motes_space_network",
+    },
+    {
+      members: {
+        edge: { m: "setting", shadow: "edge" },
+        nbr: { m: "setting", shadow: "neighbourhood" },
+        sizes: { least: 1, m: "values", socket: "number", start: 2 },
+      },
+      message: "a grid of %sizes with %edge edges and %nbr neighbours",
+      shape: { as: "declaration", check: "Space", last: true },
+      tooltip: "A grid of patches with any number of axes.",
+      type: "motes_space_grid",
+    },
+  ],
+};
