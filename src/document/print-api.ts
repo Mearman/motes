@@ -20,6 +20,7 @@ export const API_SPELLINGS: Readonly<Record<string, string>> = {
   moveTo: "move_to",
   pow: "power",
   range: "upto",
+  smallWorld: "small_world",
   takeFirst: "take_first",
   valueNoise: "value_noise",
   withAppended: "with_appended",

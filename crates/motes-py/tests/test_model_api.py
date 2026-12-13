@@ -447,6 +447,34 @@ def case_model_setup() -> None:
     expect.equal(cells(probe.m.build(SEED), "mark")[0], 9)
 
 
+def case_model_small_world() -> None:
+    """Check that a network is wired from the world's seed combined with the salt."""
+    salt = 0x51
+    rewiring = 0.5
+    m = api.model("ring")
+    nodes = m.integer("nodes", initial=12, minimum=3, maximum=40)
+    m.small_world(nodes, 2, lambda: rewiring, salt)
+    node = m.patches("node", mark=api.u8())
+    links: list[float] = []
+
+    @m.metric("links")
+    def links_metric() -> float:
+        links.extend(api.cell_index(each) for each in api.item_at(node.all(), 0).neighbours())
+        return float(len(links))
+
+    expected = motes.SmallWorld(12, 2, rewiring, SEED ^ salt)
+    world = m.build(SEED)
+    world.metrics()
+    expect.equal(links, [float(cell) for cell in expected.neighbours(0)])
+    expect.equal(world.space()["cellCount"], 12)
+    expect.equal(world.space()["dimensions"], 1)
+    expect.equal(world.space()["axisSizes"], [])
+    expect.equal(world.cell_containing([6]), 6)
+    expect.equal(m.build(SEED, {"nodes": 6}).space()["cellCount"], 6)
+    raises(ValueError, lambda: m.build(SEED, {"nodes": 5}))
+    raises(RuntimeError, lambda: m.small_world(12, 2, 0, 0))
+
+
 def case_model_space() -> None:
     """Check that a function of the parameters says whether the space wraps, for each world."""
     m = api.model("chosen")
@@ -1096,6 +1124,7 @@ CASES: dict[str, Callable[[], None]] = {
     "model.real": case_model_real,
     "model.rule": case_model_rule,
     "model.setup": case_model_setup,
+    "model.smallWorld": case_model_small_world,
     "model.space": case_model_space,
     "model.torus": case_model_torus,
     "module.INFINITY": case_module_infinity,

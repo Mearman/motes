@@ -286,7 +286,7 @@ export function model(id: string, options: Readonly<ModelOptions> = {}): Model {
     if (declaration.space !== undefined) {
       throw new Error(`${id} already has a space`);
     }
-    declaration.space = { neighbourhood, sizes, wrap };
+    declaration.space = { neighbourhood, shape: "lattice", sizes, wrap };
   };
   const numberParameter = (name: string, spec: Readonly<ParameterSpec>, initial: number) => {
     declareParameter(declaration, name, spec, initial);
@@ -389,6 +389,12 @@ export function model(id: string, options: Readonly<ModelOptions> = {}): Model {
         throw new Error(`${id} already has a setup`);
       }
       declaration.setup = { run, salt };
+    },
+    smallWorld: (nodes, reach, rewiring, salt) => {
+      if (declaration.space !== undefined) {
+        throw new Error(`${id} already has a space`);
+      }
+      declaration.space = { nodes, reach, rewiring, salt, shape: "smallWorld" };
     },
     space: (wrapped, sizes, neighbourhood = "moore") => {
       declareSpace(wrapped, sizes, neighbourhood);

@@ -274,6 +274,15 @@ export interface Model {
    */
   bounded: (sizes: readonly SpaceSize[], neighbourhood?: Neighbourhood | Parameter) => void;
   /**
+   * Declares the space: a small-world network, a ring of nodes each linked to the `reach` nodes either side, with each link to a farther node rewired to a random node with probability `rewiring`. A node is a cell and a position is one coordinate, the node's index.
+   * @param nodes - The number of nodes: a number, a parameter or a function of the parameters, a whole number of at least 3.
+   * @param reach - The links to each side before rewiring, likewise a whole number with `2 * reach + 2` at most `nodes`.
+   * @param rewiring - The chance, from 0 to 1, that a link is rewired: a number, a parameter or a function of the parameters.
+   * @param salt - Combined with the world's seed (`seed ^ salt`) to seed the stream that wires the network, which is never the world's own.
+   * @throws Error when the model already has a space.
+   */
+  smallWorld: (nodes: SpaceSize, reach: SpaceSize, rewiring: SpaceSize, salt: number) => void;
+  /**
    * Declares the space: a cubic lattice whose axes all wrap or none does, as a function of the parameters says when a world is built.
    * @param wrapped - Gives true for a torus and false for open edges. It reads the parameters and is called once for each world, so a choice parameter can select between them.
    * @param sizes - The cells along each axis: numbers, parameters or functions of the parameters.

@@ -276,6 +276,14 @@ class _Space:
 
 
 @dataclass
+class _SmallWorld:
+    nodes: SpaceSize
+    reach: SpaceSize
+    rewiring: SpaceSize
+    salt: int
+
+
+@dataclass
 class _Declaration:
     id: str
     title: str
@@ -289,7 +297,7 @@ class _Declaration:
     metrics: dict[str, Callable[[], float]] = field(default_factory=dict)
     layers: list[LayerSpec] = field(default_factory=list)
     agent_layers: list[AgentLayerSpec] = field(default_factory=list)
-    space: _Space | None = None
+    space: _Space | _SmallWorld | None = None
     setup: tuple[int, Callable[[], object]] | None = None
 
 
@@ -1312,6 +1320,19 @@ def _number_for(what: str, given: SpaceSize, values: Values) -> float:
     return value
 
 
+def _whole_count(count: float, what: str) -> int:
+    """Return a count as an int.
+
+    Raises:
+        ValueError: Unless it is a whole number of at least 0.
+
+    """
+    if not math.isfinite(count) or count != int(count) or count < 0:
+        message = f"{what} is a whole number, not {count}"
+        raise ValueError(message)
+    return int(count)
+
+
 def _whole_size(size: float) -> int:
     """Return a size of an axis as an int.
 
@@ -1362,11 +1383,28 @@ def _resolve_values(declaration: _Declaration, chosen: Mapping[str, ParameterVal
 def _lattice_of(
     declaration: _Declaration,
     values: Values,
-) -> tuple[_motes.CubicLattice, list[int]]:
+    seed: int,
+) -> tuple[_Lattice, list[int]]:
     given = declaration.space
     if given is None:
-        message = f"{declaration.id} has no space: declare one with torus or bounded"
+        message = f"{declaration.id} has no space: declare one with torus, bounded or space"
         raise RuntimeError(message)
+    if isinstance(given, _SmallWorld):
+        count = {
+            what: _number_for(f"the {what} of the network", size, values)
+            for what, size in (
+                ("nodes", given.nodes),
+                ("reach", given.reach),
+                ("rewiring", given.rewiring),
+            )
+        }
+        network = _motes.SmallWorld(
+            _whole_count(count["nodes"], "the nodes of the network"),
+            _whole_count(count["reach"], "the reach of the network"),
+            count["rewiring"],
+            (seed ^ given.salt) & _UINT32_MASK,
+        )
+        return network, []
     sizes = [_whole_size(_number_for("a size of the space", size, values)) for size in given.sizes]
     neighbourhood = (
         values.get(given.neighbourhood.name)
@@ -1424,7 +1462,7 @@ class Simulation:
         self._declaration = declaration
         self._values = _resolve_values(declaration, chosen)
         self._seed = seed & _UINT32_MASK
-        self._lattice, self._sizes = _lattice_of(declaration, self._values)
+        self._lattice, self._sizes = _lattice_of(declaration, self._values, self._seed)
         rules = _RuleAccess()
         self._frame = _Frame(declaration, self._values, self._lattice, rules, self._seed)
         generating = _Frame(
@@ -1728,6 +1766,34 @@ class Model:
         The other arguments are those of `torus`.
         """
         self._space(sizes, neighbourhood, wrap=wrapped)
+
+    def small_world(
+        self,
+        nodes: SpaceSize,
+        reach: SpaceSize,
+        rewiring: SpaceSize,
+        salt: int,
+    ) -> None:
+        """Declare the space: a small-world network, a ring of nodes with some links rewired.
+
+        Each node is linked to the `reach` nodes either side.
+        Then each link to a farther node is rewired to a random node with probability `rewiring`.
+        A node is a cell, and a position is one coordinate, the node's index.
+
+        `nodes`, `reach` and `rewiring` are numbers, parameters or functions of no arguments.
+        A function gives a number and is called when a world is built.
+
+        `salt` is combined with the world's seed as `seed ^ salt`.
+        That seeds the stream that wires the network, which is never the world's own.
+
+        Raises:
+            RuntimeError: When the model already has a space.
+
+        """
+        if self._declaration.space is not None:
+            message = f"{self._declaration.id} already has a space"
+            raise RuntimeError(message)
+        self._declaration.space = _SmallWorld(nodes, reach, rewiring, salt)
 
     def torus(
         self,

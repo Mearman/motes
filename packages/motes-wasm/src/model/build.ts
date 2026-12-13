@@ -9,7 +9,7 @@ import type {
   SpaceDescription,
   Values,
 } from "../models.ts";
-import { createCubicLattice } from "../space.ts";
+import { createCubicLattice, createSmallWorld } from "../space.ts";
 import type { Neighbourhood, Space } from "../space.ts";
 import { createWorld } from "../world.ts";
 import type { Context, FieldSpec, Mote as EngineMote, World } from "../world.ts";
@@ -105,19 +105,41 @@ function sizeOf(size: SpaceSize, values: Values): ParameterValue | undefined {
 }
 
 /**
- * The lattice a declaration describes, for some values.
+ * The space a declaration describes, for some values.
  * @param declaration - The declaration.
  * @param values - The values of the world being built.
- * @returns The lattice and its axis sizes.
+ * @param seed - The world's seed, which a network's stream is derived from.
+ * @returns The space and its axis sizes, which are empty for a network.
  * @throws Error when the model has no space.
  */
-function latticeOf(
+function spaceOf(
   declaration: Readonly<Declaration>,
   values: Values,
+  seed: number,
 ): { readonly space: Space; readonly sizes: readonly number[] } {
   const given = declaration.space;
   if (given === undefined) {
-    throw new Error(`${declaration.id} has no space: declare one with torus or bounded`);
+    throw new Error(`${declaration.id} has no space: declare one with torus, bounded or space`);
+  }
+  if (given.shape === "smallWorld") {
+    const count = (what: string, size: SpaceSize): number => {
+      const value = withValues(values, () => sizeOf(size, values));
+      if (typeof value !== "number") {
+        throw new RangeError(`the ${what} of the network is not a number`);
+      }
+
+      return value;
+    };
+
+    return {
+      sizes: [],
+      space: createSmallWorld({
+        nodes: count("nodes", given.nodes),
+        reach: count("reach", given.reach),
+        rewiring: count("rewiring", given.rewiring),
+        seed: (seed ^ given.salt) >>> 0,
+      }),
+    };
   }
   const sizes = given.sizes.map((size) => {
     const value = withValues(values, () => sizeOf(size, values));
@@ -139,7 +161,6 @@ function latticeOf(
   if (!isNeighbourhood(neighbourhood)) {
     throw new RangeError("the neighbourhood is neither moore nor von-neumann");
   }
-
   const wrap = typeof given.wrap === "function" ? withValues(values, given.wrap) : given.wrap;
 
   return {
@@ -327,8 +348,8 @@ export function buildWorld(
   chosen: Values,
 ): ModelWorld {
   const values = resolveValues(declaration, chosen);
-  const { space, sizes } = latticeOf(declaration, values);
   const seed32 = seed >>> 0;
+  const { space, sizes } = spaceOf(declaration, values, seed32);
   let visit: Visit | undefined;
   const ruleFrame: Frame = {
     access: ruleAccess(() => {
