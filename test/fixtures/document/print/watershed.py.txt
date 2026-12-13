@@ -1,0 +1,167 @@
+from motes.model import (
+    cell_index,
+    conserved,
+    coordinate,
+    divide,
+    fmod,
+    fractal_noise,
+    generated,
+    i32,
+    item_at,
+    length_of,
+    maximum,
+    minimum,
+    model,
+    nearest,
+    seed,
+    transfer,
+    upto,
+    with_appended,
+    with_item_at,
+)
+
+# Every cell of a generated terrain is labelled by the basin it drains to, showing the drainage divides, while rain pools in the basins without moving them.
+watershed = model("watershed")
+rain = watershed.real("rain", initial=0.01, minimum=0, maximum=0.125)
+relief = watershed.real("relief", initial=6, minimum=0, maximum=32)
+size = watershed.integer("size", initial=24, minimum=8, maximum=64)
+watershed.bounded([lambda: size.value + 2.0, lambda: size.value + 2.0], "von-neumann")
+# The land is the inner square of cells and the ring around it is the sea. The corner at cell 0 holds the rain still to fall, and the other corners touch no land. The height is the terrain the engine generates: noise plus a tilt, never stored. A cell drains to its first strictly lower neighbour, and the label of a cell is the pit it drains to or the sea, which is 0.
+cell = watershed.patches("cell", height=generated(64, lambda me: terrain_height(cell_index(me), coordinate(me.position, 0.0), coordinate(me.position, 1.0))), depth=conserved(0, -16), down=i32(0), outlet=i32(0))
+# Whether a cell of the lattice is land rather than ring.
+def in_land(index: float) -> bool:
+    column = fmod(index, size.value + 2.0)
+    row = divide(index - column, size.value + 2.0)
+    return column >= 1.0 and column <= size.value and row >= 1.0 and row <= size.value
+# The terrain at a cell: fractal noise at the cell's centre over the wavelength plus a tilt from the top left to the bottom right, scaled by the relief and rounded to a 256th. A cell of the ring is 0.
+def terrain_height(index: float, x: float, y: float) -> float:
+    wavelength = maximum(divide(size.value, 3.0), 4.0)
+    noise = fractal_noise(seed(), [divide(x, wavelength), divide(y, wavelength)], 4.0)
+    tilt = 1.0 - divide(x + y, 2.0 * (size.value + 1.0))
+    rough = 0.7 * noise
+    slope = (1.0 - 0.7) * tilt
+    return nearest(divide(relief.value * (rough + slope), 0.00390625)) * 0.00390625 if in_land(index) else 0.0
+# The basins found so far, the labelled land by basin, the cells on a divide, the unsettled labels and the water in each account, by which of them is asked for.
+def census(which: float) -> float:
+    width = size.value + 2.0
+    cells = cell.all()
+    sizes = []
+    for index in upto(width * width):
+        sizes = with_appended(sizes, 0.0)
+    unsettled = 0.0
+    ridges = 0.0
+    stored = 0.0
+    drained = 0.0
+    for c in cells:
+        index = cell_index(c)
+        if in_land(index):
+            stored += c.depth
+            sizes = with_item_at(sizes, c.outlet, item_at(sizes, c.outlet) + 1.0)
+            beneath = index
+            if c.down != index:
+                beneath = 0.0
+                if in_land(c.down):
+                    beneath = item_at(cells, c.down).outlet
+            if beneath != c.outlet:
+                unsettled += 1.0
+            # Another basin lies across the divide at the cell before, the cell after, the cell above or the cell below.
+            across = 0.0
+            if in_land(index - 1.0) and item_at(cells, index - 1.0).outlet != c.outlet:
+                across = 1.0
+            if in_land(index + 1.0) and item_at(cells, index + 1.0).outlet != c.outlet:
+                across = 1.0
+            if in_land(index - width) and item_at(cells, index - width).outlet != c.outlet:
+                across = 1.0
+            if in_land(index + width) and item_at(cells, index + width).outlet != c.outlet:
+                across = 1.0
+            ridges += across
+        else:
+            column = fmod(index, width)
+            row = divide(index - column, width)
+            # The corners of the ring touch no land, so only the rest of the ring has drained anything.
+            if not ((column == 0.0 or column == size.value + 1.0) and (row == 0.0 or row == size.value + 1.0)):
+                drained += c.depth
+    basins = 0.0
+    largest = 0.0
+    for label in upto(length_of(sizes)):
+        if item_at(sizes, label) > 0.0:
+            basins += 1.0
+        largest = maximum(largest, item_at(sizes, label))
+    land = size.value * size.value
+    answer = unsettled
+    if which == 0.0:
+        answer = basins
+    if which == 1.0:
+        answer = divide(ridges, land)
+    if which == 2.0:
+        answer = drained
+    if which == 3.0:
+        answer = divide(largest, land)
+    if which == 4.0:
+        answer = divide(item_at(sizes, 0.0), land)
+    if which == 5.0:
+        answer = stored
+    return answer
+# The reservoir starts with a power of two of water, so every balance stays exact.
+@watershed.setup(0x7a7e)
+def setup():
+    item_at(cell.all(), 0.0).set(cell.depth, 1073741824.0)
+# The reservoir gives every land cell the rain each tick, in cell order, as each land cell asking it for the rain would.
+@watershed.rule("rain", cell, "synchronous")
+def rain_rule(me):
+    if cell_index(me) != 0.0:
+        return
+    for c in cell.all():
+        if in_land(cell_index(c)):
+            transfer(cell.depth, me, c, rain.value)
+# Water runs downhill: each wet land cell offers a quarter of the drop in the water surface to each lower neighbour, never more than the water it has. A neighbour in the ring takes a quarter of the depth, because the ring is a sink.
+@watershed.rule("flow", cell, "synchronous")
+def flow_rule(me):
+    if not in_land(cell_index(me)):
+        return
+    depth = me.depth
+    if depth <= 0.0:
+        return
+    surface = me.height + depth
+    for n in me.neighbours():
+        drop = depth
+        if in_land(cell_index(n)):
+            drop = surface - (n.height + n.depth)
+        if drop > 0.0:
+            transfer(cell.depth, me, n, 0.25 * minimum(depth, drop))
+# Each cell finds the neighbour it drains to and takes that neighbour's label as it stood at the start of the tick, so labels spread one cell a tick up the drainage from the pits and the sea.
+@watershed.rule("route", cell, "synchronous")
+def route_rule(me):
+    slot = cell_index(me)
+    if not in_land(slot):
+        me.set(cell.down, slot)
+        me.set(cell.outlet, 0.0)
+        return
+    lowest = me.height
+    target = me
+    # The first neighbour in the ring ends the search; otherwise the first strictly lowest neighbour is kept.
+    for n in me.neighbours():
+        if not in_land(cell_index(n)):
+            target = n
+            break
+        if n.height < lowest:
+            lowest = n.height
+            target = n
+    me.set(cell.down, cell_index(target))
+    outlet = 0.0
+    if cell_index(target) == slot:
+        outlet = slot
+    elif in_land(cell_index(target)):
+        outlet = target.outlet
+    me.set(cell.outlet, outlet)
+watershed.metric("basins", lambda: census(0.0))
+watershed.metric("divideShare", lambda: census(1.0))
+watershed.metric("drained", lambda: census(2.0))
+watershed.metric("largestShare", lambda: census(3.0))
+watershed.metric("seaShare", lambda: census(4.0))
+watershed.metric("stored", lambda: census(5.0))
+watershed.metric("unsettled", lambda: census(6.0))
+watershed.layer(cell.outlet, "Basin", "categorical")
+watershed.layer(cell.height, "Terrain", "terrain")
+watershed.layer(cell.depth, "Water depth", "water")
+build = watershed.build
