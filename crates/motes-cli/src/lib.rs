@@ -84,7 +84,7 @@ pub fn main_with(arguments: impl IntoIterator<Item = OsString>) -> u8 {
             .chain(arguments.iter().skip(3).cloned());
         MergeArgs::try_parse_from(merge_arguments).map(Invocation::Merge)
     } else {
-        args::Cli::try_parse_from(&arguments).map(|cli| Invocation::Command(Box::new(cli)))
+        Cli::try_parse_from(&arguments).map(|cli| Invocation::Command(Box::new(cli)))
     };
     let invocation = match outcome {
         Ok(invocation) => invocation,
@@ -111,6 +111,6 @@ pub fn main_with(arguments: impl IntoIterator<Item = OsString>) -> u8 {
 }
 
 enum Invocation {
-    Command(Box<args::Cli>),
+    Command(Box<Cli>),
     Merge(MergeArgs),
 }
