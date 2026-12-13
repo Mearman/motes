@@ -12,7 +12,7 @@
       "default": "./pkg/browser.js"
     },
     "./model": {
-      "types": "./src/model.ts",
+      "types": "./src/model/index.ts",
       "node": "./pkg/node-model.js",
       "default": "./pkg/browser-model.js"
     }

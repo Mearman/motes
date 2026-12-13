@@ -1,0 +1,376 @@
+import { createRng } from "../functions.ts";
+import type { Rng } from "../functions.ts";
+import type {
+  AgentData,
+  LayerData,
+  ModelWorld,
+  ParameterSpec,
+  ParameterValue,
+  SpaceDescription,
+  Values,
+} from "../models.ts";
+import { createCubicLattice } from "../space.ts";
+import type { Neighbourhood, Space } from "../space.ts";
+import { createWorld } from "../world.ts";
+import type { Context, Mote as EngineMote, World } from "../world.ts";
+import { inFrame, kindOf, refuse } from "./frame.ts";
+import type { Access, Declaration, Frame } from "./frame.ts";
+import { range } from "./functions.ts";
+import { handleOf } from "./motes.ts";
+
+const ONE_TICK = 1;
+
+/**
+ * Checks a value against a parameter's declaration.
+ * @param id - The model's id.
+ * @param name - The parameter's name.
+ * @param spec - Its declaration.
+ * @param value - The value.
+ * @throws RangeError when the value is not one the parameter allows.
+ */
+export function checkValue(
+  id: string,
+  name: string,
+  spec: Readonly<ParameterSpec>,
+  value: ParameterValue,
+): void {
+  const fail = (reason: string): RangeError => new RangeError(`${id}.${name}: ${reason}`);
+  if (spec.kind === "choice") {
+    if (!spec.choices.includes(value)) {
+      throw fail(`${String(value)} is not one of the choices`);
+    }
+
+    return;
+  }
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    throw fail("a number is required");
+  }
+  if (spec.kind === "integer" && !Number.isInteger(value)) {
+    throw fail("an integer is required");
+  }
+  if (value < spec.min || value > spec.max) {
+    throw fail(`${String(value)} is outside [${String(spec.min)}, ${String(spec.max)}]`);
+  }
+}
+
+/**
+ * Chosen values over the defaults, each checked, in declaration order.
+ * @param declaration - The declaration.
+ * @param chosen - The chosen values.
+ * @returns A value for every parameter.
+ * @throws RangeError for a value out of range or a name that is no parameter.
+ */
+function resolveValues(declaration: Readonly<Declaration>, chosen: Values): Values {
+  const values: Record<string, ParameterValue> = {};
+  for (const [name, spec] of declaration.parameters) {
+    const value = chosen[name] ?? declaration.defaults.get(name);
+    if (value === undefined) {
+      throw new RangeError(`${declaration.id}.${name} has no default and no chosen value`);
+    }
+    checkValue(declaration.id, name, spec, value);
+    values[name] = value;
+  }
+  const unknown = Object.keys(chosen).find((name) => !declaration.parameters.has(name));
+  if (unknown !== undefined) {
+    throw new RangeError(`${declaration.id} has no parameter ${unknown}`);
+  }
+
+  return values;
+}
+
+/**
+ * Whether a value names a neighbourhood.
+ * @param value - Any parameter value.
+ * @returns True for `"moore"` and `"von-neumann"`.
+ */
+function isNeighbourhood(value: ParameterValue | undefined): value is Neighbourhood {
+  return value === "moore" || value === "von-neumann";
+}
+
+/**
+ * The lattice a declaration describes, for some values.
+ * @param declaration - The declaration.
+ * @param values - The values of the world being built.
+ * @returns The lattice and its axis sizes.
+ * @throws Error when the model has no space.
+ */
+function latticeOf(
+  declaration: Readonly<Declaration>,
+  values: Values,
+): { readonly space: Space; readonly sizes: readonly number[] } {
+  const given = declaration.space;
+  if (given === undefined) {
+    throw new Error(`${declaration.id} has no space: declare one with torus or bounded`);
+  }
+  const sizes = given.sizes.map((size) => {
+    const value = typeof size === "number" ? size : values[size.name];
+    if (typeof value !== "number") {
+      throw new RangeError("a size of the space is not a number");
+    }
+
+    return value;
+  });
+  const neighbourhood =
+    typeof given.neighbourhood === "string"
+      ? given.neighbourhood
+      : values[given.neighbourhood.name];
+  if (!isNeighbourhood(neighbourhood)) {
+    throw new RangeError("the neighbourhood is neither moore nor von-neumann");
+  }
+
+  return {
+    sizes,
+    space: createCubicLattice(
+      sizes.map((size) => ({ size, wrap: given.wrap })),
+      neighbourhood,
+    ),
+  };
+}
+
+/** The mote and context of the rule being computed, which the rule frame's access reads. */
+interface Visit {
+  readonly mote: EngineMote;
+  readonly context: Context;
+  readonly kind: string;
+}
+
+/**
+ * What a rule may do: act through the engine's context, on the visited mote or on others.
+ * @param visit - The current visit.
+ * @returns The access.
+ */
+function ruleAccess(visit: () => Readonly<Visit>): Access {
+  const visited = (what: string, kind: string, slot: number): EngineMote => {
+    const here = visit();
+    if (here.mote.slot !== slot || here.kind !== kind) {
+      refuse(what, "for the mote the rule visits");
+    }
+
+    return here.mote;
+  };
+
+  return {
+    count: () => refuse("count", "in the setup and in metrics"),
+    kill: (kind, slot) => {
+      const here = visit();
+      if (here.mote.slot === slot && here.kind === kind) {
+        here.mote.kill();
+      } else {
+        here.context.kill(kind, slot);
+      }
+    },
+    moveTo: (kind, slot, point) => {
+      visited("moveTo", kind, slot).moveTo(point);
+    },
+    occupants: (kind, cell) => visit().context.occupants(kind, cell),
+    position: (kind, slot) => visited("the position of a free mote", kind, slot).position,
+    read: (kind, slot, field) => visit().context.read(kind, slot, field),
+    rng: () => visit().context.rng,
+    slots: () => refuse("the list of a free kind", "in the setup and in metrics"),
+    spawn: (kind, init) => {
+      visit().context.spawn(kind, init);
+    },
+    tick: () => visit().context.tick,
+    total: () => refuse("total", "in the setup and in metrics"),
+    transfer: (field, from, to, amount) => {
+      const here = visit();
+      if (field.kind !== here.kind) {
+        throw new RangeError(
+          `transfer moves ${field.kind}.${field.field} but the rule visits ${here.kind}`,
+        );
+      }
+      here.context.transfer(field.field, from, to, amount);
+    },
+    write: (kind, slot, field, value) => {
+      const here = visit();
+      if (here.mote.slot === slot && here.kind === kind) {
+        here.mote.set(field, value);
+      } else {
+        here.context.write(kind, slot, field, value);
+      }
+    },
+  };
+}
+
+/**
+ * What the setup and the metrics may do: act on the world from outside any system.
+ * @param world - The world.
+ * @param stream - The setup's stream, or `undefined` where no draw is allowed.
+ * @param writable - Whether the callback may change the world.
+ * @returns The access.
+ */
+function worldAccess(world: Readonly<World>, stream: Rng | undefined, writable: boolean): Access {
+  const where = "in the setup";
+
+  return {
+    count: (kind) => world.count(kind),
+    kill: () => refuse("die", "in a rule"),
+    moveTo: () => refuse("moveTo", "in a rule"),
+    occupants: (kind, cell) => world.occupants(kind, cell),
+    position: (kind, slot) => world.positionOf(kind, slot),
+    read: (kind, slot, field) => world.read(kind, slot, field),
+    rng: () => stream ?? refuse("a random draw", "in a rule or the setup"),
+    slots: (kind) => world.slots(kind),
+    spawn: (kind, init) => {
+      if (!writable) {
+        refuse("spawn", where);
+      }
+      world.spawn(kind, init);
+    },
+    tick: () => world.tick,
+    total: (kind, field) => world.total(kind, field),
+    transfer: () => refuse("transfer", "in a rule"),
+    write: (kind, slot, field, value) => {
+      if (!writable) {
+        refuse("a write", where);
+      }
+      world.write(kind, slot, field, value);
+    },
+  };
+}
+
+/**
+ * Builds a world from a declaration.
+ * @param declaration - The declaration.
+ * @param seed - The seed.
+ * @param chosen - Values over the defaults.
+ * @returns The world.
+ */
+export function buildWorld(
+  declaration: Readonly<Declaration>,
+  seed: number,
+  chosen: Values,
+): ModelWorld {
+  const values = resolveValues(declaration, chosen);
+  const { space, sizes } = latticeOf(declaration, values);
+  const seed32 = seed >>> 0;
+  let visit: Visit | undefined;
+  const ruleFrame: Frame = {
+    access: ruleAccess(() => {
+      if (visit === undefined) {
+        throw new Error("no rule is running");
+      }
+
+      return visit;
+    }),
+    declaration,
+    space,
+    values,
+  };
+  const world = createWorld({
+    kinds: [...declaration.kinds.values()].map((kind) => ({
+      anchored: kind.anchored,
+      fields: kind.fields,
+      name: kind.name,
+    })),
+    seed: seed32,
+    space,
+    systems: declaration.rules.map((rule) => ({
+      kind: rule.kind,
+      mode: rule.mode,
+      name: rule.name,
+      period: rule.period,
+      run: (mote, context) => {
+        visit = { context, kind: rule.kind, mote };
+        inFrame(ruleFrame, () => {
+          rule.run(handleOf(declaration, rule.kind, mote.slot));
+        });
+      },
+    })),
+  });
+  const { setup } = declaration;
+  if (setup !== undefined) {
+    const stream = createRng((seed32 ^ setup.salt) >>> 0);
+    inFrame({ ...ruleFrame, access: worldAccess(world, stream, true) }, setup.run);
+  }
+  const readFrame: Frame = { ...ruleFrame, access: worldAccess(world, undefined, false) };
+  let disposed = false;
+  const live = (): World => {
+    if (disposed) {
+      throw new Error("the world is disposed");
+    }
+
+    return world;
+  };
+  const layers = declaration.layers.map((layer) => ({ ...layer }));
+  const agentLayers = declaration.agentLayers.map((layer) => ({ ...layer }));
+  const layerData = (kind: string, field: string): LayerData => {
+    const { anchored } = kindOf(declaration, kind);
+    const slots = Uint32Array.from(live().slots(kind));
+    const positions: number[] = [];
+    const column = Float64Array.from(slots, (slot) => {
+      if (!anchored) {
+        positions.push(...world.positionOf(kind, slot));
+      }
+
+      return world.read(kind, slot, field);
+    });
+
+    return { anchored, positions: Float64Array.from(positions), slots, values: column };
+  };
+  const agentData = (index: number): AgentData => {
+    const layer = agentLayers[index];
+    if (layer === undefined) {
+      throw new RangeError(`no agent layer ${String(index)} of ${String(agentLayers.length)}`);
+    }
+    const slots = Uint32Array.from(live().slots(layer.kind));
+    const read = (field: string): number[] =>
+      Array.from(slots, (slot) => world.read(layer.kind, slot, field));
+
+    return {
+      colour: Float64Array.from(layer.colour.by === "field" ? read(layer.colour.field) : []),
+      heading: Float64Array.from((layer.heading ?? []).flatMap((field) => read(field))),
+      positions: Float64Array.from(
+        Array.from(slots, (slot) => world.positionOf(layer.kind, slot)).flat(),
+      ),
+      size: Float64Array.from(layer.size === undefined ? [] : read(layer.size.field)),
+      slots,
+    };
+  };
+
+  return {
+    agentData,
+    agentLayers,
+    cellContaining: (point) => space.cellContaining(point),
+    get id() {
+      return declaration.id;
+    },
+    layerBytes: (kind, field) => Uint8Array.from(layerData(kind, field).values),
+    layerData,
+    layers,
+    metrics: () =>
+      inFrame(readFrame, () => {
+        live();
+
+        return Object.fromEntries(
+          [...declaration.metrics].map(([name, report]) => [name, report()]),
+        );
+      }),
+    restore: (bytes) => {
+      live().load(bytes);
+    },
+    run: (ticks) => {
+      live().run(ticks);
+    },
+    get seed() {
+      return seed32;
+    },
+    serialise: () => live().serialise(),
+    space: (): SpaceDescription => ({
+      axisSizes: Uint32Array.from(sizes),
+      cellCount: space.cellCount,
+      centres: Float64Array.from(range(space.cellCount).flatMap((cell) => space.centreOf(cell))),
+      dimensions: space.dimensions,
+    }),
+    step: (ticks = ONE_TICK) => {
+      live().run(ticks);
+    },
+    [Symbol.dispose]: () => {
+      disposed = true;
+    },
+    get tick() {
+      return live().tick;
+    },
+    values,
+  };
+}
