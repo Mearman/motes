@@ -1,0 +1,2255 @@
+{
+  "agentLayers": [],
+  "kinds": [
+    {
+      "fields": [
+        {
+          "chunk": 64,
+          "e": {
+            "args": [
+              {
+                "k": "cellIndex",
+                "mote": {
+                  "k": "me"
+                }
+              },
+              {
+                "at": {
+                  "k": "at",
+                  "mote": {
+                    "k": "me"
+                  }
+                },
+                "axis": 0,
+                "k": "coordinate"
+              },
+              {
+                "at": {
+                  "k": "at",
+                  "mote": {
+                    "k": "me"
+                  }
+                },
+                "axis": 1,
+                "k": "coordinate"
+              }
+            ],
+            "k": "call",
+            "name": "terrain"
+          },
+          "id": "height",
+          "t": "generated"
+        },
+        {
+          "exp": -16,
+          "id": "depth",
+          "init": 0,
+          "t": "conserved"
+        },
+        {
+          "id": "sediment",
+          "init": 0,
+          "t": "f64"
+        }
+      ],
+      "id": "cell",
+      "patch": true
+    }
+  ],
+  "layers": [
+    {
+      "field": "height",
+      "kind": "cell",
+      "label": "Terrain",
+      "palette": "terrain",
+      "range": "auto"
+    },
+    {
+      "field": "sediment",
+      "kind": "cell",
+      "label": "Sediment",
+      "palette": "sequential",
+      "range": "auto"
+    },
+    {
+      "field": "depth",
+      "kind": "cell",
+      "label": "Water depth",
+      "palette": "water",
+      "range": "auto"
+    }
+  ],
+  "metrics": [
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "drained",
+          "value": 0
+        },
+        {
+          "body": [
+            {
+              "clauses": [
+                {
+                  "body": [
+                    {
+                      "k": "bump",
+                      "name": "drained",
+                      "value": {
+                        "field": "depth",
+                        "k": "of",
+                        "mote": {
+                          "k": "local",
+                          "name": "c"
+                        }
+                      }
+                    }
+                  ],
+                  "when": {
+                    "args": [
+                      {
+                        "k": "cellIndex",
+                        "mote": {
+                          "k": "local",
+                          "name": "c"
+                        }
+                      }
+                    ],
+                    "k": "call",
+                    "name": "is_edge"
+                  }
+                }
+              ],
+              "k": "if",
+              "otherwise": []
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "all",
+            "kind": "cell"
+          },
+          "var": "c"
+        }
+      ],
+      "e": {
+        "k": "local",
+        "name": "drained"
+      },
+      "id": "drained"
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "exported",
+          "value": 0
+        },
+        {
+          "body": [
+            {
+              "clauses": [
+                {
+                  "body": [
+                    {
+                      "k": "bump",
+                      "name": "exported",
+                      "value": {
+                        "field": "sediment",
+                        "k": "of",
+                        "mote": {
+                          "k": "local",
+                          "name": "c"
+                        }
+                      }
+                    }
+                  ],
+                  "when": {
+                    "a": {
+                      "args": [
+                        {
+                          "k": "cellIndex",
+                          "mote": {
+                            "k": "local",
+                            "name": "c"
+                          }
+                        }
+                      ],
+                      "k": "call",
+                      "name": "is_land"
+                    },
+                    "k": "not"
+                  }
+                }
+              ],
+              "k": "if",
+              "otherwise": []
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "all",
+            "kind": "cell"
+          },
+          "var": "c"
+        }
+      ],
+      "e": {
+        "k": "local",
+        "name": "exported"
+      },
+      "id": "exported"
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "highest",
+          "value": {
+            "k": "infinity",
+            "negative": true
+          }
+        },
+        {
+          "body": [
+            {
+              "clauses": [
+                {
+                  "body": [
+                    {
+                      "k": "assign",
+                      "name": "highest",
+                      "value": {
+                        "fn": "max",
+                        "k": "math",
+                        "x": {
+                          "k": "local",
+                          "name": "highest"
+                        },
+                        "y": {
+                          "field": "height",
+                          "k": "of",
+                          "mote": {
+                            "k": "local",
+                            "name": "c"
+                          }
+                        }
+                      }
+                    }
+                  ],
+                  "when": {
+                    "args": [
+                      {
+                        "k": "cellIndex",
+                        "mote": {
+                          "k": "local",
+                          "name": "c"
+                        }
+                      }
+                    ],
+                    "k": "call",
+                    "name": "is_land"
+                  }
+                }
+              ],
+              "k": "if",
+              "otherwise": []
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "all",
+            "kind": "cell"
+          },
+          "var": "c"
+        }
+      ],
+      "e": {
+        "k": "local",
+        "name": "highest"
+      },
+      "id": "highest"
+    },
+    {
+      "body": [],
+      "e": {
+        "a": 1073741824,
+        "b": {
+          "field": "depth",
+          "k": "of",
+          "mote": {
+            "index": 0,
+            "k": "item",
+            "list": {
+              "k": "all",
+              "kind": "cell"
+            }
+          }
+        },
+        "k": "arith",
+        "op": "-"
+      },
+      "id": "rained"
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "heights",
+          "value": {
+            "items": [],
+            "k": "numbers"
+          }
+        },
+        {
+          "body": [
+            {
+              "clauses": [
+                {
+                  "body": [
+                    {
+                      "k": "append",
+                      "name": "heights",
+                      "value": {
+                        "field": "height",
+                        "k": "of",
+                        "mote": {
+                          "k": "local",
+                          "name": "c"
+                        }
+                      }
+                    }
+                  ],
+                  "when": {
+                    "args": [
+                      {
+                        "k": "cellIndex",
+                        "mote": {
+                          "k": "local",
+                          "name": "c"
+                        }
+                      }
+                    ],
+                    "k": "call",
+                    "name": "is_land"
+                  }
+                }
+              ],
+              "k": "if",
+              "otherwise": []
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "all",
+            "kind": "cell"
+          },
+          "var": "c"
+        },
+        {
+          "k": "let",
+          "name": "steps",
+          "value": 0
+        },
+        {
+          "k": "let",
+          "name": "pairs",
+          "value": 0
+        },
+        {
+          "body": [
+            {
+              "body": [
+                {
+                  "k": "let",
+                  "name": "here",
+                  "value": {
+                    "index": {
+                      "a": {
+                        "k": "local",
+                        "name": "x"
+                      },
+                      "b": {
+                        "a": {
+                          "k": "local",
+                          "name": "y"
+                        },
+                        "b": {
+                          "k": "param",
+                          "name": "size"
+                        },
+                        "k": "arith",
+                        "op": "*"
+                      },
+                      "k": "arith",
+                      "op": "+"
+                    },
+                    "k": "item",
+                    "list": {
+                      "k": "local",
+                      "name": "heights"
+                    }
+                  }
+                },
+                {
+                  "clauses": [
+                    {
+                      "body": [
+                        {
+                          "k": "bump",
+                          "name": "steps",
+                          "value": {
+                            "fn": "abs",
+                            "k": "math",
+                            "x": {
+                              "a": {
+                                "k": "local",
+                                "name": "here"
+                              },
+                              "b": {
+                                "index": {
+                                  "a": {
+                                    "a": {
+                                      "k": "local",
+                                      "name": "x"
+                                    },
+                                    "b": 1,
+                                    "k": "arith",
+                                    "op": "+"
+                                  },
+                                  "b": {
+                                    "a": {
+                                      "k": "local",
+                                      "name": "y"
+                                    },
+                                    "b": {
+                                      "k": "param",
+                                      "name": "size"
+                                    },
+                                    "k": "arith",
+                                    "op": "*"
+                                  },
+                                  "k": "arith",
+                                  "op": "+"
+                                },
+                                "k": "item",
+                                "list": {
+                                  "k": "local",
+                                  "name": "heights"
+                                }
+                              },
+                              "k": "arith",
+                              "op": "-"
+                            }
+                          }
+                        },
+                        {
+                          "k": "bump",
+                          "name": "pairs",
+                          "value": 1
+                        }
+                      ],
+                      "when": {
+                        "a": {
+                          "a": {
+                            "k": "local",
+                            "name": "x"
+                          },
+                          "b": 1,
+                          "k": "arith",
+                          "op": "+"
+                        },
+                        "b": {
+                          "k": "param",
+                          "name": "size"
+                        },
+                        "k": "cmp",
+                        "op": "<"
+                      }
+                    }
+                  ],
+                  "k": "if",
+                  "otherwise": []
+                },
+                {
+                  "clauses": [
+                    {
+                      "body": [
+                        {
+                          "k": "bump",
+                          "name": "steps",
+                          "value": {
+                            "fn": "abs",
+                            "k": "math",
+                            "x": {
+                              "a": {
+                                "k": "local",
+                                "name": "here"
+                              },
+                              "b": {
+                                "index": {
+                                  "a": {
+                                    "k": "local",
+                                    "name": "x"
+                                  },
+                                  "b": {
+                                    "a": {
+                                      "a": {
+                                        "k": "local",
+                                        "name": "y"
+                                      },
+                                      "b": 1,
+                                      "k": "arith",
+                                      "op": "+"
+                                    },
+                                    "b": {
+                                      "k": "param",
+                                      "name": "size"
+                                    },
+                                    "k": "arith",
+                                    "op": "*"
+                                  },
+                                  "k": "arith",
+                                  "op": "+"
+                                },
+                                "k": "item",
+                                "list": {
+                                  "k": "local",
+                                  "name": "heights"
+                                }
+                              },
+                              "k": "arith",
+                              "op": "-"
+                            }
+                          }
+                        },
+                        {
+                          "k": "bump",
+                          "name": "pairs",
+                          "value": 1
+                        }
+                      ],
+                      "when": {
+                        "a": {
+                          "a": {
+                            "k": "local",
+                            "name": "y"
+                          },
+                          "b": 1,
+                          "k": "arith",
+                          "op": "+"
+                        },
+                        "b": {
+                          "k": "param",
+                          "name": "size"
+                        },
+                        "k": "cmp",
+                        "op": "<"
+                      }
+                    }
+                  ],
+                  "k": "if",
+                  "otherwise": []
+                }
+              ],
+              "count": {
+                "k": "param",
+                "name": "size"
+              },
+              "k": "repeat",
+              "var": "x"
+            }
+          ],
+          "count": {
+            "k": "param",
+            "name": "size"
+          },
+          "k": "repeat",
+          "var": "y"
+        }
+      ],
+      "e": {
+        "k": "cond",
+        "otherwise": 0,
+        "then": {
+          "a": {
+            "k": "local",
+            "name": "steps"
+          },
+          "b": {
+            "k": "local",
+            "name": "pairs"
+          },
+          "k": "arith",
+          "op": "/"
+        },
+        "when": {
+          "a": {
+            "k": "local",
+            "name": "pairs"
+          },
+          "b": 0,
+          "k": "cmp",
+          "op": ">"
+        }
+      },
+      "id": "roughness"
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "ground",
+          "value": 0
+        },
+        {
+          "k": "let",
+          "name": "suspended",
+          "value": 0
+        },
+        {
+          "k": "let",
+          "name": "exported",
+          "value": 0
+        },
+        {
+          "body": [
+            {
+              "clauses": [
+                {
+                  "body": [
+                    {
+                      "k": "bump",
+                      "name": "ground",
+                      "value": {
+                        "field": "height",
+                        "k": "of",
+                        "mote": {
+                          "k": "local",
+                          "name": "c"
+                        }
+                      }
+                    },
+                    {
+                      "k": "bump",
+                      "name": "suspended",
+                      "value": {
+                        "field": "sediment",
+                        "k": "of",
+                        "mote": {
+                          "k": "local",
+                          "name": "c"
+                        }
+                      }
+                    }
+                  ],
+                  "when": {
+                    "args": [
+                      {
+                        "k": "cellIndex",
+                        "mote": {
+                          "k": "local",
+                          "name": "c"
+                        }
+                      }
+                    ],
+                    "k": "call",
+                    "name": "is_land"
+                  }
+                }
+              ],
+              "k": "if",
+              "otherwise": [
+                {
+                  "k": "bump",
+                  "name": "exported",
+                  "value": {
+                    "field": "sediment",
+                    "k": "of",
+                    "mote": {
+                      "k": "local",
+                      "name": "c"
+                    }
+                  }
+                }
+              ]
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "all",
+            "kind": "cell"
+          },
+          "var": "c"
+        }
+      ],
+      "e": {
+        "a": {
+          "a": {
+            "k": "local",
+            "name": "ground"
+          },
+          "b": {
+            "k": "local",
+            "name": "suspended"
+          },
+          "k": "arith",
+          "op": "+"
+        },
+        "b": {
+          "k": "local",
+          "name": "exported"
+        },
+        "k": "arith",
+        "op": "+"
+      },
+      "id": "solid"
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "stored",
+          "value": 0
+        },
+        {
+          "body": [
+            {
+              "clauses": [
+                {
+                  "body": [
+                    {
+                      "k": "bump",
+                      "name": "stored",
+                      "value": {
+                        "field": "depth",
+                        "k": "of",
+                        "mote": {
+                          "k": "local",
+                          "name": "c"
+                        }
+                      }
+                    }
+                  ],
+                  "when": {
+                    "args": [
+                      {
+                        "k": "cellIndex",
+                        "mote": {
+                          "k": "local",
+                          "name": "c"
+                        }
+                      }
+                    ],
+                    "k": "call",
+                    "name": "is_land"
+                  }
+                }
+              ],
+              "k": "if",
+              "otherwise": []
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "all",
+            "kind": "cell"
+          },
+          "var": "c"
+        }
+      ],
+      "e": {
+        "k": "local",
+        "name": "stored"
+      },
+      "id": "stored"
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "suspended",
+          "value": 0
+        },
+        {
+          "body": [
+            {
+              "clauses": [
+                {
+                  "body": [
+                    {
+                      "k": "bump",
+                      "name": "suspended",
+                      "value": {
+                        "field": "sediment",
+                        "k": "of",
+                        "mote": {
+                          "k": "local",
+                          "name": "c"
+                        }
+                      }
+                    }
+                  ],
+                  "when": {
+                    "args": [
+                      {
+                        "k": "cellIndex",
+                        "mote": {
+                          "k": "local",
+                          "name": "c"
+                        }
+                      }
+                    ],
+                    "k": "call",
+                    "name": "is_land"
+                  }
+                }
+              ],
+              "k": "if",
+              "otherwise": []
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "all",
+            "kind": "cell"
+          },
+          "var": "c"
+        }
+      ],
+      "e": {
+        "k": "local",
+        "name": "suspended"
+      },
+      "id": "suspended"
+    }
+  ],
+  "name": "erosion",
+  "params": [
+    {
+      "def": 0.05,
+      "id": "erodibility",
+      "max": 1,
+      "min": 0,
+      "t": "real"
+    },
+    {
+      "def": 0.02,
+      "id": "rain",
+      "max": 0.125,
+      "min": 0,
+      "t": "real"
+    },
+    {
+      "def": 6,
+      "id": "relief",
+      "max": 32,
+      "min": 0,
+      "t": "real"
+    },
+    {
+      "def": 24,
+      "id": "size",
+      "max": 64,
+      "min": 8,
+      "t": "int"
+    }
+  ],
+  "routines": [
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "width",
+          "value": {
+            "a": {
+              "k": "param",
+              "name": "size"
+            },
+            "b": 2,
+            "k": "arith",
+            "op": "+"
+          }
+        },
+        {
+          "k": "let",
+          "name": "x",
+          "value": {
+            "a": {
+              "k": "local",
+              "name": "index"
+            },
+            "b": {
+              "k": "local",
+              "name": "width"
+            },
+            "k": "rem"
+          }
+        },
+        {
+          "k": "let",
+          "name": "y",
+          "value": {
+            "fn": "floor",
+            "k": "math",
+            "x": {
+              "a": {
+                "k": "local",
+                "name": "index"
+              },
+              "b": {
+                "k": "local",
+                "name": "width"
+              },
+              "k": "arith",
+              "op": "/"
+            }
+          }
+        }
+      ],
+      "e": {
+        "a": {
+          "a": {
+            "a": {
+              "a": {
+                "k": "local",
+                "name": "x"
+              },
+              "b": 1,
+              "k": "cmp",
+              "op": ">="
+            },
+            "b": {
+              "a": {
+                "k": "local",
+                "name": "x"
+              },
+              "b": {
+                "k": "param",
+                "name": "size"
+              },
+              "k": "cmp",
+              "op": "<="
+            },
+            "k": "and"
+          },
+          "b": {
+            "a": {
+              "k": "local",
+              "name": "y"
+            },
+            "b": 1,
+            "k": "cmp",
+            "op": ">="
+          },
+          "k": "and"
+        },
+        "b": {
+          "a": {
+            "k": "local",
+            "name": "y"
+          },
+          "b": {
+            "k": "param",
+            "name": "size"
+          },
+          "k": "cmp",
+          "op": "<="
+        },
+        "k": "and"
+      },
+      "gives": "condition",
+      "id": "is_land",
+      "params": [
+        {
+          "name": "index",
+          "t": "number"
+        }
+      ],
+      "t": "reporter",
+      "trivia": {
+        "c": [
+          "Whether a cell is land rather than the ring around it."
+        ]
+      }
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "width",
+          "value": {
+            "a": {
+              "k": "param",
+              "name": "size"
+            },
+            "b": 2,
+            "k": "arith",
+            "op": "+"
+          }
+        },
+        {
+          "k": "let",
+          "name": "x",
+          "value": {
+            "a": {
+              "k": "local",
+              "name": "index"
+            },
+            "b": {
+              "k": "local",
+              "name": "width"
+            },
+            "k": "rem"
+          }
+        },
+        {
+          "k": "let",
+          "name": "y",
+          "value": {
+            "fn": "floor",
+            "k": "math",
+            "x": {
+              "a": {
+                "k": "local",
+                "name": "index"
+              },
+              "b": {
+                "k": "local",
+                "name": "width"
+              },
+              "k": "arith",
+              "op": "/"
+            }
+          }
+        }
+      ],
+      "e": {
+        "a": {
+          "a": {
+            "args": [
+              {
+                "k": "local",
+                "name": "index"
+              }
+            ],
+            "k": "call",
+            "name": "is_land"
+          },
+          "k": "not"
+        },
+        "b": {
+          "a": {
+            "a": {
+              "a": {
+                "a": {
+                  "k": "local",
+                  "name": "x"
+                },
+                "b": 0,
+                "k": "cmp",
+                "op": "=="
+              },
+              "b": {
+                "a": {
+                  "k": "local",
+                  "name": "x"
+                },
+                "b": {
+                  "a": {
+                    "k": "param",
+                    "name": "size"
+                  },
+                  "b": 1,
+                  "k": "arith",
+                  "op": "+"
+                },
+                "k": "cmp",
+                "op": "=="
+              },
+              "k": "or"
+            },
+            "b": {
+              "a": {
+                "a": {
+                  "k": "local",
+                  "name": "y"
+                },
+                "b": 0,
+                "k": "cmp",
+                "op": "=="
+              },
+              "b": {
+                "a": {
+                  "k": "local",
+                  "name": "y"
+                },
+                "b": {
+                  "a": {
+                    "k": "param",
+                    "name": "size"
+                  },
+                  "b": 1,
+                  "k": "arith",
+                  "op": "+"
+                },
+                "k": "cmp",
+                "op": "=="
+              },
+              "k": "or"
+            },
+            "k": "and"
+          },
+          "k": "not"
+        },
+        "k": "and"
+      },
+      "gives": "condition",
+      "id": "is_edge",
+      "params": [
+        {
+          "name": "index",
+          "t": "number"
+        }
+      ],
+      "t": "reporter",
+      "trivia": {
+        "c": [
+          "Whether a cell is on the ring but not at a corner: the cells water drains into."
+        ]
+      }
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "width",
+          "value": {
+            "k": "param",
+            "name": "size"
+          }
+        },
+        {
+          "k": "let",
+          "name": "wavelength",
+          "value": {
+            "fn": "max",
+            "k": "math",
+            "x": {
+              "a": {
+                "k": "local",
+                "name": "width"
+              },
+              "b": 3,
+              "k": "arith",
+              "op": "/"
+            },
+            "y": 4
+          }
+        },
+        {
+          "k": "let",
+          "name": "noise",
+          "value": {
+            "k": "fractalNoise",
+            "octaves": 4,
+            "point": {
+              "items": [
+                {
+                  "a": {
+                    "k": "local",
+                    "name": "x"
+                  },
+                  "b": {
+                    "k": "local",
+                    "name": "wavelength"
+                  },
+                  "k": "arith",
+                  "op": "/"
+                },
+                {
+                  "a": {
+                    "k": "local",
+                    "name": "y"
+                  },
+                  "b": {
+                    "k": "local",
+                    "name": "wavelength"
+                  },
+                  "k": "arith",
+                  "op": "/"
+                }
+              ],
+              "k": "numbers"
+            },
+            "seed": {
+              "k": "seed"
+            }
+          }
+        },
+        {
+          "k": "let",
+          "name": "tilt",
+          "value": {
+            "a": 1,
+            "b": {
+              "a": {
+                "a": {
+                  "k": "local",
+                  "name": "x"
+                },
+                "b": {
+                  "k": "local",
+                  "name": "y"
+                },
+                "k": "arith",
+                "op": "+"
+              },
+              "b": {
+                "a": 2,
+                "b": {
+                  "a": {
+                    "k": "local",
+                    "name": "width"
+                  },
+                  "b": 1,
+                  "k": "arith",
+                  "op": "+"
+                },
+                "k": "arith",
+                "op": "*"
+              },
+              "k": "arith",
+              "op": "/"
+            },
+            "k": "arith",
+            "op": "-"
+          }
+        },
+        {
+          "k": "let",
+          "name": "rough",
+          "value": {
+            "a": 0.7,
+            "b": {
+              "k": "local",
+              "name": "noise"
+            },
+            "k": "arith",
+            "op": "*"
+          }
+        },
+        {
+          "k": "let",
+          "name": "slope",
+          "value": {
+            "a": {
+              "a": 1,
+              "b": 0.7,
+              "k": "arith",
+              "op": "-"
+            },
+            "b": {
+              "k": "local",
+              "name": "tilt"
+            },
+            "k": "arith",
+            "op": "*"
+          }
+        },
+        {
+          "k": "let",
+          "name": "height",
+          "value": {
+            "a": {
+              "fn": "nearest",
+              "k": "math",
+              "x": {
+                "a": {
+                  "a": {
+                    "k": "param",
+                    "name": "relief"
+                  },
+                  "b": {
+                    "a": {
+                      "k": "local",
+                      "name": "rough"
+                    },
+                    "b": {
+                      "k": "local",
+                      "name": "slope"
+                    },
+                    "k": "arith",
+                    "op": "+"
+                  },
+                  "k": "arith",
+                  "op": "*"
+                },
+                "b": 0.00390625,
+                "k": "arith",
+                "op": "/"
+              }
+            },
+            "b": 0.00390625,
+            "k": "arith",
+            "op": "*"
+          }
+        }
+      ],
+      "e": {
+        "k": "cond",
+        "otherwise": 0,
+        "then": {
+          "k": "local",
+          "name": "height"
+        },
+        "when": {
+          "args": [
+            {
+              "k": "local",
+              "name": "index"
+            }
+          ],
+          "k": "call",
+          "name": "is_land"
+        }
+      },
+      "gives": "number",
+      "id": "terrain",
+      "params": [
+        {
+          "name": "index",
+          "t": "number"
+        },
+        {
+          "name": "x",
+          "t": "number"
+        },
+        {
+          "name": "y",
+          "t": "number"
+        }
+      ],
+      "t": "reporter",
+      "trivia": {
+        "c": [
+          "The terrain: fractal noise plus a tilt from the top left down to the bottom right, scaled by the relief and rounded to a 256th. The ring is 0."
+        ]
+      }
+    },
+    {
+      "body": [],
+      "e": {
+        "a": {
+          "fn": "floor",
+          "k": "math",
+          "x": {
+            "a": {
+              "k": "local",
+              "name": "amount"
+            },
+            "b": 0.0009765625,
+            "k": "arith",
+            "op": "/"
+          }
+        },
+        "b": 0.0009765625,
+        "k": "arith",
+        "op": "*"
+      },
+      "gives": "number",
+      "id": "whole",
+      "params": [
+        {
+          "name": "amount",
+          "t": "number"
+        }
+      ],
+      "t": "reporter",
+      "trivia": {
+        "c": [
+          "An amount of sediment rounded down to a multiple of a 1024th."
+        ]
+      }
+    }
+  ],
+  "rules": [
+    {
+      "body": [
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "amount": {
+                    "k": "param",
+                    "name": "rain"
+                  },
+                  "field": "depth",
+                  "from": {
+                    "index": 0,
+                    "k": "item",
+                    "list": {
+                      "k": "all",
+                      "kind": "cell"
+                    }
+                  },
+                  "k": "transfer",
+                  "kind": "cell",
+                  "to": {
+                    "k": "me"
+                  }
+                }
+              ],
+              "when": {
+                "args": [
+                  {
+                    "k": "cellIndex",
+                    "mote": {
+                      "k": "me"
+                    }
+                  }
+                ],
+                "k": "call",
+                "name": "is_land"
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        }
+      ],
+      "mode": "sync",
+      "name": "rain",
+      "on": "cell"
+    },
+    {
+      "body": [
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "k": "let",
+                  "name": "depth",
+                  "value": {
+                    "field": "depth",
+                    "k": "of",
+                    "mote": {
+                      "k": "me"
+                    }
+                  }
+                },
+                {
+                  "k": "let",
+                  "name": "height",
+                  "value": {
+                    "field": "height",
+                    "k": "of",
+                    "mote": {
+                      "k": "me"
+                    }
+                  }
+                },
+                {
+                  "k": "let",
+                  "name": "surface",
+                  "value": {
+                    "a": {
+                      "k": "local",
+                      "name": "height"
+                    },
+                    "b": {
+                      "k": "local",
+                      "name": "depth"
+                    },
+                    "k": "arith",
+                    "op": "+"
+                  }
+                },
+                {
+                  "k": "let",
+                  "name": "steepest",
+                  "value": 0
+                },
+                {
+                  "k": "let",
+                  "name": "has_outlet",
+                  "value": 0
+                },
+                {
+                  "k": "let",
+                  "name": "outlet",
+                  "value": {
+                    "k": "me"
+                  }
+                },
+                {
+                  "k": "let",
+                  "name": "lowest",
+                  "value": {
+                    "k": "local",
+                    "name": "height"
+                  }
+                },
+                {
+                  "body": [
+                    {
+                      "k": "let",
+                      "name": "level",
+                      "value": {
+                        "k": "local",
+                        "name": "height"
+                      }
+                    },
+                    {
+                      "clauses": [
+                        {
+                          "body": [
+                            {
+                              "k": "assign",
+                              "name": "lowest",
+                              "value": {
+                                "fn": "min",
+                                "k": "math",
+                                "x": {
+                                  "k": "local",
+                                  "name": "lowest"
+                                },
+                                "y": {
+                                  "field": "height",
+                                  "k": "of",
+                                  "mote": {
+                                    "k": "local",
+                                    "name": "n"
+                                  }
+                                }
+                              }
+                            },
+                            {
+                              "k": "assign",
+                              "name": "level",
+                              "value": {
+                                "a": {
+                                  "field": "height",
+                                  "k": "of",
+                                  "mote": {
+                                    "k": "local",
+                                    "name": "n"
+                                  }
+                                },
+                                "b": {
+                                  "field": "depth",
+                                  "k": "of",
+                                  "mote": {
+                                    "k": "local",
+                                    "name": "n"
+                                  }
+                                },
+                                "k": "arith",
+                                "op": "+"
+                              }
+                            }
+                          ],
+                          "when": {
+                            "args": [
+                              {
+                                "k": "cellIndex",
+                                "mote": {
+                                  "k": "local",
+                                  "name": "n"
+                                }
+                              }
+                            ],
+                            "k": "call",
+                            "name": "is_land"
+                          }
+                        }
+                      ],
+                      "k": "if",
+                      "otherwise": []
+                    },
+                    {
+                      "clauses": [
+                        {
+                          "body": [
+                            {
+                              "k": "assign",
+                              "name": "steepest",
+                              "value": {
+                                "a": {
+                                  "k": "local",
+                                  "name": "surface"
+                                },
+                                "b": {
+                                  "k": "local",
+                                  "name": "level"
+                                },
+                                "k": "arith",
+                                "op": "-"
+                              }
+                            },
+                            {
+                              "k": "assign",
+                              "name": "has_outlet",
+                              "value": 1
+                            },
+                            {
+                              "k": "assign",
+                              "name": "outlet",
+                              "value": {
+                                "k": "local",
+                                "name": "n"
+                              }
+                            }
+                          ],
+                          "when": {
+                            "a": {
+                              "a": {
+                                "k": "local",
+                                "name": "surface"
+                              },
+                              "b": {
+                                "k": "local",
+                                "name": "level"
+                              },
+                              "k": "arith",
+                              "op": "-"
+                            },
+                            "b": {
+                              "k": "local",
+                              "name": "steepest"
+                            },
+                            "k": "cmp",
+                            "op": ">"
+                          }
+                        }
+                      ],
+                      "k": "if",
+                      "otherwise": []
+                    }
+                  ],
+                  "k": "each",
+                  "list": {
+                    "k": "neighbours",
+                    "of": {
+                      "k": "me"
+                    }
+                  },
+                  "var": "n"
+                },
+                {
+                  "k": "let",
+                  "name": "capacity",
+                  "value": {
+                    "a": {
+                      "a": 0.5,
+                      "b": {
+                        "k": "local",
+                        "name": "steepest"
+                      },
+                      "k": "arith",
+                      "op": "*"
+                    },
+                    "b": {
+                      "fn": "min",
+                      "k": "math",
+                      "x": {
+                        "a": {
+                          "k": "local",
+                          "name": "depth"
+                        },
+                        "b": 0.05,
+                        "k": "arith",
+                        "op": "/"
+                      },
+                      "y": 1
+                    },
+                    "k": "arith",
+                    "op": "*"
+                  }
+                },
+                {
+                  "k": "let",
+                  "name": "load",
+                  "value": {
+                    "field": "sediment",
+                    "k": "of",
+                    "mote": {
+                      "k": "me"
+                    }
+                  }
+                },
+                {
+                  "k": "let",
+                  "name": "ground",
+                  "value": {
+                    "k": "local",
+                    "name": "height"
+                  }
+                },
+                {
+                  "k": "let",
+                  "name": "carried",
+                  "value": {
+                    "k": "local",
+                    "name": "load"
+                  }
+                },
+                {
+                  "clauses": [
+                    {
+                      "body": [
+                        {
+                          "k": "let",
+                          "name": "cut",
+                          "value": {
+                            "args": [
+                              {
+                                "a": {
+                                  "k": "param",
+                                  "name": "erodibility"
+                                },
+                                "b": {
+                                  "a": {
+                                    "k": "local",
+                                    "name": "capacity"
+                                  },
+                                  "b": {
+                                    "k": "local",
+                                    "name": "load"
+                                  },
+                                  "k": "arith",
+                                  "op": "-"
+                                },
+                                "k": "arith",
+                                "op": "*"
+                              }
+                            ],
+                            "k": "call",
+                            "name": "whole"
+                          }
+                        },
+                        {
+                          "k": "assign",
+                          "name": "cut",
+                          "value": {
+                            "fn": "min",
+                            "k": "math",
+                            "x": {
+                              "k": "local",
+                              "name": "cut"
+                            },
+                            "y": {
+                              "args": [
+                                {
+                                  "a": {
+                                    "fn": "max",
+                                    "k": "math",
+                                    "x": {
+                                      "a": {
+                                        "k": "local",
+                                        "name": "height"
+                                      },
+                                      "b": {
+                                        "k": "local",
+                                        "name": "lowest"
+                                      },
+                                      "k": "arith",
+                                      "op": "-"
+                                    },
+                                    "y": 0
+                                  },
+                                  "b": 2,
+                                  "k": "arith",
+                                  "op": "/"
+                                }
+                              ],
+                              "k": "call",
+                              "name": "whole"
+                            }
+                          }
+                        },
+                        {
+                          "k": "assign",
+                          "name": "ground",
+                          "value": {
+                            "a": {
+                              "k": "local",
+                              "name": "ground"
+                            },
+                            "b": {
+                              "k": "local",
+                              "name": "cut"
+                            },
+                            "k": "arith",
+                            "op": "-"
+                          }
+                        },
+                        {
+                          "k": "bump",
+                          "name": "carried",
+                          "value": {
+                            "k": "local",
+                            "name": "cut"
+                          }
+                        }
+                      ],
+                      "when": {
+                        "a": {
+                          "k": "local",
+                          "name": "load"
+                        },
+                        "b": {
+                          "k": "local",
+                          "name": "capacity"
+                        },
+                        "k": "cmp",
+                        "op": "<"
+                      }
+                    }
+                  ],
+                  "k": "if",
+                  "otherwise": [
+                    {
+                      "k": "let",
+                      "name": "laid",
+                      "value": {
+                        "fn": "min",
+                        "k": "math",
+                        "x": {
+                          "args": [
+                            {
+                              "a": 0.5,
+                              "b": {
+                                "a": {
+                                  "k": "local",
+                                  "name": "load"
+                                },
+                                "b": {
+                                  "k": "local",
+                                  "name": "capacity"
+                                },
+                                "k": "arith",
+                                "op": "-"
+                              },
+                              "k": "arith",
+                              "op": "*"
+                            }
+                          ],
+                          "k": "call",
+                          "name": "whole"
+                        },
+                        "y": {
+                          "k": "local",
+                          "name": "load"
+                        }
+                      }
+                    },
+                    {
+                      "k": "bump",
+                      "name": "ground",
+                      "value": {
+                        "k": "local",
+                        "name": "laid"
+                      }
+                    },
+                    {
+                      "k": "assign",
+                      "name": "carried",
+                      "value": {
+                        "a": {
+                          "k": "local",
+                          "name": "carried"
+                        },
+                        "b": {
+                          "k": "local",
+                          "name": "laid"
+                        },
+                        "k": "arith",
+                        "op": "-"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "field": "height",
+                  "k": "set",
+                  "mote": {
+                    "k": "me"
+                  },
+                  "value": {
+                    "k": "local",
+                    "name": "ground"
+                  }
+                },
+                {
+                  "clauses": [
+                    {
+                      "body": [
+                        {
+                          "k": "let",
+                          "name": "moved",
+                          "value": {
+                            "args": [
+                              {
+                                "a": 0.5,
+                                "b": {
+                                  "k": "local",
+                                  "name": "carried"
+                                },
+                                "k": "arith",
+                                "op": "*"
+                              }
+                            ],
+                            "k": "call",
+                            "name": "whole"
+                          }
+                        },
+                        {
+                          "field": "sediment",
+                          "k": "set",
+                          "mote": {
+                            "k": "me"
+                          },
+                          "value": {
+                            "a": {
+                              "k": "local",
+                              "name": "carried"
+                            },
+                            "b": {
+                              "k": "local",
+                              "name": "moved"
+                            },
+                            "k": "arith",
+                            "op": "-"
+                          }
+                        },
+                        {
+                          "k": "let",
+                          "name": "there",
+                          "value": {
+                            "field": "sediment",
+                            "k": "of",
+                            "mote": {
+                              "k": "local",
+                              "name": "outlet"
+                            }
+                          }
+                        },
+                        {
+                          "field": "sediment",
+                          "k": "set",
+                          "mote": {
+                            "k": "local",
+                            "name": "outlet"
+                          },
+                          "value": {
+                            "a": {
+                              "k": "local",
+                              "name": "there"
+                            },
+                            "b": {
+                              "k": "local",
+                              "name": "moved"
+                            },
+                            "k": "arith",
+                            "op": "+"
+                          }
+                        }
+                      ],
+                      "when": {
+                        "a": {
+                          "k": "local",
+                          "name": "has_outlet"
+                        },
+                        "b": 1,
+                        "k": "cmp",
+                        "op": "=="
+                      }
+                    }
+                  ],
+                  "k": "if",
+                  "otherwise": [
+                    {
+                      "field": "sediment",
+                      "k": "set",
+                      "mote": {
+                        "k": "me"
+                      },
+                      "value": {
+                        "k": "local",
+                        "name": "carried"
+                      }
+                    }
+                  ]
+                }
+              ],
+              "when": {
+                "args": [
+                  {
+                    "k": "cellIndex",
+                    "mote": {
+                      "k": "me"
+                    }
+                  }
+                ],
+                "k": "call",
+                "name": "is_land"
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        }
+      ],
+      "mode": "seq",
+      "name": "erode",
+      "on": "cell"
+    },
+    {
+      "body": [
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "k": "let",
+                  "name": "depth",
+                  "value": {
+                    "field": "depth",
+                    "k": "of",
+                    "mote": {
+                      "k": "me"
+                    }
+                  }
+                },
+                {
+                  "k": "let",
+                  "name": "surface",
+                  "value": {
+                    "a": {
+                      "field": "height",
+                      "k": "of",
+                      "mote": {
+                        "k": "me"
+                      }
+                    },
+                    "b": {
+                      "k": "local",
+                      "name": "depth"
+                    },
+                    "k": "arith",
+                    "op": "+"
+                  }
+                },
+                {
+                  "body": [
+                    {
+                      "k": "let",
+                      "name": "drop",
+                      "value": {
+                        "k": "cond",
+                        "otherwise": {
+                          "k": "local",
+                          "name": "depth"
+                        },
+                        "then": {
+                          "a": {
+                            "k": "local",
+                            "name": "surface"
+                          },
+                          "b": {
+                            "a": {
+                              "field": "height",
+                              "k": "of",
+                              "mote": {
+                                "k": "local",
+                                "name": "n"
+                              }
+                            },
+                            "b": {
+                              "field": "depth",
+                              "k": "of",
+                              "mote": {
+                                "k": "local",
+                                "name": "n"
+                              }
+                            },
+                            "k": "arith",
+                            "op": "+"
+                          },
+                          "k": "arith",
+                          "op": "-"
+                        },
+                        "when": {
+                          "args": [
+                            {
+                              "k": "cellIndex",
+                              "mote": {
+                                "k": "local",
+                                "name": "n"
+                              }
+                            }
+                          ],
+                          "k": "call",
+                          "name": "is_land"
+                        }
+                      }
+                    },
+                    {
+                      "clauses": [
+                        {
+                          "body": [
+                            {
+                              "amount": {
+                                "a": 0.25,
+                                "b": {
+                                  "fn": "min",
+                                  "k": "math",
+                                  "x": {
+                                    "k": "local",
+                                    "name": "depth"
+                                  },
+                                  "y": {
+                                    "k": "local",
+                                    "name": "drop"
+                                  }
+                                },
+                                "k": "arith",
+                                "op": "*"
+                              },
+                              "field": "depth",
+                              "from": {
+                                "k": "me"
+                              },
+                              "k": "transfer",
+                              "kind": "cell",
+                              "to": {
+                                "k": "local",
+                                "name": "n"
+                              }
+                            }
+                          ],
+                          "when": {
+                            "a": {
+                              "k": "local",
+                              "name": "drop"
+                            },
+                            "b": 0,
+                            "k": "cmp",
+                            "op": ">"
+                          }
+                        }
+                      ],
+                      "k": "if",
+                      "otherwise": []
+                    }
+                  ],
+                  "k": "each",
+                  "list": {
+                    "k": "neighbours",
+                    "of": {
+                      "k": "me"
+                    }
+                  },
+                  "var": "n"
+                }
+              ],
+              "when": {
+                "a": {
+                  "args": [
+                    {
+                      "k": "cellIndex",
+                      "mote": {
+                        "k": "me"
+                      }
+                    }
+                  ],
+                  "k": "call",
+                  "name": "is_land"
+                },
+                "b": {
+                  "a": {
+                    "field": "depth",
+                    "k": "of",
+                    "mote": {
+                      "k": "me"
+                    }
+                  },
+                  "b": 0,
+                  "k": "cmp",
+                  "op": ">"
+                },
+                "k": "and"
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        }
+      ],
+      "mode": "sync",
+      "name": "flow",
+      "on": "cell"
+    }
+  ],
+  "setup": {
+    "body": [
+      {
+        "k": "let",
+        "name": "reservoir",
+        "trivia": {
+          "c": [
+            "The reservoir is the top left corner of the ring and holds all the water there will be."
+          ]
+        },
+        "value": {
+          "index": 0,
+          "k": "item",
+          "list": {
+            "k": "all",
+            "kind": "cell"
+          }
+        }
+      },
+      {
+        "field": "depth",
+        "k": "set",
+        "mote": {
+          "k": "local",
+          "name": "reservoir"
+        },
+        "value": 1073741824
+      }
+    ],
+    "salt": 1
+  },
+  "space": {
+    "edge": "bounded",
+    "nbr": "von-neumann",
+    "sizes": [
+      {
+        "a": {
+          "k": "param",
+          "name": "size"
+        },
+        "b": 2,
+        "k": "arith",
+        "op": "+"
+      },
+      {
+        "a": {
+          "k": "param",
+          "name": "size"
+        },
+        "b": 2,
+        "k": "arith",
+        "op": "+"
+      }
+    ]
+  },
+  "title": "Rain runs over generated terrain carrying sediment: steep cells are cut and the sediment is laid down where the flow slows.",
+  "v": 2
+}

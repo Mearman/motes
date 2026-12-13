@@ -1,0 +1,214 @@
+import {
+  INFINITY,
+  abs,
+  cellIndex,
+  conserved,
+  coordinate,
+  f64,
+  floor,
+  fractalNoise,
+  generated,
+  itemAt,
+  max,
+  min,
+  model,
+  nearest,
+  range,
+  seed,
+  transfer,
+  withAppended,
+} from "@mearman/motes-wasm/model";
+
+// Rain runs over generated terrain carrying sediment: steep cells are cut and the sediment is laid down where the flow slows.
+const erosion = model("erosion");
+const erodibility = erosion.real("erodibility", { initial: 0.05, min: 0, max: 1 });
+const rain = erosion.real("rain", { initial: 0.02, min: 0, max: 0.125 });
+const relief = erosion.real("relief", { initial: 6, min: 0, max: 32 });
+const size = erosion.integer("size", { initial: 24, min: 8, max: 64 });
+erosion.bounded([() => size.value + 2, () => size.value + 2], "von-neumann");
+const cell = erosion.patches("cell", { height: generated(64, (me) => terrain(cellIndex(me), coordinate(me.position, 0), coordinate(me.position, 1))), depth: conserved(0, -16), sediment: f64(0) });
+// Whether a cell is land rather than the ring around it.
+function is_land(index: number): boolean {
+  let width = size.value + 2;
+  let x = index % width;
+  let y = floor(index / width);
+  return x >= 1 && x <= size.value && y >= 1 && y <= size.value;
+}
+// Whether a cell is on the ring but not at a corner: the cells water drains into.
+function is_edge(index: number): boolean {
+  let width = size.value + 2;
+  let x = index % width;
+  let y = floor(index / width);
+  return !is_land(index) && !((x === 0 || x === size.value + 1) && (y === 0 || y === size.value + 1));
+}
+// The terrain: fractal noise plus a tilt from the top left down to the bottom right, scaled by the relief and rounded to a 256th. The ring is 0.
+function terrain(index: number, x: number, y: number): number {
+  let width = size.value;
+  let wavelength = max(width / 3, 4);
+  let noise = fractalNoise(seed(), [x / wavelength, y / wavelength], 4);
+  let tilt = 1 - (x + y) / (2 * (width + 1));
+  let rough = 0.7 * noise;
+  let slope = (1 - 0.7) * tilt;
+  let height = nearest(relief.value * (rough + slope) / 0.00390625) * 0.00390625;
+  return is_land(index) ? height : 0;
+}
+// An amount of sediment rounded down to a multiple of a 1024th.
+function whole(amount: number): number {
+  return floor(amount / 0.0009765625) * 0.0009765625;
+}
+erosion.setup(0x1, () => {
+  // The reservoir is the top left corner of the ring and holds all the water there will be.
+  let reservoir = itemAt(cell.all(), 0);
+  reservoir.set(cell.depth, 1073741824);
+});
+erosion.rule("rain", cell, "synchronous", (me) => {
+  if (is_land(cellIndex(me))) {
+    transfer(cell.depth, itemAt(cell.all(), 0), me, rain.value);
+  }
+});
+erosion.rule("erode", cell, "sequential", (me) => {
+  if (is_land(cellIndex(me))) {
+    let depth = me.depth;
+    let height = me.height;
+    let surface = height + depth;
+    let steepest = 0;
+    let has_outlet = 0;
+    let outlet = me;
+    let lowest = height;
+    for (const n of me.neighbours()) {
+      let level = height;
+      if (is_land(cellIndex(n))) {
+        lowest = min(lowest, n.height);
+        level = n.height + n.depth;
+      }
+      if (surface - level > steepest) {
+        steepest = surface - level;
+        has_outlet = 1;
+        outlet = n;
+      }
+    }
+    let capacity = 0.5 * steepest * min(depth / 0.05, 1);
+    let load = me.sediment;
+    let ground = height;
+    let carried = load;
+    if (load < capacity) {
+      let cut = whole(erodibility.value * (capacity - load));
+      cut = min(cut, whole(max(height - lowest, 0) / 2));
+      ground = ground - cut;
+      carried += cut;
+    } else {
+      let laid = min(whole(0.5 * (load - capacity)), load);
+      ground += laid;
+      carried = carried - laid;
+    }
+    me.set(cell.height, ground);
+    if (has_outlet === 1) {
+      let moved = whole(0.5 * carried);
+      me.set(cell.sediment, carried - moved);
+      let there = outlet.sediment;
+      outlet.set(cell.sediment, there + moved);
+    } else {
+      me.set(cell.sediment, carried);
+    }
+  }
+});
+erosion.rule("flow", cell, "synchronous", (me) => {
+  if (is_land(cellIndex(me)) && me.depth > 0) {
+    let depth = me.depth;
+    let surface = me.height + depth;
+    for (const n of me.neighbours()) {
+      let drop = is_land(cellIndex(n)) ? surface - (n.height + n.depth) : depth;
+      if (drop > 0) {
+        transfer(cell.depth, me, n, 0.25 * min(depth, drop));
+      }
+    }
+  }
+});
+erosion.metric("drained", () => {
+  let drained = 0;
+  for (const c of cell.all()) {
+    if (is_edge(cellIndex(c))) {
+      drained += c.depth;
+    }
+  }
+  return drained;
+});
+erosion.metric("exported", () => {
+  let exported = 0;
+  for (const c of cell.all()) {
+    if (!is_land(cellIndex(c))) {
+      exported += c.sediment;
+    }
+  }
+  return exported;
+});
+erosion.metric("highest", () => {
+  let highest = -INFINITY;
+  for (const c of cell.all()) {
+    if (is_land(cellIndex(c))) {
+      highest = max(highest, c.height);
+    }
+  }
+  return highest;
+});
+erosion.metric("rained", () => 1073741824 - itemAt(cell.all(), 0).depth);
+erosion.metric("roughness", () => {
+  let heights = [];
+  for (const c of cell.all()) {
+    if (is_land(cellIndex(c))) {
+      heights = withAppended(heights, c.height);
+    }
+  }
+  let steps = 0;
+  let pairs = 0;
+  for (const y of range(size.value)) {
+    for (const x of range(size.value)) {
+      let here = itemAt(heights, x + y * size.value);
+      if (x + 1 < size.value) {
+        steps += abs(here - itemAt(heights, x + 1 + y * size.value));
+        pairs += 1;
+      }
+      if (y + 1 < size.value) {
+        steps += abs(here - itemAt(heights, x + (y + 1) * size.value));
+        pairs += 1;
+      }
+    }
+  }
+  return pairs > 0 ? steps / pairs : 0;
+});
+erosion.metric("solid", () => {
+  let ground = 0;
+  let suspended = 0;
+  let exported = 0;
+  for (const c of cell.all()) {
+    if (is_land(cellIndex(c))) {
+      ground += c.height;
+      suspended += c.sediment;
+    } else {
+      exported += c.sediment;
+    }
+  }
+  return ground + suspended + exported;
+});
+erosion.metric("stored", () => {
+  let stored = 0;
+  for (const c of cell.all()) {
+    if (is_land(cellIndex(c))) {
+      stored += c.depth;
+    }
+  }
+  return stored;
+});
+erosion.metric("suspended", () => {
+  let suspended = 0;
+  for (const c of cell.all()) {
+    if (is_land(cellIndex(c))) {
+      suspended += c.sediment;
+    }
+  }
+  return suspended;
+});
+erosion.layer(cell.height, "Terrain", "terrain");
+erosion.layer(cell.sediment, "Sediment", "sequential");
+erosion.layer(cell.depth, "Water depth", "water");
+export const build = erosion.build;

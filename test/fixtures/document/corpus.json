@@ -109,6 +109,13 @@
       "ticks": 300
     },
     {
+      "id": "erosion",
+      "registered": "erosion",
+      "seed": 1,
+      "template": "erosion",
+      "ticks": 300
+    },
+    {
       "document": "corpus/ieee-edges.json",
       "expect": {
         "absnegzero": 0,

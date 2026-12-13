@@ -1,0 +1,184 @@
+from motes.model import (
+    INFINITY,
+    absolute,
+    cell_index,
+    conserved,
+    coordinate,
+    divide,
+    f64,
+    floor,
+    fmod,
+    fractal_noise,
+    generated,
+    item_at,
+    maximum,
+    minimum,
+    model,
+    nearest,
+    seed,
+    transfer,
+    upto,
+    with_appended,
+)
+
+# Rain runs over generated terrain carrying sediment: steep cells are cut and the sediment is laid down where the flow slows.
+erosion = model("erosion")
+erodibility = erosion.real("erodibility", initial=0.05, minimum=0, maximum=1)
+rain = erosion.real("rain", initial=0.02, minimum=0, maximum=0.125)
+relief = erosion.real("relief", initial=6, minimum=0, maximum=32)
+size = erosion.integer("size", initial=24, minimum=8, maximum=64)
+erosion.bounded([lambda: size.value + 2.0, lambda: size.value + 2.0], "von-neumann")
+cell = erosion.patches("cell", height=generated(64, lambda me: terrain(cell_index(me), coordinate(me.position, 0.0), coordinate(me.position, 1.0))), depth=conserved(0, -16), sediment=f64(0))
+# Whether a cell is land rather than the ring around it.
+def is_land(index: float) -> bool:
+    width = size.value + 2.0
+    x = fmod(index, width)
+    y = floor(divide(index, width))
+    return x >= 1.0 and x <= size.value and y >= 1.0 and y <= size.value
+# Whether a cell is on the ring but not at a corner: the cells water drains into.
+def is_edge(index: float) -> bool:
+    width = size.value + 2.0
+    x = fmod(index, width)
+    y = floor(divide(index, width))
+    return not is_land(index) and not ((x == 0.0 or x == size.value + 1.0) and (y == 0.0 or y == size.value + 1.0))
+# The terrain: fractal noise plus a tilt from the top left down to the bottom right, scaled by the relief and rounded to a 256th. The ring is 0.
+def terrain(index: float, x: float, y: float) -> float:
+    width = size.value
+    wavelength = maximum(divide(width, 3.0), 4.0)
+    noise = fractal_noise(seed(), [divide(x, wavelength), divide(y, wavelength)], 4.0)
+    tilt = 1.0 - divide(x + y, 2.0 * (width + 1.0))
+    rough = 0.7 * noise
+    slope = (1.0 - 0.7) * tilt
+    height = nearest(divide(relief.value * (rough + slope), 0.00390625)) * 0.00390625
+    return height if is_land(index) else 0.0
+# An amount of sediment rounded down to a multiple of a 1024th.
+def whole(amount: float) -> float:
+    return floor(divide(amount, 0.0009765625)) * 0.0009765625
+@erosion.setup(0x1)
+def setup():
+    # The reservoir is the top left corner of the ring and holds all the water there will be.
+    reservoir = item_at(cell.all(), 0.0)
+    reservoir.set(cell.depth, 1073741824.0)
+@erosion.rule("rain", cell, "synchronous")
+def rain_rule(me):
+    if is_land(cell_index(me)):
+        transfer(cell.depth, item_at(cell.all(), 0.0), me, rain.value)
+@erosion.rule("erode", cell, "sequential")
+def erode_rule(me):
+    if is_land(cell_index(me)):
+        depth = me.depth
+        height = me.height
+        surface = height + depth
+        steepest = 0.0
+        has_outlet = 0.0
+        outlet = me
+        lowest = height
+        for n in me.neighbours():
+            level = height
+            if is_land(cell_index(n)):
+                lowest = minimum(lowest, n.height)
+                level = n.height + n.depth
+            if surface - level > steepest:
+                steepest = surface - level
+                has_outlet = 1.0
+                outlet = n
+        capacity = 0.5 * steepest * minimum(divide(depth, 0.05), 1.0)
+        load = me.sediment
+        ground = height
+        carried = load
+        if load < capacity:
+            cut = whole(erodibility.value * (capacity - load))
+            cut = minimum(cut, whole(divide(maximum(height - lowest, 0.0), 2.0)))
+            ground = ground - cut
+            carried += cut
+        else:
+            laid = minimum(whole(0.5 * (load - capacity)), load)
+            ground += laid
+            carried = carried - laid
+        me.set(cell.height, ground)
+        if has_outlet == 1.0:
+            moved = whole(0.5 * carried)
+            me.set(cell.sediment, carried - moved)
+            there = outlet.sediment
+            outlet.set(cell.sediment, there + moved)
+        else:
+            me.set(cell.sediment, carried)
+@erosion.rule("flow", cell, "synchronous")
+def flow_rule(me):
+    if is_land(cell_index(me)) and me.depth > 0.0:
+        depth = me.depth
+        surface = me.height + depth
+        for n in me.neighbours():
+            drop = surface - (n.height + n.depth) if is_land(cell_index(n)) else depth
+            if drop > 0.0:
+                transfer(cell.depth, me, n, 0.25 * minimum(depth, drop))
+@erosion.metric("drained")
+def drained_metric():
+    drained = 0.0
+    for c in cell.all():
+        if is_edge(cell_index(c)):
+            drained += c.depth
+    return drained
+@erosion.metric("exported")
+def exported_metric():
+    exported = 0.0
+    for c in cell.all():
+        if not is_land(cell_index(c)):
+            exported += c.sediment
+    return exported
+@erosion.metric("highest")
+def highest_metric():
+    highest = -INFINITY
+    for c in cell.all():
+        if is_land(cell_index(c)):
+            highest = maximum(highest, c.height)
+    return highest
+erosion.metric("rained", lambda: 1073741824.0 - item_at(cell.all(), 0.0).depth)
+@erosion.metric("roughness")
+def roughness_metric():
+    heights = []
+    for c in cell.all():
+        if is_land(cell_index(c)):
+            heights = with_appended(heights, c.height)
+    steps = 0.0
+    pairs = 0.0
+    for y in upto(size.value):
+        for x in upto(size.value):
+            here = item_at(heights, x + y * size.value)
+            if x + 1.0 < size.value:
+                steps += absolute(here - item_at(heights, x + 1.0 + y * size.value))
+                pairs += 1.0
+            if y + 1.0 < size.value:
+                steps += absolute(here - item_at(heights, x + (y + 1.0) * size.value))
+                pairs += 1.0
+    return divide(steps, pairs) if pairs > 0.0 else 0.0
+@erosion.metric("solid")
+def solid_metric():
+    ground = 0.0
+    suspended = 0.0
+    exported = 0.0
+    for c in cell.all():
+        if is_land(cell_index(c)):
+            ground += c.height
+            suspended += c.sediment
+        else:
+            exported += c.sediment
+    return ground + suspended + exported
+@erosion.metric("stored")
+def stored_metric():
+    stored = 0.0
+    for c in cell.all():
+        if is_land(cell_index(c)):
+            stored += c.depth
+    return stored
+@erosion.metric("suspended")
+def suspended_metric():
+    suspended = 0.0
+    for c in cell.all():
+        if is_land(cell_index(c)):
+            suspended += c.sediment
+    return suspended
+erosion.layer(cell.height, "Terrain", "terrain")
+erosion.layer(cell.sediment, "Sediment", "sequential")
+erosion.layer(cell.depth, "Water depth", "water")
+build = erosion.build
