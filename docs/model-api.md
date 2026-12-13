@@ -1,0 +1,110 @@
+# Declaring models
+
+> `@mearman/motes-wasm/model` and `motes.model` declare a model once, with its parameters, space, kinds, rules, metrics and layers, and build as many worlds from it as you like. The two languages have the same members.
+
+A world made with `createWorld` or `motes.World` is only a state and some rules. A registered model is more: it has parameters with ranges and defaults, metrics, layers a renderer draws and agent layers for free motes. The model API gives a model written in your own code all of that, so anything that runs a registered model (the stage, the plots, the parameter panel, a search) can run yours through the same interface.
+
+## An example
+
+Conway's Game of Life on a torus, in TypeScript and in Python. Both build the same world, byte for byte, as the registered model of the same id.
+
+```ts
+import { chance, count, model, total, u8 } from "@mearman/motes-wasm/model";
+
+const life = model("life", { title: "Game of Life", category: "lattice" });
+const density = life.real("density", { initial: 0.3, min: 0, max: 1 });
+const size = life.integer("size", { initial: 48, min: 8, max: 256 });
+life.torus([size, size], "moore");
+const cell = life.patches("cell", { alive: u8(0) });
+
+life.setup(0x2a2a, () => {
+  for (const each of cell.all()) {
+    each.set(cell.alive, chance(density.value) ? 1 : 0);
+  }
+});
+
+life.rule("life", cell, "synchronous", (me) => {
+  const neighbours = me.neighbours().sum(cell.alive);
+  const survives = me.alive === 1 && neighbours === 2;
+  me.set(cell.alive, neighbours === 3 || survives ? 1 : 0);
+});
+
+life.metric("alive", () => total(cell.alive));
+life.metric("density", () => total(cell.alive) / count(cell));
+life.layer(cell.alive, "Alive", "binary", [0, 1]);
+
+export const build = life.build;
+```
+
+```python
+from motes.model import ModelMote, chance, count, model, total, u8
+
+life = model("life", title="Game of Life", category="lattice")
+density = life.real("density", initial=0.3, minimum=0, maximum=1)
+size = life.integer("size", initial=48, minimum=8, maximum=256)
+life.torus([size, size], "moore")
+cell = life.patches("cell", alive=u8(0))
+
+
+@life.setup(0x2A2A)
+def setup() -> None:
+    for each in cell.all():
+        each.set(cell.alive, 1 if chance(density.value) else 0)
+
+
+@life.rule("life", cell, "synchronous")
+def life_rule(me: ModelMote) -> None:
+    neighbours = me.neighbours().sum(cell.alive)
+    survives = me.alive == 1 and neighbours == 2
+    me.set(cell.alive, 1 if neighbours == 3 or survives else 0)
+
+
+life.metric("alive", lambda: total(cell.alive))
+life.metric("density", lambda: total(cell.alive) / count(cell))
+life.layer(cell.alive, "Alive", "binary", (0, 1))
+
+build = life.build
+```
+
+`build(seed, values)` returns a world at tick 0. Its `values` are the defaults with whatever you chose over them, each checked against the parameter's range.
+
+## What a model declares
+
+A model is declared with `model(id)`, then given its parts in any order:
+
+- Parameters: `integer`, `real` and `choice`. Each returns a parameter whose `value` is the one chosen for the world whose callback is running.
+- The space: `torus` or `bounded`, a cubic lattice of any number of axes. Sizes and the neighbourhood may be parameters.
+- Kinds: `patches` for a kind with one mote per cell and `agents` for a kind of motes that move. A kind's fields are declared with `u8`, `i32`, `f64` or `conserved`, and the kind has a reference to each field (`cell.alive`) that layers, sums and writes name.
+- A setup: runs once when a world is built. Its random draws come from a stream seeded `seed ^ salt`, never the world's own, as the registered models do.
+- Rules: each visits every mote of a kind each tick, in a mode and optionally with a period.
+- Metrics: named numbers summarising the state, reported in declaration order.
+- Layers: `layer` draws a field of patches, and `agentLayer` draws the free motes of a kind with a colour, a size and a heading.
+
+`definition()` gives the declaration as plain data, shaped like a registered model's entry in `listModels`.
+
+## Rules, setups and metrics
+
+A rule, the setup or a metric acts on the world whose callback is running, so it never names a world. The module's functions are the ones such a callback calls:
+
+- Random draws: `random`, `chance`, `below` and `pick` take the engine's stream, the world's in a rule and the setup's in the setup. A metric may not draw.
+- Reading the world: `tick`, `count` and `total` read the world and are available in the setup and in metrics, and `tick` also in a rule.
+- Creating and moving: `spawn` creates a free mote, `position` makes a point, and `transfer` moves a conserved field between two motes of the visited kind.
+- Numbers: `floor`, `ceil`, `nearest`, `abs`, `min`, `max`, `sqrt`, `fmod`, `hypot`, `sin`, `cos` and `pow` take and give doubles, using the engine's own functions where a platform could differ.
+
+In a rule, `me` is the visited mote. Its fields are properties to read, and `set` writes one: in a synchronous rule the write lands when the pass ends, and a write to another mote needs a sequential rule. A patch has `neighbours`, `within`, `occupants`, `count` and `first`; a free mote has `cell`, `moveTo` and `die`. Lists of motes have `sum`, `countWhere` and `best`, and iterate in the order the engine gives.
+
+## The world a build returns
+
+A built world has the surface of a registered model's world, so a renderer treats them alike: `values`, `layers`, `agentLayers`, `tick`, `step`, `run`, `metrics`, `serialise`, `restore`, `space`, `cellContaining`, the layer readout and the agent readout. A world holds no engine memory beyond what the garbage collector frees, and it refuses further use once disposed.
+
+## Differences between the languages
+
+The members are the same; only spelling differs, by one closed table that the tests check in both languages. Names that would shadow a Python builtin differ: `abs`, `min`, `max`, `pow` and `range` are `absolute`, `minimum`, `maximum`, `power` and `upto`. Python's snake case replaces camel case: `agentLayer`, `moveTo`, `countWhere`, `cellContaining`, `layerData`, `layerBytes`, `agentData` and the world's `dispose` are `agent_layer`, `move_to`, `count_where`, `cell_containing`, `layer`, `layer_bytes`, `agents` and `close`.
+
+Declarations take an options object in TypeScript and keywords in Python, with `min` and `max` spelt `minimum` and `maximum`. A rule is a call in TypeScript and a decorator in Python, and Python also lets you assign a field (`me.alive = 1`) as well as call `set`.
+
+A division by zero gives an infinity in TypeScript and raises in Python, so a rule that may divide by zero tests the divisor first.
+
+## How it is tested
+
+One table of members, in `test/fixtures/model-api-members.json`, lists every member under its TypeScript and Python names. Each language's tests check that its API has exactly the listed members and that every member has a case, so a member added to one language without the other fails. Life and forest fire are written against the API in both languages and must have the registered model's definition, metrics, layers and snapshot digest.

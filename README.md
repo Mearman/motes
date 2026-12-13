@@ -243,6 +243,7 @@ The app's experiments page runs the same search in the browser and writes the sa
 | The model viewer              | [`docs/viewer.md`](docs/viewer.md)                               |
 | Experiments in the app        | [`docs/experiments.md`](docs/experiments.md)                     |
 | The language bindings         | [`docs/bindings.md`](docs/bindings.md)                           |
+| Declaring models              | [`docs/model-api.md`](docs/model-api.md)                         |
 | Developing this repository    | [`docs/development.md`](docs/development.md)                     |
 | Releases and registry setup   | [`docs/publishing.md`](docs/publishing.md)                       |
 | Rust crate                    | [`crates/motes/README.md`](crates/motes/README.md)               |
