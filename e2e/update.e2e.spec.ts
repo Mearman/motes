@@ -62,7 +62,6 @@ test("a redeployment is offered without interrupting a running simulation, and o
     await offlineReady(page, watch);
     await expect(status).toHaveAttribute("data-build", first);
 
-    await page.waitForLoadState("networkidle");
     await watch.leave();
     await page.goto(`${server.origin}#/model/life`);
     expect(await controlled(page)).toBe(true);
@@ -94,7 +93,6 @@ test("a redeployment is offered without interrupting a running simulation, and o
 
     server.cut();
     await cutNetwork(context, browserName);
-    await page.waitForLoadState("networkidle");
     await watch.leave();
     await page.goto(`${server.origin}#/model/life`);
     expect(await controlled(page)).toBe(true);
