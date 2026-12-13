@@ -1,0 +1,110 @@
+import {
+  INFINITY,
+  chance,
+  coordinate,
+  f64,
+  fractalNoise,
+  generated,
+  max,
+  model,
+  nearest,
+  pick,
+  range,
+  seed,
+  spawn,
+} from "@mearman/motes-wasm/model";
+
+// Diggers lower generated terrain; only the cells they dug are kept.
+const terrain_dig = model("terrain-dig");
+const depth = terrain_dig.integer("depth", { initial: 2, min: 1, max: 16, unit: "eighths" });
+const diggers = terrain_dig.integer("diggers", { initial: 8, min: 1, max: 64 });
+const octaves = terrain_dig.integer("octaves", { initial: 4, min: 1, max: 6 });
+const ridge = terrain_dig.real("ridge", { initial: 0.5, min: 0, max: 1 });
+const scale = terrain_dig.real("scale", { initial: 12, min: 2, max: 32 });
+const size = terrain_dig.integer("size", { initial: 48, min: 16, max: 128 });
+terrain_dig.bounded([size, size], "moore");
+const cell = terrain_dig.patches("cell", {
+  // The land as the engine generates it: noise at the cell's centre, never stored.
+  height: generated(64, (me) => terrain_height(coordinate(me.position, 0), coordinate(me.position, 1))),
+});
+const digger = terrain_dig.agents("digger", { dug: f64(0) });
+// The height of a cell before any digger has touched it: noise at the centre scaled by the amplitude and rounded to a sixty-fourth.
+function terrain_height(x: number, y: number): number {
+  return nearest(fractalNoise(seed(), [x / scale.value, y / scale.value], octaves.value) * 24 * 64) / 64;
+}
+terrain_dig.setup(0x7e44, () => {
+  for (const placed of range(diggers.value)) {
+    let site = pick(cell.all());
+    spawn(digger, {}, site);
+  }
+});
+terrain_dig.rule("dig", digger, "sequential", (me) => {
+  let here = me.cell;
+  let before = here.height;
+  let after = max(before - depth.value / 8, 0);
+  here.set(cell.height, after);
+  me.set(digger.dug, me.dug + (before - after));
+  // The next cell is drawn first, and the ridge test is drawn even when the ridge is 0.
+  let target = pick(here.neighbours());
+  if (chance(ridge.value)) {
+    let highest = -INFINITY;
+    for (const n of here.neighbours()) {
+      if (n.height > highest) {
+        highest = n.height;
+        target = n;
+      }
+    }
+  }
+  me.moveTo(target);
+});
+terrain_dig.metric("deepest", () => {
+  let volume = 0;
+  let deepest = 0;
+  let edits = 0;
+  // Every cell is compared with the generator, so what was dug is read from the edits alone.
+  for (const c of cell.all()) {
+    let base = terrain_height(coordinate(c.position, 0), coordinate(c.position, 1));
+    let lowered = base - c.height;
+    volume += lowered;
+    deepest = max(deepest, lowered);
+    if (lowered > 0) {
+      edits += 1;
+    }
+  }
+  return deepest;
+});
+terrain_dig.metric("dug_volume", () => {
+  let volume = 0;
+  let deepest = 0;
+  let edits = 0;
+  // Every cell is compared with the generator, so what was dug is read from the edits alone.
+  for (const c of cell.all()) {
+    let base = terrain_height(coordinate(c.position, 0), coordinate(c.position, 1));
+    let lowered = base - c.height;
+    volume += lowered;
+    deepest = max(deepest, lowered);
+    if (lowered > 0) {
+      edits += 1;
+    }
+  }
+  return volume;
+});
+terrain_dig.metric("edits", () => {
+  let volume = 0;
+  let deepest = 0;
+  let edits = 0;
+  // Every cell is compared with the generator, so what was dug is read from the edits alone.
+  for (const c of cell.all()) {
+    let base = terrain_height(coordinate(c.position, 0), coordinate(c.position, 1));
+    let lowered = base - c.height;
+    volume += lowered;
+    deepest = max(deepest, lowered);
+    if (lowered > 0) {
+      edits += 1;
+    }
+  }
+  return edits;
+});
+terrain_dig.layer(cell.height, "Height", "terrain", [0, 24]);
+terrain_dig.agentLayer(digger, "Diggers", { colourBy: "dug", palette: "sequential" });
+export const build = terrain_dig.build;

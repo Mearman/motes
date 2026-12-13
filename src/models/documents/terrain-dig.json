@@ -1,0 +1,876 @@
+{
+  "agentLayers": [
+    {
+      "colour": {
+        "by": "field",
+        "field": "dug",
+        "palette": "sequential",
+        "range": "auto"
+      },
+      "kind": "digger",
+      "label": "Diggers"
+    }
+  ],
+  "kinds": [
+    {
+      "fields": [
+        {
+          "chunk": 64,
+          "e": {
+            "args": [
+              {
+                "at": {
+                  "k": "at",
+                  "mote": {
+                    "k": "me"
+                  }
+                },
+                "axis": 0,
+                "k": "coordinate"
+              },
+              {
+                "at": {
+                  "k": "at",
+                  "mote": {
+                    "k": "me"
+                  }
+                },
+                "axis": 1,
+                "k": "coordinate"
+              }
+            ],
+            "k": "call",
+            "name": "terrain_height"
+          },
+          "id": "height",
+          "t": "generated",
+          "trivia": {
+            "c": [
+              "The land as the engine generates it: noise at the cell's centre, never stored."
+            ]
+          }
+        }
+      ],
+      "id": "cell",
+      "patch": true
+    },
+    {
+      "fields": [
+        {
+          "id": "dug",
+          "init": 0,
+          "t": "f64"
+        }
+      ],
+      "id": "digger",
+      "patch": false
+    }
+  ],
+  "layers": [
+    {
+      "field": "height",
+      "kind": "cell",
+      "label": "Height",
+      "palette": "terrain",
+      "range": [
+        0,
+        24
+      ]
+    }
+  ],
+  "metrics": [
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "volume",
+          "value": 0
+        },
+        {
+          "k": "let",
+          "name": "deepest",
+          "value": 0
+        },
+        {
+          "k": "let",
+          "name": "edits",
+          "value": 0
+        },
+        {
+          "body": [
+            {
+              "k": "let",
+              "name": "base",
+              "value": {
+                "args": [
+                  {
+                    "at": {
+                      "k": "at",
+                      "mote": {
+                        "k": "local",
+                        "name": "c"
+                      }
+                    },
+                    "axis": 0,
+                    "k": "coordinate"
+                  },
+                  {
+                    "at": {
+                      "k": "at",
+                      "mote": {
+                        "k": "local",
+                        "name": "c"
+                      }
+                    },
+                    "axis": 1,
+                    "k": "coordinate"
+                  }
+                ],
+                "k": "call",
+                "name": "terrain_height"
+              }
+            },
+            {
+              "k": "let",
+              "name": "lowered",
+              "value": {
+                "a": {
+                  "k": "local",
+                  "name": "base"
+                },
+                "b": {
+                  "field": "height",
+                  "k": "of",
+                  "mote": {
+                    "k": "local",
+                    "name": "c"
+                  }
+                },
+                "k": "arith",
+                "op": "-"
+              }
+            },
+            {
+              "k": "bump",
+              "name": "volume",
+              "value": {
+                "k": "local",
+                "name": "lowered"
+              }
+            },
+            {
+              "k": "assign",
+              "name": "deepest",
+              "value": {
+                "fn": "max",
+                "k": "math",
+                "x": {
+                  "k": "local",
+                  "name": "deepest"
+                },
+                "y": {
+                  "k": "local",
+                  "name": "lowered"
+                }
+              }
+            },
+            {
+              "clauses": [
+                {
+                  "body": [
+                    {
+                      "k": "bump",
+                      "name": "edits",
+                      "value": 1
+                    }
+                  ],
+                  "when": {
+                    "a": {
+                      "k": "local",
+                      "name": "lowered"
+                    },
+                    "b": 0,
+                    "k": "cmp",
+                    "op": ">"
+                  }
+                }
+              ],
+              "k": "if",
+              "otherwise": []
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "all",
+            "kind": "cell"
+          },
+          "trivia": {
+            "c": [
+              "Every cell is compared with the generator, so what was dug is read from the edits alone."
+            ]
+          },
+          "var": "c"
+        }
+      ],
+      "e": {
+        "k": "local",
+        "name": "deepest"
+      },
+      "id": "deepest"
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "volume",
+          "value": 0
+        },
+        {
+          "k": "let",
+          "name": "deepest",
+          "value": 0
+        },
+        {
+          "k": "let",
+          "name": "edits",
+          "value": 0
+        },
+        {
+          "body": [
+            {
+              "k": "let",
+              "name": "base",
+              "value": {
+                "args": [
+                  {
+                    "at": {
+                      "k": "at",
+                      "mote": {
+                        "k": "local",
+                        "name": "c"
+                      }
+                    },
+                    "axis": 0,
+                    "k": "coordinate"
+                  },
+                  {
+                    "at": {
+                      "k": "at",
+                      "mote": {
+                        "k": "local",
+                        "name": "c"
+                      }
+                    },
+                    "axis": 1,
+                    "k": "coordinate"
+                  }
+                ],
+                "k": "call",
+                "name": "terrain_height"
+              }
+            },
+            {
+              "k": "let",
+              "name": "lowered",
+              "value": {
+                "a": {
+                  "k": "local",
+                  "name": "base"
+                },
+                "b": {
+                  "field": "height",
+                  "k": "of",
+                  "mote": {
+                    "k": "local",
+                    "name": "c"
+                  }
+                },
+                "k": "arith",
+                "op": "-"
+              }
+            },
+            {
+              "k": "bump",
+              "name": "volume",
+              "value": {
+                "k": "local",
+                "name": "lowered"
+              }
+            },
+            {
+              "k": "assign",
+              "name": "deepest",
+              "value": {
+                "fn": "max",
+                "k": "math",
+                "x": {
+                  "k": "local",
+                  "name": "deepest"
+                },
+                "y": {
+                  "k": "local",
+                  "name": "lowered"
+                }
+              }
+            },
+            {
+              "clauses": [
+                {
+                  "body": [
+                    {
+                      "k": "bump",
+                      "name": "edits",
+                      "value": 1
+                    }
+                  ],
+                  "when": {
+                    "a": {
+                      "k": "local",
+                      "name": "lowered"
+                    },
+                    "b": 0,
+                    "k": "cmp",
+                    "op": ">"
+                  }
+                }
+              ],
+              "k": "if",
+              "otherwise": []
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "all",
+            "kind": "cell"
+          },
+          "trivia": {
+            "c": [
+              "Every cell is compared with the generator, so what was dug is read from the edits alone."
+            ]
+          },
+          "var": "c"
+        }
+      ],
+      "e": {
+        "k": "local",
+        "name": "volume"
+      },
+      "id": "dug_volume"
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "volume",
+          "value": 0
+        },
+        {
+          "k": "let",
+          "name": "deepest",
+          "value": 0
+        },
+        {
+          "k": "let",
+          "name": "edits",
+          "value": 0
+        },
+        {
+          "body": [
+            {
+              "k": "let",
+              "name": "base",
+              "value": {
+                "args": [
+                  {
+                    "at": {
+                      "k": "at",
+                      "mote": {
+                        "k": "local",
+                        "name": "c"
+                      }
+                    },
+                    "axis": 0,
+                    "k": "coordinate"
+                  },
+                  {
+                    "at": {
+                      "k": "at",
+                      "mote": {
+                        "k": "local",
+                        "name": "c"
+                      }
+                    },
+                    "axis": 1,
+                    "k": "coordinate"
+                  }
+                ],
+                "k": "call",
+                "name": "terrain_height"
+              }
+            },
+            {
+              "k": "let",
+              "name": "lowered",
+              "value": {
+                "a": {
+                  "k": "local",
+                  "name": "base"
+                },
+                "b": {
+                  "field": "height",
+                  "k": "of",
+                  "mote": {
+                    "k": "local",
+                    "name": "c"
+                  }
+                },
+                "k": "arith",
+                "op": "-"
+              }
+            },
+            {
+              "k": "bump",
+              "name": "volume",
+              "value": {
+                "k": "local",
+                "name": "lowered"
+              }
+            },
+            {
+              "k": "assign",
+              "name": "deepest",
+              "value": {
+                "fn": "max",
+                "k": "math",
+                "x": {
+                  "k": "local",
+                  "name": "deepest"
+                },
+                "y": {
+                  "k": "local",
+                  "name": "lowered"
+                }
+              }
+            },
+            {
+              "clauses": [
+                {
+                  "body": [
+                    {
+                      "k": "bump",
+                      "name": "edits",
+                      "value": 1
+                    }
+                  ],
+                  "when": {
+                    "a": {
+                      "k": "local",
+                      "name": "lowered"
+                    },
+                    "b": 0,
+                    "k": "cmp",
+                    "op": ">"
+                  }
+                }
+              ],
+              "k": "if",
+              "otherwise": []
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "all",
+            "kind": "cell"
+          },
+          "trivia": {
+            "c": [
+              "Every cell is compared with the generator, so what was dug is read from the edits alone."
+            ]
+          },
+          "var": "c"
+        }
+      ],
+      "e": {
+        "k": "local",
+        "name": "edits"
+      },
+      "id": "edits"
+    }
+  ],
+  "name": "terrain-dig",
+  "params": [
+    {
+      "def": 2,
+      "id": "depth",
+      "max": 16,
+      "min": 1,
+      "t": "int",
+      "unit": "eighths"
+    },
+    {
+      "def": 8,
+      "id": "diggers",
+      "max": 64,
+      "min": 1,
+      "t": "int"
+    },
+    {
+      "def": 4,
+      "id": "octaves",
+      "max": 6,
+      "min": 1,
+      "t": "int"
+    },
+    {
+      "def": 0.5,
+      "id": "ridge",
+      "max": 1,
+      "min": 0,
+      "t": "real"
+    },
+    {
+      "def": 12,
+      "id": "scale",
+      "max": 32,
+      "min": 2,
+      "t": "real"
+    },
+    {
+      "def": 48,
+      "id": "size",
+      "max": 128,
+      "min": 16,
+      "t": "int"
+    }
+  ],
+  "routines": [
+    {
+      "body": [],
+      "e": {
+        "a": {
+          "fn": "nearest",
+          "k": "math",
+          "x": {
+            "a": {
+              "a": {
+                "k": "fractalNoise",
+                "octaves": {
+                  "k": "param",
+                  "name": "octaves"
+                },
+                "point": {
+                  "items": [
+                    {
+                      "a": {
+                        "k": "local",
+                        "name": "x"
+                      },
+                      "b": {
+                        "k": "param",
+                        "name": "scale"
+                      },
+                      "k": "arith",
+                      "op": "/"
+                    },
+                    {
+                      "a": {
+                        "k": "local",
+                        "name": "y"
+                      },
+                      "b": {
+                        "k": "param",
+                        "name": "scale"
+                      },
+                      "k": "arith",
+                      "op": "/"
+                    }
+                  ],
+                  "k": "numbers"
+                },
+                "seed": {
+                  "k": "seed"
+                }
+              },
+              "b": 24,
+              "k": "arith",
+              "op": "*"
+            },
+            "b": 64,
+            "k": "arith",
+            "op": "*"
+          }
+        },
+        "b": 64,
+        "k": "arith",
+        "op": "/"
+      },
+      "gives": "number",
+      "id": "terrain_height",
+      "params": [
+        {
+          "name": "x",
+          "t": "number"
+        },
+        {
+          "name": "y",
+          "t": "number"
+        }
+      ],
+      "t": "reporter",
+      "trivia": {
+        "c": [
+          "The height of a cell before any digger has touched it: noise at the centre scaled by the amplitude and rounded to a sixty-fourth."
+        ]
+      }
+    }
+  ],
+  "rules": [
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "here",
+          "value": {
+            "k": "cell",
+            "mote": {
+              "k": "me"
+            }
+          }
+        },
+        {
+          "k": "let",
+          "name": "before",
+          "value": {
+            "field": "height",
+            "k": "of",
+            "mote": {
+              "k": "local",
+              "name": "here"
+            }
+          }
+        },
+        {
+          "k": "let",
+          "name": "after",
+          "value": {
+            "fn": "max",
+            "k": "math",
+            "x": {
+              "a": {
+                "k": "local",
+                "name": "before"
+              },
+              "b": {
+                "a": {
+                  "k": "param",
+                  "name": "depth"
+                },
+                "b": 8,
+                "k": "arith",
+                "op": "/"
+              },
+              "k": "arith",
+              "op": "-"
+            },
+            "y": 0
+          }
+        },
+        {
+          "field": "height",
+          "k": "set",
+          "mote": {
+            "k": "local",
+            "name": "here"
+          },
+          "value": {
+            "k": "local",
+            "name": "after"
+          }
+        },
+        {
+          "field": "dug",
+          "k": "change",
+          "mote": {
+            "k": "me"
+          },
+          "value": {
+            "a": {
+              "k": "local",
+              "name": "before"
+            },
+            "b": {
+              "k": "local",
+              "name": "after"
+            },
+            "k": "arith",
+            "op": "-"
+          }
+        },
+        {
+          "k": "let",
+          "name": "target",
+          "trivia": {
+            "c": [
+              "The next cell is drawn first, and the ridge test is drawn even when the ridge is 0."
+            ]
+          },
+          "value": {
+            "k": "pick",
+            "list": {
+              "k": "neighbours",
+              "of": {
+                "k": "local",
+                "name": "here"
+              }
+            }
+          }
+        },
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "k": "let",
+                  "name": "highest",
+                  "value": {
+                    "k": "infinity",
+                    "negative": true
+                  }
+                },
+                {
+                  "body": [
+                    {
+                      "clauses": [
+                        {
+                          "body": [
+                            {
+                              "k": "assign",
+                              "name": "highest",
+                              "value": {
+                                "field": "height",
+                                "k": "of",
+                                "mote": {
+                                  "k": "local",
+                                  "name": "n"
+                                }
+                              }
+                            },
+                            {
+                              "k": "assign",
+                              "name": "target",
+                              "value": {
+                                "k": "local",
+                                "name": "n"
+                              }
+                            }
+                          ],
+                          "when": {
+                            "a": {
+                              "field": "height",
+                              "k": "of",
+                              "mote": {
+                                "k": "local",
+                                "name": "n"
+                              }
+                            },
+                            "b": {
+                              "k": "local",
+                              "name": "highest"
+                            },
+                            "k": "cmp",
+                            "op": ">"
+                          }
+                        }
+                      ],
+                      "k": "if",
+                      "otherwise": []
+                    }
+                  ],
+                  "k": "each",
+                  "list": {
+                    "k": "neighbours",
+                    "of": {
+                      "k": "local",
+                      "name": "here"
+                    }
+                  },
+                  "var": "n"
+                }
+              ],
+              "when": {
+                "k": "chance",
+                "p": {
+                  "k": "param",
+                  "name": "ridge"
+                }
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        },
+        {
+          "k": "move",
+          "to": {
+            "k": "local",
+            "name": "target"
+          }
+        }
+      ],
+      "mode": "seq",
+      "name": "dig",
+      "on": "digger"
+    }
+  ],
+  "setup": {
+    "body": [
+      {
+        "body": [
+          {
+            "k": "let",
+            "name": "site",
+            "value": {
+              "k": "pick",
+              "list": {
+                "k": "all",
+                "kind": "cell"
+              }
+            }
+          },
+          {
+            "at": {
+              "k": "local",
+              "name": "site"
+            },
+            "fields": [],
+            "k": "spawn",
+            "kind": "digger"
+          }
+        ],
+        "count": {
+          "k": "param",
+          "name": "diggers"
+        },
+        "k": "repeat",
+        "var": "placed"
+      }
+    ],
+    "salt": 32324
+  },
+  "space": {
+    "edge": "bounded",
+    "nbr": "moore",
+    "sizes": [
+      {
+        "k": "param",
+        "name": "size"
+      },
+      {
+        "k": "param",
+        "name": "size"
+      }
+    ]
+  },
+  "title": "Diggers lower generated terrain; only the cells they dug are kept.",
+  "v": 2
+}

@@ -57,6 +57,13 @@
       "ticks": 200
     },
     {
+      "id": "terrain-dig",
+      "registered": "terrain-dig",
+      "seed": 1,
+      "template": "terrain-dig",
+      "ticks": 120
+    },
+    {
       "document": "corpus/ieee-edges.json",
       "expect": {
         "absnegzero": 0,
