@@ -12,10 +12,22 @@ A mote is the single primitive: one thing in a world, a record of named numbers.
 
 A few more terms appear throughout:
 
+- **World:** everything that exists in one run: a space, the motes in it and the systems that act on them.
+- **Space:** the shape the motes live in, such as a square grid with wrapped edges, a hexagonal grid or a sphere.
+- **Cell:** one place in a space. An anchored mote sits in exactly one cell.
+- **System:** a rule that runs on every mote of one kind once per tick. In this documentation a "system" is always that rule, and a ready-made world is always a "model".
 - **Tick:** one step of the world, in which every system runs once.
+- **Seed:** the number that starts the world's random stream. The same seed always gives the same world.
 - **Model:** a ready-made world that ships with the library, with parameters you can change. `motes models list` prints the id of every model.
+- **Parameter:** an input of a model, such as `size`. A model has defaults for all of its parameters.
 - **Metric:** a named number measured from a world, such as `alive` or `density`.
+- **Objective:** a metric to minimise or maximise in a search.
+- **Searcher:** the strategy that picks which parameter values to try next, such as `random` or `genetic`.
+- **Candidate:** one set of parameter values a search tries.
+- **Replicate:** one run of a candidate with its own seed. A search can run each candidate more than once and average the metrics.
 - **`life`:** Conway's Game of Life on a torus. Its parameters are `size` (cells along each side) and `density` (the chance a cell starts alive). Its metrics are `alive` and `density`.
+
+The name `density` appears twice for `life`. The parameter `density` is the starting density, an input you choose. The metric `density` is the measured density after the run, an output. In a search log they are `parameters.density` and `metrics.density`.
 
 ## Open the app
 
@@ -25,25 +37,25 @@ The web app is at <https://mearman.github.io/motes/>. It installs from the brows
 2. Under "Lattices", click the card "Game of Life". The model page opens with the grid drawn at tick 0.
 3. Press "Play" in the run controls above the grid. The grid animates, the `Tick` counter below it rises, and the `alive` and `density` metrics update. Press "Pause" to stop.
 
-From there you can change the parameters in the side panel, press "Copy link" to share the system, and open the Source panel with the "Source" button in the activity bar. [`docs/app.md`](docs/app.md) describes the workbench.
+From there you can change the parameters in the side panel, press the "Copy link" button in the run controls above the grid to share the run, and open the Source panel with the "Source" button in the activity bar on the far left. [`docs/app.md`](docs/app.md) describes the workbench.
 
 ### Share a run by link
 
-The address of the app always holds the whole state of what you are looking at: the model, its parameters, the seed, the tick, and what is drawn and from where. Copy the address, or press "Copy link", and whoever opens it sees the system as you left it.
+The address of the app always holds the whole state of what you are looking at: the model, its parameters, the seed, the tick, and what is drawn and from where. Copy the address, or press "Copy link", and whoever opens it sees the model as you left it.
 
-A link starts with `#/run/1.`. The `1` is the link format's major version, which is not the release version. The app refuses a link with another major version and says so. Any other link opens, and it rebuilds the same system because the engine is deterministic. GitHub Pages serves the latest build only, so there is no per-version address to pin.
+A link starts with `#/run/1.`. The `1` is the link format's major version, which is not the release version. The app refuses a link with another major version and says so. Any other link opens, and it rebuilds the same run because the engine is deterministic. GitHub Pages serves the latest build only, so there is no per-version address to pin.
 
 The command line writes the same links. `motes link life --seed 7 --tick 50 --base-url https://mearman.github.io/motes/` prints a whole URL. Here `--tick` is the position the link opens at, while `--ticks` on `motes run` and `motes search` is how many ticks to run. Without `--base-url` it prints only the fragment that follows the app's address.
 
 ## Requirements
 
-| Part                        | Supported                                                                                 |
-| --------------------------- | ----------------------------------------------------------------------------------------- |
-| Node (npm packages)         | 24 or later                                                                               |
-| Python (`motes`)            | 3.9 or later, wheels for Linux (x86_64 and aarch64), macOS (universal2) and Windows (x64) |
-| Rust (`motes`, `motes-cli`) | 1.99 or later, the `rust-version` in `Cargo.toml`                                         |
-| Browsers (app and wasm)     | Chromium, Firefox and WebKit, the three engines CI tests                                  |
-| Command line                | Built from source with `cargo install motes-cli`; releases publish no prebuilt binaries   |
+| Part                        | Supported                                                                                                        |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Node (npm packages)         | 24 or later                                                                                                      |
+| Python (`motes`)            | 3.9 or later, wheels for Linux (x86_64 and aarch64), macOS (universal2) and Windows (x64)                        |
+| Rust (`motes`, `motes-cli`) | 1.99 or later: the `rust-version` in `Cargo.toml`, and CI builds with the 1.99.1 pinned in `rust-toolchain.toml` |
+| Browsers (app and wasm)     | Chromium, Firefox and WebKit, the three engines CI tests                                                         |
+| Command line                | Built from source with `cargo install motes-cli`; releases publish no prebuilt binaries                          |
 
 ## Install a package
 
@@ -57,9 +69,9 @@ Every package is published at the same version as each release. Each one runs th
 | Rust         | [`motes` on crates.io](https://crates.io/crates/motes)                            | `cargo add motes`                 | [`crates/motes`](crates/motes)               |
 | Command line | [`motes-cli` on crates.io](https://crates.io/crates/motes-cli)                    | `cargo install motes-cli`         | [`crates/motes-cli`](crates/motes-cli)       |
 
-Two npm packages exist:
+Two of these are npm packages, so choose between them:
 
-- `@mearman/motes` is the facade. It holds the models, search, the block editor's model and the web viewer, and it depends on `@mearman/motes-wasm` at the same version.
+- `@mearman/motes` is the facade: a package that re-exports the engine and adds the models, search, the block editor's model and the web viewer. It depends on `@mearman/motes-wasm` at the same version.
 - `@mearman/motes-wasm` is the engine alone, for code that needs no renderer, block editor or model helpers beyond the engine's own.
 
 Each snippet below runs the registered `life` model on a grid 16 cells a side, with the starting density 0.4 and the seed 7, for 20 ticks. The expected result is the same everywhere:
@@ -72,7 +84,7 @@ That line is what `motes run life --param size=16 --param density=0.4 --seed 7 -
 
 ### TypeScript
 
-Save this as `first-run.mjs` and run `node first-run.mjs`. It needs Node 24 or later.
+Before you start: make an empty folder, run `npm init -y` and `npm pkg set type=module` in it, then `npm install @mearman/motes`. Node 24 or later is needed. Save this as `first-run.mjs` and run `node first-run.mjs`.
 
 ```js
 import { evaluateModel } from "@mearman/motes/models";
@@ -83,11 +95,17 @@ const TICKS = 20;
 console.log(evaluateModel("life", { size: 16, density: 0.4 }, SEED, TICKS));
 ```
 
+It prints:
+
+```text
+{ alive: 24, density: 0.09375 }
+```
+
 The arguments are the model id, the parameters, the seed and the number of ticks. For the engine alone, import `evaluateModel` from `@mearman/motes-wasm` instead. The call is the same. The facade also exports the renderers (`@mearman/motes/web`), the block editor's model (`@mearman/motes/blocks`) and search (`@mearman/motes/search`).
 
 ### Python
 
-The `motes` package is a native wheel, and one wheel serves every supported Python version. Behaviours are Python callables.
+Before you start: make a virtual environment with `python3 -m venv .venv`, activate it with `source .venv/bin/activate` (on Windows, `.venv\Scripts\activate`), then run `pip install motes`. The package is a native wheel, and one wheel serves every supported Python version. Behaviours are Python callables.
 
 ```python
 import motes
@@ -95,9 +113,15 @@ import motes
 print(motes.models.evaluate("life", seed=7, ticks=20, size=16, density=0.4))
 ```
 
+It prints:
+
+```text
+{'alive': 24.0, 'density': 0.09375}
+```
+
 ### Rust
 
-The `motes` crate is the engine itself, with the models and search on by default.
+Before you start: run `cargo new first-run`, then `cargo add motes` inside the new folder, and replace `src/main.rs` with the code below. The `motes` crate is the engine itself, with the models and search on by default.
 
 ```rust
 use motes::model::{evaluate_model, model_by_id};
@@ -115,22 +139,63 @@ fn main() -> motes::Result<()> {
 }
 ```
 
+`cargo run` prints:
+
+```text
+{"alive": 24.0, "density": 0.09375}
+```
+
 `Values` lives in the search module because a model's parameters are the same type a search varies, and the crate has no shorter path for it.
 
 ### Command line
 
-`cargo install motes-cli` builds the `motes` binary from source.
+Before you start: install Rust and cargo with [rustup](https://rustup.rs/). The crates need Rust 1.99 or later, so run `rustup update` if `rustc --version` reports an older one. Then `cargo install motes-cli` builds the `motes` binary from source.
 
 ```sh
 motes models list
 motes run life --param size=16 --param density=0.4 --seed 7 --ticks 20
 ```
 
-`motes models list` prints the id of every model with its category and summary. `motes run` prints the final metrics as one JSON line. Add `--metrics-every 10` to print a line every ten ticks.
+`motes models list` prints the id of every model with its category and summary. `motes run` prints the final metrics as one JSON line, the line under "Each snippet below". Add `--metrics-every 10` to print a line every ten ticks.
+
+`motes link` prints the share link of a run. It carries the parameters you set with `--param`, and any parameter you leave out takes the model's default:
+
+```sh
+motes link life --param size=16 --param density=0.4 --seed 7 --tick 50
+```
+
+The link is `#/run/1.` followed by the run's state encoded as text. Decoded, that state holds `"m":"life"`, `"p":{"density":0.4,"size":16}`, `"s":7` and `"t":50`, so the link opens the app on exactly that run.
 
 ## Run a search from the command line
 
-This command searches the `density` parameter of `life` between 0.1 and 0.6 for the value that maximises the final `density` metric. A genetic searcher spends 24 model runs, six candidates at a time:
+A search tries many parameter values and logs one line per model run. This one searches the `density` parameter of `life` between 0.1 and 0.6, and asks for the lowest final `density` metric. With no `--out` the log goes to the terminal:
+
+```sh
+motes search life --searcher random --objective density:min \
+  --param-range density=0.1:0.6 --param size=16 --ticks 20 --budget 3 --seed 3
+```
+
+It prints three lines, here with each `link` cut short:
+
+```text
+{"index":0,"candidate":0,"replicate":0,"seed":3815847871,"parameters":{"density":0.4001841981895268},"metrics":{"alive":43.0,"density":0.16796875},"link":"#/run/1.eyJtIjoi..."}
+{"index":1,"candidate":1,"replicate":0,"seed":3815847871,"parameters":{"density":0.2081180552719161},"metrics":{"alive":53.0,"density":0.20703125},"link":"#/run/1.eyJtIjoi..."}
+{"index":2,"candidate":2,"replicate":0,"seed":3815847871,"parameters":{"density":0.3755946296965703},"metrics":{"alive":47.0,"density":0.18359375},"link":"#/run/1.eyJtIjoi..."}
+```
+
+The `--objective` flag takes `METRIC:min` to minimise a metric and `METRIC:max` to maximise it. The fields of each line are:
+
+| Field        | Meaning                                                                                                                                                                                 |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `index`      | The run's position in the log, counted from 0. It equals `candidate * replicates + replicate`.                                                                                          |
+| `candidate`  | Which set of parameter values this run tried, counted from 0.                                                                                                                           |
+| `replicate`  | Which repeat of the candidate this is, counted from 0. It is always 0 unless `--replicates` is above 1.                                                                                 |
+| `seed`       | The seed the model received. It is derived from `--seed` and the replicate number only, so every candidate's replicate 0 uses the same seed, and the same seed rebuilds the same world. |
+| `parameters` | The searched parameters of this candidate. These are inputs, so `parameters.density` is the starting density.                                                                           |
+| `metrics`    | What the run measured. `metrics.density` is the measured density at the end of the run.                                                                                                 |
+| `link`       | The share link of this exact run, to append to the app's address.                                                                                                                       |
+
+The `--budget` of 3 is the most model runs to spend, so the log has three lines. A larger budget with a smarter searcher shows an actual search. This genetic search spends 24 runs, six candidates at a time, and writes the log to a file:
 
 ```sh
 motes search life --searcher genetic --objective density:max \
@@ -138,7 +203,7 @@ motes search life --searcher genetic --objective density:max \
   --budget 24 --population 6 --seed 3 --out search.jsonl
 ```
 
-The file holds one JSON line per run, 24 in all. Each line has the run's parameters, its metrics and a `link` that opens that run in the app. The run with the highest `density` metric is index 17:
+The file holds 24 lines. The run with the highest `density` metric is index 17:
 
 ```json
 {
@@ -152,9 +217,15 @@ The file holds one JSON line per run, 24 in all. Each line has the run's paramet
 }
 ```
 
-Append that `link` to the app's address to watch that run. The log depends only on the flags, never on the number of threads.
+Append a `link` to the app's address to watch that run. The log depends only on the flags, never on the number of threads.
 
-The nine searchers are `grid`, `random`, `lhs`, `sobol`, `annealing`, `genetic`, `nsga2`, `cmaes` and `bayesian`. A search can be resumed from its log, split into shards with `--shard i/n` and merged with `motes search merge`. `motes analyse` runs Morris and Sobol sensitivity analysis. [`crates/motes-cli/README.md`](crates/motes-cli/README.md) covers every command and flag.
+Three flags help with long searches:
+
+- `--shard i/n` runs only shard `i` of `n`, so a search can be split across machines.
+- `--resume FILE` continues from the log of an earlier run with the same flags and evaluates only the runs it lacks.
+- `motes search merge shard1.jsonl shard2.jsonl --out merged.jsonl` joins the shard logs into the whole log.
+
+The nine searchers are `grid`, `random`, `lhs`, `sobol`, `annealing`, `genetic`, `nsga2`, `cmaes` and `bayesian`. `motes analyse` runs Morris and Sobol sensitivity analysis. The [reference](crates/motes-cli/README.md#reference) in the command line README lists every command and flag.
 
 The app's experiments page runs the same search in the browser and writes the same log.
 

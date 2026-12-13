@@ -17,7 +17,7 @@ Each kind of space has its own view:
 
 [`viewer.md`](viewer.md) describes the modes and how they are drawn. A legend switches the patches and each agent layer on and off in every view. Clicking a cell or an agent reads out its coordinates and values in the `inspector` tab.
 
-The address always holds the whole reproducible state: model, parameters, seed, tick, what is drawn and from where. A link such as `#/run/1.<payload>` therefore shares a running system as it was shown.
+The address always holds the whole reproducible state: model, parameters, seed, tick, what is drawn and from where. A link such as `#/run/1.<payload>` therefore shares a running model as it was shown.
 
 The experiments page at `#/experiments` searches a model's parameters on a pool of workers in the browser. It shows live charts, offers downloads identical to `motes search` and writes links that rerun an experiment. See [`experiments.md`](experiments.md).
 
