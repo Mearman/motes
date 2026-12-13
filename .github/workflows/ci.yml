@@ -457,6 +457,16 @@ jobs:
           timeout 600 bash -c 'until [ "$(curl -fsS "${MOTES_DEPLOYED_URL}version.json?commit=${GITHUB_SHA}&t=$(date +%s)" | jq -r .build)" = "$GITHUB_SHA" ]; do sleep 10; done'
       # Under a display, as the pull request's browser jobs run, so Firefox draws as it does there.
       - run: xvfb-run --auto-servernum pnpm exec playwright test e2e/offline.e2e.spec.ts
+      # A failing check leaves its trace, the report and the service worker's install state, so a first visit that never became ready leaves evidence.
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-failure-deployed-offline
+          path: |
+            test-results
+            playwright-report
+          if-no-files-found: ignore
+          retention-days: 7
 
   # Releases only what the check, WebAssembly, Python, smoke, engines and Rust jobs passed, so a red commit is never tagged or published. semantic-release cuts the tag and the GitHub Release and publishes nothing; the tag it cuts, if any, is this job's output, which the packaging jobs below build and publish. A release commits nothing: the tag is the version.
   release:
