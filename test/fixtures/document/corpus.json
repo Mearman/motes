@@ -88,6 +88,13 @@
       "ticks": 40
     },
     {
+      "id": "rain-flow",
+      "registered": "rain-flow",
+      "seed": 1,
+      "template": "rain-flow",
+      "ticks": 300
+    },
+    {
       "document": "corpus/ieee-edges.json",
       "expect": {
         "absnegzero": 0,
