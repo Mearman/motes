@@ -2,6 +2,7 @@ export { model } from "./declare.ts";
 export {
   abs,
   ascending,
+  attempts,
   below,
   ceil,
   chance,
