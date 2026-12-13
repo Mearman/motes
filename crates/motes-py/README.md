@@ -101,6 +101,46 @@ merged = motes.search.merge(shards) == log
 
 A search's options name a `model` with fixed `values`, narrower `ranges` and `ticks` (or a `space` whose runs `evaluate(values, seed)` performs), the `objectives`, the `searcher` by name with its settings (`grid`, `random`, `latin-hypercube`, `sobol`, `annealing`, `genetic`, `nsga2`, `cmaes`, `bayesian`), the `budget`, `replicates`, `seed`, `batchSize` and a `shard` (`{"index": i, "count": n}`, numbered as the command line's `--shard i/n`). `motes.search.run(options, evaluate=None, *, on_batch=None)` returns the log, a list of dicts; `motes.search.outcome` also returns the evaluations. `motes.search.create(options)` drives a search a step at a time with `ask`, `tell` and `run_batch`, so runs can be spread over processes with `motes.search.evaluate_run(options, run)` and returned in any order, and the log is still the sequential one. `motes.search.merge(logs)` joins the logs of every shard. `motes.search.analyse(options, evaluate=None)` computes Morris (`{"name": "morris", "levels": ..., "trajectories": ...}`) or Sobol (`{"name": "sobol", "samples": ..., "resamples": ...}`) indices of one `metric`. The shapes of all of these are TypedDicts in `motes.types`. Errors are `motes.MotesError` subclasses with the engine's message.
 
+## Declaring a model
+
+`motes.model` declares a model once, with parameters, a space, kinds, a setup, rules, metrics and layers, and builds worlds from it with the surface of a registered model's world. The WebAssembly package has the same members as `@mearman/motes-wasm/model`.
+
+```python
+from motes.model import ModelMote, chance, count, model, total, u8
+
+life = model("life", title="Game of Life", category="lattice")
+density = life.real("density", initial=0.3, minimum=0, maximum=1)
+size = life.integer("size", initial=48, minimum=8, maximum=256)
+life.torus([size, size], "moore")
+cell = life.patches("cell", alive=u8(0))
+
+
+@life.setup(0x2A2A)
+def setup() -> None:
+    for each in cell.all():
+        each.set(cell.alive, 1 if chance(density.value) else 0)
+
+
+@life.rule("life", cell, "synchronous")
+def life_rule(me: ModelMote) -> None:
+    neighbours = me.neighbours().sum(cell.alive)
+    survives = me.alive == 1 and neighbours == 2
+    me.set(cell.alive, 1 if neighbours == 3 or survives else 0)
+
+
+life.metric("alive", lambda: total(cell.alive))
+life.metric("density", lambda: total(cell.alive) / count(cell))
+life.layer(cell.alive, "Alive", "binary", (0, 1))
+
+world = life.build(seed=7, values={"size": 32})
+world.run(20)
+alive = world.metrics()["alive"]
+```
+
+`life.definition()` is the declaration as plain data, as `motes.models.get(id)` gives a registered model's. A world has `values`, `layers`, `agent_layers`, `tick`, `step`, `run`, `metrics`, `serialise`, `restore`, `space`, `cell_containing`, `layer`, `layer_bytes` and `agents`.
+
+A division by zero raises in Python where TypeScript gives an infinity. The names that would shadow a builtin are `absolute`, `minimum`, `maximum`, `power` and `upto`. See [Declaring models](https://github.com/Mearman/motes/blob/main/docs/model-api.md) for every member.
+
 ## Licence
 
 MIT

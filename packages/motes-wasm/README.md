@@ -148,6 +148,42 @@ WebAssembly in a browser runs on one thread, so a search can also be driven a st
 
 `analyseSensitivity(options, evaluate?)` computes Morris (`{ name: "morris", levels, trajectories }`) or Sobol (`{ name: "sobol", samples, resamples }`) indices of one `metric`, and `createAnalysis(options)` gives the design's `runs` and a `finish(records)` step for a pool. Errors are `RangeError`s with the engine's message.
 
+## Declaring a model
+
+`@mearman/motes-wasm/model` declares a model once, with parameters, a space, kinds, a setup, rules, metrics and layers, and builds worlds from it with the surface of a registered model's world. The Python package has the same members as `motes.model`.
+
+```ts
+import { chance, count, model, total, u8 } from "@mearman/motes-wasm/model";
+
+const life = model("life", { title: "Game of Life", category: "lattice" });
+const density = life.real("density", { initial: 0.3, min: 0, max: 1 });
+const size = life.integer("size", { initial: 48, min: 8, max: 256 });
+life.torus([size, size], "moore");
+const cell = life.patches("cell", { alive: u8(0) });
+
+life.setup(0x2a2a, () => {
+  for (const each of cell.all()) {
+    each.set(cell.alive, chance(density.value) ? 1 : 0);
+  }
+});
+
+life.rule("life", cell, "synchronous", (me) => {
+  const neighbours = me.neighbours().sum(cell.alive);
+  const survives = me.alive === 1 && neighbours === 2;
+  me.set(cell.alive, neighbours === 3 || survives ? 1 : 0);
+});
+
+life.metric("alive", () => total(cell.alive));
+life.metric("density", () => total(cell.alive) / count(cell));
+life.layer(cell.alive, "Alive", "binary", [0, 1]);
+
+using world = life.build(7, { size: 32 });
+world.run(20);
+export const alive = world.metrics().alive;
+```
+
+`life.definition()` is the declaration as plain data, as an entry of `listModels()` is for a registered model. A world has `values`, `layers`, `agentLayers`, `tick`, `step`, `run`, `metrics`, `serialise`, `restore`, `space`, `cellContaining`, `layerData`, `layerBytes` and `agentData`. See [Declaring models](https://github.com/Mearman/motes/blob/main/docs/model-api.md) for every member.
+
 ## Licence
 
 MIT
