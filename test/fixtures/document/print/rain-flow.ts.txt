@@ -1,0 +1,132 @@
+import {
+  ascending,
+  cellIndex,
+  conserved,
+  coordinate,
+  floor,
+  fractalNoise,
+  generated,
+  itemAt,
+  lengthOf,
+  max,
+  min,
+  model,
+  nearest,
+  seed,
+  transfer,
+  withAppended,
+} from "@mearman/motes-wasm/model";
+
+// Rain falls on generated terrain from a reservoir and runs downhill into pools, over the edge of a ring of sink cells.
+const rain_flow = model("rain-flow");
+const rain = rain_flow.real("rain", { initial: 0.01, min: 0, max: 0.125 });
+const relief = rain_flow.real("relief", { initial: 6, min: 0, max: 32 });
+const size = rain_flow.integer("size", { initial: 24, min: 8, max: 64 });
+rain_flow.bounded([() => size.value + 2, () => size.value + 2], "von-neumann");
+const cell = rain_flow.patches("cell", { height: generated(64, (me) => terrain(cellIndex(me), coordinate(me.position, 0), coordinate(me.position, 1))), depth: conserved(0, -16) });
+// Whether a cell is land rather than the ring around it.
+function is_land(index: number): boolean {
+  let width = size.value + 2;
+  let x = index % width;
+  let y = floor(index / width);
+  return x >= 1 && x <= size.value && y >= 1 && y <= size.value;
+}
+// Whether a cell is on the ring but not at a corner: the cells water drains into.
+function is_edge(index: number): boolean {
+  let width = size.value + 2;
+  let x = index % width;
+  let y = floor(index / width);
+  return !is_land(index) && !((x === 0 || x === size.value + 1) && (y === 0 || y === size.value + 1));
+}
+// The terrain: fractal noise plus a tilt from the top left down to the bottom right, scaled by the relief and rounded to a 256th. The ring is 0.
+function terrain(index: number, x: number, y: number): number {
+  let width = size.value;
+  let wavelength = max(width / 3, 4);
+  let noise = fractalNoise(seed(), [x / wavelength, y / wavelength], 4);
+  let tilt = 1 - (x + y) / (2 * (width + 1));
+  let rough = 0.7 * noise;
+  let slope = (1 - 0.7) * tilt;
+  let height = nearest(relief.value * (rough + slope) / 0.00390625) * 0.00390625;
+  return is_land(index) ? height : 0;
+}
+rain_flow.setup(0x1, () => {
+  // The reservoir is the top left corner of the ring and holds all the water there will be.
+  let reservoir = itemAt(cell.all(), 0);
+  reservoir.set(cell.depth, 1073741824);
+});
+rain_flow.rule("rain", cell, "synchronous", (me) => {
+  if (is_land(cellIndex(me))) {
+    transfer(cell.depth, itemAt(cell.all(), 0), me, rain.value);
+  }
+});
+rain_flow.rule("flow", cell, "synchronous", (me) => {
+  if (is_land(cellIndex(me)) && me.depth > 0) {
+    let depth = me.depth;
+    let surface = me.height + depth;
+    for (const n of me.neighbours()) {
+      let drop = is_land(cellIndex(n)) ? surface - (n.height + n.depth) : depth;
+      if (drop > 0) {
+        transfer(cell.depth, me, n, 0.25 * min(depth, drop));
+      }
+    }
+  }
+});
+rain_flow.metric("deepest", () => {
+  let deepest = 0;
+  for (const c of cell.all()) {
+    if (is_land(cellIndex(c))) {
+      deepest = max(deepest, c.depth);
+    }
+  }
+  return deepest;
+});
+rain_flow.metric("drained", () => {
+  let drained = 0;
+  for (const c of cell.all()) {
+    if (is_edge(cellIndex(c))) {
+      drained += c.depth;
+    }
+  }
+  return drained;
+});
+rain_flow.metric("lowlandShare", () => {
+  let stored = 0;
+  let heights = [];
+  for (const c of cell.all()) {
+    if (is_land(cellIndex(c))) {
+      stored += c.depth;
+      heights = withAppended(heights, c.height);
+    }
+  }
+  let ranked = ascending(heights);
+  let median = itemAt(ranked, floor(lengthOf(ranked) / 2));
+  let low = 0;
+  for (const c of cell.all()) {
+    if (is_land(cellIndex(c)) && c.height < median) {
+      low += c.depth;
+    }
+  }
+  return stored > 0 ? low / stored : 0;
+});
+rain_flow.metric("rained", () => 1073741824 - itemAt(cell.all(), 0).depth);
+rain_flow.metric("stored", () => {
+  let stored = 0;
+  for (const c of cell.all()) {
+    if (is_land(cellIndex(c))) {
+      stored += c.depth;
+    }
+  }
+  return stored;
+});
+rain_flow.metric("wetShare", () => {
+  let wet = 0;
+  for (const c of cell.all()) {
+    if (is_land(cellIndex(c)) && c.depth >= 0.05) {
+      wet += 1;
+    }
+  }
+  return wet / (size.value * size.value);
+});
+rain_flow.layer(cell.depth, "Water depth", "water");
+rain_flow.layer(cell.height, "Terrain", "terrain");
+export const build = rain_flow.build;

@@ -1,0 +1,115 @@
+from motes.model import (
+    ascending,
+    cell_index,
+    conserved,
+    coordinate,
+    divide,
+    floor,
+    fmod,
+    fractal_noise,
+    generated,
+    item_at,
+    length_of,
+    maximum,
+    minimum,
+    model,
+    nearest,
+    seed,
+    transfer,
+    with_appended,
+)
+
+# Rain falls on generated terrain from a reservoir and runs downhill into pools, over the edge of a ring of sink cells.
+rain_flow = model("rain-flow")
+rain = rain_flow.real("rain", initial=0.01, minimum=0, maximum=0.125)
+relief = rain_flow.real("relief", initial=6, minimum=0, maximum=32)
+size = rain_flow.integer("size", initial=24, minimum=8, maximum=64)
+rain_flow.bounded([lambda: size.value + 2.0, lambda: size.value + 2.0], "von-neumann")
+cell = rain_flow.patches("cell", height=generated(64, lambda me: terrain(cell_index(me), coordinate(me.position, 0.0), coordinate(me.position, 1.0))), depth=conserved(0, -16))
+# Whether a cell is land rather than the ring around it.
+def is_land(index: float) -> bool:
+    width = size.value + 2.0
+    x = fmod(index, width)
+    y = floor(divide(index, width))
+    return x >= 1.0 and x <= size.value and y >= 1.0 and y <= size.value
+# Whether a cell is on the ring but not at a corner: the cells water drains into.
+def is_edge(index: float) -> bool:
+    width = size.value + 2.0
+    x = fmod(index, width)
+    y = floor(divide(index, width))
+    return not is_land(index) and not ((x == 0.0 or x == size.value + 1.0) and (y == 0.0 or y == size.value + 1.0))
+# The terrain: fractal noise plus a tilt from the top left down to the bottom right, scaled by the relief and rounded to a 256th. The ring is 0.
+def terrain(index: float, x: float, y: float) -> float:
+    width = size.value
+    wavelength = maximum(divide(width, 3.0), 4.0)
+    noise = fractal_noise(seed(), [divide(x, wavelength), divide(y, wavelength)], 4.0)
+    tilt = 1.0 - divide(x + y, 2.0 * (width + 1.0))
+    rough = 0.7 * noise
+    slope = (1.0 - 0.7) * tilt
+    height = nearest(divide(relief.value * (rough + slope), 0.00390625)) * 0.00390625
+    return height if is_land(index) else 0.0
+@rain_flow.setup(0x1)
+def setup():
+    # The reservoir is the top left corner of the ring and holds all the water there will be.
+    reservoir = item_at(cell.all(), 0.0)
+    reservoir.set(cell.depth, 1073741824.0)
+@rain_flow.rule("rain", cell, "synchronous")
+def rain_rule(me):
+    if is_land(cell_index(me)):
+        transfer(cell.depth, item_at(cell.all(), 0.0), me, rain.value)
+@rain_flow.rule("flow", cell, "synchronous")
+def flow_rule(me):
+    if is_land(cell_index(me)) and me.depth > 0.0:
+        depth = me.depth
+        surface = me.height + depth
+        for n in me.neighbours():
+            drop = surface - (n.height + n.depth) if is_land(cell_index(n)) else depth
+            if drop > 0.0:
+                transfer(cell.depth, me, n, 0.25 * minimum(depth, drop))
+@rain_flow.metric("deepest")
+def deepest_metric():
+    deepest = 0.0
+    for c in cell.all():
+        if is_land(cell_index(c)):
+            deepest = maximum(deepest, c.depth)
+    return deepest
+@rain_flow.metric("drained")
+def drained_metric():
+    drained = 0.0
+    for c in cell.all():
+        if is_edge(cell_index(c)):
+            drained += c.depth
+    return drained
+@rain_flow.metric("lowlandShare")
+def lowlandShare_metric():
+    stored = 0.0
+    heights = []
+    for c in cell.all():
+        if is_land(cell_index(c)):
+            stored += c.depth
+            heights = with_appended(heights, c.height)
+    ranked = ascending(heights)
+    median = item_at(ranked, floor(divide(length_of(ranked), 2.0)))
+    low = 0.0
+    for c in cell.all():
+        if is_land(cell_index(c)) and c.height < median:
+            low += c.depth
+    return divide(low, stored) if stored > 0.0 else 0.0
+rain_flow.metric("rained", lambda: 1073741824.0 - item_at(cell.all(), 0.0).depth)
+@rain_flow.metric("stored")
+def stored_metric():
+    stored = 0.0
+    for c in cell.all():
+        if is_land(cell_index(c)):
+            stored += c.depth
+    return stored
+@rain_flow.metric("wetShare")
+def wetShare_metric():
+    wet = 0.0
+    for c in cell.all():
+        if is_land(cell_index(c)) and c.depth >= 0.05:
+            wet += 1.0
+    return divide(wet, size.value * size.value)
+rain_flow.layer(cell.depth, "Water depth", "water")
+rain_flow.layer(cell.height, "Terrain", "terrain")
+build = rain_flow.build
