@@ -162,11 +162,11 @@ test("after one visit, every route, a model, a Python model and an experiment wo
     if (base === undefined) {
       throw new Error("no address to check");
     }
-    const watch = watchFaults(context, page, new URL(base).origin);
+    const watch = await watchFaults(context, page, new URL(base).origin);
 
     // The one visit, in a context with nothing stored: the app caches everything it needs and says so.
     await page.goto(base);
-    await offlineReady(page);
+    await offlineReady(page, watch);
 
     server?.cut();
     await cutNetwork(context, browserName);

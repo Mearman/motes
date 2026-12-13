@@ -56,10 +56,10 @@ test("a redeployment is offered without interrupting a running simulation, and o
   expect(first).not.toBe(second);
   const server = await serveBuild(DIST);
   try {
-    const watch = watchFaults(context, page, new URL(server.origin).origin);
+    const watch = await watchFaults(context, page, new URL(server.origin).origin);
     const status = page.getByTestId("offline-status");
     await page.goto(server.origin);
-    await offlineReady(page);
+    await offlineReady(page, watch);
     await expect(status).toHaveAttribute("data-build", first);
 
     await page.waitForLoadState("networkidle");
@@ -90,7 +90,7 @@ test("a redeployment is offered without interrupting a running simulation, and o
     await prompt.getByRole("button", { name: "Reload" }).click();
     await expect(status).toHaveAttribute("data-build", second, { timeout: VIEW_MS });
     await expect(page.locator('meta[name="motes-build"]')).toHaveAttribute("content", second);
-    await offlineReady(page);
+    await offlineReady(page, watch);
 
     server.cut();
     await cutNetwork(context, browserName);

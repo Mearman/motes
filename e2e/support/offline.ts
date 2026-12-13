@@ -1,4 +1,4 @@
-import { expect } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import type { BrowserContext, Page } from "@playwright/test";
 
 /** One visit's download of the whole app, the Python runtime included, about thirty megabytes, on a shared machine or across the internet; this only guards against a hang. */
@@ -7,6 +7,9 @@ export const READY_MS = 300_000;
 /** The failure texts each engine gives a request that a navigation cancelled, which is the page moving on and not the network failing: Chromium's, Firefox's and WebKit's two, the second its text for the loads of a document it is leaving, such as the editor's TypeScript libraries a model page is still importing when it is left. */
 const CANCELLED = ["net::ERR_ABORTED", "NS_BINDING_ABORTED", "cancelled", "Load request cancelled"];
 
+/** The status of a response the cache validated, which is not a failure. */
+const NOT_MODIFIED = 304;
+
 /** What went wrong while the app ran: requests that failed, requests to another origin, console errors and uncaught exceptions. */
 export interface Faults {
   readonly failed: string[];
@@ -14,9 +17,83 @@ export interface Faults {
   readonly errors: string[];
 }
 
+/**
+ * Records the service worker's lifecycle in each document, from the page's own side: every `register` call and its outcome, every state the installing worker passes through and every change of controller. A script, since it runs in the page before the app does and so closes over nothing.
+ */
+const RECORD_SERVICE_WORKER = `(() => {
+  const entries = [];
+  Object.defineProperty(globalThis, "motesServiceWorkerLog", { value: entries });
+  if (!("serviceWorker" in navigator)) {
+    return;
+  }
+  const note = (text) => {
+    entries.push(Math.round(performance.now()) + " ms: " + text);
+  };
+  const watch = (worker) => {
+    note("worker " + worker.state);
+    worker.addEventListener("statechange", () => {
+      note("worker " + worker.state);
+    });
+  };
+  const register = ServiceWorkerContainer.prototype.register;
+  ServiceWorkerContainer.prototype.register = function (...args) {
+    note("register " + String(args[0]));
+    return register.apply(this, args).then(
+      (registration) => {
+        note("register resolved");
+        if (registration.installing !== null) {
+          watch(registration.installing);
+        }
+        registration.addEventListener("updatefound", () => {
+          note("update found");
+          if (registration.installing !== null) {
+            watch(registration.installing);
+          }
+        });
+
+        return registration;
+      },
+      (error) => {
+        note("register rejected: " + String(error));
+        throw error;
+      },
+    );
+  };
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    note("controller changed");
+  });
+})();`;
+
+/** What the page itself reports of its service worker, caches and offline status, read in the page. */
+const READ_OFFLINE_STATE = `(async () => {
+  const registrations = await navigator.serviceWorker.getRegistrations();
+  const names = await caches.keys();
+  const stores = [];
+  for (const name of names) {
+    stores.push(name + ": " + (await (await caches.open(name)).keys()).length + " entries");
+  }
+  const worker = (registration) =>
+    ["installing", "waiting", "active"]
+      .map((slot) => slot + "=" + (registration[slot]?.state ?? "none"))
+      .join(" ");
+
+  return {
+    caches: stores,
+    controlled: navigator.serviceWorker.controller !== null,
+    log: [...(globalThis.motesServiceWorkerLog ?? [])],
+    registrations: registrations.map((registration) => registration.scope + " " + worker(registration)),
+    status: document.querySelector('[data-testid="offline-status"]')?.outerHTML ?? "no status element",
+  };
+})()`;
+
 /** The faults, and a way to leave a document without counting what its teardown reports. */
 export interface FaultWatch {
   readonly faults: Faults;
+  /**
+   * Describes how far the service worker got, for a first visit that never became ready: its registration and install states, the caches' entry counts, the status element, every response that was not a success and every request that failed (cancelled ones too), and the console's errors and warnings from the page and its workers.
+   * @returns The description, one fact per line.
+   */
+  readonly describeInstall: () => Promise<string>;
   /**
    * Leaves the open document for a blank page. A module the old document was still importing fails as the document goes, which Firefox reports as an uncaught error of that document; what is reported while it goes is its teardown, not a fault of the app.
    * @returns Settles once the blank page has loaded.
@@ -29,11 +106,36 @@ export interface FaultWatch {
  * @param context - The browser context the app runs in.
  * @param page - The app's page.
  * @param origin - The app's origin; every request must stay on it.
- * @returns The faults, filled in as they happen, and the way to leave a document.
+ * @returns The faults, filled in as they happen, and the way to leave a document, once the recording of the service worker is in place for every document the context opens.
  */
-export function watchFaults(context: BrowserContext, page: Page, origin: string): FaultWatch {
+export async function watchFaults(
+  context: BrowserContext,
+  page: Page,
+  origin: string,
+): Promise<FaultWatch> {
   const faults: Faults = { errors: [], failed: [], foreign: [] };
+  const refused: string[] = [];
+  const dropped: string[] = [];
+  const messages: string[] = [];
+  const workers: string[] = [];
   let leaving = false;
+  await context.addInitScript(RECORD_SERVICE_WORKER);
+  context.on("serviceworker", (worker) => {
+    workers.push(`service worker script ${worker.url()}`);
+  });
+  context.on("response", (response) => {
+    if (!response.ok() && response.status() !== NOT_MODIFIED) {
+      refused.push(`${String(response.status())} ${response.url()}`);
+    }
+  });
+  context.on("requestfailed", (request) => {
+    dropped.push(`${request.url()}: ${request.failure()?.errorText ?? ""}`);
+  });
+  context.on("console", (message) => {
+    if (message.type() === "error" || message.type() === "warning") {
+      messages.push(`${message.type()}: ${message.text()}`);
+    }
+  });
   context.on("request", (request) => {
     const url = new URL(request.url());
     if ((url.protocol === "http:" || url.protocol === "https:") && url.origin !== origin) {
@@ -58,6 +160,19 @@ export function watchFaults(context: BrowserContext, page: Page, origin: string)
   });
 
   return {
+    describeInstall: async () => {
+      const read: unknown = await page.evaluate(READ_OFFLINE_STATE).catch((error: unknown) => ({
+        unreadable: String(error),
+      }));
+
+      return [
+        `page state: ${JSON.stringify(read, undefined, 2)}`,
+        `workers: ${JSON.stringify(workers)}`,
+        `responses that were not a success: ${JSON.stringify(refused)}`,
+        `requests that failed: ${JSON.stringify(dropped)}`,
+        `console errors and warnings: ${JSON.stringify(messages)}`,
+      ].join("\n");
+    },
     faults,
     leave: async () => {
       leaving = true;
@@ -68,12 +183,21 @@ export function watchFaults(context: BrowserContext, page: Page, origin: string)
 }
 
 /**
- * Waits for the app to say it works offline: the service worker has cached the shell and the page has cached the Python runtime.
+ * Waits for the app to say it works offline: the service worker has cached the shell and the page has cached the Python runtime. When it never does, the test keeps a description of the service worker's install as an attachment, so a first visit that stalls leaves evidence in the report.
  * @param page - The app's page.
+ * @param watch - The fault watch of the page's context.
  */
-export async function offlineReady(page: Page): Promise<void> {
+export async function offlineReady(page: Page, watch: FaultWatch): Promise<void> {
   const status = page.getByTestId("offline-status");
-  await expect(status).toHaveAttribute("data-offline", "ready", { timeout: READY_MS });
+  try {
+    await expect(status).toHaveAttribute("data-offline", "ready", { timeout: READY_MS });
+  } catch (error) {
+    await test.info().attach("service-worker-install.txt", {
+      body: await watch.describeInstall(),
+      contentType: "text/plain",
+    });
+    throw error;
+  }
   await expect(status).toContainText("Ready to work offline.");
 }
 
