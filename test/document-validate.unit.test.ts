@@ -503,31 +503,74 @@ describe("what the rules allow of a network space", () => {
   const SPARSE = 0.25;
   const TOO_MUCH = 1.5;
   const NODES = { def: 40, id: "nodes", max: 200, min: 8, t: "int" };
-  const network = (rewiring: unknown, nodes: unknown = { k: "param", name: "nodes" }): Edit[] => [
+  const REACH = { def: 2, id: "reach", max: 10, min: 1, t: "int" };
+  const NODES_PARAM = { k: "param", name: "nodes" };
+  const REACH_PARAM = { k: "param", name: "reach" };
+  /** A ring of three nodes is below the least a network has, and of six holds a reach of two but not three. */
+  const THREE = 3;
+  /** The place of the reach parameter, after the two the model has and the nodes. */
+  const REACH_SLOT = 3;
+  const SIX = 6;
+  const EIGHT = 8;
+  const network = (
+    rewiring: unknown,
+    sizes: { readonly nodes?: unknown; readonly reach?: unknown } = {},
+  ): Edit[] => [
     { path: ["params", 2], value: NODES },
+    { path: ["params", REACH_SLOT], value: REACH },
     {
       path: ["space"],
-      value: { nodes, reach: 2, rewiring, salt: 1, shape: "smallWorld" },
+      value: {
+        nodes: sizes.nodes ?? NODES_PARAM,
+        reach: sizes.reach ?? 2,
+        rewiring,
+        salt: 1,
+        shape: "smallWorld",
+      },
     },
   ];
   const rules = (edits: readonly Edit[]): readonly string[] =>
     findings(edits).map((found) => found.rule);
+  const withNodes = (nodes: object, reach: unknown): Edit[] => [
+    { path: ["params", 2], value: nodes },
+    ...network(SPARSE, { reach }).slice(1),
+  ];
 
   it("lets a ring of a parameter's nodes hold its reach, with a rewiring from 0 to 1", () => {
     expect(rules(network(SPARSE))).toEqual([]);
   });
 
-  it("refuses a rewiring that is not a probability, and points at it", () => {
+  it("refuses a rewiring that is not a probability for any value, and points at it", () => {
     expect(findings(network(TOO_MUCH))).toContainEqual(
+      expect.objectContaining({ path: ["space", "rewiring"], rule: "network-space" }),
+    );
+    expect(findings(network(-TOO_MUCH))).toContainEqual(
       expect.objectContaining({ path: ["space", "rewiring"], rule: "network-space" }),
     );
   });
 
-  it("refuses a parameter whose range lets the ring be too small for its reach", () => {
-    const small = { ...NODES, min: 5 };
-    expect(
-      findings([{ path: ["params", 2], value: small }, ...network(SPARSE).slice(1)]),
-    ).toContainEqual(expect.objectContaining({ path: ["space", "nodes"], rule: "network-space" }));
+  it("lets independent ranges of nodes and reach be jointly impossible at their extremes", () => {
+    expect(rules(network(SPARSE, { reach: REACH_PARAM }))).toEqual([]);
+    expect(rules(withNodes({ ...NODES, def: SIX, min: 4 }, REACH_PARAM))).toEqual([]);
+  });
+
+  it("refuses nodes that are too few for the reach for every value", () => {
+    const few = { ...NODES, def: THREE, max: THREE, min: 2 };
+    expect(findings(withNodes(few, REACH_PARAM))).toContainEqual(
+      expect.objectContaining({ path: ["space", "nodes"], rule: "network-space" }),
+    );
+    const five = { ...NODES, def: 5, max: 5, min: 4 };
+    expect(findings(withNodes(five, 2))).toContainEqual(
+      expect.objectContaining({ path: ["space", "nodes"], rule: "network-space" }),
+    );
+    expect(findings(withNodes(five, REACH_PARAM))).toEqual([]);
+  });
+
+  it("refuses constant nodes and reach that cannot make a ring", () => {
+    expect(findings(network(SPARSE, { nodes: SIX, reach: THREE }))).toContainEqual(
+      expect.objectContaining({ path: ["space", "nodes"], rule: "network-space" }),
+    );
+    expect(rules(network(SPARSE, { nodes: EIGHT, reach: THREE }))).toEqual([]);
   });
 
   it("has one axis, the node's index, so a position of two coordinates is refused", () => {

@@ -472,6 +472,8 @@ def case_model_small_world() -> None:
     expect.equal(world.cell_containing([6]), 6)
     expect.equal(m.build(SEED, {"nodes": 6}).space()["cellCount"], 6)
     raises(ValueError, lambda: m.build(SEED, {"nodes": 5}))
+    with pytest.raises(ValueError, match="ring of 5 nodes cannot hold 2 links on each side"):
+        m.build(SEED, {"nodes": 5})
     raises(RuntimeError, lambda: m.small_world(12, 2, 0, 0))
 
 
