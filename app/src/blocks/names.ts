@@ -39,14 +39,15 @@ export class NameField extends Blockly.FieldDropdown {
         ? (workspace.targetWorkspace ?? workspace)
         : workspace;
     const test = DECLARERS[this.source];
-    const declared = (target?.getAllBlocks(false) ?? [])
-      .filter((declarer) => test(declarer.type))
-      .map((declarer) => declarer.getFieldValue(DECLARED_NAME))
-      .filter((name): name is string => typeof name === "string");
+    const declared = (target?.getAllBlocks(false) ?? []).flatMap((declarer) => {
+      const name: unknown = test(declarer.type) ? declarer.getFieldValue(DECLARED_NAME) : undefined;
+
+      return typeof name === "string" ? [name] : [];
+    });
     const value: unknown = this.getValue();
-    const names = [
-      ...new Set([...declared, ...(typeof value === "string" ? [value] : [])]),
-    ].toSorted();
+    // While the field is being made it holds no value yet, and a dropdown must offer at least one option.
+    const current = typeof value === "string" ? value : "";
+    const names = [...new Set([...declared, current])].toSorted();
 
     return names.map((name): Blockly.MenuOption => [name, name]);
   }
