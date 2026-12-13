@@ -1,0 +1,342 @@
+import type { Neighbourhood } from "../space.ts";
+import type { FieldSpec } from "../world.ts";
+import type {
+  ModelCategory,
+  ModelDefinition,
+  ModelWorld,
+  PaletteName,
+  ParameterValue,
+  Values,
+} from "../models.ts";
+
+/** How a rule visits the motes of its kind. */
+export type RuleMode = "sequential" | "synchronous";
+
+/** A rule that runs on some ticks only: it runs on ticks that are a multiple of the period. */
+export interface Schedule {
+  /** How the motes are visited. */
+  readonly mode: RuleMode;
+  /** At least 1. */
+  readonly period: number;
+}
+
+/** The fields of a kind by name, each declared with `u8`, `i32`, `f64` or `conserved`. */
+export type Fields = Readonly<Record<string, FieldSpec>>;
+
+/** A field of a kind: what a layer, a sum, a write or a transfer names. */
+export interface FieldRef {
+  /** The kind's name. */
+  readonly kind: string;
+  /** The field's name. */
+  readonly field: string;
+}
+
+/** A parameter of a model: a slider declared once. Its value is the chosen one of the world whose callback is running. */
+export interface Parameter<V extends ParameterValue = ParameterValue> {
+  /** The parameter's name. */
+  readonly name: string;
+  /**
+   * The value chosen for the world whose rule, setup or metric is running.
+   * @throws Error outside such a callback.
+   */
+  readonly value: V;
+}
+
+/** A parameter given where a number is wanted when a world is built. */
+export type NumberOrParameter = number | Parameter<number>;
+
+/** Something with a length and an element at each index: an array or a list of motes. */
+export interface Indexed<T> {
+  readonly length: number;
+  at: (index: number) => T | undefined;
+}
+
+/** Whatever names a kind: a kind of any fields. */
+export interface KindRef {
+  /** The kind's name. */
+  readonly name: string;
+}
+
+/** A mote seen from a rule, the setup or a metric: its fields as read-only properties, and the members below. */
+export interface MoteMembers {
+  /** The mote's slot in its kind's storage: the cell for a patch. */
+  readonly slot: number;
+  /** The mote's position: the centre of its cell for a patch. Of another free mote only in the setup and in metrics. */
+  readonly position: readonly number[];
+  /** The patch under a free mote, or the patch itself. A model with more than one patch kind says which with `PatchKind.at`. */
+  readonly cell: Mote<Fields>;
+  /**
+   * Writes a field of the mote. In a synchronous rule it takes effect when the pass ends; a write to another mote needs a sequential rule, and a conserved field is only moved by `transfer`.
+   * @param field - A field of the mote's kind.
+   * @param value - The new value.
+   * @throws RangeError for a field of another kind.
+   */
+  set: (field: FieldRef, value: number) => void;
+  /**
+   * The patches next to a patch, in the engine's order.
+   * @returns The neighbouring patches.
+   */
+  neighbours: () => MoteList<Fields>;
+  /**
+   * The patches within some steps of a patch, itself first.
+   * @param radius - A non-negative integer.
+   * @returns The patches.
+   */
+  within: (radius: number) => MoteList<Fields>;
+  /**
+   * The living free motes of a kind on a patch, in slot order.
+   * @param kind - A free kind.
+   * @returns The motes.
+   */
+  occupants: <F extends Fields>(kind: AgentKind<F>) => MoteList<F>;
+  /**
+   * The number of living free motes of a kind on a patch.
+   * @param kind - A free kind.
+   * @returns The count.
+   */
+  count: (kind: KindRef) => number;
+  /**
+   * The first living free mote of a kind on a patch.
+   * @param kind - A free kind.
+   * @returns The mote, or `undefined` when there is none.
+   */
+  first: <F extends Fields>(kind: AgentKind<F>) => Mote<F> | undefined;
+  /** Removes the mote. A rule may remove another mote only when it is sequential. */
+  die: () => void;
+  /**
+   * Moves the visited free mote.
+   * @param target - A patch, or one coordinate per dimension.
+   */
+  moveTo: (target: MoteMembers | readonly number[]) => void;
+}
+
+/** A mote of a kind: its fields (read-only properties; write with `set`) and `MoteMembers`. */
+export type Mote<F extends Fields> = MoteMembers & { readonly [K in keyof F]: number };
+
+/** Motes in an order, with the reporters of the dialect. */
+export interface MoteList<F extends Fields> extends Iterable<Mote<F>> {
+  /** How many motes. */
+  readonly length: number;
+  /**
+   * The mote at an index.
+   * @param index - A whole number; negative counts from the end.
+   * @returns The mote, or `undefined` past the ends.
+   */
+  at: (index: number) => Mote<F> | undefined;
+  /**
+   * The sum of a field over the motes, added in list order.
+   * @param field - A field of the list's kind.
+   * @returns The sum.
+   */
+  sum: (field: FieldRef) => number;
+  /**
+   * How many motes have a field equal to a value.
+   * @param field - A field of the list's kind.
+   * @param value - The value.
+   * @returns The count.
+   */
+  countWhere: (field: FieldRef, value: number) => number;
+  /**
+   * The motes with the greatest value of a field, in list order. A random pick among ties is a separate, visible draw.
+   * @param field - A field of the list's kind.
+   * @returns The motes with the greatest value; empty for an empty list.
+   */
+  best: (field: FieldRef) => MoteList<F>;
+}
+
+/** What every kind offers besides its fields, which are `FieldRef`s. */
+export interface KindMembers<F extends Fields> {
+  /** The kind's name. */
+  readonly name: string;
+  /** Whether the kind is a patch: one mote per cell. */
+  readonly anchored: boolean;
+  /**
+   * The living motes of the kind in slot order: every cell for a patch. Of a free kind, only in the setup and in metrics.
+   * @returns The motes.
+   */
+  all: () => MoteList<F>;
+  /**
+   * The mote in a slot.
+   * @param slot - A slot of the kind.
+   * @returns The mote.
+   */
+  at: (slot: number) => Mote<F>;
+}
+
+/** A kind with one mote per cell. */
+export type PatchKind<F extends Fields> = KindMembers<F> & { readonly [K in keyof F]: FieldRef };
+
+/** A kind of motes that move through the space. */
+export type AgentKind<F extends Fields> = KindMembers<F> & { readonly [K in keyof F]: FieldRef };
+
+/** Options of `Model.agentLayer`: how the marks are coloured (one of `class` or `colourBy`), sized and pointed. */
+export interface AgentLayerOptions {
+  /** Every mark in one class of the categorical palette, counted from 0. */
+  readonly class?: number;
+  /** The field colouring each mark through `palette`. */
+  readonly colourBy?: string;
+  /** The palette of `colourBy`; sequential when absent. */
+  readonly palette?: PaletteName;
+  /** The range of `colourBy`; fitted to what is shown when absent. */
+  readonly colourRange?: readonly [number, number];
+  /** The field sizing each mark, its low end smallest. */
+  readonly sizeBy?: string;
+  /** The range of `sizeBy`; fitted to what is shown when absent. */
+  readonly sizeRange?: readonly [number, number];
+  /** The fields holding each mote's heading, one per coordinate of the space. */
+  readonly heading?: readonly string[];
+}
+
+/** What a model says about itself besides its parameters and layers. */
+export interface ModelOptions {
+  /** The title shown in an interface; the id when absent. */
+  readonly title?: string;
+  /** What the model shows; empty when absent. */
+  readonly summary?: string;
+  /** The family it belongs to; `showcase` when absent. */
+  readonly category?: ModelCategory;
+  /** The ticks a stored baseline runs; `DEFAULT_BASELINE_TICKS` when absent. */
+  readonly baselineTicks?: number;
+}
+
+/** An integer parameter: a default on `[min, max]`. */
+export interface IntegerOptions {
+  /** The default. */
+  readonly initial: number;
+  /** The least value. */
+  readonly min: number;
+  /** The greatest value. */
+  readonly max: number;
+  /** What the value is measured in. */
+  readonly unit?: string;
+}
+
+/** A real parameter: a default on `[min, max]`, linear or logarithmic. */
+export interface RealOptions extends IntegerOptions {
+  /** How a slider spans the range. */
+  readonly scale?: "linear" | "log";
+}
+
+/** A parameter that is one of a list. */
+export interface ChoiceOptions {
+  /** The default, one of the choices. */
+  readonly initial: ParameterValue;
+  /** The choices, numbers or texts. */
+  readonly choices: readonly ParameterValue[];
+}
+
+/** The members of a model. */
+export interface Model {
+  /** The model's id. */
+  readonly id: string;
+  /**
+   * Declares an integer parameter.
+   * @param name - A lower-case name with underscores.
+   * @param options - The default, the range and the unit.
+   * @returns The parameter.
+   * @throws RangeError for a default outside the range or a name already used.
+   */
+  integer: (name: string, options: Readonly<IntegerOptions>) => Parameter<number>;
+  /**
+   * Declares a real parameter.
+   * @param name - A lower-case name with underscores.
+   * @param options - The default, the range, the scale and the unit.
+   * @returns The parameter.
+   * @throws RangeError for a default outside the range or a name already used.
+   */
+  real: (name: string, options: Readonly<RealOptions>) => Parameter<number>;
+  /**
+   * Declares a parameter that is one of a list.
+   * @param name - A lower-case name with underscores.
+   * @param options - The default and the choices.
+   * @returns The parameter.
+   * @throws RangeError for a default that is not a choice or a name already used.
+   */
+  choice: (name: string, options: Readonly<ChoiceOptions>) => Parameter;
+  /**
+   * Declares the space: a cubic lattice whose axes all wrap.
+   * @param sizes - The cells along each axis, numbers or parameters.
+   * @param neighbourhood - Which cells are neighbours, or a choice parameter giving it; `moore` when absent.
+   */
+  torus: (sizes: readonly NumberOrParameter[], neighbourhood?: Neighbourhood | Parameter) => void;
+  /**
+   * Declares the space: a cubic lattice with open edges.
+   * @param sizes - The cells along each axis, numbers or parameters.
+   * @param neighbourhood - Which cells are neighbours, or a choice parameter giving it; `moore` when absent.
+   */
+  bounded: (sizes: readonly NumberOrParameter[], neighbourhood?: Neighbourhood | Parameter) => void;
+  /**
+   * Declares a kind with one mote per cell.
+   * @param name - A lower-case name with underscores.
+   * @param fields - Its fields, in the order they are stored.
+   * @returns The kind.
+   */
+  patches: <F extends Fields>(name: string, fields: F) => PatchKind<F>;
+  /**
+   * Declares a kind of motes that move through the space.
+   * @param name - A lower-case name with underscores.
+   * @param fields - Its fields, in the order they are stored.
+   * @returns The kind.
+   */
+  agents: <F extends Fields>(name: string, fields: F) => AgentKind<F>;
+  /**
+   * Declares what happens once when a world is built. Its random draws come from the stream seeded `seed ^ salt`, never the world's own.
+   * @param salt - Separates the setup's stream from the world's.
+   * @param run - The setup.
+   * @throws Error when the model already has a setup.
+   */
+  setup: (salt: number, run: () => void) => void;
+  /**
+   * Declares a rule applied to every mote of a kind each tick.
+   * @param name - The rule's name.
+   * @param kind - The kind whose motes it visits.
+   * @param schedule - Whether each mote sees the writes before it (`sequential`) or the state from the start (`synchronous`), or that with a period.
+   * @param run - The rule, applied to one mote.
+   */
+  rule: <F extends Fields>(
+    name: string,
+    kind: PatchKind<F> | AgentKind<F>,
+    schedule: RuleMode | Readonly<Schedule>,
+    run: (me: Mote<F>) => void,
+  ) => void;
+  /**
+   * Declares a named number summarising the state. It may use `count`, `total`, `tick`, a list's reporters and arithmetic.
+   * @param name - The metric's name.
+   * @param run - The reporter.
+   */
+  metric: (name: string, run: () => number) => void;
+  /**
+   * Declares a drawable layer of a field of patches.
+   * @param field - The field.
+   * @param label - Its name in an interface.
+   * @param palette - How values become colours.
+   * @param bounds - The values mapped to the ends of the palette; fitted to what is shown when absent.
+   */
+  layer: (
+    field: FieldRef,
+    label: string,
+    palette: PaletteName,
+    bounds?: readonly [number, number],
+  ) => void;
+  /**
+   * Declares a drawable layer of free motes.
+   * @param kind - The free kind drawn.
+   * @param label - Its name in an interface.
+   * @param options - Colour, size and heading.
+   * @throws RangeError unless exactly one of `class` and `colourBy` is given, or for a field the kind lacks.
+   */
+  agentLayer: (kind: KindRef, label: string, options: Readonly<AgentLayerOptions>) => void;
+  /**
+   * The model as plain data, as a registered model carries it.
+   * @returns The definition.
+   */
+  definition: () => ModelDefinition;
+  /**
+   * Builds the model's world at tick 0.
+   * @param seed - The seed, converted to 32 bits as `seed >>> 0`.
+   * @param values - Values over the defaults.
+   * @returns The world.
+   * @throws RangeError for a value outside its parameter's range or a name that is no parameter, or a declaration that does not build.
+   */
+  build: (seed: number, values?: Values) => ModelWorld;
+}

@@ -1,0 +1,142 @@
+import type { Rng } from "../functions.ts";
+import type { Space } from "../space.ts";
+import type {
+  AgentLayerSpec,
+  LayerSpec,
+  ParameterSpec,
+  ParameterValue,
+  Values,
+} from "../models.ts";
+import type { SpawnInit } from "../world.ts";
+import type { HandleClass, MoteHandle } from "./motes.ts";
+import type {
+  Fields,
+  FieldRef,
+  ModelOptions,
+  NumberOrParameter,
+  Parameter,
+  RuleMode,
+} from "./types.ts";
+import type { Neighbourhood } from "../space.ts";
+
+/** A kind as declared. */
+export interface KindDeclaration {
+  readonly name: string;
+  readonly anchored: boolean;
+  readonly fields: Fields;
+}
+
+/** A rule as declared: `run` takes the handle of the visited mote. */
+export interface RuleDeclaration {
+  readonly name: string;
+  readonly kind: string;
+  readonly mode: RuleMode;
+  readonly period: number;
+  readonly run: (handle: MoteHandle) => void;
+}
+
+/** The space as declared: its sizes and neighbourhood may be parameters, resolved when a world is built. */
+export interface SpaceDeclaration {
+  readonly wrap: boolean;
+  readonly sizes: readonly NumberOrParameter[];
+  readonly neighbourhood: Neighbourhood | Parameter;
+}
+
+/** Everything `build` needs, collected by the declaring members. */
+export interface Declaration {
+  readonly id: string;
+  readonly options: ModelOptions;
+  readonly parameters: Map<string, ParameterSpec>;
+  readonly defaults: Map<string, ParameterValue>;
+  readonly kinds: Map<string, KindDeclaration>;
+  readonly rules: RuleDeclaration[];
+  readonly metrics: Map<string, () => number>;
+  readonly layers: LayerSpec[];
+  readonly agentLayers: AgentLayerSpec[];
+  /** The handle class of each kind, made on first use. */
+  readonly handles: Map<string, HandleClass>;
+  space: SpaceDeclaration | undefined;
+  setup: { readonly salt: number; readonly run: () => void } | undefined;
+}
+
+/** What a callback may do to the world it runs in; each member refuses what its callback may not do. */
+export interface Access {
+  readonly tick: () => number;
+  readonly rng: () => Rng;
+  readonly read: (kind: string, slot: number, field: string) => number;
+  readonly write: (kind: string, slot: number, field: string, value: number) => void;
+  readonly occupants: (kind: string, cell: number) => readonly number[];
+  readonly position: (kind: string, slot: number) => readonly number[];
+  readonly spawn: (kind: string, init: SpawnInit) => void;
+  readonly kill: (kind: string, slot: number) => void;
+  readonly moveTo: (kind: string, slot: number, point: readonly number[]) => void;
+  readonly transfer: (field: FieldRef, from: number, to: number, amount: number) => void;
+  readonly slots: (kind: string) => readonly number[];
+  readonly count: (kind: string) => number;
+  readonly total: (kind: string, field: string) => number;
+}
+
+/** A running callback's surroundings: the declaration, the values and space of its world, and what it may do. */
+export interface Frame {
+  readonly declaration: Declaration;
+  readonly values: Values;
+  readonly space: Space;
+  readonly access: Access;
+}
+
+const frames: Frame[] = [];
+
+/**
+ * Runs a callback with a frame as the one the model functions act on, and restores the previous one after.
+ * @param frame - The frame.
+ * @param run - The callback.
+ * @returns What the callback returns.
+ */
+export function inFrame<T>(frame: Readonly<Frame>, run: () => T): T {
+  frames.push(frame);
+  try {
+    return run();
+  } finally {
+    frames.pop();
+  }
+}
+
+/**
+ * The frame of the running callback.
+ * @returns The frame.
+ * @throws Error outside a rule, a setup or a metric.
+ */
+export function current(): Frame {
+  const frame = frames.at(-1);
+  if (frame === undefined) {
+    throw new Error("this is available only in a rule, a setup or a metric of a built world");
+  }
+
+  return frame;
+}
+
+/**
+ * Refuses what the running callback may not do.
+ * @param what - What was attempted.
+ * @param where - Where it is allowed.
+ * @throws Error always.
+ */
+export function refuse(what: string, where: string): never {
+  throw new Error(`${what} is available only ${where}`);
+}
+
+/**
+ * Finds a kind of a declaration.
+ * @param declaration - The declaration.
+ * @param name - The kind's name.
+ * @returns The kind.
+ * @throws RangeError for an unknown kind.
+ */
+export function kindOf(declaration: Readonly<Declaration>, name: string): KindDeclaration {
+  const kind = declaration.kinds.get(name);
+  if (kind === undefined) {
+    throw new RangeError(`${declaration.id} has no kind ${name}`);
+  }
+
+  return kind;
+}

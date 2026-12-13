@@ -1,0 +1,387 @@
+import type { AgentLayerSpec, LayerSpec, ParameterSpec, ParameterValue } from "../models.ts";
+import type { Neighbourhood } from "../space.ts";
+import { checkValue, buildWorld } from "./build.ts";
+import { current, kindOf } from "./frame.ts";
+import type { Declaration, KindDeclaration } from "./frame.ts";
+import { DEFAULT_BASELINE_TICKS, range } from "./functions.ts";
+import { handleOf, listOf, moteOf } from "./motes.ts";
+import type {
+  FieldRef,
+  Fields,
+  KindMembers,
+  Model,
+  ModelOptions,
+  NumberOrParameter,
+  Parameter,
+  PatchKind,
+} from "./types.ts";
+
+/** What a field may not be named: the members of a mote and of a kind. */
+const RESERVED_MEMBERS: ReadonlySet<string> = new Set([
+  "all",
+  "anchored",
+  "at",
+  "cell",
+  "count",
+  "die",
+  "first",
+  "moveTo",
+  "name",
+  "neighbours",
+  "occupants",
+  "position",
+  "set",
+  "slot",
+  "within",
+]);
+
+const IDENTIFIER = /^[a-z][a-z0-9_]*$/u;
+const METRIC_NAME = /^[a-z][A-Za-z0-9_]*$/u;
+const MODEL_ID = /^[a-z][a-z0-9_-]*$/u;
+const FIRST_PERIOD = 1;
+
+/**
+ * Checks a name a user chooses.
+ * @param what - What it names.
+ * @param name - The name.
+ * @param pattern - What the name must match.
+ * @throws RangeError when it does not match.
+ */
+function checkName(what: string, name: string, pattern: Readonly<RegExp>): void {
+  if (!pattern.test(name)) {
+    throw new RangeError(`${what} ${JSON.stringify(name)} is not an allowed name`);
+  }
+}
+
+/**
+ * The value chosen for a parameter in the running callback's world.
+ * @param name - The parameter's name.
+ * @returns The value.
+ * @throws Error outside a callback; RangeError when the world has no value.
+ */
+function chosenValue(name: string): ParameterValue {
+  const value = current().values[name];
+  if (value === undefined) {
+    throw new RangeError(`no value for the parameter ${name}`);
+  }
+
+  return value;
+}
+
+/** A parameter of a choice: its value is the chosen one of the world whose callback is running. */
+class ChoiceParameter implements Parameter {
+  readonly name: string;
+
+  constructor(name: string) {
+    this.name = name;
+  }
+
+  get value(): ParameterValue {
+    return chosenValue(this.name);
+  }
+}
+
+/** A parameter that is a number: an integer or a real. */
+class NumberParameter implements Parameter<number> {
+  readonly name: string;
+
+  constructor(name: string) {
+    this.name = name;
+  }
+
+  get value(): number {
+    const value = chosenValue(this.name);
+    if (typeof value !== "number") {
+      throw new RangeError(`the parameter ${this.name} is not a number`);
+    }
+
+    return value;
+  }
+}
+
+/**
+ * Whether an object has a property for every field of a kind.
+ * @param kind - The object.
+ * @param fields - The kind's fields.
+ * @returns True when it has them all.
+ */
+function hasRefs<F extends Fields>(
+  kind: Readonly<KindMembers<F>>,
+  fields: Fields,
+): kind is KindMembers<F> & { readonly [K in keyof F]: FieldRef } {
+  return Object.keys(fields).every((field) => field in kind);
+}
+
+/**
+ * Declares a kind and makes the object a model's code names it by.
+ * @param declaration - The model's declaration.
+ * @param kind - The kind's name, whether it is a patch kind and its fields.
+ * @returns The kind, with a `FieldRef` for each field.
+ * @throws RangeError for a name or field name that is not allowed or already used.
+ */
+function declareKind<F extends Fields>(
+  declaration: Readonly<Declaration>,
+  kind: Readonly<KindDeclaration> & { readonly fields: F },
+): PatchKind<F> {
+  const { anchored, fields, name } = kind;
+  checkName("a kind", name, IDENTIFIER);
+  if (declaration.kinds.has(name)) {
+    throw new RangeError(`${declaration.id} already has a kind ${name}`);
+  }
+  for (const field of Object.keys(fields)) {
+    checkName("a field", field, IDENTIFIER);
+    if (RESERVED_MEMBERS.has(field)) {
+      throw new RangeError(`${field} is a member of a mote or a kind and cannot name a field`);
+    }
+  }
+  declaration.kinds.set(name, kind);
+  const members: KindMembers<F> = {
+    all: () => {
+      const { access, declaration: own, space } = current();
+      const slots = anchored ? range(space.cellCount) : access.slots(name);
+
+      return listOf(slots.map((slot) => moteOf<F>(handleOf(own, name, slot), fields)));
+    },
+    anchored,
+    at: (slot) => moteOf<F>(handleOf(declaration, name, slot), fields),
+    name,
+  };
+  const refs = Object.fromEntries(
+    Object.keys(fields).map((field): [string, FieldRef] => [field, { field, kind: name }]),
+  );
+  const declared = { ...members, ...refs };
+  if (!hasRefs(declared, fields)) {
+    throw new Error("a kind lacks a reference to a field");
+  }
+
+  return declared;
+}
+
+/**
+ * Records a parameter's declaration.
+ * @param declaration - The model's declaration.
+ * @param name - The parameter's name.
+ * @param spec - What it allows.
+ * @param initial - The default.
+ * @throws RangeError for a name already used or a default the parameter does not allow.
+ */
+function declareParameter(
+  declaration: Readonly<Declaration>,
+  name: string,
+  spec: Readonly<ParameterSpec>,
+  initial: ParameterValue,
+): void {
+  checkName("a parameter", name, IDENTIFIER);
+  if (declaration.parameters.has(name)) {
+    throw new RangeError(`${declaration.id} already has a parameter ${name}`);
+  }
+  checkValue(declaration.id, name, spec, initial);
+  declaration.parameters.set(name, spec);
+  declaration.defaults.set(name, initial);
+}
+
+/**
+ * A layer's range: both ends, or neither for a range fitted to what is shown.
+ * @param bounds - The low and high ends, or `undefined`.
+ * @returns The range.
+ */
+function rangeOf(bounds: readonly [number, number] | undefined): LayerSpec["range"] {
+  return bounds === undefined ? "auto" : [bounds[0], bounds[1]];
+}
+
+/**
+ * Checks that a kind has a field.
+ * @param kind - The kind.
+ * @param field - The field's name.
+ * @throws RangeError when it has not.
+ */
+function checkField(kind: Readonly<KindDeclaration>, field: string): void {
+  if (!(field in kind.fields)) {
+    throw new RangeError(`${kind.name} has no field ${field}`);
+  }
+}
+
+/**
+ * Builds the agent layer an `agentLayer` call describes.
+ * @param declared - The kind drawn.
+ * @param label - The layer's name.
+ * @param options - Colour, size and heading.
+ * @returns The layer.
+ * @throws RangeError unless exactly one of `class` and `colourBy` is given, or for a field the kind lacks.
+ */
+function agentLayerOf(
+  declared: Readonly<KindDeclaration>,
+  label: string,
+  options: Readonly<Parameters<Model["agentLayer"]>[2]>,
+): AgentLayerSpec {
+  if (declared.anchored) {
+    throw new RangeError(`${declared.name} is a patch kind: draw it with layer`);
+  }
+  const { colourBy, heading, sizeBy } = options;
+  if ((options.class === undefined) === (colourBy === undefined)) {
+    throw new RangeError("an agent layer needs exactly one of class and colourBy");
+  }
+  for (const field of [colourBy, sizeBy, ...(heading ?? [])]) {
+    if (field !== undefined) {
+      checkField(declared, field);
+    }
+  }
+  const colour: AgentLayerSpec["colour"] =
+    colourBy === undefined
+      ? { by: "class", class: options.class ?? 0 }
+      : {
+          by: "field",
+          field: colourBy,
+          palette: options.palette ?? "sequential",
+          range: rangeOf(options.colourRange),
+        };
+
+  return {
+    colour,
+    ...(heading === undefined ? {} : { heading: [...heading] }),
+    kind: declared.name,
+    label,
+    ...(sizeBy === undefined ? {} : { size: { field: sizeBy, range: rangeOf(options.sizeRange) } }),
+  };
+}
+
+/**
+ * Declares a model.
+ * @param id - Lower-case words joined by hyphens or underscores, used in links.
+ * @param options - Title, summary, category and baseline length.
+ * @returns The model, to which parameters, a space, kinds, a setup, rules, metrics and layers are declared.
+ * @throws RangeError for an id that is not a name.
+ */
+export function model(id: string, options: Readonly<ModelOptions> = {}): Model {
+  checkName("the model id", id, MODEL_ID);
+  const declaration: Declaration = {
+    agentLayers: [],
+    defaults: new Map(),
+    handles: new Map(),
+    id,
+    kinds: new Map(),
+    layers: [],
+    metrics: new Map(),
+    options,
+    parameters: new Map(),
+    rules: [],
+    setup: undefined,
+    space: undefined,
+  };
+  const declareSpace = (
+    wrap: boolean,
+    sizes: readonly NumberOrParameter[],
+    neighbourhood: Neighbourhood | Parameter,
+  ): void => {
+    if (declaration.space !== undefined) {
+      throw new Error(`${id} already has a space`);
+    }
+    declaration.space = { neighbourhood, sizes, wrap };
+  };
+  const numberParameter = (name: string, spec: Readonly<ParameterSpec>, initial: number) => {
+    declareParameter(declaration, name, spec, initial);
+
+    return new NumberParameter(name);
+  };
+
+  return {
+    agentLayer: (kind, label, layerOptions) => {
+      declaration.agentLayers.push(
+        agentLayerOf(kindOf(declaration, kind.name), label, layerOptions),
+      );
+    },
+    agents: (name, fields) => declareKind(declaration, { anchored: false, fields, name }),
+    bounded: (sizes, neighbourhood = "moore") => {
+      declareSpace(false, sizes, neighbourhood);
+    },
+    build: (seed, values = {}) => buildWorld(declaration, seed, values),
+    choice: (name, choiceOptions) => {
+      declareParameter(
+        declaration,
+        name,
+        { choices: [...choiceOptions.choices], kind: "choice" },
+        choiceOptions.initial,
+      );
+
+      return new ChoiceParameter(name);
+    },
+    definition: () => ({
+      agentLayers: declaration.agentLayers.map((layer) => ({ ...layer })),
+      baselineTicks: options.baselineTicks ?? DEFAULT_BASELINE_TICKS,
+      category: options.category ?? "showcase",
+      defaults: Object.fromEntries(declaration.defaults),
+      id,
+      layers: declaration.layers.map((layer) => ({ ...layer })),
+      parameters: Object.fromEntries(declaration.parameters),
+      summary: options.summary ?? "",
+      title: options.title ?? id,
+    }),
+    id,
+    integer: (name, integerOptions) =>
+      numberParameter(
+        name,
+        {
+          kind: "integer",
+          max: integerOptions.max,
+          min: integerOptions.min,
+          ...(integerOptions.unit === undefined ? {} : { unit: integerOptions.unit }),
+        },
+        integerOptions.initial,
+      ),
+    layer: (field, label, palette, bounds) => {
+      if (!kindOf(declaration, field.kind).anchored) {
+        throw new RangeError(`${field.kind} is a free kind: draw it with agentLayer`);
+      }
+      declaration.layers.push({
+        field: field.field,
+        kind: field.kind,
+        label,
+        palette,
+        range: rangeOf(bounds),
+      });
+    },
+    metric: (name, run) => {
+      checkName("a metric", name, METRIC_NAME);
+      if (declaration.metrics.has(name)) {
+        throw new RangeError(`${id} already has a metric ${name}`);
+      }
+      declaration.metrics.set(name, run);
+    },
+    patches: (name, fields) => declareKind(declaration, { anchored: true, fields, name }),
+    real: (name, realOptions) =>
+      numberParameter(
+        name,
+        {
+          kind: "real",
+          max: realOptions.max,
+          min: realOptions.min,
+          ...(realOptions.scale === undefined ? {} : { scale: realOptions.scale }),
+          ...(realOptions.unit === undefined ? {} : { unit: realOptions.unit }),
+        },
+        realOptions.initial,
+      ),
+    rule: (name, kind, schedule, run) => {
+      const { fields } = kindOf(declaration, kind.name);
+      const { mode, period } =
+        typeof schedule === "string" ? { mode: schedule, period: FIRST_PERIOD } : schedule;
+      declaration.rules.push({
+        kind: kind.name,
+        mode,
+        name,
+        period,
+        run: (handle) => {
+          run(moteOf(handle, fields));
+        },
+      });
+    },
+    setup: (salt, run) => {
+      if (declaration.setup !== undefined) {
+        throw new Error(`${id} already has a setup`);
+      }
+      declaration.setup = { run, salt };
+    },
+    torus: (sizes, neighbourhood = "moore") => {
+      declareSpace(true, sizes, neighbourhood);
+    },
+  };
+}

@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { copyFileSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 /**
@@ -27,6 +27,16 @@ function run(command: string, args: readonly string[]): string {
     encoding: "utf8",
     stdio: ["ignore", "pipe", "inherit"],
   });
+}
+
+/**
+ * The TypeScript sources copied into the output, in every directory, which the compiler turns into JavaScript and declarations.
+ * @returns Their paths.
+ */
+function sources(): string[] {
+  return readdirSync(output, { encoding: "utf8", recursive: true })
+    .filter((file) => file.endsWith(".ts") && !file.endsWith(".d.ts"))
+    .map((file) => join(output, file));
 }
 
 /**
@@ -97,9 +107,7 @@ run("wasm-opt", [
 ]);
 
 // The TypeScript layer and two entry points that instantiate the module and install it: synchronously from the file in Node, by fetching it beside the entry elsewhere (bundlers recognise the URL and emit the asset).
-for (const file of readdirSync(join(packageDirectory, "src"))) {
-  copyFileSync(join(packageDirectory, "src", file), join(output, file));
-}
+cpSync(join(packageDirectory, "src"), output, { recursive: true });
 const entry = (instantiate: string): string =>
   [
     'import * as bindings from "./wasm/motes_wasm.js";',
@@ -124,11 +132,11 @@ writeFileSync(
 // The model API's entry points install the engine through the main entry points, so importing only `@mearman/motes-wasm/model` is enough.
 writeFileSync(
   join(output, "node-model.ts"),
-  'import "./node.ts";\nexport * from "./model.ts";\n',
+  'import "./node.ts";\nexport * from "./model/index.ts";\n',
 );
 writeFileSync(
   join(output, "browser-model.ts"),
-  'import "./browser.ts";\nexport * from "./model.ts";\n',
+  'import "./browser.ts";\nexport * from "./model/index.ts";\n',
 );
 run(join(root, "node_modules", ".bin", "tsc"), [
   "--declaration",
@@ -152,14 +160,10 @@ run(join(root, "node_modules", ".bin", "tsc"), [
   output,
   "--outDir",
   output,
-  ...readdirSync(output)
-    .filter((file) => file.endsWith(".ts") && !file.endsWith(".d.ts"))
-    .map((file) => join(output, file)),
+  ...sources(),
 ]);
-for (const file of readdirSync(output)) {
-  if (file.endsWith(".ts") && !file.endsWith(".d.ts")) {
-    rmSync(join(output, file));
-  }
+for (const file of sources()) {
+  rmSync(file);
 }
 
 // The published manifest: the development one with its paths made relative to pkg/ and the files the package ships.
@@ -186,7 +190,7 @@ writeFileSync(
           default: "./browser-model.js",
         },
       },
-      files: ["*.js", "*.d.ts", "wasm/"],
+      files: ["*.js", "*.d.ts", "model/", "wasm/"],
       sideEffects: ["./node.js", "./browser.js", "./node-model.js", "./browser-model.js"],
     },
     null,
