@@ -1,0 +1,125 @@
+from motes.model import (
+    attempts,
+    below,
+    cell_index,
+    count,
+    divide,
+    empty_motes,
+    i32,
+    item_at,
+    length_of,
+    maximum,
+    model,
+    pick,
+    position,
+    random,
+    spawn,
+    tick,
+    total,
+    u8,
+    upto,
+    with_appended,
+    with_item_at,
+)
+
+# Termites move wood chips at random, picking one up when they meet it and putting it down by the next, until the chips lie in a few piles.
+termites_2 = model("termites")
+density = termites_2.real("density", initial=0.2, minimum=0, maximum=0.5)
+size = termites_2.integer("size", initial=24, minimum=8, maximum=128)
+termites = termites_2.integer("termites", initial=40, minimum=1, maximum=500)
+termites_2.torus([size, size], "moore")
+patch = termites_2.patches("patch", chip=u8(0))
+# A termite writes only itself: it records the action it took, the tick of it and the cell it put a chip down on, and the cells settle the books in a second pass. The tick of a termite that has not acted is -1, which no tick equals.
+termite = termites_2.agents("termite", action=u8(0), action_tick=i32(-1), carrying=u8(0), drop_cell=i32(0))
+# Whether another termite took this action on this tick, so no chip is taken twice and none is put on a full cell.
+def acted(other: termite, taken: float) -> bool:
+    return other.action_tick == tick() and other.action == taken
+# How many chips a cell holds once the actions already taken on this tick are counted: a chip picked up where a termite stands is gone, and one put down on the cell from the cell or a neighbour is there.
+def chips_after_actions(site: patch) -> float:
+    chips = site.chip
+    for other in site.occupants(termite):
+        if acted(other, 1.0):
+            chips = chips - 1.0
+    for other in site.occupants(termite):
+        if acted(other, 2.0) and other.drop_cell == cell_index(site):
+            chips += 1.0
+    for near in site.neighbours():
+        for other in near.occupants(termite):
+            if acted(other, 2.0) and other.drop_cell == cell_index(site):
+                chips += 1.0
+    return chips
+# The piles of chips on the ground, which are maximal sets of cells holding a chip that are joined by neighbour links: the chips on the ground, the number of piles or the mean size of a pile.
+def piles(which: float) -> float:
+    seen = []
+    for slot in upto(count(patch)):
+        seen = with_appended(seen, 0.0)
+    ground = 0.0
+    clusters = 0.0
+    for start in patch.all():
+        if start.chip != 0.0 and item_at(seen, cell_index(start)) == 0.0:
+            seen = with_item_at(seen, cell_index(start), 1.0)
+            queue = empty_motes(patch)
+            queue = with_appended(queue, start)
+            next = 0.0
+            # The queue holds each cell of the pile once, so it is drained in at most as many passes as there are cells.
+            for visit in attempts(16384, lambda: next >= length_of(queue)):
+                current = item_at(queue, next)
+                next += 1.0
+                for n in current.neighbours():
+                    if n.chip == 1.0 and item_at(seen, cell_index(n)) == 0.0:
+                        seen = with_item_at(seen, cell_index(n), 1.0)
+                        queue = with_appended(queue, n)
+            ground += length_of(queue)
+            clusters += 1.0
+    return ground if which == 0.0 else clusters if which == 1.0 else 0.0 if clusters == 0.0 else divide(ground, clusters)
+@termites_2.setup(0x7e51)
+def setup():
+    for c in patch.all():
+        c.set(patch.chip, 1.0 if random() < density.value else 0.0)
+    for placed in upto(termites.value):
+        spawn(termite, {}, position(below(size.value), below(size.value)))
+@termites_2.rule("forage", termite, "sequential")
+def forage_rule(me):
+    here = pick(me.cell.neighbours())
+    me.move_to(here)
+    if chips_after_actions(here) == 0.0:
+        return
+    now = tick()
+    if me.carrying == 0.0:
+        me.set(termite.carrying, 1.0)
+        me.set(termite.action, 1.0)
+        me.set(termite.action_tick, now)
+        return
+    free = empty_motes(patch)
+    for neighbour in here.neighbours():
+        if chips_after_actions(neighbour) == 0.0:
+            free = with_appended(free, neighbour)
+    # The choice is drawn even when no neighbour is free, from at least one.
+    chosen = below(maximum(length_of(free), 1.0))
+    if chosen < length_of(free):
+        target = item_at(free, chosen)
+        me.set(termite.carrying, 0.0)
+        me.set(termite.action, 2.0)
+        me.set(termite.action_tick, now)
+        me.set(termite.drop_cell, cell_index(target))
+@termites_2.rule("settle", patch, "synchronous")
+def settle_rule(me):
+    chips = me.chip
+    slot = cell_index(me)
+    for other in me.occupants(termite):
+        if other.action_tick == tick():
+            if other.action == 1.0:
+                chips = chips - 1.0
+            elif other.action == 2.0 and other.drop_cell == slot:
+                chips += 1.0
+    for near in me.neighbours():
+        for other in near.occupants(termite):
+            if other.action_tick == tick() and other.action == 2.0 and other.drop_cell == slot:
+                chips += 1.0
+    me.set(patch.chip, chips)
+termites_2.metric("chips", lambda: piles(0.0) + total(termite.carrying))
+termites_2.metric("clusters", lambda: piles(1.0))
+termites_2.metric("meanPileSize", lambda: piles(2.0))
+termites_2.layer(patch.chip, "Wood chip", "binary", (0, 1))
+termites_2.agent_layer(termite, "Termites", colour_by="carrying", palette="categorical", colour_range=(0, 1))
+build = termites_2.build

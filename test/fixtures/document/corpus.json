@@ -332,6 +332,25 @@
         "lightning": 0.001,
         "neighbourhood": "moore"
       }
+    },
+    {
+      "id": "termites",
+      "registered": "termites",
+      "seed": 1,
+      "template": "termites",
+      "ticks": 200
+    },
+    {
+      "id": "termites-crowded",
+      "registered": "termites",
+      "seed": 1,
+      "template": "termites",
+      "ticks": 150,
+      "values": {
+        "density": 0.5,
+        "size": 12,
+        "termites": 120
+      }
     }
   ]
 }
