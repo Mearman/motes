@@ -1,0 +1,752 @@
+{
+  "agentLayers": [],
+  "kinds": [
+    {
+      "fields": [
+        {
+          "exp": 0,
+          "id": "grains",
+          "init": 0,
+          "t": "conserved"
+        },
+        {
+          "id": "toppled",
+          "init": 0,
+          "t": "u8"
+        },
+        {
+          "id": "topplings",
+          "init": 0,
+          "t": "i32"
+        }
+      ],
+      "id": "cell",
+      "patch": true,
+      "trivia": {
+        "c": [
+          "The pile is the inner square of cells; the ring around it is the sink the grains fall into, and its corner at cell 0 holds the grains still to be added, which no toppling reaches."
+        ]
+      }
+    }
+  ],
+  "layers": [
+    {
+      "field": "grains",
+      "kind": "cell",
+      "label": "Grains",
+      "palette": "sequential",
+      "range": [
+        0,
+        4
+      ]
+    }
+  ],
+  "metrics": [
+    {
+      "body": [],
+      "e": {
+        "field": "toppled",
+        "k": "total",
+        "kind": "cell"
+      },
+      "id": "avalanche"
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "pile",
+          "value": 0
+        },
+        {
+          "body": [
+            {
+              "clauses": [
+                {
+                  "body": [
+                    {
+                      "k": "bump",
+                      "name": "pile",
+                      "value": {
+                        "field": "grains",
+                        "k": "of",
+                        "mote": {
+                          "k": "local",
+                          "name": "c"
+                        }
+                      }
+                    }
+                  ],
+                  "when": {
+                    "args": [
+                      {
+                        "k": "cellIndex",
+                        "mote": {
+                          "k": "local",
+                          "name": "c"
+                        }
+                      }
+                    ],
+                    "k": "call",
+                    "name": "in_pile"
+                  }
+                }
+              ],
+              "k": "if",
+              "otherwise": []
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "all",
+            "kind": "cell"
+          },
+          "var": "c"
+        }
+      ],
+      "e": {
+        "k": "local",
+        "name": "pile"
+      },
+      "id": "grains"
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "sunk",
+          "value": 0
+        },
+        {
+          "body": [
+            {
+              "clauses": [
+                {
+                  "body": [
+                    {
+                      "k": "bump",
+                      "name": "sunk",
+                      "value": {
+                        "field": "grains",
+                        "k": "of",
+                        "mote": {
+                          "k": "local",
+                          "name": "c"
+                        }
+                      }
+                    }
+                  ],
+                  "when": {
+                    "a": {
+                      "a": {
+                        "args": [
+                          {
+                            "k": "cellIndex",
+                            "mote": {
+                              "k": "local",
+                              "name": "c"
+                            }
+                          }
+                        ],
+                        "k": "call",
+                        "name": "in_pile"
+                      },
+                      "k": "not"
+                    },
+                    "b": {
+                      "a": {
+                        "k": "cellIndex",
+                        "mote": {
+                          "k": "local",
+                          "name": "c"
+                        }
+                      },
+                      "b": 0,
+                      "k": "cmp",
+                      "op": "!="
+                    },
+                    "k": "and"
+                  }
+                }
+              ],
+              "k": "if",
+              "otherwise": []
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "all",
+            "kind": "cell"
+          },
+          "var": "c"
+        }
+      ],
+      "e": {
+        "k": "local",
+        "name": "sunk"
+      },
+      "id": "lost"
+    },
+    {
+      "body": [],
+      "e": {
+        "field": "topplings",
+        "k": "total",
+        "kind": "cell"
+      },
+      "id": "topplings"
+    }
+  ],
+  "name": "sandpile",
+  "params": [
+    {
+      "choices": [
+        "random",
+        "centre"
+      ],
+      "def": "random",
+      "id": "drive",
+      "t": "choice"
+    },
+    {
+      "def": 24,
+      "id": "size",
+      "max": 128,
+      "min": 4,
+      "t": "int"
+    }
+  ],
+  "routines": [
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "column",
+          "value": {
+            "a": {
+              "k": "local",
+              "name": "index"
+            },
+            "b": {
+              "a": {
+                "k": "param",
+                "name": "size"
+              },
+              "b": 2,
+              "k": "arith",
+              "op": "+"
+            },
+            "k": "rem"
+          }
+        },
+        {
+          "k": "let",
+          "name": "row",
+          "value": {
+            "fn": "floor",
+            "k": "math",
+            "x": {
+              "a": {
+                "k": "local",
+                "name": "index"
+              },
+              "b": {
+                "a": {
+                  "k": "param",
+                  "name": "size"
+                },
+                "b": 2,
+                "k": "arith",
+                "op": "+"
+              },
+              "k": "arith",
+              "op": "/"
+            }
+          }
+        }
+      ],
+      "e": {
+        "a": {
+          "a": {
+            "a": {
+              "a": {
+                "k": "local",
+                "name": "column"
+              },
+              "b": 1,
+              "k": "cmp",
+              "op": ">="
+            },
+            "b": {
+              "a": {
+                "k": "local",
+                "name": "column"
+              },
+              "b": {
+                "k": "param",
+                "name": "size"
+              },
+              "k": "cmp",
+              "op": "<="
+            },
+            "k": "and"
+          },
+          "b": {
+            "a": {
+              "k": "local",
+              "name": "row"
+            },
+            "b": 1,
+            "k": "cmp",
+            "op": ">="
+          },
+          "k": "and"
+        },
+        "b": {
+          "a": {
+            "k": "local",
+            "name": "row"
+          },
+          "b": {
+            "k": "param",
+            "name": "size"
+          },
+          "k": "cmp",
+          "op": "<="
+        },
+        "k": "and"
+      },
+      "gives": "condition",
+      "id": "in_pile",
+      "params": [
+        {
+          "name": "index",
+          "t": "number"
+        }
+      ],
+      "t": "reporter",
+      "trivia": {
+        "c": [
+          "Whether a cell of the lattice belongs to the pile rather than to the sink ring around it."
+        ]
+      }
+    }
+  ],
+  "rules": [
+    {
+      "body": [
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "k": "stop"
+                }
+              ],
+              "when": {
+                "a": {
+                  "k": "cellIndex",
+                  "mote": {
+                    "k": "me"
+                  }
+                },
+                "b": 0,
+                "k": "cmp",
+                "op": "!="
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        },
+        {
+          "body": [
+            {
+              "clauses": [
+                {
+                  "body": [
+                    {
+                      "k": "stop"
+                    }
+                  ],
+                  "when": {
+                    "a": {
+                      "args": [
+                        {
+                          "k": "cellIndex",
+                          "mote": {
+                            "k": "local",
+                            "name": "c"
+                          }
+                        }
+                      ],
+                      "k": "call",
+                      "name": "in_pile"
+                    },
+                    "b": {
+                      "a": {
+                        "field": "grains",
+                        "k": "of",
+                        "mote": {
+                          "k": "local",
+                          "name": "c"
+                        }
+                      },
+                      "b": 4,
+                      "k": "cmp",
+                      "op": ">="
+                    },
+                    "k": "and"
+                  }
+                }
+              ],
+              "k": "if",
+              "otherwise": []
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "all",
+            "kind": "cell"
+          },
+          "var": "c"
+        },
+        {
+          "k": "let",
+          "name": "target",
+          "value": {
+            "a": {
+              "a": {
+                "fn": "floor",
+                "k": "math",
+                "x": {
+                  "a": {
+                    "k": "param",
+                    "name": "size"
+                  },
+                  "b": 2,
+                  "k": "arith",
+                  "op": "/"
+                }
+              },
+              "b": 1,
+              "k": "arith",
+              "op": "+"
+            },
+            "b": {
+              "a": {
+                "a": {
+                  "fn": "floor",
+                  "k": "math",
+                  "x": {
+                    "a": {
+                      "k": "param",
+                      "name": "size"
+                    },
+                    "b": 2,
+                    "k": "arith",
+                    "op": "/"
+                  }
+                },
+                "b": 1,
+                "k": "arith",
+                "op": "+"
+              },
+              "b": {
+                "a": {
+                  "k": "param",
+                  "name": "size"
+                },
+                "b": 2,
+                "k": "arith",
+                "op": "+"
+              },
+              "k": "arith",
+              "op": "*"
+            },
+            "k": "arith",
+            "op": "+"
+          }
+        },
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "k": "let",
+                  "name": "column",
+                  "value": {
+                    "k": "below",
+                    "n": {
+                      "k": "param",
+                      "name": "size"
+                    }
+                  }
+                },
+                {
+                  "k": "let",
+                  "name": "row",
+                  "value": {
+                    "k": "below",
+                    "n": {
+                      "k": "param",
+                      "name": "size"
+                    }
+                  }
+                },
+                {
+                  "k": "assign",
+                  "name": "target",
+                  "value": {
+                    "a": {
+                      "a": {
+                        "k": "local",
+                        "name": "column"
+                      },
+                      "b": 1,
+                      "k": "arith",
+                      "op": "+"
+                    },
+                    "b": {
+                      "a": {
+                        "a": {
+                          "k": "local",
+                          "name": "row"
+                        },
+                        "b": 1,
+                        "k": "arith",
+                        "op": "+"
+                      },
+                      "b": {
+                        "a": {
+                          "k": "param",
+                          "name": "size"
+                        },
+                        "b": 2,
+                        "k": "arith",
+                        "op": "+"
+                      },
+                      "k": "arith",
+                      "op": "*"
+                    },
+                    "k": "arith",
+                    "op": "+"
+                  }
+                }
+              ],
+              "when": {
+                "is": "random",
+                "k": "choice",
+                "param": "drive"
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        },
+        {
+          "amount": 1,
+          "field": "grains",
+          "from": {
+            "k": "me"
+          },
+          "k": "transfer",
+          "kind": "cell",
+          "to": {
+            "index": {
+              "k": "local",
+              "name": "target"
+            },
+            "k": "item",
+            "list": {
+              "k": "all",
+              "kind": "cell"
+            }
+          }
+        }
+      ],
+      "mode": "sync",
+      "name": "drive",
+      "on": "cell",
+      "trivia": {
+        "c": [
+          "Only the reservoir acts. It adds one grain, but only when no cell of the pile is ready to topple, and it draws its cell, column then row, only for the random drive."
+        ]
+      }
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "unstable",
+          "value": 0
+        },
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "k": "assign",
+                  "name": "unstable",
+                  "value": 1
+                }
+              ],
+              "when": {
+                "a": {
+                  "args": [
+                    {
+                      "k": "cellIndex",
+                      "mote": {
+                        "k": "me"
+                      }
+                    }
+                  ],
+                  "k": "call",
+                  "name": "in_pile"
+                },
+                "b": {
+                  "a": {
+                    "field": "grains",
+                    "k": "of",
+                    "mote": {
+                      "k": "me"
+                    }
+                  },
+                  "b": 4,
+                  "k": "cmp",
+                  "op": ">="
+                },
+                "k": "and"
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        },
+        {
+          "field": "toppled",
+          "k": "set",
+          "mote": {
+            "k": "me"
+          },
+          "value": {
+            "k": "local",
+            "name": "unstable"
+          }
+        },
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "k": "stop"
+                }
+              ],
+              "when": {
+                "a": {
+                  "k": "local",
+                  "name": "unstable"
+                },
+                "b": 0,
+                "k": "cmp",
+                "op": "=="
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        },
+        {
+          "field": "topplings",
+          "k": "change",
+          "mote": {
+            "k": "me"
+          },
+          "value": 1
+        },
+        {
+          "body": [
+            {
+              "amount": 1,
+              "field": "grains",
+              "from": {
+                "k": "me"
+              },
+              "k": "transfer",
+              "kind": "cell",
+              "to": {
+                "k": "local",
+                "name": "n"
+              }
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "neighbours",
+            "of": {
+              "k": "me"
+            }
+          },
+          "var": "n"
+        }
+      ],
+      "mode": "sync",
+      "name": "topple",
+      "on": "cell",
+      "trivia": {
+        "c": [
+          "A cell of the pile holding four grains or more gives one to each neighbour; all of them topple at once."
+        ]
+      }
+    }
+  ],
+  "setup": {
+    "body": [
+      {
+        "field": "grains",
+        "k": "set",
+        "mote": {
+          "index": 0,
+          "k": "item",
+          "list": {
+            "k": "all",
+            "kind": "cell"
+          }
+        },
+        "value": 1073741824
+      }
+    ],
+    "salt": 23117,
+    "trivia": {
+      "c": [
+        "The reservoir starts with a power of two of grains, so every balance stays a whole number."
+      ]
+    }
+  },
+  "space": {
+    "edge": "bounded",
+    "nbr": "von-neumann",
+    "sizes": [
+      {
+        "a": {
+          "k": "param",
+          "name": "size"
+        },
+        "b": 2,
+        "k": "arith",
+        "op": "+"
+      },
+      {
+        "a": {
+          "k": "param",
+          "name": "size"
+        },
+        "b": 2,
+        "k": "arith",
+        "op": "+"
+      }
+    ]
+  },
+  "title": "The Bak-Tang-Wiesenfeld sandpile: grains are added one at a time to a stable pile, and a cell holding four or more grains topples one to each neighbour, producing avalanches of every size.",
+  "v": 2
+}

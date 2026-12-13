@@ -451,6 +451,34 @@
       "id": "period",
       "seed": 1,
       "ticks": 10
+    },
+    {
+      "id": "sandpile",
+      "registered": "sandpile",
+      "seed": 1,
+      "template": "sandpile",
+      "ticks": 2000
+    },
+    {
+      "id": "sandpile-centre",
+      "registered": "sandpile",
+      "seed": 1,
+      "template": "sandpile",
+      "ticks": 300,
+      "values": {
+        "drive": "centre",
+        "size": 9
+      }
+    },
+    {
+      "id": "sandpile-small",
+      "registered": "sandpile",
+      "seed": 3,
+      "template": "sandpile",
+      "ticks": 400,
+      "values": {
+        "size": 5
+      }
     }
   ]
 }
