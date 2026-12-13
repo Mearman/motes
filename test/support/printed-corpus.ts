@@ -34,6 +34,8 @@ export interface CorpusCase {
   readonly registered?: string;
   /** The seed of the world. */
   readonly seed: number;
+  /** Values chosen over the model's defaults, for a case that runs the model somewhere its defaults do not reach, such as a choice parameter's other choice. A registered model's stored baseline is of its defaults, so a case with values is compared with the live registered model only. */
+  readonly values?: Readonly<Record<string, number | string>>;
   /** The id of the template document of `src/models/documents` the case runs; a case has this or a `document`. */
   readonly template?: string;
   /** How many ticks to run. */
@@ -78,6 +80,13 @@ function isPair(value: unknown): value is readonly [string, string] {
   );
 }
 
+function isValues(value: unknown): value is Readonly<Record<string, number | string>> {
+  return (
+    isRecord(value) &&
+    Object.values(value).every((entry) => typeof entry === "number" || typeof entry === "string")
+  );
+}
+
 function isCase(value: unknown): value is CorpusCase {
   return (
     isRecord(value) &&
@@ -85,6 +94,7 @@ function isCase(value: unknown): value is CorpusCase {
     typeof value.id === "string" &&
     typeof value.seed === "number" &&
     typeof value.ticks === "number" &&
+    (value.values === undefined || isValues(value.values)) &&
     (value.equalMetrics === undefined ||
       (Array.isArray(value.equalMetrics) && value.equalMetrics.every(isPair))) &&
     (value.equals === undefined || typeof value.equals === "string")
@@ -296,7 +306,7 @@ export async function runTypeScript(
   directory: string,
 ): Promise<Outcome> {
   const { build } = await loadTypeScript(entry, directory);
-  const world = build(entry.seed);
+  const world = build(entry.seed, entry.values);
   if (!isModelWorld(world)) {
     throw new TypeError(`${entry.id}'s build did not give a world`);
   }
