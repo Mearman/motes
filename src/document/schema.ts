@@ -1,7 +1,7 @@
 import * as z from "zod/mini";
 import type { PaletteName } from "@mearman/motes-wasm";
 import { SLUG_PATTERN } from "./identifiers.ts";
-import { expression, paramNode, statement } from "./schema-nodes.ts";
+import { choiceNode, expression, paramNode, statement } from "./schema-nodes.ts";
 import { camelName, count, identifier, singleLine, trivia } from "./schema-primitives.ts";
 import type { ExpressionKind, StatementKind } from "./schema-nodes.ts";
 
@@ -67,7 +67,7 @@ const parameterSchema = z.discriminatedUnion("t", [
   }),
 ]);
 const spaceSchema = z.strictObject({
-  edge: z.enum(["torus", "bounded"]),
+  edge: z.union([z.enum(["torus", "bounded"]), choiceNode]),
   nbr: z.union([neighbourhood, paramNode]),
   sizes: z.array(expression).check(z.minLength(1)),
   trivia,

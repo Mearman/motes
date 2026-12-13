@@ -647,8 +647,12 @@ function space(d: Draw, params: readonly Parameter[]): MotesDocument["space"] {
       ? { a: axis, b: COMPUTED_SIZE_EXTRA, k: "arith", op: "+" }
       : axis;
   const trivia = d.trivia();
+  const fixed = d.chance(ODDS.coinFlip) ? "torus" : "bounded";
   const plain: MotesDocument["space"] = {
-    edge: d.chance(ODDS.coinFlip) ? "torus" : "bounded",
+    edge:
+      shape !== undefined && d.chance(ODDS.coinFlip)
+        ? { is: d.pick(NEIGHBOURHOODS), k: "choice", param: shape.id }
+        : fixed,
     nbr: shape === undefined ? d.pick(NEIGHBOURHOODS) : { k: "param", name: shape.id },
     sizes: [axis, second],
   };

@@ -453,6 +453,43 @@ describe("what bounds a loop", () => {
   });
 });
 
+describe("what the rules allow of the space", () => {
+  const BOUNDARY = {
+    choices: ["periodic", "insulating"],
+    def: "periodic",
+    id: "boundary",
+    t: "choice",
+  };
+  const edge = (param: string, is: string): readonly Edit[] => [
+    { path: ["params", 2], value: BOUNDARY },
+    { path: ["space", "edge"], value: { is, k: "choice", param } },
+  ];
+  const rules = (edits: readonly Edit[]): readonly string[] =>
+    findings(edits).map((found) => found.rule);
+
+  it("lets a choice parameter's text choice say whether the space wraps", () => {
+    expect(rules(edge("boundary", "periodic"))).toEqual([]);
+  });
+
+  it("refuses a choice the parameter lacks, and points at it", () => {
+    expect(findings(edge("boundary", "reflecting"))).toContainEqual(
+      expect.objectContaining({ path: ["space", "edge", "is"], rule: "choice-literal" }),
+    );
+  });
+
+  it("refuses a parameter that is not a choice of text", () => {
+    expect(findings(edge("size", "periodic"))).toContainEqual(
+      expect.objectContaining({ path: ["space", "edge", "param"], rule: "choice-literal" }),
+    );
+  });
+
+  it("refuses a parameter that is not declared", () => {
+    expect(findings(edge("ghost", "periodic"))).toContainEqual(
+      expect.objectContaining({ path: ["space", "edge", "param"], rule: "unknown-parameter" }),
+    );
+  });
+});
+
 describe("what the rules allow of metrics, lists and routines", () => {
   const sum = [
     { k: "let", name: "s", value: 0 },

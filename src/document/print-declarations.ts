@@ -2,7 +2,7 @@ import { declarationNumber } from "./print-literals.ts";
 import { ANYWHERE } from "./print-precedence.ts";
 import type { DocumentPath } from "./diagnostics.ts";
 import type { Printer } from "./print-context.ts";
-import type { AgentLayer, Field, Layer, Parameter } from "./schema.ts";
+import type { AgentLayer, Field, Layer, Parameter, Space } from "./schema.ts";
 import type { Expression } from "./schema-nodes.ts";
 
 /** A value in a declaration, which each language writes in its own syntax. */
@@ -164,4 +164,22 @@ export function writeSize(p: Printer, size: Expression, path: DocumentPath, head
     p.writer.write(head);
     p.expression(size, path, ANYWHERE);
   }
+}
+
+/**
+ * Writes what opens a space declaration: `torus(` or `bounded(` for a fixed edge, and for an edge chosen by a parameter `space(` followed by a function of no arguments that gives true for a torus.
+ * @param p - The printer.
+ * @param edge - The space's edge.
+ * @param path - The space's path.
+ * @param head - What starts a function of no arguments in the language: `() => ` or `lambda: `.
+ */
+export function writeEdge(p: Printer, edge: Space["edge"], path: DocumentPath, head: string): void {
+  if (typeof edge === "string") {
+    p.writer.write(`${p.modelVariable}.${edge}(`);
+
+    return;
+  }
+  p.writer.write(`${p.modelVariable}.space(${head}`);
+  p.expression(edge, [...path, "edge"], ANYWHERE);
+  p.writer.write(", ");
 }

@@ -151,6 +151,14 @@ A size of the space is a whole number, an integer parameter, or arithmetic and m
 
 A size that is not a whole number of at least 1 is refused when the world is built, in both languages, since a parameter's range cannot always prove it. A constant size is checked by the validator (`space-size`).
 
+## The edge a parameter chooses
+
+The `edge` of a space is `torus` or `bounded`, or a `choice` test of a text choice parameter, which means a torus when the test holds and open edges when it does not (`{ "edge": { "k": "choice", "param": "boundary", "is": "periodic" } }`). The test is checked like any other `choice` (`choice-literal`, `unknown-parameter`), so a parameter with no text choices, or a text that is not one of its choices, is refused. Only that one test is an edge, never a general condition, since the engine's space has one wrap flag for every axis.
+
+A fixed edge prints as `torus` or `bounded` as before. A chosen one prints as `space(() => boundary.value === "periodic", [size, size], "von-neumann")` in TypeScript and `space(lambda: boundary.value == "periodic", [size, size], "von-neumann")` in Python. The function is one the model API calls with the values a world is built from, as it does a computed size.
+
+The corpus checks it on the engine and on the wheel: `wrap-periodic` and `wrap-insulating` are one document that differs only in the default of the choice, and give the neighbours of a corner and of every cell on a torus and on open edges.
+
 ## Generated fields, noise and the engine's functions
 
 These add no version to the format, because every document of version 2 keeps its meaning: they only add blocks. They let a model written in blocks use what the registered terrain and sugar models use.

@@ -274,6 +274,17 @@ export interface Model {
    */
   bounded: (sizes: readonly SpaceSize[], neighbourhood?: Neighbourhood | Parameter) => void;
   /**
+   * Declares the space: a cubic lattice whose axes all wrap or none does, as a function of the parameters says when a world is built.
+   * @param wrapped - Gives true for a torus and false for open edges. It reads the parameters and is called once for each world, so a choice parameter can select between them.
+   * @param sizes - The cells along each axis: numbers, parameters or functions of the parameters.
+   * @param neighbourhood - Which cells are neighbours, or a choice parameter giving it; `moore` when absent.
+   */
+  space: (
+    wrapped: () => boolean,
+    sizes: readonly SpaceSize[],
+    neighbourhood?: Neighbourhood | Parameter,
+  ) => void;
+  /**
    * Declares a kind with one mote per cell.
    * @param name - A lower-case name with underscores.
    * @param fields - Its fields, in the order they are stored.
