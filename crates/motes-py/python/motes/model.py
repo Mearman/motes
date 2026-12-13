@@ -1195,6 +1195,7 @@ def _check_name(what: str, name: str, allowed: str) -> None:
 
 _IDENTIFIER = r"[a-z][a-z0-9_]*"
 _METRIC_NAME = r"[a-z][A-Za-z0-9_]*"
+_PARAMETER_NAME = r"[a-z][A-Za-z0-9_]*"
 _MODEL_ID = r"[a-z][a-z0-9_-]*"
 
 
@@ -1236,7 +1237,7 @@ class Model:
 
     def _parameter(self, name: str, spec: ParameterSpec, initial: ParameterValue) -> None:
         declaration = self._declaration
-        _check_name("a parameter", name, _IDENTIFIER)
+        _check_name("a parameter", name, _PARAMETER_NAME)
         if name in declaration.parameters:
             message = f"{declaration.id} already has a parameter {name}"
             raise ValueError(message)

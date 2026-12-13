@@ -138,3 +138,24 @@ describe("the JSON Schema", () => {
     expect(schema.additionalProperties).toBe(false);
   });
 });
+
+describe("the names of parameters and metrics", () => {
+  const named = (parameter: string, metric: string): unknown =>
+    withValue(
+      withValue(fixture("life", 1), ["params", 1, "id"], parameter),
+      ["metrics", 0, "id"],
+      metric,
+    );
+
+  it("allows camel case, as the model API does", () => {
+    expect(documentSchema.safeParse(named("crowdDensity", "aliveCount")).success).toBe(true);
+  });
+
+  it.each(["alive-count", "Alive", "1alive", "alive count", ""])(
+    "refuses %j, which the model API refuses",
+    (id) => {
+      expect(documentSchema.safeParse(named("crowdDensity", id)).success).toBe(false);
+      expect(documentSchema.safeParse(named(id, "aliveCount")).success).toBe(false);
+    },
+  );
+});

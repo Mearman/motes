@@ -37,6 +37,7 @@ const RESERVED_MEMBERS: ReadonlySet<string> = new Set([
 
 const IDENTIFIER = /^[a-z][a-z0-9_]*$/u;
 const METRIC_NAME = /^[a-z][A-Za-z0-9_]*$/u;
+const PARAMETER_NAME = /^[a-z][A-Za-z0-9_]*$/u;
 const MODEL_ID = /^[a-z][a-z0-9_-]*$/u;
 const FIRST_PERIOD = 1;
 
@@ -171,7 +172,7 @@ function declareParameter(
   spec: Readonly<ParameterSpec>,
   initial: ParameterValue,
 ): void {
-  checkName("a parameter", name, IDENTIFIER);
+  checkName("a parameter", name, PARAMETER_NAME);
   if (declaration.parameters.has(name)) {
     throw new RangeError(`${declaration.id} already has a parameter ${name}`);
   }
