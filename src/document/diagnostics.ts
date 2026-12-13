@@ -32,6 +32,8 @@ export const VALIDATION_RULES = {
   schema: "The document has the shape its version defines.",
   "sequential-only":
     "A rule that runs all motes at once writes only the visited mote, so a write to another mote or the death of another mote needs a sequential rule.",
+  "space-neighbourhood":
+    "A neighbourhood given by a parameter names a choice parameter whose choices are all moore or von-neumann.",
   "space-size":
     "A size given by a parameter names an integer parameter whose smallest value is at least 1.",
   "transfer-field": "A transfer moves a conserved field.",

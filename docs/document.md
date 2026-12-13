@@ -25,7 +25,7 @@ A statement or an expression is an object tagged by `k`. A number is its own exp
 
 The two fixtures under `test/fixtures/document/v1` are the Game of Life and the forest fire, written out in full.
 
-Nodes are objects, not tuples, because a recursive schema can only keep its inferred type when every node is an object: the one definition then gives the TypeScript type, the validator and the JSON Schema.
+Nodes are objects tagged by `k` rather than tuples, because `discriminatedUnion` takes objects only, and that is what lets a finding name the one member of one node that is wrong. `MotesDocument`, the validator and the JSON Schema come from the one schema. The recursive types of statements and expressions are written out beside it, because a schema that refers to itself cannot be printed into a declaration file, and the build fails when a node's schema and its written type differ in either direction. Objects cost size in a link: the Game of Life is 727 characters as a payload.
 
 ## The kinds of block
 
@@ -54,6 +54,7 @@ The schema checks shape: the members, their types and the tag of every node. `ch
 | `reserved-identifier` | A name is not a keyword or API name in either language.                              |
 | `duplicate-name`      | A name is declared once in its namespace.                                            |
 | `parameter-range`     | A default lies within the range or the choices.                                      |
+| `space-neighbourhood` | A neighbourhood given by a parameter names a choice of moore or von-neumann only.    |
 | `space-size`          | A size given by a parameter names an integer parameter that is at least 1.           |
 | `field-init`          | An initial value fits its field type.                                                |
 | `patch-kind-count`    | At most one kind has patches.                                                        |
@@ -90,7 +91,7 @@ Booleans are never stored, which `type-mismatch` enforces: a condition is the ty
 
 `encodeDocumentPayload` writes the canonical JSON deflated and as base64url, the segment of a link that carries a document. `decodeDocumentPayload` reads it back through `checkDocument`. A link carries data, never code: the reader validates the document and prints the code itself.
 
-The payload is bounded. `MAX_LINK_PAYLOAD_CHARACTERS` is 8000, the length RFC 9110 section 4.1 recommends every sender and recipient support for a URI, and encoding refuses a document that needs more. Decoding refuses a longer payload before reading it, and refuses one that inflates past `MAX_INFLATED_BYTES`, the most the longest payload can hold at deflate's largest ratio. `payloadCharactersBound` gives, for a canonical size, the most characters any document of that size can take, from zlib's own `deflateBound`.
+The payload is bounded. `MAX_LINK_PAYLOAD_CHARACTERS` is 8000, the length RFC 9110 section 4.1 recommends every sender and recipient support for a URI, and encoding refuses a document that needs more. Decoding refuses a longer payload before reading it, and that cap on the compressed bytes also bounds what inflates, since deflate cannot expand a byte past 1032 bytes. `payloadCharactersBound` gives, for a canonical size, the most characters any document of that size can take, from zlib's own `deflateBound`.
 
 ## Versions and migrations
 
@@ -104,8 +105,8 @@ The payload is bounded. `MAX_LINK_PAYLOAD_CHARACTERS` is 8000, the length RFC 91
 
 - Reading and checking: `checkDocument` and `CheckResult`, `validateDocument`, `Diagnostic`, `DocumentPath`, `RuleId` and `VALIDATION_RULES`.
 - The schema: `documentSchema`, `declarationSchemas`, `triviaSchema`, `documentJsonSchema`, `DOCUMENT_VERSION`, `MAX_SALT`, `PALETTES`, `MATH_FUNCTIONS`, `BINARY_MATH` and the types `MotesDocument`, `Expression`, `Statement`, `Parameter`, `Space`, `Kind`, `Field`, `Setup`, `Rule`, `Metric`, `Layer`, `AgentLayer` and `Trivia`.
-- The kinds: `BLOCK_KINDS`, `BLOCK_CATALOGUE`, `DECLARATION_KINDS`, `STATEMENT_KINDS`, `EXPRESSION_KINDS`, `VALIDATED_STATEMENT_KINDS` and `VALIDATED_EXPRESSION_KINDS`, with their types.
+- The kinds: `BLOCK_KINDS`, `BLOCK_CATALOGUE`, `DECLARATION_KINDS`, `STATEMENT_KINDS`, `EXPRESSION_KINDS`, `VALIDATED_DECLARATION_KINDS`, `VALIDATED_STATEMENT_KINDS` and `VALIDATED_EXPRESSION_KINDS`, with their types.
 - Equality: `canonicalJson`, `identityJson` and `documentHash`.
-- Links: `encodeDocumentPayload`, `decodeDocumentPayload`, `LinkPayloadError`, `MAX_LINK_PAYLOAD_CHARACTERS`, `MAX_COMPRESSED_BYTES`, `MAX_INFLATED_BYTES`, `deflateBound` and `payloadCharactersBound`.
+- Links: `encodeDocumentPayload`, `decodeDocumentPayload`, `LinkPayloadError`, `MAX_LINK_PAYLOAD_CHARACTERS`, `MAX_COMPRESSED_BYTES`, `deflateBound` and `payloadCharactersBound`.
 - Versions: `MIGRATIONS`, `migrateDocument` and `DocumentVersionError`.
 - Names: `IDENTIFIER_PATTERN`, `SLUG_PATTERN`, `SINGLE_LINE_PATTERN`, `RESERVED_IDENTIFIERS` and `RESERVED_FIELD_NAMES`.

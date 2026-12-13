@@ -22,7 +22,6 @@ export {
   encodeDocumentPayload,
   LinkPayloadError,
   MAX_COMPRESSED_BYTES,
-  MAX_INFLATED_BYTES,
   MAX_LINK_PAYLOAD_CHARACTERS,
   payloadCharactersBound,
 } from "./link.ts";
@@ -64,4 +63,4 @@ export type {
 } from "./schema.ts";
 export { VALIDATED_EXPRESSION_KINDS } from "./validate-expressions.ts";
 export { VALIDATED_STATEMENT_KINDS } from "./validate-statements.ts";
-export { validateDocument } from "./validate.ts";
+export { VALIDATED_DECLARATION_KINDS, validateDocument } from "./validate.ts";

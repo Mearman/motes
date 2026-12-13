@@ -134,6 +134,10 @@ const REJECTIONS: Readonly<Record<RuleId, Rejection>> = {
     ],
     path: [...RULE_BODY, 2, "body", 0, "mote"],
   },
+  "space-neighbourhood": {
+    edits: [{ path: ["space", "nbr"], value: { k: "param", name: "density" } }],
+    path: ["space", "nbr"],
+  },
   "space-size": {
     edits: [{ path: ["space", "sizes", 0], value: { k: "param", name: "density" } }],
     path: ["space", "sizes", 0],
