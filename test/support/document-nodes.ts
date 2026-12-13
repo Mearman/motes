@@ -22,6 +22,7 @@ const EXPRESSION_MEMBERS: Readonly<Record<Exclude<ExpressionKind, "number">, rea
   cell: ["mote"],
   cellIndex: ["mote"],
   chance: ["p"],
+  choice: [],
   cmp: ["a", "b"],
   cond: ["when", "then", "otherwise"],
   contains: ["list", "value"],
@@ -38,6 +39,7 @@ const EXPRESSION_MEMBERS: Readonly<Record<Exclude<ExpressionKind, "number">, rea
   math: ["x", "y"],
   me: [],
   minus: ["list", "removed"],
+  motes: [],
   neighbours: ["of"],
   not: ["a"],
   numbers: ["items"],
@@ -174,7 +176,9 @@ export function printedPaths(document: MotesDocument): DocumentPath[] {
     ...(document.title === undefined ? [] : [["title"]]),
     ...listed("params", document.params),
     ["space"],
-    ...document.space.sizes.map((_size, index) => ["space", "sizes", index]),
+    ...document.space.sizes.flatMap((size, index) =>
+      expressionPaths(size, ["space", "sizes", index]),
+    ),
     ...triviaPaths(["space"], document.space),
     ...listed("kinds", document.kinds),
     ...document.kinds.flatMap((kind, index) =>

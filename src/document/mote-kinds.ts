@@ -105,7 +105,13 @@ export class MoteKinds {
     if (node.k === "local") {
       return this.#scope.lookup(node.name);
     }
-    if (node.k === "pick" || node.k === "best") {
+    if (
+      node.k === "pick" ||
+      node.k === "best" ||
+      node.k === "item" ||
+      node.k === "take" ||
+      node.k === "minus"
+    ) {
       return this.moteKind(node.list);
     }
     if (node.k === "neighbours" || node.k === "within") {
@@ -115,7 +121,8 @@ export class MoteKinds {
       node.k === "firstOccupant" ||
       node.k === "occupants" ||
       node.k === "all" ||
-      node.k === "byCell"
+      node.k === "byCell" ||
+      node.k === "motes"
     ) {
       return node.kind;
     }

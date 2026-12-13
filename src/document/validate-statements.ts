@@ -118,15 +118,15 @@ function storable(
   type: Ty | undefined,
   path: DocumentPath,
   c: Context,
-): type is Exclude<Ty, { readonly t: "condition" | "list" }> {
+): type is Exclude<Ty, { readonly t: "condition" }> {
   if (type === undefined) {
     return false;
   }
-  if (type.t === "condition" || type.t === "list") {
+  if (type.t === "condition") {
     c.report(
       path,
       "type-mismatch",
-      `A local holds a number, a list of numbers, a mote or a position, never a ${describe(type)}.`,
+      `A local holds a number, a list of numbers, a mote, a list of motes or a position, never a ${describe(type)}.`,
     );
 
     return false;
@@ -199,8 +199,32 @@ type StatementHandler<K extends StatementKind> = (
 /** How each kind of statement is checked. The mapped type makes this table exactly the kinds the schema defines. */
 const statementHandlers: { readonly [K in StatementKind]: StatementHandler<K> } = {
   append: (node, path, c) => {
-    numbersLocal(node.name, path, c);
-    asNumber(node.value, [...path, "value"], c, "The element");
+    const binding = c.scope.lookup(node.name);
+    if (binding === undefined) {
+      c.report(
+        [...path, "name"],
+        "unknown-local",
+        `The local ${node.name} is not declared in this block or one around it.`,
+      );
+      asNumber(node.value, [...path, "value"], c, "The element");
+    } else if (binding.type.t === "list") {
+      const mote = asMote(node.value, [...path, "value"], c, "The element");
+      if (mote !== undefined && mote.kind !== binding.type.kind) {
+        c.report(
+          [...path, "value"],
+          "kind-mismatch",
+          `${node.name} holds motes of ${binding.type.kind}, and the element is of ${mote.kind}.`,
+        );
+      }
+    } else if (binding.type.t === "numbers") {
+      asNumber(node.value, [...path, "value"], c, "The element");
+    } else {
+      c.report(
+        [...path, "name"],
+        "type-mismatch",
+        `${node.name} is a ${describe(binding.type)}, and only a list of numbers or of motes is appended to.`,
+      );
+    }
   },
   assign: (node, path, c) => {
     const binding = c.scope.lookup(node.name);

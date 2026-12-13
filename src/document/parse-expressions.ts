@@ -332,6 +332,7 @@ export const EXPRESSION_RECOGNISERS: { readonly [K in RecognisedKind]: Recognise
   cell: { form: { t: "member" } },
   cellIndex: apiCall(["cellIndex"], 1, (a) => ({ k: "cellIndex", mote: a.expression(0, "mote") })),
   chance: apiCall(["chance"], 1, (a) => ({ k: "chance", p: a.expression(0, "p") })),
+  choice: { form: { t: "operator" } },
   cmp: { form: { t: "operator" } },
   cond: { form: { t: "operator" } },
   contains: apiCall(["includesValue"], 2, (a) => ({
@@ -391,6 +392,7 @@ export const EXPRESSION_RECOGNISERS: { readonly [K in RecognisedKind]: Recognise
     list: a.expression(0, "list"),
     removed: a.expression(1, "removed"),
   })),
+  motes: apiCall(["emptyMotes"], 1, (a) => ({ k: "motes", kind: a.kind(0) })),
   neighbours: apiMethod("neighbours", 0, (a) => ({ k: "neighbours", of: a.receiver("of") })),
   not: { form: { t: "operator" } },
   numbers: { form: { t: "list" } },
@@ -833,6 +835,35 @@ function memberRead(
   return { field: property, k: "of", mote };
 }
 
+/**
+ * Reads a test that a choice parameter has a chosen text: `rule.value === "majority"` in TypeScript and `rule.value == "majority"` in Python.
+ * @param context - The parse.
+ * @param node - The comparison, whose right side is a string.
+ * @param operator - The comparison operator.
+ * @returns The test.
+ * @throws Rejection when the left side is not the value of a declared parameter or the operator is not equality.
+ */
+function choiceTest(
+  context: ParseContext,
+  node: Expr & { readonly t: "binary" },
+  operator: ComparisonOperator,
+): Expression {
+  const { left, right } = node;
+  const parameter =
+    left.t === "member" && left.property === "value" && left.object.t === "name"
+      ? context.parameterVariables.get(left.object.name)
+      : undefined;
+  if (right.t !== "string" || parameter === undefined || operator !== "==") {
+    return context.reject(
+      node,
+      "a comparison with a string",
+      `a string is compared only with the value of a choice parameter for equality, as in ${context.language === "python" ? 'rule.value == "majority"' : 'rule.value === "majority"'}`,
+    );
+  }
+
+  return { is: right.value, k: "choice", param: parameter };
+}
+
 function operation(
   context: ParseContext,
   node: Expr & { readonly t: "binary" },
@@ -858,6 +889,9 @@ function operation(
       "a chained comparison",
       "a chained comparison is not part of the motes dialect, since it reads differently in the other language; compare two values at a time and join the comparisons with and",
     );
+  }
+  if (form.kind === "cmp" && node.right.t === "string") {
+    return choiceTest(context, node, form.op);
   }
   const args = new Args({ context, node, path }, [node.left, node.right]);
   switch (form.kind) {

@@ -1,6 +1,6 @@
 import { categoricalClassCount } from "../web/palettes.ts";
 import { RESERVED_FIELD_NAMES, RESERVED_IDENTIFIERS } from "./identifiers.ts";
-import { expression } from "./validate-expressions.ts";
+import { asNumber, expression } from "./validate-expressions.ts";
 import { body, declareLocal } from "./validate-statements.ts";
 import { recursiveRoutines, routineInfos } from "./validate-routines.ts";
 import { Scope, expect, fieldNamed, kindNamed } from "./validate-context.ts";
@@ -18,6 +18,7 @@ import type {
   Rule,
 } from "./schema.ts";
 import type { Context } from "./validate-context.ts";
+import type { Expression, ExpressionKind } from "./schema-nodes.ts";
 
 const U8_MAX = 255;
 const I32_BITS = 31;
@@ -262,25 +263,100 @@ function declareName(
 /** What checks one kind of declaration: the document, the context its blocks are checked in and the namespace parameters and kinds share. */
 type DeclarationCheck = (document: MotesDocument, c: Context, names: Namespace) => void;
 
-function checkSpace(document: MotesDocument, c: Context): void {
-  document.space.sizes.forEach((size, index) => {
-    if (typeof size === "number") {
-      return;
+/** The kinds of expression a size may hold besides a number and a parameter: arithmetic and maths over them, which the model API computes when a world is built from the parameters alone. */
+const SIZE_KINDS: ReadonlySet<ExpressionKind> = new Set<ExpressionKind>([
+  "arith",
+  "math",
+  "number",
+  "param",
+  "rem",
+]);
+
+/**
+ * The operands of the kinds of expression a size may hold.
+ * @param node - An expression that is not a number.
+ * @returns Each operand with its member's name; none for a kind that has no operands a size reads.
+ */
+function sizeOperands(
+  node: Exclude<Expression, number>,
+): readonly (readonly [string, Expression | undefined])[] {
+  if (node.k === "arith" || node.k === "rem") {
+    return [
+      ["a", node.a],
+      ["b", node.b],
+    ];
+  }
+  if (node.k === "math") {
+    return [
+      ["x", node.x],
+      ["y", node.y],
+    ];
+  }
+
+  return [];
+}
+
+/**
+ * The expressions a size holds, at any depth, that it may not: anything but numbers, parameters, arithmetic and maths.
+ * @param node - The size.
+ * @param path - Its path.
+ * @returns Each such expression's kind and path.
+ */
+function sizeOutsiders(
+  node: Expression,
+  path: DocumentPath,
+): { kind: string; path: DocumentPath }[] {
+  if (typeof node === "number") {
+    return [];
+  }
+  const found = SIZE_KINDS.has(node.k) ? [] : [{ kind: node.k, path }];
+
+  return [
+    ...found,
+    ...sizeOperands(node).flatMap(([key, child]) =>
+      child === undefined ? [] : sizeOutsiders(child, [...path, key]),
+    ),
+  ];
+}
+
+function checkSize(size: Expression, path: DocumentPath, c: Context): void {
+  if (typeof size === "number") {
+    if (!Number.isInteger(size) || size < 1) {
+      c.report(path, "space-size", `${String(size)} is not a whole number of at least 1.`);
     }
+
+    return;
+  }
+  if (size.k === "param") {
     const parameter = c.model.params.get(size.name);
     if (parameter === undefined) {
-      c.report(
-        ["space", "sizes", index],
-        "unknown-parameter",
-        `The parameter ${size.name} is not declared.`,
-      );
+      c.report(path, "unknown-parameter", `The parameter ${size.name} is not declared.`);
     } else if (parameter.t !== "int" || parameter.min < 1) {
       c.report(
-        ["space", "sizes", index],
+        path,
         "space-size",
         `${size.name} is not an integer parameter with a smallest value of at least 1.`,
       );
     }
+
+    return;
+  }
+  const outsiders = sizeOutsiders(size, path);
+  for (const outsider of outsiders) {
+    c.report(
+      outsider.path,
+      "space-size",
+      `A computed size reads numbers, parameters, arithmetic and maths only, not ${outsider.kind}.`,
+    );
+  }
+  if (outsiders.length === 0) {
+    asNumber(size, path, c, "A size");
+  }
+}
+
+function checkSpace(document: MotesDocument, c: Context): void {
+  document.space.sizes.forEach((size, index) => {
+    checkSize(size, ["space", "sizes", index], c);
   });
   const { nbr } = document.space;
   if (typeof nbr === "string") {

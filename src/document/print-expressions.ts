@@ -200,6 +200,9 @@ export function expressionTable(syntax: ExpressionSyntax): ExpressionTable {
     chance: (node, p, path) => {
       callApi(p, "chance", [argument(p, node.p, [...path, "p"])]);
     },
+    choice: (node, p) => {
+      p.writer.write(`${p.name(node.param)}.value ${syntax.comparison["=="]} ${p.string(node.is)}`);
+    },
     cmp: (node, p, path) => {
       p.expression(node.a, [...path, "a"], rightOperand(comparison));
       p.writer.write(` ${syntax.comparison[node.op]} `);
@@ -279,6 +282,13 @@ export function expressionTable(syntax: ExpressionSyntax): ExpressionTable {
       callApi(p, "without", [
         argument(p, node.list, [...path, "list"]),
         argument(p, node.removed, [...path, "removed"]),
+      ]);
+    },
+    motes: (node, p) => {
+      callApi(p, "emptyMotes", [
+        () => {
+          p.writer.write(p.name(node.kind));
+        },
       ]);
     },
     neighbours: (node, p, path) => {

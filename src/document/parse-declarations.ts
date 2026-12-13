@@ -262,10 +262,20 @@ function space(request: Request): Reading {
       "a space takes the size of each axis in brackets and a neighbourhood",
     );
   }
-  const readSize = (
-    node: Expr,
-    at: readonly (number | string)[],
-  ): number | { k: "param"; name: string } => {
+  const readSize = (node: Expr, at: readonly (number | string)[]): Expression => {
+    if (node.t === "function") {
+      if (node.params.length > 0 || node.result === undefined) {
+        return context.reject(
+          node,
+          "a size of this form",
+          context.language === "python"
+            ? "a computed size is lambda: followed by an expression of the parameters"
+            : "a computed size is () => followed by an expression of the parameters",
+        );
+      }
+
+      return expression(context, node.result, at);
+    }
     context.span(node, at);
     if (node.t === "name") {
       const found = context.parameterVariables.get(node.name);
@@ -273,7 +283,7 @@ function space(request: Request): Reading {
         return context.reject(
           node,
           `the size ${node.name}`,
-          `${node.name} is not a declared parameter; a size is a whole number or an integer parameter`,
+          `${node.name} is not a declared parameter; a size is a whole number, an integer parameter or a function of the parameters`,
         );
       }
 

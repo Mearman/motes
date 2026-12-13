@@ -1,0 +1,666 @@
+{
+  "agentLayers": [],
+  "kinds": [
+    {
+      "fields": [
+        {
+          "id": "alive",
+          "init": 0,
+          "t": "u8"
+        },
+        {
+          "id": "mark",
+          "init": 0,
+          "t": "f64"
+        }
+      ],
+      "id": "cell",
+      "patch": true
+    }
+  ],
+  "layers": [],
+  "metrics": [
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "l",
+          "value": {
+            "k": "motes",
+            "kind": "cell"
+          }
+        },
+        {
+          "body": [
+            {
+              "clauses": [
+                {
+                  "body": [
+                    {
+                      "k": "append",
+                      "name": "l",
+                      "value": {
+                        "k": "local",
+                        "name": "c"
+                      }
+                    }
+                  ],
+                  "when": {
+                    "a": {
+                      "field": "alive",
+                      "k": "of",
+                      "mote": {
+                        "k": "local",
+                        "name": "c"
+                      }
+                    },
+                    "b": 0,
+                    "k": "cmp",
+                    "op": "=="
+                  }
+                }
+              ],
+              "k": "if",
+              "otherwise": []
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "all",
+            "kind": "cell"
+          },
+          "var": "c"
+        }
+      ],
+      "e": {
+        "k": "length",
+        "list": {
+          "k": "local",
+          "name": "l"
+        }
+      },
+      "id": "vacant"
+    },
+    {
+      "body": [],
+      "e": {
+        "field": "alive",
+        "k": "countWhere",
+        "kind": "cell",
+        "list": {
+          "k": "all",
+          "kind": "cell"
+        },
+        "value": 0
+      },
+      "id": "vacantCounted"
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "l",
+          "value": {
+            "k": "motes",
+            "kind": "cell"
+          }
+        },
+        {
+          "body": [
+            {
+              "clauses": [
+                {
+                  "body": [
+                    {
+                      "k": "append",
+                      "name": "l",
+                      "value": {
+                        "k": "local",
+                        "name": "c"
+                      }
+                    }
+                  ],
+                  "when": {
+                    "a": {
+                      "field": "alive",
+                      "k": "of",
+                      "mote": {
+                        "k": "local",
+                        "name": "c"
+                      }
+                    },
+                    "b": 0,
+                    "k": "cmp",
+                    "op": "=="
+                  }
+                }
+              ],
+              "k": "if",
+              "otherwise": []
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "all",
+            "kind": "cell"
+          },
+          "var": "c"
+        }
+      ],
+      "e": {
+        "k": "length",
+        "list": {
+          "k": "minus",
+          "list": {
+            "k": "all",
+            "kind": "cell"
+          },
+          "removed": {
+            "k": "local",
+            "name": "l"
+          }
+        }
+      },
+      "id": "occupied"
+    },
+    {
+      "body": [],
+      "e": {
+        "field": "alive",
+        "k": "sum",
+        "kind": "cell",
+        "list": {
+          "k": "all",
+          "kind": "cell"
+        }
+      },
+      "id": "occupiedCounted"
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "l",
+          "value": {
+            "k": "motes",
+            "kind": "cell"
+          }
+        },
+        {
+          "body": [
+            {
+              "clauses": [
+                {
+                  "body": [
+                    {
+                      "k": "append",
+                      "name": "l",
+                      "value": {
+                        "k": "local",
+                        "name": "c"
+                      }
+                    }
+                  ],
+                  "when": {
+                    "a": {
+                      "field": "alive",
+                      "k": "of",
+                      "mote": {
+                        "k": "local",
+                        "name": "c"
+                      }
+                    },
+                    "b": 0,
+                    "k": "cmp",
+                    "op": "=="
+                  }
+                }
+              ],
+              "k": "if",
+              "otherwise": []
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "all",
+            "kind": "cell"
+          },
+          "var": "c"
+        }
+      ],
+      "e": {
+        "k": "cellIndex",
+        "mote": {
+          "index": 0,
+          "k": "item",
+          "list": {
+            "k": "local",
+            "name": "l"
+          }
+        }
+      },
+      "id": "firstVacant"
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "l",
+          "value": {
+            "k": "motes",
+            "kind": "cell"
+          }
+        },
+        {
+          "body": [
+            {
+              "clauses": [
+                {
+                  "body": [
+                    {
+                      "k": "append",
+                      "name": "l",
+                      "value": {
+                        "k": "local",
+                        "name": "c"
+                      }
+                    }
+                  ],
+                  "when": {
+                    "a": {
+                      "field": "alive",
+                      "k": "of",
+                      "mote": {
+                        "k": "local",
+                        "name": "c"
+                      }
+                    },
+                    "b": 0,
+                    "k": "cmp",
+                    "op": "=="
+                  }
+                }
+              ],
+              "k": "if",
+              "otherwise": []
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "all",
+            "kind": "cell"
+          },
+          "var": "c"
+        }
+      ],
+      "e": {
+        "k": "cellIndex",
+        "mote": {
+          "index": {
+            "a": {
+              "k": "length",
+              "list": {
+                "k": "local",
+                "name": "l"
+              }
+            },
+            "b": 1,
+            "k": "arith",
+            "op": "-"
+          },
+          "k": "item",
+          "list": {
+            "k": "local",
+            "name": "l"
+          }
+        }
+      },
+      "id": "lastVacant"
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "l",
+          "value": {
+            "k": "motes",
+            "kind": "cell"
+          }
+        },
+        {
+          "body": [
+            {
+              "clauses": [
+                {
+                  "body": [
+                    {
+                      "k": "append",
+                      "name": "l",
+                      "value": {
+                        "k": "local",
+                        "name": "c"
+                      }
+                    }
+                  ],
+                  "when": {
+                    "a": {
+                      "field": "alive",
+                      "k": "of",
+                      "mote": {
+                        "k": "local",
+                        "name": "c"
+                      }
+                    },
+                    "b": 0,
+                    "k": "cmp",
+                    "op": "=="
+                  }
+                }
+              ],
+              "k": "if",
+              "otherwise": []
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "all",
+            "kind": "cell"
+          },
+          "var": "c"
+        }
+      ],
+      "e": {
+        "k": "length",
+        "list": {
+          "count": 3,
+          "k": "take",
+          "list": {
+            "k": "local",
+            "name": "l"
+          }
+        }
+      },
+      "id": "taken"
+    },
+    {
+      "body": [],
+      "e": {
+        "k": "count",
+        "kind": "cell"
+      },
+      "id": "cells"
+    },
+    {
+      "body": [],
+      "e": {
+        "a": {
+          "k": "param",
+          "name": "size"
+        },
+        "b": {
+          "a": {
+            "k": "param",
+            "name": "size"
+          },
+          "b": 2,
+          "k": "arith",
+          "op": "+"
+        },
+        "k": "arith",
+        "op": "*"
+      },
+      "id": "cellsComputed"
+    },
+    {
+      "body": [],
+      "e": {
+        "field": "mark",
+        "k": "sum",
+        "kind": "cell",
+        "list": {
+          "k": "all",
+          "kind": "cell"
+        }
+      },
+      "id": "marked"
+    },
+    {
+      "body": [],
+      "e": {
+        "k": "cond",
+        "otherwise": 0,
+        "then": 1,
+        "when": {
+          "is": "b",
+          "k": "choice",
+          "param": "mode"
+        }
+      },
+      "id": "isB"
+    },
+    {
+      "body": [],
+      "e": {
+        "k": "cond",
+        "otherwise": 0,
+        "then": 1,
+        "when": {
+          "is": "a",
+          "k": "choice",
+          "param": "mode"
+        }
+      },
+      "id": "isA"
+    }
+  ],
+  "name": "choice-lists",
+  "params": [
+    {
+      "def": 6,
+      "id": "size",
+      "max": 12,
+      "min": 4,
+      "t": "int"
+    },
+    {
+      "choices": [
+        "a",
+        "b"
+      ],
+      "def": "b",
+      "id": "mode",
+      "t": "choice"
+    }
+  ],
+  "routines": [],
+  "rules": [
+    {
+      "body": [
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "field": "mark",
+                  "k": "change",
+                  "mote": {
+                    "k": "me"
+                  },
+                  "value": 1
+                }
+              ],
+              "when": {
+                "is": "b",
+                "k": "choice",
+                "param": "mode"
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        }
+      ],
+      "mode": "sync",
+      "name": "count",
+      "on": "cell"
+    }
+  ],
+  "setup": {
+    "body": [
+      {
+        "body": [
+          {
+            "clauses": [
+              {
+                "body": [
+                  {
+                    "field": "alive",
+                    "k": "set",
+                    "mote": {
+                      "k": "local",
+                      "name": "c"
+                    },
+                    "value": 1
+                  }
+                ],
+                "when": {
+                  "k": "chance",
+                  "p": 0.5
+                }
+              }
+            ],
+            "k": "if",
+            "otherwise": []
+          }
+        ],
+        "k": "each",
+        "list": {
+          "k": "all",
+          "kind": "cell"
+        },
+        "var": "c"
+      },
+      {
+        "k": "let",
+        "name": "vacant",
+        "value": {
+          "k": "motes",
+          "kind": "cell"
+        }
+      },
+      {
+        "body": [
+          {
+            "clauses": [
+              {
+                "body": [
+                  {
+                    "k": "append",
+                    "name": "vacant",
+                    "value": {
+                      "k": "local",
+                      "name": "c"
+                    }
+                  }
+                ],
+                "when": {
+                  "a": {
+                    "field": "alive",
+                    "k": "of",
+                    "mote": {
+                      "k": "local",
+                      "name": "c"
+                    }
+                  },
+                  "b": 0,
+                  "k": "cmp",
+                  "op": "=="
+                }
+              }
+            ],
+            "k": "if",
+            "otherwise": []
+          }
+        ],
+        "k": "each",
+        "list": {
+          "k": "all",
+          "kind": "cell"
+        },
+        "var": "c"
+      },
+      {
+        "k": "let",
+        "name": "chosen",
+        "value": {
+          "k": "pick",
+          "list": {
+            "k": "local",
+            "name": "vacant"
+          }
+        }
+      },
+      {
+        "field": "mark",
+        "k": "set",
+        "mote": {
+          "k": "local",
+          "name": "chosen"
+        },
+        "value": 7
+      },
+      {
+        "k": "let",
+        "name": "second",
+        "value": {
+          "k": "pick",
+          "list": {
+            "k": "minus",
+            "list": {
+              "k": "local",
+              "name": "vacant"
+            },
+            "removed": {
+              "count": 1,
+              "k": "take",
+              "list": {
+                "k": "local",
+                "name": "vacant"
+              }
+            }
+          }
+        }
+      },
+      {
+        "field": "mark",
+        "k": "change",
+        "mote": {
+          "k": "local",
+          "name": "second"
+        },
+        "value": 3
+      }
+    ],
+    "salt": 17
+  },
+  "space": {
+    "edge": "bounded",
+    "nbr": "moore",
+    "sizes": [
+      {
+        "k": "param",
+        "name": "size"
+      },
+      {
+        "a": {
+          "k": "param",
+          "name": "size"
+        },
+        "b": 2,
+        "k": "arith",
+        "op": "+"
+      }
+    ]
+  },
+  "v": 2
+}

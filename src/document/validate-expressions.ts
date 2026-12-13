@@ -108,6 +108,35 @@ export function asAgentMote(
   return mote;
 }
 
+/**
+ * A list of numbers or a list of motes.
+ * @param node - The expression.
+ * @param path - Its path.
+ * @param c - The context.
+ * @returns Its type, or `undefined` when it is neither or an error was already reported.
+ */
+function anyList(
+  node: Expression,
+  path: DocumentPath,
+  c: Context,
+): Extract<Ty, { readonly t: "list" | "numbers" }> | undefined {
+  const type = expression(node, path, c);
+  if (type === undefined) {
+    return undefined;
+  }
+  if (type.t !== "list" && type.t !== "numbers") {
+    c.report(
+      path,
+      "type-mismatch",
+      `The list must be a list of numbers or of motes, not a ${describe(type)}.`,
+    );
+
+    return undefined;
+  }
+
+  return type;
+}
+
 /** A list given with the kind and field a block reads: the kind is the list's own, and the field is one of its fields. */
 function listWithField(
   node: { readonly field: string; readonly kind: string; readonly list: Expression },
@@ -192,6 +221,33 @@ const expressionHandlers: {
   },
   chance: (node, path, c) => {
     asNumber(node.p, [...path, "p"], c, "The probability");
+
+    return CONDITION;
+  },
+  choice: (node, path, c) => {
+    const parameter = c.model.params.get(node.param);
+    if (parameter === undefined) {
+      c.report(
+        [...path, "param"],
+        "unknown-parameter",
+        `The parameter ${node.param} is not declared.`,
+      );
+    } else if (
+      parameter.t !== "choice" ||
+      !parameter.choices.some((one) => typeof one === "string")
+    ) {
+      c.report(
+        [...path, "param"],
+        "choice-literal",
+        `${node.param} is not a choice parameter with text choices.`,
+      );
+    } else if (!parameter.choices.includes(node.is)) {
+      c.report(
+        [...path, "is"],
+        "choice-literal",
+        `${JSON.stringify(node.is)} is not one of the choices of ${node.param}.`,
+      );
+    }
 
     return CONDITION;
   },
@@ -283,10 +339,10 @@ const expressionHandlers: {
   },
   infinity: () => NUMBER,
   item: (node, path, c) => {
-    asNumbers(node.list, [...path, "list"], c, "The list");
+    const list = anyList(node.list, [...path, "list"], c);
     asNumber(node.index, [...path, "index"], c, "The index");
 
-    return NUMBER;
+    return list === undefined || list.t === "numbers" ? NUMBER : { kind: list.kind, t: "mote" };
   },
   length: (node, path, c) => {
     const type = expression(node.list, [...path, "list"], c);
@@ -336,10 +392,22 @@ const expressionHandlers: {
     return { kind: c.visited.id, t: "mote" };
   },
   minus: (node, path, c) => {
-    asNumbers(node.list, [...path, "list"], c, "The list");
-    asNumbers(node.removed, [...path, "removed"], c, "The numbers left out");
+    const list = anyList(node.list, [...path, "list"], c);
+    const removed = anyList(node.removed, [...path, "removed"], c);
+    if (list !== undefined && removed !== undefined && !same(list, removed)) {
+      c.report(
+        [...path, "removed"],
+        "type-mismatch",
+        `The elements left out are a ${describe(removed)}, and the list is a ${describe(list)}.`,
+      );
+    }
 
-    return NUMBERS;
+    return list;
+  },
+  motes: (node, path, c) => {
+    const kind = kindNamed(node.kind, [...path, "kind"], c);
+
+    return kind === undefined ? undefined : { kind: kind.id, t: "list" };
   },
   neighbours: (node, path, c) => {
     const mote = asPatchMote(node.of, [...path, "of"], c, "The patch");
@@ -422,10 +490,10 @@ const expressionHandlers: {
     return NUMBER;
   },
   take: (node, path, c) => {
-    asNumbers(node.list, [...path, "list"], c, "The list");
+    const list = anyList(node.list, [...path, "list"], c);
     asNumber(node.count, [...path, "count"], c, "The count");
 
-    return NUMBERS;
+    return list;
   },
   tick: () => NUMBER,
   total: (node, path, c) => {

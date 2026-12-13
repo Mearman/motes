@@ -1897,6 +1897,120 @@
       "me.set(cell.level, me.level + (3 - 1));"
     ]
   },
+  "choice": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        },
+        {
+          "choices": [
+            "voter",
+            "majority"
+          ],
+          "def": "voter",
+          "id": "rule",
+          "t": "choice"
+        }
+      ],
+      "rules": [
+        {
+          "body": [
+            {
+              "clauses": [
+                {
+                  "body": [],
+                  "when": {
+                    "is": "majority",
+                    "k": "choice",
+                    "param": "rule"
+                  }
+                }
+              ],
+              "k": "if",
+              "otherwise": []
+            }
+          ],
+          "mode": "sync",
+          "name": "probe",
+          "on": "cell"
+        }
+      ],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 1
+    },
+    "python": [
+      "if rule.value == \"majority\":"
+    ],
+    "typescript": [
+      "if (rule.value === \"majority\") {"
+    ]
+  },
   "cmp": {
     "document": {
       "agentLayers": [],
@@ -4814,6 +4928,181 @@
       "const probe = model(\"probe\");"
     ]
   },
+  "motes": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "rules": [],
+      "setup": {
+        "body": [
+          {
+            "k": "let",
+            "name": "vacant",
+            "value": {
+              "k": "motes",
+              "kind": "cell"
+            }
+          },
+          {
+            "body": [
+              {
+                "k": "append",
+                "name": "vacant",
+                "value": {
+                  "k": "local",
+                  "name": "c"
+                }
+              }
+            ],
+            "k": "each",
+            "list": {
+              "k": "all",
+              "kind": "cell"
+            },
+            "var": "c"
+          },
+          {
+            "k": "let",
+            "name": "first",
+            "value": {
+              "index": 0,
+              "k": "item",
+              "list": {
+                "k": "local",
+                "name": "vacant"
+              }
+            }
+          },
+          {
+            "k": "let",
+            "name": "chosen",
+            "value": {
+              "k": "pick",
+              "list": {
+                "k": "local",
+                "name": "vacant"
+              }
+            }
+          },
+          {
+            "k": "let",
+            "name": "rest",
+            "value": {
+              "k": "minus",
+              "list": {
+                "k": "local",
+                "name": "vacant"
+              },
+              "removed": {
+                "count": 2,
+                "k": "take",
+                "list": {
+                  "k": "local",
+                  "name": "vacant"
+                }
+              }
+            }
+          },
+          {
+            "field": "level",
+            "k": "set",
+            "mote": {
+              "k": "local",
+              "name": "chosen"
+            },
+            "value": {
+              "k": "length",
+              "list": {
+                "k": "local",
+                "name": "rest"
+              }
+            }
+          }
+        ],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 1
+    },
+    "python": [
+      "vacant = empty_motes(cell)",
+      "vacant = with_appended(vacant, c)",
+      "first = item_at(vacant, 0.0)",
+      "chosen = pick(vacant)",
+      "rest = without(vacant, take_first(vacant, 2.0))"
+    ],
+    "typescript": [
+      "let vacant = emptyMotes(cell);",
+      "vacant = withAppended(vacant, c);",
+      "let first = itemAt(vacant, 0);",
+      "let chosen = pick(vacant);",
+      "let rest = without(vacant, takeFirst(vacant, 2));"
+    ]
+  },
   "move": {
     "document": {
       "agentLayers": [],
@@ -7240,18 +7529,23 @@
             "name": "size"
           },
           {
-            "k": "param",
-            "name": "size"
+            "a": {
+              "k": "param",
+              "name": "size"
+            },
+            "b": 2,
+            "k": "arith",
+            "op": "+"
           }
         ]
       },
       "v": 1
     },
     "python": [
-      "probe.torus([size, size], \"moore\")"
+      "probe.torus([size, lambda: size.value + 2.0], \"moore\")"
     ],
     "typescript": [
-      "probe.torus([size, size], \"moore\");"
+      "probe.torus([size, () => size.value + 2], \"moore\");"
     ]
   },
   "spawn": {
