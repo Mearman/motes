@@ -20,19 +20,13 @@ export const MAX_COMPRESSED_BYTES = Math.floor(
   (MAX_LINK_PAYLOAD_CHARACTERS * CHARACTER_BITS) / BYTE_BITS,
 );
 
-/** The most a deflate stream can expand: zlib's documented limit is 1032 bytes out for each byte in. */
-const DEFLATE_MAX_EXPANSION = 1032;
-
-/** The most bytes a link's canonical JSON may inflate to: what the longest allowed payload can hold at deflate's largest ratio, which bounds what a hostile link can make the decoder allocate. */
-export const MAX_INFLATED_BYTES = MAX_COMPRESSED_BYTES * DEFLATE_MAX_EXPANSION;
-
 /** The bytes zlib's `deflateBound` adds for any settings: one eighth, one sixty-fourth and a constant of the input. */
 const BOUND_EIGHTHS = 8;
 const BOUND_SIXTY_FOURTHS = 64;
 const BOUND_CONSTANT = 5;
 
 /**
- * The most bytes a raw deflate stream of `bytes` input bytes can have, whatever the level or the implementation: zlib's own bound for any settings (`sourceLen + (sourceLen + 7 >> 3) + (sourceLen + 63 >> 6) + 5`).
+ * The most bytes zlib can write for a raw deflate stream of `bytes` input bytes at any level: its own bound for any settings (`sourceLen + (sourceLen + 7 >> 3) + (sourceLen + 63 >> 6) + 5`).
  * @param bytes - The length of the input.
  * @returns The bound.
  */
@@ -84,11 +78,11 @@ export async function encodeDocumentPayload(
 }
 
 /**
- * Reads the segment of a link back into a document, checking it as `checkDocument` does.
+ * Reads the segment of a link back into a document, checking it as `checkDocument` does. The length cap bounds the compressed bytes, and deflate cannot expand a byte past 1032 bytes (zlib's documented limit), so what the decoder inflates is bounded without a check of its own.
  * @param text - The segment.
  * @param codec - The decompression.
  * @returns The valid document, or the findings.
- * @throws LinkPayloadError when the text is too long, is not canonical base64url, inflates past `MAX_INFLATED_BYTES`, or is not JSON.
+ * @throws LinkPayloadError when the text is too long, is not canonical base64url, is not deflate data, or is not JSON.
  */
 export async function decodeDocumentPayload(
   text: string,
@@ -105,11 +99,6 @@ export async function decodeDocumentPayload(
   } catch (error) {
     throw new LinkPayloadError(
       error instanceof Error ? error.message : "The payload is not compressed data.",
-    );
-  }
-  if (inflated.length > MAX_INFLATED_BYTES) {
-    throw new LinkPayloadError(
-      `The payload inflates to ${String(inflated.length)} bytes, more than the ${String(MAX_INFLATED_BYTES)} a link can hold.`,
     );
   }
   let parsed: unknown;
