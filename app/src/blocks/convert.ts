@@ -364,10 +364,11 @@ class StateWriter {
       }
       case "range": {
         const names = rangeNames(key);
-        const [min, max] = listOf(value);
+        // An automatic range shows the ends a fixed one starts from, 0 to 1, which it does not read back.
+        const [min = 0, max = 1] = Array.isArray(value) ? listOf(value) : [];
         fields[names.mode] = Array.isArray(value) ? "fixed" : "auto";
-        fields[names.min] = typeof min === "number" ? min : 0;
-        fields[names.max] = typeof max === "number" ? max : 1;
+        inputs[names.min] = this.socket(min, "number", [...here, 0]);
+        inputs[names.max] = this.socket(max, "number", [...here, 1]);
         break;
       }
       case "const": {
@@ -651,7 +652,12 @@ class StateReader {
       case "range": {
         const names = rangeNames(key);
 
-        return fields[names.mode] === "auto" ? "auto" : [fields[names.min], fields[names.max]];
+        return fields[names.mode] === "auto"
+          ? "auto"
+          : [
+              this.input(inputs[names.min], [...here, 0]),
+              this.input(inputs[names.max], [...here, 1]),
+            ];
       }
       case "const": {
         return member.value;

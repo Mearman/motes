@@ -72,7 +72,7 @@ export function fieldValueNames(index: number): { readonly field: string; readon
   return { field: itemName("field", index), value: itemName("value", index) };
 }
 
-/** The names of the fields of a range member. */
+/** The names of the parts of a range member: the dropdown of its mode and the sockets of its ends, which hold numbers or arithmetic over the parameters. */
 export function rangeNames(key: string): {
   readonly max: string;
   readonly min: string;
@@ -276,9 +276,9 @@ function planMember(planner: Planner, key: string, member: Member, extra: BlockE
     case "range": {
       const names = rangeNames(key);
       planner.field({ field: "dropdown", name: names.mode, options: RANGE_OPTIONS });
-      planner.field({ field: "number", name: names.min });
+      planner.input(names.min, "value");
       planner.field({ field: "label", text: "to" });
-      planner.field({ field: "number", name: names.max });
+      planner.input(names.max, "value");
       break;
     }
     case "const": {
