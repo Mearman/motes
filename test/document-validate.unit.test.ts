@@ -317,8 +317,8 @@ const REJECTIONS: Readonly<Record<RuleId, Rejection>> = {
     path: [...RULE_BODY, 2, "count"],
   },
   "reserved-identifier": {
-    edits: [{ path: ["params", 0, "id"], value: "floor" }],
-    path: ["params", 0, "id"],
+    edits: [{ path: ["kinds", 0, "id"], value: "floor" }],
+    path: ["kinds", 0, "id"],
   },
   schema: { edits: [{ path: ["rules", 0, "mode"], value: "both" }], path: ["rules", 0, "mode"] },
   "routine-recursion": {

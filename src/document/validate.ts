@@ -287,7 +287,33 @@ function namespace(reserved: readonly string[]): Namespace {
   return { reserved, seen: new Set() };
 }
 
+/**
+ * Declares a name in a namespace, reporting a name declared twice or reserved.
+ * @param space - The namespace.
+ * @param name - The name.
+ * @param path - Where it is declared.
+ * @param report - The reporter.
+ */
 function declareName(
+  space: Namespace,
+  name: string,
+  path: DocumentPath,
+  report: Context["report"],
+): void {
+  declareUnreserved(space, name, path, report);
+  if (space.reserved.includes(name)) {
+    report(path, "reserved-identifier", `${name} is a reserved name.`);
+  }
+}
+
+/**
+ * Declares a name a registered model fixes, which the printers rename in the program when it is reserved, reporting only a name declared twice.
+ * @param space - The namespace.
+ * @param name - The name.
+ * @param path - Where it is declared.
+ * @param report - The reporter.
+ */
+function declareUnreserved(
   space: Namespace,
   name: string,
   path: DocumentPath,
@@ -297,9 +323,6 @@ function declareName(
     report(path, "duplicate-name", `${name} is declared twice.`);
   }
   space.seen.add(name);
-  if (space.reserved.includes(name)) {
-    report(path, "reserved-identifier", `${name} is a reserved name.`);
-  }
 }
 
 /** What checks one kind of declaration: the document, the context its blocks are checked in and the namespace parameters and kinds share. */
@@ -511,7 +534,7 @@ const declarationChecks: Record<DeclarationKind, DeclarationCheck> = {
   model: () => undefined,
   parameter: (document, c, names) => {
     document.params.forEach((parameter, index) => {
-      declareName(names, parameter.id, ["params", index, "id"], c.report);
+      declareUnreserved(names, parameter.id, ["params", index, "id"], c.report);
       checkParameter(parameter, ["params", index], c.report);
     });
   },
