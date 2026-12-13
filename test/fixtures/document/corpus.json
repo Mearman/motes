@@ -134,6 +134,27 @@
       "ticks": 300
     },
     {
+      "id": "virus",
+      "registered": "virus",
+      "seed": 1,
+      "template": "virus",
+      "ticks": 60
+    },
+    {
+      "id": "virus-rewired",
+      "registered": "virus",
+      "seed": 3,
+      "template": "virus",
+      "ticks": 40,
+      "values": {
+        "initial_infected": 6,
+        "nodes": 120,
+        "reach": 3,
+        "rewiring": 0.4,
+        "transmission": 0.15
+      }
+    },
+    {
       "document": "corpus/ieee-edges.json",
       "expect": {
         "absnegzero": 0,

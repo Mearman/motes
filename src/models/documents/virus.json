@@ -1,0 +1,477 @@
+{
+  "agentLayers": [],
+  "kinds": [
+    {
+      "fields": [
+        {
+          "id": "state",
+          "init": 0,
+          "t": "u8"
+        }
+      ],
+      "id": "node",
+      "patch": true,
+      "trivia": {
+        "c": [
+          "The state is 0 for susceptible, 1 for infected and 2 for recovered."
+        ]
+      }
+    }
+  ],
+  "layers": [
+    {
+      "field": "state",
+      "kind": "node",
+      "label": "State",
+      "palette": "categorical",
+      "range": [
+        0,
+        2
+      ]
+    }
+  ],
+  "metrics": [
+    {
+      "body": [],
+      "e": {
+        "a": {
+          "a": {
+            "field": "state",
+            "k": "countWhere",
+            "kind": "node",
+            "list": {
+              "k": "all",
+              "kind": "node"
+            },
+            "value": 1
+          },
+          "b": {
+            "field": "state",
+            "k": "countWhere",
+            "kind": "node",
+            "list": {
+              "k": "all",
+              "kind": "node"
+            },
+            "value": 2
+          },
+          "k": "arith",
+          "op": "+"
+        },
+        "b": {
+          "k": "count",
+          "kind": "node"
+        },
+        "k": "arith",
+        "op": "/"
+      },
+      "id": "attack_rate"
+    },
+    {
+      "body": [],
+      "e": {
+        "field": "state",
+        "k": "countWhere",
+        "kind": "node",
+        "list": {
+          "k": "all",
+          "kind": "node"
+        },
+        "value": 1
+      },
+      "id": "infected"
+    },
+    {
+      "body": [],
+      "e": {
+        "a": {
+          "a": {
+            "field": "state",
+            "k": "countWhere",
+            "kind": "node",
+            "list": {
+              "k": "all",
+              "kind": "node"
+            },
+            "value": 0
+          },
+          "b": {
+            "field": "state",
+            "k": "countWhere",
+            "kind": "node",
+            "list": {
+              "k": "all",
+              "kind": "node"
+            },
+            "value": 1
+          },
+          "k": "arith",
+          "op": "+"
+        },
+        "b": {
+          "field": "state",
+          "k": "countWhere",
+          "kind": "node",
+          "list": {
+            "k": "all",
+            "kind": "node"
+          },
+          "value": 2
+        },
+        "k": "arith",
+        "op": "+"
+      },
+      "id": "population"
+    },
+    {
+      "body": [],
+      "e": {
+        "field": "state",
+        "k": "countWhere",
+        "kind": "node",
+        "list": {
+          "k": "all",
+          "kind": "node"
+        },
+        "value": 2
+      },
+      "id": "recovered"
+    },
+    {
+      "body": [],
+      "e": {
+        "field": "state",
+        "k": "countWhere",
+        "kind": "node",
+        "list": {
+          "k": "all",
+          "kind": "node"
+        },
+        "value": 0
+      },
+      "id": "susceptible"
+    }
+  ],
+  "name": "virus",
+  "params": [
+    {
+      "def": 400,
+      "id": "nodes",
+      "max": 5000,
+      "min": 20,
+      "t": "int"
+    },
+    {
+      "def": 2,
+      "id": "reach",
+      "max": 10,
+      "min": 1,
+      "t": "int"
+    },
+    {
+      "def": 0.05,
+      "id": "rewiring",
+      "max": 1,
+      "min": 0,
+      "t": "real"
+    },
+    {
+      "def": 0.25,
+      "id": "transmission",
+      "max": 1,
+      "min": 0,
+      "t": "real"
+    },
+    {
+      "def": 0.1,
+      "id": "recovery",
+      "max": 1,
+      "min": 0,
+      "t": "real"
+    },
+    {
+      "def": 4,
+      "id": "initial_infected",
+      "max": 100,
+      "min": 0,
+      "t": "int"
+    }
+  ],
+  "routines": [],
+  "rules": [
+    {
+      "body": [
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "clauses": [
+                    {
+                      "body": [
+                        {
+                          "field": "state",
+                          "k": "set",
+                          "mote": {
+                            "k": "me"
+                          },
+                          "value": 2
+                        }
+                      ],
+                      "when": {
+                        "a": {
+                          "k": "random"
+                        },
+                        "b": {
+                          "k": "param",
+                          "name": "recovery"
+                        },
+                        "k": "cmp",
+                        "op": "<"
+                      }
+                    }
+                  ],
+                  "k": "if",
+                  "otherwise": []
+                },
+                {
+                  "k": "stop"
+                }
+              ],
+              "when": {
+                "a": {
+                  "field": "state",
+                  "k": "of",
+                  "mote": {
+                    "k": "me"
+                  }
+                },
+                "b": 1,
+                "k": "cmp",
+                "op": "=="
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        },
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "k": "stop"
+                }
+              ],
+              "when": {
+                "a": {
+                  "field": "state",
+                  "k": "of",
+                  "mote": {
+                    "k": "me"
+                  }
+                },
+                "b": 0,
+                "k": "cmp",
+                "op": "!="
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        },
+        {
+          "body": [
+            {
+              "clauses": [
+                {
+                  "body": [
+                    {
+                      "field": "state",
+                      "k": "set",
+                      "mote": {
+                        "k": "me"
+                      },
+                      "value": 1
+                    },
+                    {
+                      "k": "stop"
+                    }
+                  ],
+                  "when": {
+                    "a": {
+                      "a": {
+                        "field": "state",
+                        "k": "of",
+                        "mote": {
+                          "k": "local",
+                          "name": "n"
+                        }
+                      },
+                      "b": 1,
+                      "k": "cmp",
+                      "op": "=="
+                    },
+                    "b": {
+                      "a": {
+                        "k": "random"
+                      },
+                      "b": {
+                        "k": "param",
+                        "name": "transmission"
+                      },
+                      "k": "cmp",
+                      "op": "<"
+                    },
+                    "k": "and"
+                  }
+                }
+              ],
+              "k": "if",
+              "otherwise": []
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "neighbours",
+            "of": {
+              "k": "me"
+            }
+          },
+          "trivia": {
+            "c": [
+              "A susceptible node draws once for each infected neighbour until the first that infects it."
+            ]
+          },
+          "var": "n"
+        }
+      ],
+      "mode": "sync",
+      "name": "spread",
+      "on": "node"
+    }
+  ],
+  "setup": {
+    "body": [
+      {
+        "k": "let",
+        "name": "wanted",
+        "value": {
+          "fn": "min",
+          "k": "math",
+          "x": {
+            "k": "param",
+            "name": "initial_infected"
+          },
+          "y": {
+            "k": "count",
+            "kind": "node"
+          }
+        }
+      },
+      {
+        "k": "let",
+        "name": "infected",
+        "value": 0
+      },
+      {
+        "body": [
+          {
+            "k": "let",
+            "name": "target",
+            "value": {
+              "index": {
+                "k": "below",
+                "n": {
+                  "k": "count",
+                  "kind": "node"
+                }
+              },
+              "k": "item",
+              "list": {
+                "k": "all",
+                "kind": "node"
+              }
+            }
+          },
+          {
+            "clauses": [
+              {
+                "body": [
+                  {
+                    "field": "state",
+                    "k": "set",
+                    "mote": {
+                      "k": "local",
+                      "name": "target"
+                    },
+                    "value": 1
+                  },
+                  {
+                    "k": "bump",
+                    "name": "infected",
+                    "value": 1
+                  }
+                ],
+                "when": {
+                  "a": {
+                    "field": "state",
+                    "k": "of",
+                    "mote": {
+                      "k": "local",
+                      "name": "target"
+                    }
+                  },
+                  "b": 0,
+                  "k": "cmp",
+                  "op": "=="
+                }
+              }
+            ],
+            "k": "if",
+            "otherwise": []
+          }
+        ],
+        "k": "repeatUntil",
+        "limit": 131072,
+        "trivia": {
+          "c": [
+            "A node already infected is drawn again, so the draws go on until enough distinct nodes are infected."
+          ]
+        },
+        "until": {
+          "a": {
+            "k": "local",
+            "name": "infected"
+          },
+          "b": {
+            "k": "local",
+            "name": "wanted"
+          },
+          "k": "cmp",
+          "op": ">="
+        },
+        "var": "attempt"
+      }
+    ],
+    "salt": 1592590343
+  },
+  "space": {
+    "nodes": {
+      "k": "param",
+      "name": "nodes"
+    },
+    "reach": {
+      "k": "param",
+      "name": "reach"
+    },
+    "rewiring": {
+      "k": "param",
+      "name": "rewiring"
+    },
+    "salt": 1592590342,
+    "shape": "smallWorld"
+  },
+  "title": "An SIR epidemic on a small-world network: it dies out below a transmission threshold, and shortcuts from rewiring make an outbreak peak sooner.",
+  "v": 2
+}

@@ -1,0 +1,43 @@
+from motes.model import attempts, below, count, divide, item_at, minimum, model, random, u8
+
+# An SIR epidemic on a small-world network: it dies out below a transmission threshold, and shortcuts from rewiring make an outbreak peak sooner.
+virus = model("virus")
+nodes = virus.integer("nodes", initial=400, minimum=20, maximum=5000)
+reach = virus.integer("reach", initial=2, minimum=1, maximum=10)
+rewiring = virus.real("rewiring", initial=0.05, minimum=0, maximum=1)
+transmission = virus.real("transmission", initial=0.25, minimum=0, maximum=1)
+recovery = virus.real("recovery", initial=0.1, minimum=0, maximum=1)
+initial_infected = virus.integer("initial_infected", initial=4, minimum=0, maximum=100)
+virus.small_world(nodes, reach, rewiring, 0x5eed0006)
+# The state is 0 for susceptible, 1 for infected and 2 for recovered.
+node = virus.patches("node", state=u8(0))
+@virus.setup(0x5eed0007)
+def setup():
+    wanted = minimum(initial_infected.value, count(node))
+    infected = 0.0
+    # A node already infected is drawn again, so the draws go on until enough distinct nodes are infected.
+    for attempt in attempts(131072, lambda: infected >= wanted):
+        target = item_at(node.all(), below(count(node)))
+        if target.state == 0.0:
+            target.set(node.state, 1.0)
+            infected += 1.0
+@virus.rule("spread", node, "synchronous")
+def spread_rule(me):
+    if me.state == 1.0:
+        if random() < recovery.value:
+            me.set(node.state, 2.0)
+        return
+    if me.state != 0.0:
+        return
+    # A susceptible node draws once for each infected neighbour until the first that infects it.
+    for n in me.neighbours():
+        if n.state == 1.0 and random() < transmission.value:
+            me.set(node.state, 1.0)
+            return
+virus.metric("attack_rate", lambda: divide(node.all().count_where(node.state, 1.0) + node.all().count_where(node.state, 2.0), count(node)))
+virus.metric("infected", lambda: node.all().count_where(node.state, 1.0))
+virus.metric("population", lambda: node.all().count_where(node.state, 0.0) + node.all().count_where(node.state, 1.0) + node.all().count_where(node.state, 2.0))
+virus.metric("recovered", lambda: node.all().count_where(node.state, 2.0))
+virus.metric("susceptible", lambda: node.all().count_where(node.state, 0.0))
+virus.layer(node.state, "State", "categorical", (0, 2))
+build = virus.build
