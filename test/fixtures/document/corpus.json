@@ -95,6 +95,13 @@
       "ticks": 300
     },
     {
+      "id": "reservoir-valley",
+      "registered": "reservoir-valley",
+      "seed": 1,
+      "template": "reservoir-valley",
+      "ticks": 400
+    },
+    {
       "document": "corpus/ieee-edges.json",
       "expect": {
         "absnegzero": 0,

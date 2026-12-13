@@ -1,0 +1,130 @@
+from motes.model import (
+    cell_index,
+    conserved,
+    coordinate,
+    divide,
+    floor,
+    fmod,
+    generated,
+    item_at,
+    maximum,
+    minimum,
+    model,
+    nearest,
+    seed,
+    tick,
+    transfer,
+    u8,
+    value_noise,
+)
+
+# A storm rains on a valley with an adjustable dam: the lake behind it fills and the overflow floods the valley below.
+reservoir_valley = model("reservoir-valley")
+damHeight = reservoir_valley.integer("damHeight", initial=3, minimum=0, maximum=8)
+rain = reservoir_valley.real("rain", initial=0.01, minimum=0, maximum=0.05)
+size = reservoir_valley.integer("size", initial=24, minimum=12, maximum=48)
+reservoir_valley.bounded([lambda: size.value + 2.0, lambda: size.value + 2.0], "von-neumann")
+cell = reservoir_valley.patches("cell", height=generated(64, lambda me: valley_height(cell_index(me), coordinate(me.position, 0.0) - 1.0, coordinate(me.position, 1.0) - 1.0)), depth=conserved(0, -16), flooded=u8(0))
+# Whether a cell is land rather than the ring around it.
+def is_land(index: float) -> bool:
+    width = size.value + 2.0
+    x = fmod(index, width)
+    y = floor(divide(index, width))
+    return x >= 1.0 and x <= size.value and y >= 1.0 and y <= size.value
+# Whether a cell is on the ring but not at a corner: the cells water drains into.
+def is_edge(index: float) -> bool:
+    width = size.value + 2.0
+    x = fmod(index, width)
+    y = floor(divide(index, width))
+    return not is_land(index) and not ((x == 0.0 or x == size.value + 1.0) and (y == 0.0 or y == size.value + 1.0))
+# The column of the dam, two thirds of the way along the land, rounded down.
+def dam_column() -> float:
+    return floor(divide(size.value * 2.0, 3.0))
+# The land the storm rains on: the columns above the dam, without a quarter of the rows at each side.
+def in_catchment(index: float) -> bool:
+    column = fmod(index, size.value + 2.0) - 1.0
+    row = floor(divide(index, size.value + 2.0)) - 1.0
+    return column < dam_column() and row >= floor(divide(size.value, 4.0)) and row < size.value - floor(divide(size.value, 4.0))
+# The valley: a floor that falls along it, walls that rise to each side, a ripple of noise and a dam across it, rounded to a 256th. The ring is 0.
+def valley_height(index: float, x: float, y: float) -> float:
+    length = size.value
+    centre = divide(length - 1.0, 2.0)
+    across = divide(y - centre, centre)
+    ground = 4.0 * (1.0 - divide(x, length))
+    wall = 12.0 * across * across
+    ripple = 0.3 * value_noise(seed(), [divide(x, 3.0), divide(y, 3.0)])
+    natural = ground + wall + ripple
+    column = fmod(index, size.value + 2.0) - 1.0
+    fall = 4.0 * (1.0 - divide(dam_column(), length))
+    crest = fall + damHeight.value
+    height = maximum(natural, crest) if column >= dam_column() and column < dam_column() + 2.0 else natural
+    return nearest(divide(height, 0.00390625)) * 0.00390625 if is_land(index) else 0.0
+@reservoir_valley.setup(0x1)
+def setup():
+    # The reservoir is the top left corner of the ring and holds all the water there will be.
+    reservoir = item_at(cell.all(), 0.0)
+    reservoir.set(cell.depth, 1073741824.0)
+@reservoir_valley.rule("storm", cell, "synchronous")
+def storm_rule(me):
+    if tick() < 120.0 and is_land(cell_index(me)) and in_catchment(cell_index(me)):
+        transfer(cell.depth, item_at(cell.all(), 0.0), me, rain.value)
+@reservoir_valley.rule("flow", cell, "synchronous")
+def flow_rule(me):
+    if is_land(cell_index(me)) and me.depth > 0.0:
+        depth = me.depth
+        surface = me.height + depth
+        for n in me.neighbours():
+            drop = surface - (n.height + n.depth) if is_land(cell_index(n)) else depth
+            if drop > 0.0:
+                transfer(cell.depth, me, n, 0.25 * minimum(depth, drop))
+@reservoir_valley.rule("mark", cell, "synchronous")
+def mark_rule(me):
+    if is_land(cell_index(me)) and me.depth >= 0.05:
+        me.set(cell.flooded, 1.0)
+@reservoir_valley.metric("drained")
+def drained_metric():
+    drained = 0.0
+    for c in cell.all():
+        if is_edge(cell_index(c)):
+            drained += c.depth
+    return drained
+@reservoir_valley.metric("floodedArea")
+def floodedArea_metric():
+    flooded_area = 0.0
+    for c in cell.all():
+        column = fmod(cell_index(c), size.value + 2.0) - 1.0
+        if is_land(cell_index(c)) and column >= dam_column() + 2.0:
+            flooded_area += c.flooded
+    return flooded_area
+@reservoir_valley.metric("lakeArea")
+def lakeArea_metric():
+    lake_area = 0.0
+    for c in cell.all():
+        column = fmod(cell_index(c), size.value + 2.0) - 1.0
+        if is_land(cell_index(c)) and column < dam_column() and c.depth >= 0.05:
+            lake_area += 1.0
+    return lake_area
+@reservoir_valley.metric("overflow")
+def overflow_metric():
+    downstream = 0.0
+    drained = 0.0
+    for c in cell.all():
+        column = fmod(cell_index(c), size.value + 2.0) - 1.0
+        if is_land(cell_index(c)) and column >= dam_column():
+            downstream += c.depth
+        if is_edge(cell_index(c)):
+            drained += c.depth
+    return downstream + drained
+reservoir_valley.metric("rained", lambda: 1073741824.0 - item_at(cell.all(), 0.0).depth)
+@reservoir_valley.metric("storedVolume")
+def storedVolume_metric():
+    stored_volume = 0.0
+    for c in cell.all():
+        column = fmod(cell_index(c), size.value + 2.0) - 1.0
+        if is_land(cell_index(c)) and column < dam_column():
+            stored_volume += c.depth
+    return stored_volume
+reservoir_valley.layer(cell.depth, "Water depth", "water")
+reservoir_valley.layer(cell.height, "Terrain", "terrain")
+reservoir_valley.layer(cell.flooded, "Ever flooded", "binary", (0, 1))
+build = reservoir_valley.build
