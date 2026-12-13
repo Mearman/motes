@@ -280,6 +280,9 @@ export function siteOf(context: ParseContext, item: Stmt): Site {
       return reject(item.construct);
     case "return":
       return reject("a return at the top level");
+    case "break":
+    case "continue":
+      return reject(`${item.t} at the top level`);
     case "import":
       return reject("a second import");
     case "export":

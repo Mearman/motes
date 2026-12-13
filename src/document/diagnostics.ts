@@ -27,6 +27,8 @@ export const VALIDATION_RULES = {
   "kind-mismatch": "A list or mote has the kind the block names.",
   "layer-range": "A layer's fixed range has its low end below its high end.",
   "math-arity": "A maths function gets the number of arguments it takes.",
+  "loop-control":
+    "A break or a continue is inside a loop of the same rule, setup, procedure or metric, never in a routine called from a loop.",
   "metric-reporter":
     "A metric reads the world and computes, so it never writes and never draws, and a fold in it runs in the order of the list it loops over.",
   "noise-octaves": "A constant number of octaves of fractal noise is a whole number of at least 1.",
@@ -49,6 +51,8 @@ export const VALIDATION_RULES = {
     "A routine never calls itself, directly or through others, so every program terminates.",
   "sequential-only":
     "A rule that runs all motes at once writes only the visited mote, so a write to another mote or the death of another mote needs a sequential rule.",
+  "stop-position":
+    "A stop ends a rule, the setup or a procedure, never a metric or a reporter, which must give a value.",
   "space-neighbourhood":
     "A neighbourhood given by a parameter names a choice parameter whose choices are all moore or von-neumann.",
   "space-size":

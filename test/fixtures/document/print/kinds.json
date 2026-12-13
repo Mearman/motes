@@ -1105,6 +1105,128 @@
       "let top = pick(me.neighbours().best(cell.level));"
     ]
   },
+  "break": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "rules": [
+        {
+          "body": [
+            {
+              "body": [
+                {
+                  "clauses": [
+                    {
+                      "body": [
+                        {
+                          "k": "break"
+                        }
+                      ],
+                      "when": {
+                        "k": "true"
+                      }
+                    }
+                  ],
+                  "k": "if",
+                  "otherwise": []
+                }
+              ],
+              "k": "each",
+              "list": {
+                "k": "all",
+                "kind": "cell"
+              },
+              "var": "c"
+            }
+          ],
+          "mode": "sync",
+          "name": "probe",
+          "on": "cell"
+        }
+      ],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "a": {
+              "k": "param",
+              "name": "size"
+            },
+            "b": 2,
+            "k": "arith",
+            "op": "+"
+          }
+        ]
+      },
+      "v": 1
+    },
+    "python": [
+      "        break"
+    ],
+    "typescript": [
+      "      break;"
+    ]
+  },
   "bump": {
     "document": {
       "agentLayers": [],
@@ -2459,6 +2581,128 @@
     ],
     "typescript": [
       "includesValue(l, 1) ? 1 : 0"
+    ]
+  },
+  "continue": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "rules": [
+        {
+          "body": [
+            {
+              "body": [
+                {
+                  "clauses": [
+                    {
+                      "body": [
+                        {
+                          "k": "continue"
+                        }
+                      ],
+                      "when": {
+                        "k": "true"
+                      }
+                    }
+                  ],
+                  "k": "if",
+                  "otherwise": []
+                }
+              ],
+              "k": "each",
+              "list": {
+                "k": "all",
+                "kind": "cell"
+              },
+              "var": "c"
+            }
+          ],
+          "mode": "sync",
+          "name": "probe",
+          "on": "cell"
+        }
+      ],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "a": {
+              "k": "param",
+              "name": "size"
+            },
+            "b": 2,
+            "k": "arith",
+            "op": "+"
+          }
+        ]
+      },
+      "v": 1
+    },
+    "python": [
+      "        continue"
+    ],
+    "typescript": [
+      "      continue;"
     ]
   },
   "coordinate": {
@@ -6819,6 +7063,121 @@
       "for (const i of range(3)) {"
     ]
   },
+  "repeatUntil": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "rules": [],
+      "setup": {
+        "body": [
+          {
+            "k": "let",
+            "name": "placed",
+            "value": 0
+          },
+          {
+            "body": [
+              {
+                "k": "bump",
+                "name": "placed",
+                "value": 1
+              }
+            ],
+            "k": "repeatUntil",
+            "limit": 100,
+            "until": {
+              "a": {
+                "k": "local",
+                "name": "placed"
+              },
+              "b": 3,
+              "k": "cmp",
+              "op": ">="
+            },
+            "var": "attempt"
+          }
+        ],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "a": {
+              "k": "param",
+              "name": "size"
+            },
+            "b": 2,
+            "k": "arith",
+            "op": "+"
+          }
+        ]
+      },
+      "v": 1
+    },
+    "python": [
+      "for attempt in attempts(100, lambda: placed >= 3.0):"
+    ],
+    "typescript": [
+      "for (const attempt of attempts(100, () => placed >= 3)) {"
+    ]
+  },
   "routine": {
     "document": {
       "agentLayers": [],
@@ -7650,6 +8009,118 @@
     ],
     "typescript": [
       "spawn(sheep, { energy: 2 }, me);"
+    ]
+  },
+  "stop": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "rules": [
+        {
+          "body": [
+            {
+              "clauses": [
+                {
+                  "body": [
+                    {
+                      "k": "stop"
+                    }
+                  ],
+                  "when": {
+                    "k": "true"
+                  }
+                }
+              ],
+              "k": "if",
+              "otherwise": []
+            }
+          ],
+          "mode": "sync",
+          "name": "probe",
+          "on": "cell"
+        }
+      ],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "a": {
+              "k": "param",
+              "name": "size"
+            },
+            "b": 2,
+            "k": "arith",
+            "op": "+"
+          }
+        ]
+      },
+      "v": 1
+    },
+    "python": [
+      "    if True:\n        return"
+    ],
+    "typescript": [
+      "  if (true) {\n    return;"
     ]
   },
   "sum": {

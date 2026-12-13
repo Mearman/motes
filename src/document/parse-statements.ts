@@ -4,6 +4,7 @@ import {
   fieldReference,
   refuseUnsupportedArguments,
   unsupportedReason,
+  literalNumber,
 } from "./parse-expressions.ts";
 import { triviaOf } from "./parse-trivia.ts";
 import { draws } from "./print-context.ts";
@@ -45,9 +46,11 @@ const TRANSFER_ARGUMENTS = 4;
 export const STATEMENT_FORMS: Readonly<Record<StatementKind, "call" | "method" | "syntax">> = {
   append: "syntax",
   assign: "syntax",
+  break: "syntax",
   bump: "syntax",
   change: "syntax",
   comment: "syntax",
+  continue: "syntax",
   die: "method",
   each: "syntax",
   if: "syntax",
@@ -55,9 +58,11 @@ export const STATEMENT_FORMS: Readonly<Record<StatementKind, "call" | "method" |
   let: "syntax",
   move: "method",
   repeat: "syntax",
+  repeatUntil: "syntax",
   set: "method",
   setItem: "syntax",
   spawn: "call",
+  stop: "syntax",
   transfer: "call",
 };
 
@@ -540,6 +545,13 @@ function loop(
       statement: { body: read.body, count: amount, k: "repeat", var: variable },
     };
   }
+  if (
+    iterable.t === "call" &&
+    iterable.callee.t === "name" &&
+    context.member(iterable.callee.name) === "attempts"
+  ) {
+    return repeatUntil(context, item, path, next);
+  }
   const list = expression(context, iterable, [...path, "list"]);
   context.kinds.scoped(() => {
     context.kinds.bind(variable, context.kinds.moteKind(list));
@@ -547,6 +559,60 @@ function loop(
   });
 
   return { end: read.end, statement: { body: read.body, k: "each", list, var: variable } };
+}
+
+/**
+ * Reads a loop that repeats until a condition holds: `for (const v of attempts(limit, () => condition))` in TypeScript and `for v in attempts(limit, lambda: condition)` in Python.
+ * @param context - The parse.
+ * @param item - The loop.
+ * @param path - The loop's path in the document.
+ * @param next - Where the statement after the loop starts.
+ * @returns The statement and where it ends.
+ * @throws Rejection when the call is not of that form.
+ */
+function repeatUntil(
+  context: ParseContext,
+  item: Stmt & { readonly t: "for" },
+  path: DocumentPath,
+  next: number,
+): Read {
+  const { iterable } = item;
+  if (iterable?.t !== "call" || item.variable === undefined) {
+    throw new Error("a loop of attempts has a call to read and a variable");
+  }
+  const variable = context.identifier(item, item.variable);
+  const [limit, until, ...rest] = iterable.args;
+  const test = until?.value;
+  if (
+    limit === undefined ||
+    limit.name !== undefined ||
+    until === undefined ||
+    until.name !== undefined ||
+    rest.length > 0 ||
+    test?.t !== "function" ||
+    test.params.length > 0 ||
+    test.result === undefined
+  ) {
+    return context.reject(
+      iterable,
+      "a call of attempts",
+      context.language === "python"
+        ? "a loop that repeats until a condition holds is for v in attempts(limit, lambda: condition)"
+        : "a loop that repeats until a condition holds is for (const v of attempts(limit, () => condition))",
+    );
+  }
+  const count = literalNumber(context, limit.value);
+  const condition = expression(context, test.result, [...path, "until"]);
+  let read: Body = { body: [], end: item.to };
+  context.kinds.scoped(() => {
+    context.kinds.bind(variable, undefined);
+    read = readBody(context, item.body, [...path, "body"], next);
+  });
+
+  return {
+    end: read.end,
+    statement: { body: read.body, k: "repeatUntil", limit: count, until: condition, var: variable },
+  };
 }
 
 function refuse(context: ParseContext, item: Item): never {
@@ -568,7 +634,7 @@ function refuse(context: ParseContext, item: Item): never {
     return context.reject(
       item,
       "return",
-      "return ends the body of a metric or a reporter and is not part of the motes dialect anywhere else; a block holds assignments, calls that write, ifs and loops over a list or a count",
+      "return gives the value at the end of a metric or a reporter, and a bare return stops a rule, the setup or a procedure; a block holds assignments, calls that write, ifs, loops over a list or a count, break, continue and return",
     );
   }
   if (item.t === "unsupported") {
@@ -622,8 +688,14 @@ function statement(context: ParseContext, item: Item, path: DocumentPath, next: 
       return ifStatement(context, item, path, next);
     case "for":
       return loop(context, item, path, next);
-    case "pass":
+    case "break":
+    case "continue":
+      return { end: item.to, statement: { k: item.t } };
     case "return":
+      return item.value === undefined
+        ? { end: item.to, statement: { k: "stop" } }
+        : refuse(context, item);
+    case "pass":
     case "unsupported":
     case "definition":
     case "export":

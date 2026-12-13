@@ -35,7 +35,7 @@ The kinds are read from the schema, in one place, as `BLOCK_KINDS`, each with it
 | ------------------ | ------------------------------------------------------------------------------------------------------------------- |
 | Model              | `model`, `parameter`, `space`, `kind`, `field`, `setup`, `rule`, `routine`                                          |
 | Metrics            | `metric`, `layer`, `agentLayer`, `tick`, `count`, `total`                                                           |
-| Control            | `if`, `repeat`, `each`, `let`, `assign`, `bump`, `comment`                                                          |
+| Control            | `if`, `repeat`, `repeatUntil`, `each`, `stop`, `break`, `continue`, `let`, `assign`, `bump`, `comment`              |
 | Agents and patches | `set`, `change`, `me`, `of`, `die`, `spawn`, `move`, `cell`, `at`, `pos`, `transfer`                                |
 | Neighbours         | `neighbours`, `sum`, `countWhere`, `occupants`, `occupantCount`, `firstOccupant`, `within`, `all`, `byCell`, `best` |
 | Lists              | `numbers`, `motes`, `length`, `item`, `ascending`, `take`, `minus`, `contains`, `append`, `setItem`                 |
@@ -56,6 +56,8 @@ The schema checks shape: the members, their types and the tag of every node. `ch
 | `reserved-identifier` | A name is not a keyword or API name in either language.                                                                                                                  |
 | `duplicate-name`      | A name is declared once in its namespace.                                                                                                                                |
 | `parameter-range`     | A default lies within the range or the choices.                                                                                                                          |
+| `loop-control`        | A break or a continue is inside a loop of the same rule, setup, procedure or metric.                                                                                     |
+| `stop-position`       | A stop ends a rule, the setup or a procedure, never a metric or a reporter.                                                                                              |
 | `choice-literal`      | A test of a choice parameter names a parameter with text choices and one of its choices.                                                                                 |
 | `space-neighbourhood` | A neighbourhood given by a parameter names a choice of moore or von-neumann only.                                                                                        |
 | `space-size`          | A size is a whole number of at least 1, an integer parameter that is at least 1, or arithmetic and maths over numbers and parameters.                                    |
@@ -124,9 +126,21 @@ Where a routine may be called follows from that. A reporter never writes (`repor
 
 TypeScript prints a routine as a function and Python as a `def`. Both annotate a routine's parameters, which is how a parser reads their types back: `number`, `number[]` and `ReturnType<typeof kind.at>` in TypeScript, and `float`, `list[float]` and the kind's variable in Python. A mote is annotated with its kind because the kind is a value and not a type. A reporter and the same expression written out give the same digest, which the corpus checks.
 
-Not in this version, each with its reason: `stop`, `break` and `continue` wait for the loops that need them, once a template needs a draw count that depends on stopping. A mote or a list as a reporter's result waits for a template that needs one. Each is a later extension of the plan in issue 110.
+Not in this version, each with its reason: a mote or a list as a reporter's result waits for a template that needs one, as a loop with no guard on its iterations is not offered at all. Each is a later extension of the plan in issue 110.
 
 Booleans are never stored, which `type-mismatch` enforces: a condition is the type of a comparison, `and`, `or`, `not`, `chance`, `true` and `false`, and no local, field or parameter holds one. A field is set from a `cond` with a number on each side.
+
+## Stopping and leaving a loop
+
+`stop` ends the rule, the setup or the procedure that holds it, so no later step runs, and prints as `return` in both languages. `break` leaves the nearest loop (`each` or `repeat`) and `continue` goes on to its next pass; both print as the language's own word. A routine is a separate body, so a `break` or a `continue` in a procedure that a loop calls is refused, since the loop it would leave is not in the procedure (`loop-control`). A metric and a reporter give a value, so a `stop` in them ends nothing and is refused (`stop-position`), while a `break` and a `continue` in a metric's loops are allowed.
+
+The draws a rule takes depend on where it stops: a registered model that stops at the first neighbour that ignites takes fewer draws than one that tests them all, and the blocks keep that count because `stop`, `break` and `continue` skip the later steps exactly as the engine's `break` and `return` do.
+
+## Repeating until a condition holds
+
+`repeatUntil` runs its body until a condition holds, which is tested before each pass, as the engine's `while` tests its own. A draw in the condition happens once per test, so the draws match a registered model that rejection-samples. Its `limit` is mandatory, a whole number of at least 1 that the schema enforces, and it is the most passes: a condition still false after `limit` passes is an error in both languages, never a silent exit. The loop variable counts the passes from 0 and is never assigned.
+
+It prints as the language's own `for` over the model API's `attempts(limit, condition)`, with the condition as an arrow function or a lambda, so `break`, `continue` and `stop` in the body are the language's own and keep their meaning. A body that runs `limit` times and then finds the condition true is not an error.
 
 ## Text choices and computed sizes
 
@@ -272,11 +286,11 @@ Everything else, each with the exact position and a reason that names what the d
 
 - Imports other than the one, and aliases.
 - Function definitions other than a routine at the top of a program and a metric's decorated `def`, class definitions, lambdas outside a metric, decorators other than the model's setup, rule and metric, `async`, `await`, `yield` and generators.
-- Loops other than a loop over a list and a repeat of a count, and `while`, `try`, `with`, `break`, `del`, `assert`, `switch` and `throw`.
+- Loops other than a loop over a list and a repeat of a count, and `while`, `try`, `with`, `del`, `assert`, `switch` and `throw`.
 - Calls of functions the model API does not have, keyword arguments in expressions, spread and starred arguments, comprehensions, the walrus operator, `eval`, `exec` and `new`.
 - Assignments to a name that is not declared, to a member and to a field of a kind, and updates other than `+=`.
 - Members the model API does not have, subscripts, optional chaining and computed members.
-- A `return` anywhere but at the end of a metric's body or a reporter, a routine whose parameters or result carry no annotation of the dialect, and a list changed in place (`push`, `append`): a list is changed by `l = withAppended(l, v)` and `l = withItemAt(l, i, v)`.
+- A `return` with a value anywhere but at the end of a metric's body or a reporter (a bare `return` is a `stop`), a routine whose parameters or result carry no annotation of the dialect, and a list changed in place (`push`, `append`): a list is changed by `l = withAppended(l, v)` and `l = withItemAt(l, i, v)`.
 - Strings, tuples, objects and `None` or `null` as values, except the text a choice parameter is compared with.
 - Operators the document has no block for: `**`, the bit operators, `typeof`, `in`, `is`, a chained comparison, and in Python `/` and `%`, which are `divide` and `fmod`.
 - Numbers in hexadecimal inside an expression, with a separator or as a big integer.

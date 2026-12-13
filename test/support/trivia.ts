@@ -16,7 +16,7 @@ function bodied(step: Statement): Statement {
       otherwise: decoratedBody(step.otherwise),
     };
   }
-  if (step.k === "each" || step.k === "repeat") {
+  if (step.k === "each" || step.k === "repeat" || step.k === "repeatUntil") {
     return { ...step, body: decoratedBody(step.body) };
   }
 

@@ -1777,39 +1777,7 @@
     {
       "base": "life",
       "column": 3,
-      "construct": "return",
-      "edits": [
-        [
-          "let neighbours = me.neighbours().sum(cell.alive);",
-          "return;\n  let neighbours = me.neighbours().sum(cell.alive);"
-        ]
-      ],
-      "id": "return (typescript)",
-      "language": "typescript",
-      "line": 18,
-      "origin": "dialect",
-      "reason": "return ends the body of a metric or a reporter and is not part of the motes dialect anywhere else; a block holds assignments, calls that write, ifs and loops over a list or a count"
-    },
-    {
-      "base": "life",
-      "column": 5,
-      "construct": "return",
-      "edits": [
-        [
-          "neighbours = me.neighbours().sum(cell.alive)",
-          "return\n    neighbours = me.neighbours().sum(cell.alive)"
-        ]
-      ],
-      "id": "return (python)",
-      "language": "python",
-      "line": 18,
-      "origin": "dialect",
-      "reason": "return ends the body of a metric or a reporter and is not part of the motes dialect anywhere else; a block holds assignments, calls that write, ifs and loops over a list or a count"
-    },
-    {
-      "base": "life",
-      "column": 3,
-      "construct": "break",
+      "construct": "the document's rule loop-control",
       "edits": [
         [
           "let neighbours = me.neighbours().sum(cell.alive);",
@@ -1819,8 +1787,8 @@
       "id": "break (typescript)",
       "language": "typescript",
       "line": 18,
-      "origin": "dialect",
-      "reason": "break is not part of the motes dialect; a block holds assignments, calls that write, ifs and loops over a list or a count"
+      "origin": "document",
+      "reason": "A break is inside a loop of the same body. (the rule loop-control, at rules.0.body.0)"
     },
     {
       "base": "life",
@@ -2988,7 +2956,7 @@
       "language": "typescript",
       "line": 12,
       "origin": "dialect",
-      "reason": "return ends the body of a metric or a reporter and is not part of the motes dialect anywhere else; a block holds assignments, calls that write, ifs and loops over a list or a count"
+      "reason": "return gives the value at the end of a metric or a reporter, and a bare return stops a rule, the setup or a procedure; a block holds assignments, calls that write, ifs, loops over a list or a count, break, continue and return"
     },
     {
       "base": "life",
@@ -3004,7 +2972,7 @@
       "language": "python",
       "line": 12,
       "origin": "dialect",
-      "reason": "return ends the body of a metric or a reporter and is not part of the motes dialect anywhere else; a block holds assignments, calls that write, ifs and loops over a list or a count"
+      "reason": "return gives the value at the end of a metric or a reporter, and a bare return stops a rule, the setup or a procedure; a block holds assignments, calls that write, ifs, loops over a list or a count, break, continue and return"
     },
     {
       "base": "life",
@@ -3473,6 +3441,150 @@
       "line": 20,
       "origin": "dialect",
       "reason": "\"x\" is not a number; a declaration takes a number written out"
+    },
+    {
+      "base": "life",
+      "column": 3,
+      "construct": "return",
+      "edits": [
+        [
+          "let neighbours = me.neighbours().sum(cell.alive);",
+          "return 1;\n  let neighbours = me.neighbours().sum(cell.alive);"
+        ]
+      ],
+      "id": "return-with-a-value-in-a-rule (typescript)",
+      "language": "typescript",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "return gives the value at the end of a metric or a reporter, and a bare return stops a rule, the setup or a procedure; a block holds assignments, calls that write, ifs, loops over a list or a count, break, continue and return"
+    },
+    {
+      "base": "life",
+      "column": 5,
+      "construct": "return",
+      "edits": [
+        [
+          "neighbours = me.neighbours().sum(cell.alive)",
+          "return 1.0\n    neighbours = me.neighbours().sum(cell.alive)"
+        ]
+      ],
+      "id": "return-with-a-value-in-a-rule (python)",
+      "language": "python",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "return gives the value at the end of a metric or a reporter, and a bare return stops a rule, the setup or a procedure; a block holds assignments, calls that write, ifs, loops over a list or a count, break, continue and return"
+    },
+    {
+      "base": "life",
+      "column": 3,
+      "construct": "the document's rule loop-control",
+      "edits": [
+        [
+          "let neighbours = me.neighbours().sum(cell.alive);",
+          "continue;\n  let neighbours = me.neighbours().sum(cell.alive);"
+        ]
+      ],
+      "id": "continue-outside-a-loop (typescript)",
+      "language": "typescript",
+      "line": 18,
+      "origin": "document",
+      "reason": "A continue is inside a loop of the same body. (the rule loop-control, at rules.0.body.0)"
+    },
+    {
+      "base": "life",
+      "column": 5,
+      "construct": "the document's rule loop-control",
+      "edits": [
+        [
+          "neighbours = me.neighbours().sum(cell.alive)",
+          "break\n    neighbours = me.neighbours().sum(cell.alive)"
+        ]
+      ],
+      "id": "break-outside-a-loop (python)",
+      "language": "python",
+      "line": 18,
+      "origin": "document",
+      "reason": "A break is inside a loop of the same body. (the rule loop-control, at rules.0.body.0)"
+    },
+    {
+      "base": "life",
+      "column": 3,
+      "construct": "the document's rule loop-control",
+      "edits": [
+        [
+          "life.setup(0x2a2a, () => {",
+          "function p(): void {\n  break;\n}\nlife.setup(0x2a2a, () => {"
+        ]
+      ],
+      "id": "break-in-a-procedure (typescript)",
+      "language": "typescript",
+      "line": 12,
+      "origin": "document",
+      "reason": "A break is inside a loop of the same body. (the rule loop-control, at routines.0.body.0)"
+    },
+    {
+      "base": "corpus/stopping",
+      "column": 25,
+      "construct": "a call of attempts",
+      "edits": [
+        [
+          "attempts(500, () => placed >= 5)",
+          "attempts(500)"
+        ]
+      ],
+      "id": "attempts-without-a-condition (typescript)",
+      "language": "typescript",
+      "line": 14,
+      "origin": "dialect",
+      "reason": "a loop that repeats until a condition holds is for (const v of attempts(limit, () => condition))"
+    },
+    {
+      "base": "corpus/stopping",
+      "column": 20,
+      "construct": "a call of attempts",
+      "edits": [
+        [
+          "attempts(500, lambda: placed >= 5.0)",
+          "attempts(500, lambda x: placed >= 5.0)"
+        ]
+      ],
+      "id": "attempts-with-a-parameter-lambda (python)",
+      "language": "python",
+      "line": 13,
+      "origin": "dialect",
+      "reason": "a loop that repeats until a condition holds is for v in attempts(limit, lambda: condition)"
+    },
+    {
+      "base": "corpus/stopping",
+      "column": 3,
+      "construct": "the document's rule schema",
+      "edits": [
+        [
+          "attempts(500, () => placed >= 5)",
+          "attempts(0, () => placed >= 5)"
+        ]
+      ],
+      "id": "attempts-with-a-zero-guard (typescript)",
+      "language": "typescript",
+      "line": 14,
+      "origin": "document",
+      "reason": "Invalid input (the rule schema, at setup.body.2.limit)"
+    },
+    {
+      "base": "corpus/stopping",
+      "column": 34,
+      "construct": "something that is not a number",
+      "edits": [
+        [
+          "attempts(500, () => placed >= 5)",
+          "attempts(placed, () => placed >= 5)"
+        ]
+      ],
+      "id": "attempts-with-a-guard-that-is-a-local (typescript)",
+      "language": "typescript",
+      "line": 14,
+      "origin": "dialect",
+      "reason": "placed is not a number; a declaration takes a number written out"
     }
   ],
   "variations": [
@@ -4195,6 +4307,28 @@
       ],
       "id": "spaces inside an empty list of motes (typescript)",
       "language": "typescript"
+    },
+    {
+      "base": "corpus/stopping",
+      "edits": [
+        [
+          "attempts(500, () => placed >= 5)",
+          "attempts(500, () => (placed >= 5),)"
+        ]
+      ],
+      "id": "parenthesised condition and trailing comma of a repeat until (typescript)",
+      "language": "typescript"
+    },
+    {
+      "base": "corpus/stopping",
+      "edits": [
+        [
+          "attempts(500, lambda: placed >= 5.0)",
+          "attempts(500, lambda : (placed >= 5))"
+        ]
+      ],
+      "id": "parenthesised condition of a repeat until (python)",
+      "language": "python"
     }
   ]
 }

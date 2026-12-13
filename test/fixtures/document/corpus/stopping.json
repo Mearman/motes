@@ -1,0 +1,395 @@
+{
+  "agentLayers": [],
+  "kinds": [
+    {
+      "fields": [
+        {
+          "id": "state",
+          "init": 0,
+          "t": "u8"
+        },
+        {
+          "id": "seen",
+          "init": 0,
+          "t": "f64"
+        },
+        {
+          "id": "picked",
+          "init": 0,
+          "t": "f64"
+        }
+      ],
+      "id": "cell",
+      "patch": true
+    }
+  ],
+  "layers": [],
+  "metrics": [
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "running",
+          "value": 0
+        },
+        {
+          "body": [
+            {
+              "clauses": [
+                {
+                  "body": [
+                    {
+                      "k": "break"
+                    }
+                  ],
+                  "when": {
+                    "a": {
+                      "field": "state",
+                      "k": "of",
+                      "mote": {
+                        "k": "local",
+                        "name": "c"
+                      }
+                    },
+                    "b": 0,
+                    "k": "cmp",
+                    "op": "=="
+                  }
+                }
+              ],
+              "k": "if",
+              "otherwise": []
+            },
+            {
+              "k": "bump",
+              "name": "running",
+              "value": 1
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "all",
+            "kind": "cell"
+          },
+          "var": "c"
+        }
+      ],
+      "e": {
+        "k": "local",
+        "name": "running"
+      },
+      "id": "leadingLit"
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "running",
+          "value": 0
+        },
+        {
+          "body": [
+            {
+              "clauses": [
+                {
+                  "body": [
+                    {
+                      "k": "continue"
+                    }
+                  ],
+                  "when": {
+                    "a": {
+                      "field": "state",
+                      "k": "of",
+                      "mote": {
+                        "k": "local",
+                        "name": "c"
+                      }
+                    },
+                    "b": 0,
+                    "k": "cmp",
+                    "op": "=="
+                  }
+                }
+              ],
+              "k": "if",
+              "otherwise": []
+            },
+            {
+              "k": "bump",
+              "name": "running",
+              "value": 1
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "all",
+            "kind": "cell"
+          },
+          "var": "c"
+        }
+      ],
+      "e": {
+        "k": "local",
+        "name": "running"
+      },
+      "id": "lit"
+    },
+    {
+      "body": [],
+      "e": {
+        "field": "state",
+        "k": "sum",
+        "kind": "cell",
+        "list": {
+          "k": "all",
+          "kind": "cell"
+        }
+      },
+      "id": "litCounted"
+    },
+    {
+      "body": [],
+      "e": {
+        "field": "picked",
+        "k": "sum",
+        "kind": "cell",
+        "list": {
+          "k": "all",
+          "kind": "cell"
+        }
+      },
+      "id": "picked"
+    }
+  ],
+  "name": "stopping",
+  "params": [
+    {
+      "def": 6,
+      "id": "size",
+      "max": 12,
+      "min": 4,
+      "t": "int"
+    }
+  ],
+  "routines": [],
+  "rules": [
+    {
+      "body": [
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "k": "stop"
+                }
+              ],
+              "when": {
+                "a": {
+                  "field": "state",
+                  "k": "of",
+                  "mote": {
+                    "k": "me"
+                  }
+                },
+                "b": 1,
+                "k": "cmp",
+                "op": "=="
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        },
+        {
+          "body": [
+            {
+              "clauses": [
+                {
+                  "body": [
+                    {
+                      "k": "continue"
+                    }
+                  ],
+                  "when": {
+                    "a": {
+                      "field": "state",
+                      "k": "of",
+                      "mote": {
+                        "k": "local",
+                        "name": "n"
+                      }
+                    },
+                    "b": 0,
+                    "k": "cmp",
+                    "op": "=="
+                  }
+                }
+              ],
+              "k": "if",
+              "otherwise": []
+            },
+            {
+              "clauses": [
+                {
+                  "body": [
+                    {
+                      "field": "state",
+                      "k": "set",
+                      "mote": {
+                        "k": "me"
+                      },
+                      "value": 1
+                    },
+                    {
+                      "k": "break"
+                    }
+                  ],
+                  "when": {
+                    "k": "chance",
+                    "p": 0.5
+                  }
+                }
+              ],
+              "k": "if",
+              "otherwise": []
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "neighbours",
+            "of": {
+              "k": "me"
+            }
+          },
+          "var": "n"
+        }
+      ],
+      "mode": "sync",
+      "name": "ignite",
+      "on": "cell"
+    }
+  ],
+  "setup": {
+    "body": [
+      {
+        "body": [
+          {
+            "clauses": [
+              {
+                "body": [
+                  {
+                    "field": "state",
+                    "k": "set",
+                    "mote": {
+                      "k": "local",
+                      "name": "c"
+                    },
+                    "value": 1
+                  }
+                ],
+                "when": {
+                  "k": "chance",
+                  "p": 0.3
+                }
+              }
+            ],
+            "k": "if",
+            "otherwise": []
+          }
+        ],
+        "k": "each",
+        "list": {
+          "k": "all",
+          "kind": "cell"
+        },
+        "var": "c"
+      },
+      {
+        "k": "let",
+        "name": "placed",
+        "value": 0
+      },
+      {
+        "body": [
+          {
+            "k": "let",
+            "name": "c",
+            "value": {
+              "k": "pick",
+              "list": {
+                "k": "all",
+                "kind": "cell"
+              }
+            }
+          },
+          {
+            "clauses": [
+              {
+                "body": [
+                  {
+                    "field": "picked",
+                    "k": "set",
+                    "mote": {
+                      "k": "local",
+                      "name": "c"
+                    },
+                    "value": 1
+                  },
+                  {
+                    "k": "bump",
+                    "name": "placed",
+                    "value": 1
+                  }
+                ],
+                "when": {
+                  "a": {
+                    "field": "picked",
+                    "k": "of",
+                    "mote": {
+                      "k": "local",
+                      "name": "c"
+                    }
+                  },
+                  "b": 0,
+                  "k": "cmp",
+                  "op": "=="
+                }
+              }
+            ],
+            "k": "if",
+            "otherwise": []
+          }
+        ],
+        "k": "repeatUntil",
+        "limit": 500,
+        "until": {
+          "a": {
+            "k": "local",
+            "name": "placed"
+          },
+          "b": 5,
+          "k": "cmp",
+          "op": ">="
+        },
+        "var": "attempt"
+      }
+    ],
+    "salt": 23
+  },
+  "space": {
+    "edge": "torus",
+    "nbr": "moore",
+    "sizes": [
+      {
+        "k": "param",
+        "name": "size"
+      },
+      {
+        "k": "param",
+        "name": "size"
+      }
+    ]
+  },
+  "v": 2
+}

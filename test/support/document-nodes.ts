@@ -71,9 +71,11 @@ const STATEMENT_MEMBERS: Readonly<
 > = {
   append: { bodies: [], expressions: ["value"] },
   assign: { bodies: [], expressions: ["value"] },
+  break: { bodies: [], expressions: [] },
   bump: { bodies: [], expressions: ["value"] },
   change: { bodies: [], expressions: ["mote", "value"] },
   comment: { bodies: [], expressions: [] },
+  continue: { bodies: [], expressions: [] },
   die: { bodies: [], expressions: ["mote"] },
   each: { bodies: ["body"], expressions: ["list"] },
   if: { bodies: ["otherwise"], expressions: [] },
@@ -81,9 +83,11 @@ const STATEMENT_MEMBERS: Readonly<
   let: { bodies: [], expressions: ["value"] },
   move: { bodies: [], expressions: ["to"] },
   repeat: { bodies: ["body"], expressions: ["count"] },
+  repeatUntil: { bodies: ["body"], expressions: ["until"] },
   set: { bodies: [], expressions: ["mote", "value"] },
   setItem: { bodies: [], expressions: ["index", "value"] },
   spawn: { bodies: [], expressions: ["at"] },
+  stop: { bodies: [], expressions: [] },
   transfer: { bodies: [], expressions: ["from", "to", "amount"] },
 };
 

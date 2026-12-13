@@ -70,6 +70,10 @@ export interface Model {
 export interface Context {
   /** Whether the block computes a generated field, which reads nothing of the world. */
   readonly generator: boolean;
+  /** Whether the block is inside a loop of its own body, which a break and a continue need. */
+  readonly loop: boolean;
+  /** Whether the body must give a value, as a metric and a reporter do, so a stop ends nothing there. */
+  readonly returns: boolean;
   /** Whether the block is part of a metric, which reads the world and never writes it or draws. */
   readonly metric: boolean;
   readonly mode: Mode;
