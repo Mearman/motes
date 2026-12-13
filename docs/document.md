@@ -86,7 +86,8 @@ The schema checks shape: the members, their types and the tag of every node. `ch
 | `call-arity`          | A call gives a routine the arguments it takes, each of its parameter's type.                                                                                             |
 | `math-arity`          | A maths function gets the arguments it takes.                                                                                                                            |
 | `position-arity`      | A position and a heading have one component per axis.                                                                                                                    |
-| `repeat-count`        | A constant repeat count is a non-negative integer.                                                                                                                       |
+| `repeat-count`        | A constant repeat count is a whole number from 0 to `MAX_LOOP_COUNT`.                                                                                                    |
+| `loop-nesting`        | Loops nest at most `MAX_LOOP_DEPTH` deep in one body, and the constant counts and guards of nested loops multiply to at most `MAX_LOOP_PRODUCT`.                         |
 | `layer-range`         | A fixed range has its low end below its high end.                                                                                                                        |
 | `colour-class`        | A colour class is one of the categorical palette's.                                                                                                                      |
 | `axis-range`          | A constant axis of a coordinate is a whole number from 0 below the space's axes.                                                                                         |
@@ -138,7 +139,7 @@ The draws a rule takes depend on where it stops: a registered model that stops a
 
 ## Repeating until a condition holds
 
-`repeatUntil` runs its body until a condition holds, which is tested before each pass, as the engine's `while` tests its own. A draw in the condition happens once per test, so the draws match a registered model that rejection-samples. Its `limit` is mandatory, a whole number of at least 1 that the schema enforces, and it is the most passes: a condition still false after `limit` passes is an error in both languages, never a silent exit. The loop variable counts the passes from 0 and is never assigned.
+`repeatUntil` runs its body until a condition holds, which is tested before each pass, as the engine's `while` tests its own. A draw in the condition happens once per test, so the draws match a registered model that rejection-samples. Its `limit` is mandatory, a whole number from 1 to `MAX_LOOP_COUNT` that the schema enforces, and it is the most passes: a condition still false after `limit` passes is an error in both languages, never a silent exit. The loop variable counts the passes from 0 and is never assigned.
 
 It prints as the language's own `for` over the model API's `attempts(limit, condition)`, with the condition as an arrow function or a lambda, so `break`, `continue` and `stop` in the body are the language's own and keep their meaning. A body that runs `limit` times and then finds the condition true is not an error.
 

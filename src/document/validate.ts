@@ -481,7 +481,6 @@ export function validateDocument(document: MotesDocument): readonly Diagnostic[]
   const diagnostics: Diagnostic[] = [];
   const context: Context = {
     generator: false,
-    loop: false,
     metric: false,
     mode: "setup",
     model: {
@@ -491,6 +490,7 @@ export function validateDocument(document: MotesDocument): readonly Diagnostic[]
       patch: document.kinds.find((kind) => kind.patch),
       routines: routineInfos(document.routines),
     },
+    nest: { depth: 0, product: 1 },
     report: (path, rule, message) => {
       diagnostics.push({ message, path, rule });
     },

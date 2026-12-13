@@ -66,12 +66,20 @@ export interface Model {
   readonly routines: ReadonlyMap<string, RoutineInfo>;
 }
 
+/** The loops around a block in its own body, as far as their counts are known. */
+export interface LoopNest {
+  /** How many loops the block is inside. */
+  readonly depth: number;
+  /** The product of the constant counts and guards of those loops. */
+  readonly product: number;
+}
+
 /** Everything a check needs to know about where it is. */
 export interface Context {
   /** Whether the block computes a generated field, which reads nothing of the world. */
   readonly generator: boolean;
-  /** Whether the block is inside a loop of its own body, which a break and a continue need. */
-  readonly loop: boolean;
+  /** The loops the block is inside in its own body: none at the top, and a break and a continue need at least one. */
+  readonly nest: LoopNest;
   /** Whether the body must give a value, as a metric and a reporter do, so a stop ends nothing there. */
   readonly returns: boolean;
   /** Whether the block is part of a metric, which reads the world and never writes it or draws. */

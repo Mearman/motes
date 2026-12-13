@@ -17,6 +17,7 @@ export {
   SLUG_PATTERN,
 } from "./identifiers.ts";
 export { documentJsonSchema } from "./json-schema.ts";
+export { MAX_LOOP_COUNT, MAX_LOOP_DEPTH, MAX_LOOP_PRODUCT } from "./loop-bounds.ts";
 export { parsePython, parseTypeScript } from "./parse.ts";
 export type { ParseDiagnostic, ParsedProgram, ParseOrigin, ParseResult } from "./parse.ts";
 export { API_SPELLINGS, renameIdentifier } from "./print-api.ts";
