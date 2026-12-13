@@ -6,7 +6,8 @@ import type { ModelDefinition } from "@mearman/motes-wasm";
 import { openRoute } from "../open.ts";
 import type { Opened } from "../open.ts";
 import type { Route } from "../route.ts";
-import { SOURCE_WIDTH, useLayout } from "../workbench/layout.tsx";
+import { useLayout } from "../workbench/layout.tsx";
+import { SOURCE_WIDTH, STAGE_MIN_PX } from "../workbench/sizes.ts";
 import { log } from "../workbench/output-log.ts";
 import { Splitter } from "../workbench/splitter.tsx";
 import { Docked, Slot } from "../workbench/slots.tsx";
@@ -48,9 +49,6 @@ interface ModelPageProps {
   /** A route that names a model or holds a stored state. */
   readonly route: Extract<Route, { kind: "model" | "run" }>;
 }
-
-/** The least width the world's pane keeps beside the source, in pixels, so its run controls and the world stay usable; the source gives way first, down to its own least width. */
-const STAGE_MIN_PX = 400;
 
 /** What a narrow screen shows of the model page, one at a time. */
 type NarrowPane = "source" | "stage";

@@ -29,7 +29,14 @@ import type { ReactElement, ReactNode } from "react";
 import type { Route } from "../route.ts";
 import { CommandPalette } from "./command-palette.tsx";
 import { HOTKEYS, useCommands } from "./commands.tsx";
-import { BOTTOM_HEIGHT, SIDE_WIDTH, useLayout } from "./layout.tsx";
+import { useLayout } from "./layout.tsx";
+import {
+  ACTIVITY_WIDTH,
+  BOTTOM_HEIGHT,
+  HEADER_HEIGHT,
+  SIDE_WIDTH,
+  STATUS_HEIGHT,
+} from "./sizes.ts";
 import type { SideView } from "./layout.tsx";
 import { BottomPanel } from "./bottom-panel.tsx";
 import { ShortcutKeys } from "./shortcut-keys.tsx";
@@ -39,7 +46,6 @@ import { Splitter } from "./splitter.tsx";
 import { StatusBar } from "./status-bar.tsx";
 import { useWorkbenchStatus } from "./status-store.ts";
 import {
-  ACTIVITY_WIDTH,
   activity,
   activityBar,
   activityLabel,
@@ -47,14 +53,12 @@ import {
   bottomPanel,
   brand,
   header,
-  HEADER_HEIGHT,
   main,
   navbar,
   page,
   paletteButton,
   sidePanel,
   sideTitle,
-  STATUS_HEIGHT,
 } from "./workbench.css.ts";
 
 /** The width below which the workbench shows one pane at a time: Mantine's `sm` breakpoint. */

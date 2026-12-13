@@ -1,0 +1,27 @@
+/** The height of the header and of the status bar, and the width of the activity bar, in pixels. */
+export const HEADER_HEIGHT = 44;
+export const STATUS_HEIGHT = 28;
+export const ACTIVITY_WIDTH = 64;
+/** The side panel's width in pixels: where it opens, and how narrow and wide it may be dragged. */
+export const SIDE_WIDTH = { initial: 288, max: 560, min: 208 } as const;
+/** The bottom panel's height in pixels. */
+export const BOTTOM_HEIGHT = { initial: 220, max: 640, min: 96 } as const;
+/** The least height of the bottom panel with the source docked in it, in pixels: the editor's bar and a workable view of the program. */
+export const BOTTOM_SOURCE_HEIGHT = 360;
+/** The least width of the source's blocks area for the first statements of a program to show whole at the blocks' starting scale, in pixels: the gallery's programs need from about 420 to 520. */
+export const BLOCKS_MIN_PX = 420;
+/** The width of the block view's toolbox of categories, in pixels. */
+const TOOLBOX_PX = 112;
+/** The source pane's padding either side, in pixels. */
+const SOURCE_PADDING_PX = 14;
+/** The least width a source pane beside the stage is usable at, in pixels: the toolbox, the least blocks area and the pane's padding. */
+export const SOURCE_USABLE_PX = TOOLBOX_PX + BLOCKS_MIN_PX + SOURCE_PADDING_PX * 2;
+/** The source pane's width in pixels beside the stage. */
+export const SOURCE_WIDTH = { initial: SOURCE_USABLE_PX, max: 1400, min: 280 } as const;
+/** The least width the world's pane keeps beside the source, in pixels, so its run controls and the world stay usable; the source gives way first, down to its own least width. */
+export const STAGE_MIN_PX = 400;
+/** The least window width in pixels that holds the activity bar, the side panel as it first opens, the stage at its least width and a usable source pane side by side; a first visit to a narrower window docks the source below the stage instead. */
+export const THREE_COLUMNS_PX =
+  ACTIVITY_WIDTH + SIDE_WIDTH.initial + STAGE_MIN_PX + SOURCE_USABLE_PX;
+/** The least width of a window that shows the workbench's panes rather than one at a time, in pixels: Mantine's `sm` breakpoint, as the workbench's. */
+export const PANES_PX = 768;
