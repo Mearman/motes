@@ -25,7 +25,12 @@ export interface ViewOptions {
   readonly hiddenAgents: readonly number[];
   /** The three-dimensional view (mode, drawn axes, clip plane and camera), or `undefined` (or absent) for the slice. */
   readonly world?: WorldView | undefined;
+  /** The views of the model's editor that are shown, as letters in a fixed order (`b` the blocks, `t` the TypeScript, `p` the Python), or `undefined` (or absent) for the default of the window the link opens in. */
+  readonly panes?: string | undefined;
 }
+
+/** The letters of the editor's views a link may name, at least one, in their fixed order. */
+const PANES_PATTERN = /^(?=.)b?t?p?$/u;
 
 /** The version of the link's three-dimensional view (the view's `g` key). A link whose `g` has another version opens as the slice, as a link without one does. */
 export const WORLD_VIEW_VERSION = 1;
@@ -239,7 +244,16 @@ function parseView(value: unknown): ViewOptions {
     hiddenAgents: [...new Set(hidden)].toSorted((a, b) => a - b),
     layer: integer(requireKey(value, "l"), "the layer"),
     world: "g" in value ? parseWorld(value.g) : undefined,
+    ...("o" in value ? { panes: parsePanes(value.o) } : {}),
   };
+}
+
+function parsePanes(value: unknown): string {
+  if (typeof value !== "string" || !PANES_PATTERN.test(value)) {
+    return fail("the panes must be one or more of b, t and p, in that order");
+  }
+
+  return value;
 }
 
 function parseValues(value: unknown): Record<string, ParameterValue> {
@@ -307,7 +321,7 @@ function checkCounts(state: ViewerState): void {
 /**
  * Encodes a state as the text of a URL fragment.
  *
- * The text is `<engine>.<payload>` for a library model, and `<engine>.<payload>.<source>` for a model written by the user. The payload is base64url of the UTF-8 of a JSON object whose keys are in a fixed order (`m` the model id, `p` the parameters sorted by name, `s` the seed, `t` the tick, `v` the view: `a` the axes, `f` the fixed coordinates, `l` the layer, only when something is not drawn `c` 0 for hidden cells and `h` the hidden agent layers, ascending, and only when the system is drawn in three dimensions `g` the three-dimensional view: `c` the camera's yaw, pitch, distance and target x, y and z as integers per {@link CAMERA_STEPS_PER_UNIT}, `d` the three drawn axes, `k` the clip plane's drawn axis and last kept position when there is one, `m` the mode and `n` {@link WORLD_VIEW_VERSION}), so equal states give equal strings. The source is base64url of the compressed UTF-8 of the model text. Compressed bytes depend on the compressor, so two engines may spell the same custom source differently; both spellings decode to the same state.
+ * The text is `<engine>.<payload>` for a library model, and `<engine>.<payload>.<source>` for a model written by the user. The payload is base64url of the UTF-8 of a JSON object whose keys are in a fixed order (`m` the model id, `p` the parameters sorted by name, `s` the seed, `t` the tick, `v` the view: `a` the axes, `f` the fixed coordinates, `l` the layer, only when something is not drawn `c` 0 for hidden cells and `h` the hidden agent layers, ascending, and only when the system is drawn in three dimensions `g` the three-dimensional view: `c` the camera's yaw, pitch, distance and target x, y and z as integers per {@link CAMERA_STEPS_PER_UNIT}, `d` the three drawn axes, `k` the clip plane's drawn axis and last kept position when there is one, `m` the mode and `n` {@link WORLD_VIEW_VERSION}, and only when they are not the window's default `o` the editor's views shown, as letters in the fixed order `b`, `t`, `p`), so equal states give equal strings. The source is base64url of the compressed UTF-8 of the model text. Compressed bytes depend on the compressor, so two engines may spell the same custom source differently; both spellings decode to the same state.
  * @param state - The state.
  * @param codec - Compresses a custom model's source. Not called for a library model.
  * @returns The fragment text, without a leading `#`.
@@ -357,6 +371,13 @@ export async function encodeState(state: ViewerState, codec: Readonly<ByteCodec>
     written.m = world.mode;
     written.n = WORLD_VIEW_VERSION;
     view.g = written;
+  }
+  // The editor's views are written only when they are not the window's default, so a link of the default view is the one an earlier revision wrote.
+  if (state.view.panes !== undefined) {
+    if (!PANES_PATTERN.test(state.view.panes)) {
+      throw new UrlStateError(`The panes ${state.view.panes} are not one or more of b, t and p, in that order.`);
+    }
+    view.o = state.view.panes;
   }
   payload.v = view;
   const segments = [String(state.engine), base64urlEncode(utf8Encode(JSON.stringify(payload)))];

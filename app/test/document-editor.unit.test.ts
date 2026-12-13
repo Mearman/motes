@@ -1,0 +1,123 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { checkDocument, documentHash, printPython, printTypeScript } from "@mearman/motes/document";
+import type { MotesDocument } from "@mearman/motes/document";
+import { describe, expect, it } from "vitest";
+import { editable, editBlocks, editCode, editorState } from "../src/document-editor/controller.ts";
+import {
+  PANE_MIN_PX,
+  paneLetters,
+  panesOfLetters,
+  shownPanes,
+  togglePane,
+} from "../src/document-editor/panes.ts";
+
+function readDocument(name: string): MotesDocument {
+  const raw: unknown = JSON.parse(
+    readFileSync(join(import.meta.dirname, "..", "..", "src", "models", "documents", `${name}.json`), "utf8"),
+  );
+  const result = checkDocument(raw);
+  if (!result.ok) {
+    throw new Error(`${name} is not a valid document`);
+  }
+
+  return result.document;
+}
+
+const LIFE = readDocument("life");
+/** Where the layout test puts the setup hat, in workspace units. */
+const MOVED = { setup: { x: 300, y: 40 } } as const;
+
+describe("the editor's one document", () => {
+  it("prints both code views from the document", () => {
+    const state = editorState(LIFE);
+    expect(state.code.typescript.text).toBe(printTypeScript(LIFE).text);
+    expect(state.code.python.text).toBe(printPython(LIFE).text);
+  });
+
+  it("updates the code views from an edit in the blocks", () => {
+    const edited = { ...LIFE, name: "edited" };
+    const state = editBlocks(editorState(LIFE), { document: edited, ok: true });
+    expect(state.document).toBe(edited);
+    expect(state.code.typescript.text).toBe(printTypeScript(edited).text);
+    expect(state.code.python.text).toBe(printPython(edited).text);
+  });
+
+  it("updates the document and the other code view from an edit in TypeScript, keeping the text as typed", () => {
+    const text = printTypeScript(LIFE).text.replace('model("life")', 'model("changed")');
+    const state = editCode(editorState(LIFE), "typescript", text);
+    expect(state.document.name).toBe("changed");
+    expect(state.code.typescript.text).toBe(text);
+    expect(state.code.python.text).toBe(printPython(state.document).text);
+    expect(state.refused).toBeUndefined();
+  });
+
+  it("updates the document and the TypeScript from an edit in Python", () => {
+    const text = printPython(LIFE).text.replace('model("life")', 'model("changed")');
+    const state = editCode(editorState(LIFE), "python", text);
+    expect(state.document.name).toBe("changed");
+    expect(state.code.typescript.text).toBe(printTypeScript(state.document).text);
+  });
+
+  it("leaves the document and the other views alone for text outside the dialect, and locks them until it is fixed", () => {
+    const start = editorState(LIFE);
+    const state = editCode(start, "typescript", `${start.code.typescript.text}\nwhile (true) {}\n`);
+    expect(state.document).toBe(LIFE);
+    expect(state.code.python).toBe(start.code.python);
+    expect(state.code.typescript.diagnostics.length).toBeGreaterThan(0);
+    expect(editable(state, "typescript")).toBe(true);
+    expect(editable(state, "python")).toBe(false);
+    expect(editable(state, "blocks")).toBe(false);
+    const fixed = editCode(state, "typescript", start.code.typescript.text);
+    expect(fixed.refused).toBeUndefined();
+    expect(documentHash(fixed.document)).toBe(documentHash(LIFE));
+  });
+
+  it("does not reprint the other views for an edit that changes only spacing", () => {
+    const start = editorState(LIFE);
+    const spaced = start.code.typescript.text.replace("\n\n", "\n\n\n");
+    const state = editCode(start, "typescript", spaced);
+    expect(state.code.typescript.text).toBe(spaced);
+    expect(state.code.python).toBe(start.code.python);
+  });
+
+  it("keeps the blocks where they were put through an edit in the code", () => {
+    const moved = { ...LIFE, ui: MOVED };
+    const text = printTypeScript(moved).text.replace('model("life")', 'model("changed")');
+    const state = editCode(editorState(moved), "typescript", text);
+    expect(state.document.ui).toEqual(MOVED);
+  });
+
+  it("locks the code views while the blocks hold a refused edit, and frees them when it is undone", () => {
+    const refused = editBlocks(editorState(LIFE), {
+      diagnostics: [{ message: "a broken edit", path: ["name"], rule: "schema" }],
+      ok: false,
+    });
+    expect(refused.document).toBe(LIFE);
+    expect(editable(refused, "typescript")).toBe(false);
+    expect(editable(refused, "blocks")).toBe(true);
+    expect(editBlocks(refused, { document: LIFE, ok: true }).refused).toBeUndefined();
+  });
+});
+
+describe("the views shown", () => {
+  it("turns views on last, and never turns off the last one", () => {
+    expect(togglePane(["blocks"], "python")).toEqual(["blocks", "python"]);
+    expect(togglePane(["blocks", "python"], "blocks")).toEqual(["python"]);
+    expect(togglePane(["python"], "python")).toEqual(["python"]);
+  });
+
+  it("shows as many chosen views as fit, dropping the least recently chosen, in the fixed order", () => {
+    const chosen = ["python", "blocks", "typescript"] as const;
+    expect(shownPanes(chosen, PANE_MIN_PX * 3)).toEqual(["blocks", "typescript", "python"]);
+    expect(shownPanes(chosen, PANE_MIN_PX * 2)).toEqual(["blocks", "typescript"]);
+    expect(shownPanes(chosen, PANE_MIN_PX)).toEqual(["typescript"]);
+    expect(shownPanes(chosen, PANE_MIN_PX / 2)).toEqual(["typescript"]);
+  });
+
+  it("writes and reads the views as the link's letters", () => {
+    expect(paneLetters(["python", "blocks"])).toBe("bp");
+    expect(panesOfLetters("btp")).toEqual(["blocks", "typescript", "python"]);
+    expect(panesOfLetters(paneLetters(["typescript"]))).toEqual(["typescript"]);
+  });
+});
