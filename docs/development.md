@@ -1,0 +1,81 @@
+# Developing motes
+
+> How to build, test and change this repository: the TypeScript packages, the web app, the Rust engine and the bindings. It is for contributors.
+
+## Setup
+
+The repository needs Node 24 or later and pnpm. Install, build the engine's WebAssembly package, then run the checks:
+
+```sh
+pnpm install
+pnpm build:wasm
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm build
+pnpm --filter motes-app dev
+```
+
+The library, the renderers and the app run on the engine's WebAssembly package. `pnpm build:wasm` therefore comes before the checks. See [Building the packages](#building-the-packages).
+
+`pnpm --filter motes-app dev` starts the app's development server.
+
+## Determinism
+
+Model code is deterministic by construction. The engine never touches the clock or an unseeded random source.
+
+Lint keeps three things out of the TypeScript models in [`examples/typescript`](../examples/typescript): the clock, `Math.random` and the `Math` functions an engine may approximate.
+
+## Commits and releases
+
+Commits follow Conventional Commits. CI cuts a release from `main`. [`publishing.md`](publishing.md) describes the release and the one-time registry setup.
+
+## The Rust engine
+
+The headless engine is the Rust crate [`crates/motes`](../crates/motes). It is the one implementation of the library. It provides:
+
+- A seeded generator.
+- Elementary functions built only from correctly rounded arithmetic.
+- Spaces, transfers and a snapshot format.
+
+Together these give the same world, byte for byte, on every platform.
+
+The toolchain is pinned in `rust-toolchain.toml`. Golden files pin every bit the engine produces. CI checks them on Linux, macOS and Windows.
+
+Run `cargo test --workspace` to check the engine. Run `cargo run -p motes --example golden` to regenerate the golden files after a deliberate change.
+
+## Packages
+
+The Rust engine is published at each release's version as these packages:
+
+- The crate [`motes`](../crates/motes) on crates.io, for Rust.
+- The Python package [`motes`](../crates/motes-py) on PyPI. It ships native abi3 wheels for Linux, macOS and Windows, built with maturin from PyO3 bindings. Behaviours are written in Python.
+- The npm package [`@mearman/motes-wasm`](../packages/motes-wasm). It is the engine compiled to WebAssembly with a TypeScript layer, and it runs unchanged in Node, browsers and workers. Behaviours are written in TypeScript.
+- The npm package [`@mearman/motes`](../src). It re-exports the engine's surface from `@mearman/motes-wasm` through `@mearman/motes`, `@mearman/motes/models` and `@mearman/motes/search`. It adds the renderers (`@mearman/motes/web`) and the block editor's model (`@mearman/motes/blocks`). It depends on `@mearman/motes-wasm` at its own version.
+- The command line [`motes-cli`](../crates/motes-cli) on crates.io, which installs the `motes` binary.
+
+The npm and Python packages expose the library's registered scenario models, its search and its sensitivity analysis as plain data. The surface is the same in both. TypeScript blocks and the app run the Rust models, and so do Python users, so there is no second engine.
+
+A search can be driven a step at a time. A pool of workers then performs its runs in any order and still writes the sequential log. [`bindings.md`](bindings.md) describes this.
+
+## Building the packages
+
+`pnpm build:wasm` builds the npm package into `packages/motes-wasm/pkg`. It needs:
+
+- The `wasm32-unknown-unknown` target.
+- `wasm-bindgen` at the version `crates/motes-wasm/Cargo.toml` pins.
+- Binaryen's `wasm-opt`.
+
+`pnpm test:wasm` tests the package.
+
+To build a Python wheel, run this in `crates/motes-py`:
+
+```sh
+uvx maturin build --release --out dist
+```
+
+## What CI reproduces
+
+All three packages reproduce the committed golden worlds bit for bit. The npm and Python packages also reproduce every model's stored baseline and the search goldens.
+
+CI checks the wheel on Linux, macOS and Windows. It checks the WebAssembly package under Node and in Chromium, Firefox and WebKit.
