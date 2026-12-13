@@ -43,7 +43,7 @@ From there you can change the parameters in the side panel, press the "Copy link
 
 The address of the app always holds the whole state of what you are looking at: the model, its parameters, the seed, the tick, and what is drawn and from where. Copy the address, or press "Copy link", and whoever opens it sees the model as you left it.
 
-A link starts with `#/run/1.`. The `1` is the link format's major version, which is not the release version. The app refuses a link with another major version and says so. Any other link opens, and it rebuilds the same run because the engine is deterministic. GitHub Pages serves the latest build only, so there is no per-version address to pin.
+A link starts with `#/run/1.`. The `1` is the link format's major version, which is not the release version. A shared link opens paused, at the tick it was copied at, so press "Play" to run it on. The app refuses a link with another major version and says so. Any other link opens, and it rebuilds the same run because the engine is deterministic. GitHub Pages serves the latest build only, so there is no per-version address to pin.
 
 The command line writes the same links. `motes link life --seed 7 --tick 50 --base-url https://mearman.github.io/motes/` prints a whole URL. Here `--tick` is the position the link opens at, while `--ticks` on `motes run` and `motes search` is how many ticks to run. Without `--base-url` it prints only the fragment that follows the app's address.
 
@@ -105,7 +105,7 @@ The arguments are the model id, the parameters, the seed and the number of ticks
 
 ### Python
 
-Before you start: make a virtual environment with `python3 -m venv .venv`, activate it with `source .venv/bin/activate` (on Windows, `.venv\Scripts\activate`), then run `pip install motes`. The package is a native wheel, and one wheel serves every supported Python version. Behaviours are Python callables.
+Before you start: make a virtual environment with `python3 -m venv .venv`, activate it with `source .venv/bin/activate` (on Windows, `.venv\Scripts\activate`), then run `pip install motes`. The package is a native wheel, and one wheel serves every supported Python version. Save the code below as `first_run.py` and run `python first_run.py`.
 
 ```python
 import motes
@@ -118,6 +118,8 @@ It prints:
 ```text
 {'alive': 24.0, 'density': 0.09375}
 ```
+
+To write your own behaviours as Python callables, start from the runnable example in the [Python package README](crates/motes-py/README.md). The package's tests run that example.
 
 ### Rust
 
@@ -149,7 +151,7 @@ fn main() -> motes::Result<()> {
 
 ### Command line
 
-Before you start: install Rust and cargo with [rustup](https://rustup.rs/). The crates need Rust 1.99 or later, so run `rustup update` if `rustc --version` reports an older one. Then `cargo install motes-cli` builds the `motes` binary from source.
+Before you start: install Rust and cargo with [rustup](https://rustup.rs/). The crates need Rust 1.99 or later, so run `rustup update` if `rustc --version` reports an older one. Then `cargo install motes-cli` builds the `motes` binary from source and puts it in `~/.cargo/bin`, which rustup adds to your `PATH`. If your shell says `motes` is not found, open a new shell so it picks up that `PATH`.
 
 ```sh
 motes models list
@@ -185,15 +187,17 @@ It prints three lines, here with each `link` cut short:
 
 The `--objective` flag takes `METRIC:min` to minimise a metric and `METRIC:max` to maximise it. The fields of each line are:
 
-| Field        | Meaning                                                                                                                                                                                 |
-| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `index`      | The run's position in the log, counted from 0. It equals `candidate * replicates + replicate`.                                                                                          |
-| `candidate`  | Which set of parameter values this run tried, counted from 0.                                                                                                                           |
-| `replicate`  | Which repeat of the candidate this is, counted from 0. It is always 0 unless `--replicates` is above 1.                                                                                 |
-| `seed`       | The seed the model received. It is derived from `--seed` and the replicate number only, so every candidate's replicate 0 uses the same seed, and the same seed rebuilds the same world. |
-| `parameters` | The searched parameters of this candidate. These are inputs, so `parameters.density` is the starting density.                                                                           |
-| `metrics`    | What the run measured. `metrics.density` is the measured density at the end of the run.                                                                                                 |
-| `link`       | The share link of this exact run, to append to the app's address.                                                                                                                       |
+| Field        | Meaning                                                                                                       |
+| ------------ | ------------------------------------------------------------------------------------------------------------- |
+| `index`      | The run's position in the log, counted from 0. It equals `candidate * replicates + replicate`.                |
+| `candidate`  | Which set of parameter values this run tried, counted from 0.                                                 |
+| `replicate`  | Which repeat of the candidate this is, counted from 0. It is always 0 unless `--replicates` is above 1.       |
+| `seed`       | The seed the model received, derived from `--seed` and the replicate number.                                  |
+| `parameters` | The searched parameters of this candidate. These are inputs, so `parameters.density` is the starting density. |
+| `metrics`    | What the run measured. `metrics.density` is the measured density at the end of the run.                       |
+| `link`       | The share link of this exact run, to append to the app's address.                                             |
+
+The per-run `seed` is `--seed` mixed with the replicate number by a 32-bit hash (`replicate_seed` in the Rust search code), and never with the candidate. Every candidate's replicate 0 therefore gets the same seed. Candidates are compared on common random numbers, and the same seed rebuilds the same world.
 
 The `--budget` of 3 is the most model runs to spend, so the log has three lines. A larger budget with a smarter searcher shows an actual search. This genetic search spends 24 runs, six candidates at a time, and writes the log to a file:
 
