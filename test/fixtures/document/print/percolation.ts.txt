@@ -1,0 +1,78 @@
+import {
+  attempts,
+  cellIndex,
+  coordinate,
+  count,
+  emptyMotes,
+  itemAt,
+  lengthOf,
+  max,
+  model,
+  random,
+  range,
+  total,
+  u8,
+  withAppended,
+  withItemAt,
+} from "@mearman/motes-wasm/model";
+
+// Site percolation: cells are occupied at random and neighbouring occupied cells form clusters, which span the lattice from top to bottom above a critical occupation probability.
+const percolation = model("percolation");
+const occupation = percolation.real("occupation", { initial: 0.6, min: 0, max: 1 });
+const size = percolation.integer("size", { initial: 48, min: 8, max: 256 });
+percolation.bounded([size, size], "von-neumann");
+const cell = percolation.patches("cell", { occupied: u8(0) });
+function measure(which: number): number {
+  let seen = [];
+  for (const slot of range(count(cell))) {
+    seen = withAppended(seen, 0);
+  }
+  let clusters = 0;
+  let largest = 0;
+  let spans = 0;
+  for (const start of cell.all()) {
+    if (itemAt(seen, cellIndex(start)) === 0 && start.occupied === 1) {
+      clusters += 1;
+      seen = withItemAt(seen, cellIndex(start), 1);
+      let queue = emptyMotes(cell);
+      queue = withAppended(queue, start);
+      let touches_top = 0;
+      let touches_bottom = 0;
+      let next = 0;
+      // The queue holds each cell of the cluster once, so it is drained in at most as many passes as there are cells.
+      for (const visit of attempts(65536, () => next >= lengthOf(queue))) {
+        let current = itemAt(queue, next);
+        next += 1;
+        let row = coordinate(current.position, 1);
+        if (row === 0) {
+          touches_top = 1;
+        }
+        if (row === size.value - 1) {
+          touches_bottom = 1;
+        }
+        for (const n of current.neighbours()) {
+          if (itemAt(seen, cellIndex(n)) === 0 && n.occupied === 1) {
+            seen = withItemAt(seen, cellIndex(n), 1);
+            queue = withAppended(queue, n);
+          }
+        }
+      }
+      largest = max(largest, lengthOf(queue));
+      if (touches_top === 1 && touches_bottom === 1) {
+        spans = 1;
+      }
+    }
+  }
+  return which === 0 ? clusters : which === 1 ? largest / count(cell) : spans;
+}
+percolation.setup(0x5c5c, () => {
+  for (const c of cell.all()) {
+    c.set(cell.occupied, random() < occupation.value ? 1 : 0);
+  }
+});
+percolation.metric("clusters", () => measure(0));
+percolation.metric("largestFraction", () => measure(1));
+percolation.metric("occupiedFraction", () => total(cell.occupied) / count(cell));
+percolation.metric("spans", () => measure(2));
+percolation.layer(cell.occupied, "Occupied", "binary", [0, 1]);
+export const build = percolation.build;

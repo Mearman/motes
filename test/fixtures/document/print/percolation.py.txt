@@ -1,0 +1,68 @@
+from motes.model import (
+    attempts,
+    cell_index,
+    coordinate,
+    count,
+    divide,
+    empty_motes,
+    item_at,
+    length_of,
+    maximum,
+    model,
+    random,
+    total,
+    u8,
+    upto,
+    with_appended,
+    with_item_at,
+)
+
+# Site percolation: cells are occupied at random and neighbouring occupied cells form clusters, which span the lattice from top to bottom above a critical occupation probability.
+percolation = model("percolation")
+occupation = percolation.real("occupation", initial=0.6, minimum=0, maximum=1)
+size = percolation.integer("size", initial=48, minimum=8, maximum=256)
+percolation.bounded([size, size], "von-neumann")
+cell = percolation.patches("cell", occupied=u8(0))
+def measure(which: float) -> float:
+    seen = []
+    for slot in upto(count(cell)):
+        seen = with_appended(seen, 0.0)
+    clusters = 0.0
+    largest = 0.0
+    spans = 0.0
+    for start in cell.all():
+        if item_at(seen, cell_index(start)) == 0.0 and start.occupied == 1.0:
+            clusters += 1.0
+            seen = with_item_at(seen, cell_index(start), 1.0)
+            queue = empty_motes(cell)
+            queue = with_appended(queue, start)
+            touches_top = 0.0
+            touches_bottom = 0.0
+            next = 0.0
+            # The queue holds each cell of the cluster once, so it is drained in at most as many passes as there are cells.
+            for visit in attempts(65536, lambda: next >= length_of(queue)):
+                current = item_at(queue, next)
+                next += 1.0
+                row = coordinate(current.position, 1.0)
+                if row == 0.0:
+                    touches_top = 1.0
+                if row == size.value - 1.0:
+                    touches_bottom = 1.0
+                for n in current.neighbours():
+                    if item_at(seen, cell_index(n)) == 0.0 and n.occupied == 1.0:
+                        seen = with_item_at(seen, cell_index(n), 1.0)
+                        queue = with_appended(queue, n)
+            largest = maximum(largest, length_of(queue))
+            if touches_top == 1.0 and touches_bottom == 1.0:
+                spans = 1.0
+    return clusters if which == 0.0 else divide(largest, count(cell)) if which == 1.0 else spans
+@percolation.setup(0x5c5c)
+def setup():
+    for c in cell.all():
+        c.set(cell.occupied, 1.0 if random() < occupation.value else 0.0)
+percolation.metric("clusters", lambda: measure(0.0))
+percolation.metric("largestFraction", lambda: measure(1.0))
+percolation.metric("occupiedFraction", lambda: divide(total(cell.occupied), count(cell)))
+percolation.metric("spans", lambda: measure(2.0))
+percolation.layer(cell.occupied, "Occupied", "binary", (0, 1))
+build = percolation.build

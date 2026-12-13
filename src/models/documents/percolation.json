@@ -1,0 +1,604 @@
+{
+  "agentLayers": [],
+  "kinds": [
+    {
+      "fields": [
+        {
+          "id": "occupied",
+          "init": 0,
+          "t": "u8"
+        }
+      ],
+      "id": "cell",
+      "patch": true
+    }
+  ],
+  "layers": [
+    {
+      "field": "occupied",
+      "kind": "cell",
+      "label": "Occupied",
+      "palette": "binary",
+      "range": [
+        0,
+        1
+      ]
+    }
+  ],
+  "metrics": [
+    {
+      "body": [],
+      "e": {
+        "args": [
+          0
+        ],
+        "k": "call",
+        "name": "measure"
+      },
+      "id": "clusters"
+    },
+    {
+      "body": [],
+      "e": {
+        "args": [
+          1
+        ],
+        "k": "call",
+        "name": "measure"
+      },
+      "id": "largestFraction"
+    },
+    {
+      "body": [],
+      "e": {
+        "a": {
+          "field": "occupied",
+          "k": "total",
+          "kind": "cell"
+        },
+        "b": {
+          "k": "count",
+          "kind": "cell"
+        },
+        "k": "arith",
+        "op": "/"
+      },
+      "id": "occupiedFraction"
+    },
+    {
+      "body": [],
+      "e": {
+        "args": [
+          2
+        ],
+        "k": "call",
+        "name": "measure"
+      },
+      "id": "spans"
+    }
+  ],
+  "name": "percolation",
+  "params": [
+    {
+      "def": 0.6,
+      "id": "occupation",
+      "max": 1,
+      "min": 0,
+      "t": "real"
+    },
+    {
+      "def": 48,
+      "id": "size",
+      "max": 256,
+      "min": 8,
+      "t": "int"
+    }
+  ],
+  "routines": [
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "seen",
+          "value": {
+            "items": [],
+            "k": "numbers"
+          }
+        },
+        {
+          "body": [
+            {
+              "k": "append",
+              "name": "seen",
+              "value": 0
+            }
+          ],
+          "count": {
+            "k": "count",
+            "kind": "cell"
+          },
+          "k": "repeat",
+          "var": "slot"
+        },
+        {
+          "k": "let",
+          "name": "clusters",
+          "value": 0
+        },
+        {
+          "k": "let",
+          "name": "largest",
+          "value": 0
+        },
+        {
+          "k": "let",
+          "name": "spans",
+          "value": 0
+        },
+        {
+          "body": [
+            {
+              "clauses": [
+                {
+                  "body": [
+                    {
+                      "k": "bump",
+                      "name": "clusters",
+                      "value": 1
+                    },
+                    {
+                      "index": {
+                        "k": "cellIndex",
+                        "mote": {
+                          "k": "local",
+                          "name": "start"
+                        }
+                      },
+                      "k": "setItem",
+                      "name": "seen",
+                      "value": 1
+                    },
+                    {
+                      "k": "let",
+                      "name": "queue",
+                      "value": {
+                        "k": "motes",
+                        "kind": "cell"
+                      }
+                    },
+                    {
+                      "k": "append",
+                      "name": "queue",
+                      "value": {
+                        "k": "local",
+                        "name": "start"
+                      }
+                    },
+                    {
+                      "k": "let",
+                      "name": "touches_top",
+                      "value": 0
+                    },
+                    {
+                      "k": "let",
+                      "name": "touches_bottom",
+                      "value": 0
+                    },
+                    {
+                      "k": "let",
+                      "name": "next",
+                      "value": 0
+                    },
+                    {
+                      "body": [
+                        {
+                          "k": "let",
+                          "name": "current",
+                          "value": {
+                            "index": {
+                              "k": "local",
+                              "name": "next"
+                            },
+                            "k": "item",
+                            "list": {
+                              "k": "local",
+                              "name": "queue"
+                            }
+                          }
+                        },
+                        {
+                          "k": "bump",
+                          "name": "next",
+                          "value": 1
+                        },
+                        {
+                          "k": "let",
+                          "name": "row",
+                          "value": {
+                            "at": {
+                              "k": "at",
+                              "mote": {
+                                "k": "local",
+                                "name": "current"
+                              }
+                            },
+                            "axis": 1,
+                            "k": "coordinate"
+                          }
+                        },
+                        {
+                          "clauses": [
+                            {
+                              "body": [
+                                {
+                                  "k": "assign",
+                                  "name": "touches_top",
+                                  "value": 1
+                                }
+                              ],
+                              "when": {
+                                "a": {
+                                  "k": "local",
+                                  "name": "row"
+                                },
+                                "b": 0,
+                                "k": "cmp",
+                                "op": "=="
+                              }
+                            }
+                          ],
+                          "k": "if",
+                          "otherwise": []
+                        },
+                        {
+                          "clauses": [
+                            {
+                              "body": [
+                                {
+                                  "k": "assign",
+                                  "name": "touches_bottom",
+                                  "value": 1
+                                }
+                              ],
+                              "when": {
+                                "a": {
+                                  "k": "local",
+                                  "name": "row"
+                                },
+                                "b": {
+                                  "a": {
+                                    "k": "param",
+                                    "name": "size"
+                                  },
+                                  "b": 1,
+                                  "k": "arith",
+                                  "op": "-"
+                                },
+                                "k": "cmp",
+                                "op": "=="
+                              }
+                            }
+                          ],
+                          "k": "if",
+                          "otherwise": []
+                        },
+                        {
+                          "body": [
+                            {
+                              "clauses": [
+                                {
+                                  "body": [
+                                    {
+                                      "index": {
+                                        "k": "cellIndex",
+                                        "mote": {
+                                          "k": "local",
+                                          "name": "n"
+                                        }
+                                      },
+                                      "k": "setItem",
+                                      "name": "seen",
+                                      "value": 1
+                                    },
+                                    {
+                                      "k": "append",
+                                      "name": "queue",
+                                      "value": {
+                                        "k": "local",
+                                        "name": "n"
+                                      }
+                                    }
+                                  ],
+                                  "when": {
+                                    "a": {
+                                      "a": {
+                                        "index": {
+                                          "k": "cellIndex",
+                                          "mote": {
+                                            "k": "local",
+                                            "name": "n"
+                                          }
+                                        },
+                                        "k": "item",
+                                        "list": {
+                                          "k": "local",
+                                          "name": "seen"
+                                        }
+                                      },
+                                      "b": 0,
+                                      "k": "cmp",
+                                      "op": "=="
+                                    },
+                                    "b": {
+                                      "a": {
+                                        "field": "occupied",
+                                        "k": "of",
+                                        "mote": {
+                                          "k": "local",
+                                          "name": "n"
+                                        }
+                                      },
+                                      "b": 1,
+                                      "k": "cmp",
+                                      "op": "=="
+                                    },
+                                    "k": "and"
+                                  }
+                                }
+                              ],
+                              "k": "if",
+                              "otherwise": []
+                            }
+                          ],
+                          "k": "each",
+                          "list": {
+                            "k": "neighbours",
+                            "of": {
+                              "k": "local",
+                              "name": "current"
+                            }
+                          },
+                          "var": "n"
+                        }
+                      ],
+                      "k": "repeatUntil",
+                      "limit": 65536,
+                      "trivia": {
+                        "c": [
+                          "The queue holds each cell of the cluster once, so it is drained in at most as many passes as there are cells."
+                        ]
+                      },
+                      "until": {
+                        "a": {
+                          "k": "local",
+                          "name": "next"
+                        },
+                        "b": {
+                          "k": "length",
+                          "list": {
+                            "k": "local",
+                            "name": "queue"
+                          }
+                        },
+                        "k": "cmp",
+                        "op": ">="
+                      },
+                      "var": "visit"
+                    },
+                    {
+                      "k": "assign",
+                      "name": "largest",
+                      "value": {
+                        "fn": "max",
+                        "k": "math",
+                        "x": {
+                          "k": "local",
+                          "name": "largest"
+                        },
+                        "y": {
+                          "k": "length",
+                          "list": {
+                            "k": "local",
+                            "name": "queue"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "clauses": [
+                        {
+                          "body": [
+                            {
+                              "k": "assign",
+                              "name": "spans",
+                              "value": 1
+                            }
+                          ],
+                          "when": {
+                            "a": {
+                              "a": {
+                                "k": "local",
+                                "name": "touches_top"
+                              },
+                              "b": 1,
+                              "k": "cmp",
+                              "op": "=="
+                            },
+                            "b": {
+                              "a": {
+                                "k": "local",
+                                "name": "touches_bottom"
+                              },
+                              "b": 1,
+                              "k": "cmp",
+                              "op": "=="
+                            },
+                            "k": "and"
+                          }
+                        }
+                      ],
+                      "k": "if",
+                      "otherwise": []
+                    }
+                  ],
+                  "when": {
+                    "a": {
+                      "a": {
+                        "index": {
+                          "k": "cellIndex",
+                          "mote": {
+                            "k": "local",
+                            "name": "start"
+                          }
+                        },
+                        "k": "item",
+                        "list": {
+                          "k": "local",
+                          "name": "seen"
+                        }
+                      },
+                      "b": 0,
+                      "k": "cmp",
+                      "op": "=="
+                    },
+                    "b": {
+                      "a": {
+                        "field": "occupied",
+                        "k": "of",
+                        "mote": {
+                          "k": "local",
+                          "name": "start"
+                        }
+                      },
+                      "b": 1,
+                      "k": "cmp",
+                      "op": "=="
+                    },
+                    "k": "and"
+                  }
+                }
+              ],
+              "k": "if",
+              "otherwise": []
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "all",
+            "kind": "cell"
+          },
+          "var": "start"
+        }
+      ],
+      "e": {
+        "k": "cond",
+        "otherwise": {
+          "k": "cond",
+          "otherwise": {
+            "k": "local",
+            "name": "spans"
+          },
+          "then": {
+            "a": {
+              "k": "local",
+              "name": "largest"
+            },
+            "b": {
+              "k": "count",
+              "kind": "cell"
+            },
+            "k": "arith",
+            "op": "/"
+          },
+          "when": {
+            "a": {
+              "k": "local",
+              "name": "which"
+            },
+            "b": 1,
+            "k": "cmp",
+            "op": "=="
+          }
+        },
+        "then": {
+          "k": "local",
+          "name": "clusters"
+        },
+        "when": {
+          "a": {
+            "k": "local",
+            "name": "which"
+          },
+          "b": 0,
+          "k": "cmp",
+          "op": "=="
+        }
+      },
+      "gives": "number",
+      "id": "measure",
+      "params": [
+        {
+          "name": "which",
+          "t": "number"
+        }
+      ],
+      "t": "reporter"
+    }
+  ],
+  "rules": [],
+  "setup": {
+    "body": [
+      {
+        "body": [
+          {
+            "field": "occupied",
+            "k": "set",
+            "mote": {
+              "k": "local",
+              "name": "c"
+            },
+            "value": {
+              "k": "cond",
+              "otherwise": 0,
+              "then": 1,
+              "when": {
+                "a": {
+                  "k": "random"
+                },
+                "b": {
+                  "k": "param",
+                  "name": "occupation"
+                },
+                "k": "cmp",
+                "op": "<"
+              }
+            }
+          }
+        ],
+        "k": "each",
+        "list": {
+          "k": "all",
+          "kind": "cell"
+        },
+        "var": "c"
+      }
+    ],
+    "salt": 23644
+  },
+  "space": {
+    "edge": "bounded",
+    "nbr": "von-neumann",
+    "sizes": [
+      {
+        "k": "param",
+        "name": "size"
+      },
+      {
+        "k": "param",
+        "name": "size"
+      }
+    ]
+  },
+  "title": "Site percolation: cells are occupied at random and neighbouring occupied cells form clusters, which span the lattice from top to bottom above a critical occupation probability.",
+  "v": 2
+}
