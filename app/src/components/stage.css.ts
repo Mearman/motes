@@ -15,6 +15,8 @@ const NARROW_SEED_WIDTH_PX = 96;
 /** The least height in pixels the stage's spare space must have for the plot to be drawn there. */
 const STAGE_PLOT_MIN_PX = 96;
 const PLAY_WIDTH_PX = 96;
+/** The side of a transport button beside Play, in pixels: Mantine's large action icon. */
+const TRANSPORT_PX = 34;
 /** The most of a phone's window height the world takes, in hundredths: with the run controls above and the model's first parameter below it, all in view. */
 const NARROW_WORLD_VH = 38;
 /** A phone's width: Mantine's `sm` breakpoint, as the workbench's. */
@@ -73,7 +75,14 @@ export const seedField = style({
 export const playButton = style({
   // A fixed width, so Play and Pause take the same room and the controls beside it hold still.
   width: rem(PLAY_WIDTH_PX),
-  "@media": { [NARROW]: { paddingInline: vars.spacing.xs, width: "auto" } },
+  // On a phone, where its word is hidden, a square the size of the transport buttons beside it.
+  "@media": {
+    [NARROW]: { height: rem(TRANSPORT_PX), paddingInline: 0, width: rem(TRANSPORT_PX) },
+  },
+});
+
+globalStyle(`${playButton} .mantine-Button-section`, {
+  "@media": { [NARROW]: { marginInline: 0 } },
 });
 
 /** The model's summary under its name: two lines, and one on a phone, where the inspector holds it whole. */

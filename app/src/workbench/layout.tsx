@@ -1,6 +1,16 @@
-import { useLocalStorage } from "@mantine/hooks";
+import { em } from "@mantine/core";
+import { useLocalStorage, useMediaQuery } from "@mantine/hooks";
 import { createContext, useContext, useMemo } from "react";
 import type { ReactElement, ReactNode } from "react";
+import { useWorkbenchStatus } from "./status-store.ts";
+import {
+  BOTTOM_HEIGHT,
+  BOTTOM_SOURCE_HEIGHT,
+  PANES_PX,
+  SIDE_WIDTH,
+  SOURCE_WIDTH,
+  THREE_COLUMNS_PX,
+} from "./sizes.ts";
 
 /** The views of the side panel, each opened from the activity bar; `model` holds the open model's parameters, layers and inspector, and shows only while a model is open. */
 export const SIDE_VIEWS = ["models", "model", "experiments", "settings", "help"] as const;
@@ -32,14 +42,8 @@ export const EDITOR_VIEWS = ["blocks", "code", "split"] as const;
 /** A view of the program. */
 export type EditorViewName = (typeof EDITOR_VIEWS)[number];
 
-/** The side panel's width in pixels: where it opens, and how narrow and wide it may be dragged. */
-export const SIDE_WIDTH = { initial: 288, max: 560, min: 208 } as const;
-/** The bottom panel's height in pixels. */
-export const BOTTOM_HEIGHT = { initial: 220, max: 640, min: 96 } as const;
-/** The least height of the bottom panel with the source docked in it, in pixels: the editor's bar and a workable view of the program. */
-export const BOTTOM_SOURCE_HEIGHT = 360;
-/** The source pane's width in pixels beside the stage. */
-export const SOURCE_WIDTH = { initial: 560, max: 1400, min: 280 } as const;
+/** Matches a window that shows the panes but is too narrow for three columns. */
+export const BELOW_THREE_COLUMNS_QUERY = `(min-width: ${em(PANES_PX)}) and (max-width: ${em(THREE_COLUMNS_PX - 1)})`;
 
 /** The arrangement of the workbench, kept between visits. */
 export interface Layout {
@@ -122,24 +126,26 @@ function isModelView(value: string): value is ModelView {
 }
 
 /**
- * A choice kept in local storage, read back as one of its values: an edited or stale entry opens at the first visit's value.
+ * A choice kept in local storage, read back as one of its values; with none, or an edited or stale entry, it takes the fallback, which may change with the window while no choice is kept.
  * @param key - The storage key.
  * @param values - The values it may take.
- * @param initial - Where a first visit opens.
- * @returns The value and its setter.
+ * @param fallback - The value while no choice is kept.
+ * @returns The value, its setter, a function that forgets the choice, and whether a choice is kept.
  */
 function useStoredChoice<T extends string>(
   key: string,
   values: readonly T[],
-  initial: T,
-): [T, (value: T) => void] {
-  const [stored, setStored] = useLocalStorage({
-    defaultValue: initial,
+  fallback: T,
+): [T, (value: T) => void, () => void, boolean] {
+  const [stored, setStored, forget] = useLocalStorage({
+    defaultValue: "",
     getInitialValueInEffect: false,
     key,
   });
 
-  return [isOneOf(values, stored) ? stored : initial, setStored];
+  const chosen = isOneOf(values, stored);
+
+  return [chosen ? stored : fallback, setStored, forget, chosen];
 }
 
 /** Where a pane opens, in pixels, and how small and large it may be made. */
@@ -150,25 +156,30 @@ interface SizeBounds {
 }
 
 /**
- * Keeps a number in local storage within bounds, so an edited or stale entry never opens a pane outside them.
+ * Keeps a number in local storage within bounds, so an edited or stale entry never opens a pane outside them; with none kept it takes the fallback.
  * @param key - The storage key.
- * @param bounds - The initial value and the limits.
- * @returns The value and its setter.
+ * @param bounds - The limits.
+ * @param fallback - The value while none is kept, which may change with the window.
+ * @returns The value, its setter, and a function that forgets it.
  */
-function useStoredSize(key: string, bounds: SizeBounds): [number, (value: number) => void] {
-  const [value, setValue] = useLocalStorage({
-    defaultValue: bounds.initial,
+function useStoredSize(
+  key: string,
+  bounds: SizeBounds,
+  fallback: number,
+): [number, (value: number) => void, () => void] {
+  const [value, setValue, forget] = useLocalStorage<number | undefined>({
+    defaultValue: undefined,
     deserialize: (text) => {
       const parsed = Number(text);
 
-      return Number.isFinite(parsed) ? parsed : bounds.initial;
+      return text === undefined || !Number.isFinite(parsed) ? undefined : parsed;
     },
     getInitialValueInEffect: false,
     key,
     serialize: String,
   });
 
-  return [Math.min(bounds.max, Math.max(bounds.min, value)), setValue];
+  return [Math.min(bounds.max, Math.max(bounds.min, value ?? fallback)), setValue, forget];
 }
 
 /** The properties of the layout provider. */
@@ -193,22 +204,45 @@ export function LayoutProvider(props: LayoutProviderProps): ReactElement {
     getInitialValueInEffect: false,
     key: KEYS.lastSide,
   });
-  const [bottomOpen, setBottomOpen] = useLocalStorage({
-    defaultValue: false,
+  const [storedBottomOpen, setBottomOpen, forgetBottomOpen] = useLocalStorage<boolean | undefined>({
+    defaultValue: undefined,
     getInitialValueInEffect: false,
     key: KEYS.bottomOpen,
   });
+  const belowThreeColumns = useMediaQuery(BELOW_THREE_COLUMNS_QUERY, false, {
+    getInitialValueInEffect: false,
+  });
+  const [sourceDock, setStoredDock, forgetDock, dockChosen] = useStoredChoice(
+    KEYS.sourceDock,
+    SOURCE_DOCKS,
+    belowThreeColumns ? "bottom" : "right",
+  );
+  const { model } = useWorkbenchStatus();
+  // A visitor who has not chosen where the source docks, opening a model in a window too narrow for three columns, finds the source open below the stage at the height the editor works in, the full width of the stage.
+  const sourceBelowFirst = belowThreeColumns && !dockChosen && model !== undefined;
   const [storedModelView, setModelView] = useLocalStorage({
     defaultValue: "split",
     getInitialValueInEffect: false,
     key: KEYS.modelView,
   });
-  const [sideWidth, setSideWidth] = useStoredSize(KEYS.sideWidth, SIDE_WIDTH);
-  const [bottomHeight, setBottomHeight] = useStoredSize(KEYS.bottomHeight, BOTTOM_HEIGHT);
-  const [sourceWidth, setSourceWidth] = useStoredSize(KEYS.sourceWidth, SOURCE_WIDTH);
-  const [sourceDock, setStoredDock] = useStoredChoice(KEYS.sourceDock, SOURCE_DOCKS, "right");
+  const bottomOpen = storedBottomOpen ?? sourceBelowFirst;
+  const [sideWidth, setSideWidth] = useStoredSize(KEYS.sideWidth, SIDE_WIDTH, SIDE_WIDTH.initial);
+  const [bottomHeight, setBottomHeight, forgetBottomHeight] = useStoredSize(
+    KEYS.bottomHeight,
+    BOTTOM_HEIGHT,
+    sourceBelowFirst ? BOTTOM_SOURCE_HEIGHT : BOTTOM_HEIGHT.initial,
+  );
+  const [sourceWidth, setSourceWidth] = useStoredSize(
+    KEYS.sourceWidth,
+    SOURCE_WIDTH,
+    SOURCE_WIDTH.initial,
+  );
   const [modelTab, setModelTab] = useStoredChoice(KEYS.modelTab, MODEL_TABS, "parameters");
-  const [bottomTab, setBottomTab] = useStoredChoice(KEYS.bottomTab, BOTTOM_TABS, "plots");
+  const [bottomTab, setBottomTab, forgetBottomTab] = useStoredChoice(
+    KEYS.bottomTab,
+    BOTTOM_TABS,
+    sourceBelowFirst ? "source" : "plots",
+  );
   const [editorView, setStoredEditorView] = useStoredChoice(
     KEYS.editorView,
     EDITOR_VIEWS,
@@ -247,14 +281,15 @@ export function LayoutProvider(props: LayoutProviderProps): ReactElement {
       reset: () => {
         setStoredSide("models");
         setLastSide("models");
-        setBottomOpen(false);
+        // The dock and the bottom panel go back to a first visit's, which depend on the window's width.
+        forgetBottomOpen();
+        forgetBottomHeight();
+        forgetBottomTab();
+        forgetDock();
         setModelView("split");
         setSideWidth(SIDE_WIDTH.initial);
-        setBottomHeight(BOTTOM_HEIGHT.initial);
         setSourceWidth(SOURCE_WIDTH.initial);
-        setStoredDock("right");
         setModelTab("parameters");
-        setBottomTab("plots");
         setStoredEditorView("blocks");
       },
       setBottomHeight,
@@ -310,6 +345,10 @@ export function LayoutProvider(props: LayoutProviderProps): ReactElement {
     bottomOpen,
     bottomTab,
     editorView,
+    forgetBottomHeight,
+    forgetBottomOpen,
+    forgetBottomTab,
+    forgetDock,
     lastSide,
     modelTab,
     modelView,
