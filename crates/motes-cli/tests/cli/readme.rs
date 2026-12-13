@@ -81,7 +81,7 @@ fn documented_commands() -> Vec<(String, Command)> {
     found
 }
 
-/// The text of the README section whose heading is `### `path``.
+/// The text of the README section whose heading is the path in backticks, at the third level.
 fn section(path: &str) -> Option<&'static str> {
     let heading = format!("### `{path}`\n");
     let start = README.find(&heading)? + heading.len();
