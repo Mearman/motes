@@ -40,6 +40,9 @@ export function offlineText(state: OfflineState): string {
       ? "Ready to work offline."
       : `Ready to work offline. ${megabytes(state.stored)} stored.`;
   }
+  if (state.kind === "retrying") {
+    return `Not ready to work offline: ${state.message}. Trying again (attempt ${String(state.attempt + 1)} of ${String(state.attempts)}).`;
+  }
   if (state.kind === "failed") {
     return `Not ready to work offline: ${state.message}`;
   }

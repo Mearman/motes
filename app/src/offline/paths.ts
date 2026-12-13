@@ -6,3 +6,5 @@ export const VERSION_FILE = "version.json";
 export const PYTHON_CACHE_PREFIX = "motes-python-runtime-";
 /** The directory below the base that the Pyodide runtime and the motes wheel are served from. */
 export const PYODIDE_DIRECTORY = "pyodide/";
+/** The service worker's script below the base, which the PWA plugin registers and the app registers again when an install fails. */
+export const SERVICE_WORKER_FILE = "sw.js";

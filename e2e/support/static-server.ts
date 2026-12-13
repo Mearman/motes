@@ -22,6 +22,7 @@ const TYPES: Readonly<Record<string, string>> = {
 };
 const OK = 200;
 const NOT_FOUND = 404;
+const UNAVAILABLE = 503;
 
 /** A static server for a built app, whose directory can be swapped for another build and whose network can be cut. */
 export interface BuildServer {
@@ -31,6 +32,8 @@ export interface BuildServer {
   serve: (directory: string) => void;
   /** Cuts every connection from now on, as when the network is gone: no request is answered. */
   cut: () => void;
+  /** Answers the next request for this path with a server error, and every later one with the file, as a server does while a deployment is still settling. */
+  failOnce: (path: string) => void;
   /** The paths of the requests that reached the server after the cut, each one a request the service worker did not answer from its caches. */
   readonly refused: () => readonly string[];
   close: () => Promise<void>;
@@ -45,6 +48,7 @@ export async function serveBuild(directory: string): Promise<BuildServer> {
   let root = directory;
   let cut = false;
   const refused: string[] = [];
+  const failing = new Set<string>();
   const server: Server = createServer((request, response) => {
     if (cut) {
       refused.push(request.url ?? "");
@@ -53,6 +57,11 @@ export async function serveBuild(directory: string): Promise<BuildServer> {
       return;
     }
     const path = new URL(request.url ?? "/", "http://localhost").pathname;
+    if (failing.delete(path)) {
+      response.writeHead(UNAVAILABLE).end();
+
+      return;
+    }
     const file = normalize(join(root, path === "/" ? "index.html" : decodeURIComponent(path)));
     if (!file.startsWith(`${root}${sep}`)) {
       response.writeHead(NOT_FOUND).end();
@@ -82,6 +91,9 @@ export async function serveBuild(directory: string): Promise<BuildServer> {
   }
 
   return {
+    failOnce: (path) => {
+      failing.add(path);
+    },
     refused: () => [...refused],
     close: async () =>
       new Promise<void>((resolve, reject) => {
