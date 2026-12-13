@@ -51,6 +51,18 @@ describe("the schema round trip", () => {
     ]);
   });
 
+  it.each(["\n", "\r", "\u2028", "\u2029"])(
+    "rejects a comment with the line break %j, which ends a JavaScript comment and would let text out of one",
+    (lineBreak) => {
+      const result = checkDocument(
+        withValue(fixture("life", 1), ["params", 1, "trivia", "c"], [`a${lineBreak}b`]),
+      );
+      expect(result.ok ? [] : result.diagnostics).toEqual([
+        expect.objectContaining({ path: ["params", 1, "trivia", "c", 0], rule: "schema" }),
+      ]);
+    },
+  );
+
   it("says which member of a node is wrong rather than that a union failed", () => {
     const result = checkDocument(
       withValue(fixture("life", 1), ["rules", 0, "body", 0, "value", "kind"], NOT_TEXT),
