@@ -46,8 +46,8 @@ async function pipe(
   const reader = stream.readable.getReader();
   // Writing and reading run together: a stream that is not being read applies back pressure, so writing first and reading after can deadlock.
   const writing = writer.write(bytes).then(async () => writer.close());
-  const chunks = await drain(reader);
-  await writing;
+  // Awaiting both together keeps a failure of one from leaving the other's rejection unhandled: corrupt input fails the read and the write at once.
+  const [chunks] = await Promise.all([drain(reader), writing]);
   const out = new Uint8Array(chunks.reduce((total, chunk) => total + chunk.length, 0));
   let offset = 0;
   for (const chunk of chunks) {
