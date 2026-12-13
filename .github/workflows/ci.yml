@@ -400,7 +400,7 @@ jobs:
     needs: pages-build
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # One deployment at a time; a newer push replaces a queued one but never cancels a running deploy.
+    # One deployment at a time; a newer push replaces a queued one but never cancels a running deploy. Runs of different commits finish their builds in any order, so the order step below keeps an older commit's deployment from replacing a newer one already live.
     concurrency:
       group: pages
       cancel-in-progress: false
@@ -412,12 +412,21 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     outputs:
-      page_url: ${{ steps.deployment.outputs.page_url }}
+      page_url: ${{ steps.site.outputs.url }}
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
+      - uses: actions/checkout@v4
+      - id: site
+        run: echo "url=$(gh api "repos/${GITHUB_REPOSITORY}/pages" --jq .html_url)" >> "$GITHUB_OUTPUT"
+      # The group serialises this read with every other deployment, so a newer build found live here is not replaced between the read and the deploy.
+      - id: order
+        run: scripts/live-build.sh relation "${{ steps.site.outputs.url }}" "$GITHUB_SHA" | tee -a "$GITHUB_OUTPUT"
       - id: deployment
+        if: steps.order.outputs.live != 'newer'
         uses: actions/deploy-pages@v5
 
-  # The live site, once this commit's build is what Pages serves: one visit caches everything, then every route, a model, a Python model and an experiment run with the network cut, in three engines. A failure here fails the run, since it is the deployed app that is broken.
+  # The live site, once the build Pages serves is this commit's or a later one's: one visit caches everything, then every route, a model, a Python model and an experiment run with the network cut, in three engines. A failure here fails the run, since it is the deployed app that is broken.
   pages-offline:
     name: Deployed site offline
     needs: pages-deploy
@@ -451,10 +460,11 @@ jobs:
             timeout 300 pnpm exec playwright install --with-deps chromium firefox webkit && exit 0
           done
           exit 1
-      # Pages serves a deployment some time after it is made and caches responses for minutes, so the check waits, with a query no cache has seen, until the live build is this commit's.
-      - name: Wait for this commit's build to be live
-        run: |
-          timeout 600 bash -c 'until [ "$(curl -fsS "${MOTES_DEPLOYED_URL}version.json?commit=${GITHUB_SHA}&t=$(date +%s)" | jq -r .build)" = "$GITHUB_SHA" ]; do sleep 10; done'
+      # Pages serves a deployment some time after it is made and caches responses for minutes, and a later push may replace this commit's deployment (or deploy first) before the check starts. The check therefore waits until the live build is this commit's or a descendant of it on main, and logs which build the spec runs against.
+      - name: Wait for this commit's build, or a later one, to be live
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/live-build.sh wait "$MOTES_DEPLOYED_URL" "$GITHUB_SHA"
       # Under a display, as the pull request's browser jobs run, so Firefox draws as it does there.
       - run: xvfb-run --auto-servernum pnpm exec playwright test e2e/offline.e2e.spec.ts
       # A failing check leaves its trace, the report and the service worker's install state, so a first visit that never became ready leaves evidence.
