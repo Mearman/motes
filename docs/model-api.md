@@ -73,7 +73,7 @@ build = life.build
 A model is declared with `model(id)`, then given its parts in any order:
 
 - Parameters: `integer`, `real` and `choice`. Each returns a parameter whose `value` is the one chosen for the world whose callback is running.
-- The space: `torus` or `bounded`, a cubic lattice of any number of axes. Sizes and the neighbourhood may be parameters.
+- The space: `torus` or `bounded`, a cubic lattice of any number of axes. A size is a number, a parameter or a function of the parameters (`() => size.value + 2` in TypeScript, `lambda: size.value + 2` in Python) that is called when a world is built and must give a whole number of at least 1, and the neighbourhood may be a parameter.
 - Kinds: `patches` for a kind with one mote per cell and `agents` for a kind of motes that move. A kind's fields are declared with `u8`, `i32`, `f64`, `conserved` or, for a patch kind, `generated`, and the kind has a reference to each field (`cell.alive`) that layers, sums and writes name.
 - A setup: runs once when a world is built. Its random draws come from a stream seeded `seed ^ salt`, never the world's own, as the registered models do.
 - Rules: each visits every mote of a kind each tick, in a mode and optionally with a period.
@@ -86,7 +86,7 @@ A model is declared with `model(id)`, then given its parts in any order:
 
 A rule, the setup or a metric acts on the world whose callback is running, so it never names a world. The module's functions are the ones such a callback calls:
 
-- Random draws: `random`, `chance`, `below` and `pick` take the engine's stream, the world's in a rule and the setup's in the setup. A metric may not draw or write. In Python a metric with a body is a function under `@m.metric("name")`; in TypeScript it is an arrow function with a block.
+- Random draws: `random`, `chance`, `below` and `pick` take the engine's stream, the world's in a rule and the setup's in the setup. `pick` of a list is one draw of `below(length)` even for a list of one, and `pick` of an empty list is refused before it draws, as the engine refuses a bound of zero. A metric may not draw or write. In Python a metric with a body is a function under `@m.metric("name")`; in TypeScript it is an arrow function with a block.
 - Reading the world: `tick`, `count` and `total` read the world and are available in the setup and in metrics, and `tick` also in a rule.
 - Creating and moving: `spawn` creates a free mote, `position` makes a point, and `transfer` moves a conserved field between two motes of the visited kind.
 - Numbers: `floor`, `ceil`, `nearest`, `abs`, `min`, `max`, `divide`, `sqrt`, `fmod`, `hypot`, `sin`, `cos`, `exp`, `log` and `pow` take and give doubles, using the engine's own functions where a platform could differ. `exp(1)` is the engine's 2.7182818284590455, not the host's `Math.E`, and `log` gives minus infinity for zero and NaN for a negative number in both languages, never an exception. `INFINITY` is positive infinity, and its negation is negative infinity.
@@ -96,6 +96,8 @@ A rule, the setup or a metric acts on the world whose callback is running, so it
 In a rule, `me` is the visited mote. Its fields are properties to read, and `set` writes one: in a synchronous rule the write lands when the pass ends, and a write to another mote needs a sequential rule. A patch has `neighbours`, `within`, `occupants`, `count` and `first`; a free mote has `cell`, `moveTo` and `die`. Lists of motes have `sum`, `countWhere` and `best`, and iterate in the order the engine gives. A kind's `all` lists its motes in slot order and its `byCell` lists them by the cell they stand in and then by slot, the order a metric folds a free kind in when it must match a model that visits cell by cell.
 
 Lists of numbers are plain arrays in TypeScript and lists of floats in Python, treated as values: no function changes the list it is given, and `withAppended` and `withItemAt` return a new one. They are read and made through functions so that the two languages agree: `lengthOf`, `itemAt`, `withAppended`, `withItemAt`, `ascending`, `takeFirst`, `includesValue` and `without`. An index is a whole number from 0 below the length and never counts from the end, `ascending` is a total order (minus zero before plus zero, NaN last, ties in their original order) on a copy. `includesValue` and `without` compare by IEEE equality, so NaN is never found and minus zero equals plus zero.
+
+A model builds a list of motes with `emptyMotes(kind)` and `withAppended`, which gives a list of the engine's own type, so `sum`, `countWhere`, `best` and iteration work on it as on a list the engine gave. `itemAt`, `takeFirst` and `without` take lists of motes as well as lists of numbers: `itemAt` never counts from the end (a list's own `at` does), and `without` leaves out the motes of the second list by identity, the same kind and slot, keeping the first list's order.
 
 ## Generated fields
 
