@@ -181,6 +181,28 @@ fn a_behaviour_cannot_write_or_create_a_conserved_field() -> Result<()> {
     Ok(())
 }
 
+#[test]
+fn a_setup_writes_a_conserved_field_only_on_its_quantum() -> Result<()> {
+    let kinds = vec![
+        KindSpec::free("w").field("store", FieldSpec::f64(0.0).conserved(0.5)),
+        KindSpec::anchored("c").field("store", FieldSpec::f64(0.0).conserved(0.5)),
+    ];
+    let space = Arc::new(CubicLattice::new(&[Axis::wrapped(4)], Neighbourhood::VonNeumann)?);
+    let mut world = World::new(WorldSpec { space, seed: 1, kinds, systems: Vec::new() })?;
+    world.write("c", 0, "store", 3.5)?;
+    assert_eq!(world.total("c", "store")?, 3.5);
+    for off in [0.1, 0.25, f64::NAN, f64::INFINITY] {
+        assert!(matches!(world.write("c", 0, "store", off), Err(Error::InvalidArgument(_))));
+        assert!(matches!(
+            world.spawn("w", &SpawnInit::at([0.0]).with("store", off)),
+            Err(Error::InvalidArgument(_))
+        ));
+    }
+    assert_eq!(world.total("c", "store")?, 3.5);
+    assert_eq!(world.count("w")?, 0);
+    Ok(())
+}
+
 const GLIDER: [(usize, usize); 5] = [(1, 0), (2, 1), (0, 2), (1, 2), (2, 2)];
 const GLIDER_AFTER_ONE_PERIOD: [(usize, usize); 5] = [(2, 1), (3, 2), (1, 3), (2, 3), (3, 3)];
 

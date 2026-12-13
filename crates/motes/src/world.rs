@@ -206,8 +206,11 @@ impl State {
         let mut fields = Vec::with_capacity(init.fields.len());
         for (name, value) in &init.fields {
             let field = store.field_index(name)?;
-            if store.field_spec(field)?.quantum.is_some() && !allow_conserved {
-                return Err(conserved_spawn(kind, name));
+            if let Some(quantum) = store.field_spec(field)?.quantum {
+                if !allow_conserved {
+                    return Err(conserved_spawn(kind, name));
+                }
+                on_quantum(kind, name, *value, quantum)?;
             }
             fields.push((field, *value));
         }
@@ -223,6 +226,17 @@ impl State {
         }
         self.next_id += 1;
         Ok(id)
+    }
+}
+
+/// Refuses a value that is not a multiple of a conserved field's quantum, since settling transfers is exact only while every balance is one.
+fn on_quantum(kind: &str, field: &str, value: f64, quantum: f64) -> Result<()> {
+    if value.is_finite() && value % quantum == 0.0 {
+        Ok(())
+    } else {
+        Err(Error::InvalidArgument(format!(
+            "{kind}.{field} is conserved, so a value written to it is a multiple of its quantum {quantum}, received {value}"
+        )))
     }
 }
 
@@ -691,7 +705,7 @@ impl World {
     ///
     /// # Errors
     ///
-    /// [`Error::NotAllowed`] for an anchored kind; [`Error::InvalidArgument`] for a position of the wrong dimension; [`Error::UnknownKind`] or [`Error::UnknownField`].
+    /// [`Error::NotAllowed`] for an anchored kind; [`Error::InvalidArgument`] for a position of the wrong dimension or a conserved value that is not a multiple of its quantum; [`Error::UnknownKind`] or [`Error::UnknownField`].
     pub fn spawn(&mut self, kind: &str, init: &SpawnInit) -> Result<u64> {
         self.state.spawn_now(kind, init, true)
     }
@@ -705,15 +719,18 @@ impl World {
         self.state.read(kind, slot, field)
     }
 
-    /// Writes a field of a mote outside any system, for initialising a world. Conserved fields may be written here.
+    /// Writes a field of a mote outside any system, for initialising a world. Conserved fields may be written here, which fixes the total the systems then conserve.
     ///
     /// # Errors
     ///
-    /// [`Error::UnknownKind`], [`Error::UnknownField`], or [`Error::OutOfRange`] for a slot beyond the kind's storage.
+    /// [`Error::UnknownKind`], [`Error::UnknownField`], or [`Error::OutOfRange`] for a slot beyond the kind's storage; [`Error::InvalidArgument`] for a conserved field when the value is not a multiple of its quantum.
     pub fn write(&mut self, kind: &str, slot: usize, field: &str, value: f64) -> Result<()> {
         let index = self.state.kind(kind)?;
         let (store, space) = self.state.store_and_space(index)?;
         let field = store.field_index(field)?;
+        if let Some(quantum) = store.field_spec(field)?.quantum {
+            on_quantum(&store.spec.name, store.field_name(field), value, quantum)?;
+        }
         store.write(field, slot, value, space)
     }
 
