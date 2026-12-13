@@ -10,16 +10,23 @@ import os
 from pathlib import Path
 from typing import TYPE_CHECKING, Callable, Union, cast
 
+import motes
 import pytest
 
 from . import expect
 from .test_models import fnv1a64
+from .test_scenarios import bits, digest_doubles
 
 if TYPE_CHECKING:
-    import motes.model
+    from types import ModuleType
+
+    from motes.model import Simulation
 
 ROOT = Path(__file__).resolve().parents[3]
 MANIFEST = ROOT / "test" / "fixtures" / "document" / "corpus.json"
+BASELINES = ROOT / "crates" / "motes" / "tests" / "baselines" / "models.json"
+# What a document carries of a registered model: not its title, summary, category or baseline ticks.
+DECLARED = ("id", "parameters", "defaults", "layers", "agentLayers")
 DIRECTORY_VARIABLE = "MOTES_CORPUS_DIR"
 
 Described = Union[float, str]
@@ -51,15 +58,44 @@ def describe(value: float) -> Described:
     return value
 
 
-def build_of(path: Path) -> Callable[[int], motes.model.Simulation]:
-    """Load a printed program and return its `build`."""
+def module_of(path: Path) -> ModuleType:
+    """Load a printed program, which exports `build` and `definition`."""
     spec = importlib.util.spec_from_file_location(path.stem, path)
     if spec is None or spec.loader is None:
         message = f"no program {path}"
         raise FileNotFoundError(message)
     loaded = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(loaded)
-    return cast("Callable[[int], motes.model.Simulation]", loaded.build)
+    return loaded
+
+
+def build_of(path: Path) -> Callable[[int], Simulation]:
+    """Load a printed program and return its `build`."""
+    return cast("Callable[[int], Simulation]", module_of(path).build)
+
+
+def readouts(world: Simulation) -> list[dict[str, object]]:
+    """Read out each agent layer of a world as a baseline holds it."""
+    result: list[dict[str, object]] = []
+    for index, layer in enumerate(world.agent_layers):
+        data = world.agents(index)
+        result.append(
+            {
+                "colour": digest_doubles(data["colour"]),
+                "count": len(data["slots"]),
+                "heading": digest_doubles(data["heading"]),
+                "kind": layer["kind"],
+                "positions": digest_doubles(data["positions"]),
+                "size": digest_doubles(data["size"]),
+                "slots": digest_doubles([float(slot) for slot in data["slots"]]),
+            },
+        )
+    return result
+
+
+def registered_cases() -> list[dict[str, object]]:
+    """Return the cases that must reproduce a registered model."""
+    return [case for case in cases() if "registered" in case]
 
 
 @pytest.mark.parametrize("case", cases(), ids=lambda case: str(case["id"]))
@@ -72,6 +108,39 @@ def test_the_printed_python_matches_the_printed_typescript(case: dict[str, objec
     metrics = {name: describe(value) for name, value in world.metrics().items()}
     expect.equal(metrics, expected["metrics"])
     expect.equal(fnv1a64(world.serialise()), expected["digest"])
+    expect.equal(readouts(world), expected["agents"])
+
+
+@pytest.mark.parametrize("case", registered_cases(), ids=lambda case: str(case["id"]))
+def test_the_printed_python_reproduces_the_stored_baseline(case: dict[str, object]) -> None:
+    """A gallery form's metric bits and agent readouts equal the registered baseline."""
+    baselines = json.loads(BASELINES.read_text(encoding="utf-8"))
+    baseline = baselines[str(case["registered"])]
+    expect.equal(case["seed"], baseline["seed"])
+    expect.equal(case["ticks"], baseline["ticks"])
+    world = build_of(corpus_directory() / f"{case['id']}.py")(cast("int", case["seed"]))
+    world.run(cast("int", case["ticks"]))
+    expect.equal(
+        {name: bits(value) for name, value in world.metrics().items()},
+        {name: metric["bits"] for name, metric in baseline["metrics"].items()},
+    )
+    expect.equal(readouts(world), baseline["agents"])
+
+
+@pytest.mark.parametrize("case", registered_cases(), ids=lambda case: str(case["id"]))
+def test_the_printed_python_declares_the_registered_model(case: dict[str, object]) -> None:
+    """A gallery form's parameters, defaults, layers and agent layers are the registered model's."""
+    registered: dict[str, object] = dict(motes.models.get(str(case["registered"])))
+    declared: dict[str, object] = module_of(corpus_directory() / f"{case['id']}.py").definition()
+    # A round trip through JSON gives lists where a TypedDict holds tuples, as the registry's.
+    expect.equal(
+        {name: json.loads(json.dumps(declared[name])) for name in DECLARED},
+        {name: registered[name] for name in DECLARED},
+    )
+    declared_names = list(cast("dict[str, object]", declared["parameters"]))
+    registered_names = list(cast("dict[str, object]", registered["parameters"]))
+    expect.equal(declared_names, registered_names)
+    expect.equal(case["ticks"], registered["baselineTicks"])
 
 
 def test_the_corpus_has_a_program_for_every_case() -> None:
