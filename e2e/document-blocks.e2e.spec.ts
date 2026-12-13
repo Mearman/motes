@@ -1,0 +1,240 @@
+import { mkdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { vanillaExtractPlugin } from "@vanilla-extract/esbuild-plugin";
+import { build } from "esbuild";
+import { settleColours } from "./support/settle.ts";
+
+const ROOT = join(import.meta.dirname, "..");
+const LIFE: unknown = JSON.parse(
+  readFileSync(join(ROOT, "src", "models", "documents", "life.json"), "utf8"),
+);
+const SCREENSHOTS = join(import.meta.dirname, "screenshots");
+const PAGE_SIZE = { height: 900, width: 1400 };
+const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+/** The least height of a block's text on screen, in CSS pixels, at the scale the view opens at: the app's small body text. */
+const READABLE_TEXT_PX = 12;
+/** How far below the last step of a rule a dropped block's top edge lands, in CSS pixels: well inside Blockly's snapping radius. */
+const DROP_BELOW_PX = 6;
+/** How far into a block the pointer grabs it, in CSS pixels: on its left edge, clear of its fields. */
+const GRAB_PX = 8;
+/** The pointer moves a drag in steps, as a hand does, so Blockly sees it start and track. */
+const DRAG_STEPS = 12;
+/** Tabbing from the top of the page reaches the blocks after the tools and the toolbox; this only guards against a hang. */
+const TAB_HANG_GUARD_MS = 20_000;
+/** Run in the page: the id of the block holding the focus, or null. */
+const FOCUSED_BLOCK =
+  'document.activeElement?.closest("[data-id]")?.getAttribute("data-id") ?? null';
+/** Run in the page: the left edge and the bottom of the lowest step of the Game of Life's rule; a step's group holds the steps after it, so the first step's box reaches the bottom of the stack. */
+const LAST_STEP = `(() => {
+  const steps = [...document.querySelectorAll('[data-id^="b/rules/0/body/"]')].filter((element) => /^b\\/rules\\/0\\/body\\/\\d+$/u.test(element.getAttribute("data-id")));
+  const boxes = steps.map((element) => element.getBoundingClientRect());
+  const lowest = boxes.reduce((low, box) => (box.bottom > low.bottom ? box : low));
+  return { bottom: lowest.bottom, left: lowest.left };
+})()`;
+
+/** A point on the page, in CSS pixels. */
+interface Point {
+  readonly x: number;
+  readonly y: number;
+}
+
+/** A point on the workspace's empty background below the Game of Life's rule, in CSS pixels. */
+const BACKGROUND: Point = { x: 700, y: 700 };
+/** How far the workspace is dragged right before a block is dragged from the flyout, in CSS pixels: further than the flyout is wide. */
+const SCROLL_RIGHT_PX = 450;
+
+/**
+ * Drags with the pointer from one point to another in steps, as a hand does, first moving a little so the drag starts where it was grabbed.
+ * @param page - The page.
+ * @param from - Where the pointer grabs.
+ * @param to - Where it lets go.
+ */
+async function drag(page: Page, from: Point, to: Point): Promise<void> {
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + GRAB_PX, from.y + GRAB_PX, { steps: DRAG_STEPS });
+  await page.mouse.move(to.x, to.y, { steps: DRAG_STEPS });
+  await page.mouse.up();
+}
+
+function memberOf(value: unknown, key: string): unknown {
+  return typeof value === "object" && value !== null ? Reflect.get(value, key) : undefined;
+}
+
+/**
+ * Bundles the block view for a blank page, with the library resolved to its sources and vanilla-extract's styles compiled, as the app's build compiles them.
+ * @returns The script and the stylesheet.
+ */
+async function bundle(): Promise<{ readonly script: string; readonly styles: string }> {
+  const result = await build({
+    alias: { "@mearman/motes/document": join(ROOT, "src", "document", "index.ts") },
+    bundle: true,
+    define: {
+      "import.meta.env.BASE_URL": JSON.stringify("/"),
+      "process.env.NODE_ENV": JSON.stringify("production"),
+    },
+    entryPoints: [join(ROOT, "app", "e2e", "document-blocks-entry.tsx")],
+    format: "iife",
+    jsx: "automatic",
+    outdir: join(ROOT, "app", "e2e", "bundle"),
+    platform: "browser",
+    plugins: [vanillaExtractPlugin()],
+    target: "es2023",
+    write: false,
+  });
+  const script = result.outputFiles.find((file) => file.path.endsWith(".js"))?.text;
+  const styles = result.outputFiles.find((file) => file.path.endsWith(".css"))?.text;
+  if (script === undefined || styles === undefined) {
+    throw new Error("the bundle produced no script or no stylesheet");
+  }
+
+  return { script, styles };
+}
+
+const BUNDLE = bundle();
+
+/**
+ * Opens the block view of a document on a blank page.
+ * @param page - The page.
+ * @param scheme - The colour scheme to draw in.
+ * @returns The errors the page raises.
+ */
+async function open(page: Page, scheme: "dark" | "light"): Promise<string[]> {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => {
+    errors.push(`${error.message} ${error.stack ?? ""}`);
+  });
+  await page.setViewportSize(PAGE_SIZE);
+  await page.goto("about:blank");
+  // The page stands in for the app's, which names its language and has a title.
+  await page.setContent(
+    '<!doctype html><html lang="en"><head><title>Blocks</title></head><body></body></html>',
+  );
+  await page.evaluate(
+    ([document, colours]) => {
+      Reflect.set(globalThis, "motesDocument", document);
+      Reflect.set(globalThis, "motesScheme", colours);
+    },
+    [LIFE, scheme] as const,
+  );
+  const { script, styles } = await BUNDLE;
+  await page.addStyleTag({ content: styles });
+  await page.addScriptTag({ content: script });
+  await expect(page.locator('[data-id="model"]'), errors.join("\n")).toBeVisible();
+
+  return errors;
+}
+
+async function probe(page: Page, expression: string): Promise<unknown> {
+  return page.evaluate(`JSON.stringify(globalThis.motesBlocks.${expression})`);
+}
+
+function shot(name: string, engine: string): string {
+  mkdirSync(SCREENSHOTS, { recursive: true });
+
+  return join(SCREENSHOTS, `${engine}-document-blocks-${name}.png`);
+}
+
+for (const scheme of ["light", "dark"] as const) {
+  test(`draws the Game of Life as blocks in the ${scheme} scheme, readable and with no accessibility violations`, async ({
+    page,
+  }, info) => {
+    const errors = await open(page, scheme);
+    await expect(page.locator('[data-id="b/setup"]')).toBeVisible();
+    await expect(page.locator('[data-id="b/rules/0"]')).toBeVisible();
+    await expect(page.locator('[data-id="outputs"]')).toBeVisible();
+    const textHeight = await page.evaluate(
+      "document.querySelector('[data-id=\"b/rules/0\"] .blocklyText').getBoundingClientRect().height",
+    );
+    expect(typeof textHeight === "number" && textHeight >= READABLE_TEXT_PX).toBe(true);
+    await settleColours(page);
+    await page.screenshot({ path: shot(scheme, info.project.name) });
+    const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
+    expect(results.violations.map((violation) => `${violation.id}: ${violation.help}`)).toEqual([]);
+    await page.getByRole("treeitem", { name: "Control" }).click();
+    await expect(page.locator(".blocklyFlyout").first()).toBeVisible();
+    await settleColours(page);
+    await page.screenshot({ path: shot(`${scheme}-toolbox`, info.project.name) });
+    expect(errors).toEqual([]);
+  });
+}
+
+test("drops a block from the toolbox into a rule, updating the document, and undoes it", async ({
+  page,
+}, info) => {
+  const errors = await open(page, "light");
+  const before = await probe(page, "document.rules[0].body.length");
+  // The rule opens at the workspace's left, where the toolbox's flyout opens over it, so the workspace is dragged right first, by its empty background below the rule.
+  await drag(page, BACKGROUND, { x: BACKGROUND.x + SCROLL_RIGHT_PX, y: BACKGROUND.y });
+  await page.getByRole("treeitem", { name: "Control" }).click();
+  // The let block is near the top of the Control flyout, in view without scrolling it.
+  const letBlock = page
+    .locator(".blocklyFlyout .blocklyBlockCanvas > .blocklyDraggable")
+    .filter({ has: page.locator(".blocklyText", { hasText: /^let$/u }) })
+    .first();
+  await expect(letBlock).toBeInViewport();
+  const from = await letBlock.boundingBox();
+  const last: unknown = await page.evaluate(LAST_STEP);
+  const left = memberOf(last, "left");
+  const bottom = memberOf(last, "bottom");
+  if (from === null || typeof left !== "number" || typeof bottom !== "number") {
+    throw new Error("the let block or the rule's last step has no box");
+  }
+  await page.screenshot({ path: shot("flyout", info.project.name) });
+  await drag(
+    page,
+    { x: from.x + GRAB_PX, y: from.y + GRAB_PX },
+    { x: left + GRAB_PX, y: bottom + DROP_BELOW_PX + GRAB_PX },
+  );
+  await page.screenshot({ path: shot("dropped", info.project.name) });
+  await expect
+    .poll(async () => probe(page, "document.rules[0].body.length"))
+    .toBe(JSON.stringify(Number(before) + 1));
+  expect(await probe(page, "document.rules[0].body.at(-1)")).toBe(
+    JSON.stringify({ k: "let", name: "name", value: 0 }),
+  );
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect.poll(async () => probe(page, "document.rules[0].body.length")).toBe(before);
+  expect(errors).toEqual([]);
+});
+
+test("moves between blocks with the keyboard alone", async ({ page }) => {
+  const errors = await open(page, "light");
+  const focusedBlock = async (): Promise<string | null> => {
+    const id: unknown = await page.evaluate(FOCUSED_BLOCK);
+
+    return typeof id === "string" ? id : null;
+  };
+  await page.keyboard.press("Tab");
+  await expect
+    .poll(
+      async () => {
+        if ((await focusedBlock()) === null) {
+          await page.keyboard.press("Tab");
+        }
+
+        return focusedBlock();
+      },
+      { timeout: TAB_HANG_GUARD_MS },
+    )
+    .not.toBeNull();
+  const first = await focusedBlock();
+  expect(first).not.toBeNull();
+  await page.keyboard.press("ArrowDown");
+  await expect.poll(focusedBlock).not.toBe(first);
+  expect(await focusedBlock()).not.toBeNull();
+  expect(errors).toEqual([]);
+});
+
+test("finds a block by its text", async ({ page }) => {
+  const errors = await open(page, "light");
+  await page.getByRole("button", { name: "Find a block" }).click();
+  const search = page.locator(".blockly-ws-search input");
+  await search.fill("neighbours");
+  await search.press("Enter");
+  await expect(page.locator(".blockly-ws-search-current")).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
