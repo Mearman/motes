@@ -1,0 +1,50 @@
+from motes.model import chance, count, divide, length_of, model, pick, u8
+
+# The voter model and its majority variant: a cell copies a random neighbour, or adopts the opinion held by most of the group made of itself and its neighbours.
+voting = model("voting")
+size = voting.integer("size", initial=32, minimum=8, maximum=256)
+initial_share = voting.real("initial_share", initial=0.5, minimum=0, maximum=1)
+rule = voting.choice("rule", initial="voter", choices=["voter", "majority"])
+voting.torus([size, size], "moore")
+cell = voting.patches("cell", opinion=u8(0))
+@voting.setup(0x5eed0005)
+def setup():
+    for c in cell.all():
+        c.set(cell.opinion, 1.0 if chance(initial_share.value) else 0.0)
+@voting.rule("update", cell, "sequential")
+def update_rule(me):
+    if rule.value == "majority":
+        # The group is the cell and its neighbours, an odd number, so it never ties.
+        ones = me.opinion
+        for n in me.neighbours():
+            ones += n.opinion
+        group = length_of(me.neighbours()) + 1.0
+        me.set(cell.opinion, 1.0 if ones * 2.0 > group else 0.0)
+    else:
+        # The voter draws one neighbour whichever opinion it holds.
+        chosen = pick(me.neighbours())
+        me.set(cell.opinion, chosen.opinion)
+@voting.metric("consensus")
+def consensus_metric():
+    ones = 0.0
+    for c in cell.all():
+        ones += c.opinion
+    return 1.0 if ones == 0.0 or ones == count(cell) else 0.0
+@voting.metric("interface")
+def interface_metric():
+    pairs = 0.0
+    split = 0.0
+    for c in cell.all():
+        for n in c.neighbours():
+            pairs += 1.0
+            if c.opinion != n.opinion:
+                split += 1.0
+    return divide(split, pairs) if pairs > 0.0 else 0.0
+@voting.metric("share")
+def share_metric():
+    ones = 0.0
+    for c in cell.all():
+        ones += c.opinion
+    return divide(ones, count(cell))
+voting.layer(cell.opinion, "Opinion", "binary", (0, 1))
+build = voting.build

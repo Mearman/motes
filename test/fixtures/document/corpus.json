@@ -64,6 +64,23 @@
       "ticks": 120
     },
     {
+      "id": "voting",
+      "registered": "voting",
+      "seed": 1,
+      "template": "voting",
+      "ticks": 100
+    },
+    {
+      "id": "voting-majority",
+      "registered": "voting",
+      "seed": 1,
+      "template": "voting",
+      "ticks": 60,
+      "values": {
+        "rule": "majority"
+      }
+    },
+    {
       "document": "corpus/ieee-edges.json",
       "expect": {
         "absnegzero": 0,

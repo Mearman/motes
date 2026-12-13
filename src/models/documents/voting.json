@@ -1,0 +1,461 @@
+{
+  "agentLayers": [],
+  "kinds": [
+    {
+      "fields": [
+        {
+          "id": "opinion",
+          "init": 0,
+          "t": "u8"
+        }
+      ],
+      "id": "cell",
+      "patch": true
+    }
+  ],
+  "layers": [
+    {
+      "field": "opinion",
+      "kind": "cell",
+      "label": "Opinion",
+      "palette": "binary",
+      "range": [
+        0,
+        1
+      ]
+    }
+  ],
+  "metrics": [
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "ones",
+          "value": 0
+        },
+        {
+          "body": [
+            {
+              "k": "bump",
+              "name": "ones",
+              "value": {
+                "field": "opinion",
+                "k": "of",
+                "mote": {
+                  "k": "local",
+                  "name": "c"
+                }
+              }
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "all",
+            "kind": "cell"
+          },
+          "var": "c"
+        }
+      ],
+      "e": {
+        "k": "cond",
+        "otherwise": 0,
+        "then": 1,
+        "when": {
+          "a": {
+            "a": {
+              "k": "local",
+              "name": "ones"
+            },
+            "b": 0,
+            "k": "cmp",
+            "op": "=="
+          },
+          "b": {
+            "a": {
+              "k": "local",
+              "name": "ones"
+            },
+            "b": {
+              "k": "count",
+              "kind": "cell"
+            },
+            "k": "cmp",
+            "op": "=="
+          },
+          "k": "or"
+        }
+      },
+      "id": "consensus"
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "pairs",
+          "value": 0
+        },
+        {
+          "k": "let",
+          "name": "split",
+          "value": 0
+        },
+        {
+          "body": [
+            {
+              "body": [
+                {
+                  "k": "bump",
+                  "name": "pairs",
+                  "value": 1
+                },
+                {
+                  "clauses": [
+                    {
+                      "body": [
+                        {
+                          "k": "bump",
+                          "name": "split",
+                          "value": 1
+                        }
+                      ],
+                      "when": {
+                        "a": {
+                          "field": "opinion",
+                          "k": "of",
+                          "mote": {
+                            "k": "local",
+                            "name": "c"
+                          }
+                        },
+                        "b": {
+                          "field": "opinion",
+                          "k": "of",
+                          "mote": {
+                            "k": "local",
+                            "name": "n"
+                          }
+                        },
+                        "k": "cmp",
+                        "op": "!="
+                      }
+                    }
+                  ],
+                  "k": "if",
+                  "otherwise": []
+                }
+              ],
+              "k": "each",
+              "list": {
+                "k": "neighbours",
+                "of": {
+                  "k": "local",
+                  "name": "c"
+                }
+              },
+              "var": "n"
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "all",
+            "kind": "cell"
+          },
+          "var": "c"
+        }
+      ],
+      "e": {
+        "k": "cond",
+        "otherwise": 0,
+        "then": {
+          "a": {
+            "k": "local",
+            "name": "split"
+          },
+          "b": {
+            "k": "local",
+            "name": "pairs"
+          },
+          "k": "arith",
+          "op": "/"
+        },
+        "when": {
+          "a": {
+            "k": "local",
+            "name": "pairs"
+          },
+          "b": 0,
+          "k": "cmp",
+          "op": ">"
+        }
+      },
+      "id": "interface"
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "ones",
+          "value": 0
+        },
+        {
+          "body": [
+            {
+              "k": "bump",
+              "name": "ones",
+              "value": {
+                "field": "opinion",
+                "k": "of",
+                "mote": {
+                  "k": "local",
+                  "name": "c"
+                }
+              }
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "all",
+            "kind": "cell"
+          },
+          "var": "c"
+        }
+      ],
+      "e": {
+        "a": {
+          "k": "local",
+          "name": "ones"
+        },
+        "b": {
+          "k": "count",
+          "kind": "cell"
+        },
+        "k": "arith",
+        "op": "/"
+      },
+      "id": "share"
+    }
+  ],
+  "name": "voting",
+  "params": [
+    {
+      "def": 32,
+      "id": "size",
+      "max": 256,
+      "min": 8,
+      "t": "int"
+    },
+    {
+      "def": 0.5,
+      "id": "initial_share",
+      "max": 1,
+      "min": 0,
+      "t": "real"
+    },
+    {
+      "choices": [
+        "voter",
+        "majority"
+      ],
+      "def": "voter",
+      "id": "rule",
+      "t": "choice"
+    }
+  ],
+  "routines": [],
+  "rules": [
+    {
+      "body": [
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "k": "let",
+                  "name": "ones",
+                  "trivia": {
+                    "c": [
+                      "The group is the cell and its neighbours, an odd number, so it never ties."
+                    ]
+                  },
+                  "value": {
+                    "field": "opinion",
+                    "k": "of",
+                    "mote": {
+                      "k": "me"
+                    }
+                  }
+                },
+                {
+                  "body": [
+                    {
+                      "k": "bump",
+                      "name": "ones",
+                      "value": {
+                        "field": "opinion",
+                        "k": "of",
+                        "mote": {
+                          "k": "local",
+                          "name": "n"
+                        }
+                      }
+                    }
+                  ],
+                  "k": "each",
+                  "list": {
+                    "k": "neighbours",
+                    "of": {
+                      "k": "me"
+                    }
+                  },
+                  "var": "n"
+                },
+                {
+                  "k": "let",
+                  "name": "group",
+                  "value": {
+                    "a": {
+                      "k": "length",
+                      "list": {
+                        "k": "neighbours",
+                        "of": {
+                          "k": "me"
+                        }
+                      }
+                    },
+                    "b": 1,
+                    "k": "arith",
+                    "op": "+"
+                  }
+                },
+                {
+                  "field": "opinion",
+                  "k": "set",
+                  "mote": {
+                    "k": "me"
+                  },
+                  "value": {
+                    "k": "cond",
+                    "otherwise": 0,
+                    "then": 1,
+                    "when": {
+                      "a": {
+                        "a": {
+                          "k": "local",
+                          "name": "ones"
+                        },
+                        "b": 2,
+                        "k": "arith",
+                        "op": "*"
+                      },
+                      "b": {
+                        "k": "local",
+                        "name": "group"
+                      },
+                      "k": "cmp",
+                      "op": ">"
+                    }
+                  }
+                }
+              ],
+              "when": {
+                "is": "majority",
+                "k": "choice",
+                "param": "rule"
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": [
+            {
+              "k": "let",
+              "name": "chosen",
+              "trivia": {
+                "c": [
+                  "The voter draws one neighbour whichever opinion it holds."
+                ]
+              },
+              "value": {
+                "k": "pick",
+                "list": {
+                  "k": "neighbours",
+                  "of": {
+                    "k": "me"
+                  }
+                }
+              }
+            },
+            {
+              "field": "opinion",
+              "k": "set",
+              "mote": {
+                "k": "me"
+              },
+              "value": {
+                "field": "opinion",
+                "k": "of",
+                "mote": {
+                  "k": "local",
+                  "name": "chosen"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "mode": "seq",
+      "name": "update",
+      "on": "cell"
+    }
+  ],
+  "setup": {
+    "body": [
+      {
+        "body": [
+          {
+            "field": "opinion",
+            "k": "set",
+            "mote": {
+              "k": "local",
+              "name": "c"
+            },
+            "value": {
+              "k": "cond",
+              "otherwise": 0,
+              "then": 1,
+              "when": {
+                "k": "chance",
+                "p": {
+                  "k": "param",
+                  "name": "initial_share"
+                }
+              }
+            }
+          }
+        ],
+        "k": "each",
+        "list": {
+          "k": "all",
+          "kind": "cell"
+        },
+        "var": "c"
+      }
+    ],
+    "salt": 1592590341
+  },
+  "space": {
+    "edge": "torus",
+    "nbr": "moore",
+    "sizes": [
+      {
+        "k": "param",
+        "name": "size"
+      },
+      {
+        "k": "param",
+        "name": "size"
+      }
+    ]
+  },
+  "title": "The voter model and its majority variant: a cell copies a random neighbour, or adopts the opinion held by most of the group made of itself and its neighbours.",
+  "v": 2
+}
