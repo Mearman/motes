@@ -6,6 +6,7 @@ import {
   DOCUMENT_VERSION,
   EXPRESSION_KINDS,
   STATEMENT_KINDS,
+  VALIDATED_DECLARATION_KINDS,
   VALIDATED_EXPRESSION_KINDS,
   VALIDATED_STATEMENT_KINDS,
   canonicalJson,
@@ -96,7 +97,8 @@ describe("the kinds of block", () => {
     );
   });
 
-  it("is the kinds the validator has a rule for, for expressions and statements", () => {
+  it("is the kinds the validator has a rule for, for declarations, statements and expressions", () => {
+    expect([...VALIDATED_DECLARATION_KINDS].toSorted()).toEqual([...DECLARATION_KINDS].toSorted());
     expect([...VALIDATED_EXPRESSION_KINDS].toSorted()).toEqual([...EXPRESSION_KINDS].toSorted());
     expect([...VALIDATED_STATEMENT_KINDS].toSorted()).toEqual([...STATEMENT_KINDS].toSorted());
   });

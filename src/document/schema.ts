@@ -27,6 +27,9 @@ const slug = z.string().check(z.regex(SLUG_PATTERN));
 const singleLine = z.string().check(z.regex(SINGLE_LINE_PATTERN));
 const count = z.int().check(z.gte(0));
 const palette = z.enum(PALETTES);
+/** A value a choice parameter may take, as in the engine: a number or a string. */
+const parameterValue = z.union([z.number(), z.string()]);
+const neighbourhood = z.enum(["moore", "von-neumann"]);
 const range = z.union([z.tuple([z.number(), z.number()]), z.literal("auto")]);
 
 /**
@@ -39,9 +42,9 @@ export const triviaSchema = z.strictObject({
 });
 const trivia = z.optional(triviaSchema);
 
-// Expressions. A number is its own node; every other node is an object tagged by `k`. The nodes are objects (not tuples) because only an object schema can refer to itself with its type still inferred, so the one definition derives the type, the validator and the JSON Schema. A node refers to `expression` or `statement` from a getter inside that constant's own initializer, which is the one form of self-reference a schema keeps its inferred type through.
+// Expressions. A number is its own node; every other node is an object tagged by `k`. The nodes are objects rather than tagged tuples because `discriminatedUnion` takes objects only, and it is what lets a diagnostic name the one member of one node that is wrong. A node refers to `expression` or `statement` from a getter, the one form of self-reference zod keeps typed.
 
-// The recursive types are written out because a schema that refers to itself cannot give its type through a declaration file (the compiler would have to print a type that grows with every level). The schema is still the definition: the checks below fail the build when a node's schema and its entry here differ in either direction.
+// The recursive types are written out because a schema that refers to itself cannot give its type through a declaration file (the compiler would have to print a type that grows with every level). The schema is still what validates, and the checks below fail the build when a node's schema and its entry here differ in either direction, so the two cannot drift apart.
 
 type MathFunction = (typeof MATH_FUNCTIONS)[number];
 
@@ -696,8 +699,8 @@ const parameterSchema = z.discriminatedUnion("t", [
     unit: z.optional(singleLine),
   }),
   z.strictObject({
-    choices: z.array(z.number()).check(z.minLength(1)),
-    def: z.number(),
+    choices: z.array(parameterValue).check(z.minLength(1)),
+    def: parameterValue,
     id: identifier,
     t: z.literal("choice"),
     trivia,
@@ -705,7 +708,7 @@ const parameterSchema = z.discriminatedUnion("t", [
 ]);
 const spaceSchema = z.strictObject({
   edge: z.enum(["torus", "bounded"]),
-  nbr: z.enum(["moore", "von-neumann"]),
+  nbr: z.union([neighbourhood, paramNode]),
   sizes: z.array(sizeSchema).check(z.minLength(1)),
   trivia,
 });
@@ -785,7 +788,7 @@ export const declarationSchemas = {
 const positionSchema = z.strictObject({ x: z.number(), y: z.number() });
 
 /**
- * The document: the one thing that is saved or shared. The TypeScript type, the validator and the JSON Schema all come from this definition. Structural errors are the schema's; the rules that need the document's own names and types (scopes, modes, field existence) are the validator's.
+ * The document: the one thing that is saved or shared. `MotesDocument`, the validator and the JSON Schema all come from this definition; only the recursive types of statements and expressions are written out beside it and checked against it. Structural errors are the schema's; the rules that need the document's own names and types (scopes, modes, field existence) are the validator's.
  */
 export const documentSchema = z.strictObject({
   agentLayers: z.array(agentLayerSchema),

@@ -71,7 +71,7 @@ Every package is published at the same version as each release. Each one runs th
 
 Two of these are npm packages, so choose between them:
 
-- `@mearman/motes` is the facade: a package that re-exports the engine and adds the models, search, the block editor's model and the web viewer. It depends on `@mearman/motes-wasm` at the same version.
+- `@mearman/motes` is the facade: a package that re-exports the engine and adds the models, search, the block editor's model, the block document format and the web viewer. It depends on `@mearman/motes-wasm` at the same version.
 - `@mearman/motes-wasm` is the engine alone, for code that needs no renderer, block editor or model helpers beyond the engine's own.
 
 Each snippet below runs the registered `life` model on a grid 16 cells a side, with the starting density 0.4 and the seed 7, for 20 ticks. The expected result is the same everywhere:

@@ -4,8 +4,17 @@ import { expression } from "./validate-expressions.ts";
 import { body } from "./validate-statements.ts";
 import { Scope, expect, fieldNamed, kindNamed } from "./validate-context.ts";
 import type { Diagnostic, DocumentPath } from "./diagnostics.ts";
-import type { AgentLayer, Field, Layer, Metric, MotesDocument, Parameter, Rule } from "./schema.ts";
-import type { Context, Model } from "./validate-context.ts";
+import type {
+  AgentLayer,
+  DeclarationKind,
+  Field,
+  Layer,
+  Metric,
+  MotesDocument,
+  Parameter,
+  Rule,
+} from "./schema.ts";
+import type { Context } from "./validate-context.ts";
 
 const U8_MAX = 255;
 const I32_BITS = 31;
@@ -185,93 +194,146 @@ function declareName(
   }
 }
 
-/**
- * Checks everything the schema cannot: that the names a document uses are declared and unique, that every block gets the type it takes, that a rule's mode allows what it does, and that a layer draws what exists.
- * @param document - A document that has the schema's shape.
- * @returns The findings in document order, each with a path into the document and the rule broken; empty when the document is valid.
- */
-export function validateDocument(document: MotesDocument): readonly Diagnostic[] {
-  const diagnostics: Diagnostic[] = [];
-  const report: Context["report"] = (path, rule, message) => {
-    diagnostics.push({ message, path, rule });
-  };
+/** What checks one kind of declaration: the document, the context its blocks are checked in and the namespace parameters and kinds share. */
+type DeclarationCheck = (document: MotesDocument, c: Context, names: Namespace) => void;
 
-  const names = namespace(RESERVED_IDENTIFIERS);
-  document.params.forEach((parameter, index) => {
-    declareName(names, parameter.id, ["params", index, "id"], report);
-    checkParameter(parameter, ["params", index], report);
-  });
-  document.kinds.forEach((kind, index) => {
-    declareName(names, kind.id, ["kinds", index, "id"], report);
-    const fieldNames = namespace([...RESERVED_IDENTIFIERS, ...RESERVED_FIELD_NAMES]);
-    kind.fields.forEach((field, at) => {
-      const path = ["kinds", index, "fields", at];
-      declareName(fieldNames, field.id, [...path, "id"], report);
-      checkField(field, path, report);
-    });
-  });
-  const patchKinds = document.kinds.filter((kind) => kind.patch);
-  patchKinds.slice(1).forEach((kind) => {
-    report(
-      ["kinds", document.kinds.indexOf(kind), "patch"],
-      "patch-kind-count",
-      `${kind.id} is a second patches kind; a model has at most one.`,
-    );
-  });
-
-  const params = new Map(document.params.map((parameter) => [parameter.id, parameter]));
+function checkSpace(document: MotesDocument, c: Context): void {
   document.space.sizes.forEach((size, index) => {
     if (typeof size === "number") {
       return;
     }
-    const parameter = params.get(size.name);
+    const parameter = c.model.params.get(size.name);
     if (parameter === undefined) {
-      report(
+      c.report(
         ["space", "sizes", index],
         "unknown-parameter",
         `The parameter ${size.name} is not declared.`,
       );
     } else if (parameter.t !== "int" || parameter.min < 1) {
-      report(
+      c.report(
         ["space", "sizes", index],
         "space-size",
         `${size.name} is not an integer parameter with a smallest value of at least 1.`,
       );
     }
   });
+  const { nbr } = document.space;
+  if (typeof nbr === "string") {
+    return;
+  }
+  const parameter = c.model.params.get(nbr.name);
+  if (parameter === undefined) {
+    c.report(["space", "nbr"], "unknown-parameter", `The parameter ${nbr.name} is not declared.`);
+  } else if (
+    parameter.t !== "choice" ||
+    !parameter.choices.every((choice) => choice === "moore" || choice === "von-neumann")
+  ) {
+    c.report(
+      ["space", "nbr"],
+      "space-neighbourhood",
+      `${nbr.name} is not a choice parameter whose choices are all "moore" or "von-neumann".`,
+    );
+  }
+}
 
-  const model: Model = {
-    axes: document.space.sizes.length,
-    kinds: new Map(document.kinds.map((kind) => [kind.id, kind])),
-    params,
-    patch: patchKinds[0],
-  };
-  const base: Context = {
+/** One check per kind of declaration; the mapped type makes this table exactly the kinds the schema defines, and the checks run in this order. */
+const declarationChecks: Record<DeclarationKind, DeclarationCheck> = {
+  model: () => undefined,
+  parameter: (document, c, names) => {
+    document.params.forEach((parameter, index) => {
+      declareName(names, parameter.id, ["params", index, "id"], c.report);
+      checkParameter(parameter, ["params", index], c.report);
+    });
+  },
+  space: checkSpace,
+  kind: (document, c, names) => {
+    document.kinds.forEach((kind, index) => {
+      declareName(names, kind.id, ["kinds", index, "id"], c.report);
+    });
+    document.kinds
+      .filter((kind) => kind.patch)
+      .slice(1)
+      .forEach((kind) => {
+        c.report(
+          ["kinds", document.kinds.indexOf(kind), "patch"],
+          "patch-kind-count",
+          `${kind.id} is a second patches kind; a model has at most one.`,
+        );
+      });
+  },
+  field: (document, c) => {
+    document.kinds.forEach((kind, index) => {
+      const fieldNames = namespace([...RESERVED_IDENTIFIERS, ...RESERVED_FIELD_NAMES]);
+      kind.fields.forEach((field, at) => {
+        const path = ["kinds", index, "fields", at];
+        declareName(fieldNames, field.id, [...path, "id"], c.report);
+        checkField(field, path, c.report);
+      });
+    });
+  },
+  setup: (document, c) => {
+    body(document.setup.body, ["setup", "body"], c, new Scope(undefined));
+  },
+  rule: (document, c) => {
+    const ruleNames = namespace([]);
+    document.rules.forEach((rule, index) => {
+      declareName(ruleNames, rule.name, ["rules", index, "name"], c.report);
+      checkRule(rule, ["rules", index], c);
+    });
+  },
+  metric: (document, c) => {
+    const metricNames = namespace([]);
+    document.metrics.forEach((metric, index) => {
+      declareName(metricNames, metric.id, ["metrics", index, "id"], c.report);
+      checkMetric(metric, ["metrics", index], c);
+    });
+  },
+  layer: (document, c) => {
+    document.layers.forEach((layer, index) => {
+      checkLayer(layer, ["layers", index], c);
+    });
+  },
+  agentLayer: (document, c) => {
+    document.agentLayers.forEach((layer, index) => {
+      checkAgentLayer(layer, ["agentLayers", index], c);
+    });
+  },
+};
+
+function isDeclarationKind(key: string): key is DeclarationKind {
+  return Object.hasOwn(declarationChecks, key);
+}
+
+/** The kinds of declaration the validator has a check for: the keys of its table, which the schema's kinds must equal. */
+export const VALIDATED_DECLARATION_KINDS: readonly DeclarationKind[] =
+  Object.keys(declarationChecks).filter(isDeclarationKind);
+
+/**
+ * Checks everything the schema cannot: that the names a document uses are declared and unique, that every block gets the type it takes, that a rule's mode allows what it does, and that a layer draws what exists.
+ * @param document - A document that has the schema's shape.
+ * @returns The findings in the order of the declaration kinds, each with a path into the document and the rule broken; empty when the document is valid.
+ */
+export function validateDocument(document: MotesDocument): readonly Diagnostic[] {
+  const diagnostics: Diagnostic[] = [];
+  const context: Context = {
     metric: false,
     mode: "setup",
-    model,
-    report,
+    model: {
+      axes: document.space.sizes.length,
+      kinds: new Map(document.kinds.map((kind) => [kind.id, kind])),
+      params: new Map(document.params.map((parameter) => [parameter.id, parameter])),
+      patch: document.kinds.find((kind) => kind.patch),
+    },
+    report: (path, rule, message) => {
+      diagnostics.push({ message, path, rule });
+    },
     scope: new Scope(undefined),
     visited: undefined,
   };
-
-  body(document.setup.body, ["setup", "body"], base, new Scope(undefined));
-  const ruleNames = namespace([]);
-  document.rules.forEach((rule, index) => {
-    declareName(ruleNames, rule.name, ["rules", index, "name"], report);
-    checkRule(rule, ["rules", index], base);
-  });
-  const metricNames = namespace([]);
-  document.metrics.forEach((metric, index) => {
-    declareName(metricNames, metric.id, ["metrics", index, "id"], report);
-    checkMetric(metric, ["metrics", index], base);
-  });
-  document.layers.forEach((layer, index) => {
-    checkLayer(layer, ["layers", index], base);
-  });
-  document.agentLayers.forEach((layer, index) => {
-    checkAgentLayer(layer, ["agentLayers", index], base);
-  });
+  const names = namespace(RESERVED_IDENTIFIERS);
+  for (const check of Object.values(declarationChecks)) {
+    check(document, context, names);
+  }
 
   return diagnostics;
 }

@@ -286,8 +286,11 @@ const expressionHandlers: {
     return CONDITION;
   },
   param: (node, path, c) => {
-    if (!c.model.params.has(node.name)) {
+    const parameter = c.model.params.get(node.name);
+    if (parameter === undefined) {
       c.report(path, "unknown-parameter", `The parameter ${node.name} is not declared.`);
+    } else if (parameter.t === "choice" && parameter.choices.some((c2) => typeof c2 === "string")) {
+      c.report(path, "type-mismatch", `${node.name} is a text choice and has no number to read.`);
     }
 
     return NUMBER;

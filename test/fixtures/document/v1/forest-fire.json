@@ -22,7 +22,7 @@
     {
       "field": "state",
       "kind": "cell",
-      "label": "State",
+      "label": "Forest",
       "palette": "categorical",
       "range": [
         0,
@@ -43,13 +43,6 @@
   "name": "forest-fire",
   "params": [
     {
-      "def": 48,
-      "id": "size",
-      "max": 256,
-      "min": 8,
-      "t": "int"
-    },
-    {
       "def": 0.5,
       "id": "density",
       "max": 1,
@@ -59,16 +52,32 @@
     {
       "def": 0.01,
       "id": "growth",
-      "max": 1,
+      "max": 0.2,
       "min": 0,
       "t": "real"
     },
     {
       "def": 0.0001,
       "id": "lightning",
-      "max": 1,
+      "max": 0.01,
       "min": 0,
       "t": "real"
+    },
+    {
+      "choices": [
+        "von-neumann",
+        "moore"
+      ],
+      "def": "von-neumann",
+      "id": "neighbourhood",
+      "t": "choice"
+    },
+    {
+      "def": 48,
+      "id": "size",
+      "max": 256,
+      "min": 8,
+      "t": "int"
     }
   ],
   "rules": [
@@ -253,7 +262,10 @@
   },
   "space": {
     "edge": "torus",
-    "nbr": "von-neumann",
+    "nbr": {
+      "k": "param",
+      "name": "neighbourhood"
+    },
     "sizes": [
       {
         "k": "param",
@@ -265,6 +277,6 @@
       }
     ]
   },
-  "title": "Trees grow on empty ground, lightning sets them alight and fire spreads to neighbouring trees.",
+  "title": "A forest on a torus where trees grow, lightning ignites them at random and fire spreads to neighbouring trees, leaving empty ground.",
   "v": 1
 }
