@@ -23,7 +23,7 @@ A name the user writes is lower case words joined by underscores (`IDENTIFIER_PA
 
 A statement or an expression is an object tagged by `k`. A number is its own expression. Every statement and declaration may carry `trivia`: the comment lines above it (`c`), the count of blank lines before it (`b`) and a comment after it on the same line (`t`). That is what lets a comment survive every direction between blocks, TypeScript and Python.
 
-The Game of Life and the forest fire are written out in full under `test/fixtures/document/v2`, with every metric the registered models report. `v1` holds them as the first version wrote them, which the migration opens.
+The template documents are written out in full under `src/models/documents`, one per registered model (see [The template documents](#the-template-documents)). `test/fixtures/document/v1` holds the Game of Life and the forest fire as the first version wrote them, which the migration opens.
 
 Nodes are objects tagged by `k` rather than tuples, because `discriminatedUnion` takes objects only, and that is what lets a finding name the one member of one node that is wrong. `MotesDocument`, the validator and the JSON Schema come from the one schema. The recursive types of statements and expressions are written out beside it, because a schema that refers to itself cannot be printed into a declaration file, and the build fails when a node's schema and its written type differ in either direction. Objects cost size in a link: the Game of Life is 727 characters as a payload.
 
@@ -157,7 +157,23 @@ Python is held to the engine's arithmetic, never to its builtins. Every number i
 
 The corpus checks that a printed program means what its document means. `test/fixtures/document/corpus.json` lists the programs, and both language runs read it: vitest prints each as TypeScript and runs it on the WebAssembly engine, and `scripts/emit-corpus.ts` prints each as Python into a directory beside the TypeScript run's metrics and snapshot digest, which `crates/motes-py/tests` run on the wheel and compare. Nothing printed is committed.
 
-Life and forest fire also reproduce the registered models' snapshot digest and every metric those models report, no more and no fewer. The corpus also holds a program for each construct of the metric, list and routine extension, with results known without running anything (the sign of an empty sum, the order of a sort). A program using routines sits beside the same program with them written out, and the two must give the same digest.
+The templates are cases of the corpus too, and each is compared with its registered model (see [The template documents](#the-template-documents)). The corpus also holds a program for each construct of the metric, list and routine extension, with results known without running anything (the sign of an empty sum, the order of a sort). A program using routines sits beside the same program with them written out, and the two must give the same digest.
+
+## The template documents
+
+A template is the document form of a registered model: one JSON file in `src/models/documents` named by the registry's id, so `predator-prey.json` is the document of the model registered as `predator-prey`, and its `name` is that id. The files are the current format version's fixtures, so every test that iterates the fixtures covers them, and the golden printed programs of `test/fixtures/document/print` hold each as TypeScript and as Python. When the format's version rises, the templates are migrated and the old ones move to a directory of that version.
+
+A template reproduces the registered model, not an approximation of it. Its parameters have the registered ranges, defaults and order, and its layers and agent layers are the registered ones. Its setup and rules draw from the random stream in the order the Rust model does and add in the order it adds, so every metric and the snapshot digest are equal to the bit. A document carries a model's id and a title comment and nothing of its summary, category or baseline ticks, which stay the registry's, so the definition is compared in the members a document holds.
+
+The corpus lists each template as a case with the registered model it reproduces and the seed and ticks of its stored baseline. Each is checked three ways, in both languages:
+
+- The printed TypeScript on the WebAssembly engine gives the metrics and snapshot digest of the registered model run live, and the printed Python on the wheel gives those of the TypeScript run.
+- Both give the bits of every metric and the readout of every agent layer that `crates/motes/tests/baselines/models.json` holds, which is the stored baseline the engine's own tests keep equal to the shipped models.
+- The definition each printed program exports, in both languages, has the parameters, defaults, layers and agent layers the registry lists for the model.
+
+A model that cannot be matched bit for bit is not weakened to pass. The line where it diverges and the reason are written down, and the model stays pending.
+
+Three tests, one per engine binding (`crates/motes/tests/model_documents.rs`, `test/model-documents.unit.test.ts` and `crates/motes-py/tests/test_model_documents.py`), read the registered ids from their own registry and require every id to have a template or to be named in `src/models/models-pending.json`. The pending file lists the ids still to port. It can only shrink: a pending id has no template, an id is listed once, and every registered id is in exactly one of the two sets. The batch that ports the last model deletes the file and the subtraction in the tests, so the rule is then that every registered id has a template and no list excuses one.
 
 ## The parsers
 
