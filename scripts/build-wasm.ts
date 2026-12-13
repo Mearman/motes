@@ -121,6 +121,15 @@ writeFileSync(
     'await bindings.default({ module_or_path: new URL("./wasm/motes_wasm_bg.wasm", import.meta.url) });',
   ),
 );
+// The model API's entry points install the engine through the main entry points, so importing only `@mearman/motes-wasm/model` is enough.
+writeFileSync(
+  join(output, "node-model.ts"),
+  'import "./node.ts";\nexport * from "./model.ts";\n',
+);
+writeFileSync(
+  join(output, "browser-model.ts"),
+  'import "./browser.ts";\nexport * from "./model.ts";\n',
+);
 run(join(root, "node_modules", ".bin", "tsc"), [
   "--declaration",
   "--ignoreConfig",
@@ -169,9 +178,16 @@ writeFileSync(
     {
       ...published,
       // Conditions match in order, so the declarations come first.
-      exports: { ".": { types: "./node.d.ts", node: "./node.js", default: "./browser.js" } },
+      exports: {
+        ".": { types: "./node.d.ts", node: "./node.js", default: "./browser.js" },
+        "./model": {
+          types: "./node-model.d.ts",
+          node: "./node-model.js",
+          default: "./browser-model.js",
+        },
+      },
       files: ["*.js", "*.d.ts", "wasm/"],
-      sideEffects: ["./node.js", "./browser.js"],
+      sideEffects: ["./node.js", "./browser.js", "./node-model.js", "./browser-model.js"],
     },
     null,
     2,
