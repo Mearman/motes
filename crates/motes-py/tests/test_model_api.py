@@ -24,7 +24,8 @@ VON_NEUMANN_NEIGHBOURS = 4
 TICKS = 3
 PICKS = [7.0, 8.0, 9.0]
 HALF = 0.5
-NEGATIVE_ZERO = "-0"
+# The results a JSON table writes as text, and the `repr` of each in Python.
+SPECIAL_RESULTS = {"-0": "-0.0", "-Infinity": "-inf", "Infinity": "inf", "NaN": "nan"}
 PAIR = 2
 Mode = Literal["sequential", "synchronous"]
 Kind = Union[api.PatchKind, api.AgentKind]
@@ -527,6 +528,24 @@ def case_module_tick() -> None:
     expect.equal(world.metrics()["tick"], TICKS)
 
 
+def test_the_numbers_the_api_gives_back_are_floats() -> None:
+    """Check that ticks, counts and draws are floats, so no arithmetic on them is integer arithmetic."""
+    probe = Probe()
+    seen: list[type] = []
+
+    def draw() -> None:
+        seen.append(type(api.below(3.0)))
+
+    def look() -> float:
+        seen.extend([type(api.tick()), type(api.count(probe.cell))])
+        return 0.0
+
+    probe.setup(draw)
+    probe.metric_of("look", look)
+    probe.m.build(SEED).metrics()
+    expect.equal(seen, [float, float, float])
+
+
 def case_module_total() -> None:
     """Check that `total` is the sum of a field in slot order."""
     probe = Probe()
@@ -1018,8 +1037,8 @@ def test_a_member(row: dict[str, str]) -> None:
                 message = "a pure case has arguments"
                 raise TypeError(message)
             result = function(*args)
-            if each["result"] == NEGATIVE_ZERO:
-                expect.equal(str(result), "-0.0")
+            if each["result"] in SPECIAL_RESULTS:
+                expect.equal(repr(result), SPECIAL_RESULTS[str(each["result"])])
             else:
                 expect.equal(normal(result), each["result"])
         return

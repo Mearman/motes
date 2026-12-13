@@ -31,7 +31,13 @@ import {
   captured,
 } from "./support/model-probe.ts";
 
-const NEGATIVE_ZERO = "-0";
+/** The results a JSON table cannot hold as numbers, by the text it writes them as. */
+const SPECIAL_RESULTS: Readonly<Record<string, number>> = {
+  "-0": -0,
+  "-Infinity": Number.NEGATIVE_INFINITY,
+  Infinity: Number.POSITIVE_INFINITY,
+  NaN: Number.NaN,
+};
 const table = readTable();
 
 /** The hand-written cases of members that are not pure functions, keyed by `scope.typescript`. */
@@ -762,7 +768,8 @@ describe("the model API's members", () => {
         throw new TypeError(`${name} is not a function`);
       }
       for (const each of cases) {
-        const expected = each.result === NEGATIVE_ZERO ? -0 : each.result;
+        const expected =
+          typeof each.result === "string" ? (SPECIAL_RESULTS[each.result] ?? each.result) : each.result;
         expect(Reflect.apply(fn, undefined, each.args)).toStrictEqual(expected);
       }
 
