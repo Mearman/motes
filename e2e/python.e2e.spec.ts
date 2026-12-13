@@ -71,7 +71,23 @@ async function offlineReady(page: Page): Promise<void> {
   });
 }
 
-for (const id of ["life", "forest-fire", "flocking"]) {
+for (const id of ["life", "forest-fire"]) {
+  test(`opens the ${id} model's block form and runs its printed Python in Pyodide to the registered model's world`, async ({
+    page,
+  }) => {
+    test.setTimeout(PYTHON_START_MS);
+    const errors: string[] = [];
+    page.on("pageerror", (error) => {
+      errors.push(error.message);
+    });
+    await page.goto(`./#/model/${id}`);
+    await expect(page.getByRole("region", { name: "Model editor" })).toBeVisible();
+    await runPython(page, id);
+    expect(errors).toEqual([]);
+  });
+}
+
+for (const id of ["flocking"]) {
   test(`opens the Python ${id} model, switches blocks and code without a change, and runs it in Pyodide to the registered model's world`, async ({
     page,
   }) => {
@@ -92,15 +108,15 @@ test("runs a Python model offline once Pyodide and the engine have been fetched"
   page,
 }) => {
   test.setTimeout(PYTHON_START_MS);
-  await page.goto("./#/model/life");
+  await page.goto("./#/model/flocking");
   await offlineReady(page);
   await page.reload();
   await openPython(page);
-  await runPython(page, "life");
+  await runPython(page, "flocking");
 
   await context.setOffline(true);
   await page.reload();
   await openPython(page);
-  await runPython(page, "life");
+  await runPython(page, "flocking");
   await context.setOffline(false);
 });

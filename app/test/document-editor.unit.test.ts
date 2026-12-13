@@ -3,7 +3,13 @@ import { join } from "node:path";
 import { checkDocument, documentHash, printPython, printTypeScript } from "@mearman/motes/document";
 import type { MotesDocument } from "@mearman/motes/document";
 import { describe, expect, it } from "vitest";
-import { editable, editBlocks, editCode, editorState } from "../src/document-editor/controller.ts";
+import {
+  editable,
+  editBlocks,
+  editCode,
+  editorState,
+  PANES,
+} from "../src/document-editor/controller.ts";
 import {
   PANE_MIN_PX,
   paneLetters,
@@ -112,7 +118,11 @@ describe("the views shown", () => {
 
   it("shows as many chosen views as fit, dropping the least recently chosen, in the fixed order", () => {
     const chosen = ["python", "blocks", "typescript"] as const;
-    expect(shownPanes(chosen, PANE_MIN_PX * 3)).toEqual(["blocks", "typescript", "python"]);
+    expect(shownPanes(chosen, PANE_MIN_PX * PANES.length)).toEqual([
+      "blocks",
+      "typescript",
+      "python",
+    ]);
     expect(shownPanes(chosen, PANE_MIN_PX * 2)).toEqual(["blocks", "typescript"]);
     expect(shownPanes(chosen, PANE_MIN_PX)).toEqual(["typescript"]);
     expect(shownPanes(chosen, PANE_MIN_PX / 2)).toEqual(["typescript"]);
