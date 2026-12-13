@@ -496,7 +496,6 @@ function CodeModelSource(props: ModelSourceProps): ReactElement {
             onChange={(choice) => {
               if (isSourceLanguage(choice)) {
                 setLanguage(choice);
-                setRun({ kind: "idle" });
                 setDiagnostics([]);
               }
             }}
