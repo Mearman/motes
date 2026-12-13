@@ -1,0 +1,141 @@
+from motes.model import (
+    ascending,
+    cell_index,
+    conserved,
+    divide,
+    f64,
+    floor,
+    fmod,
+    item_at,
+    length_of,
+    model,
+    random,
+    transfer,
+    u8,
+    with_appended,
+)
+
+# Rooted plants draw soil water and shade one another: growth depends on both water and light, so a size hierarchy emerges.
+light_competition = model("light-competition")
+density = light_competition.real("density", initial=0.25, minimum=0, maximum=1)
+rain = light_competition.real("rain", initial=0.02, minimum=0, maximum=0.125)
+shade = light_competition.real("shade", initial=1, minimum=0, maximum=4)
+size = light_competition.integer("size", initial=24, minimum=8, maximum=64)
+light_competition.bounded([lambda: size.value + 2.0, lambda: size.value + 2.0], "von-neumann")
+cell = light_competition.patches("cell", depth=conserved(0, -16), mass=f64(0), rooted=u8(0))
+# Whether a cell is land rather than the ring around it.
+def is_land(index: float) -> bool:
+    width = size.value + 2.0
+    x = fmod(index, width)
+    y = floor(divide(index, width))
+    return x >= 1.0 and x <= size.value and y >= 1.0 and y <= size.value
+# An amount of water rounded down to a multiple of a 65536th, the quantum of the water.
+def whole(amount: float) -> float:
+    return floor(divide(amount, 0.0000152587890625)) * 0.0000152587890625
+@light_competition.setup(0x119d71)
+def setup():
+    # The reservoir is the top left corner of the ring and holds all the water there will be.
+    reservoir = item_at(cell.all(), 0.0)
+    reservoir.set(cell.depth, 1073741824.0)
+    for c in cell.all():
+        if is_land(cell_index(c)) and random() < density.value:
+            spread = whole(random() * 0.25)
+            c.set(cell.rooted, 1.0)
+            c.set(cell.mass, 0.25 + spread)
+@light_competition.rule("rain", cell, "synchronous")
+def rain_rule(me):
+    if is_land(cell_index(me)):
+        transfer(cell.depth, item_at(cell.all(), 0.0), me, rain.value)
+@light_competition.rule("leak", cell, "synchronous")
+def leak_rule(me):
+    if is_land(cell_index(me)):
+        # The drain is the bottom left corner of the ring.
+        drain = item_at(cell.all(), (size.value + 1.0) * (size.value + 2.0))
+        water = me.depth
+        transfer(cell.depth, me, drain, 0.02 * water)
+@light_competition.rule("grow", cell, "synchronous")
+def grow_rule(me):
+    if is_land(cell_index(me)) and me.rooted >= 1.0:
+        # The water locked up in plants is the top right corner and what was drawn but unused is the bottom right.
+        locked = item_at(cell.all(), size.value + 1.0)
+        lost = item_at(cell.all(), size.value + 1.0 + (size.value + 1.0) * (size.value + 2.0))
+        own = me.mass
+        taller = 0.0
+        for other in me.within(2.0):
+            if cell_index(other) != cell_index(me) and is_land(cell_index(other)) and other.rooted >= 1.0:
+                theirs = other.mass
+                if theirs > own or (theirs == own and cell_index(other) < cell_index(me)):
+                    taller += 1.0
+        dimming = shade.value * taller
+        light = divide(1.0, 1.0 + dimming)
+        grown = 0.0
+        # The roots reach the four neighbours and then the cell itself.
+        for source in me.neighbours():
+            if is_land(cell_index(source)):
+                drawn = whole(divide(0.5, 5.0) * source.depth)
+                used = whole(drawn * light)
+                transfer(cell.depth, source, locked, used)
+                transfer(cell.depth, source, lost, drawn - used)
+                grown += used
+        own_drawn = whole(divide(0.5, 5.0) * me.depth)
+        own_used = whole(own_drawn * light)
+        transfer(cell.depth, me, locked, own_used)
+        transfer(cell.depth, me, lost, own_drawn - own_used)
+        grown += own_used
+        me.set(cell.mass, own + grown)
+light_competition.metric("air", lambda: item_at(cell.all(), size.value + 1.0 + (size.value + 1.0) * (size.value + 2.0)).depth)
+light_competition.metric("drained", lambda: item_at(cell.all(), (size.value + 1.0) * (size.value + 2.0)).depth)
+@light_competition.metric("inequality")
+def inequality_metric():
+    plants = []
+    for c in cell.all():
+        if is_land(cell_index(c)) and c.mass > 0.0:
+            plants = with_appended(plants, c.mass)
+    ranked = ascending(plants)
+    # The registered mass_sum starts from negative zero and adds in rank order.
+    mass_sum = -1.0 * 0.0
+    for m in ranked:
+        mass_sum += m
+    n = length_of(ranked)
+    weighted = 0.0
+    rank = 0.0
+    for m in ranked:
+        weighted += (2.0 * (rank + 1.0) - n - 1.0) * m
+        rank += 1.0
+    return 0.0 if n < 2.0 or mass_sum <= 0.0 else divide(weighted, n * mass_sum)
+@light_competition.metric("meanMass")
+def meanMass_metric():
+    counted = 0.0
+    mass_sum = -1.0 * 0.0
+    for c in cell.all():
+        if is_land(cell_index(c)) and c.mass > 0.0:
+            counted += 1.0
+            mass_sum += c.mass
+    return divide(mass_sum, counted) if counted > 0.0 else 0.0
+light_competition.metric("plantWater", lambda: item_at(cell.all(), size.value + 1.0).depth)
+@light_competition.metric("plants")
+def plants_metric():
+    counted = 0.0
+    for c in cell.all():
+        if is_land(cell_index(c)) and c.mass > 0.0:
+            counted += 1.0
+    return counted
+light_competition.metric("rained", lambda: 1073741824.0 - item_at(cell.all(), 0.0).depth)
+@light_competition.metric("soil")
+def soil_metric():
+    soil = 0.0
+    for c in cell.all():
+        if is_land(cell_index(c)):
+            soil += c.depth
+    return soil
+@light_competition.metric("totalMass")
+def totalMass_metric():
+    # The registered mass_sum starts from negative zero, so a world with no plants reports negative zero.
+    mass_sum = -1.0 * 0.0
+    for c in cell.all():
+        if is_land(cell_index(c)) and c.mass > 0.0:
+            mass_sum += c.mass
+    return mass_sum
+light_competition.layer(cell.mass, "Plant mass", "sequential")
+light_competition.layer(cell.depth, "Soil water", "water")
+build = light_competition.build

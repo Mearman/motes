@@ -102,6 +102,13 @@
       "ticks": 400
     },
     {
+      "id": "light-competition",
+      "registered": "light-competition",
+      "seed": 1,
+      "template": "light-competition",
+      "ticks": 300
+    },
+    {
       "document": "corpus/ieee-edges.json",
       "expect": {
         "absnegzero": 0,
