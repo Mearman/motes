@@ -57,6 +57,24 @@
       "ticks": 200
     },
     {
+      "id": "heat-diffusion",
+      "registered": "heat-diffusion",
+      "seed": 1,
+      "template": "heat-diffusion",
+      "ticks": 200
+    },
+    {
+      "id": "heat-diffusion-random-insulating",
+      "registered": "heat-diffusion",
+      "seed": 1,
+      "template": "heat-diffusion",
+      "ticks": 80,
+      "values": {
+        "boundary": "insulating",
+        "start": "random"
+      }
+    },
+    {
       "id": "terrain-dig",
       "registered": "terrain-dig",
       "seed": 1,
