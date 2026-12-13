@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 from typing import Callable, Literal, Union
 
@@ -1016,6 +1017,9 @@ def test_a_member(row: dict[str, str]) -> None:
             if not isinstance(args, list):
                 message = "a pure case has arguments"
                 raise TypeError(message)
-            expect.equal(normal(function(*args)), each["result"])
+            result = function(*args)
+            expect.equal(normal(result), each["result"])
+            if each["result"] == 0:
+                expect.equal(math.copysign(1.0, result), math.copysign(1.0, each["result"]))
         return
     CASES[key]()
