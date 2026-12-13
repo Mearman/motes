@@ -5,7 +5,7 @@ import { expression, paramNode, statement } from "./schema-nodes.ts";
 import { camelName, count, identifier, singleLine, trivia } from "./schema-primitives.ts";
 import type { ExpressionKind, StatementKind } from "./schema-nodes.ts";
 
-/** The version of the document format this library writes. Every change to the schema raises it and adds a migration from the version before. */
+/** The version of the document format this library writes. A change that makes an older document mean something else, or no longer valid, raises it and adds a migration from the version before; a change that only adds blocks does not. */
 export const DOCUMENT_VERSION = 2;
 
 /** The largest salt of a setup block: it is XORed with the seed as an unsigned 32-bit integer. */
@@ -74,6 +74,13 @@ const spaceSchema = z.strictObject({
   trivia,
 });
 const fieldSchema = z.discriminatedUnion("t", [
+  z.strictObject({
+    chunk: z.int().check(z.gte(1)),
+    e: expression,
+    id: identifier,
+    t: z.literal("generated"),
+    trivia,
+  }),
   z.strictObject({
     id: identifier,
     init: z.number(),

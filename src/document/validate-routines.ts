@@ -7,16 +7,66 @@ const WRITING: ReadonlySet<string> = new Set(["change", "die", "move", "set", "s
 /** The tags of the blocks that draw from the random stream. */
 const DRAWING: ReadonlySet<string> = new Set(["below", "chance", "pick", "random"]);
 
-/** What a routine's own blocks do: whether they write or draw, and which routines they call. */
+/**
+ * The tags of the blocks that compute from values alone: what a generated field may use besides its cell's position, the parameters and the seed. A routine that uses any other block reads the world, draws or writes.
+ */
+export const PURE_EXPRESSIONS: ReadonlySet<string> = new Set([
+  "and",
+  "arith",
+  "ascending",
+  "at",
+  "call",
+  "cellIndex",
+  "cmp",
+  "cond",
+  "contains",
+  "coordinate",
+  "false",
+  "fractalNoise",
+  "infinity",
+  "item",
+  "length",
+  "local",
+  "math",
+  "me",
+  "minus",
+  "not",
+  "numbers",
+  "or",
+  "param",
+  "pos",
+  "rem",
+  "seed",
+  "take",
+  "true",
+  "valueNoise",
+]);
+
+/** The tags of the steps that change only locals, which a pure reporter may take. */
+const PURE_STATEMENTS: ReadonlySet<string> = new Set([
+  "append",
+  "assign",
+  "bump",
+  "comment",
+  "each",
+  "if",
+  "let",
+  "repeat",
+  "setItem",
+]);
+
+/** What a routine's own blocks do: whether they write or draw, which routines they call and whether every block computes from values alone. */
 interface Found {
   readonly calls: ReadonlySet<string>;
   readonly draws: boolean;
+  readonly pure: boolean;
   readonly writes: boolean;
 }
 
 /** What running a routine may do, with what the routines it calls may do. */
 interface Effects {
   readonly draws: boolean;
+  readonly pure: boolean;
   readonly writes: boolean;
 }
 
@@ -55,6 +105,7 @@ function direct(routine: Routine): Found {
       ),
     ),
     draws: nodes.some((node) => DRAWING.has(node.tag)),
+    pure: nodes.every((node) => PURE_EXPRESSIONS.has(node.tag) || PURE_STATEMENTS.has(node.tag)),
     writes: nodes.some((node) => WRITING.has(node.tag)),
   };
 }
@@ -66,7 +117,10 @@ function direct(routine: Routine): Found {
  */
 function transitive(own: ReadonlyMap<string, Found>): ReadonlyMap<string, Effects> {
   let effects = new Map<string, Effects>(
-    [...own].map(([name, found]) => [name, { draws: found.draws, writes: found.writes }]),
+    [...own].map(([name, found]) => [
+      name,
+      { draws: found.draws, pure: found.pure, writes: found.writes },
+    ]),
   );
   for (let changed = true; changed;) {
     const next = new Map<string, Effects>(
@@ -78,6 +132,7 @@ function transitive(own: ReadonlyMap<string, Found>): ReadonlyMap<string, Effect
           name,
           {
             draws: mine?.draws === true || callees.some((callee) => callee?.draws === true),
+            pure: mine?.pure === true && callees.every((callee) => callee?.pure !== false),
             writes: mine?.writes === true || callees.some((callee) => callee?.writes === true),
           },
         ];
@@ -85,7 +140,9 @@ function transitive(own: ReadonlyMap<string, Found>): ReadonlyMap<string, Effect
     );
     changed = [...next].some(
       ([name, found]) =>
-        found.draws !== effects.get(name)?.draws || found.writes !== effects.get(name)?.writes,
+        found.draws !== effects.get(name)?.draws ||
+        found.pure !== effects.get(name)?.pure ||
+        found.writes !== effects.get(name)?.writes,
     );
     effects = next;
   }
@@ -106,6 +163,7 @@ export function routineInfos(routines: readonly Routine[]): ReadonlyMap<string, 
       routine.id,
       {
         draws: effects.get(routine.id)?.draws === true,
+        pure: effects.get(routine.id)?.pure === true,
         routine,
         writes: effects.get(routine.id)?.writes === true,
       },

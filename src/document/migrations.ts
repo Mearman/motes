@@ -29,7 +29,7 @@ function secondVersion(document: unknown): unknown {
 export type Migration = (document: unknown) => unknown;
 
 /**
- * The migrations in order: entry `i` takes a document at version `i + 1` to version `i + 2`. Version 2 adds metric bodies, number lists, reporters and procedures. Every change to the schema adds an entry here and a fixture of the old version under `test/fixtures/document/`.
+ * The migrations in order: entry `i` takes a document at version `i + 1` to version `i + 2`. Version 2 adds metric bodies, number lists, reporters and procedures. Every change that raises the version adds an entry here and a fixture of the old version under `test/fixtures/document/`.
  */
 export const MIGRATIONS: readonly Migration[] = [secondVersion];
 

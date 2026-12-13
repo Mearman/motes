@@ -44,6 +44,46 @@ const LET_CALL = (name: string, args: readonly unknown[]): Edit => ({
 
 /** One rejection per rule of the validator, keyed by the rule so a rule without one fails the coverage test below. */
 const REJECTIONS: Readonly<Record<RuleId, Rejection>> = {
+  "axis-range": {
+    edits: [
+      {
+        path: ["metrics", 0, "e"],
+        value: { at: { coords: [1, 2], k: "pos" }, axis: 2, k: "coordinate" },
+      },
+    ],
+    path: ["metrics", 0, "e", "axis"],
+  },
+  "generated-field": {
+    edits: [
+      {
+        path: KINDS_END,
+        value: {
+          fields: [{ chunk: 4, e: 0, id: "depth", t: "generated" }],
+          id: "ant",
+          patch: false,
+        },
+      },
+    ],
+    path: [...KINDS_END, "fields", 0],
+  },
+  "generator-purity": {
+    edits: [
+      {
+        path: ["kinds", 0, "fields", 0],
+        value: { chunk: 4, e: { k: "random" }, id: "alive", t: "generated" },
+      },
+    ],
+    path: ["kinds", 0, "fields", 0, "e"],
+  },
+  "noise-octaves": {
+    edits: [
+      {
+        path: ["metrics", 0, "e"],
+        value: { k: "fractalNoise", octaves: 0, point: { items: [1], k: "numbers" }, seed: 1 },
+      },
+    ],
+    path: ["metrics", 0, "e", "octaves"],
+  },
   "change-form": {
     edits: [
       {
@@ -453,5 +493,59 @@ describe("what the rules allow", () => {
     ]);
     expect(only).toBeDefined();
     expect(rest).toEqual([]);
+  });
+});
+
+describe("what the rules allow of a generated field", () => {
+  const generated = (e: unknown): Edit => ({
+    path: ["kinds", 0, "fields", 1],
+    value: { chunk: 8, e, id: "height", t: "generated" },
+  });
+  const reporter = (e: unknown, params: readonly unknown[]): Edit => ({
+    path: FIRST_ROUTINE,
+    value: { body: [], e, gives: "number", id: "ground", params, t: "reporter" },
+  });
+  const rules = (...edits: readonly Edit[]): readonly string[] =>
+    findings(edits).map((found) => found.rule);
+  const noise = {
+    k: "valueNoise",
+    point: {
+      items: [
+        { a: { at: { k: "at", mote: ME }, axis: 0, k: "coordinate" }, b: 4, k: "arith", op: "/" },
+      ],
+      k: "numbers",
+    },
+    seed: { k: "seed" },
+  };
+
+  it("lets the value come from the cell's position, the seed and noise", () => {
+    expect(rules(generated(noise))).toEqual([]);
+  });
+
+  it("lets it call a reporter that computes from its arguments alone", () => {
+    const call = { args: [noise], k: "call", name: "ground" };
+    const echo = reporter({ k: "local", name: "x" }, [{ name: "x", t: "number" }]);
+    expect(rules(generated(call), echo)).toEqual([]);
+  });
+
+  it("refuses a reporter that reads a field, even through another reporter", () => {
+    const reads = reporter({ field: "alive", k: "of", mote: { k: "local", name: "c" } }, [
+      { kind: "cell", name: "c", t: "mote" },
+    ]);
+    const call = { args: [ME], k: "call", name: "ground" };
+    expect(rules(generated(call), reads)).toContain("generator-purity");
+  });
+
+  it("refuses a read of the tick and of a field", () => {
+    expect(rules(generated({ k: "tick" }))).toContain("generator-purity");
+    expect(rules(generated({ field: "alive", k: "of", mote: ME }))).toContain("generator-purity");
+  });
+
+  it("lets a rule write a generated field, which keeps the write as an edit of the generated value", () => {
+    const write = {
+      path: [...RULE_BODY, 2],
+      value: { field: "height", k: "set", mote: ME, value: 1 },
+    };
+    expect(rules(generated(noise), write)).toEqual([]);
   });
 });

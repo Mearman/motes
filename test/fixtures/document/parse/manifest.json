@@ -396,7 +396,7 @@
       "language": "typescript",
       "line": 22,
       "origin": "dialect",
-      "reason": "frobnicate is not a function of the motes dialect, which calls only the model API's functions (ascending, below, chance, includesValue, count, itemAt, lengthOf, abs, ceil, cos, floor, hypot, max, min, nearest, pow, sin, sqrt, without, pick, position, random, takeFirst, tick, total)"
+      "reason": "frobnicate is not a function of the motes dialect, which calls only the model API's functions (ascending, below, cellIndex, chance, includesValue, coordinate, count, fractalNoise, itemAt, lengthOf, abs, ceil, cos, exp, floor, hypot, log, max, min, nearest, pow, sin, sqrt, without, pick, position, random, seed, takeFirst, tick, total, valueNoise)"
     },
     {
       "base": "life",
@@ -412,7 +412,7 @@
       "language": "python",
       "line": 21,
       "origin": "dialect",
-      "reason": "frobnicate is not a function of the motes dialect, which calls only the model API's functions (ascending, below, chance, includes_value, count, item_at, length_of, absolute, ceil, cos, floor, hypot, maximum, minimum, nearest, power, sin, sqrt, without, pick, position, random, take_first, tick, total)"
+      "reason": "frobnicate is not a function of the motes dialect, which calls only the model API's functions (ascending, below, cell_index, chance, includes_value, coordinate, count, fractal_noise, item_at, length_of, absolute, ceil, cos, exp, floor, hypot, log, maximum, minimum, nearest, power, sin, sqrt, without, pick, position, random, seed, take_first, tick, total, value_noise)"
     },
     {
       "base": "life",
@@ -1020,7 +1020,7 @@
       "language": "python",
       "line": 18,
       "origin": "dialect",
-      "reason": "__import__ is not a function of the motes dialect, which calls only the model API's functions (ascending, below, chance, includes_value, count, item_at, length_of, absolute, ceil, cos, floor, hypot, maximum, minimum, nearest, power, sin, sqrt, without, pick, position, random, take_first, tick, total)"
+      "reason": "__import__ is not a function of the motes dialect, which calls only the model API's functions (ascending, below, cell_index, chance, includes_value, coordinate, count, fractal_noise, item_at, length_of, absolute, ceil, cos, exp, floor, hypot, log, maximum, minimum, nearest, power, sin, sqrt, without, pick, position, random, seed, take_first, tick, total, value_noise)"
     },
     {
       "base": "life",
@@ -2508,7 +2508,7 @@
       "language": "typescript",
       "line": 9,
       "origin": "dialect",
-      "reason": "a field is declared as u8(initial), i32(initial), f64(initial) or conserved(initial, exponent)"
+      "reason": "a field is declared as u8(initial), i32(initial), f64(initial), conserved(initial, exponent) or generated(chunk, value)"
     },
     {
       "base": "life",
@@ -3109,6 +3109,242 @@
       "line": 19,
       "origin": "dialect",
       "reason": "withAppended(list, value) is a statement, written list = withAppended(list, value), and is not a value here"
+    },
+    {
+      "base": "life",
+      "column": 28,
+      "construct": "INFINITY that is not imported",
+      "edits": [
+        [
+          "life.metric(\"alive\", () => total(cell.alive));",
+          "life.metric(\"alive\", () => INFINITY);"
+        ]
+      ],
+      "id": "infinity-not-imported (typescript)",
+      "language": "typescript",
+      "line": 22,
+      "origin": "dialect",
+      "reason": "INFINITY is a constant of the model API; import it before using it"
+    },
+    {
+      "base": "life",
+      "column": 30,
+      "construct": "INFINITY that is not imported",
+      "edits": [
+        [
+          "life.metric(\"alive\", lambda: total(cell.alive))",
+          "life.metric(\"alive\", lambda: INFINITY)"
+        ]
+      ],
+      "id": "infinity-not-imported (python)",
+      "language": "python",
+      "line": 21,
+      "origin": "dialect",
+      "reason": "INFINITY is a constant of the model API; import it before using it"
+    },
+    {
+      "base": "life",
+      "column": 44,
+      "construct": "generated without an import",
+      "edits": [
+        [
+          "alive: u8(0)",
+          "alive: generated(4, (me) => 1)"
+        ]
+      ],
+      "id": "generated-not-imported (typescript)",
+      "language": "typescript",
+      "line": 9,
+      "origin": "dialect",
+      "reason": "generated is a function of the model API; import it before using it"
+    },
+    {
+      "base": "life",
+      "column": 35,
+      "construct": "generated without an import",
+      "edits": [
+        [
+          "alive=u8(0)",
+          "alive=generated(4, lambda me: 1)"
+        ]
+      ],
+      "id": "generated-not-imported (python)",
+      "language": "python",
+      "line": 9,
+      "origin": "dialect",
+      "reason": "generated is a function of the model API; import it before using it"
+    },
+    {
+      "base": "life",
+      "column": 44,
+      "construct": "the generated field alive",
+      "edits": [
+        [
+          "import { chance, model, total, u8 } from \"@mearman/motes-wasm/model\";",
+          "import { chance, generated, model, total, u8 } from \"@mearman/motes-wasm/model\";"
+        ],
+        [
+          "alive: u8(0)",
+          "alive: generated(4, (cell) => 1)"
+        ]
+      ],
+      "id": "generated-wrong-parameter (typescript)",
+      "language": "typescript",
+      "line": 9,
+      "origin": "dialect",
+      "reason": "a generated field is generated(chunk, (me) => value), an arrow function of one expression of the patch me"
+    },
+    {
+      "base": "life",
+      "column": 35,
+      "construct": "the generated field alive",
+      "edits": [
+        [
+          "from motes.model import chance, model, total, u8",
+          "from motes.model import chance, generated, model, total, u8"
+        ],
+        [
+          "alive=u8(0)",
+          "alive=generated(4, lambda cell: 1)"
+        ]
+      ],
+      "id": "generated-wrong-parameter (python)",
+      "language": "python",
+      "line": 9,
+      "origin": "dialect",
+      "reason": "a generated field is generated(chunk, lambda me: value), a lambda of one expression of the patch me"
+    },
+    {
+      "base": "life",
+      "column": 44,
+      "construct": "the generated field alive",
+      "edits": [
+        [
+          "import { chance, model, total, u8 } from \"@mearman/motes-wasm/model\";",
+          "import { chance, generated, model, total, u8 } from \"@mearman/motes-wasm/model\";"
+        ],
+        [
+          "alive: u8(0)",
+          "alive: generated(4, (me) => { return 1; })"
+        ]
+      ],
+      "id": "generated-block-body (typescript)",
+      "language": "typescript",
+      "line": 9,
+      "origin": "dialect",
+      "reason": "a generated field is generated(chunk, (me) => value), an arrow function of one expression of the patch me"
+    },
+    {
+      "base": "life",
+      "column": 28,
+      "construct": "a call of generated where a value is expected",
+      "edits": [
+        [
+          "import { chance, model, total, u8 } from \"@mearman/motes-wasm/model\";",
+          "import { chance, generated, model, total, u8 } from \"@mearman/motes-wasm/model\";"
+        ],
+        [
+          "life.metric(\"alive\", () => total(cell.alive));",
+          "life.metric(\"alive\", () => generated(4, (me) => 1));"
+        ]
+      ],
+      "id": "generated-as-a-value (typescript)",
+      "language": "typescript",
+      "line": 22,
+      "origin": "dialect",
+      "reason": "generated(...) declares a field, inside a patch kind, and is not a value here"
+    },
+    {
+      "base": "life",
+      "column": 30,
+      "construct": "a call of generated where a value is expected",
+      "edits": [
+        [
+          "from motes.model import chance, model, total, u8",
+          "from motes.model import chance, generated, model, total, u8"
+        ],
+        [
+          "life.metric(\"alive\", lambda: total(cell.alive))",
+          "life.metric(\"alive\", lambda: generated(4, lambda me: 1))"
+        ]
+      ],
+      "id": "generated-as-a-value (python)",
+      "language": "python",
+      "line": 21,
+      "origin": "dialect",
+      "reason": "generated(...) declares a field, inside a patch kind, and is not a value here"
+    },
+    {
+      "base": "life",
+      "column": 28,
+      "construct": "a call of coordinate with 1 arguments",
+      "edits": [
+        [
+          "import { chance, model, total, u8 } from \"@mearman/motes-wasm/model\";",
+          "import { chance, coordinate, model, total, u8 } from \"@mearman/motes-wasm/model\";"
+        ],
+        [
+          "life.metric(\"alive\", () => total(cell.alive));",
+          "life.metric(\"alive\", () => coordinate(1));"
+        ]
+      ],
+      "id": "coordinate-arity (typescript)",
+      "language": "typescript",
+      "line": 22,
+      "origin": "dialect",
+      "reason": "coordinate takes 2 arguments, not 1"
+    },
+    {
+      "base": "life",
+      "column": 30,
+      "construct": "a call of coordinate with 1 arguments",
+      "edits": [
+        [
+          "from motes.model import chance, model, total, u8",
+          "from motes.model import chance, coordinate, model, total, u8"
+        ],
+        [
+          "life.metric(\"alive\", lambda: total(cell.alive))",
+          "life.metric(\"alive\", lambda: coordinate(1))"
+        ]
+      ],
+      "id": "coordinate-arity (python)",
+      "language": "python",
+      "line": 21,
+      "origin": "dialect",
+      "reason": "coordinate takes 2 arguments, not 1"
+    },
+    {
+      "base": "life",
+      "column": 28,
+      "construct": "the operator -",
+      "edits": [
+        [
+          "life.metric(\"alive\", () => total(cell.alive));",
+          "life.metric(\"alive\", () => -density.value);"
+        ]
+      ],
+      "id": "negated-name (typescript)",
+      "language": "typescript",
+      "line": 22,
+      "origin": "dialect",
+      "reason": "the operator - is not part of the motes dialect; a negative number is written out (-1), and a negation is not (!x)"
+    },
+    {
+      "base": "life",
+      "column": 30,
+      "construct": "the operator -",
+      "edits": [
+        [
+          "life.metric(\"alive\", lambda: total(cell.alive))",
+          "life.metric(\"alive\", lambda: -density.value)"
+        ]
+      ],
+      "id": "negated-name (python)",
+      "language": "python",
+      "line": 21,
+      "origin": "dialect",
+      "reason": "the operator - is not part of the motes dialect; a negative number is written out (-1), and a negation is not (not x)"
     }
   ],
   "variations": [
@@ -3706,6 +3942,63 @@
         ]
       ],
       "id": "space inside an empty list (typescript)",
+      "language": "typescript"
+    },
+    {
+      "all": true,
+      "base": "corpus/elementary",
+      "edits": [
+        [
+          "-INFINITY",
+          "- INFINITY"
+        ]
+      ],
+      "id": "spaced negative infinity (typescript)",
+      "language": "typescript"
+    },
+    {
+      "all": true,
+      "base": "corpus/elementary",
+      "edits": [
+        [
+          "-INFINITY",
+          "- INFINITY"
+        ]
+      ],
+      "id": "spaced negative infinity (python)",
+      "language": "python"
+    },
+    {
+      "base": "corpus/generated-terrain",
+      "edits": [
+        [
+          "generated(64, (me) =>",
+          "generated(64,(me)=>"
+        ]
+      ],
+      "id": "generated without spaces (typescript)",
+      "language": "typescript"
+    },
+    {
+      "base": "corpus/generated-terrain",
+      "edits": [
+        [
+          "generated(64, lambda me:",
+          "generated(64,lambda me:"
+        ]
+      ],
+      "id": "generated without spaces (python)",
+      "language": "python"
+    },
+    {
+      "base": "corpus/noise",
+      "edits": [
+        [
+          "fractalNoise(2, [1.5, 2.5], 1)",
+          "fractalNoise(\n    2,\n    [1.5,\n    2.5],\n    1,\n  )"
+        ]
+      ],
+      "id": "noise point on its own lines (typescript)",
       "language": "typescript"
     }
   ]

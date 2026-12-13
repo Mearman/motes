@@ -86,6 +86,10 @@ The schema checks shape: the members, their types and the tag of every node. `ch
 | `repeat-count`        | A constant repeat count is a non-negative integer.                                                                                                                       |
 | `layer-range`         | A fixed range has its low end below its high end.                                                                                                                        |
 | `colour-class`        | A colour class is one of the categorical palette's.                                                                                                                      |
+| `axis-range`          | A constant axis of a coordinate is a whole number from 0 below the space's axes.                                                                                         |
+| `noise-octaves`       | A constant number of octaves of fractal noise is a whole number of at least 1.                                                                                           |
+| `generated-field`     | A generated field belongs to a patches kind.                                                                                                                             |
+| `generator-purity`    | A generated field is computed from its cell's position, the parameters and the seed alone.                                                                               |
 
 ## Metric bodies, lists and routines
 
@@ -113,9 +117,29 @@ Where a routine may be called follows from that. A reporter never writes (`repor
 
 TypeScript prints a routine as a function and Python as a `def`. Both annotate a routine's parameters, which is how a parser reads their types back: `number`, `number[]` and `ReturnType<typeof kind.at>` in TypeScript, and `float`, `list[float]` and the kind's variable in Python. A mote is annotated with its kind because the kind is a value and not a type. A reporter and the same expression written out give the same digest, which the corpus checks.
 
-Not in this version, each with its reason: `stop`, `break` and `continue` wait for the loops that need them, once a template needs a draw count that depends on stopping. Constants and expression sizes for the space wait because no template of these extensions needs them. The world's `seed` as a reporter, lists of motes that are built or changed (`minus` of two `within` lists, a vacancy list) and a mote or a list as a reporter's result wait for the same reason. Each is a later extension of the plan in issue 110.
+Not in this version, each with its reason: `stop`, `break` and `continue` wait for the loops that need them, once a template needs a draw count that depends on stopping. Constants and expression sizes for the space are issue 122. Lists of motes that are built or changed (`minus` of two `within` lists, a vacancy list) and a mote or a list as a reporter's result wait for the same reason. Each is a later extension of the plan in issue 110.
 
 Booleans are never stored, which `type-mismatch` enforces: a condition is the type of a comparison, `and`, `or`, `not`, `chance`, `true` and `false`, and no local, field or parameter holds one. A field is set from a `cond` with a number on each side.
+
+## Generated fields, noise and the engine's functions
+
+These add no version to the format, because every document of version 2 keeps its meaning: they only add blocks. They let a model written in blocks use what the registered terrain and sugar models use.
+
+`exp` and `log` are `math` blocks that call the engine's own functions, never the host language's, so they give the same bits in TypeScript, in Python and in the registered models. `exp(1)` is the engine's 2.7182818284590455, and `log(0)` is minus infinity and `log(-1)` is NaN in both languages, where Python's own `math.log` would raise. `infinity` is positive infinity, and `negative` makes it minus infinity: it prints as `INFINITY` and `-INFINITY`, and a fold that wants the least or the greatest of some numbers starts from it.
+
+`seed` is the world's seed as an unsigned 32-bit integer, readable in the setup, in a rule, in a metric and in a generated field. `valueNoise` and `fractalNoise` are the engine's noise, taking a seed, a list of numbers for the point (one coordinate per axis) and, for fractal noise, a number of octaves. The seed and the octaves are whole numbers, a constant number of octaves is at least 1 (`noise-octaves`), and the engine's default lacunarity and gain are used.
+
+`coordinate` reads one coordinate of a position, such as `at` of a mote, along an axis counted from 0, and a constant axis outside the space's axes is refused (`axis-range`). `cellIndex` is the index of the cell a mote is in: the slot of a patch, and the cell holding the position of a free mote, which is how a model without a patches kind names the cell an agent stands in.
+
+A field of a patches kind may be generated: its `t` is `generated`, and it has an `e` expression and a `chunk`, the number of consecutive cells the engine computes together when something first reads the chunk. The value in a cell is `e` with `me` the patch, so it is a function of the cell's position, the parameters and the seed. Because the engine realises chunks lazily and in any order, `e` may use only blocks that compute from values: no field read, no `tick`, no draw, no neighbours, no list of motes, and no call of a routine that does any of those (`generator-purity`). A generated field on an agents kind is refused (`generated-field`).
+
+A rule or the setup may write a generated field like any other. A write is kept as an edit that replaces the generated value in that cell, so an agent that digs generated terrain changes only the cells it dug. A snapshot stores the edits and which chunks were realised, never the generated values, so a restored world reads the same heights and a world that was never looked at is as small as one that was not generated.
+
+The corpus checks each block on both engines: `elementary` gives the values of `exp`, `log` and infinity, `noise` the noise, the seed, the coordinates and the cell indices, and `generated-terrain` a generated field that a rule digs, whose metric recomputes the generator and finds exactly the volume dug. `generated-terrain` and `generated-capacity` also reproduce, bit for bit, the generated height of the registered terrain-dig model and the generated capacity of the registered sugarscape model.
+
+Not here, each tracked: the space-level cell forms and the checks that belong with cell reporters are issue 126, and expression sizes for the space (`size + 2`) are issue 122. The sizes matter most: six of the nine models that need generated fields use a ring space of `size + 2` cells a side, and a size is a number or a parameter until then, so a generated field is usable today in a model with a plain square space. A generated field is a number, so an integer field is generated with `nearest` or `floor`.
+
+A snapshot records which chunks of a generated field have been realised, and reading a field realises its chunk, so the digest of a world depends on whether anything read the field before the snapshot was taken. The corpus reads the metrics and then takes the snapshot, in both languages and for the registered model it compares with.
 
 ## Equality and the hash
 
@@ -131,7 +155,7 @@ The payload is bounded. `MAX_LINK_PAYLOAD_CHARACTERS` is 8000, the length RFC 91
 
 ## Versions and migrations
 
-`v` is the format version, `DOCUMENT_VERSION` the one the library writes. Every change to the schema raises it, adds a step to `MIGRATIONS` and adds a fixture of the old version under `test/fixtures/document`, so any older document still opens. The step to version 2 gives every metric an empty `body` and the document an empty `routines` list, so a version 1 document means what it did. `migrateDocument` applies the steps in order, and a document from a newer library is refused with `DocumentVersionError`.
+`v` is the format version, `DOCUMENT_VERSION` the one the library writes. A change that makes an older document mean something else, or no longer valid, raises it, adds a step to `MIGRATIONS` and adds a fixture of the old version under `test/fixtures/document`, so any older document still opens. A change that only adds blocks leaves the version as it is, since every older document keeps its meaning. The step to version 2 gives every metric an empty `body` and the document an empty `routines` list, so a version 1 document means what it did. `migrateDocument` applies the steps in order, and a document from a newer library is refused with `DocumentVersionError`.
 
 ## The JSON Schema
 

@@ -1,0 +1,237 @@
+{
+  "agentLayers": [],
+  "kinds": [],
+  "layers": [],
+  "metrics": [
+    {
+      "body": [],
+      "e": {
+        "fn": "exp",
+        "k": "math",
+        "x": 1
+      },
+      "id": "expOne"
+    },
+    {
+      "body": [],
+      "e": {
+        "fn": "exp",
+        "k": "math",
+        "x": 0.5
+      },
+      "id": "expHalf"
+    },
+    {
+      "body": [],
+      "e": {
+        "fn": "exp",
+        "k": "math",
+        "x": 710
+      },
+      "id": "expHuge"
+    },
+    {
+      "body": [],
+      "e": {
+        "fn": "exp",
+        "k": "math",
+        "x": {
+          "k": "infinity",
+          "negative": true
+        }
+      },
+      "id": "expMinusInfinity"
+    },
+    {
+      "body": [],
+      "e": {
+        "fn": "log",
+        "k": "math",
+        "x": 2
+      },
+      "id": "logTwo"
+    },
+    {
+      "body": [],
+      "e": {
+        "fn": "log",
+        "k": "math",
+        "x": 0
+      },
+      "id": "logZero"
+    },
+    {
+      "body": [],
+      "e": {
+        "fn": "log",
+        "k": "math",
+        "x": -1
+      },
+      "id": "logNegative"
+    },
+    {
+      "body": [],
+      "e": {
+        "fn": "log",
+        "k": "math",
+        "x": {
+          "k": "infinity"
+        }
+      },
+      "id": "logInfinity"
+    },
+    {
+      "body": [],
+      "e": {
+        "k": "infinity"
+      },
+      "id": "infinity"
+    },
+    {
+      "body": [],
+      "e": {
+        "k": "infinity",
+        "negative": true
+      },
+      "id": "minusInfinity"
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "best",
+          "value": {
+            "k": "infinity"
+          }
+        },
+        {
+          "body": [
+            {
+              "clauses": [
+                {
+                  "body": [
+                    {
+                      "k": "assign",
+                      "name": "best",
+                      "value": {
+                        "k": "local",
+                        "name": "x"
+                      }
+                    }
+                  ],
+                  "when": {
+                    "a": {
+                      "k": "local",
+                      "name": "x"
+                    },
+                    "b": {
+                      "k": "local",
+                      "name": "best"
+                    },
+                    "k": "cmp",
+                    "op": "<"
+                  }
+                }
+              ],
+              "k": "if",
+              "otherwise": []
+            }
+          ],
+          "k": "each",
+          "list": {
+            "items": [
+              3,
+              1,
+              2
+            ],
+            "k": "numbers"
+          },
+          "var": "x"
+        }
+      ],
+      "e": {
+        "k": "local",
+        "name": "best"
+      },
+      "id": "lowest"
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "best",
+          "value": {
+            "k": "infinity",
+            "negative": true
+          }
+        },
+        {
+          "body": [
+            {
+              "clauses": [
+                {
+                  "body": [
+                    {
+                      "k": "assign",
+                      "name": "best",
+                      "value": {
+                        "k": "local",
+                        "name": "x"
+                      }
+                    }
+                  ],
+                  "when": {
+                    "a": {
+                      "k": "local",
+                      "name": "x"
+                    },
+                    "b": {
+                      "k": "local",
+                      "name": "best"
+                    },
+                    "k": "cmp",
+                    "op": ">"
+                  }
+                }
+              ],
+              "k": "if",
+              "otherwise": []
+            }
+          ],
+          "k": "each",
+          "list": {
+            "items": [
+              3,
+              1,
+              2
+            ],
+            "k": "numbers"
+          },
+          "var": "x"
+        }
+      ],
+      "e": {
+        "k": "local",
+        "name": "best"
+      },
+      "id": "highest"
+    }
+  ],
+  "name": "elementary",
+  "params": [],
+  "routines": [],
+  "rules": [],
+  "setup": {
+    "body": [],
+    "salt": 1
+  },
+  "space": {
+    "edge": "torus",
+    "nbr": "moore",
+    "sizes": [
+      4,
+      4
+    ]
+  },
+  "v": 2
+}

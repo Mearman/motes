@@ -105,8 +105,9 @@ describe("the printed TypeScript on the engine", () => {
         const outcome = await outcomeOf(entry);
         using registered = createModelWorld(id, {}, entry.seed);
         registered.run(entry.ticks);
-        expect(outcome.digest).toBe(fnv1a64(registered.serialise()));
+        // Metrics first, as the printed programs are run: reading a generated field realises its chunks, which the snapshot records.
         const metrics = registered.metrics();
+        expect(outcome.digest).toBe(fnv1a64(registered.serialise()));
         expect(Object.keys(outcome.metrics).toSorted()).toEqual(Object.keys(metrics).toSorted());
         for (const [name, value] of Object.entries(metrics)) {
           expect(outcome.metrics[name], name).toBe(describeNumber(value));

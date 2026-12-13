@@ -1581,6 +1581,111 @@
       "let under = me.cell;"
     ]
   },
+  "cellIndex": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "routines": [],
+      "rules": [
+        {
+          "body": [
+            {
+              "field": "level",
+              "k": "set",
+              "mote": {
+                "k": "me"
+              },
+              "value": {
+                "k": "cellIndex",
+                "mote": {
+                  "k": "me"
+                }
+              }
+            }
+          ],
+          "mode": "sync",
+          "name": "probe",
+          "on": "cell"
+        }
+      ],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 2
+    },
+    "python": [
+      "cell_index(me)"
+    ],
+    "typescript": [
+      "cellIndex(me)"
+    ]
+  },
   "chance": {
     "document": {
       "agentLayers": [],
@@ -2242,6 +2347,115 @@
       "includesValue(l, 1) ? 1 : 0"
     ]
   },
+  "coordinate": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "routines": [],
+      "rules": [
+        {
+          "body": [
+            {
+              "field": "level",
+              "k": "set",
+              "mote": {
+                "k": "me"
+              },
+              "value": {
+                "at": {
+                  "k": "at",
+                  "mote": {
+                    "k": "me"
+                  }
+                },
+                "axis": 1,
+                "k": "coordinate"
+              }
+            }
+          ],
+          "mode": "sync",
+          "name": "probe",
+          "on": "cell"
+        }
+      ],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 2
+    },
+    "python": [
+      "coordinate(me.position, 1.0)"
+    ],
+    "typescript": [
+      "coordinate(me.position, 1)"
+    ]
+  },
   "count": {
     "document": {
       "agentLayers": [],
@@ -2786,6 +3000,37 @@
               "id": "d",
               "init": 8,
               "t": "conserved"
+            },
+            {
+              "chunk": 4,
+              "e": {
+                "k": "valueNoise",
+                "point": {
+                  "items": [
+                    {
+                      "a": {
+                        "at": {
+                          "k": "at",
+                          "mote": {
+                            "k": "me"
+                          }
+                        },
+                        "axis": 0,
+                        "k": "coordinate"
+                      },
+                      "b": 4,
+                      "k": "arith",
+                      "op": "/"
+                    }
+                  ],
+                  "k": "numbers"
+                },
+                "seed": {
+                  "k": "seed"
+                }
+              },
+              "id": "e",
+              "t": "generated"
             }
           ],
           "id": "cell",
@@ -2804,6 +3049,7 @@
           "t": "int"
         }
       ],
+      "routines": [],
       "rules": [],
       "setup": {
         "body": [],
@@ -2823,13 +3069,13 @@
           }
         ]
       },
-      "v": 1
+      "v": 2
     },
     "python": [
-      "cell = probe.patches(\"cell\", a=u8(1), b=i32(-1), c=f64(0.5), d=conserved(8, -4))"
+      "e=generated(4, lambda me: value_noise(seed(), [divide(coordinate(me.position, 0.0), 4.0)]))"
     ],
     "typescript": [
-      "const cell = probe.patches(\"cell\", { a: u8(1), b: i32(-1), c: f64(0.5), d: conserved(8, -4) });"
+      "const cell = probe.patches(\"cell\", { a: u8(1), b: i32(-1), c: f64(0.5), d: conserved(8, -4), e: generated(4, (me) => valueNoise(seed(), [coordinate(me.position, 0) / 4])) });"
     ]
   },
   "firstOccupant": {
@@ -2932,6 +3178,109 @@
     ],
     "typescript": [
       "let guest = me.first(sheep);"
+    ]
+  },
+  "fractalNoise": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [
+        {
+          "body": [],
+          "e": {
+            "k": "fractalNoise",
+            "octaves": 3,
+            "point": {
+              "items": [
+                1.5,
+                2.5
+              ],
+              "k": "numbers"
+            },
+            "seed": {
+              "k": "seed"
+            }
+          },
+          "id": "reading"
+        }
+      ],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "routines": [],
+      "rules": [],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 2
+    },
+    "python": [
+      "fractal_noise(seed(), [1.5, 2.5], 3.0)"
+    ],
+    "typescript": [
+      "fractalNoise(seed(), [1.5, 2.5], 3)"
     ]
   },
   "if": {
@@ -3074,6 +3423,106 @@
       "if (chance(0.1)) {",
       "} else if (chance(0.2)) {",
       "} else {"
+    ]
+  },
+  "infinity": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [
+        {
+          "body": [],
+          "e": {
+            "a": {
+              "k": "infinity",
+              "negative": true
+            },
+            "b": {
+              "k": "infinity"
+            },
+            "k": "arith",
+            "op": "+"
+          },
+          "id": "reading"
+        }
+      ],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "routines": [],
+      "rules": [],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 2
+    },
+    "python": [
+      "lambda: -INFINITY + INFINITY"
+    ],
+    "typescript": [
+      "() => -INFINITY + INFINITY"
     ]
   },
   "invoke": {
@@ -6320,6 +6769,98 @@
       "});"
     ]
   },
+  "seed": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [
+        {
+          "body": [],
+          "e": {
+            "k": "seed"
+          },
+          "id": "reading"
+        }
+      ],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "routines": [],
+      "rules": [],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 2
+    },
+    "python": [
+      "lambda: seed()"
+    ],
+    "typescript": [
+      "() => seed()"
+    ]
+  },
   "set": {
     "document": {
       "agentLayers": [],
@@ -7459,6 +8000,108 @@
     ],
     "typescript": [
       "true ? 1 : 0"
+    ]
+  },
+  "valueNoise": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [
+        {
+          "body": [],
+          "e": {
+            "k": "valueNoise",
+            "point": {
+              "items": [
+                1.5,
+                2.5
+              ],
+              "k": "numbers"
+            },
+            "seed": {
+              "k": "seed"
+            }
+          },
+          "id": "reading"
+        }
+      ],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "routines": [],
+      "rules": [],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 2
+    },
+    "python": [
+      "value_noise(seed(), [1.5, 2.5])"
+    ],
+    "typescript": [
+      "valueNoise(seed(), [1.5, 2.5])"
     ]
   },
   "within": {

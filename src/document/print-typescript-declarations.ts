@@ -8,6 +8,7 @@ import {
 } from "./print-declarations.ts";
 import { declarationNumber, hexSalt } from "./print-literals.ts";
 import { ANYWHERE } from "./print-precedence.ts";
+import type { DocumentPath } from "./diagnostics.ts";
 import type { DeclarationTable, Printer } from "./print-context.ts";
 import type { Options, Value } from "./print-declarations.ts";
 import type { Field, RoutineParameter } from "./schema.ts";
@@ -25,10 +26,21 @@ function options(p: Printer, entries: Options): string {
   return `{ ${entries.map(([key, entry]) => `${optionName(key, "typescript")}: ${value(p, entry)}`).join(", ")} }`;
 }
 
-function fieldText(p: Printer, field: Field): string {
-  const { args, fn } = fieldCall(field);
+/** Writes a field's constructor with its name: a generated field's value is the arrow function of the patch it computes in. */
+function writeField(p: Printer, field: Field, kind: string, path: DocumentPath): void {
+  if (field.t === "generated") {
+    p.writer.write(
+      `${field.id}: ${p.api("generated")}(${declarationNumber(field.chunk)}, (me) => `,
+    );
+    p.visiting(kind, () => {
+      p.expression(field.e, [...path, "e"], ANYWHERE);
+    });
+    p.writer.write(")");
 
-  return `${field.id}: ${p.api(fn)}(${args.map(declarationNumber).join(", ")})`;
+    return;
+  }
+  const { args, fn } = fieldCall(field);
+  p.writer.write(`${field.id}: ${p.api(fn)}(${args.map(declarationNumber).join(", ")})`);
 }
 
 /** A routine parameter's type as TypeScript writes it: a mote is what its kind's `at` gives, since the kind is a value and not a type. */
@@ -48,7 +60,7 @@ export const typescriptDeclarations: DeclarationTable = {
     );
   },
   field: (node, p) => {
-    p.writer.write(fieldText(p, node));
+    writeField(p, node, "", []);
   },
   kind: (node, p, path) => {
     const w = p.writer;
@@ -63,7 +75,7 @@ export const typescriptDeclarations: DeclarationTable = {
           w.write(", ");
         }
         w.node([...path, "fields", index], () => {
-          w.write(fieldText(p, field));
+          writeField(p, field, node.id, [...path, "fields", index]);
         });
       });
       w.write(node.fields.length > 0 ? " });" : "});");
@@ -75,7 +87,8 @@ export const typescriptDeclarations: DeclarationTable = {
     w.indent();
     node.fields.forEach((field, index) => {
       p.trivia(field.trivia, [...path, "fields", index], () => {
-        w.write(`${fieldText(p, field)},`);
+        writeField(p, field, node.id, [...path, "fields", index]);
+        w.write(",");
       });
     });
     w.dedent();

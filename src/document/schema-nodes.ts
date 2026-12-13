@@ -20,14 +20,18 @@ interface ExpressionMembers {
   byCell: { kind: string };
   call: { args: Expression[]; name: string };
   cell: { mote: Expression };
+  cellIndex: { mote: Expression };
   chance: { p: Expression };
   cmp: { a: Expression; b: Expression; op: "!=" | "<" | "<=" | "==" | ">" | ">=" };
   cond: { otherwise: Expression; then: Expression; when: Expression };
   contains: { list: Expression; value: Expression };
+  coordinate: { at: Expression; axis: Expression };
   count: { kind: string };
   countWhere: { field: string; kind: string; list: Expression; value: Expression };
   false: unknown;
   firstOccupant: { at: Expression; kind: string };
+  fractalNoise: { octaves: Expression; point: Expression; seed: Expression };
+  infinity: { negative?: true | undefined };
   item: { index: Expression; list: Expression };
   length: { list: Expression };
   local: { name: string };
@@ -46,11 +50,13 @@ interface ExpressionMembers {
   pos: { coords: [Expression, ...Expression[]] };
   random: unknown;
   rem: { a: Expression; b: Expression };
+  seed: unknown;
   sum: { field: string; kind: string; list: Expression };
   take: { count: Expression; list: Expression };
   tick: unknown;
   total: { field: string; kind: string };
   true: unknown;
+  valueNoise: { point: Expression; seed: Expression };
   within: { of: Expression; radius: Expression };
 }
 
@@ -122,14 +128,18 @@ export const EXPRESSION_TYPES_AGREE: {
   byCell: true,
   call: true,
   cell: true,
+  cellIndex: true,
   chance: true,
   cmp: true,
   cond: true,
   contains: true,
+  coordinate: true,
   count: true,
   countWhere: true,
   false: true,
   firstOccupant: true,
+  fractalNoise: true,
+  infinity: true,
   item: true,
   length: true,
   local: true,
@@ -148,11 +158,13 @@ export const EXPRESSION_TYPES_AGREE: {
   pos: true,
   random: true,
   rem: true,
+  seed: true,
   sum: true,
   take: true,
   tick: true,
   total: true,
   true: true,
+  valueNoise: true,
   within: true,
 };
 /** Fails to compile when a statement node's schema and its written type differ. */
@@ -191,8 +203,10 @@ export const MATH_FUNCTIONS = [
   "abs",
   "ceil",
   "cos",
+  "exp",
   "floor",
   "hypot",
+  "log",
   "max",
   "min",
   "nearest",
@@ -227,6 +241,53 @@ const ofNode = z.strictObject({
 const cellNode = z.strictObject({
   k: z.literal("cell"),
   get mote(): ExpressionSchema {
+    return expressionSchema();
+  },
+});
+
+const cellIndexNode = z.strictObject({
+  k: z.literal("cellIndex"),
+  get mote(): ExpressionSchema {
+    return expressionSchema();
+  },
+});
+
+const coordinateNode = z.strictObject({
+  get at(): ExpressionSchema {
+    return expressionSchema();
+  },
+  get axis(): ExpressionSchema {
+    return expressionSchema();
+  },
+  k: z.literal("coordinate"),
+});
+
+const infinityNode = z.strictObject({
+  k: z.literal("infinity"),
+  negative: z.optional(z.literal(true)),
+});
+
+const seedNode = z.strictObject({ k: z.literal("seed") });
+
+const valueNoiseNode = z.strictObject({
+  k: z.literal("valueNoise"),
+  get point(): ExpressionSchema {
+    return expressionSchema();
+  },
+  get seed(): ExpressionSchema {
+    return expressionSchema();
+  },
+});
+
+const fractalNoiseNode = z.strictObject({
+  k: z.literal("fractalNoise"),
+  get octaves(): ExpressionSchema {
+    return expressionSchema();
+  },
+  get point(): ExpressionSchema {
+    return expressionSchema();
+  },
+  get seed(): ExpressionSchema {
     return expressionSchema();
   },
 });
@@ -513,6 +574,8 @@ const expressionNodes = [
   meNode,
   ofNode,
   cellNode,
+  cellIndexNode,
+  coordinateNode,
   atNode,
   posNode,
   neighboursNode,
@@ -545,6 +608,10 @@ const expressionNodes = [
   notNode,
   condNode,
   mathNode,
+  infinityNode,
+  seedNode,
+  valueNoiseNode,
+  fractalNoiseNode,
   tickNode,
   countNode,
   totalNode,

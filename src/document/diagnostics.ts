@@ -5,6 +5,7 @@ export type DocumentPath = readonly (number | string)[];
  * Every rule a document is checked against, with what it demands. `version` and `schema` come from reading the document; the others are the validator's. A rule has one entry here, and the tests cover each one.
  */
 export const VALIDATION_RULES = {
+  "axis-range": "A constant axis of a coordinate is a whole number from 0 below the space's axes.",
   "call-arity":
     "A call gives a routine the number of arguments it takes, each of the type of its parameter.",
   "colour-class": "An agent layer's colour class is one of the categorical palette's classes.",
@@ -15,6 +16,9 @@ export const VALIDATION_RULES = {
   "conserved-write": "A conserved field changes only through a transfer, never by a write.",
   "duplicate-name":
     "A name is declared once in its namespace: parameters and kinds share one, fields are per kind, rules and metrics are one each, and a spawn names a field once.",
+  "generated-field": "A generated field belongs to a patches kind.",
+  "generator-purity":
+    "A generated field is computed from its cell's position, the parameters and the seed alone, so it never reads a field or the world, draws, or calls a routine that does.",
   "field-init":
     "A field's initial value fits its type (u8 in 0 to 255, i32 in the 32-bit range) and a conserved field's lies on its quantum.",
   "immutable-local": "A loop variable is never assigned.",
@@ -23,6 +27,7 @@ export const VALIDATION_RULES = {
   "math-arity": "A maths function gets the number of arguments it takes.",
   "metric-reporter":
     "A metric reads the world and computes, so it never writes and never draws, and a fold in it runs in the order of the list it loops over.",
+  "noise-octaves": "A constant number of octaves of fractal noise is a whole number of at least 1.",
   "no-patches": "A block that needs the patches is used only when a patches kind is declared.",
   "no-visited-mote": "The visited mote exists only inside a rule.",
   "parameter-range":

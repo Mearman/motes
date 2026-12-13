@@ -20,14 +20,18 @@ const EXPRESSION_MEMBERS: Readonly<Record<Exclude<ExpressionKind, "number">, rea
   byCell: [],
   call: ["args"],
   cell: ["mote"],
+  cellIndex: ["mote"],
   chance: ["p"],
   cmp: ["a", "b"],
   cond: ["when", "then", "otherwise"],
   contains: ["list", "value"],
+  coordinate: ["at", "axis"],
   count: [],
   countWhere: ["list", "value"],
   false: [],
   firstOccupant: ["at"],
+  fractalNoise: ["seed", "point", "octaves"],
+  infinity: [],
   item: ["list", "index"],
   length: ["list"],
   local: [],
@@ -46,11 +50,13 @@ const EXPRESSION_MEMBERS: Readonly<Record<Exclude<ExpressionKind, "number">, rea
   pos: ["coords"],
   random: [],
   rem: ["a", "b"],
+  seed: [],
   sum: ["list"],
   take: ["list", "count"],
   tick: [],
   total: [],
   true: [],
+  valueNoise: ["seed", "point"],
   within: ["of", "radius"],
 };
 
@@ -175,6 +181,9 @@ export function printedPaths(document: MotesDocument): DocumentPath[] {
       kind.fields.flatMap((field, at) => [
         ["kinds", index, "fields", at],
         ...triviaPaths(["kinds", index, "fields", at], field),
+        ...(field.t === "generated"
+          ? expressionPaths(field.e, ["kinds", index, "fields", at, "e"])
+          : []),
       ]),
     ),
     ["setup"],

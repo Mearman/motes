@@ -50,6 +50,8 @@ export type Mode = "seq" | "setup" | "sync";
 export interface RoutineInfo {
   /** Whether running it draws from the random stream. */
   readonly draws: boolean;
+  /** Whether it computes from its arguments, the position of a mote, the parameters and the seed alone, however deep, so a generated field may call it. */
+  readonly pure: boolean;
   readonly routine: Routine;
   /** Whether running it writes, removes, moves, spawns or transfers. */
   readonly writes: boolean;
@@ -66,6 +68,8 @@ export interface Model {
 
 /** Everything a check needs to know about where it is. */
 export interface Context {
+  /** Whether the block computes a generated field, which reads nothing of the world. */
+  readonly generator: boolean;
   /** Whether the block is part of a metric, which reads the world and never writes it or draws. */
   readonly metric: boolean;
   readonly mode: Mode;

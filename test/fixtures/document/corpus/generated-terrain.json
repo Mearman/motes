@@ -1,0 +1,483 @@
+{
+  "agentLayers": [],
+  "kinds": [
+    {
+      "fields": [
+        {
+          "chunk": 64,
+          "e": {
+            "args": [
+              {
+                "at": {
+                  "k": "at",
+                  "mote": {
+                    "k": "me"
+                  }
+                },
+                "axis": 0,
+                "k": "coordinate"
+              },
+              {
+                "at": {
+                  "k": "at",
+                  "mote": {
+                    "k": "me"
+                  }
+                },
+                "axis": 1,
+                "k": "coordinate"
+              }
+            ],
+            "k": "call",
+            "name": "terrain_height"
+          },
+          "id": "height",
+          "t": "generated",
+          "trivia": {
+            "c": [
+              "The land, as the engine generates it: noise at each cell."
+            ],
+            "t": "never stored"
+          }
+        },
+        {
+          "id": "marked",
+          "init": 0,
+          "t": "u8",
+          "trivia": {
+            "b": 1,
+            "c": [
+              "Free for a digger to mark."
+            ]
+          }
+        }
+      ],
+      "id": "cell",
+      "patch": true
+    }
+  ],
+  "layers": [],
+  "metrics": [
+    {
+      "body": [],
+      "e": {
+        "field": "height",
+        "k": "total",
+        "kind": "cell"
+      },
+      "id": "total"
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "sum",
+          "value": 0
+        },
+        {
+          "body": [
+            {
+              "clauses": [
+                {
+                  "body": [
+                    {
+                      "k": "bump",
+                      "name": "sum",
+                      "value": {
+                        "field": "height",
+                        "k": "of",
+                        "mote": {
+                          "k": "local",
+                          "name": "c"
+                        }
+                      }
+                    }
+                  ],
+                  "when": {
+                    "a": {
+                      "at": {
+                        "k": "at",
+                        "mote": {
+                          "k": "local",
+                          "name": "c"
+                        }
+                      },
+                      "axis": 0,
+                      "k": "coordinate"
+                    },
+                    "b": 2,
+                    "k": "cmp",
+                    "op": "=="
+                  }
+                }
+              ],
+              "k": "if",
+              "otherwise": []
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "all",
+            "kind": "cell"
+          },
+          "var": "c"
+        }
+      ],
+      "e": {
+        "k": "local",
+        "name": "sum"
+      },
+      "id": "column"
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "sum",
+          "value": 0
+        },
+        {
+          "body": [
+            {
+              "clauses": [
+                {
+                  "body": [
+                    {
+                      "k": "bump",
+                      "name": "sum",
+                      "value": {
+                        "args": [
+                          {
+                            "at": {
+                              "k": "at",
+                              "mote": {
+                                "k": "local",
+                                "name": "c"
+                              }
+                            },
+                            "axis": 0,
+                            "k": "coordinate"
+                          },
+                          {
+                            "at": {
+                              "k": "at",
+                              "mote": {
+                                "k": "local",
+                                "name": "c"
+                              }
+                            },
+                            "axis": 1,
+                            "k": "coordinate"
+                          }
+                        ],
+                        "k": "call",
+                        "name": "terrain_height"
+                      }
+                    }
+                  ],
+                  "when": {
+                    "a": {
+                      "at": {
+                        "k": "at",
+                        "mote": {
+                          "k": "local",
+                          "name": "c"
+                        }
+                      },
+                      "axis": 0,
+                      "k": "coordinate"
+                    },
+                    "b": 2,
+                    "k": "cmp",
+                    "op": "=="
+                  }
+                }
+              ],
+              "k": "if",
+              "otherwise": []
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "all",
+            "kind": "cell"
+          },
+          "var": "c"
+        }
+      ],
+      "e": {
+        "k": "local",
+        "name": "sum"
+      },
+      "id": "columnGenerated"
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "kept",
+          "value": 0
+        },
+        {
+          "k": "let",
+          "name": "fresh",
+          "value": 0
+        },
+        {
+          "body": [
+            {
+              "clauses": [
+                {
+                  "body": [
+                    {
+                      "k": "bump",
+                      "name": "kept",
+                      "value": {
+                        "field": "height",
+                        "k": "of",
+                        "mote": {
+                          "k": "local",
+                          "name": "c"
+                        }
+                      }
+                    },
+                    {
+                      "k": "bump",
+                      "name": "fresh",
+                      "value": {
+                        "args": [
+                          {
+                            "at": {
+                              "k": "at",
+                              "mote": {
+                                "k": "local",
+                                "name": "c"
+                              }
+                            },
+                            "axis": 0,
+                            "k": "coordinate"
+                          },
+                          {
+                            "at": {
+                              "k": "at",
+                              "mote": {
+                                "k": "local",
+                                "name": "c"
+                              }
+                            },
+                            "axis": 1,
+                            "k": "coordinate"
+                          }
+                        ],
+                        "k": "call",
+                        "name": "terrain_height"
+                      }
+                    }
+                  ],
+                  "when": {
+                    "a": {
+                      "at": {
+                        "k": "at",
+                        "mote": {
+                          "k": "local",
+                          "name": "c"
+                        }
+                      },
+                      "axis": 0,
+                      "k": "coordinate"
+                    },
+                    "b": 2,
+                    "k": "cmp",
+                    "op": "=="
+                  }
+                }
+              ],
+              "k": "if",
+              "otherwise": []
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "all",
+            "kind": "cell"
+          },
+          "var": "c"
+        }
+      ],
+      "e": {
+        "a": {
+          "k": "local",
+          "name": "fresh"
+        },
+        "b": {
+          "k": "local",
+          "name": "kept"
+        },
+        "k": "arith",
+        "op": "-"
+      },
+      "id": "dugVolume"
+    }
+  ],
+  "name": "generated-terrain",
+  "params": [
+    {
+      "def": 12,
+      "id": "size",
+      "max": 32,
+      "min": 8,
+      "t": "int"
+    },
+    {
+      "def": 12,
+      "id": "scale",
+      "max": 32,
+      "min": 2,
+      "t": "real"
+    },
+    {
+      "def": 4,
+      "id": "octaves",
+      "max": 6,
+      "min": 1,
+      "t": "int"
+    }
+  ],
+  "routines": [
+    {
+      "body": [],
+      "e": {
+        "a": {
+          "fn": "nearest",
+          "k": "math",
+          "x": {
+            "a": {
+              "a": {
+                "k": "fractalNoise",
+                "octaves": {
+                  "k": "param",
+                  "name": "octaves"
+                },
+                "point": {
+                  "items": [
+                    {
+                      "a": {
+                        "k": "local",
+                        "name": "x"
+                      },
+                      "b": {
+                        "k": "param",
+                        "name": "scale"
+                      },
+                      "k": "arith",
+                      "op": "/"
+                    },
+                    {
+                      "a": {
+                        "k": "local",
+                        "name": "y"
+                      },
+                      "b": {
+                        "k": "param",
+                        "name": "scale"
+                      },
+                      "k": "arith",
+                      "op": "/"
+                    }
+                  ],
+                  "k": "numbers"
+                },
+                "seed": {
+                  "k": "seed"
+                }
+              },
+              "b": 24,
+              "k": "arith",
+              "op": "*"
+            },
+            "b": 64,
+            "k": "arith",
+            "op": "*"
+          }
+        },
+        "b": 64,
+        "k": "arith",
+        "op": "/"
+      },
+      "gives": "number",
+      "id": "terrain_height",
+      "params": [
+        {
+          "name": "x",
+          "t": "number"
+        },
+        {
+          "name": "y",
+          "t": "number"
+        }
+      ],
+      "t": "reporter"
+    }
+  ],
+  "rules": [
+    {
+      "body": [
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "field": "height",
+                  "k": "change",
+                  "mote": {
+                    "k": "me"
+                  },
+                  "value": -0.125
+                }
+              ],
+              "when": {
+                "a": {
+                  "at": {
+                    "k": "at",
+                    "mote": {
+                      "k": "me"
+                    }
+                  },
+                  "axis": 0,
+                  "k": "coordinate"
+                },
+                "b": 2,
+                "k": "cmp",
+                "op": "=="
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        }
+      ],
+      "mode": "seq",
+      "name": "dig",
+      "on": "cell"
+    }
+  ],
+  "setup": {
+    "body": [],
+    "salt": 1
+  },
+  "space": {
+    "edge": "bounded",
+    "nbr": "moore",
+    "sizes": [
+      {
+        "k": "param",
+        "name": "size"
+      },
+      {
+        "k": "param",
+        "name": "size"
+      }
+    ]
+  },
+  "v": 2
+}
