@@ -386,6 +386,11 @@ impl World {
         self.with(|world| world.slot_of(kind, mote_id))
     }
 
+    /// The slots of the living motes of a kind in ascending order: every cell for an anchored kind.
+    fn slots(&self, kind: &str) -> PyResult<Vec<usize>> {
+        self.with(|world| world.living_slots(kind))
+    }
+
     /// The number of living motes of a kind.
     fn count(&self, kind: &str) -> PyResult<usize> {
         self.with(|world| world.count(kind))

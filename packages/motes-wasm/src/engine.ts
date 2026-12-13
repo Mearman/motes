@@ -84,6 +84,7 @@ export interface EngineWorldHandle {
   positionOf: (kind: string, slot: number) => Float64Array;
   occupants: (kind: string, cell: number) => Uint32Array;
   slotOf: (kind: string, id: number) => number | undefined;
+  slots: (kind: string) => Uint32Array;
   count: (kind: string) => number;
   total: (kind: string, field: string) => number;
   serialise: () => Uint8Array;

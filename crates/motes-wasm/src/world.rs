@@ -428,6 +428,15 @@ impl EngineWorld {
         }
     }
 
+    /// The slots of the living motes of a kind in ascending order: every cell for an anchored kind.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` for an unknown kind.
+    pub fn slots(&mut self, kind: &str) -> Result<Vec<u32>, JsValue> {
+        self.enter(|world| world.living_slots(kind).and_then(slots))
+    }
+
     /// The number of living motes of a kind.
     ///
     /// # Errors

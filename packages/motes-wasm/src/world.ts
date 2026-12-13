@@ -214,6 +214,12 @@ export interface World {
    */
   slotOf: (kind: string, id: number) => number | undefined;
   /**
+   * The living motes of a kind.
+   * @param kind - The kind's name.
+   * @returns Their slots in ascending order: every cell for an anchored kind.
+   */
+  slots: (kind: string) => readonly number[];
+  /**
    * Writes a field of a mote outside any system.
    * @param kind - The kind's name.
    * @param slot - The mote's slot.
@@ -510,6 +516,7 @@ function wrapWorld(handle: Readonly<EngineWorldHandle>, binding: Binding): World
     },
     serialise: () => handle.serialise(),
     slotOf: (kind, id) => handle.slotOf(kind, id),
+    slots: (kind) => Array.from(handle.slots(kind)),
     spawn: (kind, init) => {
       const entries = Object.entries(init.fields ?? {});
 
