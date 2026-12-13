@@ -47,37 +47,39 @@ Writing to another mote is the `set` or `change` block with a mote that is not t
 
 The schema checks shape: the members, their types and the tag of every node. `checkDocument` runs the schema and then the validator, which checks what needs the document's own names and types. Every finding has a `path` into the document, the `rule` it breaks and a `message` that names the values involved. `VALIDATION_RULES` gives each rule's statement, and every rule has a rejection test.
 
-| Rule                  | What it demands                                                                      |
-| --------------------- | ------------------------------------------------------------------------------------ |
-| `version`             | The version is one the library reads (older ones migrate, newer ones are refused).   |
-| `schema`              | The document has the shape its version defines.                                      |
-| `reserved-identifier` | A name is not a keyword or API name in either language.                              |
-| `duplicate-name`      | A name is declared once in its namespace.                                            |
-| `parameter-range`     | A default lies within the range or the choices.                                      |
-| `space-neighbourhood` | A neighbourhood given by a parameter names a choice of moore or von-neumann only.    |
-| `space-size`          | A size given by a parameter names an integer parameter that is at least 1.           |
-| `field-init`          | An initial value fits its field type.                                                |
-| `patch-kind-count`    | At most one kind has patches.                                                        |
-| `unknown-kind`        | A kind named is declared.                                                            |
-| `unknown-field`       | A field named is declared on the kind.                                               |
-| `unknown-parameter`   | A parameter named is declared.                                                       |
-| `unknown-local`       | A local is declared in the same or an enclosing block, never used outside its block. |
-| `redeclared-local`    | A local is declared once, and never under the name of a parameter or kind.           |
-| `immutable-local`     | A loop variable is never assigned.                                                   |
-| `type-mismatch`       | Every input has the type its block takes.                                            |
-| `kind-mismatch`       | A list or mote has the kind the block names.                                         |
-| `wrong-kind-class`    | A block that needs patches or agents gets the one it needs.                          |
-| `no-patches`          | A block that needs the patches is used only when a patches kind is declared.         |
-| `no-visited-mote`     | The visited mote exists only inside a rule.                                          |
-| `sequential-only`     | A rule that runs all motes at once writes and removes only the visited mote.         |
-| `conserved-write`     | A conserved field changes only through a transfer.                                   |
-| `transfer-field`      | A transfer moves a conserved field.                                                  |
-| `metric-reporter`     | A metric reads only constants, parameters, the tick, counts, totals and arithmetic.  |
-| `math-arity`          | A maths function gets the arguments it takes.                                        |
-| `position-arity`      | A position and a heading have one component per axis.                                |
-| `repeat-count`        | A constant repeat count is a non-negative integer.                                   |
-| `layer-range`         | A fixed range has its low end below its high end.                                    |
-| `colour-class`        | A colour class is one of the categorical palette's.                                  |
+| Rule                  | What it demands                                                                                                                                                          |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `version`             | The version is one the library reads (older ones migrate, newer ones are refused).                                                                                       |
+| `schema`              | The document has the shape its version defines.                                                                                                                          |
+| `reserved-identifier` | A name is not a keyword or API name in either language.                                                                                                                  |
+| `duplicate-name`      | A name is declared once in its namespace.                                                                                                                                |
+| `parameter-range`     | A default lies within the range or the choices.                                                                                                                          |
+| `space-neighbourhood` | A neighbourhood given by a parameter names a choice of moore or von-neumann only.                                                                                        |
+| `space-size`          | A size given by a parameter names an integer parameter that is at least 1.                                                                                               |
+| `field-init`          | An initial value fits its field type.                                                                                                                                    |
+| `patch-kind-count`    | At most one kind has patches.                                                                                                                                            |
+| `unknown-kind`        | A kind named is declared.                                                                                                                                                |
+| `unknown-field`       | A field named is declared on the kind.                                                                                                                                   |
+| `unknown-parameter`   | A parameter named is declared.                                                                                                                                           |
+| `unknown-local`       | A local is declared in the same or an enclosing block, never used outside its block.                                                                                     |
+| `redeclared-local`    | A local is declared once, and never under the name of a parameter or kind.                                                                                               |
+| `immutable-local`     | A loop variable is never assigned.                                                                                                                                       |
+| `type-mismatch`       | Every input has the type its block takes.                                                                                                                                |
+| `kind-mismatch`       | A list or mote has the kind the block names.                                                                                                                             |
+| `wrong-kind-class`    | A block that needs patches or agents gets the one it needs.                                                                                                              |
+| `no-patches`          | A block that needs the patches is used only when a patches kind is declared.                                                                                             |
+| `no-visited-mote`     | The visited mote exists only inside a rule.                                                                                                                              |
+| `sequential-only`     | A rule that runs all motes at once writes and removes only the visited mote.                                                                                             |
+| `change-form`         | A write of a field to the same field of the same mote plus an amount is a change block, never a set block, since both print as the same text.                            |
+| `comment-form`        | A comment block carries only blank lines before it and is not directly followed by a block that is not a comment, since it would read back as that block's comment line. |
+| `conserved-write`     | A conserved field changes only through a transfer.                                                                                                                       |
+| `transfer-field`      | A transfer moves a conserved field.                                                                                                                                      |
+| `metric-reporter`     | A metric reads only constants, parameters, the tick, counts, totals and arithmetic.                                                                                      |
+| `math-arity`          | A maths function gets the arguments it takes.                                                                                                                            |
+| `position-arity`      | A position and a heading have one component per axis.                                                                                                                    |
+| `repeat-count`        | A constant repeat count is a non-negative integer.                                                                                                                       |
+| `layer-range`         | A fixed range has its low end below its high end.                                                                                                                        |
+| `colour-class`        | A colour class is one of the categorical palette's.                                                                                                                      |
 
 Booleans are never stored, which `type-mismatch` enforces: a condition is the type of a comparison, `and`, `or`, `not`, `chance`, `true` and `false`, and no local, field or parameter holds one. A field is set from a `cond` with a number on each side.
 

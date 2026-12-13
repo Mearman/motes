@@ -22,12 +22,28 @@ const NOT_A_CONDITION = 3;
 const AFTER_USE = 3;
 const ME = { k: "me" };
 const RULE_BODY = ["rules", 0, "body"] as const;
+/** The index of the block after the one a rejection case adds at index 2. */
+const FOLLOWING = 3;
 /** A second kind, free, for the cases that need an agent. */
 const AGENT_KIND = { fields: [{ id: "energy", init: 0, t: "f64" }], id: "ant", patch: false };
 const KINDS_END = ["kinds", 1] as const;
 
 /** One rejection per rule of the validator, keyed by the rule so a rule without one fails the coverage test below. */
 const REJECTIONS: Readonly<Record<RuleId, Rejection>> = {
+  "change-form": {
+    edits: [
+      {
+        path: [...RULE_BODY, 2],
+        value: {
+          field: "alive",
+          k: "set",
+          mote: ME,
+          value: { a: { field: "alive", k: "of", mote: ME }, b: 1, k: "arith", op: "+" },
+        },
+      },
+    ],
+    path: [...RULE_BODY, 2],
+  },
   "colour-class": {
     edits: [
       { path: KINDS_END, value: AGENT_KIND },
@@ -37,6 +53,13 @@ const REJECTIONS: Readonly<Record<RuleId, Rejection>> = {
       },
     ],
     path: ["agentLayers", 0, "colour", "class"],
+  },
+  "comment-form": {
+    edits: [
+      { path: [...RULE_BODY, 2], value: { k: "comment", text: "note" } },
+      { path: [...RULE_BODY, FOLLOWING], value: { field: "alive", k: "set", mote: ME, value: 1 } },
+    ],
+    path: [...RULE_BODY, 2],
   },
   "conserved-write": {
     edits: [

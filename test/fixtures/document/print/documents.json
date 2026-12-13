@@ -237,12 +237,7 @@
             "k": "comment",
             "text": "above",
             "trivia": {
-              "b": 2,
-              "c": [
-                "first",
-                "second"
-              ],
-              "t": "after"
+              "b": 2
             }
           },
           {
@@ -250,6 +245,14 @@
             "k": "set",
             "mote": {
               "k": "me"
+            },
+            "trivia": {
+              "b": 1,
+              "c": [
+                "first",
+                "second"
+              ],
+              "t": "after"
             },
             "value": 1
           }

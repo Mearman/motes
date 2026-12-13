@@ -1,4 +1,5 @@
 import { RESERVED_IDENTIFIERS } from "./identifiers.ts";
+import { draws } from "./print-context.ts";
 import {
   asAgentMote,
   asCondition,
@@ -7,7 +8,16 @@ import {
   asNumber,
   expression,
 } from "./validate-expressions.ts";
-import { NUMBER, Scope, describe, fieldNamed, isMe, kindNamed, same } from "./validate-context.ts";
+import {
+  NUMBER,
+  Scope,
+  describe,
+  equal,
+  fieldNamed,
+  isMe,
+  kindNamed,
+  same,
+} from "./validate-context.ts";
 import type { DocumentPath } from "./diagnostics.ts";
 import type { Expression, Statement, StatementKind, StatementNode } from "./schema.ts";
 import type { Binding, Context, Ty } from "./validate-context.ts";
@@ -39,7 +49,55 @@ export function body(
   const inner: Context = { ...c, scope };
   statements.forEach((step, index) => {
     statement(step, [...path, index], inner);
+    commentForm(step, statements[index + 1], [...path, index], c);
   });
+}
+
+/** Whether a statement has a blank line before it, which a comment block before it needs to stay a block. */
+function separated(step: Statement): boolean {
+  return (step.trivia?.b ?? 0) > 0;
+}
+
+/** Checks that a comment block reads back as a comment block: it carries only blank lines before it, and a non-comment block that follows it directly (through any comments that follow it directly) is not the one it would be read as the comment line of. */
+function commentForm(
+  step: Statement,
+  next: Statement | undefined,
+  path: DocumentPath,
+  c: Context,
+): void {
+  if (step.k !== "comment") {
+    return;
+  }
+  if (step.trivia?.c !== undefined || step.trivia?.t !== undefined) {
+    c.report(
+      [...path, "trivia"],
+      "comment-form",
+      "A comment block carries only blank lines before it; its own text is the comment.",
+    );
+  }
+  if (next !== undefined && next.k !== "comment" && !separated(next)) {
+    c.report(
+      path,
+      "comment-form",
+      "A comment block directly above another block would read back as that block's comment line; put a blank line before the block, or write the text as the block's comment line.",
+    );
+  }
+}
+
+/** Whether a set writes the field it reads from the same mote plus an amount, which is a change block. */
+function isChange(node: StatementNode<"set">): boolean {
+  const { value } = node;
+
+  return (
+    typeof value === "object" &&
+    value.k === "arith" &&
+    value.op === "+" &&
+    typeof value.a === "object" &&
+    value.a.k === "of" &&
+    value.a.field === node.field &&
+    equal(value.a.mote, node.mote) &&
+    !draws(node.mote)
+  );
 }
 
 function storable(
@@ -211,6 +269,13 @@ const statementHandlers: { readonly [K in StatementKind]: StatementHandler<K> } 
   },
   set: (node, path, c) => {
     writeTarget(node, path, c);
+    if (isChange(node)) {
+      c.report(
+        path,
+        "change-form",
+        `A write of ${node.field} to itself plus an amount is a change block, not a set block.`,
+      );
+    }
   },
   spawn: (node, path, c) => {
     const kind = kindNamed(node.kind, [...path, "kind"], c);
