@@ -1,4 +1,5 @@
 import { BINARY_MATH } from "./schema-nodes.ts";
+import { PURE_EXPRESSIONS } from "./validate-routines.ts";
 import {
   CONDITION,
   NUMBER,
@@ -24,8 +25,15 @@ const METRIC_FORBIDDEN: ReadonlySet<ExpressionKind> = new Set<ExpressionKind>([
   "random",
 ]);
 
+/** The number of octaves of fractal noise is at least 1, and a constant one is a whole number. */
+const FIRST_OCTAVE = 1;
+
 export function asNumber(node: Expression, path: DocumentPath, c: Context, what: string): void {
   expect(expression(node, path, c), "number", c, { path, what });
+}
+
+export function asPosition(node: Expression, path: DocumentPath, c: Context, what: string): void {
+  expect(expression(node, path, c), "position", c, { path, what });
 }
 
 export function asNumbers(node: Expression, path: DocumentPath, c: Context, what: string): void {
@@ -177,6 +185,11 @@ const expressionHandlers: {
 
     return patch === undefined ? undefined : { kind: patch.id, t: "mote" };
   },
+  cellIndex: (node, path, c) => {
+    asMote(node.mote, [...path, "mote"], c, "The mote");
+
+    return NUMBER;
+  },
   chance: (node, path, c) => {
     asNumber(node.p, [...path, "p"], c, "The probability");
 
@@ -222,6 +235,22 @@ const expressionHandlers: {
 
     return CONDITION;
   },
+  coordinate: (node, path, c) => {
+    asPosition(node.at, [...path, "at"], c, "The position");
+    asNumber(node.axis, [...path, "axis"], c, "The axis");
+    if (
+      typeof node.axis === "number" &&
+      !(Number.isInteger(node.axis) && node.axis >= 0 && node.axis < c.model.axes)
+    ) {
+      c.report(
+        [...path, "axis"],
+        "axis-range",
+        `The axis ${String(node.axis)} is not a whole number from 0 below the ${String(c.model.axes)} axes of the space.`,
+      );
+    }
+
+    return NUMBER;
+  },
   count: (node, path, c) => {
     kindNamed(node.kind, [...path, "kind"], c);
 
@@ -235,6 +264,24 @@ const expressionHandlers: {
   },
   false: () => CONDITION,
   firstOccupant: (node, path, c) => occupantsOf(node, path, c, "mote"),
+  fractalNoise: (node, path, c) => {
+    asNumber(node.seed, [...path, "seed"], c, "The seed");
+    asNumbers(node.point, [...path, "point"], c, "The point");
+    asNumber(node.octaves, [...path, "octaves"], c, "The number of octaves");
+    if (
+      typeof node.octaves === "number" &&
+      !(Number.isInteger(node.octaves) && node.octaves >= FIRST_OCTAVE)
+    ) {
+      c.report(
+        [...path, "octaves"],
+        "noise-octaves",
+        `${String(node.octaves)} octaves is not a whole number of at least 1.`,
+      );
+    }
+
+    return NUMBER;
+  },
+  infinity: () => NUMBER,
   item: (node, path, c) => {
     asNumbers(node.list, [...path, "list"], c, "The list");
     asNumber(node.index, [...path, "index"], c, "The index");
@@ -368,6 +415,7 @@ const expressionHandlers: {
 
     return NUMBER;
   },
+  seed: () => NUMBER,
   sum: (node, path, c) => {
     listWithField(node, path, c);
 
@@ -389,6 +437,12 @@ const expressionHandlers: {
     return NUMBER;
   },
   true: () => CONDITION,
+  valueNoise: (node, path, c) => {
+    asNumber(node.seed, [...path, "seed"], c, "The seed");
+    asNumbers(node.point, [...path, "point"], c, "The point");
+
+    return NUMBER;
+  },
   within: (node, path, c) => {
     const mote = asPatchMote(node.of, [...path, "of"], c, "The patch");
     asNumber(node.radius, [...path, "radius"], c, "The radius");
@@ -452,6 +506,13 @@ export function checkCall(
       path,
       "metric-reporter",
       `A metric may not call ${node.name}, which ${info.writes ? "writes" : "draws"}.`,
+    );
+  }
+  if (c.generator && !info.pure) {
+    c.report(
+      path,
+      "generator-purity",
+      `A generated field may not call ${node.name}, which reads the world, draws or writes.`,
     );
   }
   if (c.mode === "sync" && info.writes) {
@@ -530,6 +591,13 @@ function evaluate<K extends Exclude<ExpressionKind, "number">>(
 ): Ty | undefined {
   if (c.metric && METRIC_FORBIDDEN.has(kind)) {
     c.report(path, "metric-reporter", `A metric may not draw, and ${kind} does.`);
+  }
+  if (c.generator && !PURE_EXPRESSIONS.has(kind)) {
+    c.report(
+      path,
+      "generator-purity",
+      `A generated field computes from its cell, the parameters and the seed alone, and ${kind} reads the world or draws.`,
+    );
   }
 
   return expressionHandlers[kind](node, path, c);

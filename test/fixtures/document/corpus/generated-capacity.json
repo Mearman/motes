@@ -1,0 +1,140 @@
+{
+  "agentLayers": [],
+  "kinds": [
+    {
+      "fields": [
+        {
+          "chunk": 256,
+          "e": {
+            "fn": "min",
+            "k": "math",
+            "x": 4,
+            "y": {
+              "fn": "floor",
+              "k": "math",
+              "x": {
+                "a": {
+                  "fn": "max",
+                  "k": "math",
+                  "x": 0,
+                  "y": {
+                    "fn": "min",
+                    "k": "math",
+                    "x": 1,
+                    "y": {
+                      "a": {
+                        "a": {
+                          "k": "fractalNoise",
+                          "octaves": 3,
+                          "point": {
+                            "items": [
+                              {
+                                "a": {
+                                  "at": {
+                                    "k": "at",
+                                    "mote": {
+                                      "k": "me"
+                                    }
+                                  },
+                                  "axis": 0,
+                                  "k": "coordinate"
+                                },
+                                "b": 8,
+                                "k": "arith",
+                                "op": "/"
+                              },
+                              {
+                                "a": {
+                                  "at": {
+                                    "k": "at",
+                                    "mote": {
+                                      "k": "me"
+                                    }
+                                  },
+                                  "axis": 1,
+                                  "k": "coordinate"
+                                },
+                                "b": 8,
+                                "k": "arith",
+                                "op": "/"
+                              }
+                            ],
+                            "k": "numbers"
+                          },
+                          "seed": {
+                            "k": "seed"
+                          }
+                        },
+                        "b": 0.3,
+                        "k": "arith",
+                        "op": "-"
+                      },
+                      "b": {
+                        "a": 0.7,
+                        "b": 0.3,
+                        "k": "arith",
+                        "op": "-"
+                      },
+                      "k": "arith",
+                      "op": "/"
+                    }
+                  }
+                },
+                "b": 5,
+                "k": "arith",
+                "op": "*"
+              }
+            }
+          },
+          "id": "capacity",
+          "t": "generated"
+        }
+      ],
+      "id": "patch",
+      "patch": true
+    }
+  ],
+  "layers": [],
+  "metrics": [
+    {
+      "body": [],
+      "e": {
+        "field": "capacity",
+        "k": "total",
+        "kind": "patch"
+      },
+      "id": "capacity"
+    }
+  ],
+  "name": "generated-capacity",
+  "params": [
+    {
+      "def": 32,
+      "id": "size",
+      "max": 64,
+      "min": 8,
+      "t": "int"
+    }
+  ],
+  "routines": [],
+  "rules": [],
+  "setup": {
+    "body": [],
+    "salt": 1
+  },
+  "space": {
+    "edge": "torus",
+    "nbr": "von-neumann",
+    "sizes": [
+      {
+        "k": "param",
+        "name": "size"
+      },
+      {
+        "k": "param",
+        "name": "size"
+      }
+    ]
+  },
+  "v": 2
+}

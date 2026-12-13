@@ -69,7 +69,10 @@ export function parameterCall(parameter: Parameter): { method: string; options: 
  * @param field - The field.
  * @returns The API function and its numbers.
  */
-export function fieldCall(field: Field): { args: readonly number[]; fn: string } {
+export function fieldCall(field: Exclude<Field, { readonly t: "generated" }>): {
+  args: readonly number[];
+  fn: string;
+} {
   return field.t === "conserved"
     ? { args: [field.init, field.exp], fn: "conserved" }
     : { args: [field.init], fn: field.t };

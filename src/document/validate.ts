@@ -9,6 +9,7 @@ import type {
   AgentLayer,
   DeclarationKind,
   Field,
+  Kind,
   Layer,
   Metric,
   MotesDocument,
@@ -61,6 +62,9 @@ function checkParameter(parameter: Parameter, path: DocumentPath, report: Contex
 }
 
 function checkField(field: Field, path: DocumentPath, report: Context["report"]): void {
+  if (field.t === "generated") {
+    return;
+  }
   const { init } = field;
   if (field.t === "u8" && !(Number.isInteger(init) && init >= 0 && init <= U8_MAX)) {
     report(
@@ -77,6 +81,35 @@ function checkField(field: Field, path: DocumentPath, report: Context["report"])
       `${String(init)} is not a multiple of the quantum 2 to the ${String(field.exp)}.`,
     );
   }
+}
+
+/** A generated field's value is a number computed from the position of its cell, so `me` is the patch and nothing else of the world is readable. */
+function checkGenerated(
+  field: Extract<Field, { readonly t: "generated" }>,
+  kind: Kind,
+  path: DocumentPath,
+  c: Context,
+): void {
+  if (!kind.patch) {
+    c.report(
+      path.slice(0, -1),
+      "generated-field",
+      `${kind.id} is an agents kind, and only a patch has a generated field.`,
+    );
+
+    return;
+  }
+  const inside: Context = {
+    ...c,
+    generator: true,
+    mode: "seq",
+    scope: new Scope(undefined),
+    visited: kind,
+  };
+  expect(expression(field.e, path, inside), "number", c, {
+    path,
+    what: "A generated field's value",
+  });
 }
 
 function checkLayer(layer: Layer, path: DocumentPath, c: Context): void {
@@ -300,6 +333,9 @@ const declarationChecks: Record<DeclarationKind, DeclarationCheck> = {
         const path = ["kinds", index, "fields", at];
         declareName(fieldNames, field.id, [...path, "id"], c.report);
         checkField(field, path, c.report);
+        if (field.t === "generated") {
+          checkGenerated(field, kind, [...path, "e"], c);
+        }
       });
     });
   },
@@ -362,6 +398,7 @@ export const VALIDATED_DECLARATION_KINDS: readonly DeclarationKind[] =
 export function validateDocument(document: MotesDocument): readonly Diagnostic[] {
   const diagnostics: Diagnostic[] = [];
   const context: Context = {
+    generator: false,
     metric: false,
     mode: "setup",
     model: {

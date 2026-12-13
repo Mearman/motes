@@ -46,14 +46,18 @@ export const PRECEDENCE: Readonly<Record<Exclude<ExpressionKind, "arith" | "numb
   byCell: ATOM,
   call: ATOM,
   cell: ATOM,
+  cellIndex: ATOM,
   chance: ATOM,
   cmp: BOTH(LEVEL.comparison),
   cond: BOTH(LEVEL.conditional),
   contains: ATOM,
+  coordinate: ATOM,
   count: ATOM,
   countWhere: ATOM,
   false: ATOM,
   firstOccupant: ATOM,
+  fractalNoise: ATOM,
+  infinity: ATOM,
   item: ATOM,
   length: ATOM,
   local: ATOM,
@@ -72,11 +76,13 @@ export const PRECEDENCE: Readonly<Record<Exclude<ExpressionKind, "arith" | "numb
   pos: ATOM,
   random: ATOM,
   rem: { python: LEVEL.atom, typescript: LEVEL.multiplicative },
+  seed: ATOM,
   sum: ATOM,
   take: ATOM,
   tick: ATOM,
   total: ATOM,
   true: ATOM,
+  valueNoise: ATOM,
   within: ATOM,
 };
 
@@ -88,7 +94,7 @@ export const ARITHMETIC_PRECEDENCE: Readonly<Record<"*" | "+" | "-" | "/", Bindi
   "/": { python: LEVEL.atom, typescript: LEVEL.multiplicative },
 };
 
-/** The strength of a negative number, which prints with a sign. */
+/** The strength of a negative number and of negative infinity, which print with a sign. */
 const NEGATIVE = BOTH(LEVEL.unary);
 
 /** The levels, for the operand slots of the printers. */
@@ -106,6 +112,9 @@ export function precedenceOf(node: Expression, language: Language): number {
   }
   if (node.k === "arith") {
     return ARITHMETIC_PRECEDENCE[node.op][language];
+  }
+  if (node.k === "infinity" && node.negative === true) {
+    return NEGATIVE[language];
   }
 
   return PRECEDENCE[node.k][language];

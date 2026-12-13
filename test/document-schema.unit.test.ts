@@ -21,7 +21,7 @@ const NOT_TEXT = 7;
 const CURRENT = documentFixtures().filter((entry) => entry.version === DOCUMENT_VERSION);
 /** The rows of the design's block table (issue 110, section A): the first and the last, and the one row that is not a kind of its own: row 18 writes to another mote, which is the `set` or `change` block of row 16 with a mote that is not the visited one (the validator's `sequential-only` rule). */
 const FIRST_ROW = 1;
-const LAST_ROW = 46;
+const LAST_ROW = 47;
 const WRITE_TO_OTHER_ROW = 18;
 
 describe("the schema round trip", () => {

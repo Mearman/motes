@@ -6,6 +6,9 @@ import type { ParseContext } from "./parse-context.ts";
 import type { Expr } from "./parse-syntax.ts";
 import type { Expression, ExpressionKind, ExpressionNode } from "./schema-nodes.ts";
 
+/** The operands of `fractalNoise`: the seed, the point and the number of octaves. */
+const FRACTAL_NOISE_ARITY = 3;
+
 type RecognisedKind = Exclude<ExpressionKind, "number">;
 type ArithmeticOperator = "*" | "+" | "-" | "/";
 type ComparisonOperator = "!=" | "<" | "<=" | "==" | ">" | ">=";
@@ -270,6 +273,7 @@ const MEMBERS_OF_A_LIST = [
 const NOT_A_VALUE: Readonly<Record<string, string>> = {
   conserved: "conserved(...) declares a field, inside a kind",
   f64: "f64(...) declares a field, inside a kind",
+  generated: "generated(...) declares a field, inside a patch kind",
   i32: "i32(...) declares a field, inside a kind",
   model: "model(...) declares the model, once, at the top",
   range: "range(n) is the count of a repeat, in for (const i of range(n))",
@@ -326,6 +330,7 @@ export const EXPRESSION_RECOGNISERS: { readonly [K in RecognisedKind]: Recognise
   byCell: { form: { t: "member" } },
   call: { form: { t: "routine" } },
   cell: { form: { t: "member" } },
+  cellIndex: apiCall(["cellIndex"], 1, (a) => ({ k: "cellIndex", mote: a.expression(0, "mote") })),
   chance: apiCall(["chance"], 1, (a) => ({ k: "chance", p: a.expression(0, "p") })),
   cmp: { form: { t: "operator" } },
   cond: { form: { t: "operator" } },
@@ -333,6 +338,11 @@ export const EXPRESSION_RECOGNISERS: { readonly [K in RecognisedKind]: Recognise
     k: "contains",
     list: a.expression(0, "list"),
     value: a.expression(1, "value"),
+  })),
+  coordinate: apiCall(["coordinate"], 2, (a) => ({
+    at: a.expression(0, "at"),
+    axis: a.expression(1, "axis"),
+    k: "coordinate",
   })),
   count: apiCall(["count"], 1, (a) => ({ k: "count", kind: a.kind(0) })),
   countWhere: apiMethod("countWhere", 2, (a) => {
@@ -352,6 +362,13 @@ export const EXPRESSION_RECOGNISERS: { readonly [K in RecognisedKind]: Recognise
     k: "firstOccupant",
     kind: a.kind(0),
   })),
+  fractalNoise: apiCall(["fractalNoise"], FRACTAL_NOISE_ARITY, (a) => ({
+    k: "fractalNoise",
+    octaves: a.expression(2, "octaves"),
+    point: a.expression(1, "point"),
+    seed: a.expression(0, "seed"),
+  })),
+  infinity: { form: { t: "atom" } },
   item: apiCall(["itemAt"], 2, (a) => ({
     index: a.expression(1, "index"),
     k: "item",
@@ -401,6 +418,7 @@ export const EXPRESSION_RECOGNISERS: { readonly [K in RecognisedKind]: Recognise
   }),
   random: apiCall(["random"], 0, () => ({ k: "random" })),
   rem: { form: { t: "operator" } },
+  seed: apiCall(["seed"], 0, () => ({ k: "seed" })),
   sum: apiMethod("sum", 1, (a) => {
     const { field, kind } = a.reference(0);
 
@@ -418,6 +436,11 @@ export const EXPRESSION_RECOGNISERS: { readonly [K in RecognisedKind]: Recognise
     return { field, k: "total", kind };
   }),
   true: { form: { t: "atom" } },
+  valueNoise: apiCall(["valueNoise"], 2, (a) => ({
+    k: "valueNoise",
+    point: a.expression(1, "point"),
+    seed: a.expression(0, "seed"),
+  })),
   within: apiMethod("within", 1, (a) => ({
     k: "within",
     of: a.receiver("of"),
@@ -725,9 +748,34 @@ function methodCall(
   return found.build(new Args(call, operands, target.receiver), typescript);
 }
 
+/**
+ * Whether a name is the model API's `INFINITY`, which must be imported to be used.
+ * @param context - The parse.
+ * @param node - The name.
+ * @returns True for `INFINITY`.
+ * @throws Rejection when it is not imported.
+ */
+function isInfinity(context: ParseContext, node: Expr & { readonly t: "name" }): boolean {
+  if (context.member(node.name) !== "INFINITY") {
+    return false;
+  }
+  if (!context.imported.has("INFINITY")) {
+    return context.reject(
+      node,
+      "INFINITY that is not imported",
+      "INFINITY is a constant of the model API; import it before using it",
+    );
+  }
+
+  return true;
+}
+
 function bareName(context: ParseContext, node: Expr & { readonly t: "name" }): Expression {
   if (node.name === "me") {
     return { k: "me" };
+  }
+  if (isInfinity(context, node)) {
+    return { k: "infinity" };
   }
   const restored = context.identifier(node, node.name);
   if (context.kinds.declared(restored)) {
@@ -845,6 +893,9 @@ function recognise(context: ParseContext, node: Expr, path: DocumentPath): Expre
       const form = OPERATORS[context.language][node.operator];
       if (node.operator === "-" && node.operand.t === "number") {
         return -numberValue(context, node.operand);
+      }
+      if (node.operator === "-" && node.operand.t === "name" && isInfinity(context, node.operand)) {
+        return { k: "infinity", negative: true };
       }
       if (form !== undefined && "kind" in form && form.kind === "not") {
         return { a: expression(context, node.operand, [...path, "a"]), k: "not" };

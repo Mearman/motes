@@ -194,6 +194,9 @@ export function expressionTable(syntax: ExpressionSyntax): ExpressionTable {
       p.base(node.mote, [...path, "mote"]);
       p.writer.write(".cell");
     },
+    cellIndex: (node, p, path) => {
+      callApi(p, "cellIndex", [argument(p, node.mote, [...path, "mote"])]);
+    },
     chance: (node, p, path) => {
       callApi(p, "chance", [argument(p, node.p, [...path, "p"])]);
     },
@@ -207,6 +210,12 @@ export function expressionTable(syntax: ExpressionSyntax): ExpressionTable {
       callApi(p, "includesValue", [
         argument(p, node.list, [...path, "list"]),
         argument(p, node.value, [...path, "value"]),
+      ]);
+    },
+    coordinate: (node, p, path) => {
+      callApi(p, "coordinate", [
+        argument(p, node.at, [...path, "at"]),
+        argument(p, node.axis, [...path, "axis"]),
       ]);
     },
     count: (node, p) => {
@@ -233,6 +242,16 @@ export function expressionTable(syntax: ExpressionSyntax): ExpressionTable {
           p.writer.write(p.name(node.kind));
         },
       ]);
+    },
+    fractalNoise: (node, p, path) => {
+      callApi(p, "fractalNoise", [
+        argument(p, node.seed, [...path, "seed"]),
+        argument(p, node.point, [...path, "point"]),
+        argument(p, node.octaves, [...path, "octaves"]),
+      ]);
+    },
+    infinity: (node, p) => {
+      p.writer.write(`${node.negative === true ? "-" : ""}${p.api("INFINITY")}`);
     },
     item: (node, p, path) => {
       callApi(p, "itemAt", [
@@ -320,6 +339,9 @@ export function expressionTable(syntax: ExpressionSyntax): ExpressionTable {
       callApi(p, "random", []);
     },
     rem: syntax.rem,
+    seed: (_node, p) => {
+      callApi(p, "seed", []);
+    },
     sum: (node, p, path) => {
       callMember(p, { base: node.list, path: [...path, "list"] }, "sum", [
         () => {
@@ -345,6 +367,12 @@ export function expressionTable(syntax: ExpressionSyntax): ExpressionTable {
     },
     true: (_node, p) => {
       p.writer.write(syntax.true);
+    },
+    valueNoise: (node, p, path) => {
+      callApi(p, "valueNoise", [
+        argument(p, node.seed, [...path, "seed"]),
+        argument(p, node.point, [...path, "point"]),
+      ]);
     },
     within: (node, p, path) => {
       callMember(p, { base: node.of, path: [...path, "of"] }, "within", [

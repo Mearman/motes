@@ -164,6 +164,60 @@
       "id": "routines-inlined",
       "seed": 5,
       "ticks": 40
+    },
+    {
+      "document": "corpus/elementary.json",
+      "expect": {
+        "expHalf": 1.6487212707001282,
+        "expHuge": "inf",
+        "expMinusInfinity": 0,
+        "expOne": 2.7182818284590455,
+        "highest": 3,
+        "infinity": "inf",
+        "logInfinity": "inf",
+        "logNegative": "nan",
+        "logTwo": 0.6931471805599453,
+        "logZero": "-inf",
+        "lowest": 1,
+        "minusInfinity": "-inf"
+      },
+      "id": "elementary",
+      "seed": 1,
+      "ticks": 0
+    },
+    {
+      "document": "corpus/noise.json",
+      "expect": {
+        "antCells": 12,
+        "antX": 4,
+        "antY": 2,
+        "cellIndexSum": 120,
+        "fractalOneOctave": 0.3931616866029799,
+        "fractalThreeOctaves": 0.48913244753410773,
+        "seedIs": 7,
+        "valueNoiseFixed": 0.3140461240800505,
+        "valueNoiseSeeded": 0.24257217323009678,
+        "xSum": 24,
+        "ySum": 24
+      },
+      "id": "noise",
+      "seed": 7,
+      "ticks": 0
+    },
+    {
+      "document": "corpus/generated-terrain.json",
+      "expect": {
+        "dugVolume": 4.5
+      },
+      "id": "generated-terrain",
+      "seed": 5,
+      "ticks": 3
+    },
+    {
+      "document": "corpus/generated-capacity.json",
+      "id": "generated-capacity",
+      "seed": 3,
+      "ticks": 0
     }
   ]
 }

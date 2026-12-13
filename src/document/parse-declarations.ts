@@ -1,14 +1,16 @@
 import { RESERVED_FIELD_NAMES } from "./identifiers.ts";
-import { describe, kindNamed, literalNumber } from "./parse-expressions.ts";
+import { describe, expression, kindNamed, literalNumber } from "./parse-expressions.ts";
 import { metric, rule, setup } from "./parse-callbacks.ts";
 import { routine } from "./parse-routines.ts";
 import { bound, modelCall, stringOf, unbound, withTrivia } from "./parse-site.ts";
 import { triviaOf } from "./parse-trivia.ts";
 import { optionName, spell, unspell } from "./print-api.ts";
 import { PALETTES } from "./schema.ts";
+import type { DocumentPath } from "./diagnostics.ts";
 import type { ParseContext } from "./parse-context.ts";
 import type { Reading, Request, Site } from "./parse-site.ts";
 import type { Expr, Range } from "./parse-syntax.ts";
+import type { Expression } from "./schema-nodes.ts";
 import type { DeclarationKind, Field, Kind, Layer, Parameter, Space } from "./schema.ts";
 import type { AgentLayer } from "./schema.ts";
 
@@ -320,20 +322,68 @@ function space(request: Request): Reading {
   };
 }
 
-function fieldOf(context: ParseContext, id: string, value: Expr): Field {
+/** The kind a field is declared in, and where the field is in the document. */
+interface FieldSite {
+  readonly kind: string;
+  readonly path: DocumentPath;
+}
+
+/**
+ * Reads a generated field: `generated(chunk, (me) => value)` in TypeScript and `generated(chunk, lambda me: value)` in Python.
+ * @param context - The parse.
+ * @param id - The field's name.
+ * @param value - The call.
+ * @param site - The kind and the field's path.
+ * @returns The field.
+ * @throws Rejection when it is not of that form.
+ */
+function generatedField(
+  context: ParseContext,
+  id: string,
+  value: Expr & { readonly t: "call" },
+  site: FieldSite,
+): Field {
+  const [chunk, callback, ...rest] = value.args;
+  const function_ = callback?.value;
+  if (
+    chunk === undefined ||
+    chunk.name !== undefined ||
+    callback === undefined ||
+    callback.name !== undefined ||
+    rest.length > 0 ||
+    function_?.t !== "function" ||
+    function_.result === undefined ||
+    function_.params.length !== 1 ||
+    function_.params[0] !== "me"
+  ) {
+    return context.reject(
+      value,
+      `the generated field ${id}`,
+      context.language === "python"
+        ? "a generated field is generated(chunk, lambda me: value), a lambda of one expression of the patch me"
+        : "a generated field is generated(chunk, (me) => value), an arrow function of one expression of the patch me",
+    );
+  }
+  const { result } = function_;
+  let e: Expression = 0;
+  context.kinds.visiting(site.kind, () => {
+    e = expression(context, result, [...site.path, "e"]);
+  });
+
+  return { chunk: literalNumber(context, chunk.value), e, id, t: "generated" };
+}
+
+function fieldOf(context: ParseContext, id: string, value: Expr, site: FieldSite): Field {
   const reject = (): never =>
     context.reject(
       value,
       `the field ${id}`,
-      `a field is declared as u8(initial), i32(initial), f64(initial) or conserved(initial, exponent)`,
+      `a field is declared as u8(initial), i32(initial), f64(initial), conserved(initial, exponent) or generated(chunk, value)`,
     );
   if (value.t !== "call" || value.callee.t !== "name") {
     return reject();
   }
   const member = context.member(value.callee.name);
-  const numbers = value.args.map((argument) =>
-    argument.name === undefined ? literalNumber(context, argument.value) : Number.NaN,
-  );
   if (member !== undefined && !context.imported.has(member)) {
     return context.reject(
       value.callee,
@@ -344,6 +394,12 @@ function fieldOf(context: ParseContext, id: string, value: Expr): Field {
   if (member === undefined) {
     return reject();
   }
+  if (member === "generated") {
+    return generatedField(context, id, value, site);
+  }
+  const numbers = value.args.map((argument) =>
+    argument.name === undefined ? literalNumber(context, argument.value) : Number.NaN,
+  );
   const [init, exp, ...rest] = numbers;
   if (init === undefined || rest.length > 0) {
     return reject();
@@ -406,7 +462,7 @@ function kind(request: Request): Reading {
       );
     }
     const at = [...path, "fields", fields.length];
-    const field = fieldOf(context, key, entry.value);
+    const field = fieldOf(context, key, entry.value, { kind: id, path: at });
     const lead = context.layout.leading(cursor, entry, "merged", true);
     const trailing = context.layout.trailing(entry.after);
     const trivia = triviaOf(context, at, { above: lead.above, blank: lead.blank, trailing });

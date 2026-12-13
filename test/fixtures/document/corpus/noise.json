@@ -1,0 +1,369 @@
+{
+  "agentLayers": [],
+  "kinds": [
+    {
+      "fields": [
+        {
+          "id": "mark",
+          "init": 0,
+          "t": "u8"
+        }
+      ],
+      "id": "cell",
+      "patch": true
+    },
+    {
+      "fields": [
+        {
+          "id": "weight",
+          "init": 1,
+          "t": "f64"
+        }
+      ],
+      "id": "ant",
+      "patch": false
+    }
+  ],
+  "layers": [],
+  "metrics": [
+    {
+      "body": [],
+      "e": {
+        "k": "seed"
+      },
+      "id": "seedIs"
+    },
+    {
+      "body": [],
+      "e": {
+        "k": "valueNoise",
+        "point": {
+          "items": [
+            0.5,
+            0.25
+          ],
+          "k": "numbers"
+        },
+        "seed": 1
+      },
+      "id": "valueNoiseFixed"
+    },
+    {
+      "body": [],
+      "e": {
+        "k": "valueNoise",
+        "point": {
+          "items": [
+            3.2,
+            1.7
+          ],
+          "k": "numbers"
+        },
+        "seed": {
+          "k": "seed"
+        }
+      },
+      "id": "valueNoiseSeeded"
+    },
+    {
+      "body": [],
+      "e": {
+        "k": "fractalNoise",
+        "octaves": 1,
+        "point": {
+          "items": [
+            1.5,
+            2.5
+          ],
+          "k": "numbers"
+        },
+        "seed": 2
+      },
+      "id": "fractalOneOctave"
+    },
+    {
+      "body": [],
+      "e": {
+        "k": "fractalNoise",
+        "octaves": 3,
+        "point": {
+          "items": [
+            1.5,
+            2.5
+          ],
+          "k": "numbers"
+        },
+        "seed": 2
+      },
+      "id": "fractalThreeOctaves"
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "sum",
+          "value": 0
+        },
+        {
+          "body": [
+            {
+              "k": "bump",
+              "name": "sum",
+              "value": {
+                "k": "cellIndex",
+                "mote": {
+                  "k": "local",
+                  "name": "c"
+                }
+              }
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "all",
+            "kind": "cell"
+          },
+          "var": "c"
+        }
+      ],
+      "e": {
+        "k": "local",
+        "name": "sum"
+      },
+      "id": "cellIndexSum"
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "sum",
+          "value": 0
+        },
+        {
+          "body": [
+            {
+              "k": "bump",
+              "name": "sum",
+              "value": {
+                "at": {
+                  "k": "at",
+                  "mote": {
+                    "k": "local",
+                    "name": "c"
+                  }
+                },
+                "axis": 0,
+                "k": "coordinate"
+              }
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "all",
+            "kind": "cell"
+          },
+          "var": "c"
+        }
+      ],
+      "e": {
+        "k": "local",
+        "name": "sum"
+      },
+      "id": "xSum"
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "sum",
+          "value": 0
+        },
+        {
+          "body": [
+            {
+              "k": "bump",
+              "name": "sum",
+              "value": {
+                "at": {
+                  "k": "at",
+                  "mote": {
+                    "k": "local",
+                    "name": "c"
+                  }
+                },
+                "axis": 1,
+                "k": "coordinate"
+              }
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "all",
+            "kind": "cell"
+          },
+          "var": "c"
+        }
+      ],
+      "e": {
+        "k": "local",
+        "name": "sum"
+      },
+      "id": "ySum"
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "sum",
+          "value": 0
+        },
+        {
+          "body": [
+            {
+              "k": "bump",
+              "name": "sum",
+              "value": {
+                "k": "cellIndex",
+                "mote": {
+                  "k": "local",
+                  "name": "c"
+                }
+              }
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "all",
+            "kind": "ant"
+          },
+          "var": "c"
+        }
+      ],
+      "e": {
+        "k": "local",
+        "name": "sum"
+      },
+      "id": "antCells"
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "sum",
+          "value": 0
+        },
+        {
+          "body": [
+            {
+              "k": "bump",
+              "name": "sum",
+              "value": {
+                "at": {
+                  "k": "at",
+                  "mote": {
+                    "k": "local",
+                    "name": "c"
+                  }
+                },
+                "axis": 0,
+                "k": "coordinate"
+              }
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "all",
+            "kind": "ant"
+          },
+          "var": "c"
+        }
+      ],
+      "e": {
+        "k": "local",
+        "name": "sum"
+      },
+      "id": "antX"
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "sum",
+          "value": 0
+        },
+        {
+          "body": [
+            {
+              "k": "bump",
+              "name": "sum",
+              "value": {
+                "at": {
+                  "k": "at",
+                  "mote": {
+                    "k": "local",
+                    "name": "c"
+                  }
+                },
+                "axis": 1,
+                "k": "coordinate"
+              }
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "all",
+            "kind": "ant"
+          },
+          "var": "c"
+        }
+      ],
+      "e": {
+        "k": "local",
+        "name": "sum"
+      },
+      "id": "antY"
+    }
+  ],
+  "name": "noise",
+  "params": [],
+  "routines": [],
+  "rules": [],
+  "setup": {
+    "body": [
+      {
+        "at": {
+          "coords": [
+            1,
+            2
+          ],
+          "k": "pos"
+        },
+        "fields": [],
+        "k": "spawn",
+        "kind": "ant"
+      },
+      {
+        "at": {
+          "coords": [
+            3,
+            0
+          ],
+          "k": "pos"
+        },
+        "fields": [],
+        "k": "spawn",
+        "kind": "ant"
+      }
+    ],
+    "salt": 1
+  },
+  "space": {
+    "edge": "torus",
+    "nbr": "moore",
+    "sizes": [
+      4,
+      4
+    ]
+  },
+  "v": 2
+}

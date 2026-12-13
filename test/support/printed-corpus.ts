@@ -64,9 +64,9 @@ export type Declared = Pick<
   "agentLayers" | "defaults" | "id" | "layers" | "parameters"
 >;
 
-/** A program loaded: the world builder it exports and the definition of its model. */
+/** A program loaded: the world builder it exports, which takes a seed and the values chosen over the defaults, and the definition of its model. */
 export interface Program {
-  readonly build: (seed: number) => unknown;
+  readonly build: (seed: number, values?: Readonly<Record<string, number | string>>) => unknown;
   readonly definition: () => Declared;
 }
 
@@ -180,7 +180,12 @@ export function describedBits(value: Described): string {
   return bitsOf(value === "-0" ? -0 : value);
 }
 
-function isModelWorld(value: unknown): value is ModelWorld {
+/**
+ * Whether a value is a model world, which a printed program's `build` returns.
+ * @param value - Any value.
+ * @returns True when it has the members a model world has.
+ */
+export function isModelWorld(value: unknown): value is ModelWorld {
   return (
     typeof value === "object" &&
     value !== null &&
@@ -260,8 +265,12 @@ export async function loadTypeScript(
   }
 
   return {
-    build: (seed) => {
-      const world: unknown = Reflect.apply(build, undefined, [seed]);
+    build: (seed, values) => {
+      const world: unknown = Reflect.apply(
+        build,
+        undefined,
+        values === undefined ? [seed] : [seed, values],
+      );
 
       return world;
     },
@@ -295,13 +304,12 @@ export async function runTypeScript(
   {
     held.run(entry.ticks);
 
-    return {
-      agents: readAgents(held),
-      digest: fnv1a64(held.serialise()),
-      metrics: Object.fromEntries(
-        Object.entries(held.metrics()).map(([name, value]) => [name, describeNumber(value)]),
-      ),
-    };
+    // The metrics come before the snapshot, as in the Python run: a metric that reads a generated field realises its chunks, and the snapshot records which chunks are realised.
+    const metrics = Object.fromEntries(
+      Object.entries(held.metrics()).map(([name, value]) => [name, describeNumber(value)]),
+    );
+
+    return { agents: readAgents(held), digest: fnv1a64(held.serialise()), metrics };
   }
 }
 
