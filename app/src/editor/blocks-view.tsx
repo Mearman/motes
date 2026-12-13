@@ -19,6 +19,7 @@ import { loadProgram, programOf } from "./blockly-blocks.ts";
 import { BLOCKLY_MEDIA_DIRECTORY } from "../offline/paths.ts";
 import type { SpanMap } from "./blockly-shape.ts";
 import { innermostSpan, SourceGate } from "./sync.ts";
+import { FIRST_FRAME } from "./framing.ts";
 import { toolboxOf } from "./toolbox.ts";
 
 /** The props of the block view. */
@@ -52,8 +53,6 @@ Blockly.setLocale(
 const EDIT_SETTLE_MS = 120;
 /** How long the source must be still before the blocks are redrawn from it, so typing in the code view does not redraw on every key, in milliseconds. */
 const REDRAW_SETTLE_MS = 400;
-/** How the workspace first frames the program: as large as fits the program's width, between these scales, with its top left corner a margin in from the workspace's, in pixels. */
-const FIRST_FRAME = { margin: 16, maxScale: 1, minScale: 0.9 } as const;
 /** How much one press of a zoom button scales the workspace, as Blockly's own zoom controls do. */
 const ZOOM_STEP = 1;
 const ICON = 16;
@@ -108,19 +107,28 @@ class BlocksSession {
   }
 
   /**
-   * Frames the program the first time the workspace has a width: scaled to fit the program's width between {@link FIRST_FRAME}'s scales, with its top left corner in view, as a reader starts at the top of a file.
+   * Frames the program the first time the workspace has a width, as a reader starts at the top of a file: scaled so the blocks the first screen shows fit its width, between {@link FIRST_FRAME}'s scales, with the program's top left corner in view. Where even the least scale cannot fit them, the least scale holds and the left edge stays in view, so every block shows its start and the rest is a scroll away.
    */
   public frameOnce(): void {
-    const { width } = this.workspace.getMetricsManager().getViewMetrics();
+    const { height, width } = this.workspace.getMetricsManager().getViewMetrics();
     const box = this.workspace.getBlocksBoundingBox();
-    const programWidth = box.right - box.left;
-    if (this.framed || width <= 0 || programWidth <= 0) {
+    if (this.framed || width <= 0 || box.right <= box.left) {
       return;
     }
     this.framed = true;
+    // The first screen reaches furthest down at the least scale, so every block it could show is measured.
+    const firstScreen = box.top + height / FIRST_FRAME.minScale;
+    const right = Math.max(
+      ...this.workspace
+        .getTopBlocks(false)
+        .flatMap((block) => block.getDescendants(false))
+        .map((block) => block.getBoundingRectangleWithoutChildren())
+        .filter((rect) => rect.top < firstScreen)
+        .map((rect) => rect.right),
+    );
     const scale = Math.min(
       FIRST_FRAME.maxScale,
-      Math.max(FIRST_FRAME.minScale, (width - FIRST_FRAME.margin * 2) / programWidth),
+      Math.max(FIRST_FRAME.minScale, (width - FIRST_FRAME.margin * 2) / (right - box.left)),
     );
     this.workspace.setScale(scale);
     this.workspace.scroll(
