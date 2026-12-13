@@ -14,7 +14,10 @@ import {
 
 function readDocument(name: string): MotesDocument {
   const raw: unknown = JSON.parse(
-    readFileSync(join(import.meta.dirname, "..", "..", "src", "models", "documents", `${name}.json`), "utf8"),
+    readFileSync(
+      join(import.meta.dirname, "..", "..", "src", "models", "documents", `${name}.json`),
+      "utf8",
+    ),
   );
   const result = checkDocument(raw);
   if (!result.ok) {

@@ -375,7 +375,9 @@ export async function encodeState(state: ViewerState, codec: Readonly<ByteCodec>
   // The editor's views are written only when they are not the window's default, so a link of the default view is the one an earlier revision wrote.
   if (state.view.panes !== undefined) {
     if (!PANES_PATTERN.test(state.view.panes)) {
-      throw new UrlStateError(`The panes ${state.view.panes} are not one or more of b, t and p, in that order.`);
+      throw new UrlStateError(
+        `The panes ${state.view.panes} are not one or more of b, t and p, in that order.`,
+      );
     }
     view.o = state.view.panes;
   }

@@ -37,7 +37,9 @@ export interface EditorState {
   readonly refused: Pane | undefined;
 }
 
-const PRINTERS: Readonly<Record<CodeLanguage, (document: MotesDocument) => { readonly text: string }>> = {
+const PRINTERS: Readonly<
+  Record<CodeLanguage, (document: MotesDocument) => { readonly text: string }>
+> = {
   python: printPython,
   typescript: printTypeScript,
 };
@@ -94,7 +96,9 @@ function withDocument(state: EditorState, document: MotesDocument): EditorState 
  */
 export function editBlocks(
   state: EditorState,
-  edit: { readonly document: MotesDocument; readonly ok: true } | { readonly diagnostics: readonly Diagnostic[]; readonly ok: false },
+  edit:
+    | { readonly document: MotesDocument; readonly ok: true }
+    | { readonly diagnostics: readonly Diagnostic[]; readonly ok: false },
 ): EditorState {
   if (!edit.ok) {
     return { ...state, blockFindings: edit.diagnostics, refused: "blocks" };
@@ -123,7 +127,9 @@ export function editCode(state: EditorState, language: CodeLanguage, text: strin
   }
   // The code carries no block positions, so the blocks stay where the user put them.
   const document: MotesDocument =
-    state.document.ui === undefined ? result.document : { ...result.document, ui: state.document.ui };
+    state.document.ui === undefined
+      ? result.document
+      : { ...result.document, ui: state.document.ui };
   const next = withDocument(state, document);
 
   return {
