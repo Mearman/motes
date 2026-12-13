@@ -52,6 +52,7 @@ const MODULE_MEMBERS: readonly string[] = [
   "INFINITY",
   "abs",
   "ascending",
+  "attempts",
   "below",
   "ceil",
   "cellIndex",

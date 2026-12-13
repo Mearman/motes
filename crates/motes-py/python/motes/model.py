@@ -74,6 +74,7 @@ __all__ = [
     "Simulation",
     "absolute",
     "ascending",
+    "attempts",
     "below",
     "ceil",
     "cell_index",
@@ -881,6 +882,30 @@ def pick(items: Sequence[T]) -> T:
 
     """
     return items[_current().access.rng().next_int(len(items))]
+
+
+def attempts(limit: float, until: Callable[[], bool]) -> Iterator[float]:
+    """Return the passes of a loop that repeats until a condition holds.
+
+    The condition is tested before each pass, so a draw in it happens once per test, and the loop is
+    left as soon as it is true. At most `limit` passes run: a condition still false after them is
+    an error, never a silent exit. Each pass is its number, from 0, as a float.
+
+    Raises:
+        ValueError: For a limit that is not a whole number of at least 1, or when the condition is
+            still false after `limit` passes.
+
+    """
+    if not math.isfinite(limit) or limit != int(limit) or limit < 1:
+        message = f"attempts takes a whole number of at least 1, not {limit}"
+        raise ValueError(message)
+    pass_number = 0
+    while not until():
+        if pass_number >= limit:
+            message = f"the condition of a repeat until still fails after {int(limit)} passes"
+            raise ValueError(message)
+        yield float(pass_number)
+        pass_number += 1
 
 
 def upto(count_to: int) -> list[float]:

@@ -29,6 +29,7 @@ export const DEFAULT_BASELINE_TICKS = 100;
 
 const FIRST = 0;
 const NONE = 0;
+const ONE = 1;
 
 /**
  * Declares an unsigned byte field.
@@ -107,6 +108,27 @@ export function pick<T>(list: Readonly<Indexed<T>>): T {
   }
 
   return element;
+}
+
+/**
+ * The passes of a loop that repeats until a condition holds. The condition is tested before each pass, so a draw in it happens once per test, and the loop is left as soon as it is true. At most `limit` passes run: a condition still false after them is an error, never a silent exit.
+ * @param limit - The most passes, a whole number of at least 1.
+ * @param until - The condition that ends the loop.
+ * @returns The passes: each is its number, from 0.
+ * @throws RangeError for a limit that is not a whole number of at least 1, or when the condition is still false after `limit` passes.
+ */
+export function* attempts(limit: number, until: () => boolean): Generator<number, void> {
+  if (!Number.isInteger(limit) || limit < ONE) {
+    throw new RangeError(`attempts takes a whole number of at least 1, not ${String(limit)}`);
+  }
+  for (let pass = FIRST; !until(); pass += ONE) {
+    if (pass >= limit) {
+      throw new RangeError(
+        `the condition of a repeat until still fails after ${String(limit)} passes`,
+      );
+    }
+    yield pass;
+  }
 }
 
 /**

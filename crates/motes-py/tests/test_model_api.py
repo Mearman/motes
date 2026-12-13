@@ -30,6 +30,7 @@ TICKS = 3
 PICKS = [7.0, 8.0, 9.0]
 HALF = 0.5
 DUG = 3
+PASSES_BEFORE_TRUE = 3
 # The results a JSON table writes as text, and the `repr` of each in Python.
 SPECIAL_RESULTS = {"-0": "-0.0", "-Infinity": "-inf", "Infinity": "inf", "NaN": "nan"}
 # The numbers a JSON table writes as text, as the floats they name.
@@ -558,6 +559,29 @@ def case_module_infinity() -> None:
     expect.equal(-api.INFINITY, -math.inf)
 
 
+def case_module_attempts() -> None:
+    """Check that `attempts` tests the condition before each pass and errs after `limit` passes."""
+    tests = [0]
+
+    def after_three() -> bool:
+        tests[0] += 1
+        return tests[0] > PASSES_BEFORE_TRUE
+
+    expect.equal(list(api.attempts(5, after_three)), [0.0, 1.0, 2.0])
+    expect.equal(tests[0], 4)
+    expect.equal(list(api.attempts(1, lambda: True)), [])
+    always = [0]
+
+    def never() -> bool:
+        always[0] += 1
+        return False
+
+    raises(ValueError, lambda: list(api.attempts(3, never)))
+    expect.equal(always[0], 4)
+    for limit in (0, -1, HALF, math.nan):
+        raises(ValueError, partial(lambda lim: list(api.attempts(lim, lambda: True)), limit))
+
+
 def case_module_cell_index() -> None:
     """Check that `cell_index` is the patch's slot and the cell holding a free mote."""
     probe = with_walkers([[1, 2], [3, 0]])
@@ -1065,6 +1089,7 @@ CASES: dict[str, Callable[[], None]] = {
     "model.torus": case_model_torus,
     "module.INFINITY": case_module_infinity,
     "module.below": case_module_below,
+    "module.attempts": case_module_attempts,
     "module.cellIndex": case_module_cell_index,
     "module.emptyMotes": case_module_empty_motes,
     "module.generated": case_module_generated,

@@ -21,6 +21,33 @@ export const GENERATION_CASES: Readonly<Record<string, () => void>> = {
     expect(api.INFINITY).toBe(Number.POSITIVE_INFINITY);
     expect(-api.INFINITY).toBe(Number.NEGATIVE_INFINITY);
   },
+  "module.attempts": () => {
+    let tests = 0;
+    const passes = Array.from(
+      api.attempts(FIVE, () => {
+        tests += 1;
+
+        return tests > THREE;
+      }),
+    );
+    expect(passes).toStrictEqual([0, 1, 2]);
+    expect(tests).toBe(FOUR);
+    expect(Array.from(api.attempts(1, () => true))).toStrictEqual([]);
+    let always = 0;
+    expect(() =>
+      Array.from(
+        api.attempts(THREE, () => {
+          always += 1;
+
+          return false;
+        }),
+      ),
+    ).toThrow(RangeError);
+    expect(always).toBe(FOUR);
+    for (const limit of [0, -1, HALF, Number.NaN]) {
+      expect(() => Array.from(api.attempts(limit, () => true))).toThrow(RangeError);
+    }
+  },
   "module.cellIndex": () => {
     const probe = withWalkers([
       [1, 2],

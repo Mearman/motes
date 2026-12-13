@@ -184,6 +184,11 @@
       "typescript": "ascending"
     },
     {
+      "python": "attempts",
+      "scope": "module",
+      "typescript": "attempts"
+    },
+    {
       "python": "take_first",
       "scope": "module",
       "typescript": "takeFirst"
