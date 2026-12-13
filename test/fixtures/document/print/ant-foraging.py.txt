@@ -1,0 +1,131 @@
+from motes.model import (
+    absolute,
+    cell_of,
+    centre_of,
+    coordinate,
+    divide,
+    f64,
+    hypot,
+    i32,
+    length_of,
+    maximum,
+    model,
+    nearest,
+    pick,
+    position,
+    random,
+    spawn,
+    tick,
+    total,
+    u8,
+    upto,
+)
+
+# Ants search for food piles and carry it to the nest, laying a pheromone trail that diffuses and evaporates and that other ants climb.
+ant_foraging = model("ant-foraging")
+ants = ant_foraging.integer("ants", initial=30, minimum=1, maximum=300)
+deposit = ant_foraging.real("deposit", initial=10, minimum=0, maximum=100)
+diffusion = ant_foraging.real("diffusion", initial=0.3, minimum=0, maximum=1)
+evaporation = ant_foraging.real("evaporation", initial=0.05, minimum=0, maximum=0.5)
+food = ant_foraging.integer("food", initial=5, minimum=1, maximum=20)
+size = ant_foraging.integer("size", initial=32, minimum=16, maximum=96)
+trailDecay = ant_foraging.real("trailDecay", initial=0.6, minimum=0, maximum=1)
+wiggle = ant_foraging.real("wiggle", initial=0.2, minimum=0, maximum=1)
+ant_foraging.torus([size, size], "moore")
+patch = ant_foraging.patches("patch", chemical=f64(0), food=i32(0), nest=u8(0), scent=f64(0))
+ant = ant_foraging.agents("ant", carrying=u8(0), delivered=i32(0), picked_at=i32(-1), strength=f64(0))
+# The shortest signed difference along an axis of the torus, between minus half and plus half of its side.
+def wrap_delta(difference: float, side: float) -> float:
+    half = divide(side, 2.0)
+    wrapped = difference
+    if difference > half:
+        wrapped = difference - side
+    elif difference < 0.0 - half:
+        wrapped = difference + side
+    return wrapped
+# The distance in whole cells, counting a diagonal step as one, between two points of the torus.
+def chebyshev(ax: float, ay: float, bx: float, by: float) -> float:
+    return maximum(absolute(wrap_delta(bx - ax, size.value)), absolute(wrap_delta(by - ay, size.value)))
+# The nest is in the middle of the torus and three piles of food lie round it. Each cell smells of the nest, more strongly the nearer it is, and the food in a pile is the same in each of its cells.
+@ant_foraging.setup(0xa27f)
+def setup():
+    side = size.value
+    middle = side * 0.5
+    first_x = nearest(0.85 * side)
+    first_y = nearest(0.5 * side)
+    second_x = nearest(0.2 * side)
+    second_y = nearest(0.2 * side)
+    third_x = nearest(0.3 * side)
+    third_y = nearest(0.85 * side)
+    for c in patch.all():
+        x = coordinate(c.position, 0.0)
+        y = coordinate(c.position, 1.0)
+        c.set(patch.scent, -1.0 * hypot(wrap_delta(middle - x, side), wrap_delta(middle - y, side)))
+        if chebyshev(x, y, middle, middle) <= 1.0:
+            c.set(patch.nest, 1.0)
+        else:
+            c.set(patch.nest, 0.0)
+        if chebyshev(x, y, first_x, first_y) <= 1.0 or chebyshev(x, y, second_x, second_y) <= 1.0 or chebyshev(x, y, third_x, third_y) <= 1.0:
+            c.set(patch.food, food.value)
+    home = cell_of(position(middle, middle))
+    for placed in upto(ants.value):
+        spawn(ant, {}, centre_of(home))
+# A laden ant delivers at the nest or climbs its scent home, fading its trail; any other takes a unit of food where there is one left on its cell this tick, or climbs the pheromone, or takes a step in any direction.
+@ant_foraging.rule("forage", ant, "sequential")
+def forage_rule(me):
+    here = me.cell
+    around = here.neighbours()
+    if me.carrying == 1.0:
+        if here.nest == 1.0:
+            me.set(ant.carrying, 0.0)
+            me.set(ant.delivered, me.delivered + 1.0)
+            me.set(ant.strength, 0.0)
+            return
+        me.set(ant.strength, me.strength * trailDecay.value)
+        home = pick(around.best(patch.scent))
+        me.move_to(home)
+        return
+    claimed = 0.0
+    for other in here.occupants(ant):
+        if other.picked_at == tick():
+            claimed += 1.0
+    if here.food - claimed > 0.0:
+        me.set(ant.carrying, 1.0)
+        me.set(ant.picked_at, tick())
+        me.set(ant.strength, deposit.value)
+        return
+    uphill = around.best(patch.chemical)
+    wander = 0.0
+    if random() < wiggle.value or pick(uphill).chemical < maximum(0.05, here.chemical):
+        wander = 1.0
+    if wander == 1.0:
+        me.move_to(pick(around))
+    else:
+        me.move_to(pick(uphill))
+# A cell hands the food the ants took this tick on, lays the trail of the laden ants on it, and its pheromone diffuses and evaporates.
+@ant_foraging.rule("ground", patch, "synchronous")
+def ground_rule(me):
+    taken = 0.0
+    laid = 0.0
+    for other in me.occupants(ant):
+        if other.picked_at == tick():
+            taken += 1.0
+        if other.carrying == 1.0:
+            laid += other.strength
+    around = me.neighbours()
+    neighbours = 0.0
+    for n in around:
+        neighbours += n.chemical
+    kept = me.chemical * (1.0 - diffusion.value)
+    shared = divide(diffusion.value * neighbours, length_of(around))
+    mixed = kept + shared
+    remaining = mixed * (1.0 - evaporation.value)
+    me.set(patch.chemical, remaining + laid)
+    me.set(patch.food, me.food - taken)
+ant_foraging.metric("foodCarried", lambda: total(ant.carrying))
+ant_foraging.metric("foodInNest", lambda: total(ant.delivered))
+ant_foraging.metric("foodRemaining", lambda: total(patch.food) + total(ant.carrying))
+ant_foraging.layer(patch.chemical, "Pheromone", "sequential")
+ant_foraging.layer(patch.food, "Food", "sequential", (0, food))
+ant_foraging.agent_layer(ant, "Ants", colour_by="carrying", palette="categorical", colour_range=(0, 1))
+build = ant_foraging.build
