@@ -16,6 +16,10 @@ SIDE = 4
 HEAT = 64.0
 TICKS = 3
 README_HEAT = 100.0
+FIRST_SLOT = 0
+THIRD_SLOT = 2
+FIRST_DEATH_TICK = 0
+SECOND_DEATH_TICK = 1
 
 
 def cells_with(*systems: motes.System) -> motes.WorldSpec:
@@ -138,6 +142,46 @@ def test_errors_map_to_their_exception_classes() -> None:
     with pytest.raises(motes.SnapshotError):
         world.load(b"not a snapshot")
     expect.true(issubclass(motes.SnapshotError, ValueError), "engine errors to be ValueErrors")
+
+
+def test_a_free_kind_lists_its_living_slots_and_a_spawn_takes_the_lowest_free_slot() -> None:
+    """Slots ascend, the killed are absent and a spawn takes the lowest free slot."""
+
+    def reap(mote: motes.Mote, context: motes.Context) -> None:
+        # Slot 0 dies first and slot 2 a tick later, so last-freed-first-reused would give slot 2.
+        deaths = {(FIRST_SLOT, FIRST_DEATH_TICK), (THIRD_SLOT, SECOND_DEATH_TICK)}
+        if (mote.slot, context.tick) in deaths:
+            mote.kill()
+
+    walker = motes.Kind("walker")
+    world = motes.World(
+        motes.WorldSpec(
+            motes.CubicLattice([motes.Axis(SIDE, wrap=True)]),
+            1,
+            [walker],
+            [motes.System("reap", "walker", "sequential", reap)],
+        ),
+    )
+    expect.equal(world.slots("walker"), [])
+    for x in range(3):
+        world.spawn("walker", [float(x)])
+    expect.equal(world.slots("walker"), [0, 1, 2])
+    world.step()
+    expect.equal(world.slots("walker"), [1, 2])
+    world.step()
+    expect.equal(world.slots("walker"), [1])
+    expect.equal(world.count("walker"), len(world.slots("walker")))
+    born = world.spawn("walker", [0.0])
+    expect.equal(world.slot_of("walker", born), 0)
+    expect.equal(world.slots("walker"), [0, 1])
+
+
+def test_an_anchored_kind_lists_every_cell_and_an_unknown_kind_is_refused() -> None:
+    """An anchored kind's living slots are its cells."""
+    world = motes.World(cells_with())
+    expect.equal(world.slots("cell"), list(range(SIDE)))
+    with pytest.raises(motes.UnknownKindError):
+        world.slots("nothing")
 
 
 def test_a_restored_world_continues_the_identical_run() -> None:

@@ -210,6 +210,61 @@ describe("behaviours", () => {
   });
 });
 
+describe("living slots", () => {
+  /** The tick at which the reaper kills the mote in slot 0. */
+  const FIRST_DEATH_TICK = 0;
+  /** The tick at which the reaper kills the mote in slot 2. */
+  const SECOND_DEATH_TICK = 1;
+  const FIRST_SLOT = 0;
+  const SECOND_SLOT = 1;
+  const THIRD_SLOT = 2;
+
+  test("a free kind lists its living slots in ascending order, without the killed, and a spawn takes the lowest free slot", () => {
+    const world = createWorld({
+      kinds: [{ anchored: false, fields: {}, name: "walker" }],
+      seed: 1,
+      space: createCubicLattice([{ size: SIDE, wrap: true }], "moore"),
+      systems: [
+        {
+          kind: "walker",
+          mode: "sequential",
+          name: "reap",
+          run: (mote, context) => {
+            // Slot 0 dies first and slot 2 a tick later, so a last-freed-first-reused rule would hand out slot 2.
+            if (
+              (mote.slot === FIRST_SLOT && context.tick === FIRST_DEATH_TICK) ||
+              (mote.slot === THIRD_SLOT && context.tick === SECOND_DEATH_TICK)
+            ) {
+              mote.kill();
+            }
+          },
+        },
+      ],
+    });
+    expect(world.slots("walker")).toStrictEqual([]);
+    for (const x of [FIRST_SLOT, SECOND_SLOT, THIRD_SLOT]) {
+      world.spawn("walker", { position: [x] });
+    }
+    expect(world.slots("walker")).toStrictEqual([FIRST_SLOT, SECOND_SLOT, THIRD_SLOT]);
+    world.step();
+    expect(world.slots("walker")).toStrictEqual([SECOND_SLOT, THIRD_SLOT]);
+    world.step();
+    expect(world.slots("walker")).toStrictEqual([SECOND_SLOT]);
+    expect(world.count("walker")).toBe(world.slots("walker").length);
+    const born = world.spawn("walker", { position: [0] });
+    expect(world.slotOf("walker", born)).toBe(FIRST_SLOT);
+    expect(world.slots("walker")).toStrictEqual([FIRST_SLOT, SECOND_SLOT]);
+  });
+
+  test("an anchored kind lists every cell, and an unknown kind is refused", () => {
+    const world = createWorld(cellsWith([]));
+    expect(world.slots("cell")).toStrictEqual(Array.from({ length: SIDE }, (_, cell) => cell));
+    expect(() => {
+      world.slots("nothing");
+    }).toThrow(RangeError);
+  });
+});
+
 describe("snapshots", () => {
   test("a restored world continues the identical run", () => {
     const spec = cellsWith([
