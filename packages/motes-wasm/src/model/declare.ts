@@ -395,6 +395,12 @@ export function model(id: string, options: Readonly<ModelOptions> = {}): Model {
       }
       declaration.setup = { run, salt };
     },
+    sphere: (frequency) => {
+      if (declaration.space !== undefined) {
+        throw new Error(`${id} already has a space`);
+      }
+      declaration.space = { frequency, shape: "sphere" };
+    },
     smallWorld: (nodes, reach, rewiring, salt) => {
       if (declaration.space !== undefined) {
         throw new Error(`${id} already has a space`);

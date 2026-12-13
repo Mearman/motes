@@ -55,8 +55,14 @@ export interface SmallWorldDeclaration {
   readonly salt: number;
 }
 
+/** A geodesic sphere as declared: its frequency may be a parameter or a function of the parameters, resolved when a world is built. */
+export interface SphereDeclaration {
+  readonly shape: "sphere";
+  readonly frequency: SpaceSize;
+}
+
 /** The space as declared. */
-export type SpaceDeclaration = LatticeDeclaration | SmallWorldDeclaration;
+export type SpaceDeclaration = LatticeDeclaration | SmallWorldDeclaration | SphereDeclaration;
 
 /** Everything `build` needs, collected by the declaring members. */
 export interface Declaration {

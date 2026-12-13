@@ -1,5 +1,5 @@
 import { expect } from "vitest";
-import { createSmallWorld } from "@mearman/motes-wasm";
+import { createGeodesicSphere, createSmallWorld } from "@mearman/motes-wasm";
 import * as api from "@mearman/motes-wasm/model";
 import { FIVE, FOUR, SEED, SIDE, SIX, THREE, withWalkers } from "./model-probe.ts";
 
@@ -26,6 +26,34 @@ export const SPACE_CASES: Readonly<Record<string, () => void>> = {
     m.patches("cell", { mark: api.u8() });
     expect(m.build(SEED).cellContaining([SIDE, 0])).toBe(0);
     expect(m.build(SEED, { boundary: "insulating" }).cellContaining([SIDE, 0])).toBeUndefined();
+  },
+  "model.sphere": () => {
+    const m = api.model("globe");
+    const frequency = m.integer("frequency", { initial: THREE, max: FIVE, min: 1 });
+    m.sphere(frequency);
+    const node = m.patches("node", { mark: api.u8() });
+    const links: number[] = [];
+    const centre: number[] = [];
+    m.metric("links", () => {
+      links.push(...Array.from(api.itemAt(node.all(), 0).neighbours(), api.cellIndex));
+      centre.push(...api.itemAt(node.all(), 0).position);
+
+      return links.length;
+    });
+    const expected = createGeodesicSphere({ frequency: THREE });
+    const world = m.build(SEED);
+    world.metrics();
+    expect(links).toStrictEqual(Array.from(expected.neighbours(0)));
+    expect(centre).toStrictEqual(Array.from(expected.centreOf(0)));
+    expect(world.space().cellCount).toBe(expected.cellCount);
+    expect(world.space().dimensions).toBe(THREE);
+    expect(world.space().axisSizes).toStrictEqual(Uint32Array.of());
+    expect(m.build(SEED, { frequency: FIVE }).space().cellCount).toBe(
+      createGeodesicSphere({ frequency: FIVE }).cellCount,
+    );
+    expect(() => {
+      m.sphere(THREE);
+    }).toThrow(Error);
   },
   "model.smallWorld": () => {
     const salt = 0x51;

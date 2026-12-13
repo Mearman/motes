@@ -10,7 +10,7 @@ import type {
   SpaceDescription,
   Values,
 } from "../models.ts";
-import { createCubicLattice, createSmallWorld } from "../space.ts";
+import { createCubicLattice, createGeodesicSphere, createSmallWorld } from "../space.ts";
 import type { Neighbourhood, Space } from "../space.ts";
 import { createWorld } from "../world.ts";
 import type { Context, FieldSpec, Mote as EngineMote, World } from "../world.ts";
@@ -151,6 +151,16 @@ function spaceOf(
   const given = declaration.space;
   if (given === undefined) {
     throw new Error(`${declaration.id} has no space: declare one with torus, bounded or space`);
+  }
+  if (given.shape === "sphere") {
+    const frequency = withValues(values, () => sizeOf(given.frequency, values));
+    if (typeof frequency !== "number" || !Number.isInteger(frequency) || frequency < MIN_SIZE) {
+      throw new RangeError(
+        `the frequency of the sphere is a whole number of at least ${String(MIN_SIZE)}, not ${String(frequency)}`,
+      );
+    }
+
+    return { sizes: [], space: createGeodesicSphere({ frequency }) };
   }
   if (given.shape === "smallWorld") {
     const count = (what: string, size: SpaceSize): number => {

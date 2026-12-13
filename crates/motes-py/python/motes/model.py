@@ -285,6 +285,11 @@ class _Space:
 
 
 @dataclass
+class _Sphere:
+    frequency: SpaceSize
+
+
+@dataclass
 class _SmallWorld:
     nodes: SpaceSize
     reach: SpaceSize
@@ -317,7 +322,7 @@ class _Declaration:
     metrics: dict[str, Callable[[], float]] = field(default_factory=dict)
     layers: list[_DeclaredLayer] = field(default_factory=list)
     agent_layers: list[AgentLayerSpec] = field(default_factory=list)
-    space: _Space | _SmallWorld | None = None
+    space: _Space | _SmallWorld | _Sphere | None = None
     setup: tuple[int, Callable[[], object]] | None = None
 
 
@@ -1528,6 +1533,9 @@ def _lattice_of(
     if given is None:
         message = f"{declaration.id} has no space: declare one with torus, bounded or space"
         raise RuntimeError(message)
+    if isinstance(given, _Sphere):
+        frequency = _whole_size(_number_for("the frequency of the sphere", given.frequency, values))
+        return _motes.GeodesicSphere(frequency), []
     if isinstance(given, _SmallWorld):
         count = {
             what: _number_for(f"the {what} of the network", size, values)
@@ -1910,6 +1918,26 @@ class Model:
         The other arguments are those of `torus`.
         """
         self._space(sizes, neighbourhood, wrap=wrapped)
+
+    def sphere(self, frequency: SpaceSize) -> None:
+        """Declare the space: a geodesic sphere.
+
+        Its cells are the vertices of an icosahedron with each edge divided into `frequency`
+        segments and projected onto the unit sphere, so there are ten times the square of the
+        frequency plus two of them. A position is a point of the unit sphere with three
+        coordinates, and the neighbours of a cell are those the subdivision gives it.
+
+        `frequency` is a number, a parameter or a function of no arguments, a whole number of at
+        least 1. A function gives a number and is called when a world is built.
+
+        Raises:
+            RuntimeError: When the model already has a space.
+
+        """
+        if self._declaration.space is not None:
+            message = f"{self._declaration.id} already has a space"
+            raise RuntimeError(message)
+        self._declaration.space = _Sphere(frequency)
 
     def small_world(
         self,

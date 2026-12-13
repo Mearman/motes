@@ -284,6 +284,12 @@ export interface Model {
    */
   bounded: (sizes: readonly SpaceSize[], neighbourhood?: Neighbourhood | Parameter) => void;
   /**
+   * Declares the space: a geodesic sphere, whose cells are the vertices of an icosahedron with each edge divided into `frequency` segments and projected onto the unit sphere, so there are ten times the square of the frequency plus two of them. A position is a point of the unit sphere with three coordinates, and the neighbours of a cell are those the subdivision gives it.
+   * @param frequency - The segments of each edge: a number, a parameter or a function of the parameters, a whole number of at least 1.
+   * @throws Error when the model already has a space.
+   */
+  sphere: (frequency: SpaceSize) => void;
+  /**
    * Declares the space: a small-world network, a ring of nodes each linked to the `reach` nodes either side, with each link to a farther node rewired to a random node with probability `rewiring`. A node is a cell and a position is one coordinate, the node's index.
    * @param nodes - The number of nodes: a number, a parameter or a function of the parameters, a whole number of at least 3.
    * @param reach - The links to each side before rewiring, likewise a whole number with `2 * reach + 2` at most `nodes`.

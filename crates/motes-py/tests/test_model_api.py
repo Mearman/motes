@@ -493,6 +493,37 @@ def case_model_small_world() -> None:
     raises(RuntimeError, lambda: m.small_world(12, 2, 0, 0))
 
 
+def case_model_sphere() -> None:
+    """Check that a sphere is the engine's, its cells and neighbours those of the same frequency."""
+    m = api.model("globe")
+    frequency = m.integer("frequency", initial=3, minimum=1, maximum=5)
+    m.sphere(frequency)
+    node = m.patches("node", mark=api.u8())
+    links: list[float] = []
+    centre: list[float] = []
+
+    @m.metric("links")
+    def links_metric() -> float:
+        first = api.item_at(node.all(), 0)
+        links.extend(api.cell_index(each) for each in first.neighbours())
+        centre.extend(first.position)
+        return float(len(links))
+
+    expected = motes.GeodesicSphere(3)
+    world = m.build(SEED)
+    world.metrics()
+    expect.equal(links, [float(cell) for cell in expected.neighbours(0)])
+    expect.equal(centre, expected.centre_of(0))
+    expect.equal(world.space()["cellCount"], expected.cell_count)
+    expect.equal(world.space()["dimensions"], 3)
+    expect.equal(world.space()["axisSizes"], [])
+    expect.equal(
+        m.build(SEED, {"frequency": 5}).space()["cellCount"],
+        motes.GeodesicSphere(5).cell_count,
+    )
+    raises(RuntimeError, lambda: m.sphere(3))
+
+
 def case_model_space() -> None:
     """Check that a function of the parameters says whether the space wraps, for each world."""
     m = api.model("chosen")
@@ -1269,6 +1300,7 @@ CASES: dict[str, Callable[[], None]] = {
     "model.rule": case_model_rule,
     "model.setup": case_model_setup,
     "model.smallWorld": case_model_small_world,
+    "model.sphere": case_model_sphere,
     "model.space": case_model_space,
     "model.torus": case_model_torus,
     "module.INFINITY": case_module_infinity,
