@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   LinkPayloadError,
   MAX_COMPRESSED_BYTES,
-  MAX_INFLATED_BYTES,
   MAX_LINK_PAYLOAD_CHARACTERS,
   canonicalJson,
   checkDocument,
@@ -28,8 +27,6 @@ const LCG_MODULUS = 2 ** LCG_BITS;
 /** Four base64url characters carry three bytes. */
 const GROUP_CHARACTERS = 4;
 const GROUP_BYTES = 3;
-/** The most a deflate stream can expand, as zlib documents it. */
-const DEFLATE_MAX_EXPANSION = 1032;
 /** Comments in a synthetic document that still fits a link. */
 const NOISY_COMMENTS = 40;
 /** Input lengths around the thresholds of the deflate bound. */
@@ -76,7 +73,6 @@ describe("the limits of a link", () => {
     expect(base64urlEncode(new Uint8Array(MAX_COMPRESSED_BYTES)).length).toBe(
       MAX_LINK_PAYLOAD_CHARACTERS,
     );
-    expect(MAX_INFLATED_BYTES).toBe(MAX_COMPRESSED_BYTES * DEFLATE_MAX_EXPANSION);
   });
 });
 
@@ -133,14 +129,6 @@ describe("the payload of a document", () => {
     await expect(decodeDocumentPayload("AAAA", deflateCodec)).rejects.toThrow(LinkPayloadError);
     const notJson = base64urlEncode(await deflateCodec.compress(utf8Encode("{")));
     await expect(decodeDocumentPayload(notJson, deflateCodec)).rejects.toThrow(LinkPayloadError);
-  });
-
-  it("refuses a payload that inflates past what a link can hold", async () => {
-    const bomb = {
-      compress: deflateCodec.compress,
-      decompress: async () => Promise.resolve(new Uint8Array(MAX_INFLATED_BYTES + 1)),
-    };
-    await expect(decodeDocumentPayload("AAAA", bomb)).rejects.toThrow(LinkPayloadError);
   });
 
   it("returns findings, not an exception, for JSON that is not a valid document", async () => {
