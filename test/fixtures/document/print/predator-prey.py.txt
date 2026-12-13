@@ -1,0 +1,97 @@
+from motes.model import (
+    chance,
+    count,
+    divide,
+    f64,
+    i32,
+    model,
+    nearest,
+    pick,
+    random,
+    spawn,
+    total,
+    u8,
+    upto,
+)
+
+# Wolves hunt sheep that graze regrowing grass.
+predator_prey = model("predator-prey")
+size = predator_prey.integer("size", initial=32, minimum=8, maximum=128)
+initial_sheep = predator_prey.integer("initial_sheep", initial=100, minimum=0, maximum=10000)
+initial_wolves = predator_prey.integer("initial_wolves", initial=30, minimum=0, maximum=10000)
+sheep_gain = predator_prey.real("sheep_gain", initial=4, minimum=0, maximum=50)
+wolf_gain = predator_prey.real("wolf_gain", initial=30, minimum=0, maximum=100)
+sheep_reproduction = predator_prey.real("sheep_reproduction", initial=0.05, minimum=0, maximum=1)
+wolf_reproduction = predator_prey.real("wolf_reproduction", initial=0.05, minimum=0, maximum=1)
+regrowth_time = predator_prey.integer("regrowth_time", initial=30, minimum=1, maximum=1000)
+predator_prey.torus([size, size], "moore")
+patch = predator_prey.patches("patch", grass=u8(1), timer=i32(0), sheep_here=u8(0), wolves_here=u8(0))
+sheep = predator_prey.agents("sheep", energy=f64(0))
+wolf = predator_prey.agents("wolf", energy=f64(0))
+@predator_prey.setup(0x5eed0001)
+def setup():
+    for c in patch.all():
+        if chance(0.5):
+            c.set(patch.grass, 0.0)
+            c.set(patch.timer, 1.0 + nearest(random() * (regrowth_time.value - 1.0)))
+    for animal in upto(initial_sheep.value):
+        site = pick(patch.all())
+        spawn(sheep, {"energy": nearest(random() * 2.0 * sheep_gain.value) + 1.0}, site)
+    for animal in upto(initial_wolves.value):
+        site = pick(patch.all())
+        spawn(wolf, {"energy": nearest(random() * 2.0 * wolf_gain.value) + 1.0}, site)
+@predator_prey.rule("grow", patch, "synchronous")
+def grow_rule(me):
+    if me.grass == 0.0:
+        remaining = me.timer - 1.0
+        if remaining <= 0.0:
+            me.set(patch.grass, 1.0)
+            me.set(patch.timer, 0.0)
+        else:
+            me.set(patch.timer, remaining)
+@predator_prey.rule("graze", sheep, "sequential")
+def graze_rule(me):
+    target = pick(me.cell.neighbours())
+    me.move_to(target)
+    energy = me.energy - 1.0
+    if target.grass == 1.0:
+        target.set(patch.grass, 0.0)
+        target.set(patch.timer, regrowth_time.value)
+        energy += sheep_gain.value
+    if energy <= 0.0:
+        me.die()
+    elif chance(sheep_reproduction.value):
+        half = divide(energy, 2.0)
+        me.set(sheep.energy, half)
+        spawn(sheep, {"energy": half}, me.position)
+    else:
+        me.set(sheep.energy, energy)
+@predator_prey.rule("hunt", wolf, "sequential")
+def hunt_rule(me):
+    target = pick(me.cell.neighbours())
+    me.move_to(target)
+    energy = me.energy - 1.0
+    if target.count(sheep) > 0.0:
+        target.first(sheep).die()
+        energy += wolf_gain.value
+    if energy <= 0.0:
+        me.die()
+    elif chance(wolf_reproduction.value):
+        half = divide(energy, 2.0)
+        me.set(wolf.energy, half)
+        spawn(wolf, {"energy": half}, me.position)
+    else:
+        me.set(wolf.energy, energy)
+@predator_prey.rule("census", patch, "synchronous")
+def census_rule(me):
+    me.set(patch.sheep_here, me.count(sheep))
+    me.set(patch.wolves_here, me.count(wolf))
+predator_prey.metric("sheep", lambda: count(sheep))
+predator_prey.metric("wolves", lambda: count(wolf))
+predator_prey.metric("grass", lambda: total(patch.grass))
+predator_prey.layer(patch.grass, "Grass", "binary", (0, 1))
+predator_prey.layer(patch.sheep_here, "Sheep", "sequential", (0, 4))
+predator_prey.layer(patch.wolves_here, "Wolves", "sequential", (0, 4))
+predator_prey.agent_layer(sheep, "Sheep", class_=1, size_by="energy")
+predator_prey.agent_layer(wolf, "Wolves", class_=5, size_by="energy")
+build = predator_prey.build

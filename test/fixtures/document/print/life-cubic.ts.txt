@@ -1,0 +1,25 @@
+import { chance, count, model, total, u8 } from "@mearman/motes-wasm/model";
+
+// A life-like automaton on a three-dimensional torus with a Bays rule.
+const life_cubic = model("life-cubic");
+const birth_max = life_cubic.integer("birth_max", { initial: 7, min: 0, max: 26 });
+const birth_min = life_cubic.integer("birth_min", { initial: 7, min: 0, max: 26 });
+const density = life_cubic.real("density", { initial: 0.1, min: 0, max: 1 });
+const size = life_cubic.integer("size", { initial: 16, min: 6, max: 40 });
+const survive_max = life_cubic.integer("survive_max", { initial: 7, min: 0, max: 26 });
+const survive_min = life_cubic.integer("survive_min", { initial: 4, min: 0, max: 26 });
+life_cubic.torus([size, size, size], "moore");
+const cell = life_cubic.patches("cell", { alive: u8(0) });
+life_cubic.setup(0x3d3d, () => {
+  for (const c of cell.all()) {
+    c.set(cell.alive, chance(density.value) ? 1 : 0);
+  }
+});
+life_cubic.rule("bays", cell, "synchronous", (me) => {
+  let neighbours = me.neighbours().sum(cell.alive);
+  me.set(cell.alive, me.alive === 1 ? (neighbours >= survive_min.value && neighbours <= survive_max.value ? 1 : 0) : neighbours >= birth_min.value && neighbours <= birth_max.value ? 1 : 0);
+});
+life_cubic.metric("alive", () => total(cell.alive));
+life_cubic.metric("density", () => total(cell.alive) / count(cell));
+life_cubic.layer(cell.alive, "Alive", "binary", [0, 1]);
+export const build = life_cubic.build;

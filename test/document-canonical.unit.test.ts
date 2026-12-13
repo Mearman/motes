@@ -18,7 +18,7 @@ const SMALLEST = 5e-324;
 const DENSER = 0.31;
 const HASH_DIGITS = /^[0-9a-f]{16}$/u;
 /** The hash of the Game of Life fixture, pinned: it must be the same in every engine and on every release, since a stored link and a code view compare by it. */
-const LIFE_HASH = "add3f23d642ac45d";
+const LIFE_HASH = "760c14f9bc6abf31";
 
 /** The valid document of a value. */
 function documentOf(raw: unknown): MotesDocument {
@@ -95,13 +95,13 @@ describe("the canonical form", () => {
     expect(
       canonicalJson(
         documentOf(
-          withValue(fixture("life", DOCUMENT_VERSION), ["params", 1, "def"], TENTH + FIFTH),
+          withValue(fixture("life", DOCUMENT_VERSION), ["params", 0, "def"], TENTH + FIFTH),
         ),
       ),
     ).toContain('"def":0.30000000000000004');
     expect(
       canonicalJson(
-        documentOf(withValue(fixture("life", DOCUMENT_VERSION), ["params", 1, "min"], SMALLEST)),
+        documentOf(withValue(fixture("life", DOCUMENT_VERSION), ["params", 0, "min"], SMALLEST)),
       ),
     ).toContain('"min":5e-324');
   });
@@ -158,7 +158,7 @@ describe("the hash", () => {
 
   it("changes with a literal", () => {
     const denser = documentOf(
-      withValue(fixture("life", DOCUMENT_VERSION), ["params", 1, "def"], DENSER),
+      withValue(fixture("life", DOCUMENT_VERSION), ["params", 0, "def"], DENSER),
     );
     expect(documentHash(denser)).not.toBe(documentHash(life));
   });

@@ -1,0 +1,899 @@
+{
+  "agentLayers": [
+    {
+      "colour": {
+        "by": "class",
+        "class": 1
+      },
+      "kind": "sheep",
+      "label": "Sheep",
+      "size": {
+        "field": "energy",
+        "range": "auto"
+      }
+    },
+    {
+      "colour": {
+        "by": "class",
+        "class": 5
+      },
+      "kind": "wolf",
+      "label": "Wolves",
+      "size": {
+        "field": "energy",
+        "range": "auto"
+      }
+    }
+  ],
+  "kinds": [
+    {
+      "fields": [
+        {
+          "id": "grass",
+          "init": 1,
+          "t": "u8"
+        },
+        {
+          "id": "timer",
+          "init": 0,
+          "t": "i32"
+        },
+        {
+          "id": "sheep_here",
+          "init": 0,
+          "t": "u8"
+        },
+        {
+          "id": "wolves_here",
+          "init": 0,
+          "t": "u8"
+        }
+      ],
+      "id": "patch",
+      "patch": true
+    },
+    {
+      "fields": [
+        {
+          "id": "energy",
+          "init": 0,
+          "t": "f64"
+        }
+      ],
+      "id": "sheep",
+      "patch": false
+    },
+    {
+      "fields": [
+        {
+          "id": "energy",
+          "init": 0,
+          "t": "f64"
+        }
+      ],
+      "id": "wolf",
+      "patch": false
+    }
+  ],
+  "layers": [
+    {
+      "field": "grass",
+      "kind": "patch",
+      "label": "Grass",
+      "palette": "binary",
+      "range": [
+        0,
+        1
+      ]
+    },
+    {
+      "field": "sheep_here",
+      "kind": "patch",
+      "label": "Sheep",
+      "palette": "sequential",
+      "range": [
+        0,
+        4
+      ]
+    },
+    {
+      "field": "wolves_here",
+      "kind": "patch",
+      "label": "Wolves",
+      "palette": "sequential",
+      "range": [
+        0,
+        4
+      ]
+    }
+  ],
+  "metrics": [
+    {
+      "body": [],
+      "e": {
+        "k": "count",
+        "kind": "sheep"
+      },
+      "id": "sheep"
+    },
+    {
+      "body": [],
+      "e": {
+        "k": "count",
+        "kind": "wolf"
+      },
+      "id": "wolves"
+    },
+    {
+      "body": [],
+      "e": {
+        "field": "grass",
+        "k": "total",
+        "kind": "patch"
+      },
+      "id": "grass"
+    }
+  ],
+  "name": "predator-prey",
+  "params": [
+    {
+      "def": 32,
+      "id": "size",
+      "max": 128,
+      "min": 8,
+      "t": "int"
+    },
+    {
+      "def": 100,
+      "id": "initial_sheep",
+      "max": 10000,
+      "min": 0,
+      "t": "int"
+    },
+    {
+      "def": 30,
+      "id": "initial_wolves",
+      "max": 10000,
+      "min": 0,
+      "t": "int"
+    },
+    {
+      "def": 4,
+      "id": "sheep_gain",
+      "max": 50,
+      "min": 0,
+      "t": "real"
+    },
+    {
+      "def": 30,
+      "id": "wolf_gain",
+      "max": 100,
+      "min": 0,
+      "t": "real"
+    },
+    {
+      "def": 0.05,
+      "id": "sheep_reproduction",
+      "max": 1,
+      "min": 0,
+      "t": "real"
+    },
+    {
+      "def": 0.05,
+      "id": "wolf_reproduction",
+      "max": 1,
+      "min": 0,
+      "t": "real"
+    },
+    {
+      "def": 30,
+      "id": "regrowth_time",
+      "max": 1000,
+      "min": 1,
+      "t": "int"
+    }
+  ],
+  "routines": [],
+  "rules": [
+    {
+      "body": [
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "k": "let",
+                  "name": "remaining",
+                  "value": {
+                    "a": {
+                      "field": "timer",
+                      "k": "of",
+                      "mote": {
+                        "k": "me"
+                      }
+                    },
+                    "b": 1,
+                    "k": "arith",
+                    "op": "-"
+                  }
+                },
+                {
+                  "clauses": [
+                    {
+                      "body": [
+                        {
+                          "field": "grass",
+                          "k": "set",
+                          "mote": {
+                            "k": "me"
+                          },
+                          "value": 1
+                        },
+                        {
+                          "field": "timer",
+                          "k": "set",
+                          "mote": {
+                            "k": "me"
+                          },
+                          "value": 0
+                        }
+                      ],
+                      "when": {
+                        "a": {
+                          "k": "local",
+                          "name": "remaining"
+                        },
+                        "b": 0,
+                        "k": "cmp",
+                        "op": "<="
+                      }
+                    }
+                  ],
+                  "k": "if",
+                  "otherwise": [
+                    {
+                      "field": "timer",
+                      "k": "set",
+                      "mote": {
+                        "k": "me"
+                      },
+                      "value": {
+                        "k": "local",
+                        "name": "remaining"
+                      }
+                    }
+                  ]
+                }
+              ],
+              "when": {
+                "a": {
+                  "field": "grass",
+                  "k": "of",
+                  "mote": {
+                    "k": "me"
+                  }
+                },
+                "b": 0,
+                "k": "cmp",
+                "op": "=="
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        }
+      ],
+      "mode": "sync",
+      "name": "grow",
+      "on": "patch"
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "target",
+          "value": {
+            "k": "pick",
+            "list": {
+              "k": "neighbours",
+              "of": {
+                "k": "cell",
+                "mote": {
+                  "k": "me"
+                }
+              }
+            }
+          }
+        },
+        {
+          "k": "move",
+          "to": {
+            "k": "local",
+            "name": "target"
+          }
+        },
+        {
+          "k": "let",
+          "name": "energy",
+          "value": {
+            "a": {
+              "field": "energy",
+              "k": "of",
+              "mote": {
+                "k": "me"
+              }
+            },
+            "b": 1,
+            "k": "arith",
+            "op": "-"
+          }
+        },
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "field": "grass",
+                  "k": "set",
+                  "mote": {
+                    "k": "local",
+                    "name": "target"
+                  },
+                  "value": 0
+                },
+                {
+                  "field": "timer",
+                  "k": "set",
+                  "mote": {
+                    "k": "local",
+                    "name": "target"
+                  },
+                  "value": {
+                    "k": "param",
+                    "name": "regrowth_time"
+                  }
+                },
+                {
+                  "k": "bump",
+                  "name": "energy",
+                  "value": {
+                    "k": "param",
+                    "name": "sheep_gain"
+                  }
+                }
+              ],
+              "when": {
+                "a": {
+                  "field": "grass",
+                  "k": "of",
+                  "mote": {
+                    "k": "local",
+                    "name": "target"
+                  }
+                },
+                "b": 1,
+                "k": "cmp",
+                "op": "=="
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        },
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "k": "die",
+                  "mote": {
+                    "k": "me"
+                  }
+                }
+              ],
+              "when": {
+                "a": {
+                  "k": "local",
+                  "name": "energy"
+                },
+                "b": 0,
+                "k": "cmp",
+                "op": "<="
+              }
+            },
+            {
+              "body": [
+                {
+                  "k": "let",
+                  "name": "half",
+                  "value": {
+                    "a": {
+                      "k": "local",
+                      "name": "energy"
+                    },
+                    "b": 2,
+                    "k": "arith",
+                    "op": "/"
+                  }
+                },
+                {
+                  "field": "energy",
+                  "k": "set",
+                  "mote": {
+                    "k": "me"
+                  },
+                  "value": {
+                    "k": "local",
+                    "name": "half"
+                  }
+                },
+                {
+                  "at": {
+                    "k": "at",
+                    "mote": {
+                      "k": "me"
+                    }
+                  },
+                  "fields": [
+                    {
+                      "field": "energy",
+                      "value": {
+                        "k": "local",
+                        "name": "half"
+                      }
+                    }
+                  ],
+                  "k": "spawn",
+                  "kind": "sheep"
+                }
+              ],
+              "when": {
+                "k": "chance",
+                "p": {
+                  "k": "param",
+                  "name": "sheep_reproduction"
+                }
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": [
+            {
+              "field": "energy",
+              "k": "set",
+              "mote": {
+                "k": "me"
+              },
+              "value": {
+                "k": "local",
+                "name": "energy"
+              }
+            }
+          ]
+        }
+      ],
+      "mode": "seq",
+      "name": "graze",
+      "on": "sheep"
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "target",
+          "value": {
+            "k": "pick",
+            "list": {
+              "k": "neighbours",
+              "of": {
+                "k": "cell",
+                "mote": {
+                  "k": "me"
+                }
+              }
+            }
+          }
+        },
+        {
+          "k": "move",
+          "to": {
+            "k": "local",
+            "name": "target"
+          }
+        },
+        {
+          "k": "let",
+          "name": "energy",
+          "value": {
+            "a": {
+              "field": "energy",
+              "k": "of",
+              "mote": {
+                "k": "me"
+              }
+            },
+            "b": 1,
+            "k": "arith",
+            "op": "-"
+          }
+        },
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "k": "die",
+                  "mote": {
+                    "at": {
+                      "k": "local",
+                      "name": "target"
+                    },
+                    "k": "firstOccupant",
+                    "kind": "sheep"
+                  }
+                },
+                {
+                  "k": "bump",
+                  "name": "energy",
+                  "value": {
+                    "k": "param",
+                    "name": "wolf_gain"
+                  }
+                }
+              ],
+              "when": {
+                "a": {
+                  "at": {
+                    "k": "local",
+                    "name": "target"
+                  },
+                  "k": "occupantCount",
+                  "kind": "sheep"
+                },
+                "b": 0,
+                "k": "cmp",
+                "op": ">"
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        },
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "k": "die",
+                  "mote": {
+                    "k": "me"
+                  }
+                }
+              ],
+              "when": {
+                "a": {
+                  "k": "local",
+                  "name": "energy"
+                },
+                "b": 0,
+                "k": "cmp",
+                "op": "<="
+              }
+            },
+            {
+              "body": [
+                {
+                  "k": "let",
+                  "name": "half",
+                  "value": {
+                    "a": {
+                      "k": "local",
+                      "name": "energy"
+                    },
+                    "b": 2,
+                    "k": "arith",
+                    "op": "/"
+                  }
+                },
+                {
+                  "field": "energy",
+                  "k": "set",
+                  "mote": {
+                    "k": "me"
+                  },
+                  "value": {
+                    "k": "local",
+                    "name": "half"
+                  }
+                },
+                {
+                  "at": {
+                    "k": "at",
+                    "mote": {
+                      "k": "me"
+                    }
+                  },
+                  "fields": [
+                    {
+                      "field": "energy",
+                      "value": {
+                        "k": "local",
+                        "name": "half"
+                      }
+                    }
+                  ],
+                  "k": "spawn",
+                  "kind": "wolf"
+                }
+              ],
+              "when": {
+                "k": "chance",
+                "p": {
+                  "k": "param",
+                  "name": "wolf_reproduction"
+                }
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": [
+            {
+              "field": "energy",
+              "k": "set",
+              "mote": {
+                "k": "me"
+              },
+              "value": {
+                "k": "local",
+                "name": "energy"
+              }
+            }
+          ]
+        }
+      ],
+      "mode": "seq",
+      "name": "hunt",
+      "on": "wolf"
+    },
+    {
+      "body": [
+        {
+          "field": "sheep_here",
+          "k": "set",
+          "mote": {
+            "k": "me"
+          },
+          "value": {
+            "at": {
+              "k": "me"
+            },
+            "k": "occupantCount",
+            "kind": "sheep"
+          }
+        },
+        {
+          "field": "wolves_here",
+          "k": "set",
+          "mote": {
+            "k": "me"
+          },
+          "value": {
+            "at": {
+              "k": "me"
+            },
+            "k": "occupantCount",
+            "kind": "wolf"
+          }
+        }
+      ],
+      "mode": "sync",
+      "name": "census",
+      "on": "patch"
+    }
+  ],
+  "setup": {
+    "body": [
+      {
+        "body": [
+          {
+            "clauses": [
+              {
+                "body": [
+                  {
+                    "field": "grass",
+                    "k": "set",
+                    "mote": {
+                      "k": "local",
+                      "name": "c"
+                    },
+                    "value": 0
+                  },
+                  {
+                    "field": "timer",
+                    "k": "set",
+                    "mote": {
+                      "k": "local",
+                      "name": "c"
+                    },
+                    "value": {
+                      "a": 1,
+                      "b": {
+                        "fn": "nearest",
+                        "k": "math",
+                        "x": {
+                          "a": {
+                            "k": "random"
+                          },
+                          "b": {
+                            "a": {
+                              "k": "param",
+                              "name": "regrowth_time"
+                            },
+                            "b": 1,
+                            "k": "arith",
+                            "op": "-"
+                          },
+                          "k": "arith",
+                          "op": "*"
+                        }
+                      },
+                      "k": "arith",
+                      "op": "+"
+                    }
+                  }
+                ],
+                "when": {
+                  "k": "chance",
+                  "p": 0.5
+                }
+              }
+            ],
+            "k": "if",
+            "otherwise": []
+          }
+        ],
+        "k": "each",
+        "list": {
+          "k": "all",
+          "kind": "patch"
+        },
+        "var": "c"
+      },
+      {
+        "body": [
+          {
+            "k": "let",
+            "name": "site",
+            "value": {
+              "k": "pick",
+              "list": {
+                "k": "all",
+                "kind": "patch"
+              }
+            }
+          },
+          {
+            "at": {
+              "k": "local",
+              "name": "site"
+            },
+            "fields": [
+              {
+                "field": "energy",
+                "value": {
+                  "a": {
+                    "fn": "nearest",
+                    "k": "math",
+                    "x": {
+                      "a": {
+                        "a": {
+                          "k": "random"
+                        },
+                        "b": 2,
+                        "k": "arith",
+                        "op": "*"
+                      },
+                      "b": {
+                        "k": "param",
+                        "name": "sheep_gain"
+                      },
+                      "k": "arith",
+                      "op": "*"
+                    }
+                  },
+                  "b": 1,
+                  "k": "arith",
+                  "op": "+"
+                }
+              }
+            ],
+            "k": "spawn",
+            "kind": "sheep"
+          }
+        ],
+        "count": {
+          "k": "param",
+          "name": "initial_sheep"
+        },
+        "k": "repeat",
+        "var": "animal"
+      },
+      {
+        "body": [
+          {
+            "k": "let",
+            "name": "site",
+            "value": {
+              "k": "pick",
+              "list": {
+                "k": "all",
+                "kind": "patch"
+              }
+            }
+          },
+          {
+            "at": {
+              "k": "local",
+              "name": "site"
+            },
+            "fields": [
+              {
+                "field": "energy",
+                "value": {
+                  "a": {
+                    "fn": "nearest",
+                    "k": "math",
+                    "x": {
+                      "a": {
+                        "a": {
+                          "k": "random"
+                        },
+                        "b": 2,
+                        "k": "arith",
+                        "op": "*"
+                      },
+                      "b": {
+                        "k": "param",
+                        "name": "wolf_gain"
+                      },
+                      "k": "arith",
+                      "op": "*"
+                    }
+                  },
+                  "b": 1,
+                  "k": "arith",
+                  "op": "+"
+                }
+              }
+            ],
+            "k": "spawn",
+            "kind": "wolf"
+          }
+        ],
+        "count": {
+          "k": "param",
+          "name": "initial_wolves"
+        },
+        "k": "repeat",
+        "var": "animal"
+      }
+    ],
+    "salt": 1592590337
+  },
+  "space": {
+    "edge": "torus",
+    "nbr": "moore",
+    "sizes": [
+      {
+        "k": "param",
+        "name": "size"
+      },
+      {
+        "k": "param",
+        "name": "size"
+      }
+    ]
+  },
+  "title": "Wolves hunt sheep that graze regrowing grass.",
+  "v": 2
+}

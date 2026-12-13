@@ -1,0 +1,24 @@
+from motes.model import chance, count, divide, model, total, u8
+
+# A life-like automaton on a four-dimensional torus with a Bays rule.
+life_hypercubic = model("life-hypercubic")
+birth_max = life_hypercubic.integer("birth_max", initial=7, minimum=0, maximum=80)
+birth_min = life_hypercubic.integer("birth_min", initial=7, minimum=0, maximum=80)
+density = life_hypercubic.real("density", initial=0.1, minimum=0, maximum=1)
+size = life_hypercubic.integer("size", initial=7, minimum=4, maximum=14)
+survive_max = life_hypercubic.integer("survive_max", initial=12, minimum=0, maximum=80)
+survive_min = life_hypercubic.integer("survive_min", initial=6, minimum=0, maximum=80)
+life_hypercubic.torus([size, size, size, size], "moore")
+cell = life_hypercubic.patches("cell", alive=u8(0))
+@life_hypercubic.setup(0x3d3d)
+def setup():
+    for c in cell.all():
+        c.set(cell.alive, 1.0 if chance(density.value) else 0.0)
+@life_hypercubic.rule("bays", cell, "synchronous")
+def bays_rule(me):
+    neighbours = me.neighbours().sum(cell.alive)
+    me.set(cell.alive, (1.0 if neighbours >= survive_min.value and neighbours <= survive_max.value else 0.0) if me.alive == 1.0 else 1.0 if neighbours >= birth_min.value and neighbours <= birth_max.value else 0.0)
+life_hypercubic.metric("alive", lambda: total(cell.alive))
+life_hypercubic.metric("density", lambda: divide(total(cell.alive), count(cell)))
+life_hypercubic.layer(cell.alive, "Alive", "binary", (0, 1))
+build = life_hypercubic.build

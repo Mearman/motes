@@ -57,12 +57,12 @@ describe("the schema round trip", () => {
       const result = checkDocument(
         withValue(
           fixture("life", DOCUMENT_VERSION),
-          ["params", 1, "trivia", "c"],
+          ["params", 0, "trivia", "c"],
           [`a${lineBreak}b`],
         ),
       );
       expect(result.ok ? [] : result.diagnostics).toEqual([
-        expect.objectContaining({ path: ["params", 1, "trivia", "c", 0], rule: "schema" }),
+        expect.objectContaining({ path: ["params", 0, "trivia", "c", 0], rule: "schema" }),
       ]);
     },
   );

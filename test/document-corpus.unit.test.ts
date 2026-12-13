@@ -1,13 +1,17 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { createModelWorld } from "@mearman/motes-wasm";
+import { createModelWorld, listModels } from "@mearman/motes-wasm";
 import { fnv1a64 } from "../src/web/index.ts";
+import { readBaselines } from "./support/baselines.ts";
+import { TEMPLATES } from "./support/documents.ts";
 import {
   corpusCases,
   corpusDocument,
   describeNumber,
+  describedBits,
+  loadTypeScript,
   runTypeScript,
 } from "./support/printed-corpus.ts";
 import { evaluate } from "./support/reference-evaluator.ts";
@@ -92,7 +96,10 @@ describe("the printed TypeScript on the engine", () => {
   });
 
   describe("reproduces the registered model", () => {
-    for (const entry of corpusCases().filter((found) => found.registered !== undefined)) {
+    const baselines = readBaselines();
+    const registeredCases = corpusCases().filter((found) => found.registered !== undefined);
+
+    for (const entry of registeredCases) {
       const id = entry.registered ?? "";
       it(`${id}: the snapshot digest and every metric the registered model reports`, async () => {
         const outcome = await outcomeOf(entry);
@@ -105,6 +112,54 @@ describe("the printed TypeScript on the engine", () => {
           expect(outcome.metrics[name], name).toBe(describeNumber(value));
         }
       });
+
+      it(`${id}: the stored baseline, the bits of every metric and each agent layer's readout`, async () => {
+        const baseline = baselines[id];
+        if (baseline === undefined) {
+          throw new Error(`models.json has no baseline of ${id}`);
+        }
+        expect(entry.seed).toBe(baseline.seed);
+        expect(entry.ticks).toBe(baseline.ticks);
+        const outcome = await outcomeOf(entry);
+        expect(
+          Object.fromEntries(
+            Object.entries(outcome.metrics).map(([name, value]) => [name, describedBits(value)]),
+          ),
+        ).toEqual(baseline.metrics);
+        expect(outcome.agents).toEqual(baseline.agents);
+      });
+
+      it(`${id}: the parameters, defaults, layers and agent layers the registered model declares`, async () => {
+        const registered = listModels().find((model) => model.id === id);
+        if (registered === undefined) {
+          throw new Error(`no registered model ${id}`);
+        }
+        const declared = (await loadTypeScript(entry, directory)).definition();
+        expect(declared.id).toBe(id);
+        expect(entry.ticks).toBe(registered.baselineTicks);
+        expect(Object.keys(declared.parameters)).toEqual(Object.keys(registered.parameters));
+        expect(declared.parameters).toEqual(registered.parameters);
+        expect(declared.defaults).toEqual(registered.defaults);
+        expect(declared.layers).toEqual(registered.layers);
+        expect(declared.agentLayers).toEqual(registered.agentLayers);
+      });
+    }
+  });
+
+  it("has a case for every template, run as the registered model of its name", () => {
+    const templates = readdirSync(TEMPLATES)
+      .filter((file) => file.endsWith(".json"))
+      .map((file) => file.slice(0, -".json".length))
+      .toSorted();
+    const templated = corpusCases().filter((found) => found.template !== undefined);
+    expect(
+      templated
+        .flatMap((found) => (found.template === undefined ? [] : [found.template]))
+        .toSorted(),
+    ).toEqual(templates);
+    for (const entry of templated) {
+      expect(entry.id).toBe(entry.template);
+      expect(entry.registered).toBe(entry.template);
     }
   });
 });

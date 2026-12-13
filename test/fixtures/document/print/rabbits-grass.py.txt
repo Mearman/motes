@@ -1,0 +1,59 @@
+from motes.model import (
+    chance,
+    count,
+    divide,
+    f64,
+    model,
+    nearest,
+    pick,
+    random,
+    spawn,
+    total,
+    u8,
+    upto,
+)
+
+# Rabbits eat regrowing grass and reproduce at an energy cost.
+rabbits_grass = model("rabbits-grass")
+size = rabbits_grass.integer("size", initial=32, minimum=8, maximum=128)
+initial_rabbits = rabbits_grass.integer("initial_rabbits", initial=100, minimum=0, maximum=10000)
+initial_grass = rabbits_grass.real("initial_grass", initial=0.5, minimum=0, maximum=1)
+grass_growth = rabbits_grass.real("grass_growth", initial=0.05, minimum=0, maximum=1)
+grass_energy = rabbits_grass.real("grass_energy", initial=4, minimum=0, maximum=50)
+birth_threshold = rabbits_grass.real("birth_threshold", initial=12, minimum=3, maximum=200)
+birth_cost = rabbits_grass.real("birth_cost", initial=6, minimum=0, maximum=100)
+rabbits_grass.torus([size, size], "moore")
+patch = rabbits_grass.patches("patch", grass=u8(0))
+rabbit = rabbits_grass.agents("rabbit", energy=f64(0))
+@rabbits_grass.setup(0x5eed0002)
+def setup():
+    for c in patch.all():
+        if chance(initial_grass.value):
+            c.set(patch.grass, 1.0)
+    for animal in upto(initial_rabbits.value):
+        site = pick(patch.all())
+        spawn(rabbit, {"energy": 1.0 + nearest(random() * (birth_threshold.value - 2.0))}, site)
+@rabbits_grass.rule("grow", patch, "synchronous")
+def grow_rule(me):
+    if me.grass == 0.0 and chance(grass_growth.value):
+        me.set(patch.grass, 1.0)
+@rabbits_grass.rule("graze", rabbit, "sequential")
+def graze_rule(me):
+    target = pick(me.cell.neighbours())
+    me.move_to(target)
+    energy = me.energy - 1.0
+    if target.grass == 1.0:
+        target.set(patch.grass, 0.0)
+        energy += grass_energy.value
+    if energy <= 0.0:
+        me.die()
+    else:
+        if energy >= birth_threshold.value:
+            energy = energy - birth_cost.value
+            spawn(rabbit, {"energy": divide(birth_cost.value, 2.0)}, me.position)
+        me.set(rabbit.energy, energy)
+rabbits_grass.metric("rabbits", lambda: count(rabbit))
+rabbits_grass.metric("grass", lambda: total(patch.grass))
+rabbits_grass.layer(patch.grass, "Grass", "binary", (0, 1))
+rabbits_grass.agent_layer(rabbit, "Rabbits", class_=1, size_by="energy")
+build = rabbits_grass.build

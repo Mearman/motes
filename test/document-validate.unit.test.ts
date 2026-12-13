@@ -87,7 +87,7 @@ const REJECTIONS: Readonly<Record<RuleId, Rejection>> = {
     path: [...RULE_BODY, 2, "field"],
   },
   "duplicate-name": {
-    edits: [{ path: ["params", 1, "id"], value: "size" }],
+    edits: [{ path: ["params", 1, "id"], value: "density" }],
     path: ["params", 1, "id"],
   },
   "field-init": {
