@@ -3,7 +3,7 @@ import type { Printer } from "./print-context.ts";
 import type { Statement } from "./schema.ts";
 
 /**
- * Prints the colon and the indented body of a compound statement, which ends without its line break. An empty body is `pass`.
+ * Prints the colon and the indented body of a compound statement, which ends without its line break. A body that holds no statement besides comments ends with `pass`, since Python needs a statement.
  * @param p - The printer.
  * @param statements - The body.
  * @param path - The path of the array holding the body.
@@ -13,10 +13,10 @@ export function suite(p: Printer, statements: readonly Statement[], path: Docume
   w.write(":");
   w.newline();
   w.indent();
-  if (statements.length === 0) {
+  p.statements(statements, path);
+  if (statements.every((step) => step.k === "comment")) {
     w.write("pass");
   } else {
-    p.statements(statements, path);
     w.unbreak();
   }
   w.dedent();
