@@ -2,6 +2,7 @@ import { Button, Group } from "@mantine/core";
 import { useEffect, useSyncExternalStore } from "react";
 import type { ReactElement } from "react";
 import { useRegisterSW } from "virtual:pwa-register/react";
+import { noteRegisterError, watchRegistration } from "../offline/service-worker.ts";
 import { log } from "../workbench/output-log.ts";
 
 /** A new version waiting, and how to take it up or put it off. */
@@ -51,7 +52,7 @@ function checkForUpdates(registration: ServiceWorkerRegistration): void {
 }
 
 /**
- * Registers the service worker and tells the user, in the status bar where it covers nothing, when a new version is waiting. The new version never takes over by itself, so an update cannot interrupt a running simulation or experiment: it waits for the user's Reload. Whether the app works offline is the offline status's to say, since the service worker's own signal comes before the Python runtime is cached.
+ * Registers the service worker, tells the offline status when it fails to install or register so the app can try again, and tells the user, in the status bar where it covers nothing, when a new version is waiting. The new version never takes over by itself, so an update cannot interrupt a running simulation or experiment: it waits for the user's Reload. Whether the app works offline is the offline status's to say, since the service worker's own signal comes before the Python runtime is cached.
  */
 export function useUpdateNotice(): void {
   const {
@@ -60,9 +61,11 @@ export function useUpdateNotice(): void {
   } = useRegisterSW({
     onRegisteredSW: (_url, registration) => {
       if (registration !== undefined) {
+        watchRegistration(registration);
         checkForUpdates(registration);
       }
     },
+    onRegisterError: noteRegisterError,
   });
 
   useEffect(() => {

@@ -118,6 +118,32 @@ describe("preparing for offline use", () => {
     expect(states.at(-1)?.kind).toBe("ready");
   });
 
+  it("hands back the reason, and caches nothing, when the service worker fails to install", async () => {
+    const caches = new MemoryCaches();
+    const states: OfflineState[] = [];
+    const outcome = await prepareOffline({
+      cache: CACHE,
+      caches,
+      controlled: Promise.reject(new Error("the service worker failed to install")),
+      fetchFile: async () => Promise.reject(new Error("nothing is fetched")),
+      files: FILES,
+      pause: async () => Promise.resolve(),
+      reads: READS,
+      report: (state) => {
+        states.push(state);
+      },
+      stalePrefix: PREFIX,
+      stored: async () => Promise.resolve(undefined),
+      wait: false,
+    });
+    expect(outcome).toEqual({
+      kind: "not-installed",
+      message: "the service worker failed to install",
+    });
+    expect(states).toEqual([{ kind: "installing" }]);
+    expect(caches.stores.size).toBe(0);
+  });
+
   it("fails rather than reporting ready when the service worker never stores a fetched file", async () => {
     const { states } = await run({ fetchFile: async () => Promise.resolve() });
     expect(states.at(-1)).toEqual({

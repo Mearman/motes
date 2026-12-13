@@ -1,16 +1,27 @@
 import { useSyncExternalStore } from "react";
 import { pythonRuntimeAddresses } from "../runtime/python-files.ts";
+import { installWithRetries } from "./install-retry.ts";
 import { prepareOffline } from "./offline-cache.ts";
 import type { OfflineState } from "./offline-cache.ts";
 import { PYTHON_CACHE_PREFIX } from "./paths.ts";
+import { installFailure, onInstallFailure, registerAgain } from "./service-worker.ts";
 
 /** The pause between reads of a file the service worker is still storing, and how many reads it gets: about ten seconds in all, far longer than a cache write takes. */
 const READ_PAUSE_MS = 100;
 const READS = 100;
 
 let state: OfflineState = { kind: "installing" };
-let running: Promise<void> | undefined;
+let running: Promise<boolean> | undefined;
 const listeners = new Set<() => void>();
+
+/** Whether the service worker installed on the last attempt, so a retry that follows a failure to install registers it again. */
+let installed = true;
+
+async function wait(milliseconds: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, milliseconds);
+  });
+}
 
 function report(next: OfflineState): void {
   state = next;
@@ -47,22 +58,35 @@ function savesData(): boolean {
 }
 
 /**
- * Settles once a service worker controls the page: at once on a later visit, and on the first once the new worker has cached the shell, activated and claimed the page.
+ * Settles once a service worker controls the page: at once on a later visit, and on the first once the new worker has cached the shell, activated and claimed the page. Rejects when the service worker fails to install or register, which would otherwise leave the page waiting for ever.
  * @returns Settles when the page is controlled.
+ * @throws Error when the service worker failed to install or register.
  */
 async function controlled(): Promise<void> {
   if (navigator.serviceWorker.controller !== null) {
     return;
   }
-  await new Promise<void>((resolve) => {
-    navigator.serviceWorker.addEventListener(
-      "controllerchange",
-      () => {
-        resolve();
-      },
-      { once: true },
-    );
-  });
+  const failed = installFailure();
+  if (failed !== undefined) {
+    throw new Error(failed);
+  }
+  const done = new AbortController();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      navigator.serviceWorker.addEventListener(
+        "controllerchange",
+        () => {
+          resolve();
+        },
+        { once: true, signal: done.signal },
+      );
+      onInstallFailure((message) => {
+        reject(new Error(message));
+      }, done.signal);
+    });
+  } finally {
+    done.abort();
+  }
 }
 
 /**
@@ -100,21 +124,32 @@ export function startOffline(anyway: boolean): void {
 
     return;
   }
-  running = prepareOffline({
-    cache: __MOTES_PYTHON_RUNTIME__.cache,
-    caches,
-    controlled: controlled(),
-    fetchFile,
-    files: pythonRuntimeAddresses(),
-    pause: async () =>
-      new Promise((resolve) => {
-        setTimeout(resolve, READ_PAUSE_MS);
-      }),
-    reads: READS,
-    report,
-    stalePrefix: PYTHON_CACHE_PREFIX,
-    stored: storedBytes,
-    wait: !anyway && savesData(),
+  const reinstallFirst = state.kind === "failed" && !installed;
+  running = installWithRetries(
+    {
+      attempt: async () =>
+        prepareOffline({
+          cache: __MOTES_PYTHON_RUNTIME__.cache,
+          caches,
+          controlled: controlled(),
+          fetchFile,
+          files: pythonRuntimeAddresses(),
+          pause: async () => wait(READ_PAUSE_MS),
+          reads: READS,
+          report,
+          stalePrefix: PYTHON_CACHE_PREFIX,
+          stored: storedBytes,
+          wait: !anyway && savesData(),
+        }),
+      pause: wait,
+      reinstall: registerAgain,
+      report,
+    },
+    reinstallFirst,
+  ).then((ok) => {
+    installed = ok;
+
+    return ok;
   });
 }
 

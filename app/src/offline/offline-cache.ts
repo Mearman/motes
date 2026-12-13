@@ -12,8 +12,24 @@ export type OfflineState =
   | { readonly kind: "ready"; readonly stored: number | undefined }
   /** The shell is cached, but the Python runtime is not fetched while the browser asks to save data. */
   | { readonly kind: "deferred" }
-  /** Fetching the Python runtime failed, so Python would not run offline. */
+  /** The service worker did not install, so nothing is cached; the app tries again by itself, after a pause that grows with each failure. */
+  | {
+      readonly kind: "retrying";
+      readonly message: string;
+      /** The attempt that failed, counting from one. */
+      readonly attempt: number;
+      /** How many attempts the app makes before it stops and leaves the retry to the user. */
+      readonly attempts: number;
+    }
+  /** Installing the service worker or fetching the Python runtime failed and the app has stopped trying, so the app would not work offline. */
   | { readonly kind: "failed"; readonly message: string };
+
+/** How a preparation ended when it did not report its own final state. */
+export type PreparationOutcome =
+  /** It reported `ready`, `deferred` or `failed` itself. */
+  | { readonly kind: "finished" }
+  /** The service worker never took control of the page because it failed to install or to register, so nothing was cached and nothing was reported. */
+  | { readonly kind: "not-installed"; readonly message: string };
 
 /** The parts of the Cache Storage API the preparation reads; it never writes a cache itself. */
 export interface CacheStore {
@@ -24,7 +40,7 @@ export interface CacheStore {
 
 /** What preparing for offline use reads and where it reports. */
 export interface OfflinePreparation {
-  /** Settles once a service worker controls the page. It is active only after caching every file of the shell, and it claims the page as it activates. */
+  /** Settles once a service worker controls the page, and rejects with the reason when the service worker fails to install or register. It is active only after caching every file of the shell, and it claims the page as it activates. */
   readonly controlled: Promise<unknown>;
   readonly caches: CacheStore;
   /** The cache the service worker serves the Python runtime from, and stores each file of it in as the file is first fetched. */
@@ -48,12 +64,19 @@ export interface OfflinePreparation {
 /**
  * Makes the app work offline after one visit: waits for the service worker to cache the shell and control the page, deletes the caches of an earlier Python runtime, then fetches every Python runtime file its cache lacks, one after another, through the service worker, which stores each in that cache as the Python worker's own request would, reporting progress in bytes. Reports `ready` only once every file reads back from the cache.
  * @param preparation - What it reads and where it reports.
- * @returns Settles when it has reported its last state.
+ * @returns Settles when it has reported its last state, or with the reason the service worker failed to install, which it leaves to the caller to report.
  */
-export async function prepareOffline(preparation: OfflinePreparation): Promise<void> {
+export async function prepareOffline(preparation: OfflinePreparation): Promise<PreparationOutcome> {
   const { cache: name, caches, files, report } = preparation;
   report({ kind: "installing" });
-  await preparation.controlled;
+  try {
+    await preparation.controlled;
+  } catch (error) {
+    return {
+      kind: "not-installed",
+      message: error instanceof Error ? error.message : String(error),
+    };
+  }
   const stale = (await caches.keys()).filter(
     (key) => key.startsWith(preparation.stalePrefix) && key !== name,
   );
@@ -65,7 +88,7 @@ export async function prepareOffline(preparation: OfflinePreparation): Promise<v
   if (missing.length > 0 && preparation.wait) {
     report({ kind: "deferred" });
 
-    return;
+    return { kind: "finished" };
   }
   const total = files.reduce((sum, file) => sum + file.bytes, 0);
   let done = total - missing.reduce((sum, file) => sum + file.bytes, 0);
@@ -95,7 +118,9 @@ export async function prepareOffline(preparation: OfflinePreparation): Promise<v
   } catch (error) {
     report({ kind: "failed", message: error instanceof Error ? error.message : String(error) });
 
-    return;
+    return { kind: "finished" };
   }
   report({ kind: "ready", stored: await preparation.stored() });
+
+  return { kind: "finished" };
 }
