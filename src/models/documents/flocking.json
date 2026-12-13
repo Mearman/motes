@@ -1,0 +1,1643 @@
+{
+  "agentLayers": [
+    {
+      "colour": {
+        "by": "class",
+        "class": 2
+      },
+      "heading": [
+        "vx",
+        "vy"
+      ],
+      "kind": "boid",
+      "label": "Boids"
+    }
+  ],
+  "kinds": [
+    {
+      "fields": [
+        {
+          "id": "vx",
+          "init": 0,
+          "t": "f64"
+        },
+        {
+          "id": "vy",
+          "init": 0,
+          "t": "f64"
+        },
+        {
+          "id": "x",
+          "init": 0,
+          "t": "f64"
+        },
+        {
+          "id": "y",
+          "init": 0,
+          "t": "f64"
+        }
+      ],
+      "id": "boid",
+      "patch": false
+    }
+  ],
+  "layers": [
+    {
+      "field": "vx",
+      "kind": "boid",
+      "label": "Horizontal velocity",
+      "palette": "diverging",
+      "range": [
+        {
+          "a": 0,
+          "b": {
+            "k": "param",
+            "name": "speedLimit"
+          },
+          "k": "arith",
+          "op": "-"
+        },
+        {
+          "k": "param",
+          "name": "speedLimit"
+        }
+      ]
+    }
+  ],
+  "metrics": [
+    {
+      "body": [],
+      "e": {
+        "args": [
+          0
+        ],
+        "k": "call",
+        "name": "census"
+      },
+      "id": "flocks"
+    },
+    {
+      "body": [],
+      "e": {
+        "args": [
+          1
+        ],
+        "k": "call",
+        "name": "census"
+      },
+      "id": "meanNearestNeighbour"
+    },
+    {
+      "body": [],
+      "e": {
+        "args": [
+          2
+        ],
+        "k": "call",
+        "name": "census"
+      },
+      "id": "polarisation"
+    }
+  ],
+  "name": "flocking",
+  "params": [
+    {
+      "def": 0.3,
+      "id": "alignment",
+      "max": 1,
+      "min": 0,
+      "t": "real"
+    },
+    {
+      "def": 0.1,
+      "id": "cohesion",
+      "max": 1,
+      "min": 0,
+      "t": "real"
+    },
+    {
+      "def": 60,
+      "id": "count",
+      "max": 400,
+      "min": 2,
+      "t": "int"
+    },
+    {
+      "def": 0.4,
+      "id": "separation",
+      "max": 1,
+      "min": 0,
+      "t": "real"
+    },
+    {
+      "def": 1.5,
+      "id": "separationDistance",
+      "max": 6,
+      "min": 0.5,
+      "t": "real"
+    },
+    {
+      "def": 24,
+      "id": "size",
+      "max": 96,
+      "min": 16,
+      "t": "int"
+    },
+    {
+      "def": 0.4,
+      "id": "speedLimit",
+      "max": 2,
+      "min": 0.05,
+      "t": "real"
+    },
+    {
+      "def": 3,
+      "id": "vision",
+      "max": 6,
+      "min": 1,
+      "t": "int"
+    }
+  ],
+  "routines": [
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "half",
+          "value": {
+            "a": {
+              "k": "local",
+              "name": "side"
+            },
+            "b": 2,
+            "k": "arith",
+            "op": "/"
+          }
+        },
+        {
+          "k": "let",
+          "name": "wrapped",
+          "value": {
+            "k": "local",
+            "name": "difference"
+          }
+        },
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "k": "assign",
+                  "name": "wrapped",
+                  "value": {
+                    "a": {
+                      "k": "local",
+                      "name": "difference"
+                    },
+                    "b": {
+                      "k": "local",
+                      "name": "side"
+                    },
+                    "k": "arith",
+                    "op": "-"
+                  }
+                }
+              ],
+              "when": {
+                "a": {
+                  "k": "local",
+                  "name": "difference"
+                },
+                "b": {
+                  "k": "local",
+                  "name": "half"
+                },
+                "k": "cmp",
+                "op": ">"
+              }
+            },
+            {
+              "body": [
+                {
+                  "k": "assign",
+                  "name": "wrapped",
+                  "value": {
+                    "a": {
+                      "k": "local",
+                      "name": "difference"
+                    },
+                    "b": {
+                      "k": "local",
+                      "name": "side"
+                    },
+                    "k": "arith",
+                    "op": "+"
+                  }
+                }
+              ],
+              "when": {
+                "a": {
+                  "k": "local",
+                  "name": "difference"
+                },
+                "b": {
+                  "a": 0,
+                  "b": {
+                    "k": "local",
+                    "name": "half"
+                  },
+                  "k": "arith",
+                  "op": "-"
+                },
+                "k": "cmp",
+                "op": "<"
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        }
+      ],
+      "e": {
+        "k": "local",
+        "name": "wrapped"
+      },
+      "gives": "number",
+      "id": "wrap_delta",
+      "params": [
+        {
+          "name": "difference",
+          "t": "number"
+        },
+        {
+          "name": "side",
+          "t": "number"
+        }
+      ],
+      "t": "reporter",
+      "trivia": {
+        "c": [
+          "The shortest signed difference along an axis of the torus, between minus half and plus half of its side."
+        ]
+      }
+    },
+    {
+      "body": [],
+      "e": {
+        "a": {
+          "a": {
+            "a": {
+              "k": "local",
+              "name": "value"
+            },
+            "b": {
+              "k": "local",
+              "name": "side"
+            },
+            "k": "rem"
+          },
+          "b": {
+            "k": "local",
+            "name": "side"
+          },
+          "k": "arith",
+          "op": "+"
+        },
+        "b": {
+          "k": "local",
+          "name": "side"
+        },
+        "k": "rem"
+      },
+      "gives": "number",
+      "id": "wrap_coordinate",
+      "params": [
+        {
+          "name": "value",
+          "t": "number"
+        },
+        {
+          "name": "side",
+          "t": "number"
+        }
+      ],
+      "t": "reporter",
+      "trivia": {
+        "c": [
+          "A coordinate folded onto an axis of the torus, into zero up to its side."
+        ]
+      }
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "speed",
+          "value": {
+            "fn": "hypot",
+            "k": "math",
+            "x": {
+              "k": "local",
+              "name": "vx"
+            },
+            "y": {
+              "k": "local",
+              "name": "vy"
+            }
+          }
+        },
+        {
+          "k": "let",
+          "name": "component",
+          "value": {
+            "k": "cond",
+            "otherwise": {
+              "k": "local",
+              "name": "vy"
+            },
+            "then": {
+              "k": "local",
+              "name": "vx"
+            },
+            "when": {
+              "a": {
+                "k": "local",
+                "name": "which"
+              },
+              "b": 0,
+              "k": "cmp",
+              "op": "=="
+            }
+          }
+        },
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "k": "assign",
+                  "name": "component",
+                  "value": {
+                    "a": {
+                      "a": {
+                        "k": "local",
+                        "name": "component"
+                      },
+                      "b": {
+                        "k": "local",
+                        "name": "speed"
+                      },
+                      "k": "arith",
+                      "op": "/"
+                    },
+                    "b": {
+                      "k": "param",
+                      "name": "speedLimit"
+                    },
+                    "k": "arith",
+                    "op": "*"
+                  }
+                }
+              ],
+              "when": {
+                "a": {
+                  "k": "local",
+                  "name": "speed"
+                },
+                "b": {
+                  "k": "param",
+                  "name": "speedLimit"
+                },
+                "k": "cmp",
+                "op": ">"
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        }
+      ],
+      "e": {
+        "k": "local",
+        "name": "component"
+      },
+      "gives": "number",
+      "id": "limited",
+      "params": [
+        {
+          "name": "vx",
+          "t": "number"
+        },
+        {
+          "name": "vy",
+          "t": "number"
+        },
+        {
+          "name": "which",
+          "t": "number"
+        }
+      ],
+      "t": "reporter",
+      "trivia": {
+        "c": [
+          "One component of a velocity cut down to the speed limit, keeping its direction: the first when which is 0, the second otherwise."
+        ]
+      }
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "heading_x",
+          "value": 0
+        },
+        {
+          "k": "let",
+          "name": "heading_y",
+          "value": 0
+        },
+        {
+          "body": [
+            {
+              "k": "let",
+              "name": "magnitude",
+              "value": {
+                "fn": "hypot",
+                "k": "math",
+                "x": {
+                  "field": "vx",
+                  "k": "of",
+                  "mote": {
+                    "k": "local",
+                    "name": "each"
+                  }
+                },
+                "y": {
+                  "field": "vy",
+                  "k": "of",
+                  "mote": {
+                    "k": "local",
+                    "name": "each"
+                  }
+                }
+              }
+            },
+            {
+              "clauses": [
+                {
+                  "body": [
+                    {
+                      "k": "bump",
+                      "name": "heading_x",
+                      "value": {
+                        "a": {
+                          "field": "vx",
+                          "k": "of",
+                          "mote": {
+                            "k": "local",
+                            "name": "each"
+                          }
+                        },
+                        "b": {
+                          "k": "local",
+                          "name": "magnitude"
+                        },
+                        "k": "arith",
+                        "op": "/"
+                      }
+                    },
+                    {
+                      "k": "bump",
+                      "name": "heading_y",
+                      "value": {
+                        "a": {
+                          "field": "vy",
+                          "k": "of",
+                          "mote": {
+                            "k": "local",
+                            "name": "each"
+                          }
+                        },
+                        "b": {
+                          "k": "local",
+                          "name": "magnitude"
+                        },
+                        "k": "arith",
+                        "op": "/"
+                      }
+                    }
+                  ],
+                  "when": {
+                    "a": {
+                      "k": "local",
+                      "name": "magnitude"
+                    },
+                    "b": 0,
+                    "k": "cmp",
+                    "op": ">"
+                  }
+                }
+              ],
+              "k": "if",
+              "otherwise": []
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "all",
+            "kind": "boid"
+          },
+          "var": "each"
+        },
+        {
+          "k": "let",
+          "name": "answer",
+          "value": {
+            "k": "meanNearestNeighbour",
+            "list": {
+              "k": "all",
+              "kind": "boid"
+            },
+            "size": {
+              "k": "param",
+              "name": "size"
+            }
+          }
+        },
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "k": "assign",
+                  "name": "answer",
+                  "value": {
+                    "k": "length",
+                    "list": {
+                      "k": "groupSizes",
+                      "link": {
+                        "k": "param",
+                        "name": "vision"
+                      },
+                      "list": {
+                        "k": "all",
+                        "kind": "boid"
+                      },
+                      "size": {
+                        "k": "param",
+                        "name": "size"
+                      }
+                    }
+                  }
+                }
+              ],
+              "when": {
+                "a": {
+                  "k": "local",
+                  "name": "which"
+                },
+                "b": 0,
+                "k": "cmp",
+                "op": "=="
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        },
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "k": "assign",
+                  "name": "answer",
+                  "value": 0
+                },
+                {
+                  "clauses": [
+                    {
+                      "body": [
+                        {
+                          "k": "assign",
+                          "name": "answer",
+                          "value": {
+                            "a": {
+                              "fn": "hypot",
+                              "k": "math",
+                              "x": {
+                                "k": "local",
+                                "name": "heading_x"
+                              },
+                              "y": {
+                                "k": "local",
+                                "name": "heading_y"
+                              }
+                            },
+                            "b": {
+                              "k": "length",
+                              "list": {
+                                "k": "all",
+                                "kind": "boid"
+                              }
+                            },
+                            "k": "arith",
+                            "op": "/"
+                          }
+                        }
+                      ],
+                      "when": {
+                        "a": {
+                          "k": "length",
+                          "list": {
+                            "k": "all",
+                            "kind": "boid"
+                          }
+                        },
+                        "b": 0,
+                        "k": "cmp",
+                        "op": ">"
+                      }
+                    }
+                  ],
+                  "k": "if",
+                  "otherwise": []
+                }
+              ],
+              "when": {
+                "a": {
+                  "k": "local",
+                  "name": "which"
+                },
+                "b": 2,
+                "k": "cmp",
+                "op": "=="
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        }
+      ],
+      "e": {
+        "k": "local",
+        "name": "answer"
+      },
+      "gives": "number",
+      "id": "census",
+      "params": [
+        {
+          "name": "which",
+          "t": "number"
+        }
+      ],
+      "t": "reporter",
+      "trivia": {
+        "c": [
+          "The groups of boids linked within the vision, the mean distance to the nearest boid, and how far the boids head the same way: the length of the sum of their unit headings over their number."
+        ]
+      }
+    }
+  ],
+  "rules": [
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "x",
+          "value": {
+            "field": "x",
+            "k": "of",
+            "mote": {
+              "k": "me"
+            }
+          }
+        },
+        {
+          "k": "let",
+          "name": "y",
+          "value": {
+            "field": "y",
+            "k": "of",
+            "mote": {
+              "k": "me"
+            }
+          }
+        },
+        {
+          "k": "let",
+          "name": "visible",
+          "value": 0
+        },
+        {
+          "k": "let",
+          "name": "velocity_x",
+          "value": 0
+        },
+        {
+          "k": "let",
+          "name": "velocity_y",
+          "value": 0
+        },
+        {
+          "k": "let",
+          "name": "offset_x",
+          "value": 0
+        },
+        {
+          "k": "let",
+          "name": "offset_y",
+          "value": 0
+        },
+        {
+          "k": "let",
+          "name": "push_x",
+          "value": 0
+        },
+        {
+          "k": "let",
+          "name": "push_y",
+          "value": 0
+        },
+        {
+          "k": "let",
+          "name": "itself",
+          "value": {
+            "k": "motes",
+            "kind": "boid"
+          }
+        },
+        {
+          "k": "append",
+          "name": "itself",
+          "value": {
+            "k": "me"
+          }
+        },
+        {
+          "body": [
+            {
+              "body": [
+                {
+                  "k": "let",
+                  "name": "dx",
+                  "value": {
+                    "args": [
+                      {
+                        "a": {
+                          "field": "x",
+                          "k": "of",
+                          "mote": {
+                            "k": "local",
+                            "name": "other"
+                          }
+                        },
+                        "b": {
+                          "k": "local",
+                          "name": "x"
+                        },
+                        "k": "arith",
+                        "op": "-"
+                      },
+                      {
+                        "k": "param",
+                        "name": "size"
+                      }
+                    ],
+                    "k": "call",
+                    "name": "wrap_delta"
+                  }
+                },
+                {
+                  "k": "let",
+                  "name": "dy",
+                  "value": {
+                    "args": [
+                      {
+                        "a": {
+                          "field": "y",
+                          "k": "of",
+                          "mote": {
+                            "k": "local",
+                            "name": "other"
+                          }
+                        },
+                        "b": {
+                          "k": "local",
+                          "name": "y"
+                        },
+                        "k": "arith",
+                        "op": "-"
+                      },
+                      {
+                        "k": "param",
+                        "name": "size"
+                      }
+                    ],
+                    "k": "call",
+                    "name": "wrap_delta"
+                  }
+                },
+                {
+                  "k": "let",
+                  "name": "distance",
+                  "value": {
+                    "fn": "hypot",
+                    "k": "math",
+                    "x": {
+                      "k": "local",
+                      "name": "dx"
+                    },
+                    "y": {
+                      "k": "local",
+                      "name": "dy"
+                    }
+                  }
+                },
+                {
+                  "k": "bump",
+                  "name": "visible",
+                  "value": 1
+                },
+                {
+                  "k": "bump",
+                  "name": "velocity_x",
+                  "value": {
+                    "field": "vx",
+                    "k": "of",
+                    "mote": {
+                      "k": "local",
+                      "name": "other"
+                    }
+                  }
+                },
+                {
+                  "k": "bump",
+                  "name": "velocity_y",
+                  "value": {
+                    "field": "vy",
+                    "k": "of",
+                    "mote": {
+                      "k": "local",
+                      "name": "other"
+                    }
+                  }
+                },
+                {
+                  "k": "bump",
+                  "name": "offset_x",
+                  "value": {
+                    "k": "local",
+                    "name": "dx"
+                  }
+                },
+                {
+                  "k": "bump",
+                  "name": "offset_y",
+                  "value": {
+                    "k": "local",
+                    "name": "dy"
+                  }
+                },
+                {
+                  "clauses": [
+                    {
+                      "body": [
+                        {
+                          "k": "let",
+                          "name": "push",
+                          "value": {
+                            "a": {
+                              "a": {
+                                "k": "param",
+                                "name": "separationDistance"
+                              },
+                              "b": {
+                                "k": "local",
+                                "name": "distance"
+                              },
+                              "k": "arith",
+                              "op": "-"
+                            },
+                            "b": {
+                              "a": {
+                                "k": "param",
+                                "name": "separationDistance"
+                              },
+                              "b": {
+                                "k": "local",
+                                "name": "distance"
+                              },
+                              "k": "arith",
+                              "op": "*"
+                            },
+                            "k": "arith",
+                            "op": "/"
+                          }
+                        },
+                        {
+                          "k": "assign",
+                          "name": "push_x",
+                          "value": {
+                            "a": {
+                              "k": "local",
+                              "name": "push_x"
+                            },
+                            "b": {
+                              "a": {
+                                "k": "local",
+                                "name": "dx"
+                              },
+                              "b": {
+                                "k": "local",
+                                "name": "push"
+                              },
+                              "k": "arith",
+                              "op": "*"
+                            },
+                            "k": "arith",
+                            "op": "-"
+                          }
+                        },
+                        {
+                          "k": "assign",
+                          "name": "push_y",
+                          "value": {
+                            "a": {
+                              "k": "local",
+                              "name": "push_y"
+                            },
+                            "b": {
+                              "a": {
+                                "k": "local",
+                                "name": "dy"
+                              },
+                              "b": {
+                                "k": "local",
+                                "name": "push"
+                              },
+                              "k": "arith",
+                              "op": "*"
+                            },
+                            "k": "arith",
+                            "op": "-"
+                          }
+                        }
+                      ],
+                      "when": {
+                        "a": {
+                          "a": {
+                            "k": "local",
+                            "name": "distance"
+                          },
+                          "b": 0,
+                          "k": "cmp",
+                          "op": ">"
+                        },
+                        "b": {
+                          "a": {
+                            "k": "local",
+                            "name": "distance"
+                          },
+                          "b": {
+                            "k": "param",
+                            "name": "separationDistance"
+                          },
+                          "k": "cmp",
+                          "op": "<"
+                        },
+                        "k": "and"
+                      }
+                    }
+                  ],
+                  "k": "if",
+                  "otherwise": []
+                }
+              ],
+              "k": "each",
+              "list": {
+                "k": "minus",
+                "list": {
+                  "cell": {
+                    "k": "local",
+                    "name": "near"
+                  },
+                  "k": "occupantsAt",
+                  "kind": "boid"
+                },
+                "removed": {
+                  "k": "local",
+                  "name": "itself"
+                }
+              },
+              "var": "other"
+            }
+          ],
+          "k": "each",
+          "list": {
+            "cell": {
+              "k": "cellIndex",
+              "mote": {
+                "k": "me"
+              }
+            },
+            "k": "cellsWithin",
+            "radius": {
+              "k": "param",
+              "name": "vision"
+            }
+          },
+          "var": "near"
+        },
+        {
+          "k": "let",
+          "name": "drive",
+          "value": {
+            "a": {
+              "k": "param",
+              "name": "separation"
+            },
+            "b": {
+              "k": "param",
+              "name": "speedLimit"
+            },
+            "k": "arith",
+            "op": "*"
+          }
+        },
+        {
+          "k": "let",
+          "name": "steer_x",
+          "value": {
+            "a": {
+              "k": "local",
+              "name": "push_x"
+            },
+            "b": {
+              "k": "local",
+              "name": "drive"
+            },
+            "k": "arith",
+            "op": "*"
+          }
+        },
+        {
+          "k": "let",
+          "name": "steer_y",
+          "value": {
+            "a": {
+              "k": "local",
+              "name": "push_y"
+            },
+            "b": {
+              "k": "local",
+              "name": "drive"
+            },
+            "k": "arith",
+            "op": "*"
+          }
+        },
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "k": "bump",
+                  "name": "steer_x",
+                  "value": {
+                    "a": {
+                      "k": "param",
+                      "name": "alignment"
+                    },
+                    "b": {
+                      "a": {
+                        "a": {
+                          "k": "local",
+                          "name": "velocity_x"
+                        },
+                        "b": {
+                          "k": "local",
+                          "name": "visible"
+                        },
+                        "k": "arith",
+                        "op": "/"
+                      },
+                      "b": {
+                        "field": "vx",
+                        "k": "of",
+                        "mote": {
+                          "k": "me"
+                        }
+                      },
+                      "k": "arith",
+                      "op": "-"
+                    },
+                    "k": "arith",
+                    "op": "*"
+                  }
+                },
+                {
+                  "k": "bump",
+                  "name": "steer_y",
+                  "value": {
+                    "a": {
+                      "k": "param",
+                      "name": "alignment"
+                    },
+                    "b": {
+                      "a": {
+                        "a": {
+                          "k": "local",
+                          "name": "velocity_y"
+                        },
+                        "b": {
+                          "k": "local",
+                          "name": "visible"
+                        },
+                        "k": "arith",
+                        "op": "/"
+                      },
+                      "b": {
+                        "field": "vy",
+                        "k": "of",
+                        "mote": {
+                          "k": "me"
+                        }
+                      },
+                      "k": "arith",
+                      "op": "-"
+                    },
+                    "k": "arith",
+                    "op": "*"
+                  }
+                },
+                {
+                  "k": "let",
+                  "name": "pull",
+                  "value": {
+                    "a": {
+                      "a": {
+                        "k": "param",
+                        "name": "cohesion"
+                      },
+                      "b": {
+                        "k": "param",
+                        "name": "speedLimit"
+                      },
+                      "k": "arith",
+                      "op": "*"
+                    },
+                    "b": {
+                      "a": {
+                        "k": "param",
+                        "name": "vision"
+                      },
+                      "b": {
+                        "k": "local",
+                        "name": "visible"
+                      },
+                      "k": "arith",
+                      "op": "*"
+                    },
+                    "k": "arith",
+                    "op": "/"
+                  }
+                },
+                {
+                  "k": "bump",
+                  "name": "steer_x",
+                  "value": {
+                    "a": {
+                      "k": "local",
+                      "name": "offset_x"
+                    },
+                    "b": {
+                      "k": "local",
+                      "name": "pull"
+                    },
+                    "k": "arith",
+                    "op": "*"
+                  }
+                },
+                {
+                  "k": "bump",
+                  "name": "steer_y",
+                  "value": {
+                    "a": {
+                      "k": "local",
+                      "name": "offset_y"
+                    },
+                    "b": {
+                      "k": "local",
+                      "name": "pull"
+                    },
+                    "k": "arith",
+                    "op": "*"
+                  }
+                }
+              ],
+              "when": {
+                "a": {
+                  "k": "local",
+                  "name": "visible"
+                },
+                "b": 0,
+                "k": "cmp",
+                "op": ">"
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        },
+        {
+          "k": "let",
+          "name": "vx",
+          "value": {
+            "args": [
+              {
+                "a": {
+                  "field": "vx",
+                  "k": "of",
+                  "mote": {
+                    "k": "me"
+                  }
+                },
+                "b": {
+                  "k": "local",
+                  "name": "steer_x"
+                },
+                "k": "arith",
+                "op": "+"
+              },
+              {
+                "a": {
+                  "field": "vy",
+                  "k": "of",
+                  "mote": {
+                    "k": "me"
+                  }
+                },
+                "b": {
+                  "k": "local",
+                  "name": "steer_y"
+                },
+                "k": "arith",
+                "op": "+"
+              },
+              0
+            ],
+            "k": "call",
+            "name": "limited"
+          }
+        },
+        {
+          "k": "let",
+          "name": "vy",
+          "value": {
+            "args": [
+              {
+                "a": {
+                  "field": "vx",
+                  "k": "of",
+                  "mote": {
+                    "k": "me"
+                  }
+                },
+                "b": {
+                  "k": "local",
+                  "name": "steer_x"
+                },
+                "k": "arith",
+                "op": "+"
+              },
+              {
+                "a": {
+                  "field": "vy",
+                  "k": "of",
+                  "mote": {
+                    "k": "me"
+                  }
+                },
+                "b": {
+                  "k": "local",
+                  "name": "steer_y"
+                },
+                "k": "arith",
+                "op": "+"
+              },
+              1
+            ],
+            "k": "call",
+            "name": "limited"
+          }
+        },
+        {
+          "k": "let",
+          "name": "next_x",
+          "value": {
+            "args": [
+              {
+                "a": {
+                  "k": "local",
+                  "name": "x"
+                },
+                "b": {
+                  "k": "local",
+                  "name": "vx"
+                },
+                "k": "arith",
+                "op": "+"
+              },
+              {
+                "k": "param",
+                "name": "size"
+              }
+            ],
+            "k": "call",
+            "name": "wrap_coordinate"
+          }
+        },
+        {
+          "k": "let",
+          "name": "next_y",
+          "value": {
+            "args": [
+              {
+                "a": {
+                  "k": "local",
+                  "name": "y"
+                },
+                "b": {
+                  "k": "local",
+                  "name": "vy"
+                },
+                "k": "arith",
+                "op": "+"
+              },
+              {
+                "k": "param",
+                "name": "size"
+              }
+            ],
+            "k": "call",
+            "name": "wrap_coordinate"
+          }
+        },
+        {
+          "field": "vx",
+          "k": "set",
+          "mote": {
+            "k": "me"
+          },
+          "value": {
+            "k": "local",
+            "name": "vx"
+          }
+        },
+        {
+          "field": "vy",
+          "k": "set",
+          "mote": {
+            "k": "me"
+          },
+          "value": {
+            "k": "local",
+            "name": "vy"
+          }
+        },
+        {
+          "field": "x",
+          "k": "set",
+          "mote": {
+            "k": "me"
+          },
+          "value": {
+            "k": "local",
+            "name": "next_x"
+          }
+        },
+        {
+          "field": "y",
+          "k": "set",
+          "mote": {
+            "k": "me"
+          },
+          "value": {
+            "k": "local",
+            "name": "next_y"
+          }
+        },
+        {
+          "k": "move",
+          "to": {
+            "coords": [
+              {
+                "k": "local",
+                "name": "next_x"
+              },
+              {
+                "k": "local",
+                "name": "next_y"
+              }
+            ],
+            "k": "pos"
+          }
+        }
+      ],
+      "mode": "sync",
+      "name": "steer",
+      "on": "boid",
+      "trivia": {
+        "c": [
+          "Every boid reads the state from the start of the tick: it pushes away from the boids closer than the separation distance, matches the mean velocity of the boids it sees and moves toward their centre, all in the order the cells and the boids of a cell come."
+        ]
+      }
+    }
+  ],
+  "setup": {
+    "body": [
+      {
+        "body": [
+          {
+            "k": "let",
+            "name": "x",
+            "value": {
+              "a": {
+                "k": "random"
+              },
+              "b": {
+                "k": "param",
+                "name": "size"
+              },
+              "k": "arith",
+              "op": "*"
+            }
+          },
+          {
+            "k": "let",
+            "name": "y",
+            "value": {
+              "a": {
+                "k": "random"
+              },
+              "b": {
+                "k": "param",
+                "name": "size"
+              },
+              "k": "arith",
+              "op": "*"
+            }
+          },
+          {
+            "k": "let",
+            "name": "heading_x",
+            "value": {
+              "a": {
+                "a": {
+                  "a": {
+                    "k": "random"
+                  },
+                  "b": 2,
+                  "k": "arith",
+                  "op": "*"
+                },
+                "b": 1,
+                "k": "arith",
+                "op": "-"
+              },
+              "b": {
+                "k": "param",
+                "name": "speedLimit"
+              },
+              "k": "arith",
+              "op": "*"
+            }
+          },
+          {
+            "k": "let",
+            "name": "heading_y",
+            "value": {
+              "a": {
+                "a": {
+                  "a": {
+                    "k": "random"
+                  },
+                  "b": 2,
+                  "k": "arith",
+                  "op": "*"
+                },
+                "b": 1,
+                "k": "arith",
+                "op": "-"
+              },
+              "b": {
+                "k": "param",
+                "name": "speedLimit"
+              },
+              "k": "arith",
+              "op": "*"
+            }
+          },
+          {
+            "at": {
+              "coords": [
+                {
+                  "k": "local",
+                  "name": "x"
+                },
+                {
+                  "k": "local",
+                  "name": "y"
+                }
+              ],
+              "k": "pos"
+            },
+            "fields": [
+              {
+                "field": "vx",
+                "value": {
+                  "args": [
+                    {
+                      "k": "local",
+                      "name": "heading_x"
+                    },
+                    {
+                      "k": "local",
+                      "name": "heading_y"
+                    },
+                    0
+                  ],
+                  "k": "call",
+                  "name": "limited"
+                }
+              },
+              {
+                "field": "vy",
+                "value": {
+                  "args": [
+                    {
+                      "k": "local",
+                      "name": "heading_x"
+                    },
+                    {
+                      "k": "local",
+                      "name": "heading_y"
+                    },
+                    1
+                  ],
+                  "k": "call",
+                  "name": "limited"
+                }
+              },
+              {
+                "field": "x",
+                "value": {
+                  "k": "local",
+                  "name": "x"
+                }
+              },
+              {
+                "field": "y",
+                "value": {
+                  "k": "local",
+                  "name": "y"
+                }
+              }
+            ],
+            "k": "spawn",
+            "kind": "boid"
+          }
+        ],
+        "count": {
+          "k": "param",
+          "name": "count"
+        },
+        "k": "repeat",
+        "var": "placed"
+      }
+    ],
+    "salt": 61708,
+    "trivia": {
+      "c": [
+        "The boids scatter over the torus with a velocity of up to the speed limit in each direction."
+      ]
+    }
+  },
+  "space": {
+    "edge": "torus",
+    "nbr": "moore",
+    "sizes": [
+      {
+        "k": "param",
+        "name": "size"
+      },
+      {
+        "k": "param",
+        "name": "size"
+      }
+    ]
+  },
+  "title": "Boids flock on a torus by steering away from close neighbours, toward their mean velocity and toward their centre.",
+  "v": 2
+}
