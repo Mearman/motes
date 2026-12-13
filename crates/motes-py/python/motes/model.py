@@ -29,14 +29,14 @@ import re
 from abc import ABC, abstractmethod
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Callable, Literal, NoReturn, TypedDict, TypeVar, Union, overload
+from typing import TYPE_CHECKING, Callable, Literal, NoReturn, TypedDict, TypeVar, Union
 
 from . import _motes
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Mapping, Sequence
 
-    from typing_extensions import Unpack
+    from typing_extensions import Required, Unpack
 
     from .types import (
         AgentClassColour,
@@ -54,9 +54,12 @@ if TYPE_CHECKING:
     )
 
 __all__ = [
+    "DEFAULT_BASELINE_TICKS",
     "AgentKind",
     "AgentLayerOptions",
+    "ChoiceOptions",
     "FieldRef",
+    "IntegerOptions",
     "Model",
     "ModelMote",
     "MoteList",
@@ -98,9 +101,9 @@ __all__ = [
 DEFAULT_BASELINE_TICKS = 100
 """The ticks of a model's baseline when it does not say."""
 
-RuleMode = Literal["sequential", "synchronous"]
-Palette = Literal["binary", "categorical", "diverging", "sequential", "terrain", "water"]
-Neighbourhood = Literal["moore", "von-neumann"]
+_RuleMode = Literal["sequential", "synchronous"]
+_Palette = Literal["binary", "categorical", "diverging", "sequential", "terrain", "water"]
+_Neighbourhood = Literal["moore", "von-neumann"]
 T = TypeVar("T")
 SetupT = TypeVar("SetupT", bound=Callable[[], object])
 
@@ -126,11 +129,26 @@ _RESERVED_MEMBERS = frozenset(
 _UINT32_MASK = 0xFFFFFFFF
 
 
-class RealOptions(TypedDict, total=False):
-    """The options of a real parameter: a `scale` of `"linear"` or `"log"`, and a `unit`."""
+class IntegerOptions(TypedDict, total=False):
+    """An integer parameter: `initial` on [`minimum`, `maximum`], and an optional `unit`."""
+
+    initial: Required[float]
+    minimum: Required[float]
+    maximum: Required[float]
+    unit: str
+
+
+class RealOptions(IntegerOptions, total=False):
+    """A real parameter: the integer's options and a `scale` of `"linear"` or `"log"`."""
 
     scale: Literal["linear", "log"]
-    unit: str
+
+
+class ChoiceOptions(TypedDict):
+    """A parameter that is one of `choices`, with an `initial` one of them."""
+
+    initial: ParameterValue
+    choices: Sequence[ParameterValue]
 
 
 class AgentLayerOptions(TypedDict, total=False):
@@ -151,7 +169,7 @@ class AgentLayerOptions(TypedDict, total=False):
 
     class_: int
     colour_by: str
-    palette: Palette
+    palette: _Palette
     colour_range: tuple[float, float]
     size_by: str
     size_range: tuple[float, float]
@@ -229,7 +247,7 @@ class _Rule:
 class _Space:
     wrap: bool
     sizes: Sequence[NumberOrParameter]
-    neighbourhood: Neighbourhood | Parameter
+    neighbourhood: _Neighbourhood | Parameter
 
 
 @dataclass
@@ -511,6 +529,24 @@ class ModelMote:
             message = f"{kind.name} has no field {name}"
             raise AttributeError(message)
         frame.access.write(kind.name, self._slot, name, value)
+
+    def set(self, field_ref: FieldRef, value: float) -> None:
+        """Write a field of the mote; assigning the attribute does the same.
+
+        In a synchronous rule it takes effect when the pass ends.
+
+        A write to another mote needs a sequential rule.
+
+        A conserved field is moved by `transfer`.
+
+        Raises:
+            ValueError: For a field of another kind.
+
+        """
+        if field_ref.kind != self._kind:
+            message = f"{field_ref.kind}.{field_ref.field} is not a field of a {self._kind}"
+            raise ValueError(message)
+        _current().access.write(field_ref.kind, self._slot, field_ref.field, value)
 
     @property
     def slot(self) -> int:
@@ -1167,67 +1203,56 @@ class Model:
         declaration.parameters[name] = spec
         declaration.defaults[name] = initial
 
-    def integer(
-        self,
-        name: str,
-        initial: int,
-        low: int,
-        high: int,
-        unit: str | None = None,
-    ) -> NumberParameter:
-        """Declare an integer parameter on [low, high] with a default and an optional unit.
+    def integer(self, name: str, **options: Unpack[IntegerOptions]) -> NumberParameter:
+        """Declare an integer parameter with `initial`, `minimum`, `maximum` and an optional `unit`.
 
         Raises:
             ValueError: For a default outside the range or a name already used.
 
         """
-        spec: ParameterSpec = {"kind": "integer", "min": low, "max": high}
-        if unit is not None:
-            spec["unit"] = unit
-        self._parameter(name, spec, initial)
+        spec: ParameterSpec = {
+            "kind": "integer",
+            "min": options["minimum"],
+            "max": options["maximum"],
+        }
+        if "unit" in options:
+            spec["unit"] = options["unit"]
+        self._parameter(name, spec, options["initial"])
         return NumberParameter(name)
 
-    def real(
-        self,
-        name: str,
-        initial: float,
-        low: float,
-        high: float,
-        **options: Unpack[RealOptions],
-    ) -> NumberParameter:
-        """Declare a real parameter on [low, high] with a default, a `scale` and a `unit`.
+    def real(self, name: str, **options: Unpack[RealOptions]) -> NumberParameter:
+        """Declare a real parameter: as `integer`, with an optional `scale`.
 
         Raises:
             ValueError: For a default outside the range or a name already used.
 
         """
-        spec: ParameterSpec = {"kind": "real", "min": low, "max": high}
+        spec: ParameterSpec = {"kind": "real", "min": options["minimum"], "max": options["maximum"]}
         if "scale" in options:
             spec["scale"] = options["scale"]
         if "unit" in options:
             spec["unit"] = options["unit"]
-        self._parameter(name, spec, initial)
+        self._parameter(name, spec, options["initial"])
         return NumberParameter(name)
 
-    def choice(
-        self,
-        name: str,
-        initial: ParameterValue,
-        choices: Sequence[ParameterValue],
-    ) -> Parameter:
-        """Declare a parameter that is one of a list, with a default that is one of the choices.
+    def choice(self, name: str, **options: Unpack[ChoiceOptions]) -> Parameter:
+        """Declare a parameter that is one of a list of `choices`, with an `initial` one of them.
 
         Raises:
             ValueError: For a default that is not a choice or a name already used.
 
         """
-        self._parameter(name, {"kind": "choice", "choices": list(choices)}, initial)
+        self._parameter(
+            name,
+            {"kind": "choice", "choices": list(options["choices"])},
+            options["initial"],
+        )
         return Parameter(name)
 
     def _space(
         self,
         sizes: Sequence[NumberOrParameter],
-        neighbourhood: Neighbourhood | Parameter,
+        neighbourhood: _Neighbourhood | Parameter,
         *,
         wrap: bool,
     ) -> None:
@@ -1239,7 +1264,7 @@ class Model:
     def torus(
         self,
         sizes: Sequence[NumberOrParameter],
-        neighbourhood: Neighbourhood | Parameter = "moore",
+        neighbourhood: _Neighbourhood | Parameter = "moore",
     ) -> None:
         """Declare the space: a cubic lattice whose axes all wrap.
 
@@ -1252,7 +1277,7 @@ class Model:
     def bounded(
         self,
         sizes: Sequence[NumberOrParameter],
-        neighbourhood: Neighbourhood | Parameter = "moore",
+        neighbourhood: _Neighbourhood | Parameter = "moore",
     ) -> None:
         """Declare the space: a cubic lattice with open edges; arguments as `torus`."""
         self._space(sizes, neighbourhood, wrap=False)
@@ -1280,18 +1305,8 @@ class Model:
         """Declare a kind of motes that move through the space; its fields are the keywords."""
         return AgentKind(self._declaration, self._kind(name, fields, anchored=False))
 
-    @overload
-    def setup(self, salt: int, run: Callable[[], object]) -> Callable[[], object]: ...
-
-    @overload
-    def setup(self, salt: int) -> Callable[[SetupT], SetupT]: ...
-
-    def setup(
-        self,
-        salt: int,
-        run: Callable[[], object] | None = None,
-    ) -> Callable[[], object] | Callable[[SetupT], SetupT]:
-        """Declare what happens once when a world is built, as a call or as a decorator.
+    def setup(self, salt: int) -> Callable[[SetupT], SetupT]:
+        """Declare what happens once when a world is built; use it as a decorator.
 
         Its random draws come from the stream seeded `seed ^ salt`, never the world's own.
 
@@ -1299,50 +1314,25 @@ class Model:
             RuntimeError: When the model already has a setup.
 
         """
-        if run is None:
 
-            def decorate(function: SetupT) -> SetupT:
-                self.setup(salt, function)
-                return function
+        def decorate(function: SetupT) -> SetupT:
+            if self._declaration.setup is not None:
+                message = f"{self._declaration.id} already has a setup"
+                raise RuntimeError(message)
+            self._declaration.setup = (salt, function)
+            return function
 
-            return decorate
-        if self._declaration.setup is not None:
-            message = f"{self._declaration.id} already has a setup"
-            raise RuntimeError(message)
-        self._declaration.setup = (salt, run)
-        return run
-
-    @overload
-    def rule(
-        self,
-        name: str,
-        kind: _KindMembers,
-        mode: RuleMode,
-        run: Callable[[ModelMote], object],
-        *,
-        period: int = 1,
-    ) -> Callable[[ModelMote], object]: ...
-
-    @overload
-    def rule(
-        self,
-        name: str,
-        kind: _KindMembers,
-        mode: RuleMode,
-        *,
-        period: int = 1,
-    ) -> Callable[[RuleT], RuleT]: ...
+        return decorate
 
     def rule(
         self,
         name: str,
         kind: _KindMembers,
-        mode: RuleMode,
-        run: Callable[[ModelMote], object] | None = None,
+        mode: _RuleMode,
         *,
         period: int = 1,
-    ) -> Callable[[ModelMote], object] | Callable[[RuleT], RuleT]:
-        """Declare a rule applied to every mote of a kind each tick, as a call or as a decorator.
+    ) -> Callable[[RuleT], RuleT]:
+        """Declare a rule applied to every mote of a kind each tick; use it as a decorator.
 
         A sequential rule has each mote see the writes before it.
 
@@ -1350,16 +1340,13 @@ class Model:
 
         It runs on ticks that are a multiple of `period`.
         """
-        if run is None:
-
-            def decorate(function: RuleT) -> RuleT:
-                self.rule(name, kind, mode, function, period=period)
-                return function
-
-            return decorate
         _kind_of(self._declaration, kind.name)
-        self._declaration.rules.append(_Rule(name, kind.name, mode, period, run))
-        return run
+
+        def decorate(function: RuleT) -> RuleT:
+            self._declaration.rules.append(_Rule(name, kind.name, mode, period, function))
+            return function
+
+        return decorate
 
     def metric(self, name: str, run: Callable[[], float]) -> None:
         """Declare a named number summarising the state.
@@ -1376,14 +1363,17 @@ class Model:
         self,
         field_ref: FieldRef,
         label: str,
-        palette: Palette,
-        low: float | None = None,
-        high: float | None = None,
+        palette: _Palette,
+        bounds: tuple[float, float] | None = None,
     ) -> None:
-        """Declare a drawable layer of a field of patches over [low, high], or fitted when absent.
+        """Declare a drawable layer of a field of patches.
+
+        `bounds` are the values mapped to the ends of the palette.
+
+        They are fitted to what is shown when absent.
 
         Raises:
-            ValueError: For a free kind or when only one end of the range is given.
+            ValueError: For a free kind.
 
         """
         if not _kind_of(self._declaration, field_ref.kind).anchored:
@@ -1395,7 +1385,7 @@ class Model:
                 "field": field_ref.field,
                 "label": label,
                 "palette": palette,
-                "range": _range_of("a layer", low, high),
+                "range": "auto" if bounds is None else bounds,
             },
         )
 
