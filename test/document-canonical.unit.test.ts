@@ -102,7 +102,7 @@ describe("the canonical form", () => {
 
   it("escapes text the way JSON does", () => {
     const text = canonicalJson(
-      documentOf(withValue(fixture("life", 1), ["title"], 'a "quoted"   line \ud800')),
+      documentOf(withValue(fixture("life", 1), ["title"], 'a "quoted" \t line \ud800')),
     );
     expect(text).toContain(String.raw`"title":"a \"quoted\" `);
     expect(text).toContain(String.raw`\ud800`);

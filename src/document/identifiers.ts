@@ -4,8 +4,8 @@ export const IDENTIFIER_PATTERN = /^[a-z][a-z0-9_]*$/u;
 /** The shape of a model, rule or metric name: lower case words joined by hyphens, as the registered models' identifiers are. Printed only inside string literals. */
 export const SLUG_PATTERN = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u;
 
-/** Text with no line break, so one value is one line in every printed language. */
-export const SINGLE_LINE_PATTERN = /^[^\r\n]*$/u;
+/** Text with no line break, so one value is one line in every printed language: a JavaScript comment ends at a line feed, a carriage return, U+2028 or U+2029, so text holding any of them could carry code out of a printed comment. */
+export const SINGLE_LINE_PATTERN = /^[^\n\r\u2028\u2029]*$/u;
 
 /**
  * The names a user-written identifier may not take: the words that are reserved in TypeScript or Python at statement level, the model API's functions and constructors (every one of which the printed program imports), and the names the printed program itself binds.
