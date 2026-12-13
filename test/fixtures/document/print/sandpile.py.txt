@@ -1,0 +1,75 @@
+from motes.model import (
+    below,
+    cell_index,
+    conserved,
+    divide,
+    floor,
+    fmod,
+    i32,
+    item_at,
+    model,
+    total,
+    transfer,
+    u8,
+)
+
+# The Bak-Tang-Wiesenfeld sandpile: grains are added one at a time to a stable pile, and a cell holding four or more grains topples one to each neighbour, producing avalanches of every size.
+sandpile = model("sandpile")
+drive = sandpile.choice("drive", initial="random", choices=["random", "centre"])
+size = sandpile.integer("size", initial=24, minimum=4, maximum=128)
+sandpile.bounded([lambda: size.value + 2.0, lambda: size.value + 2.0], "von-neumann")
+# The pile is the inner square of cells; the ring around it is the sink the grains fall into, and its corner at cell 0 holds the grains still to be added, which no toppling reaches.
+cell = sandpile.patches("cell", grains=conserved(0, 0), toppled=u8(0), topplings=i32(0))
+# Whether a cell of the lattice belongs to the pile rather than to the sink ring around it.
+def in_pile(index: float) -> bool:
+    column = fmod(index, size.value + 2.0)
+    row = floor(divide(index, size.value + 2.0))
+    return column >= 1.0 and column <= size.value and row >= 1.0 and row <= size.value
+# The reservoir starts with a power of two of grains, so every balance stays a whole number.
+@sandpile.setup(0x5a4d)
+def setup():
+    item_at(cell.all(), 0.0).set(cell.grains, 1073741824.0)
+# Only the reservoir acts. It adds one grain, but only when no cell of the pile is ready to topple, and it draws its cell, column then row, only for the random drive.
+@sandpile.rule("drive", cell, "synchronous")
+def drive_rule(me):
+    if cell_index(me) != 0.0:
+        return
+    for c in cell.all():
+        if in_pile(cell_index(c)) and c.grains >= 4.0:
+            return
+    target = floor(divide(size.value, 2.0)) + 1.0 + (floor(divide(size.value, 2.0)) + 1.0) * (size.value + 2.0)
+    if drive.value == "random":
+        column = below(size.value)
+        row = below(size.value)
+        target = column + 1.0 + (row + 1.0) * (size.value + 2.0)
+    transfer(cell.grains, me, item_at(cell.all(), target), 1.0)
+# A cell of the pile holding four grains or more gives one to each neighbour; all of them topple at once.
+@sandpile.rule("topple", cell, "synchronous")
+def topple_rule(me):
+    unstable = 0.0
+    if in_pile(cell_index(me)) and me.grains >= 4.0:
+        unstable = 1.0
+    me.set(cell.toppled, unstable)
+    if unstable == 0.0:
+        return
+    me.set(cell.topplings, me.topplings + 1.0)
+    for n in me.neighbours():
+        transfer(cell.grains, me, n, 1.0)
+sandpile.metric("avalanche", lambda: total(cell.toppled))
+@sandpile.metric("grains")
+def grains_metric():
+    pile = 0.0
+    for c in cell.all():
+        if in_pile(cell_index(c)):
+            pile += c.grains
+    return pile
+@sandpile.metric("lost")
+def lost_metric():
+    sunk = 0.0
+    for c in cell.all():
+        if not in_pile(cell_index(c)) and cell_index(c) != 0.0:
+            sunk += c.grains
+    return sunk
+sandpile.metric("topplings", lambda: total(cell.topplings))
+sandpile.layer(cell.grains, "Grains", "sequential", (0, 4))
+build = sandpile.build

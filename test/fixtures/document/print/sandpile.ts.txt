@@ -1,0 +1,85 @@
+import {
+  below,
+  cellIndex,
+  conserved,
+  floor,
+  i32,
+  itemAt,
+  model,
+  total,
+  transfer,
+  u8,
+} from "@mearman/motes-wasm/model";
+
+// The Bak-Tang-Wiesenfeld sandpile: grains are added one at a time to a stable pile, and a cell holding four or more grains topples one to each neighbour, producing avalanches of every size.
+const sandpile = model("sandpile");
+const drive = sandpile.choice("drive", { initial: "random", choices: ["random", "centre"] });
+const size = sandpile.integer("size", { initial: 24, min: 4, max: 128 });
+sandpile.bounded([() => size.value + 2, () => size.value + 2], "von-neumann");
+// The pile is the inner square of cells; the ring around it is the sink the grains fall into, and its corner at cell 0 holds the grains still to be added, which no toppling reaches.
+const cell = sandpile.patches("cell", { grains: conserved(0, 0), toppled: u8(0), topplings: i32(0) });
+// Whether a cell of the lattice belongs to the pile rather than to the sink ring around it.
+function in_pile(index: number): boolean {
+  let column = index % (size.value + 2);
+  let row = floor(index / (size.value + 2));
+  return column >= 1 && column <= size.value && row >= 1 && row <= size.value;
+}
+// The reservoir starts with a power of two of grains, so every balance stays a whole number.
+sandpile.setup(0x5a4d, () => {
+  itemAt(cell.all(), 0).set(cell.grains, 1073741824);
+});
+// Only the reservoir acts. It adds one grain, but only when no cell of the pile is ready to topple, and it draws its cell, column then row, only for the random drive.
+sandpile.rule("drive", cell, "synchronous", (me) => {
+  if (cellIndex(me) !== 0) {
+    return;
+  }
+  for (const c of cell.all()) {
+    if (in_pile(cellIndex(c)) && c.grains >= 4) {
+      return;
+    }
+  }
+  let target = floor(size.value / 2) + 1 + (floor(size.value / 2) + 1) * (size.value + 2);
+  if (drive.value === "random") {
+    let column = below(size.value);
+    let row = below(size.value);
+    target = column + 1 + (row + 1) * (size.value + 2);
+  }
+  transfer(cell.grains, me, itemAt(cell.all(), target), 1);
+});
+// A cell of the pile holding four grains or more gives one to each neighbour; all of them topple at once.
+sandpile.rule("topple", cell, "synchronous", (me) => {
+  let unstable = 0;
+  if (in_pile(cellIndex(me)) && me.grains >= 4) {
+    unstable = 1;
+  }
+  me.set(cell.toppled, unstable);
+  if (unstable === 0) {
+    return;
+  }
+  me.set(cell.topplings, me.topplings + 1);
+  for (const n of me.neighbours()) {
+    transfer(cell.grains, me, n, 1);
+  }
+});
+sandpile.metric("avalanche", () => total(cell.toppled));
+sandpile.metric("grains", () => {
+  let pile = 0;
+  for (const c of cell.all()) {
+    if (in_pile(cellIndex(c))) {
+      pile += c.grains;
+    }
+  }
+  return pile;
+});
+sandpile.metric("lost", () => {
+  let sunk = 0;
+  for (const c of cell.all()) {
+    if (!in_pile(cellIndex(c)) && cellIndex(c) !== 0) {
+      sunk += c.grains;
+    }
+  }
+  return sunk;
+});
+sandpile.metric("topplings", () => total(cell.topplings));
+sandpile.layer(cell.grains, "Grains", "sequential", [0, 4]);
+export const build = sandpile.build;
