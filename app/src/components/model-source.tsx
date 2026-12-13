@@ -2,6 +2,9 @@ import { typescriptLanguage } from "@mearman/motes/blocks";
 import type { SourceDiagnostic } from "@mearman/motes/blocks";
 import type { ModelDefinition } from "@mearman/motes-wasm";
 import { fnv1a64 } from "@mearman/motes/web";
+import { checkDocument } from "@mearman/motes/document";
+import type { MotesDocument } from "@mearman/motes/document";
+import { DocumentEditor } from "../document-editor/document-editor.tsx";
 import {
   ActionIcon,
   Button,
@@ -26,7 +29,7 @@ import {
   IconRestore,
 } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
-import type { ReactElement, SyntheticEvent } from "react";
+import type { ReactElement, ReactNode, SyntheticEvent } from "react";
 import { loadMotesModuleTypes } from "../editor/api-types.ts";
 import { loadWorkerPalette } from "../editor/palette-worker.ts";
 import { ModelEditor } from "../editor/editor.tsx";
@@ -138,6 +141,163 @@ function diagnosticAt(source: string, line: number, message: string): SourceDiag
   };
 }
 
+/**
+ * The source panel's header: its title, the Run button, what the view of the source adds, and the menu that docks the source.
+ * @param props - What the view of the source adds to the header.
+ * @returns The header.
+ */
+function SourceHeader(props: { readonly children?: ReactNode }): ReactElement {
+  const { children } = props;
+  const layout = useLayout();
+  const { run: simulation } = useWorkbenchStatus();
+  const running = simulation?.playing === true;
+
+  return (
+    <Group gap="xs" justify="space-between" wrap="nowrap">
+      <Group gap="xs" wrap="nowrap">
+        <Title className={compactHidden} order={2} size="h5">
+          Source
+        </Title>
+        <Button
+          color={running ? "red" : "moss"}
+          leftSection={
+            running ? (
+              <IconPlayerStop aria-hidden size={ICON} />
+            ) : (
+              <IconPlayerPlay aria-hidden size={ICON} />
+            )
+          }
+          aria-label={running ? "Stop" : "Run"}
+          onClick={togglePlaying}
+          size="compact-sm"
+          variant={running ? "light" : "filled"}
+        >
+          <span className={compactHidden}>{running ? "Stop" : "Run"}</span>
+        </Button>
+      </Group>
+      <Group gap="xs" wrap="nowrap">
+        {children}
+        <Menu position="bottom-end" shadow="md" withinPortal>
+          <Menu.Target>
+            <Tooltip label="Move the source">
+              <ActionIcon
+                aria-label="Dock the source"
+                color="gray"
+                flex="none"
+                size="md"
+                variant="default"
+              >
+                {(() => {
+                  const Icon = DOCKS[layout.sourceDock].icon;
+
+                  return <Icon aria-hidden size={ICON + 2} />;
+                })()}
+              </ActionIcon>
+            </Tooltip>
+          </Menu.Target>
+          <Menu.Dropdown>
+            <Menu.Label>Dock the source</Menu.Label>
+            {SOURCE_DOCKS.map((dock) => {
+              const Icon = DOCKS[dock].icon;
+
+              return (
+                <Menu.Item
+                  key={dock}
+                  leftSection={<Icon aria-hidden size={ICON + 2} />}
+                  onClick={() => {
+                    layout.setSourceDock(dock);
+                  }}
+                  rightSection={
+                    dock === layout.sourceDock ? <IconCheck aria-hidden size={ICON} /> : undefined
+                  }
+                >
+                  {DOCKS[dock].label}
+                </Menu.Item>
+              );
+            })}
+          </Menu.Dropdown>
+        </Menu>
+      </Group>
+    </Group>
+  );
+}
+
+/** The documents of the models with a block form, by file name, each loaded on first use. */
+const DOCUMENTS = import.meta.glob<unknown>("../../../src/models/documents/*.json", {
+  import: "default",
+});
+
+/** What loading a model's document gives: nothing yet, a valid document, or that it has none or none that reads. */
+type DocumentLoad =
+  | { readonly kind: "loaded"; readonly document: MotesDocument }
+  | { readonly kind: "loading" }
+  | { readonly kind: "none" };
+
+/**
+ * The block form of a model in the editor of its three views, under the source panel's header.
+ * @param props - The document.
+ * @returns The section.
+ */
+function BlockModelSource(props: { readonly document: MotesDocument }): ReactElement {
+  return (
+    <Stack
+      aria-label="Model source"
+      className={sourcePanel}
+      component="section"
+      flex={1}
+      gap="xs"
+      mih={0}
+      p="xs"
+    >
+      <SourceHeader />
+      <DocumentEditor document={props.document} />
+    </Stack>
+  );
+}
+
+/**
+ * The source of a model: a model with a block form opens its document in the editor of blocks, TypeScript and Python; any other shows its example source, as code and syntax-level blocks, or says it is built into the engine.
+ * @param props - The model.
+ * @returns The section.
+ */
+export function ModelSource(props: ModelSourceProps): ReactElement {
+  const { model } = props;
+  const load = DOCUMENTS[`../../../src/models/documents/${model.id}.json`];
+  const [loaded, setLoaded] = useState<DocumentLoad>(
+    load === undefined ? { kind: "none" } : { kind: "loading" },
+  );
+  useEffect(() => {
+    if (load === undefined) {
+      return undefined;
+    }
+    let live = true;
+    void load().then((raw) => {
+      const result = checkDocument(raw);
+      if (live) {
+        setLoaded(result.ok ? { document: result.document, kind: "loaded" } : { kind: "none" });
+      }
+    });
+
+    return () => {
+      live = false;
+    };
+  }, [load]);
+  if (loaded.kind === "loading") {
+    return (
+      <div role="status">
+        <VisuallyHidden>Loading the source.</VisuallyHidden>
+        <Skeleton h={EDITOR_PLACEHOLDER_PX} radius="md" />
+      </div>
+    );
+  }
+
+  return loaded.kind === "loaded" ? (
+    <BlockModelSource document={loaded.document} />
+  ) : (
+    <CodeModelSource model={model} />
+  );
+}
+
 /** The props of {@link ModelSource}. */
 interface ModelSourceProps {
   readonly model: ModelDefinition;
@@ -148,7 +308,7 @@ interface ModelSourceProps {
  * @param props - The model.
  * @returns The section.
  */
-export function ModelSource(props: ModelSourceProps): ReactElement {
+function CodeModelSource(props: ModelSourceProps): ReactElement {
   const { model } = props;
   const files = sourcesOf(model);
   const [language, setLanguage] = useState<SourceLanguage>("typescript");
@@ -179,8 +339,6 @@ export function ModelSource(props: ModelSourceProps): ReactElement {
   }, [file, language, shipped]);
 
   const layout = useLayout();
-  const { run: simulation } = useWorkbenchStatus();
-  const running = simulation?.playing === true;
   if (files.size === 0) {
     return (
       <Text c="dimmed" p="md" size="sm">
@@ -230,101 +388,38 @@ export function ModelSource(props: ModelSourceProps): ReactElement {
       mih={0}
       p="xs"
     >
-      <Group gap="xs" justify="space-between" wrap="nowrap">
-        <Group gap="xs" wrap="nowrap">
-          <Title className={compactHidden} order={2} size="h5">
-            Source
-          </Title>
+      <SourceHeader>
+        {source !== undefined && source !== shipped[language] ? (
           <Button
-            color={running ? "red" : "moss"}
-            leftSection={
-              running ? (
-                <IconPlayerStop aria-hidden size={ICON} />
-              ) : (
-                <IconPlayerPlay aria-hidden size={ICON} />
-              )
-            }
-            aria-label={running ? "Stop" : "Run"}
-            onClick={togglePlaying}
-            size="compact-sm"
-            variant={running ? "light" : "filled"}
+            color="gray"
+            leftSection={<IconRestore aria-hidden size={ICON} />}
+            aria-label="Restore the shipped source"
+            onClick={restore}
+            size="compact-xs"
+            variant="subtle"
           >
-            <span className={compactHidden}>{running ? "Stop" : "Run"}</span>
+            <span className={compactHidden}>Restore the shipped source</span>
           </Button>
-        </Group>
-        <Group gap="xs" wrap="nowrap">
-          {source !== undefined && source !== shipped[language] ? (
-            <Button
-              color="gray"
-              leftSection={<IconRestore aria-hidden size={ICON} />}
-              aria-label="Restore the shipped source"
-              onClick={restore}
-              size="compact-xs"
-              variant="subtle"
-            >
-              <span className={compactHidden}>Restore the shipped source</span>
-            </Button>
-          ) : undefined}
-          {files.size > 1 ? (
-            <SegmentedControl
-              aria-label="Source language"
-              data={[...files.keys()].map((choice) => ({
-                label: LANGUAGE_TITLES[choice],
-                value: choice,
-              }))}
-              onChange={(choice) => {
-                if (isSourceLanguage(choice)) {
-                  setLanguage(choice);
-                  setRun({ kind: "idle" });
-                  setDiagnostics([]);
-                }
-              }}
-              size="xs"
-              value={language}
-            />
-          ) : undefined}
-          <Menu position="bottom-end" shadow="md" withinPortal>
-            <Menu.Target>
-              <Tooltip label="Move the source">
-                <ActionIcon
-                  aria-label="Dock the source"
-                  color="gray"
-                  flex="none"
-                  size="md"
-                  variant="default"
-                >
-                  {(() => {
-                    const Icon = DOCKS[layout.sourceDock].icon;
-
-                    return <Icon aria-hidden size={ICON + 2} />;
-                  })()}
-                </ActionIcon>
-              </Tooltip>
-            </Menu.Target>
-            <Menu.Dropdown>
-              <Menu.Label>Dock the source</Menu.Label>
-              {SOURCE_DOCKS.map((dock) => {
-                const Icon = DOCKS[dock].icon;
-
-                return (
-                  <Menu.Item
-                    key={dock}
-                    leftSection={<Icon aria-hidden size={ICON + 2} />}
-                    onClick={() => {
-                      layout.setSourceDock(dock);
-                    }}
-                    rightSection={
-                      dock === layout.sourceDock ? <IconCheck aria-hidden size={ICON} /> : undefined
-                    }
-                  >
-                    {DOCKS[dock].label}
-                  </Menu.Item>
-                );
-              })}
-            </Menu.Dropdown>
-          </Menu>
-        </Group>
-      </Group>
+        ) : undefined}
+        {files.size > 1 ? (
+          <SegmentedControl
+            aria-label="Source language"
+            data={[...files.keys()].map((choice) => ({
+              label: LANGUAGE_TITLES[choice],
+              value: choice,
+            }))}
+            onChange={(choice) => {
+              if (isSourceLanguage(choice)) {
+                setLanguage(choice);
+                setRun({ kind: "idle" });
+                setDiagnostics([]);
+              }
+            }}
+            size="xs"
+            value={language}
+          />
+        ) : undefined}
+      </SourceHeader>
       {source !== undefined && file !== undefined ? (
         <ModelEditor
           diagnostics={diagnostics}

@@ -1,0 +1,130 @@
+import { javascript } from "@codemirror/lang-javascript";
+import { python } from "@codemirror/lang-python";
+import { lintGutter, setDiagnostics } from "@codemirror/lint";
+import { Annotation, Compartment, EditorState } from "@codemirror/state";
+import { EditorView } from "@codemirror/view";
+import type { ParseDiagnostic } from "@mearman/motes/document";
+import { basicSetup } from "codemirror";
+import { useEffect, useRef } from "react";
+import type { ReactElement } from "react";
+import { codeView } from "../editor/editor.css.ts";
+import { codeTheme } from "../theme/code-theme.ts";
+import type { CodeLanguage } from "./controller.ts";
+
+/** The props of a code view of the document. */
+export interface DocumentCodeViewProps {
+  readonly language: CodeLanguage;
+  /** The text the view shows. */
+  readonly text: string;
+  /** Called with the text after each edit the user makes, never for a change of `text`. */
+  readonly onEdit: (text: string) => void;
+  /** Why the text is refused, marked in place. */
+  readonly diagnostics: readonly ParseDiagnostic[];
+  /** Whether the view takes no edits, while another view holds a refused edit. */
+  readonly readOnly: boolean;
+  readonly dark: boolean;
+}
+
+/** Marks a change that comes from a new `text` rather than from the user, so it is not reported as an edit. */
+const FROM_PROPS = Annotation.define<boolean>();
+
+/**
+ * A code view of the document: CodeMirror with the language's highlighting, the reasons a text is refused marked on the ranges they name, and read only while another view holds a refused edit.
+ * @param props - The view's props.
+ * @returns The view.
+ */
+export function DocumentCodeView(props: DocumentCodeViewProps): ReactElement {
+  const { dark, diagnostics, language, onEdit, readOnly, text } = props;
+  const host = useRef<HTMLDivElement>(null);
+  const view = useRef<EditorView | null>(null);
+  const theme = useRef(new Compartment());
+  const lock = useRef(new Compartment());
+  const initial = useRef({ dark, language, readOnly, text });
+  const edit = useRef(onEdit);
+  useEffect(() => {
+    edit.current = onEdit;
+  }, [onEdit]);
+
+  useEffect(() => {
+    const parent = host.current;
+    if (parent === null) {
+      return undefined;
+    }
+    const first = initial.current;
+    const editor = new EditorView({
+      parent,
+      state: EditorState.create({
+        doc: first.text,
+        extensions: [
+          basicSetup,
+          lintGutter(),
+          first.language === "python" ? python() : javascript(),
+          theme.current.of(codeTheme(first.dark ? "dark" : "light")),
+          lock.current.of(EditorState.readOnly.of(first.readOnly)),
+          // The content is a tab stop of its own, so the scroller around it holds focusable content, as a scrollable region must for keyboard users.
+          EditorView.contentAttributes.of({
+            "aria-label": first.language === "python" ? "Python" : "TypeScript",
+            tabindex: "0",
+          }),
+          EditorView.updateListener.of((update) => {
+            const outside = update.transactions.some(
+              (transaction) => transaction.annotation(FROM_PROPS) === true,
+            );
+            if (update.docChanged && !outside) {
+              edit.current(update.state.doc.toString());
+            }
+          }),
+        ],
+      }),
+    });
+    view.current = editor;
+
+    return () => {
+      editor.destroy();
+      view.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    const editor = view.current;
+    if (editor === null || editor.state.doc.toString() === text) {
+      return;
+    }
+    const head = Math.min(editor.state.selection.main.head, text.length);
+    editor.dispatch({
+      annotations: FROM_PROPS.of(true),
+      changes: { from: 0, insert: text, to: editor.state.doc.length },
+      selection: { anchor: head },
+    });
+  }, [text]);
+
+  useEffect(() => {
+    const editor = view.current;
+    if (editor === null) {
+      return;
+    }
+    const length = editor.state.doc.length;
+    editor.dispatch(
+      setDiagnostics(
+        editor.state,
+        diagnostics.map((diagnostic) => ({
+          from: Math.min(diagnostic.from, length),
+          message: diagnostic.reason,
+          severity: "error",
+          to: Math.min(Math.max(diagnostic.to, diagnostic.from), length),
+        })),
+      ),
+    );
+  }, [diagnostics, text]);
+
+  useEffect(() => {
+    view.current?.dispatch({
+      effects: [
+        theme.current.reconfigure(codeTheme(dark ? "dark" : "light")),
+        lock.current.reconfigure(EditorState.readOnly.of(readOnly)),
+      ],
+    });
+  }, [dark, readOnly]);
+
+  return <div className={codeView} ref={host} />;
+}
