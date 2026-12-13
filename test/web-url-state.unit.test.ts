@@ -400,3 +400,28 @@ describe("the three-dimensional view in a link", () => {
     );
   });
 });
+
+describe("the editor's views in a link", () => {
+  const [golden] = cases.golden;
+  if (golden === undefined) {
+    throw new Error("there is a golden state");
+  }
+  const state = fromGolden(golden);
+
+  it("round trips the views shown and writes none for the window's default", async () => {
+    for (const panes of ["b", "t", "p", "bt", "bp", "tp", "btp"]) {
+      const shown = { ...state, view: { ...state.view, panes } };
+      const text = await encodeState(shown, REVERSING);
+      expect((await decodeState(text, REVERSING)).view.panes).toBe(panes);
+    }
+    expect(await encodeState(state, REVERSING)).toBe(golden.encoded);
+    expect((await decodeState(golden.encoded, REVERSING)).view.panes).toBeUndefined();
+  });
+
+  it("refuses views out of order, repeated, unknown or none", async () => {
+    for (const panes of ["", "tb", "bb", "x", "btpb"]) {
+      const shown = { ...state, view: { ...state.view, panes } };
+      await expect(encodeState(shown, REVERSING)).rejects.toThrow(UrlStateError);
+    }
+  });
+});
