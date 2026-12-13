@@ -1,0 +1,1368 @@
+{
+  "agentLayers": [
+    {
+      "colour": {
+        "by": "field",
+        "field": "carrying",
+        "palette": "categorical",
+        "range": [
+          0,
+          1
+        ]
+      },
+      "kind": "termite",
+      "label": "Termites"
+    }
+  ],
+  "kinds": [
+    {
+      "fields": [
+        {
+          "id": "chip",
+          "init": 0,
+          "t": "u8"
+        }
+      ],
+      "id": "patch",
+      "patch": true
+    },
+    {
+      "fields": [
+        {
+          "id": "action",
+          "init": 0,
+          "t": "u8"
+        },
+        {
+          "id": "action_tick",
+          "init": -1,
+          "t": "i32"
+        },
+        {
+          "id": "carrying",
+          "init": 0,
+          "t": "u8"
+        },
+        {
+          "id": "drop_cell",
+          "init": 0,
+          "t": "i32"
+        }
+      ],
+      "id": "termite",
+      "patch": false,
+      "trivia": {
+        "c": [
+          "A termite writes only itself: it records the action it took, the tick of it and the cell it put a chip down on, and the cells settle the books in a second pass. The tick of a termite that has not acted is -1, which no tick equals."
+        ]
+      }
+    }
+  ],
+  "layers": [
+    {
+      "field": "chip",
+      "kind": "patch",
+      "label": "Wood chip",
+      "palette": "binary",
+      "range": [
+        0,
+        1
+      ]
+    }
+  ],
+  "metrics": [
+    {
+      "body": [],
+      "e": {
+        "a": {
+          "args": [
+            0
+          ],
+          "k": "call",
+          "name": "piles"
+        },
+        "b": {
+          "field": "carrying",
+          "k": "total",
+          "kind": "termite"
+        },
+        "k": "arith",
+        "op": "+"
+      },
+      "id": "chips"
+    },
+    {
+      "body": [],
+      "e": {
+        "args": [
+          1
+        ],
+        "k": "call",
+        "name": "piles"
+      },
+      "id": "clusters"
+    },
+    {
+      "body": [],
+      "e": {
+        "args": [
+          2
+        ],
+        "k": "call",
+        "name": "piles"
+      },
+      "id": "meanPileSize"
+    }
+  ],
+  "name": "termites",
+  "params": [
+    {
+      "def": 0.2,
+      "id": "density",
+      "max": 0.5,
+      "min": 0,
+      "t": "real"
+    },
+    {
+      "def": 24,
+      "id": "size",
+      "max": 128,
+      "min": 8,
+      "t": "int"
+    },
+    {
+      "def": 40,
+      "id": "termites",
+      "max": 500,
+      "min": 1,
+      "t": "int"
+    }
+  ],
+  "routines": [
+    {
+      "body": [],
+      "e": {
+        "a": {
+          "a": {
+            "field": "action_tick",
+            "k": "of",
+            "mote": {
+              "k": "local",
+              "name": "other"
+            }
+          },
+          "b": {
+            "k": "tick"
+          },
+          "k": "cmp",
+          "op": "=="
+        },
+        "b": {
+          "a": {
+            "field": "action",
+            "k": "of",
+            "mote": {
+              "k": "local",
+              "name": "other"
+            }
+          },
+          "b": {
+            "k": "local",
+            "name": "taken"
+          },
+          "k": "cmp",
+          "op": "=="
+        },
+        "k": "and"
+      },
+      "gives": "condition",
+      "id": "acted",
+      "params": [
+        {
+          "kind": "termite",
+          "name": "other",
+          "t": "mote"
+        },
+        {
+          "name": "taken",
+          "t": "number"
+        }
+      ],
+      "t": "reporter",
+      "trivia": {
+        "c": [
+          "Whether another termite took this action on this tick, so no chip is taken twice and none is put on a full cell."
+        ]
+      }
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "chips",
+          "value": {
+            "field": "chip",
+            "k": "of",
+            "mote": {
+              "k": "local",
+              "name": "site"
+            }
+          }
+        },
+        {
+          "body": [
+            {
+              "clauses": [
+                {
+                  "body": [
+                    {
+                      "k": "assign",
+                      "name": "chips",
+                      "value": {
+                        "a": {
+                          "k": "local",
+                          "name": "chips"
+                        },
+                        "b": 1,
+                        "k": "arith",
+                        "op": "-"
+                      }
+                    }
+                  ],
+                  "when": {
+                    "args": [
+                      {
+                        "k": "local",
+                        "name": "other"
+                      },
+                      1
+                    ],
+                    "k": "call",
+                    "name": "acted"
+                  }
+                }
+              ],
+              "k": "if",
+              "otherwise": []
+            }
+          ],
+          "k": "each",
+          "list": {
+            "at": {
+              "k": "local",
+              "name": "site"
+            },
+            "k": "occupants",
+            "kind": "termite"
+          },
+          "var": "other"
+        },
+        {
+          "body": [
+            {
+              "clauses": [
+                {
+                  "body": [
+                    {
+                      "k": "bump",
+                      "name": "chips",
+                      "value": 1
+                    }
+                  ],
+                  "when": {
+                    "a": {
+                      "args": [
+                        {
+                          "k": "local",
+                          "name": "other"
+                        },
+                        2
+                      ],
+                      "k": "call",
+                      "name": "acted"
+                    },
+                    "b": {
+                      "a": {
+                        "field": "drop_cell",
+                        "k": "of",
+                        "mote": {
+                          "k": "local",
+                          "name": "other"
+                        }
+                      },
+                      "b": {
+                        "k": "cellIndex",
+                        "mote": {
+                          "k": "local",
+                          "name": "site"
+                        }
+                      },
+                      "k": "cmp",
+                      "op": "=="
+                    },
+                    "k": "and"
+                  }
+                }
+              ],
+              "k": "if",
+              "otherwise": []
+            }
+          ],
+          "k": "each",
+          "list": {
+            "at": {
+              "k": "local",
+              "name": "site"
+            },
+            "k": "occupants",
+            "kind": "termite"
+          },
+          "var": "other"
+        },
+        {
+          "body": [
+            {
+              "body": [
+                {
+                  "clauses": [
+                    {
+                      "body": [
+                        {
+                          "k": "bump",
+                          "name": "chips",
+                          "value": 1
+                        }
+                      ],
+                      "when": {
+                        "a": {
+                          "args": [
+                            {
+                              "k": "local",
+                              "name": "other"
+                            },
+                            2
+                          ],
+                          "k": "call",
+                          "name": "acted"
+                        },
+                        "b": {
+                          "a": {
+                            "field": "drop_cell",
+                            "k": "of",
+                            "mote": {
+                              "k": "local",
+                              "name": "other"
+                            }
+                          },
+                          "b": {
+                            "k": "cellIndex",
+                            "mote": {
+                              "k": "local",
+                              "name": "site"
+                            }
+                          },
+                          "k": "cmp",
+                          "op": "=="
+                        },
+                        "k": "and"
+                      }
+                    }
+                  ],
+                  "k": "if",
+                  "otherwise": []
+                }
+              ],
+              "k": "each",
+              "list": {
+                "at": {
+                  "k": "local",
+                  "name": "near"
+                },
+                "k": "occupants",
+                "kind": "termite"
+              },
+              "var": "other"
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "neighbours",
+            "of": {
+              "k": "local",
+              "name": "site"
+            }
+          },
+          "var": "near"
+        }
+      ],
+      "e": {
+        "k": "local",
+        "name": "chips"
+      },
+      "gives": "number",
+      "id": "chips_after_actions",
+      "params": [
+        {
+          "kind": "patch",
+          "name": "site",
+          "t": "mote"
+        }
+      ],
+      "t": "reporter",
+      "trivia": {
+        "c": [
+          "How many chips a cell holds once the actions already taken on this tick are counted: a chip picked up where a termite stands is gone, and one put down on the cell from the cell or a neighbour is there."
+        ]
+      }
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "seen",
+          "value": {
+            "items": [],
+            "k": "numbers"
+          }
+        },
+        {
+          "body": [
+            {
+              "k": "append",
+              "name": "seen",
+              "value": 0
+            }
+          ],
+          "count": {
+            "k": "count",
+            "kind": "patch"
+          },
+          "k": "repeat",
+          "var": "slot"
+        },
+        {
+          "k": "let",
+          "name": "ground",
+          "value": 0
+        },
+        {
+          "k": "let",
+          "name": "clusters",
+          "value": 0
+        },
+        {
+          "body": [
+            {
+              "clauses": [
+                {
+                  "body": [
+                    {
+                      "index": {
+                        "k": "cellIndex",
+                        "mote": {
+                          "k": "local",
+                          "name": "start"
+                        }
+                      },
+                      "k": "setItem",
+                      "name": "seen",
+                      "value": 1
+                    },
+                    {
+                      "k": "let",
+                      "name": "queue",
+                      "value": {
+                        "k": "motes",
+                        "kind": "patch"
+                      }
+                    },
+                    {
+                      "k": "append",
+                      "name": "queue",
+                      "value": {
+                        "k": "local",
+                        "name": "start"
+                      }
+                    },
+                    {
+                      "k": "let",
+                      "name": "next",
+                      "value": 0
+                    },
+                    {
+                      "body": [
+                        {
+                          "k": "let",
+                          "name": "current",
+                          "value": {
+                            "index": {
+                              "k": "local",
+                              "name": "next"
+                            },
+                            "k": "item",
+                            "list": {
+                              "k": "local",
+                              "name": "queue"
+                            }
+                          }
+                        },
+                        {
+                          "k": "bump",
+                          "name": "next",
+                          "value": 1
+                        },
+                        {
+                          "body": [
+                            {
+                              "clauses": [
+                                {
+                                  "body": [
+                                    {
+                                      "index": {
+                                        "k": "cellIndex",
+                                        "mote": {
+                                          "k": "local",
+                                          "name": "n"
+                                        }
+                                      },
+                                      "k": "setItem",
+                                      "name": "seen",
+                                      "value": 1
+                                    },
+                                    {
+                                      "k": "append",
+                                      "name": "queue",
+                                      "value": {
+                                        "k": "local",
+                                        "name": "n"
+                                      }
+                                    }
+                                  ],
+                                  "when": {
+                                    "a": {
+                                      "a": {
+                                        "field": "chip",
+                                        "k": "of",
+                                        "mote": {
+                                          "k": "local",
+                                          "name": "n"
+                                        }
+                                      },
+                                      "b": 1,
+                                      "k": "cmp",
+                                      "op": "=="
+                                    },
+                                    "b": {
+                                      "a": {
+                                        "index": {
+                                          "k": "cellIndex",
+                                          "mote": {
+                                            "k": "local",
+                                            "name": "n"
+                                          }
+                                        },
+                                        "k": "item",
+                                        "list": {
+                                          "k": "local",
+                                          "name": "seen"
+                                        }
+                                      },
+                                      "b": 0,
+                                      "k": "cmp",
+                                      "op": "=="
+                                    },
+                                    "k": "and"
+                                  }
+                                }
+                              ],
+                              "k": "if",
+                              "otherwise": []
+                            }
+                          ],
+                          "k": "each",
+                          "list": {
+                            "k": "neighbours",
+                            "of": {
+                              "k": "local",
+                              "name": "current"
+                            }
+                          },
+                          "var": "n"
+                        }
+                      ],
+                      "k": "repeatUntil",
+                      "limit": 16384,
+                      "trivia": {
+                        "c": [
+                          "The queue holds each cell of the pile once, so it is drained in at most as many passes as there are cells."
+                        ]
+                      },
+                      "until": {
+                        "a": {
+                          "k": "local",
+                          "name": "next"
+                        },
+                        "b": {
+                          "k": "length",
+                          "list": {
+                            "k": "local",
+                            "name": "queue"
+                          }
+                        },
+                        "k": "cmp",
+                        "op": ">="
+                      },
+                      "var": "visit"
+                    },
+                    {
+                      "k": "bump",
+                      "name": "ground",
+                      "value": {
+                        "k": "length",
+                        "list": {
+                          "k": "local",
+                          "name": "queue"
+                        }
+                      }
+                    },
+                    {
+                      "k": "bump",
+                      "name": "clusters",
+                      "value": 1
+                    }
+                  ],
+                  "when": {
+                    "a": {
+                      "a": {
+                        "field": "chip",
+                        "k": "of",
+                        "mote": {
+                          "k": "local",
+                          "name": "start"
+                        }
+                      },
+                      "b": 0,
+                      "k": "cmp",
+                      "op": "!="
+                    },
+                    "b": {
+                      "a": {
+                        "index": {
+                          "k": "cellIndex",
+                          "mote": {
+                            "k": "local",
+                            "name": "start"
+                          }
+                        },
+                        "k": "item",
+                        "list": {
+                          "k": "local",
+                          "name": "seen"
+                        }
+                      },
+                      "b": 0,
+                      "k": "cmp",
+                      "op": "=="
+                    },
+                    "k": "and"
+                  }
+                }
+              ],
+              "k": "if",
+              "otherwise": []
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "all",
+            "kind": "patch"
+          },
+          "var": "start"
+        }
+      ],
+      "e": {
+        "k": "cond",
+        "otherwise": {
+          "k": "cond",
+          "otherwise": {
+            "k": "cond",
+            "otherwise": {
+              "a": {
+                "k": "local",
+                "name": "ground"
+              },
+              "b": {
+                "k": "local",
+                "name": "clusters"
+              },
+              "k": "arith",
+              "op": "/"
+            },
+            "then": 0,
+            "when": {
+              "a": {
+                "k": "local",
+                "name": "clusters"
+              },
+              "b": 0,
+              "k": "cmp",
+              "op": "=="
+            }
+          },
+          "then": {
+            "k": "local",
+            "name": "clusters"
+          },
+          "when": {
+            "a": {
+              "k": "local",
+              "name": "which"
+            },
+            "b": 1,
+            "k": "cmp",
+            "op": "=="
+          }
+        },
+        "then": {
+          "k": "local",
+          "name": "ground"
+        },
+        "when": {
+          "a": {
+            "k": "local",
+            "name": "which"
+          },
+          "b": 0,
+          "k": "cmp",
+          "op": "=="
+        }
+      },
+      "gives": "number",
+      "id": "piles",
+      "params": [
+        {
+          "name": "which",
+          "t": "number"
+        }
+      ],
+      "t": "reporter",
+      "trivia": {
+        "c": [
+          "The piles of chips on the ground, which are maximal sets of cells holding a chip that are joined by neighbour links: the chips on the ground, the number of piles or the mean size of a pile."
+        ]
+      }
+    }
+  ],
+  "rules": [
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "here",
+          "value": {
+            "k": "pick",
+            "list": {
+              "k": "neighbours",
+              "of": {
+                "k": "cell",
+                "mote": {
+                  "k": "me"
+                }
+              }
+            }
+          }
+        },
+        {
+          "k": "move",
+          "to": {
+            "k": "local",
+            "name": "here"
+          }
+        },
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "k": "stop"
+                }
+              ],
+              "when": {
+                "a": {
+                  "args": [
+                    {
+                      "k": "local",
+                      "name": "here"
+                    }
+                  ],
+                  "k": "call",
+                  "name": "chips_after_actions"
+                },
+                "b": 0,
+                "k": "cmp",
+                "op": "=="
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        },
+        {
+          "k": "let",
+          "name": "now",
+          "value": {
+            "k": "tick"
+          }
+        },
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "field": "carrying",
+                  "k": "set",
+                  "mote": {
+                    "k": "me"
+                  },
+                  "value": 1
+                },
+                {
+                  "field": "action",
+                  "k": "set",
+                  "mote": {
+                    "k": "me"
+                  },
+                  "value": 1
+                },
+                {
+                  "field": "action_tick",
+                  "k": "set",
+                  "mote": {
+                    "k": "me"
+                  },
+                  "value": {
+                    "k": "local",
+                    "name": "now"
+                  }
+                },
+                {
+                  "k": "stop"
+                }
+              ],
+              "when": {
+                "a": {
+                  "field": "carrying",
+                  "k": "of",
+                  "mote": {
+                    "k": "me"
+                  }
+                },
+                "b": 0,
+                "k": "cmp",
+                "op": "=="
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        },
+        {
+          "k": "let",
+          "name": "free",
+          "value": {
+            "k": "motes",
+            "kind": "patch"
+          }
+        },
+        {
+          "body": [
+            {
+              "clauses": [
+                {
+                  "body": [
+                    {
+                      "k": "append",
+                      "name": "free",
+                      "value": {
+                        "k": "local",
+                        "name": "neighbour"
+                      }
+                    }
+                  ],
+                  "when": {
+                    "a": {
+                      "args": [
+                        {
+                          "k": "local",
+                          "name": "neighbour"
+                        }
+                      ],
+                      "k": "call",
+                      "name": "chips_after_actions"
+                    },
+                    "b": 0,
+                    "k": "cmp",
+                    "op": "=="
+                  }
+                }
+              ],
+              "k": "if",
+              "otherwise": []
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "neighbours",
+            "of": {
+              "k": "local",
+              "name": "here"
+            }
+          },
+          "var": "neighbour"
+        },
+        {
+          "k": "let",
+          "name": "chosen",
+          "trivia": {
+            "c": [
+              "The choice is drawn even when no neighbour is free, from at least one."
+            ]
+          },
+          "value": {
+            "k": "below",
+            "n": {
+              "fn": "max",
+              "k": "math",
+              "x": {
+                "k": "length",
+                "list": {
+                  "k": "local",
+                  "name": "free"
+                }
+              },
+              "y": 1
+            }
+          }
+        },
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "k": "let",
+                  "name": "target",
+                  "value": {
+                    "index": {
+                      "k": "local",
+                      "name": "chosen"
+                    },
+                    "k": "item",
+                    "list": {
+                      "k": "local",
+                      "name": "free"
+                    }
+                  }
+                },
+                {
+                  "field": "carrying",
+                  "k": "set",
+                  "mote": {
+                    "k": "me"
+                  },
+                  "value": 0
+                },
+                {
+                  "field": "action",
+                  "k": "set",
+                  "mote": {
+                    "k": "me"
+                  },
+                  "value": 2
+                },
+                {
+                  "field": "action_tick",
+                  "k": "set",
+                  "mote": {
+                    "k": "me"
+                  },
+                  "value": {
+                    "k": "local",
+                    "name": "now"
+                  }
+                },
+                {
+                  "field": "drop_cell",
+                  "k": "set",
+                  "mote": {
+                    "k": "me"
+                  },
+                  "value": {
+                    "k": "cellIndex",
+                    "mote": {
+                      "k": "local",
+                      "name": "target"
+                    }
+                  }
+                }
+              ],
+              "when": {
+                "a": {
+                  "k": "local",
+                  "name": "chosen"
+                },
+                "b": {
+                  "k": "length",
+                  "list": {
+                    "k": "local",
+                    "name": "free"
+                  }
+                },
+                "k": "cmp",
+                "op": "<"
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        }
+      ],
+      "mode": "seq",
+      "name": "forage",
+      "on": "termite"
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "chips",
+          "value": {
+            "field": "chip",
+            "k": "of",
+            "mote": {
+              "k": "me"
+            }
+          }
+        },
+        {
+          "k": "let",
+          "name": "slot",
+          "value": {
+            "k": "cellIndex",
+            "mote": {
+              "k": "me"
+            }
+          }
+        },
+        {
+          "body": [
+            {
+              "clauses": [
+                {
+                  "body": [
+                    {
+                      "clauses": [
+                        {
+                          "body": [
+                            {
+                              "k": "assign",
+                              "name": "chips",
+                              "value": {
+                                "a": {
+                                  "k": "local",
+                                  "name": "chips"
+                                },
+                                "b": 1,
+                                "k": "arith",
+                                "op": "-"
+                              }
+                            }
+                          ],
+                          "when": {
+                            "a": {
+                              "field": "action",
+                              "k": "of",
+                              "mote": {
+                                "k": "local",
+                                "name": "other"
+                              }
+                            },
+                            "b": 1,
+                            "k": "cmp",
+                            "op": "=="
+                          }
+                        },
+                        {
+                          "body": [
+                            {
+                              "k": "bump",
+                              "name": "chips",
+                              "value": 1
+                            }
+                          ],
+                          "when": {
+                            "a": {
+                              "a": {
+                                "field": "action",
+                                "k": "of",
+                                "mote": {
+                                  "k": "local",
+                                  "name": "other"
+                                }
+                              },
+                              "b": 2,
+                              "k": "cmp",
+                              "op": "=="
+                            },
+                            "b": {
+                              "a": {
+                                "field": "drop_cell",
+                                "k": "of",
+                                "mote": {
+                                  "k": "local",
+                                  "name": "other"
+                                }
+                              },
+                              "b": {
+                                "k": "local",
+                                "name": "slot"
+                              },
+                              "k": "cmp",
+                              "op": "=="
+                            },
+                            "k": "and"
+                          }
+                        }
+                      ],
+                      "k": "if",
+                      "otherwise": []
+                    }
+                  ],
+                  "when": {
+                    "a": {
+                      "field": "action_tick",
+                      "k": "of",
+                      "mote": {
+                        "k": "local",
+                        "name": "other"
+                      }
+                    },
+                    "b": {
+                      "k": "tick"
+                    },
+                    "k": "cmp",
+                    "op": "=="
+                  }
+                }
+              ],
+              "k": "if",
+              "otherwise": []
+            }
+          ],
+          "k": "each",
+          "list": {
+            "at": {
+              "k": "me"
+            },
+            "k": "occupants",
+            "kind": "termite"
+          },
+          "var": "other"
+        },
+        {
+          "body": [
+            {
+              "body": [
+                {
+                  "clauses": [
+                    {
+                      "body": [
+                        {
+                          "k": "bump",
+                          "name": "chips",
+                          "value": 1
+                        }
+                      ],
+                      "when": {
+                        "a": {
+                          "a": {
+                            "a": {
+                              "field": "action_tick",
+                              "k": "of",
+                              "mote": {
+                                "k": "local",
+                                "name": "other"
+                              }
+                            },
+                            "b": {
+                              "k": "tick"
+                            },
+                            "k": "cmp",
+                            "op": "=="
+                          },
+                          "b": {
+                            "a": {
+                              "field": "action",
+                              "k": "of",
+                              "mote": {
+                                "k": "local",
+                                "name": "other"
+                              }
+                            },
+                            "b": 2,
+                            "k": "cmp",
+                            "op": "=="
+                          },
+                          "k": "and"
+                        },
+                        "b": {
+                          "a": {
+                            "field": "drop_cell",
+                            "k": "of",
+                            "mote": {
+                              "k": "local",
+                              "name": "other"
+                            }
+                          },
+                          "b": {
+                            "k": "local",
+                            "name": "slot"
+                          },
+                          "k": "cmp",
+                          "op": "=="
+                        },
+                        "k": "and"
+                      }
+                    }
+                  ],
+                  "k": "if",
+                  "otherwise": []
+                }
+              ],
+              "k": "each",
+              "list": {
+                "at": {
+                  "k": "local",
+                  "name": "near"
+                },
+                "k": "occupants",
+                "kind": "termite"
+              },
+              "var": "other"
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "neighbours",
+            "of": {
+              "k": "me"
+            }
+          },
+          "var": "near"
+        },
+        {
+          "field": "chip",
+          "k": "set",
+          "mote": {
+            "k": "me"
+          },
+          "value": {
+            "k": "local",
+            "name": "chips"
+          }
+        }
+      ],
+      "mode": "sync",
+      "name": "settle",
+      "on": "patch"
+    }
+  ],
+  "setup": {
+    "body": [
+      {
+        "body": [
+          {
+            "field": "chip",
+            "k": "set",
+            "mote": {
+              "k": "local",
+              "name": "c"
+            },
+            "value": {
+              "k": "cond",
+              "otherwise": 0,
+              "then": 1,
+              "when": {
+                "a": {
+                  "k": "random"
+                },
+                "b": {
+                  "k": "param",
+                  "name": "density"
+                },
+                "k": "cmp",
+                "op": "<"
+              }
+            }
+          }
+        ],
+        "k": "each",
+        "list": {
+          "k": "all",
+          "kind": "patch"
+        },
+        "var": "c"
+      },
+      {
+        "body": [
+          {
+            "at": {
+              "coords": [
+                {
+                  "k": "below",
+                  "n": {
+                    "k": "param",
+                    "name": "size"
+                  }
+                },
+                {
+                  "k": "below",
+                  "n": {
+                    "k": "param",
+                    "name": "size"
+                  }
+                }
+              ],
+              "k": "pos"
+            },
+            "fields": [],
+            "k": "spawn",
+            "kind": "termite"
+          }
+        ],
+        "count": {
+          "k": "param",
+          "name": "termites"
+        },
+        "k": "repeat",
+        "var": "placed"
+      }
+    ],
+    "salt": 32337
+  },
+  "space": {
+    "edge": "torus",
+    "nbr": "moore",
+    "sizes": [
+      {
+        "k": "param",
+        "name": "size"
+      },
+      {
+        "k": "param",
+        "name": "size"
+      }
+    ]
+  },
+  "title": "Termites move wood chips at random, picking one up when they meet it and putting it down by the next, until the chips lie in a few piles.",
+  "v": 2
+}

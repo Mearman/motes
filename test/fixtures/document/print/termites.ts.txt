@@ -1,0 +1,153 @@
+import {
+  attempts,
+  below,
+  cellIndex,
+  count,
+  emptyMotes,
+  i32,
+  itemAt,
+  lengthOf,
+  max,
+  model,
+  pick,
+  position,
+  random,
+  range,
+  spawn,
+  tick,
+  total,
+  u8,
+  withAppended,
+  withItemAt,
+} from "@mearman/motes-wasm/model";
+
+// Termites move wood chips at random, picking one up when they meet it and putting it down by the next, until the chips lie in a few piles.
+const termites_2 = model("termites");
+const density = termites_2.real("density", { initial: 0.2, min: 0, max: 0.5 });
+const size = termites_2.integer("size", { initial: 24, min: 8, max: 128 });
+const termites = termites_2.integer("termites", { initial: 40, min: 1, max: 500 });
+termites_2.torus([size, size], "moore");
+const patch = termites_2.patches("patch", { chip: u8(0) });
+// A termite writes only itself: it records the action it took, the tick of it and the cell it put a chip down on, and the cells settle the books in a second pass. The tick of a termite that has not acted is -1, which no tick equals.
+const termite = termites_2.agents("termite", { action: u8(0), action_tick: i32(-1), carrying: u8(0), drop_cell: i32(0) });
+// Whether another termite took this action on this tick, so no chip is taken twice and none is put on a full cell.
+function acted(other: ReturnType<typeof termite.at>, taken: number): boolean {
+  return other.action_tick === tick() && other.action === taken;
+}
+// How many chips a cell holds once the actions already taken on this tick are counted: a chip picked up where a termite stands is gone, and one put down on the cell from the cell or a neighbour is there.
+function chips_after_actions(site: ReturnType<typeof patch.at>): number {
+  let chips = site.chip;
+  for (const other of site.occupants(termite)) {
+    if (acted(other, 1)) {
+      chips = chips - 1;
+    }
+  }
+  for (const other of site.occupants(termite)) {
+    if (acted(other, 2) && other.drop_cell === cellIndex(site)) {
+      chips += 1;
+    }
+  }
+  for (const near of site.neighbours()) {
+    for (const other of near.occupants(termite)) {
+      if (acted(other, 2) && other.drop_cell === cellIndex(site)) {
+        chips += 1;
+      }
+    }
+  }
+  return chips;
+}
+// The piles of chips on the ground, which are maximal sets of cells holding a chip that are joined by neighbour links: the chips on the ground, the number of piles or the mean size of a pile.
+function piles(which: number): number {
+  let seen = [];
+  for (const slot of range(count(patch))) {
+    seen = withAppended(seen, 0);
+  }
+  let ground = 0;
+  let clusters = 0;
+  for (const start of patch.all()) {
+    if (start.chip !== 0 && itemAt(seen, cellIndex(start)) === 0) {
+      seen = withItemAt(seen, cellIndex(start), 1);
+      let queue = emptyMotes(patch);
+      queue = withAppended(queue, start);
+      let next = 0;
+      // The queue holds each cell of the pile once, so it is drained in at most as many passes as there are cells.
+      for (const visit of attempts(16384, () => next >= lengthOf(queue))) {
+        let current = itemAt(queue, next);
+        next += 1;
+        for (const n of current.neighbours()) {
+          if (n.chip === 1 && itemAt(seen, cellIndex(n)) === 0) {
+            seen = withItemAt(seen, cellIndex(n), 1);
+            queue = withAppended(queue, n);
+          }
+        }
+      }
+      ground += lengthOf(queue);
+      clusters += 1;
+    }
+  }
+  return which === 0 ? ground : which === 1 ? clusters : clusters === 0 ? 0 : ground / clusters;
+}
+termites_2.setup(0x7e51, () => {
+  for (const c of patch.all()) {
+    c.set(patch.chip, random() < density.value ? 1 : 0);
+  }
+  for (const placed of range(termites.value)) {
+    spawn(termite, {}, position(below(size.value), below(size.value)));
+  }
+});
+termites_2.rule("forage", termite, "sequential", (me) => {
+  let here = pick(me.cell.neighbours());
+  me.moveTo(here);
+  if (chips_after_actions(here) === 0) {
+    return;
+  }
+  let now = tick();
+  if (me.carrying === 0) {
+    me.set(termite.carrying, 1);
+    me.set(termite.action, 1);
+    me.set(termite.action_tick, now);
+    return;
+  }
+  let free = emptyMotes(patch);
+  for (const neighbour of here.neighbours()) {
+    if (chips_after_actions(neighbour) === 0) {
+      free = withAppended(free, neighbour);
+    }
+  }
+  // The choice is drawn even when no neighbour is free, from at least one.
+  let chosen = below(max(lengthOf(free), 1));
+  if (chosen < lengthOf(free)) {
+    let target = itemAt(free, chosen);
+    me.set(termite.carrying, 0);
+    me.set(termite.action, 2);
+    me.set(termite.action_tick, now);
+    me.set(termite.drop_cell, cellIndex(target));
+  }
+});
+termites_2.rule("settle", patch, "synchronous", (me) => {
+  let chips = me.chip;
+  let slot = cellIndex(me);
+  for (const other of me.occupants(termite)) {
+    if (other.action_tick === tick()) {
+      if (other.action === 1) {
+        chips = chips - 1;
+      } else if (other.action === 2 && other.drop_cell === slot) {
+        chips += 1;
+      }
+    }
+  }
+  for (const near of me.neighbours()) {
+    for (const other of near.occupants(termite)) {
+      if (other.action_tick === tick() && other.action === 2 && other.drop_cell === slot) {
+        chips += 1;
+      }
+    }
+  }
+  me.set(patch.chip, chips);
+});
+termites_2.metric("chips", () => piles(0) + total(termite.carrying));
+termites_2.metric("clusters", () => piles(1));
+termites_2.metric("meanPileSize", () => piles(2));
+termites_2.layer(patch.chip, "Wood chip", "binary", [0, 1]);
+termites_2.agentLayer(termite, "Termites", { colourBy: "carrying", palette: "categorical", colourRange: [0, 1] });
+export const build = termites_2.build;
