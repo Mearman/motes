@@ -16,6 +16,11 @@ export {
   SLUG_PATTERN,
 } from "./identifiers.ts";
 export { documentJsonSchema } from "./json-schema.ts";
+export { API_SPELLINGS, renameIdentifier } from "./print-api.ts";
+export type { PrintedProgram, PrintOptions } from "./print-program.ts";
+export { PRECEDENCE } from "./print-precedence.ts";
+export type { Span } from "./print-writer.ts";
+export { pathAt, printPython, printTypeScript, spansOf } from "./print.ts";
 export {
   decodeDocumentPayload,
   deflateBound,

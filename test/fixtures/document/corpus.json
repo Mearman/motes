@@ -1,0 +1,83 @@
+{
+  "cases": [
+    {
+      "document": "v1/life.json",
+      "id": "life",
+      "registered": "life",
+      "seed": 1,
+      "ticks": 60
+    },
+    {
+      "document": "v1/forest-fire.json",
+      "id": "forest-fire",
+      "registered": "forest-fire",
+      "seed": 1,
+      "ticks": 200
+    },
+    {
+      "document": "corpus/ieee-edges.json",
+      "expect": {
+        "absnegzero": 0,
+        "bigproduct": 9007199515875288,
+        "bigsum": 9007199254740992,
+        "ceilneg": "-0",
+        "divhalf": 2.5,
+        "divnan": "nan",
+        "divneg": "-inf",
+        "divnegzero": "-inf",
+        "divpos": "inf",
+        "floorinf": "inf",
+        "floorneg": -1,
+        "floornegzero": "-0",
+        "hypot": 5,
+        "maxzero": 0,
+        "minzero": "-0",
+        "nanequal": 0,
+        "nanless": 0,
+        "nanunequal": 1,
+        "nearhalf": 3,
+        "nearlast": 0,
+        "nearneg": -2,
+        "nearnegzero": "-0",
+        "overflow": "inf",
+        "powint": 1024,
+        "reminf": "nan",
+        "remneg": -1.5,
+        "remnegzero": "-0",
+        "rempos": 1.5,
+        "remwide": 5,
+        "remzero": "nan",
+        "rounding": 0.30000000000000004,
+        "sqrtexact": 1.5,
+        "sqrtneg": "nan"
+      },
+      "id": "ieee-edges",
+      "seed": 1,
+      "ticks": 0
+    },
+    {
+      "document": "corpus/draw-order.json",
+      "id": "draw-order",
+      "seed": 3,
+      "ticks": 20
+    },
+    {
+      "document": "corpus/ecology.json",
+      "id": "ecology",
+      "seed": 5,
+      "ticks": 40
+    },
+    {
+      "document": "corpus/heat.json",
+      "id": "heat",
+      "seed": 9,
+      "ticks": 30
+    },
+    {
+      "document": "corpus/precedence.json",
+      "id": "precedence",
+      "seed": 1,
+      "ticks": 0
+    }
+  ]
+}

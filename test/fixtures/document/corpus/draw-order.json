@@ -1,0 +1,477 @@
+{
+  "agentLayers": [],
+  "kinds": [
+    {
+      "fields": [
+        {
+          "id": "a",
+          "init": 0,
+          "t": "u8"
+        },
+        {
+          "id": "b",
+          "init": 0,
+          "t": "u8"
+        },
+        {
+          "id": "e",
+          "init": 0,
+          "t": "u8"
+        },
+        {
+          "id": "f",
+          "init": 0,
+          "t": "u8"
+        },
+        {
+          "id": "c",
+          "init": 0,
+          "t": "f64"
+        },
+        {
+          "id": "d",
+          "init": 0,
+          "t": "f64"
+        }
+      ],
+      "id": "cell",
+      "patch": true
+    }
+  ],
+  "layers": [],
+  "metrics": [
+    {
+      "e": {
+        "field": "a",
+        "k": "total",
+        "kind": "cell"
+      },
+      "id": "totala"
+    },
+    {
+      "e": {
+        "field": "b",
+        "k": "total",
+        "kind": "cell"
+      },
+      "id": "totalb"
+    },
+    {
+      "e": {
+        "field": "c",
+        "k": "total",
+        "kind": "cell"
+      },
+      "id": "totalc"
+    },
+    {
+      "e": {
+        "field": "d",
+        "k": "total",
+        "kind": "cell"
+      },
+      "id": "totald"
+    },
+    {
+      "e": {
+        "field": "e",
+        "k": "total",
+        "kind": "cell"
+      },
+      "id": "totale"
+    },
+    {
+      "e": {
+        "field": "f",
+        "k": "total",
+        "kind": "cell"
+      },
+      "id": "totalf"
+    }
+  ],
+  "name": "draw-order",
+  "params": [
+    {
+      "def": 8,
+      "id": "size",
+      "max": 16,
+      "min": 4,
+      "t": "int"
+    },
+    {
+      "def": 0.5,
+      "id": "p",
+      "max": 1,
+      "min": 0,
+      "t": "real"
+    }
+  ],
+  "rules": [
+    {
+      "body": [
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "field": "a",
+                  "k": "set",
+                  "mote": {
+                    "k": "me"
+                  },
+                  "value": {
+                    "a": {
+                      "field": "a",
+                      "k": "of",
+                      "mote": {
+                        "k": "me"
+                      }
+                    },
+                    "b": 1,
+                    "k": "arith",
+                    "op": "+"
+                  }
+                }
+              ],
+              "when": {
+                "a": {
+                  "k": "chance",
+                  "p": {
+                    "k": "param",
+                    "name": "p"
+                  }
+                },
+                "b": {
+                  "k": "chance",
+                  "p": {
+                    "k": "param",
+                    "name": "p"
+                  }
+                },
+                "k": "or"
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        },
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "field": "b",
+                  "k": "set",
+                  "mote": {
+                    "k": "me"
+                  },
+                  "value": {
+                    "a": {
+                      "field": "b",
+                      "k": "of",
+                      "mote": {
+                        "k": "me"
+                      }
+                    },
+                    "b": 1,
+                    "k": "arith",
+                    "op": "+"
+                  }
+                }
+              ],
+              "when": {
+                "a": {
+                  "k": "chance",
+                  "p": {
+                    "k": "param",
+                    "name": "p"
+                  }
+                },
+                "b": {
+                  "k": "chance",
+                  "p": {
+                    "k": "param",
+                    "name": "p"
+                  }
+                },
+                "k": "and"
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        },
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "field": "e",
+                  "k": "set",
+                  "mote": {
+                    "k": "me"
+                  },
+                  "value": {
+                    "a": {
+                      "field": "e",
+                      "k": "of",
+                      "mote": {
+                        "k": "me"
+                      }
+                    },
+                    "b": 1,
+                    "k": "arith",
+                    "op": "+"
+                  }
+                }
+              ],
+              "when": {
+                "a": {
+                  "a": {
+                    "k": "chance",
+                    "p": {
+                      "k": "param",
+                      "name": "p"
+                    }
+                  },
+                  "k": "not"
+                },
+                "b": {
+                  "a": {
+                    "k": "chance",
+                    "p": 0.3
+                  },
+                  "b": {
+                    "k": "chance",
+                    "p": 0.7
+                  },
+                  "k": "and"
+                },
+                "k": "or"
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        },
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "field": "f",
+                  "k": "set",
+                  "mote": {
+                    "k": "me"
+                  },
+                  "value": {
+                    "a": {
+                      "field": "f",
+                      "k": "of",
+                      "mote": {
+                        "k": "me"
+                      }
+                    },
+                    "b": 1,
+                    "k": "arith",
+                    "op": "+"
+                  }
+                }
+              ],
+              "when": {
+                "a": {
+                  "k": "chance",
+                  "p": 1
+                },
+                "b": {
+                  "k": "chance",
+                  "p": {
+                    "k": "param",
+                    "name": "p"
+                  }
+                },
+                "k": "or"
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        },
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "field": "f",
+                  "k": "set",
+                  "mote": {
+                    "k": "me"
+                  },
+                  "value": {
+                    "a": {
+                      "field": "f",
+                      "k": "of",
+                      "mote": {
+                        "k": "me"
+                      }
+                    },
+                    "b": 1,
+                    "k": "arith",
+                    "op": "+"
+                  }
+                }
+              ],
+              "when": {
+                "a": {
+                  "k": "chance",
+                  "p": 0
+                },
+                "b": {
+                  "k": "chance",
+                  "p": {
+                    "k": "param",
+                    "name": "p"
+                  }
+                },
+                "k": "and"
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        },
+        {
+          "field": "c",
+          "k": "set",
+          "mote": {
+            "k": "me"
+          },
+          "value": {
+            "k": "cond",
+            "otherwise": {
+              "k": "random"
+            },
+            "then": {
+              "k": "below",
+              "n": 5
+            },
+            "when": {
+              "k": "chance",
+              "p": {
+                "k": "param",
+                "name": "p"
+              }
+            }
+          }
+        },
+        {
+          "k": "let",
+          "name": "t",
+          "value": {
+            "k": "pick",
+            "list": {
+              "k": "neighbours",
+              "of": {
+                "k": "me"
+              }
+            }
+          }
+        },
+        {
+          "field": "d",
+          "k": "set",
+          "mote": {
+            "k": "me"
+          },
+          "value": {
+            "a": {
+              "field": "c",
+              "k": "of",
+              "mote": {
+                "k": "local",
+                "name": "t"
+              }
+            },
+            "b": {
+              "k": "random"
+            },
+            "k": "arith",
+            "op": "+"
+          }
+        },
+        {
+          "body": [
+            {
+              "field": "d",
+              "k": "set",
+              "mote": {
+                "k": "me"
+              },
+              "value": {
+                "a": {
+                  "field": "d",
+                  "k": "of",
+                  "mote": {
+                    "k": "me"
+                  }
+                },
+                "b": {
+                  "k": "random"
+                },
+                "k": "arith",
+                "op": "+"
+              }
+            }
+          ],
+          "count": 3,
+          "k": "repeat",
+          "var": "i"
+        }
+      ],
+      "mode": "sync",
+      "name": "draws",
+      "on": "cell"
+    }
+  ],
+  "setup": {
+    "body": [
+      {
+        "body": [
+          {
+            "field": "c",
+            "k": "set",
+            "mote": {
+              "k": "local",
+              "name": "c"
+            },
+            "value": {
+              "k": "random"
+            }
+          }
+        ],
+        "k": "each",
+        "list": {
+          "k": "all",
+          "kind": "cell"
+        },
+        "var": "c"
+      }
+    ],
+    "salt": 6682
+  },
+  "space": {
+    "edge": "torus",
+    "nbr": "moore",
+    "sizes": [
+      {
+        "k": "param",
+        "name": "size"
+      },
+      {
+        "k": "param",
+        "name": "size"
+      }
+    ]
+  },
+  "v": 1
+}

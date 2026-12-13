@@ -1,0 +1,181 @@
+import type {
+  DocumentPath,
+  Expression,
+  ExpressionKind,
+  MotesDocument,
+  Statement,
+  Trivia,
+} from "../../src/document/index.ts";
+import { isRecord } from "./records.ts";
+
+/** The members of each kind of expression that hold expressions, by the kind. Written apart from the printers, so a test of their source maps does not use their own traversal. */
+const EXPRESSION_MEMBERS: Readonly<Record<Exclude<ExpressionKind, "number">, readonly string[]>> = {
+  all: [],
+  and: ["a", "b"],
+  arith: ["a", "b"],
+  at: ["mote"],
+  below: ["n"],
+  best: ["list"],
+  cell: ["mote"],
+  chance: ["p"],
+  cmp: ["a", "b"],
+  cond: ["when", "then", "otherwise"],
+  count: [],
+  countWhere: ["list", "value"],
+  false: [],
+  firstOccupant: ["at"],
+  local: [],
+  math: ["x", "y"],
+  me: [],
+  neighbours: ["of"],
+  not: ["a"],
+  occupantCount: ["at"],
+  occupants: ["at"],
+  of: ["mote"],
+  or: ["a", "b"],
+  param: [],
+  pick: ["list"],
+  pos: ["coords"],
+  random: [],
+  rem: ["a", "b"],
+  sum: ["list"],
+  tick: [],
+  total: [],
+  true: [],
+  within: ["of", "radius"],
+};
+
+/** The members of each kind of statement that hold expressions, and the ones that hold bodies. */
+const STATEMENT_MEMBERS: Readonly<
+  Record<
+    Statement["k"],
+    { readonly bodies: readonly string[]; readonly expressions: readonly string[] }
+  >
+> = {
+  assign: { bodies: [], expressions: ["value"] },
+  bump: { bodies: [], expressions: ["value"] },
+  change: { bodies: [], expressions: ["mote", "value"] },
+  comment: { bodies: [], expressions: [] },
+  die: { bodies: [], expressions: ["mote"] },
+  each: { bodies: ["body"], expressions: ["list"] },
+  if: { bodies: ["otherwise"], expressions: [] },
+  let: { bodies: [], expressions: ["value"] },
+  move: { bodies: [], expressions: ["to"] },
+  repeat: { bodies: ["body"], expressions: ["count"] },
+  set: { bodies: [], expressions: ["mote", "value"] },
+  spawn: { bodies: [], expressions: ["at"] },
+  transfer: { bodies: [], expressions: ["from", "to", "amount"] },
+};
+
+function isExpression(value: unknown): value is Expression {
+  return typeof value === "number" || (isRecord(value) && typeof value.k === "string");
+}
+
+/** A thing that may carry trivia. */
+interface Triviate {
+  readonly trivia?: Trivia | undefined;
+}
+
+function triviaPaths(path: DocumentPath, value: Triviate): DocumentPath[] {
+  return [
+    ...(value.trivia?.c ?? []).map((_line, line) => [...path, "trivia", "c", line]),
+    ...(value.trivia?.t === undefined ? [] : [[...path, "trivia", "t"]]),
+  ];
+}
+
+function expressionPaths(node: Expression, path: DocumentPath): DocumentPath[] {
+  if (typeof node === "number") {
+    return [path];
+  }
+  const found: DocumentPath[] = [path];
+  for (const key of EXPRESSION_MEMBERS[node.k]) {
+    const member: unknown = Reflect.get(node, key);
+    if (Array.isArray(member)) {
+      member.filter(isExpression).forEach((entry, index) => {
+        found.push(...expressionPaths(entry, [...path, key, index]));
+      });
+    } else if (isExpression(member)) {
+      found.push(...expressionPaths(member, [...path, key]));
+    }
+  }
+
+  return found;
+}
+
+function statementPaths(steps: readonly Statement[], path: DocumentPath): DocumentPath[] {
+  return steps.flatMap((step, index) => {
+    const at = [...path, index];
+    const found: DocumentPath[] = [at, ...triviaPaths(at, step)];
+    const members = STATEMENT_MEMBERS[step.k];
+    for (const key of members.expressions) {
+      const member: unknown = Reflect.get(step, key);
+      if (isExpression(member)) {
+        found.push(...expressionPaths(member, [...at, key]));
+      }
+    }
+    if (step.k === "if") {
+      step.clauses.forEach((clause, number) => {
+        found.push(
+          ...expressionPaths(clause.when, [...at, "clauses", number, "when"]),
+          ...statementPaths(clause.body, [...at, "clauses", number, "body"]),
+        );
+      });
+    }
+    if (step.k === "spawn") {
+      step.fields.forEach((entry, number) => {
+        found.push(...expressionPaths(entry.value, [...at, "fields", number, "value"]));
+      });
+    }
+    for (const key of members.bodies) {
+      const body: unknown = Reflect.get(step, key);
+      if (Array.isArray(body)) {
+        found.push(...statementPaths(body, [...at, key]));
+      }
+    }
+
+    return found;
+  });
+}
+
+function listed(key: string, values: readonly Triviate[]): DocumentPath[] {
+  return values.flatMap((value, index) => [[key, index], ...triviaPaths([key, index], value)]);
+}
+
+/**
+ * Every path of a document that a program prints a form for: the declarations, the statements, the expressions and the comments that are trivia.
+ * @param document - A document.
+ * @returns The paths, each once.
+ */
+export function printedPaths(document: MotesDocument): DocumentPath[] {
+  return [
+    ["name"],
+    ...(document.title === undefined ? [] : [["title"]]),
+    ...listed("params", document.params),
+    ["space"],
+    ...document.space.sizes.map((_size, index) => ["space", "sizes", index]),
+    ...triviaPaths(["space"], document.space),
+    ...listed("kinds", document.kinds),
+    ...document.kinds.flatMap((kind, index) =>
+      kind.fields.flatMap((field, at) => [
+        ["kinds", index, "fields", at],
+        ...triviaPaths(["kinds", index, "fields", at], field),
+      ]),
+    ),
+    ["setup"],
+    ...triviaPaths(["setup"], document.setup),
+    ...statementPaths(document.setup.body, ["setup", "body"]),
+    ...document.rules.flatMap((rule, index) => [
+      ["rules", index],
+      ["rules", index, "name"],
+      ...triviaPaths(["rules", index], rule),
+      ...statementPaths(rule.body, ["rules", index, "body"]),
+    ]),
+    ...document.metrics.flatMap((metric, index) => [
+      ["metrics", index],
+      ...triviaPaths(["metrics", index], metric),
+      ...expressionPaths(metric.e, ["metrics", index, "e"]),
+    ]),
+    ...listed("layers", document.layers),
+    ...listed("agentLayers", document.agentLayers),
+  ];
+}

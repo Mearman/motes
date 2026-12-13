@@ -1,0 +1,23 @@
+from motes.model import chance, model, total, u8
+
+# Conway's Game of Life on a torus.
+life = model("life")
+size = life.integer("size", initial=48, minimum=8, maximum=256)
+# How crowded the starting grid is.
+density = life.real("density", initial=0.3, minimum=0, maximum=1)
+life.torus([size, size], "moore")
+cell = life.patches("cell", alive=u8(0))
+
+@life.setup(0x2a2a)
+def setup():
+    for c in cell.all():
+        c.set(cell.alive, 1.0 if chance(density.value) else 0.0)
+
+@life.rule("life", cell, "synchronous")
+def life_rule(me):
+    neighbours = me.neighbours().sum(cell.alive)
+    me.set(cell.alive, 1.0 if neighbours == 3.0 or (me.alive == 1.0 and neighbours == 2.0) else 0.0)
+
+life.metric("alive", lambda: total(cell.alive))
+life.layer(cell.alive, "Alive", "binary", (0, 1))
+build = life.build

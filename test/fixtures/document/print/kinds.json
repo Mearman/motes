@@ -1,0 +1,5878 @@
+{
+  "agentLayer": {
+    "document": {
+      "agentLayers": [
+        {
+          "colour": {
+            "by": "field",
+            "field": "energy",
+            "palette": "sequential",
+            "range": [
+              0,
+              10
+            ]
+          },
+          "heading": [
+            "vx",
+            "vx"
+          ],
+          "kind": "sheep",
+          "label": "Sheep",
+          "size": {
+            "field": "energy",
+            "range": "auto"
+          }
+        }
+      ],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "rules": [],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 1
+    },
+    "python": [
+      "probe.agent_layer(sheep, \"Sheep\", colour_by=\"energy\", palette=\"sequential\", colour_range=(0, 10), size_by=\"energy\", heading=[\"vx\", \"vx\"])"
+    ],
+    "typescript": [
+      "probe.agentLayer(sheep, \"Sheep\", { colourBy: \"energy\", palette: \"sequential\", colourRange: [0, 10], sizeBy: \"energy\", heading: [\"vx\", \"vx\"] });"
+    ]
+  },
+  "all": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "rules": [
+        {
+          "body": [
+            {
+              "body": [],
+              "k": "each",
+              "list": {
+                "k": "all",
+                "kind": "cell"
+              },
+              "var": "c"
+            }
+          ],
+          "mode": "sync",
+          "name": "probe",
+          "on": "cell"
+        }
+      ],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 1
+    },
+    "python": [
+      "for c in cell.all():",
+      "        pass"
+    ],
+    "typescript": [
+      "for (const c of cell.all()) {"
+    ]
+  },
+  "and": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "rules": [
+        {
+          "body": [
+            {
+              "field": "level",
+              "k": "set",
+              "mote": {
+                "k": "me"
+              },
+              "value": {
+                "k": "cond",
+                "otherwise": 0,
+                "then": 1,
+                "when": {
+                  "a": {
+                    "k": "chance",
+                    "p": 0.5
+                  },
+                  "b": {
+                    "k": "chance",
+                    "p": 0.25
+                  },
+                  "k": "and"
+                }
+              }
+            }
+          ],
+          "mode": "sync",
+          "name": "probe",
+          "on": "cell"
+        }
+      ],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 1
+    },
+    "python": [
+      "1.0 if chance(0.5) and chance(0.25) else 0.0"
+    ],
+    "typescript": [
+      "chance(0.5) && chance(0.25) ? 1 : 0"
+    ]
+  },
+  "arith": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "rules": [
+        {
+          "body": [
+            {
+              "field": "level",
+              "k": "set",
+              "mote": {
+                "k": "me"
+              },
+              "value": {
+                "a": 5,
+                "b": {
+                  "a": 3,
+                  "b": {
+                    "a": 2,
+                    "b": {
+                      "a": 8,
+                      "b": 4,
+                      "k": "arith",
+                      "op": "/"
+                    },
+                    "k": "arith",
+                    "op": "*"
+                  },
+                  "k": "arith",
+                  "op": "-"
+                },
+                "k": "arith",
+                "op": "-"
+              }
+            }
+          ],
+          "mode": "sync",
+          "name": "probe",
+          "on": "cell"
+        }
+      ],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 1
+    },
+    "python": [
+      "5.0 - (3.0 - 2.0 * divide(8.0, 4.0))"
+    ],
+    "typescript": [
+      "5 - (3 - 2 * (8 / 4))"
+    ]
+  },
+  "assign": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "rules": [
+        {
+          "body": [
+            {
+              "k": "let",
+              "name": "x",
+              "value": 1
+            },
+            {
+              "k": "assign",
+              "name": "x",
+              "value": 2
+            }
+          ],
+          "mode": "sync",
+          "name": "probe",
+          "on": "cell"
+        }
+      ],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 1
+    },
+    "python": [
+      "    x = 2.0"
+    ],
+    "typescript": [
+      "  x = 2;"
+    ]
+  },
+  "at": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "rules": [
+        {
+          "body": [
+            {
+              "k": "let",
+              "name": "where",
+              "value": {
+                "k": "at",
+                "mote": {
+                  "k": "me"
+                }
+              }
+            }
+          ],
+          "mode": "sync",
+          "name": "walk",
+          "on": "sheep"
+        }
+      ],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 1
+    },
+    "python": [
+      "where = me.position"
+    ],
+    "typescript": [
+      "let where = me.position;"
+    ]
+  },
+  "below": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "rules": [
+        {
+          "body": [
+            {
+              "field": "level",
+              "k": "set",
+              "mote": {
+                "k": "me"
+              },
+              "value": {
+                "k": "below",
+                "n": 6
+              }
+            }
+          ],
+          "mode": "sync",
+          "name": "probe",
+          "on": "cell"
+        }
+      ],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 1
+    },
+    "python": [
+      "me.set(cell.level, below(6.0))"
+    ],
+    "typescript": [
+      "me.set(cell.level, below(6));"
+    ]
+  },
+  "best": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "rules": [
+        {
+          "body": [
+            {
+              "k": "let",
+              "name": "top",
+              "value": {
+                "k": "pick",
+                "list": {
+                  "field": "level",
+                  "k": "best",
+                  "kind": "cell",
+                  "list": {
+                    "k": "neighbours",
+                    "of": {
+                      "k": "me"
+                    }
+                  }
+                }
+              }
+            }
+          ],
+          "mode": "sync",
+          "name": "probe",
+          "on": "cell"
+        }
+      ],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 1
+    },
+    "python": [
+      "top = pick(me.neighbours().best(cell.level))"
+    ],
+    "typescript": [
+      "let top = pick(me.neighbours().best(cell.level));"
+    ]
+  },
+  "bump": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "rules": [
+        {
+          "body": [
+            {
+              "k": "let",
+              "name": "x",
+              "value": 1
+            },
+            {
+              "k": "bump",
+              "name": "x",
+              "value": 2
+            }
+          ],
+          "mode": "sync",
+          "name": "probe",
+          "on": "cell"
+        }
+      ],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 1
+    },
+    "python": [
+      "x += 2.0"
+    ],
+    "typescript": [
+      "x += 2;"
+    ]
+  },
+  "cell": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "rules": [
+        {
+          "body": [
+            {
+              "k": "let",
+              "name": "under",
+              "value": {
+                "k": "cell",
+                "mote": {
+                  "k": "me"
+                }
+              }
+            }
+          ],
+          "mode": "sync",
+          "name": "walk",
+          "on": "sheep"
+        }
+      ],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 1
+    },
+    "python": [
+      "under = me.cell"
+    ],
+    "typescript": [
+      "let under = me.cell;"
+    ]
+  },
+  "chance": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "rules": [
+        {
+          "body": [
+            {
+              "field": "level",
+              "k": "set",
+              "mote": {
+                "k": "me"
+              },
+              "value": {
+                "k": "cond",
+                "otherwise": 0,
+                "then": 1,
+                "when": {
+                  "k": "chance",
+                  "p": 0.5
+                }
+              }
+            }
+          ],
+          "mode": "sync",
+          "name": "probe",
+          "on": "cell"
+        }
+      ],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 1
+    },
+    "python": [
+      "1.0 if chance(0.5) else 0.0"
+    ],
+    "typescript": [
+      "chance(0.5) ? 1 : 0"
+    ]
+  },
+  "change": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "rules": [
+        {
+          "body": [
+            {
+              "field": "level",
+              "k": "change",
+              "mote": {
+                "k": "me"
+              },
+              "value": {
+                "a": 3,
+                "b": 1,
+                "k": "arith",
+                "op": "-"
+              }
+            }
+          ],
+          "mode": "sync",
+          "name": "probe",
+          "on": "cell"
+        }
+      ],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 1
+    },
+    "python": [
+      "me.set(cell.level, me.level + (3.0 - 1.0))"
+    ],
+    "typescript": [
+      "me.set(cell.level, me.level + (3 - 1));"
+    ]
+  },
+  "cmp": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "rules": [
+        {
+          "body": [
+            {
+              "field": "level",
+              "k": "set",
+              "mote": {
+                "k": "me"
+              },
+              "value": {
+                "k": "cond",
+                "otherwise": 0,
+                "then": 1,
+                "when": {
+                  "a": 1,
+                  "b": 2,
+                  "k": "cmp",
+                  "op": "!="
+                }
+              }
+            }
+          ],
+          "mode": "sync",
+          "name": "probe",
+          "on": "cell"
+        }
+      ],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 1
+    },
+    "python": [
+      "1.0 if 1.0 != 2.0 else 0.0"
+    ],
+    "typescript": [
+      "1 !== 2 ? 1 : 0"
+    ]
+  },
+  "comment": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "rules": [
+        {
+          "body": [
+            {
+              "k": "comment",
+              "text": "a note"
+            }
+          ],
+          "mode": "sync",
+          "name": "probe",
+          "on": "cell"
+        }
+      ],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 1
+    },
+    "python": [
+      "    # a note"
+    ],
+    "typescript": [
+      "  // a note"
+    ]
+  },
+  "cond": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "rules": [
+        {
+          "body": [
+            {
+              "field": "level",
+              "k": "set",
+              "mote": {
+                "k": "me"
+              },
+              "value": {
+                "k": "cond",
+                "otherwise": 3,
+                "then": {
+                  "k": "cond",
+                  "otherwise": 2,
+                  "then": 1,
+                  "when": {
+                    "k": "chance",
+                    "p": 0.5
+                  }
+                },
+                "when": {
+                  "k": "chance",
+                  "p": 0.5
+                }
+              }
+            }
+          ],
+          "mode": "sync",
+          "name": "probe",
+          "on": "cell"
+        }
+      ],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 1
+    },
+    "python": [
+      "(1.0 if chance(0.5) else 2.0) if chance(0.5) else 3.0"
+    ],
+    "typescript": [
+      "chance(0.5) ? (chance(0.5) ? 1 : 2) : 3"
+    ]
+  },
+  "count": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [
+        {
+          "e": {
+            "k": "count",
+            "kind": "sheep"
+          },
+          "id": "reading"
+        }
+      ],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "rules": [],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 1
+    },
+    "python": [
+      "probe.metric(\"reading\", lambda: count(sheep))"
+    ],
+    "typescript": [
+      "probe.metric(\"reading\", () => count(sheep));"
+    ]
+  },
+  "countWhere": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "rules": [
+        {
+          "body": [
+            {
+              "field": "level",
+              "k": "set",
+              "mote": {
+                "k": "me"
+              },
+              "value": {
+                "field": "alive",
+                "k": "countWhere",
+                "kind": "cell",
+                "list": {
+                  "k": "neighbours",
+                  "of": {
+                    "k": "me"
+                  }
+                },
+                "value": 1
+              }
+            }
+          ],
+          "mode": "sync",
+          "name": "probe",
+          "on": "cell"
+        }
+      ],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 1
+    },
+    "python": [
+      "me.neighbours().count_where(cell.alive, 1.0)"
+    ],
+    "typescript": [
+      "me.neighbours().countWhere(cell.alive, 1)"
+    ]
+  },
+  "die": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "rules": [
+        {
+          "body": [
+            {
+              "k": "die",
+              "mote": {
+                "k": "me"
+              }
+            }
+          ],
+          "mode": "sync",
+          "name": "walk",
+          "on": "sheep"
+        }
+      ],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 1
+    },
+    "python": [
+      "me.die()"
+    ],
+    "typescript": [
+      "me.die();"
+    ]
+  },
+  "each": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "rules": [
+        {
+          "body": [
+            {
+              "body": [
+                {
+                  "field": "level",
+                  "k": "set",
+                  "mote": {
+                    "k": "me"
+                  },
+                  "value": 1
+                }
+              ],
+              "k": "each",
+              "list": {
+                "k": "neighbours",
+                "of": {
+                  "k": "me"
+                }
+              },
+              "var": "t"
+            }
+          ],
+          "mode": "sync",
+          "name": "probe",
+          "on": "cell"
+        }
+      ],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 1
+    },
+    "python": [
+      "for t in me.neighbours():",
+      "        me.set(cell.level, 1.0)"
+    ],
+    "typescript": [
+      "for (const t of me.neighbours()) {",
+      "    me.set(cell.level, 1);",
+      "  }"
+    ]
+  },
+  "false": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "rules": [
+        {
+          "body": [
+            {
+              "field": "level",
+              "k": "set",
+              "mote": {
+                "k": "me"
+              },
+              "value": {
+                "k": "cond",
+                "otherwise": 0,
+                "then": 1,
+                "when": {
+                  "k": "false"
+                }
+              }
+            }
+          ],
+          "mode": "sync",
+          "name": "probe",
+          "on": "cell"
+        }
+      ],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 1
+    },
+    "python": [
+      "1.0 if False else 0.0"
+    ],
+    "typescript": [
+      "false ? 1 : 0"
+    ]
+  },
+  "field": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "a",
+              "init": 1,
+              "t": "u8"
+            },
+            {
+              "id": "b",
+              "init": -1,
+              "t": "i32"
+            },
+            {
+              "id": "c",
+              "init": 0.5,
+              "t": "f64"
+            },
+            {
+              "exp": -4,
+              "id": "d",
+              "init": 8,
+              "t": "conserved"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        }
+      ],
+      "layers": [],
+      "metrics": [],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "rules": [],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 1
+    },
+    "python": [
+      "cell = probe.patches(\"cell\", a=u8(1), b=i32(-1), c=f64(0.5), d=conserved(8, -4))"
+    ],
+    "typescript": [
+      "const cell = probe.patches(\"cell\", { a: u8(1), b: i32(-1), c: f64(0.5), d: conserved(8, -4) });"
+    ]
+  },
+  "firstOccupant": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "rules": [
+        {
+          "body": [
+            {
+              "k": "let",
+              "name": "guest",
+              "value": {
+                "at": {
+                  "k": "me"
+                },
+                "k": "firstOccupant",
+                "kind": "sheep"
+              }
+            }
+          ],
+          "mode": "sync",
+          "name": "probe",
+          "on": "cell"
+        }
+      ],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 1
+    },
+    "python": [
+      "guest = me.first(sheep)"
+    ],
+    "typescript": [
+      "let guest = me.first(sheep);"
+    ]
+  },
+  "if": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "rules": [
+        {
+          "body": [
+            {
+              "clauses": [
+                {
+                  "body": [
+                    {
+                      "field": "level",
+                      "k": "set",
+                      "mote": {
+                        "k": "me"
+                      },
+                      "value": 1
+                    }
+                  ],
+                  "when": {
+                    "k": "chance",
+                    "p": 0.1
+                  }
+                },
+                {
+                  "body": [
+                    {
+                      "field": "level",
+                      "k": "set",
+                      "mote": {
+                        "k": "me"
+                      },
+                      "value": 2
+                    }
+                  ],
+                  "when": {
+                    "k": "chance",
+                    "p": 0.2
+                  }
+                }
+              ],
+              "k": "if",
+              "otherwise": [
+                {
+                  "field": "level",
+                  "k": "set",
+                  "mote": {
+                    "k": "me"
+                  },
+                  "value": 3
+                }
+              ]
+            }
+          ],
+          "mode": "sync",
+          "name": "probe",
+          "on": "cell"
+        }
+      ],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 1
+    },
+    "python": [
+      "if chance(0.1):",
+      "elif chance(0.2):",
+      "else:"
+    ],
+    "typescript": [
+      "if (chance(0.1)) {",
+      "} else if (chance(0.2)) {",
+      "} else {"
+    ]
+  },
+  "kind": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "rules": [],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 1
+    },
+    "python": [
+      "cell = probe.patches(\"cell\"",
+      "sheep = probe.agents(\"sheep\", energy=f64(5), vx=f64(0))"
+    ],
+    "typescript": [
+      "const cell = probe.patches(\"cell\"",
+      "const sheep = probe.agents(\"sheep\", { energy: f64(5), vx: f64(0) });"
+    ]
+  },
+  "layer": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [
+        {
+          "field": "level",
+          "kind": "cell",
+          "label": "Level",
+          "palette": "sequential",
+          "range": "auto"
+        }
+      ],
+      "metrics": [],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "rules": [],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 1
+    },
+    "python": [
+      "probe.layer(cell.level, \"Level\", \"sequential\")"
+    ],
+    "typescript": [
+      "probe.layer(cell.level, \"Level\", \"sequential\");"
+    ]
+  },
+  "let": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "rules": [
+        {
+          "body": [
+            {
+              "k": "let",
+              "name": "x",
+              "value": 1
+            }
+          ],
+          "mode": "sync",
+          "name": "probe",
+          "on": "cell"
+        }
+      ],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 1
+    },
+    "python": [
+      "    x = 1.0"
+    ],
+    "typescript": [
+      "  let x = 1;"
+    ]
+  },
+  "local": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "rules": [
+        {
+          "body": [
+            {
+              "k": "let",
+              "name": "x",
+              "value": 1
+            },
+            {
+              "field": "level",
+              "k": "set",
+              "mote": {
+                "k": "me"
+              },
+              "value": {
+                "k": "local",
+                "name": "x"
+              }
+            }
+          ],
+          "mode": "sync",
+          "name": "probe",
+          "on": "cell"
+        }
+      ],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 1
+    },
+    "python": [
+      "me.set(cell.level, x)"
+    ],
+    "typescript": [
+      "me.set(cell.level, x);"
+    ]
+  },
+  "math": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "rules": [
+        {
+          "body": [
+            {
+              "field": "level",
+              "k": "set",
+              "mote": {
+                "k": "me"
+              },
+              "value": {
+                "a": {
+                  "fn": "floor",
+                  "k": "math",
+                  "x": 2.5
+                },
+                "b": {
+                  "fn": "max",
+                  "k": "math",
+                  "x": 1,
+                  "y": 2
+                },
+                "k": "arith",
+                "op": "+"
+              }
+            }
+          ],
+          "mode": "sync",
+          "name": "probe",
+          "on": "cell"
+        }
+      ],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 1
+    },
+    "python": [
+      "floor(2.5) + maximum(1.0, 2.0)"
+    ],
+    "typescript": [
+      "floor(2.5) + max(1, 2)"
+    ]
+  },
+  "me": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "rules": [
+        {
+          "body": [
+            {
+              "field": "level",
+              "k": "set",
+              "mote": {
+                "k": "me"
+              },
+              "value": {
+                "field": "level",
+                "k": "of",
+                "mote": {
+                  "k": "me"
+                }
+              }
+            }
+          ],
+          "mode": "sync",
+          "name": "probe",
+          "on": "cell"
+        }
+      ],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 1
+    },
+    "python": [
+      "me.set(cell.level, me.level)"
+    ],
+    "typescript": [
+      "me.set(cell.level, me.level);"
+    ]
+  },
+  "metric": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [
+        {
+          "e": {
+            "a": {
+              "field": "level",
+              "k": "total",
+              "kind": "cell"
+            },
+            "b": {
+              "k": "count",
+              "kind": "cell"
+            },
+            "k": "arith",
+            "op": "/"
+          },
+          "id": "reading"
+        }
+      ],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "rules": [],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 1
+    },
+    "python": [
+      "probe.metric(\"reading\", lambda: divide(total(cell.level), count(cell)))"
+    ],
+    "typescript": [
+      "probe.metric(\"reading\", () => total(cell.level) / count(cell));"
+    ]
+  },
+  "model": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "rules": [],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 1
+    },
+    "python": [
+      "probe = model(\"probe\")"
+    ],
+    "typescript": [
+      "const probe = model(\"probe\");"
+    ]
+  },
+  "move": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "rules": [
+        {
+          "body": [
+            {
+              "k": "move",
+              "to": {
+                "coords": [
+                  1,
+                  2
+                ],
+                "k": "pos"
+              }
+            }
+          ],
+          "mode": "sync",
+          "name": "walk",
+          "on": "sheep"
+        }
+      ],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 1
+    },
+    "python": [
+      "me.move_to(position(1.0, 2.0))"
+    ],
+    "typescript": [
+      "me.moveTo(position(1, 2));"
+    ]
+  },
+  "neighbours": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "rules": [
+        {
+          "body": [
+            {
+              "k": "let",
+              "name": "n",
+              "value": {
+                "field": "alive",
+                "k": "sum",
+                "kind": "cell",
+                "list": {
+                  "k": "neighbours",
+                  "of": {
+                    "k": "me"
+                  }
+                }
+              }
+            }
+          ],
+          "mode": "sync",
+          "name": "probe",
+          "on": "cell"
+        }
+      ],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 1
+    },
+    "python": [
+      "me.neighbours().sum(cell.alive)"
+    ],
+    "typescript": [
+      "me.neighbours().sum(cell.alive)"
+    ]
+  },
+  "not": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "rules": [
+        {
+          "body": [
+            {
+              "field": "level",
+              "k": "set",
+              "mote": {
+                "k": "me"
+              },
+              "value": {
+                "k": "cond",
+                "otherwise": 0,
+                "then": 1,
+                "when": {
+                  "a": {
+                    "a": {
+                      "k": "chance",
+                      "p": 0.5
+                    },
+                    "b": {
+                      "k": "chance",
+                      "p": 0.5
+                    },
+                    "k": "and"
+                  },
+                  "k": "not"
+                }
+              }
+            }
+          ],
+          "mode": "sync",
+          "name": "probe",
+          "on": "cell"
+        }
+      ],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 1
+    },
+    "python": [
+      "1.0 if not (chance(0.5) and chance(0.5)) else 0.0"
+    ],
+    "typescript": [
+      "!(chance(0.5) && chance(0.5)) ? 1 : 0"
+    ]
+  },
+  "number": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "rules": [
+        {
+          "body": [
+            {
+              "field": "level",
+              "k": "set",
+              "mote": {
+                "k": "me"
+              },
+              "value": -2.5
+            }
+          ],
+          "mode": "sync",
+          "name": "probe",
+          "on": "cell"
+        }
+      ],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 1
+    },
+    "python": [
+      "me.set(cell.level, -2.5)"
+    ],
+    "typescript": [
+      "me.set(cell.level, -2.5);"
+    ]
+  },
+  "occupantCount": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "rules": [
+        {
+          "body": [
+            {
+              "field": "level",
+              "k": "set",
+              "mote": {
+                "k": "me"
+              },
+              "value": {
+                "at": {
+                  "k": "me"
+                },
+                "k": "occupantCount",
+                "kind": "sheep"
+              }
+            }
+          ],
+          "mode": "sync",
+          "name": "probe",
+          "on": "cell"
+        }
+      ],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 1
+    },
+    "python": [
+      "me.count(sheep)"
+    ],
+    "typescript": [
+      "me.count(sheep)"
+    ]
+  },
+  "occupants": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "rules": [
+        {
+          "body": [
+            {
+              "body": [],
+              "k": "each",
+              "list": {
+                "at": {
+                  "k": "me"
+                },
+                "k": "occupants",
+                "kind": "sheep"
+              },
+              "var": "s"
+            }
+          ],
+          "mode": "sync",
+          "name": "probe",
+          "on": "cell"
+        }
+      ],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 1
+    },
+    "python": [
+      "for s in me.occupants(sheep):"
+    ],
+    "typescript": [
+      "for (const s of me.occupants(sheep)) {"
+    ]
+  },
+  "of": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "rules": [
+        {
+          "body": [
+            {
+              "body": [
+                {
+                  "field": "level",
+                  "k": "set",
+                  "mote": {
+                    "k": "me"
+                  },
+                  "value": {
+                    "field": "level",
+                    "k": "of",
+                    "mote": {
+                      "k": "local",
+                      "name": "t"
+                    }
+                  }
+                }
+              ],
+              "k": "each",
+              "list": {
+                "k": "neighbours",
+                "of": {
+                  "k": "me"
+                }
+              },
+              "var": "t"
+            }
+          ],
+          "mode": "sync",
+          "name": "probe",
+          "on": "cell"
+        }
+      ],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 1
+    },
+    "python": [
+      "me.set(cell.level, t.level)"
+    ],
+    "typescript": [
+      "me.set(cell.level, t.level);"
+    ]
+  },
+  "or": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "rules": [
+        {
+          "body": [
+            {
+              "field": "level",
+              "k": "set",
+              "mote": {
+                "k": "me"
+              },
+              "value": {
+                "k": "cond",
+                "otherwise": 0,
+                "then": 1,
+                "when": {
+                  "a": {
+                    "k": "chance",
+                    "p": 0.5
+                  },
+                  "b": {
+                    "a": {
+                      "k": "chance",
+                      "p": 0.25
+                    },
+                    "b": {
+                      "k": "chance",
+                      "p": 0.75
+                    },
+                    "k": "and"
+                  },
+                  "k": "or"
+                }
+              }
+            }
+          ],
+          "mode": "sync",
+          "name": "probe",
+          "on": "cell"
+        }
+      ],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 1
+    },
+    "python": [
+      "chance(0.5) or (chance(0.25) and chance(0.75))"
+    ],
+    "typescript": [
+      "chance(0.5) || (chance(0.25) && chance(0.75))"
+    ]
+  },
+  "param": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [
+        {
+          "e": {
+            "k": "param",
+            "name": "rate"
+          },
+          "id": "reading"
+        }
+      ],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        },
+        {
+          "def": 0.5,
+          "id": "rate",
+          "max": 1,
+          "min": 0,
+          "t": "real"
+        }
+      ],
+      "rules": [],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 1
+    },
+    "python": [
+      "lambda: rate.value"
+    ],
+    "typescript": [
+      "() => rate.value"
+    ]
+  },
+  "parameter": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        },
+        {
+          "def": 0.5,
+          "id": "rate",
+          "max": 1,
+          "min": 0,
+          "scale": "log",
+          "t": "real",
+          "unit": "per tick"
+        },
+        {
+          "choices": [
+            "moore",
+            "von-neumann"
+          ],
+          "def": "moore",
+          "id": "reach",
+          "t": "choice"
+        }
+      ],
+      "rules": [],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 1
+    },
+    "python": [
+      "size = probe.integer(\"size\", initial=8, minimum=4, maximum=16)",
+      "rate = probe.real(\"rate\", initial=0.5, minimum=0, maximum=1, scale=\"log\", unit=\"per tick\")",
+      "reach = probe.choice(\"reach\", initial=\"moore\", choices=[\"moore\", \"von-neumann\"])"
+    ],
+    "typescript": [
+      "const size = probe.integer(\"size\", { initial: 8, min: 4, max: 16 });",
+      "const rate = probe.real(\"rate\", { initial: 0.5, min: 0, max: 1, scale: \"log\", unit: \"per tick\" });",
+      "const reach = probe.choice(\"reach\", { initial: \"moore\", choices: [\"moore\", \"von-neumann\"] });"
+    ]
+  },
+  "pick": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "rules": [
+        {
+          "body": [
+            {
+              "k": "let",
+              "name": "t",
+              "value": {
+                "k": "pick",
+                "list": {
+                  "k": "neighbours",
+                  "of": {
+                    "k": "me"
+                  }
+                }
+              }
+            }
+          ],
+          "mode": "sync",
+          "name": "probe",
+          "on": "cell"
+        }
+      ],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 1
+    },
+    "python": [
+      "t = pick(me.neighbours())"
+    ],
+    "typescript": [
+      "let t = pick(me.neighbours());"
+    ]
+  },
+  "pos": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "rules": [
+        {
+          "body": [
+            {
+              "k": "let",
+              "name": "p",
+              "value": {
+                "coords": [
+                  1,
+                  2
+                ],
+                "k": "pos"
+              }
+            }
+          ],
+          "mode": "sync",
+          "name": "walk",
+          "on": "sheep"
+        }
+      ],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 1
+    },
+    "python": [
+      "p = position(1.0, 2.0)"
+    ],
+    "typescript": [
+      "let p = position(1, 2);"
+    ]
+  },
+  "random": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "rules": [
+        {
+          "body": [
+            {
+              "field": "level",
+              "k": "set",
+              "mote": {
+                "k": "me"
+              },
+              "value": {
+                "k": "random"
+              }
+            }
+          ],
+          "mode": "sync",
+          "name": "probe",
+          "on": "cell"
+        }
+      ],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 1
+    },
+    "python": [
+      "me.set(cell.level, random())"
+    ],
+    "typescript": [
+      "me.set(cell.level, random());"
+    ]
+  },
+  "rem": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "rules": [
+        {
+          "body": [
+            {
+              "field": "level",
+              "k": "set",
+              "mote": {
+                "k": "me"
+              },
+              "value": {
+                "a": {
+                  "a": 5,
+                  "b": 1,
+                  "k": "arith",
+                  "op": "+"
+                },
+                "b": 4,
+                "k": "rem"
+              }
+            }
+          ],
+          "mode": "sync",
+          "name": "probe",
+          "on": "cell"
+        }
+      ],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 1
+    },
+    "python": [
+      "fmod(5.0 + 1.0, 4.0)"
+    ],
+    "typescript": [
+      "(5 + 1) % 4"
+    ]
+  },
+  "repeat": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "rules": [
+        {
+          "body": [
+            {
+              "body": [
+                {
+                  "field": "level",
+                  "k": "set",
+                  "mote": {
+                    "k": "me"
+                  },
+                  "value": {
+                    "k": "local",
+                    "name": "i"
+                  }
+                }
+              ],
+              "count": 3,
+              "k": "repeat",
+              "var": "i"
+            }
+          ],
+          "mode": "sync",
+          "name": "probe",
+          "on": "cell"
+        }
+      ],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 1
+    },
+    "python": [
+      "for i in upto(3.0):"
+    ],
+    "typescript": [
+      "for (const i of range(3)) {"
+    ]
+  },
+  "rule": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "rules": [
+        {
+          "body": [],
+          "mode": "sync",
+          "name": "probe",
+          "on": "cell"
+        }
+      ],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 1
+    },
+    "python": [
+      "@probe.rule(\"probe\", cell, \"synchronous\")",
+      "def probe_rule(me):",
+      "    pass"
+    ],
+    "typescript": [
+      "probe.rule(\"probe\", cell, \"synchronous\", (me) => {",
+      "});"
+    ]
+  },
+  "set": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "rules": [
+        {
+          "body": [
+            {
+              "field": "level",
+              "k": "set",
+              "mote": {
+                "k": "me"
+              },
+              "value": 1
+            }
+          ],
+          "mode": "sync",
+          "name": "probe",
+          "on": "cell"
+        }
+      ],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 1
+    },
+    "python": [
+      "me.set(cell.level, 1.0)"
+    ],
+    "typescript": [
+      "me.set(cell.level, 1);"
+    ]
+  },
+  "setup": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "rules": [],
+      "setup": {
+        "body": [],
+        "salt": 10794
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 1
+    },
+    "python": [
+      "@probe.setup(0x2a2a)",
+      "def setup():",
+      "    pass"
+    ],
+    "typescript": [
+      "probe.setup(0x2a2a, () => {",
+      "});"
+    ]
+  },
+  "space": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "rules": [],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 1
+    },
+    "python": [
+      "probe.torus([size, size], \"moore\")"
+    ],
+    "typescript": [
+      "probe.torus([size, size], \"moore\");"
+    ]
+  },
+  "spawn": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "rules": [
+        {
+          "body": [
+            {
+              "at": {
+                "k": "me"
+              },
+              "fields": [
+                {
+                  "field": "energy",
+                  "value": 2
+                }
+              ],
+              "k": "spawn",
+              "kind": "sheep"
+            }
+          ],
+          "mode": "sync",
+          "name": "probe",
+          "on": "cell"
+        }
+      ],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 1
+    },
+    "python": [
+      "spawn(sheep, {\"energy\": 2.0}, me)"
+    ],
+    "typescript": [
+      "spawn(sheep, { energy: 2 }, me);"
+    ]
+  },
+  "sum": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "rules": [
+        {
+          "body": [
+            {
+              "field": "level",
+              "k": "set",
+              "mote": {
+                "k": "me"
+              },
+              "value": {
+                "field": "alive",
+                "k": "sum",
+                "kind": "cell",
+                "list": {
+                  "k": "neighbours",
+                  "of": {
+                    "k": "me"
+                  }
+                }
+              }
+            }
+          ],
+          "mode": "sync",
+          "name": "probe",
+          "on": "cell"
+        }
+      ],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 1
+    },
+    "python": [
+      "me.set(cell.level, me.neighbours().sum(cell.alive))"
+    ],
+    "typescript": [
+      "me.set(cell.level, me.neighbours().sum(cell.alive));"
+    ]
+  },
+  "tick": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [
+        {
+          "e": {
+            "k": "tick"
+          },
+          "id": "reading"
+        }
+      ],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "rules": [],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 1
+    },
+    "python": [
+      "lambda: tick()"
+    ],
+    "typescript": [
+      "() => tick()"
+    ]
+  },
+  "total": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [
+        {
+          "e": {
+            "field": "level",
+            "k": "total",
+            "kind": "cell"
+          },
+          "id": "reading"
+        }
+      ],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "rules": [],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 1
+    },
+    "python": [
+      "lambda: total(cell.level)"
+    ],
+    "typescript": [
+      "() => total(cell.level)"
+    ]
+  },
+  "transfer": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "rules": [
+        {
+          "body": [
+            {
+              "body": [
+                {
+                  "amount": 0.5,
+                  "field": "heat",
+                  "from": {
+                    "k": "me"
+                  },
+                  "k": "transfer",
+                  "kind": "cell",
+                  "to": {
+                    "k": "local",
+                    "name": "t"
+                  }
+                }
+              ],
+              "k": "each",
+              "list": {
+                "k": "neighbours",
+                "of": {
+                  "k": "me"
+                }
+              },
+              "var": "t"
+            }
+          ],
+          "mode": "sync",
+          "name": "probe",
+          "on": "cell"
+        }
+      ],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 1
+    },
+    "python": [
+      "transfer(cell.heat, me, t, 0.5)"
+    ],
+    "typescript": [
+      "transfer(cell.heat, me, t, 0.5);"
+    ]
+  },
+  "true": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "rules": [
+        {
+          "body": [
+            {
+              "field": "level",
+              "k": "set",
+              "mote": {
+                "k": "me"
+              },
+              "value": {
+                "k": "cond",
+                "otherwise": 0,
+                "then": 1,
+                "when": {
+                  "k": "true"
+                }
+              }
+            }
+          ],
+          "mode": "sync",
+          "name": "probe",
+          "on": "cell"
+        }
+      ],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 1
+    },
+    "python": [
+      "1.0 if True else 0.0"
+    ],
+    "typescript": [
+      "true ? 1 : 0"
+    ]
+  },
+  "within": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "rules": [
+        {
+          "body": [
+            {
+              "body": [],
+              "k": "each",
+              "list": {
+                "k": "within",
+                "of": {
+                  "k": "me"
+                },
+                "radius": 2
+              },
+              "var": "t"
+            }
+          ],
+          "mode": "sync",
+          "name": "probe",
+          "on": "cell"
+        }
+      ],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 1
+    },
+    "python": [
+      "for t in me.within(2.0):"
+    ],
+    "typescript": [
+      "for (const t of me.within(2)) {"
+    ]
+  }
+}

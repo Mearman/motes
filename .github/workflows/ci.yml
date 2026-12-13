@@ -249,10 +249,39 @@ jobs:
       - run: cargo metadata --locked --format-version 1 --no-deps --quiet
         shell: bash
 
+  # Every program of the document corpus printed as Python, written to the runner's temp directory beside what the same documents printed as TypeScript do on the WebAssembly engine, and handed to the Python jobs, which run them on the wheel and compare. The printed programs are generated here each run and never committed.
+  corpus:
+    name: Document corpus
+    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.tag != '') }}
+    needs: [wasm]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: motes-wasm
+          path: packages/motes-wasm/pkg
+      - run: corepack enable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: node scripts/emit-corpus.ts "$RUNNER_TEMP/corpus"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: document-corpus
+          path: ${{ runner.temp }}/corpus
+          if-no-files-found: error
+          retention-days: 7
+
   # The Python package: an abi3 wheel built with maturin on each operating system, installed into a clean virtual environment with uv and tested there, so the golden worlds are reproduced from Python behaviours, and every model's baseline and the search goldens through the Python API, on Linux, macOS and Windows. Linux also checks the stubs against the compiled module and lints the Python, and tests the oldest Python the wheels serve.
   python:
     name: Python package (${{ matrix.os }}, Python ${{ matrix.python }})
     if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.tag != '') }}
+    needs: [corpus]
     strategy:
       fail-fast: false
       matrix:
@@ -269,6 +298,12 @@ jobs:
         working-directory: crates/motes-py
     steps:
       - uses: actions/checkout@v4
+      # The printed programs the tests of the document corpus run; the tests read the same manifest that wrote them.
+      - uses: actions/download-artifact@v4
+        with:
+          name: document-corpus
+          path: ${{ runner.temp }}/corpus
+      - run: echo "MOTES_CORPUS_DIR=$RUNNER_TEMP/corpus" >> "$GITHUB_ENV"
       - run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
       - uses: astral-sh/setup-uv@v7
@@ -426,7 +461,7 @@ jobs:
   # Releases only what the check, WebAssembly, Python, smoke, engines and Rust jobs passed, so a red commit is never tagged or published. semantic-release cuts the tag and the GitHub Release and publishes nothing; the tag it cuts, if any, is this job's output, which the packaging jobs below build and publish. A release commits nothing: the tag is the version.
   release:
     name: Release
-    needs: [check, wasm, pyodide, python, smoke, engines, rust, rust-platforms]
+    needs: [check, wasm, pyodide, corpus, python, smoke, engines, rust, rust-platforms]
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.tag == ''))
     runs-on: ubuntu-latest
     timeout-minutes: 20

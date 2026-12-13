@@ -1,0 +1,138 @@
+import { declarationNumber } from "./print-literals.ts";
+import type { Printer } from "./print-context.ts";
+import type { AgentLayer, Field, Layer, Parameter } from "./schema.ts";
+
+/** A value in a declaration, which each language writes in its own syntax. */
+export type Value =
+  | { readonly items: readonly Value[]; readonly t: "list" }
+  | { readonly lower: number; readonly t: "range"; readonly upper: number }
+  | { readonly name: string; readonly t: "name" }
+  | { readonly t: "number"; readonly value: number }
+  | { readonly t: "text"; readonly value: string };
+
+/** The options of a declaration in the order they print, by their TypeScript names. */
+export type Options = readonly (readonly [string, Value])[];
+
+const number = (value: number): Value => ({ t: "number", value });
+const text = (value: string): Value => ({ t: "text", value });
+const range = (bounds: readonly [number, number] | "auto"): Value | undefined =>
+  bounds === "auto" ? undefined : { lower: bounds[0], t: "range", upper: bounds[1] };
+const choiceValue = (value: number | string): Value =>
+  typeof value === "number" ? number(value) : text(value);
+
+/**
+ * Drops the options that are absent.
+ * @param entries - Options, each with a value or none.
+ * @returns The options that have one.
+ */
+function present(entries: readonly (readonly [string, Value | undefined])[]): Options {
+  return entries.flatMap(([key, value]) => (value === undefined ? [] : [[key, value] as const]));
+}
+
+/**
+ * The API method that declares a parameter, and its options.
+ * @param parameter - The parameter.
+ * @returns The method's name and the options after the parameter's name.
+ */
+export function parameterCall(parameter: Parameter): { method: string; options: Options } {
+  if (parameter.t === "choice") {
+    return {
+      method: "choice",
+      options: [
+        ["initial", choiceValue(parameter.def)],
+        ["choices", { items: parameter.choices.map(choiceValue), t: "list" }],
+      ],
+    };
+  }
+  const bounds: Options = [
+    ["initial", number(parameter.def)],
+    ["min", number(parameter.min)],
+    ["max", number(parameter.max)],
+  ];
+  const unit = parameter.unit === undefined ? undefined : text(parameter.unit);
+  if (parameter.t === "int") {
+    return { method: "integer", options: present([...bounds, ["unit", unit]]) };
+  }
+
+  return {
+    method: "real",
+    options: present([
+      ...bounds,
+      ["scale", parameter.scale === undefined ? undefined : text(parameter.scale)],
+      ["unit", unit],
+    ]),
+  };
+}
+
+/**
+ * The constructor of a field, and its arguments.
+ * @param field - The field.
+ * @returns The API function and its numbers.
+ */
+export function fieldCall(field: Field): { args: readonly number[]; fn: string } {
+  return field.t === "conserved"
+    ? { args: [field.init, field.exp], fn: "conserved" }
+    : { args: [field.init], fn: field.t };
+}
+
+/**
+ * The fourth argument of a layer: its range, absent when fitted to what is shown.
+ * @param layer - The layer.
+ * @returns The range, or `undefined`.
+ */
+export function layerRange(layer: Layer): Value | undefined {
+  return range(layer.range);
+}
+
+/**
+ * The options of an agent layer.
+ * @param layer - The layer.
+ * @returns The options in the order they print.
+ */
+export function agentLayerOptions(layer: AgentLayer): Options {
+  const { colour } = layer;
+  const colouring: Options =
+    colour.by === "class"
+      ? [["class", number(colour.class)]]
+      : present([
+          ["colourBy", text(colour.field)],
+          ["palette", text(colour.palette)],
+          ["colourRange", range(colour.range)],
+        ]);
+
+  return [
+    ...colouring,
+    ...present([
+      ["sizeBy", layer.size === undefined ? undefined : text(layer.size.field)],
+      ["sizeRange", layer.size === undefined ? undefined : range(layer.size.range)],
+      [
+        "heading",
+        layer.heading === undefined ? undefined : { items: layer.heading.map(text), t: "list" },
+      ],
+    ]),
+  ];
+}
+
+/**
+ * A value as the text both languages share where they agree.
+ * @param p - The printer.
+ * @param value - The value.
+ * @param brackets - How a range prints: `[a, b]` in TypeScript, `(a, b)` in Python.
+ * @returns The text.
+ */
+export function renderValue(p: Printer, value: Value, brackets: readonly [string, string]): string {
+  if (value.t === "list") {
+    return `[${value.items.map((item) => renderValue(p, item, brackets)).join(", ")}]`;
+  }
+  if (value.t === "name") {
+    return p.name(value.name);
+  }
+  if (value.t === "number") {
+    return declarationNumber(value.value);
+  }
+  if (value.t === "range") {
+    return `${brackets[0]}${declarationNumber(value.lower)}, ${declarationNumber(value.upper)}${brackets[1]}`;
+  }
+
+  return p.string(value.value);
+}

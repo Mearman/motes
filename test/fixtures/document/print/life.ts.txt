@@ -1,0 +1,24 @@
+import { chance, model, total, u8 } from "@mearman/motes-wasm/model";
+
+// Conway's Game of Life on a torus.
+const life = model("life");
+const size = life.integer("size", { initial: 48, min: 8, max: 256 });
+// How crowded the starting grid is.
+const density = life.real("density", { initial: 0.3, min: 0, max: 1 });
+life.torus([size, size], "moore");
+const cell = life.patches("cell", { alive: u8(0) });
+
+life.setup(0x2a2a, () => {
+  for (const c of cell.all()) {
+    c.set(cell.alive, chance(density.value) ? 1 : 0);
+  }
+});
+
+life.rule("life", cell, "synchronous", (me) => {
+  let neighbours = me.neighbours().sum(cell.alive);
+  me.set(cell.alive, neighbours === 3 || (me.alive === 1 && neighbours === 2) ? 1 : 0);
+});
+
+life.metric("alive", () => total(cell.alive));
+life.layer(cell.alive, "Alive", "binary", [0, 1]);
+export const build = life.build;
