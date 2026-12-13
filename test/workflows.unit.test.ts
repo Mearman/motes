@@ -1,6 +1,8 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { chmodSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import { parse } from "yaml";
 
 const WORKFLOWS = join(import.meta.dirname, "..", ".github", "workflows");
@@ -81,6 +83,57 @@ function namesEnvironment(job: Readonly<Record<string, unknown>>): boolean {
   );
 }
 
+const LIVE_BUILD = join(import.meta.dirname, "..", "scripts", "live-build.sh");
+
+/** Stand-ins for the two network tools `scripts/live-build.sh` calls: `curl` serves `version.json` naming `STUB_SERVED`, and `gh` answers the comparison API with `STUB_STATUS`. */
+const STUBS = mkdtempSync(join(tmpdir(), "live-build-stubs-"));
+writeFileSync(join(STUBS, "curl"), '#!/bin/sh\nprintf \'{"build":"%s"}\' "$STUB_SERVED"\n');
+writeFileSync(join(STUBS, "gh"), '#!/bin/sh\nprintf \'%s\\n\' "$STUB_STATUS"\n');
+chmodSync(join(STUBS, "curl"), 0o755);
+chmodSync(join(STUBS, "gh"), 0o755);
+
+/**
+ * Runs the live-build script against a site serving a build whose comparison with the commit is the given status.
+ * @param command - The script's subcommand.
+ * @param status - What the comparison API reports for the commit relative to the served build.
+ * @returns The exit status and both output streams.
+ */
+function liveBuild(command: "relation" | "wait", status: string) {
+  const result = spawnSync(LIVE_BUILD, [command, "https://example.com/site/", "commit-sha"], {
+    encoding: "utf8",
+    env: {
+      ...process.env,
+      PATH: `${STUBS}:${process.env.PATH ?? ""}`,
+      GITHUB_REPOSITORY: "owner/repo",
+      GITHUB_STEP_SUMMARY: "",
+      MOTES_WAIT_SECONDS: "0",
+      MOTES_POLL_SECONDS: "0",
+      STUB_SERVED: "served-sha",
+      STUB_STATUS: status,
+    },
+  });
+
+  return { code: result.status, stdout: result.stdout, stderr: result.stderr };
+}
+
+/**
+ * The steps of a job.
+ * @param id - The job's identifier.
+ * @returns Each step as a mapping.
+ */
+function stepsOf(id: string): Record<string, unknown>[] {
+  const steps = jobs().get(id)?.steps;
+  if (!Array.isArray(steps) || !steps.every(isRecord)) {
+    throw new Error(`job ${id} has no steps`);
+  }
+
+  return steps;
+}
+
+afterAll(() => {
+  rmSync(STUBS, { recursive: true, force: true });
+});
+
 describe("GitHub Actions workflows", () => {
   it(`keeps every workflow in ${WORKFLOW_FILE}`, () => {
     expect(readdirSync(WORKFLOWS)).toEqual([WORKFLOW_FILE]);
@@ -105,5 +158,46 @@ describe("GitHub Actions workflows", () => {
       )
       .map(([id]) => id);
     expect(unguarded).toEqual([]);
+  });
+
+  it("deploys Pages only when no newer build is live, in the serialised group", () => {
+    const deploy = jobs().get("pages-deploy");
+    expect(isRecord(deploy?.concurrency) ? deploy.concurrency.group : undefined).toBe("pages");
+    const steps = stepsOf("pages-deploy");
+    const order = steps.findIndex(
+      (step) => step.id === "order" && String(step.run).includes("scripts/live-build.sh relation"),
+    );
+    const deployment = steps.findIndex((step) => step.id === "deployment");
+    expect(order).toBeGreaterThanOrEqual(0);
+    expect(deployment).toBeGreaterThan(order);
+    expect(steps[deployment]?.if).toBe("steps.order.outputs.live != 'newer'");
+  });
+
+  it("waits for the live build to be this commit or a descendant before the deployed-site spec", () => {
+    const steps = stepsOf("pages-offline");
+    const wait = steps.findIndex((step) => String(step.run).includes("scripts/live-build.sh wait"));
+    const spec = steps.findIndex((step) => String(step.run).includes("e2e/offline.e2e.spec.ts"));
+    expect(wait).toBeGreaterThanOrEqual(0);
+    expect(spec).toBeGreaterThan(wait);
+    expect(steps.filter((step) => String(step.run).includes("version.json"))).toEqual([]);
+  });
+
+  it("accepts a live build that is the commit or newer and rejects an older one", () => {
+    const identical = liveBuild("wait", "identical");
+    expect(identical.code).toBe(0);
+    expect(identical.stdout).toContain("the commit itself");
+    const newer = liveBuild("wait", "behind");
+    expect(newer.code).toBe(0);
+    expect(newer.stdout).toContain("a descendant of commit-sha");
+    const older = liveBuild("wait", "ahead");
+    expect(older.code).toBe(1);
+    expect(older.stderr).toContain("commit-sha was not live");
+    expect(older.stderr).toContain("served-sha");
+    expect(liveBuild("wait", "diverged").code).toBe(1);
+  });
+
+  it("names the relation of the live build to the commit", () => {
+    expect(liveBuild("relation", "behind").stdout).toBe("served=served-sha\nlive=newer\n");
+    expect(liveBuild("relation", "ahead").stdout).toBe("served=served-sha\nlive=older\n");
   });
 });
