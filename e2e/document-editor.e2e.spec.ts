@@ -52,9 +52,11 @@ for (const scheme of ["light", "dark"] as const) {
     const errors = await openLife(page);
     const editor = page.getByRole("region", { name: "Model editor" });
     const views = editor.getByRole("group", { name: "Views" });
-    for (const name of ["Blocks", "TypeScript", "Python"]) {
-      await expect(views.getByRole("button", { name })).toHaveAttribute("aria-pressed", "true");
-    }
+    await expect(views.getByRole("button", { pressed: true })).toHaveText([
+      "Blocks",
+      "TypeScript",
+      "Python",
+    ]);
     await expect(editor.getByRole("textbox", { name: "TypeScript" })).toContainText(
       'model("life")',
     );
@@ -62,7 +64,8 @@ for (const scheme of ["light", "dark"] as const) {
     await expect(editor.locator('[data-id="b/rules/0"]')).toBeVisible();
     await settleColours(page);
     await page.screenshot({ path: shot(scheme, info.project.name) });
-    const results = await new AxeBuilder({ include: '[aria-label="Model editor"]', page })
+    const results = await new AxeBuilder({ page })
+      .include('[aria-label="Model editor"]')
       .withTags(WCAG_TAGS)
       .analyze();
     expect(results.violations.map((violation) => `${violation.id}: ${violation.help}`)).toEqual([]);
