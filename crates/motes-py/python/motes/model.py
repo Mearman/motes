@@ -149,7 +149,7 @@ _RESERVED_MEMBERS = frozenset(
     },
 )
 _UINT32_MASK = 0xFFFFFFFF
-_Lattice = Union[_motes.CubicLattice, _motes.HexLattice, _motes.GeodesicSphere]
+_Lattice = Union[_motes.CubicLattice, _motes.HexLattice, _motes.GeodesicSphere, _motes.SmallWorld]
 HALF = 0.5
 
 
@@ -504,7 +504,7 @@ class _Frame:
 
     declaration: _Declaration
     values: Values
-    space: _motes.CubicLattice
+    space: _Lattice
     access: _Access
     seed: int
     generating: str | None = None

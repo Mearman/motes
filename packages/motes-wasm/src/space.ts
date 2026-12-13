@@ -121,12 +121,27 @@ export interface GeodesicSphere extends Space {
   readonly frequency: number;
 }
 
+/** The shape of a small-world network. */
+export interface SmallWorldOptions {
+  /** The number of nodes on the ring, a positive integer. */
+  readonly nodes: number;
+  /** How many nodes on each side every node is linked to before rewiring; the ring needs at least `2 * reach + 2` nodes. */
+  readonly reach: number;
+  /** The chance, from 0 to 1, that each link to a farther node is rewired to a random node. */
+  readonly rewiring: number;
+  /** The seed of the stream that wires the network, converted to 32 bits as `seed >>> 0`. Two networks of the same options and seed are the same network. */
+  readonly seed: number;
+}
+
+/** A ring of nodes, each linked to its nearest neighbours and some links rewired at random. A cell is a node and a point is one coordinate, a node's index, so the nearest index is the cell containing it. */
+export type SmallWorld = Space;
+
 /** The engine's space behind each space this module created, so a world can be built in it. */
 const handles = new WeakMap<object, EngineSpaceHandle>();
 
 /**
  * The engine's space behind a space.
- * @param space - A space made by `createCubicLattice`, `createHexLattice` or `createGeodesicSphere`.
+ * @param space - A space made by `createCubicLattice`, `createHexLattice`, `createGeodesicSphere` or `createSmallWorld`.
  * @returns Its handle.
  * @throws TypeError for any other object: the engine cannot call back into a space written in TypeScript.
  */
@@ -134,7 +149,7 @@ export function spaceHandle(space: Space): EngineSpaceHandle {
   const handle = handles.get(space);
   if (handle === undefined) {
     throw new TypeError(
-      "a space must come from createCubicLattice, createHexLattice or createGeodesicSphere",
+      "a space must come from createCubicLattice, createHexLattice, createGeodesicSphere or createSmallWorld",
     );
   }
 
@@ -295,6 +310,23 @@ export function createGeodesicSphere(options: GeodesicOptions): GeodesicSphere {
   const sphere: GeodesicSphere = { ...spaceOf(handle), frequency: options.frequency };
 
   return register(sphere, handle);
+}
+
+/**
+ * Creates a small-world network: a ring of nodes each linked to the `reach` nodes either side, then each link to a farther node rewired with probability `rewiring` to a random node that is neither the node nor already linked to it, from a stream seeded `seed`.
+ * @param options - Its nodes, reach, rewiring and the seed of its stream.
+ * @returns The network.
+ * @throws RangeError when the ring cannot hold the links or the rewiring is not from 0 to 1.
+ */
+export function createSmallWorld(options: SmallWorldOptions): SmallWorld {
+  const handle = engine().EngineSpace.smallWorld(
+    options.nodes,
+    options.reach,
+    options.rewiring,
+    options.seed >>> 0,
+  );
+
+  return register(spaceOf(handle), handle);
 }
 
 /**

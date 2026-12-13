@@ -1,18 +1,17 @@
 //! An epidemic on a small-world network: a susceptible, infected, recovered (SIR) process on a ring of nodes, each joined to its nearest neighbours, whose links are rewired to random nodes with a fixed probability (the Watts and Strogatz construction). Each tick an infected node recovers with a fixed probability and infects each susceptible neighbour with another. An outbreak spreads when transmission is high enough relative to recovery, and rewiring adds shortcuts that carry it across the ring sooner.
 
-use crate::error::{Error, Result};
+use crate::error::Result;
 use crate::js;
 use crate::kind::{FieldSpec, KindSpec};
 use crate::model::shared::{count, layer, pick};
 use crate::model::{
     LayerRange, ModelCategory, ModelDefinition, ModelInstance, PaletteName, define_model,
 };
+use crate::network::Network;
 use crate::rng::Rng;
 use crate::search::parameter::{ParameterSpace, ParameterSpec, Values};
 use crate::search::run::Metrics;
-use crate::topology::{Space, Topology, coordinates};
 use crate::world::{SystemSpec, World, WorldSpec};
-use std::collections::BTreeSet;
 use std::sync::Arc;
 
 #[cfg(test)]
@@ -45,102 +44,18 @@ pub const INFECTED: f64 = 1.0;
 /// The state of a node that has recovered and cannot catch it again.
 pub const RECOVERED: f64 = 2.0;
 
-/// A network of nodes laid out round a ring for drawing, with whatever links its topology holds.
-#[derive(Debug, Clone)]
-pub struct Network {
-    topology: Topology,
-}
-
-/// Links two nodes both ways.
-fn link(a: usize, b: usize, linked: &mut [BTreeSet<usize>]) {
-    if let Some(set) = linked.get_mut(a) {
-        set.insert(b);
-    }
-    if let Some(set) = linked.get_mut(b) {
-        set.insert(a);
-    }
-}
-
-impl Network {
-    /// A ring of `nodes` where each node is linked to the `reach` nodes either side, then each link to a farther node is rewired with probability `rewiring` to a uniformly random node that is neither the node itself nor already linked to it, drawing from `rng`.
-    ///
-    /// # Errors
-    ///
-    /// [`Error::InvalidSpec`] when `reach` links on each side cannot fit round the ring (the ring needs at least `2 * reach + 2` nodes).
-    pub fn small_world(nodes: usize, reach: usize, rewiring: f64, rng: &mut Rng) -> Result<Self> {
-        if nodes < 2 * reach + 2 {
-            return Err(Error::InvalidSpec(format!(
-                "a ring of {nodes} nodes cannot hold {reach} links on each side"
-            )));
-        }
-        let mut linked: Vec<BTreeSet<usize>> = vec![BTreeSet::new(); nodes];
-        for node in 0..nodes {
-            for step in 1..=reach {
-                link(node, (node + step) % nodes, &mut linked);
-            }
-        }
-        for node in 0..nodes {
-            for step in 1..=reach {
-                if rng.next_float() >= rewiring {
-                    continue;
-                }
-                let far = (node + step) % nodes;
-                let target = pick(rng, nodes)?;
-                let taken = linked.get(node).is_none_or(|set| set.contains(&target));
-                if target == node || taken {
-                    continue;
-                }
-                if let Some(set) = linked.get_mut(node) {
-                    set.remove(&far);
-                }
-                if let Some(set) = linked.get_mut(far) {
-                    set.remove(&node);
-                }
-                link(node, target, &mut linked);
-            }
-        }
-        let lists: Vec<Vec<usize>> =
-            linked.into_iter().map(|set| set.into_iter().collect()).collect();
-        Ok(Self { topology: Topology::from_neighbour_lists(&lists)? })
-    }
-}
-
-impl Space for Network {
-    fn topology(&self) -> &Topology {
-        &self.topology
-    }
-
-    fn dimensions(&self) -> usize {
-        1
-    }
-
-    fn centre_of(&self, cell: usize) -> Result<Vec<f64>> {
-        if cell >= self.topology.cell_count() {
-            return Err(Error::OutOfRange(format!("no cell {cell}")));
-        }
-        Ok(vec![js::usize_to_f64(cell)])
-    }
-
-    fn cell_containing(&self, point: &[f64]) -> Result<Option<usize>> {
-        let [coordinate] = coordinates::<1>(point)?;
-        let nearest = js::round(coordinate);
-        Ok(js::exact_usize(nearest).filter(|&cell| cell < self.topology.cell_count()))
-    }
-}
-
 /// The world of an epidemic on a small-world network built from the values and the seed: every node susceptible.
 ///
 /// It is what [`World::restore`] rebuilds a saved run from. The network is wired from the seed; the first infections are chosen by the model's build, after the world exists.
 ///
 /// # Errors
 ///
-/// [`Error::Range`] when a parameter is missing or not a whole number where one is required; [`Error::InvalidSpec`] when the ring cannot hold the links.
+/// [`crate::Error::Range`] when a parameter is missing or not a whole number where one is required; [`crate::Error::InvalidSpec`] when the ring cannot hold the links.
 pub fn virus_spec(values: &Values, seed: u32) -> Result<WorldSpec> {
     let nodes = count(values, "virus", "nodes")?;
     let reach = count(values, "virus", "reach")?;
-    let mut wiring = Rng::new(seed ^ NETWORK_SALT);
     let space =
-        Arc::new(Network::small_world(nodes, reach, values.number("rewiring")?, &mut wiring)?);
+        Arc::new(Network::seeded(nodes, reach, values.number("rewiring")?, seed ^ NETWORK_SALT)?);
     let transmission = values.number("transmission")?;
     let recovery = values.number("recovery")?;
     let spread = SystemSpec::synchronous("spread", NODE, move |mote| {

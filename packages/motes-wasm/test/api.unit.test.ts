@@ -6,6 +6,7 @@ import {
   createGeodesicSphere,
   createHexLattice,
   createRng,
+  createSmallWorld,
   createWorld,
   DEFAULT_QUANTUM,
   exactPowerOfTwo,
@@ -308,6 +309,15 @@ describe("spaces and functions", () => {
     const sphere = createGeodesicSphere({ frequency: 1 });
     expect(sphere.cellCount).toBe(ICOSAHEDRON_CORNERS);
     expect(sphere.dimensions).toBe(SPHERE_DIMENSIONS);
+    const ring = createSmallWorld({ nodes: SIDE * 2, reach: 1, rewiring: 0, seed: RNG_SEED });
+    expect(Array.from(ring.neighbours(0))).toEqual([1, SIDE * 2 - 1]);
+    expect(ring.cellContaining([2])).toBe(2);
+    expect(() => createSmallWorld({ nodes: 2, reach: 1, rewiring: 0, seed: 1 })).toThrow(
+      RangeError,
+    );
+    expect(() => createSmallWorld({ nodes: SIDE, reach: 1, rewiring: 2, seed: 1 })).toThrow(
+      RangeError,
+    );
     const lattice = createCubicLattice([{ size: SIDE, wrap: false }], "moore");
     expect(Array.from(lattice.neighbours(0))).toEqual([1]);
     expect(lattice.cellContaining([SIDE + 1])).toBeUndefined();

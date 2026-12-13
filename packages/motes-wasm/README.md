@@ -71,7 +71,7 @@ The same import works in Node 24 and later (the module is read from disk synchro
 
 A behaviour receives a `mote` and a `context`. The mote object is reused for every mote of a pass and is valid only during its call; the context reads and writes other motes, draws from the world's generator, transfers conserved quantities and spawns motes. Kinds and fields are named as strings but crossed into the engine as indices, so a call costs one boundary crossing per operation. Errors the engine refuses are `RangeError`s with the engine's message; an exception a behaviour throws reaches the caller of `step` or `run` unchanged.
 
-Spaces must come from `createCubicLattice`, `createHexLattice` or `createGeodesicSphere`, because the engine itself answers every spatial query.
+Spaces must come from `createCubicLattice`, `createHexLattice`, `createGeodesicSphere` or `createSmallWorld`, because the engine itself answers every spatial query.
 
 ## Scenario models, search and sensitivity
 
