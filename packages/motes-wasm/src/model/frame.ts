@@ -9,14 +9,7 @@ import type {
 } from "../models.ts";
 import type { SpawnInit } from "../world.ts";
 import type { HandleClass, MoteHandle } from "./motes.ts";
-import type {
-  Fields,
-  FieldRef,
-  ModelOptions,
-  NumberOrParameter,
-  Parameter,
-  RuleMode,
-} from "./types.ts";
+import type { Fields, FieldRef, ModelOptions, SpaceSize, Parameter, RuleMode } from "./types.ts";
 import type { Neighbourhood } from "../space.ts";
 
 /** A kind as declared. */
@@ -38,7 +31,7 @@ export interface RuleDeclaration {
 /** The space as declared: its sizes and neighbourhood may be parameters, resolved when a world is built. */
 export interface SpaceDeclaration {
   readonly wrap: boolean;
-  readonly sizes: readonly NumberOrParameter[];
+  readonly sizes: readonly SpaceSize[];
   readonly neighbourhood: Neighbourhood | Parameter;
 }
 
@@ -127,6 +120,32 @@ export function current(): Frame {
  */
 export function refuse(what: string, where: string): never {
   throw new Error(`${what} is available only ${where}`);
+}
+
+const valueFrames: Values[] = [];
+
+/**
+ * Runs a callback that reads parameters with some chosen values and no world, as the sizes of a space are read when a world is built.
+ * @param values - The chosen values.
+ * @param run - The callback.
+ * @returns What the callback returns.
+ */
+export function withValues<T>(values: Values, run: () => T): T {
+  valueFrames.push(values);
+  try {
+    return run();
+  } finally {
+    valueFrames.pop();
+  }
+}
+
+/**
+ * The values parameters read: those of the running callback's world, or those a space is being built from.
+ * @returns The values.
+ * @throws Error outside a callback and a build of a space.
+ */
+export function currentValues(): Values {
+  return valueFrames.at(-1) ?? current().values;
 }
 
 /**

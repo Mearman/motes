@@ -13,13 +13,15 @@ import { createCubicLattice } from "../space.ts";
 import type { Neighbourhood, Space } from "../space.ts";
 import { createWorld } from "../world.ts";
 import type { Context, FieldSpec, Mote as EngineMote, World } from "../world.ts";
-import type { Fields } from "./types.ts";
-import { inFrame, kindOf, refuse } from "./frame.ts";
+import type { Fields, SpaceSize } from "./types.ts";
+import { inFrame, kindOf, refuse, withValues } from "./frame.ts";
 import type { Access, Declaration, Frame, KindDeclaration } from "./frame.ts";
 import { range } from "./functions.ts";
 import { handleOf } from "./motes.ts";
 
 const ONE_TICK = 1;
+/** The least size of an axis, in cells. */
+const MIN_SIZE = 1;
 
 /**
  * Checks a value against a parameter's declaration.
@@ -89,6 +91,20 @@ function isNeighbourhood(value: ParameterValue | undefined): value is Neighbourh
 }
 
 /**
+ * What the size of an axis is for some values.
+ * @param size - A number, a parameter or a function of the parameters.
+ * @param values - The values of the world being built.
+ * @returns The number, or the value the parameter has, which is not yet checked to be one.
+ */
+function sizeOf(size: SpaceSize, values: Values): ParameterValue | undefined {
+  if (typeof size === "number") {
+    return size;
+  }
+
+  return typeof size === "function" ? size() : values[size.name];
+}
+
+/**
  * The lattice a declaration describes, for some values.
  * @param declaration - The declaration.
  * @param values - The values of the world being built.
@@ -104,9 +120,14 @@ function latticeOf(
     throw new Error(`${declaration.id} has no space: declare one with torus or bounded`);
   }
   const sizes = given.sizes.map((size) => {
-    const value = typeof size === "number" ? size : values[size.name];
+    const value = withValues(values, () => sizeOf(size, values));
     if (typeof value !== "number") {
       throw new RangeError("a size of the space is not a number");
+    }
+    if (!Number.isInteger(value) || value < MIN_SIZE) {
+      throw new RangeError(
+        `a size of the space is a whole number of at least ${String(MIN_SIZE)}, not ${String(value)}`,
+      );
     }
 
     return value;

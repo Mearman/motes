@@ -7,13 +7,16 @@ import json
 import math
 from functools import partial
 from pathlib import Path
-from typing import Callable, Literal, Union
+from typing import TYPE_CHECKING, Callable, Literal, Union
 
 import motes
 import pytest
 from motes import model as api
 
 from . import expect
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 TABLE = Path(__file__).resolve().parents[3] / "test" / "fixtures" / "model-api-members.json"
 SEED = 7
@@ -570,6 +573,61 @@ def case_module_cell_index() -> None:
     expect.equal(seen, [5, 2 * SIDE + 1, 3])
 
 
+def case_module_empty_motes() -> None:
+    """Check the lists of motes a model builds, indexes, cuts, subtracts and picks from."""
+    probe = Probe()
+    seen: list[list[float]] = []
+
+    def slots(motes: Sequence[api.ModelMote]) -> list[float]:
+        return [mote.slot for mote in motes]
+
+    def setup() -> None:
+        evens = api.empty_motes(probe.cell)
+        expect.equal(len(evens), 0)
+        raises(Exception, lambda: api.pick(evens))
+        for cell in probe.cell.all():
+            if cell.slot % 2 == 0:
+                evens = api.with_appended(evens, cell)
+        seen.append(slots(evens))
+        seen.append([api.item_at(evens, 0).slot, api.item_at(evens, 2).slot])
+        seen.append(slots(api.take_first(evens, 3)))
+        seen.append(slots(api.take_first(evens, CELLS)))
+        seen.append(slots(api.without(probe.cell.all(), evens)))
+        seen.append([evens.sum(probe.cell.heat)])
+        for index in (-1, 0.5, len(evens), math.nan):
+            raises(ValueError, partial(api.item_at, evens, index))
+        raises(ValueError, lambda: api.take_first(evens, -1))
+        expect.equal(slots(evens), seen[0])
+        only = api.with_appended(api.empty_motes(probe.cell), probe.cell.at(5))
+        expect.equal(api.pick(only).slot, 5)
+        seen.append([api.random()])
+
+    probe.setup(setup)
+    probe.m.build(SEED)
+    evens = [float(cell) for cell in range(CELLS) if cell % 2 == 0]
+    expect.equal(
+        seen[:6],
+        [
+            evens,
+            [0, 4],
+            [0, 2, 4],
+            evens,
+            [float(cell) for cell in range(CELLS) if cell % 2 == 1],
+            [float(len(evens))],
+        ],
+    )
+    control = Probe()
+    drawn: list[float] = []
+
+    def control_setup() -> None:
+        api.below(1)
+        drawn.append(api.random())
+
+    control.setup(control_setup)
+    control.m.build(SEED)
+    expect.equal(seen[6], drawn)
+
+
 def case_module_generated() -> None:
     """Check that a generated field holds the engine's noise until a write replaces a cell."""
     m = api.model("terrain")
@@ -1008,6 +1066,7 @@ CASES: dict[str, Callable[[], None]] = {
     "module.INFINITY": case_module_infinity,
     "module.below": case_module_below,
     "module.cellIndex": case_module_cell_index,
+    "module.emptyMotes": case_module_empty_motes,
     "module.generated": case_module_generated,
     "module.seed": case_module_seed,
     "module.chance": case_module_chance,
@@ -1173,3 +1232,22 @@ def test_a_member(row: dict[str, str]) -> None:
                 expect.equal(normal(result), each["result"])
         return
     CASES[key]()
+
+
+def test_a_size_may_be_a_function_of_the_parameters() -> None:
+    """A size that is a function reads the parameters when a world is built."""
+    m = api.model("sized")
+    size = m.integer("size", initial=3, minimum=1, maximum=10)
+    m.bounded([lambda: size.value + 2, size, 4])
+    m.patches("cell", alive=api.u8())
+    expect.equal(m.build(SEED).space()["axisSizes"], [5, 3, 4])
+    expect.equal(m.build(SEED, {"size": 6}).space()["axisSizes"], [8, 6, 4])
+
+
+@pytest.mark.parametrize("value", [0, -1, 2.5, math.nan])
+def test_a_size_that_is_not_a_whole_number_of_at_least_one_is_refused(value: float) -> None:
+    """A computed size is checked when the world is built."""
+    m = api.model("sized")
+    m.bounded([lambda: value])
+    m.patches("cell", alive=api.u8())
+    raises(ValueError, lambda: m.build(SEED))

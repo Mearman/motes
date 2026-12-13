@@ -12,6 +12,7 @@ export {
   count,
   DEFAULT_BASELINE_TICKS,
   divide,
+  emptyMotes,
   exp,
   f64,
   floor,
@@ -68,5 +69,6 @@ export type {
   RealOptions,
   RuleMode,
   Schedule,
+  SpaceSize,
 } from "./types.ts";
 export type { FieldSpec } from "../world.ts";

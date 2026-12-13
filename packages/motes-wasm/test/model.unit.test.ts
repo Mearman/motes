@@ -794,3 +794,31 @@ describe("the model API's members", () => {
     run();
   });
 });
+
+describe("the size of an axis", () => {
+  const sidesOf = (m: api.Model): number[] => {
+    const { axisSizes } = m.build(SEED).space();
+
+    return Array.from(axisSizes);
+  };
+
+  test("may be a function of the parameters, called when a world is built", () => {
+    const m = api.model("sized");
+    const size = m.integer("size", { initial: THREE, max: TEN, min: 1 });
+    m.bounded([() => size.value + 2, size, FOUR]);
+    m.patches("cell", { alive: api.u8() });
+    expect(sidesOf(m)).toStrictEqual([FIVE, THREE, FOUR]);
+    expect(Array.from(m.build(SEED, { size: SIX }).space().axisSizes)).toStrictEqual([
+      EIGHT,
+      SIX,
+      FOUR,
+    ]);
+  });
+
+  test.each([0, -1, THREE - HALF, Number.NaN])("is refused when it is %s", (value) => {
+    const m = api.model("sized");
+    m.bounded([() => value]);
+    m.patches("cell", { alive: api.u8() });
+    expect(() => m.build(SEED)).toThrow(RangeError);
+  });
+});

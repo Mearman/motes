@@ -11,8 +11,18 @@ import {
 } from "../functions.ts";
 import type { FieldSpec } from "../world.ts";
 import { current, kindOf } from "./frame.ts";
-import { handleOf, isPoint, moteOf } from "./motes.ts";
-import type { AgentKind, FieldRef, Fields, Indexed, KindRef, MoteMembers } from "./types.ts";
+import { handleOf, isPoint, listOf, moteOf } from "./motes.ts";
+import type {
+  AgentKind,
+  FieldRef,
+  Fields,
+  Indexed,
+  KindRef,
+  Mote,
+  MoteList,
+  MoteMembers,
+  PatchKind,
+} from "./types.ts";
 
 /** The ticks of a model's baseline when it does not say. */
 export const DEFAULT_BASELINE_TICKS = 100;
@@ -138,14 +148,42 @@ function checkIndex(what: string, index: number, length: number): void {
 }
 
 /**
- * The element of a list of numbers at an index.
+ * Whether a list is a list of numbers rather than a list of motes.
+ * @param list - A list of either.
+ * @returns True for a list of numbers.
+ */
+function isNumbers<F extends Fields>(
+  list: readonly number[] | Readonly<MoteList<F>>,
+): list is readonly number[] {
+  return Array.isArray(list);
+}
+
+/**
+ * An empty list of the motes of a kind, which `withAppended` adds motes to.
+ * @param kind - The kind the list will hold, which gives the list its element type.
+ * @returns A list with no motes.
+ * @throws RangeError for a kind the model does not declare.
+ */
+export function emptyMotes<F extends Fields>(kind: AgentKind<F> | PatchKind<F>): MoteList<F> {
+  kindOf(current().declaration, kind.name);
+
+  return listOf<F>([]);
+}
+
+/**
+ * The element of a list of numbers or of motes at an index.
  * @param list - The list.
  * @param index - A whole number from 0 below the length.
  * @returns The element.
- * @throws RangeError for any other index; a negative one does not count from the end.
+ * @throws RangeError for any other index; a negative one does not count from the end, which a list of motes' own `at` does.
  */
-export function itemAt(list: readonly number[], index: number): number {
-  const element = Number.isInteger(index) && index >= NONE ? list[index] : undefined;
+export function itemAt(list: readonly number[], index: number): number;
+export function itemAt<F extends Fields>(list: Readonly<MoteList<F>>, index: number): Mote<F>;
+export function itemAt<F extends Fields>(
+  list: readonly number[] | Readonly<MoteList<F>>,
+  index: number,
+): Mote<F> | number {
+  const element = Number.isInteger(index) && index >= NONE ? list.at(index) : undefined;
   if (element === undefined) {
     throw new RangeError(
       `itemAt takes a whole number from 0 below ${String(list.length)}, not ${String(index)}`,
@@ -156,13 +194,33 @@ export function itemAt(list: readonly number[], index: number): number {
 }
 
 /**
- * A list of numbers with one number added at the end. Lists are values: the list given is left as it is.
- * @param list - The list.
- * @param value - The number.
+ * A list with one element added at the end. Lists are values: the list given is left as it is.
+ * @param list - A list of numbers or of motes.
+ * @param value - A number for a list of numbers, a mote of the list's kind for a list of motes.
  * @returns A new list.
+ * @throws TypeError for a value that is not the kind of element the list holds.
  */
-export function withAppended(list: readonly number[], value: number): number[] {
-  return [...list, value];
+export function withAppended(list: readonly number[], value: number): number[];
+export function withAppended<F extends Fields>(
+  list: Readonly<MoteList<F>>,
+  value: Mote<F>,
+): MoteList<F>;
+export function withAppended<F extends Fields>(
+  list: readonly number[] | Readonly<MoteList<F>>,
+  value: Mote<F> | number,
+): MoteList<F> | number[] {
+  if (isNumbers(list)) {
+    if (typeof value !== "number") {
+      throw new TypeError("a list of numbers takes a number");
+    }
+
+    return [...list, value];
+  }
+  if (typeof value === "number") {
+    throw new TypeError("a list of motes takes a mote");
+  }
+
+  return listOf([...list, value]);
 }
 
 /**
@@ -206,18 +264,26 @@ export function ascending(list: readonly number[]): number[] {
 }
 
 /**
- * The first elements of a list of numbers.
+ * The first elements of a list of numbers or of motes.
  * @param list - The list, left as it is.
  * @param length - A non-negative whole number; a list shorter than it is given whole.
  * @returns A copy of at most that many leading elements.
  * @throws RangeError for a length that is not a non-negative whole number.
  */
-export function takeFirst(list: readonly number[], length: number): number[] {
+export function takeFirst(list: readonly number[], length: number): number[];
+export function takeFirst<F extends Fields>(
+  list: Readonly<MoteList<F>>,
+  length: number,
+): MoteList<F>;
+export function takeFirst<F extends Fields>(
+  list: readonly number[] | Readonly<MoteList<F>>,
+  length: number,
+): MoteList<F> | number[] {
   if (!Number.isInteger(length) || length < NONE) {
     throw new RangeError(`takeFirst takes a non-negative whole number, not ${String(length)}`);
   }
 
-  return list.slice(NONE, length);
+  return isNumbers(list) ? list.slice(NONE, length) : listOf([...list].slice(NONE, length));
 }
 
 /**
@@ -237,13 +303,30 @@ export function includesValue(list: readonly number[], value: number): boolean {
 }
 
 /**
- * The elements of a list of numbers that another list does not hold, in the first list's order.
+ * The elements of a list that another list does not hold, in the first list's order.
  * @param list - The list.
- * @param removed - The numbers to leave out, by IEEE equality.
+ * @param removed - For numbers, the numbers to leave out, by IEEE equality; for motes, the motes to leave out, by identity (the same kind and slot).
  * @returns A new list.
  */
-export function without(list: readonly number[], removed: readonly number[]): number[] {
-  return list.filter((element) => !includesValue(removed, element));
+export function without(list: readonly number[], removed: readonly number[]): number[];
+export function without<F extends Fields>(
+  list: Readonly<MoteList<F>>,
+  removed: Readonly<MoteList<F>>,
+): MoteList<F>;
+export function without<F extends Fields>(
+  list: readonly number[] | Readonly<MoteList<F>>,
+  removed: readonly number[] | Readonly<MoteList<F>>,
+): MoteList<F> | number[] {
+  if (isNumbers(list) && isNumbers(removed)) {
+    return list.filter((element) => !includesValue(removed, element));
+  }
+  if (!isNumbers(list) && !isNumbers(removed)) {
+    const slots = new Set(Array.from(removed, (mote) => mote.slot));
+
+    return listOf(Array.from(list).filter((mote) => !slots.has(mote.slot)));
+  }
+
+  throw new TypeError("without takes two lists of numbers or two lists of motes");
 }
 
 /**
