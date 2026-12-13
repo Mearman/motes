@@ -1,0 +1,50 @@
+import { attempts, below, count, itemAt, min, model, random, u8 } from "@mearman/motes-wasm/model";
+
+// An SIR epidemic on a small-world network: it dies out below a transmission threshold, and shortcuts from rewiring make an outbreak peak sooner.
+const virus = model("virus");
+const nodes = virus.integer("nodes", { initial: 400, min: 20, max: 5000 });
+const reach = virus.integer("reach", { initial: 2, min: 1, max: 10 });
+const rewiring = virus.real("rewiring", { initial: 0.05, min: 0, max: 1 });
+const transmission = virus.real("transmission", { initial: 0.25, min: 0, max: 1 });
+const recovery = virus.real("recovery", { initial: 0.1, min: 0, max: 1 });
+const initial_infected = virus.integer("initial_infected", { initial: 4, min: 0, max: 100 });
+virus.smallWorld(nodes, reach, rewiring, 0x5eed0006);
+// The state is 0 for susceptible, 1 for infected and 2 for recovered.
+const node = virus.patches("node", { state: u8(0) });
+virus.setup(0x5eed0007, () => {
+  let wanted = min(initial_infected.value, count(node));
+  let infected = 0;
+  // A node already infected is drawn again, so the draws go on until enough distinct nodes are infected.
+  for (const attempt of attempts(131072, () => infected >= wanted)) {
+    let target = itemAt(node.all(), below(count(node)));
+    if (target.state === 0) {
+      target.set(node.state, 1);
+      infected += 1;
+    }
+  }
+});
+virus.rule("spread", node, "synchronous", (me) => {
+  if (me.state === 1) {
+    if (random() < recovery.value) {
+      me.set(node.state, 2);
+    }
+    return;
+  }
+  if (me.state !== 0) {
+    return;
+  }
+  // A susceptible node draws once for each infected neighbour until the first that infects it.
+  for (const n of me.neighbours()) {
+    if (n.state === 1 && random() < transmission.value) {
+      me.set(node.state, 1);
+      return;
+    }
+  }
+});
+virus.metric("attack_rate", () => (node.all().countWhere(node.state, 1) + node.all().countWhere(node.state, 2)) / count(node));
+virus.metric("infected", () => node.all().countWhere(node.state, 1));
+virus.metric("population", () => node.all().countWhere(node.state, 0) + node.all().countWhere(node.state, 1) + node.all().countWhere(node.state, 2));
+virus.metric("recovered", () => node.all().countWhere(node.state, 2));
+virus.metric("susceptible", () => node.all().countWhere(node.state, 0));
+virus.layer(node.state, "State", "categorical", [0, 2]);
+export const build = virus.build;
