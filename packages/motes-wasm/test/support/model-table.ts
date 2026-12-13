@@ -11,7 +11,9 @@ export interface Row {
 /** A call of a pure function and what it returns. */
 export interface PureCase {
   readonly args: readonly unknown[];
-  readonly result: unknown;
+  readonly result?: unknown;
+  /** Whether the call is refused with a `RangeError` (a `ValueError` in Python). */
+  readonly throws?: boolean;
 }
 
 export interface Table {
@@ -98,6 +100,7 @@ export function readTable(): Table {
                 cases.map((each: unknown) => ({
                   args: argumentsOf(each),
                   result: property(each, "result"),
+                  throws: property(each, "throws") === true,
                 })),
               ],
             ]
@@ -105,4 +108,25 @@ export function readTable(): Table {
       ),
     ),
   };
+}
+
+/** The results a JSON table cannot hold as numbers, by the text it writes them as. */
+const SPECIAL_RESULTS: Readonly<Record<string, number>> = {
+  "-0": -0,
+  "-Infinity": Number.NEGATIVE_INFINITY,
+  Infinity: Number.POSITIVE_INFINITY,
+  NaN: Number.NaN,
+};
+
+/**
+ * A value of the member table with the numbers it writes as text given as numbers, at any depth.
+ * @param value - A JSON value of the table.
+ * @returns The value, with `"-0"`, `"Infinity"`, `"-Infinity"` and `"NaN"` as the numbers they name.
+ */
+export function decoded(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map(decoded);
+  }
+
+  return typeof value === "string" ? (SPECIAL_RESULTS[value] ?? value) : value;
 }

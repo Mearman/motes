@@ -29,7 +29,7 @@ import re
 from abc import ABC, abstractmethod
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Callable, Literal, NoReturn, TypedDict, TypeVar, Union
+from typing import TYPE_CHECKING, Callable, Literal, NoReturn, TypedDict, TypeVar, Union, overload
 
 from . import _motes
 
@@ -72,6 +72,7 @@ __all__ = [
     "RealOptions",
     "Simulation",
     "absolute",
+    "ascending",
     "below",
     "ceil",
     "chance",
@@ -84,6 +85,9 @@ __all__ = [
     "fmod",
     "hypot",
     "i32",
+    "includes_value",
+    "item_at",
+    "length_of",
     "maximum",
     "minimum",
     "model",
@@ -95,11 +99,15 @@ __all__ = [
     "sin",
     "spawn",
     "sqrt",
+    "take_first",
     "tick",
     "total",
     "transfer",
     "u8",
     "upto",
+    "with_appended",
+    "with_item_at",
+    "without",
 ]
 
 DEFAULT_BASELINE_TICKS = 100
@@ -107,6 +115,7 @@ DEFAULT_BASELINE_TICKS = 100
 
 T = TypeVar("T")
 SetupT = TypeVar("SetupT", bound=Callable[[], object])
+MetricT = TypeVar("MetricT", bound=Callable[[], float])
 
 # What a field may not be named: the members of a mote and of a kind.
 _RESERVED_MEMBERS = frozenset(
@@ -114,6 +123,7 @@ _RESERVED_MEMBERS = frozenset(
         "all",
         "anchored",
         "at",
+        "by_cell",
         "cell",
         "count",
         "die",
@@ -716,6 +726,23 @@ class _KindMembers:
         )
         return MoteList(ModelMote(self._kind.name, slot) for slot in slots)
 
+    def by_cell(self) -> MoteList:
+        """Return the living motes ordered by the cell they stand in and then by slot.
+
+        It is the order a metric sums a free kind in to match a model that visits cell by cell.
+
+        Of a patch kind it is the same as `all`.
+        """
+        frame = _current()
+        if self._kind.anchored:
+            return self.all()
+        slots = [
+            slot
+            for cell in range(frame.space.cell_count)
+            for slot in frame.access.occupants(self._kind.name, cell)
+        ]
+        return MoteList(ModelMote(self._kind.name, slot) for slot in slots)
+
     def at(self, slot: int) -> ModelMote:
         """Return the mote in a slot."""
         return ModelMote(self._kind.name, slot)
@@ -816,6 +843,88 @@ def upto(count_to: int) -> list[float]:
         message = f"upto takes a non-negative whole number, not {count_to}"
         raise ValueError(message)
     return [float(index) for index in range(int(count_to))]
+
+
+def length_of(items: Sequence[object]) -> float:
+    """Return the number of elements of a list of numbers or of motes, as a float."""
+    return float(len(items))
+
+
+def _index(what: str, index: float, length: int) -> int:
+    """Return an index into a list as an int.
+
+    Raises:
+        ValueError: Unless it is a whole number from 0 below the length.
+
+    """
+    if not math.isfinite(index) or index != int(index) or not 0 <= index < length:
+        message = f"{what} takes a whole number from 0 below {length}, not {index}"
+        raise ValueError(message)
+    return int(index)
+
+
+def item_at(items: Sequence[float], index: float) -> float:
+    """Return the element of a list of numbers at an index.
+
+    Raises:
+        ValueError: For an index that is not a whole number from 0 below the length.
+
+    """
+    return items[_index("item_at", index, len(items))]
+
+
+def with_appended(items: Sequence[float], value: float) -> list[float]:
+    """Return a new list of numbers with one number added; the list given is left as it is."""
+    return [*items, float(value)]
+
+
+def with_item_at(items: Sequence[float], index: float, value: float) -> list[float]:
+    """Return a new list of numbers with one element replaced; the list given is left as it is.
+
+    Raises:
+        ValueError: For an index that is not a whole number from 0 below the length.
+
+    """
+    at = _index("with_item_at", index, len(items))
+    return [float(value) if position == at else element for position, element in enumerate(items)]
+
+
+def _total_order(value: float) -> tuple[int, float, int]:
+    """Return the key of a number in the total order: minus zero before plus zero, NaN last."""
+    if math.isnan(value):
+        return (1, 0.0, 0)
+    return (0, value, 0 if math.copysign(1.0, value) < 0 else 1)
+
+
+def ascending(items: Sequence[float]) -> list[float]:
+    """Return a copy of a list of numbers in ascending order.
+
+    Minus zero comes before plus zero, NaN last, and equal numbers keep their original order.
+    """
+    return sorted(items, key=_total_order)
+
+
+def take_first(items: Sequence[float], length: float) -> list[float]:
+    """Return a copy of at most the first `length` elements of a list of numbers.
+
+    Raises:
+        ValueError: For a length that is not a non-negative whole number.
+
+    """
+    if not math.isfinite(length) or length != int(length) or length < 0:
+        message = f"take_first takes a non-negative whole number, not {length}"
+        raise ValueError(message)
+    return list(items[: int(length)])
+
+
+def includes_value(items: Sequence[float], value: float) -> bool:
+    """Return whether a list of numbers holds a number, by IEEE equality: NaN is never found."""
+    return any(element == value for element in items)
+
+
+def without(items: Sequence[float], removed: Sequence[float]) -> list[float]:
+    """Return the elements of a list that another list does not hold, in the first list's order."""
+    return [element for element in items if not includes_value(removed, element)]
 
 
 def tick() -> float:
@@ -1390,16 +1499,40 @@ class Model:
 
         return decorate
 
-    def metric(self, name: str, run: Callable[[], float]) -> None:
+    @overload
+    def metric(self, name: str, run: Callable[[], float]) -> None: ...
+
+    @overload
+    def metric(self, name: str, run: None = None) -> Callable[[MetricT], MetricT]: ...
+
+    def metric(
+        self,
+        name: str,
+        run: Callable[[], float] | None = None,
+    ) -> Callable[[MetricT], MetricT] | None:
         """Declare a named number summarising the state.
 
-        It may use `count`, `total`, `tick`, a list's reporters and arithmetic.
+        It reads the world with `count`, `total`, `tick`, `all`, `by_cell`, lists, locals and loops.
+
+        It never writes or draws.
+
+        Given `run` it declares the metric and returns None.
+
+        Without `run` it returns a decorator, for a metric with a body: `@m.metric("name")`.
         """
         _check_name("a metric", name, _METRIC_NAME)
         if name in self._declaration.metrics:
             message = f"{self._declaration.id} already has a metric {name}"
             raise ValueError(message)
-        self._declaration.metrics[name] = run
+        if run is not None:
+            self._declaration.metrics[name] = run
+            return None
+
+        def decorate(function: MetricT) -> MetricT:
+            self._declaration.metrics[name] = function
+            return function
+
+        return decorate
 
     def layer(
         self,
