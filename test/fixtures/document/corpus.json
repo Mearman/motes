@@ -296,6 +296,24 @@
       "id": "stopping",
       "seed": 7,
       "ticks": 6
+    },
+    {
+      "id": "percolation",
+      "registered": "percolation",
+      "seed": 1,
+      "template": "percolation",
+      "ticks": 0
+    },
+    {
+      "id": "percolation-critical",
+      "registered": "percolation",
+      "seed": 3,
+      "template": "percolation",
+      "ticks": 0,
+      "values": {
+        "occupation": 0.59,
+        "size": 24
+      }
     }
   ]
 }
