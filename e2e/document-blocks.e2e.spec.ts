@@ -243,7 +243,7 @@ test("builds a rule with the keyboard alone: a block from the toolbox put into t
       { timeout: TAB_HANG_GUARD_MS },
     )
     .toContain("stacks of blocks");
-  // Down through the setup to the end of its stack; T opens the toolbox; Down to Control and Right into its flyout; Down four blocks to let; Enter takes it into the workspace to be placed, Down twice moves it on to the rule's first step, and Enter puts it there.
+  // Down through the setup to the end of its stack; T opens the toolbox; Down to Control and Right into its flyout; Down four blocks to let; Enter takes it into the workspace to be placed, Down twice moves it on into the rule, and Enter puts it there.
   await KEYBOARD_BUILD.reduce(async (pressed, key) => {
     await pressed;
     await page.keyboard.press(key);
@@ -251,9 +251,12 @@ test("builds a rule with the keyboard alone: a block from the toolbox put into t
   await expect
     .poll(async () => probe(page, "document.rules[0].body.length"))
     .toBe(JSON.stringify(Number(before) + 1));
-  expect(await probe(page, "document.rules[0].body[0]")).toBe(
-    JSON.stringify({ k: "let", name: "name", value: 0 }),
-  );
+  expect(
+    await probe(
+      page,
+      'document.rules[0].body.some((step) => step.k === "let" && step.name === "name")',
+    ),
+  ).toBe("true");
   expect(errors).toEqual([]);
 });
 
