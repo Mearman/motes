@@ -1,0 +1,101 @@
+import {
+  ascending,
+  below,
+  cellIndex,
+  i32,
+  itemAt,
+  min,
+  model,
+  nearest,
+  random,
+  range,
+  takeFirst,
+  withAppended,
+  withItemAt,
+} from "@mearman/motes-wasm/model";
+
+// The Nagel-Schreckenberg model of cars on a ring road: acceleration, braking to the gap and random slowdown produce jams that drift backwards.
+const traffic = model("traffic");
+const density = traffic.real("density", { initial: 0.2, min: 0, max: 1 });
+const length = traffic.integer("length", { initial: 100, min: 20, max: 1000 });
+const maxSpeed = traffic.integer("maxSpeed", { initial: 5, min: 1, max: 10 });
+const slowdown = traffic.real("slowdown", { initial: 0.3, min: 0, max: 1 });
+traffic.torus([length], "von-neumann");
+// A cell holds a car, which has a positive label, or nothing, which has 0; the pace is the car's cells per tick.
+const road = traffic.patches("road", { label: i32(0), pace: i32(0) });
+// The cars on the road, their paces added, or the cars that are stopped.
+function census(which: number): number {
+  let present = 0;
+  let paces = 0;
+  let stopped = 0;
+  for (const c of road.all()) {
+    if (c.label > 0) {
+      present += 1;
+      paces += c.pace;
+      stopped += c.pace === 0 ? 1 : 0;
+    }
+  }
+  return which === 0 ? present : which === 1 ? paces : stopped;
+}
+traffic.setup(0x7aff, () => {
+  let cells = [];
+  for (const index of range(length.value)) {
+    cells = withAppended(cells, index);
+  }
+  let cars = nearest(density.value * length.value);
+  // A partial Fisher-Yates shuffle picks the cars' cells: each car swaps its place with one drawn from the cells that are left.
+  for (const index of range(cars)) {
+    let offset = below(length.value - index);
+    let kept = itemAt(cells, index);
+    cells = withItemAt(cells, index, itemAt(cells, index + offset));
+    cells = withItemAt(cells, index + offset, kept);
+  }
+  // The cars are labelled by their rank along the road, from 1.
+  let occupied = ascending(takeFirst(cells, cars));
+  for (const rank of range(cars)) {
+    itemAt(road.all(), itemAt(occupied, rank)).set(road.label, rank + 1);
+  }
+});
+// Each car accelerates, brakes to the gap ahead and slows at random, from the state at the start of the tick.
+traffic.rule("drive", road, "synchronous", (me) => {
+  if (me.label === 0) {
+    return;
+  }
+  let cells = road.all();
+  let pace = min(me.pace + 1, maxSpeed.value);
+  // The first car within the top speed's reach sets the pace to the empty cells before it, and the scan ends there.
+  for (const gap of range(maxSpeed.value)) {
+    if (itemAt(cells, (cellIndex(me) + gap + 1) % length.value).label > 0) {
+      pace = gap;
+      break;
+    }
+  }
+  // The slowdown is drawn only for a car that is moving.
+  if (pace > 0 && random() < slowdown.value) {
+    pace = pace - 1;
+  }
+  me.set(road.pace, pace);
+});
+// Each cell gathers the car that lands in it: the one that is as many cells behind as its pace.
+traffic.rule("move", road, "synchronous", (me) => {
+  let cells = road.all();
+  let label = 0;
+  let pace = 0;
+  for (const back of range(maxSpeed.value + 1)) {
+    let source = itemAt(cells, (cellIndex(me) + length.value - back) % length.value);
+    if (source.label > 0 && source.pace === back) {
+      label = source.label;
+      pace = source.pace;
+      break;
+    }
+  }
+  me.set(road.label, label);
+  me.set(road.pace, pace);
+});
+traffic.metric("cars", () => census(0));
+traffic.metric("flow", () => census(1) / length.value);
+traffic.metric("jams", () => census(2));
+traffic.metric("meanSpeed", () => census(0) === 0 ? 0 : census(1) / census(0));
+traffic.layer(road.pace, "Speed", "sequential", [0, 5]);
+traffic.layer(road.label, "Car", "categorical");
+export const build = traffic.build;
