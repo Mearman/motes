@@ -743,3 +743,54 @@ test("on a phone the Play button is a square the height of the transport buttons
   expect(Math.abs(played.width - played.height)).toBeLessThanOrEqual(SQUARE_PX);
   expect(Math.abs(played.height - stepped.height)).toBeLessThanOrEqual(SQUARE_PX);
 });
+
+/** The least side of a pointer target, in CSS pixels: WCAG 2.2 SC 2.5.8 Target Size (Minimum). */
+const TARGET_MIN_PX = 24;
+/** Finds, in the page, each visible pointer target smaller than the least target size that no SC 2.5.8 exception covers: not inline in a line of text, not a native checkbox or radio left unstyled, and not spaced so that a circle of the least size centred on it meets no other target and no other undersized target's circle. The block editor's own drawn parts are left to the editor. */
+const SMALL_TARGETS = `(() => {
+  const least = ${String(TARGET_MIN_PX)};
+  const selector = 'a[href],button,input:not([type=hidden]),select,textarea,summary,[role=button],[role=link],[role=checkbox],[role=radio],[role=switch],[role=tab],[role=menuitem],[role=option],[tabindex]:not([tabindex="-1"])';
+  const targets = [...document.querySelectorAll(selector)]
+    .filter((el) => !el.disabled && !el.closest(".blocklySvg, .blocklyToolbox, .blocklyFlyout, .blocklyWidgetDiv"))
+    .map((el) => ({ el, rect: el.getBoundingClientRect(), style: getComputedStyle(el) }))
+    .filter(({ rect, style }) => style.visibility !== "hidden" && rect.width > 0 && rect.height > 0)
+    .filter(({ el, style }) => !(style.display === "inline" && !["INPUT", "SELECT", "TEXTAREA"].includes(el.tagName)))
+    .filter(({ el, style }) => !(el.tagName === "INPUT" && ["checkbox", "radio"].includes(el.type) && style.appearance !== "none"));
+  const small = targets.filter(({ rect }) => rect.width < least - 0.01 || rect.height < least - 0.01);
+  const centre = (r) => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
+  const intersects = (a, b) => {
+    if (a.el.contains(b.el) || b.el.contains(a.el)) return false;
+    const c = centre(a.rect);
+    const dx = Math.max(b.rect.left - c.x, 0, c.x - b.rect.right);
+    const dy = Math.max(b.rect.top - c.y, 0, c.y - b.rect.bottom);
+    if (Math.hypot(dx, dy) < least / 2) return true;
+    const other = centre(b.rect);
+    return small.includes(b) && Math.hypot(c.x - other.x, c.y - other.y) < least;
+  };
+  return small
+    .filter((t) => targets.some((o) => o !== t && intersects(t, o)))
+    .map(({ el, rect }) => (el.getAttribute("aria-label") || el.textContent.trim().slice(0, 40) || el.tagName.toLowerCase()) + " is " + Math.round(rect.width) + "x" + Math.round(rect.height));
+})()`;
+
+for (const [view, address] of [
+  ["gallery", "/"],
+  ["model page with its bottom panel open", "/#/model/flocking"],
+  ["experiments", "/#/experiments"],
+] as const) {
+  test(`every pointer target on the ${view} is at least ${String(TARGET_MIN_PX)} px across`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(SIZES[2]);
+    await page.goto(address);
+    await expect(page.getByRole("main")).toBeVisible({ timeout: DRAW_MS });
+    await expect(page.getByRole("navigation", { name: "Activities" })).toBeVisible();
+    if (address.includes("model")) {
+      await expect(page.getByRole("img", { name: / at tick \d+$/u })).toBeVisible({
+        timeout: DRAW_MS,
+      });
+      await expect(page.getByRole("region", { name: "Bottom panel" })).toBeVisible();
+    }
+    const small: unknown = await page.evaluate(SMALL_TARGETS);
+    expect(Array.isArray(small) ? small : ["the page could not be measured"]).toEqual([]);
+  });
+}
