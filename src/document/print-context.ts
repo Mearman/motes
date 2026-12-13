@@ -1,8 +1,10 @@
 import { renameIdentifier, spell } from "./print-api.ts";
 import { expressionNumber, stringLiteral } from "./print-literals.ts";
 import { MEMBER_BASE, precedenceOf } from "./print-precedence.ts";
+import { MoteKinds } from "./mote-kinds.ts";
 import { Writer } from "./print-writer.ts";
 import type { DocumentPath } from "./diagnostics.ts";
+import type { Facts } from "./mote-kinds.ts";
 import type { Language, Slot } from "./print-precedence.ts";
 import type {
   AgentLayer,
@@ -94,33 +96,6 @@ export interface ProgramNames {
   readonly model: string;
 }
 
-/** What a printer knows of the document it prints. */
-export interface Facts {
-  /** The kinds by name. */
-  readonly kinds: ReadonlyMap<string, Kind>;
-  /** The patches kind, when the document has one. */
-  readonly patch: Kind | undefined;
-}
-
-/** The kind of mote or list each local holds, in the blocks around the one being printed. */
-class Scope {
-  readonly #kinds = new Map<string, string | undefined>();
-
-  readonly #parent: Scope | undefined;
-
-  public constructor(parent: Scope | undefined) {
-    this.#parent = parent;
-  }
-
-  public bind(name: string, kind: string | undefined): void {
-    this.#kinds.set(name, kind);
-  }
-
-  public lookup(name: string): string | undefined {
-    return this.#kinds.has(name) ? this.#kinds.get(name) : this.#parent?.lookup(name);
-  }
-}
-
 /** The tags of the expressions that draw from the random stream. */
 const DRAWING: ReadonlySet<string> = new Set(["below", "chance", "pick", "random"]);
 
@@ -169,9 +144,7 @@ export class Printer {
 
   readonly #dialect: Dialect;
 
-  #scope = new Scope(undefined);
-
-  #visited: string | undefined;
+  readonly #kinds: MoteKinds;
 
   #temporaries = 0;
 
@@ -181,6 +154,7 @@ export class Printer {
     this.functions = names.functions;
     this.language = dialect.language;
     this.facts = facts;
+    this.#kinds = new MoteKinds(facts);
     this.writer = new Writer(dialect.indent, dialect.comment, dialect.gap);
   }
 
@@ -326,10 +300,7 @@ export class Printer {
    * @param run - What to print.
    */
   public scoped(run: () => void): void {
-    const outer = this.#scope;
-    this.#scope = new Scope(outer);
-    run();
-    this.#scope = outer;
+    this.#kinds.scoped(run);
   }
 
   /**
@@ -338,9 +309,7 @@ export class Printer {
    * @param run - What to print.
    */
   public visiting(kind: string, run: () => void): void {
-    this.#visited = kind;
-    this.scoped(run);
-    this.#visited = undefined;
+    this.#kinds.visiting(kind, run);
   }
 
   /**
@@ -349,7 +318,7 @@ export class Printer {
    * @param kind - The kind of mote or list it holds, or `undefined` for a number or a position.
    */
   public bind(name: string, kind: string | undefined): void {
-    this.#scope.bind(name, kind);
+    this.#kinds.bind(name, kind);
   }
 
   /**
@@ -358,29 +327,7 @@ export class Printer {
    * @returns The kind's id, or `undefined` for a number, a position or a condition.
    */
   public moteKind(node: Expression): string | undefined {
-    if (typeof node === "number") {
-      return undefined;
-    }
-    if (node.k === "me") {
-      return this.#visited;
-    }
-    if (node.k === "local") {
-      return this.#scope.lookup(node.name);
-    }
-    if (node.k === "pick" || node.k === "best") {
-      return this.moteKind(node.list);
-    }
-    if (node.k === "neighbours" || node.k === "within") {
-      return this.moteKind(node.of);
-    }
-    if (node.k === "firstOccupant" || node.k === "occupants" || node.k === "all") {
-      return node.kind;
-    }
-    if (node.k === "cell") {
-      return this.facts.patch?.id;
-    }
-
-    return node.k === "cond" ? this.moteKind(node.then) : undefined;
+    return this.#kinds.moteKind(node);
   }
 
   /**
@@ -390,12 +337,7 @@ export class Printer {
    * @throws Error when the expression gives no motes, which a validated document never has here.
    */
   public requireKind(node: Expression): string {
-    const kind = this.moteKind(node);
-    if (kind === undefined) {
-      throw new Error("the document holds a block that needs motes where there are none");
-    }
-
-    return kind;
+    return this.#kinds.requireKind(node);
   }
 
   #print<K extends Exclude<ExpressionKind, "number">>(
