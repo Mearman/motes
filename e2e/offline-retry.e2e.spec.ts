@@ -49,7 +49,6 @@ test("a service worker that fails to install once is registered again and the ap
     await expect(status).toContainText("Not ready to work offline");
     await expect(status).toContainText("Trying again (attempt 2 of");
     await offlineReady(page, watch);
-    await page.waitForLoadState("networkidle");
     await watch.leave();
     await page.goto(server.origin);
     expect(await controlled(page)).toBe(true);

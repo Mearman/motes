@@ -92,14 +92,13 @@ function presetRows(): unknown[] {
 }
 
 /**
- * Opens an address in a new document, so it is loaded from the service worker's caches and not from the page already open. The page open before is left by way of a blank page once its network is idle, so the new document's load cancels nothing of the old one's.
+ * Opens an address in a new document, so it is loaded from the service worker's caches and not from the page already open. The page open before is left by way of a blank page, so the loads it still has in flight are cancelled by that departure, which the fault watch counts as the page moving on, and the new document's load cancels nothing of the old one's.
  * @param page - The page.
  * @param watch - The fault watch, which leaves the old document.
  * @param hash - The route.
  */
 async function openFresh(page: Page, watch: FaultWatch, hash: string): Promise<void> {
   const url = new URL(hash, page.url()).href;
-  await page.waitForLoadState("networkidle");
   await watch.leave();
   await page.goto(url);
   expect(await controlled(page)).toBe(true);
