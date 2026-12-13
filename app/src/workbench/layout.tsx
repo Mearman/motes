@@ -1,14 +1,17 @@
 import { em } from "@mantine/core";
 import { useLocalStorage, useMediaQuery } from "@mantine/hooks";
-import { createContext, useContext, useMemo } from "react";
+import { createContext, useContext, useMemo, useSyncExternalStore } from "react";
 import type { ReactElement, ReactNode } from "react";
 import { useWorkbenchStatus } from "./status-store.ts";
 import {
   BOTTOM_HEIGHT,
   BOTTOM_SOURCE_HEIGHT,
+  HEADER_HEIGHT,
   PANES_PX,
   SIDE_WIDTH,
+  SOURCE_BELOW_SHARE,
   SOURCE_WIDTH,
+  STATUS_HEIGHT,
   THREE_COLUMNS_PX,
 } from "./sizes.ts";
 
@@ -182,6 +185,27 @@ function useStoredSize(
   return [Math.min(bounds.max, Math.max(bounds.min, value ?? fallback)), setValue, forget];
 }
 
+/**
+ * Calls back whenever the window is resized.
+ * @param listener - The callback.
+ * @returns A function that stops the calls.
+ */
+function subscribeToResize(listener: () => void): () => void {
+  window.addEventListener("resize", listener);
+
+  return () => {
+    window.removeEventListener("resize", listener);
+  };
+}
+
+/**
+ * The window's height, read as it is at the time of the call, so a first render already has it.
+ * @returns The height in CSS pixels.
+ */
+function readWindowHeight(): number {
+  return window.innerHeight;
+}
+
 /** The properties of the layout provider. */
 interface LayoutProviderProps {
   /** The workbench. */
@@ -218,7 +242,8 @@ export function LayoutProvider(props: LayoutProviderProps): ReactElement {
     belowThreeColumns ? "bottom" : "right",
   );
   const { model } = useWorkbenchStatus();
-  // A visitor who has not chosen where the source docks, opening a model in a window too narrow for three columns, finds the source open below the stage at the height the editor works in, the full width of the stage.
+  const windowHeight = useSyncExternalStore(subscribeToResize, readWindowHeight);
+  // A visitor who has not chosen where the source docks, opening a model in a window too narrow for three columns, finds the source open below the stage, the full width of the stage, at a share of the main area's height that leaves the larger part to the world.
   const sourceBelowFirst = belowThreeColumns && !dockChosen && model !== undefined;
   const [storedModelView, setModelView] = useLocalStorage({
     defaultValue: "split",
@@ -235,7 +260,9 @@ export function LayoutProvider(props: LayoutProviderProps): ReactElement {
   const [bottomHeight, setBottomHeight, forgetBottomHeight] = useStoredSize(
     KEYS.bottomHeight,
     BOTTOM_HEIGHT,
-    sourceBelowFirst ? BOTTOM_SOURCE_HEIGHT : BOTTOM_HEIGHT.initial,
+    sourceBelowFirst
+      ? Math.round((windowHeight - HEADER_HEIGHT - STATUS_HEIGHT) * SOURCE_BELOW_SHARE)
+      : BOTTOM_HEIGHT.initial,
   );
   const [sourceWidth, setSourceWidth] = useStoredSize(
     KEYS.sourceWidth,
