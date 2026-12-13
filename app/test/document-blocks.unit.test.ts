@@ -16,6 +16,9 @@ import { randomDocument } from "../../test/support/random-documents.ts";
 import { blockMenu, registerDocumentBlocks } from "../src/blocks/definitions.ts";
 import { BLOCKS_THEMES } from "../src/theme/blockly-theme.ts";
 import { BLOCK_SPECS, messageParts } from "../src/blocks/specs.ts";
+import { EditGate } from "../src/blocks/edit-gate.ts";
+import { markedBlock } from "../src/blocks/marks.ts";
+import { NameField } from "../src/blocks/names.ts";
 import { toolboxBlocks } from "../src/blocks/toolbox.ts";
 import { loadDocument, readWorkspace } from "../src/blocks/workspace.ts";
 
@@ -360,5 +363,55 @@ describe("edits in the blocks", () => {
     rule?.setCommentText("counts the neighbours");
     const document = schemaDocument(readWorkspace(workspace).draft);
     expect(document.rules[0]?.trivia?.c).toEqual(["counts the neighbours"]);
+  });
+});
+
+describe("what the blocks report", () => {
+  it("reports the valid document an undo returns to after an invalid edit, so its findings are cleared", () => {
+    const gate = new EditGate(LIFE);
+    const broken = checkDocument({ ...LIFE, name: "Not a slug" });
+    expect(broken.ok).toBe(false);
+    expect(gate.report(broken)).toBe(true);
+    expect(gate.report(checkDocument(LIFE))).toBe(true);
+    expect(gate.report(checkDocument(LIFE))).toBe(false);
+  });
+
+  it("marks every finding of a refused document on a block that shows it, never on a shadow", () => {
+    const broken = schemaDocument({
+      ...LIFE,
+      rules: LIFE.rules.map((rule) => ({ ...rule, on: "nothing" })),
+      setup: { ...LIFE.setup, body: [{ k: "set", field: "nothing", mote: 0, value: 1 }] },
+    });
+    const result = checkDocument(broken);
+    if (result.ok) {
+      throw new Error("the document is refused");
+    }
+    const workspace = drawn(broken);
+    const { paths } = readWorkspace(workspace);
+    const unmarked = result.diagnostics.filter((diagnostic) => {
+      const block = markedBlock(workspace, paths, diagnostic.path);
+
+      return block === undefined || block.isShadow() || block.type === "motes_model";
+    });
+    expect(unmarked.map((diagnostic) => diagnostic.path.join("."))).toEqual([]);
+  });
+});
+
+describe("names chosen from the declared ones", () => {
+  it("offers the declared kinds and keeps a kind nothing declares", () => {
+    const broken = schemaDocument({
+      ...LIFE,
+      rules: LIFE.rules.map((rule) => ({ ...rule, on: "nothing" })),
+    });
+    const workspace = drawn(broken);
+    const [rule] = workspace.getBlocksByType("motes_rule", false);
+    const field = rule?.getField("on");
+    if (!(field instanceof NameField)) {
+      throw new Error("a rule's kind is chosen from the declared kinds");
+    }
+    expect(field.getValue()).toBe("nothing");
+    expect(field.getOptions().map(([, value]) => value)).toEqual(["cell", "nothing"]);
+    field.setValue("cell");
+    expect(field.getOptions().map(([, value]) => value)).toEqual(["cell"]);
   });
 });

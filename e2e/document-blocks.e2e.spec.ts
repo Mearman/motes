@@ -154,6 +154,8 @@ for (const scheme of ["light", "dark"] as const) {
     await page.screenshot({ path: shot(scheme, info.project.name) });
     const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
     expect(results.violations.map((violation) => `${violation.id}: ${violation.help}`)).toEqual([]);
+    // Drawing the document, and laying out its hats, is not an edit.
+    expect(await probe(page, "edits")).toBe("0");
     await page.getByRole("treeitem", { name: "Control" }).click();
     await expect(page.locator(".blocklyFlyout").first()).toBeVisible();
     await settleColours(page);
@@ -201,32 +203,68 @@ test("drops a block from the toolbox into a rule, updating the document, and und
   expect(errors).toEqual([]);
 });
 
-test("moves between blocks with the keyboard alone", async ({ page }) => {
+test("builds a rule with the keyboard alone: a block from the toolbox put into the rule", async ({
+  page,
+}) => {
   const errors = await open(page, "light");
-  const focusedBlock = async (): Promise<string | null> => {
-    const id: unknown = await page.evaluate(FOCUSED_BLOCK);
+  const before = await probe(page, "document.rules[0].body.length");
+  const focused = async (): Promise<string> => {
+    const label: unknown = await page.evaluate(FOCUSED_LABEL);
 
-    return typeof id === "string" ? id : null;
+    return typeof label === "string" ? label : "";
   };
-  await page.keyboard.press("Tab");
+  // Tab reaches the workspace after the tools; the workspace names how many stacks it holds.
   await expect
     .poll(
       async () => {
-        if ((await focusedBlock()) === null) {
-          await page.keyboard.press("Tab");
-        }
+        await page.keyboard.press("Tab");
 
-        return focusedBlock();
+        return focused();
       },
       { timeout: TAB_HANG_GUARD_MS },
     )
-    .not.toBeNull();
-  const first = await focusedBlock();
-  expect(first).not.toBeNull();
-  await page.keyboard.press("ArrowDown");
-  await expect.poll(focusedBlock).not.toBe(first);
-  expect(await focusedBlock()).not.toBeNull();
+    .toContain("stacks of blocks");
+  // Down into the first stack, the setup; T opens the toolbox; Down to Control and Right into its flyout; Down four blocks to let; Enter takes it into the workspace to be placed, Down twice moves it to the rule's first step, and Enter puts it there.
+  for (const key of KEYBOARD_BUILD) {
+    await page.keyboard.press(key);
+  }
+  await expect
+    .poll(async () => probe(page, "document.rules[0].body.length"))
+    .toBe(JSON.stringify(Number(before) + 1));
+  expect(await probe(page, "document.rules[0].body[0]")).toBe(
+    JSON.stringify({ k: "let", name: "name", value: 0 }),
+  );
   expect(errors).toEqual([]);
+});
+
+test("marks a refused edit on its block, and clears the mark when the edit is undone", async ({
+  page,
+}) => {
+  const errors = await open(page, "light");
+  const rule = page.locator('[data-id="b/rules/0"]');
+  await rule.locator(".blocklyEditableField").first().click();
+  const input = page.locator(".blocklyHtmlInput");
+  await input.fill("Not a rule name");
+  await input.press("Enter");
+  await expect(rule.locator(".blocklyWarningIcon").first()).toBeVisible();
+  expect(await probe(page, "diagnostics.length")).not.toBe("0");
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect.poll(async () => probe(page, "diagnostics.length")).toBe("0");
+  await expect(rule.locator(".blocklyWarningIcon")).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test.describe("on a touch screen", () => {
+  test.use({ hasTouch: true });
+
+  test("opens a category of the toolbox with a tap", async ({ page }) => {
+    const errors = await open(page, "light");
+    await page.getByRole("treeitem", { name: "Random" }).tap();
+    await expect(
+      page.locator(".blocklyFlyout .blocklyText", { hasText: /^chance$/u }),
+    ).toBeVisible();
+    expect(errors).toEqual([]);
+  });
 });
 
 test("finds a block by its text", async ({ page }) => {

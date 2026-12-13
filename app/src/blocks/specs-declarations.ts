@@ -1,5 +1,5 @@
 import type { DeclarationKind } from "@mearman/motes/document";
-import { BODY, NAME, NUMBER, options, PALETTE, single } from "./spec-types.ts";
+import { BODY, FIELD, KIND, NAME, NUMBER, options, PALETTE, single } from "./spec-types.ts";
 import type { BlockSpec } from "./spec-types.ts";
 
 /** The blocks of every kind of declaration, a block per form of a kind with several, typed over the schema's declaration kinds so a kind without a block fails to compile. */
@@ -8,7 +8,7 @@ export const DECLARATION_SPECS: Readonly<Record<DeclarationKind, readonly BlockS
     members: {
       colour: { m: "json" },
       heading: { m: "json", optional: true },
-      kind: NAME,
+      kind: KIND,
       label: { m: "text" },
       size: { m: "json", optional: true },
     },
@@ -72,8 +72,8 @@ export const DECLARATION_SPECS: Readonly<Record<DeclarationKind, readonly BlockS
   }),
   layer: single("layer", {
     members: {
-      field: NAME,
-      kind: NAME,
+      field: FIELD,
+      kind: KIND,
       label: { m: "text" },
       palette: PALETTE,
       range: { m: "range" },
@@ -184,7 +184,7 @@ export const DECLARATION_SPECS: Readonly<Record<DeclarationKind, readonly BlockS
         ],
       },
       name: NAME,
-      on: NAME,
+      on: KIND,
     },
     message: "rule %name: every %every ticks ask each %on %mode %body",
     shape: { as: "hat" },
