@@ -7,9 +7,11 @@ Behaviours are Python callables receiving a Mote and a Context.
 The same seed gives the same world, byte for byte, on every platform.
 World.serialise gives bytes from which World.restore continues the identical run.
 The engine's registered scenario models are motes.models.
+Models declared in Python, with parameters, layers and metrics, are motes.model.
 Parameter search and sensitivity analysis over them are motes.search.
 """
 
+from . import model
 from ._motes import (
     DEFAULT_QUANTUM,
     MAX_TRIG_ARGUMENT,
@@ -100,6 +102,7 @@ __all__ = [
     "hash_to_unit",
     "hypot",
     "log",
+    "model",
     "models",
     "pow_int",
     "power",

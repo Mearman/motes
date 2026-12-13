@@ -1,0 +1,1499 @@
+# Copyright 2026 Joseph Mearman
+"""The model API: a declarative layer over `motes.World` with a registered model's surface.
+
+A model is declared once with `model`, and `build(seed, values)` makes a world from it.
+
+The world has parameters with ranges and defaults, layers, agent layers and metrics.
+
+Its surface is that of the registered models' worlds (`motes.ModelWorld`).
+
+The functions a rule calls (`chance`, `spawn`, `total`...) act on the running callback's world.
+
+So a rule or a metric is written without naming a world.
+
+All numbers are floats and every random draw comes from the engine's stream.
+
+So a model written here gives the same bits as one written against `motes.World`.
+
+The WebAssembly package's `@mearman/motes-wasm/model` is the same API with the same members.
+
+Its names are camelCase, and the Python names that would shadow a builtin differ.
+
+`absolute`, `minimum`, `maximum`, `power` and `upto` are its `abs`, `min`, `max`, `pow` and `range`.
+"""
+
+from __future__ import annotations
+
+import math
+import re
+from abc import ABC, abstractmethod
+from contextlib import contextmanager
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING, Callable, Literal, NoReturn, TypedDict, TypeVar, Union, overload
+
+from . import _motes
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator, Mapping, Sequence
+
+    from typing_extensions import Unpack
+
+    from .types import (
+        AgentClassColour,
+        AgentData,
+        AgentFieldColour,
+        AgentLayerSpec,
+        LayerData,
+        LayerSpec,
+        Metrics,
+        ModelDefinition,
+        ParameterSpec,
+        ParameterValue,
+        SpaceDescription,
+        Values,
+    )
+
+__all__ = [
+    "AgentKind",
+    "AgentLayerOptions",
+    "FieldRef",
+    "Model",
+    "ModelMote",
+    "MoteList",
+    "NumberParameter",
+    "Parameter",
+    "PatchKind",
+    "RealOptions",
+    "Simulation",
+    "absolute",
+    "below",
+    "ceil",
+    "chance",
+    "conserved",
+    "cos",
+    "count",
+    "f64",
+    "floor",
+    "fmod",
+    "hypot",
+    "i32",
+    "maximum",
+    "minimum",
+    "model",
+    "nearest",
+    "pick",
+    "position",
+    "power",
+    "random",
+    "sin",
+    "spawn",
+    "sqrt",
+    "tick",
+    "total",
+    "transfer",
+    "u8",
+    "upto",
+]
+
+DEFAULT_BASELINE_TICKS = 100
+"""The ticks of a model's baseline when it does not say."""
+
+RuleMode = Literal["sequential", "synchronous"]
+Palette = Literal["binary", "categorical", "diverging", "sequential", "terrain", "water"]
+Neighbourhood = Literal["moore", "von-neumann"]
+T = TypeVar("T")
+SetupT = TypeVar("SetupT", bound=Callable[[], object])
+
+# What a field may not be named: the members of a mote and of a kind.
+_RESERVED_MEMBERS = frozenset(
+    {
+        "all",
+        "anchored",
+        "at",
+        "cell",
+        "count",
+        "die",
+        "first",
+        "move_to",
+        "name",
+        "neighbours",
+        "occupants",
+        "position",
+        "slot",
+        "within",
+    },
+)
+_UINT32_MASK = 0xFFFFFFFF
+
+
+class RealOptions(TypedDict, total=False):
+    """The options of a real parameter: a `scale` of `"linear"` or `"log"`, and a `unit`."""
+
+    scale: Literal["linear", "log"]
+    unit: str
+
+
+class AgentLayerOptions(TypedDict, total=False):
+    """How an agent layer's marks are coloured, sized and pointed.
+
+    Exactly one of `class_` and `colour_by` is given.
+
+    `class_` puts every mark in one class of the categorical palette, counted from 0.
+
+    `colour_by` is the field colouring each mark through `palette` (sequential when absent).
+
+    `colour_range` is its range, fitted to what is shown when absent.
+
+    `size_by` is the field sizing each mark over `size_range`, its low end smallest.
+
+    `heading` names the fields holding each mote's heading, one per coordinate of the space.
+    """
+
+    class_: int
+    colour_by: str
+    palette: Palette
+    colour_range: tuple[float, float]
+    size_by: str
+    size_range: tuple[float, float]
+    heading: Sequence[str]
+
+
+@dataclass(frozen=True)
+class FieldRef:
+    """A field of a kind: what a layer, a sum or a transfer names."""
+
+    kind: str
+    field: str
+
+
+class Parameter:
+    """A parameter of a model: a slider declared once.
+
+    Its `value` is the one chosen for the world whose rule, setup or metric is running.
+    """
+
+    def __init__(self, name: str) -> None:
+        """Make the parameter of a name."""
+        self.name = name
+
+    @property
+    def value(self) -> ParameterValue:
+        """The value chosen for the running callback's world.
+
+        Raises:
+            RuntimeError: Outside a rule, a setup or a metric.
+
+        """
+        return _chosen(self.name)
+
+
+class NumberParameter(Parameter):
+    """A parameter that is a number, an integer or a real."""
+
+    @property
+    def value(self) -> float:
+        """The number chosen for the running callback's world.
+
+        Raises:
+            RuntimeError: Outside a rule, a setup or a metric.
+            TypeError: When the chosen value is not a number.
+
+        """
+        chosen = _chosen(self.name)
+        if isinstance(chosen, str):
+            message = f"the parameter {self.name} is not a number"
+            raise TypeError(message)
+        return chosen
+
+
+NumberOrParameter = Union[float, Parameter]
+
+
+@dataclass
+class _Kind:
+    name: str
+    anchored: bool
+    fields: dict[str, _motes.Field]
+
+
+@dataclass
+class _Rule:
+    name: str
+    kind: str
+    mode: str
+    period: int
+    run: Callable[[ModelMote], object]
+
+
+@dataclass
+class _Space:
+    wrap: bool
+    sizes: Sequence[NumberOrParameter]
+    neighbourhood: Neighbourhood | Parameter
+
+
+@dataclass
+class _Declaration:
+    id: str
+    title: str
+    summary: str
+    category: str
+    baseline_ticks: int
+    parameters: dict[str, ParameterSpec] = field(default_factory=dict)
+    defaults: dict[str, ParameterValue] = field(default_factory=dict)
+    kinds: dict[str, _Kind] = field(default_factory=dict)
+    rules: list[_Rule] = field(default_factory=list)
+    metrics: dict[str, Callable[[], float]] = field(default_factory=dict)
+    layers: list[LayerSpec] = field(default_factory=list)
+    agent_layers: list[AgentLayerSpec] = field(default_factory=list)
+    space: _Space | None = None
+    setup: tuple[int, Callable[[], object]] | None = None
+
+
+def _kind_of(declaration: _Declaration, name: str) -> _Kind:
+    kind = declaration.kinds.get(name)
+    if kind is None:
+        message = f"{declaration.id} has no kind {name}"
+        raise ValueError(message)
+    return kind
+
+
+def _refuse(what: str, where: str) -> NoReturn:
+    message = f"{what} is available only {where}"
+    raise RuntimeError(message)
+
+
+# ----------------------------------------------------------------------------------------------
+# What a callback runs in
+# ----------------------------------------------------------------------------------------------
+
+
+class _Access(ABC):
+    """What a callback may do to the world it runs in; each member refuses what it may not."""
+
+    @abstractmethod
+    def tick(self) -> int:
+        """Return the tick."""
+
+    def rng(self) -> _motes.Rng | _motes.WorldRng:
+        _refuse("a random draw", "in a rule or the setup")
+
+    @abstractmethod
+    def read(self, kind: str, slot: int, name: str) -> float:
+        """Read a field."""
+
+    @abstractmethod
+    def write(self, kind: str, slot: int, name: str, value: float) -> None:
+        """Write a field."""
+
+    @abstractmethod
+    def occupants(self, kind: str, cell: int) -> list[int]:
+        """Return the living free motes of a kind in a cell."""
+
+    @abstractmethod
+    def position(self, kind: str, slot: int) -> list[float]:
+        """Return the position of a mote."""
+
+    @abstractmethod
+    def spawn(self, kind: str, at: Sequence[float], fields: Mapping[str, float]) -> None:
+        """Create a free mote."""
+
+    def kill(self, _kind: str, _slot: int) -> None:
+        _refuse("die", "in a rule")
+
+    def move_to(self, _kind: str, _slot: int, _point: Sequence[float]) -> None:
+        _refuse("move_to", "in a rule")
+
+    def transfer(self, _field: FieldRef, _source: int, _target: int, _amount: float) -> None:
+        _refuse("transfer", "in a rule")
+
+    def slots(self, _kind: str) -> list[int]:
+        _refuse("the list of a free kind", "in the setup and in metrics")
+
+    def count(self, _kind: str) -> int:
+        _refuse("count", "in the setup and in metrics")
+
+    def total(self, _kind: str, _name: str) -> float:
+        _refuse("total", "in the setup and in metrics")
+
+
+class _RuleAccess(_Access):
+    """A rule acts through the engine's context, on the visited mote or on others."""
+
+    def __init__(self) -> None:
+        self.mote: _motes.Mote | None = None
+        self.context: _motes.Context | None = None
+        self.kind = ""
+
+    def _visit(self) -> tuple[_motes.Mote, _motes.Context]:
+        if self.mote is None or self.context is None:
+            message = "no rule is running"
+            raise RuntimeError(message)
+        return self.mote, self.context
+
+    def _visited(self, what: str, kind: str, slot: int) -> _motes.Mote:
+        mote, _ = self._visit()
+        if mote.slot != slot or self.kind != kind:
+            _refuse(what, "for the mote the rule visits")
+        return mote
+
+    def tick(self) -> int:
+        return self._visit()[1].tick
+
+    def rng(self) -> _motes.Rng | _motes.WorldRng:
+        return self._visit()[1].rng
+
+    def read(self, kind: str, slot: int, name: str) -> float:
+        return self._visit()[1].read(kind, slot, name)
+
+    def write(self, kind: str, slot: int, name: str, value: float) -> None:
+        mote, context = self._visit()
+        if mote.slot == slot and self.kind == kind:
+            mote.set(name, value)
+        else:
+            context.write(kind, slot, name, value)
+
+    def occupants(self, kind: str, cell: int) -> list[int]:
+        return self._visit()[1].occupants(kind, cell)
+
+    def position(self, kind: str, slot: int) -> list[float]:
+        return self._visited("the position of a free mote", kind, slot).position
+
+    def spawn(self, kind: str, at: Sequence[float], fields: Mapping[str, float]) -> None:
+        self._visit()[1].spawn(kind, at, fields)
+
+    def kill(self, kind: str, slot: int) -> None:
+        mote, context = self._visit()
+        if mote.slot == slot and self.kind == kind:
+            mote.kill()
+        else:
+            context.kill(kind, slot)
+
+    def move_to(self, kind: str, slot: int, point: Sequence[float]) -> None:
+        self._visited("move_to", kind, slot).move_to(point)
+
+    def transfer(self, field_ref: FieldRef, source: int, target: int, amount: float) -> None:
+        if field_ref.kind != self.kind:
+            moved = f"{field_ref.kind}.{field_ref.field}"
+            message = f"transfer moves {moved} but the rule visits {self.kind}"
+            raise ValueError(message)
+        self._visit()[1].transfer(field_ref.field, source, target, amount)
+
+
+class _WorldAccess(_Access):
+    """The setup and the metrics act on the world from outside any system."""
+
+    def __init__(
+        self,
+        world: _motes.World,
+        stream: _motes.Rng | None,
+        *,
+        writable: bool,
+    ) -> None:
+        self.world = world
+        self.stream = stream
+        self.writable = writable
+
+    def tick(self) -> int:
+        return self.world.tick
+
+    def rng(self) -> _motes.Rng | _motes.WorldRng:
+        if self.stream is None:
+            _refuse("a random draw", "in a rule or the setup")
+        return self.stream
+
+    def read(self, kind: str, slot: int, name: str) -> float:
+        return self.world.read(kind, slot, name)
+
+    def write(self, kind: str, slot: int, name: str, value: float) -> None:
+        if not self.writable:
+            _refuse("a write", "in the setup")
+        self.world.write(kind, slot, name, value)
+
+    def occupants(self, kind: str, cell: int) -> list[int]:
+        return self.world.occupants(kind, cell)
+
+    def position(self, kind: str, slot: int) -> list[float]:
+        return self.world.position_of(kind, slot)
+
+    def spawn(self, kind: str, at: Sequence[float], fields: Mapping[str, float]) -> None:
+        if not self.writable:
+            _refuse("spawn", "in the setup")
+        self.world.spawn(kind, at, fields)
+
+    def slots(self, kind: str) -> list[int]:
+        return self.world.slots(kind)
+
+    def count(self, kind: str) -> int:
+        return self.world.count(kind)
+
+    def total(self, kind: str, name: str) -> float:
+        return self.world.total(kind, name)
+
+
+@dataclass
+class _Frame:
+    """A running callback's surroundings: the declaration, the values and space of its world."""
+
+    declaration: _Declaration
+    values: Values
+    space: _motes.CubicLattice
+    access: _Access
+
+
+_frames: list[_Frame] = []
+
+
+@contextmanager
+def _in_frame(frame: _Frame) -> Iterator[None]:
+    """Make a frame the one the model functions act on, restoring the previous one after."""
+    _frames.append(frame)
+    try:
+        yield
+    finally:
+        _frames.pop()
+
+
+def _current() -> _Frame:
+    if not _frames:
+        message = "this is available only in a rule, a setup or a metric of a built world"
+        raise RuntimeError(message)
+    return _frames[-1]
+
+
+def _chosen(name: str) -> ParameterValue:
+    value = _current().values.get(name)
+    if value is None:
+        message = f"no value for the parameter {name}"
+        raise ValueError(message)
+    return value
+
+
+# ----------------------------------------------------------------------------------------------
+# Motes and lists
+# ----------------------------------------------------------------------------------------------
+
+
+class ModelMote:
+    """A mote of a kind, as a rule, the setup or a metric sees it.
+
+    The kind's fields are its attributes, read and written as numbers.
+
+    A write in a synchronous rule lands when the pass ends.
+
+    A write to another mote needs a sequential rule.
+    """
+
+    __slots__ = ("_kind", "_slot")
+
+    _kind: str
+    _slot: int
+
+    def __init__(self, kind: str, slot: int) -> None:
+        """Make the mote of a kind in a slot."""
+        object.__setattr__(self, "_kind", kind)
+        object.__setattr__(self, "_slot", slot)
+
+    def __getattr__(self, name: str) -> float:
+        """Read a field."""
+        frame = _current()
+        kind = _kind_of(frame.declaration, self._kind)
+        if name not in kind.fields:
+            message = f"{kind.name} has no field {name}"
+            raise AttributeError(message)
+        return frame.access.read(kind.name, self._slot, name)
+
+    def __setattr__(self, name: str, value: float) -> None:
+        """Write a field."""
+        frame = _current()
+        kind = _kind_of(frame.declaration, self._kind)
+        if name not in kind.fields:
+            message = f"{kind.name} has no field {name}"
+            raise AttributeError(message)
+        frame.access.write(kind.name, self._slot, name, value)
+
+    @property
+    def slot(self) -> int:
+        """The mote's slot in its kind's storage: the cell for a patch."""
+        return self._slot
+
+    @property
+    def position(self) -> list[float]:
+        """The mote's position: the centre of its cell for a patch.
+
+        Of another free mote it is available only in the setup and in metrics.
+        """
+        frame = _current()
+        if _kind_of(frame.declaration, self._kind).anchored:
+            return frame.space.centre_of(self._slot)
+        return frame.access.position(self._kind, self._slot)
+
+    @property
+    def cell(self) -> ModelMote:
+        """The patch under a free mote, or the patch itself.
+
+        A model with more than one patch kind says which with `PatchKind.at`.
+        """
+        frame = _current()
+        own = _kind_of(frame.declaration, self._kind)
+        if own.anchored:
+            return self
+        cell = frame.space.cell_containing(frame.access.position(self._kind, self._slot))
+        if cell is None:
+            message = f"the {self._kind} in slot {self._slot} is outside the space"
+            raise ValueError(message)
+        patches = [kind for kind in frame.declaration.kinds.values() if kind.anchored]
+        if len(patches) != 1:
+            message = "cell needs a model with exactly one patch kind: use PatchKind.at(slot)"
+            raise RuntimeError(message)
+        return ModelMote(patches[0].name, cell)
+
+    def _patch(self) -> _Frame:
+        frame = _current()
+        if not _kind_of(frame.declaration, self._kind).anchored:
+            message = f"{self._kind} is a free kind: use its cell for the members of a patch"
+            raise RuntimeError(message)
+        return frame
+
+    def neighbours(self) -> MoteList:
+        """Return the patches next to a patch, in the engine's order."""
+        frame = self._patch()
+        return MoteList(ModelMote(self._kind, cell) for cell in frame.space.neighbours(self._slot))
+
+    def within(self, radius: int) -> MoteList:
+        """Return the patches within some steps of a patch, itself first."""
+        frame = self._patch()
+        return MoteList(
+            ModelMote(self._kind, cell) for cell in frame.space.cells_within(self._slot, radius)
+        )
+
+    def occupants(self, kind: AgentKind) -> MoteList:
+        """Return the living free motes of a kind on a patch, in slot order."""
+        frame = self._patch()
+        return MoteList(
+            ModelMote(kind.name, slot) for slot in frame.access.occupants(kind.name, self._slot)
+        )
+
+    def count(self, kind: AgentKind) -> int:
+        """Return the number of living free motes of a kind on a patch."""
+        return len(self.occupants(kind))
+
+    def first(self, kind: AgentKind) -> ModelMote | None:
+        """Return the first living free mote of a kind on a patch, or None when there is none."""
+        return next(iter(self.occupants(kind)), None)
+
+    def die(self) -> None:
+        """Remove the mote; a rule may remove another mote only when it is sequential."""
+        _current().access.kill(self._kind, self._slot)
+
+    def move_to(self, target: ModelMote | Sequence[float]) -> None:
+        """Move the visited free mote to a patch or to a point, one coordinate per dimension."""
+        frame = _current()
+        point = (
+            frame.space.centre_of(target.slot) if isinstance(target, ModelMote) else list(target)
+        )
+        frame.access.move_to(self._kind, self._slot, point)
+
+
+RuleT = TypeVar("RuleT", bound=Callable[[ModelMote], object])
+
+
+class MoteList(list[ModelMote]):
+    """Motes in an order, with the reporters of the dialect."""
+
+    def at(self, index: int) -> ModelMote | None:
+        """Return the mote at an index, or None past the end."""
+        return self[index] if -len(self) <= index < len(self) else None
+
+    def sum(self, field_ref: FieldRef) -> float:
+        """Return the sum of a field over the motes, added in list order."""
+        access = _current().access
+        total_so_far = 0.0
+        for item in self:
+            total_so_far += access.read(field_ref.kind, item.slot, field_ref.field)
+        return total_so_far
+
+    def count_where(self, field_ref: FieldRef, value: float) -> int:
+        """Return how many motes have a field equal to a value."""
+        access = _current().access
+        return sum(
+            1 for item in self if access.read(field_ref.kind, item.slot, field_ref.field) == value
+        )
+
+    def best(self, field_ref: FieldRef) -> MoteList:
+        """Return the motes with the greatest value of a field, in list order.
+
+        A random pick among ties is a separate, visible draw.
+        """
+        access = _current().access
+        greatest = -math.inf
+        best: list[ModelMote] = []
+        for item in self:
+            value = access.read(field_ref.kind, item.slot, field_ref.field)
+            if value > greatest:
+                greatest = value
+                best = [item]
+            elif value == greatest:
+                best.append(item)
+        return MoteList(best)
+
+
+class _KindMembers:
+    """What every kind offers besides its fields, which are `FieldRef` attributes."""
+
+    def __init__(self, declaration: _Declaration, kind: _Kind) -> None:
+        self._declaration = declaration
+        self._kind = kind
+
+    def __getattr__(self, name: str) -> FieldRef:
+        """Return the reference to a field."""
+        if name.startswith("_") or name not in self._kind.fields:
+            message = f"{self._kind.name} has no field {name}"
+            raise AttributeError(message)
+        return FieldRef(self._kind.name, name)
+
+    @property
+    def name(self) -> str:
+        """The kind's name."""
+        return self._kind.name
+
+    @property
+    def anchored(self) -> bool:
+        """Whether the kind is a patch: one mote per cell."""
+        return self._kind.anchored
+
+    def all(self) -> MoteList:
+        """Return the living motes of the kind in slot order: every cell for a patch.
+
+        Of a free kind, only in the setup and in metrics.
+        """
+        frame = _current()
+        slots = (
+            range(frame.space.cell_count)
+            if self._kind.anchored
+            else frame.access.slots(self._kind.name)
+        )
+        return MoteList(ModelMote(self._kind.name, slot) for slot in slots)
+
+    def at(self, slot: int) -> ModelMote:
+        """Return the mote in a slot."""
+        return ModelMote(self._kind.name, slot)
+
+
+class PatchKind(_KindMembers):
+    """A kind with one mote per cell."""
+
+
+class AgentKind(_KindMembers):
+    """A kind of motes that move through the space."""
+
+
+# ----------------------------------------------------------------------------------------------
+# Field declarations
+# ----------------------------------------------------------------------------------------------
+
+
+def u8(initial: float = 0) -> _motes.Field:
+    """Declare an unsigned byte field that a new mote starts with `initial` in."""
+    return _motes.Field("u8", initial)
+
+
+def i32(initial: float = 0) -> _motes.Field:
+    """Declare a 32-bit signed integer field that a new mote starts with `initial` in."""
+    return _motes.Field("i32", initial)
+
+
+def f64(initial: float = 0) -> _motes.Field:
+    """Declare a 64-bit float field that a new mote starts with `initial` in."""
+    return _motes.Field("f64", initial)
+
+
+def conserved(initial: float, exponent: int) -> _motes.Field:
+    """Declare a conserved field that only `transfer` moves, in multiples of 2**exponent."""
+    return _motes.Field("f64", initial, quantum=_motes.exact_power_of_two(exponent))
+
+
+# ----------------------------------------------------------------------------------------------
+# The functions of rules, setups and metrics
+# ----------------------------------------------------------------------------------------------
+
+
+def random() -> float:
+    """Return a float in [0, 1) from the engine's stream.
+
+    It is the world's stream in a rule and the setup's stream in the setup.
+    """
+    return _current().access.rng().next_float()
+
+
+def chance(probability: float) -> bool:
+    """Return whether a draw is below a probability: `random() < probability`."""
+    return random() < probability
+
+
+def below(bound: int) -> int:
+    """Return an unbiased integer in [0, bound) for a bound from 1 to 2**32.
+
+    Raises:
+        ValueError: For any other bound.
+
+    """
+    return _current().access.rng().next_int(bound)
+
+
+def pick(items: Sequence[T]) -> T:
+    """Return one element chosen at random: one draw of `below(len(items))`.
+
+    Raises:
+        ValueError: For an empty sequence.
+
+    """
+    return items[below(len(items))]
+
+
+def upto(count_to: int) -> list[float]:
+    """Return the integers from 0 up to a count, as floats.
+
+    Raises:
+        ValueError: For a count that is not a non-negative whole number.
+
+    """
+    if count_to != int(count_to) or count_to < 0:
+        message = f"upto takes a non-negative whole number, not {count_to}"
+        raise ValueError(message)
+    return [float(index) for index in range(int(count_to))]
+
+
+def tick() -> int:
+    """Return the tick being computed."""
+    return _current().access.tick()
+
+
+def count(kind: _KindMembers) -> int:
+    """Return the number of living motes of a kind; not in a rule."""
+    return _current().access.count(kind.name)
+
+
+def total(field_ref: FieldRef) -> float:
+    """Return the sum of a field over the living motes of a kind, in slot order; not in a rule."""
+    return _current().access.total(field_ref.kind, field_ref.field)
+
+
+def spawn(kind: AgentKind, fields: Mapping[str, float], at: Sequence[float] | ModelMote) -> None:
+    """Create a free mote; in a synchronous rule it appears when the pass ends.
+
+    `fields` are those that differ from the kind's initial values.
+
+    `at` is one coordinate per dimension, or a patch for its centre.
+    """
+    frame = _current()
+    point = frame.space.centre_of(at.slot) if isinstance(at, ModelMote) else list(at)
+    frame.access.spawn(kind.name, point, dict(fields))
+
+
+def position(*coordinates: float) -> list[float]:
+    """Return a point from one coordinate per dimension."""
+    return list(coordinates)
+
+
+def transfer(field_ref: FieldRef, source: ModelMote, target: ModelMote, amount: float) -> None:
+    """Ask to move some of a conserved field between two motes of the visited kind.
+
+    Requests settle together when the pass ends.
+
+    The amount is rounded down to the quantum and scaled down if the source cannot afford it.
+    """
+    _current().access.transfer(field_ref, source.slot, target.slot, amount)
+
+
+def floor(x: float) -> float:
+    """Return the greatest whole number not above a number."""
+    return float(math.floor(x)) if math.isfinite(x) else x
+
+
+def ceil(x: float) -> float:
+    """Return the least whole number not below a number."""
+    return float(math.ceil(x)) if math.isfinite(x) else x
+
+
+def nearest(x: float) -> float:
+    """Return the nearest whole number, halves rounding up: `floor(x + 0.5)`."""
+    return floor(x + 0.5)
+
+
+def absolute(x: float) -> float:
+    """Return the magnitude of a number."""
+    return math.fabs(x)
+
+
+def minimum(a: float, b: float) -> float:
+    """Return the lesser of two numbers: NaN if either is NaN, and -0 below 0."""
+    if math.isnan(a) or math.isnan(b):
+        return math.nan
+    if a == b:
+        return a if math.copysign(1.0, a) < 0 else b
+    return min(b, a)
+
+
+def maximum(a: float, b: float) -> float:
+    """Return the greater of two numbers: NaN if either is NaN, and 0 above -0."""
+    if math.isnan(a) or math.isnan(b):
+        return math.nan
+    if a == b:
+        return b if math.copysign(1.0, a) < 0 else a
+    return max(b, a)
+
+
+def sqrt(x: float) -> float:
+    """Return the correctly rounded square root, NaN for a negative number."""
+    return math.sqrt(x) if x >= 0 or math.isnan(x) else math.nan
+
+
+def fmod(a: float, b: float) -> float:
+    """Return the remainder of a division with the sign of the dividend, as C's `fmod`.
+
+    NaN when the divisor is zero or the dividend is infinite.
+    """
+    if b == 0 or math.isinf(a) or math.isnan(a) or math.isnan(b):
+        return math.nan
+    return math.fmod(a, b)
+
+
+hypot = _motes.hypot
+sin = _motes.sin
+cos = _motes.cos
+power = _motes.power
+
+
+# ----------------------------------------------------------------------------------------------
+# Building a world
+# ----------------------------------------------------------------------------------------------
+
+
+def _number_for(what: str, given: NumberOrParameter, values: Values) -> float:
+    value = values.get(given.name) if isinstance(given, Parameter) else given
+    if value is None or isinstance(value, str):
+        message = f"{what} is not a number"
+        raise ValueError(message)
+    return value
+
+
+def _check_value(declaration: _Declaration, name: str, spec: ParameterSpec, value: object) -> None:
+    prefix = f"{declaration.id}.{name}"
+    if spec["kind"] == "choice":
+        if value not in spec["choices"]:
+            message = f"{prefix}: {value} is not one of the choices"
+            raise ValueError(message)
+        return
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        message = f"{prefix}: a number is required"
+        raise ValueError(message)
+    if spec["kind"] == "integer" and value != int(value):
+        message = f"{prefix}: an integer is required"
+        raise ValueError(message)
+    if value < spec["min"] or value > spec["max"]:
+        message = f"{prefix}: {value} is outside [{spec['min']}, {spec['max']}]"
+        raise ValueError(message)
+
+
+def _resolve_values(declaration: _Declaration, chosen: Mapping[str, ParameterValue]) -> Values:
+    values: Values = {}
+    for name, spec in declaration.parameters.items():
+        value = chosen.get(name, declaration.defaults.get(name))
+        if value is None:
+            message = f"{declaration.id}.{name} has no default and no chosen value"
+            raise ValueError(message)
+        _check_value(declaration, name, spec, value)
+        values[name] = value if isinstance(value, str) else float(value)
+    unknown = next((name for name in chosen if name not in declaration.parameters), None)
+    if unknown is not None:
+        message = f"{declaration.id} has no parameter {unknown}"
+        raise ValueError(message)
+    return values
+
+
+def _lattice_of(
+    declaration: _Declaration,
+    values: Values,
+) -> tuple[_motes.CubicLattice, list[int]]:
+    given = declaration.space
+    if given is None:
+        message = f"{declaration.id} has no space: declare one with torus or bounded"
+        raise RuntimeError(message)
+    sizes = [int(_number_for("a size of the space", size, values)) for size in given.sizes]
+    neighbourhood = (
+        values.get(given.neighbourhood.name)
+        if isinstance(given.neighbourhood, Parameter)
+        else given.neighbourhood
+    )
+    if neighbourhood not in {"moore", "von-neumann"}:
+        message = "the neighbourhood is neither moore nor von-neumann"
+        raise ValueError(message)
+    axes = [_motes.Axis(size, wrap=given.wrap) for size in sizes]
+    return _motes.CubicLattice(axes, str(neighbourhood)), sizes
+
+
+class Simulation:
+    """A model's world, with the surface of a registered model's `motes.ModelWorld`.
+
+    Layers and agent layers are plain data; `layer` and `agents` read the living motes they draw.
+    """
+
+    def __init__(
+        self,
+        declaration: _Declaration,
+        seed: int,
+        chosen: Mapping[str, ParameterValue],
+    ) -> None:
+        """Build the world of a declaration at tick 0."""
+        self._declaration = declaration
+        self._values = _resolve_values(declaration, chosen)
+        self._seed = seed & _UINT32_MASK
+        self._lattice, self._sizes = _lattice_of(declaration, self._values)
+        rules = _RuleAccess()
+        self._frame = _Frame(declaration, self._values, self._lattice, rules)
+        kinds = [
+            _motes.Kind(kind.name, anchored=kind.anchored, fields=kind.fields)
+            for kind in declaration.kinds.values()
+        ]
+        systems = [self._system(rule, rules) for rule in declaration.rules]
+        self._closed = False
+        self._world = _motes.World(_motes.WorldSpec(self._lattice, self._seed, kinds, systems))
+        if declaration.setup is not None:
+            salt, run = declaration.setup
+            stream = _motes.Rng((self._seed ^ salt) & _UINT32_MASK)
+            setup_access = _WorldAccess(self._world, stream, writable=True)
+            with _in_frame(_Frame(declaration, self._values, self._lattice, setup_access)):
+                run()
+        self._read = _Frame(
+            declaration,
+            self._values,
+            self._lattice,
+            _WorldAccess(self._world, None, writable=False),
+        )
+
+    def _live(self) -> _motes.World:
+        if self._closed:
+            message = "the world is closed"
+            raise RuntimeError(message)
+        return self._world
+
+    def _system(self, rule: _Rule, access: _RuleAccess) -> _motes.System:
+        def run(mote: _motes.Mote, context: _motes.Context) -> None:
+            access.mote = mote
+            access.context = context
+            access.kind = rule.kind
+            with _in_frame(self._frame):
+                rule.run(ModelMote(rule.kind, mote.slot))
+
+        return _motes.System(rule.name, rule.kind, rule.mode, run, period=rule.period)
+
+    @property
+    def id(self) -> str:
+        """The model's id."""
+        return self._declaration.id
+
+    @property
+    def seed(self) -> int:
+        """The seed, converted to 32 bits."""
+        return self._seed
+
+    @property
+    def values(self) -> Values:
+        """The value of every parameter, the defaults included."""
+        return dict(self._values)
+
+    @property
+    def layers(self) -> list[LayerSpec]:
+        """The layers a renderer offers, first the one shown by default."""
+        return [layer.copy() for layer in self._declaration.layers]
+
+    @property
+    def agent_layers(self) -> list[AgentLayerSpec]:
+        """The layers of free motes a renderer draws over the cell layer, in drawing order."""
+        return [layer.copy() for layer in self._declaration.agent_layers]
+
+    @property
+    def tick(self) -> int:
+        """The ticks computed so far."""
+        return self._live().tick
+
+    def step(self, ticks: int = 1) -> None:
+        """Compute ticks, one when absent."""
+        self._live().run(ticks)
+
+    def run(self, ticks: int) -> None:
+        """Compute ticks."""
+        self._live().run(ticks)
+
+    def metrics(self) -> Metrics:
+        """Return the model's metrics now, in declaration order."""
+        with _in_frame(self._read):
+            return {name: float(report()) for name, report in self._declaration.metrics.items()}
+
+    def serialise(self) -> bytes:
+        """Return the state as bytes."""
+        return self._live().serialise()
+
+    def restore(self, snapshot: bytes) -> None:
+        """Replace the state with bytes `serialise` gave for the same model, values and seed."""
+        self._live().load(snapshot)
+
+    def space(self) -> SpaceDescription:
+        """Describe the space: dimensions, cell count, every cell's centre and the axis sizes."""
+        return {
+            "dimensions": self._lattice.dimensions,
+            "cellCount": self._lattice.cell_count,
+            "centres": [
+                coordinate
+                for cell in range(self._lattice.cell_count)
+                for coordinate in self._lattice.centre_of(cell)
+            ],
+            "axisSizes": list(self._sizes),
+        }
+
+    def cell_containing(self, point: Sequence[float]) -> int | None:
+        """Return the cell of the space containing a point, or None outside a bounded space."""
+        return self._lattice.cell_containing(point)
+
+    def layer(self, kind: str, field_name: str) -> LayerData:
+        """Read one field of every living mote of a kind."""
+        anchored = _kind_of(self._declaration, kind).anchored
+        slots = self._live().slots(kind)
+        positions: list[float] = []
+        if not anchored:
+            for slot in slots:
+                positions.extend(self._live().position_of(kind, slot))
+        return {
+            "anchored": anchored,
+            "slots": slots,
+            "values": [self._live().read(kind, slot, field_name) for slot in slots],
+            "positions": positions,
+        }
+
+    def layer_bytes(self, kind: str, field_name: str) -> bytes:
+        """Read one field as bytes, for a field the model keeps as `u8`."""
+        return bytes(int(value) for value in self.layer(kind, field_name)["values"])
+
+    def agents(self, index: int) -> AgentData:
+        """Read the living motes of an agent layer, in ascending slot order."""
+        layers = self._declaration.agent_layers
+        if not 0 <= index < len(layers):
+            message = f"no agent layer {index} of {len(layers)}"
+            raise ValueError(message)
+        layer = layers[index]
+        kind = layer["kind"]
+        slots = self._live().slots(kind)
+
+        def read(name: str) -> list[float]:
+            return [self._live().read(kind, slot, name) for slot in slots]
+
+        colour = layer["colour"]
+        size = layer.get("size")
+        return {
+            "slots": slots,
+            "positions": [
+                coordinate for slot in slots for coordinate in self._live().position_of(kind, slot)
+            ],
+            "colour": read(colour["field"]) if colour["by"] == "field" else [],
+            "size": read(size["field"]) if size is not None else [],
+            "heading": [value for name in layer.get("heading", []) for value in read(name)],
+        }
+
+    def close(self) -> None:
+        """End use of the world: every later call raises."""
+        self._closed = True
+
+
+# ----------------------------------------------------------------------------------------------
+# Declaring a model
+# ----------------------------------------------------------------------------------------------
+
+
+def _check_name(what: str, name: str, allowed: str) -> None:
+    if re.fullmatch(allowed, name) is None:
+        message = f"{what} {name!r} is not an allowed name"
+        raise ValueError(message)
+
+
+_IDENTIFIER = r"[a-z][a-z0-9_]*"
+_METRIC_NAME = r"[a-z][A-Za-z0-9_]*"
+_MODEL_ID = r"[a-z][a-z0-9_-]*"
+
+
+def _range_of(
+    what: str,
+    low: float | None,
+    high: float | None,
+) -> tuple[float, float] | Literal["auto"]:
+    if low is None and high is None:
+        return "auto"
+    if low is None or high is None:
+        message = f"{what} needs both ends of its range or neither"
+        raise ValueError(message)
+    return (low, high)
+
+
+class Model:
+    """A model's declaration: parameters, a space, kinds, a setup, rules, metrics and layers.
+
+    Declare with the members below, then `build(seed, values)` as often as wanted.
+    """
+
+    def __init__(self, model_id: str, **options: object) -> None:
+        """Declare a model; see `model`."""
+        _check_name("the model id", model_id, _MODEL_ID)
+        baseline = options.get("baseline_ticks", DEFAULT_BASELINE_TICKS)
+        self._declaration = _Declaration(
+            id=model_id,
+            title=str(options.get("title", model_id)),
+            summary=str(options.get("summary", "")),
+            category=str(options.get("category", "showcase")),
+            baseline_ticks=int(baseline) if isinstance(baseline, int) else DEFAULT_BASELINE_TICKS,
+        )
+
+    @property
+    def id(self) -> str:
+        """The model's id."""
+        return self._declaration.id
+
+    def _parameter(self, name: str, spec: ParameterSpec, initial: ParameterValue) -> None:
+        declaration = self._declaration
+        _check_name("a parameter", name, _IDENTIFIER)
+        if name in declaration.parameters:
+            message = f"{declaration.id} already has a parameter {name}"
+            raise ValueError(message)
+        _check_value(declaration, name, spec, initial)
+        declaration.parameters[name] = spec
+        declaration.defaults[name] = initial
+
+    def integer(
+        self,
+        name: str,
+        initial: int,
+        low: int,
+        high: int,
+        unit: str | None = None,
+    ) -> NumberParameter:
+        """Declare an integer parameter on [low, high] with a default and an optional unit.
+
+        Raises:
+            ValueError: For a default outside the range or a name already used.
+
+        """
+        spec: ParameterSpec = {"kind": "integer", "min": low, "max": high}
+        if unit is not None:
+            spec["unit"] = unit
+        self._parameter(name, spec, initial)
+        return NumberParameter(name)
+
+    def real(
+        self,
+        name: str,
+        initial: float,
+        low: float,
+        high: float,
+        **options: Unpack[RealOptions],
+    ) -> NumberParameter:
+        """Declare a real parameter on [low, high] with a default, a `scale` and a `unit`.
+
+        Raises:
+            ValueError: For a default outside the range or a name already used.
+
+        """
+        spec: ParameterSpec = {"kind": "real", "min": low, "max": high}
+        if "scale" in options:
+            spec["scale"] = options["scale"]
+        if "unit" in options:
+            spec["unit"] = options["unit"]
+        self._parameter(name, spec, initial)
+        return NumberParameter(name)
+
+    def choice(
+        self,
+        name: str,
+        initial: ParameterValue,
+        choices: Sequence[ParameterValue],
+    ) -> Parameter:
+        """Declare a parameter that is one of a list, with a default that is one of the choices.
+
+        Raises:
+            ValueError: For a default that is not a choice or a name already used.
+
+        """
+        self._parameter(name, {"kind": "choice", "choices": list(choices)}, initial)
+        return Parameter(name)
+
+    def _space(
+        self,
+        sizes: Sequence[NumberOrParameter],
+        neighbourhood: Neighbourhood | Parameter,
+        *,
+        wrap: bool,
+    ) -> None:
+        if self._declaration.space is not None:
+            message = f"{self._declaration.id} already has a space"
+            raise RuntimeError(message)
+        self._declaration.space = _Space(wrap, list(sizes), neighbourhood)
+
+    def torus(
+        self,
+        sizes: Sequence[NumberOrParameter],
+        neighbourhood: Neighbourhood | Parameter = "moore",
+    ) -> None:
+        """Declare the space: a cubic lattice whose axes all wrap.
+
+        The sizes are numbers or parameters.
+
+        The neighbourhood is `"moore"`, `"von-neumann"` or a choice parameter giving one.
+        """
+        self._space(sizes, neighbourhood, wrap=True)
+
+    def bounded(
+        self,
+        sizes: Sequence[NumberOrParameter],
+        neighbourhood: Neighbourhood | Parameter = "moore",
+    ) -> None:
+        """Declare the space: a cubic lattice with open edges; arguments as `torus`."""
+        self._space(sizes, neighbourhood, wrap=False)
+
+    def _kind(self, name: str, fields: Mapping[str, _motes.Field], *, anchored: bool) -> _Kind:
+        declaration = self._declaration
+        _check_name("a kind", name, _IDENTIFIER)
+        if name in declaration.kinds:
+            message = f"{declaration.id} already has a kind {name}"
+            raise ValueError(message)
+        for field_name in fields:
+            _check_name("a field", field_name, _IDENTIFIER)
+            if field_name in _RESERVED_MEMBERS:
+                message = f"{field_name} is a member of a mote or a kind and cannot name a field"
+                raise ValueError(message)
+        kind = _Kind(name, anchored, dict(fields))
+        declaration.kinds[name] = kind
+        return kind
+
+    def patches(self, name: str, **fields: _motes.Field) -> PatchKind:
+        """Declare a kind with one mote per cell; its fields are the keywords, in storage order."""
+        return PatchKind(self._declaration, self._kind(name, fields, anchored=True))
+
+    def agents(self, name: str, **fields: _motes.Field) -> AgentKind:
+        """Declare a kind of motes that move through the space; its fields are the keywords."""
+        return AgentKind(self._declaration, self._kind(name, fields, anchored=False))
+
+    @overload
+    def setup(self, salt: int, run: Callable[[], object]) -> Callable[[], object]: ...
+
+    @overload
+    def setup(self, salt: int) -> Callable[[SetupT], SetupT]: ...
+
+    def setup(
+        self,
+        salt: int,
+        run: Callable[[], object] | None = None,
+    ) -> Callable[[], object] | Callable[[SetupT], SetupT]:
+        """Declare what happens once when a world is built, as a call or as a decorator.
+
+        Its random draws come from the stream seeded `seed ^ salt`, never the world's own.
+
+        Raises:
+            RuntimeError: When the model already has a setup.
+
+        """
+        if run is None:
+
+            def decorate(function: SetupT) -> SetupT:
+                self.setup(salt, function)
+                return function
+
+            return decorate
+        if self._declaration.setup is not None:
+            message = f"{self._declaration.id} already has a setup"
+            raise RuntimeError(message)
+        self._declaration.setup = (salt, run)
+        return run
+
+    @overload
+    def rule(
+        self,
+        name: str,
+        kind: _KindMembers,
+        mode: RuleMode,
+        run: Callable[[ModelMote], object],
+        *,
+        period: int = 1,
+    ) -> Callable[[ModelMote], object]: ...
+
+    @overload
+    def rule(
+        self,
+        name: str,
+        kind: _KindMembers,
+        mode: RuleMode,
+        *,
+        period: int = 1,
+    ) -> Callable[[RuleT], RuleT]: ...
+
+    def rule(
+        self,
+        name: str,
+        kind: _KindMembers,
+        mode: RuleMode,
+        run: Callable[[ModelMote], object] | None = None,
+        *,
+        period: int = 1,
+    ) -> Callable[[ModelMote], object] | Callable[[RuleT], RuleT]:
+        """Declare a rule applied to every mote of a kind each tick, as a call or as a decorator.
+
+        A sequential rule has each mote see the writes before it.
+
+        A synchronous rule has every mote see the state from the start of the pass.
+
+        It runs on ticks that are a multiple of `period`.
+        """
+        if run is None:
+
+            def decorate(function: RuleT) -> RuleT:
+                self.rule(name, kind, mode, function, period=period)
+                return function
+
+            return decorate
+        _kind_of(self._declaration, kind.name)
+        self._declaration.rules.append(_Rule(name, kind.name, mode, period, run))
+        return run
+
+    def metric(self, name: str, run: Callable[[], float]) -> None:
+        """Declare a named number summarising the state.
+
+        It may use `count`, `total`, `tick`, a list's reporters and arithmetic.
+        """
+        _check_name("a metric", name, _METRIC_NAME)
+        if name in self._declaration.metrics:
+            message = f"{self._declaration.id} already has a metric {name}"
+            raise ValueError(message)
+        self._declaration.metrics[name] = run
+
+    def layer(
+        self,
+        field_ref: FieldRef,
+        label: str,
+        palette: Palette,
+        low: float | None = None,
+        high: float | None = None,
+    ) -> None:
+        """Declare a drawable layer of a field of patches over [low, high], or fitted when absent.
+
+        Raises:
+            ValueError: For a free kind or when only one end of the range is given.
+
+        """
+        if not _kind_of(self._declaration, field_ref.kind).anchored:
+            message = f"{field_ref.kind} is a free kind: draw it with agent_layer"
+            raise ValueError(message)
+        self._declaration.layers.append(
+            {
+                "kind": field_ref.kind,
+                "field": field_ref.field,
+                "label": label,
+                "palette": palette,
+                "range": _range_of("a layer", low, high),
+            },
+        )
+
+    def agent_layer(
+        self,
+        kind: AgentKind,
+        label: str,
+        **options: Unpack[AgentLayerOptions],
+    ) -> None:
+        """Declare a drawable layer of free motes.
+
+        Raises:
+            ValueError: Unless exactly one of `class_` and `colour_by` is given, or for a field the
+                kind lacks.
+
+        """
+        declared = _kind_of(self._declaration, kind.name)
+        if declared.anchored:
+            message = f"{kind.name} is a patch kind: draw it with layer"
+            raise ValueError(message)
+        class_ = options.get("class_")
+        colour_by = options.get("colour_by")
+        if (class_ is None) == (colour_by is None):
+            message = "an agent layer needs exactly one of class_ and colour_by"
+            raise ValueError(message)
+        named = [colour_by, options.get("size_by"), *options.get("heading", [])]
+        for field_name in named:
+            if field_name is not None and field_name not in declared.fields:
+                message = f"{kind.name} has no field {field_name}"
+                raise ValueError(message)
+        colour: AgentFieldColour | AgentClassColour
+        if colour_by is not None:
+            colour = {
+                "by": "field",
+                "field": colour_by,
+                "palette": options.get("palette", "sequential"),
+                "range": _range_of("colour_range", *options.get("colour_range", (None, None))),
+            }
+        elif class_ is not None:
+            colour = {"by": "class", "class": class_}
+        else:
+            message = "an agent layer needs exactly one of class_ and colour_by"
+            raise ValueError(message)
+        layer: AgentLayerSpec = {"kind": kind.name, "label": label, "colour": colour}
+        size_by = options.get("size_by")
+        if size_by is not None:
+            layer["size"] = {
+                "field": size_by,
+                "range": _range_of("size_range", *options.get("size_range", (None, None))),
+            }
+        if "heading" in options:
+            layer["heading"] = list(options["heading"])
+        self._declaration.agent_layers.append(layer)
+
+    def definition(self) -> ModelDefinition:
+        """Return the model as plain data, as a registered model carries it."""
+        declaration = self._declaration
+        return {
+            "id": declaration.id,
+            "title": declaration.title,
+            "summary": declaration.summary,
+            "category": declaration.category,
+            "parameters": dict(declaration.parameters),
+            "defaults": dict(declaration.defaults),
+            "baselineTicks": declaration.baseline_ticks,
+            "layers": [layer.copy() for layer in declaration.layers],
+            "agentLayers": [layer.copy() for layer in declaration.agent_layers],
+        }
+
+    def build(self, seed: int, values: Mapping[str, ParameterValue] | None = None) -> Simulation:
+        """Build the model's world at tick 0.
+
+        The seed is converted to 32 bits, and `values` are chosen over the defaults.
+
+        Raises:
+            ValueError: For a value outside its parameter's range, a name that is no parameter or a
+                declaration that does not build.
+
+        """
+        return Simulation(self._declaration, seed, values or {})
+
+
+def model(
+    model_id: str,
+    *,
+    title: str | None = None,
+    summary: str = "",
+    category: str = "showcase",
+    baseline_ticks: int = DEFAULT_BASELINE_TICKS,
+) -> Model:
+    """Declare a model: its id is lower-case words joined by hyphens or underscores.
+
+    The title (the id when absent), summary, category and baseline ticks are optional.
+    """
+    return Model(
+        model_id,
+        title=title if title is not None else model_id,
+        summary=summary,
+        category=category,
+        baseline_ticks=baseline_ticks,
+    )
