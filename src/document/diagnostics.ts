@@ -19,6 +19,8 @@ export const VALIDATION_RULES = {
     "A conserved field changes only through a transfer in a rule; only the setup writes it, to establish the total.",
   "duplicate-name":
     "A name is declared once in its namespace: parameters and kinds share one, fields are per kind, rules and metrics are one each, and a spawn names a field once.",
+  "free-position":
+    "A rule reads the position (`at`, `cellIndex`) of a free mote only for the mote it visits, as the model API does, so another agent's cell is found through the cell it stands in.",
   "generated-field": "A generated field belongs to a patches kind.",
   "generator-purity":
     "A generated field is computed from its cell's position, the parameters and the seed alone, so it never reads a field or the world, draws, or calls a routine that does.",
@@ -47,7 +49,7 @@ export const VALIDATION_RULES = {
   "redeclared-local":
     "A local is declared once, never again while it is in scope, and never under the name of a parameter or kind.",
   "repeat-count":
-    "A constant repeat count is a whole number from 0 to the most passes a loop may have, which is twice the cells of the largest registered world.",
+    "A constant repeat count is a whole number from 0 to the most passes a loop may have, which is twice the cells of the largest registered world, and a constant radius in steps of a cell is a non-negative whole number.",
   "reporter-effect":
     "A reporter reads and computes: it never writes, so the order its caller evaluates it in is not part of the meaning.",
   "reserved-identifier":

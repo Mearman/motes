@@ -11,10 +11,12 @@ export {
   exactPowerOfTwo,
   exp,
   fractalNoise,
+  groupSizes,
   hashToUnit,
   hypot,
   log,
   MAX_TRIG_ARGUMENT,
+  meanNearestNeighbour,
   pow,
   powInt,
   seedState,
@@ -23,7 +25,7 @@ export {
   tan,
   valueNoise,
 } from "./functions.ts";
-export type { FractalOptions, Rng, RngState, Transfer } from "./functions.ts";
+export type { FractalOptions, Rng, RngState, TorusPoint, Transfer } from "./functions.ts";
 export {
   cellsWithin,
   createCubicLattice,

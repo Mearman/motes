@@ -53,7 +53,7 @@ mod shared;
 mod terrain;
 #[cfg(test)]
 mod testing;
-mod torus;
+pub mod torus;
 
 use crate::error::{Error, Result};
 use crate::js;

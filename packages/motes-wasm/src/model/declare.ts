@@ -3,7 +3,7 @@ import type { Neighbourhood } from "../space.ts";
 import { checkValue, buildWorld } from "./build.ts";
 import { current, currentValues, kindOf } from "./frame.ts";
 import type { Declaration, KindDeclaration } from "./frame.ts";
-import { DEFAULT_BASELINE_TICKS, range } from "./functions.ts";
+import { DEFAULT_BASELINE_TICKS, checkedCell, range } from "./functions.ts";
 import { handleOf, listOf, moteOf } from "./motes.ts";
 import type {
   FieldRef,
@@ -30,6 +30,7 @@ const RESERVED_MEMBERS: ReadonlySet<string> = new Set([
   "name",
   "neighbours",
   "occupants",
+  "occupantsAt",
   "position",
   "set",
   "slot",
@@ -155,6 +156,13 @@ function declareKind<F extends Fields>(
     },
     at: (slot) => moteOf<F>(handleOf(declaration, name, slot), fields),
     name,
+    occupantsAt: (cell) => {
+      const { access, declaration: own } = current();
+      const here = checkedCell(cell);
+      const slots = anchored ? [here] : access.occupants(name, here);
+
+      return listOf(slots.map((slot) => moteOf<F>(handleOf(own, name, slot), fields)));
+    },
   };
   const refs = Object.fromEntries(
     Object.keys(fields).map((field): [string, FieldRef] => [field, { field, kind: name }]),

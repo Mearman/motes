@@ -1,6 +1,7 @@
 //! The engine's pure functions: elementary functions that round identically everywhere, noise, the random generator and transfer settlement.
 
 use crate::host::to_js;
+use motes::model::torus::{group_sizes, mean_nearest_neighbour, points_from_pairs};
 use motes::noise::{FractalOptions, fractal_noise};
 use motes::transfer::{Transfer, settle_transfers};
 use motes::{Error, Rng, math, noise, rng};
@@ -161,6 +162,34 @@ pub fn fractal_noise_at(
         point,
         FractalOptions { octaves, lacunarity: *lacunarity, gain: *gain },
     ))
+}
+
+/// The mean over points of the distance to the nearest other point on a square torus of side `size`, or 0 for fewer than two points. `points` holds an `x` then a `y` for each point, in the order they are summed.
+///
+/// # Errors
+///
+/// A `RangeError` when the coordinates do not come in pairs.
+#[wasm_bindgen(js_name = meanNearestNeighbour)]
+pub fn mean_nearest_neighbour_of(points: &[f64], size: f64) -> Result<f64, JsValue> {
+    js_result(points_from_pairs(points).map(|found| mean_nearest_neighbour(&found, size)))
+}
+
+/// The sizes, largest first, of the groups of points linked, directly or through others, by lying within `link` of each other on a square torus of side `size`. `points` holds an `x` then a `y` for each point.
+///
+/// # Errors
+///
+/// A `RangeError` when the coordinates do not come in pairs or a size exceeds 32 bits.
+#[wasm_bindgen(js_name = groupSizes)]
+pub fn group_sizes_of(points: &[f64], size: f64, link: f64) -> Result<Vec<u32>, JsValue> {
+    js_result(points_from_pairs(points).and_then(|found| {
+        group_sizes(&found, size, link)
+            .into_iter()
+            .map(|group| {
+                u32::try_from(group)
+                    .map_err(|_| Error::OutOfRange(format!("{group} exceeds a 32-bit size")))
+            })
+            .collect()
+    }))
 }
 
 /// The state a seed starts the generator in, the seed converted to 32 bits as JavaScript's `seed >>> 0` does.

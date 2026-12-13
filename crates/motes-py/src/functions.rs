@@ -1,6 +1,7 @@
 //! The engine's pure functions: elementary functions that round identically on every platform, noise, the random generator and transfer settlement.
 
 use crate::errors::py_result;
+use motes::model::torus;
 use motes::noise::FractalOptions;
 use motes::transfer::Transfer;
 use motes::{Rng as EngineRng, math, noise, rng};
@@ -131,6 +132,24 @@ pub fn fractal_noise(
         options.gain = given;
     }
     py_result(noise::fractal_noise(seed, &point.extract::<Vec<f64>>()?, options))
+}
+
+/// The mean over points of the distance to the nearest other point on a square torus of side `size`, or 0 for fewer than two points; `points` holds an `x` then a `y` for each point, in the order they are summed.
+#[pyfunction]
+pub fn mean_nearest_neighbour(points: &Bound<'_, PyAny>, size: f64) -> PyResult<f64> {
+    py_result(
+        torus::points_from_pairs(&points.extract::<Vec<f64>>()?)
+            .map(|found| torus::mean_nearest_neighbour(&found, size)),
+    )
+}
+
+/// The sizes, largest first, of the groups of points linked, directly or through others, by lying within `link` of each other on a square torus of side `size`; `points` holds an `x` then a `y` for each point.
+#[pyfunction]
+pub fn group_sizes(points: &Bound<'_, PyAny>, size: f64, link: f64) -> PyResult<Vec<usize>> {
+    py_result(
+        torus::points_from_pairs(&points.extract::<Vec<f64>>()?)
+            .map(|found| torus::group_sizes(&found, size, link)),
+    )
 }
 
 /// The four-word state a seed starts the generator in.

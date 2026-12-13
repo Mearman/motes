@@ -396,7 +396,7 @@
       "language": "typescript",
       "line": 22,
       "origin": "dialect",
-      "reason": "frobnicate is not a function of the motes dialect, which calls only the model API's functions (ascending, below, cellIndex, chance, includesValue, coordinate, count, fractalNoise, itemAt, lengthOf, abs, ceil, cos, exp, floor, hypot, log, max, min, nearest, pow, sin, sqrt, without, emptyMotes, pick, position, random, seed, takeFirst, tick, total, valueNoise)"
+      "reason": "frobnicate is not a function of the motes dialect, which calls only the model API's functions (ascending, below, cellIndex, cellOf, cellsWithin, centreOf, chance, includesValue, coordinate, count, fractalNoise, groupSizes, itemAt, lengthOf, abs, ceil, cos, exp, floor, hypot, log, max, min, nearest, pow, sin, sqrt, meanNearestNeighbour, without, emptyMotes, neighboursOf, pick, position, random, seed, takeFirst, tick, total, valueNoise)"
     },
     {
       "base": "life",
@@ -412,7 +412,7 @@
       "language": "python",
       "line": 21,
       "origin": "dialect",
-      "reason": "frobnicate is not a function of the motes dialect, which calls only the model API's functions (ascending, below, cell_index, chance, includes_value, coordinate, count, fractal_noise, item_at, length_of, absolute, ceil, cos, exp, floor, hypot, log, maximum, minimum, nearest, power, sin, sqrt, without, empty_motes, pick, position, random, seed, take_first, tick, total, value_noise)"
+      "reason": "frobnicate is not a function of the motes dialect, which calls only the model API's functions (ascending, below, cell_index, cell_of, cells_within, centre_of, chance, includes_value, coordinate, count, fractal_noise, group_sizes, item_at, length_of, absolute, ceil, cos, exp, floor, hypot, log, maximum, minimum, nearest, power, sin, sqrt, mean_nearest_neighbour, without, empty_motes, neighbours_of, pick, position, random, seed, take_first, tick, total, value_noise)"
     },
     {
       "base": "life",
@@ -1020,7 +1020,7 @@
       "language": "python",
       "line": 18,
       "origin": "dialect",
-      "reason": "__import__ is not a function of the motes dialect, which calls only the model API's functions (ascending, below, cell_index, chance, includes_value, coordinate, count, fractal_noise, item_at, length_of, absolute, ceil, cos, exp, floor, hypot, log, maximum, minimum, nearest, power, sin, sqrt, without, empty_motes, pick, position, random, seed, take_first, tick, total, value_noise)"
+      "reason": "__import__ is not a function of the motes dialect, which calls only the model API's functions (ascending, below, cell_index, cell_of, cells_within, centre_of, chance, includes_value, coordinate, count, fractal_noise, group_sizes, item_at, length_of, absolute, ceil, cos, exp, floor, hypot, log, maximum, minimum, nearest, power, sin, sqrt, mean_nearest_neighbour, without, empty_motes, neighbours_of, pick, position, random, seed, take_first, tick, total, value_noise)"
     },
     {
       "base": "life",
@@ -4065,6 +4065,262 @@
       "line": 7,
       "origin": "dialect",
       "reason": "a computed size is lambda: followed by an expression of the parameters"
+    },
+    {
+      "base": "corpus/cells",
+      "column": 35,
+      "construct": "a call of cellOf with 2 arguments",
+      "edits": [
+        [
+          "cellOf(position(6, 6))",
+          "cellOf(position(6, 6), 1)"
+        ]
+      ],
+      "id": "cell-of-two-points (typescript)",
+      "language": "typescript",
+      "line": 29,
+      "origin": "dialect",
+      "reason": "cellOf takes 1 argument, not 2"
+    },
+    {
+      "base": "corpus/cells",
+      "column": 37,
+      "construct": "a call of cell_of with 2 arguments",
+      "edits": [
+        [
+          "cell_of(position(6.0, 6.0))",
+          "cell_of(position(6.0, 6.0), 1.0)"
+        ]
+      ],
+      "id": "cell-of-two-points (python)",
+      "language": "python",
+      "line": 29,
+      "origin": "dialect",
+      "reason": "cell_of takes 1 argument, not 2"
+    },
+    {
+      "base": "corpus/cells",
+      "column": 44,
+      "construct": "a call of cellsWithin with 1 arguments",
+      "edits": [
+        [
+          "cellsWithin(0, 2)",
+          "cellsWithin(0)"
+        ]
+      ],
+      "id": "cells-within-without-radius (typescript)",
+      "language": "typescript",
+      "line": 35,
+      "origin": "dialect",
+      "reason": "cellsWithin takes 2 arguments, not 1"
+    },
+    {
+      "base": "corpus/cells",
+      "column": 47,
+      "construct": "a call of cells_within with 1 arguments",
+      "edits": [
+        [
+          "cells_within(0.0, 2.0)",
+          "cells_within(0.0)"
+        ]
+      ],
+      "id": "cells-within-without-radius (python)",
+      "language": "python",
+      "line": 35,
+      "origin": "dialect",
+      "reason": "cells_within takes 2 arguments, not 1"
+    },
+    {
+      "base": "corpus/cells",
+      "column": 38,
+      "construct": "a name that is not a kind",
+      "edits": [
+        [
+          "bug.occupantsAt(0)",
+          "ghost.occupantsAt(0)"
+        ]
+      ],
+      "id": "occupants-at-of-a-name-not-a-kind (typescript)",
+      "language": "typescript",
+      "line": 31,
+      "origin": "dialect",
+      "reason": "ghost is not a declared kind; name the variable a kind was declared into"
+    },
+    {
+      "base": "corpus/cells",
+      "column": 41,
+      "construct": "a name that is not a kind",
+      "edits": [
+        [
+          "bug.occupants_at(0.0)",
+          "ghost.occupants_at(0.0)"
+        ]
+      ],
+      "id": "occupants-at-of-a-name-not-a-kind (python)",
+      "language": "python",
+      "line": 31,
+      "origin": "dialect",
+      "reason": "ghost is not a declared kind; name the variable a kind was declared into"
+    },
+    {
+      "base": "corpus/cells",
+      "column": 38,
+      "construct": "a call of occupantsAt with 0 arguments",
+      "edits": [
+        [
+          "bug.occupantsAt(0)",
+          "bug.occupantsAt()"
+        ]
+      ],
+      "id": "occupants-at-without-a-cell (typescript)",
+      "language": "typescript",
+      "line": 31,
+      "origin": "dialect",
+      "reason": "occupantsAt takes 1 argument, not 0"
+    },
+    {
+      "base": "corpus/cells",
+      "column": 41,
+      "construct": "a call of occupants_at with 0 arguments",
+      "edits": [
+        [
+          "bug.occupants_at(0.0)",
+          "bug.occupants_at()"
+        ]
+      ],
+      "id": "occupants-at-without-a-cell (python)",
+      "language": "python",
+      "line": 31,
+      "origin": "dialect",
+      "reason": "occupants_at takes 1 argument, not 0"
+    },
+    {
+      "base": "corpus/cells",
+      "column": 47,
+      "construct": "a call of neighboursOf with 2 arguments",
+      "edits": [
+        [
+          "lengthOf(neighboursOf(0))",
+          "lengthOf(neighboursOf(0, 1))"
+        ]
+      ],
+      "id": "neighbours-of-two-cells (typescript)",
+      "language": "typescript",
+      "line": 33,
+      "origin": "dialect",
+      "reason": "neighboursOf takes 1 argument, not 2"
+    },
+    {
+      "base": "corpus/cells",
+      "column": 50,
+      "construct": "a call of neighbours_of with 2 arguments",
+      "edits": [
+        [
+          "length_of(neighbours_of(0.0))",
+          "length_of(neighbours_of(0.0, 1.0))"
+        ]
+      ],
+      "id": "neighbours-of-two-cells (python)",
+      "language": "python",
+      "line": 33,
+      "origin": "dialect",
+      "reason": "neighbours_of takes 1 argument, not 2"
+    },
+    {
+      "base": "corpus/cells",
+      "column": 39,
+      "construct": "a call of groupSizes with 2 arguments",
+      "edits": [
+        [
+          "lengthOf(groupSizes(bug.all(), 8, 1.5))",
+          "lengthOf(groupSizes(bug.all(), 8))"
+        ]
+      ],
+      "id": "group-sizes-without-link (typescript)",
+      "language": "typescript",
+      "line": 38,
+      "origin": "dialect",
+      "reason": "groupSizes takes 3 arguments, not 2"
+    },
+    {
+      "base": "corpus/cells",
+      "column": 42,
+      "construct": "a call of group_sizes with 2 arguments",
+      "edits": [
+        [
+          "length_of(group_sizes(bug.all(), 8.0, 1.5))",
+          "length_of(group_sizes(bug.all(), 8.0))"
+        ]
+      ],
+      "id": "group-sizes-without-link (python)",
+      "language": "python",
+      "line": 38,
+      "origin": "dialect",
+      "reason": "group_sizes takes 3 arguments, not 2"
+    },
+    {
+      "base": "corpus/cells",
+      "column": 31,
+      "construct": "a call of meanNearestNeighbour with 1 arguments",
+      "edits": [
+        [
+          "meanNearestNeighbour(bug.byCell(), 8)",
+          "meanNearestNeighbour(bug.byCell())"
+        ]
+      ],
+      "id": "mean-nearest-neighbour-without-size (typescript)",
+      "language": "typescript",
+      "line": 36,
+      "origin": "dialect",
+      "reason": "meanNearestNeighbour takes 2 arguments, not 1"
+    },
+    {
+      "base": "corpus/cells",
+      "column": 33,
+      "construct": "a call of mean_nearest_neighbour with 1 arguments",
+      "edits": [
+        [
+          "mean_nearest_neighbour(bug.by_cell(), 8.0)",
+          "mean_nearest_neighbour(bug.by_cell())"
+        ]
+      ],
+      "id": "mean-nearest-neighbour-without-size (python)",
+      "language": "python",
+      "line": 36,
+      "origin": "dialect",
+      "reason": "mean_nearest_neighbour takes 2 arguments, not 1"
+    },
+    {
+      "base": "corpus/cells",
+      "column": 42,
+      "construct": "a call of centreOf with 0 arguments",
+      "edits": [
+        [
+          "centreOf(54)",
+          "centreOf()"
+        ]
+      ],
+      "id": "centre-of-without-cell (typescript)",
+      "language": "typescript",
+      "line": 32,
+      "origin": "dialect",
+      "reason": "centreOf takes 1 argument, not 0"
+    },
+    {
+      "base": "corpus/cells",
+      "column": 44,
+      "construct": "a call of centre_of with 0 arguments",
+      "edits": [
+        [
+          "centre_of(54.0)",
+          "centre_of()"
+        ]
+      ],
+      "id": "centre-of-without-cell (python)",
+      "language": "python",
+      "line": 32,
+      "origin": "dialect",
+      "reason": "centre_of takes 1 argument, not 0"
     }
   ],
   "variations": [
@@ -4962,6 +5218,72 @@
         ]
       ],
       "id": "network across lines (python)",
+      "language": "python"
+    },
+    {
+      "base": "corpus/cells",
+      "edits": [
+        [
+          "cellOf(position(6, 6))",
+          "cellOf((position(6, 6)))"
+        ]
+      ],
+      "id": "cells in parentheses (typescript)",
+      "language": "typescript"
+    },
+    {
+      "base": "corpus/cells",
+      "edits": [
+        [
+          "cell_of(position(6.0, 6.0))",
+          "cell_of((position(6.0, 6.0)))"
+        ]
+      ],
+      "id": "cells in parentheses (python)",
+      "language": "python"
+    },
+    {
+      "base": "corpus/cells",
+      "edits": [
+        [
+          "cellsWithin(0, 2)",
+          "cellsWithin(\n    0,\n    2,\n  )"
+        ]
+      ],
+      "id": "cells across lines (typescript)",
+      "language": "typescript"
+    },
+    {
+      "base": "corpus/cells",
+      "edits": [
+        [
+          "cells_within(0.0, 2.0)",
+          "cells_within(\n    0.0,\n    2.0,\n)"
+        ]
+      ],
+      "id": "cells across lines (python)",
+      "language": "python"
+    },
+    {
+      "base": "corpus/cells",
+      "edits": [
+        [
+          "lengthOf(neighboursOf(0))",
+          "lengthOf(neighboursOf(0,))"
+        ]
+      ],
+      "id": "cells with a trailing comma (typescript)",
+      "language": "typescript"
+    },
+    {
+      "base": "corpus/cells",
+      "edits": [
+        [
+          "centre_of(54.0)",
+          "centre_of(54)"
+        ]
+      ],
+      "id": "cells integer written without a point (python)",
       "language": "python"
     }
   ]

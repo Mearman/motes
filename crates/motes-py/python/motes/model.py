@@ -37,7 +37,7 @@ if TYPE_CHECKING:
     _RuleMode = Literal["sequential", "synchronous"]
     _Palette = Literal["binary", "categorical", "diverging", "sequential", "terrain", "water"]
     _Neighbourhood = Literal["moore", "von-neumann"]
-    from collections.abc import Iterator, Mapping, Sequence
+    from collections.abc import Iterable, Iterator, Mapping, Sequence
 
     from typing_extensions import Required, Unpack
 
@@ -78,6 +78,9 @@ __all__ = [
     "below",
     "ceil",
     "cell_index",
+    "cell_of",
+    "cells_within",
+    "centre_of",
     "chance",
     "conserved",
     "coordinate",
@@ -91,6 +94,7 @@ __all__ = [
     "fmod",
     "fractal_noise",
     "generated",
+    "group_sizes",
     "hypot",
     "i32",
     "includes_value",
@@ -98,9 +102,11 @@ __all__ = [
     "length_of",
     "log",
     "maximum",
+    "mean_nearest_neighbour",
     "minimum",
     "model",
     "nearest",
+    "neighbours_of",
     "pick",
     "position",
     "power",
@@ -143,6 +149,7 @@ _RESERVED_MEMBERS = frozenset(
         "name",
         "neighbours",
         "occupants",
+        "occupants_at",
         "position",
         "slot",
         "within",
@@ -151,6 +158,7 @@ _RESERVED_MEMBERS = frozenset(
 _UINT32_MASK = 0xFFFFFFFF
 _Lattice = Union[_motes.CubicLattice, _motes.HexLattice, _motes.GeodesicSphere, _motes.SmallWorld]
 HALF = 0.5
+_TORUS_AXES = 2
 
 
 class IntegerOptions(TypedDict, total=False):
@@ -803,6 +811,18 @@ class _KindMembers:
         ]
         return MoteList(ModelMote(self._kind.name, slot) for slot in slots)
 
+    def occupants_at(self, cell: float) -> MoteList:
+        """Return the motes of this kind in a cell: a free kind's in slot order, or a patch's own.
+
+        Raises:
+            ValueError: For a cell outside the space.
+
+        """
+        frame = _current()
+        here = _checked_cell(cell)
+        slots = [here] if self._kind.anchored else frame.access.occupants(self._kind.name, here)
+        return MoteList(ModelMote(self._kind.name, slot) for slot in slots)
+
     def at(self, slot: int) -> ModelMote:
         """Return the mote in a slot."""
         return ModelMote(self._kind.name, slot)
@@ -1261,6 +1281,83 @@ def coordinate(point: Sequence[float], axis: float) -> float:
 
     """
     return point[_index("coordinate", axis, len(point))]
+
+
+def _checked_cell(cell: float) -> int:
+    """Return a cell index as an int.
+
+    Raises:
+        ValueError: Unless it is a whole number from 0 below the number of cells.
+
+    """
+    count = _current().space.cell_count
+    if not math.isfinite(cell) or cell != int(cell) or not 0 <= cell < count:
+        message = f"a cell is a whole number from 0 below {count}, not {cell}"
+        raise ValueError(message)
+    return int(cell)
+
+
+def cell_of(point: Sequence[float]) -> float:
+    """Return the index of the cell of the space that contains a point.
+
+    It names a cell for a model with no patches kind.
+
+    Raises:
+        ValueError: For a point outside a bounded space or of the wrong dimension.
+
+    """
+    cell = _current().space.cell_containing(point)
+    if cell is None:
+        message = f"the point ({', '.join(str(each) for each in point)}) is outside the space"
+        raise ValueError(message)
+    return float(cell)
+
+
+def centre_of(cell: float) -> list[float]:
+    """Return the position at the centre of a cell, one coordinate per axis."""
+    return list(_current().space.centre_of(_checked_cell(cell)))
+
+
+def neighbours_of(cell: float) -> list[float]:
+    """Return the cells that neighbour a cell, in ascending order, as the engine lists them."""
+    return [float(each) for each in _current().space.neighbours(_checked_cell(cell))]
+
+
+def cells_within(cell: float, radius: float) -> list[float]:
+    """Return the cells within some whole number of steps of a cell, the cell itself first."""
+    rings = _whole("cells_within", radius)
+    return [float(each) for each in _current().space.cells_within(_checked_cell(cell), rings)]
+
+
+def _point_of(mote: ModelMote) -> tuple[float, float]:
+    """Return the first two coordinates of a mote's position."""
+    position = mote.position
+    if len(position) < _TORUS_AXES:
+        message = "a point of a torus has two coordinates, and the space has fewer axes"
+        raise ValueError(message)
+    return position[0], position[1]
+
+
+def _flat(motes: Iterable[ModelMote]) -> list[float]:
+    """Return the points of some motes as an x then a y for each, in order."""
+    return [coordinate for mote in motes for coordinate in _point_of(mote)]
+
+
+def mean_nearest_neighbour(motes: Iterable[ModelMote], size: float) -> float:
+    """Return the mean over motes of the distance to the nearest other mote on a square torus.
+
+    The distance is along the shortest way round a torus of side `size`, and the mean is 0 for
+    fewer than two motes. The motes are summed in the order given, such as `kind.by_cell()`.
+    """
+    return _motes.mean_nearest_neighbour(_flat(motes), size)
+
+
+def group_sizes(motes: Iterable[ModelMote], size: float, link: float) -> list[float]:
+    """Return the sizes, largest first, of the groups of motes that lie within `link` of each other.
+
+    Motes are linked directly or through others, on a square torus of side `size`.
+    """
+    return [float(each) for each in _motes.group_sizes(_flat(motes), size, link)]
 
 
 def cell_index(mote: ModelMote) -> float:

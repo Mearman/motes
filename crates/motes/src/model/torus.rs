@@ -1,5 +1,6 @@
 //! Geometry on a square torus, shared by the models whose agents move through continuous space.
 
+use crate::error::{Error, Result};
 use crate::js;
 use crate::math::hypot;
 use crate::topology::fold_wrapped;
@@ -11,6 +12,25 @@ pub struct Point {
     pub x: f64,
     /// The second coordinate.
     pub y: f64,
+}
+
+/// Reads points from a flat list of coordinates, an `x` then a `y` for each point in turn.
+///
+/// # Errors
+///
+/// [`Error::InvalidArgument`] when the list does not hold a whole number of pairs.
+pub fn points_from_pairs(flat: &[f64]) -> Result<Vec<Point>> {
+    let mut points = Vec::with_capacity(flat.len() / 2);
+    for pair in flat.chunks(2) {
+        let [x, y] = pair else {
+            return Err(Error::InvalidArgument(
+                "points are an x then a y each, so their coordinates come in pairs".to_owned(),
+            ));
+        };
+        points.push(Point { x: *x, y: *y });
+    }
+
+    Ok(points)
 }
 
 /// Folds a coordinate onto a torus axis of length `size`, giving the equivalent coordinate in `[0, size)`.
@@ -112,6 +132,13 @@ mod tests {
         let points: Vec<Point> =
             [0.0, 1.0, 2.0, 6.0].iter().map(|&x| Point { x, y: 0.0 }).collect();
         assert_eq!(group_sizes(&points, 20.0, 1.0), vec![3, 1]);
+    }
+
+    #[test]
+    fn reads_points_from_pairs_and_refuses_a_stray_coordinate() {
+        let points = points_from_pairs(&[1.0, 2.0, 3.0, 4.0]).ok();
+        assert_eq!(points, Some(vec![Point { x: 1.0, y: 2.0 }, Point { x: 3.0, y: 4.0 }]));
+        assert!(points_from_pairs(&[1.0, 2.0, 3.0]).is_err());
     }
 
     #[test]

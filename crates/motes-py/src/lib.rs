@@ -71,6 +71,8 @@ fn motes_module(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(functions::hash_to_unit, module)?)?;
     module.add_function(wrap_pyfunction!(functions::value_noise, module)?)?;
     module.add_function(wrap_pyfunction!(functions::fractal_noise, module)?)?;
+    module.add_function(wrap_pyfunction!(functions::mean_nearest_neighbour, module)?)?;
+    module.add_function(wrap_pyfunction!(functions::group_sizes, module)?)?;
     module.add_function(wrap_pyfunction!(functions::seed_state, module)?)?;
     module.add_function(wrap_pyfunction!(functions::settle_transfers, module)?)?;
     Ok(())

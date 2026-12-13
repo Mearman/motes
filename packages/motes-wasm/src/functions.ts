@@ -319,3 +319,27 @@ export function settleTransfers(
     quantum,
   );
 }
+
+/** A point of a square torus, in cell units: its `x` then its `y`. */
+export type TorusPoint = readonly [number, number];
+
+/**
+ * The mean over points of the distance to the nearest other point, along the shortest way round a square torus.
+ * @param points - The points, summed in this order.
+ * @param size - The side of the torus, in cells.
+ * @returns The mean, or 0 for fewer than two points.
+ */
+export function meanNearestNeighbour(points: readonly TorusPoint[], size: number): number {
+  return engine().meanNearestNeighbour(Float64Array.from(points.flat()), size);
+}
+
+/**
+ * The groups of points linked, directly or through others, by lying within a distance of each other on a square torus.
+ * @param points - The points.
+ * @param size - The side of the torus, in cells.
+ * @param link - The greatest distance between two points of a group that are linked.
+ * @returns The size of each group, largest first.
+ */
+export function groupSizes(points: readonly TorusPoint[], size: number, link: number): number[] {
+  return Array.from(engine().groupSizes(Float64Array.from(points.flat()), size, link));
+}

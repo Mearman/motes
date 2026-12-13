@@ -17,6 +17,8 @@ export const PURE_EXPRESSIONS: ReadonlySet<string> = new Set([
   "at",
   "call",
   "cellIndex",
+  "cellOf",
+  "centreOf",
   "choice",
   "cmp",
   "cond",

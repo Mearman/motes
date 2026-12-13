@@ -1,10 +1,20 @@
 import { expect } from "vitest";
 import { createSmallWorld } from "@mearman/motes-wasm";
 import * as api from "@mearman/motes-wasm/model";
-import { FIVE, SEED, SIDE, SIX, THREE } from "./model-probe.ts";
+import { FIVE, FOUR, SEED, SIDE, SIX, THREE, withWalkers } from "./model-probe.ts";
 
 const TWELVE = 12;
 const MOST = 40;
+const STEPS = [-1, 0, 1];
+/** The cells one step from cell 0 of the square probe on its torus (a step along either axis or both, wrapping), in ascending order. */
+const NEIGHBOURS_OF_ORIGIN: readonly number[] = STEPS.flatMap((down) =>
+  STEPS.map((across) => ({ across, down })),
+)
+  .filter((step) => step.across !== 0 || step.down !== 0)
+  .map((step) => ((step.down + SIDE) % SIDE) * SIDE + ((step.across + SIDE) % SIDE))
+  .toSorted((a, b) => a - b);
+const AROUND_ORIGIN: readonly number[] = [0, ...NEIGHBOURS_OF_ORIGIN];
+const FRACTION = 1.5;
 
 /** The hand-written cases of the members that declare a space other than a lattice, keyed by `scope.typescript`. */
 export const SPACE_CASES: Readonly<Record<string, () => void>> = {
@@ -43,5 +53,122 @@ export const SPACE_CASES: Readonly<Record<string, () => void>> = {
     expect(() => {
       m.smallWorld(TWELVE, 2, 0, 0);
     }).toThrow(Error);
+  },
+  "kind.occupantsAt": () => {
+    const probe = withWalkers([
+      [1, 2],
+      [THREE, 0],
+    ]);
+    const seen: number[] = [];
+    probe.m.metric("seen", () => {
+      seen.push(
+        probe.walker.occupantsAt(2 * SIDE + 1).length,
+        probe.walker.occupantsAt(THREE).at(0)?.slot ?? -1,
+        probe.walker.occupantsAt(0).length,
+        probe.cell.occupantsAt(FIVE).at(0)?.slot ?? -1,
+      );
+
+      return 0;
+    });
+    probe.m.build(SEED).metrics();
+    expect(seen).toStrictEqual([1, 1, 0, FIVE]);
+    probe.m.metric("outside", () => probe.walker.occupantsAt(SIDE * SIDE).length);
+    expect(() => probe.m.build(SEED).metrics()).toThrow(RangeError);
+  },
+  "module.cellOf": () => {
+    const probe = withWalkers([]);
+    const seen: number[] = [];
+    probe.m.metric("seen", () => {
+      seen.push(api.cellOf([1, 2]), api.cellOf([SIDE, 0]), api.cellOf([-1, 0]));
+
+      return 0;
+    });
+    probe.m.build(SEED).metrics();
+    expect(seen).toStrictEqual([2 * SIDE + 1, 0, SIDE - 1]);
+    const open = api.model("open");
+    open.bounded([SIDE, SIDE]);
+    open.patches("cell", { mark: api.u8() });
+    open.metric("outside", () => api.cellOf([SIDE, 0]));
+    expect(() => open.build(SEED).metrics()).toThrow(RangeError);
+  },
+  "module.cellsWithin": () => {
+    const probe = withWalkers([]);
+    const seen: number[][] = [];
+    probe.m.metric("seen", () => {
+      seen.push(api.cellsWithin(0, 0), api.cellsWithin(0, 1));
+
+      return 0;
+    });
+    probe.m.build(SEED).metrics();
+    const [self, ring] = seen;
+    expect(self).toStrictEqual([0]);
+    expect(ring?.[0]).toBe(0);
+    expect(ring?.toSorted((a, b) => a - b)).toStrictEqual(AROUND_ORIGIN);
+    probe.m.metric("fraction", () => api.cellsWithin(0, FRACTION).length);
+    expect(() => probe.m.build(SEED).metrics()).toThrow(RangeError);
+  },
+  "module.centreOf": () => {
+    const probe = withWalkers([]);
+    const seen: number[][] = [];
+    probe.m.metric("seen", () => {
+      seen.push(api.centreOf(FIVE), api.centreOf(SIDE * SIDE - 1));
+
+      return 0;
+    });
+    probe.m.build(SEED).metrics();
+    expect(seen).toStrictEqual([
+      [1, 1],
+      [THREE, THREE],
+    ]);
+    probe.m.metric("outside", () => api.centreOf(SIDE * SIDE).length);
+    expect(() => probe.m.build(SEED).metrics()).toThrow(RangeError);
+  },
+  "module.groupSizes": () => {
+    const probe = withWalkers([
+      [1, 2],
+      [THREE, 0],
+    ]);
+    const seen: number[][] = [];
+    probe.m.metric("seen", () => {
+      seen.push(
+        api.groupSizes(probe.walker.all(), FOUR, THREE),
+        api.groupSizes(probe.walker.all(), FOUR, 1),
+        api.groupSizes(probe.walker.byCell(), FOUR, THREE),
+      );
+
+      return 0;
+    });
+    probe.m.build(SEED).metrics();
+    expect(seen).toStrictEqual([[2], [1, 1], [2]]);
+  },
+  "module.meanNearestNeighbour": () => {
+    const probe = withWalkers([
+      [1, 2],
+      [THREE, 0],
+    ]);
+    const seen: number[] = [];
+    probe.m.metric("seen", () => {
+      seen.push(
+        api.meanNearestNeighbour(probe.walker.all(), FOUR),
+        api.meanNearestNeighbour(probe.walker.occupantsAt(0), FOUR),
+      );
+
+      return 0;
+    });
+    probe.m.build(SEED).metrics();
+    expect(seen).toStrictEqual([api.hypot(2, 2), 0]);
+  },
+  "module.neighboursOf": () => {
+    const probe = withWalkers([]);
+    const seen: number[][] = [];
+    probe.m.metric("seen", () => {
+      seen.push(api.neighboursOf(0));
+
+      return 0;
+    });
+    probe.m.build(SEED).metrics();
+    expect(seen).toStrictEqual([NEIGHBOURS_OF_ORIGIN]);
+    probe.m.metric("outside", () => api.neighboursOf(-1).length);
+    expect(() => probe.m.build(SEED).metrics()).toThrow(RangeError);
   },
 };

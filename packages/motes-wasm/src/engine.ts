@@ -197,6 +197,8 @@ export interface Engine {
   hashToUnit: (seed: number, coordinates: Uint32Array) => number;
   valueNoise: (seed: number, point: Float64Array) => number;
   fractalDefaults: (octaves: number) => Float64Array;
+  meanNearestNeighbour: (points: Float64Array, size: number) => number;
+  groupSizes: (points: Float64Array, size: number, link: number) => Uint32Array;
   fractalNoise: (seed: number, point: Float64Array, octaves: number, shape: Float64Array) => number;
   seedState: (seed: number) => Uint32Array;
   settleTransfers: (
