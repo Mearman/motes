@@ -38,7 +38,7 @@ export const VALIDATION_RULES = {
     "A metric reads the world and computes, so it never writes and never draws, and a fold in it runs in the order of the list it loops over.",
   "noise-octaves": "A constant number of octaves of fractal noise is a whole number of at least 1.",
   "network-space":
-    "A small-world network has at least four nodes, a ring that holds its reach (at least twice the reach plus two nodes) and a rewiring from 0 to 1, checked from constants and parameter ranges and, for a computed value, when the world is built.",
+    "A small-world network has at least four nodes, a ring that holds its reach (at least twice the reach plus two nodes) and a rewiring from 0 to 1, refused only when no value in the constants and parameter ranges can satisfy it; a combination of values the ranges allow but the network cannot hold is refused when the world is built.",
   "no-patches": "A block that needs the patches is used only when a patches kind is declared.",
   "no-visited-mote": "The visited mote exists only inside a rule.",
   "parameter-range":

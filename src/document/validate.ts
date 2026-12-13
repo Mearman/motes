@@ -414,23 +414,23 @@ function checkNetwork(space: SmallWorldSpace, c: Context): void {
   const nodes = boundsOf(space.nodes, c);
   const reach = boundsOf(space.reach, c);
   const rewiring = boundsOf(space.rewiring, c);
-  if (nodes !== undefined && nodes[0] < MIN_NODES) {
+  if (nodes !== undefined && nodes[1] < MIN_NODES) {
     c.report(
       ["space", "nodes"],
       "network-space",
-      `A network has at least ${String(MIN_NODES)} nodes, and ${String(nodes[0])} is possible.`,
+      `A network has at least ${String(MIN_NODES)} nodes, and ${String(nodes[1])} is the most it can have.`,
     );
   }
-  if (nodes !== undefined && reach !== undefined && nodes[0] < RING_SLACK * reach[1] + RING_SLACK) {
+  if (nodes !== undefined && reach !== undefined && nodes[1] < RING_SLACK * reach[0] + RING_SLACK) {
     c.report(
       ["space", "nodes"],
       "network-space",
-      `A ring of ${String(nodes[0])} nodes cannot hold ${String(reach[1])} links on each side, which needs at least ${String(RING_SLACK * reach[1] + RING_SLACK)} nodes.`,
+      `A ring of at most ${String(nodes[1])} nodes cannot hold even ${String(reach[0])} links on each side, which needs at least ${String(RING_SLACK * reach[0] + RING_SLACK)} nodes.`,
     );
   }
   if (
     rewiring !== undefined &&
-    (rewiring[0] < REWIRING_RANGE[0] || rewiring[1] > REWIRING_RANGE[1])
+    (rewiring[1] < REWIRING_RANGE[0] || rewiring[0] > REWIRING_RANGE[1])
   ) {
     c.report(
       ["space", "rewiring"],

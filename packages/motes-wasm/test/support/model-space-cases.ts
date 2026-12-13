@@ -49,6 +49,9 @@ export const SPACE_CASES: Readonly<Record<string, () => void>> = {
     expect(world.space().axisSizes).toStrictEqual(Uint32Array.of());
     expect(world.cellContaining([SIX])).toBe(SIX);
     expect(m.build(SEED, { nodes: SIX }).space().cellCount).toBe(SIX);
+    expect(() => m.build(SEED, { nodes: FIVE })).toThrow(
+      /ring of 5 nodes cannot hold 2 links on each side/,
+    );
     expect(() => m.build(SEED, { nodes: FIVE })).toThrow(RangeError);
     expect(() => {
       m.smallWorld(TWELVE, 2, 0, 0);
