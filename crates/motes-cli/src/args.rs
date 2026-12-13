@@ -87,7 +87,8 @@ Examples:
     version,
     about = "Run motes models, parameter searches and sensitivity analyses from the command line",
     long_about = "Run the scenario models that ship with motes, search their parameters and analyse their sensitivity. Everything is deterministic: the same arguments give the same bytes on every platform, and long searches can be split into shards and merged.",
-    after_help = TOP_HELP
+    after_help = TOP_HELP,
+    disable_help_subcommand = true
 )]
 pub struct Cli {
     /// What to do.
@@ -99,6 +100,7 @@ pub struct Cli {
 #[derive(Debug, Subcommand)]
 pub enum Command {
     /// List the shipped models, or show one.
+    #[command(disable_help_subcommand = true)]
     Models {
         /// Which listing.
         #[command(subcommand)]
@@ -119,6 +121,8 @@ pub enum Command {
     /// Print the digest of a run's snapshot.
     #[command(after_help = DIGEST_HELP)]
     Digest(DigestArgs),
+    /// Print the help of a command: `motes help run`.
+    Help(HelpArgs),
 }
 
 /// What `motes models` can do.
@@ -140,6 +144,16 @@ pub enum ModelsCommand {
         #[arg(long)]
         json: bool,
     },
+    /// Print the help of a command: `motes models help show`.
+    Help(HelpArgs),
+}
+
+/// The arguments of the `help` subcommands. They replace clap's built-in `help`, which rejects its own `--help`.
+#[derive(Debug, Args)]
+pub struct HelpArgs {
+    /// The command to describe, such as `run` or `models show`; the one the `help` is under when absent.
+    #[arg(value_name = "COMMAND")]
+    pub topic: Vec<String>,
 }
 
 /// The model and the parameters fixed for a run.

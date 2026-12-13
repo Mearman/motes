@@ -751,3 +751,16 @@ fn help_describes_every_command_with_examples() -> TestResult {
     assert!(motes(&["search", "--help"])?.contains("Sharding:"));
     Ok(())
 }
+
+#[test]
+fn the_help_subcommands_print_help_and_succeed() -> TestResult {
+    let help = motes(&["help", "--help"])?;
+    assert!(help.contains("Usage: motes help"), "{help}");
+    let help = motes(&["models", "help", "--help"])?;
+    assert!(help.contains("Usage: motes models help"), "{help}");
+    assert!(motes(&["help"])?.contains("Examples:"));
+    assert!(motes(&["help", "run"])?.contains("--metrics-every"));
+    assert!(motes(&["models", "help", "show"])?.contains("Usage: motes models show"));
+    assert!(motes_fails(&["help", "nosuch"], 2)?.contains("no command named `nosuch`"));
+    Ok(())
+}
