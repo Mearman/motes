@@ -1,0 +1,107 @@
+from motes.model import (
+    below,
+    cell_of,
+    coordinate,
+    count,
+    divide,
+    empty_motes,
+    f64,
+    floor,
+    hypot,
+    item_at,
+    length_of,
+    maximum,
+    model,
+    pick,
+    position,
+    random,
+    spawn,
+    u8,
+    upto,
+    with_appended,
+)
+
+# Bugs climb the temperature gradient of a diffusing, cooling heat field to its source, with a tolerance and a random wiggle.
+heat_seekers = model("heat-seekers")
+bugs = heat_seekers.integer("bugs", initial=40, minimum=1, maximum=500)
+cooling = heat_seekers.real("cooling", initial=0.02, minimum=0, maximum=0.5)
+diffusion = heat_seekers.real("diffusion", initial=0.5, minimum=0, maximum=1)
+drive = heat_seekers.real("drive", initial=0.9, minimum=0, maximum=1)
+radius = heat_seekers.real("radius", initial=4, minimum=1, maximum=128)
+size = heat_seekers.integer("size", initial=32, minimum=16, maximum=128)
+tolerance = heat_seekers.real("tolerance", initial=0.01, minimum=0, maximum=10)
+wiggle = heat_seekers.real("wiggle", initial=0.1, minimum=0, maximum=1)
+heat_seekers.torus([size, size], "moore")
+patch = heat_seekers.patches("patch", heat=f64(0), source=u8(0))
+bug = heat_seekers.agents("bug")
+# The shortest signed difference along an axis of the torus, between minus half and plus half of its side.
+def wrap_delta(difference: float, side: float) -> float:
+    half = divide(side, 2.0)
+    wrapped = difference
+    if difference > half:
+        wrapped = difference - side
+    elif difference < 0.0 - half:
+        wrapped = difference + side
+    return wrapped
+# How the bugs stand: the share within the radius of the source and the mean temperature of the ground they stand on, which a bug counts for none of when there are no bugs.
+def census(which: float) -> float:
+    middle = floor(divide(size.value, 2.0))
+    near = 0.0
+    temperature = 0.0
+    for b in bug.all():
+        x = coordinate(b.position, 0.0)
+        y = coordinate(b.position, 1.0)
+        if hypot(wrap_delta(middle - x, size.value), wrap_delta(middle - y, size.value)) <= radius.value:
+            near += 1.0
+        temperature += b.cell.heat
+    living = maximum(count(bug), 1.0)
+    return divide(near, living) if which == 0.0 else divide(temperature, living)
+# The source is the cell in the middle, held at its temperature; bugs scatter over the torus.
+@heat_seekers.setup(0x4ea7)
+def setup():
+    middle = floor(divide(size.value, 2.0))
+    source = cell_of(position(middle, middle))
+    item_at(patch.all(), source).set(patch.source, 1.0)
+    item_at(patch.all(), source).set(patch.heat, 100.0)
+    for placed in upto(bugs.value):
+        spawn(bug, {}, position(below(size.value), below(size.value)))
+@heat_seekers.rule("seek", bug, "sequential")
+def seek_rule(me):
+    around = me.cell.neighbours()
+    random_target = pick(around)
+    target = random_target
+    if random() >= wiggle.value and random() < drive.value:
+        here = me.cell.heat
+        warmest = here + tolerance.value
+        best = empty_motes(patch)
+        for n in around:
+            heat = n.heat
+            if heat > warmest:
+                warmest = heat
+                best = empty_motes(patch)
+                best = with_appended(best, n)
+            elif heat == warmest and length_of(best) > 0.0:
+                best = with_appended(best, n)
+        if length_of(best) == 0.0:
+            target = me.cell
+        else:
+            target = pick(best)
+    me.move_to(target)
+@heat_seekers.rule("spread", patch, "synchronous")
+def spread_rule(me):
+    if me.source == 1.0:
+        me.set(patch.heat, 100.0)
+        return
+    around = me.neighbours()
+    neighbours = 0.0
+    for n in around:
+        neighbours += n.heat
+    kept = me.heat * (1.0 - diffusion.value)
+    shared = divide(diffusion.value * neighbours, length_of(around))
+    mixed = kept + shared
+    me.set(patch.heat, mixed * (1.0 - cooling.value))
+heat_seekers.metric("meanTemperature", lambda: census(1.0))
+heat_seekers.metric("nearSource", lambda: census(0.0))
+heat_seekers.layer(patch.heat, "Temperature", "sequential", (0, 100))
+heat_seekers.agent_layer(bug, "Bugs", class_=0)
+build = heat_seekers.build
