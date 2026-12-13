@@ -74,6 +74,11 @@
       "typescript": "total"
     },
     {
+      "python": "divide",
+      "scope": "module",
+      "typescript": "divide"
+    },
+    {
       "python": "spawn",
       "scope": "module",
       "typescript": "spawn"
@@ -467,6 +472,50 @@
           0
         ],
         "result": 1
+      }
+    ],
+    "module.divide": [
+      {
+        "args": [
+          1,
+          2
+        ],
+        "result": 0.5
+      },
+      {
+        "args": [
+          1,
+          0
+        ],
+        "result": "Infinity"
+      },
+      {
+        "args": [
+          -1,
+          0
+        ],
+        "result": "-Infinity"
+      },
+      {
+        "args": [
+          1,
+          -0.0
+        ],
+        "result": "-Infinity"
+      },
+      {
+        "args": [
+          0,
+          0
+        ],
+        "result": "NaN"
+      },
+      {
+        "args": [
+          1e+308,
+          1e-308
+        ],
+        "result": "Infinity"
       }
     ],
     "module.f64": [

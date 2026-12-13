@@ -89,7 +89,7 @@ A rule, the setup or a metric acts on the world whose callback is running, so it
 - Random draws: `random`, `chance`, `below` and `pick` take the engine's stream, the world's in a rule and the setup's in the setup. A metric may not draw.
 - Reading the world: `tick`, `count` and `total` read the world and are available in the setup and in metrics, and `tick` also in a rule.
 - Creating and moving: `spawn` creates a free mote, `position` makes a point, and `transfer` moves a conserved field between two motes of the visited kind.
-- Numbers: `floor`, `ceil`, `nearest`, `abs`, `min`, `max`, `sqrt`, `fmod`, `hypot`, `sin`, `cos` and `pow` take and give doubles, using the engine's own functions where a platform could differ.
+- Numbers: `floor`, `ceil`, `nearest`, `abs`, `min`, `max`, `divide`, `sqrt`, `fmod`, `hypot`, `sin`, `cos` and `pow` take and give doubles, using the engine's own functions where a platform could differ.
 
 In a rule, `me` is the visited mote. Its fields are properties to read, and `set` writes one: in a synchronous rule the write lands when the pass ends, and a write to another mote needs a sequential rule. A patch has `neighbours`, `within`, `occupants`, `count` and `first`; a free mote has `cell`, `moveTo` and `die`. Lists of motes have `sum`, `countWhere` and `best`, and iterate in the order the engine gives.
 
@@ -103,7 +103,7 @@ The members are the same; only spelling differs, by one closed table that the te
 
 Declarations take an options object in TypeScript and keywords in Python, with `min` and `max` spelt `minimum` and `maximum`. A rule is a call in TypeScript and a decorator in Python, and Python also lets you assign a field (`me.alive = 1`) as well as call `set`.
 
-A division by zero gives an infinity in TypeScript and raises in Python, so a rule that may divide by zero tests the divisor first.
+Every number is a double in both languages: Python's `tick`, `count`, `below`, `upto` and a list's `count_where` give floats, and the members that take a count (`below`, `upto`, `within`) accept a whole float, so no arithmetic in Python is integer arithmetic. A division by zero is IEEE in both: `divide` gives an infinity or NaN in Python as `/` does in TypeScript, where it is the plain operator. A Python operation whose builtin differs from IEEE or from the engine is never relied on; the model API has a function for it (`divide`, `fmod`, `sqrt`, `nearest`, `minimum`, `maximum`, `power`, `floor` and `ceil`), and a function added later (`exp`, `log`) takes the engine's own implementation.
 
 ## How it is tested
 

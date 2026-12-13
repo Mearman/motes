@@ -236,6 +236,16 @@ export function max(a: number, b: number): number {
 }
 
 /**
+ * The quotient of two numbers as IEEE division: an infinity or NaN for a zero divisor.
+ * @param a - The dividend.
+ * @param b - The divisor.
+ * @returns `a / b`.
+ */
+export function divide(a: number, b: number): number {
+  return a / b;
+}
+
+/**
  * The square root, correctly rounded.
  * @param x - The number.
  * @returns The root.

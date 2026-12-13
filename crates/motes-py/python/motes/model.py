@@ -78,6 +78,7 @@ __all__ = [
     "conserved",
     "cos",
     "count",
+    "divide",
     "f64",
     "floor",
     "fmod",
@@ -222,7 +223,7 @@ class NumberParameter(Parameter):
         if isinstance(chosen, str):
             message = f"the parameter {self.name} is not a number"
             raise TypeError(message)
-        return chosen
+        return float(chosen)
 
 
 NumberOrParameter = Union[float, Parameter]
@@ -597,11 +598,12 @@ class ModelMote:
         frame = self._patch()
         return MoteList(ModelMote(self._kind, cell) for cell in frame.space.neighbours(self._slot))
 
-    def within(self, radius: int) -> MoteList:
-        """Return the patches within some steps of a patch, itself first."""
+    def within(self, radius: float) -> MoteList:
+        """Return the patches within some whole number of steps of a patch, itself first."""
         frame = self._patch()
+        rings = _whole("within", radius)
         return MoteList(
-            ModelMote(self._kind, cell) for cell in frame.space.cells_within(self._slot, radius)
+            ModelMote(self._kind, cell) for cell in frame.space.cells_within(self._slot, rings)
         )
 
     def occupants(self, kind: AgentKind) -> MoteList:
@@ -611,9 +613,9 @@ class ModelMote:
             ModelMote(kind.name, slot) for slot in frame.access.occupants(kind.name, self._slot)
         )
 
-    def count(self, kind: AgentKind) -> int:
-        """Return the number of living free motes of a kind on a patch."""
-        return len(self.occupants(kind))
+    def count(self, kind: AgentKind) -> float:
+        """Return the number of living free motes of a kind on a patch, as a float."""
+        return float(len(self.occupants(kind)))
 
     def first(self, kind: AgentKind) -> ModelMote | None:
         """Return the first living free mote of a kind on a patch, or None when there is none."""
@@ -650,11 +652,15 @@ class MoteList(list[ModelMote]):
             total_so_far += access.read(field_ref.kind, item.slot, field_ref.field)
         return total_so_far
 
-    def count_where(self, field_ref: FieldRef, value: float) -> int:
-        """Return how many motes have a field equal to a value."""
+    def count_where(self, field_ref: FieldRef, value: float) -> float:
+        """Return how many motes have a field equal to a value, as a float."""
         access = _current().access
-        return sum(
-            1 for item in self if access.read(field_ref.kind, item.slot, field_ref.field) == value
+        return float(
+            sum(
+                1
+                for item in self
+                if access.read(field_ref.kind, item.slot, field_ref.field) == value
+            )
         )
 
     def best(self, field_ref: FieldRef) -> MoteList:
@@ -768,14 +774,27 @@ def chance(probability: float) -> bool:
     return random() < probability
 
 
-def below(bound: int) -> int:
-    """Return an unbiased integer in [0, bound) for a bound from 1 to 2**32.
+def _whole(what: str, x: float) -> int:
+    """Return a whole number given as a float as an int, so a count a rule computes is accepted.
+
+    Raises:
+        ValueError: For a number that is not whole.
+
+    """
+    if not math.isfinite(x) or x != int(x):
+        message = f"{what} takes a whole number, not {x}"
+        raise ValueError(message)
+    return int(x)
+
+
+def below(bound: float) -> float:
+    """Return an unbiased whole number in [0, bound) for a whole bound from 1 to 2**32, as a float.
 
     Raises:
         ValueError: For any other bound.
 
     """
-    return _current().access.rng().next_int(bound)
+    return float(_current().access.rng().next_int(_whole("below", bound)))
 
 
 def pick(items: Sequence[T]) -> T:
@@ -785,7 +804,7 @@ def pick(items: Sequence[T]) -> T:
         ValueError: For an empty sequence.
 
     """
-    return items[below(len(items))]
+    return items[_current().access.rng().next_int(len(items))]
 
 
 def upto(count_to: int) -> list[float]:
@@ -801,14 +820,14 @@ def upto(count_to: int) -> list[float]:
     return [float(index) for index in range(int(count_to))]
 
 
-def tick() -> int:
-    """Return the tick being computed."""
-    return _current().access.tick()
+def tick() -> float:
+    """Return the tick being computed, as a float like every number of the model API."""
+    return float(_current().access.tick())
 
 
-def count(kind: _KindMembers) -> int:
-    """Return the number of living motes of a kind; not in a rule."""
-    return _current().access.count(kind.name)
+def count(kind: _KindMembers) -> float:
+    """Return the number of living motes of a kind, as a float; not in a rule."""
+    return float(_current().access.count(kind.name))
 
 
 def total(field_ref: FieldRef) -> float:
@@ -887,6 +906,15 @@ def maximum(a: float, b: float) -> float:
     if a == b:
         return b if math.copysign(1.0, a) < 0 else a
     return max(b, a)
+
+
+def divide(a: float, b: float) -> float:
+    """Return `a / b` as IEEE division: an infinity or NaN for a zero divisor, never an exception."""
+    if b == 0:
+        if a == 0 or math.isnan(a):
+            return math.nan
+        return math.copysign(math.inf, a) * math.copysign(1.0, b)
+    return a / b
 
 
 def sqrt(x: float) -> float:

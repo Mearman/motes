@@ -8,6 +8,7 @@ export {
   cos,
   count,
   DEFAULT_BASELINE_TICKS,
+  divide,
   f64,
   floor,
   fmod,
