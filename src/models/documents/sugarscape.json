@@ -1,0 +1,1317 @@
+{
+  "agentLayers": [
+    {
+      "colour": {
+        "by": "field",
+        "field": "wealth",
+        "palette": "sequential",
+        "range": "auto"
+      },
+      "kind": "agent",
+      "label": "Agents",
+      "size": {
+        "field": "vision",
+        "range": "auto"
+      }
+    }
+  ],
+  "kinds": [
+    {
+      "fields": [
+        {
+          "chunk": 256,
+          "e": {
+            "args": [
+              {
+                "at": {
+                  "k": "at",
+                  "mote": {
+                    "k": "me"
+                  }
+                },
+                "axis": 0,
+                "k": "coordinate"
+              },
+              {
+                "at": {
+                  "k": "at",
+                  "mote": {
+                    "k": "me"
+                  }
+                },
+                "axis": 1,
+                "k": "coordinate"
+              }
+            ],
+            "k": "call",
+            "name": "capacity_at"
+          },
+          "id": "capacity",
+          "t": "generated",
+          "trivia": {
+            "c": [
+              "The most sugar the patch holds: a whole number from 0 up to four, generated from the seed by fractal noise over the patch's position, never stored."
+            ]
+          }
+        },
+        {
+          "id": "sugar",
+          "init": 0,
+          "t": "f64"
+        },
+        {
+          "id": "agents_here",
+          "init": 0,
+          "t": "u8"
+        }
+      ],
+      "id": "patch",
+      "patch": true
+    },
+    {
+      "fields": [
+        {
+          "id": "wealth",
+          "init": 0,
+          "t": "f64"
+        },
+        {
+          "id": "metabolism",
+          "init": 0,
+          "t": "f64"
+        },
+        {
+          "id": "vision",
+          "init": 0,
+          "t": "f64"
+        }
+      ],
+      "id": "agent",
+      "patch": false
+    }
+  ],
+  "layers": [
+    {
+      "field": "sugar",
+      "kind": "patch",
+      "label": "Sugar",
+      "palette": "sequential",
+      "range": [
+        0,
+        4
+      ]
+    },
+    {
+      "field": "capacity",
+      "kind": "patch",
+      "label": "Capacity",
+      "palette": "terrain",
+      "range": [
+        0,
+        4
+      ]
+    },
+    {
+      "field": "agents_here",
+      "kind": "patch",
+      "label": "Agents",
+      "palette": "sequential",
+      "range": [
+        0,
+        1
+      ]
+    }
+  ],
+  "metrics": [
+    {
+      "body": [],
+      "e": {
+        "args": [
+          0
+        ],
+        "k": "call",
+        "name": "census"
+      },
+      "id": "gini"
+    },
+    {
+      "body": [],
+      "e": {
+        "args": [
+          1
+        ],
+        "k": "call",
+        "name": "census"
+      },
+      "id": "mean_wealth"
+    },
+    {
+      "body": [],
+      "e": {
+        "args": [
+          2
+        ],
+        "k": "call",
+        "name": "census"
+      },
+      "id": "population"
+    },
+    {
+      "body": [],
+      "e": {
+        "args": [
+          3
+        ],
+        "k": "call",
+        "name": "census"
+      },
+      "id": "sugar"
+    }
+  ],
+  "name": "sugarscape",
+  "params": [
+    {
+      "def": 32,
+      "id": "size",
+      "max": 128,
+      "min": 8,
+      "t": "int"
+    },
+    {
+      "def": 150,
+      "id": "initial_agents",
+      "max": 5000,
+      "min": 0,
+      "t": "int"
+    },
+    {
+      "def": 20,
+      "id": "initial_wealth",
+      "max": 1000,
+      "min": 1,
+      "t": "int"
+    },
+    {
+      "def": 4,
+      "id": "metabolism",
+      "max": 10,
+      "min": 1,
+      "t": "int"
+    },
+    {
+      "def": 6,
+      "id": "vision",
+      "max": 10,
+      "min": 1,
+      "t": "int"
+    },
+    {
+      "def": 1,
+      "id": "growback",
+      "max": 10,
+      "min": 0,
+      "t": "int"
+    }
+  ],
+  "routines": [
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "noise",
+          "value": {
+            "k": "fractalNoise",
+            "octaves": 3,
+            "point": {
+              "items": [
+                {
+                  "a": {
+                    "k": "local",
+                    "name": "x"
+                  },
+                  "b": 8,
+                  "k": "arith",
+                  "op": "/"
+                },
+                {
+                  "a": {
+                    "k": "local",
+                    "name": "y"
+                  },
+                  "b": 8,
+                  "k": "arith",
+                  "op": "/"
+                }
+              ],
+              "k": "numbers"
+            },
+            "seed": {
+              "k": "seed"
+            }
+          }
+        },
+        {
+          "k": "let",
+          "name": "fitted",
+          "value": {
+            "fn": "max",
+            "k": "math",
+            "x": 0,
+            "y": {
+              "fn": "min",
+              "k": "math",
+              "x": 1,
+              "y": {
+                "a": {
+                  "a": {
+                    "k": "local",
+                    "name": "noise"
+                  },
+                  "b": 0.3,
+                  "k": "arith",
+                  "op": "-"
+                },
+                "b": {
+                  "a": 0.7,
+                  "b": 0.3,
+                  "k": "arith",
+                  "op": "-"
+                },
+                "k": "arith",
+                "op": "/"
+              }
+            }
+          }
+        }
+      ],
+      "e": {
+        "fn": "min",
+        "k": "math",
+        "x": {
+          "a": 5,
+          "b": 1,
+          "k": "arith",
+          "op": "-"
+        },
+        "y": {
+          "fn": "floor",
+          "k": "math",
+          "x": {
+            "a": {
+              "k": "local",
+              "name": "fitted"
+            },
+            "b": 5,
+            "k": "arith",
+            "op": "*"
+          }
+        }
+      },
+      "gives": "number",
+      "id": "capacity_at",
+      "params": [
+        {
+          "name": "x",
+          "t": "number"
+        },
+        {
+          "name": "y",
+          "t": "number"
+        }
+      ],
+      "t": "reporter",
+      "trivia": {
+        "c": [
+          "The capacity of a patch: three octaves of noise at the patch's centre in units of eight cells, fitted from the range where such noise mostly lies onto five whole levels."
+        ]
+      }
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "held",
+          "value": {
+            "items": [],
+            "k": "numbers"
+          }
+        },
+        {
+          "k": "let",
+          "name": "sum",
+          "value": 0
+        },
+        {
+          "body": [
+            {
+              "k": "append",
+              "name": "held",
+              "value": {
+                "field": "wealth",
+                "k": "of",
+                "mote": {
+                  "k": "local",
+                  "name": "each"
+                }
+              }
+            },
+            {
+              "k": "bump",
+              "name": "sum",
+              "value": {
+                "field": "wealth",
+                "k": "of",
+                "mote": {
+                  "k": "local",
+                  "name": "each"
+                }
+              }
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "byCell",
+            "kind": "agent"
+          },
+          "var": "each"
+        },
+        {
+          "k": "let",
+          "name": "people",
+          "value": {
+            "k": "length",
+            "list": {
+              "k": "local",
+              "name": "held"
+            }
+          }
+        },
+        {
+          "k": "let",
+          "name": "sorted",
+          "value": {
+            "k": "ascending",
+            "list": {
+              "k": "local",
+              "name": "held"
+            }
+          }
+        },
+        {
+          "k": "let",
+          "name": "sorted_sum",
+          "value": 0
+        },
+        {
+          "k": "let",
+          "name": "weighted",
+          "value": 0
+        },
+        {
+          "body": [
+            {
+              "k": "bump",
+              "name": "sorted_sum",
+              "value": {
+                "index": {
+                  "k": "local",
+                  "name": "rank"
+                },
+                "k": "item",
+                "list": {
+                  "k": "local",
+                  "name": "sorted"
+                }
+              }
+            },
+            {
+              "k": "bump",
+              "name": "weighted",
+              "value": {
+                "a": {
+                  "a": {
+                    "k": "local",
+                    "name": "rank"
+                  },
+                  "b": 1,
+                  "k": "arith",
+                  "op": "+"
+                },
+                "b": {
+                  "index": {
+                    "k": "local",
+                    "name": "rank"
+                  },
+                  "k": "item",
+                  "list": {
+                    "k": "local",
+                    "name": "sorted"
+                  }
+                },
+                "k": "arith",
+                "op": "*"
+              }
+            }
+          ],
+          "count": {
+            "k": "local",
+            "name": "people"
+          },
+          "k": "repeat",
+          "var": "rank"
+        },
+        {
+          "k": "let",
+          "name": "answer",
+          "value": {
+            "field": "sugar",
+            "k": "total",
+            "kind": "patch"
+          }
+        },
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "k": "assign",
+                  "name": "answer",
+                  "value": 0
+                },
+                {
+                  "clauses": [
+                    {
+                      "body": [
+                        {
+                          "k": "assign",
+                          "name": "answer",
+                          "value": {
+                            "a": {
+                              "a": {
+                                "a": 2,
+                                "b": {
+                                  "k": "local",
+                                  "name": "weighted"
+                                },
+                                "k": "arith",
+                                "op": "*"
+                              },
+                              "b": {
+                                "a": {
+                                  "k": "local",
+                                  "name": "people"
+                                },
+                                "b": {
+                                  "k": "local",
+                                  "name": "sorted_sum"
+                                },
+                                "k": "arith",
+                                "op": "*"
+                              },
+                              "k": "arith",
+                              "op": "/"
+                            },
+                            "b": {
+                              "a": {
+                                "a": {
+                                  "k": "local",
+                                  "name": "people"
+                                },
+                                "b": 1,
+                                "k": "arith",
+                                "op": "+"
+                              },
+                              "b": {
+                                "k": "local",
+                                "name": "people"
+                              },
+                              "k": "arith",
+                              "op": "/"
+                            },
+                            "k": "arith",
+                            "op": "-"
+                          }
+                        }
+                      ],
+                      "when": {
+                        "a": {
+                          "a": {
+                            "k": "local",
+                            "name": "people"
+                          },
+                          "b": 0,
+                          "k": "cmp",
+                          "op": ">"
+                        },
+                        "b": {
+                          "a": {
+                            "k": "local",
+                            "name": "sorted_sum"
+                          },
+                          "b": 0,
+                          "k": "cmp",
+                          "op": ">"
+                        },
+                        "k": "and"
+                      }
+                    }
+                  ],
+                  "k": "if",
+                  "otherwise": []
+                }
+              ],
+              "when": {
+                "a": {
+                  "k": "local",
+                  "name": "which"
+                },
+                "b": 0,
+                "k": "cmp",
+                "op": "=="
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        },
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "k": "assign",
+                  "name": "answer",
+                  "value": 0
+                },
+                {
+                  "clauses": [
+                    {
+                      "body": [
+                        {
+                          "k": "assign",
+                          "name": "answer",
+                          "value": {
+                            "a": {
+                              "k": "local",
+                              "name": "sum"
+                            },
+                            "b": {
+                              "k": "local",
+                              "name": "people"
+                            },
+                            "k": "arith",
+                            "op": "/"
+                          }
+                        }
+                      ],
+                      "when": {
+                        "a": {
+                          "k": "local",
+                          "name": "people"
+                        },
+                        "b": 0,
+                        "k": "cmp",
+                        "op": ">"
+                      }
+                    }
+                  ],
+                  "k": "if",
+                  "otherwise": []
+                }
+              ],
+              "when": {
+                "a": {
+                  "k": "local",
+                  "name": "which"
+                },
+                "b": 1,
+                "k": "cmp",
+                "op": "=="
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        },
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "k": "assign",
+                  "name": "answer",
+                  "value": {
+                    "k": "local",
+                    "name": "people"
+                  }
+                }
+              ],
+              "when": {
+                "a": {
+                  "k": "local",
+                  "name": "which"
+                },
+                "b": 2,
+                "k": "cmp",
+                "op": "=="
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        }
+      ],
+      "e": {
+        "k": "local",
+        "name": "answer"
+      },
+      "gives": "number",
+      "id": "census",
+      "params": [
+        {
+          "name": "which",
+          "t": "number"
+        }
+      ],
+      "t": "reporter",
+      "trivia": {
+        "c": [
+          "The wealth of every living agent in the order of the cells they stand in, the share of it held by the poorer (the Gini coefficient), the mean, the number alive and the sugar on the patches, by which of them is asked for."
+        ]
+      }
+    }
+  ],
+  "rules": [
+    {
+      "body": [
+        {
+          "field": "sugar",
+          "k": "set",
+          "mote": {
+            "k": "me"
+          },
+          "value": {
+            "fn": "min",
+            "k": "math",
+            "x": {
+              "field": "capacity",
+              "k": "of",
+              "mote": {
+                "k": "me"
+              }
+            },
+            "y": {
+              "a": {
+                "field": "sugar",
+                "k": "of",
+                "mote": {
+                  "k": "me"
+                }
+              },
+              "b": {
+                "k": "param",
+                "name": "growback"
+              },
+              "k": "arith",
+              "op": "+"
+            }
+          }
+        }
+      ],
+      "mode": "sync",
+      "name": "grow",
+      "on": "patch",
+      "trivia": {
+        "c": [
+          "A patch regrows by the growback up to its capacity."
+        ]
+      }
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "here",
+          "value": {
+            "k": "cellIndex",
+            "mote": {
+              "k": "me"
+            }
+          }
+        },
+        {
+          "k": "let",
+          "name": "best_sugar",
+          "value": -1
+        },
+        {
+          "k": "let",
+          "name": "best_ring",
+          "value": 0
+        },
+        {
+          "k": "let",
+          "name": "best",
+          "value": {
+            "k": "motes",
+            "kind": "patch"
+          }
+        },
+        {
+          "k": "let",
+          "name": "visited",
+          "value": {
+            "items": [],
+            "k": "numbers"
+          }
+        },
+        {
+          "body": [
+            {
+              "k": "let",
+              "name": "reached",
+              "value": {
+                "cell": {
+                  "k": "local",
+                  "name": "here"
+                },
+                "k": "cellsWithin",
+                "radius": {
+                  "k": "local",
+                  "name": "ring"
+                }
+              }
+            },
+            {
+              "body": [
+                {
+                  "k": "let",
+                  "name": "others",
+                  "value": {
+                    "k": "length",
+                    "list": {
+                      "cell": {
+                        "k": "local",
+                        "name": "index"
+                      },
+                      "k": "occupantsAt",
+                      "kind": "agent"
+                    }
+                  }
+                },
+                {
+                  "clauses": [
+                    {
+                      "body": [
+                        {
+                          "k": "assign",
+                          "name": "others",
+                          "value": {
+                            "a": {
+                              "k": "local",
+                              "name": "others"
+                            },
+                            "b": 1,
+                            "k": "arith",
+                            "op": "-"
+                          }
+                        }
+                      ],
+                      "when": {
+                        "a": {
+                          "k": "local",
+                          "name": "index"
+                        },
+                        "b": {
+                          "k": "local",
+                          "name": "here"
+                        },
+                        "k": "cmp",
+                        "op": "=="
+                      }
+                    }
+                  ],
+                  "k": "if",
+                  "otherwise": []
+                },
+                {
+                  "clauses": [
+                    {
+                      "body": [
+                        {
+                          "k": "let",
+                          "name": "candidate",
+                          "value": {
+                            "index": {
+                              "k": "local",
+                              "name": "index"
+                            },
+                            "k": "item",
+                            "list": {
+                              "k": "all",
+                              "kind": "patch"
+                            }
+                          }
+                        },
+                        {
+                          "clauses": [
+                            {
+                              "body": [
+                                {
+                                  "k": "assign",
+                                  "name": "best_sugar",
+                                  "value": {
+                                    "field": "sugar",
+                                    "k": "of",
+                                    "mote": {
+                                      "k": "local",
+                                      "name": "candidate"
+                                    }
+                                  }
+                                },
+                                {
+                                  "k": "assign",
+                                  "name": "best_ring",
+                                  "value": {
+                                    "k": "local",
+                                    "name": "ring"
+                                  }
+                                },
+                                {
+                                  "k": "assign",
+                                  "name": "best",
+                                  "value": {
+                                    "k": "motes",
+                                    "kind": "patch"
+                                  }
+                                },
+                                {
+                                  "k": "append",
+                                  "name": "best",
+                                  "value": {
+                                    "k": "local",
+                                    "name": "candidate"
+                                  }
+                                }
+                              ],
+                              "when": {
+                                "a": {
+                                  "field": "sugar",
+                                  "k": "of",
+                                  "mote": {
+                                    "k": "local",
+                                    "name": "candidate"
+                                  }
+                                },
+                                "b": {
+                                  "k": "local",
+                                  "name": "best_sugar"
+                                },
+                                "k": "cmp",
+                                "op": ">"
+                              }
+                            },
+                            {
+                              "body": [
+                                {
+                                  "k": "append",
+                                  "name": "best",
+                                  "value": {
+                                    "k": "local",
+                                    "name": "candidate"
+                                  }
+                                }
+                              ],
+                              "when": {
+                                "a": {
+                                  "a": {
+                                    "field": "sugar",
+                                    "k": "of",
+                                    "mote": {
+                                      "k": "local",
+                                      "name": "candidate"
+                                    }
+                                  },
+                                  "b": {
+                                    "k": "local",
+                                    "name": "best_sugar"
+                                  },
+                                  "k": "cmp",
+                                  "op": "=="
+                                },
+                                "b": {
+                                  "a": {
+                                    "k": "local",
+                                    "name": "ring"
+                                  },
+                                  "b": {
+                                    "k": "local",
+                                    "name": "best_ring"
+                                  },
+                                  "k": "cmp",
+                                  "op": "=="
+                                },
+                                "k": "and"
+                              }
+                            }
+                          ],
+                          "k": "if",
+                          "otherwise": []
+                        }
+                      ],
+                      "when": {
+                        "a": {
+                          "k": "local",
+                          "name": "others"
+                        },
+                        "b": 0,
+                        "k": "cmp",
+                        "op": "=="
+                      }
+                    }
+                  ],
+                  "k": "if",
+                  "otherwise": []
+                }
+              ],
+              "k": "each",
+              "list": {
+                "k": "minus",
+                "list": {
+                  "k": "local",
+                  "name": "reached"
+                },
+                "removed": {
+                  "k": "local",
+                  "name": "visited"
+                }
+              },
+              "var": "index"
+            },
+            {
+              "k": "assign",
+              "name": "visited",
+              "value": {
+                "k": "local",
+                "name": "reached"
+              }
+            }
+          ],
+          "count": {
+            "a": {
+              "field": "vision",
+              "k": "of",
+              "mote": {
+                "k": "me"
+              }
+            },
+            "b": 1,
+            "k": "arith",
+            "op": "+"
+          },
+          "k": "repeat",
+          "var": "ring"
+        },
+        {
+          "k": "let",
+          "name": "target",
+          "value": {
+            "k": "pick",
+            "list": {
+              "k": "local",
+              "name": "best"
+            }
+          }
+        },
+        {
+          "k": "move",
+          "to": {
+            "k": "local",
+            "name": "target"
+          }
+        },
+        {
+          "k": "let",
+          "name": "harvest",
+          "value": {
+            "field": "sugar",
+            "k": "of",
+            "mote": {
+              "k": "local",
+              "name": "target"
+            }
+          }
+        },
+        {
+          "field": "sugar",
+          "k": "set",
+          "mote": {
+            "k": "local",
+            "name": "target"
+          },
+          "value": 0
+        },
+        {
+          "k": "let",
+          "name": "wealth",
+          "value": {
+            "a": {
+              "a": {
+                "field": "wealth",
+                "k": "of",
+                "mote": {
+                  "k": "me"
+                }
+              },
+              "b": {
+                "k": "local",
+                "name": "harvest"
+              },
+              "k": "arith",
+              "op": "+"
+            },
+            "b": {
+              "field": "metabolism",
+              "k": "of",
+              "mote": {
+                "k": "me"
+              }
+            },
+            "k": "arith",
+            "op": "-"
+          }
+        },
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "k": "die",
+                  "mote": {
+                    "k": "me"
+                  }
+                },
+                {
+                  "k": "stop"
+                }
+              ],
+              "when": {
+                "a": {
+                  "k": "local",
+                  "name": "wealth"
+                },
+                "b": 0,
+                "k": "cmp",
+                "op": "<="
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        },
+        {
+          "field": "wealth",
+          "k": "set",
+          "mote": {
+            "k": "me"
+          },
+          "value": {
+            "k": "local",
+            "name": "wealth"
+          }
+        }
+      ],
+      "mode": "seq",
+      "name": "forage",
+      "on": "agent",
+      "trivia": {
+        "c": [
+          "An agent searches the rings of cells out to its vision for the unoccupied patch with the most sugar, a richer patch replacing the best so far and an equally rich one joining it only within the same ring, moves to one of the best at random, harvests it, pays its metabolism and dies when its wealth is gone."
+        ]
+      }
+    },
+    {
+      "body": [
+        {
+          "field": "agents_here",
+          "k": "set",
+          "mote": {
+            "k": "me"
+          },
+          "value": {
+            "at": {
+              "k": "me"
+            },
+            "k": "occupantCount",
+            "kind": "agent"
+          }
+        }
+      ],
+      "mode": "sync",
+      "name": "census",
+      "on": "patch"
+    }
+  ],
+  "setup": {
+    "body": [
+      {
+        "body": [
+          {
+            "field": "sugar",
+            "k": "set",
+            "mote": {
+              "k": "local",
+              "name": "c"
+            },
+            "value": {
+              "field": "capacity",
+              "k": "of",
+              "mote": {
+                "k": "local",
+                "name": "c"
+              }
+            }
+          }
+        ],
+        "k": "each",
+        "list": {
+          "k": "all",
+          "kind": "patch"
+        },
+        "var": "c"
+      },
+      {
+        "body": [
+          {
+            "k": "let",
+            "name": "site",
+            "value": {
+              "k": "pick",
+              "list": {
+                "k": "all",
+                "kind": "patch"
+              }
+            }
+          },
+          {
+            "k": "let",
+            "name": "burn",
+            "value": {
+              "a": 1,
+              "b": {
+                "fn": "nearest",
+                "k": "math",
+                "x": {
+                  "a": {
+                    "k": "random"
+                  },
+                  "b": {
+                    "a": {
+                      "k": "param",
+                      "name": "metabolism"
+                    },
+                    "b": 1,
+                    "k": "arith",
+                    "op": "-"
+                  },
+                  "k": "arith",
+                  "op": "*"
+                }
+              },
+              "k": "arith",
+              "op": "+"
+            }
+          },
+          {
+            "k": "let",
+            "name": "sight",
+            "value": {
+              "a": 1,
+              "b": {
+                "fn": "nearest",
+                "k": "math",
+                "x": {
+                  "a": {
+                    "k": "random"
+                  },
+                  "b": {
+                    "a": {
+                      "k": "param",
+                      "name": "vision"
+                    },
+                    "b": 1,
+                    "k": "arith",
+                    "op": "-"
+                  },
+                  "k": "arith",
+                  "op": "*"
+                }
+              },
+              "k": "arith",
+              "op": "+"
+            }
+          },
+          {
+            "at": {
+              "k": "local",
+              "name": "site"
+            },
+            "fields": [
+              {
+                "field": "wealth",
+                "value": {
+                  "k": "param",
+                  "name": "initial_wealth"
+                }
+              },
+              {
+                "field": "metabolism",
+                "value": {
+                  "k": "local",
+                  "name": "burn"
+                }
+              },
+              {
+                "field": "vision",
+                "value": {
+                  "k": "local",
+                  "name": "sight"
+                }
+              }
+            ],
+            "k": "spawn",
+            "kind": "agent"
+          }
+        ],
+        "count": {
+          "k": "param",
+          "name": "initial_agents"
+        },
+        "k": "repeat",
+        "var": "placed"
+      }
+    ],
+    "salt": 1592590344,
+    "trivia": {
+      "c": [
+        "Each patch starts full, and the agents scatter over the cells, each drawing a metabolism and a vision from 1 up to the parameter's value."
+      ]
+    }
+  },
+  "space": {
+    "edge": "torus",
+    "nbr": "von-neumann",
+    "sizes": [
+      {
+        "k": "param",
+        "name": "size"
+      },
+      {
+        "k": "param",
+        "name": "size"
+      }
+    ]
+  },
+  "title": "Agents with differing metabolism and vision forage a landscape of regrowing sugar: wealth piles up unequally and the weak starve.",
+  "v": 2
+}

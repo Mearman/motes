@@ -1,0 +1,135 @@
+from motes.model import (
+    ascending,
+    cell_index,
+    cells_within,
+    coordinate,
+    divide,
+    empty_motes,
+    f64,
+    floor,
+    fractal_noise,
+    generated,
+    item_at,
+    length_of,
+    maximum,
+    minimum,
+    model,
+    nearest,
+    pick,
+    random,
+    seed,
+    spawn,
+    total,
+    u8,
+    upto,
+    with_appended,
+    without,
+)
+
+# Agents with differing metabolism and vision forage a landscape of regrowing sugar: wealth piles up unequally and the weak starve.
+sugarscape = model("sugarscape")
+size = sugarscape.integer("size", initial=32, minimum=8, maximum=128)
+initial_agents = sugarscape.integer("initial_agents", initial=150, minimum=0, maximum=5000)
+initial_wealth = sugarscape.integer("initial_wealth", initial=20, minimum=1, maximum=1000)
+metabolism = sugarscape.integer("metabolism", initial=4, minimum=1, maximum=10)
+vision = sugarscape.integer("vision", initial=6, minimum=1, maximum=10)
+growback = sugarscape.integer("growback", initial=1, minimum=0, maximum=10)
+sugarscape.torus([size, size], "von-neumann")
+patch = sugarscape.patches(
+    "patch",
+    # The most sugar the patch holds: a whole number from 0 up to four, generated from the seed by fractal noise over the patch's position, never stored.
+    capacity=generated(256, lambda me: capacity_at(coordinate(me.position, 0.0), coordinate(me.position, 1.0))),
+    sugar=f64(0),
+    agents_here=u8(0),
+)
+agent = sugarscape.agents("agent", wealth=f64(0), metabolism=f64(0), vision=f64(0))
+# The capacity of a patch: three octaves of noise at the patch's centre in units of eight cells, fitted from the range where such noise mostly lies onto five whole levels.
+def capacity_at(x: float, y: float) -> float:
+    noise = fractal_noise(seed(), [divide(x, 8.0), divide(y, 8.0)], 3.0)
+    fitted = maximum(0.0, minimum(1.0, divide(noise - 0.3, 0.7 - 0.3)))
+    return minimum(5.0 - 1.0, floor(fitted * 5.0))
+# The wealth of every living agent in the order of the cells they stand in, the share of it held by the poorer (the Gini coefficient), the mean, the number alive and the sugar on the patches, by which of them is asked for.
+def census(which: float) -> float:
+    held = []
+    sum = 0.0
+    for each in agent.by_cell():
+        held = with_appended(held, each.wealth)
+        sum += each.wealth
+    people = length_of(held)
+    sorted = ascending(held)
+    sorted_sum = 0.0
+    weighted = 0.0
+    for rank in upto(people):
+        sorted_sum += item_at(sorted, rank)
+        weighted += (rank + 1.0) * item_at(sorted, rank)
+    answer = total(patch.sugar)
+    if which == 0.0:
+        answer = 0.0
+        if people > 0.0 and sorted_sum > 0.0:
+            answer = divide(2.0 * weighted, people * sorted_sum) - divide(people + 1.0, people)
+    if which == 1.0:
+        answer = 0.0
+        if people > 0.0:
+            answer = divide(sum, people)
+    if which == 2.0:
+        answer = people
+    return answer
+# Each patch starts full, and the agents scatter over the cells, each drawing a metabolism and a vision from 1 up to the parameter's value.
+@sugarscape.setup(0x5eed0008)
+def setup():
+    for c in patch.all():
+        c.set(patch.sugar, c.capacity)
+    for placed in upto(initial_agents.value):
+        site = pick(patch.all())
+        burn = 1.0 + nearest(random() * (metabolism.value - 1.0))
+        sight = 1.0 + nearest(random() * (vision.value - 1.0))
+        spawn(agent, {"wealth": initial_wealth.value, "metabolism": burn, "vision": sight}, site)
+# A patch regrows by the growback up to its capacity.
+@sugarscape.rule("grow", patch, "synchronous")
+def grow_rule(me):
+    me.set(patch.sugar, minimum(me.capacity, me.sugar + growback.value))
+# An agent searches the rings of cells out to its vision for the unoccupied patch with the most sugar, a richer patch replacing the best so far and an equally rich one joining it only within the same ring, moves to one of the best at random, harvests it, pays its metabolism and dies when its wealth is gone.
+@sugarscape.rule("forage", agent, "sequential")
+def forage_rule(me):
+    here = cell_index(me)
+    best_sugar = -1.0
+    best_ring = 0.0
+    best = empty_motes(patch)
+    visited = []
+    for ring in upto(me.vision + 1.0):
+        reached = cells_within(here, ring)
+        for index in without(reached, visited):
+            others = length_of(agent.occupants_at(index))
+            if index == here:
+                others = others - 1.0
+            if others == 0.0:
+                candidate = item_at(patch.all(), index)
+                if candidate.sugar > best_sugar:
+                    best_sugar = candidate.sugar
+                    best_ring = ring
+                    best = empty_motes(patch)
+                    best = with_appended(best, candidate)
+                elif candidate.sugar == best_sugar and ring == best_ring:
+                    best = with_appended(best, candidate)
+        visited = reached
+    target = pick(best)
+    me.move_to(target)
+    harvest = target.sugar
+    target.set(patch.sugar, 0.0)
+    wealth = me.wealth + harvest - me.metabolism
+    if wealth <= 0.0:
+        me.die()
+        return
+    me.set(agent.wealth, wealth)
+@sugarscape.rule("census", patch, "synchronous")
+def census_rule(me):
+    me.set(patch.agents_here, me.count(agent))
+sugarscape.metric("gini", lambda: census(0.0))
+sugarscape.metric("mean_wealth", lambda: census(1.0))
+sugarscape.metric("population", lambda: census(2.0))
+sugarscape.metric("sugar", lambda: census(3.0))
+sugarscape.layer(patch.sugar, "Sugar", "sequential", (0, 4))
+sugarscape.layer(patch.capacity, "Capacity", "terrain", (0, 4))
+sugarscape.layer(patch.agents_here, "Agents", "sequential", (0, 1))
+sugarscape.agent_layer(agent, "Agents", colour_by="wealth", palette="sequential", size_by="vision")
+build = sugarscape.build
