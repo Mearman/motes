@@ -1,0 +1,68 @@
+import {
+  INFINITY,
+  conserved,
+  floor,
+  itemAt,
+  max,
+  min,
+  model,
+  random,
+  total,
+  transfer,
+} from "@mearman/motes-wasm/model";
+
+// Heat conducting between neighbouring cells of a lattice from a hot spot or random hot cells, with the total heat exactly conserved and the temperature evening out.
+const heat_diffusion = model("heat-diffusion");
+const boundary = heat_diffusion.choice("boundary", { initial: "periodic", choices: ["periodic", "insulating"] });
+const conductivity = heat_diffusion.real("conductivity", { initial: 0.2, min: 0, max: 0.25 });
+const heat = heat_diffusion.integer("heat", { initial: 1000, min: 1, max: 1000000 });
+const hotFraction = heat_diffusion.real("hotFraction", { initial: 0.05, min: 0, max: 1 });
+const size = heat_diffusion.integer("size", { initial: 32, min: 8, max: 256 });
+const start = heat_diffusion.choice("start", { initial: "spot", choices: ["spot", "random"] });
+heat_diffusion.space(() => boundary.value === "periodic", [size, size], "von-neumann");
+// The temperature moves only in multiples of a 1024th, so every temperature stays one and the sums are exact.
+const cell = heat_diffusion.patches("cell", { temperature: conserved(0, -10) });
+// The hottest temperature, found from minus infinity.
+function hottest_temperature(): number {
+  let top = -INFINITY;
+  for (const c of cell.all()) {
+    top = max(top, c.temperature);
+  }
+  return top;
+}
+// The coolest temperature, found from infinity.
+function coolest_temperature(): number {
+  let bottom = INFINITY;
+  for (const c of cell.all()) {
+    bottom = min(bottom, c.temperature);
+  }
+  return bottom;
+}
+heat_diffusion.setup(0x7a7a, () => {
+  if (start.value === "random") {
+    for (const c of cell.all()) {
+      if (random() < hotFraction.value) {
+        c.set(cell.temperature, heat.value);
+      }
+    }
+  } else {
+    // The spot is the cell at the middle of the middle row.
+    let middle = floor(size.value / 2);
+    itemAt(cell.all(), middle + middle * size.value).set(cell.temperature, heat.value);
+  }
+});
+heat_diffusion.rule("conduction", cell, "synchronous", (me) => {
+  let own = me.temperature;
+  for (const n of me.neighbours()) {
+    let excess = own - n.temperature;
+    if (excess > 0) {
+      transfer(cell.temperature, me, n, conductivity.value * excess);
+    }
+  }
+});
+heat_diffusion.metric("coolest", () => coolest_temperature());
+heat_diffusion.metric("hottest", () => hottest_temperature());
+heat_diffusion.metric("spread", () => hottest_temperature() - coolest_temperature());
+heat_diffusion.metric("total", () => total(cell.temperature));
+heat_diffusion.layer(cell.temperature, "Temperature", "sequential");
+export const build = heat_diffusion.build;

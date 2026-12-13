@@ -1,0 +1,474 @@
+{
+  "agentLayers": [],
+  "kinds": [
+    {
+      "fields": [
+        {
+          "exp": -10,
+          "id": "temperature",
+          "init": 0,
+          "t": "conserved"
+        }
+      ],
+      "id": "cell",
+      "patch": true,
+      "trivia": {
+        "c": [
+          "The temperature moves only in multiples of a 1024th, so every temperature stays one and the sums are exact."
+        ]
+      }
+    }
+  ],
+  "layers": [
+    {
+      "field": "temperature",
+      "kind": "cell",
+      "label": "Temperature",
+      "palette": "sequential",
+      "range": "auto"
+    }
+  ],
+  "metrics": [
+    {
+      "body": [],
+      "e": {
+        "args": [],
+        "k": "call",
+        "name": "coolest_temperature"
+      },
+      "id": "coolest"
+    },
+    {
+      "body": [],
+      "e": {
+        "args": [],
+        "k": "call",
+        "name": "hottest_temperature"
+      },
+      "id": "hottest"
+    },
+    {
+      "body": [],
+      "e": {
+        "a": {
+          "args": [],
+          "k": "call",
+          "name": "hottest_temperature"
+        },
+        "b": {
+          "args": [],
+          "k": "call",
+          "name": "coolest_temperature"
+        },
+        "k": "arith",
+        "op": "-"
+      },
+      "id": "spread"
+    },
+    {
+      "body": [],
+      "e": {
+        "field": "temperature",
+        "k": "total",
+        "kind": "cell"
+      },
+      "id": "total"
+    }
+  ],
+  "name": "heat-diffusion",
+  "params": [
+    {
+      "choices": [
+        "periodic",
+        "insulating"
+      ],
+      "def": "periodic",
+      "id": "boundary",
+      "t": "choice"
+    },
+    {
+      "def": 0.2,
+      "id": "conductivity",
+      "max": 0.25,
+      "min": 0,
+      "t": "real"
+    },
+    {
+      "def": 1000,
+      "id": "heat",
+      "max": 1000000,
+      "min": 1,
+      "t": "int"
+    },
+    {
+      "def": 0.05,
+      "id": "hotFraction",
+      "max": 1,
+      "min": 0,
+      "t": "real"
+    },
+    {
+      "def": 32,
+      "id": "size",
+      "max": 256,
+      "min": 8,
+      "t": "int"
+    },
+    {
+      "choices": [
+        "spot",
+        "random"
+      ],
+      "def": "spot",
+      "id": "start",
+      "t": "choice"
+    }
+  ],
+  "routines": [
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "top",
+          "value": {
+            "k": "infinity",
+            "negative": true
+          }
+        },
+        {
+          "body": [
+            {
+              "k": "assign",
+              "name": "top",
+              "value": {
+                "fn": "max",
+                "k": "math",
+                "x": {
+                  "k": "local",
+                  "name": "top"
+                },
+                "y": {
+                  "field": "temperature",
+                  "k": "of",
+                  "mote": {
+                    "k": "local",
+                    "name": "c"
+                  }
+                }
+              }
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "all",
+            "kind": "cell"
+          },
+          "var": "c"
+        }
+      ],
+      "e": {
+        "k": "local",
+        "name": "top"
+      },
+      "gives": "number",
+      "id": "hottest_temperature",
+      "params": [],
+      "t": "reporter",
+      "trivia": {
+        "c": [
+          "The hottest temperature, found from minus infinity."
+        ]
+      }
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "bottom",
+          "value": {
+            "k": "infinity"
+          }
+        },
+        {
+          "body": [
+            {
+              "k": "assign",
+              "name": "bottom",
+              "value": {
+                "fn": "min",
+                "k": "math",
+                "x": {
+                  "k": "local",
+                  "name": "bottom"
+                },
+                "y": {
+                  "field": "temperature",
+                  "k": "of",
+                  "mote": {
+                    "k": "local",
+                    "name": "c"
+                  }
+                }
+              }
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "all",
+            "kind": "cell"
+          },
+          "var": "c"
+        }
+      ],
+      "e": {
+        "k": "local",
+        "name": "bottom"
+      },
+      "gives": "number",
+      "id": "coolest_temperature",
+      "params": [],
+      "t": "reporter",
+      "trivia": {
+        "c": [
+          "The coolest temperature, found from infinity."
+        ]
+      }
+    }
+  ],
+  "rules": [
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "own",
+          "value": {
+            "field": "temperature",
+            "k": "of",
+            "mote": {
+              "k": "me"
+            }
+          }
+        },
+        {
+          "body": [
+            {
+              "k": "let",
+              "name": "excess",
+              "value": {
+                "a": {
+                  "k": "local",
+                  "name": "own"
+                },
+                "b": {
+                  "field": "temperature",
+                  "k": "of",
+                  "mote": {
+                    "k": "local",
+                    "name": "n"
+                  }
+                },
+                "k": "arith",
+                "op": "-"
+              }
+            },
+            {
+              "clauses": [
+                {
+                  "body": [
+                    {
+                      "amount": {
+                        "a": {
+                          "k": "param",
+                          "name": "conductivity"
+                        },
+                        "b": {
+                          "k": "local",
+                          "name": "excess"
+                        },
+                        "k": "arith",
+                        "op": "*"
+                      },
+                      "field": "temperature",
+                      "from": {
+                        "k": "me"
+                      },
+                      "k": "transfer",
+                      "kind": "cell",
+                      "to": {
+                        "k": "local",
+                        "name": "n"
+                      }
+                    }
+                  ],
+                  "when": {
+                    "a": {
+                      "k": "local",
+                      "name": "excess"
+                    },
+                    "b": 0,
+                    "k": "cmp",
+                    "op": ">"
+                  }
+                }
+              ],
+              "k": "if",
+              "otherwise": []
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "neighbours",
+            "of": {
+              "k": "me"
+            }
+          },
+          "var": "n"
+        }
+      ],
+      "mode": "sync",
+      "name": "conduction",
+      "on": "cell"
+    }
+  ],
+  "setup": {
+    "body": [
+      {
+        "clauses": [
+          {
+            "body": [
+              {
+                "body": [
+                  {
+                    "clauses": [
+                      {
+                        "body": [
+                          {
+                            "field": "temperature",
+                            "k": "set",
+                            "mote": {
+                              "k": "local",
+                              "name": "c"
+                            },
+                            "value": {
+                              "k": "param",
+                              "name": "heat"
+                            }
+                          }
+                        ],
+                        "when": {
+                          "a": {
+                            "k": "random"
+                          },
+                          "b": {
+                            "k": "param",
+                            "name": "hotFraction"
+                          },
+                          "k": "cmp",
+                          "op": "<"
+                        }
+                      }
+                    ],
+                    "k": "if",
+                    "otherwise": []
+                  }
+                ],
+                "k": "each",
+                "list": {
+                  "k": "all",
+                  "kind": "cell"
+                },
+                "var": "c"
+              }
+            ],
+            "when": {
+              "is": "random",
+              "k": "choice",
+              "param": "start"
+            }
+          }
+        ],
+        "k": "if",
+        "otherwise": [
+          {
+            "k": "let",
+            "name": "middle",
+            "trivia": {
+              "c": [
+                "The spot is the cell at the middle of the middle row."
+              ]
+            },
+            "value": {
+              "fn": "floor",
+              "k": "math",
+              "x": {
+                "a": {
+                  "k": "param",
+                  "name": "size"
+                },
+                "b": 2,
+                "k": "arith",
+                "op": "/"
+              }
+            }
+          },
+          {
+            "field": "temperature",
+            "k": "set",
+            "mote": {
+              "index": {
+                "a": {
+                  "k": "local",
+                  "name": "middle"
+                },
+                "b": {
+                  "a": {
+                    "k": "local",
+                    "name": "middle"
+                  },
+                  "b": {
+                    "k": "param",
+                    "name": "size"
+                  },
+                  "k": "arith",
+                  "op": "*"
+                },
+                "k": "arith",
+                "op": "+"
+              },
+              "k": "item",
+              "list": {
+                "k": "all",
+                "kind": "cell"
+              }
+            },
+            "value": {
+              "k": "param",
+              "name": "heat"
+            }
+          }
+        ]
+      }
+    ],
+    "salt": 31354
+  },
+  "space": {
+    "edge": {
+      "is": "periodic",
+      "k": "choice",
+      "param": "boundary"
+    },
+    "nbr": "von-neumann",
+    "sizes": [
+      {
+        "k": "param",
+        "name": "size"
+      },
+      {
+        "k": "param",
+        "name": "size"
+      }
+    ]
+  },
+  "title": "Heat conducting between neighbouring cells of a lattice from a hot spot or random hot cells, with the total heat exactly conserved and the temperature evening out.",
+  "v": 2
+}

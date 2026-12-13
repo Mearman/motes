@@ -1,0 +1,60 @@
+from motes.model import (
+    INFINITY,
+    conserved,
+    divide,
+    floor,
+    item_at,
+    maximum,
+    minimum,
+    model,
+    random,
+    total,
+    transfer,
+)
+
+# Heat conducting between neighbouring cells of a lattice from a hot spot or random hot cells, with the total heat exactly conserved and the temperature evening out.
+heat_diffusion = model("heat-diffusion")
+boundary = heat_diffusion.choice("boundary", initial="periodic", choices=["periodic", "insulating"])
+conductivity = heat_diffusion.real("conductivity", initial=0.2, minimum=0, maximum=0.25)
+heat = heat_diffusion.integer("heat", initial=1000, minimum=1, maximum=1000000)
+hotFraction = heat_diffusion.real("hotFraction", initial=0.05, minimum=0, maximum=1)
+size = heat_diffusion.integer("size", initial=32, minimum=8, maximum=256)
+start = heat_diffusion.choice("start", initial="spot", choices=["spot", "random"])
+heat_diffusion.space(lambda: boundary.value == "periodic", [size, size], "von-neumann")
+# The temperature moves only in multiples of a 1024th, so every temperature stays one and the sums are exact.
+cell = heat_diffusion.patches("cell", temperature=conserved(0, -10))
+# The hottest temperature, found from minus infinity.
+def hottest_temperature() -> float:
+    top = -INFINITY
+    for c in cell.all():
+        top = maximum(top, c.temperature)
+    return top
+# The coolest temperature, found from infinity.
+def coolest_temperature() -> float:
+    bottom = INFINITY
+    for c in cell.all():
+        bottom = minimum(bottom, c.temperature)
+    return bottom
+@heat_diffusion.setup(0x7a7a)
+def setup():
+    if start.value == "random":
+        for c in cell.all():
+            if random() < hotFraction.value:
+                c.set(cell.temperature, heat.value)
+    else:
+        # The spot is the cell at the middle of the middle row.
+        middle = floor(divide(size.value, 2.0))
+        item_at(cell.all(), middle + middle * size.value).set(cell.temperature, heat.value)
+@heat_diffusion.rule("conduction", cell, "synchronous")
+def conduction_rule(me):
+    own = me.temperature
+    for n in me.neighbours():
+        excess = own - n.temperature
+        if excess > 0.0:
+            transfer(cell.temperature, me, n, conductivity.value * excess)
+heat_diffusion.metric("coolest", lambda: coolest_temperature())
+heat_diffusion.metric("hottest", lambda: hottest_temperature())
+heat_diffusion.metric("spread", lambda: hottest_temperature() - coolest_temperature())
+heat_diffusion.metric("total", lambda: total(cell.temperature))
+heat_diffusion.layer(cell.temperature, "Temperature", "sequential")
+build = heat_diffusion.build
