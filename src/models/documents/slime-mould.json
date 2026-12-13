@@ -1,0 +1,714 @@
+{
+  "agentLayers": [
+    {
+      "colour": {
+        "by": "class",
+        "class": 0
+      },
+      "kind": "slime",
+      "label": "Slime"
+    }
+  ],
+  "kinds": [
+    {
+      "fields": [
+        {
+          "id": "chemical",
+          "init": 0,
+          "t": "f64"
+        }
+      ],
+      "id": "patch",
+      "patch": true
+    },
+    {
+      "fields": [],
+      "id": "slime",
+      "patch": false
+    }
+  ],
+  "layers": [
+    {
+      "field": "chemical",
+      "kind": "patch",
+      "label": "Chemical",
+      "palette": "sequential",
+      "range": "auto"
+    }
+  ],
+  "metrics": [
+    {
+      "body": [],
+      "e": {
+        "args": [
+          0
+        ],
+        "k": "call",
+        "name": "census"
+      },
+      "id": "largestAggregate"
+    },
+    {
+      "body": [],
+      "e": {
+        "args": [
+          1
+        ],
+        "k": "call",
+        "name": "census"
+      },
+      "id": "meanNearestNeighbour"
+    }
+  ],
+  "name": "slime-mould",
+  "params": [
+    {
+      "def": 80,
+      "id": "cells",
+      "max": 500,
+      "min": 2,
+      "t": "int"
+    },
+    {
+      "def": 1,
+      "id": "deposit",
+      "max": 10,
+      "min": 0,
+      "t": "real"
+    },
+    {
+      "def": 0.5,
+      "id": "diffusion",
+      "max": 1,
+      "min": 0,
+      "t": "real"
+    },
+    {
+      "def": 0.05,
+      "id": "evaporation",
+      "max": 0.5,
+      "min": 0,
+      "t": "real"
+    },
+    {
+      "def": 0.4,
+      "id": "sensitivity",
+      "max": 20,
+      "min": 0,
+      "t": "real"
+    },
+    {
+      "def": 32,
+      "id": "size",
+      "max": 128,
+      "min": 16,
+      "t": "int"
+    }
+  ],
+  "routines": [
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "groups",
+          "value": {
+            "k": "groupSizes",
+            "link": 1.5,
+            "list": {
+              "k": "all",
+              "kind": "slime"
+            },
+            "size": {
+              "k": "param",
+              "name": "size"
+            }
+          }
+        },
+        {
+          "k": "let",
+          "name": "largest",
+          "value": 0
+        },
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "k": "assign",
+                  "name": "largest",
+                  "value": {
+                    "index": 0,
+                    "k": "item",
+                    "list": {
+                      "k": "local",
+                      "name": "groups"
+                    }
+                  }
+                }
+              ],
+              "when": {
+                "a": {
+                  "k": "length",
+                  "list": {
+                    "k": "local",
+                    "name": "groups"
+                  }
+                },
+                "b": 0,
+                "k": "cmp",
+                "op": ">"
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        }
+      ],
+      "e": {
+        "k": "cond",
+        "otherwise": {
+          "k": "meanNearestNeighbour",
+          "list": {
+            "k": "all",
+            "kind": "slime"
+          },
+          "size": {
+            "k": "param",
+            "name": "size"
+          }
+        },
+        "then": {
+          "a": {
+            "k": "local",
+            "name": "largest"
+          },
+          "b": {
+            "fn": "max",
+            "k": "math",
+            "x": {
+              "k": "count",
+              "kind": "slime"
+            },
+            "y": 1
+          },
+          "k": "arith",
+          "op": "/"
+        },
+        "when": {
+          "a": {
+            "k": "local",
+            "name": "which"
+          },
+          "b": 0,
+          "k": "cmp",
+          "op": "=="
+        }
+      },
+      "gives": "number",
+      "id": "census",
+      "params": [
+        {
+          "name": "which",
+          "t": "number"
+        }
+      ],
+      "t": "reporter",
+      "trivia": {
+        "c": [
+          "The share of cells in the largest clump, where cells within a cell and a half of each other, directly or through others, are one clump, and how far each cell is from its nearest neighbour on average."
+        ]
+      }
+    }
+  ],
+  "rules": [
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "options",
+          "value": {
+            "k": "motes",
+            "kind": "patch"
+          }
+        },
+        {
+          "k": "append",
+          "name": "options",
+          "value": {
+            "k": "cell",
+            "mote": {
+              "k": "me"
+            }
+          }
+        },
+        {
+          "body": [
+            {
+              "k": "append",
+              "name": "options",
+              "value": {
+                "k": "local",
+                "name": "n"
+              }
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "neighbours",
+            "of": {
+              "k": "cell",
+              "mote": {
+                "k": "me"
+              }
+            }
+          },
+          "var": "n"
+        },
+        {
+          "k": "let",
+          "name": "strongest",
+          "value": {
+            "a": 0,
+            "b": {
+              "k": "infinity"
+            },
+            "k": "arith",
+            "op": "-"
+          }
+        },
+        {
+          "body": [
+            {
+              "k": "assign",
+              "name": "strongest",
+              "value": {
+                "fn": "max",
+                "k": "math",
+                "x": {
+                  "k": "local",
+                  "name": "strongest"
+                },
+                "y": {
+                  "field": "chemical",
+                  "k": "of",
+                  "mote": {
+                    "k": "local",
+                    "name": "option"
+                  }
+                }
+              }
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "local",
+            "name": "options"
+          },
+          "var": "option"
+        },
+        {
+          "k": "let",
+          "name": "weighed",
+          "value": 0
+        },
+        {
+          "body": [
+            {
+              "k": "bump",
+              "name": "weighed",
+              "value": {
+                "fn": "exp",
+                "k": "math",
+                "x": {
+                  "a": {
+                    "k": "param",
+                    "name": "sensitivity"
+                  },
+                  "b": {
+                    "a": {
+                      "field": "chemical",
+                      "k": "of",
+                      "mote": {
+                        "k": "local",
+                        "name": "option"
+                      }
+                    },
+                    "b": {
+                      "k": "local",
+                      "name": "strongest"
+                    },
+                    "k": "arith",
+                    "op": "-"
+                  },
+                  "k": "arith",
+                  "op": "*"
+                }
+              }
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "local",
+            "name": "options"
+          },
+          "var": "option"
+        },
+        {
+          "k": "let",
+          "name": "remaining",
+          "value": {
+            "a": {
+              "k": "random"
+            },
+            "b": {
+              "k": "local",
+              "name": "weighed"
+            },
+            "k": "arith",
+            "op": "*"
+          }
+        },
+        {
+          "k": "let",
+          "name": "chosen",
+          "value": {
+            "k": "cell",
+            "mote": {
+              "k": "me"
+            }
+          }
+        },
+        {
+          "body": [
+            {
+              "k": "assign",
+              "name": "chosen",
+              "value": {
+                "k": "local",
+                "name": "option"
+              }
+            },
+            {
+              "k": "assign",
+              "name": "remaining",
+              "value": {
+                "a": {
+                  "k": "local",
+                  "name": "remaining"
+                },
+                "b": {
+                  "fn": "exp",
+                  "k": "math",
+                  "x": {
+                    "a": {
+                      "k": "param",
+                      "name": "sensitivity"
+                    },
+                    "b": {
+                      "a": {
+                        "field": "chemical",
+                        "k": "of",
+                        "mote": {
+                          "k": "local",
+                          "name": "option"
+                        }
+                      },
+                      "b": {
+                        "k": "local",
+                        "name": "strongest"
+                      },
+                      "k": "arith",
+                      "op": "-"
+                    },
+                    "k": "arith",
+                    "op": "*"
+                  }
+                },
+                "k": "arith",
+                "op": "-"
+              }
+            },
+            {
+              "clauses": [
+                {
+                  "body": [
+                    {
+                      "k": "break"
+                    }
+                  ],
+                  "when": {
+                    "a": {
+                      "k": "local",
+                      "name": "remaining"
+                    },
+                    "b": 0,
+                    "k": "cmp",
+                    "op": "<"
+                  }
+                }
+              ],
+              "k": "if",
+              "otherwise": []
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "local",
+            "name": "options"
+          },
+          "var": "option"
+        },
+        {
+          "k": "move",
+          "to": {
+            "k": "local",
+            "name": "chosen"
+          }
+        }
+      ],
+      "mode": "seq",
+      "name": "crawl",
+      "on": "slime",
+      "trivia": {
+        "c": [
+          "A cell steps to its own place or a neighbour's, drawn with a probability rising exponentially with the chemical there, weighed against the strongest."
+        ]
+      }
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "around",
+          "value": {
+            "k": "neighbours",
+            "of": {
+              "k": "me"
+            }
+          }
+        },
+        {
+          "k": "let",
+          "name": "neighbours",
+          "value": 0
+        },
+        {
+          "body": [
+            {
+              "k": "bump",
+              "name": "neighbours",
+              "value": {
+                "field": "chemical",
+                "k": "of",
+                "mote": {
+                  "k": "local",
+                  "name": "n"
+                }
+              }
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "local",
+            "name": "around"
+          },
+          "var": "n"
+        },
+        {
+          "k": "let",
+          "name": "kept",
+          "value": {
+            "a": {
+              "field": "chemical",
+              "k": "of",
+              "mote": {
+                "k": "me"
+              }
+            },
+            "b": {
+              "a": 1,
+              "b": {
+                "k": "param",
+                "name": "diffusion"
+              },
+              "k": "arith",
+              "op": "-"
+            },
+            "k": "arith",
+            "op": "*"
+          }
+        },
+        {
+          "k": "let",
+          "name": "shared",
+          "value": {
+            "a": {
+              "a": {
+                "k": "param",
+                "name": "diffusion"
+              },
+              "b": {
+                "k": "local",
+                "name": "neighbours"
+              },
+              "k": "arith",
+              "op": "*"
+            },
+            "b": {
+              "k": "length",
+              "list": {
+                "k": "local",
+                "name": "around"
+              }
+            },
+            "k": "arith",
+            "op": "/"
+          }
+        },
+        {
+          "k": "let",
+          "name": "mixed",
+          "value": {
+            "a": {
+              "k": "local",
+              "name": "kept"
+            },
+            "b": {
+              "k": "local",
+              "name": "shared"
+            },
+            "k": "arith",
+            "op": "+"
+          }
+        },
+        {
+          "k": "let",
+          "name": "deposited",
+          "value": {
+            "a": {
+              "k": "param",
+              "name": "deposit"
+            },
+            "b": {
+              "at": {
+                "k": "me"
+              },
+              "k": "occupantCount",
+              "kind": "slime"
+            },
+            "k": "arith",
+            "op": "*"
+          }
+        },
+        {
+          "k": "let",
+          "name": "remaining",
+          "value": {
+            "a": {
+              "k": "local",
+              "name": "mixed"
+            },
+            "b": {
+              "a": 1,
+              "b": {
+                "k": "param",
+                "name": "evaporation"
+              },
+              "k": "arith",
+              "op": "-"
+            },
+            "k": "arith",
+            "op": "*"
+          }
+        },
+        {
+          "field": "chemical",
+          "k": "set",
+          "mote": {
+            "k": "me"
+          },
+          "value": {
+            "a": {
+              "k": "local",
+              "name": "remaining"
+            },
+            "b": {
+              "k": "local",
+              "name": "deposited"
+            },
+            "k": "arith",
+            "op": "+"
+          }
+        }
+      ],
+      "mode": "sync",
+      "name": "diffuse",
+      "on": "patch",
+      "trivia": {
+        "c": [
+          "The chemical diffuses to the neighbours, evaporates and is deposited where the cells stand."
+        ]
+      }
+    }
+  ],
+  "setup": {
+    "body": [
+      {
+        "body": [
+          {
+            "at": {
+              "coords": [
+                {
+                  "k": "below",
+                  "n": {
+                    "k": "param",
+                    "name": "size"
+                  }
+                },
+                {
+                  "k": "below",
+                  "n": {
+                    "k": "param",
+                    "name": "size"
+                  }
+                }
+              ],
+              "k": "pos"
+            },
+            "fields": [],
+            "k": "spawn",
+            "kind": "slime"
+          }
+        ],
+        "count": {
+          "k": "param",
+          "name": "cells"
+        },
+        "k": "repeat",
+        "var": "placed"
+      }
+    ],
+    "salt": 20897,
+    "trivia": {
+      "c": [
+        "The cells scatter over the torus, an x then a y each."
+      ]
+    }
+  },
+  "space": {
+    "edge": "torus",
+    "nbr": "moore",
+    "sizes": [
+      {
+        "k": "param",
+        "name": "size"
+      },
+      {
+        "k": "param",
+        "name": "size"
+      }
+    ]
+  },
+  "title": "Slime-mould cells deposit a diffusing, evaporating chemical and crawl toward higher concentrations, aggregating above a critical sensitivity.",
+  "v": 2
+}

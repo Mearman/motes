@@ -1,0 +1,83 @@
+from motes.model import (
+    INFINITY,
+    below,
+    count,
+    divide,
+    empty_motes,
+    exp,
+    f64,
+    group_sizes,
+    item_at,
+    length_of,
+    maximum,
+    mean_nearest_neighbour,
+    model,
+    position,
+    random,
+    spawn,
+    upto,
+    with_appended,
+)
+
+# Slime-mould cells deposit a diffusing, evaporating chemical and crawl toward higher concentrations, aggregating above a critical sensitivity.
+slime_mould = model("slime-mould")
+cells = slime_mould.integer("cells", initial=80, minimum=2, maximum=500)
+deposit = slime_mould.real("deposit", initial=1, minimum=0, maximum=10)
+diffusion = slime_mould.real("diffusion", initial=0.5, minimum=0, maximum=1)
+evaporation = slime_mould.real("evaporation", initial=0.05, minimum=0, maximum=0.5)
+sensitivity = slime_mould.real("sensitivity", initial=0.4, minimum=0, maximum=20)
+size = slime_mould.integer("size", initial=32, minimum=16, maximum=128)
+slime_mould.torus([size, size], "moore")
+patch = slime_mould.patches("patch", chemical=f64(0))
+slime = slime_mould.agents("slime")
+# The share of cells in the largest clump, where cells within a cell and a half of each other, directly or through others, are one clump, and how far each cell is from its nearest neighbour on average.
+def census(which: float) -> float:
+    groups = group_sizes(slime.all(), size.value, 1.5)
+    largest = 0.0
+    if length_of(groups) > 0.0:
+        largest = item_at(groups, 0.0)
+    return divide(largest, maximum(count(slime), 1.0)) if which == 0.0 else mean_nearest_neighbour(slime.all(), size.value)
+# The cells scatter over the torus, an x then a y each.
+@slime_mould.setup(0x51a1)
+def setup():
+    for placed in upto(cells.value):
+        spawn(slime, {}, position(below(size.value), below(size.value)))
+# A cell steps to its own place or a neighbour's, drawn with a probability rising exponentially with the chemical there, weighed against the strongest.
+@slime_mould.rule("crawl", slime, "sequential")
+def crawl_rule(me):
+    options = empty_motes(patch)
+    options = with_appended(options, me.cell)
+    for n in me.cell.neighbours():
+        options = with_appended(options, n)
+    strongest = 0.0 - INFINITY
+    for option in options:
+        strongest = maximum(strongest, option.chemical)
+    weighed = 0.0
+    for option in options:
+        weighed += exp(sensitivity.value * (option.chemical - strongest))
+    remaining = random() * weighed
+    chosen = me.cell
+    for option in options:
+        chosen = option
+        remaining = remaining - exp(sensitivity.value * (option.chemical - strongest))
+        if remaining < 0.0:
+            break
+    me.move_to(chosen)
+# The chemical diffuses to the neighbours, evaporates and is deposited where the cells stand.
+@slime_mould.rule("diffuse", patch, "synchronous")
+def diffuse_rule(me):
+    around = me.neighbours()
+    neighbours = 0.0
+    for n in around:
+        neighbours += n.chemical
+    kept = me.chemical * (1.0 - diffusion.value)
+    shared = divide(diffusion.value * neighbours, length_of(around))
+    mixed = kept + shared
+    deposited = deposit.value * me.count(slime)
+    remaining = mixed * (1.0 - evaporation.value)
+    me.set(patch.chemical, remaining + deposited)
+slime_mould.metric("largestAggregate", lambda: census(0.0))
+slime_mould.metric("meanNearestNeighbour", lambda: census(1.0))
+slime_mould.layer(patch.chemical, "Chemical", "sequential")
+slime_mould.agent_layer(slime, "Slime", class_=0)
+build = slime_mould.build
