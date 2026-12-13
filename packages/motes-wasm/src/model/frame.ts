@@ -79,9 +79,13 @@ export interface Access {
 /** A running callback's surroundings: the declaration, the values and space of its world, and what it may do. */
 export interface Frame {
   readonly declaration: Declaration;
+  /** The world's seed, as an unsigned 32-bit integer. */
+  readonly seed: number;
   readonly values: Values;
   readonly space: Space;
   readonly access: Access;
+  /** The name of the patch kind whose generated field is being computed; present only in a generator. */
+  readonly generating?: string;
 }
 
 const frames: Frame[] = [];

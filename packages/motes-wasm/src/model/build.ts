@@ -12,9 +12,10 @@ import type {
 import { createCubicLattice } from "../space.ts";
 import type { Neighbourhood, Space } from "../space.ts";
 import { createWorld } from "../world.ts";
-import type { Context, Mote as EngineMote, World } from "../world.ts";
+import type { Context, FieldSpec, Mote as EngineMote, World } from "../world.ts";
+import type { Fields } from "./types.ts";
 import { inFrame, kindOf, refuse } from "./frame.ts";
-import type { Access, Declaration, Frame } from "./frame.ts";
+import type { Access, Declaration, Frame, KindDeclaration } from "./frame.ts";
 import { range } from "./functions.ts";
 import { handleOf } from "./motes.ts";
 
@@ -230,6 +231,67 @@ function worldAccess(world: Readonly<World>, stream: Rng | undefined, writable: 
 }
 
 /**
+ * What a generator may do: nothing but compute from the cell, the parameters and the seed, so a chunk realised in any order, at any time, gives the same values.
+ * @returns The access.
+ */
+function generatorAccess(): Access {
+  const where = "in a rule, the setup or a metric";
+  const refused = (what: string): never => refuse(what, where);
+
+  return {
+    count: () => refused("count"),
+    kill: () => refused("die"),
+    moveTo: () => refused("moveTo"),
+    occupants: () => refused("occupants"),
+    position: () => refused("the position of a free mote"),
+    read: () => refused("a read of a field"),
+    rng: () => refused("a random draw"),
+    slots: () => refused("the list of a free kind"),
+    spawn: () => refused("spawn"),
+    tick: () => refused("tick"),
+    total: () => refused("total"),
+    transfer: () => refused("transfer"),
+    write: () => refused("a write"),
+  };
+}
+
+/**
+ * The fields of a kind with each generator given the world's seed and run in a frame that allows only what a generator may do.
+ * @param kind - The kind.
+ * @param frame - The frame a generator runs in.
+ * @param seed - The world's seed.
+ * @returns The fields, the stored ones as declared.
+ */
+function generatedFields(
+  kind: Readonly<KindDeclaration>,
+  frame: Readonly<Frame>,
+  seed: number,
+): Fields {
+  const generating: Frame = { ...frame, generating: kind.name };
+
+  return Object.fromEntries(
+    Object.entries(kind.fields).map(([name, field]): [string, FieldSpec] => {
+      const { generator } = field;
+
+      return [
+        name,
+        generator === undefined
+          ? field
+          : {
+              ...field,
+              generator: {
+                chunkSize: generator.chunkSize,
+                generate: (cell, space, given) =>
+                  inFrame(generating, () => generator.generate(cell, space, given)),
+                seed,
+              },
+            },
+      ];
+    }),
+  );
+}
+
+/**
  * Builds a world from a declaration.
  * @param declaration - The declaration.
  * @param seed - The seed.
@@ -254,13 +316,14 @@ export function buildWorld(
       return visit;
     }),
     declaration,
+    seed: seed32,
     space,
     values,
   };
   const world = createWorld({
     kinds: [...declaration.kinds.values()].map((kind) => ({
       anchored: kind.anchored,
-      fields: kind.fields,
+      fields: generatedFields(kind, { ...ruleFrame, access: generatorAccess() }, seed32),
       name: kind.name,
     })),
     seed: seed32,

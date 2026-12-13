@@ -467,6 +467,51 @@
       "python": "close",
       "scope": "world",
       "typescript": "dispose"
+    },
+    {
+      "python": "exp",
+      "scope": "module",
+      "typescript": "exp"
+    },
+    {
+      "python": "log",
+      "scope": "module",
+      "typescript": "log"
+    },
+    {
+      "python": "INFINITY",
+      "scope": "module",
+      "typescript": "INFINITY"
+    },
+    {
+      "python": "seed",
+      "scope": "module",
+      "typescript": "seed"
+    },
+    {
+      "python": "value_noise",
+      "scope": "module",
+      "typescript": "valueNoise"
+    },
+    {
+      "python": "fractal_noise",
+      "scope": "module",
+      "typescript": "fractalNoise"
+    },
+    {
+      "python": "coordinate",
+      "scope": "module",
+      "typescript": "coordinate"
+    },
+    {
+      "python": "cell_index",
+      "scope": "module",
+      "typescript": "cellIndex"
+    },
+    {
+      "python": "generated",
+      "scope": "module",
+      "typescript": "generated"
     }
   ],
   "pure": {
@@ -563,6 +608,81 @@
         }
       }
     ],
+    "module.coordinate": [
+      {
+        "args": [
+          [
+            3,
+            4,
+            5
+          ],
+          0
+        ],
+        "result": 3
+      },
+      {
+        "args": [
+          [
+            3,
+            4,
+            5
+          ],
+          2
+        ],
+        "result": 5
+      },
+      {
+        "args": [
+          [
+            3,
+            4,
+            5
+          ],
+          -1
+        ],
+        "throws": true
+      },
+      {
+        "args": [
+          [
+            3,
+            4,
+            5
+          ],
+          3
+        ],
+        "throws": true
+      },
+      {
+        "args": [
+          [
+            3,
+            4,
+            5
+          ],
+          0.5
+        ],
+        "throws": true
+      },
+      {
+        "args": [
+          [
+            3,
+            4,
+            5
+          ],
+          "NaN"
+        ],
+        "throws": true
+      },
+      {
+        "args": [
+          [],
+          0
+        ],
+        "throws": true
+      }
+    ],
     "module.cos": [
       {
         "args": [
@@ -608,6 +728,56 @@
         "result": "Infinity"
       }
     ],
+    "module.exp": [
+      {
+        "args": [
+          0
+        ],
+        "result": 1
+      },
+      {
+        "args": [
+          1
+        ],
+        "result": 2.7182818284590455
+      },
+      {
+        "args": [
+          -1
+        ],
+        "result": 0.36787944117144233
+      },
+      {
+        "args": [
+          0.5
+        ],
+        "result": 1.6487212707001282
+      },
+      {
+        "args": [
+          "Infinity"
+        ],
+        "result": "Infinity"
+      },
+      {
+        "args": [
+          "-Infinity"
+        ],
+        "result": 0
+      },
+      {
+        "args": [
+          710
+        ],
+        "result": "Infinity"
+      },
+      {
+        "args": [
+          -745
+        ],
+        "result": 5e-324
+      }
+    ],
     "module.f64": [
       {
         "args": [
@@ -647,6 +817,72 @@
           2
         ],
         "result": 1.5
+      }
+    ],
+    "module.fractalNoise": [
+      {
+        "args": [
+          2,
+          [
+            1.5,
+            2.5
+          ],
+          1
+        ],
+        "result": 0.3931616866029799
+      },
+      {
+        "args": [
+          2,
+          [
+            1.5,
+            2.5
+          ],
+          3
+        ],
+        "result": 0.48913244753410773
+      },
+      {
+        "args": [
+          5,
+          [
+            0.3,
+            0.7,
+            1.1
+          ],
+          4
+        ],
+        "result": 0.6310265969152036
+      },
+      {
+        "args": [
+          1,
+          [
+            0
+          ],
+          0
+        ],
+        "throws": true
+      },
+      {
+        "args": [
+          1,
+          [
+            0
+          ],
+          1.5
+        ],
+        "throws": true
+      },
+      {
+        "args": [
+          1.5,
+          [
+            0
+          ],
+          2
+        ],
+        "throws": true
       }
     ],
     "module.hypot": [
@@ -829,6 +1065,50 @@
           ]
         ],
         "result": 3
+      }
+    ],
+    "module.log": [
+      {
+        "args": [
+          1
+        ],
+        "result": 0
+      },
+      {
+        "args": [
+          2
+        ],
+        "result": 0.6931471805599453
+      },
+      {
+        "args": [
+          0
+        ],
+        "result": "-Infinity"
+      },
+      {
+        "args": [
+          -1
+        ],
+        "result": "NaN"
+      },
+      {
+        "args": [
+          "Infinity"
+        ],
+        "result": "Infinity"
+      },
+      {
+        "args": [
+          0.5
+        ],
+        "result": -0.6931471805599453
+      },
+      {
+        "args": [
+          10
+        ],
+        "result": 2.302585092994046
       }
     ],
     "module.max": [
@@ -1061,6 +1341,56 @@
           "initial": 3,
           "type": "u8"
         }
+      }
+    ],
+    "module.valueNoise": [
+      {
+        "args": [
+          1,
+          [
+            0.5,
+            0.25
+          ]
+        ],
+        "result": 0.3140461240800505
+      },
+      {
+        "args": [
+          7,
+          [
+            3.2,
+            1.7
+          ]
+        ],
+        "result": 0.24257217323009678
+      },
+      {
+        "args": [
+          1,
+          [
+            0,
+            0
+          ]
+        ],
+        "result": 0.5398136454168707
+      },
+      {
+        "args": [
+          42,
+          [
+            10.5
+          ]
+        ],
+        "result": 0.38304652529768646
+      },
+      {
+        "args": [
+          1.5,
+          [
+            0
+          ]
+        ],
+        "throws": true
       }
     ],
     "module.withAppended": [
