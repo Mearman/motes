@@ -524,6 +524,39 @@ describe("what the rules allow", () => {
   });
 });
 
+describe("what the rules allow of a conserved field", () => {
+  const HEAT = {
+    path: ["kinds", 0, "fields", 1],
+    value: { exp: -20, id: "heat", init: 0, t: "conserved" },
+  };
+  const SETUP_BODY = ["setup", "body", 0, "body"] as const;
+  const CELL = { k: "local", name: "c" };
+  const write = (kind: "change" | "set", path: readonly Step[], mote: unknown): readonly Edit[] => [
+    HEAT,
+    { path, value: { field: "heat", k: kind, mote, value: 1 } },
+  ];
+
+  it("lets the setup set a conserved field, which fixes the total the rules conserve", () => {
+    expect(findings(write("set", [...SETUP_BODY, 1], CELL))).toEqual([]);
+  });
+
+  it("lets the setup change a conserved field", () => {
+    expect(findings(write("change", [...SETUP_BODY, 1], CELL))).toEqual([]);
+  });
+
+  for (const mode of ["seq", "sync"] as const) {
+    for (const kind of ["change", "set"] as const) {
+      it(`refuses a ${mode} rule that writes a conserved field with ${kind}`, () => {
+        const edits = [
+          ...write(kind, [...RULE_BODY, 2], ME),
+          { path: ["rules", 0, "mode"], value: mode },
+        ];
+        expect(findings(edits).map((finding) => finding.rule)).toContain("conserved-write");
+      });
+    }
+  }
+});
+
 describe("what the rules allow of a generated field", () => {
   const generated = (e: unknown): Edit => ({
     path: ["kinds", 0, "fields", 1],

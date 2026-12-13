@@ -144,7 +144,7 @@ function writeTarget(
   const kind = mote === undefined ? undefined : c.model.kinds.get(mote.kind);
   if (kind !== undefined) {
     const field = fieldNamed(kind, node.field, [...path, "field"], c);
-    if (field?.t === "conserved") {
+    if (field?.t === "conserved" && c.mode !== "setup") {
       c.report(
         [...path, "field"],
         "conserved-write",
