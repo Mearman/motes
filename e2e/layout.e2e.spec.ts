@@ -2,6 +2,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
+import { FIRST_FRAME } from "../app/src/editor/framing.ts";
 
 /** The window sizes the workbench must fit without the document scrolling: a large and a small laptop, a tablet held sideways, and a phone. */
 const SIZES = [
@@ -19,6 +20,8 @@ const NARROW_PX = 768;
 const DRAW_MS = 60_000;
 /** The attribute that marks the element a point reaches, for a moment, so a locator can find it. */
 const HIT_MARK = "data-layout-hit";
+/** The program drawn as blocks; a gallery model without example source says it has none instead. */
+const SOURCE_SHOWN = ".blocklySvg > .blocklyWorkspace > .blocklyBlockCanvas > .blocklyBlock";
 const SCREENSHOTS = join(import.meta.dirname, "..", "test-results", "layout");
 
 /**
@@ -69,6 +72,25 @@ async function documentOverflow(page: Page): Promise<{ down: number; across: num
     across: Number(await page.evaluate(`${root}.scrollWidth - ${root}.clientWidth`)),
     down: Number(await page.evaluate(`${root}.scrollHeight - ${root}.clientHeight`)),
   };
+}
+
+/**
+ * The gallery's models, by their address in the app.
+ * @param page - A page.
+ * @returns Each model's address.
+ */
+async function galleryModels(page: Page): Promise<readonly string[]> {
+  await page.goto("/");
+  await expect(page.getByRole("main").getByRole("link").first()).toBeVisible({ timeout: DRAW_MS });
+  // Strings, as the e2e checks are compiled without the DOM's types.
+  const models: unknown = await page.evaluate(
+    "[...new Set([...document.querySelectorAll('main a[href^=\"#/model/\"]')].map((link) => link.getAttribute('href')))]",
+  );
+  if (!Array.isArray(models) || models.length === 0) {
+    throw new Error("the gallery lists no models");
+  }
+
+  return models.map(String);
 }
 
 /**
@@ -144,6 +166,10 @@ for (const size of SIZES) {
         await expect(page.getByRole("img", { name: / at tick \d+$/u })).toBeVisible({
           timeout: DRAW_MS,
         });
+        if (size.width >= NARROW_PX && dock !== "main") {
+          // The picture shows the source drawn as blocks, as a visitor sees it once it has loaded, not the placeholders it loads behind.
+          await expect(page.locator(SOURCE_SHOWN).first()).toBeVisible({ timeout: DRAW_MS });
+        }
         mkdirSync(SCREENSHOTS, { recursive: true });
         await page.screenshot({
           path: join(SCREENSHOTS, `${info.project.name}-${size.name}-${scheme}-${dock}.png`),
@@ -319,32 +345,22 @@ test("no model's parameter name is cut short in the side panel at its first widt
 }) => {
   test.setTimeout(DRAW_MS * MODEL_VISITS_BUDGET);
   await page.setViewportSize(SIZES[0]);
-  await page.goto("/");
-  await expect(page.getByRole("main").getByRole("link").first()).toBeVisible({ timeout: DRAW_MS });
-  // Strings, as the e2e checks are compiled without the DOM's types.
-  const models: unknown = await page.evaluate(
-    "[...new Set([...document.querySelectorAll('main a[href^=\"#/model/\"]')].map((link) => link.getAttribute('href')))]",
-  );
-  expect(Array.isArray(models) && models.length > 0).toBe(true);
-  const cut = await (Array.isArray(models) ? models : []).reduce<Promise<string[]>>(
-    async (previous, href) => {
-      const found = await previous;
-      await page.goto(`/${String(href)}`);
-      const labels = page.locator("[data-parameter-label]");
-      await expect(labels.first()).toBeVisible({ timeout: DRAW_MS });
-      const clipped: unknown = await page.evaluate(
-        "[...document.querySelectorAll('[data-parameter-label]')].filter((label) => label.scrollWidth > label.clientWidth).map((label) => label.textContent)",
-      );
+  const cut = await (
+    await galleryModels(page)
+  ).reduce<Promise<string[]>>(async (previous, href) => {
+    const found = await previous;
+    await page.goto(`/${href}`);
+    const labels = page.locator("[data-parameter-label]");
+    await expect(labels.first()).toBeVisible({ timeout: DRAW_MS });
+    const clipped: unknown = await page.evaluate(
+      "[...document.querySelectorAll('[data-parameter-label]')].filter((label) => label.scrollWidth > label.clientWidth).map((label) => label.textContent)",
+    );
 
-      return [
-        ...found,
-        ...(Array.isArray(clipped)
-          ? clipped.map((name) => `${String(href)}: ${String(name)}`)
-          : []),
-      ];
-    },
-    Promise.resolve([]),
-  );
+    return [
+      ...found,
+      ...(Array.isArray(clipped) ? clipped.map((name) => `${href}: ${String(name)}`) : []),
+    ];
+  }, Promise.resolve([]));
   expect(cut).toEqual([]);
 });
 
@@ -435,5 +451,186 @@ for (const width of [SIZES[3].width, SMALL_PHONE_PX]) {
       ),
     );
     expect(overflow).toBeLessThanOrEqual(0);
+  });
+}
+
+/** How far in pixels a block may sit past the edge of the workspace for rounding. */
+const EDGE_PX = 1;
+
+/** The framing of the program on first show, as measured in the page: the visible block area beside the toolbox, the scale, and the left and right edges of the blocks the first screen shows, each block measured without the blocks inside or below it. */
+interface Framing {
+  readonly lefts: readonly number[];
+  readonly right: number;
+  readonly scale: number;
+  readonly visible: readonly [number, number];
+}
+
+/**
+ * Measures how the block view framed the program on first show.
+ * @param page - A model's page with its source docked beside the stage.
+ * @returns The framing.
+ */
+async function framing(page: Page): Promise<Framing> {
+  const measured: unknown = await page.evaluate(`(() => {
+    const svg = document.querySelector(".blocklySvg").getBoundingClientRect();
+    const toolbox = document.querySelector(".blocklyToolbox");
+    const canvas = document.querySelector(".blocklySvg > .blocklyWorkspace > .blocklyBlockCanvas");
+    const shapes = [...canvas.querySelectorAll(".blocklyBlock")]
+      .map((block) => block.querySelector(":scope > .blocklyPath").getBoundingClientRect())
+      .filter((rect) => rect.top < svg.bottom && rect.bottom > svg.top);
+    const scale = Number(/scale\\(([0-9.]+)\\)/u.exec(canvas.getAttribute("transform"))[1]);
+    return {
+      lefts: shapes.map((rect) => rect.left),
+      right: Math.max(...shapes.map((rect) => rect.right)),
+      scale,
+      visible: [toolbox === null ? svg.left : toolbox.getBoundingClientRect().right, svg.right],
+    };
+  })()`);
+  if (
+    typeof measured !== "object" ||
+    measured === null ||
+    !("lefts" in measured) ||
+    !("right" in measured) ||
+    !("scale" in measured) ||
+    !("visible" in measured) ||
+    !Array.isArray(measured.lefts) ||
+    !Array.isArray(measured.visible) ||
+    typeof measured.right !== "number" ||
+    typeof measured.scale !== "number"
+  ) {
+    throw new TypeError("the block view did not draw a program to measure");
+  }
+
+  return {
+    lefts: measured.lefts.map(Number),
+    right: measured.right,
+    scale: measured.scale,
+    visible: [Number(measured.visible[0]), Number(measured.visible[1])],
+  };
+}
+
+for (const size of [SIZES[1], SIZES[2]]) {
+  test(`every model's blocks start in view at ${size.name} with the source docked right, fitted where the least scale allows`, async ({
+    page,
+  }) => {
+    test.setTimeout(DRAW_MS * MODEL_VISITS_BUDGET);
+    await page.setViewportSize(size);
+    await arrange(page, { dock: "right", scheme: "light" });
+    const problems = await (
+      await galleryModels(page)
+    ).reduce<Promise<string[]>>(async (previous, href) => {
+      const found = await previous;
+      await page.goto(`/${href}`);
+      const blocks = page.locator(SOURCE_SHOWN).first();
+      await expect(blocks.or(page.getByText("has no example source"))).toBeVisible({
+        timeout: DRAW_MS,
+      });
+      if (!(await blocks.isVisible())) {
+        return found;
+      }
+      const framed = await framing(page);
+      const [left, right] = framed.visible;
+      const cut = framed.lefts.filter((edge) => edge < left - EDGE_PX);
+      const fitted = framed.scale > FIRST_FRAME.minScale;
+
+      return [
+        ...found,
+        ...(cut.length > 0
+          ? [`${href}: ${String(cut.length)} blocks start left of the workspace`]
+          : []),
+        ...(fitted && framed.right > right + EDGE_PX
+          ? [
+              `${href}: fitted at ${String(framed.scale)} yet ends ${String(framed.right - right)} px past the workspace`,
+            ]
+          : []),
+      ];
+    }, Promise.resolve([]));
+    expect(problems).toEqual([]);
+  });
+}
+
+/** A source pane wide enough beside a wide stage that the first screen's blocks fit at more than the least scale. */
+const WIDE_SOURCE_PX = 900;
+const WIDE_WINDOW = { height: 1080, width: 1920 } as const;
+
+test("a wide source pane draws the first screen's blocks as large as fits them, each ending inside the workspace", async ({
+  page,
+}) => {
+  await page.setViewportSize(WIDE_WINDOW);
+  await arrange(page, { dock: "right", scheme: "light" });
+  await store(page, { "motes-layout-source-width": JSON.stringify(WIDE_SOURCE_PX) });
+  await page.goto("/#/model/flocking");
+  await expect(page.locator(SOURCE_SHOWN).first()).toBeVisible({ timeout: DRAW_MS });
+  const framed = await framing(page);
+  expect(framed.scale).toBeGreaterThan(FIRST_FRAME.minScale);
+  expect(framed.right).toBeLessThanOrEqual(framed.visible[1] + EDGE_PX);
+  expect(Math.min(...framed.lefts)).toBeGreaterThanOrEqual(framed.visible[0] - EDGE_PX);
+});
+
+/** Finds, in the page, each parameter label whose wrapped lines break inside a word: a line may start only after a space, an underscore or a hyphen, or at a capital that follows a small letter or a digit, where a camelCase name's next word starts. */
+const MID_WORD_BREAKS = `[...document.querySelectorAll("[data-parameter-label]")].flatMap((label) => {
+  const text = label.textContent;
+  const range = document.createRange();
+  const tops = [];
+  const walker = document.createTreeWalker(label, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+    for (let at = 0; at < node.data.length; at += 1) {
+      range.setStart(node, at);
+      range.setEnd(node, at + 1);
+      tops.push(range.getBoundingClientRect().top);
+    }
+  }
+  return tops.flatMap((top, at) => {
+    if (at === 0 || top <= tops[at - 1] + 1) return [];
+    const before = text[at - 1];
+    const here = text[at];
+    const legal = /[ _-]/u.test(before) || here === " " || (/[A-Z]/u.test(here) && /[a-z0-9]/u.test(before));
+    return legal ? [] : [text.slice(0, at) + " / " + text.slice(at)];
+  });
+})`;
+
+test("no model's parameter name wraps inside a word in the side panel", async ({ page }) => {
+  test.setTimeout(DRAW_MS * MODEL_VISITS_BUDGET);
+  await page.setViewportSize(SIZES[1]);
+  const broken = await (
+    await galleryModels(page)
+  ).reduce<Promise<string[]>>(async (previous, href) => {
+    const found = await previous;
+    await page.goto(`/${href}`);
+    await expect(page.locator("[data-parameter-label]").first()).toBeVisible({ timeout: DRAW_MS });
+    const breaks: unknown = await page.evaluate(MID_WORD_BREAKS);
+
+    return [
+      ...found,
+      ...(Array.isArray(breaks) ? breaks.map((name) => `${href}: ${String(name)}`) : []),
+    ];
+  }, Promise.resolve([]));
+  expect(broken).toEqual([]);
+});
+
+for (const size of [SIZES[1], SIZES[2]]) {
+  test(`the Source toolbar keeps the view switch and the syntax status to one row at ${size.name}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(size);
+    await arrange(page, { dock: "right", scheme: "light" });
+    await page.goto("/#/model/flocking");
+    const editor = page.getByRole("region", { name: "Model editor" });
+    await expect(editor.getByTestId("editor-status")).toHaveText("No syntax errors", {
+      timeout: DRAW_MS,
+    });
+    const [view, syntax] = await Promise.all([
+      editor.getByRole("radiogroup", { name: "View" }).boundingBox(),
+      editor
+        .getByRole("status")
+        .filter({ hasText: /syntax/u })
+        .boundingBox(),
+    ]);
+    if (view === null || syntax === null) {
+      throw new Error("the Source toolbar is not laid out");
+    }
+    expect(Math.abs(syntax.y + syntax.height / 2 - (view.y + view.height / 2))).toBeLessThanOrEqual(
+      ONE_ROW_PX,
+    );
   });
 }
