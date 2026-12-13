@@ -4321,6 +4321,134 @@
       "line": 32,
       "origin": "dialect",
       "reason": "centre_of takes 1 argument, not 0"
+    },
+    {
+      "base": "life",
+      "column": 47,
+      "construct": "the range end ghost",
+      "edits": [
+        [
+          "life.layer(cell.alive, \"Alive\", \"binary\", [0, 1]);",
+          "life.layer(cell.alive, \"Alive\", \"binary\", [0, ghost]);"
+        ]
+      ],
+      "id": "layer-range-undeclared-end (typescript)",
+      "language": "typescript",
+      "line": 23,
+      "origin": "dialect",
+      "reason": "ghost is not a declared parameter; a range end is a number, a numeric parameter or a function of the parameters"
+    },
+    {
+      "base": "life",
+      "column": 47,
+      "construct": "the range end ghost",
+      "edits": [
+        [
+          "life.layer(cell.alive, \"Alive\", \"binary\", (0, 1))",
+          "life.layer(cell.alive, \"Alive\", \"binary\", (0, ghost))"
+        ]
+      ],
+      "id": "layer-range-undeclared-end (python)",
+      "language": "python",
+      "line": 22,
+      "origin": "dialect",
+      "reason": "ghost is not a declared parameter; a range end is a number, a numeric parameter or a function of the parameters"
+    },
+    {
+      "base": "life",
+      "column": 43,
+      "construct": "a layer's range of this form",
+      "edits": [
+        [
+          "life.layer(cell.alive, \"Alive\", \"binary\", [0, 1]);",
+          "life.layer(cell.alive, \"Alive\", \"binary\", [0, 1, 2]);"
+        ]
+      ],
+      "id": "layer-range-three-ends (typescript)",
+      "language": "typescript",
+      "line": 23,
+      "origin": "dialect",
+      "reason": "a layer's range has a low end and a high end, each a number, a parameter or a function of the parameters"
+    },
+    {
+      "base": "life",
+      "column": 43,
+      "construct": "a layer's range of this form",
+      "edits": [
+        [
+          "life.layer(cell.alive, \"Alive\", \"binary\", (0, 1))",
+          "life.layer(cell.alive, \"Alive\", \"binary\", (0, 1, 2))"
+        ]
+      ],
+      "id": "layer-range-three-ends (python)",
+      "language": "python",
+      "line": 22,
+      "origin": "dialect",
+      "reason": "a layer's range has a low end and a high end, each a number, a parameter or a function of the parameters"
+    },
+    {
+      "base": "life",
+      "column": 47,
+      "construct": "something that is not a number",
+      "edits": [
+        [
+          "life.layer(cell.alive, \"Alive\", \"binary\", [0, 1]);",
+          "life.layer(cell.alive, \"Alive\", \"binary\", [0, \"high\"]);"
+        ]
+      ],
+      "id": "layer-range-text-end (typescript)",
+      "language": "typescript",
+      "line": 23,
+      "origin": "dialect",
+      "reason": "\"high\" is not a number; a declaration takes a number written out"
+    },
+    {
+      "base": "life",
+      "column": 47,
+      "construct": "something that is not a number",
+      "edits": [
+        [
+          "life.layer(cell.alive, \"Alive\", \"binary\", (0, 1))",
+          "life.layer(cell.alive, \"Alive\", \"binary\", (0, \"high\"))"
+        ]
+      ],
+      "id": "layer-range-text-end (python)",
+      "language": "python",
+      "line": 22,
+      "origin": "dialect",
+      "reason": "\"high\" is not a number; a declaration takes a number written out"
+    },
+    {
+      "base": "life",
+      "column": 47,
+      "construct": "a range end of this form",
+      "edits": [
+        [
+          "life.layer(cell.alive, \"Alive\", \"binary\", [0, 1]);",
+          "life.layer(cell.alive, \"Alive\", \"binary\", [0, (x) => 1]);"
+        ]
+      ],
+      "id": "layer-range-function-with-argument (typescript)",
+      "language": "typescript",
+      "line": 23,
+      "origin": "dialect",
+      "reason": "a computed range end is () => followed by an expression of the parameters"
+    },
+    {
+      "base": "life",
+      "column": 47,
+      "construct": "a range end of this form",
+      "edits": [
+        [
+          "life.layer(cell.alive, \"Alive\", \"binary\", (0, 1))",
+          "life.layer(cell.alive, \"Alive\", \"binary\", (0, lambda x: 1))"
+        ]
+      ],
+      "id": "layer-range-function-with-argument (python)",
+      "language": "python",
+      "line": 22,
+      "origin": "dialect",
+      "reason": "a computed range end is lambda: followed by an expression of the parameters"
     }
   ],
   "variations": [

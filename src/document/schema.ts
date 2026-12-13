@@ -31,6 +31,8 @@ const palette = z.enum(PALETTES);
 const parameterValue = z.union([z.number(), z.string()]);
 const neighbourhood = z.enum(["moore", "von-neumann"]);
 const range = z.union([z.tuple([z.number(), z.number()]), z.literal("auto")]);
+/** A cell layer's range, whose ends are numbers or arithmetic over the parameters, as a size is. */
+const layerRange = z.union([z.tuple([expression, expression]), z.literal("auto")]);
 
 // Declarations: one schema per kind of declaration, keyed by the kind the block language shows. The document is composed from these, so the key set is the list of declaration kinds.
 
@@ -156,7 +158,7 @@ const layerSchema = z.strictObject({
   kind: identifier,
   label: singleLine,
   palette,
-  range,
+  range: layerRange,
   trivia,
 });
 const agentLayerSchema = z.strictObject({

@@ -118,16 +118,50 @@ function checkGenerated(
 function checkLayer(layer: Layer, path: DocumentPath, c: Context): void {
   const kind = kindNamed(layer.kind, [...path, "kind"], c);
   if (kind !== undefined) {
-    if (!kind.patch) {
-      c.report(
-        [...path, "kind"],
-        "wrong-kind-class",
-        `${kind.id} is an agents kind, and a layer draws patches.`,
-      );
-    }
     fieldNamed(kind, layer.field, [...path, "field"], c);
   }
-  checkRange(layer.range, [...path, "range"], c);
+  if (layer.range === "auto") {
+    return;
+  }
+  const [low, high] = layer.range;
+  checkBound(low, [...path, "range", 0], c);
+  checkBound(high, [...path, "range", 1], c);
+  if (typeof low === "number" && typeof high === "number") {
+    checkRange([low, high], [...path, "range"], c);
+  }
+}
+
+/**
+ * Checks one end of a cell layer's range: a number, a numeric parameter, or arithmetic and maths over them, which the model API evaluates when a world is built.
+ * @param bound - The end.
+ * @param path - Its path.
+ * @param c - The context.
+ */
+function checkBound(bound: Expression, path: DocumentPath, c: Context): void {
+  if (typeof bound === "number") {
+    return;
+  }
+  if (bound.k === "param") {
+    const parameter = c.model.params.get(bound.name);
+    if (parameter === undefined) {
+      c.report(path, "unknown-parameter", `The parameter ${bound.name} is not declared.`);
+    } else if (parameter.t === "choice") {
+      c.report(path, "layer-range", `${bound.name} is a choice parameter, not a number.`);
+    }
+
+    return;
+  }
+  const outsiders = sizeOutsiders(bound, path);
+  for (const outsider of outsiders) {
+    c.report(
+      outsider.path,
+      "layer-range",
+      `An end of a layer's range reads numbers, parameters, arithmetic and maths only, not ${outsider.kind}.`,
+    );
+  }
+  if (outsiders.length === 0) {
+    asNumber(bound, path, c, "An end of a layer's range");
+  }
 }
 
 function checkRange(

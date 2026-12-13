@@ -28,7 +28,8 @@ export const VALIDATION_RULES = {
     "A field's initial value fits its type (u8 in 0 to 255, i32 in the 32-bit range) and a conserved field's lies on its quantum.",
   "immutable-local": "A loop variable is never assigned.",
   "kind-mismatch": "A list or mote has the kind the block names.",
-  "layer-range": "A layer's fixed range has its low end below its high end.",
+  "layer-range":
+    "A layer's fixed range has its low end below its high end, and an end that is not a number reads numbers, numeric parameters, arithmetic and maths only.",
   "math-arity": "A maths function gets the number of arguments it takes.",
   "loop-nesting":
     "Loops nest at most four deep in one body, and the constant counts and guards of nested loops multiply to at most 256 passes for each cell of the largest registered world, so a tick has a computable ceiling.",

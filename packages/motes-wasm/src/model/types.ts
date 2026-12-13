@@ -48,6 +48,9 @@ export type NumberOrParameter = number | Parameter<number>;
 /** The size of an axis: a number, a parameter, or a function of no arguments that reads parameters and gives a number, called when a world is built. A size is a whole number of at least 1. */
 export type SpaceSize = NumberOrParameter | (() => number);
 
+/** One end of a layer's range: a number, a parameter, or a function of no arguments that reads parameters and gives a number, called when a world is built. */
+export type LayerBound = NumberOrParameter | (() => number);
+
 /** Something with a length and an element at each index: an array or a list of motes. */
 export interface Indexed<T> {
   readonly length: number;
@@ -341,17 +344,18 @@ export interface Model {
    */
   metric: (name: string, run: () => number) => void;
   /**
-   * Declares a drawable layer of a field of patches.
+   * Declares a drawable layer of a field: of every patch for a patches kind, of every living mote in slot order for a free kind.
    * @param field - The field.
    * @param label - Its name in an interface.
    * @param palette - How values become colours.
-   * @param bounds - The values mapped to the ends of the palette; fitted to what is shown when absent.
+   * @param bounds - The values mapped to the ends of the palette, each a number, a parameter or a function of the parameters that is evaluated for each world built; fitted to what is shown when absent.
+   * @throws RangeError when a world is built whose low end is not below its high end.
    */
   layer: (
     field: FieldRef,
     label: string,
     palette: PaletteName,
-    bounds?: readonly [number, number],
+    bounds?: readonly [LayerBound, LayerBound],
   ) => void;
   /**
    * Declares a drawable layer of free motes.

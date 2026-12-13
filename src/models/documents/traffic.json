@@ -31,7 +31,10 @@
       "palette": "sequential",
       "range": [
         0,
-        5
+        {
+          "k": "param",
+          "name": "maxSpeed"
+        }
       ]
     },
     {

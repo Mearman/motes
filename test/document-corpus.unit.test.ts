@@ -11,6 +11,7 @@ import {
   corpusDocument,
   describeNumber,
   describedBits,
+  isModelWorld,
   loadTypeScript,
   runTypeScript,
 } from "./support/printed-corpus.ts";
@@ -112,6 +113,20 @@ describe("the printed TypeScript on the engine", () => {
         for (const [name, value] of Object.entries(metrics)) {
           expect(outcome.metrics[name], name).toBe(describeNumber(value));
         }
+      });
+    }
+
+    // A layer's range may follow a parameter, so the layers of a world built with chosen values are the registered world's.
+    for (const entry of registeredCases.filter((found) => found.values !== undefined)) {
+      it(`${entry.id}: the layers of the world built with its values are the registered model's`, async () => {
+        const { build } = await loadTypeScript(entry, directory);
+        const built = build(entry.seed, entry.values);
+        if (!isModelWorld(built)) {
+          throw new TypeError(`${entry.id}'s build did not give a world`);
+        }
+        using world = built;
+        using registered = createModelWorld(entry.registered ?? "", entry.values ?? {}, entry.seed);
+        expect(world.layers).toEqual(registered.layers);
       });
     }
 

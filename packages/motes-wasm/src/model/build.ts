@@ -3,6 +3,7 @@ import type { Rng } from "../functions.ts";
 import type {
   AgentData,
   LayerData,
+  LayerSpec,
   ModelWorld,
   ParameterSpec,
   ParameterValue,
@@ -102,6 +103,36 @@ function sizeOf(size: SpaceSize, values: Values): ParameterValue | undefined {
   }
 
   return typeof size === "function" ? size() : values[size.name];
+}
+
+/**
+ * The layers a declaration describes, for some values: each end of a range evaluated.
+ * @param declaration - The declaration.
+ * @param values - The values of the world being built, or the defaults.
+ * @returns The layers as a registered model lists them.
+ * @throws RangeError when an end is not a number or the low end is not below the high end.
+ */
+export function layersOf(declaration: Readonly<Declaration>, values: Values): LayerSpec[] {
+  return declaration.layers.map((layer) => {
+    if (layer.range === "auto") {
+      return { ...layer, range: "auto" };
+    }
+    const [low, high] = layer.range.map((bound) => {
+      const value = withValues(values, () => sizeOf(bound, values));
+      if (typeof value !== "number") {
+        throw new RangeError(`an end of the range of the ${layer.label} layer is not a number`);
+      }
+
+      return value;
+    });
+    if (low === undefined || high === undefined || !(low < high)) {
+      throw new RangeError(
+        `the range of the ${layer.label} layer has its low end ${String(low)} at or above its high end ${String(high)}`,
+      );
+    }
+
+    return { ...layer, range: [low, high] };
+  });
 }
 
 /**
@@ -399,7 +430,7 @@ export function buildWorld(
 
     return world;
   };
-  const layers = declaration.layers.map((layer) => ({ ...layer }));
+  const layers = layersOf(declaration, values);
   const agentLayers = declaration.agentLayers.map((layer) => ({ ...layer }));
   const layerData = (kind: string, field: string): LayerData => {
     const { anchored } = kindOf(declaration, kind);
