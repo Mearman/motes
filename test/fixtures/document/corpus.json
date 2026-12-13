@@ -619,6 +619,37 @@
       }
     },
     {
+      "id": "ant-foraging",
+      "registered": "ant-foraging",
+      "seed": 1,
+      "template": "ant-foraging",
+      "ticks": 300
+    },
+    {
+      "id": "ant-foraging-scarce",
+      "registered": "ant-foraging",
+      "seed": 2,
+      "template": "ant-foraging",
+      "ticks": 200,
+      "values": {
+        "ants": 10,
+        "deposit": 0,
+        "food": 2,
+        "size": 20
+      }
+    },
+    {
+      "id": "ant-foraging-odd",
+      "registered": "ant-foraging",
+      "seed": 3,
+      "template": "ant-foraging",
+      "ticks": 100,
+      "values": {
+        "size": 17,
+        "wiggle": 0.5
+      }
+    },
+    {
       "document": "corpus/small-world.json",
       "expect": {
         "firstNeighbours": 42,

@@ -1,0 +1,148 @@
+import {
+  abs,
+  cellOf,
+  centreOf,
+  coordinate,
+  f64,
+  hypot,
+  i32,
+  lengthOf,
+  max,
+  model,
+  nearest,
+  pick,
+  position,
+  random,
+  range,
+  spawn,
+  tick,
+  total,
+  u8,
+} from "@mearman/motes-wasm/model";
+
+// Ants search for food piles and carry it to the nest, laying a pheromone trail that diffuses and evaporates and that other ants climb.
+const ant_foraging = model("ant-foraging");
+const ants = ant_foraging.integer("ants", { initial: 30, min: 1, max: 300 });
+const deposit = ant_foraging.real("deposit", { initial: 10, min: 0, max: 100 });
+const diffusion = ant_foraging.real("diffusion", { initial: 0.3, min: 0, max: 1 });
+const evaporation = ant_foraging.real("evaporation", { initial: 0.05, min: 0, max: 0.5 });
+const food = ant_foraging.integer("food", { initial: 5, min: 1, max: 20 });
+const size = ant_foraging.integer("size", { initial: 32, min: 16, max: 96 });
+const trailDecay = ant_foraging.real("trailDecay", { initial: 0.6, min: 0, max: 1 });
+const wiggle = ant_foraging.real("wiggle", { initial: 0.2, min: 0, max: 1 });
+ant_foraging.torus([size, size], "moore");
+const patch = ant_foraging.patches("patch", { chemical: f64(0), food: i32(0), nest: u8(0), scent: f64(0) });
+const ant = ant_foraging.agents("ant", { carrying: u8(0), delivered: i32(0), picked_at: i32(-1), strength: f64(0) });
+// The shortest signed difference along an axis of the torus, between minus half and plus half of its side.
+function wrap_delta(difference: number, side: number): number {
+  let half = side / 2;
+  let wrapped = difference;
+  if (difference > half) {
+    wrapped = difference - side;
+  } else if (difference < 0 - half) {
+    wrapped = difference + side;
+  }
+  return wrapped;
+}
+// The distance in whole cells, counting a diagonal step as one, between two points of the torus.
+function chebyshev(ax: number, ay: number, bx: number, by: number): number {
+  return max(abs(wrap_delta(bx - ax, size.value)), abs(wrap_delta(by - ay, size.value)));
+}
+// The nest is in the middle of the torus and three piles of food lie round it. Each cell smells of the nest, more strongly the nearer it is, and the food in a pile is the same in each of its cells.
+ant_foraging.setup(0xa27f, () => {
+  let side = size.value;
+  let middle = side * 0.5;
+  let first_x = nearest(0.85 * side);
+  let first_y = nearest(0.5 * side);
+  let second_x = nearest(0.2 * side);
+  let second_y = nearest(0.2 * side);
+  let third_x = nearest(0.3 * side);
+  let third_y = nearest(0.85 * side);
+  for (const c of patch.all()) {
+    let x = coordinate(c.position, 0);
+    let y = coordinate(c.position, 1);
+    c.set(patch.scent, -1 * hypot(wrap_delta(middle - x, side), wrap_delta(middle - y, side)));
+    if (chebyshev(x, y, middle, middle) <= 1) {
+      c.set(patch.nest, 1);
+    } else {
+      c.set(patch.nest, 0);
+    }
+    if (chebyshev(x, y, first_x, first_y) <= 1 || chebyshev(x, y, second_x, second_y) <= 1 || chebyshev(x, y, third_x, third_y) <= 1) {
+      c.set(patch.food, food.value);
+    }
+  }
+  let home = cellOf(position(middle, middle));
+  for (const placed of range(ants.value)) {
+    spawn(ant, {}, centreOf(home));
+  }
+});
+// A laden ant delivers at the nest or climbs its scent home, fading its trail; any other takes a unit of food where there is one left on its cell this tick, or climbs the pheromone, or takes a step in any direction.
+ant_foraging.rule("forage", ant, "sequential", (me) => {
+  let here = me.cell;
+  let around = here.neighbours();
+  if (me.carrying === 1) {
+    if (here.nest === 1) {
+      me.set(ant.carrying, 0);
+      me.set(ant.delivered, me.delivered + 1);
+      me.set(ant.strength, 0);
+      return;
+    }
+    me.set(ant.strength, me.strength * trailDecay.value);
+    let home = pick(around.best(patch.scent));
+    me.moveTo(home);
+    return;
+  }
+  let claimed = 0;
+  for (const other of here.occupants(ant)) {
+    if (other.picked_at === tick()) {
+      claimed += 1;
+    }
+  }
+  if (here.food - claimed > 0) {
+    me.set(ant.carrying, 1);
+    me.set(ant.picked_at, tick());
+    me.set(ant.strength, deposit.value);
+    return;
+  }
+  let uphill = around.best(patch.chemical);
+  let wander = 0;
+  if (random() < wiggle.value || pick(uphill).chemical < max(0.05, here.chemical)) {
+    wander = 1;
+  }
+  if (wander === 1) {
+    me.moveTo(pick(around));
+  } else {
+    me.moveTo(pick(uphill));
+  }
+});
+// A cell hands the food the ants took this tick on, lays the trail of the laden ants on it, and its pheromone diffuses and evaporates.
+ant_foraging.rule("ground", patch, "synchronous", (me) => {
+  let taken = 0;
+  let laid = 0;
+  for (const other of me.occupants(ant)) {
+    if (other.picked_at === tick()) {
+      taken += 1;
+    }
+    if (other.carrying === 1) {
+      laid += other.strength;
+    }
+  }
+  let around = me.neighbours();
+  let neighbours = 0;
+  for (const n of around) {
+    neighbours += n.chemical;
+  }
+  let kept = me.chemical * (1 - diffusion.value);
+  let shared = diffusion.value * neighbours / lengthOf(around);
+  let mixed = kept + shared;
+  let remaining = mixed * (1 - evaporation.value);
+  me.set(patch.chemical, remaining + laid);
+  me.set(patch.food, me.food - taken);
+});
+ant_foraging.metric("foodCarried", () => total(ant.carrying));
+ant_foraging.metric("foodInNest", () => total(ant.delivered));
+ant_foraging.metric("foodRemaining", () => total(patch.food) + total(ant.carrying));
+ant_foraging.layer(patch.chemical, "Pheromone", "sequential");
+ant_foraging.layer(patch.food, "Food", "sequential", [0, food]);
+ant_foraging.agentLayer(ant, "Ants", { colourBy: "carrying", palette: "categorical", colourRange: [0, 1] });
+export const build = ant_foraging.build;

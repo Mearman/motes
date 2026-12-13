@@ -1,0 +1,1504 @@
+{
+  "agentLayers": [
+    {
+      "colour": {
+        "by": "field",
+        "field": "carrying",
+        "palette": "categorical",
+        "range": [
+          0,
+          1
+        ]
+      },
+      "kind": "ant",
+      "label": "Ants"
+    }
+  ],
+  "kinds": [
+    {
+      "fields": [
+        {
+          "id": "chemical",
+          "init": 0,
+          "t": "f64"
+        },
+        {
+          "id": "food",
+          "init": 0,
+          "t": "i32"
+        },
+        {
+          "id": "nest",
+          "init": 0,
+          "t": "u8"
+        },
+        {
+          "id": "scent",
+          "init": 0,
+          "t": "f64"
+        }
+      ],
+      "id": "patch",
+      "patch": true
+    },
+    {
+      "fields": [
+        {
+          "id": "carrying",
+          "init": 0,
+          "t": "u8"
+        },
+        {
+          "id": "delivered",
+          "init": 0,
+          "t": "i32"
+        },
+        {
+          "id": "picked_at",
+          "init": -1,
+          "t": "i32"
+        },
+        {
+          "id": "strength",
+          "init": 0,
+          "t": "f64"
+        }
+      ],
+      "id": "ant",
+      "patch": false
+    }
+  ],
+  "layers": [
+    {
+      "field": "chemical",
+      "kind": "patch",
+      "label": "Pheromone",
+      "palette": "sequential",
+      "range": "auto"
+    },
+    {
+      "field": "food",
+      "kind": "patch",
+      "label": "Food",
+      "palette": "sequential",
+      "range": [
+        0,
+        {
+          "k": "param",
+          "name": "food"
+        }
+      ]
+    }
+  ],
+  "metrics": [
+    {
+      "body": [],
+      "e": {
+        "field": "carrying",
+        "k": "total",
+        "kind": "ant"
+      },
+      "id": "foodCarried"
+    },
+    {
+      "body": [],
+      "e": {
+        "field": "delivered",
+        "k": "total",
+        "kind": "ant"
+      },
+      "id": "foodInNest"
+    },
+    {
+      "body": [],
+      "e": {
+        "a": {
+          "field": "food",
+          "k": "total",
+          "kind": "patch"
+        },
+        "b": {
+          "field": "carrying",
+          "k": "total",
+          "kind": "ant"
+        },
+        "k": "arith",
+        "op": "+"
+      },
+      "id": "foodRemaining"
+    }
+  ],
+  "name": "ant-foraging",
+  "params": [
+    {
+      "def": 30,
+      "id": "ants",
+      "max": 300,
+      "min": 1,
+      "t": "int"
+    },
+    {
+      "def": 10,
+      "id": "deposit",
+      "max": 100,
+      "min": 0,
+      "t": "real"
+    },
+    {
+      "def": 0.3,
+      "id": "diffusion",
+      "max": 1,
+      "min": 0,
+      "t": "real"
+    },
+    {
+      "def": 0.05,
+      "id": "evaporation",
+      "max": 0.5,
+      "min": 0,
+      "t": "real"
+    },
+    {
+      "def": 5,
+      "id": "food",
+      "max": 20,
+      "min": 1,
+      "t": "int"
+    },
+    {
+      "def": 32,
+      "id": "size",
+      "max": 96,
+      "min": 16,
+      "t": "int"
+    },
+    {
+      "def": 0.6,
+      "id": "trailDecay",
+      "max": 1,
+      "min": 0,
+      "t": "real"
+    },
+    {
+      "def": 0.2,
+      "id": "wiggle",
+      "max": 1,
+      "min": 0,
+      "t": "real"
+    }
+  ],
+  "routines": [
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "half",
+          "value": {
+            "a": {
+              "k": "local",
+              "name": "side"
+            },
+            "b": 2,
+            "k": "arith",
+            "op": "/"
+          }
+        },
+        {
+          "k": "let",
+          "name": "wrapped",
+          "value": {
+            "k": "local",
+            "name": "difference"
+          }
+        },
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "k": "assign",
+                  "name": "wrapped",
+                  "value": {
+                    "a": {
+                      "k": "local",
+                      "name": "difference"
+                    },
+                    "b": {
+                      "k": "local",
+                      "name": "side"
+                    },
+                    "k": "arith",
+                    "op": "-"
+                  }
+                }
+              ],
+              "when": {
+                "a": {
+                  "k": "local",
+                  "name": "difference"
+                },
+                "b": {
+                  "k": "local",
+                  "name": "half"
+                },
+                "k": "cmp",
+                "op": ">"
+              }
+            },
+            {
+              "body": [
+                {
+                  "k": "assign",
+                  "name": "wrapped",
+                  "value": {
+                    "a": {
+                      "k": "local",
+                      "name": "difference"
+                    },
+                    "b": {
+                      "k": "local",
+                      "name": "side"
+                    },
+                    "k": "arith",
+                    "op": "+"
+                  }
+                }
+              ],
+              "when": {
+                "a": {
+                  "k": "local",
+                  "name": "difference"
+                },
+                "b": {
+                  "a": 0,
+                  "b": {
+                    "k": "local",
+                    "name": "half"
+                  },
+                  "k": "arith",
+                  "op": "-"
+                },
+                "k": "cmp",
+                "op": "<"
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        }
+      ],
+      "e": {
+        "k": "local",
+        "name": "wrapped"
+      },
+      "gives": "number",
+      "id": "wrap_delta",
+      "params": [
+        {
+          "name": "difference",
+          "t": "number"
+        },
+        {
+          "name": "side",
+          "t": "number"
+        }
+      ],
+      "t": "reporter",
+      "trivia": {
+        "c": [
+          "The shortest signed difference along an axis of the torus, between minus half and plus half of its side."
+        ]
+      }
+    },
+    {
+      "body": [],
+      "e": {
+        "fn": "max",
+        "k": "math",
+        "x": {
+          "fn": "abs",
+          "k": "math",
+          "x": {
+            "args": [
+              {
+                "a": {
+                  "k": "local",
+                  "name": "bx"
+                },
+                "b": {
+                  "k": "local",
+                  "name": "ax"
+                },
+                "k": "arith",
+                "op": "-"
+              },
+              {
+                "k": "param",
+                "name": "size"
+              }
+            ],
+            "k": "call",
+            "name": "wrap_delta"
+          }
+        },
+        "y": {
+          "fn": "abs",
+          "k": "math",
+          "x": {
+            "args": [
+              {
+                "a": {
+                  "k": "local",
+                  "name": "by"
+                },
+                "b": {
+                  "k": "local",
+                  "name": "ay"
+                },
+                "k": "arith",
+                "op": "-"
+              },
+              {
+                "k": "param",
+                "name": "size"
+              }
+            ],
+            "k": "call",
+            "name": "wrap_delta"
+          }
+        }
+      },
+      "gives": "number",
+      "id": "chebyshev",
+      "params": [
+        {
+          "name": "ax",
+          "t": "number"
+        },
+        {
+          "name": "ay",
+          "t": "number"
+        },
+        {
+          "name": "bx",
+          "t": "number"
+        },
+        {
+          "name": "by",
+          "t": "number"
+        }
+      ],
+      "t": "reporter",
+      "trivia": {
+        "c": [
+          "The distance in whole cells, counting a diagonal step as one, between two points of the torus."
+        ]
+      }
+    }
+  ],
+  "rules": [
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "here",
+          "value": {
+            "k": "cell",
+            "mote": {
+              "k": "me"
+            }
+          }
+        },
+        {
+          "k": "let",
+          "name": "around",
+          "value": {
+            "k": "neighbours",
+            "of": {
+              "k": "local",
+              "name": "here"
+            }
+          }
+        },
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "clauses": [
+                    {
+                      "body": [
+                        {
+                          "field": "carrying",
+                          "k": "set",
+                          "mote": {
+                            "k": "me"
+                          },
+                          "value": 0
+                        },
+                        {
+                          "field": "delivered",
+                          "k": "change",
+                          "mote": {
+                            "k": "me"
+                          },
+                          "value": 1
+                        },
+                        {
+                          "field": "strength",
+                          "k": "set",
+                          "mote": {
+                            "k": "me"
+                          },
+                          "value": 0
+                        },
+                        {
+                          "k": "stop"
+                        }
+                      ],
+                      "when": {
+                        "a": {
+                          "field": "nest",
+                          "k": "of",
+                          "mote": {
+                            "k": "local",
+                            "name": "here"
+                          }
+                        },
+                        "b": 1,
+                        "k": "cmp",
+                        "op": "=="
+                      }
+                    }
+                  ],
+                  "k": "if",
+                  "otherwise": []
+                },
+                {
+                  "field": "strength",
+                  "k": "set",
+                  "mote": {
+                    "k": "me"
+                  },
+                  "value": {
+                    "a": {
+                      "field": "strength",
+                      "k": "of",
+                      "mote": {
+                        "k": "me"
+                      }
+                    },
+                    "b": {
+                      "k": "param",
+                      "name": "trailDecay"
+                    },
+                    "k": "arith",
+                    "op": "*"
+                  }
+                },
+                {
+                  "k": "let",
+                  "name": "home",
+                  "value": {
+                    "k": "pick",
+                    "list": {
+                      "field": "scent",
+                      "k": "best",
+                      "kind": "patch",
+                      "list": {
+                        "k": "local",
+                        "name": "around"
+                      }
+                    }
+                  }
+                },
+                {
+                  "k": "move",
+                  "to": {
+                    "k": "local",
+                    "name": "home"
+                  }
+                },
+                {
+                  "k": "stop"
+                }
+              ],
+              "when": {
+                "a": {
+                  "field": "carrying",
+                  "k": "of",
+                  "mote": {
+                    "k": "me"
+                  }
+                },
+                "b": 1,
+                "k": "cmp",
+                "op": "=="
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        },
+        {
+          "k": "let",
+          "name": "claimed",
+          "value": 0
+        },
+        {
+          "body": [
+            {
+              "clauses": [
+                {
+                  "body": [
+                    {
+                      "k": "bump",
+                      "name": "claimed",
+                      "value": 1
+                    }
+                  ],
+                  "when": {
+                    "a": {
+                      "field": "picked_at",
+                      "k": "of",
+                      "mote": {
+                        "k": "local",
+                        "name": "other"
+                      }
+                    },
+                    "b": {
+                      "k": "tick"
+                    },
+                    "k": "cmp",
+                    "op": "=="
+                  }
+                }
+              ],
+              "k": "if",
+              "otherwise": []
+            }
+          ],
+          "k": "each",
+          "list": {
+            "at": {
+              "k": "local",
+              "name": "here"
+            },
+            "k": "occupants",
+            "kind": "ant"
+          },
+          "var": "other"
+        },
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "field": "carrying",
+                  "k": "set",
+                  "mote": {
+                    "k": "me"
+                  },
+                  "value": 1
+                },
+                {
+                  "field": "picked_at",
+                  "k": "set",
+                  "mote": {
+                    "k": "me"
+                  },
+                  "value": {
+                    "k": "tick"
+                  }
+                },
+                {
+                  "field": "strength",
+                  "k": "set",
+                  "mote": {
+                    "k": "me"
+                  },
+                  "value": {
+                    "k": "param",
+                    "name": "deposit"
+                  }
+                },
+                {
+                  "k": "stop"
+                }
+              ],
+              "when": {
+                "a": {
+                  "a": {
+                    "field": "food",
+                    "k": "of",
+                    "mote": {
+                      "k": "local",
+                      "name": "here"
+                    }
+                  },
+                  "b": {
+                    "k": "local",
+                    "name": "claimed"
+                  },
+                  "k": "arith",
+                  "op": "-"
+                },
+                "b": 0,
+                "k": "cmp",
+                "op": ">"
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        },
+        {
+          "k": "let",
+          "name": "uphill",
+          "value": {
+            "field": "chemical",
+            "k": "best",
+            "kind": "patch",
+            "list": {
+              "k": "local",
+              "name": "around"
+            }
+          }
+        },
+        {
+          "k": "let",
+          "name": "wander",
+          "value": 0
+        },
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "k": "assign",
+                  "name": "wander",
+                  "value": 1
+                }
+              ],
+              "when": {
+                "a": {
+                  "a": {
+                    "k": "random"
+                  },
+                  "b": {
+                    "k": "param",
+                    "name": "wiggle"
+                  },
+                  "k": "cmp",
+                  "op": "<"
+                },
+                "b": {
+                  "a": {
+                    "field": "chemical",
+                    "k": "of",
+                    "mote": {
+                      "k": "pick",
+                      "list": {
+                        "k": "local",
+                        "name": "uphill"
+                      }
+                    }
+                  },
+                  "b": {
+                    "fn": "max",
+                    "k": "math",
+                    "x": 0.05,
+                    "y": {
+                      "field": "chemical",
+                      "k": "of",
+                      "mote": {
+                        "k": "local",
+                        "name": "here"
+                      }
+                    }
+                  },
+                  "k": "cmp",
+                  "op": "<"
+                },
+                "k": "or"
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        },
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "k": "move",
+                  "to": {
+                    "k": "pick",
+                    "list": {
+                      "k": "local",
+                      "name": "around"
+                    }
+                  }
+                }
+              ],
+              "when": {
+                "a": {
+                  "k": "local",
+                  "name": "wander"
+                },
+                "b": 1,
+                "k": "cmp",
+                "op": "=="
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": [
+            {
+              "k": "move",
+              "to": {
+                "k": "pick",
+                "list": {
+                  "k": "local",
+                  "name": "uphill"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "mode": "seq",
+      "name": "forage",
+      "on": "ant",
+      "trivia": {
+        "c": [
+          "A laden ant delivers at the nest or climbs its scent home, fading its trail; any other takes a unit of food where there is one left on its cell this tick, or climbs the pheromone, or takes a step in any direction."
+        ]
+      }
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "taken",
+          "value": 0
+        },
+        {
+          "k": "let",
+          "name": "laid",
+          "value": 0
+        },
+        {
+          "body": [
+            {
+              "clauses": [
+                {
+                  "body": [
+                    {
+                      "k": "bump",
+                      "name": "taken",
+                      "value": 1
+                    }
+                  ],
+                  "when": {
+                    "a": {
+                      "field": "picked_at",
+                      "k": "of",
+                      "mote": {
+                        "k": "local",
+                        "name": "other"
+                      }
+                    },
+                    "b": {
+                      "k": "tick"
+                    },
+                    "k": "cmp",
+                    "op": "=="
+                  }
+                }
+              ],
+              "k": "if",
+              "otherwise": []
+            },
+            {
+              "clauses": [
+                {
+                  "body": [
+                    {
+                      "k": "bump",
+                      "name": "laid",
+                      "value": {
+                        "field": "strength",
+                        "k": "of",
+                        "mote": {
+                          "k": "local",
+                          "name": "other"
+                        }
+                      }
+                    }
+                  ],
+                  "when": {
+                    "a": {
+                      "field": "carrying",
+                      "k": "of",
+                      "mote": {
+                        "k": "local",
+                        "name": "other"
+                      }
+                    },
+                    "b": 1,
+                    "k": "cmp",
+                    "op": "=="
+                  }
+                }
+              ],
+              "k": "if",
+              "otherwise": []
+            }
+          ],
+          "k": "each",
+          "list": {
+            "at": {
+              "k": "me"
+            },
+            "k": "occupants",
+            "kind": "ant"
+          },
+          "var": "other"
+        },
+        {
+          "k": "let",
+          "name": "around",
+          "value": {
+            "k": "neighbours",
+            "of": {
+              "k": "me"
+            }
+          }
+        },
+        {
+          "k": "let",
+          "name": "neighbours",
+          "value": 0
+        },
+        {
+          "body": [
+            {
+              "k": "bump",
+              "name": "neighbours",
+              "value": {
+                "field": "chemical",
+                "k": "of",
+                "mote": {
+                  "k": "local",
+                  "name": "n"
+                }
+              }
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "local",
+            "name": "around"
+          },
+          "var": "n"
+        },
+        {
+          "k": "let",
+          "name": "kept",
+          "value": {
+            "a": {
+              "field": "chemical",
+              "k": "of",
+              "mote": {
+                "k": "me"
+              }
+            },
+            "b": {
+              "a": 1,
+              "b": {
+                "k": "param",
+                "name": "diffusion"
+              },
+              "k": "arith",
+              "op": "-"
+            },
+            "k": "arith",
+            "op": "*"
+          }
+        },
+        {
+          "k": "let",
+          "name": "shared",
+          "value": {
+            "a": {
+              "a": {
+                "k": "param",
+                "name": "diffusion"
+              },
+              "b": {
+                "k": "local",
+                "name": "neighbours"
+              },
+              "k": "arith",
+              "op": "*"
+            },
+            "b": {
+              "k": "length",
+              "list": {
+                "k": "local",
+                "name": "around"
+              }
+            },
+            "k": "arith",
+            "op": "/"
+          }
+        },
+        {
+          "k": "let",
+          "name": "mixed",
+          "value": {
+            "a": {
+              "k": "local",
+              "name": "kept"
+            },
+            "b": {
+              "k": "local",
+              "name": "shared"
+            },
+            "k": "arith",
+            "op": "+"
+          }
+        },
+        {
+          "k": "let",
+          "name": "remaining",
+          "value": {
+            "a": {
+              "k": "local",
+              "name": "mixed"
+            },
+            "b": {
+              "a": 1,
+              "b": {
+                "k": "param",
+                "name": "evaporation"
+              },
+              "k": "arith",
+              "op": "-"
+            },
+            "k": "arith",
+            "op": "*"
+          }
+        },
+        {
+          "field": "chemical",
+          "k": "set",
+          "mote": {
+            "k": "me"
+          },
+          "value": {
+            "a": {
+              "k": "local",
+              "name": "remaining"
+            },
+            "b": {
+              "k": "local",
+              "name": "laid"
+            },
+            "k": "arith",
+            "op": "+"
+          }
+        },
+        {
+          "field": "food",
+          "k": "set",
+          "mote": {
+            "k": "me"
+          },
+          "value": {
+            "a": {
+              "field": "food",
+              "k": "of",
+              "mote": {
+                "k": "me"
+              }
+            },
+            "b": {
+              "k": "local",
+              "name": "taken"
+            },
+            "k": "arith",
+            "op": "-"
+          }
+        }
+      ],
+      "mode": "sync",
+      "name": "ground",
+      "on": "patch",
+      "trivia": {
+        "c": [
+          "A cell hands the food the ants took this tick on, lays the trail of the laden ants on it, and its pheromone diffuses and evaporates."
+        ]
+      }
+    }
+  ],
+  "setup": {
+    "body": [
+      {
+        "k": "let",
+        "name": "side",
+        "value": {
+          "k": "param",
+          "name": "size"
+        }
+      },
+      {
+        "k": "let",
+        "name": "middle",
+        "value": {
+          "a": {
+            "k": "local",
+            "name": "side"
+          },
+          "b": 0.5,
+          "k": "arith",
+          "op": "*"
+        }
+      },
+      {
+        "k": "let",
+        "name": "first_x",
+        "value": {
+          "fn": "nearest",
+          "k": "math",
+          "x": {
+            "a": 0.85,
+            "b": {
+              "k": "local",
+              "name": "side"
+            },
+            "k": "arith",
+            "op": "*"
+          }
+        }
+      },
+      {
+        "k": "let",
+        "name": "first_y",
+        "value": {
+          "fn": "nearest",
+          "k": "math",
+          "x": {
+            "a": 0.5,
+            "b": {
+              "k": "local",
+              "name": "side"
+            },
+            "k": "arith",
+            "op": "*"
+          }
+        }
+      },
+      {
+        "k": "let",
+        "name": "second_x",
+        "value": {
+          "fn": "nearest",
+          "k": "math",
+          "x": {
+            "a": 0.2,
+            "b": {
+              "k": "local",
+              "name": "side"
+            },
+            "k": "arith",
+            "op": "*"
+          }
+        }
+      },
+      {
+        "k": "let",
+        "name": "second_y",
+        "value": {
+          "fn": "nearest",
+          "k": "math",
+          "x": {
+            "a": 0.2,
+            "b": {
+              "k": "local",
+              "name": "side"
+            },
+            "k": "arith",
+            "op": "*"
+          }
+        }
+      },
+      {
+        "k": "let",
+        "name": "third_x",
+        "value": {
+          "fn": "nearest",
+          "k": "math",
+          "x": {
+            "a": 0.3,
+            "b": {
+              "k": "local",
+              "name": "side"
+            },
+            "k": "arith",
+            "op": "*"
+          }
+        }
+      },
+      {
+        "k": "let",
+        "name": "third_y",
+        "value": {
+          "fn": "nearest",
+          "k": "math",
+          "x": {
+            "a": 0.85,
+            "b": {
+              "k": "local",
+              "name": "side"
+            },
+            "k": "arith",
+            "op": "*"
+          }
+        }
+      },
+      {
+        "body": [
+          {
+            "k": "let",
+            "name": "x",
+            "value": {
+              "at": {
+                "k": "at",
+                "mote": {
+                  "k": "local",
+                  "name": "c"
+                }
+              },
+              "axis": 0,
+              "k": "coordinate"
+            }
+          },
+          {
+            "k": "let",
+            "name": "y",
+            "value": {
+              "at": {
+                "k": "at",
+                "mote": {
+                  "k": "local",
+                  "name": "c"
+                }
+              },
+              "axis": 1,
+              "k": "coordinate"
+            }
+          },
+          {
+            "field": "scent",
+            "k": "set",
+            "mote": {
+              "k": "local",
+              "name": "c"
+            },
+            "value": {
+              "a": -1,
+              "b": {
+                "fn": "hypot",
+                "k": "math",
+                "x": {
+                  "args": [
+                    {
+                      "a": {
+                        "k": "local",
+                        "name": "middle"
+                      },
+                      "b": {
+                        "k": "local",
+                        "name": "x"
+                      },
+                      "k": "arith",
+                      "op": "-"
+                    },
+                    {
+                      "k": "local",
+                      "name": "side"
+                    }
+                  ],
+                  "k": "call",
+                  "name": "wrap_delta"
+                },
+                "y": {
+                  "args": [
+                    {
+                      "a": {
+                        "k": "local",
+                        "name": "middle"
+                      },
+                      "b": {
+                        "k": "local",
+                        "name": "y"
+                      },
+                      "k": "arith",
+                      "op": "-"
+                    },
+                    {
+                      "k": "local",
+                      "name": "side"
+                    }
+                  ],
+                  "k": "call",
+                  "name": "wrap_delta"
+                }
+              },
+              "k": "arith",
+              "op": "*"
+            }
+          },
+          {
+            "clauses": [
+              {
+                "body": [
+                  {
+                    "field": "nest",
+                    "k": "set",
+                    "mote": {
+                      "k": "local",
+                      "name": "c"
+                    },
+                    "value": 1
+                  }
+                ],
+                "when": {
+                  "a": {
+                    "args": [
+                      {
+                        "k": "local",
+                        "name": "x"
+                      },
+                      {
+                        "k": "local",
+                        "name": "y"
+                      },
+                      {
+                        "k": "local",
+                        "name": "middle"
+                      },
+                      {
+                        "k": "local",
+                        "name": "middle"
+                      }
+                    ],
+                    "k": "call",
+                    "name": "chebyshev"
+                  },
+                  "b": 1,
+                  "k": "cmp",
+                  "op": "<="
+                }
+              }
+            ],
+            "k": "if",
+            "otherwise": [
+              {
+                "field": "nest",
+                "k": "set",
+                "mote": {
+                  "k": "local",
+                  "name": "c"
+                },
+                "value": 0
+              }
+            ]
+          },
+          {
+            "clauses": [
+              {
+                "body": [
+                  {
+                    "field": "food",
+                    "k": "set",
+                    "mote": {
+                      "k": "local",
+                      "name": "c"
+                    },
+                    "value": {
+                      "k": "param",
+                      "name": "food"
+                    }
+                  }
+                ],
+                "when": {
+                  "a": {
+                    "a": {
+                      "a": {
+                        "args": [
+                          {
+                            "k": "local",
+                            "name": "x"
+                          },
+                          {
+                            "k": "local",
+                            "name": "y"
+                          },
+                          {
+                            "k": "local",
+                            "name": "first_x"
+                          },
+                          {
+                            "k": "local",
+                            "name": "first_y"
+                          }
+                        ],
+                        "k": "call",
+                        "name": "chebyshev"
+                      },
+                      "b": 1,
+                      "k": "cmp",
+                      "op": "<="
+                    },
+                    "b": {
+                      "a": {
+                        "args": [
+                          {
+                            "k": "local",
+                            "name": "x"
+                          },
+                          {
+                            "k": "local",
+                            "name": "y"
+                          },
+                          {
+                            "k": "local",
+                            "name": "second_x"
+                          },
+                          {
+                            "k": "local",
+                            "name": "second_y"
+                          }
+                        ],
+                        "k": "call",
+                        "name": "chebyshev"
+                      },
+                      "b": 1,
+                      "k": "cmp",
+                      "op": "<="
+                    },
+                    "k": "or"
+                  },
+                  "b": {
+                    "a": {
+                      "args": [
+                        {
+                          "k": "local",
+                          "name": "x"
+                        },
+                        {
+                          "k": "local",
+                          "name": "y"
+                        },
+                        {
+                          "k": "local",
+                          "name": "third_x"
+                        },
+                        {
+                          "k": "local",
+                          "name": "third_y"
+                        }
+                      ],
+                      "k": "call",
+                      "name": "chebyshev"
+                    },
+                    "b": 1,
+                    "k": "cmp",
+                    "op": "<="
+                  },
+                  "k": "or"
+                }
+              }
+            ],
+            "k": "if",
+            "otherwise": []
+          }
+        ],
+        "k": "each",
+        "list": {
+          "k": "all",
+          "kind": "patch"
+        },
+        "var": "c"
+      },
+      {
+        "k": "let",
+        "name": "home",
+        "value": {
+          "k": "cellOf",
+          "point": {
+            "coords": [
+              {
+                "k": "local",
+                "name": "middle"
+              },
+              {
+                "k": "local",
+                "name": "middle"
+              }
+            ],
+            "k": "pos"
+          }
+        }
+      },
+      {
+        "body": [
+          {
+            "at": {
+              "cell": {
+                "k": "local",
+                "name": "home"
+              },
+              "k": "centreOf"
+            },
+            "fields": [],
+            "k": "spawn",
+            "kind": "ant"
+          }
+        ],
+        "count": {
+          "k": "param",
+          "name": "ants"
+        },
+        "k": "repeat",
+        "var": "placed"
+      }
+    ],
+    "salt": 41599,
+    "trivia": {
+      "c": [
+        "The nest is in the middle of the torus and three piles of food lie round it. Each cell smells of the nest, more strongly the nearer it is, and the food in a pile is the same in each of its cells."
+      ]
+    }
+  },
+  "space": {
+    "edge": "torus",
+    "nbr": "moore",
+    "sizes": [
+      {
+        "k": "param",
+        "name": "size"
+      },
+      {
+        "k": "param",
+        "name": "size"
+      }
+    ]
+  },
+  "title": "Ants search for food piles and carry it to the nest, laying a pheromone trail that diffuses and evaporates and that other ants climb.",
+  "v": 2
+}
