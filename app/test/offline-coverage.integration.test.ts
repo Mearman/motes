@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join, posix, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import { basePathFrom } from "../base-path.ts";
 import { NEVER_CACHED } from "../offline-assets.ts";
@@ -9,6 +9,21 @@ import { PYODIDE_DIRECTORY, VERSION_FILE } from "../src/offline/paths.ts";
 /** The app's build, which this check reads: `pnpm --filter motes-app build` writes it. */
 const DIST = join(import.meta.dirname, "..", "dist");
 const SERVICE_WORKER = join(DIST, "sw.js");
+/** The TypeScript library declarations the palette worker loads, one chunk per file, read from the package the build bundles them from. */
+const TYPESCRIPT_LIBRARY = join(
+  import.meta.dirname,
+  "..",
+  "..",
+  "node_modules",
+  "typescript",
+  "lib",
+);
+/** A library declaration file's name, and the name of the chunk the build makes of it: the file's name up to `.ts`, a hash, `.js`. */
+const LIBRARY_FILE = /^(?<chunk>lib\..+\.d)\.ts$/u;
+/** The palette worker's built script. */
+const PALETTE_WORKER = /^assets\/palette\.worker-[\w-]+\.js$/u;
+/** The files a built script names as modules to load: a static import, a re-export or a dynamic import of a relative path. */
+const MODULE_REFERENCE = /(?:\bfrom|\bimport)\s*\(?\s*[`'"](?<path>\.{1,2}\/[^`'"]+\.js)[`'"]/gu;
 /** Where the build under test is served from: an origin of no consequence and the base path it was built for. */
 const SERVED_AT = new URL(basePathFrom(process.env), "https://motes.invalid/");
 
@@ -67,6 +82,27 @@ function routeTo(source: string, cache: string): RegExp | undefined {
   return last?.body === undefined ? undefined : new RegExp(last.body, last.flags);
 }
 
+/**
+ * Every built script a script loads, directly or through the scripts it loads.
+ * @param entry - The script's path below the build's root.
+ * @returns The paths of the scripts it reaches, itself excluded.
+ */
+function reachableFrom(entry: string): Set<string> {
+  const reached = new Set<string>();
+  const pending = [entry];
+  for (let current = pending.pop(); current !== undefined; current = pending.pop()) {
+    for (const match of readFileSync(join(DIST, current), "utf8").matchAll(MODULE_REFERENCE)) {
+      const path = posix.join(posix.dirname(current), match.groups?.path ?? "");
+      if (path !== entry && !reached.has(path)) {
+        reached.add(path);
+        pending.push(path);
+      }
+    }
+  }
+
+  return reached;
+}
+
 describe("the offline coverage of the app's build", () => {
   const source = serviceWorker();
   const runtime = pythonRuntime();
@@ -119,5 +155,31 @@ describe("the offline coverage of the app's build", () => {
     expect(readFileSync(join(DIST, "index.html"), "utf8")).toContain(
       `<meta content="${version.build}" name="motes-build">`,
     );
+  });
+});
+
+describe("the offline coverage of the palette worker", () => {
+  const entries = precached(serviceWorker());
+  const workers = builtFiles().filter((file) => PALETTE_WORKER.test(file));
+
+  it("precaches the worker's script, which the build writes once", () => {
+    expect(workers).toHaveLength(1);
+    expect(entries).toEqual(expect.arrayContaining(workers));
+  });
+
+  it("precaches every script the worker loads, a chunk of each TypeScript library declaration among them", () => {
+    const reached = [...reachableFrom(workers[0] ?? "")];
+    const chunks = readdirSync(TYPESCRIPT_LIBRARY).flatMap(
+      (file) => LIBRARY_FILE.exec(file)?.groups?.chunk ?? [],
+    );
+    // The package holding no declarations would make the next assertion pass for nothing.
+    expect(chunks).not.toEqual([]);
+    expect(
+      chunks.filter(
+        (chunk) =>
+          !reached.some((path) => path.startsWith(`assets/${chunk}-`) && path.endsWith(".js")),
+      ),
+    ).toEqual([]);
+    expect(reached.filter((path) => !entries.includes(path))).toEqual([]);
   });
 });
