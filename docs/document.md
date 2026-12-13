@@ -224,6 +224,8 @@ The corpus lists each template as a case with the registered model it reproduces
 - Both give the bits of every metric and the readout of every agent layer that `crates/motes/tests/baselines/models.json` holds, which is the stored baseline the engine's own tests keep equal to the shipped models.
 - The definition each printed program exports, in both languages, has the parameters, defaults, layers and agent layers the registry lists for the model.
 
+A case may also carry `values`, chosen over the model's defaults, for a branch the defaults never reach (the voting model's majority rule is a second case beside its default voter rule). It is compared with the live registered model run with the same values, in both languages; the stored baseline and the declaration are of the defaults, so such a case has neither check.
+
 A model that cannot be matched bit for bit is not weakened to pass. The line where it diverges and the reason are written down, and the model stays pending.
 
 Three tests, one per engine binding (`crates/motes/tests/model_documents.rs`, `test/model-documents.unit.test.ts` and `crates/motes-py/tests/test_model_documents.py`), read the registered ids from their own registry and require every id to have a template or to be named in `src/models/models-pending.json`. The pending file lists the ids still to port. It can only shrink: a pending id has no template, an id is listed once, and every registered id is in exactly one of the two sets. The batch that ports the last model deletes the file and the subtraction in the tests, so the rule is then that every registered id has a template and no list excuses one.
