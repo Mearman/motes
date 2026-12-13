@@ -34,6 +34,9 @@ from typing import TYPE_CHECKING, Callable, Literal, NoReturn, TypedDict, TypeVa
 from . import _motes
 
 if TYPE_CHECKING:
+    _RuleMode = Literal["sequential", "synchronous"]
+    _Palette = Literal["binary", "categorical", "diverging", "sequential", "terrain", "water"]
+    _Neighbourhood = Literal["moore", "von-neumann"]
     from collections.abc import Iterator, Mapping, Sequence
 
     from typing_extensions import Required, Unpack
@@ -101,9 +104,6 @@ __all__ = [
 DEFAULT_BASELINE_TICKS = 100
 """The ticks of a model's baseline when it does not say."""
 
-_RuleMode = Literal["sequential", "synchronous"]
-_Palette = Literal["binary", "categorical", "diverging", "sequential", "terrain", "water"]
-_Neighbourhood = Literal["moore", "von-neumann"]
 T = TypeVar("T")
 SetupT = TypeVar("SetupT", bound=Callable[[], object])
 

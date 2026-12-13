@@ -620,6 +620,19 @@ const CASES: Readonly<Record<string, () => void>> = {
       [2, THREE],
     ]);
   },
+  "mote.set": () => {
+    const probe = declare();
+    probe.m.setup(SALT, () => {
+      probe.cell.at(2).set(probe.cell.mark, SIX);
+    });
+    expect(cells(probe.m.build(SEED), "mark")[2]).toBe(SIX);
+    probe.m.metric("wrong", () => {
+      probe.cell.at(0).set(probe.walker.energy, 1);
+
+      return 0;
+    });
+    expect(() => probe.m.build(SEED).metrics()).toThrow(RangeError);
+  },
   "mote.slot": () => {
     const probe = declare();
     expect(probe.cell.at(SIX).slot).toBe(SIX);
