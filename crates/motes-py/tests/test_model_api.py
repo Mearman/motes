@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import json
-import math
 from pathlib import Path
 from typing import Callable, Literal, Union
 
@@ -25,6 +24,7 @@ VON_NEUMANN_NEIGHBOURS = 4
 TICKS = 3
 PICKS = [7.0, 8.0, 9.0]
 HALF = 0.5
+NEGATIVE_ZERO = "-0"
 PAIR = 2
 Mode = Literal["sequential", "synchronous"]
 Kind = Union[api.PatchKind, api.AgentKind]
@@ -1018,8 +1018,9 @@ def test_a_member(row: dict[str, str]) -> None:
                 message = "a pure case has arguments"
                 raise TypeError(message)
             result = function(*args)
-            expect.equal(normal(result), each["result"])
-            if each["result"] == 0:
-                expect.equal(math.copysign(1.0, result), math.copysign(1.0, each["result"]))
+            if each["result"] == NEGATIVE_ZERO:
+                expect.equal(str(result), "-0.0")
+            else:
+                expect.equal(normal(result), each["result"])
         return
     CASES[key]()
