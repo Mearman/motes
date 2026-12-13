@@ -727,6 +727,20 @@
       "id": "cells",
       "seed": 3,
       "ticks": 2
+    },
+    {
+      "document": "corpus/sphere.json",
+      "expect": {
+        "cells": 92,
+        "centreZ": -0.8506508083520399,
+        "firstNeighbours": 5,
+        "marked": 92,
+        "positionZ": -0.3264773618288047,
+        "roundTrip": 7
+      },
+      "id": "sphere",
+      "seed": 5,
+      "ticks": 3
     }
   ]
 }

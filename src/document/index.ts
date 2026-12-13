@@ -42,6 +42,7 @@ export {
   DOCUMENT_VERSION,
   documentSchema,
   isSmallWorld,
+  isSphere,
   MAX_SALT,
   PALETTES,
 } from "./schema.ts";
@@ -65,6 +66,7 @@ export type {
   Setup,
   SmallWorldSpace,
   Space,
+  SphereSpace,
 } from "./schema.ts";
 export type {
   Expression,

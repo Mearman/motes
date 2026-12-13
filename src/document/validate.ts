@@ -1,5 +1,5 @@
 import { categoricalClassCount } from "../web/palettes.ts";
-import { isSmallWorld } from "./schema.ts";
+import { isSmallWorld, isSphere } from "./schema.ts";
 import { RESERVED_FIELD_NAMES, RESERVED_IDENTIFIERS } from "./identifiers.ts";
 import { asNumber, expression } from "./validate-expressions.ts";
 import { body, declareLocal } from "./validate-statements.ts";
@@ -22,6 +22,8 @@ import type {
 import type { Context } from "./validate-context.ts";
 import type { Expression, ExpressionKind } from "./schema-nodes.ts";
 
+/** The coordinates of a point of the unit sphere. */
+const SPHERE_AXES = 3;
 const U8_MAX = 255;
 const I32_BITS = 31;
 const I32_MIN = -(2 ** I32_BITS);
@@ -497,9 +499,23 @@ function checkNetwork(space: SmallWorldSpace, c: Context): void {
   }
 }
 
+/** The coordinates of a position in a space: one for each axis of a lattice, one for a network's node and three for the point of a sphere. */
+function spaceAxes(space: MotesDocument["space"]): number {
+  if (isSmallWorld(space)) {
+    return 1;
+  }
+
+  return isSphere(space) ? SPHERE_AXES : space.sizes.length;
+}
+
 function checkSpace(document: MotesDocument, c: Context): void {
   if (isSmallWorld(document.space)) {
     checkNetwork(document.space, c);
+
+    return;
+  }
+  if (isSphere(document.space)) {
+    checkSize(document.space.frequency, ["space", "frequency"], c);
 
     return;
   }
@@ -630,7 +646,7 @@ export function validateDocument(document: MotesDocument): readonly Diagnostic[]
     metric: false,
     mode: "setup",
     model: {
-      axes: isSmallWorld(document.space) ? 1 : document.space.sizes.length,
+      axes: spaceAxes(document.space),
       kinds: new Map(document.kinds.map((kind) => [kind.id, kind])),
       params: new Map(document.params.map((parameter) => [parameter.id, parameter])),
       patch: document.kinds.find((kind) => kind.patch),

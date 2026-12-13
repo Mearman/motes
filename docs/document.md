@@ -174,13 +174,19 @@ The corpus checks both on the engine and on the wheel. `wrap-periodic` and `wrap
 
 ## A small-world network as the space
 
-A space is a cubic lattice (`edge`, `nbr` and `sizes`) or a small-world network, which has `shape: "smallWorld"` in place of them and takes `nodes`, `reach`, `rewiring` and a `salt`. The three counts are sizes as an axis's is: a number, an integer or real parameter, or arithmetic and maths over parameters, which prints as a function the model API calls when a world is built. The network is a ring of `nodes` where each node is linked to the `reach` nodes either side, and then each link to a farther node is rewired to a random node with probability `rewiring` (the Watts and Strogatz construction the registered virus model uses).
+A space is a cubic lattice (`edge`, `nbr` and `sizes`), a geodesic sphere (see below) or a small-world network, which has `shape: "smallWorld"` in place of them and takes `nodes`, `reach`, `rewiring` and a `salt`. The three counts are sizes as an axis's is: a number, an integer or real parameter, or arithmetic and maths over parameters, which prints as a function the model API calls when a world is built. The network is a ring of `nodes` where each node is linked to the `reach` nodes either side, and then each link to a farther node is rewired to a random node with probability `rewiring` (the Watts and Strogatz construction the registered virus model uses).
 
 The engine wires it from its own stream, seeded `seed ^ salt` with the world's seed, so the world's stream is untouched and a network is the same on the engine, in TypeScript and in Python. A cell is a node and a position is one coordinate, the node's index, so a document with a network has one axis for `coordinate` and `pos`, and `cellIndex` of a node is its slot. The printers write `smallWorld(nodes, reach, rewiring, 0x5eed0006)` in TypeScript and `small_world(...)` in Python.
 
 The validator refuses a network only when no value can work (`network-space`): the most nodes a constant or a parameter's range allows is below four, below what the least reach needs (twice the reach plus two nodes), or the rewiring cannot be anywhere from 0 to 1. Parameters are independent, so a range that allows a ring too small for a reach another range allows is accepted, and the engine refuses that combination when the world is built, with an error that names the ring and its reach. A computed count is checked then too. Sizes keep their own rule (`space-size`).
 
 The corpus has `small-world`, an epidemic that spreads along the links with the first node infected, and its metrics include the indices of the first node's neighbours, which only the rewired network can give. It is equal on the engine and the wheel, and the registered virus model, which is built on the same network, keeps its stored baseline.
+
+## A geodesic sphere as the space
+
+A space may also be a geodesic sphere, which has `shape: "sphere"` and a `frequency`, a size as an axis's is. Its cells are the vertices of an icosahedron with each edge divided into `frequency` segments and projected onto the unit sphere, so there are ten times the square of the frequency plus two of them, and the neighbours of a cell are those the subdivision gives it, in the engine's order. A position is a point of the unit sphere, so a document with a sphere has three coordinates for `coordinate` and `pos`, and `centreOf` gives the point at a cell's centre. `cellOf` of a point is the nearest cell, and `cellIndex` of a mote is the cell holding its position. The printers write `sphere(frequency)` in TypeScript and Python. A frequency is checked as a size is (`space-size`), so a constant or the least value of an integer parameter is a whole number of at least 1.
+
+The corpus has `sphere`, whose metrics count the cells, read the first cell's neighbours and centre, and take the cell of a centre back, equal on the engine and the wheel.
 
 ## Cells by index, and the engine's two analysis helpers
 
@@ -363,7 +369,7 @@ The JavaScript grammar does not read `0X` (an upper-case prefix) as a number, so
 ## What the package exports
 
 - Reading and checking: `checkDocument` and `CheckResult`, `validateDocument`, `Diagnostic`, `DocumentPath`, `RuleId` and `VALIDATION_RULES`.
-- The schema: `documentSchema`, `declarationSchemas`, `triviaSchema`, `documentJsonSchema`, `DOCUMENT_VERSION`, `MAX_SALT`, `PALETTES`, `isSmallWorld`, `MATH_FUNCTIONS`, `BINARY_MATH` and the types `MotesDocument`, `Expression`, `Statement`, `Parameter`, `Space`, `Lattice`, `SmallWorldSpace`, `Kind`, `Field`, `Setup`, `Rule`, `Metric`, `Layer`, `AgentLayer` and `Trivia`.
+- The schema: `documentSchema`, `declarationSchemas`, `triviaSchema`, `documentJsonSchema`, `DOCUMENT_VERSION`, `MAX_SALT`, `PALETTES`, `isSmallWorld`, `isSphere`, `MATH_FUNCTIONS`, `BINARY_MATH` and the types `MotesDocument`, `Expression`, `Statement`, `Parameter`, `Space`, `Lattice`, `SmallWorldSpace`, `SphereSpace`, `Kind`, `Field`, `Setup`, `Rule`, `Metric`, `Layer`, `AgentLayer` and `Trivia`.
 - The kinds: `BLOCK_KINDS`, `BLOCK_CATALOGUE`, `DECLARATION_KINDS`, `STATEMENT_KINDS`, `EXPRESSION_KINDS`, `VALIDATED_DECLARATION_KINDS`, `VALIDATED_STATEMENT_KINDS` and `VALIDATED_EXPRESSION_KINDS`, with their types.
 - Equality: `canonicalJson`, `identityJson` and `documentHash`.
 - Links: `encodeDocumentPayload`, `decodeDocumentPayload`, `LinkPayloadError`, `MAX_LINK_PAYLOAD_CHARACTERS`, `MAX_COMPRESSED_BYTES`, `deflateBound` and `payloadCharactersBound`.

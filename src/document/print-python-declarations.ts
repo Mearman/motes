@@ -6,9 +6,10 @@ import {
   renderValue,
   writeEdge,
   writeNetwork,
+  writeSphere,
   writeSize,
 } from "./print-declarations.ts";
-import { isSmallWorld } from "./schema.ts";
+import { isSmallWorld, isSphere } from "./schema.ts";
 import { declarationNumber, hexSalt } from "./print-literals.ts";
 import { ANYWHERE } from "./print-precedence.ts";
 import { suite } from "./print-python-suite.ts";
@@ -193,6 +194,12 @@ export const pythonDeclarations: DeclarationTable = {
     const w = p.writer;
     if (isSmallWorld(node)) {
       writeNetwork(p, node, path);
+      w.write(")");
+
+      return;
+    }
+    if (isSphere(node)) {
+      writeSphere(p, node, path);
       w.write(")");
 
       return;

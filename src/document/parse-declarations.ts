@@ -19,6 +19,7 @@ import type {
   Layer,
   Parameter,
   SmallWorldSpace,
+  SphereSpace,
 } from "./schema.ts";
 import type { AgentLayer } from "./schema.ts";
 
@@ -329,6 +330,9 @@ function space(request: Request): Reading {
   if (method === "smallWorld") {
     return smallWorld(request);
   }
+  if (method === "sphere") {
+    return sphere(request);
+  }
   const given = site.args.map((argument) => argument.value);
   const chosen = method === "space" ? given.shift() : undefined;
   const [sizes, neighbourhood, ...rest] = given;
@@ -399,6 +403,43 @@ function space(request: Request): Reading {
     nbr = named;
   }
   const node: Lattice = { edge, nbr, sizes: [first, ...others] };
+
+  return {
+    commit: (trivia) => {
+      program.space = withTrivia(node, trivia);
+    },
+    end: site.to,
+    head: site.to,
+  };
+}
+
+/**
+ * Reads a geodesic sphere space: `sphere(frequency)`.
+ * @param request - The declaration.
+ * @returns The space.
+ * @throws Rejection when it is not of that form.
+ */
+function sphere(request: Request): Reading {
+  const { context, path, program, site } = request;
+  const [given, ...rest] = site.args.map((argument) => argument.value);
+  const { callback } = site;
+  // A computed frequency is the one function argument, which the site reads as the call's callback.
+  const computed =
+    given === undefined && callback?.params.length === 0 ? callback.result : undefined;
+  const frequency = given ?? computed;
+  if (frequency === undefined || rest.length > 0) {
+    return context.reject(
+      site,
+      "a sphere of this form",
+      "a geodesic sphere takes its frequency alone",
+    );
+  }
+  const at = [...path, "frequency"];
+  const node: SphereSpace = {
+    frequency:
+      given === undefined ? expression(context, frequency, at) : sizeOf(context, given, at),
+    shape: "sphere",
+  };
 
   return {
     commit: (trivia) => {
@@ -802,7 +843,7 @@ export const DECLARATION_RECOGNISERS: Readonly<
   rule: { methods: ["rule"], read: rule, section: SECTIONS.rule },
   setup: { methods: ["setup"], read: setup, section: SECTIONS.setup },
   space: {
-    methods: ["bounded", "smallWorld", "space", "torus"],
+    methods: ["bounded", "smallWorld", "space", "sphere", "torus"],
     read: space,
     section: SECTIONS.space,
   },
