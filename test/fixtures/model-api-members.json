@@ -260,6 +260,11 @@
     },
     {
       "scope": "mote",
+      "typescript": "set",
+      "python": "set"
+    },
+    {
+      "scope": "mote",
       "typescript": "neighbours",
       "python": "neighbours"
     },

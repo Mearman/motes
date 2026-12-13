@@ -57,7 +57,7 @@ function argumentsOf(value: unknown): readonly unknown[] {
  */
 export function readTable(): Table {
   const text = readFileSync(
-    join(import.meta.dirname, "..", "..", "..", "test", "fixtures", "model-api-members.json"),
+    join(import.meta.dirname, "..", "..", "..", "..", "test", "fixtures", "model-api-members.json"),
     "utf8",
   );
   const parsed: unknown = JSON.parse(text);
