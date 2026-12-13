@@ -1,0 +1,108 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+/** One member of the API in both languages: the table every language's tests are generated from, so a member added to one without the other fails. */
+export interface Row {
+  readonly scope: string;
+  readonly typescript: string;
+  readonly python: string;
+}
+
+/** A call of a pure function and what it returns. */
+export interface PureCase {
+  readonly args: readonly unknown[];
+  readonly result: unknown;
+}
+
+export interface Table {
+  readonly constants: Readonly<Record<string, number>>;
+  readonly members: readonly Row[];
+  readonly pure: Readonly<Record<string, readonly PureCase[]>>;
+}
+
+/**
+ * Whether a value is a non-null object, which `in` and property reads then accept.
+ * @param value - Any value.
+ * @returns True for an object.
+ */
+function isObject(value: unknown): value is object {
+  return typeof value === "object" && value !== null;
+}
+
+/**
+ * Reads a property of an object that may lack it.
+ * @param value - Any value.
+ * @param key - The property.
+ * @returns The property, or `undefined` for a value that is not an object or lacks it.
+ */
+function property(value: unknown, key: string): unknown {
+  return isObject(value) && key in value ? Reflect.get(value, key) : undefined;
+}
+
+/**
+ * The arguments of a pure case.
+ * @param value - A case.
+ * @returns Its arguments, or none when it has none.
+ */
+function argumentsOf(value: unknown): readonly unknown[] {
+  const args: unknown = property(value, "args");
+
+  return Array.isArray(args) ? args : [];
+}
+
+/**
+ * Reads the table of members.
+ * @returns The table.
+ * @throws TypeError when the file is not a table.
+ */
+export function readTable(): Table {
+  const text = readFileSync(
+    join(import.meta.dirname, "..", "..", "..", "test", "fixtures", "model-api-members.json"),
+    "utf8",
+  );
+  const parsed: unknown = JSON.parse(text);
+  const members: unknown = property(parsed, "members");
+  const constants: unknown = property(parsed, "constants");
+  const pure: unknown = property(parsed, "pure");
+  if (
+    !Array.isArray(members) ||
+    !isObject(constants) ||
+    !isObject(pure) ||
+    !members.every(
+      (row: unknown) =>
+        typeof property(row, "scope") === "string" &&
+        typeof property(row, "typescript") === "string" &&
+        typeof property(row, "python") === "string",
+    )
+  ) {
+    throw new TypeError("model-api-members.json is malformed");
+  }
+
+  return {
+    constants: Object.fromEntries(
+      Object.entries(constants).filter(
+        (entry): entry is [string, number] => typeof entry[1] === "number",
+      ),
+    ),
+    members: members.map((row: Row) => ({
+      python: row.python,
+      scope: row.scope,
+      typescript: row.typescript,
+    })),
+    pure: Object.fromEntries(
+      Object.entries(pure).flatMap(([key, cases]: [string, unknown]) =>
+        Array.isArray(cases)
+          ? [
+              [
+                key,
+                cases.map((each: unknown) => ({
+                  args: argumentsOf(each),
+                  result: property(each, "result"),
+                })),
+              ],
+            ]
+          : [],
+      ),
+    ),
+  };
+}

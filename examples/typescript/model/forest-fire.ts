@@ -28,44 +28,51 @@ const forest = model("forest-fire", {
     "A forest on a torus where trees grow, lightning ignites them at random and fire spreads to neighbouring trees, leaving empty ground.",
   title: "Forest fire",
 });
-const density = forest.real("density", DENSITY_DEFAULT, 0, 1);
-const growth = forest.real("growth", GROWTH_DEFAULT, 0, GROWTH_MAX);
-const lightning = forest.real("lightning", LIGHTNING_DEFAULT, 0, LIGHTNING_MAX);
-const neighbourhood = forest.choice("neighbourhood", "von-neumann", ["von-neumann", "moore"]);
-const size = forest.integer("size", SIZE_DEFAULT, SIZE_MIN, SIZE_MAX);
+const density = forest.real("density", { initial: DENSITY_DEFAULT, max: 1, min: 0 });
+const growth = forest.real("growth", { initial: GROWTH_DEFAULT, max: GROWTH_MAX, min: 0 });
+const lightning = forest.real("lightning", {
+  initial: LIGHTNING_DEFAULT,
+  max: LIGHTNING_MAX,
+  min: 0,
+});
+const neighbourhood = forest.choice("neighbourhood", {
+  choices: ["von-neumann", "moore"],
+  initial: "von-neumann",
+});
+const size = forest.integer("size", { initial: SIZE_DEFAULT, max: SIZE_MAX, min: SIZE_MIN });
 forest.torus([size, size], neighbourhood);
 const cell = forest.patches("cell", { burnt: i32(0), state: u8(EMPTY) });
 
 forest.setup(INITIAL_STATE_SALT, () => {
   for (const each of cell.all()) {
-    each.state = chance(density.value) ? TREE : EMPTY;
+    each.set(cell.state, chance(density.value) ? TREE : EMPTY);
   }
 });
 
 forest.rule("forest-fire", cell, "synchronous", (me) => {
   if (me.state === BURNING) {
-    me.state = EMPTY;
+    me.set(cell.state, EMPTY);
 
     return;
   }
   if (me.state === EMPTY) {
     if (chance(growth.value)) {
-      me.state = TREE;
+      me.set(cell.state, TREE);
     }
 
     return;
   }
   const ignited = me.neighbours().countWhere(cell.state, BURNING) > 0;
   if (ignited || chance(lightning.value)) {
-    me.state = BURNING;
-    me.burnt += 1;
+    me.set(cell.state, BURNING);
+    me.set(cell.burnt, me.burnt + 1);
   }
 });
 
 forest.metric("burning", () => cell.all().countWhere(cell.state, BURNING));
 forest.metric("burnt", () => total(cell.burnt));
 forest.metric("treeFraction", () => cell.all().countWhere(cell.state, TREE) / count(cell));
-forest.layer(cell.state, "Forest", "categorical", EMPTY, BURNING);
+forest.layer(cell.state, "Forest", "categorical", [EMPTY, BURNING]);
 
 /** The definition the model declares, as a registered model carries it. */
 export const definition = forest.definition;

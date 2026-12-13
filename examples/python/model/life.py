@@ -30,8 +30,8 @@ life = model(
     ),
     title="Game of Life",
 )
-density = life.real("density", DENSITY_DEFAULT, 0, 1)
-size = life.integer("size", SIZE_DEFAULT, SIZE_MIN, SIZE_MAX)
+density = life.real("density", initial=DENSITY_DEFAULT, minimum=0, maximum=1)
+size = life.integer("size", initial=SIZE_DEFAULT, minimum=SIZE_MIN, maximum=SIZE_MAX)
 life.torus([size, size], "moore")
 cell = life.patches("cell", alive=u8(0))
 
@@ -40,7 +40,7 @@ cell = life.patches("cell", alive=u8(0))
 def setup() -> None:
     """Scatter the living cells."""
     for each in cell.all():
-        each.alive = 1 if chance(density.value) else 0
+        each.set(cell.alive, 1 if chance(density.value) else 0)
 
 
 @life.rule("life", cell, "synchronous")
@@ -48,12 +48,12 @@ def life_rule(me: ModelMote) -> None:
     """Apply the birth and survival counts."""
     neighbours = me.neighbours().sum(cell.alive)
     survives = me.alive == 1 and neighbours == SURVIVAL_COUNT
-    me.alive = 1 if neighbours == BIRTH_COUNT or survives else 0
+    me.set(cell.alive, 1 if neighbours == BIRTH_COUNT or survives else 0)
 
 
 life.metric("alive", lambda: total(cell.alive))
 life.metric("density", lambda: total(cell.alive) / count(cell))
-life.layer(cell.alive, "Alive", "binary", 0, 1)
+life.layer(cell.alive, "Alive", "binary", (0, 1))
 
 definition = life.definition
 build = life.build
