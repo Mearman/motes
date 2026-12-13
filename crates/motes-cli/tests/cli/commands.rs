@@ -755,12 +755,13 @@ fn help_describes_every_command_with_examples() -> TestResult {
 #[test]
 fn the_help_subcommands_print_help_and_succeed() -> TestResult {
     let help = motes(&["help", "--help"])?;
-    assert!(help.contains("Usage: motes help"), "{help}");
+    // The binary is `motes.exe` on Windows, so the usage line is matched after the program name.
+    assert!(help.contains(" help ") && help.contains("Usage:"), "{help}");
     let help = motes(&["models", "help", "--help"])?;
-    assert!(help.contains("Usage: motes models help"), "{help}");
+    assert!(help.contains(" models help ") && help.contains("Usage:"), "{help}");
     assert!(motes(&["help"])?.contains("Examples:"));
     assert!(motes(&["help", "run"])?.contains("--metrics-every"));
-    assert!(motes(&["models", "help", "show"])?.contains("Usage: motes models show"));
+    assert!(motes(&["models", "help", "show"])?.contains(" models show "));
     assert!(motes_fails(&["help", "nosuch"], 2)?.contains("no command named `nosuch`"));
     Ok(())
 }
