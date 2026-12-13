@@ -1,0 +1,910 @@
+{
+  "agentLayers": [],
+  "kinds": [
+    {
+      "fields": [
+        {
+          "id": "label",
+          "init": 0,
+          "t": "i32"
+        },
+        {
+          "id": "pace",
+          "init": 0,
+          "t": "i32"
+        }
+      ],
+      "id": "road",
+      "patch": true,
+      "trivia": {
+        "c": [
+          "A cell holds a car, which has a positive label, or nothing, which has 0; the pace is the car's cells per tick."
+        ]
+      }
+    }
+  ],
+  "layers": [
+    {
+      "field": "pace",
+      "kind": "road",
+      "label": "Speed",
+      "palette": "sequential",
+      "range": [
+        0,
+        5
+      ]
+    },
+    {
+      "field": "label",
+      "kind": "road",
+      "label": "Car",
+      "palette": "categorical",
+      "range": "auto"
+    }
+  ],
+  "metrics": [
+    {
+      "body": [],
+      "e": {
+        "args": [
+          0
+        ],
+        "k": "call",
+        "name": "census"
+      },
+      "id": "cars"
+    },
+    {
+      "body": [],
+      "e": {
+        "a": {
+          "args": [
+            1
+          ],
+          "k": "call",
+          "name": "census"
+        },
+        "b": {
+          "k": "param",
+          "name": "length"
+        },
+        "k": "arith",
+        "op": "/"
+      },
+      "id": "flow"
+    },
+    {
+      "body": [],
+      "e": {
+        "args": [
+          2
+        ],
+        "k": "call",
+        "name": "census"
+      },
+      "id": "jams"
+    },
+    {
+      "body": [],
+      "e": {
+        "k": "cond",
+        "otherwise": {
+          "a": {
+            "args": [
+              1
+            ],
+            "k": "call",
+            "name": "census"
+          },
+          "b": {
+            "args": [
+              0
+            ],
+            "k": "call",
+            "name": "census"
+          },
+          "k": "arith",
+          "op": "/"
+        },
+        "then": 0,
+        "when": {
+          "a": {
+            "args": [
+              0
+            ],
+            "k": "call",
+            "name": "census"
+          },
+          "b": 0,
+          "k": "cmp",
+          "op": "=="
+        }
+      },
+      "id": "meanSpeed"
+    }
+  ],
+  "name": "traffic",
+  "params": [
+    {
+      "def": 0.2,
+      "id": "density",
+      "max": 1,
+      "min": 0,
+      "t": "real"
+    },
+    {
+      "def": 100,
+      "id": "length",
+      "max": 1000,
+      "min": 20,
+      "t": "int"
+    },
+    {
+      "def": 5,
+      "id": "maxSpeed",
+      "max": 10,
+      "min": 1,
+      "t": "int"
+    },
+    {
+      "def": 0.3,
+      "id": "slowdown",
+      "max": 1,
+      "min": 0,
+      "t": "real"
+    }
+  ],
+  "routines": [
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "present",
+          "value": 0
+        },
+        {
+          "k": "let",
+          "name": "paces",
+          "value": 0
+        },
+        {
+          "k": "let",
+          "name": "stopped",
+          "value": 0
+        },
+        {
+          "body": [
+            {
+              "clauses": [
+                {
+                  "body": [
+                    {
+                      "k": "bump",
+                      "name": "present",
+                      "value": 1
+                    },
+                    {
+                      "k": "bump",
+                      "name": "paces",
+                      "value": {
+                        "field": "pace",
+                        "k": "of",
+                        "mote": {
+                          "k": "local",
+                          "name": "c"
+                        }
+                      }
+                    },
+                    {
+                      "k": "bump",
+                      "name": "stopped",
+                      "value": {
+                        "k": "cond",
+                        "otherwise": 0,
+                        "then": 1,
+                        "when": {
+                          "a": {
+                            "field": "pace",
+                            "k": "of",
+                            "mote": {
+                              "k": "local",
+                              "name": "c"
+                            }
+                          },
+                          "b": 0,
+                          "k": "cmp",
+                          "op": "=="
+                        }
+                      }
+                    }
+                  ],
+                  "when": {
+                    "a": {
+                      "field": "label",
+                      "k": "of",
+                      "mote": {
+                        "k": "local",
+                        "name": "c"
+                      }
+                    },
+                    "b": 0,
+                    "k": "cmp",
+                    "op": ">"
+                  }
+                }
+              ],
+              "k": "if",
+              "otherwise": []
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "all",
+            "kind": "road"
+          },
+          "var": "c"
+        }
+      ],
+      "e": {
+        "k": "cond",
+        "otherwise": {
+          "k": "cond",
+          "otherwise": {
+            "k": "local",
+            "name": "stopped"
+          },
+          "then": {
+            "k": "local",
+            "name": "paces"
+          },
+          "when": {
+            "a": {
+              "k": "local",
+              "name": "which"
+            },
+            "b": 1,
+            "k": "cmp",
+            "op": "=="
+          }
+        },
+        "then": {
+          "k": "local",
+          "name": "present"
+        },
+        "when": {
+          "a": {
+            "k": "local",
+            "name": "which"
+          },
+          "b": 0,
+          "k": "cmp",
+          "op": "=="
+        }
+      },
+      "gives": "number",
+      "id": "census",
+      "params": [
+        {
+          "name": "which",
+          "t": "number"
+        }
+      ],
+      "t": "reporter",
+      "trivia": {
+        "c": [
+          "The cars on the road, their paces added, or the cars that are stopped."
+        ]
+      }
+    }
+  ],
+  "rules": [
+    {
+      "body": [
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "k": "stop"
+                }
+              ],
+              "when": {
+                "a": {
+                  "field": "label",
+                  "k": "of",
+                  "mote": {
+                    "k": "me"
+                  }
+                },
+                "b": 0,
+                "k": "cmp",
+                "op": "=="
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        },
+        {
+          "k": "let",
+          "name": "cells",
+          "value": {
+            "k": "all",
+            "kind": "road"
+          }
+        },
+        {
+          "k": "let",
+          "name": "pace",
+          "value": {
+            "fn": "min",
+            "k": "math",
+            "x": {
+              "a": {
+                "field": "pace",
+                "k": "of",
+                "mote": {
+                  "k": "me"
+                }
+              },
+              "b": 1,
+              "k": "arith",
+              "op": "+"
+            },
+            "y": {
+              "k": "param",
+              "name": "maxSpeed"
+            }
+          }
+        },
+        {
+          "body": [
+            {
+              "clauses": [
+                {
+                  "body": [
+                    {
+                      "k": "assign",
+                      "name": "pace",
+                      "value": {
+                        "k": "local",
+                        "name": "gap"
+                      }
+                    },
+                    {
+                      "k": "break"
+                    }
+                  ],
+                  "when": {
+                    "a": {
+                      "field": "label",
+                      "k": "of",
+                      "mote": {
+                        "index": {
+                          "a": {
+                            "a": {
+                              "a": {
+                                "k": "cellIndex",
+                                "mote": {
+                                  "k": "me"
+                                }
+                              },
+                              "b": {
+                                "k": "local",
+                                "name": "gap"
+                              },
+                              "k": "arith",
+                              "op": "+"
+                            },
+                            "b": 1,
+                            "k": "arith",
+                            "op": "+"
+                          },
+                          "b": {
+                            "k": "param",
+                            "name": "length"
+                          },
+                          "k": "rem"
+                        },
+                        "k": "item",
+                        "list": {
+                          "k": "local",
+                          "name": "cells"
+                        }
+                      }
+                    },
+                    "b": 0,
+                    "k": "cmp",
+                    "op": ">"
+                  }
+                }
+              ],
+              "k": "if",
+              "otherwise": []
+            }
+          ],
+          "count": {
+            "k": "param",
+            "name": "maxSpeed"
+          },
+          "k": "repeat",
+          "trivia": {
+            "c": [
+              "The first car within the top speed's reach sets the pace to the empty cells before it, and the scan ends there."
+            ]
+          },
+          "var": "gap"
+        },
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "k": "assign",
+                  "name": "pace",
+                  "value": {
+                    "a": {
+                      "k": "local",
+                      "name": "pace"
+                    },
+                    "b": 1,
+                    "k": "arith",
+                    "op": "-"
+                  }
+                }
+              ],
+              "when": {
+                "a": {
+                  "a": {
+                    "k": "local",
+                    "name": "pace"
+                  },
+                  "b": 0,
+                  "k": "cmp",
+                  "op": ">"
+                },
+                "b": {
+                  "a": {
+                    "k": "random"
+                  },
+                  "b": {
+                    "k": "param",
+                    "name": "slowdown"
+                  },
+                  "k": "cmp",
+                  "op": "<"
+                },
+                "k": "and"
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": [],
+          "trivia": {
+            "c": [
+              "The slowdown is drawn only for a car that is moving."
+            ]
+          }
+        },
+        {
+          "field": "pace",
+          "k": "set",
+          "mote": {
+            "k": "me"
+          },
+          "value": {
+            "k": "local",
+            "name": "pace"
+          }
+        }
+      ],
+      "mode": "sync",
+      "name": "drive",
+      "on": "road",
+      "trivia": {
+        "c": [
+          "Each car accelerates, brakes to the gap ahead and slows at random, from the state at the start of the tick."
+        ]
+      }
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "cells",
+          "value": {
+            "k": "all",
+            "kind": "road"
+          }
+        },
+        {
+          "k": "let",
+          "name": "label",
+          "value": 0
+        },
+        {
+          "k": "let",
+          "name": "pace",
+          "value": 0
+        },
+        {
+          "body": [
+            {
+              "k": "let",
+              "name": "source",
+              "value": {
+                "index": {
+                  "a": {
+                    "a": {
+                      "a": {
+                        "k": "cellIndex",
+                        "mote": {
+                          "k": "me"
+                        }
+                      },
+                      "b": {
+                        "k": "param",
+                        "name": "length"
+                      },
+                      "k": "arith",
+                      "op": "+"
+                    },
+                    "b": {
+                      "k": "local",
+                      "name": "back"
+                    },
+                    "k": "arith",
+                    "op": "-"
+                  },
+                  "b": {
+                    "k": "param",
+                    "name": "length"
+                  },
+                  "k": "rem"
+                },
+                "k": "item",
+                "list": {
+                  "k": "local",
+                  "name": "cells"
+                }
+              }
+            },
+            {
+              "clauses": [
+                {
+                  "body": [
+                    {
+                      "k": "assign",
+                      "name": "label",
+                      "value": {
+                        "field": "label",
+                        "k": "of",
+                        "mote": {
+                          "k": "local",
+                          "name": "source"
+                        }
+                      }
+                    },
+                    {
+                      "k": "assign",
+                      "name": "pace",
+                      "value": {
+                        "field": "pace",
+                        "k": "of",
+                        "mote": {
+                          "k": "local",
+                          "name": "source"
+                        }
+                      }
+                    },
+                    {
+                      "k": "break"
+                    }
+                  ],
+                  "when": {
+                    "a": {
+                      "a": {
+                        "field": "label",
+                        "k": "of",
+                        "mote": {
+                          "k": "local",
+                          "name": "source"
+                        }
+                      },
+                      "b": 0,
+                      "k": "cmp",
+                      "op": ">"
+                    },
+                    "b": {
+                      "a": {
+                        "field": "pace",
+                        "k": "of",
+                        "mote": {
+                          "k": "local",
+                          "name": "source"
+                        }
+                      },
+                      "b": {
+                        "k": "local",
+                        "name": "back"
+                      },
+                      "k": "cmp",
+                      "op": "=="
+                    },
+                    "k": "and"
+                  }
+                }
+              ],
+              "k": "if",
+              "otherwise": []
+            }
+          ],
+          "count": {
+            "a": {
+              "k": "param",
+              "name": "maxSpeed"
+            },
+            "b": 1,
+            "k": "arith",
+            "op": "+"
+          },
+          "k": "repeat",
+          "var": "back"
+        },
+        {
+          "field": "label",
+          "k": "set",
+          "mote": {
+            "k": "me"
+          },
+          "value": {
+            "k": "local",
+            "name": "label"
+          }
+        },
+        {
+          "field": "pace",
+          "k": "set",
+          "mote": {
+            "k": "me"
+          },
+          "value": {
+            "k": "local",
+            "name": "pace"
+          }
+        }
+      ],
+      "mode": "sync",
+      "name": "move",
+      "on": "road",
+      "trivia": {
+        "c": [
+          "Each cell gathers the car that lands in it: the one that is as many cells behind as its pace."
+        ]
+      }
+    }
+  ],
+  "setup": {
+    "body": [
+      {
+        "k": "let",
+        "name": "cells",
+        "value": {
+          "items": [],
+          "k": "numbers"
+        }
+      },
+      {
+        "body": [
+          {
+            "k": "append",
+            "name": "cells",
+            "value": {
+              "k": "local",
+              "name": "index"
+            }
+          }
+        ],
+        "count": {
+          "k": "param",
+          "name": "length"
+        },
+        "k": "repeat",
+        "var": "index"
+      },
+      {
+        "k": "let",
+        "name": "cars",
+        "value": {
+          "fn": "nearest",
+          "k": "math",
+          "x": {
+            "a": {
+              "k": "param",
+              "name": "density"
+            },
+            "b": {
+              "k": "param",
+              "name": "length"
+            },
+            "k": "arith",
+            "op": "*"
+          }
+        }
+      },
+      {
+        "body": [
+          {
+            "k": "let",
+            "name": "offset",
+            "value": {
+              "k": "below",
+              "n": {
+                "a": {
+                  "k": "param",
+                  "name": "length"
+                },
+                "b": {
+                  "k": "local",
+                  "name": "index"
+                },
+                "k": "arith",
+                "op": "-"
+              }
+            }
+          },
+          {
+            "k": "let",
+            "name": "kept",
+            "value": {
+              "index": {
+                "k": "local",
+                "name": "index"
+              },
+              "k": "item",
+              "list": {
+                "k": "local",
+                "name": "cells"
+              }
+            }
+          },
+          {
+            "index": {
+              "k": "local",
+              "name": "index"
+            },
+            "k": "setItem",
+            "name": "cells",
+            "value": {
+              "index": {
+                "a": {
+                  "k": "local",
+                  "name": "index"
+                },
+                "b": {
+                  "k": "local",
+                  "name": "offset"
+                },
+                "k": "arith",
+                "op": "+"
+              },
+              "k": "item",
+              "list": {
+                "k": "local",
+                "name": "cells"
+              }
+            }
+          },
+          {
+            "index": {
+              "a": {
+                "k": "local",
+                "name": "index"
+              },
+              "b": {
+                "k": "local",
+                "name": "offset"
+              },
+              "k": "arith",
+              "op": "+"
+            },
+            "k": "setItem",
+            "name": "cells",
+            "value": {
+              "k": "local",
+              "name": "kept"
+            }
+          }
+        ],
+        "count": {
+          "k": "local",
+          "name": "cars"
+        },
+        "k": "repeat",
+        "trivia": {
+          "c": [
+            "A partial Fisher-Yates shuffle picks the cars' cells: each car swaps its place with one drawn from the cells that are left."
+          ]
+        },
+        "var": "index"
+      },
+      {
+        "k": "let",
+        "name": "occupied",
+        "trivia": {
+          "c": [
+            "The cars are labelled by their rank along the road, from 1."
+          ]
+        },
+        "value": {
+          "k": "ascending",
+          "list": {
+            "count": {
+              "k": "local",
+              "name": "cars"
+            },
+            "k": "take",
+            "list": {
+              "k": "local",
+              "name": "cells"
+            }
+          }
+        }
+      },
+      {
+        "body": [
+          {
+            "field": "label",
+            "k": "set",
+            "mote": {
+              "index": {
+                "index": {
+                  "k": "local",
+                  "name": "rank"
+                },
+                "k": "item",
+                "list": {
+                  "k": "local",
+                  "name": "occupied"
+                }
+              },
+              "k": "item",
+              "list": {
+                "k": "all",
+                "kind": "road"
+              }
+            },
+            "value": {
+              "a": {
+                "k": "local",
+                "name": "rank"
+              },
+              "b": 1,
+              "k": "arith",
+              "op": "+"
+            }
+          }
+        ],
+        "count": {
+          "k": "local",
+          "name": "cars"
+        },
+        "k": "repeat",
+        "var": "rank"
+      }
+    ],
+    "salt": 31487
+  },
+  "space": {
+    "edge": "torus",
+    "nbr": "von-neumann",
+    "sizes": [
+      {
+        "k": "param",
+        "name": "length"
+      }
+    ]
+  },
+  "title": "The Nagel-Schreckenberg model of cars on a ring road: acceleration, braking to the gap and random slowdown produce jams that drift backwards.",
+  "v": 2
+}

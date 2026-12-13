@@ -351,6 +351,47 @@
         "size": 12,
         "termites": 120
       }
+    },
+    {
+      "id": "traffic",
+      "registered": "traffic",
+      "seed": 1,
+      "template": "traffic",
+      "ticks": 100
+    },
+    {
+      "id": "traffic-fast",
+      "registered": "traffic",
+      "seed": 1,
+      "template": "traffic",
+      "ticks": 100,
+      "values": {
+        "density": 0.5,
+        "length": 200,
+        "maxSpeed": 8,
+        "slowdown": 0.5
+      }
+    },
+    {
+      "id": "traffic-full",
+      "registered": "traffic",
+      "seed": 1,
+      "template": "traffic",
+      "ticks": 30,
+      "values": {
+        "density": 1,
+        "length": 20
+      }
+    },
+    {
+      "id": "traffic-empty",
+      "registered": "traffic",
+      "seed": 1,
+      "template": "traffic",
+      "ticks": 30,
+      "values": {
+        "density": 0
+      }
     }
   ]
 }

@@ -1,0 +1,91 @@
+from motes.model import (
+    ascending,
+    below,
+    cell_index,
+    divide,
+    fmod,
+    i32,
+    item_at,
+    minimum,
+    model,
+    nearest,
+    random,
+    take_first,
+    upto,
+    with_appended,
+    with_item_at,
+)
+
+# The Nagel-Schreckenberg model of cars on a ring road: acceleration, braking to the gap and random slowdown produce jams that drift backwards.
+traffic = model("traffic")
+density = traffic.real("density", initial=0.2, minimum=0, maximum=1)
+length = traffic.integer("length", initial=100, minimum=20, maximum=1000)
+maxSpeed = traffic.integer("maxSpeed", initial=5, minimum=1, maximum=10)
+slowdown = traffic.real("slowdown", initial=0.3, minimum=0, maximum=1)
+traffic.torus([length], "von-neumann")
+# A cell holds a car, which has a positive label, or nothing, which has 0; the pace is the car's cells per tick.
+road = traffic.patches("road", label=i32(0), pace=i32(0))
+# The cars on the road, their paces added, or the cars that are stopped.
+def census(which: float) -> float:
+    present = 0.0
+    paces = 0.0
+    stopped = 0.0
+    for c in road.all():
+        if c.label > 0.0:
+            present += 1.0
+            paces += c.pace
+            stopped += 1.0 if c.pace == 0.0 else 0.0
+    return present if which == 0.0 else paces if which == 1.0 else stopped
+@traffic.setup(0x7aff)
+def setup():
+    cells = []
+    for index in upto(length.value):
+        cells = with_appended(cells, index)
+    cars = nearest(density.value * length.value)
+    # A partial Fisher-Yates shuffle picks the cars' cells: each car swaps its place with one drawn from the cells that are left.
+    for index in upto(cars):
+        offset = below(length.value - index)
+        kept = item_at(cells, index)
+        cells = with_item_at(cells, index, item_at(cells, index + offset))
+        cells = with_item_at(cells, index + offset, kept)
+    # The cars are labelled by their rank along the road, from 1.
+    occupied = ascending(take_first(cells, cars))
+    for rank in upto(cars):
+        item_at(road.all(), item_at(occupied, rank)).set(road.label, rank + 1.0)
+# Each car accelerates, brakes to the gap ahead and slows at random, from the state at the start of the tick.
+@traffic.rule("drive", road, "synchronous")
+def drive_rule(me):
+    if me.label == 0.0:
+        return
+    cells = road.all()
+    pace = minimum(me.pace + 1.0, maxSpeed.value)
+    # The first car within the top speed's reach sets the pace to the empty cells before it, and the scan ends there.
+    for gap in upto(maxSpeed.value):
+        if item_at(cells, fmod(cell_index(me) + gap + 1.0, length.value)).label > 0.0:
+            pace = gap
+            break
+    # The slowdown is drawn only for a car that is moving.
+    if pace > 0.0 and random() < slowdown.value:
+        pace = pace - 1.0
+    me.set(road.pace, pace)
+# Each cell gathers the car that lands in it: the one that is as many cells behind as its pace.
+@traffic.rule("move", road, "synchronous")
+def move_rule(me):
+    cells = road.all()
+    label = 0.0
+    pace = 0.0
+    for back in upto(maxSpeed.value + 1.0):
+        source = item_at(cells, fmod(cell_index(me) + length.value - back, length.value))
+        if source.label > 0.0 and source.pace == back:
+            label = source.label
+            pace = source.pace
+            break
+    me.set(road.label, label)
+    me.set(road.pace, pace)
+traffic.metric("cars", lambda: census(0.0))
+traffic.metric("flow", lambda: divide(census(1.0), length.value))
+traffic.metric("jams", lambda: census(2.0))
+traffic.metric("meanSpeed", lambda: 0.0 if census(0.0) == 0.0 else divide(census(1.0), census(0.0)))
+traffic.layer(road.pace, "Speed", "sequential", (0, 5))
+traffic.layer(road.label, "Car", "categorical")
+build = traffic.build
