@@ -1,0 +1,134 @@
+import type { DocumentPath, RuleId } from "./diagnostics.ts";
+import type { Expression, Field, Kind, Parameter } from "./schema.ts";
+
+/** What a value is: a number, a condition (never stored), a position, a mote of a kind or a list of motes of a kind. */
+export type Ty =
+  | { readonly t: "condition" }
+  | { readonly t: "list"; readonly kind: string }
+  | { readonly t: "mote"; readonly kind: string }
+  | { readonly t: "number" }
+  | { readonly t: "position" };
+export type MoteTy = Extract<Ty, { readonly t: "mote" }>;
+export type ListTy = Extract<Ty, { readonly t: "list" }>;
+
+export const NUMBER: Ty = { t: "number" };
+export const CONDITION: Ty = { t: "condition" };
+export const POSITION: Ty = { t: "position" };
+
+/** A name a block can read: its type and whether a block may assign it. */
+export interface Binding {
+  readonly mutable: boolean;
+  readonly type: Ty;
+}
+
+/** The locals visible in a block: its own and those of the blocks around it. */
+export class Scope {
+  readonly #names = new Map<string, Binding>();
+
+  readonly #parent: Scope | undefined;
+
+  public constructor(parent: Scope | undefined) {
+    this.#parent = parent;
+  }
+
+  public lookup(name: string): Binding | undefined {
+    return this.#names.get(name) ?? this.#parent?.lookup(name);
+  }
+
+  public bind(name: string, binding: Binding): void {
+    this.#names.set(name, binding);
+  }
+}
+
+/** Where a body runs: the setup block (every effect immediate, no visited mote), or a rule that visits the motes one by one or all at once. */
+export type Mode = "seq" | "setup" | "sync";
+
+/** The document's own names, read once so every block checks against the same tables. */
+export interface Model {
+  readonly axes: number;
+  readonly kinds: ReadonlyMap<string, Kind>;
+  readonly params: ReadonlyMap<string, Parameter>;
+  readonly patch: Kind | undefined;
+}
+
+/** Everything a check needs to know about where it is. */
+export interface Context {
+  /** Whether the expression is a metric's reporter. */
+  readonly metric: boolean;
+  readonly mode: Mode;
+  readonly model: Model;
+  readonly report: (path: DocumentPath, rule: RuleId, message: string) => void;
+  readonly scope: Scope;
+  /** The kind of the visited mote: set in a rule only. */
+  readonly visited: Kind | undefined;
+}
+
+export function describe(type: Ty): string {
+  return type.t === "mote" || type.t === "list" ? `${type.t} of ${type.kind}` : type.t;
+}
+
+export function same(left: Ty, right: Ty): boolean {
+  if (left.t === "mote" || left.t === "list") {
+    return right.t === left.t && right.kind === left.kind;
+  }
+
+  return left.t === right.t;
+}
+
+export function isMe(node: Expression): boolean {
+  return typeof node === "object" && node.k === "me";
+}
+
+export function fieldOf(kind: Kind, name: string): Field | undefined {
+  return kind.fields.find((field) => field.id === name);
+}
+
+export function kindNamed(name: string, path: DocumentPath, c: Context): Kind | undefined {
+  const kind = c.model.kinds.get(name);
+  if (kind === undefined) {
+    c.report(path, "unknown-kind", `The kind ${name} is not declared.`);
+  }
+
+  return kind;
+}
+
+export function fieldNamed(
+  kind: Kind,
+  name: string,
+  path: DocumentPath,
+  c: Context,
+): Field | undefined {
+  const field = fieldOf(kind, name);
+  if (field === undefined) {
+    c.report(path, "unknown-field", `The kind ${kind.id} has no field ${name}.`);
+  }
+
+  return field;
+}
+
+export function patchKind(path: DocumentPath, c: Context): Kind | undefined {
+  if (c.model.patch === undefined) {
+    c.report(path, "no-patches", "This block needs the patches, and no kind is a patches kind.");
+  }
+
+  return c.model.patch;
+}
+
+/** Where a check points and what it is checking, for the message. */
+export interface Site {
+  readonly path: DocumentPath;
+  readonly what: string;
+}
+
+export function expect(type: Ty | undefined, wanted: Ty["t"], c: Context, at: Site): boolean {
+  if (type === undefined) {
+    return false;
+  }
+  if (type.t !== wanted) {
+    c.report(at.path, "type-mismatch", `${at.what} must be a ${wanted}, not a ${describe(type)}.`);
+
+    return false;
+  }
+
+  return true;
+}

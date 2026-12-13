@@ -3,7 +3,8 @@
   "description": "Agent-based modelling in TypeScript: one primitive for agents and environment, in N dimensions.",
   "version": "0.0.0-development",
   "dependencies": {
-    "@mearman/motes-wasm": "workspace:*"
+    "@mearman/motes-wasm": "workspace:*",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
@@ -42,6 +43,11 @@
       "types": "./dist/blocks/index.d.ts",
       "default": "./dist/blocks/index.js"
     },
+    "./document": {
+      "types": "./dist/document/index.d.ts",
+      "default": "./dist/document/index.js"
+    },
+    "./document/schema.json": "./dist/document/document.schema.json",
     "./search": {
       "types": "./dist/search/index.d.ts",
       "default": "./dist/search/index.js"
@@ -81,7 +87,7 @@
     "url": "git+https://github.com/Mearman/motes.git"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && node scripts/emit-document-schema.ts",
     "build:pyodide": "node scripts/build-pyodide-wheel.ts",
     "build:wasm": "node scripts/build-wasm.ts",
     "e2e": "playwright test",

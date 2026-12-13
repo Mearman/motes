@@ -1,0 +1,392 @@
+import { BINARY_MATH } from "./schema.ts";
+import {
+  CONDITION,
+  NUMBER,
+  POSITION,
+  describe,
+  expect,
+  fieldNamed,
+  kindNamed,
+  patchKind,
+  same,
+} from "./validate-context.ts";
+import type { DocumentPath } from "./diagnostics.ts";
+import type { Expression, ExpressionKind, ExpressionNode } from "./schema.ts";
+import type { Context, ListTy, MoteTy, Ty } from "./validate-context.ts";
+
+/** The reporters a metric may use: constants, parameters, the tick, counts and totals, and arithmetic and conditions on them. */
+const METRIC_KINDS: ReadonlySet<ExpressionKind> = new Set<ExpressionKind>([
+  "and",
+  "arith",
+  "cmp",
+  "cond",
+  "count",
+  "false",
+  "math",
+  "not",
+  "number",
+  "or",
+  "param",
+  "rem",
+  "tick",
+  "total",
+  "true",
+]);
+
+export function asNumber(node: Expression, path: DocumentPath, c: Context, what: string): void {
+  expect(expression(node, path, c), "number", c, { path, what });
+}
+
+export function asCondition(node: Expression, path: DocumentPath, c: Context, what: string): void {
+  expect(expression(node, path, c), "condition", c, { path, what });
+}
+
+export function asMote(
+  node: Expression,
+  path: DocumentPath,
+  c: Context,
+  what: string,
+): MoteTy | undefined {
+  const type = expression(node, path, c);
+
+  return expect(type, "mote", c, { path, what }) && type?.t === "mote" ? type : undefined;
+}
+
+export function asList(
+  node: Expression,
+  path: DocumentPath,
+  c: Context,
+  what: string,
+): ListTy | undefined {
+  const type = expression(node, path, c);
+
+  return expect(type, "list", c, { path, what }) && type?.t === "list" ? type : undefined;
+}
+
+/** A mote of a patches kind, which a position or a neighbourhood is read from. */
+export function asPatchMote(
+  node: Expression,
+  path: DocumentPath,
+  c: Context,
+  what: string,
+): MoteTy | undefined {
+  const mote = asMote(node, path, c, what);
+  if (mote !== undefined && c.model.kinds.get(mote.kind)?.patch === false) {
+    c.report(
+      path,
+      "wrong-kind-class",
+      `${what} must be a patch, and ${mote.kind} is an agents kind.`,
+    );
+
+    return undefined;
+  }
+
+  return mote;
+}
+
+/** A mote of an agents kind (free), which can die, move and be spawned. */
+export function asAgentMote(
+  node: Expression,
+  path: DocumentPath,
+  c: Context,
+  what: string,
+): MoteTy | undefined {
+  const mote = asMote(node, path, c, what);
+  if (mote !== undefined && c.model.kinds.get(mote.kind)?.patch === true) {
+    c.report(
+      path,
+      "wrong-kind-class",
+      `${what} must be an agent, and ${mote.kind} is a patches kind.`,
+    );
+
+    return undefined;
+  }
+
+  return mote;
+}
+
+/** A list given with the kind and field a block reads: the kind is the list's own, and the field is one of its fields. */
+function listWithField(
+  node: { readonly field: string; readonly kind: string; readonly list: Expression },
+  path: DocumentPath,
+  c: Context,
+): ListTy | undefined {
+  const list = asList(node.list, [...path, "list"], c, "The list");
+  const kind = kindNamed(node.kind, [...path, "kind"], c);
+  if (list !== undefined && kind !== undefined) {
+    if (list.kind !== kind.id) {
+      c.report(
+        [...path, "kind"],
+        "kind-mismatch",
+        `The list holds motes of ${list.kind}, not ${kind.id}.`,
+      );
+    }
+    fieldNamed(kind, node.field, [...path, "field"], c);
+  }
+
+  return list;
+}
+
+type ExpressionHandler<K extends Exclude<ExpressionKind, "number">> = (
+  node: ExpressionNode<K>,
+  path: DocumentPath,
+  c: Context,
+) => Ty | undefined;
+
+/** How each kind of expression is checked and what it gives (`undefined` when an error was already reported, so one mistake is one finding). The mapped type makes this table exactly the kinds the schema defines. */
+const expressionHandlers: {
+  readonly [K in Exclude<ExpressionKind, "number">]: ExpressionHandler<K>;
+} = {
+  all: (node, path, c) => {
+    const kind = kindNamed(node.kind, [...path, "kind"], c);
+
+    return kind === undefined ? undefined : { kind: kind.id, t: "list" };
+  },
+  and: (node, path, c) => {
+    asCondition(node.a, [...path, "a"], c, "Each side of and");
+    asCondition(node.b, [...path, "b"], c, "Each side of and");
+
+    return CONDITION;
+  },
+  arith: (node, path, c) => {
+    asNumber(node.a, [...path, "a"], c, "An operand");
+    asNumber(node.b, [...path, "b"], c, "An operand");
+
+    return NUMBER;
+  },
+  at: (node, path, c) => {
+    asMote(node.mote, [...path, "mote"], c, "The mote");
+
+    return POSITION;
+  },
+  below: (node, path, c) => {
+    asNumber(node.n, [...path, "n"], c, "The bound");
+
+    return NUMBER;
+  },
+  best: (node, path, c) => listWithField(node, path, c),
+  cell: (node, path, c) => {
+    asAgentMote(node.mote, [...path, "mote"], c, "The mote");
+    const patch = patchKind(path, c);
+
+    return patch === undefined ? undefined : { kind: patch.id, t: "mote" };
+  },
+  chance: (node, path, c) => {
+    asNumber(node.p, [...path, "p"], c, "The probability");
+
+    return CONDITION;
+  },
+  cmp: (node, path, c) => {
+    asNumber(node.a, [...path, "a"], c, "An operand");
+    asNumber(node.b, [...path, "b"], c, "An operand");
+
+    return CONDITION;
+  },
+  cond: (node, path, c) => {
+    asCondition(node.when, [...path, "when"], c, "The condition");
+    const then = expression(node.then, [...path, "then"], c);
+    const otherwise = expression(node.otherwise, [...path, "otherwise"], c);
+    if (then === undefined || otherwise === undefined) {
+      return undefined;
+    }
+    if (then.t === "condition" || then.t === "list") {
+      c.report(
+        [...path, "then"],
+        "type-mismatch",
+        `A conditional gives a number, a mote or a position, not a ${describe(then)}.`,
+      );
+
+      return undefined;
+    }
+    if (!same(then, otherwise)) {
+      c.report(
+        [...path, "otherwise"],
+        "type-mismatch",
+        `Both branches of a conditional have one type, and ${describe(then)} and ${describe(otherwise)} differ.`,
+      );
+
+      return undefined;
+    }
+
+    return then;
+  },
+  count: (node, path, c) => {
+    kindNamed(node.kind, [...path, "kind"], c);
+
+    return NUMBER;
+  },
+  countWhere: (node, path, c) => {
+    asNumber(node.value, [...path, "value"], c, "The value compared");
+    listWithField(node, path, c);
+
+    return NUMBER;
+  },
+  false: () => CONDITION,
+  firstOccupant: (node, path, c) => occupantsOf(node, path, c, "mote"),
+  local: (node, path, c) => {
+    const binding = c.scope.lookup(node.name);
+    if (binding === undefined) {
+      c.report(
+        path,
+        "unknown-local",
+        `The local ${node.name} is not declared in this block or one around it.`,
+      );
+    }
+
+    return binding?.type;
+  },
+  math: (node, path, c) => {
+    asNumber(node.x, [...path, "x"], c, "The argument");
+    const binary = BINARY_MATH.includes(node.fn);
+    if (binary && node.y === undefined) {
+      c.report(path, "math-arity", `${node.fn} takes two arguments.`);
+    } else if (!binary && node.y !== undefined) {
+      c.report([...path, "y"], "math-arity", `${node.fn} takes one argument.`);
+    }
+    if (node.y !== undefined) {
+      asNumber(node.y, [...path, "y"], c, "The argument");
+    }
+
+    return NUMBER;
+  },
+  me: (_node, path, c) => {
+    if (c.visited === undefined) {
+      c.report(path, "no-visited-mote", "The visited mote exists only inside a rule.");
+
+      return undefined;
+    }
+
+    return { kind: c.visited.id, t: "mote" };
+  },
+  neighbours: (node, path, c) => {
+    const mote = asPatchMote(node.of, [...path, "of"], c, "The patch");
+
+    return mote === undefined ? undefined : { kind: mote.kind, t: "list" };
+  },
+  not: (node, path, c) => {
+    asCondition(node.a, [...path, "a"], c, "The operand of not");
+
+    return CONDITION;
+  },
+  occupantCount: (node, path, c) => occupantsOf(node, path, c, "number"),
+  occupants: (node, path, c) => occupantsOf(node, path, c, "list"),
+  of: (node, path, c) => {
+    const mote = asMote(node.mote, [...path, "mote"], c, "The mote");
+    const kind = mote === undefined ? undefined : c.model.kinds.get(mote.kind);
+    if (kind !== undefined) {
+      fieldNamed(kind, node.field, [...path, "field"], c);
+    }
+
+    return NUMBER;
+  },
+  or: (node, path, c) => {
+    asCondition(node.a, [...path, "a"], c, "Each side of or");
+    asCondition(node.b, [...path, "b"], c, "Each side of or");
+
+    return CONDITION;
+  },
+  param: (node, path, c) => {
+    if (!c.model.params.has(node.name)) {
+      c.report(path, "unknown-parameter", `The parameter ${node.name} is not declared.`);
+    }
+
+    return NUMBER;
+  },
+  pick: (node, path, c) => {
+    const list = asList(node.list, [...path, "list"], c, "The list");
+
+    return list === undefined ? undefined : { kind: list.kind, t: "mote" };
+  },
+  pos: (node, path, c) => {
+    node.coords.forEach((coordinate, index) => {
+      asNumber(coordinate, [...path, "coords", index], c, "A coordinate");
+    });
+    if (node.coords.length !== c.model.axes) {
+      c.report(
+        [...path, "coords"],
+        "position-arity",
+        `A position has ${String(c.model.axes)} coordinates, one per axis of the space, not ${String(node.coords.length)}.`,
+      );
+    }
+
+    return POSITION;
+  },
+  random: () => NUMBER,
+  rem: (node, path, c) => {
+    asNumber(node.a, [...path, "a"], c, "An operand");
+    asNumber(node.b, [...path, "b"], c, "An operand");
+
+    return NUMBER;
+  },
+  sum: (node, path, c) => {
+    listWithField(node, path, c);
+
+    return NUMBER;
+  },
+  tick: () => NUMBER,
+  total: (node, path, c) => {
+    const kind = kindNamed(node.kind, [...path, "kind"], c);
+    if (kind !== undefined) {
+      fieldNamed(kind, node.field, [...path, "field"], c);
+    }
+
+    return NUMBER;
+  },
+  true: () => CONDITION,
+  within: (node, path, c) => {
+    const mote = asPatchMote(node.of, [...path, "of"], c, "The patch");
+    asNumber(node.radius, [...path, "radius"], c, "The radius");
+
+    return mote === undefined ? undefined : { kind: mote.kind, t: "list" };
+  },
+};
+
+/** The agents of a kind on a patch: the list of them, how many, or the first. */
+function occupantsOf(
+  node: { readonly at: Expression; readonly kind: string },
+  path: DocumentPath,
+  c: Context,
+  gives: "list" | "mote" | "number",
+): Ty | undefined {
+  asPatchMote(node.at, [...path, "at"], c, "The patch");
+  const kind = kindNamed(node.kind, [...path, "kind"], c);
+  if (kind?.patch === true) {
+    c.report(
+      [...path, "kind"],
+      "wrong-kind-class",
+      `${kind.id} is a patches kind, and only agents occupy a patch.`,
+    );
+  }
+  if (gives === "number") {
+    return NUMBER;
+  }
+
+  return kind === undefined ? undefined : { kind: kind.id, t: gives };
+}
+
+function isExpressionKind(key: string): key is Exclude<ExpressionKind, "number"> {
+  return Object.hasOwn(expressionHandlers, key);
+}
+
+/** The kinds of expression the validator has a rule for: the keys of its table, which the schema's kinds must equal. */
+export const VALIDATED_EXPRESSION_KINDS: readonly ExpressionKind[] = [
+  "number",
+  ...Object.keys(expressionHandlers).filter(isExpressionKind),
+];
+
+function evaluate<K extends Exclude<ExpressionKind, "number">>(
+  kind: K,
+  node: ExpressionNode<K>,
+  path: DocumentPath,
+  c: Context,
+): Ty | undefined {
+  if (c.metric && !METRIC_KINDS.has(kind)) {
+    c.report(path, "metric-reporter", `A metric may not read with a ${kind} block.`);
+  }
+
+  return expressionHandlers[kind](node, path, c);
+}
+
+export function expression(node: Expression, path: DocumentPath, c: Context): Ty | undefined {
+  return typeof node === "number" ? NUMBER : evaluate(node.k, node, path, c);
+}

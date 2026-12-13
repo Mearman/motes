@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 const ROOT = join(import.meta.dirname, "..");
 
 interface PackageJson {
-  readonly exports: Readonly<Record<string, { readonly default: string }>>;
+  readonly exports: Readonly<Record<string, string | { readonly default: string }>>;
 }
 
 function readPackage(): PackageJson {
@@ -20,14 +20,17 @@ function readPackage(): PackageJson {
 
 /** An entry of the engine package's build, as a path of the bundle's inputs ends. */
 const ENGINE_ENTRY = /motes-wasm\/pkg\/(?<entry>browser|node)\.js$/u;
-/** The entries that run nothing of the engine: the block editor's model works on source text alone. */
-const BLOCK_ONLY = new Set(["./blocks"]);
+/** The entries that run nothing of the engine: the block editor's model works on source text alone, and the document is data with the code to check and share it. */
+const ENGINE_FREE = new Set(["./blocks", "./document"]);
 
 /** The entries a browser may import: every export except the one that is allowed to use Node. */
 const NODE_ONLY = new Set(["./node"]);
 
 describe("isomorphic entries", () => {
-  const entries = Object.entries(readPackage().exports).filter(([name]) => !NODE_ONLY.has(name));
+  // A string target is a data file (the document's JSON Schema), not a module to bundle.
+  const entries = Object.entries(readPackage().exports).flatMap(([name, target]) =>
+    typeof target === "string" || NODE_ONLY.has(name) ? [] : [[name, target] as const],
+  );
 
   it("exports at least the core", () => {
     expect(entries.map(([name]) => name)).toContain(".");
@@ -56,7 +59,7 @@ describe("isomorphic entries", () => {
       const engineEntries = Object.keys(result.metafile.inputs)
         .map((path) => ENGINE_ENTRY.exec(path)?.groups?.entry)
         .filter((entry) => entry !== undefined);
-      expect(engineEntries).toEqual(BLOCK_ONLY.has(name) ? [] : ["browser"]);
+      expect(engineEntries).toEqual(ENGINE_FREE.has(name) ? [] : ["browser"]);
     });
   }
 });

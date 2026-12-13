@@ -1,0 +1,67 @@
+/**
+ * The motes document: the versioned JSON that is the one source of truth for a block model. One schema defines its type, its validator and its JSON Schema; a validator checks what the schema cannot (scopes, modes, field existence, types); a canonical form gives it a hash for equality; and the link payload carries it, bounded, in an address.
+ */
+export { BLOCK_CATALOGUE, BLOCK_KINDS } from "./blocks.ts";
+export type { BlockCategory, BlockForm, BlockInfo, BlockKindEntry } from "./blocks.ts";
+export { canonicalJson, documentHash, identityJson } from "./canonical.ts";
+export { checkDocument } from "./check.ts";
+export type { CheckResult } from "./check.ts";
+export { VALIDATION_RULES } from "./diagnostics.ts";
+export type { Diagnostic, DocumentPath, RuleId } from "./diagnostics.ts";
+export {
+  IDENTIFIER_PATTERN,
+  RESERVED_FIELD_NAMES,
+  RESERVED_IDENTIFIERS,
+  SINGLE_LINE_PATTERN,
+  SLUG_PATTERN,
+} from "./identifiers.ts";
+export { documentJsonSchema } from "./json-schema.ts";
+export {
+  decodeDocumentPayload,
+  deflateBound,
+  encodeDocumentPayload,
+  LinkPayloadError,
+  MAX_COMPRESSED_BYTES,
+  MAX_INFLATED_BYTES,
+  MAX_LINK_PAYLOAD_CHARACTERS,
+  payloadCharactersBound,
+} from "./link.ts";
+export { DocumentVersionError, MIGRATIONS, migrateDocument } from "./migrations.ts";
+export type { Migration } from "./migrations.ts";
+export {
+  BINARY_MATH,
+  DECLARATION_KINDS,
+  declarationSchemas,
+  DOCUMENT_VERSION,
+  documentSchema,
+  EXPRESSION_KINDS,
+  MATH_FUNCTIONS,
+  MAX_SALT,
+  PALETTES,
+  STATEMENT_KINDS,
+  triviaSchema,
+} from "./schema.ts";
+export type {
+  AgentLayer,
+  BlockKind,
+  DeclarationKind,
+  Expression,
+  ExpressionKind,
+  ExpressionNode,
+  Field,
+  Kind,
+  Layer,
+  Metric,
+  MotesDocument,
+  Parameter,
+  Rule,
+  Setup,
+  Space,
+  Statement,
+  StatementKind,
+  StatementNode,
+  Trivia,
+} from "./schema.ts";
+export { VALIDATED_EXPRESSION_KINDS } from "./validate-expressions.ts";
+export { VALIDATED_STATEMENT_KINDS } from "./validate-statements.ts";
+export { validateDocument } from "./validate.ts";
