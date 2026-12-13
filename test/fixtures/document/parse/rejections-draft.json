@@ -1,0 +1,1949 @@
+[
+ {
+  "base": "life",
+  "edits": [
+   [
+    "import { chance, model, total, u8 } from \"@mearman/motes-wasm/model\";",
+    "import { chance, model, total, u8 } from \"@mearman/motes-wasm/model\";\nimport { x } from \"other\";"
+   ]
+  ],
+  "id": "import-other-module",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "import { chance, model, total, u8 } from \"@mearman/motes-wasm/model\";",
+    "import { chance, model, total, u8, shuffle } from \"@mearman/motes-wasm/model\";"
+   ]
+  ],
+  "id": "import-unknown-name",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "import { chance, model, total, u8 } from \"@mearman/motes-wasm/model\";",
+    "import { chance as c, model, total, u8 } from \"@mearman/motes-wasm/model\";"
+   ]
+  ],
+  "id": "import-alias",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "import { chance, model, total, u8 } from \"@mearman/motes-wasm/model\";\n",
+    ""
+   ]
+  ],
+  "id": "import-missing",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "from motes.model import chance, model, total, u8",
+    "from motes.model import chance, model, total, u8\nimport os"
+   ]
+  ],
+  "id": "import-other-module",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "from motes.model import chance, model, total, u8",
+    "from motes.model import chance, model, total, u8, shuffle"
+   ]
+  ],
+  "id": "import-unknown-name",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "from motes.model import chance, model, total, u8",
+    "from motes.model import chance as c, model, total, u8"
+   ]
+  ],
+  "id": "import-alias",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "from motes.model import chance, model, total, u8",
+    "from motes.model import *"
+   ]
+  ],
+  "id": "import-star",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "let neighbours = me.neighbours().sum(cell.alive);",
+    "function helper() {}\n  let neighbours = me.neighbours().sum(cell.alive);"
+   ]
+  ],
+  "id": "function-definition",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "life.metric(\"alive\", lambda: total(cell.alive))",
+    "def helper():\n    pass\nlife.metric(\"alive\", lambda: total(cell.alive))"
+   ]
+  ],
+  "id": "function-definition",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "life.metric(\"alive\", () => total(cell.alive));",
+    "const helper = function () {};\nlife.metric(\"alive\", () => total(cell.alive));"
+   ]
+  ],
+  "id": "function-expression",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "neighbours = me.neighbours().sum(cell.alive)",
+    "f = lambda: 1\n    neighbours = me.neighbours().sum(cell.alive)"
+   ]
+  ],
+  "id": "lambda-statement",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "    c.set(cell.alive, chance(density.value) ? 1 : 0);",
+    "    c.set(cell.alive, (() => 1)());"
+   ]
+  ],
+  "id": "arrow-in-expression",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "        c.set(cell.alive, 1.0 if chance(density.value) else 0.0)",
+    "        c.set(cell.alive, (lambda: 1)())"
+   ]
+  ],
+  "id": "lambda-in-expression",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "let neighbours = me.neighbours().sum(cell.alive);",
+    "while (true) {\n  }\n  let neighbours = me.neighbours().sum(cell.alive);"
+   ]
+  ],
+  "id": "while-loop",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "neighbours = me.neighbours().sum(cell.alive)",
+    "while True:\n        pass\n    neighbours = me.neighbours().sum(cell.alive)"
+   ]
+  ],
+  "id": "while-loop",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "let neighbours = me.neighbours().sum(cell.alive);",
+    "for (const k in me) {\n  }\n  let neighbours = me.neighbours().sum(cell.alive);"
+   ]
+  ],
+  "id": "for-in-loop",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "let neighbours = me.neighbours().sum(cell.alive);",
+    "for (let i = 0; i < 3; i++) {\n  }\n  let neighbours = me.neighbours().sum(cell.alive);"
+   ]
+  ],
+  "id": "c-style-loop",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "let neighbours = me.neighbours().sum(cell.alive);",
+    "do {\n  } while (false);\n  let neighbours = me.neighbours().sum(cell.alive);"
+   ]
+  ],
+  "id": "do-while-loop",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "neighbours = me.neighbours().sum(cell.alive)",
+    "for i in upto(3.0):\n        pass\n    else:\n        pass\n    neighbours = me.neighbours().sum(cell.alive)"
+   ]
+  ],
+  "id": "loop-else",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "neighbours = me.neighbours().sum(cell.alive)",
+    "for i in upto(1.0, 3.0):\n        pass\n    neighbours = me.neighbours().sum(cell.alive)"
+   ]
+  ],
+  "id": "range-with-two-arguments",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "let neighbours = me.neighbours().sum(cell.alive);",
+    "frobnicate(1);\n  let neighbours = me.neighbours().sum(cell.alive);"
+   ]
+  ],
+  "id": "unknown-function-statement",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "neighbours = me.neighbours().sum(cell.alive)",
+    "frobnicate(1)\n    neighbours = me.neighbours().sum(cell.alive)"
+   ]
+  ],
+  "id": "unknown-function-statement",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "life.metric(\"alive\", () => total(cell.alive));",
+    "life.metric(\"alive\", () => frobnicate(1));"
+   ]
+  ],
+  "id": "unknown-function-in-expression",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "life.metric(\"alive\", lambda: total(cell.alive))",
+    "life.metric(\"alive\", lambda: frobnicate(1))"
+   ]
+  ],
+  "id": "unknown-function-in-expression",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "life.metric(\"alive\", () => total(cell.alive));",
+    "life.metric(\"alive\", () => totl(cell.alive));"
+   ]
+  ],
+  "id": "misspelt-api-function",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "life.metric(\"alive\", lambda: total(cell.alive))",
+    "life.metric(\"alive\", lambda: totl(cell.alive))"
+   ]
+  ],
+  "id": "misspelt-api-function",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "    c.set(cell.alive, chance(density.value) ? 1 : 0);",
+    "    c.set(cell.alive, chance(density.value, 1) ? 1 : 0);"
+   ]
+  ],
+  "id": "wrong-argument-count",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "        c.set(cell.alive, 1.0 if chance(density.value) else 0.0)",
+    "        c.set(cell.alive, 1.0 if chance(density.value, 1.0) else 0.0)"
+   ]
+  ],
+  "id": "wrong-argument-count",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "        c.set(cell.alive, 1.0 if chance(density.value) else 0.0)",
+    "        c.set(cell.alive, 1.0 if chance(p=density.value) else 0.0)"
+   ]
+  ],
+  "id": "keyword-argument-in-expression",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "neighbours = me.neighbours().sum(cell.alive)",
+    "z = 1.0 / 2.0\n    neighbours = me.neighbours().sum(cell.alive)"
+   ]
+  ],
+  "id": "divide-by-operator",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "neighbours = me.neighbours().sum(cell.alive)",
+    "z = 1.0 % 2.0\n    neighbours = me.neighbours().sum(cell.alive)"
+   ]
+  ],
+  "id": "remainder-by-operator",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "let neighbours = me.neighbours().sum(cell.alive);",
+    "let z = 2 ** 2;\n  let neighbours = me.neighbours().sum(cell.alive);"
+   ]
+  ],
+  "id": "power-operator",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "let neighbours = me.neighbours().sum(cell.alive);",
+    "let z = 2 & 3;\n  let neighbours = me.neighbours().sum(cell.alive);"
+   ]
+  ],
+  "id": "bit-operator",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "let neighbours = me.neighbours().sum(cell.alive);",
+    "let z = f()();\n  let neighbours = me.neighbours().sum(cell.alive);"
+   ]
+  ],
+  "id": "call-of-call",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "let neighbours = me.neighbours().sum(cell.alive);",
+    "ghost = 1;\n  let neighbours = me.neighbours().sum(cell.alive);"
+   ]
+  ],
+  "id": "assign-to-undeclared",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "neighbours = me.neighbours().sum(cell.alive)",
+    "ghost += 1.0\n    neighbours = me.neighbours().sum(cell.alive)"
+   ]
+  ],
+  "id": "update-of-undeclared",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "let neighbours = me.neighbours().sum(cell.alive);",
+    "me.alive = 1;\n  let neighbours = me.neighbours().sum(cell.alive);"
+   ]
+  ],
+  "id": "assign-to-member",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "neighbours = me.neighbours().sum(cell.alive)",
+    "me.alive = 1.0\n    neighbours = me.neighbours().sum(cell.alive)"
+   ]
+  ],
+  "id": "assign-to-member",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "let neighbours = me.neighbours().sum(cell.alive);",
+    "var z = 1;\n  let neighbours = me.neighbours().sum(cell.alive);"
+   ]
+  ],
+  "id": "var-declaration",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "let neighbours = me.neighbours().sum(cell.alive);",
+    "const z = 1;\n  let neighbours = me.neighbours().sum(cell.alive);"
+   ]
+  ],
+  "id": "const-in-body",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "let neighbours = me.neighbours().sum(cell.alive);",
+    "let [a, b] = [1, 2];\n  let neighbours = me.neighbours().sum(cell.alive);"
+   ]
+  ],
+  "id": "destructuring",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "neighbours = me.neighbours().sum(cell.alive)",
+    "a, b = 1.0, 2.0\n    neighbours = me.neighbours().sum(cell.alive)"
+   ]
+  ],
+  "id": "tuple-assignment",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "let neighbours = me.neighbours().sum(cell.alive);",
+    "let z = 1;\n  z -= 1;\n  let neighbours = me.neighbours().sum(cell.alive);"
+   ]
+  ],
+  "id": "subtract-assign",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "neighbours = me.neighbours().sum(cell.alive)",
+    "z = 1.0\n    z -= 1.0\n    neighbours = me.neighbours().sum(cell.alive)"
+   ]
+  ],
+  "id": "subtract-assign",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "let neighbours = me.neighbours().sum(cell.alive);",
+    "let z = 1;\n  z++;\n  let neighbours = me.neighbours().sum(cell.alive);"
+   ]
+  ],
+  "id": "increment",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "let neighbours = me.neighbours().sum(cell.alive);",
+    "let size = 1;\n  let neighbours = me.neighbours().sum(cell.alive);"
+   ]
+  ],
+  "id": "local-shadowing-parameter",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "let neighbours = me.neighbours().sum(cell.alive);",
+    "let z = me.neighbours().average(cell.alive);\n  let neighbours = me.neighbours().sum(cell.alive);"
+   ]
+  ],
+  "id": "unknown-method",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "neighbours = me.neighbours().sum(cell.alive)",
+    "z = me.neighbours().average(cell.alive)\n    neighbours = me.neighbours().sum(cell.alive)"
+   ]
+  ],
+  "id": "unknown-method",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "let neighbours = me.neighbours().sum(cell.alive);",
+    "let z = me.neighbours;\n  let neighbours = me.neighbours().sum(cell.alive);"
+   ]
+  ],
+  "id": "method-without-call",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "let neighbours = me.neighbours().sum(cell.alive);",
+    "console.log(1);\n  let neighbours = me.neighbours().sum(cell.alive);"
+   ]
+  ],
+  "id": "global-object",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "neighbours = me.neighbours().sum(cell.alive)",
+    "print(1.0)\n    neighbours = me.neighbours().sum(cell.alive)"
+   ]
+  ],
+  "id": "global-object",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "neighbours = me.neighbours().sum(cell.alive)",
+    "z = me.neighbours()[0]\n    neighbours = me.neighbours().sum(cell.alive)"
+   ]
+  ],
+  "id": "subscript",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "let neighbours = me.neighbours().sum(cell.alive);",
+    "let z = me[\"alive\"];\n  let neighbours = me.neighbours().sum(cell.alive);"
+   ]
+  ],
+  "id": "computed-member",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "let neighbours = me.neighbours().sum(cell.alive);",
+    "let z = me?.alive;\n  let neighbours = me.neighbours().sum(cell.alive);"
+   ]
+  ],
+  "id": "optional-chaining",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "let neighbours = me.neighbours().sum(cell.alive);",
+    "cell.alive = 1;\n  let neighbours = me.neighbours().sum(cell.alive);"
+   ]
+  ],
+  "id": "write-to-field-of-kind",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "let neighbours = me.neighbours().sum(cell.alive);",
+    "me.set(ghost.alive, 1);\n  let neighbours = me.neighbours().sum(cell.alive);"
+   ]
+  ],
+  "id": "field-of-unknown-kind",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "let neighbours = me.neighbours().sum(cell.alive);",
+    "eval(\"1\");\n  let neighbours = me.neighbours().sum(cell.alive);"
+   ]
+  ],
+  "id": "eval",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "neighbours = me.neighbours().sum(cell.alive)",
+    "eval(\"1\")\n    neighbours = me.neighbours().sum(cell.alive)"
+   ]
+  ],
+  "id": "eval",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "neighbours = me.neighbours().sum(cell.alive)",
+    "exec(\"z = 1\")\n    neighbours = me.neighbours().sum(cell.alive)"
+   ]
+  ],
+  "id": "exec",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "let neighbours = me.neighbours().sum(cell.alive);",
+    "let z = new Function(\"return 1\");\n  let neighbours = me.neighbours().sum(cell.alive);"
+   ]
+  ],
+  "id": "new-function",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "let neighbours = me.neighbours().sum(cell.alive);",
+    "import(\"os\");\n  let neighbours = me.neighbours().sum(cell.alive);"
+   ]
+  ],
+  "id": "dynamic-import",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "neighbours = me.neighbours().sum(cell.alive)",
+    "z = __import__(\"os\")\n    neighbours = me.neighbours().sum(cell.alive)"
+   ]
+  ],
+  "id": "dunder-import",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "let neighbours = me.neighbours().sum(cell.alive);",
+    "async function f() {}\n  let neighbours = me.neighbours().sum(cell.alive);"
+   ]
+  ],
+  "id": "async-function",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "let neighbours = me.neighbours().sum(cell.alive);",
+    "let z = await me;\n  let neighbours = me.neighbours().sum(cell.alive);"
+   ]
+  ],
+  "id": "await",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "life.metric(\"alive\", lambda: total(cell.alive))",
+    "async def f():\n    pass\nlife.metric(\"alive\", lambda: total(cell.alive))"
+   ]
+  ],
+  "id": "async-function",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "neighbours = me.neighbours().sum(cell.alive)",
+    "z = await me\n    neighbours = me.neighbours().sum(cell.alive)"
+   ]
+  ],
+  "id": "await",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "let neighbours = me.neighbours().sum(cell.alive);",
+    "yield 1;\n  let neighbours = me.neighbours().sum(cell.alive);"
+   ]
+  ],
+  "id": "yield",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "neighbours = me.neighbours().sum(cell.alive)",
+    "yield 1.0\n    neighbours = me.neighbours().sum(cell.alive)"
+   ]
+  ],
+  "id": "yield",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "let neighbours = me.neighbours().sum(cell.alive);",
+    "function* g() {}\n  let neighbours = me.neighbours().sum(cell.alive);"
+   ]
+  ],
+  "id": "generator",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "life.metric(\"alive\", lambda: total(cell.alive))",
+    "@staticmethod\ndef f():\n    pass\nlife.metric(\"alive\", lambda: total(cell.alive))"
+   ]
+  ],
+  "id": "decorator",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "@life.rule(\"life\", cell, \"synchronous\")",
+    "@life.setup(0x1)\n@life.rule(\"life\", cell, \"synchronous\")"
+   ]
+  ],
+  "id": "two-decorators",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "@life.rule(\"life\", cell, \"synchronous\")",
+    "@life.rule"
+   ]
+  ],
+  "id": "decorator-without-call",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "life.metric(\"alive\", lambda: total(cell.alive))",
+    "@life.setup(0x1)\nclass K:\n    pass\nlife.metric(\"alive\", lambda: total(cell.alive))"
+   ]
+  ],
+  "id": "decorated-class",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "let neighbours = me.neighbours().sum(cell.alive);",
+    "class K {}\n  let neighbours = me.neighbours().sum(cell.alive);"
+   ]
+  ],
+  "id": "class",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "neighbours = me.neighbours().sum(cell.alive)",
+    "class K:\n        pass\n    neighbours = me.neighbours().sum(cell.alive)"
+   ]
+  ],
+  "id": "class",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "neighbours = me.neighbours().sum(cell.alive)",
+    "z = [k for k in me.neighbours()]\n    neighbours = me.neighbours().sum(cell.alive)"
+   ]
+  ],
+  "id": "list-comprehension",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "neighbours = me.neighbours().sum(cell.alive)",
+    "z = sum(k for k in me.neighbours())\n    neighbours = me.neighbours().sum(cell.alive)"
+   ]
+  ],
+  "id": "generator-expression",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "neighbours = me.neighbours().sum(cell.alive)",
+    "z = {k: 1 for k in me.neighbours()}\n    neighbours = me.neighbours().sum(cell.alive)"
+   ]
+  ],
+  "id": "dict-comprehension",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "neighbours = me.neighbours().sum(cell.alive)",
+    "(z := 1.0)\n    neighbours = me.neighbours().sum(cell.alive)"
+   ]
+  ],
+  "id": "walrus",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "        c.set(cell.alive, 1.0 if chance(density.value) else 0.0)",
+    "        c.set(*cell.alive)"
+   ]
+  ],
+  "id": "star-argument",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "        c.set(cell.alive, 1.0 if chance(density.value) else 0.0)",
+    "        c.set(**cell.alive)"
+   ]
+  ],
+  "id": "double-star-argument",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "    c.set(cell.alive, chance(density.value) ? 1 : 0);",
+    "    c.set(...cell.alive);"
+   ]
+  ],
+  "id": "spread-argument",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "let neighbours = me.neighbours().sum(cell.alive);",
+    "let z = [...a];\n  let neighbours = me.neighbours().sum(cell.alive);"
+   ]
+  ],
+  "id": "spread-element",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "let neighbours = me.neighbours().sum(cell.alive);",
+    "let z = \"text\";\n  let neighbours = me.neighbours().sum(cell.alive);"
+   ]
+  ],
+  "id": "string-value",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "neighbours = me.neighbours().sum(cell.alive)",
+    "z = \"text\"\n    neighbours = me.neighbours().sum(cell.alive)"
+   ]
+  ],
+  "id": "string-value",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "neighbours = me.neighbours().sum(cell.alive)",
+    "z = f\"{me}\"\n    neighbours = me.neighbours().sum(cell.alive)"
+   ]
+  ],
+  "id": "f-string",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "let neighbours = me.neighbours().sum(cell.alive);",
+    "let z = `x`;\n  let neighbours = me.neighbours().sum(cell.alive);"
+   ]
+  ],
+  "id": "template-literal",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "life = model(\"life\")",
+    "life = model(\"li\" \"fe\")"
+   ]
+  ],
+  "id": "adjacent-strings",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "life = model(\"life\")",
+    "life = model(\"\"\"life\"\"\")"
+   ]
+  ],
+  "id": "triple-quoted-string",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "let neighbours = me.neighbours().sum(cell.alive);",
+    "let z = /x/;\n  let neighbours = me.neighbours().sum(cell.alive);"
+   ]
+  ],
+  "id": "regular-expression",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "let neighbours = me.neighbours().sum(cell.alive);",
+    "let z = null;\n  let neighbours = me.neighbours().sum(cell.alive);"
+   ]
+  ],
+  "id": "null",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "neighbours = me.neighbours().sum(cell.alive)",
+    "z = None\n    neighbours = me.neighbours().sum(cell.alive)"
+   ]
+  ],
+  "id": "none",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "let neighbours = me.neighbours().sum(cell.alive);",
+    "let z = [1, 2];\n  let neighbours = me.neighbours().sum(cell.alive);"
+   ]
+  ],
+  "id": "list-value",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "let neighbours = me.neighbours().sum(cell.alive);",
+    "let z = { a: 1 };\n  let neighbours = me.neighbours().sum(cell.alive);"
+   ]
+  ],
+  "id": "object-value",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "neighbours = me.neighbours().sum(cell.alive)",
+    "z = {\"a\": 1.0}\n    neighbours = me.neighbours().sum(cell.alive)"
+   ]
+  ],
+  "id": "dictionary-value",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "neighbours = me.neighbours().sum(cell.alive)",
+    "z = {1.0, 2.0}\n    neighbours = me.neighbours().sum(cell.alive)"
+   ]
+  ],
+  "id": "set-value",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "neighbours = me.neighbours().sum(cell.alive)",
+    "z = ...\n    neighbours = me.neighbours().sum(cell.alive)"
+   ]
+  ],
+  "id": "ellipsis",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "let neighbours = me.neighbours().sum(cell.alive);",
+    "let z = 0x10;\n  let neighbours = me.neighbours().sum(cell.alive);"
+   ]
+  ],
+  "id": "hexadecimal-number",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "let neighbours = me.neighbours().sum(cell.alive);",
+    "let z = 10n;\n  let neighbours = me.neighbours().sum(cell.alive);"
+   ]
+  ],
+  "id": "big-integer",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "let neighbours = me.neighbours().sum(cell.alive);",
+    "let z = Infinity;\n  let neighbours = me.neighbours().sum(cell.alive);"
+   ]
+  ],
+  "id": "infinity",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "let neighbours = me.neighbours().sum(cell.alive);",
+    "let z = 1_000;\n  let neighbours = me.neighbours().sum(cell.alive);"
+   ]
+  ],
+  "id": "digit-separator",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "neighbours = me.neighbours().sum(cell.alive)",
+    "z = 1j\n    neighbours = me.neighbours().sum(cell.alive)"
+   ]
+  ],
+  "id": "complex-number",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "let neighbours = me.neighbours().sum(cell.alive);",
+    "let z = this;\n  let neighbours = me.neighbours().sum(cell.alive);"
+   ]
+  ],
+  "id": "this",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "let neighbours = me.neighbours().sum(cell.alive);",
+    "let z = typeof me;\n  let neighbours = me.neighbours().sum(cell.alive);"
+   ]
+  ],
+  "id": "typeof",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "let neighbours = me.neighbours().sum(cell.alive);",
+    "let z = 1 in me;\n  let neighbours = me.neighbours().sum(cell.alive);"
+   ]
+  ],
+  "id": "in-operator",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "neighbours = me.neighbours().sum(cell.alive)",
+    "z = me is me\n    neighbours = me.neighbours().sum(cell.alive)"
+   ]
+  ],
+  "id": "is-operator",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "let neighbours = me.neighbours().sum(cell.alive);",
+    "let z = +1;\n  let neighbours = me.neighbours().sum(cell.alive);"
+   ]
+  ],
+  "id": "unary-plus",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "let neighbours = me.neighbours().sum(cell.alive);",
+    "let z = -neighbours;\n  let neighbours = me.neighbours().sum(cell.alive);"
+   ]
+  ],
+  "id": "negated-name",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "neighbours = me.neighbours().sum(cell.alive)",
+    "z = 1.0 < 2.0 < 3.0\n    neighbours = me.neighbours().sum(cell.alive)"
+   ]
+  ],
+  "id": "chained-comparison",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "let neighbours = me.neighbours().sum(cell.alive);",
+    "neighbours;\n  let neighbours = me.neighbours().sum(cell.alive);"
+   ]
+  ],
+  "id": "bare-expression",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "let neighbours = me.neighbours().sum(cell.alive);",
+    "return;\n  let neighbours = me.neighbours().sum(cell.alive);"
+   ]
+  ],
+  "id": "return",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "neighbours = me.neighbours().sum(cell.alive)",
+    "return\n    neighbours = me.neighbours().sum(cell.alive)"
+   ]
+  ],
+  "id": "return",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "let neighbours = me.neighbours().sum(cell.alive);",
+    "break;\n  let neighbours = me.neighbours().sum(cell.alive);"
+   ]
+  ],
+  "id": "break",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "let neighbours = me.neighbours().sum(cell.alive);",
+    "try {} catch (e) {}\n  let neighbours = me.neighbours().sum(cell.alive);"
+   ]
+  ],
+  "id": "try",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "neighbours = me.neighbours().sum(cell.alive)",
+    "try:\n        pass\n    except Exception:\n        pass\n    neighbours = me.neighbours().sum(cell.alive)"
+   ]
+  ],
+  "id": "try",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "neighbours = me.neighbours().sum(cell.alive)",
+    "with me:\n        pass\n    neighbours = me.neighbours().sum(cell.alive)"
+   ]
+  ],
+  "id": "with",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "neighbours = me.neighbours().sum(cell.alive)",
+    "del me\n    neighbours = me.neighbours().sum(cell.alive)"
+   ]
+  ],
+  "id": "delete",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "neighbours = me.neighbours().sum(cell.alive)",
+    "assert True\n    neighbours = me.neighbours().sum(cell.alive)"
+   ]
+  ],
+  "id": "assert",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "let neighbours = me.neighbours().sum(cell.alive);",
+    "throw 1;\n  let neighbours = me.neighbours().sum(cell.alive);"
+   ]
+  ],
+  "id": "throw",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "let neighbours = me.neighbours().sum(cell.alive);",
+    "switch (1) {}\n  let neighbours = me.neighbours().sum(cell.alive);"
+   ]
+  ],
+  "id": "switch",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "let neighbours = me.neighbours().sum(cell.alive);",
+    "{\n  }\n  let neighbours = me.neighbours().sum(cell.alive);"
+   ]
+  ],
+  "id": "block-on-its-own",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "let neighbours = me.neighbours().sum(cell.alive);",
+    "if (true) me.die();\n  let neighbours = me.neighbours().sum(cell.alive);"
+   ]
+  ],
+  "id": "if-without-braces",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "neighbours = me.neighbours().sum(cell.alive)",
+    "pass\n    neighbours = me.neighbours().sum(cell.alive)"
+   ]
+  ],
+  "id": "pass-among-statements",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "let neighbours = me.neighbours().sum(cell.alive);",
+    "let z = 1; let y = 2;\n  let neighbours = me.neighbours().sum(cell.alive);"
+   ]
+  ],
+  "id": "two-statements-on-a-line",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "neighbours = me.neighbours().sum(cell.alive)",
+    "z = 1.0; y = 2.0\n    neighbours = me.neighbours().sum(cell.alive)"
+   ]
+  ],
+  "id": "two-statements-on-a-line",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "export const build = life.build;",
+    "export const build = life.build;\nlife.layer(cell.alive, \"Again\", \"binary\");"
+   ]
+  ],
+  "id": "statement-after-export",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "build = life.build",
+    "build = life.build\nlife.layer(cell.alive, \"Again\", \"binary\")"
+   ]
+  ],
+  "id": "statement-after-export",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "export const build = life.build;",
+    ""
+   ]
+  ],
+  "id": "missing-export",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "build = life.build",
+    ""
+   ]
+  ],
+  "id": "missing-export",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "export const build = life.build;",
+    "export const build = life;"
+   ]
+  ],
+  "id": "wrong-export",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "build = life.build",
+    "run = life.build"
+   ]
+  ],
+  "id": "named-wrong",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "life.metric(\"alive\"",
+    "life.setup(0x1, () => {});\nlife.metric(\"alive\""
+   ]
+  ],
+  "id": "second-setup",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "life.torus([size, size], \"moore\");",
+    "life.torus([size, size], \"moore\");\nlife.torus([size, size], \"moore\");"
+   ]
+  ],
+  "id": "second-space",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "life.torus([size, size], \"moore\")",
+    "life.torus([size, size], \"moore\")\nlife.torus([size, size], \"moore\")"
+   ]
+  ],
+  "id": "second-space",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "const cell =",
+    "const late = life.integer(\"late\", { initial: 1, min: 0, max: 2 });\nconst cell ="
+   ]
+  ],
+  "id": "parameter-after-kind",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "cell = life.patches",
+    "late = life.integer(\"late\", initial=1, minimum=0, maximum=2)\ncell = life.patches"
+   ]
+  ],
+  "id": "parameter-after-kind",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "const life = model(\"life\");",
+    "const life = model(\"life\");\nconst other = model(\"other\");"
+   ]
+  ],
+  "id": "model-not-first",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "life.torus([size, size], \"moore\");",
+    "other.torus([size, size], \"moore\");"
+   ]
+  ],
+  "id": "model-on-other-name",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "const size = life.integer",
+    "life.integer"
+   ]
+  ],
+  "id": "declaration-not-bound",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "const size = life.integer",
+    "const extent = life.integer"
+   ]
+  ],
+  "id": "declaration-bound-to-wrong-name",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "{ initial: 48, min: 8, max: 256 }",
+    "{ initial: 48, min: 8, max: 256, step: 2 }"
+   ]
+  ],
+  "id": "unknown-option",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "initial=48, minimum=8, maximum=256",
+    "initial=48, minimum=8, maximum=256, step=2"
+   ]
+  ],
+  "id": "unknown-option",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "{ initial: 48, min: 8, max: 256 }",
+    "{ initial: 48, initial: 9, min: 8, max: 256 }"
+   ]
+  ],
+  "id": "option-twice",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "initial=48, minimum=8, maximum=256",
+    "initial=48, min=8, max=256"
+   ]
+  ],
+  "id": "typescript-name-in-python",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "initial=48, minimum=8, maximum=256",
+    "48, minimum=8, maximum=256"
+   ]
+  ],
+  "id": "positional-option",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "life.torus([size, size], \"moore\");",
+    "life.torus([size, 0], \"moore\");"
+   ]
+  ],
+  "id": "negative-size-in-space",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "life.torus([size, size], \"moore\");",
+    "life.torus([size, size], \"hex\");"
+   ]
+  ],
+  "id": "space-neighbourhood",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "\"synchronous\"",
+    "\"parallel\""
+   ]
+  ],
+  "id": "rule-mode",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "\"synchronous\"",
+    "\"parallel\""
+   ]
+  ],
+  "id": "rule-mode",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "(me) => {",
+    "(me, other) => {"
+   ]
+  ],
+  "id": "rule-parameters",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "def life_rule(me):",
+    "def life_rule(me, other):"
+   ]
+  ],
+  "id": "rule-parameters",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "life.rule(\"life\", cell,",
+    "life.rule(\"life\", ghost,"
+   ]
+  ],
+  "id": "rule-of-unknown-kind",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "\"binary\"",
+    "\"rainbow\""
+   ]
+  ],
+  "id": "palette",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "life.layer(cell.alive",
+    "life.layer(cell.ghost"
+   ]
+  ],
+  "id": "layer-of-unknown-field",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "life.metric(\"alive\", () => total(cell.alive));",
+    "life.metric(\"alive\", (x) => total(cell.alive));"
+   ]
+  ],
+  "id": "metric-with-parameters",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "life.metric(\"alive\", () => total(cell.alive));",
+    "life.metric(\"alive\", () => { return 1; });"
+   ]
+  ],
+  "id": "metric-with-block",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "alive: u8(0)",
+    "alive: u16(0)"
+   ]
+  ],
+  "id": "field-of-unknown-type",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "alive: u8(0)",
+    "neighbours: u8(0)"
+   ]
+  ],
+  "id": "field-with-reserved-name",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "let neighbours = me.neighbours().sum(cell.alive);",
+    "let max = 1;\n  let neighbours = me.neighbours().sum(cell.alive);"
+   ]
+  ],
+  "id": "reserved-local-name",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "alive: u8(0)",
+    "alive: conserved(0, -20)"
+   ]
+  ],
+  "id": "conserved-without-import",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "let neighbours = me.neighbours().sum(cell.alive);",
+    "let neighbours2 = neighbours3;\n  let neighbours = me.neighbours().sum(cell.alive);"
+   ]
+  ],
+  "id": "document-undeclared-local",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "let neighbours = me.neighbours().sum(cell.alive);",
+    "/* one\n     two */\n  let neighbours = me.neighbours().sum(cell.alive);"
+   ]
+  ],
+  "id": "block-comment-over-lines",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "import { chance, model, total, u8 } from \"@mearman/motes-wasm/model\";",
+    "// header\nimport { chance, model, total, u8 } from \"@mearman/motes-wasm/model\";"
+   ]
+  ],
+  "id": "comment-before-import",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "from motes.model import chance, model, total, u8",
+    "# header\nfrom motes.model import chance, model, total, u8"
+   ]
+  ],
+  "id": "comment-before-import",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "{ initial: 48, min: 8, max: 256 }",
+    "{\n  initial: 48, // the start\n  min: 8, max: 256 }"
+   ]
+  ],
+  "id": "comment-inside-arguments",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "initial=48, minimum=8, maximum=256",
+    "initial=48,  # the start\n    minimum=8, maximum=256"
+   ]
+  ],
+  "id": "comment-inside-arguments",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "export const build = life.build;",
+    "export const build = life.build;\n// the end"
+   ]
+  ],
+  "id": "comment-after-last-line",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "build = life.build",
+    "build = life.build\n# the end"
+   ]
+  ],
+  "id": "comment-after-last-line",
+  "language": "python"
+ },
+ {
+  "base": "forest-fire",
+  "edits": [
+   [
+    "  } else if (me.state === 0) {",
+    "  }\n  // x\n  else if (me.state === 0) {"
+   ]
+  ],
+  "id": "comment-between-clauses",
+  "language": "typescript"
+ },
+ {
+  "base": "forest-fire",
+  "edits": [
+   [
+    "    elif me.state == 0.0:",
+    "    # x\n    elif me.state == 0.0:"
+   ]
+  ],
+  "id": "comment-between-clauses",
+  "language": "python"
+ },
+ {
+  "base": "forest-fire",
+  "edits": [
+   [
+    "  } else if (me.state === 0) {",
+    "  } else if (me.state === 0) { // x"
+   ]
+  ],
+  "id": "comment-after-later-clause-head",
+  "language": "typescript"
+ },
+ {
+  "base": "forest-fire",
+  "edits": [
+   [
+    "    elif me.state == 0.0:",
+    "    elif me.state == 0.0:  # x"
+   ]
+  ],
+  "id": "comment-after-later-clause-head",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "let neighbours = me.neighbours().sum(cell.alive);",
+    "let z = (1;\n  let neighbours = me.neighbours().sum(cell.alive);"
+   ]
+  ],
+  "id": "unbalanced-bracket",
+  "language": "typescript"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "neighbours = me.neighbours().sum(cell.alive)",
+    "z = (1.0\n    neighbours = me.neighbours().sum(cell.alive)"
+   ]
+  ],
+  "id": "unbalanced-bracket",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "def life_rule(me):",
+    "def life_rule(me)"
+   ]
+  ],
+  "id": "missing-colon",
+  "language": "python"
+ },
+ {
+  "base": "life",
+  "edits": [
+   [
+    "neighbours = me.neighbours().sum(cell.alive)",
+    "z = 1.0\n      y = 2.0\n    neighbours = me.neighbours().sum(cell.alive)"
+   ]
+  ],
+  "id": "bad-indentation",
+  "language": "python"
+ }
+]

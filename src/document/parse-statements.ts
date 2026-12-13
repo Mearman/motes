@@ -1,0 +1,548 @@
+import {
+  Args,
+  expression,
+  fieldReference,
+  refuseUnsupportedArguments,
+  unsupportedReason,
+} from "./parse-expressions.ts";
+import { triviaOf } from "./parse-trivia.ts";
+import { draws } from "./print-context.ts";
+import { unspell } from "./print-api.ts";
+import type { DocumentPath } from "./diagnostics.ts";
+import type { ParseContext } from "./parse-context.ts";
+import type { Block, Expr, Range, Stmt } from "./parse-syntax.ts";
+import type { Expression, Statement, StatementKind } from "./schema.ts";
+
+/** Two lines of a program that make one statement: a value held in a temporary and a write through it, which is how the printers write a change of a mote that is drawn at random. */
+interface Fused extends Range {
+  /** The call that writes. */
+  readonly call: Expr & { readonly t: "call" };
+  /** Where the first line ends. */
+  readonly head: number;
+  /** The expression the temporary holds. */
+  readonly mote: Expr;
+  /** The temporary's name. */
+  readonly temporary: string;
+  /** Marks the pair. */
+  readonly t: "fused";
+}
+
+type Item = Fused | Stmt;
+
+/** What reading a body gives: its statements and the offset its last statement or comment ends at. */
+export interface Body {
+  /** The statements, comments that stand alone among them. */
+  readonly body: Statement[];
+  /** Where the body ends in the text. */
+  readonly end: number;
+}
+
+const TEMPORARY = /^_target\d+$/u;
+const SPAWN_ARGUMENTS = 3;
+const TRANSFER_ARGUMENTS = 4;
+
+/** How a program writes each kind of statement, one entry per kind the schema defines: a method of a mote or a function of the model API, or the language's own syntax. A change is a set whose value adds to the field being set. */
+export const STATEMENT_FORMS: Readonly<Record<StatementKind, "call" | "method" | "syntax">> = {
+  assign: "syntax",
+  bump: "syntax",
+  change: "syntax",
+  comment: "syntax",
+  die: "method",
+  each: "syntax",
+  if: "syntax",
+  let: "syntax",
+  move: "method",
+  repeat: "syntax",
+  set: "method",
+  spawn: "call",
+  transfer: "call",
+};
+
+function squash(context: ParseContext, node: Range): string {
+  return context.text.slice(node.from, node.to).replaceAll(/\s+/gu, "");
+}
+
+function fuse(items: readonly Stmt[]): Item[] {
+  const found: Item[] = [];
+  for (let index = 0; index < items.length; index += 1) {
+    const first = items[index];
+    const second = items[index + 1];
+    const named =
+      first?.t === "declaration"
+        ? { mote: first.value, name: first.name }
+        : first?.t === "assignment" && first.operator === "=" && first.target.t === "name"
+          ? { mote: first.value, name: first.target.name }
+          : undefined;
+    if (
+      first !== undefined &&
+      named?.mote !== undefined &&
+      TEMPORARY.test(named.name) &&
+      second?.t === "expression" &&
+      second.expr.t === "call" &&
+      second.expr.callee.t === "member" &&
+      second.expr.callee.property === "set" &&
+      second.expr.callee.object.t === "name" &&
+      second.expr.callee.object.name === named.name
+    ) {
+      found.push({
+        call: second.expr,
+        from: first.from,
+        head: first.to,
+        mote: named.mote,
+        t: "fused",
+        temporary: named.name,
+        to: second.to,
+      });
+      index += 1;
+    } else if (first !== undefined) {
+      found.push(first);
+    }
+  }
+
+  return found;
+}
+
+/**
+ * Reads the statements of a block, with the comments and blank lines between them.
+ * @param context - The parse.
+ * @param block - The block.
+ * @param path - The path of the array of statements in the document.
+ * @param limit - Where the block's region ends: for an indented block, where the statement after it starts.
+ * @returns The statements and where they end.
+ * @throws Rejection when a statement is outside the dialect.
+ */
+export function readBody(
+  context: ParseContext,
+  block: Block,
+  path: DocumentPath,
+  limit: number,
+): Body {
+  const [only] = block.items;
+  const items = block.items.length === 1 && only?.t === "pass" ? [] : fuse(block.items);
+  const body: Statement[] = [];
+  let cursor = block.open;
+  let end = block.open;
+  items.forEach((item, index) => {
+    const lead = context.layout.leading(cursor, item, "strict", index === 0);
+    for (const alone of lead.standalone) {
+      const at = [...path, body.length];
+      context.span(alone.comment, at);
+      body.push({
+        k: "comment",
+        text: alone.comment.text,
+        ...(alone.blank > 0 ? { trivia: { b: alone.blank } } : {}),
+      });
+    }
+    const here = [...path, body.length];
+    const next = items[index + 1]?.from ?? limit;
+    const read = statement(context, item, here, next);
+    const trailing = context.layout.trailing(item.head);
+    const trivia = triviaOf(context, here, { above: lead.above, blank: lead.blank, trailing });
+    body.push(trivia === undefined ? read.statement : { ...read.statement, trivia });
+    cursor = Math.max(item.to, read.end);
+    context.span({ from: item.from, to: cursor }, here);
+    end = trailing !== undefined && trailing.from >= cursor ? trailing.to : cursor;
+  });
+  const closing = context.layout.closing(
+    cursor,
+    block.column === undefined ? block.close : limit,
+    block.column,
+  );
+  for (const alone of closing) {
+    const at = [...path, body.length];
+    context.span(alone.comment, at);
+    body.push({
+      k: "comment",
+      text: alone.comment.text,
+      ...(alone.blank > 0 ? { trivia: { b: alone.blank } } : {}),
+    });
+    end = alone.comment.to;
+  }
+
+  return { body, end };
+}
+
+function localName(context: ParseContext, target: Expr): string {
+  if (target.t !== "name") {
+    return context.reject(
+      target,
+      "an assignment to something that is not a local",
+      "only a local variable is assigned; write a field of a mote with .set(kind.field, value)",
+    );
+  }
+
+  return context.identifier(target, target.name);
+}
+
+function declare(context: ParseContext, name: string, value: Expression): void {
+  context.kinds.bind(name, context.kinds.moteKind(value));
+}
+
+interface Read {
+  readonly end: number;
+  readonly statement: Statement;
+}
+
+function assignment(
+  context: ParseContext,
+  item: Stmt & { readonly t: "assignment" },
+  path: DocumentPath,
+): Read {
+  const local = localName(context, item.target);
+  const end = item.to;
+  const done = (written: Statement): Read => ({ end, statement: written });
+  if (item.operator === "+=") {
+    if (!context.kinds.declared(local)) {
+      return context.reject(
+        item.target,
+        `an update of the undeclared name ${local}`,
+        `${local} is not declared; declare it first with ${context.language === "python" ? "an assignment" : "let"}`,
+      );
+    }
+
+    return done({
+      k: "bump",
+      name: local,
+      value: expression(context, item.value, [...path, "value"]),
+    });
+  }
+  if (item.operator !== "=") {
+    return context.reject(
+      item,
+      `the update ${item.operator}`,
+      `the update ${item.operator} is not part of the motes dialect; only += is, and ${local} = ${local} ${item.operator.slice(0, -1)} value says the rest`,
+    );
+  }
+  const value = expression(context, item.value, [...path, "value"]);
+  if (context.kinds.declared(local)) {
+    return done({ k: "assign", name: local, value });
+  }
+  if (context.language === "typescript") {
+    return context.reject(
+      item.target,
+      `an assignment to the undeclared name ${local}`,
+      `${local} is not declared; declare it with let before assigning to it`,
+    );
+  }
+  checkNotShadowing(context, item.target, local);
+  declare(context, local, value);
+
+  return done({ k: "let", name: local, value });
+}
+
+function checkNotShadowing(context: ParseContext, at: Range, local: string): void {
+  if ([...context.parameterVariables.values(), ...context.kindsById.keys()].includes(local)) {
+    context.reject(
+      at,
+      `a local named ${local}`,
+      `${local} is the name of a parameter or a kind; a local needs a name of its own`,
+    );
+  }
+}
+
+function writeThrough(
+  context: ParseContext,
+  node: Expr & { readonly t: "call" },
+  parts: { readonly mote: Expr; readonly subject: string },
+  path: DocumentPath,
+): Read {
+  const [target, written] = node.args;
+  if (node.args.length !== 2 || target === undefined || written === undefined) {
+    return context.reject(node, "a call of set", "set takes a field reference and a value");
+  }
+  const reference = fieldReference(context, target.value);
+  const args = new Args({ context, node, path }, [written.value], parts.mote);
+  const mote = args.receiver("mote");
+  const expected = context.kinds.moteKind(mote);
+  if (expected !== undefined && expected !== reference.kind) {
+    return context.reject(
+      target,
+      `a field of the wrong kind`,
+      `this mote is a ${expected}, so its field is written ${expected}.${reference.field}, not ${reference.kind}.${reference.field}`,
+    );
+  }
+  const value = written.value;
+  const adds =
+    value.t === "binary" &&
+    value.operator === "+" &&
+    value.left.t === "member" &&
+    value.left.property === reference.field &&
+    (TEMPORARY.test(parts.subject) || !draws(mote)) &&
+    squash(context, value.left.object) === parts.subject;
+  if (adds) {
+    return {
+      end: node.to,
+      statement: {
+        field: reference.field,
+        k: "change",
+        mote,
+        value: expression(context, value.right, [...path, "value"]),
+      },
+    };
+  }
+
+  return {
+    end: node.to,
+    statement: {
+      field: reference.field,
+      k: "set",
+      mote,
+      value: args.expression(0, "value"),
+    },
+  };
+}
+
+function call(context: ParseContext, node: Expr, path: DocumentPath): Read {
+  if (node.t === "unsupported") {
+    return context.reject(node, node.construct, unsupportedReason(node.construct));
+  }
+  if (node.t !== "call") {
+    return context.reject(
+      node,
+      "an expression with no effect",
+      "an expression on its own does nothing; a statement is an assignment, a call that writes (set, die, moveTo, spawn, transfer), an if or a loop",
+    );
+  }
+  const { callee } = node;
+  const end = node.to;
+  refuseUnsupportedArguments(context, node);
+  const args = node.args.map((argument) => argument.value);
+  if (callee.t === "member") {
+    const method = unspell(callee.property, context.language);
+    if (method === "set") {
+      return writeThrough(
+        context,
+        node,
+        { mote: callee.object, subject: squash(context, callee.object) },
+        path,
+      );
+    }
+    if (method === "die" && args.length === 0) {
+      return {
+        end,
+        statement: {
+          k: "die",
+          mote: new Args({ context, node, path }, [], callee.object).receiver("mote"),
+        },
+      };
+    }
+    if (
+      method === "moveTo" &&
+      callee.object.t === "name" &&
+      callee.object.name === "me" &&
+      args.length === 1
+    ) {
+      return {
+        end,
+        statement: { k: "move", to: new Args({ context, node, path }, args).expression(0, "to") },
+      };
+    }
+
+    return context.reject(
+      node,
+      `the call ${callee.property}(...)`,
+      `${callee.property} is not a statement of the motes dialect; the writes are set, die and ${context.language === "python" ? "move_to" : "moveTo"} on a mote`,
+    );
+  }
+  if (callee.t === "name") {
+    const member = context.member(callee.name);
+    if (member === "spawn" || member === "transfer") {
+      if (!context.imported.has(member)) {
+        return context.reject(
+          callee,
+          `${member} without an import`,
+          `${member} is a function of the model API; import it before using it`,
+        );
+      }
+      const a = new Args({ context, node, path }, args);
+      if (member === "spawn" && args.length === SPAWN_ARGUMENTS) {
+        return {
+          end,
+          statement: {
+            at: a.expression(2, "at"),
+            fields: a.fieldValues(1, "fields"),
+            k: "spawn",
+            kind: a.kind(0),
+          },
+        };
+      }
+      if (member === "transfer" && args.length === TRANSFER_ARGUMENTS) {
+        const { field, kind } = a.reference(0);
+
+        return {
+          end,
+          statement: {
+            amount: a.expression(TRANSFER_ARGUMENTS - 1, "amount"),
+            field,
+            from: a.expression(1, "from"),
+            k: "transfer",
+            kind,
+            to: a.expression(2, "to"),
+          },
+        };
+      }
+
+      return context.reject(
+        node,
+        `a call of ${member} with ${String(args.length)} arguments`,
+        member === "spawn"
+          ? "spawn takes a kind, the fields as an object, and a position"
+          : "transfer takes a field reference, the mote it leaves, the mote it reaches and the amount",
+      );
+    }
+  }
+
+  return context.reject(
+    node,
+    "a call of a function outside the dialect",
+    `${context.text.slice(callee.from, callee.to)}(...) is not a statement of the motes dialect; a statement is an assignment, a call that writes (set, die, ${context.language === "python" ? "move_to" : "moveTo"}, spawn, transfer), an if or a loop`,
+  );
+}
+
+function ifStatement(
+  context: ParseContext,
+  item: Stmt & { readonly t: "if" },
+  path: DocumentPath,
+  next: number,
+): Read {
+  let end = item.to;
+  const clauses = item.clauses.map((clause, index) => {
+    const at = [...path, "clauses", index];
+    const when = expression(context, clause.when, [...at, "when"]);
+    let body: Statement[] = [];
+    context.kinds.scoped(() => {
+      const after = item.clauses[index + 1]?.when.from ?? item.otherwise?.open ?? next;
+      const read = readBody(context, clause.body, [...at, "body"], after);
+      body = read.body;
+      end = Math.max(end, read.end);
+    });
+
+    return { body, when };
+  });
+  let otherwise: Statement[] = [];
+  if (item.otherwise !== undefined) {
+    const block = item.otherwise;
+    context.kinds.scoped(() => {
+      const read = readBody(context, block, [...path, "otherwise"], next);
+      otherwise = read.body;
+      end = Math.max(end, read.end);
+    });
+  }
+
+  return { end, statement: { clauses, k: "if", otherwise } };
+}
+
+function loop(
+  context: ParseContext,
+  item: Stmt & { readonly t: "for" },
+  path: DocumentPath,
+  next: number,
+): Read {
+  if (item.variable === undefined || item.iterable === undefined) {
+    return context.reject(
+      item,
+      "a loop of this form",
+      "a loop is written for (const v of list) or for v in list",
+    );
+  }
+  const variable = context.identifier(item, item.variable);
+  const { iterable } = item;
+  const rangeName = context.language === "python" ? "upto" : "range";
+  let read: Body = { body: [], end: item.to };
+  if (iterable.t === "call" && iterable.callee.t === "name" && iterable.callee.name === rangeName) {
+    const [count, ...rest] = iterable.args;
+    if (count === undefined || rest.length > 0 || count.name !== undefined) {
+      return context.reject(
+        iterable,
+        `a call of ${rangeName}`,
+        `${rangeName} takes the count of the repeat`,
+      );
+    }
+    const amount = expression(context, count.value, [...path, "count"]);
+    context.kinds.scoped(() => {
+      context.kinds.bind(variable, undefined);
+      read = readBody(context, item.body, [...path, "body"], next);
+    });
+
+    return {
+      end: read.end,
+      statement: { body: read.body, count: amount, k: "repeat", var: variable },
+    };
+  }
+  const list = expression(context, iterable, [...path, "list"]);
+  context.kinds.scoped(() => {
+    context.kinds.bind(variable, context.kinds.moteKind(list));
+    read = readBody(context, item.body, [...path, "body"], next);
+  });
+
+  return { end: read.end, statement: { body: read.body, k: "each", list, var: variable } };
+}
+
+function refuse(context: ParseContext, item: Item): never {
+  if (item.t === "pass") {
+    return context.reject(
+      item,
+      "pass among other statements",
+      "pass stands only for an empty block; leave it out where there are statements",
+    );
+  }
+  if (item.t === "unsupported") {
+    return context.reject(
+      item,
+      item.construct,
+      `${item.construct} is not part of the motes dialect; a block holds assignments, calls that write, ifs and loops over a list or a count`,
+    );
+  }
+
+  return context.reject(
+    item,
+    "a statement of this kind",
+    "this statement is not part of the motes dialect inside a rule or the setup",
+  );
+}
+
+/**
+ * Reads one statement.
+ * @param context - The parse.
+ * @param item - The statement, or two lines that make one.
+ * @param path - The statement's path in the document.
+ * @param next - Where the statement after it starts, or the end of its block's region.
+ * @returns The statement and where it ends in the text.
+ * @throws Rejection when it is outside the dialect.
+ */
+function statement(context: ParseContext, item: Item, path: DocumentPath, next: number): Read {
+  switch (item.t) {
+    case "fused":
+      return writeThrough(context, item.call, { mote: item.mote, subject: item.temporary }, path);
+    case "expression":
+      return call(context, item.expr, path);
+    case "declaration": {
+      if (item.keyword !== "let" || item.value === undefined) {
+        return context.reject(
+          item,
+          `a declaration with ${item.keyword}`,
+          "a local is declared with let and a value",
+        );
+      }
+      const local = context.identifier(item.nameRange, item.name);
+      checkNotShadowing(context, item.nameRange, local);
+      const value = expression(context, item.value, [...path, "value"]);
+      declare(context, local, value);
+
+      return { end: item.to, statement: { k: "let", name: local, value } };
+    }
+    case "assignment":
+      return assignment(context, item, path);
+    case "if":
+      return ifStatement(context, item, path, next);
+    case "for":
+      return loop(context, item, path, next);
+    case "pass":
+    case "unsupported":
+    case "definition":
+    case "export":
+    case "import":
+    default:
+      return refuse(context, item);
+  }
+}

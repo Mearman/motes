@@ -1,0 +1,183 @@
+import { kindNamed, expression, literalNumber } from "./parse-expressions.ts";
+import { modelCall, stringOf, unbound, withTrivia } from "./parse-site.ts";
+import { readBody } from "./parse-statements.ts";
+import type { ParseContext } from "./parse-context.ts";
+import type { Reading, Request } from "./parse-site.ts";
+import type { Expr } from "./parse-syntax.ts";
+import type { Metric, Rule, Setup } from "./schema.ts";
+
+const HEXADECIMAL_SALT = /^0[xX][0-9a-fA-F]+$/u;
+const HEXADECIMAL = 16;
+
+function saltOf(context: ParseContext, node: Expr): number {
+  return node.t === "number" && HEXADECIMAL_SALT.test(node.text)
+    ? Number.parseInt(node.text.slice(2), HEXADECIMAL)
+    : literalNumber(context, node);
+}
+
+/** What a function-valued declaration is read as: its name for messages, the parameters its function takes and the kind it visits. */
+interface Shape {
+  readonly params: readonly string[];
+  readonly visiting: string | undefined;
+  readonly what: string;
+}
+
+function callbackBody(
+  request: Request,
+  shape: Shape,
+): { body: Rule["body"]; end: number; head: number } {
+  const { context, next, path, site } = request;
+  const { params, visiting, what } = shape;
+  const { callback } = site;
+  const block = callback?.block;
+  if (callback === undefined || block === undefined) {
+    return context.reject(
+      site,
+      `${what} without a body`,
+      `${what} takes a function with a block of statements${context.language === "python" ? ", written as a decorated def" : ""}`,
+    );
+  }
+  if (callback.params.join(",") !== params.join(",")) {
+    return context.reject(
+      site,
+      `${what} whose function takes ${callback.params.length === 0 ? "no parameters" : callback.params.join(", ")}`,
+      `the function of ${what} takes ${params.length === 0 ? "no parameters" : params.join(", ")}`,
+    );
+  }
+  let read: ReturnType<typeof readBody> = { body: [], end: block.open };
+  const run = (): void => {
+    read = readBody(context, block, [...path, "body"], next);
+  };
+  if (visiting === undefined) {
+    context.kinds.scoped(run);
+  } else {
+    context.kinds.visiting(visiting, run);
+  }
+
+  return {
+    body: read.body,
+    end: Math.max(read.end, site.to),
+    head: site.decorator === undefined ? block.open : site.call.to,
+  };
+}
+
+/**
+ * Reads the setup.
+ * @param request - The declaration.
+ * @returns The setup.
+ * @throws Rejection when it is not the dialect's.
+ */
+export function setup(request: Request): Reading {
+  const { context, program, site } = request;
+  modelCall(context, site, "the setup");
+  unbound(context, site);
+  const [salt, ...rest] = site.args.map((argument) => argument.value);
+  if (salt === undefined || rest.length > 0) {
+    return context.reject(
+      site,
+      "a setup of this form",
+      "the setup takes its salt, a whole number, and a function",
+    );
+  }
+  const value = saltOf(context, salt);
+  const read = callbackBody(request, { params: [], visiting: undefined, what: "the setup" });
+  const node: Setup = { body: read.body, salt: value };
+
+  return {
+    commit: (trivia) => {
+      program.setup = withTrivia(node, trivia);
+    },
+    end: read.end,
+    head: read.head,
+  };
+}
+
+/**
+ * Reads a rule.
+ * @param request - The declaration.
+ * @returns The rule.
+ * @throws Rejection when it is not the dialect's.
+ */
+export function rule(request: Request): Reading {
+  const { context, path, program, site } = request;
+  modelCall(context, site, "a rule");
+  unbound(context, site);
+  const [nameNode, kindNode, modeNode, ...rest] = site.args.map((argument) => argument.value);
+  if (
+    nameNode === undefined ||
+    kindNode === undefined ||
+    modeNode === undefined ||
+    rest.length > 0
+  ) {
+    return context.reject(
+      site,
+      "a rule of this form",
+      "a rule takes its name, the kind it visits and its mode, synchronous or sequential, and a function",
+    );
+  }
+  const name = stringOf(context, nameNode, "a rule's name");
+  const on = kindNamed(context, kindNode);
+  const mode = stringOf(context, modeNode, "a rule's mode");
+  if (mode !== "synchronous" && mode !== "sequential") {
+    return context.reject(
+      modeNode,
+      `the mode ${mode}`,
+      "a rule's mode is synchronous or sequential",
+    );
+  }
+  const read = callbackBody(request, { params: ["me"], visiting: on, what: "a rule" });
+  const node: Rule = { body: read.body, mode: mode === "synchronous" ? "sync" : "seq", name, on };
+  context.span(
+    {
+      from: site.decorator ?? site.from,
+      to: site.decorator === undefined ? read.head : site.call.to,
+    },
+    [...path, "name"],
+  );
+
+  return {
+    commit: (trivia) => {
+      program.rules.push(withTrivia(node, trivia));
+    },
+    end: read.end,
+    head: read.head,
+  };
+}
+
+/**
+ * Reads a metric.
+ * @param request - The declaration.
+ * @returns The metric.
+ * @throws Rejection when it is not the dialect's.
+ */
+export function metric(request: Request): Reading {
+  const { context, path, program, site } = request;
+  modelCall(context, site, "a metric");
+  unbound(context, site);
+  const [idNode, ...rest] = site.args.map((argument) => argument.value);
+  const { callback } = site;
+  if (
+    idNode === undefined ||
+    rest.length > 0 ||
+    callback?.result === undefined ||
+    callback.params.length > 0
+  ) {
+    return context.reject(
+      site,
+      "a metric of this form",
+      `a metric takes its name and ${context.language === "python" ? "a lambda" : "an arrow function"} of one expression, with no parameters`,
+    );
+  }
+  const node: Metric = {
+    e: expression(context, callback.result, [...path, "e"]),
+    id: stringOf(context, idNode, "a metric's name"),
+  };
+
+  return {
+    commit: (trivia) => {
+      program.metrics.push(withTrivia(node, trivia));
+    },
+    end: site.to,
+    head: site.to,
+  };
+}

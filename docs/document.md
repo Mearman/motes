@@ -121,6 +121,87 @@ Python is held to the engine's arithmetic, never to its builtins. Every number i
 
 The corpus checks that a printed program means what its document means. `test/fixtures/document/corpus.json` lists the programs, and both language runs read it: vitest prints each as TypeScript and runs it on the WebAssembly engine, and `scripts/emit-corpus.ts` prints each as Python into a directory beside the TypeScript run's metrics and snapshot digest, which `crates/motes-py/tests` run on the wheel and compare. Nothing printed is committed. Life and forest fire also reproduce the registered models' snapshot digest and every metric they declare. Forest fire's document lacks two of the registered metrics and Life's one, because a count over every cell is not yet a metric reporter, and the test names the gap so an extension that closes it must remove the entry.
 
+## The parsers
+
+`parseTypeScript` and `parsePython` read a program into a document: the inverse of the printers. They accept exactly the dialect the printers write, in any formatting the dialect allows, keep its comments and blank lines as trivia, and refuse everything else with a diagnostic. The grammars are Lezer's (`@lezer/javascript` and `@lezer/python`), which run in the browser and in Node with no WebAssembly, so the app needs neither the TypeScript compiler nor tree-sitter to read a program.
+
+```ts
+import { parseTypeScript, printPython } from "@mearman/motes/document";
+
+const result = parseTypeScript(text);
+if (result.ok) {
+  console.log(printPython(result.document).text);
+} else {
+  for (const finding of result.diagnostics) {
+    console.log(`${finding.line}:${finding.column}`, finding.construct, finding.reason);
+  }
+}
+```
+
+### What a parse gives
+
+A `ParseResult` is `{ ok: true, document, spans }` or `{ ok: false, diagnostics }`. A `ParseDiagnostic` has these members:
+
+- `line` and `column` of its start, from 1, with the column in UTF-16 units, and the `from` and `to` offsets.
+- `construct`, which names what is there as a person would.
+- `reason`, which says why it is refused and gives the nearest form the dialect has.
+- `origin`: `syntax` when the grammar could not read the text, `dialect` when it reads but is outside the dialect, and `document` when it reads as a document that breaks a rule of the validator. A `document` diagnostic carries the `rule` and points at the node nearest the finding.
+
+A syntax error is reported at every place the grammar found one. A construct outside the dialect is reported at the first, since what follows depends on it.
+
+`spans` are the printers' own representation (`Span`), so `pathAt` and `spansOf` work on a parsed program as on a printed one: the text a printer writes parses to the spans it printed with, and a position in an edited text maps to the path of a node. A document read from text has no `ui` member, since positions of blocks on the workspace are not in a program.
+
+### The dialect
+
+A program is one import of the model API's functions, the model, then the parameters, the space, the kinds, the setup, the rules, the metrics, the layers and the agent layers in that order, and the last line that exports `build`. Each declaration is a call of the model API, bound to a variable when it is a model, a parameter or a kind. The dialect is the printers' output and these variations of it:
+
+- Any white space, line breaks inside brackets, tabs or spaces for indentation, carriage returns and line feeds, and a backslash continuation in Python.
+- Single or double quotes, and the escapes JSON writes. Semicolons are optional in TypeScript and allowed in Python at the end of a line, and a stray semicolon is ignored.
+- Trailing commas in calls, lists, tuples and objects. A tuple or a list for a range, and the options of a declaration in any order and either as an object (TypeScript) or as keywords (Python).
+- Redundant parentheses anywhere in an expression, and `==` or `!=` for `===` or `!==` in TypeScript.
+- A salt in decimal or in hexadecimal, a number as `.5`, `1.0`, `5e-1` or `1e21`, and a whole number as a float or as an integer in Python (the printers write a float, since every number is one).
+- A number is a finite decimal; a negative number is written with a minus sign directly before it.
+
+Comments and blank lines are the document's trivia:
+
+- A comment line directly above a statement or declaration is its comment line (`c`), the blank lines before it are its blank-line count (`b`), and a comment at the end of its first line is its trailing comment (`t`). The first line of a block is the line with its opening brace or colon.
+- In a body, a comment line that stands apart from what follows (a blank line below it, or the end of the body) is a `comment` block of its own.
+- In a declaration, every comment above it belongs to it, and the blank lines among them count in `b`.
+- A block comment (`/* */`) on one line is read as a comment.
+
+Some comments have no place in the document and are refused. One is a comment that spans more than one line. The other is a comment that is neither at the start of a line nor at the end of the first line of a statement or declaration: inside an argument list, between the clauses of an `if`, or after the export. Two statements on one line are refused for the same reason, since the comment after them would not say which it follows.
+
+The validator's `change-form` and `comment-form` rules exist because two documents can print as the same text. A `set` of a field to the same field of the same mote plus an amount prints as a `change`, and a `comment` block directly above a block prints as that block's comment line. The document refuses the pair, so every valid document is read back as itself.
+
+### What is refused
+
+Everything else, each with the exact position and a reason that names what the dialect has in its place:
+
+- Imports other than the one, and aliases.
+- Function and class definitions, lambdas outside a metric, decorators other than the model's setup and rule, `async`, `await`, `yield` and generators.
+- Loops other than a loop over a list and a repeat of a count, and `while`, `try`, `with`, `return`, `break`, `del`, `assert`, `switch` and `throw`.
+- Calls of functions the model API does not have, keyword arguments in expressions, spread and starred arguments, comprehensions, the walrus operator, `eval`, `exec` and `new`.
+- Assignments to a name that is not declared, to a member and to a field of a kind, and updates other than `+=`.
+- Members the model API does not have, subscripts, optional chaining and computed members.
+- Strings, lists, objects and `None` or `null` as values.
+- Operators the document has no block for: `**`, the bit operators, `typeof`, `in`, `is`, a chained comparison, and in Python `/` and `%`, which are `divide` and `fmod`.
+- Numbers in hexadecimal inside an expression, with a separator or as a big integer.
+- Declarations out of order, a second setup or space, a rule of an unknown kind and an option the declaration does not take.
+
+### How it is built
+
+The grammar gives a syntax tree with exact offsets. The readers turn the tree into a small syntax of expressions, statements and calls (`parse-syntax.ts`), and tables turn that into the document:
+
+- `EXPRESSION_RECOGNISERS` has one entry per kind of expression, with the call or method it is written as.
+- `STATEMENT_FORMS` has one entry per kind of statement.
+- `DECLARATION_RECOGNISERS` has one entry per kind of declaration.
+
+Each table is typed over the schema's kinds, so a kind without an entry does not compile. A new kind of block is an entry in each table and its tests, as it is in the printers'. The names a program binds for the model API are the printers' own (`API_SPELLINGS`, `renameIdentifier`), so a rename is undone one to one, and the kinds of locals are read by the scope the printers use (`MoteKinds`).
+
+Lezer's Python grammar reports errors in valid programs once a comment or a blank line is read past about four thousand characters. A program of `x = 1` lines with a blank line between them shows it, and so does a long rule with comments. The Python reader therefore gives the grammar the program without its comments and blank lines, finds the comments itself with the strings scanned past, and maps every offset back to the program's text. The JavaScript grammar does not show the fault and gives a comment node at every position.
+
+The JavaScript grammar does not read `0X` (an upper-case prefix) as a number, so a hexadecimal salt is written with `0x`.
+
 ## What the package exports
 
 - Reading and checking: `checkDocument` and `CheckResult`, `validateDocument`, `Diagnostic`, `DocumentPath`, `RuleId` and `VALIDATION_RULES`.
@@ -129,5 +210,6 @@ The corpus checks that a printed program means what its document means. `test/fi
 - Equality: `canonicalJson`, `identityJson` and `documentHash`.
 - Links: `encodeDocumentPayload`, `decodeDocumentPayload`, `LinkPayloadError`, `MAX_LINK_PAYLOAD_CHARACTERS`, `MAX_COMPRESSED_BYTES`, `deflateBound` and `payloadCharactersBound`.
 - Versions: `MIGRATIONS`, `migrateDocument` and `DocumentVersionError`.
+- Parsing: `parseTypeScript`, `parsePython`, `ParseResult`, `ParseDiagnostic`, `ParsedProgram` and `ParseOrigin`.
 - Printing: `printTypeScript`, `printPython`, `PrintedProgram`, `PrintOptions`, `Span`, `pathAt`, `spansOf`, `PRECEDENCE`, `API_SPELLINGS` and `renameIdentifier`.
 - Names: `IDENTIFIER_PATTERN`, `NAME_PATTERN`, `SLUG_PATTERN`, `SINGLE_LINE_PATTERN`, `RESERVED_IDENTIFIERS` and `RESERVED_FIELD_NAMES`.

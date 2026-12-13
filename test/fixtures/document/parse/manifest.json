@@ -1,0 +1,3360 @@
+{
+  "programs": [
+    {
+      "document": "parse/life-spaced.json",
+      "id": "life-spaced",
+      "python": "parse/life-spaced.py.txt",
+      "typescript": "parse/life-spaced.ts.txt"
+    },
+    {
+      "document": "parse/forest-spaced.json",
+      "id": "forest-spaced",
+      "python": "parse/forest-spaced.py.txt",
+      "typescript": "parse/forest-spaced.ts.txt"
+    }
+  ],
+  "rejections": [
+    {
+      "base": "life",
+      "column": 1,
+      "construct": "a second import",
+      "edits": [
+        [
+          "import { chance, model, total, u8 } from \"@mearman/motes-wasm/model\";",
+          "import { chance, model, total, u8 } from \"@mearman/motes-wasm/model\";\nimport { x } from \"other\";"
+        ]
+      ],
+      "id": "import-other-module (typescript)",
+      "language": "typescript",
+      "line": 2,
+      "origin": "dialect",
+      "reason": "a second import is not part of the motes dialect at the top of a program; the top level declares the model, its parameters, space, kinds, setup, rules, metrics and layers with calls of the model API"
+    },
+    {
+      "base": "life",
+      "column": 36,
+      "construct": "the import of shuffle",
+      "edits": [
+        [
+          "import { chance, model, total, u8 } from \"@mearman/motes-wasm/model\";",
+          "import { chance, model, total, u8, shuffle } from \"@mearman/motes-wasm/model\";"
+        ]
+      ],
+      "id": "import-unknown-name (typescript)",
+      "language": "typescript",
+      "line": 1,
+      "origin": "dialect",
+      "reason": "shuffle is not a function of the model API in TypeScript; only the model API's own functions are imported"
+    },
+    {
+      "base": "life",
+      "column": 1,
+      "construct": "an import of this form",
+      "edits": [
+        [
+          "import { chance, model, total, u8 } from \"@mearman/motes-wasm/model\";",
+          "import { chance as c, model, total, u8 } from \"@mearman/motes-wasm/model\";"
+        ]
+      ],
+      "id": "import-alias (typescript)",
+      "language": "typescript",
+      "line": 1,
+      "origin": "dialect",
+      "reason": "import the model API's functions by name, without an alias or a star, as in import { chance, model } from \"@mearman/motes-wasm/model\""
+    },
+    {
+      "base": "life",
+      "column": 1,
+      "construct": "a program that does not start with an import",
+      "edits": [
+        [
+          "import { chance, model, total, u8 } from \"@mearman/motes-wasm/model\";\n",
+          ""
+        ]
+      ],
+      "id": "import-missing (typescript)",
+      "language": "typescript",
+      "line": 3,
+      "origin": "dialect",
+      "reason": "a program starts with one import of the model API's functions, import { ... } from \"@mearman/motes-wasm/model\""
+    },
+    {
+      "base": "life",
+      "column": 1,
+      "construct": "an import of this form",
+      "edits": [
+        [
+          "from motes.model import chance, model, total, u8",
+          "from motes.model import chance, model, total, u8\nimport os"
+        ]
+      ],
+      "id": "import-other-module (python)",
+      "language": "python",
+      "line": 2,
+      "origin": "dialect",
+      "reason": "an import of this form is not part of the motes dialect at the top of a program; the top level declares the model, its parameters, space, kinds, setup, rules, metrics and layers with calls of the model API"
+    },
+    {
+      "base": "life",
+      "column": 51,
+      "construct": "the import of shuffle",
+      "edits": [
+        [
+          "from motes.model import chance, model, total, u8",
+          "from motes.model import chance, model, total, u8, shuffle"
+        ]
+      ],
+      "id": "import-unknown-name (python)",
+      "language": "python",
+      "line": 1,
+      "origin": "dialect",
+      "reason": "shuffle is not a function of the model API in Python; only the model API's own functions are imported"
+    },
+    {
+      "base": "life",
+      "column": 1,
+      "construct": "an import of this form",
+      "edits": [
+        [
+          "from motes.model import chance, model, total, u8",
+          "from motes.model import chance as c, model, total, u8"
+        ]
+      ],
+      "id": "import-alias (python)",
+      "language": "python",
+      "line": 1,
+      "origin": "dialect",
+      "reason": "import the model API's functions by name, without an alias or a star, as in from motes.model import chance, model"
+    },
+    {
+      "base": "life",
+      "column": 1,
+      "construct": "an import of this form",
+      "edits": [
+        [
+          "from motes.model import chance, model, total, u8",
+          "from motes.model import *"
+        ]
+      ],
+      "id": "import-star (python)",
+      "language": "python",
+      "line": 1,
+      "origin": "dialect",
+      "reason": "import the model API's functions by name, without an alias or a star, as in from motes.model import chance, model"
+    },
+    {
+      "base": "life",
+      "column": 3,
+      "construct": "a function declaration",
+      "edits": [
+        [
+          "let neighbours = me.neighbours().sum(cell.alive);",
+          "function helper() {}\n  let neighbours = me.neighbours().sum(cell.alive);"
+        ]
+      ],
+      "id": "function-definition (typescript)",
+      "language": "typescript",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "a function declaration is not part of the motes dialect; a block holds assignments, calls that write, ifs and loops over a list or a count"
+    },
+    {
+      "base": "life",
+      "column": 1,
+      "construct": "a function definition",
+      "edits": [
+        [
+          "life.metric(\"alive\", lambda: total(cell.alive))",
+          "def helper():\n    pass\nlife.metric(\"alive\", lambda: total(cell.alive))"
+        ]
+      ],
+      "id": "function-definition (python)",
+      "language": "python",
+      "line": 21,
+      "origin": "dialect",
+      "reason": "a function definition is not part of the motes dialect at the top of a program; the top level declares the model, its parameters, space, kinds, setup, rules, metrics and layers with calls of the model API"
+    },
+    {
+      "base": "life",
+      "column": 1,
+      "construct": "something that is not a call",
+      "edits": [
+        [
+          "life.metric(\"alive\", () => total(cell.alive));",
+          "const helper = function () {};\nlife.metric(\"alive\", () => total(cell.alive));"
+        ]
+      ],
+      "id": "function-expression (typescript)",
+      "language": "typescript",
+      "line": 22,
+      "origin": "dialect",
+      "reason": "something that is not a call is not part of the motes dialect at the top of a program; the top level declares the model, its parameters, space, kinds, setup, rules, metrics and layers with calls of the model API"
+    },
+    {
+      "base": "life",
+      "column": 9,
+      "construct": "a lambda",
+      "edits": [
+        [
+          "neighbours = me.neighbours().sum(cell.alive)",
+          "f = lambda: 1\n    neighbours = me.neighbours().sum(cell.alive)"
+        ]
+      ],
+      "id": "lambda-statement (python)",
+      "language": "python",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "a lambda is not part of the motes dialect except as the body of a metric, a rule or the setup"
+    },
+    {
+      "base": "life",
+      "column": 23,
+      "construct": "a call of this form",
+      "edits": [
+        [
+          "    c.set(cell.alive, chance(density.value) ? 1 : 0);",
+          "    c.set(cell.alive, (() => 1)());"
+        ]
+      ],
+      "id": "arrow-in-expression (typescript)",
+      "language": "typescript",
+      "line": 13,
+      "origin": "dialect",
+      "reason": "a call of this form is not part of the motes dialect; call a function of the model API by name"
+    },
+    {
+      "base": "life",
+      "column": 27,
+      "construct": "a call of this form",
+      "edits": [
+        [
+          "        c.set(cell.alive, 1.0 if chance(density.value) else 0.0)",
+          "        c.set(cell.alive, (lambda: 1)())"
+        ]
+      ],
+      "id": "lambda-in-expression (python)",
+      "language": "python",
+      "line": 14,
+      "origin": "dialect",
+      "reason": "a call of this form is not part of the motes dialect; call a function of the model API by name"
+    },
+    {
+      "base": "life",
+      "column": 3,
+      "construct": "a while loop",
+      "edits": [
+        [
+          "let neighbours = me.neighbours().sum(cell.alive);",
+          "while (true) {\n  }\n  let neighbours = me.neighbours().sum(cell.alive);"
+        ]
+      ],
+      "id": "while-loop (typescript)",
+      "language": "typescript",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "a while loop is not part of the motes dialect; a block holds assignments, calls that write, ifs and loops over a list or a count"
+    },
+    {
+      "base": "life",
+      "column": 5,
+      "construct": "a while loop",
+      "edits": [
+        [
+          "neighbours = me.neighbours().sum(cell.alive)",
+          "while True:\n        pass\n    neighbours = me.neighbours().sum(cell.alive)"
+        ]
+      ],
+      "id": "while-loop (python)",
+      "language": "python",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "a while loop is not part of the motes dialect; a block holds assignments, calls that write, ifs and loops over a list or a count"
+    },
+    {
+      "base": "life",
+      "column": 3,
+      "construct": "a for-in loop",
+      "edits": [
+        [
+          "let neighbours = me.neighbours().sum(cell.alive);",
+          "for (const k in me) {\n  }\n  let neighbours = me.neighbours().sum(cell.alive);"
+        ]
+      ],
+      "id": "for-in-loop (typescript)",
+      "language": "typescript",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "a for-in loop is not part of the motes dialect; a block holds assignments, calls that write, ifs and loops over a list or a count"
+    },
+    {
+      "base": "life",
+      "column": 3,
+      "construct": "a for loop of this form",
+      "edits": [
+        [
+          "let neighbours = me.neighbours().sum(cell.alive);",
+          "for (let i = 0; i < 3; i++) {\n  }\n  let neighbours = me.neighbours().sum(cell.alive);"
+        ]
+      ],
+      "id": "c-style-loop (typescript)",
+      "language": "typescript",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "a for loop of this form is not part of the motes dialect; a block holds assignments, calls that write, ifs and loops over a list or a count"
+    },
+    {
+      "base": "life",
+      "column": 3,
+      "construct": "a do-while loop",
+      "edits": [
+        [
+          "let neighbours = me.neighbours().sum(cell.alive);",
+          "do {\n  } while (false);\n  let neighbours = me.neighbours().sum(cell.alive);"
+        ]
+      ],
+      "id": "do-while-loop (typescript)",
+      "language": "typescript",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "a do-while loop is not part of the motes dialect; a block holds assignments, calls that write, ifs and loops over a list or a count"
+    },
+    {
+      "base": "life",
+      "column": 5,
+      "construct": "a for loop of this form",
+      "edits": [
+        [
+          "neighbours = me.neighbours().sum(cell.alive)",
+          "for i in upto(3.0):\n        pass\n    else:\n        pass\n    neighbours = me.neighbours().sum(cell.alive)"
+        ]
+      ],
+      "id": "loop-else (python)",
+      "language": "python",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "a for loop of this form is not part of the motes dialect; a block holds assignments, calls that write, ifs and loops over a list or a count"
+    },
+    {
+      "base": "life",
+      "column": 14,
+      "construct": "a call of upto",
+      "edits": [
+        [
+          "neighbours = me.neighbours().sum(cell.alive)",
+          "for i in upto(1.0, 3.0):\n        pass\n    neighbours = me.neighbours().sum(cell.alive)"
+        ]
+      ],
+      "id": "range-with-two-arguments (python)",
+      "language": "python",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "upto takes the count of the repeat"
+    },
+    {
+      "base": "life",
+      "column": 3,
+      "construct": "a call of a function outside the dialect",
+      "edits": [
+        [
+          "let neighbours = me.neighbours().sum(cell.alive);",
+          "frobnicate(1);\n  let neighbours = me.neighbours().sum(cell.alive);"
+        ]
+      ],
+      "id": "unknown-function-statement (typescript)",
+      "language": "typescript",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "frobnicate(...) is not a statement of the motes dialect; a statement is an assignment, a call that writes (set, die, moveTo, spawn, transfer), an if or a loop"
+    },
+    {
+      "base": "life",
+      "column": 5,
+      "construct": "a call of a function outside the dialect",
+      "edits": [
+        [
+          "neighbours = me.neighbours().sum(cell.alive)",
+          "frobnicate(1)\n    neighbours = me.neighbours().sum(cell.alive)"
+        ]
+      ],
+      "id": "unknown-function-statement (python)",
+      "language": "python",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "frobnicate(...) is not a statement of the motes dialect; a statement is an assignment, a call that writes (set, die, move_to, spawn, transfer), an if or a loop"
+    },
+    {
+      "base": "life",
+      "column": 28,
+      "construct": "a call of frobnicate",
+      "edits": [
+        [
+          "life.metric(\"alive\", () => total(cell.alive));",
+          "life.metric(\"alive\", () => frobnicate(1));"
+        ]
+      ],
+      "id": "unknown-function-in-expression (typescript)",
+      "language": "typescript",
+      "line": 22,
+      "origin": "dialect",
+      "reason": "frobnicate is not a function of the motes dialect, which calls only the model API's functions (below, chance, count, abs, ceil, cos, floor, hypot, max, min, nearest, pow, sin, sqrt, pick, position, random, tick, total)"
+    },
+    {
+      "base": "life",
+      "column": 30,
+      "construct": "a call of frobnicate",
+      "edits": [
+        [
+          "life.metric(\"alive\", lambda: total(cell.alive))",
+          "life.metric(\"alive\", lambda: frobnicate(1))"
+        ]
+      ],
+      "id": "unknown-function-in-expression (python)",
+      "language": "python",
+      "line": 21,
+      "origin": "dialect",
+      "reason": "frobnicate is not a function of the motes dialect, which calls only the model API's functions (below, chance, count, absolute, ceil, cos, floor, hypot, maximum, minimum, nearest, power, sin, sqrt, pick, position, random, tick, total)"
+    },
+    {
+      "base": "life",
+      "column": 28,
+      "construct": "a call of totl",
+      "edits": [
+        [
+          "life.metric(\"alive\", () => total(cell.alive));",
+          "life.metric(\"alive\", () => totl(cell.alive));"
+        ]
+      ],
+      "id": "misspelt-api-function (typescript)",
+      "language": "typescript",
+      "line": 22,
+      "origin": "dialect",
+      "reason": "totl is not a function of the motes dialect, which calls only the model API's functions; the nearest is total"
+    },
+    {
+      "base": "life",
+      "column": 30,
+      "construct": "a call of totl",
+      "edits": [
+        [
+          "life.metric(\"alive\", lambda: total(cell.alive))",
+          "life.metric(\"alive\", lambda: totl(cell.alive))"
+        ]
+      ],
+      "id": "misspelt-api-function (python)",
+      "language": "python",
+      "line": 21,
+      "origin": "dialect",
+      "reason": "totl is not a function of the motes dialect, which calls only the model API's functions; the nearest is total"
+    },
+    {
+      "base": "life",
+      "column": 23,
+      "construct": "a call of chance with 2 arguments",
+      "edits": [
+        [
+          "    c.set(cell.alive, chance(density.value) ? 1 : 0);",
+          "    c.set(cell.alive, chance(density.value, 1) ? 1 : 0);"
+        ]
+      ],
+      "id": "wrong-argument-count (typescript)",
+      "language": "typescript",
+      "line": 13,
+      "origin": "dialect",
+      "reason": "chance takes 1 argument, not 2"
+    },
+    {
+      "base": "life",
+      "column": 34,
+      "construct": "a call of chance with 2 arguments",
+      "edits": [
+        [
+          "        c.set(cell.alive, 1.0 if chance(density.value) else 0.0)",
+          "        c.set(cell.alive, 1.0 if chance(density.value, 1.0) else 0.0)"
+        ]
+      ],
+      "id": "wrong-argument-count (python)",
+      "language": "python",
+      "line": 14,
+      "origin": "dialect",
+      "reason": "chance takes 1 argument, not 2"
+    },
+    {
+      "base": "life",
+      "column": 41,
+      "construct": "a keyword argument",
+      "edits": [
+        [
+          "        c.set(cell.alive, 1.0 if chance(density.value) else 0.0)",
+          "        c.set(cell.alive, 1.0 if chance(p=density.value) else 0.0)"
+        ]
+      ],
+      "id": "keyword-argument-in-expression (python)",
+      "language": "python",
+      "line": 14,
+      "origin": "dialect",
+      "reason": "a keyword argument is not part of the motes dialect in an expression; pass the value by position"
+    },
+    {
+      "base": "life",
+      "column": 9,
+      "construct": "the operator /",
+      "edits": [
+        [
+          "neighbours = me.neighbours().sum(cell.alive)",
+          "z = 1.0 / 2.0\n    neighbours = me.neighbours().sum(cell.alive)"
+        ]
+      ],
+      "id": "divide-by-operator (python)",
+      "language": "python",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "the operator / is not part of the motes dialect; write a division as divide(a, b), which gives an infinity or NaN for a zero divisor"
+    },
+    {
+      "base": "life",
+      "column": 9,
+      "construct": "the operator %",
+      "edits": [
+        [
+          "neighbours = me.neighbours().sum(cell.alive)",
+          "z = 1.0 % 2.0\n    neighbours = me.neighbours().sum(cell.alive)"
+        ]
+      ],
+      "id": "remainder-by-operator (python)",
+      "language": "python",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "the operator % is not part of the motes dialect; write the remainder as fmod(a, b), which keeps the sign the engine keeps"
+    },
+    {
+      "base": "life",
+      "column": 11,
+      "construct": "the operator **",
+      "edits": [
+        [
+          "let neighbours = me.neighbours().sum(cell.alive);",
+          "let z = 2 ** 2;\n  let neighbours = me.neighbours().sum(cell.alive);"
+        ]
+      ],
+      "id": "power-operator (typescript)",
+      "language": "typescript",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "the operator ** is not part of the motes dialect"
+    },
+    {
+      "base": "life",
+      "column": 11,
+      "construct": "the operator &",
+      "edits": [
+        [
+          "let neighbours = me.neighbours().sum(cell.alive);",
+          "let z = 2 & 3;\n  let neighbours = me.neighbours().sum(cell.alive);"
+        ]
+      ],
+      "id": "bit-operator (typescript)",
+      "language": "typescript",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "the operator & is not part of the motes dialect"
+    },
+    {
+      "base": "life",
+      "column": 11,
+      "construct": "a call of this form",
+      "edits": [
+        [
+          "let neighbours = me.neighbours().sum(cell.alive);",
+          "let z = f()();\n  let neighbours = me.neighbours().sum(cell.alive);"
+        ]
+      ],
+      "id": "call-of-call (typescript)",
+      "language": "typescript",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "a call of this form is not part of the motes dialect; call a function of the model API by name"
+    },
+    {
+      "base": "life",
+      "column": 3,
+      "construct": "an assignment to the undeclared name ghost",
+      "edits": [
+        [
+          "let neighbours = me.neighbours().sum(cell.alive);",
+          "ghost = 1;\n  let neighbours = me.neighbours().sum(cell.alive);"
+        ]
+      ],
+      "id": "assign-to-undeclared (typescript)",
+      "language": "typescript",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "ghost is not declared; declare it with let before assigning to it"
+    },
+    {
+      "base": "life",
+      "column": 5,
+      "construct": "an update of the undeclared name ghost",
+      "edits": [
+        [
+          "neighbours = me.neighbours().sum(cell.alive)",
+          "ghost += 1.0\n    neighbours = me.neighbours().sum(cell.alive)"
+        ]
+      ],
+      "id": "update-of-undeclared (python)",
+      "language": "python",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "ghost is not declared; declare it first with an assignment"
+    },
+    {
+      "base": "life",
+      "column": 3,
+      "construct": "an assignment to something that is not a local",
+      "edits": [
+        [
+          "let neighbours = me.neighbours().sum(cell.alive);",
+          "me.alive = 1;\n  let neighbours = me.neighbours().sum(cell.alive);"
+        ]
+      ],
+      "id": "assign-to-member (typescript)",
+      "language": "typescript",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "only a local variable is assigned; write a field of a mote with .set(kind.field, value)"
+    },
+    {
+      "base": "life",
+      "column": 5,
+      "construct": "an assignment to something that is not a local",
+      "edits": [
+        [
+          "neighbours = me.neighbours().sum(cell.alive)",
+          "me.alive = 1.0\n    neighbours = me.neighbours().sum(cell.alive)"
+        ]
+      ],
+      "id": "assign-to-member (python)",
+      "language": "python",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "only a local variable is assigned; write a field of a mote with .set(kind.field, value)"
+    },
+    {
+      "base": "life",
+      "column": 3,
+      "construct": "a declaration with var",
+      "edits": [
+        [
+          "let neighbours = me.neighbours().sum(cell.alive);",
+          "var z = 1;\n  let neighbours = me.neighbours().sum(cell.alive);"
+        ]
+      ],
+      "id": "var-declaration (typescript)",
+      "language": "typescript",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "a local is declared with let and a value"
+    },
+    {
+      "base": "life",
+      "column": 3,
+      "construct": "a declaration with const",
+      "edits": [
+        [
+          "let neighbours = me.neighbours().sum(cell.alive);",
+          "const z = 1;\n  let neighbours = me.neighbours().sum(cell.alive);"
+        ]
+      ],
+      "id": "const-in-body (typescript)",
+      "language": "typescript",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "a local is declared with let and a value"
+    },
+    {
+      "base": "life",
+      "column": 3,
+      "construct": "a declaration of this form",
+      "edits": [
+        [
+          "let neighbours = me.neighbours().sum(cell.alive);",
+          "let [a, b] = [1, 2];\n  let neighbours = me.neighbours().sum(cell.alive);"
+        ]
+      ],
+      "id": "destructuring (typescript)",
+      "language": "typescript",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "a declaration of this form is not part of the motes dialect; a block holds assignments, calls that write, ifs and loops over a list or a count"
+    },
+    {
+      "base": "life",
+      "column": 5,
+      "construct": "an assignment of this form",
+      "edits": [
+        [
+          "neighbours = me.neighbours().sum(cell.alive)",
+          "a, b = 1.0, 2.0\n    neighbours = me.neighbours().sum(cell.alive)"
+        ]
+      ],
+      "id": "tuple-assignment (python)",
+      "language": "python",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "an assignment of this form is not part of the motes dialect; a block holds assignments, calls that write, ifs and loops over a list or a count"
+    },
+    {
+      "base": "life",
+      "column": 3,
+      "construct": "the update -=",
+      "edits": [
+        [
+          "let neighbours = me.neighbours().sum(cell.alive);",
+          "let z = 1;\n  z -= 1;\n  let neighbours = me.neighbours().sum(cell.alive);"
+        ]
+      ],
+      "id": "subtract-assign (typescript)",
+      "language": "typescript",
+      "line": 19,
+      "origin": "dialect",
+      "reason": "the update -= is not part of the motes dialect; only += is, and z = z - value says the rest"
+    },
+    {
+      "base": "life",
+      "column": 5,
+      "construct": "the update -=",
+      "edits": [
+        [
+          "neighbours = me.neighbours().sum(cell.alive)",
+          "z = 1.0\n    z -= 1.0\n    neighbours = me.neighbours().sum(cell.alive)"
+        ]
+      ],
+      "id": "subtract-assign (python)",
+      "language": "python",
+      "line": 19,
+      "origin": "dialect",
+      "reason": "the update -= is not part of the motes dialect; only += is, and z = z - value says the rest"
+    },
+    {
+      "base": "life",
+      "column": 3,
+      "construct": "an increment or decrement",
+      "edits": [
+        [
+          "let neighbours = me.neighbours().sum(cell.alive);",
+          "let z = 1;\n  z++;\n  let neighbours = me.neighbours().sum(cell.alive);"
+        ]
+      ],
+      "id": "increment (typescript)",
+      "language": "typescript",
+      "line": 19,
+      "origin": "dialect",
+      "reason": "an increment or decrement is not part of the motes dialect; an expression is a number, a name, an operator, a comparison, a condition or a call of the model API, and a statement is an assignment, a call that writes, an if or a loop"
+    },
+    {
+      "base": "life",
+      "column": 7,
+      "construct": "a local named size",
+      "edits": [
+        [
+          "let neighbours = me.neighbours().sum(cell.alive);",
+          "let size = 1;\n  let neighbours = me.neighbours().sum(cell.alive);"
+        ]
+      ],
+      "id": "local-shadowing-parameter (typescript)",
+      "language": "typescript",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "size is the name of a parameter or a kind; a local needs a name of its own"
+    },
+    {
+      "base": "life",
+      "column": 11,
+      "construct": "the member average",
+      "edits": [
+        [
+          "let neighbours = me.neighbours().sum(cell.alive);",
+          "let z = me.neighbours().average(cell.alive);\n  let neighbours = me.neighbours().sum(cell.alive);"
+        ]
+      ],
+      "id": "unknown-method (typescript)",
+      "language": "typescript",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "average is not a member of the model API that an expression may call"
+    },
+    {
+      "base": "life",
+      "column": 9,
+      "construct": "the member average",
+      "edits": [
+        [
+          "neighbours = me.neighbours().sum(cell.alive)",
+          "z = me.neighbours().average(cell.alive)\n    neighbours = me.neighbours().sum(cell.alive)"
+        ]
+      ],
+      "id": "unknown-method (python)",
+      "language": "python",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "average is not a member of the model API that an expression may call"
+    },
+    {
+      "base": "life",
+      "column": 11,
+      "construct": "the member neighbours read without a call",
+      "edits": [
+        [
+          "let neighbours = me.neighbours().sum(cell.alive);",
+          "let z = me.neighbours;\n  let neighbours = me.neighbours().sum(cell.alive);"
+        ]
+      ],
+      "id": "method-without-call (typescript)",
+      "language": "typescript",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "neighbours is a method of the model API; call it, as in neighbours()"
+    },
+    {
+      "base": "life",
+      "column": 3,
+      "construct": "the call log(...)",
+      "edits": [
+        [
+          "let neighbours = me.neighbours().sum(cell.alive);",
+          "console.log(1);\n  let neighbours = me.neighbours().sum(cell.alive);"
+        ]
+      ],
+      "id": "global-object (typescript)",
+      "language": "typescript",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "log is not a statement of the motes dialect; the writes are set, die and moveTo on a mote"
+    },
+    {
+      "base": "life",
+      "column": 5,
+      "construct": "a call of a function outside the dialect",
+      "edits": [
+        [
+          "neighbours = me.neighbours().sum(cell.alive)",
+          "print(1.0)\n    neighbours = me.neighbours().sum(cell.alive)"
+        ]
+      ],
+      "id": "global-object (python)",
+      "language": "python",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "print(...) is not a statement of the motes dialect; a statement is an assignment, a call that writes (set, die, move_to, spawn, transfer), an if or a loop"
+    },
+    {
+      "base": "life",
+      "column": 9,
+      "construct": "an index or a slice",
+      "edits": [
+        [
+          "neighbours = me.neighbours().sum(cell.alive)",
+          "z = me.neighbours()[0]\n    neighbours = me.neighbours().sum(cell.alive)"
+        ]
+      ],
+      "id": "subscript (python)",
+      "language": "python",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "an index or a slice is not part of the motes dialect; an expression is a number, a name, an operator, a comparison, a condition or a call of the model API, and a statement is an assignment, a call that writes, an if or a loop"
+    },
+    {
+      "base": "life",
+      "column": 11,
+      "construct": "a computed member access",
+      "edits": [
+        [
+          "let neighbours = me.neighbours().sum(cell.alive);",
+          "let z = me[\"alive\"];\n  let neighbours = me.neighbours().sum(cell.alive);"
+        ]
+      ],
+      "id": "computed-member (typescript)",
+      "language": "typescript",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "a computed member access is not part of the motes dialect; an expression is a number, a name, an operator, a comparison, a condition or a call of the model API, and a statement is an assignment, a call that writes, an if or a loop"
+    },
+    {
+      "base": "life",
+      "column": 11,
+      "construct": "optional chaining",
+      "edits": [
+        [
+          "let neighbours = me.neighbours().sum(cell.alive);",
+          "let z = me?.alive;\n  let neighbours = me.neighbours().sum(cell.alive);"
+        ]
+      ],
+      "id": "optional-chaining (typescript)",
+      "language": "typescript",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "optional chaining is not part of the motes dialect; an expression is a number, a name, an operator, a comparison, a condition or a call of the model API, and a statement is an assignment, a call that writes, an if or a loop"
+    },
+    {
+      "base": "life",
+      "column": 3,
+      "construct": "an assignment to something that is not a local",
+      "edits": [
+        [
+          "let neighbours = me.neighbours().sum(cell.alive);",
+          "cell.alive = 1;\n  let neighbours = me.neighbours().sum(cell.alive);"
+        ]
+      ],
+      "id": "write-to-field-of-kind (typescript)",
+      "language": "typescript",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "only a local variable is assigned; write a field of a mote with .set(kind.field, value)"
+    },
+    {
+      "base": "life",
+      "column": 10,
+      "construct": "a name that is not a kind",
+      "edits": [
+        [
+          "let neighbours = me.neighbours().sum(cell.alive);",
+          "me.set(ghost.alive, 1);\n  let neighbours = me.neighbours().sum(cell.alive);"
+        ]
+      ],
+      "id": "field-of-unknown-kind (typescript)",
+      "language": "typescript",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "ghost is not a declared kind; name the variable a kind was declared into"
+    },
+    {
+      "base": "life",
+      "column": 3,
+      "construct": "a call of a function outside the dialect",
+      "edits": [
+        [
+          "let neighbours = me.neighbours().sum(cell.alive);",
+          "eval(\"1\");\n  let neighbours = me.neighbours().sum(cell.alive);"
+        ]
+      ],
+      "id": "eval (typescript)",
+      "language": "typescript",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "eval(...) is not a statement of the motes dialect; a statement is an assignment, a call that writes (set, die, moveTo, spawn, transfer), an if or a loop"
+    },
+    {
+      "base": "life",
+      "column": 5,
+      "construct": "a call of a function outside the dialect",
+      "edits": [
+        [
+          "neighbours = me.neighbours().sum(cell.alive)",
+          "eval(\"1\")\n    neighbours = me.neighbours().sum(cell.alive)"
+        ]
+      ],
+      "id": "eval (python)",
+      "language": "python",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "eval(...) is not a statement of the motes dialect; a statement is an assignment, a call that writes (set, die, move_to, spawn, transfer), an if or a loop"
+    },
+    {
+      "base": "life",
+      "column": 5,
+      "construct": "a call of a function outside the dialect",
+      "edits": [
+        [
+          "neighbours = me.neighbours().sum(cell.alive)",
+          "exec(\"z = 1\")\n    neighbours = me.neighbours().sum(cell.alive)"
+        ]
+      ],
+      "id": "exec (python)",
+      "language": "python",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "exec(...) is not a statement of the motes dialect; a statement is an assignment, a call that writes (set, die, move_to, spawn, transfer), an if or a loop"
+    },
+    {
+      "base": "life",
+      "column": 11,
+      "construct": "new",
+      "edits": [
+        [
+          "let neighbours = me.neighbours().sum(cell.alive);",
+          "let z = new Function(\"return 1\");\n  let neighbours = me.neighbours().sum(cell.alive);"
+        ]
+      ],
+      "id": "new-function (typescript)",
+      "language": "typescript",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "new is not part of the motes dialect; an expression is a number, a name, an operator, a comparison, a condition or a call of the model API, and a statement is an assignment, a call that writes, an if or a loop"
+    },
+    {
+      "base": "life",
+      "column": 3,
+      "construct": "a dynamic import",
+      "edits": [
+        [
+          "let neighbours = me.neighbours().sum(cell.alive);",
+          "import(\"os\");\n  let neighbours = me.neighbours().sum(cell.alive);"
+        ]
+      ],
+      "id": "dynamic-import (typescript)",
+      "language": "typescript",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "a dynamic import is not part of the motes dialect; an expression is a number, a name, an operator, a comparison, a condition or a call of the model API, and a statement is an assignment, a call that writes, an if or a loop"
+    },
+    {
+      "base": "life",
+      "column": 9,
+      "construct": "a call of __import__",
+      "edits": [
+        [
+          "neighbours = me.neighbours().sum(cell.alive)",
+          "z = __import__(\"os\")\n    neighbours = me.neighbours().sum(cell.alive)"
+        ]
+      ],
+      "id": "dunder-import (python)",
+      "language": "python",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "__import__ is not a function of the motes dialect, which calls only the model API's functions (below, chance, count, absolute, ceil, cos, floor, hypot, maximum, minimum, nearest, power, sin, sqrt, pick, position, random, tick, total)"
+    },
+    {
+      "base": "life",
+      "column": 3,
+      "construct": "a function declaration",
+      "edits": [
+        [
+          "let neighbours = me.neighbours().sum(cell.alive);",
+          "async function f() {}\n  let neighbours = me.neighbours().sum(cell.alive);"
+        ]
+      ],
+      "id": "async-function (typescript)",
+      "language": "typescript",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "a function declaration is not part of the motes dialect; a block holds assignments, calls that write, ifs and loops over a list or a count"
+    },
+    {
+      "base": "life",
+      "column": 11,
+      "construct": "await",
+      "edits": [
+        [
+          "let neighbours = me.neighbours().sum(cell.alive);",
+          "let z = await me;\n  let neighbours = me.neighbours().sum(cell.alive);"
+        ]
+      ],
+      "id": "await (typescript)",
+      "language": "typescript",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "await is not part of the motes dialect; an expression is a number, a name, an operator, a comparison, a condition or a call of the model API, and a statement is an assignment, a call that writes, an if or a loop"
+    },
+    {
+      "base": "life",
+      "column": 1,
+      "construct": "a function definition",
+      "edits": [
+        [
+          "life.metric(\"alive\", lambda: total(cell.alive))",
+          "async def f():\n    pass\nlife.metric(\"alive\", lambda: total(cell.alive))"
+        ]
+      ],
+      "id": "async-function (python)",
+      "language": "python",
+      "line": 21,
+      "origin": "dialect",
+      "reason": "a function definition is not part of the motes dialect at the top of a program; the top level declares the model, its parameters, space, kinds, setup, rules, metrics and layers with calls of the model API"
+    },
+    {
+      "base": "life",
+      "column": 9,
+      "construct": "await",
+      "edits": [
+        [
+          "neighbours = me.neighbours().sum(cell.alive)",
+          "z = await me\n    neighbours = me.neighbours().sum(cell.alive)"
+        ]
+      ],
+      "id": "await (python)",
+      "language": "python",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "await is not part of the motes dialect; an expression is a number, a name, an operator, a comparison, a condition or a call of the model API, and a statement is an assignment, a call that writes, an if or a loop"
+    },
+    {
+      "base": "life",
+      "column": 3,
+      "construct": "yield",
+      "edits": [
+        [
+          "let neighbours = me.neighbours().sum(cell.alive);",
+          "yield 1;\n  let neighbours = me.neighbours().sum(cell.alive);"
+        ]
+      ],
+      "id": "yield (typescript)",
+      "language": "typescript",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "yield is not part of the motes dialect; an expression is a number, a name, an operator, a comparison, a condition or a call of the model API, and a statement is an assignment, a call that writes, an if or a loop"
+    },
+    {
+      "base": "life",
+      "column": 5,
+      "construct": "yield",
+      "edits": [
+        [
+          "neighbours = me.neighbours().sum(cell.alive)",
+          "yield 1.0\n    neighbours = me.neighbours().sum(cell.alive)"
+        ]
+      ],
+      "id": "yield (python)",
+      "language": "python",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "yield is not part of the motes dialect; a block holds assignments, calls that write, ifs and loops over a list or a count"
+    },
+    {
+      "base": "life",
+      "column": 3,
+      "construct": "a function declaration",
+      "edits": [
+        [
+          "let neighbours = me.neighbours().sum(cell.alive);",
+          "function* g() {}\n  let neighbours = me.neighbours().sum(cell.alive);"
+        ]
+      ],
+      "id": "generator (typescript)",
+      "language": "typescript",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "a function declaration is not part of the motes dialect; a block holds assignments, calls that write, ifs and loops over a list or a count"
+    },
+    {
+      "base": "life",
+      "column": 1,
+      "construct": "a decorator that is not a call",
+      "edits": [
+        [
+          "life.metric(\"alive\", lambda: total(cell.alive))",
+          "@staticmethod\ndef f():\n    pass\nlife.metric(\"alive\", lambda: total(cell.alive))"
+        ]
+      ],
+      "id": "decorator (python)",
+      "language": "python",
+      "line": 21,
+      "origin": "dialect",
+      "reason": "a decorator that is not a call is not part of the motes dialect at the top of a program; the top level declares the model, its parameters, space, kinds, setup, rules, metrics and layers with calls of the model API"
+    },
+    {
+      "base": "life",
+      "column": 1,
+      "construct": "a function with other than one decorator",
+      "edits": [
+        [
+          "@life.rule(\"life\", cell, \"synchronous\")",
+          "@life.setup(0x1)\n@life.rule(\"life\", cell, \"synchronous\")"
+        ]
+      ],
+      "id": "two-decorators (python)",
+      "language": "python",
+      "line": 16,
+      "origin": "dialect",
+      "reason": "a function with other than one decorator is not part of the motes dialect at the top of a program; the top level declares the model, its parameters, space, kinds, setup, rules, metrics and layers with calls of the model API"
+    },
+    {
+      "base": "life",
+      "column": 1,
+      "construct": "a decorator that is not a call",
+      "edits": [
+        [
+          "@life.rule(\"life\", cell, \"synchronous\")",
+          "@life.rule"
+        ]
+      ],
+      "id": "decorator-without-call (python)",
+      "language": "python",
+      "line": 16,
+      "origin": "dialect",
+      "reason": "a decorator that is not a call is not part of the motes dialect at the top of a program; the top level declares the model, its parameters, space, kinds, setup, rules, metrics and layers with calls of the model API"
+    },
+    {
+      "base": "life",
+      "column": 1,
+      "construct": "a decorated class",
+      "edits": [
+        [
+          "life.metric(\"alive\", lambda: total(cell.alive))",
+          "@life.setup(0x1)\nclass K:\n    pass\nlife.metric(\"alive\", lambda: total(cell.alive))"
+        ]
+      ],
+      "id": "decorated-class (python)",
+      "language": "python",
+      "line": 21,
+      "origin": "dialect",
+      "reason": "a decorated class is not part of the motes dialect at the top of a program; the top level declares the model, its parameters, space, kinds, setup, rules, metrics and layers with calls of the model API"
+    },
+    {
+      "base": "life",
+      "column": 3,
+      "construct": "a class",
+      "edits": [
+        [
+          "let neighbours = me.neighbours().sum(cell.alive);",
+          "class K {}\n  let neighbours = me.neighbours().sum(cell.alive);"
+        ]
+      ],
+      "id": "class (typescript)",
+      "language": "typescript",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "a class is not part of the motes dialect; a block holds assignments, calls that write, ifs and loops over a list or a count"
+    },
+    {
+      "base": "life",
+      "column": 5,
+      "construct": "a class",
+      "edits": [
+        [
+          "neighbours = me.neighbours().sum(cell.alive)",
+          "class K:\n        pass\n    neighbours = me.neighbours().sum(cell.alive)"
+        ]
+      ],
+      "id": "class (python)",
+      "language": "python",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "a class is not part of the motes dialect; a block holds assignments, calls that write, ifs and loops over a list or a count"
+    },
+    {
+      "base": "life",
+      "column": 9,
+      "construct": "a comprehension",
+      "edits": [
+        [
+          "neighbours = me.neighbours().sum(cell.alive)",
+          "z = [k for k in me.neighbours()]\n    neighbours = me.neighbours().sum(cell.alive)"
+        ]
+      ],
+      "id": "list-comprehension (python)",
+      "language": "python",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "a comprehension is not part of the motes dialect; an expression is a number, a name, an operator, a comparison, a condition or a call of the model API, and a statement is an assignment, a call that writes, an if or a loop"
+    },
+    {
+      "base": "life",
+      "column": 15,
+      "construct": "a for construct",
+      "edits": [
+        [
+          "neighbours = me.neighbours().sum(cell.alive)",
+          "z = sum(k for k in me.neighbours())\n    neighbours = me.neighbours().sum(cell.alive)"
+        ]
+      ],
+      "id": "generator-expression (python)",
+      "language": "python",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "a for construct is not part of the motes dialect; an expression is a number, a name, an operator, a comparison, a condition or a call of the model API, and a statement is an assignment, a call that writes, an if or a loop"
+    },
+    {
+      "base": "life",
+      "column": 9,
+      "construct": "a comprehension",
+      "edits": [
+        [
+          "neighbours = me.neighbours().sum(cell.alive)",
+          "z = {k: 1 for k in me.neighbours()}\n    neighbours = me.neighbours().sum(cell.alive)"
+        ]
+      ],
+      "id": "dict-comprehension (python)",
+      "language": "python",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "a comprehension is not part of the motes dialect; an expression is a number, a name, an operator, a comparison, a condition or a call of the model API, and a statement is an assignment, a call that writes, an if or a loop"
+    },
+    {
+      "base": "life",
+      "column": 6,
+      "construct": "a walrus assignment",
+      "edits": [
+        [
+          "neighbours = me.neighbours().sum(cell.alive)",
+          "(z := 1.0)\n    neighbours = me.neighbours().sum(cell.alive)"
+        ]
+      ],
+      "id": "walrus (python)",
+      "language": "python",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "a walrus assignment is not part of the motes dialect; an expression is a number, a name, an operator, a comparison, a condition or a call of the model API, and a statement is an assignment, a call that writes, an if or a loop"
+    },
+    {
+      "base": "life",
+      "column": 15,
+      "construct": "a starred argument",
+      "edits": [
+        [
+          "        c.set(cell.alive, 1.0 if chance(density.value) else 0.0)",
+          "        c.set(*cell.alive)"
+        ]
+      ],
+      "id": "star-argument (python)",
+      "language": "python",
+      "line": 14,
+      "origin": "dialect",
+      "reason": "a starred argument is not part of the motes dialect; an expression is a number, a name, an operator, a comparison, a condition or a call of the model API, and a statement is an assignment, a call that writes, an if or a loop"
+    },
+    {
+      "base": "life",
+      "column": 15,
+      "construct": "a starred argument",
+      "edits": [
+        [
+          "        c.set(cell.alive, 1.0 if chance(density.value) else 0.0)",
+          "        c.set(**cell.alive)"
+        ]
+      ],
+      "id": "double-star-argument (python)",
+      "language": "python",
+      "line": 14,
+      "origin": "dialect",
+      "reason": "a starred argument is not part of the motes dialect; an expression is a number, a name, an operator, a comparison, a condition or a call of the model API, and a statement is an assignment, a call that writes, an if or a loop"
+    },
+    {
+      "base": "life",
+      "column": 11,
+      "construct": "a spread element",
+      "edits": [
+        [
+          "    c.set(cell.alive, chance(density.value) ? 1 : 0);",
+          "    c.set(...cell.alive);"
+        ]
+      ],
+      "id": "spread-argument (typescript)",
+      "language": "typescript",
+      "line": 13,
+      "origin": "dialect",
+      "reason": "a spread element is not part of the motes dialect; an expression is a number, a name, an operator, a comparison, a condition or a call of the model API, and a statement is an assignment, a call that writes, an if or a loop"
+    },
+    {
+      "base": "life",
+      "column": 11,
+      "construct": "a list",
+      "edits": [
+        [
+          "let neighbours = me.neighbours().sum(cell.alive);",
+          "let z = [...a];\n  let neighbours = me.neighbours().sum(cell.alive);"
+        ]
+      ],
+      "id": "spread-element (typescript)",
+      "language": "typescript",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "a list is not a value of the motes dialect; a list of motes comes from neighbours(), all(), occupants() and within()"
+    },
+    {
+      "base": "life",
+      "column": 11,
+      "construct": "a string",
+      "edits": [
+        [
+          "let neighbours = me.neighbours().sum(cell.alive);",
+          "let z = \"text\";\n  let neighbours = me.neighbours().sum(cell.alive);"
+        ]
+      ],
+      "id": "string-value (typescript)",
+      "language": "typescript",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "a string is not a value of the motes dialect; strings name things in declarations"
+    },
+    {
+      "base": "life",
+      "column": 9,
+      "construct": "a string",
+      "edits": [
+        [
+          "neighbours = me.neighbours().sum(cell.alive)",
+          "z = \"text\"\n    neighbours = me.neighbours().sum(cell.alive)"
+        ]
+      ],
+      "id": "string-value (python)",
+      "language": "python",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "a string is not a value of the motes dialect; strings name things in declarations"
+    },
+    {
+      "base": "life",
+      "column": 9,
+      "construct": "an f-string",
+      "edits": [
+        [
+          "neighbours = me.neighbours().sum(cell.alive)",
+          "z = f\"{me}\"\n    neighbours = me.neighbours().sum(cell.alive)"
+        ]
+      ],
+      "id": "f-string (python)",
+      "language": "python",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "an f-string is not part of the motes dialect; an expression is a number, a name, an operator, a comparison, a condition or a call of the model API, and a statement is an assignment, a call that writes, an if or a loop"
+    },
+    {
+      "base": "life",
+      "column": 11,
+      "construct": "a template literal",
+      "edits": [
+        [
+          "let neighbours = me.neighbours().sum(cell.alive);",
+          "let z = `x`;\n  let neighbours = me.neighbours().sum(cell.alive);"
+        ]
+      ],
+      "id": "template-literal (typescript)",
+      "language": "typescript",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "a template literal is not part of the motes dialect; an expression is a number, a name, an operator, a comparison, a condition or a call of the model API, and a statement is an assignment, a call that writes, an if or a loop"
+    },
+    {
+      "base": "life",
+      "column": 14,
+      "construct": "adjacent string literals",
+      "edits": [
+        [
+          "life = model(\"life\")",
+          "life = model(\"li\" \"fe\")"
+        ]
+      ],
+      "id": "adjacent-strings (python)",
+      "language": "python",
+      "line": 4,
+      "origin": "dialect",
+      "reason": "adjacent string literals is not part of the motes dialect; an expression is a number, a name, an operator, a comparison, a condition or a call of the model API, and a statement is an assignment, a call that writes, an if or a loop"
+    },
+    {
+      "base": "life",
+      "column": 14,
+      "construct": "a string of this form",
+      "edits": [
+        [
+          "life = model(\"life\")",
+          "life = model(\"\"\"life\"\"\")"
+        ]
+      ],
+      "id": "triple-quoted-string (python)",
+      "language": "python",
+      "line": 4,
+      "origin": "dialect",
+      "reason": "a string of this form is not part of the motes dialect; an expression is a number, a name, an operator, a comparison, a condition or a call of the model API, and a statement is an assignment, a call that writes, an if or a loop"
+    },
+    {
+      "base": "life",
+      "column": 11,
+      "construct": "a regular expression",
+      "edits": [
+        [
+          "let neighbours = me.neighbours().sum(cell.alive);",
+          "let z = /x/;\n  let neighbours = me.neighbours().sum(cell.alive);"
+        ]
+      ],
+      "id": "regular-expression (typescript)",
+      "language": "typescript",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "a regular expression is not part of the motes dialect; an expression is a number, a name, an operator, a comparison, a condition or a call of the model API, and a statement is an assignment, a call that writes, an if or a loop"
+    },
+    {
+      "base": "life",
+      "column": 11,
+      "construct": "null",
+      "edits": [
+        [
+          "let neighbours = me.neighbours().sum(cell.alive);",
+          "let z = null;\n  let neighbours = me.neighbours().sum(cell.alive);"
+        ]
+      ],
+      "id": "null (typescript)",
+      "language": "typescript",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "null is not part of the motes dialect; an expression is a number, a name, an operator, a comparison, a condition or a call of the model API, and a statement is an assignment, a call that writes, an if or a loop"
+    },
+    {
+      "base": "life",
+      "column": 9,
+      "construct": "None",
+      "edits": [
+        [
+          "neighbours = me.neighbours().sum(cell.alive)",
+          "z = None\n    neighbours = me.neighbours().sum(cell.alive)"
+        ]
+      ],
+      "id": "none (python)",
+      "language": "python",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "None is not part of the motes dialect; an expression is a number, a name, an operator, a comparison, a condition or a call of the model API, and a statement is an assignment, a call that writes, an if or a loop"
+    },
+    {
+      "base": "life",
+      "column": 11,
+      "construct": "a list",
+      "edits": [
+        [
+          "let neighbours = me.neighbours().sum(cell.alive);",
+          "let z = [1, 2];\n  let neighbours = me.neighbours().sum(cell.alive);"
+        ]
+      ],
+      "id": "list-value (typescript)",
+      "language": "typescript",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "a list is not a value of the motes dialect; a list of motes comes from neighbours(), all(), occupants() and within()"
+    },
+    {
+      "base": "life",
+      "column": 11,
+      "construct": "an object or a dictionary",
+      "edits": [
+        [
+          "let neighbours = me.neighbours().sum(cell.alive);",
+          "let z = { a: 1 };\n  let neighbours = me.neighbours().sum(cell.alive);"
+        ]
+      ],
+      "id": "object-value (typescript)",
+      "language": "typescript",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "an object or a dictionary is not a value of the motes dialect; a list of motes comes from neighbours(), all(), occupants() and within()"
+    },
+    {
+      "base": "life",
+      "column": 9,
+      "construct": "an object or a dictionary",
+      "edits": [
+        [
+          "neighbours = me.neighbours().sum(cell.alive)",
+          "z = {\"a\": 1.0}\n    neighbours = me.neighbours().sum(cell.alive)"
+        ]
+      ],
+      "id": "dictionary-value (python)",
+      "language": "python",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "an object or a dictionary is not a value of the motes dialect; a list of motes comes from neighbours(), all(), occupants() and within()"
+    },
+    {
+      "base": "life",
+      "column": 9,
+      "construct": "a set",
+      "edits": [
+        [
+          "neighbours = me.neighbours().sum(cell.alive)",
+          "z = {1.0, 2.0}\n    neighbours = me.neighbours().sum(cell.alive)"
+        ]
+      ],
+      "id": "set-value (python)",
+      "language": "python",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "a set is not part of the motes dialect; an expression is a number, a name, an operator, a comparison, a condition or a call of the model API, and a statement is an assignment, a call that writes, an if or a loop"
+    },
+    {
+      "base": "life",
+      "column": 9,
+      "construct": "an ellipsis",
+      "edits": [
+        [
+          "neighbours = me.neighbours().sum(cell.alive)",
+          "z = ...\n    neighbours = me.neighbours().sum(cell.alive)"
+        ]
+      ],
+      "id": "ellipsis (python)",
+      "language": "python",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "an ellipsis is not part of the motes dialect; an expression is a number, a name, an operator, a comparison, a condition or a call of the model API, and a statement is an assignment, a call that writes, an if or a loop"
+    },
+    {
+      "base": "life",
+      "column": 11,
+      "construct": "the number 0x10",
+      "edits": [
+        [
+          "let neighbours = me.neighbours().sum(cell.alive);",
+          "let z = 0x10;\n  let neighbours = me.neighbours().sum(cell.alive);"
+        ]
+      ],
+      "id": "hexadecimal-number (typescript)",
+      "language": "typescript",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "the number 0x10 is not part of the motes dialect; write a finite number in decimal, as in 0.5 or 1e-3"
+    },
+    {
+      "base": "life",
+      "column": 11,
+      "construct": "the number 10n",
+      "edits": [
+        [
+          "let neighbours = me.neighbours().sum(cell.alive);",
+          "let z = 10n;\n  let neighbours = me.neighbours().sum(cell.alive);"
+        ]
+      ],
+      "id": "big-integer (typescript)",
+      "language": "typescript",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "the number 10n is not part of the motes dialect; write a finite number in decimal, as in 0.5 or 1e-3"
+    },
+    {
+      "base": "life",
+      "column": 11,
+      "construct": "the name Infinity",
+      "edits": [
+        [
+          "let neighbours = me.neighbours().sum(cell.alive);",
+          "let z = Infinity;\n  let neighbours = me.neighbours().sum(cell.alive);"
+        ]
+      ],
+      "id": "infinity (typescript)",
+      "language": "typescript",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "Infinity is not declared; a local is declared with let, and a parameter or a kind is declared at the top"
+    },
+    {
+      "base": "life",
+      "column": 11,
+      "construct": "the number 1_000",
+      "edits": [
+        [
+          "let neighbours = me.neighbours().sum(cell.alive);",
+          "let z = 1_000;\n  let neighbours = me.neighbours().sum(cell.alive);"
+        ]
+      ],
+      "id": "digit-separator (typescript)",
+      "language": "typescript",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "the number 1_000 is not part of the motes dialect; write a finite number in decimal, as in 0.5 or 1e-3"
+    },
+    {
+      "base": "life",
+      "column": 9,
+      "construct": "the number 1j",
+      "edits": [
+        [
+          "neighbours = me.neighbours().sum(cell.alive)",
+          "z = 1j\n    neighbours = me.neighbours().sum(cell.alive)"
+        ]
+      ],
+      "id": "complex-number (python)",
+      "language": "python",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "the number 1j is not part of the motes dialect; write a finite number in decimal, as in 0.5 or 1e-3"
+    },
+    {
+      "base": "life",
+      "column": 11,
+      "construct": "this",
+      "edits": [
+        [
+          "let neighbours = me.neighbours().sum(cell.alive);",
+          "let z = this;\n  let neighbours = me.neighbours().sum(cell.alive);"
+        ]
+      ],
+      "id": "this (typescript)",
+      "language": "typescript",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "this is not part of the motes dialect; an expression is a number, a name, an operator, a comparison, a condition or a call of the model API, and a statement is an assignment, a call that writes, an if or a loop"
+    },
+    {
+      "base": "life",
+      "column": 11,
+      "construct": "the operator typeof",
+      "edits": [
+        [
+          "let neighbours = me.neighbours().sum(cell.alive);",
+          "let z = typeof me;\n  let neighbours = me.neighbours().sum(cell.alive);"
+        ]
+      ],
+      "id": "typeof (typescript)",
+      "language": "typescript",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "the operator typeof is not part of the motes dialect; a negative number is written out (-1), and a negation is not (!x)"
+    },
+    {
+      "base": "life",
+      "column": 11,
+      "construct": "the operator in",
+      "edits": [
+        [
+          "let neighbours = me.neighbours().sum(cell.alive);",
+          "let z = 1 in me;\n  let neighbours = me.neighbours().sum(cell.alive);"
+        ]
+      ],
+      "id": "in-operator (typescript)",
+      "language": "typescript",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "the operator in is not part of the motes dialect"
+    },
+    {
+      "base": "life",
+      "column": 9,
+      "construct": "the operator is",
+      "edits": [
+        [
+          "neighbours = me.neighbours().sum(cell.alive)",
+          "z = me is me\n    neighbours = me.neighbours().sum(cell.alive)"
+        ]
+      ],
+      "id": "is-operator (python)",
+      "language": "python",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "the operator is is not part of the motes dialect"
+    },
+    {
+      "base": "life",
+      "column": 11,
+      "construct": "the operator +",
+      "edits": [
+        [
+          "let neighbours = me.neighbours().sum(cell.alive);",
+          "let z = +1;\n  let neighbours = me.neighbours().sum(cell.alive);"
+        ]
+      ],
+      "id": "unary-plus (typescript)",
+      "language": "typescript",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "the operator + is not part of the motes dialect; a negative number is written out (-1), and a negation is not (!x)"
+    },
+    {
+      "base": "life",
+      "column": 11,
+      "construct": "the operator -",
+      "edits": [
+        [
+          "let neighbours = me.neighbours().sum(cell.alive);",
+          "let z = -neighbours;\n  let neighbours = me.neighbours().sum(cell.alive);"
+        ]
+      ],
+      "id": "negated-name (typescript)",
+      "language": "typescript",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "the operator - is not part of the motes dialect; a negative number is written out (-1), and a negation is not (!x)"
+    },
+    {
+      "base": "life",
+      "column": 9,
+      "construct": "a chained comparison",
+      "edits": [
+        [
+          "neighbours = me.neighbours().sum(cell.alive)",
+          "z = 1.0 < 2.0 < 3.0\n    neighbours = me.neighbours().sum(cell.alive)"
+        ]
+      ],
+      "id": "chained-comparison (python)",
+      "language": "python",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "a chained comparison is not part of the motes dialect, since it reads differently in the other language; compare two values at a time and join the comparisons with and"
+    },
+    {
+      "base": "life",
+      "column": 3,
+      "construct": "an expression with no effect",
+      "edits": [
+        [
+          "let neighbours = me.neighbours().sum(cell.alive);",
+          "neighbours;\n  let neighbours = me.neighbours().sum(cell.alive);"
+        ]
+      ],
+      "id": "bare-expression (typescript)",
+      "language": "typescript",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "an expression on its own does nothing; a statement is an assignment, a call that writes (set, die, moveTo, spawn, transfer), an if or a loop"
+    },
+    {
+      "base": "life",
+      "column": 3,
+      "construct": "return",
+      "edits": [
+        [
+          "let neighbours = me.neighbours().sum(cell.alive);",
+          "return;\n  let neighbours = me.neighbours().sum(cell.alive);"
+        ]
+      ],
+      "id": "return (typescript)",
+      "language": "typescript",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "return is not part of the motes dialect; a block holds assignments, calls that write, ifs and loops over a list or a count"
+    },
+    {
+      "base": "life",
+      "column": 5,
+      "construct": "return",
+      "edits": [
+        [
+          "neighbours = me.neighbours().sum(cell.alive)",
+          "return\n    neighbours = me.neighbours().sum(cell.alive)"
+        ]
+      ],
+      "id": "return (python)",
+      "language": "python",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "return is not part of the motes dialect; a block holds assignments, calls that write, ifs and loops over a list or a count"
+    },
+    {
+      "base": "life",
+      "column": 3,
+      "construct": "break",
+      "edits": [
+        [
+          "let neighbours = me.neighbours().sum(cell.alive);",
+          "break;\n  let neighbours = me.neighbours().sum(cell.alive);"
+        ]
+      ],
+      "id": "break (typescript)",
+      "language": "typescript",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "break is not part of the motes dialect; a block holds assignments, calls that write, ifs and loops over a list or a count"
+    },
+    {
+      "base": "life",
+      "column": 3,
+      "construct": "try",
+      "edits": [
+        [
+          "let neighbours = me.neighbours().sum(cell.alive);",
+          "try {} catch (e) {}\n  let neighbours = me.neighbours().sum(cell.alive);"
+        ]
+      ],
+      "id": "try (typescript)",
+      "language": "typescript",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "try is not part of the motes dialect; a block holds assignments, calls that write, ifs and loops over a list or a count"
+    },
+    {
+      "base": "life",
+      "column": 5,
+      "construct": "try",
+      "edits": [
+        [
+          "neighbours = me.neighbours().sum(cell.alive)",
+          "try:\n        pass\n    except Exception:\n        pass\n    neighbours = me.neighbours().sum(cell.alive)"
+        ]
+      ],
+      "id": "try (python)",
+      "language": "python",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "try is not part of the motes dialect; a block holds assignments, calls that write, ifs and loops over a list or a count"
+    },
+    {
+      "base": "life",
+      "column": 5,
+      "construct": "a with statement",
+      "edits": [
+        [
+          "neighbours = me.neighbours().sum(cell.alive)",
+          "with me:\n        pass\n    neighbours = me.neighbours().sum(cell.alive)"
+        ]
+      ],
+      "id": "with (python)",
+      "language": "python",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "a with statement is not part of the motes dialect; a block holds assignments, calls that write, ifs and loops over a list or a count"
+    },
+    {
+      "base": "life",
+      "column": 5,
+      "construct": "del",
+      "edits": [
+        [
+          "neighbours = me.neighbours().sum(cell.alive)",
+          "del me\n    neighbours = me.neighbours().sum(cell.alive)"
+        ]
+      ],
+      "id": "delete (python)",
+      "language": "python",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "del is not part of the motes dialect; a block holds assignments, calls that write, ifs and loops over a list or a count"
+    },
+    {
+      "base": "life",
+      "column": 5,
+      "construct": "assert",
+      "edits": [
+        [
+          "neighbours = me.neighbours().sum(cell.alive)",
+          "assert True\n    neighbours = me.neighbours().sum(cell.alive)"
+        ]
+      ],
+      "id": "assert (python)",
+      "language": "python",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "assert is not part of the motes dialect; a block holds assignments, calls that write, ifs and loops over a list or a count"
+    },
+    {
+      "base": "life",
+      "column": 3,
+      "construct": "throw",
+      "edits": [
+        [
+          "let neighbours = me.neighbours().sum(cell.alive);",
+          "throw 1;\n  let neighbours = me.neighbours().sum(cell.alive);"
+        ]
+      ],
+      "id": "throw (typescript)",
+      "language": "typescript",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "throw is not part of the motes dialect; a block holds assignments, calls that write, ifs and loops over a list or a count"
+    },
+    {
+      "base": "life",
+      "column": 3,
+      "construct": "a switch",
+      "edits": [
+        [
+          "let neighbours = me.neighbours().sum(cell.alive);",
+          "switch (1) {}\n  let neighbours = me.neighbours().sum(cell.alive);"
+        ]
+      ],
+      "id": "switch (typescript)",
+      "language": "typescript",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "a switch is not part of the motes dialect; a block holds assignments, calls that write, ifs and loops over a list or a count"
+    },
+    {
+      "base": "life",
+      "column": 3,
+      "construct": "a block on its own",
+      "edits": [
+        [
+          "let neighbours = me.neighbours().sum(cell.alive);",
+          "{\n  }\n  let neighbours = me.neighbours().sum(cell.alive);"
+        ]
+      ],
+      "id": "block-on-its-own (typescript)",
+      "language": "typescript",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "a block on its own is not part of the motes dialect; a block holds assignments, calls that write, ifs and loops over a list or a count"
+    },
+    {
+      "base": "life",
+      "column": 3,
+      "construct": "an if without braces",
+      "edits": [
+        [
+          "let neighbours = me.neighbours().sum(cell.alive);",
+          "if (true) me.die();\n  let neighbours = me.neighbours().sum(cell.alive);"
+        ]
+      ],
+      "id": "if-without-braces (typescript)",
+      "language": "typescript",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "an if without braces is not part of the motes dialect; a block holds assignments, calls that write, ifs and loops over a list or a count"
+    },
+    {
+      "base": "life",
+      "column": 5,
+      "construct": "pass among other statements",
+      "edits": [
+        [
+          "neighbours = me.neighbours().sum(cell.alive)",
+          "pass\n    neighbours = me.neighbours().sum(cell.alive)"
+        ]
+      ],
+      "id": "pass-among-statements (python)",
+      "language": "python",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "pass stands only for an empty block; leave it out where there are statements"
+    },
+    {
+      "base": "life",
+      "column": 14,
+      "construct": "two statements on one line",
+      "edits": [
+        [
+          "let neighbours = me.neighbours().sum(cell.alive);",
+          "let z = 1; let y = 2;\n  let neighbours = me.neighbours().sum(cell.alive);"
+        ]
+      ],
+      "id": "two-statements-on-a-line (typescript)",
+      "language": "typescript",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "two statements on one line are not part of the motes dialect; put each statement on its own line"
+    },
+    {
+      "base": "life",
+      "column": 14,
+      "construct": "two statements on one line",
+      "edits": [
+        [
+          "neighbours = me.neighbours().sum(cell.alive)",
+          "z = 1.0; y = 2.0\n    neighbours = me.neighbours().sum(cell.alive)"
+        ]
+      ],
+      "id": "two-statements-on-a-line (python)",
+      "language": "python",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "two statements on one line are not part of the motes dialect; put each statement on its own line"
+    },
+    {
+      "base": "life",
+      "column": 1,
+      "construct": "a program that does not end with its export",
+      "edits": [
+        [
+          "export const build = life.build;",
+          "export const build = life.build;\nlife.layer(cell.alive, \"Again\", \"binary\");"
+        ]
+      ],
+      "id": "statement-after-export (typescript)",
+      "language": "typescript",
+      "line": 25,
+      "origin": "dialect",
+      "reason": "a program ends with export const build = life.build"
+    },
+    {
+      "base": "life",
+      "column": 1,
+      "construct": "a program that does not end with its export",
+      "edits": [
+        [
+          "build = life.build",
+          "build = life.build\nlife.layer(cell.alive, \"Again\", \"binary\")"
+        ]
+      ],
+      "id": "statement-after-export (python)",
+      "language": "python",
+      "line": 24,
+      "origin": "dialect",
+      "reason": "a program ends with build = life.build"
+    },
+    {
+      "base": "life",
+      "column": 1,
+      "construct": "a program that does not end with its export",
+      "edits": [
+        [
+          "export const build = life.build;",
+          ""
+        ]
+      ],
+      "id": "missing-export (typescript)",
+      "language": "typescript",
+      "line": 23,
+      "origin": "dialect",
+      "reason": "a program ends with export const build = life.build"
+    },
+    {
+      "base": "life",
+      "column": 1,
+      "construct": "a program that does not end with its export",
+      "edits": [
+        [
+          "build = life.build",
+          ""
+        ]
+      ],
+      "id": "missing-export (python)",
+      "language": "python",
+      "line": 22,
+      "origin": "dialect",
+      "reason": "a program ends with build = life.build"
+    },
+    {
+      "base": "life",
+      "column": 1,
+      "construct": "the last line of this form",
+      "edits": [
+        [
+          "export const build = life.build;",
+          "export const build = life;"
+        ]
+      ],
+      "id": "wrong-export (typescript)",
+      "language": "typescript",
+      "line": 24,
+      "origin": "dialect",
+      "reason": "a program ends with export const build = life.build"
+    },
+    {
+      "base": "life",
+      "column": 1,
+      "construct": "a program that does not end with its export",
+      "edits": [
+        [
+          "build = life.build",
+          "run = life.build"
+        ]
+      ],
+      "id": "named-wrong (python)",
+      "language": "python",
+      "line": 23,
+      "origin": "dialect",
+      "reason": "a program ends with build = life.build"
+    },
+    {
+      "base": "life",
+      "column": 1,
+      "construct": "setup after a rule",
+      "edits": [
+        [
+          "life.metric(\"alive\"",
+          "life.setup(0x1, () => {});\nlife.metric(\"alive\""
+        ]
+      ],
+      "id": "second-setup (typescript)",
+      "language": "typescript",
+      "line": 22,
+      "origin": "dialect",
+      "reason": "a program declares in this order: parameters, the space, kinds, the setup, rules, metrics, layers and agent layers; the setup comes before a rule"
+    },
+    {
+      "base": "life",
+      "column": 1,
+      "construct": "a second space",
+      "edits": [
+        [
+          "life.torus([size, size], \"moore\");",
+          "life.torus([size, size], \"moore\");\nlife.torus([size, size], \"moore\");"
+        ]
+      ],
+      "id": "second-space (typescript)",
+      "language": "typescript",
+      "line": 9,
+      "origin": "dialect",
+      "reason": "a program has one space"
+    },
+    {
+      "base": "life",
+      "column": 1,
+      "construct": "a second space",
+      "edits": [
+        [
+          "life.torus([size, size], \"moore\")",
+          "life.torus([size, size], \"moore\")\nlife.torus([size, size], \"moore\")"
+        ]
+      ],
+      "id": "second-space (python)",
+      "language": "python",
+      "line": 9,
+      "origin": "dialect",
+      "reason": "a program has one space"
+    },
+    {
+      "base": "life",
+      "column": 1,
+      "construct": "parameter after a space",
+      "edits": [
+        [
+          "const cell =",
+          "const late = life.integer(\"late\", { initial: 1, min: 0, max: 2 });\nconst cell ="
+        ]
+      ],
+      "id": "parameter-after-kind (typescript)",
+      "language": "typescript",
+      "line": 9,
+      "origin": "dialect",
+      "reason": "a program declares in this order: parameters, the space, kinds, the setup, rules, metrics, layers and agent layers; the parameter comes before a space"
+    },
+    {
+      "base": "life",
+      "column": 1,
+      "construct": "parameter after a space",
+      "edits": [
+        [
+          "cell = life.patches",
+          "late = life.integer(\"late\", initial=1, minimum=0, maximum=2)\ncell = life.patches"
+        ]
+      ],
+      "id": "parameter-after-kind (python)",
+      "language": "python",
+      "line": 9,
+      "origin": "dialect",
+      "reason": "a program declares in this order: parameters, the space, kinds, the setup, rules, metrics, layers and agent layers; the parameter comes before a space"
+    },
+    {
+      "base": "life",
+      "column": 1,
+      "construct": "a call of model",
+      "edits": [
+        [
+          "const life = model(\"life\");",
+          "const life = model(\"life\");\nconst other = model(\"other\");"
+        ]
+      ],
+      "id": "model-not-first (typescript)",
+      "language": "typescript",
+      "line": 5,
+      "origin": "dialect",
+      "reason": "model is not a declaration of the motes dialect; the model is declared with its parameters (integer, real, choice), space (torus, bounded), kinds (patches, agents), setup, rule, metric, layer and agentLayer"
+    },
+    {
+      "base": "life",
+      "column": 1,
+      "construct": "a call of the space on something other than the model",
+      "edits": [
+        [
+          "life.torus([size, size], \"moore\");",
+          "other.torus([size, size], \"moore\");"
+        ]
+      ],
+      "id": "model-on-other-name (typescript)",
+      "language": "typescript",
+      "line": 8,
+      "origin": "dialect",
+      "reason": "the space is called on the model, life"
+    },
+    {
+      "base": "life",
+      "column": 1,
+      "construct": "a declaration that is not bound to a name",
+      "edits": [
+        [
+          "const size = life.integer",
+          "life.integer"
+        ]
+      ],
+      "id": "declaration-not-bound (typescript)",
+      "language": "typescript",
+      "line": 5,
+      "origin": "dialect",
+      "reason": "bind the declaration to a variable named size, since the program reads it by that name"
+    },
+    {
+      "base": "life",
+      "column": 7,
+      "construct": "the variable extent for size",
+      "edits": [
+        [
+          "const size = life.integer",
+          "const extent = life.integer"
+        ]
+      ],
+      "id": "declaration-bound-to-wrong-name (typescript)",
+      "language": "typescript",
+      "line": 5,
+      "origin": "dialect",
+      "reason": "the variable that holds size is named size, which is how the program refers to it"
+    },
+    {
+      "base": "life",
+      "column": 68,
+      "construct": "the option step",
+      "edits": [
+        [
+          "{ initial: 48, min: 8, max: 256 }",
+          "{ initial: 48, min: 8, max: 256, step: 2 }"
+        ]
+      ],
+      "id": "unknown-option (typescript)",
+      "language": "typescript",
+      "line": 5,
+      "origin": "dialect",
+      "reason": "a parameter does not take the option step; its options are named as the model API names them"
+    },
+    {
+      "base": "life",
+      "column": 65,
+      "construct": "the option step",
+      "edits": [
+        [
+          "initial=48, minimum=8, maximum=256",
+          "initial=48, minimum=8, maximum=256, step=2"
+        ]
+      ],
+      "id": "unknown-option (python)",
+      "language": "python",
+      "line": 5,
+      "origin": "dialect",
+      "reason": "a parameter does not take the option step; its options are named as the model API names them"
+    },
+    {
+      "base": "life",
+      "column": 50,
+      "construct": "the option initial twice",
+      "edits": [
+        [
+          "{ initial: 48, min: 8, max: 256 }",
+          "{ initial: 48, initial: 9, min: 8, max: 256 }"
+        ]
+      ],
+      "id": "option-twice (typescript)",
+      "language": "typescript",
+      "line": 5,
+      "origin": "dialect",
+      "reason": "the option initial is given twice"
+    },
+    {
+      "base": "life",
+      "column": 41,
+      "construct": "the option min",
+      "edits": [
+        [
+          "initial=48, minimum=8, maximum=256",
+          "initial=48, min=8, max=256"
+        ]
+      ],
+      "id": "typescript-name-in-python (python)",
+      "language": "python",
+      "line": 5,
+      "origin": "dialect",
+      "reason": "a parameter does not take the option min; its options are named as the model API names them"
+    },
+    {
+      "base": "life",
+      "column": 29,
+      "construct": "a positional option",
+      "edits": [
+        [
+          "initial=48, minimum=8, maximum=256",
+          "48, minimum=8, maximum=256"
+        ]
+      ],
+      "id": "positional-option (python)",
+      "language": "python",
+      "line": 5,
+      "origin": "dialect",
+      "reason": "a parameter takes its options by keyword"
+    },
+    {
+      "base": "life",
+      "column": 19,
+      "construct": "the document's rule schema",
+      "edits": [
+        [
+          "life.torus([size, size], \"moore\");",
+          "life.torus([size, 0], \"moore\");"
+        ]
+      ],
+      "id": "negative-size-in-space (typescript)",
+      "language": "typescript",
+      "line": 8,
+      "origin": "document",
+      "reason": "Invalid input (the rule schema, at space.sizes.1)"
+    },
+    {
+      "base": "life",
+      "column": 26,
+      "construct": "the neighbourhood hex",
+      "edits": [
+        [
+          "life.torus([size, size], \"moore\");",
+          "life.torus([size, size], \"hex\");"
+        ]
+      ],
+      "id": "space-neighbourhood (typescript)",
+      "language": "typescript",
+      "line": 8,
+      "origin": "dialect",
+      "reason": "a neighbourhood is moore or von-neumann"
+    },
+    {
+      "base": "life",
+      "column": 25,
+      "construct": "the mode parallel",
+      "edits": [
+        [
+          "\"synchronous\"",
+          "\"parallel\""
+        ]
+      ],
+      "id": "rule-mode (typescript)",
+      "language": "typescript",
+      "line": 17,
+      "origin": "dialect",
+      "reason": "a rule's mode is synchronous or sequential"
+    },
+    {
+      "base": "life",
+      "column": 26,
+      "construct": "the mode parallel",
+      "edits": [
+        [
+          "\"synchronous\"",
+          "\"parallel\""
+        ]
+      ],
+      "id": "rule-mode (python)",
+      "language": "python",
+      "line": 16,
+      "origin": "dialect",
+      "reason": "a rule's mode is synchronous or sequential"
+    },
+    {
+      "base": "life",
+      "column": 1,
+      "construct": "a rule whose function takes me, other",
+      "edits": [
+        [
+          "(me) => {",
+          "(me, other) => {"
+        ]
+      ],
+      "id": "rule-parameters (typescript)",
+      "language": "typescript",
+      "line": 17,
+      "origin": "dialect",
+      "reason": "the function of a rule takes me"
+    },
+    {
+      "base": "life",
+      "column": 1,
+      "construct": "a rule whose function takes me, other",
+      "edits": [
+        [
+          "def life_rule(me):",
+          "def life_rule(me, other):"
+        ]
+      ],
+      "id": "rule-parameters (python)",
+      "language": "python",
+      "line": 16,
+      "origin": "dialect",
+      "reason": "the function of a rule takes me"
+    },
+    {
+      "base": "life",
+      "column": 19,
+      "construct": "a name that is not a kind",
+      "edits": [
+        [
+          "life.rule(\"life\", cell,",
+          "life.rule(\"life\", ghost,"
+        ]
+      ],
+      "id": "rule-of-unknown-kind (typescript)",
+      "language": "typescript",
+      "line": 17,
+      "origin": "dialect",
+      "reason": "ghost is not a declared kind; name the variable a kind was declared into"
+    },
+    {
+      "base": "life",
+      "column": 33,
+      "construct": "the palette rainbow",
+      "edits": [
+        [
+          "\"binary\"",
+          "\"rainbow\""
+        ]
+      ],
+      "id": "palette (typescript)",
+      "language": "typescript",
+      "line": 23,
+      "origin": "dialect",
+      "reason": "a palette is one of binary, categorical, diverging, sequential, terrain, water"
+    },
+    {
+      "base": "life",
+      "column": 1,
+      "construct": "the document's rule unknown-field",
+      "edits": [
+        [
+          "life.layer(cell.alive",
+          "life.layer(cell.ghost"
+        ]
+      ],
+      "id": "layer-of-unknown-field (typescript)",
+      "language": "typescript",
+      "line": 23,
+      "origin": "document",
+      "reason": "The kind cell has no field ghost. (the rule unknown-field, at layers.0.field)"
+    },
+    {
+      "base": "life",
+      "column": 1,
+      "construct": "a metric of this form",
+      "edits": [
+        [
+          "life.metric(\"alive\", () => total(cell.alive));",
+          "life.metric(\"alive\", (x) => total(cell.alive));"
+        ]
+      ],
+      "id": "metric-with-parameters (typescript)",
+      "language": "typescript",
+      "line": 22,
+      "origin": "dialect",
+      "reason": "a metric takes its name and an arrow function of one expression, with no parameters"
+    },
+    {
+      "base": "life",
+      "column": 1,
+      "construct": "a metric of this form",
+      "edits": [
+        [
+          "life.metric(\"alive\", () => total(cell.alive));",
+          "life.metric(\"alive\", () => { return 1; });"
+        ]
+      ],
+      "id": "metric-with-block (typescript)",
+      "language": "typescript",
+      "line": 22,
+      "origin": "dialect",
+      "reason": "a metric takes its name and an arrow function of one expression, with no parameters"
+    },
+    {
+      "base": "life",
+      "column": 44,
+      "construct": "the field alive",
+      "edits": [
+        [
+          "alive: u8(0)",
+          "alive: u16(0)"
+        ]
+      ],
+      "id": "field-of-unknown-type (typescript)",
+      "language": "typescript",
+      "line": 9,
+      "origin": "dialect",
+      "reason": "a field is declared as u8(initial), i32(initial), f64(initial) or conserved(initial, exponent)"
+    },
+    {
+      "base": "life",
+      "column": 37,
+      "construct": "the field name neighbours",
+      "edits": [
+        [
+          "alive: u8(0)",
+          "neighbours: u8(0)"
+        ]
+      ],
+      "id": "field-with-reserved-name (typescript)",
+      "language": "typescript",
+      "line": 9,
+      "origin": "dialect",
+      "reason": "neighbours is a member of a mote and cannot name a field"
+    },
+    {
+      "base": "life",
+      "column": 7,
+      "construct": "the name max",
+      "edits": [
+        [
+          "let neighbours = me.neighbours().sum(cell.alive);",
+          "let max = 1;\n  let neighbours = me.neighbours().sum(cell.alive);"
+        ]
+      ],
+      "id": "reserved-local-name (typescript)",
+      "language": "typescript",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "max is a reserved word or a name of the model API, which the dialect writes as max_ when a model uses it as its own name"
+    },
+    {
+      "base": "life",
+      "column": 44,
+      "construct": "conserved without an import",
+      "edits": [
+        [
+          "alive: u8(0)",
+          "alive: conserved(0, -20)"
+        ]
+      ],
+      "id": "conserved-without-import (typescript)",
+      "language": "typescript",
+      "line": 9,
+      "origin": "dialect",
+      "reason": "conserved is a function of the model API; import it before using it"
+    },
+    {
+      "base": "life",
+      "column": 21,
+      "construct": "the name neighbours3",
+      "edits": [
+        [
+          "let neighbours = me.neighbours().sum(cell.alive);",
+          "let neighbours2 = neighbours3;\n  let neighbours = me.neighbours().sum(cell.alive);"
+        ]
+      ],
+      "id": "document-undeclared-local (typescript)",
+      "language": "typescript",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "neighbours3 is not declared; a local is declared with let, and a parameter or a kind is declared at the top"
+    },
+    {
+      "base": "life",
+      "column": 3,
+      "construct": "a comment over several lines",
+      "edits": [
+        [
+          "let neighbours = me.neighbours().sum(cell.alive);",
+          "/* one\n     two */\n  let neighbours = me.neighbours().sum(cell.alive);"
+        ]
+      ],
+      "id": "block-comment-over-lines (typescript)",
+      "language": "typescript",
+      "line": 18,
+      "origin": "dialect",
+      "reason": "a comment over several lines is not part of the motes dialect; write one comment per line"
+    },
+    {
+      "base": "life",
+      "column": 1,
+      "construct": "a comment with no place",
+      "edits": [
+        [
+          "import { chance, model, total, u8 } from \"@mearman/motes-wasm/model\";",
+          "// header\nimport { chance, model, total, u8 } from \"@mearman/motes-wasm/model\";"
+        ]
+      ],
+      "id": "comment-before-import (typescript)",
+      "language": "typescript",
+      "line": 1,
+      "origin": "dialect",
+      "reason": "a comment here has no place in the document; put it on a line of its own above a statement or declaration, or at the end of the first line of one"
+    },
+    {
+      "base": "life",
+      "column": 1,
+      "construct": "a comment with no place",
+      "edits": [
+        [
+          "from motes.model import chance, model, total, u8",
+          "# header\nfrom motes.model import chance, model, total, u8"
+        ]
+      ],
+      "id": "comment-before-import (python)",
+      "language": "python",
+      "line": 1,
+      "origin": "dialect",
+      "reason": "a comment here has no place in the document; put it on a line of its own above a statement or declaration, or at the end of the first line of one"
+    },
+    {
+      "base": "life",
+      "column": 16,
+      "construct": "a comment with no place",
+      "edits": [
+        [
+          "{ initial: 48, min: 8, max: 256 }",
+          "{\n  initial: 48, // the start\n  min: 8, max: 256 }"
+        ]
+      ],
+      "id": "comment-inside-arguments (typescript)",
+      "language": "typescript",
+      "line": 6,
+      "origin": "dialect",
+      "reason": "a comment here has no place in the document; put it on a line of its own above a statement or declaration, or at the end of the first line of one"
+    },
+    {
+      "base": "life",
+      "column": 42,
+      "construct": "a comment with no place",
+      "edits": [
+        [
+          "initial=48, minimum=8, maximum=256",
+          "initial=48,  # the start\n    minimum=8, maximum=256"
+        ]
+      ],
+      "id": "comment-inside-arguments (python)",
+      "language": "python",
+      "line": 5,
+      "origin": "dialect",
+      "reason": "a comment here has no place in the document; put it on a line of its own above a statement or declaration, or at the end of the first line of one"
+    },
+    {
+      "base": "life",
+      "column": 1,
+      "construct": "a comment with no place",
+      "edits": [
+        [
+          "export const build = life.build;",
+          "export const build = life.build;\n// the end"
+        ]
+      ],
+      "id": "comment-after-last-line (typescript)",
+      "language": "typescript",
+      "line": 25,
+      "origin": "dialect",
+      "reason": "a comment here has no place in the document; put it on a line of its own above a statement or declaration, or at the end of the first line of one"
+    },
+    {
+      "base": "life",
+      "column": 1,
+      "construct": "a comment with no place",
+      "edits": [
+        [
+          "build = life.build",
+          "build = life.build\n# the end"
+        ]
+      ],
+      "id": "comment-after-last-line (python)",
+      "language": "python",
+      "line": 24,
+      "origin": "dialect",
+      "reason": "a comment here has no place in the document; put it on a line of its own above a statement or declaration, or at the end of the first line of one"
+    },
+    {
+      "base": "forest-fire",
+      "column": 3,
+      "construct": "a comment with no place",
+      "edits": [
+        [
+          "  } else if (me.state === 0) {",
+          "  }\n  // x\n  else if (me.state === 0) {"
+        ]
+      ],
+      "id": "comment-between-clauses (typescript)",
+      "language": "typescript",
+      "line": 21,
+      "origin": "dialect",
+      "reason": "a comment here has no place in the document; put it on a line of its own above a statement or declaration, or at the end of the first line of one"
+    },
+    {
+      "base": "forest-fire",
+      "column": 5,
+      "construct": "a comment with no place",
+      "edits": [
+        [
+          "    elif me.state == 0.0:",
+          "    # x\n    elif me.state == 0.0:"
+        ]
+      ],
+      "id": "comment-between-clauses (python)",
+      "language": "python",
+      "line": 20,
+      "origin": "dialect",
+      "reason": "a comment here has no place in the document; put it on a line of its own above a statement or declaration, or at the end of the first line of one"
+    },
+    {
+      "base": "forest-fire",
+      "column": 32,
+      "construct": "a comment with no place",
+      "edits": [
+        [
+          "  } else if (me.state === 0) {",
+          "  } else if (me.state === 0) { // x"
+        ]
+      ],
+      "id": "comment-after-later-clause-head (typescript)",
+      "language": "typescript",
+      "line": 20,
+      "origin": "dialect",
+      "reason": "a comment here has no place in the document; put it on a line of its own above a statement or declaration, or at the end of the first line of one"
+    },
+    {
+      "base": "forest-fire",
+      "column": 28,
+      "construct": "a comment with no place",
+      "edits": [
+        [
+          "    elif me.state == 0.0:",
+          "    elif me.state == 0.0:  # x"
+        ]
+      ],
+      "id": "comment-after-later-clause-head (python)",
+      "language": "python",
+      "line": 20,
+      "origin": "dialect",
+      "reason": "a comment here has no place in the document; put it on a line of its own above a statement or declaration, or at the end of the first line of one"
+    },
+    {
+      "base": "life",
+      "column": 13,
+      "construct": "a syntax error",
+      "edits": [
+        [
+          "let neighbours = me.neighbours().sum(cell.alive);",
+          "let z = (1;\n  let neighbours = me.neighbours().sum(cell.alive);"
+        ]
+      ],
+      "id": "unbalanced-bracket (typescript)",
+      "language": "typescript",
+      "line": 18,
+      "origin": "syntax",
+      "reason": "the text is not valid TypeScript here, so it cannot be read as a program"
+    },
+    {
+      "base": "life",
+      "column": 5,
+      "construct": "a syntax error",
+      "edits": [
+        [
+          "neighbours = me.neighbours().sum(cell.alive)",
+          "z = (1.0\n    neighbours = me.neighbours().sum(cell.alive)"
+        ]
+      ],
+      "id": "unbalanced-bracket (python)",
+      "language": "python",
+      "line": 19,
+      "origin": "syntax",
+      "reason": "the text is not valid Python here, so it cannot be read as a program"
+    },
+    {
+      "base": "life",
+      "column": 18,
+      "construct": "a syntax error",
+      "edits": [
+        [
+          "def life_rule(me):",
+          "def life_rule(me)"
+        ]
+      ],
+      "id": "missing-colon (python)",
+      "language": "python",
+      "line": 17,
+      "origin": "syntax",
+      "reason": "the text is not valid Python here, so it cannot be read as a program"
+    },
+    {
+      "base": "life",
+      "column": 1,
+      "construct": "a syntax error",
+      "edits": [
+        [
+          "neighbours = me.neighbours().sum(cell.alive)",
+          "z = 1.0\n      y = 2.0\n    neighbours = me.neighbours().sum(cell.alive)"
+        ]
+      ],
+      "id": "bad-indentation (python)",
+      "language": "python",
+      "line": 19,
+      "origin": "syntax",
+      "reason": "the text is not valid Python here, so it cannot be read as a program"
+    }
+  ],
+  "variations": [
+    {
+      "base": "life",
+      "edits": [
+        [
+          "model(\"life\")",
+          "model('life')"
+        ]
+      ],
+      "id": "single quotes (typescript)",
+      "language": "typescript"
+    },
+    {
+      "base": "life",
+      "edits": [
+        [
+          "0x2a2a",
+          "10794"
+        ]
+      ],
+      "id": "decimal salt (typescript)",
+      "language": "typescript"
+    },
+    {
+      "base": "life",
+      "edits": [
+        [
+          "0x2a2a",
+          "0x2A2A"
+        ]
+      ],
+      "id": "upper-case hexadecimal digits (typescript)",
+      "language": "typescript"
+    },
+    {
+      "base": "life",
+      "edits": [
+        [
+          "{ initial: 48, min: 8, max: 256 }",
+          "{ initial: 48, min: 8, max: 256, }"
+        ]
+      ],
+      "id": "trailing comma in an object (typescript)",
+      "language": "typescript"
+    },
+    {
+      "base": "life",
+      "edits": [
+        [
+          "[size, size]",
+          "[size, size,]"
+        ]
+      ],
+      "id": "trailing comma in a list (typescript)",
+      "language": "typescript"
+    },
+    {
+      "base": "life",
+      "edits": [
+        [
+          "chance(density.value)",
+          "chance(density.value,)"
+        ]
+      ],
+      "id": "trailing comma in a call (typescript)",
+      "language": "typescript"
+    },
+    {
+      "base": "life",
+      "edits": [
+        [
+          "{ initial: 48, min: 8, max: 256 }",
+          "{\n  initial: 48,\n  min: 8,\n  max: 256,\n}"
+        ]
+      ],
+      "id": "options over several lines (typescript)",
+      "language": "typescript"
+    },
+    {
+      "base": "life",
+      "edits": [
+        [
+          "life.torus([size, size], \"moore\");",
+          "life . torus ( [ size , size ] , \"moore\" ) ;"
+        ]
+      ],
+      "id": "spaces everywhere (typescript)",
+      "language": "typescript"
+    },
+    {
+      "base": "life",
+      "edits": [
+        [
+          "life.torus([size, size], \"moore\");",
+          "life.torus([size, size], \"moore\")"
+        ]
+      ],
+      "id": "no semicolons (typescript)",
+      "language": "typescript"
+    },
+    {
+      "base": "life",
+      "edits": [
+        [
+          "me.neighbours().sum(cell.alive)",
+          "((me.neighbours()).sum((cell.alive)))"
+        ]
+      ],
+      "id": "redundant parentheses (typescript)",
+      "language": "typescript"
+    },
+    {
+      "base": "life",
+      "edits": [
+        [
+          "neighbours === 3 ||",
+          "(neighbours === 3) ||"
+        ]
+      ],
+      "id": "redundant parentheses around a comparison (typescript)",
+      "language": "typescript"
+    },
+    {
+      "base": "life",
+      "edits": [
+        [
+          "neighbours === 3",
+          "neighbours == 3"
+        ]
+      ],
+      "id": "loose equality (typescript)",
+      "language": "typescript"
+    },
+    {
+      "base": "life",
+      "edits": [
+        [
+          "initial: 0.3",
+          "initial: .3"
+        ]
+      ],
+      "id": "fractions without a leading zero (typescript)",
+      "language": "typescript"
+    },
+    {
+      "base": "life",
+      "edits": [
+        [
+          "initial: 0.3",
+          "initial: 3e-1"
+        ]
+      ],
+      "id": "exponent notation (typescript)",
+      "language": "typescript"
+    },
+    {
+      "base": "life",
+      "edits": [
+        [
+          "max: 1 }",
+          "max: 1.0 }"
+        ]
+      ],
+      "id": "whole numbers as decimals (typescript)",
+      "language": "typescript"
+    },
+    {
+      "base": "life",
+      "edits": [
+        [
+          "c.set(cell.alive, chance(density.value) ? 1 : 0);",
+          "c.set(\n      cell.alive,\n      chance(density.value) ? 1 : 0,\n    );"
+        ]
+      ],
+      "id": "arguments over several lines (typescript)",
+      "language": "typescript"
+    },
+    {
+      "base": "life",
+      "edits": [
+        [
+          "  for (const c of cell.all()) {\n    c.set",
+          "\tfor (const c of cell.all()) {\n\t\tc.set"
+        ]
+      ],
+      "id": "tabs for indentation (typescript)",
+      "language": "typescript"
+    },
+    {
+      "base": "life",
+      "edits": [
+        [
+          "() => total(cell.alive)",
+          "() => (total(cell.alive))"
+        ]
+      ],
+      "id": "arrow function with a parenthesised body (typescript)",
+      "language": "typescript"
+    },
+    {
+      "base": "life",
+      "edits": [
+        [
+          "export const build = life.build;",
+          "export const build = life.build"
+        ]
+      ],
+      "id": "export without a semicolon (typescript)",
+      "language": "typescript"
+    },
+    {
+      "base": "life",
+      "edits": [
+        [
+          "life.torus([size, size], \"moore\");",
+          "life.torus([size, size], \"moore\");;"
+        ]
+      ],
+      "id": "stray semicolon between statements (typescript)",
+      "language": "typescript"
+    },
+    {
+      "base": "life",
+      "edits": [
+        [
+          "{ initial: 48, min: 8, max: 256 }",
+          "{ \"initial\": 48, \"min\": 8, \"max\": 256 }"
+        ]
+      ],
+      "id": "string keys in options (typescript)",
+      "language": "typescript"
+    },
+    {
+      "base": "life",
+      "edits": [
+        [
+          "\"Alive\"",
+          "\"\\u0041live\""
+        ]
+      ],
+      "id": "escaped characters in a string (typescript)",
+      "language": "typescript"
+    },
+    {
+      "base": "life",
+      "edits": [
+        [
+          "{ initial: 48, min: 8, max: 256 }",
+          "{ max: 256, min: 8, initial: 48 }"
+        ]
+      ],
+      "id": "option order (typescript)",
+      "language": "typescript"
+    },
+    {
+      "all": true,
+      "base": "life",
+      "edits": [
+        [
+          "\n",
+          "\r\n"
+        ]
+      ],
+      "id": "carriage return line ends (typescript)",
+      "language": "typescript"
+    },
+    {
+      "base": "life",
+      "edits": [
+        [
+          "model(\"life\")",
+          "model('life')"
+        ]
+      ],
+      "id": "single quotes (python)",
+      "language": "python"
+    },
+    {
+      "base": "life",
+      "edits": [
+        [
+          "0x2a2a",
+          "10794"
+        ]
+      ],
+      "id": "decimal salt (python)",
+      "language": "python"
+    },
+    {
+      "base": "life",
+      "edits": [
+        [
+          "0x2a2a",
+          "0x2A2A"
+        ]
+      ],
+      "id": "upper-case hexadecimal digits (python)",
+      "language": "python"
+    },
+    {
+      "base": "life",
+      "edits": [
+        [
+          "minimum=8, maximum=256",
+          "minimum=8, maximum=256,"
+        ]
+      ],
+      "id": "trailing comma in a call (python)",
+      "language": "python"
+    },
+    {
+      "base": "life",
+      "edits": [
+        [
+          "(0, 1)",
+          "(0, 1,)"
+        ]
+      ],
+      "id": "trailing comma in a tuple (python)",
+      "language": "python"
+    },
+    {
+      "base": "life",
+      "edits": [
+        [
+          "(0, 1)",
+          "[0, 1]"
+        ]
+      ],
+      "id": "a list for a range (python)",
+      "language": "python"
+    },
+    {
+      "base": "life",
+      "edits": [
+        [
+          "initial=48, minimum=8, maximum=256",
+          "initial=48,\n    minimum=8,\n    maximum=256"
+        ]
+      ],
+      "id": "keyword arguments over several lines (python)",
+      "language": "python"
+    },
+    {
+      "base": "life",
+      "edits": [
+        [
+          "life.torus([size, size], \"moore\")",
+          "life . torus ( [ size , size ] , \"moore\" )"
+        ]
+      ],
+      "id": "spaces everywhere (python)",
+      "language": "python"
+    },
+    {
+      "base": "life",
+      "edits": [
+        [
+          "life.torus([size, size], \"moore\")",
+          "life.torus([size, size], \"moore\");"
+        ]
+      ],
+      "id": "semicolons (python)",
+      "language": "python"
+    },
+    {
+      "base": "life",
+      "edits": [
+        [
+          "me.neighbours().sum(cell.alive)",
+          "((me.neighbours()).sum((cell.alive)))"
+        ]
+      ],
+      "id": "redundant parentheses (python)",
+      "language": "python"
+    },
+    {
+      "base": "life",
+      "edits": [
+        [
+          "neighbours == 3.0 or",
+          "(neighbours == 3.0) or"
+        ]
+      ],
+      "id": "redundant parentheses around a comparison (python)",
+      "language": "python"
+    },
+    {
+      "base": "life",
+      "edits": [
+        [
+          "1.0 if chance",
+          "1 if chance"
+        ]
+      ],
+      "id": "whole numbers as integers (python)",
+      "language": "python"
+    },
+    {
+      "base": "life",
+      "edits": [
+        [
+          "initial=0.3",
+          "initial=.3"
+        ]
+      ],
+      "id": "fractions without a leading zero (python)",
+      "language": "python"
+    },
+    {
+      "base": "life",
+      "edits": [
+        [
+          "initial=0.3",
+          "initial=3e-1"
+        ]
+      ],
+      "id": "exponent notation (python)",
+      "language": "python"
+    },
+    {
+      "base": "life",
+      "edits": [
+        [
+          "c.set(cell.alive, 1.0 if chance(density.value) else 0.0)",
+          "c.set(\n            cell.alive,\n            1.0 if chance(density.value) else 0.0,\n        )"
+        ]
+      ],
+      "id": "arguments over several lines (python)",
+      "language": "python"
+    },
+    {
+      "base": "life",
+      "edits": [
+        [
+          "me.set(cell.alive, 1.0 if",
+          "me.set(cell.alive, \\\n        1.0 if"
+        ]
+      ],
+      "id": "backslash continuation (python)",
+      "language": "python"
+    },
+    {
+      "base": "life",
+      "edits": [
+        [
+          "    for c in cell.all():\n        c.set",
+          "\tfor c in cell.all():\n\t\tc.set"
+        ]
+      ],
+      "id": "tabs for indentation (python)",
+      "language": "python"
+    },
+    {
+      "base": "life",
+      "edits": [
+        [
+          "lambda: total",
+          "lambda : total"
+        ]
+      ],
+      "id": "lambda with a space before the colon (python)",
+      "language": "python"
+    },
+    {
+      "base": "life",
+      "edits": [
+        [
+          "initial=48",
+          "initial = 48"
+        ]
+      ],
+      "id": "spaces around keyword equals (python)",
+      "language": "python"
+    },
+    {
+      "base": "life",
+      "edits": [
+        [
+          "initial=48, minimum=8, maximum=256",
+          "maximum=256, minimum=8, initial=48"
+        ]
+      ],
+      "id": "keyword option order (python)",
+      "language": "python"
+    },
+    {
+      "base": "life",
+      "edits": [
+        [
+          "\"Alive\"",
+          "\"\\u0041live\""
+        ]
+      ],
+      "id": "escaped characters in a string (python)",
+      "language": "python"
+    },
+    {
+      "all": true,
+      "base": "life",
+      "edits": [
+        [
+          "\n",
+          "\r\n"
+        ]
+      ],
+      "id": "carriage return line ends (python)",
+      "language": "python"
+    }
+  ]
+}

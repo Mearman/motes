@@ -1,0 +1,33 @@
+from motes.model import chance, i32, model, total, u8
+# A forest on a torus where trees grow, lightning ignites them at random and fire spreads to neighbouring trees, leaving empty ground.
+forest_fire = model("forest-fire")
+density = forest_fire.real("density", initial=0.5, minimum=0, maximum=1)
+growth = forest_fire.real("growth", initial=1e-2, minimum=0, maximum=.2)
+lightning = forest_fire.real("lightning", initial=0.0001, minimum=0, maximum=0.01)
+neighbourhood = forest_fire.choice("neighbourhood",
+    initial="von-neumann", choices=['von-neumann', "moore"])
+size = forest_fire.integer("size", initial=48, minimum=8, maximum=256)
+forest_fire.torus([size, size], neighbourhood)
+cell = forest_fire.patches("cell", burnt=i32(0), state=u8(0))
+@forest_fire.setup(0x3f3f)
+def setup():
+    for c in cell.all():
+        c.set(cell.state, 1 if chance(density.value) else 0)
+@forest_fire.rule("forest-fire", cell, "synchronous")
+def forest_fire_rule(me):
+    if me.state == 2:
+        me.set(cell.state, 0)
+    elif me.state == 0:
+        # a tree grows here
+        if chance(growth.value):
+            me.set(cell.state, 1)
+        # nothing else happens here
+    else:
+        burning = me.neighbours().count_where(cell.state, 2)
+
+        if burning > 0 or chance(lightning.value):
+            me.set(cell.state, 2)
+            me.set(cell.burnt, me.burnt + 1)  # Counts each time a cell burns.
+forest_fire.metric("burnt", lambda: total(cell.burnt))
+forest_fire.layer(cell.state, "Forest", "categorical", (0, 2))
+build = forest_fire.build

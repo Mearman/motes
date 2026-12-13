@@ -69,6 +69,9 @@ const MODULE_MEMBERS: readonly string[] = [
   "u8",
 ];
 
+/** The TypeScript names of the functions and constructors a printed program imports from the model API. */
+export const API_MEMBER_NAMES: ReadonlySet<string> = new Set(MODULE_MEMBERS);
+
 /**
  * The name of an API member in a language.
  * @param name - The member's TypeScript name.
@@ -95,6 +98,34 @@ const TRAILING_UNDERSCORES = /_+$/u;
  */
 export function renameIdentifier(name: string): string {
   return COLLISIONS.has(name.replace(TRAILING_UNDERSCORES, "")) ? `${name}_` : name;
+}
+
+/**
+ * The identifier a printed name stands for: the inverse of `renameIdentifier`.
+ * @param printed - A name as it appears in a printed program.
+ * @returns The document's identifier, or `undefined` when no identifier prints as the name, which is the case for the name of an API member or a reserved word that carries no added underscore.
+ */
+export function restoreIdentifier(printed: string): string | undefined {
+  const base = printed.replace(TRAILING_UNDERSCORES, "");
+  if (!COLLISIONS.has(base)) {
+    return printed;
+  }
+
+  return printed.endsWith("_") ? printed.slice(0, -1) : undefined;
+}
+
+/**
+ * The TypeScript name of an API member from its name in a language.
+ * @param name - The member's name as the language spells it.
+ * @param language - The language.
+ * @returns The TypeScript name, which is the name itself when the language spells it the same.
+ */
+export function unspell(name: string, language: Language): string {
+  if (language === "typescript") {
+    return name;
+  }
+
+  return Object.entries(API_SPELLINGS).find(([, python]) => python === name)?.[0] ?? name;
 }
 
 /**

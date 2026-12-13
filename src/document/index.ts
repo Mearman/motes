@@ -17,6 +17,8 @@ export {
   SLUG_PATTERN,
 } from "./identifiers.ts";
 export { documentJsonSchema } from "./json-schema.ts";
+export { parsePython, parseTypeScript } from "./parse.ts";
+export type { ParseDiagnostic, ParsedProgram, ParseOrigin, ParseResult } from "./parse.ts";
 export { API_SPELLINGS, renameIdentifier } from "./print-api.ts";
 export type { PrintedProgram, PrintOptions } from "./print-program.ts";
 export { PRECEDENCE } from "./print-precedence.ts";
