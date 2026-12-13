@@ -1,0 +1,100 @@
+import {
+  count,
+  exp,
+  f64,
+  max,
+  min,
+  model,
+  pick,
+  random,
+  range,
+  spawn,
+} from "@mearman/motes-wasm/model";
+
+// A heritable trait under selection and mutation on a regrowing resource.
+const evolution = model("evolution");
+const size = evolution.integer("size", { initial: 24, min: 8, max: 128 });
+const initial_population = evolution.integer("initial_population", { initial: 300, min: 0, max: 10000 });
+const initial_trait = evolution.real("initial_trait", { initial: 0.2, min: 0, max: 1 });
+const initial_spread = evolution.real("initial_spread", { initial: 0.1, min: 0, max: 0.5 });
+const optimum = evolution.real("optimum", { initial: 0.5, min: 0, max: 1 });
+const selection = evolution.real("selection", { initial: 20, min: 0, max: 200 });
+const mutation = evolution.real("mutation", { initial: 0.02, min: 0, max: 0.2 });
+const regrowth = evolution.real("regrowth", { initial: 0.2, min: 0, max: 1 });
+evolution.torus([size, size], "moore");
+const patch = evolution.patches("patch", { resource: f64(1) });
+const organism = evolution.agents("organism", { trait: f64(0), energy: f64(0) });
+evolution.setup(0x5eed0003, () => {
+  // Each founder takes a random cell and a trait drawn around the starting trait.
+  for (const founder of range(initial_population.value)) {
+    let site = pick(patch.all());
+    let scatter_total = 0;
+    for (const term of range(12)) {
+      scatter_total += random();
+    }
+    let scatter_normal = scatter_total - 12 / 2;
+    let shift = initial_spread.value * scatter_normal;
+    let inherited = max(0, min(1, initial_trait.value + shift));
+    spawn(organism, { trait: inherited, energy: 5 }, site);
+  }
+});
+evolution.rule("regrow", patch, "synchronous", (me) => {
+  let recovered = regrowth.value * (1 - me.resource);
+  me.set(patch.resource, me.resource + recovered);
+});
+evolution.rule("forage", organism, "sequential", (me) => {
+  let target = pick(me.cell.neighbours());
+  me.moveTo(target);
+  let inherited = me.trait;
+  let distance = inherited - optimum.value;
+  // Fitness falls with the squared distance from the optimum.
+  let fitness = exp(-1 * selection.value * distance * distance);
+  let resource = target.resource;
+  target.set(patch.resource, 0);
+  let intake = 4 * fitness * resource;
+  let energy = me.energy - 1 + intake;
+  if (energy <= 0) {
+    me.die();
+  } else {
+    if (energy >= 10) {
+      energy = energy / 2;
+      let mutate_total = 0;
+      for (const term of range(12)) {
+        mutate_total += random();
+      }
+      let mutate_normal = mutate_total - 12 / 2;
+      let shift = mutation.value * mutate_normal;
+      let child = max(0, min(1, inherited + shift));
+      spawn(organism, { trait: child, energy: energy }, me.position);
+    }
+    me.set(organism.energy, energy);
+  }
+});
+evolution.metric("mean_trait", () => {
+  let sum = 0;
+  let n = 0;
+  // Traits are added cell by cell and then by slot, as the registered model adds them.
+  for (const o of organism.byCell()) {
+    sum += o.trait;
+    n += 1;
+  }
+  return n === 0 ? 0 : sum / n;
+});
+evolution.metric("population", () => count(organism));
+evolution.metric("variance", () => {
+  let sum = 0;
+  let n = 0;
+  for (const o of organism.byCell()) {
+    sum += o.trait;
+    n += 1;
+  }
+  let mean = n === 0 ? 0 : sum / n;
+  let squares = 0;
+  for (const o of organism.byCell()) {
+    squares += (o.trait - mean) * (o.trait - mean);
+  }
+  return n === 0 ? 0 : squares / n;
+});
+evolution.layer(patch.resource, "Resource", "sequential", [0, 1]);
+evolution.agentLayer(organism, "Organisms", { colourBy: "trait", palette: "sequential", colourRange: [0, 1], sizeBy: "energy" });
+export const build = evolution.build;
