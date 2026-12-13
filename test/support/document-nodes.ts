@@ -6,6 +6,7 @@ import type {
   Statement,
   Trivia,
 } from "../../src/document/index.ts";
+import { isSmallWorld } from "../../src/document/index.ts";
 import { isRecord } from "./records.ts";
 
 /** The members of each kind of expression that hold expressions, by the kind. Written apart from the printers, so a test of their source maps does not use their own traversal. */
@@ -170,6 +171,24 @@ function listed(key: string, values: readonly Triviate[]): DocumentPath[] {
 }
 
 /**
+ * The paths of the expressions of a space: the edge a parameter chooses, the sizes of a lattice, or the nodes, reach and rewiring of a network.
+ * @param space - The space declaration.
+ * @returns The paths.
+ */
+function spaceExpressions(space: MotesDocument["space"]): DocumentPath[] {
+  if (isSmallWorld(space)) {
+    return (["nodes", "reach", "rewiring"] as const).flatMap((key) =>
+      expressionPaths(space[key], ["space", key]),
+    );
+  }
+
+  return [
+    ...(typeof space.edge === "string" ? [] : expressionPaths(space.edge, ["space", "edge"])),
+    ...space.sizes.flatMap((size, index) => expressionPaths(size, ["space", "sizes", index])),
+  ];
+}
+
+/**
  * Every path of a document that a program prints a form for: the declarations, the statements, the expressions and the comments that are trivia.
  * @param document - A document.
  * @returns The paths, each once.
@@ -180,9 +199,7 @@ export function printedPaths(document: MotesDocument): DocumentPath[] {
     ...(document.title === undefined ? [] : [["title"]]),
     ...listed("params", document.params),
     ["space"],
-    ...document.space.sizes.flatMap((size, index) =>
-      expressionPaths(size, ["space", "sizes", index]),
-    ),
+    ...spaceExpressions(document.space),
     ...triviaPaths(["space"], document.space),
     ...listed("kinds", document.kinds),
     ...document.kinds.flatMap((kind, index) =>

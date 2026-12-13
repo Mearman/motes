@@ -6,8 +6,10 @@ import {
   parameterCall,
   renderValue,
   writeEdge,
+  writeNetwork,
   writeSize,
 } from "./print-declarations.ts";
+import { isSmallWorld } from "./schema.ts";
 import { declarationNumber, hexSalt } from "./print-literals.ts";
 import { ANYWHERE } from "./print-precedence.ts";
 import type { DocumentPath } from "./diagnostics.ts";
@@ -189,6 +191,12 @@ export const typescriptDeclarations: DeclarationTable = {
   },
   space: (node, p, path) => {
     const w = p.writer;
+    if (isSmallWorld(node)) {
+      writeNetwork(p, node, path);
+      w.write(");");
+
+      return;
+    }
     writeEdge(p, node.edge, path, "() => ");
     w.write("[");
     node.sizes.forEach((size, index) => {

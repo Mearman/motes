@@ -3905,6 +3905,166 @@
       "line": 8,
       "origin": "dialect",
       "reason": "a rule's mode is synchronous or sequential"
+    },
+    {
+      "base": "corpus/small-world",
+      "column": 1,
+      "construct": "a network of this form",
+      "edits": [
+        [
+          "small_world.smallWorld(nodes, reach, rewiring, 0x5eed0006);",
+          "small_world.smallWorld(nodes, reach, rewiring);"
+        ]
+      ],
+      "id": "network-without-salt (typescript)",
+      "language": "typescript",
+      "line": 7,
+      "origin": "dialect",
+      "reason": "a small-world network takes its nodes, its reach, its rewiring and its salt"
+    },
+    {
+      "base": "corpus/small-world",
+      "column": 1,
+      "construct": "a network of this form",
+      "edits": [
+        [
+          "small_world.small_world(nodes, reach, rewiring, 0x5eed0006)",
+          "small_world.small_world(nodes, reach, rewiring)"
+        ]
+      ],
+      "id": "network-without-salt (python)",
+      "language": "python",
+      "line": 7,
+      "origin": "dialect",
+      "reason": "a small-world network takes its nodes, its reach, its rewiring and its salt"
+    },
+    {
+      "base": "corpus/small-world",
+      "column": 1,
+      "construct": "a network of this form",
+      "edits": [
+        [
+          "small_world.smallWorld(nodes, reach, rewiring, 0x5eed0006);",
+          "small_world.smallWorld(nodes, reach, rewiring, 0x5eed0006, 1);"
+        ]
+      ],
+      "id": "network-extra-argument (typescript)",
+      "language": "typescript",
+      "line": 7,
+      "origin": "dialect",
+      "reason": "a small-world network takes its nodes, its reach, its rewiring and its salt"
+    },
+    {
+      "base": "corpus/small-world",
+      "column": 1,
+      "construct": "a network of this form",
+      "edits": [
+        [
+          "small_world.small_world(nodes, reach, rewiring, 0x5eed0006)",
+          "small_world.small_world(nodes, reach, rewiring, 0x5eed0006, 1)"
+        ]
+      ],
+      "id": "network-extra-argument (python)",
+      "language": "python",
+      "line": 7,
+      "origin": "dialect",
+      "reason": "a small-world network takes its nodes, its reach, its rewiring and its salt"
+    },
+    {
+      "base": "corpus/small-world",
+      "column": 31,
+      "construct": "the size ghost",
+      "edits": [
+        [
+          "small_world.smallWorld(nodes, reach, rewiring, 0x5eed0006);",
+          "small_world.smallWorld(nodes, ghost, rewiring, 0x5eed0006);"
+        ]
+      ],
+      "id": "network-undeclared-count (typescript)",
+      "language": "typescript",
+      "line": 7,
+      "origin": "dialect",
+      "reason": "ghost is not a declared parameter; a size is a whole number, an integer parameter or a function of the parameters"
+    },
+    {
+      "base": "corpus/small-world",
+      "column": 32,
+      "construct": "the size ghost",
+      "edits": [
+        [
+          "small_world.small_world(nodes, reach, rewiring, 0x5eed0006)",
+          "small_world.small_world(nodes, ghost, rewiring, 0x5eed0006)"
+        ]
+      ],
+      "id": "network-undeclared-count (python)",
+      "language": "python",
+      "line": 7,
+      "origin": "dialect",
+      "reason": "ghost is not a declared parameter; a size is a whole number, an integer parameter or a function of the parameters"
+    },
+    {
+      "base": "corpus/small-world",
+      "column": 48,
+      "construct": "something that is not a number",
+      "edits": [
+        [
+          "small_world.smallWorld(nodes, reach, rewiring, 0x5eed0006);",
+          "small_world.smallWorld(nodes, reach, rewiring, nodes);"
+        ]
+      ],
+      "id": "network-salt-not-a-number (typescript)",
+      "language": "typescript",
+      "line": 7,
+      "origin": "dialect",
+      "reason": "nodes is not a number; a declaration takes a number written out"
+    },
+    {
+      "base": "corpus/small-world",
+      "column": 49,
+      "construct": "something that is not a number",
+      "edits": [
+        [
+          "small_world.small_world(nodes, reach, rewiring, 0x5eed0006)",
+          "small_world.small_world(nodes, reach, rewiring, nodes)"
+        ]
+      ],
+      "id": "network-salt-not-a-number (python)",
+      "language": "python",
+      "line": 7,
+      "origin": "dialect",
+      "reason": "nodes is not a number; a declaration takes a number written out"
+    },
+    {
+      "base": "corpus/small-world",
+      "column": 24,
+      "construct": "a size of this form",
+      "edits": [
+        [
+          "small_world.smallWorld(nodes, reach, rewiring, 0x5eed0006);",
+          "small_world.smallWorld((size) => size, reach, rewiring, 0x5eed0006);"
+        ]
+      ],
+      "id": "network-count-with-parameters (typescript)",
+      "language": "typescript",
+      "line": 7,
+      "origin": "dialect",
+      "reason": "a computed size is () => followed by an expression of the parameters"
+    },
+    {
+      "base": "corpus/small-world",
+      "column": 25,
+      "construct": "a size of this form",
+      "edits": [
+        [
+          "small_world.small_world(nodes, reach, rewiring, 0x5eed0006)",
+          "small_world.small_world(lambda size: size, reach, rewiring, 0x5eed0006)"
+        ]
+      ],
+      "id": "network-count-with-parameters (python)",
+      "language": "python",
+      "line": 7,
+      "origin": "dialect",
+      "reason": "a computed size is lambda: followed by an expression of the parameters"
     }
   ],
   "variations": [
@@ -4758,6 +4918,50 @@
         ]
       ],
       "id": "rule period as a decimal point number (python)",
+      "language": "python"
+    },
+    {
+      "base": "corpus/small-world",
+      "edits": [
+        [
+          "0x5eed0006)",
+          "1592590342)"
+        ]
+      ],
+      "id": "network in decimal salt (typescript)",
+      "language": "typescript"
+    },
+    {
+      "base": "corpus/small-world",
+      "edits": [
+        [
+          "0x5eed0006)",
+          "1592590342)"
+        ]
+      ],
+      "id": "network in decimal salt (python)",
+      "language": "python"
+    },
+    {
+      "base": "corpus/small-world",
+      "edits": [
+        [
+          "small_world.smallWorld(nodes, reach, rewiring, 0x5eed0006);",
+          "small_world.smallWorld(\n  nodes,\n  reach,\n  rewiring,\n  0x5eed0006,\n);"
+        ]
+      ],
+      "id": "network across lines (typescript)",
+      "language": "typescript"
+    },
+    {
+      "base": "corpus/small-world",
+      "edits": [
+        [
+          "small_world.small_world(nodes, reach, rewiring, 0x5eed0006)",
+          "small_world.small_world(\n    nodes,\n    reach,\n    rewiring,\n    0x5eed0006,\n)"
+        ]
+      ],
+      "id": "network across lines (python)",
       "language": "python"
     }
   ]

@@ -1,6 +1,6 @@
 import { RESERVED_FIELD_NAMES } from "./identifiers.ts";
 import { describe, expression, kindNamed, literalNumber } from "./parse-expressions.ts";
-import { metric, rule, setup } from "./parse-callbacks.ts";
+import { metric, rule, saltOf, setup } from "./parse-callbacks.ts";
 import { routine } from "./parse-routines.ts";
 import { bound, modelCall, stringOf, unbound, withTrivia } from "./parse-site.ts";
 import { triviaOf } from "./parse-trivia.ts";
@@ -11,7 +11,15 @@ import type { ParseContext } from "./parse-context.ts";
 import type { Reading, Request, Site } from "./parse-site.ts";
 import type { Expr, Range } from "./parse-syntax.ts";
 import type { Expression } from "./schema-nodes.ts";
-import type { DeclarationKind, Field, Kind, Layer, Parameter, Space } from "./schema.ts";
+import type {
+  DeclarationKind,
+  Field,
+  Kind,
+  Lattice,
+  Layer,
+  Parameter,
+  SmallWorldSpace,
+} from "./schema.ts";
 import type { AgentLayer } from "./schema.ts";
 
 /** How a program writes one kind of declaration. */
@@ -250,11 +258,53 @@ function parameter(request: Request): Reading {
   };
 }
 
+/**
+ * Reads the size of an axis, or any count of a space: a number, a parameter or a function of no arguments over the parameters.
+ * @param context - The parse.
+ * @param node - The size.
+ * @param at - Its path in the document.
+ * @returns The size.
+ * @throws Rejection when it is none of those.
+ */
+function sizeOf(context: ParseContext, node: Expr, at: readonly (number | string)[]): Expression {
+  if (node.t === "function") {
+    if (node.params.length > 0 || node.result === undefined) {
+      return context.reject(
+        node,
+        "a size of this form",
+        context.language === "python"
+          ? "a computed size is lambda: followed by an expression of the parameters"
+          : "a computed size is () => followed by an expression of the parameters",
+      );
+    }
+
+    return expression(context, node.result, at);
+  }
+  context.span(node, at);
+  if (node.t === "name") {
+    const found = context.parameterVariables.get(node.name);
+    if (found === undefined) {
+      return context.reject(
+        node,
+        `the size ${node.name}`,
+        `${node.name} is not a declared parameter; a size is a whole number, an integer parameter or a function of the parameters`,
+      );
+    }
+
+    return { k: "param", name: found };
+  }
+
+  return literalNumber(context, node);
+}
+
 function space(request: Request): Reading {
   const { context, path, program, site } = request;
   modelCall(context, site, "the space");
   unbound(context, site);
   const method = unspell(site.callee.method, context.language);
+  if (method === "smallWorld") {
+    return smallWorld(request);
+  }
   const given = site.args.map((argument) => argument.value);
   const chosen = method === "space" ? given.shift() : undefined;
   const [sizes, neighbourhood, ...rest] = given;
@@ -272,7 +322,7 @@ function space(request: Request): Reading {
         : "a space takes the size of each axis in brackets and a neighbourhood",
     );
   }
-  let edge: Space["edge"] = method === "torus" ? "torus" : "bounded";
+  let edge: Lattice["edge"] = method === "torus" ? "torus" : "bounded";
   if (chosen !== undefined) {
     const test = chosen.t === "function" && chosen.params.length === 0 ? chosen.result : undefined;
     if (test === undefined) {
@@ -294,42 +344,14 @@ function space(request: Request): Reading {
     }
     edge = read;
   }
-  const readSize = (node: Expr, at: readonly (number | string)[]): Expression => {
-    if (node.t === "function") {
-      if (node.params.length > 0 || node.result === undefined) {
-        return context.reject(
-          node,
-          "a size of this form",
-          context.language === "python"
-            ? "a computed size is lambda: followed by an expression of the parameters"
-            : "a computed size is () => followed by an expression of the parameters",
-        );
-      }
-
-      return expression(context, node.result, at);
-    }
-    context.span(node, at);
-    if (node.t === "name") {
-      const found = context.parameterVariables.get(node.name);
-      if (found === undefined) {
-        return context.reject(
-          node,
-          `the size ${node.name}`,
-          `${node.name} is not a declared parameter; a size is a whole number, an integer parameter or a function of the parameters`,
-        );
-      }
-
-      return { k: "param", name: found };
-    }
-
-    return literalNumber(context, node);
-  };
+  const readSize = (node: Expr, at: readonly (number | string)[]): Expression =>
+    sizeOf(context, node, at);
   const sized = sequence(context, sizes, "the sizes");
   const [first, ...others] = sized.map((size, index) => readSize(size, [...path, "sizes", index]));
   if (first === undefined) {
     return context.reject(sizes, "a space with no axes", "a space has at least one axis");
   }
-  let nbr: Space["nbr"];
+  let nbr: Lattice["nbr"];
   if (neighbourhood.t === "name") {
     context.span(neighbourhood, [...path, "nbr"]);
     const found = context.parameterVariables.get(neighbourhood.name);
@@ -352,7 +374,46 @@ function space(request: Request): Reading {
     }
     nbr = named;
   }
-  const node: Space = { edge, nbr, sizes: [first, ...others] };
+  const node: Lattice = { edge, nbr, sizes: [first, ...others] };
+
+  return {
+    commit: (trivia) => {
+      program.space = withTrivia(node, trivia);
+    },
+    end: site.to,
+    head: site.to,
+  };
+}
+
+/**
+ * Reads a small-world network space: `smallWorld(nodes, reach, rewiring, salt)`.
+ * @param request - The declaration.
+ * @returns The space.
+ * @throws Rejection when it is not of that form.
+ */
+function smallWorld(request: Request): Reading {
+  const { context, path, program, site } = request;
+  const [nodes, reach, rewiring, salt, ...rest] = site.args.map((argument) => argument.value);
+  if (
+    nodes === undefined ||
+    reach === undefined ||
+    rewiring === undefined ||
+    salt === undefined ||
+    rest.length > 0
+  ) {
+    return context.reject(
+      site,
+      "a network of this form",
+      "a small-world network takes its nodes, its reach, its rewiring and its salt",
+    );
+  }
+  const node: SmallWorldSpace = {
+    nodes: sizeOf(context, nodes, [...path, "nodes"]),
+    reach: sizeOf(context, reach, [...path, "reach"]),
+    rewiring: sizeOf(context, rewiring, [...path, "rewiring"]),
+    salt: saltOf(context, salt),
+    shape: "smallWorld",
+  };
 
   return {
     commit: (trivia) => {
@@ -696,7 +757,11 @@ export const DECLARATION_RECOGNISERS: Readonly<
   routine: { methods: [], read: routine, section: SECTIONS.routine },
   rule: { methods: ["rule"], read: rule, section: SECTIONS.rule },
   setup: { methods: ["setup"], read: setup, section: SECTIONS.setup },
-  space: { methods: ["bounded", "space", "torus"], read: space, section: SECTIONS.space },
+  space: {
+    methods: ["bounded", "smallWorld", "space", "torus"],
+    read: space,
+    section: SECTIONS.space,
+  },
 };
 
 /** The place of the model declaration, which opens the program. */

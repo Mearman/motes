@@ -10,7 +10,14 @@ import type { Metric, Rule, Setup } from "./schema.ts";
 const HEXADECIMAL_SALT = /^0[xX][0-9a-fA-F]+$/u;
 const HEXADECIMAL = 16;
 
-function saltOf(context: ParseContext, node: Expr): number {
+/**
+ * Reads a salt: a whole number, in hexadecimal as the printers write it or in decimal.
+ * @param context - The parse.
+ * @param node - The number.
+ * @returns The salt.
+ * @throws Rejection when it is not a number written out.
+ */
+export function saltOf(context: ParseContext, node: Expr): number {
   return node.t === "number" && HEXADECIMAL_SALT.test(node.text)
     ? Number.parseInt(node.text.slice(2), HEXADECIMAL)
     : literalNumber(context, node);

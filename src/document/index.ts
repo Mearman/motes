@@ -41,6 +41,7 @@ export {
   declarationSchemas,
   DOCUMENT_VERSION,
   documentSchema,
+  isSmallWorld,
   MAX_SALT,
   PALETTES,
 } from "./schema.ts";
@@ -52,6 +53,7 @@ export type {
   DeclarationKind,
   Field,
   Kind,
+  Lattice,
   Layer,
   Metric,
   MotesDocument,
@@ -60,6 +62,7 @@ export type {
   RoutineParameter,
   Rule,
   Setup,
+  SmallWorldSpace,
   Space,
 } from "./schema.ts";
 export type {

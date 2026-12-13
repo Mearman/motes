@@ -1,8 +1,8 @@
-import { declarationNumber } from "./print-literals.ts";
+import { declarationNumber, hexSalt } from "./print-literals.ts";
 import { ANYWHERE } from "./print-precedence.ts";
 import type { DocumentPath } from "./diagnostics.ts";
 import type { Printer } from "./print-context.ts";
-import type { AgentLayer, Field, Layer, Parameter, Space } from "./schema.ts";
+import type { AgentLayer, Field, Layer, Lattice, Parameter, SmallWorldSpace } from "./schema.ts";
 import type { Expression } from "./schema-nodes.ts";
 
 /** A value in a declaration, which each language writes in its own syntax. */
@@ -173,7 +173,12 @@ export function writeSize(p: Printer, size: Expression, path: DocumentPath, head
  * @param path - The space's path.
  * @param head - What starts a function of no arguments in the language: `() => ` or `lambda: `.
  */
-export function writeEdge(p: Printer, edge: Space["edge"], path: DocumentPath, head: string): void {
+export function writeEdge(
+  p: Printer,
+  edge: Lattice["edge"],
+  path: DocumentPath,
+  head: string,
+): void {
   if (typeof edge === "string") {
     p.writer.write(`${p.modelVariable}.${edge}(`);
 
@@ -182,4 +187,24 @@ export function writeEdge(p: Printer, edge: Space["edge"], path: DocumentPath, h
   p.writer.write(`${p.modelVariable}.space(${head}`);
   p.expression(edge, [...path, "edge"], ANYWHERE);
   p.writer.write(", ");
+}
+
+/**
+ * Writes a small-world network space: the nodes, the reach and the rewiring as sizes are, as functions of no arguments in the language, and the salt in hexadecimal, as the setup's is.
+ * @param p - The printer.
+ * @param space - The space.
+ * @param path - Its path.
+ */
+export function writeNetwork(p: Printer, space: SmallWorldSpace, path: DocumentPath): void {
+  const w = p.writer;
+  const python = p.language === "python";
+  const method = python ? "small_world" : "smallWorld";
+  const head = python ? "lambda: " : "() => ";
+  w.write(`${p.modelVariable}.${method}(`);
+  writeSize(p, space.nodes, [...path, "nodes"], head);
+  w.write(", ");
+  writeSize(p, space.reach, [...path, "reach"], head);
+  w.write(", ");
+  writeSize(p, space.rewiring, [...path, "rewiring"], head);
+  w.write(`, ${hexSalt(space.salt)}`);
 }
