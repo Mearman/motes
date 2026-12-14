@@ -31,10 +31,18 @@ async function runLife(page: Page): Promise<string> {
     .click();
   await expect(page.getByRole("heading", { name: "Game of Life" })).toBeVisible();
   await expect(page.getByRole("img", { name: /^Alive at tick/u })).toBeVisible();
-  await page.getByRole("button", { name: "Play" }).click();
+  await page
+    .getByRole("toolbar", { name: "Run controls" })
+    .getByRole("button", { name: "Play" })
+    .click();
   await expect.poll(async () => tickOf(await metricsText(page))).toBeGreaterThan(MIN_TICKS);
-  await page.getByRole("button", { name: "Pause" }).click();
-  await expect(page.getByRole("button", { name: "Play" })).toBeVisible();
+  await page
+    .getByRole("toolbar", { name: "Run controls" })
+    .getByRole("button", { name: "Pause" })
+    .click();
+  await expect(
+    page.getByRole("toolbar", { name: "Run controls" }).getByRole("button", { name: "Play" }),
+  ).toBeVisible();
 
   return metricsText(page);
 }
@@ -131,7 +139,10 @@ for (const [name, size, scheme] of LAYOUTS) {
     await page.screenshot({ fullPage: true, path: join(SCREENSHOTS, `gallery-${name}.png`) });
     await page.goto("/#/model/life");
     await expect(page.getByRole("img", { name: /^Alive at tick/u })).toBeVisible();
-    await page.getByRole("button", { name: "Step" }).click();
+    await page
+      .getByRole("toolbar", { name: "Run controls" })
+      .getByRole("button", { name: "Step" })
+      .click();
     expect(
       await page.evaluate(
         "document.documentElement.scrollWidth <= document.documentElement.clientWidth",

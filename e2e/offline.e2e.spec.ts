@@ -125,7 +125,10 @@ async function stepModel(page: Page, watch: FaultWatch, id: string): Promise<voi
   await expect(
     page.getByRole("img", { name: / at tick \d+$/u }).or(page.getByTestId("world-canvas")),
   ).toBeVisible({ timeout: VIEW_MS });
-  await page.getByRole("button", { name: "Step" }).click();
+  await page
+    .getByRole("toolbar", { name: "Run controls" })
+    .getByRole("button", { name: "Step" })
+    .click();
   await expect(page.getByTestId("metrics")).toContainText("Tick 1");
 }
 
@@ -183,7 +186,10 @@ test("after one visit, every route, a model, a Python model and an experiment wo
       await expect(page.getByRole("img", { name: / at tick \d+$/u })).toBeVisible({
         timeout: VIEW_MS,
       });
-      await page.getByRole("button", { name: "Play" }).click();
+      await page
+        .getByRole("toolbar", { name: "Run controls" })
+        .getByRole("button", { name: "Play" })
+        .click();
       await expect
         .poll(async () =>
           Number(
@@ -192,7 +198,10 @@ test("after one visit, every route, a model, a Python model and an experiment wo
           ),
         )
         .toBeGreaterThan(MIN_TICKS);
-      await page.getByRole("button", { name: "Pause" }).click();
+      await page
+        .getByRole("toolbar", { name: "Run controls" })
+        .getByRole("button", { name: "Pause" })
+        .click();
       await showSource(page, "Blocks");
       await showSource(page, "TypeScript");
       await showSource(page, "Python");

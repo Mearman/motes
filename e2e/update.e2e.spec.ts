@@ -68,7 +68,10 @@ test("a redeployment is offered without interrupting a running simulation, and o
     await expect(page.getByRole("img", { name: / at tick \d+$/u })).toBeVisible({
       timeout: VIEW_MS,
     });
-    await page.getByRole("button", { name: "Play" }).click();
+    await page
+      .getByRole("toolbar", { name: "Run controls" })
+      .getByRole("button", { name: "Play" })
+      .click();
     await expect.poll(async () => tickOf(page)).toBeGreaterThan(0);
     // A mark on this document: a reload, which would end the run, would lose it.
     await page.evaluate("globalThis.motesUpdateMark = true");
@@ -85,7 +88,10 @@ test("a redeployment is offered without interrupting a running simulation, and o
     expect(await page.evaluate("globalThis.motesUpdateMark === true")).toBe(true);
     await expect(status).toHaveAttribute("data-build", first);
 
-    await page.getByRole("button", { name: "Pause" }).click();
+    await page
+      .getByRole("toolbar", { name: "Run controls" })
+      .getByRole("button", { name: "Pause" })
+      .click();
     await prompt.getByRole("button", { name: "Reload" }).click();
     await expect(status).toHaveAttribute("data-build", second, { timeout: VIEW_MS });
     await expect(page.locator('meta[name="motes-build"]')).toHaveAttribute("content", second);
@@ -100,7 +106,10 @@ test("a redeployment is offered without interrupting a running simulation, and o
     await expect(page.getByRole("img", { name: / at tick \d+$/u })).toBeVisible({
       timeout: VIEW_MS,
     });
-    await page.getByRole("button", { name: "Step" }).click();
+    await page
+      .getByRole("toolbar", { name: "Run controls" })
+      .getByRole("button", { name: "Step" })
+      .click();
     await expect(page.getByTestId("metrics")).toContainText("Tick 1");
     expect(watch.faults).toEqual({ errors: [], failed: [], foreign: [] });
   } finally {
