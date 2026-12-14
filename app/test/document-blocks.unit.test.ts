@@ -549,4 +549,50 @@ describe("fields in place of JSON text", () => {
       "renamed",
     );
   });
+
+  it("shows an agent layer's colour, heading and size as fields, and reads an edit of each", () => {
+    const layered = schemaDocument({
+      ...LIFE,
+      agentLayers: [
+        {
+          colour: { by: "field", field: "alive", palette: "diverging", range: [-1, FRACTION] },
+          heading: ["alive", "alive"],
+          kind: "cell",
+          label: "Marks",
+          size: { field: "alive", range: "auto" },
+        },
+        { colour: { by: "class", class: 3 }, kind: "cell", label: "Plain" },
+      ],
+    });
+    expectLossless(layered);
+    const workspace = drawn(layered);
+    const [marks, plain] = workspace.getBlocksByType("motes_agentLayer", false);
+    if (marks === undefined || plain === undefined) {
+      throw new Error("both agent layers are drawn");
+    }
+    for (const name of ["colour", "heading", "size"]) {
+      expect(marks.getField(name)).toBeNull();
+    }
+    expect(marks.getFieldValue("colour_by")).toBe("field");
+    expect(marks.getFieldValue("colour_palette")).toBe("diverging");
+    expect(marks.getFieldValue("colour_min")).toBe(-1);
+    expect(marks.getFieldValue("heading1")).toBe("alive");
+    expect(marks.getFieldValue("size_by")).toBe("field");
+    expect(plain.getFieldValue("colour_class")).toBe(3);
+    expect(plain.getFieldValue("size_by")).toBe("");
+    marks.setFieldValue("sequential", "colour_palette");
+    marks.setFieldValue("", "size_by");
+    plain.setFieldValue(5, "colour_class");
+    plain.setFieldValue("field", "size_by");
+    const read = schemaDocument(readWorkspace(workspace).draft).agentLayers;
+    expect(read[0]?.colour).toEqual({
+      by: "field",
+      field: "alive",
+      palette: "sequential",
+      range: [-1, FRACTION],
+    });
+    expect(read[0]?.size).toBeUndefined();
+    expect(read[1]?.colour).toEqual({ by: "class", class: 5 });
+    expect(read[1]?.size).toEqual({ field: "", range: "auto" });
+  });
 });
