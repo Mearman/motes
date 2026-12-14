@@ -14,17 +14,15 @@ import {
 import { useDisclosure, useHotkeys, useMediaQuery } from "@mantine/hooks";
 import type { HotkeyItem } from "@mantine/hooks";
 import { spotlight } from "@mantine/spotlight";
-import {
-  IconSettings,
-  IconAdjustmentsHorizontal,
-  IconBox,
-  IconCode,
-  IconFlask,
-  IconHelp,
-  IconKeyboard,
-  IconLayoutSidebarLeftCollapse,
-  IconSearch,
-} from "@tabler/icons-react";
+import IconAdjustmentsHorizontal from "@tabler/icons-react/icons/IconAdjustmentsHorizontal";
+import IconBox from "@tabler/icons-react/icons/IconBox";
+import IconCode from "@tabler/icons-react/icons/IconCode";
+import IconFlask from "@tabler/icons-react/icons/IconFlask";
+import IconHelp from "@tabler/icons-react/icons/IconHelp";
+import IconKeyboard from "@tabler/icons-react/icons/IconKeyboard";
+import IconLayoutSidebarLeftCollapse from "@tabler/icons-react/icons/IconLayoutSidebarLeftCollapse";
+import IconSearch from "@tabler/icons-react/icons/IconSearch";
+import IconSettings from "@tabler/icons-react/icons/IconSettings";
 import { useEffect, useEffectEvent, useId } from "react";
 import type { ReactElement, ReactNode } from "react";
 import type { Route } from "../route.ts";

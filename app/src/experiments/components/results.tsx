@@ -11,7 +11,7 @@ import {
   Title,
   VisuallyHidden,
 } from "@mantine/core";
-import { IconDownload } from "@tabler/icons-react";
+import IconDownload from "@tabler/icons-react/icons/IconDownload";
 import { useEffect, useMemo, useState } from "react";
 import type { ReactElement } from "react";
 import type { CandidateSummary, EvaluationRecord, LogSummary } from "@mearman/motes-wasm";

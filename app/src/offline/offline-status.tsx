@@ -1,5 +1,8 @@
 import { Button, Group, Progress, Tooltip, VisuallyHidden } from "@mantine/core";
-import { IconCloud, IconCloudCheck, IconCloudDownload, IconCloudOff } from "@tabler/icons-react";
+import IconCloud from "@tabler/icons-react/icons/IconCloud";
+import IconCloudCheck from "@tabler/icons-react/icons/IconCloudCheck";
+import IconCloudDownload from "@tabler/icons-react/icons/IconCloudDownload";
+import IconCloudOff from "@tabler/icons-react/icons/IconCloudOff";
 import { useEffect } from "react";
 import type { ReactElement } from "react";
 import { log } from "../workbench/output-log.ts";

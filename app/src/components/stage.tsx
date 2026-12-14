@@ -12,18 +12,16 @@ import {
   Tooltip,
   VisuallyHidden,
 } from "@mantine/core";
-import {
-  IconAlertTriangle,
-  IconCopy,
-  IconCrosshair,
-  IconDice5,
-  IconLink,
-  IconPlayerPause,
-  IconPlayerPlay,
-  IconPlayerSkipBack,
-  IconPlayerTrackNext,
-  IconPlayerTrackPrev,
-} from "@tabler/icons-react";
+import IconAlertTriangle from "@tabler/icons-react/icons/IconAlertTriangle";
+import IconCopy from "@tabler/icons-react/icons/IconCopy";
+import IconCrosshair from "@tabler/icons-react/icons/IconCrosshair";
+import IconDice5 from "@tabler/icons-react/icons/IconDice5";
+import IconLink from "@tabler/icons-react/icons/IconLink";
+import IconPlayerPause from "@tabler/icons-react/icons/IconPlayerPause";
+import IconPlayerPlay from "@tabler/icons-react/icons/IconPlayerPlay";
+import IconPlayerSkipBack from "@tabler/icons-react/icons/IconPlayerSkipBack";
+import IconPlayerTrackNext from "@tabler/icons-react/icons/IconPlayerTrackNext";
+import IconPlayerTrackPrev from "@tabler/icons-react/icons/IconPlayerTrackPrev";
 import type { KeyboardEvent, PointerEvent, ReactElement, ReactNode, RefObject } from "react";
 import type { AgentLayerSpec, ModelDefinition } from "@mearman/motes-wasm";
 import type { FrameResponse, LayerInfo, ViewOptions } from "@mearman/motes/web";

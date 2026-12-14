@@ -12,7 +12,10 @@ import {
   Title,
   Tooltip,
 } from "@mantine/core";
-import { IconCopy, IconCrosshair, IconDownload, IconFlask } from "@tabler/icons-react";
+import IconCopy from "@tabler/icons-react/icons/IconCopy";
+import IconCrosshair from "@tabler/icons-react/icons/IconCrosshair";
+import IconDownload from "@tabler/icons-react/icons/IconDownload";
+import IconFlask from "@tabler/icons-react/icons/IconFlask";
 import type { ReactElement, ReactNode } from "react";
 import type { AgentLayerSpec, ModelDefinition, ParameterValue } from "@mearman/motes-wasm";
 import type {

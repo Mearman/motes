@@ -13,7 +13,7 @@ import {
   Title,
   VisuallyHidden,
 } from "@mantine/core";
-import { IconPlus } from "@tabler/icons-react";
+import IconPlus from "@tabler/icons-react/icons/IconPlus";
 import { useId } from "react";
 import type { ReactElement } from "react";
 import type {

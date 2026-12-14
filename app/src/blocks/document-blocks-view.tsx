@@ -4,14 +4,12 @@ import type { CheckResult, Diagnostic, DocumentPath, MotesDocument } from "@mear
 import * as Blockly from "blockly/core";
 import * as English from "blockly/msg/en";
 import { ActionIcon, Tooltip } from "@mantine/core";
-import {
-  IconArrowBackUp,
-  IconArrowForwardUp,
-  IconFocusCentered,
-  IconSearch,
-  IconZoomIn,
-  IconZoomOut,
-} from "@tabler/icons-react";
+import IconArrowBackUp from "@tabler/icons-react/icons/IconArrowBackUp";
+import IconArrowForwardUp from "@tabler/icons-react/icons/IconArrowForwardUp";
+import IconFocusCentered from "@tabler/icons-react/icons/IconFocusCentered";
+import IconSearch from "@tabler/icons-react/icons/IconSearch";
+import IconZoomIn from "@tabler/icons-react/icons/IconZoomIn";
+import IconZoomOut from "@tabler/icons-react/icons/IconZoomOut";
 import { useCallback, useEffect, useRef } from "react";
 import type { ReactElement } from "react";
 import { BLOCKLY_MEDIA_DIRECTORY } from "../offline/paths.ts";

@@ -13,7 +13,10 @@ import {
   Text,
   Title,
 } from "@mantine/core";
-import { IconCopy, IconLink, IconPlayerPlay, IconUpload } from "@tabler/icons-react";
+import IconCopy from "@tabler/icons-react/icons/IconCopy";
+import IconLink from "@tabler/icons-react/icons/IconLink";
+import IconPlayerPlay from "@tabler/icons-react/icons/IconPlayerPlay";
+import IconUpload from "@tabler/icons-react/icons/IconUpload";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { DragEvent, ReactElement } from "react";
 import { mergeLogs } from "@mearman/motes-wasm";

@@ -1,5 +1,7 @@
 import { ActionIcon, Box, Group, ScrollArea, Tabs, Text, Tooltip } from "@mantine/core";
-import { IconClearAll, IconCopy, IconX } from "@tabler/icons-react";
+import IconClearAll from "@tabler/icons-react/icons/IconClearAll";
+import IconCopy from "@tabler/icons-react/icons/IconCopy";
+import IconX from "@tabler/icons-react/icons/IconX";
 import { useEffect, useRef } from "react";
 import type { ReactElement } from "react";
 import { BOTTOM_TABS, useLayout } from "./layout.tsx";

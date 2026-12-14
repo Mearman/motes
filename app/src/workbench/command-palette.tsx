@@ -1,21 +1,19 @@
 import { Spotlight } from "@mantine/spotlight";
 import type { SpotlightActionGroupData } from "@mantine/spotlight";
-import {
-  IconAdjustmentsHorizontal,
-  IconBox,
-  IconCode,
-  IconFlask,
-  IconKeyboard,
-  IconLayout,
-  IconLink,
-  IconMoon,
-  IconPlayerPlay,
-  IconPlayerSkipBack,
-  IconPlayerTrackNext,
-  IconPlayerTrackPrev,
-  IconSearch,
-  IconSun,
-} from "@tabler/icons-react";
+import IconAdjustmentsHorizontal from "@tabler/icons-react/icons/IconAdjustmentsHorizontal";
+import IconBox from "@tabler/icons-react/icons/IconBox";
+import IconCode from "@tabler/icons-react/icons/IconCode";
+import IconFlask from "@tabler/icons-react/icons/IconFlask";
+import IconKeyboard from "@tabler/icons-react/icons/IconKeyboard";
+import IconLayout from "@tabler/icons-react/icons/IconLayout";
+import IconLink from "@tabler/icons-react/icons/IconLink";
+import IconMoon from "@tabler/icons-react/icons/IconMoon";
+import IconPlayerPlay from "@tabler/icons-react/icons/IconPlayerPlay";
+import IconPlayerSkipBack from "@tabler/icons-react/icons/IconPlayerSkipBack";
+import IconPlayerTrackNext from "@tabler/icons-react/icons/IconPlayerTrackNext";
+import IconPlayerTrackPrev from "@tabler/icons-react/icons/IconPlayerTrackPrev";
+import IconSearch from "@tabler/icons-react/icons/IconSearch";
+import IconSun from "@tabler/icons-react/icons/IconSun";
 import type { ReactElement } from "react";
 import type { Command } from "./commands.tsx";
 import { HOTKEYS } from "./commands.tsx";

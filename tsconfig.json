@@ -3,6 +3,7 @@
     "allowImportingTsExtensions": true,
     "exactOptionalPropertyTypes": true,
     "forceConsistentCasingInFileNames": true,
+    "incremental": true,
     "isolatedModules": true,
     "lib": ["ES2023"],
     "module": "NodeNext",
@@ -15,6 +16,7 @@
     "skipLibCheck": true,
     "strict": true,
     "target": "ES2023",
+    "tsBuildInfoFile": ".cache/tsc/root.tsbuildinfo",
     "types": ["node"],
     "verbatimModuleSyntax": true
   },
