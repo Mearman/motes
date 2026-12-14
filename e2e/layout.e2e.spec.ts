@@ -829,6 +829,10 @@ for (const size of SIZES) {
         await expect(page.getByTestId("world-canvas")).toHaveAttribute("data-frames", /^[1-9]\d*$/u, {
           timeout: DRAW_MS,
         });
+        if (size.width < NARROW_PX) {
+          // A phone shows the model's tabs under the picture rather than in a side panel.
+          await page.getByRole("tab", { name: "Layers" }).click();
+        }
         if (depth.openCut) {
           await page.getByRole("switch", { name: "Cut away part of the box" }).check();
         }
