@@ -3,7 +3,7 @@ import { chmodSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { parse } from "yaml";
+import { parse, parseAllDocuments } from "yaml";
 import playwrightConfig from "../playwright.config.ts";
 import { commitTypes } from "../release.config.ts";
 import { MIN_RELEASE_INTERVAL_HOURS } from "../scripts/release-eligibility.ts";
@@ -413,87 +413,93 @@ describe("GitHub Actions workflows", () => {
     });
   });
 
-  describe("the browser installs", () => {
-    /** The longest a browser install step may run: a normal install takes under a minute, so a stalled mirror fails the step and a rerun gets another runner long before the job's own limit. */
-    const INSTALL_LIMIT_MINUTES = 10;
-    /** The engines a job that opens a link made in one engine in the others needs installed together. */
+  describe("the browser jobs' container", () => {
+    /** The job that opens a link made in one engine in the others. */
     const CROSS_ENGINE_JOB = "cross-engine";
-    const ALL_ENGINES = ["chromium", "firefox", "webkit"];
+    /** Every job that launches a browser: each runs in the Playwright image, whose browsers and system packages are baked in. */
+    const BROWSER_JOBS = ["engine", CROSS_ENGINE_JOB, "pages-offline"];
+    const IMAGE = /^mcr\.microsoft\.com\/playwright:v(\d+\.\d+\.\d+)-[a-z]+$/u;
 
     /**
-     * Every step that installs a browser or its system packages, by the job that holds it.
-     * @returns The jobs' identifiers with their install steps.
+     * The `@playwright/test` version the lockfile resolves for the workspace root.
+     * @returns The locked version.
      */
-    function installers(): [string, Record<string, unknown>][] {
-      return [...jobs().keys()].flatMap((id) =>
-        stepsOf(id)
-          .filter((step) => String(step.run).includes("playwright install"))
-          .map((step): [string, Record<string, unknown>] => [id, step]),
-      );
+    function lockedPlaywright(): string {
+      const lock = parseAllDocuments(readFileSync(join(import.meta.dirname, "..", "pnpm-lock.yaml"), "utf8"))
+        .map((document): unknown => document.toJS())
+        .find((value) => isRecord(value) && isRecord(value.importers));
+      if (!isRecord(lock) || !isRecord(lock.importers)) {
+        throw new Error("pnpm-lock.yaml has no importers");
+      }
+      const root = lock.importers["."];
+      const dependencies = isRecord(root) ? root.devDependencies : undefined;
+      const entry = isRecord(dependencies) ? dependencies["@playwright/test"] : undefined;
+      if (!isRecord(entry) || typeof entry.version !== "string") {
+        throw new Error("the lockfile does not resolve @playwright/test for the root");
+      }
+
+      return entry.version;
     }
 
     /**
-     * The engine names a step's command installs.
-     * @param step - An install step.
-     * @returns The words after `install` or `install-deps`.
+     * The container a job runs in.
+     * @param id - The job's identifier.
+     * @returns The container's mapping.
      */
-    function enginesOf(step: Readonly<Record<string, unknown>>): string[] {
-      return String(step.run)
-        .split("\n")
-        .flatMap((line) => {
-          const match = /playwright install(?:-deps)?((?: [^\s&|;]+)*)/u.exec(line);
+    function containerOf(id: string): Record<string, unknown> {
+      const container = jobs().get(id)?.container;
+      if (!isRecord(container)) {
+        throw new Error(`job ${id} has no container mapping`);
+      }
 
-          const words = (match?.[1] ?? "").match(/\$\{\{[^}]*\}\}|[^\s]+/gu);
-
-          return words ?? [];
-        });
+      return container;
     }
 
-    it("finds the install steps of the engine, cross-engine and deployed-site jobs", () => {
-      expect(new Set(installers().map(([id]) => id))).toEqual(
-        new Set(["engine", CROSS_ENGINE_JOB, "pages-offline"]),
+    it("runs every job that launches a browser in the Playwright image of the locked version", () => {
+      const locked = lockedPlaywright();
+      for (const id of BROWSER_JOBS) {
+        const image = String(containerOf(id).image);
+        expect(image, id).toMatch(IMAGE);
+        expect(IMAGE.exec(image)?.[1], `${id}: image version against pnpm-lock.yaml`).toBe(locked);
+      }
+    });
+
+    it("pins @playwright/test exactly, so the lockfile's version is the one named in package.json", () => {
+      const manifest: unknown = JSON.parse(
+        readFileSync(join(import.meta.dirname, "..", "package.json"), "utf8"),
       );
+      const dependencies = isRecord(manifest) && isRecord(manifest.devDependencies) ? manifest.devDependencies : {};
+      expect(dependencies["@playwright/test"]).toBe(lockedPlaywright());
     });
 
-    it("bounds every install step well inside its job's timeout, so a stall fails fast", () => {
-      for (const [id, step] of installers()) {
-        const limit = step["timeout-minutes"];
-        const jobLimit = Number(jobs().get(id)?.["timeout-minutes"]);
-        expect(typeof limit, `${id}: ${String(step.name)}`).toBe("number");
-        expect(Number(limit), `${id}: ${String(step.name)}`).toBeLessThanOrEqual(
-          INSTALL_LIMIT_MINUTES,
-        );
-        expect(Number(limit) * 2, `${id}: ${String(step.name)}`).toBeLessThanOrEqual(jobLimit);
+    it("gives the container an init process and the host's shared memory, as Chromium needs", () => {
+      for (const id of BROWSER_JOBS) {
+        const options = String(containerOf(id).options);
+        expect(options, id).toMatch(/--init\b/u);
+        expect(options, id).toMatch(/--ipc=host\b/u);
       }
     });
 
-    it("installs only the engine a job runs, and all three only where one engine opens the others", () => {
-      for (const [id, step] of installers()) {
-        const names = enginesOf(step);
-        if (id === CROSS_ENGINE_JOB) {
-          expect(names, id).toEqual(ALL_ENGINES);
-        } else {
-          expect(names, `${id}: ${String(step.name)}`).toEqual(["${{ matrix.engine }}"]);
-        }
-      }
-    });
-
-    it("runs no apt step outside a bounded install step", () => {
+    it("installs no system package and downloads no browser in any job: the image holds them", () => {
       for (const id of jobs().keys()) {
         for (const step of stepsOf(id)) {
-          if (/\bapt(?:-get)?\b/u.test(String(step.run))) {
-            expect(typeof step["timeout-minutes"], `${id}: ${String(step.name)}`).toBe("number");
-          }
+          const run = String(step.run);
+          expect(run, `${id}: ${String(step.name)}`).not.toMatch(/\bapt(?:-get)?\b/u);
+          expect(run, `${id}: ${String(step.name)}`).not.toContain("playwright install");
+          expect(JSON.stringify(step.with ?? {}), `${id}: ${String(step.name)}`).not.toContain(
+            "ms-playwright",
+          );
         }
       }
     });
 
-    it("keeps each engine's downloaded browsers in a cache of its own", () => {
-      for (const id of ["engine", "pages-offline"]) {
-        const cache = stepsOf(id).find((step) =>
-          JSON.stringify(step.with ?? {}).includes("ms-playwright"),
-        );
-        expect(JSON.stringify(cache?.with), id).toContain("matrix.engine");
+    it("runs each browser job's tests under a display, which the image provides", () => {
+      for (const id of BROWSER_JOBS) {
+        const runs = stepsOf(id).filter((step) => /\bplaywright test\b|\bpnpm e2e\b/u.test(String(step.run)));
+        expect(runs, id).not.toEqual([]);
+        for (const step of runs) {
+          expect(String(step.run), id).toContain("xvfb-run --auto-servernum");
+        }
       }
     });
 
