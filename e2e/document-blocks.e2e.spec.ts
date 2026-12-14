@@ -287,7 +287,8 @@ test("builds a rule with the keyboard alone: a block from the toolbox put into t
       )
       .toBe(true);
   };
-  const labelled = (pattern: RegExp) => async (): Promise<boolean> => pattern.test(await focused());
+  const labelled = (pattern: Readonly<RegExp>) => async (): Promise<boolean> =>
+    pattern.test(await focused());
   // Down to the first stack's hat; T opens the toolbox; Down to Control and Right into its flyout; Down to let; Enter takes it into the workspace to be placed; Down until it marks a place in the rule, and Enter puts it there.
   await pressUntil("ArrowDown", "the first hat", labelled(/^Begin stack/u));
   await page.keyboard.press("t");
