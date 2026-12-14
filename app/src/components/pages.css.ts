@@ -29,6 +29,7 @@ export const cardGrid = style({
 
 /** A model card of the gallery: lifts and takes the primary colour on its edge when pointed at or focused. */
 export const card = style({
+  backgroundColor: workbench.surface,
   color: "inherit",
   display: "flex",
   flexDirection: "column",
@@ -50,11 +51,12 @@ export const card = style({
   },
 });
 
-/** The strip a card's thumbnail sits on, in the stage's colour so every picture has the same backdrop. */
+/** The strip a card's thumbnail sits on, in the stage's colour with a crisp bottom seam so every picture separates cleanly from its card body. */
 export const thumbnailFrame = style({
   alignItems: "center",
   aspectRatio: "16 / 10",
   backgroundColor: workbench.stage,
+  borderBottom: `${rem(1)} solid ${workbench.divider}`,
   display: "flex",
   justifyContent: "center",
   overflow: "hidden",
@@ -65,7 +67,58 @@ export const thumbnail = style({
   height: "100%",
   imageRendering: "pixelated",
   objectFit: "contain",
+  transition: "transform 180ms ease-out",
   width: "100%",
+  selectors: {
+    [`${card}:hover &, ${card}:focus-visible &`]: {
+      transform: "scale(1.03)",
+    },
+  },
+  "@media": {
+    "(prefers-reduced-motion: reduce)": {
+      transition: "none",
+      selectors: { [`${card}:hover &, ${card}:focus-visible &`]: { transform: "none" } },
+    },
+  },
+});
+
+/** Restrained footer inside a gallery card showing model metadata and a subtle hover arrow. */
+export const cardFooter = style({
+  alignItems: "center",
+  borderTop: `${rem(1)} solid ${workbench.borderSubtle}`,
+  color: workbench.quiet,
+  display: "flex",
+  fontSize: vars.fontSizes.xs,
+  gap: vars.spacing.xs,
+  justifyContent: "space-between",
+  marginTop: "auto",
+  paddingTop: vars.spacing.xs,
+});
+
+export const cardArrow = style({
+  opacity: 0.45,
+  transition: "transform 150ms ease-out, opacity 150ms ease-out",
+  selectors: {
+    [`${card}:hover &, ${card}:focus-visible &`]: {
+      opacity: 1,
+      transform: `translateX(${rem(2)})`,
+    },
+  },
+  "@media": {
+    "(prefers-reduced-motion: reduce)": {
+      transition: "none",
+      selectors: { [`${card}:hover &, ${card}:focus-visible &`]: { transform: "none" } },
+    },
+  },
+});
+
+const SEARCH_MIN_PX = 220;
+const SEARCH_MAX_PX = 340;
+
+/** Search input on the gallery page, sized to share a row with category filter chips. */
+export const gallerySearch = style({
+  flex: `1 1 ${rem(SEARCH_MIN_PX)}`,
+  maxWidth: rem(SEARCH_MAX_PX),
 });
 
 /** The coloured dot before a category's heading, as Scratch colours its block categories. */
