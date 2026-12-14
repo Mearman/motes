@@ -24,7 +24,7 @@ import { markedBlock } from "./marks.ts";
 import { blockExtra, setPlaced } from "./definitions.ts";
 import type { Position } from "./plan.ts";
 import { documentToolbox } from "./toolbox.ts";
-import { loadDocument, readWorkspace } from "./workspace.ts";
+import { loadDocument, readWorkspace, updateDocument } from "./workspace.ts";
 
 /** An edit made in the blocks: what the workspace now holds, the path of each block in it, and what checking it found. */
 export interface BlocksEdit {
@@ -182,6 +182,9 @@ class DocumentSession {
 
   public readonly gate: EditGate;
 
+  /** The document the workspace shows, the last drawn or read back as valid, which a change from outside is drawn against. */
+  private shown: MotesDocument | undefined;
+
   public loading = false;
 
   /** Whether the blocks have been framed, which waits until the workspace has a size: a view drawn hidden has none. */
@@ -205,13 +208,22 @@ class DocumentSession {
    */
   public draw(document: MotesDocument): void {
     this.loading = true;
+    const recording = Blockly.Events.getRecordUndo();
     try {
-      loadDocument(this.workspace, document);
+      if (this.shown === undefined) {
+        loadDocument(this.workspace, document);
+      } else {
+        updateDocument(this.workspace, this.shown, document);
+      }
+      // Laying the hats out is part of drawing, not an edit to undo.
+      Blockly.Events.setRecordUndo(false);
       layOut(this.workspace);
       this.paths = readWorkspace(this.workspace).paths;
     } finally {
+      Blockly.Events.setRecordUndo(recording);
       this.loading = false;
     }
+    this.shown = document;
     this.gate.drew(document);
   }
 
@@ -223,6 +235,9 @@ class DocumentSession {
     const { draft, paths } = readWorkspace(this.workspace);
     this.paths = paths;
     const result = checkDocument(draft);
+    if (result.ok) {
+      this.shown = result.document;
+    }
 
     return this.gate.report(result) ? { draft, paths, result } : undefined;
   }
