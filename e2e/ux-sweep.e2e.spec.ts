@@ -130,6 +130,15 @@ for (const width of SIDE_PANEL_WIDTHS) {
       (await tabs.all()).map(async (tab) => (await tab.boundingBox())?.y ?? Number.NaN),
     );
     expect(new Set(tops.map(Math.round)).size).toBe(1);
+    // Page script, as text: each tab must end inside the list that holds it, not spill into the pane beside it.
+    const spill: unknown = await page.evaluate(`(() => {
+      const list = document.querySelector('[role=tablist]');
+      const edge = list.getBoundingClientRect().right;
+      return [...list.querySelectorAll('[role=tab]')]
+        .map((tab) => [tab.textContent, Math.round(tab.getBoundingClientRect().right - edge)])
+        .filter(([, past]) => past > 0);
+    })()`);
+    expect(spill).toEqual([]);
   });
 }
 
