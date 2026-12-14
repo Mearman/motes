@@ -205,9 +205,16 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-      # The system packages are installed by apt, once and without a time limit: `timeout` stops playwright but leaves the apt-get it started running, holding the dpkg lock, so a retry of the combined install failed on the lock whenever a mirror was slow.
+      # The runner's Ubuntu mirror is sometimes slow enough that the system packages take the whole job's time, so each attempt is bounded and tried again. `timeout` stops playwright but leaves the apt-get it started running, holding the dpkg lock, so the leftover apt and dpkg are killed before the next attempt; the packages already fetched stay in apt's cache and are not fetched again.
       - name: Install the browsers' system packages
-        run: pnpm exec playwright install-deps chromium firefox webkit
+        run: |
+          for _ in 1 2 3; do
+            timeout 300 pnpm exec playwright install-deps chromium firefox webkit && exit 0
+            sudo pkill -KILL -x apt-get || true
+            sudo pkill -KILL -x dpkg || true
+            sudo dpkg --configure -a
+          done
+          exit 1
       # A browser download that stalls is abandoned and tried again instead of holding the job for hours.
       - name: Install the browsers
         run: |
@@ -487,9 +494,16 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-      # The system packages are installed by apt, once and without a time limit: `timeout` stops playwright but leaves the apt-get it started running, holding the dpkg lock, so a retry of the combined install failed on the lock whenever a mirror was slow.
+      # The runner's Ubuntu mirror is sometimes slow enough that the system packages take the whole job's time, so each attempt is bounded and tried again. `timeout` stops playwright but leaves the apt-get it started running, holding the dpkg lock, so the leftover apt and dpkg are killed before the next attempt; the packages already fetched stay in apt's cache and are not fetched again.
       - name: Install the browsers' system packages
-        run: pnpm exec playwright install-deps chromium firefox webkit
+        run: |
+          for _ in 1 2 3; do
+            timeout 300 pnpm exec playwright install-deps chromium firefox webkit && exit 0
+            sudo pkill -KILL -x apt-get || true
+            sudo pkill -KILL -x dpkg || true
+            sudo dpkg --configure -a
+          done
+          exit 1
       # A browser download that stalls is abandoned and tried again instead of holding the job for hours.
       - name: Install the browsers
         run: |
