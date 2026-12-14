@@ -38,7 +38,7 @@ def census(which: float) -> float:
     return present if which == 0.0 else paces if which == 1.0 else stopped
 @traffic.setup(0x7aff)
 def setup():
-    cells = []
+    cells: list[float] = []
     for index in upto(length.value):
         cells = with_appended(cells, index)
     cars = nearest(density.value * length.value)

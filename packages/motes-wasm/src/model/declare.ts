@@ -28,6 +28,7 @@ const RESERVED_MEMBERS: ReadonlySet<string> = new Set([
   "count",
   "die",
   "first",
+  "firstOccupant",
   "moveTo",
   "name",
   "neighbours",

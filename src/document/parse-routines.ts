@@ -1,6 +1,7 @@
 import { expression } from "./parse-expressions.ts";
 import { withTrivia } from "./parse-site.ts";
 import { readBody } from "./parse-statements.ts";
+import { EMPTY_LIST_TYPE } from "./print-context.ts";
 import type { ParseContext } from "./parse-context.ts";
 import type { Reading, Request } from "./parse-site.ts";
 import type { Block, Range, Stmt } from "./parse-syntax.ts";
@@ -11,8 +12,18 @@ const TYPESCRIPT_MOTE = /^ReturnType<typeof ([A-Za-z_][A-Za-z0-9_]*)\.at>$/u;
 
 /** What a routine's parameter or result is annotated with in each language. */
 const SCALARS = {
-  python: { condition: "bool", number: "float", numbers: "list[float]", procedure: "None" },
-  typescript: { condition: "boolean", number: "number", numbers: "number[]", procedure: "void" },
+  python: {
+    condition: "bool",
+    number: "float",
+    numbers: EMPTY_LIST_TYPE.python,
+    procedure: "None",
+  },
+  typescript: {
+    condition: "boolean",
+    number: "number",
+    numbers: EMPTY_LIST_TYPE.typescript,
+    procedure: "void",
+  },
 } as const;
 
 /**

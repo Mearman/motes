@@ -50,7 +50,7 @@ def capacity_at(x: float, y: float) -> float:
     return minimum(5.0 - 1.0, floor(fitted * 5.0))
 # The wealth of every living agent in the order of the cells they stand in, the share of it held by the poorer (the Gini coefficient), the mean, the number alive and the sugar on the patches, by which of them is asked for.
 def census(which: float) -> float:
-    held = []
+    held: list[float] = []
     sum = 0.0
     for each in agent.by_cell():
         held = with_appended(held, each.wealth)
@@ -95,7 +95,7 @@ def forage_rule(me):
     best_sugar = -1.0
     best_ring = 0.0
     best = empty_motes(patch)
-    visited = []
+    visited: list[float] = []
     for ring in upto(me.vision + 1.0):
         reached = cells_within(here, ring)
         for index in without(reached, visited):

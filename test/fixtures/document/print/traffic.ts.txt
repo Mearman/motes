@@ -38,7 +38,7 @@ function census(which: number): number {
   return which === 0 ? present : which === 1 ? paces : stopped;
 }
 traffic.setup(0x7aff, () => {
-  let cells = [];
+  let cells: number[] = [];
   for (const index of range(length.value)) {
     cells = withAppended(cells, index);
   }

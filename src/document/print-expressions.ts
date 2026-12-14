@@ -19,6 +19,8 @@ export interface ExpressionSyntax {
   readonly and: string;
   /** What a comparison operator prints as. */
   readonly comparison: Readonly<Record<"!=" | "<" | "<=" | "==" | ">" | ">=", string>>;
+  /** Prints the patch under a mote: a patch kind's own `at` of the mote's cell in TypeScript, where a mote has the fields of its kind in its type, and the mote's `cell` in Python, where it has not. */
+  readonly cell: (node: ExpressionNode<"cell">, p: Printer, path: DocumentPath) => void;
   /** Prints a conditional value. */
   readonly cond: (node: ExpressionNode<"cond">, p: Printer, path: DocumentPath) => void;
   /** Prints a division: the operator `/` in TypeScript, a call of `divide` in Python, where `/` raises on a zero divisor. */
@@ -190,10 +192,7 @@ export function expressionTable(syntax: ExpressionSyntax): ExpressionTable {
       );
       p.writer.write(")");
     },
-    cell: (node, p, path) => {
-      p.base(node.mote, [...path, "mote"]);
-      p.writer.write(".cell");
-    },
+    cell: syntax.cell,
     cellIndex: (node, p, path) => {
       callApi(p, "cellIndex", [argument(p, node.mote, [...path, "mote"])]);
     },
@@ -252,7 +251,7 @@ export function expressionTable(syntax: ExpressionSyntax): ExpressionTable {
       p.writer.write(syntax.false);
     },
     firstOccupant: (node, p, path) => {
-      callMember(p, { base: node.at, path: [...path, "at"] }, "first", [
+      callMember(p, { base: node.at, path: [...path, "at"] }, "firstOccupant", [
         () => {
           p.writer.write(p.name(node.kind));
         },

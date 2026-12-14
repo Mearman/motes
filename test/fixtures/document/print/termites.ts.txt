@@ -58,7 +58,7 @@ function chips_after_actions(site: ReturnType<typeof patch.at>): number {
 }
 // The piles of chips on the ground, which are maximal sets of cells holding a chip that are joined by neighbour links: the chips on the ground, the number of piles or the mean size of a pile.
 function piles(which: number): number {
-  let seen = [];
+  let seen: number[] = [];
   for (const slot of range(count(patch))) {
     seen = withAppended(seen, 0);
   }
@@ -96,7 +96,7 @@ termites_2.setup(0x7e51, () => {
   }
 });
 termites_2.rule("forage", termite, "sequential", (me) => {
-  let here = pick(me.cell.neighbours());
+  let here = pick(patch.at(cellIndex(me)).neighbours());
   me.moveTo(here);
   if (chips_after_actions(here) === 0) {
     return;

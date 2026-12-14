@@ -104,7 +104,7 @@ canal_builders.rule("rain", cell, "synchronous", (me) => {
 });
 // In canal mode a digger cuts its cell down to a bed that falls a sixteenth for each cell of distance to the target and then steps to a land neighbour nearer to it; in dam mode it raises the lowest neighbouring ground towards the water standing here and follows the water.
 canal_builders.rule("dig", digger, "sequential", (me) => {
-  let here = me.cell;
+  let here = cell.at(cellIndex(me));
   let index = cellIndex(here);
   if (mode.value === "canal") {
     if (in_target(index)) {

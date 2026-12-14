@@ -1,5 +1,5 @@
 import { renameIdentifier } from "./print-api.ts";
-import { describe } from "./parse-expressions.ts";
+import { describe } from "./parse-literals.ts";
 import type { DocumentPath } from "./diagnostics.ts";
 import type { ParseContext } from "./parse-context.ts";
 import type { Argument, Block, Expr, Range, Stmt } from "./parse-syntax.ts";

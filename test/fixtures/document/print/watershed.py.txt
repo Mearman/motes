@@ -45,7 +45,7 @@ def terrain_height(index: float, x: float, y: float) -> float:
 def census(which: float) -> float:
     width = size.value + 2.0
     cells = cell.all()
-    sizes = []
+    sizes: list[float] = []
     for index in upto(width * width):
         sizes = with_appended(sizes, 0.0)
     unsettled = 0.0

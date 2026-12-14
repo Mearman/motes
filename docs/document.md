@@ -120,6 +120,8 @@ A fold starts from a literal `0`, which is positive zero, so a fold over nothing
 
 A number list is a local made with `numbers` (its elements, none for an empty list). It is changed by `append` and `setItem` and read by `length`, `item`, `ascending`, `take`, `minus` and `contains`. `each` loops over a list of numbers as it does over motes, and `pick` chooses an element with one draw as it does a mote.
 
+A local that starts as an empty list is annotated with its element type in the printed program, `let seen: number[] = [];` in TypeScript and `seen: list[float] = []` in Python, because neither language can read the type of an element from no elements and TypeScript marks the local as an implicit `any[]`. The parser reads that annotation back and refuses one on any other local, since the type of every other local is its value's. A list of motes starts as `emptyMotes(kind)`, which has its kind in its type.
+
 A list of motes is built the same way. `motes` is an empty list of the motes of a kind, and `append` adds a mote of that kind to a local that holds it, so a rule or the setup can scan cells into a vacancy list and `pick` from it. `length`, `item`, `take`, `minus` and `pick` take a list of motes as they take a list of numbers, and give a mote or a list of motes. `minus` leaves out the motes of the second list by identity, keeping the first list's order.
 
 A local may hold a list of motes, a mote chosen from it and a list made from it. The printers write them with the same model API functions, which take both kinds of list, and the list is the engine's own list type, so `sum`, `countWhere` and `best` read it as they read a list the engine gave.
@@ -193,6 +195,12 @@ The corpus has `small-world`, an epidemic that spreads along the links with the 
 A space may also be a geodesic sphere, which has `shape: "sphere"` and a `frequency`, a size as an axis's is. Its cells are the vertices of an icosahedron with each edge divided into `frequency` segments and projected onto the unit sphere, so there are ten times the square of the frequency plus two of them, and the neighbours of a cell are those the subdivision gives it, in the engine's order. A position is a point of the unit sphere, so a document with a sphere has three coordinates for `coordinate` and `pos`, and `centreOf` gives the point at a cell's centre. `cellOf` of a point is the nearest cell, and `cellIndex` of a mote is the cell holding its position. The printers write `sphere(frequency)` in TypeScript and Python. A frequency is checked as a size is (`space-size`), so a constant or the least value of an integer parameter is a whole number of at least 1.
 
 The corpus has `sphere`, whose metrics count the cells, read the first cell's neighbours and centre, and take the cell of a centre back, equal on the engine and the wheel.
+
+## Motes of a kind, and the patch under a mote
+
+A mote's type carries the fields of its own kind, so a value of one kind is not assignable to a variable of another, and a list of patches (`neighbours`, `within`, `all`, `emptyMotes(patches)`) is one type whichever way it was made. The patches a patch has are of its own kind, and the printers write the patch under a free mote as the patches kind's own `at` of the mote's cell (`patches.at(cellIndex(me))` in TypeScript, `me.cell` in Python), so that it has the fields of the kind in its type: the member `cell` of a mote has the fields of no kind in particular, which is right only for a model that never reads a field of it. The TypeScript parser reads `kind.at(cellIndex(mote))` for a patches kind as the `cell` block and refuses the member `cell` there, so a program has one spelling for it.
+
+The first mote of a kind on a patch is `firstOccupant`, `me.firstOccupant(kind)` in TypeScript and `me.first_occupant(kind)` in Python. It gives the mote itself, never `undefined` or `None`, and is a run-time error (`RangeError`, `ValueError`) on a patch with none, so a program checks `occupantCount` first, which the validator does not require but every registered model does. The API's `first` is the form for a caller that wants `undefined` or `None` for none; the document has no block for it.
 
 ## Cells by index, and the engine's two analysis helpers
 

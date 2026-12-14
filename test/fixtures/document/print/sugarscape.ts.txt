@@ -49,7 +49,7 @@ function capacity_at(x: number, y: number): number {
 }
 // The wealth of every living agent in the order of the cells they stand in, the share of it held by the poorer (the Gini coefficient), the mean, the number alive and the sugar on the patches, by which of them is asked for.
 function census(which: number): number {
-  let held = [];
+  let held: number[] = [];
   let sum = 0;
   for (const each of agent.byCell()) {
     held = withAppended(held, each.wealth);
@@ -103,7 +103,7 @@ sugarscape.rule("forage", agent, "sequential", (me) => {
   let best_sugar = -1;
   let best_ring = 0;
   let best = emptyMotes(patch);
-  let visited = [];
+  let visited: number[] = [];
   for (const ring of range(me.vision + 1)) {
     let reached = cellsWithin(here, ring);
     for (const index of without(reached, visited)) {

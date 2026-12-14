@@ -87,7 +87,7 @@ light_competition.metric("air", lambda: item_at(cell.all(), size.value + 1.0 + (
 light_competition.metric("drained", lambda: item_at(cell.all(), (size.value + 1.0) * (size.value + 2.0)).depth)
 @light_competition.metric("inequality")
 def inequality_metric():
-    plants = []
+    plants: list[float] = []
     for c in cell.all():
         if is_land(cell_index(c)) and c.mass > 0.0:
             plants = with_appended(plants, c.mass)

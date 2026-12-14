@@ -380,6 +380,11 @@
       "typescript": "first"
     },
     {
+      "python": "first_occupant",
+      "scope": "mote",
+      "typescript": "firstOccupant"
+    },
+    {
       "python": "die",
       "scope": "mote",
       "typescript": "die"

@@ -72,7 +72,7 @@ def hunt_rule(me):
     me.move_to(target)
     energy = me.energy - 1.0
     if target.count(sheep) > 0.0:
-        target.first(sheep).die()
+        target.first_occupant(sheep).die()
         energy += wolf_gain.value
     if energy <= 0.0:
         me.die()

@@ -1,5 +1,6 @@
 import { RESERVED_FIELD_NAMES } from "./identifiers.ts";
 import { BINARY_MATH, MATH_FUNCTIONS } from "./schema-types.ts";
+import { describe, numberValue } from "./parse-literals.ts";
 import { nearest } from "./parse-suggestions.ts";
 import { spell, unspell } from "./print-api.ts";
 import type { DocumentPath } from "./diagnostics.ts";
@@ -205,60 +206,6 @@ export function fieldReference(context: ParseContext, node: Expr): FieldReferenc
   return { field: node.property, kind: kindNamed(context, node.object) };
 }
 
-const MAX_QUOTED = 40;
-const ELLIPSIS = "...";
-
-/**
- * What a piece of source is, for a message.
- * @param context - The parse.
- * @param node - The expression.
- * @returns The text, shortened.
- */
-export function describe(context: ParseContext, node: Expr): string {
-  const text = context.text.slice(node.from, node.to).replaceAll(/\s+/gu, " ");
-
-  return text.length > MAX_QUOTED
-    ? `${text.slice(0, MAX_QUOTED - ELLIPSIS.length)}${ELLIPSIS}`
-    : text;
-}
-
-const DECIMAL = /^(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/u;
-
-function numberValue(context: ParseContext, node: Expr & { readonly t: "number" }): number {
-  const value = DECIMAL.test(node.text) ? Number(node.text) : Number.NaN;
-  if (!Number.isFinite(value)) {
-    return context.reject(
-      node,
-      `the number ${node.text}`,
-      `the number ${node.text} is not part of the motes dialect; write a finite number in decimal, as in 0.5 or 1e-3`,
-    );
-  }
-
-  return value;
-}
-
-/**
- * The value of a number written in a declaration, which may be negative.
- * @param context - The parse.
- * @param node - The expression.
- * @returns The value.
- * @throws Rejection when it is not a number literal.
- */
-export function literalNumber(context: ParseContext, node: Expr): number {
-  if (node.t === "number") {
-    return numberValue(context, node);
-  }
-  if (node.t === "unary" && node.operator === "-" && node.operand.t === "number") {
-    return -numberValue(context, node.operand);
-  }
-
-  return context.reject(
-    node,
-    "something that is not a number",
-    `${describe(context, node)} is not a number; a declaration takes a number written out`,
-  );
-}
-
 const MEMBERS_OF_A_LIST = [
   "all",
   "best",
@@ -369,7 +316,7 @@ export const EXPRESSION_RECOGNISERS: { readonly [K in RecognisedKind]: Recognise
     };
   }),
   false: { form: { t: "atom" } },
-  firstOccupant: apiMethod("first", 1, (a) => ({
+  firstOccupant: apiMethod("firstOccupant", 1, (a) => ({
     at: a.receiver("at"),
     k: "firstOccupant",
     kind: a.kind(0),
@@ -704,6 +651,35 @@ function freeCall(
   );
 }
 
+/**
+ * Reads the patch under a mote as TypeScript writes it, `cell.at(cellIndex(mote))`: the patches kind's own `at` of the cell the mote is in, which has the kind's fields in its type.
+ * @param call - The call of `at`.
+ * @param receiver - What `at` is called on.
+ * @param operands - The call's arguments.
+ * @returns The `cell` node.
+ * @throws Rejection when it is not of that form.
+ */
+function patchOfMote(call: Call, receiver: Expr, operands: readonly Expr[]): Expression {
+  const { context } = call;
+  checkArity(call, "at", 1, operands.length);
+  const [index] = operands;
+  const [argument] = index?.t === "call" ? index.args : [];
+  if (
+    context.kindsById.get(kindNamed(context, receiver))?.patch !== true ||
+    index?.t !== "call" ||
+    context.member(index.callee.t === "name" ? index.callee.name : "") !== "cellIndex" ||
+    argument === undefined
+  ) {
+    return context.reject(
+      call.node,
+      "an at of this form",
+      "the patch under a mote is written patches.at(cellIndex(mote)), with the patches kind and the mote",
+    );
+  }
+
+  return { k: "cell", mote: expression(context, argument.value, [...call.path, "mote"]) };
+}
+
 function methodCall(
   call: Call,
   target: { readonly name: string; readonly receiver: Expr },
@@ -719,6 +695,9 @@ function methodCall(
       k: "occupantsAt",
       kind: kindNamed(context, target.receiver),
     };
+  }
+  if (typescript === "at" && context.language === "typescript" && target.receiver.t === "name") {
+    return patchOfMote(call, target.receiver, operands);
   }
   if ((typescript === "all" || typescript === "byCell") && target.receiver.t === "name") {
     checkArity(call, target.name, 0, operands.length);
@@ -827,7 +806,13 @@ function memberRead(
     return { k: "at", mote };
   }
   if (property === "cell") {
-    return { k: "cell", mote };
+    return context.language === "typescript"
+      ? context.reject(
+          node,
+          "the member cell",
+          "the patch under a mote is written patches.at(cellIndex(mote)) in TypeScript, so that it has the patches kind's fields in its type",
+        )
+      : { k: "cell", mote };
   }
 
   return { field: property, k: "of", mote };

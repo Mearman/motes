@@ -1,5 +1,6 @@
 import { RESERVED_FIELD_NAMES } from "./identifiers.ts";
-import { describe, expression, kindNamed, literalNumber } from "./parse-expressions.ts";
+import { expression, kindNamed } from "./parse-expressions.ts";
+import { describe, literalNumber } from "./parse-literals.ts";
 import { metric, rule, saltOf, setup } from "./parse-callbacks.ts";
 import { routine } from "./parse-routines.ts";
 import { bound, modelCall, stringOf, unbound, withTrivia } from "./parse-site.ts";

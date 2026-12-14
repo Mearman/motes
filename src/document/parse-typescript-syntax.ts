@@ -112,6 +112,7 @@ class Reader {
           }
 
           return done({
+            annotation: undefined,
             operator: textOf(this.#text, operator),
             t: "assignment",
             target: this.expression(target),
@@ -201,7 +202,10 @@ class Reader {
     kids: readonly SyntaxNode[],
     done: (shape: StmtShape, head?: number) => Stmt,
   ): Stmt {
-    const [keyword, name, equals, value, ...rest] = kids.filter((kid) => kid.name !== ";");
+    const annotation = kids.find((kid) => kid.name === "TypeAnnotation");
+    const [keyword, name, equals, value, ...rest] = kids.filter(
+      (kid) => kid.name !== ";" && kid !== annotation,
+    );
     if (
       keyword === undefined ||
       name?.name !== "VariableDefinition" ||
@@ -212,6 +216,7 @@ class Reader {
     }
 
     return done({
+      annotation: annotation === undefined ? undefined : annotationOf(this.#text, annotation),
       keyword: textOf(this.#text, keyword),
       name: textOf(this.#text, name),
       nameRange: { from: name.from, to: name.to },

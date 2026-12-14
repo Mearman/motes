@@ -1,5 +1,6 @@
 import {
   INFINITY,
+  cellIndex,
   chance,
   coordinate,
   f64,
@@ -39,7 +40,7 @@ terrain_dig.setup(0x7e44, () => {
   }
 });
 terrain_dig.rule("dig", digger, "sequential", (me) => {
-  let here = me.cell;
+  let here = cell.at(cellIndex(me));
   let before = here.height;
   let after = max(before - depth.value / 8, 0);
   here.set(cell.height, after);

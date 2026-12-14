@@ -1,6 +1,7 @@
 import {
   INFINITY,
   below,
+  cellIndex,
   count,
   emptyMotes,
   exp,
@@ -47,8 +48,8 @@ slime_mould.setup(0x51a1, () => {
 // A cell steps to its own place or a neighbour's, drawn with a probability rising exponentially with the chemical there, weighed against the strongest.
 slime_mould.rule("crawl", slime, "sequential", (me) => {
   let options = emptyMotes(patch);
-  options = withAppended(options, me.cell);
-  for (const n of me.cell.neighbours()) {
+  options = withAppended(options, patch.at(cellIndex(me)));
+  for (const n of patch.at(cellIndex(me)).neighbours()) {
     options = withAppended(options, n);
   }
   let strongest = 0 - INFINITY;
@@ -60,7 +61,7 @@ slime_mould.rule("crawl", slime, "sequential", (me) => {
     weighed += exp(sensitivity.value * (option.chemical - strongest));
   }
   let remaining = random() * weighed;
-  let chosen = me.cell;
+  let chosen = patch.at(cellIndex(me));
   for (const option of options) {
     chosen = option;
     remaining = remaining - exp(sensitivity.value * (option.chemical - strongest));

@@ -1,4 +1,5 @@
-import { kindNamed, expression, literalNumber } from "./parse-expressions.ts";
+import { kindNamed, expression } from "./parse-expressions.ts";
+import { literalNumber } from "./parse-literals.ts";
 import { modelCall, stringOf, unbound, withTrivia } from "./parse-site.ts";
 import { readReturning } from "./parse-routines.ts";
 import { readBody } from "./parse-statements.ts";

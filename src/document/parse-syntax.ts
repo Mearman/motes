@@ -128,6 +128,8 @@ export type StmtShape =
   | { readonly declaration: Stmt; readonly t: "export" }
   | { readonly expr: Expr; readonly t: "expression" }
   | {
+      /** The annotation written after the name, without its colon, or `undefined` for none. */
+      readonly annotation: string | undefined;
       readonly keyword: string;
       readonly name: string;
       readonly nameRange: Range;
@@ -140,6 +142,8 @@ export type StmtShape =
       readonly t: "import";
     }
   | {
+      /** The annotation written after the target, without its colon, or `undefined` for none. */
+      readonly annotation: string | undefined;
       readonly operator: string;
       readonly t: "assignment";
       readonly target: Expr;

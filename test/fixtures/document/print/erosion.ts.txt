@@ -153,7 +153,7 @@ erosion.metric("highest", () => {
 });
 erosion.metric("rained", () => 1073741824 - itemAt(cell.all(), 0).depth);
 erosion.metric("roughness", () => {
-  let heights = [];
+  let heights: number[] = [];
   for (const c of cell.all()) {
     if (is_land(cellIndex(c))) {
       heights = withAppended(heights, c.height);

@@ -140,6 +140,8 @@ export const RESERVED_FIELD_NAMES: readonly string[] = [
   "countwhere",
   "die",
   "first",
+  "first_occupant",
+  "firstoccupant",
   "move_to",
   "moveto",
   "neighbours",

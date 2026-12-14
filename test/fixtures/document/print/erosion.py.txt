@@ -136,7 +136,7 @@ def highest_metric():
 erosion.metric("rained", lambda: 1073741824.0 - item_at(cell.all(), 0.0).depth)
 @erosion.metric("roughness")
 def roughness_metric():
-    heights = []
+    heights: list[float] = []
     for c in cell.all():
         if is_land(cell_index(c)):
             heights = with_appended(heights, c.height)

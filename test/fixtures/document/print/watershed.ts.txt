@@ -45,7 +45,7 @@ function terrain_height(index: number, x: number, y: number): number {
 function census(which: number): number {
   let width = size.value + 2;
   let cells = cell.all();
-  let sizes = [];
+  let sizes: number[] = [];
   for (const index of range(width * width)) {
     sizes = withAppended(sizes, 0);
   }
