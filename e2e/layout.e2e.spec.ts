@@ -557,6 +557,12 @@ for (const size of [SIZES[1], SIZES[2]]) {
     ).reduce<Promise<string[]>>(async (previous, href) => {
       const found = await previous;
       await page.goto(`/${href}`);
+      // The route changes without a page load, so the previous model's blocks are still drawn until this model's replace them: wait for the workspace that has drawn this model's document.
+      await expect(
+        page.locator(
+          `[data-document="${href.slice(href.lastIndexOf("/") + 1)}"][data-ready="true"]`,
+        ),
+      ).toBeAttached({ timeout: DRAW_MS });
       const blocks = page.locator(SOURCE_SHOWN).first();
       await expect(blocks).toBeVisible({ timeout: DRAW_MS });
 

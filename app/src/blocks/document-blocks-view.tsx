@@ -296,6 +296,9 @@ export function DocumentBlocksView(props: DocumentBlocksViewProps): ReactElement
     session.current = current;
     current.draw(first.document);
     current.framed = frameFirstScreen(workspace);
+    // Names the document the workspace has drawn, so a check that opens another model waits for this one's blocks and not the previous model's, which stay on the page until the route changes.
+    parent.dataset.document = first.document.name;
+    parent.dataset.ready = "true";
     let timer: ReturnType<typeof setTimeout> | undefined;
     const listener = (event: Blockly.Events.Abstract): void => {
       if (event.isUiEvent || current.loading) {
@@ -319,6 +322,8 @@ export function DocumentBlocksView(props: DocumentBlocksViewProps): ReactElement
     resize.observe(parent);
 
     return () => {
+      delete parent.dataset.document;
+      delete parent.dataset.ready;
       clearTimeout(timer);
       resize.disconnect();
       workspace.dispose();
