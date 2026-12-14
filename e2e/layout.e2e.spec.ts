@@ -81,7 +81,7 @@ async function documentOverflow(page: Page): Promise<{ down: number; across: num
  * @param page - A page.
  * @returns Each model's address.
  */
-async function galleryModels(page: Page): Promise<readonly string[]> {
+async function galleryModels(page: Page): Promise<string[]> {
   await page.goto("/");
   await expect(page.getByRole("main").getByRole("link").first()).toBeVisible({ timeout: DRAW_MS });
   // Strings, as the e2e checks are compiled without the DOM's types.
@@ -820,22 +820,19 @@ const DEPTH_MODELS = [
 ] as const;
 
 /**
- * The first reason a list of controls is not all in view and uncovered.
+ * Why any of a list of controls is not in view and uncovered.
  * @param controls - Each control by name.
  * @returns The problems, each with its control's name.
  */
 async function unreachableAmong(
   controls: readonly (readonly [string, Locator])[],
-): Promise<readonly string[]> {
-  const found: string[] = [];
-  for (const [name, control] of controls) {
+): Promise<string[]> {
+  return controls.reduce<Promise<string[]>>(async (previous, [name, control]) => {
+    const found = await previous;
     const problem = await unreachable(control);
-    if (problem !== "") {
-      found.push(`${name}: ${problem}`);
-    }
-  }
 
-  return found;
+    return problem === "" ? found : [...found, `${name}: ${problem}`];
+  }, Promise.resolve([]));
 }
 
 for (const size of SIZES) {
