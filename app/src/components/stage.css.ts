@@ -291,7 +291,9 @@ export const modelPanel = style({
 /** The button that opens the model in an experiment: its label wraps onto a second line in a narrow side panel instead of being cut off. */
 export const searchButton = style({
   // The doubled class outranks the fixed height Mantine gives a button.
-  selectors: { "&&": { height: "auto", minHeight: "var(--button-height)", paddingBlock: vars.spacing.xs } },
+  selectors: {
+    "&&": { height: "auto", minHeight: "var(--button-height)", paddingBlock: vars.spacing.xs },
+  },
 });
 
 globalStyle(`${searchButton} .mantine-Button-label`, { textAlign: "start", whiteSpace: "normal" });

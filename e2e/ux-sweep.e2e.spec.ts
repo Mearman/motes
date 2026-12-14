@@ -89,7 +89,14 @@ test("every activity's name is drawn whole inside its button", async ({ page }) 
   expect(clipped).toEqual([]);
 });
 
-for (const width of [768, 1024]) {
+/** The tablet widths at which the side panel is narrowest beside the world. */
+const TABLET_WIDTHS = [768, 1024] as const;
+/** The widths at which the model's side panel tabs sit beside the world. */
+const SIDE_PANEL_WIDTHS = [768, 1024, 1440] as const;
+/** The tabs the model's side panel holds. */
+const SIDE_TABS = 3;
+
+for (const width of TABLET_WIDTHS) {
   test(`the link to search the parameters in an experiment shows its whole label at ${String(width)} wide`, async ({
     page,
   }) => {
@@ -108,12 +115,12 @@ for (const width of [768, 1024]) {
   });
 }
 
-for (const width of [768, 1024, 1440]) {
+for (const width of SIDE_PANEL_WIDTHS) {
   test(`the side panel's tabs share one row at ${String(width)} wide`, async ({ page }) => {
     await page.setViewportSize({ height: 900, width });
     await page.goto("/#/model/life");
     const tabs = page.getByRole("tab", { name: /^(?:Parameters|Layers|Inspector)$/u });
-    await expect(tabs).toHaveCount(3, { timeout: PAGE_OPEN_MS });
+    await expect(tabs).toHaveCount(SIDE_TABS, { timeout: PAGE_OPEN_MS });
     const tops = await Promise.all(
       (await tabs.all()).map(async (tab) => (await tab.boundingBox())?.y ?? Number.NaN),
     );
