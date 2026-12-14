@@ -20,7 +20,7 @@ import { EditGate } from "../src/blocks/edit-gate.ts";
 import { markedBlock } from "../src/blocks/marks.ts";
 import { NameField } from "../src/blocks/names.ts";
 import { toolboxBlocks } from "../src/blocks/toolbox.ts";
-import { loadDocument, readWorkspace } from "../src/blocks/workspace.ts";
+import { loadDocument, readWorkspace, updateDocument } from "../src/blocks/workspace.ts";
 
 const ROOT = join(import.meta.dirname, "..", "..");
 const TEMPLATES = join(ROOT, "src", "models", "documents");
@@ -424,5 +424,42 @@ describe("names chosen from the declared ones", () => {
     expect(field.getOptions().map(([, value]) => value)).toEqual(["cell", "nothing"]);
     field.setValue("cell");
     expect(field.getOptions().map(([, value]) => value)).toEqual(["cell"]);
+  });
+});
+
+describe("a document changed from outside", () => {
+  it("redraws only the hats that changed, so an edit in the blocks can still be undone", async () => {
+    const workspace = drawn(LIFE);
+    const [rule] = workspace.getBlocksByType("motes_rule", false);
+    rule?.setFieldValue("seq", "mode");
+    // Blockly records an event for undo once the events queued in this turn have fired.
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
+    const edited = schemaDocument(readWorkspace(workspace).draft);
+    const fromCode = { ...edited, setup: { ...edited.setup, salt: edited.setup.salt + 1 } };
+    updateDocument(workspace, edited, fromCode);
+    expect(canonicalJson(schemaDocument(readWorkspace(workspace).draft))).toBe(
+      canonicalJson(fromCode),
+    );
+    expect(workspace.getBlocksByType("motes_rule", false)[0]).toBe(rule);
+    workspace.undo(false);
+    const undone = schemaDocument(readWorkspace(workspace).draft);
+    expect(undone.rules[0]?.mode).toBe(LIFE.rules[0]?.mode);
+    expect(undone.setup.salt).toBe(fromCode.setup.salt);
+  });
+
+  it("draws hats added and removes hats deleted, reading back as the new document", () => {
+    const [rule] = LIFE.rules;
+    if (rule === undefined) {
+      throw new Error("life has a rule");
+    }
+    const workspace = drawn(LIFE);
+    const two = { ...LIFE, rules: [rule, { ...rule, name: "second" }] };
+    updateDocument(workspace, LIFE, two);
+    expect(canonicalJson(schemaDocument(readWorkspace(workspace).draft))).toBe(canonicalJson(two));
+    updateDocument(workspace, two, LIFE);
+    expect(canonicalJson(schemaDocument(readWorkspace(workspace).draft))).toBe(canonicalJson(LIFE));
+    expect(emptySockets(workspace)).toEqual([]);
   });
 });
