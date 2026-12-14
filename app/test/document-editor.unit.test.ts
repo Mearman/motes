@@ -3,13 +3,7 @@ import { join } from "node:path";
 import { checkDocument, documentHash, printPython, printTypeScript } from "@mearman/motes/document";
 import type { MotesDocument } from "@mearman/motes/document";
 import { describe, expect, it } from "vitest";
-import {
-  editable,
-  editBlocks,
-  editCode,
-  editorState,
-  PANES,
-} from "../src/document-editor/controller.ts";
+import { editable, editBlocks, editCode, editorState } from "../src/document-editor/controller.ts";
 import {
   PANE_MIN_PX,
   paneLetters,

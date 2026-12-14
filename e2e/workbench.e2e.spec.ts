@@ -5,6 +5,7 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { settleColours } from "./support/settle.ts";
 import { showOnly, showView, VIEWS } from "./support/views.ts";
+import type { View } from "./support/views.ts";
 
 /** Every kind of page the address can name, by a route that opens it. */
 const ROUTES = [
@@ -154,7 +155,8 @@ for (const scheme of SCHEMES) {
       timeout: PAGE_OPEN_MS,
     });
     // Each view alone, then all of them, as far as the editor's width lets them show together.
-    await [...VIEWS, "all"].reduce(async (previous, view) => {
+    const steps: readonly (View | "all")[] = [...VIEWS, "all"];
+    await steps.reduce(async (previous, view) => {
       await previous;
       if (view === "all") {
         await VIEWS.reduce(async (shown, each) => {

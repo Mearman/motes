@@ -28,12 +28,11 @@ export const paneRow = style({
   minHeight: 0,
 });
 
-/** One view's frame, its width a share of the row's. */
+/** One view's frame: its least width and a share of the width left over, both set where it is drawn. */
 export const paneFrame = style({
   border: `${rem(1)} solid ${workbench.divider}`,
   borderRadius: vars.radius.md,
   display: "flex",
-  flexBasis: 0,
   flexDirection: "column",
   minHeight: 0,
   minWidth: 0,
