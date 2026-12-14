@@ -1,4 +1,4 @@
-import { Button, Group, SegmentedControl } from "@mantine/core";
+import { Button, Group, SegmentedControl, Tooltip } from "@mantine/core";
 import { useElementSize, useLocalStorage } from "@mantine/hooks";
 import { Fragment, useEffect, useId } from "react";
 import type { ReactElement, ReactNode } from "react";
@@ -6,7 +6,16 @@ import { Splitter } from "../workbench/splitter.tsx";
 import { PANES } from "./controller.ts";
 import type { Pane } from "./controller.ts";
 import { documentEditor, paneBar, paneFrame, paneRow } from "./document-editor.css.ts";
-import { PANE_MIN_PX, paneLetters, panesOfLetters, shownPanes, togglePane } from "./panes.ts";
+import {
+  fitsMultiplePanes,
+  PANE_MIN_PX,
+  paneLetters,
+  panesOfLetters,
+  pickPane,
+  replacedByToggle,
+  shownPanes,
+  toggleShownPane,
+} from "./panes.ts";
 import { DEFAULT_CHOSEN, PANE_KEYS, publishShownPanes, usePaneChoice } from "./pane-choice.ts";
 
 /** The name each view is shown by. */
@@ -52,7 +61,7 @@ export interface PaneEditorProps {
 }
 
 /**
- * The frame of a model's three views, blocks, TypeScript and Python, in any combination side by side: the control that picks them, their widths and which of them fit. The editor measures its own width: the views chosen that fit are shown, dropping the least recently chosen, and when only one fits a switcher picks it. The views chosen and their widths are kept between visits. What each view shows is the caller's.
+ * The frame of a model's three views, blocks, TypeScript and Python, in any combination side by side: the control that picks them, their widths and which of them fit. The editor measures its own width: the views chosen that fit are shown, dropping the least recently chosen; when the editor is too narrow for two views side by side it shows a switcher across all three views in fixed order, and otherwise toggle buttons. The views chosen and their widths are kept between visits. What each view shows is the caller's.
  * @param props - How to draw a view and where to put the control.
  * @returns The editor.
  */
@@ -98,42 +107,45 @@ export function PaneEditor(props: PaneEditorProps): ReactElement {
     const share = ((pixels - PANE_MIN_PX[pane]) / extra) * total;
     setStoredSizes(JSON.stringify({ ...weights, [neighbour]: pair - share, [pane]: share }));
   };
-  const control =
-    shown.length < chosen.length && shown.length === 1 ? (
-      <SegmentedControl
-        aria-label="View shown"
-        data={chosen.map((pane) => ({ label: PANE_TITLES[pane], value: pane }))}
-        onChange={(value) => {
-          if (typeof value === "string" && isPane(value)) {
-            choose([...chosen.filter((pane) => pane !== value), value]);
-          }
-        }}
-        size="xs"
-        value={shown[0] ?? chosen[0] ?? "blocks"}
-      />
-    ) : (
-      <Group aria-label="Views" gap={4} role="group" wrap="nowrap">
-        {PANES.map((pane) => (
-          <Button
-            aria-pressed={shown.includes(pane)}
-            color="gray"
-            key={pane}
-            onClick={() => {
-              // A view chosen but left out for want of width comes forward; a view shown is turned off.
-              choose(
-                shown.includes(pane)
-                  ? togglePane(chosen, pane)
-                  : [...chosen.filter((other) => other !== pane), pane],
-              );
-            }}
-            size="compact-sm"
-            variant={shown.includes(pane) ? "filled" : "default"}
-          >
-            {PANE_TITLES[pane]}
-          </Button>
-        ))}
-      </Group>
-    );
+  const control = fitsMultiplePanes(width) ? (
+    <Group aria-label="Views" gap={4} role="group" wrap="nowrap">
+      {PANES.map((pane) => {
+        const replaced = replacedByToggle(chosen, shown, pane, width);
+        const note =
+          replaced.length === 0
+            ? ""
+            : `Shows ${PANE_TITLES[pane]} in place of ${replaced.map((other) => PANE_TITLES[other]).join(" and ")}; widen the panel to show them side by side`;
+
+        return (
+          <Tooltip disabled={replaced.length === 0} key={pane} label={note}>
+            <Button
+              aria-pressed={shown.includes(pane)}
+              color="gray"
+              onClick={() => {
+                choose(toggleShownPane(chosen, shown, pane));
+              }}
+              size="compact-sm"
+              variant={shown.includes(pane) ? "filled" : "default"}
+            >
+              {PANE_TITLES[pane]}
+            </Button>
+          </Tooltip>
+        );
+      })}
+    </Group>
+  ) : (
+    <SegmentedControl
+      aria-label="View shown"
+      data={PANES.map((pane) => ({ label: PANE_TITLES[pane], value: pane }))}
+      onChange={(value) => {
+        if (typeof value === "string" && isPane(value)) {
+          choose(pickPane(chosen, value));
+        }
+      }}
+      size="xs"
+      value={shown[0] ?? chosen[0] ?? "blocks"}
+    />
+  );
 
   return (
     <div
