@@ -44,13 +44,18 @@ const REGISTERED: ModelDefinition = {
   title: "Forest fire",
 };
 
+/** The value a new parameter starts at. */
+const GUSTS = 3;
+/** A value chosen for a parameter both models have. */
+const KEPT = 0.5;
+
 describe("the parameters of an edited document", () => {
   const forest = documentOf("forest-fire");
   const added: MotesDocument = {
     ...forest,
     params: [
       ...forest.params.filter((parameter) => parameter.id !== "growth"),
-      { def: 3, id: "gusts", max: 9, min: 1, t: "int", trivia: {}, unit: "m/s" },
+      { def: GUSTS, id: "gusts", max: 9, min: 1, t: "int", trivia: {}, unit: "m/s" },
     ],
   };
 
@@ -58,20 +63,19 @@ describe("the parameters of an edited document", () => {
     const shown = shownModel(REGISTERED, printedModel(added));
     expect(Object.keys(shown.parameters)).toContain("gusts");
     expect(Object.keys(shown.parameters)).not.toContain("growth");
-    expect(shown.parameters["gusts"]).toEqual({ kind: "integer", max: 9, min: 1, unit: "m/s" });
-    expect(shown.defaults["gusts"]).toBe(3);
+    expect(shown.parameters.gusts).toEqual({ kind: "integer", max: 9, min: 1, unit: "m/s" });
+    expect(shown.defaults.gusts).toBe(GUSTS);
   });
 
   it("is the registered model while the document is not edited", () => {
-    const model = REGISTERED;
-    expect(shownModel(model, undefined)).toBe(model);
+    expect(shownModel(REGISTERED, undefined)).toBe(REGISTERED);
   });
 
   it("values each declared parameter: a kept value stays, a new one takes its default, a removed one goes", () => {
     const shown = shownModel(REGISTERED, printedModel(added));
-    const values = valuesFor(shown, { density: 0.5, growth: 0.2 });
-    expect(values["density"]).toBe(0.5);
-    expect(values["gusts"]).toBe(3);
+    const values = valuesFor(shown, { density: KEPT, growth: 0.2 });
+    expect(values.density).toBe(KEPT);
+    expect(values.gusts).toBe(GUSTS);
     expect(values).not.toHaveProperty("growth");
   });
 
@@ -85,6 +89,6 @@ describe("the parameters of an edited document", () => {
       ),
     };
     const shown = shownModel(REGISTERED, printedModel(narrowed));
-    expect(valuesFor(shown, { density: 0.9 })["density"]).toBe(shown.defaults["density"]);
+    expect(valuesFor(shown, { density: 0.9 }).density).toBe(shown.defaults.density);
   });
 });
