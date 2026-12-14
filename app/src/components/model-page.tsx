@@ -67,13 +67,13 @@ function isNarrowPane(value: string): value is NarrowPane {
   return NARROW_PANES.some((pane) => pane.value === value);
 }
 
-/** The model's panels as tabs under the world, for a narrow screen, where the side and bottom panels are drawers: the parameters are on screen with the run controls, never behind a menu. */
+/** The model's panels as tabs under the world, each named by its visible label (WCAG 2.5.3 Label in Name), for a narrow screen, where the side and bottom panels are drawers: the parameters are on screen with the run controls, never behind a menu. */
 const NARROW_TABS = [
-  { label: "Params", name: "Parameters", value: "parameters" },
+  { label: "Params", value: "parameters" },
   { label: "Layers", value: "layers" },
-  { label: "Inspect", name: "Inspector", value: "inspector" },
+  { label: "Inspect", value: "inspector" },
   { label: "Plots", value: "plots" },
-  { label: "Table", name: "Run table", value: "table" },
+  { label: "Table", value: "table" },
 ] as const;
 
 /** The properties of {@link Source}. */
@@ -251,7 +251,6 @@ export function ModelPage(props: ModelPageProps): ReactElement {
             <Tabs.List className={narrowTabList}>
               {NARROW_TABS.map((tab) => (
                 <Tabs.Tab
-                  aria-label={"name" in tab ? tab.name : undefined}
                   className={narrowTab}
                   key={tab.value}
                   size="xs"

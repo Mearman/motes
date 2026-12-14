@@ -72,6 +72,7 @@ test("every activity's name is drawn whole inside the activity bar", async ({ pa
   await expect(activities.getByRole("button", { name: "Models" })).toBeVisible({
     timeout: PAGE_OPEN_MS,
   });
+  await page.evaluate("document.fonts.ready.then(() => true)");
   // Page script, as text, since the checks are compiled without the DOM's types: each name's text range must lie inside the bar.
   const clipped: unknown = await page.evaluate(`(() => {
     const bar = document.querySelector('nav[aria-label="Activities"]');
