@@ -10,9 +10,11 @@ import {
   PANES_PX,
   SIDE_WIDTH,
   SOURCE_BELOW_SHARE,
+  SOURCE_TWO_VIEWS_PX,
   SOURCE_WIDTH,
   STATUS_HEIGHT,
   THREE_COLUMNS_PX,
+  TWO_VIEWS_PX,
 } from "./sizes.ts";
 
 /** The views of the side panel, each opened from the activity bar; `model` holds the open model's parameters, layers and inspector, and shows only while a model is open. */
@@ -47,6 +49,9 @@ export type EditorViewName = (typeof EDITOR_VIEWS)[number];
 
 /** Matches a window that shows the panes but is too narrow for three columns. */
 export const BELOW_THREE_COLUMNS_QUERY = `(min-width: ${em(PANES_PX)}) and (max-width: ${em(THREE_COLUMNS_PX - 1)})`;
+
+/** Matches a window wide enough for a first visit to give the source the width for the blocks and a code view beside a world that keeps its comfortable width. */
+export const TWO_VIEWS_QUERY = `(min-width: ${em(TWO_VIEWS_PX)})`;
 
 /** The arrangement of the workbench, kept between visits. */
 export interface Layout {
@@ -236,6 +241,7 @@ export function LayoutProvider(props: LayoutProviderProps): ReactElement {
   const belowThreeColumns = useMediaQuery(BELOW_THREE_COLUMNS_QUERY, false, {
     getInitialValueInEffect: false,
   });
+  const roomForTwoViews = useMediaQuery(TWO_VIEWS_QUERY, false, { getInitialValueInEffect: false });
   const [sourceDock, setStoredDock, forgetDock, dockChosen] = useStoredChoice(
     KEYS.sourceDock,
     SOURCE_DOCKS,
@@ -264,10 +270,11 @@ export function LayoutProvider(props: LayoutProviderProps): ReactElement {
       ? Math.round((windowHeight - HEADER_HEIGHT - STATUS_HEIGHT) * SOURCE_BELOW_SHARE)
       : BOTTOM_HEIGHT.initial,
   );
-  const [sourceWidth, setSourceWidth] = useStoredSize(
+  // The source opens wide enough for two views where the window leaves the world its comfortable width, and at the width of one view otherwise.
+  const [sourceWidth, setSourceWidth, forgetSourceWidth] = useStoredSize(
     KEYS.sourceWidth,
     SOURCE_WIDTH,
-    SOURCE_WIDTH.initial,
+    roomForTwoViews ? SOURCE_TWO_VIEWS_PX : SOURCE_WIDTH.initial,
   );
   const [modelTab, setModelTab] = useStoredChoice(KEYS.modelTab, MODEL_TABS, "parameters");
   const [bottomTab, setBottomTab, forgetBottomTab] = useStoredChoice(
@@ -320,7 +327,7 @@ export function LayoutProvider(props: LayoutProviderProps): ReactElement {
         forgetDock();
         forgetSideWidth();
         setModelView("split");
-        setSourceWidth(SOURCE_WIDTH.initial);
+        forgetSourceWidth();
         setModelTab("parameters");
         setStoredEditorView("blocks");
       },
@@ -382,6 +389,7 @@ export function LayoutProvider(props: LayoutProviderProps): ReactElement {
     forgetBottomTab,
     forgetDock,
     forgetSideWidth,
+    forgetSourceWidth,
     lastSide,
     modelTab,
     modelView,
