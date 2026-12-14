@@ -7,6 +7,7 @@ import { createModelWorld } from "@mearman/motes-wasm";
 import { checkDocument, documentHash, encodeDocumentPayload } from "../src/document/index.ts";
 import { decodeState, deflateCodec, fnv1a64 } from "../src/web/index.ts";
 import type { ViewerState } from "../src/web/index.ts";
+import { storeLayout } from "./support/dock.ts";
 import { isEngineName, launchOptionsFor } from "./engine-launch.ts";
 
 /** Models covering every kind of space the viewer slices: a plane, a cube and a hypercube cut through their centres, the planet's geodesic sphere, a network drawn as a strip, and a free kind drawn by the cells its motes are in. */
@@ -194,9 +195,7 @@ for (const mode of ["orbital", "topopolis"] as const) {
         throw new Error("the configuration gives no base address");
       }
       // The view mode and the segment are in the side panel's Layers tab, where a returning visitor who left it there finds them.
-      await page.addInitScript(
-        `window.localStorage.setItem("motes-layout-model-tab", ${JSON.stringify(JSON.stringify("layers"))});`,
-      );
+      await storeLayout(page, { active: { left: "layers" } });
       await page.goto("/#/model/heavens-river");
       await shownDigest(page);
       await Array.from({ length: STEPS }).reduce<Promise<void>>(async (previous) => {
