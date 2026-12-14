@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { GIZMO_SOURCES } from "../app/src/components/world-view/gizmo-sources.ts";
 import { settleColours } from "./support/settle.ts";
 
 const SCHEMES = ["light", "dark"] as const;
@@ -67,13 +68,8 @@ for (const scheme of SCHEMES) {
   });
 }
 
-/** The theme variables the three-dimensional views draw their gizmo's axes and box edges with. */
-const GIZMO_SOURCES = [
-  "var(--mantine-color-red-6)",
-  "var(--mantine-color-green-6)",
-  "var(--mantine-color-blue-6)",
-  "var(--mantine-color-dimmed)",
-] as const;
+/** The colours the three-dimensional views draw their gizmo's axes and box edges with. */
+const GIZMO_COLOURS = [...GIZMO_SOURCES.axes, GIZMO_SOURCES.frame];
 
 for (const scheme of SCHEMES) {
   test(`the 3D views' gizmo axes and box edges contrast with their stage in the ${scheme} scheme`, async ({
@@ -103,7 +99,7 @@ for (const scheme of SCHEMES) {
       const luminance = ([r, g, b]) => 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
       const ratio = (a, b) => { const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05); };
       const stage = rgb(getComputedStyle(document.documentElement).getPropertyValue("--motes-stage") || "white");
-      return ${JSON.stringify(GIZMO_SOURCES)}
+      return ${JSON.stringify(GIZMO_COLOURS)}
         .map((source) => [source, ratio(rgb(source), stage)])
         .filter(([, r]) => r < ${String(NON_TEXT_MIN)})
         .map(([source, r]) => source + " on the stage: " + r.toFixed(2));
