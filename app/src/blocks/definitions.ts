@@ -339,11 +339,108 @@ function resizeActions(block: Blockly.Block, spec: BlockSpec): readonly BlockAct
 export function blockMenu(block: Blockly.Block): readonly BlockAction[] {
   const typed = SPECS_BY_TYPE.get(block.type);
 
-  return typed === undefined ? [] : resizeActions(block, typed.spec);
+  return typed === undefined ? [] : [...resizeActions(block, typed.spec), ...orderActions(block)];
+}
+
+/** The hats whose order in the document is the order they run in, by group: the rules, and the routines. */
+const ORDERED_GROUPS: readonly ((type: string) => boolean)[] = [
+  (type) => type === "motes_rule",
+  (type) => type.startsWith("motes_routine_"),
+];
+
+/** The actions that move a hat earlier or later in its group's order. */
+const ORDER_ACTIONS = 2;
+/** How far apart the hats of a group are put when their order changes, in workspace units. */
+const ORDER_GAP = 32;
+
+/**
+ * The hats of a block's ordered group in the order the document gives them: by their recorded order, a hat made in the workspace after them, top to bottom.
+ * @param block - A hat.
+ * @returns The group's hats in order, empty for a block of no ordered group.
+ */
+function orderedGroup(block: Blockly.Block): readonly Blockly.Block[] {
+  const test = ORDERED_GROUPS.find((group) => group(block.type));
+  if (test === undefined) {
+    return [];
+  }
+  const orderOf = (hat: Blockly.Block): number => blockExtra(hat).order ?? Number.POSITIVE_INFINITY;
+
+  return block.workspace
+    .getTopBlocks(false)
+    .filter((hat) => test(hat.type))
+    .toSorted((left, right) => {
+      const difference = orderOf(left) - orderOf(right);
+
+      return Number.isNaN(difference) || difference === 0
+        ? left.getRelativeToSurfaceXY().y - right.getRelativeToSurfaceXY().y
+        : difference;
+    });
 }
 
 /**
- * How many actions of {@link blockMenu} a block can have, the most any spec gives: two for each list member and one for each optional socket.
+ * Swaps a hat with its neighbour in the order its group runs in, as one undoable step: each hat of the group is numbered in its order, the two swap numbers, and on a drawn workspace the two swap places, so the order shows top to bottom.
+ * @param group - The group's hats in order.
+ * @param index - The position of the first of the two.
+ */
+function swapOrder(group: readonly Blockly.Block[], index: number): void {
+  const first = group[index];
+  const second = group[index + 1];
+  if (first === undefined || second === undefined) {
+    return;
+  }
+  Blockly.Events.setGroup(true);
+  try {
+    group.forEach((hat, position) => {
+      const order = hat === first ? index + 1 : hat === second ? index : position;
+      const typed = SPECS_BY_TYPE.get(hat.type);
+      if (typed !== undefined && blockExtra(hat).order !== order) {
+        mutate(hat, typed.spec, (old) => ({ ...old, order }));
+      }
+    });
+    if (first instanceof Blockly.BlockSvg && second instanceof Blockly.BlockSvg) {
+      const top = Math.min(first.getRelativeToSurfaceXY().y, second.getRelativeToSurfaceXY().y);
+      const secondAt = second.getRelativeToSurfaceXY();
+      second.moveBy(0, top - secondAt.y);
+      const firstAt = first.getRelativeToSurfaceXY();
+      first.moveBy(0, top + Math.ceil(second.getHeightWidth().height) + ORDER_GAP - firstAt.y);
+    }
+  } finally {
+    Blockly.Events.setGroup(false);
+  }
+}
+
+/**
+ * The context menu actions that move a rule or a routine earlier or later in the order its group runs in, which decides the order of random draws.
+ * @param block - The block.
+ * @returns The actions, none for a block of no ordered group.
+ */
+function orderActions(block: Blockly.Block): readonly BlockAction[] {
+  const group = orderedGroup(block);
+  const index = group.indexOf(block);
+  if (index < 0) {
+    return [];
+  }
+
+  return [
+    {
+      enabled: index > 0,
+      run: () => {
+        swapOrder(group, index - 1);
+      },
+      text: "Run earlier",
+    },
+    {
+      enabled: index < group.length - 1,
+      run: () => {
+        swapOrder(group, index);
+      },
+      text: "Run later",
+    },
+  ];
+}
+
+/**
+ * How many actions of {@link blockMenu} a block can have, the most any spec gives: two for each list member, one for each optional socket, and the two that order a rule or a routine.
  * @returns The count.
  */
 function menuSlots(): number {
@@ -357,7 +454,7 @@ function menuSlots(): number {
           }
 
           return total + (member.m === "value" && member.optional === true ? 1 : 0);
-        }, 0),
+        }, ORDER_ACTIONS),
       ),
   );
 }
