@@ -1,7 +1,8 @@
 import { cos, log, sin } from "@mearman/motes-wasm";
 import type { OrbitalBodyKind, OrbitalBodySnapshot, OrbitalFrame } from "@mearman/motes-wasm";
 import type { Ray, Vector3 } from "./camera.ts";
-import sceneStyle from "./scene-style.json" with { type: "json" };
+import { PLANET_ORBITS_AU, sceneStyleOf } from "./scene-scheme.ts";
+import type { SceneScheme } from "./scene-scheme.ts";
 
 /** Renderable geometry extracted from an {@link OrbitalFrame}. */
 export interface OrbitalScene {
@@ -40,8 +41,6 @@ interface LineSink {
   readonly positions: number[];
 }
 
-const style = sceneStyle.orbital;
-
 const INNER_RADIUS_AU = 1.25;
 const INNER_SCENE_SCALE = 0.55;
 const OUTER_COMPRESSION = 0.22;
@@ -60,7 +59,6 @@ const DOCK_SIZE = 1.1;
 const FOCUS_SECTOR_SIZE = 1.15;
 const DORMANT_SECTOR_SIZE = 0.35;
 const ACTIVE_SECTOR_RADIUS_THRESHOLD = 0.025;
-const PLANET_ORBITS_AU: readonly number[] = style.planetOrbitsAu;
 const GAP_RING_INDEX = 2;
 
 /**
@@ -74,29 +72,70 @@ function colourOf(channels: readonly number[]): Rgba {
   return [red, green, blue, alpha];
 }
 
-const COLOUR_STAR = colourOf(style.colours.star);
-const COLOUR_ROCKY = colourOf(style.colours.rocky);
-const COLOUR_QUIN_DEAD = colourOf(style.colours.quinDead);
-const COLOUR_MINED_GAP = colourOf(style.colours.minedGap);
-const COLOUR_GAS_GIANT = colourOf(style.colours.gasGiant);
-const COLOUR_DOCK = colourOf(style.colours.dock);
-const COLOUR_SECTOR_CALM = colourOf(style.colours.sectorCalm);
-const COLOUR_SECTOR_ALERT = colourOf(style.colours.sectorAlert);
-const COLOUR_SIGNAL = colourOf(style.colours.signal);
-const COLOUR_ORBIT_RING = colourOf(style.colours.orbitRing);
-const COLOUR_GAP_RING = colourOf(style.colours.gapRing);
+/** The colours of an orbital scene in one scheme. */
+interface OrbitalPalette {
+  readonly star: Rgba;
+  readonly rocky: Rgba;
+  readonly quinDead: Rgba;
+  readonly minedGap: Rgba;
+  readonly gasGiant: Rgba;
+  readonly dock: Rgba;
+  readonly sectorCalm: Rgba;
+  readonly sectorAlert: Rgba;
+  readonly signal: Rgba;
+  readonly orbitRing: Rgba;
+  readonly gapRing: Rgba;
+  readonly strands: readonly Rgba[];
+}
 
-const STRAND_COLOURS: readonly Rgba[] = style.strandColours.map((channels) => colourOf(channels));
+/**
+ * The palette of a scheme.
+ * @param scheme - The colour scheme.
+ * @returns Its colours.
+ */
+function paletteOf(scheme: SceneScheme): OrbitalPalette {
+  const { colours, strandColours } = sceneStyleOf(scheme).orbital;
 
-const BODY_KIND_COLOURS: Readonly<Record<OrbitalBodyKind, Rgba>> = {
-  gasGiant: COLOUR_GAS_GIANT,
-  rocky: COLOUR_ROCKY,
-  rockyDead: COLOUR_QUIN_DEAD,
-  rockyMined: COLOUR_MINED_GAP,
-  spaceDock: COLOUR_DOCK,
-  star: COLOUR_STAR,
-  topopolisSector: COLOUR_SECTOR_CALM,
+  return {
+    dock: colourOf(colours.dock),
+    gapRing: colourOf(colours.gapRing),
+    gasGiant: colourOf(colours.gasGiant),
+    minedGap: colourOf(colours.minedGap),
+    orbitRing: colourOf(colours.orbitRing),
+    quinDead: colourOf(colours.quinDead),
+    rocky: colourOf(colours.rocky),
+    sectorAlert: colourOf(colours.sectorAlert),
+    sectorCalm: colourOf(colours.sectorCalm),
+    signal: colourOf(colours.signal),
+    star: colourOf(colours.star),
+    strands: strandColours.map((channels) => colourOf(channels)),
+  };
+}
+
+const PALETTES: Readonly<Record<SceneScheme, OrbitalPalette>> = {
+  dark: paletteOf("dark"),
+  light: paletteOf("light"),
 };
+
+/**
+ * The colour of a body kind that has no appearance of its own.
+ * @param kind - The kind.
+ * @param palette - The scheme's palette.
+ * @returns The colour.
+ */
+function kindColour(kind: OrbitalBodyKind, palette: OrbitalPalette): Rgba {
+  const colours: Readonly<Record<OrbitalBodyKind, Rgba>> = {
+    gasGiant: palette.gasGiant,
+    rocky: palette.rocky,
+    rockyDead: palette.quinDead,
+    rockyMined: palette.minedGap,
+    spaceDock: palette.dock,
+    star: palette.star,
+    topopolisSector: palette.sectorCalm,
+  };
+
+  return colours[kind];
+}
 
 /**
  * Deterministically maps an astronomical coordinate `(x, y, z)` in AU into WebGL2 scene coordinates.
@@ -125,9 +164,9 @@ function appendSegment(sink: LineSink, a: Vector3, b: Vector3, colour: Rgba): vo
   sink.colours.push(...colour, ...colour);
 }
 
-function appendOrbitRings(sink: LineSink): void {
+function appendOrbitRings(sink: LineSink, palette: OrbitalPalette): void {
   for (const [ringIndex, radiusAu] of PLANET_ORBITS_AU.entries()) {
-    const colour = ringIndex === GAP_RING_INDEX ? COLOUR_GAP_RING : COLOUR_ORBIT_RING;
+    const colour = ringIndex === GAP_RING_INDEX ? palette.gapRing : palette.orbitRing;
     const scaled = orbitalScenePoint([radiusAu, 0, 0])[0];
     for (let step = 0; step < ORBIT_SEGMENTS; step++) {
       const a0 = (step * FULL_CIRCLE) / ORBIT_SEGMENTS;
@@ -141,36 +180,41 @@ function appendOrbitRings(sink: LineSink): void {
   }
 }
 
-function bodyAppearance(body: OrbitalBodySnapshot): { readonly rgba: Rgba; readonly size: number } {
+function bodyAppearance(
+  body: OrbitalBodySnapshot,
+  palette: OrbitalPalette,
+): { readonly rgba: Rgba; readonly size: number } {
   if (body.kind === "star") {
-    return { rgba: COLOUR_STAR, size: STAR_SIZE };
+    return { rgba: palette.star, size: STAR_SIZE };
   }
   if (body.kind === "gasGiant") {
-    return { rgba: COLOUR_GAS_GIANT, size: LARGE_PLANET_SIZE };
+    return { rgba: palette.gasGiant, size: LARGE_PLANET_SIZE };
   }
   if (body.kind === "spaceDock") {
-    return { rgba: COLOUR_DOCK, size: DOCK_SIZE };
+    return { rgba: palette.dock, size: DOCK_SIZE };
   }
   if (body.kind === "topopolisSector") {
-    const rgba = body.alert > HIGH_ALERT ? COLOUR_SECTOR_ALERT : COLOUR_SECTOR_CALM;
+    const rgba = body.alert > HIGH_ALERT ? palette.sectorAlert : palette.sectorCalm;
     const size =
       body.radiusVis > ACTIVE_SECTOR_RADIUS_THRESHOLD ? FOCUS_SECTOR_SIZE : DORMANT_SECTOR_SIZE;
 
     return { rgba, size };
   }
 
-  return { rgba: BODY_KIND_COLOURS[body.kind], size: ROCKY_PLANET_SIZE };
+  return { rgba: kindColour(body.kind, palette), size: ROCKY_PLANET_SIZE };
 }
 
 /**
  * Builds deterministic orbital lines, torus-knot centerline segments, light-speed signal rays, and celestial point sprites from a pure {@link OrbitalFrame}.
  * @param frame - The Tier 0 orbital snapshot.
+ * @param scheme - The colour scheme the lines and sprites are coloured for, so they stand out from its stage.
  * @returns Renderable scene geometry.
  */
-export function buildOrbitalScene(frame: OrbitalFrame): OrbitalScene {
+export function buildOrbitalScene(frame: OrbitalFrame, scheme: SceneScheme): OrbitalScene {
+  const palette = PALETTES[scheme];
   const orbitPositions: number[] = [];
   const orbitColours: number[] = [];
-  appendOrbitRings({ colours: orbitColours, positions: orbitPositions });
+  appendOrbitRings({ colours: orbitColours, positions: orbitPositions }, palette);
 
   const knotPositions: number[] = [];
   const knotColours: number[] = [];
@@ -180,7 +224,7 @@ export function buildOrbitalScene(frame: OrbitalFrame): OrbitalScene {
     const next = samples[(index + 1) % samples.length];
     if (current !== undefined && next !== undefined) {
       const strand = Math.floor((index * STRANDS) / samples.length) % STRANDS;
-      const colour = STRAND_COLOURS[strand] ?? COLOUR_SECTOR_CALM;
+      const colour = palette.strands[strand] ?? palette.sectorCalm;
       appendSegment(
         { colours: knotColours, positions: knotPositions },
         orbitalScenePoint(current),
@@ -197,7 +241,7 @@ export function buildOrbitalScene(frame: OrbitalFrame): OrbitalScene {
       { colours: signalColours, positions: signalPositions },
       orbitalScenePoint(signal.fromAu),
       orbitalScenePoint(signal.toAu),
-      COLOUR_SIGNAL,
+      palette.signal,
     );
   }
 
@@ -207,7 +251,7 @@ export function buildOrbitalScene(frame: OrbitalFrame): OrbitalScene {
   const bodyIndices: number[] = [];
   for (const [index, body] of frame.bodies.entries()) {
     const point = orbitalScenePoint(body.posAu);
-    const { rgba, size } = bodyAppearance(body);
+    const { rgba, size } = bodyAppearance(body, palette);
     bodyPositions.push(...point);
     bodyColours.push(...rgba);
     bodySizes.push(size);

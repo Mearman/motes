@@ -3,7 +3,8 @@ import type { AgentLayerSpec, SegmentFrame } from "@mearman/motes-wasm";
 import type { AgentMarks } from "./agents.ts";
 import type { Ray, Vector3 } from "./camera.ts";
 import { paletteColour } from "./palettes.ts";
-import sceneStyle from "./scene-style.json" with { type: "json" };
+import { sceneStyleOf } from "./scene-scheme.ts";
+import type { SceneScheme } from "./scene-scheme.ts";
 import type { CutawayMode } from "./volume.ts";
 
 /** Canonical names of the four braided counter-flowing rivers around each topopolis cylinder circumference. */
@@ -75,13 +76,38 @@ function colourOf(channels: readonly number[]): Rgba {
   return [red, green, blue, alpha];
 }
 
-const style = sceneStyle.topopolis;
-const STAY_COLOUR = colourOf(style.stay);
-const DIAPHRAGM_COLOUR = colourOf(style.diaphragm);
-const BAFFLE_DAY_COLOUR = colourOf(style.baffleDay);
-const BAFFLE_NIGHT_COLOUR = colourOf(style.baffleNight);
-const RIVER_POS_COLOUR = colourOf(style.riverPositive);
-const RIVER_NEG_COLOUR = colourOf(style.riverNegative);
+/** The colours of a topopolis segment's structure in one scheme. */
+interface TopopolisPalette {
+  readonly stay: Rgba;
+  readonly diaphragm: Rgba;
+  readonly baffleDay: Rgba;
+  readonly baffleNight: Rgba;
+  readonly riverPositive: Rgba;
+  readonly riverNegative: Rgba;
+}
+
+/**
+ * The palette of a scheme.
+ * @param scheme - The colour scheme.
+ * @returns Its colours.
+ */
+function paletteOf(scheme: SceneScheme): TopopolisPalette {
+  const style = sceneStyleOf(scheme).topopolis;
+
+  return {
+    baffleDay: colourOf(style.baffleDay),
+    baffleNight: colourOf(style.baffleNight),
+    diaphragm: colourOf(style.diaphragm),
+    riverNegative: colourOf(style.riverNegative),
+    riverPositive: colourOf(style.riverPositive),
+    stay: colourOf(style.stay),
+  };
+}
+
+const PALETTES: Readonly<Record<SceneScheme, TopopolisPalette>> = {
+  dark: paletteOf("dark"),
+  light: paletteOf("light"),
+};
 const RIVER_POS_START = 0.2;
 const RIVER_POS_END = 0.8;
 const RIVER_INSET = 0.02;
@@ -167,8 +193,13 @@ function appendLine(sink: LineSink, a: Vector3, b: Vector3, colour: Rgba): void 
   sink.colours.push(...colour, ...colour);
 }
 
-function appendStructure(sink: LineSink, frame: SegmentFrame, cutaway: CutawayMode): void {
-  const baffleColour = frame.dayPhase > DAY_THRESHOLD ? BAFFLE_DAY_COLOUR : BAFFLE_NIGHT_COLOUR;
+function appendStructure(
+  sink: LineSink,
+  frame: SegmentFrame,
+  cutaway: CutawayMode,
+  palette: TopopolisPalette,
+): void {
+  const baffleColour = frame.dayPhase > DAY_THRESHOLD ? palette.baffleDay : palette.baffleNight;
   appendLine(sink, topopolisCylinderPoint(0, 0, 0), topopolisCylinderPoint(1, 0, 0), baffleColour);
   // Four structural axial stays running along quadrants.
   for (let quad = 0; quad < RIVER_COUNT; quad++) {
@@ -177,11 +208,11 @@ function appendStructure(sink: LineSink, frame: SegmentFrame, cutaway: CutawayMo
       sink,
       topopolisCylinderPoint(0, theta, STAY_RADIUS),
       topopolisCylinderPoint(1, theta, STAY_RADIUS),
-      STAY_COLOUR,
+      palette.stay,
     );
     const riverAngle = ((quad * 2 + 1) * FULL_TURN) / (RIVER_COUNT * 2);
     const isPositive = quad % 2 === 0;
-    const riverColour = isPositive ? RIVER_POS_COLOUR : RIVER_NEG_COLOUR;
+    const riverColour = isPositive ? palette.riverPositive : palette.riverNegative;
     const uStart = isPositive ? RIVER_POS_START : RIVER_POS_END;
     const uEnd = isPositive ? RIVER_POS_END : RIVER_POS_START;
     appendLine(
@@ -201,7 +232,7 @@ function appendStructure(sink: LineSink, frame: SegmentFrame, cutaway: CutawayMo
         sink,
         topopolisCylinderPoint(endU, a0, radius),
         topopolisCylinderPoint(endU, a1, radius),
-        DIAPHRAGM_COLOUR,
+        palette.diaphragm,
       );
     }
   }
@@ -211,9 +242,14 @@ function appendStructure(sink: LineSink, frame: SegmentFrame, cutaway: CutawayMo
  * Builds the 3D curved topopolis segment mesh and structural overlays from a pure {@link SegmentFrame}.
  * @param frame - The segment snapshot.
  * @param cutaway - Exterior shell, cutaway section, or open interior mode.
+ * @param scheme - The colour scheme the structure's lines are coloured for, so they stand out from its stage.
  * @returns Mesh buffers indexed into `frame.values`.
  */
-export function buildTopopolisMesh(frame: SegmentFrame, cutaway: CutawayMode): TopopolisMesh {
+export function buildTopopolisMesh(
+  frame: SegmentFrame,
+  cutaway: CutawayMode,
+  scheme: SceneScheme,
+): TopopolisMesh {
   const { axialCells, circCells, radialShells } = frame;
   const positions: number[] = [];
   const cells: number[] = [];
@@ -265,7 +301,12 @@ export function buildTopopolisMesh(frame: SegmentFrame, cutaway: CutawayMode): T
 
   const structurePositions: number[] = [];
   const structureColours: number[] = [];
-  appendStructure({ colours: structureColours, positions: structurePositions }, frame, cutaway);
+  appendStructure(
+    { colours: structureColours, positions: structurePositions },
+    frame,
+    cutaway,
+    PALETTES[scheme],
+  );
 
   return {
     cells: Uint32Array.from(cells),

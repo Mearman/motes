@@ -32,7 +32,7 @@ describe("Heaven's River deterministic web projection", () => {
     if (orbital === undefined) {
       throw new Error("heavens-river must provide orbitalFrame");
     }
-    const scene = buildOrbitalScene(orbital);
+    const scene = buildOrbitalScene(orbital, "dark");
     expect(scene.bodyPositions.length).toBeGreaterThan(0);
     expect(scene.knotPositions.length).toBeGreaterThan(0);
     expect(scene.orbitPositions.length).toBeGreaterThan(0);
@@ -67,7 +67,7 @@ describe("Heaven's River deterministic web projection", () => {
     expect(distant.isFocused).toBe(false);
 
     const counts = CUTAWAY_MODES.map(
-      (cutaway) => buildTopopolisMesh(focused, cutaway).cells.length,
+      (cutaway) => buildTopopolisMesh(focused, cutaway, "dark").cells.length,
     );
     const [exterior = 0, cutaway = 0, interior = 0] = counts;
     /* Hiding sectors shrinks the shell, but the cutaway and interior also draw the inner baffle, so the cutaway's
@@ -76,7 +76,7 @@ describe("Heaven's River deterministic web projection", () => {
     expect(cutaway).toBeGreaterThan(interior);
     expect(interior).toBeGreaterThan(0);
 
-    const mesh = buildTopopolisMesh(focused, "cutaway");
+    const mesh = buildTopopolisMesh(focused, "cutaway", "dark");
     const hitCell = pickTopopolisCell(PICK_RAY, mesh);
     expect(hitCell).toBeDefined();
     if (hitCell !== undefined) {

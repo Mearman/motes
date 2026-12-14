@@ -253,15 +253,18 @@ export function WorldViewCanvas(props: WorldViewProps): ReactElement {
   );
   const drawnEntries = useMemo(() => new Set(instances.entries), [instances]);
   const orbitalScene = useMemo(
-    () => (isOrbital && frame.orbital !== undefined ? buildOrbitalScene(frame.orbital) : undefined),
-    [frame.orbital, isOrbital],
+    () =>
+      isOrbital && frame.orbital !== undefined
+        ? buildOrbitalScene(frame.orbital, scheme)
+        : undefined,
+    [frame.orbital, isOrbital, scheme],
   );
   const topopolisMesh = useMemo(
     () =>
       isTopopolis && frame.segmentFrame !== undefined
-        ? buildTopopolisMesh(frame.segmentFrame, frame.view.cutaway ?? "cutaway")
+        ? buildTopopolisMesh(frame.segmentFrame, frame.view.cutaway ?? "cutaway", scheme)
         : undefined,
-    [frame.segmentFrame, frame.view.cutaway, isTopopolis],
+    [frame.segmentFrame, frame.view.cutaway, isTopopolis, scheme],
   );
 
   useEffect(() => {
