@@ -41,11 +41,6 @@ const test = base.extend<object, { shared: Page }>({
 const BASELINES = readBaselines();
 /** Every registered model: one that the block dialect cannot express shows its programs, with its Blocks view saying it is code only, so none is left out. */
 const REGISTERED = listModels();
-const MODELS = REGISTERED.map((model) => model.id);
-/** Each model's title, which its page's heading shows. */
-const titles: Readonly<Record<string, string>> = Object.fromEntries(
-  REGISTERED.map((model) => [model.id, model.title]),
-);
 
 /**
  * The state an address holds, read with the library's own decoder.
@@ -127,7 +122,7 @@ async function expectSourceWithoutErrors(page: Page, view: View): Promise<void> 
   await expect(frame.locator(".cm-lintRange-error")).toHaveCount(0);
 }
 
-for (const id of MODELS) {
+for (const { id, title } of REGISTERED) {
   test(
     `opens the ${id} model with its source in the blocks, TypeScript and Python, and its stage and its Python run in Pyodide reach the Rust model's digest`,
     { tag: EVERY_MODEL },
@@ -146,9 +141,7 @@ for (const id of MODELS) {
 
       await page.goto(`./#/model/${id}`);
       // The route changes without a page load, so the previous model stays drawn until this one's stage replaces it.
-      await expect(
-        page.getByRole("heading", { level: 1, name: titles[id], exact: true }),
-      ).toBeVisible();
+      await expect(page.getByRole("heading", { level: 1, name: title, exact: true })).toBeVisible();
       const shown = page.getByRole("status", { name: "Snapshot digest" });
       // One step makes the address hold the run, whose state is then moved to the baseline's tick: the link a person shares.
       await page.getByRole("button", { name: "Step", exact: true }).click();
