@@ -5,9 +5,9 @@ const LIBRARIES = import.meta.glob<string>("../../node_modules/typescript/lib/li
   import: "default",
   query: "?raw",
 });
-/** The engine package's manifest and the sources its declarations are, each loaded as text on first use: a model imports the engine by its package name, `@mearman/motes-wasm`. */
+/** The engine package's manifest and the sources its declarations are, each loaded as text on first use: a model imports the engine by its package name, `@mearman/motes-wasm`, and the model API by its subpath, `@mearman/motes-wasm/model`. */
 const ENGINE = import.meta.glob<string>(
-  ["../../../packages/motes-wasm/package.json", "../../../packages/motes-wasm/src/*.ts"],
+  ["../../../packages/motes-wasm/package.json", "../../../packages/motes-wasm/src/**/*.ts"],
   { import: "default", query: "?raw" },
 );
 /** The stubs of the motes Python package, which the Python palette reads. */

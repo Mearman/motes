@@ -1,7 +1,7 @@
 import type * as Blockly from "blockly/core";
 import { BLOCK_CATALOGUE, BLOCK_KINDS } from "@mearman/motes/document";
 import type { BlockCategory, BlockKind } from "@mearman/motes/document";
-import { CATEGORY_ORDER, categoryStyle } from "../theme/block-categories.ts";
+import { CATEGORY_LABELS, CATEGORY_ORDER, categoryStyle } from "../theme/block-categories.ts";
 import { blockOfNode, SOCKET_DEFAULTS } from "./convert.ts";
 import type { BlockState } from "./convert.ts";
 import { BLOCK_SPECS, SETTING_OPTIONS } from "./specs.ts";
@@ -132,7 +132,7 @@ export function documentToolbox(): Blockly.utils.toolbox.ToolboxInfo {
       hidden: undefined,
       id: undefined,
       kind: "category",
-      name: category,
+      name: CATEGORY_LABELS[category],
     })),
     kind: "categoryToolbox",
   };

@@ -7,7 +7,7 @@ import type { EvaluationRecord } from "@mearman/motes-wasm";
 import { NEVER_CACHED } from "../app/offline-assets.ts";
 import { fnv1a64 } from "../src/web/index.ts";
 import { controlled, cutNetwork, offlineReady, READY_MS, watchFaults } from "./support/offline.ts";
-import { expectPaletteName } from "./support/palette.ts";
+import { showOnly, typeProblems, viewFrame } from "./support/views.ts";
 import type { FaultWatch } from "./support/offline.ts";
 import { serveBuild } from "./support/static-server.ts";
 import type { BuildServer } from "./support/static-server.ts";
@@ -22,12 +22,6 @@ const SEED = 7;
 const PYTHON_TICKS = 25;
 /** The ticks the system must pass before it is paused: enough to show it ran. */
 const MIN_TICKS = 5;
-/** A name the TypeScript palette offers only once the language service has read the library declarations the palette worker loads, from the ES2021 promise declarations. */
-const TYPESCRIPT_LIBRARY_NAME = "AggregateError";
-/** A name the TypeScript palette offers only once the language service has read the engine package's declarations. */
-const TYPESCRIPT_ENGINE_NAME = "createWorld";
-/** A name the Python palette offers from the model's source, which the Python palette reads. */
-const PYTHON_NAME = "alive";
 const TICK_PATTERN = /Tick (?<tick>\d+)/u;
 /** A worked example whose search is small: nine runs of one valley. */
 const PRESET = "reservoir-dam-height";
@@ -136,23 +130,13 @@ async function stepModel(page: Page, watch: FaultWatch, id: string): Promise<voi
 }
 
 /**
- * Shows the model's source in a language and checks the code and the blocks are drawn.
+ * Shows the model's document in one view of the editor alone and checks it is drawn and reads without a finding: the blocks on the workspace, or the code's text.
  * @param page - The model's page.
- * @param language - The language's option in the language switch.
- * @param value - The editor's language value.
+ * @param view - The view.
  */
-async function showSource(page: Page, language: string, value: string): Promise<void> {
-  const source = page.getByRole("region", { name: "Model source" });
-  await source
-    .getByRole("radiogroup", { name: "Source language" })
-    .getByText(language, { exact: true })
-    .click();
-  const editor = source.getByRole("region", { name: "Model editor" });
-  await expect(editor).toHaveAttribute("data-language", value, { timeout: VIEW_MS });
-  await expect(editor.getByTestId("editor-status")).toHaveText("No syntax errors", {
-    timeout: VIEW_MS,
-  });
-  await expect(page.locator(".blocklyDraggable").first()).toBeVisible();
+async function showSource(page: Page, view: "Blocks" | "Python" | "TypeScript"): Promise<void> {
+  await showOnly(page, view);
+  await expect(viewFrame(page, view).locator(".cm-lintRange-error")).toHaveCount(0);
 }
 
 test("after one visit, every route, a model, a Python model and an experiment work with the network cut", async ({
@@ -192,8 +176,8 @@ test("after one visit, every route, a model, a Python model and an experiment wo
       }, Promise.resolve());
     });
 
-    await test.step("a model run and its source in TypeScript and Python", async () => {
-      // Flocking has no block form yet, so it shows its example source in both languages with the palette.
+    await test.step("a model run and its document as blocks, TypeScript and Python", async () => {
+      // Flocking opens from its document in the editor of blocks, TypeScript and Python.
       await openFresh(page, watch, "#/model/flocking");
       // A step or a play sent before the runner has drawn its first frame is not taken, so the run waits for the world; the run controls hold still as the frame arrives (the layout check holds them so).
       await expect(page.getByRole("img", { name: / at tick \d+$/u })).toBeVisible({
@@ -209,22 +193,20 @@ test("after one visit, every route, a model, a Python model and an experiment wo
         )
         .toBeGreaterThan(MIN_TICKS);
       await page.getByRole("button", { name: "Pause" }).click();
-      await showSource(page, "TypeScript", "ts");
-      await showSource(page, "Python", "py");
+      await showSource(page, "Blocks");
+      await showSource(page, "TypeScript");
+      await showSource(page, "Python");
     });
 
-    await test.step("the palette fills in both languages from the cached worker and declarations", async () => {
-      await showSource(page, "TypeScript", "ts");
-      await expectPaletteName(page, TYPESCRIPT_LIBRARY_NAME);
-      await expectPaletteName(page, TYPESCRIPT_ENGINE_NAME);
-      await showSource(page, "Python", "py");
-      await expectPaletteName(page, PYTHON_NAME);
+    await test.step("the TypeScript is type checked from the cached worker and declarations", async () => {
+      await showSource(page, "TypeScript");
+      // The check resolves the TypeScript library and the model API from the cached worker and declarations, so the printed program has no problem of types.
+      expect(await typeProblems(page)).toBe(0);
+      await showSource(page, "Python");
     });
 
     await test.step("a Python model run in Pyodide", async () => {
-      const run = page
-        .getByRole("region", { name: "Model source" })
-        .getByRole("form", { name: "Run in Python" });
+      const run = viewFrame(page, "Python").getByRole("form", { name: "Run in Python" });
       await run.getByLabel("Seed").fill(String(SEED));
       await run.getByLabel("Ticks").fill(String(PYTHON_TICKS));
       await run.getByRole("button", { name: "Run in Python" }).click();

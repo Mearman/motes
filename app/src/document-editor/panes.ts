@@ -1,8 +1,16 @@
+import { BLOCKS_VIEW_MIN_PX } from "../workbench/sizes.ts";
 import { PANES } from "./controller.ts";
 import type { Pane } from "./controller.ts";
 
-/** The least width a view of the document needs, in CSS pixels: 22rem at the browser's default 16px, room for a rule's blocks or eighty columns of code. */
-export const PANE_MIN_PX = 352;
+/** The least width a code view needs, in CSS pixels: 22rem at the browser's default 16px, room for most lines of a model. */
+const CODE_MIN_PX = 352;
+
+/** The least width each view needs, in CSS pixels: the blocks their toolbox and the least area the first statements show whole in, the code its lines. */
+export const PANE_MIN_PX: Readonly<Record<Pane, number>> = {
+  blocks: BLOCKS_VIEW_MIN_PX,
+  python: CODE_MIN_PX,
+  typescript: CODE_MIN_PX,
+};
 
 /** The letter of each view in a share link's `o` key, in the views' fixed order. */
 const LETTERS: Readonly<Record<Pane, string>> = { blocks: "b", python: "p", typescript: "t" };
@@ -22,14 +30,21 @@ export function togglePane(chosen: readonly Pane[], pane: Pane): readonly Pane[]
 }
 
 /**
- * The views shown in an editor of a width: as many of the chosen views as fit side by side, dropping the least recently chosen, in the views' fixed order. At least one is always shown.
+ * The views shown in an editor of a width: the most recently chosen view, and before it as many of the others, most recent first, as fit beside it at their least widths. At least one is always shown; they are shown in the views' fixed order.
  * @param chosen - The views chosen, the least recently turned on first.
  * @param width - The editor's width in CSS pixels.
  * @returns The views shown, in their fixed order.
  */
 export function shownPanes(chosen: readonly Pane[], width: number): readonly Pane[] {
-  const fit = Math.max(1, Math.floor(width / PANE_MIN_PX));
-  const kept = chosen.slice(-fit);
+  const kept: Pane[] = [];
+  let used = 0;
+  for (const pane of chosen.toReversed()) {
+    if (kept.length > 0 && used + PANE_MIN_PX[pane] > width) {
+      break;
+    }
+    kept.push(pane);
+    used += PANE_MIN_PX[pane];
+  }
 
   return PANES.filter((pane) => kept.includes(pane));
 }

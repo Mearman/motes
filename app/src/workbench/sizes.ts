@@ -11,7 +11,9 @@ export const BOTTOM_SOURCE_HEIGHT = 360;
 /** The least width of the source's blocks area for the first statements of a program to show whole at the blocks' starting scale, in pixels: the gallery's programs need from about 420 to 520. */
 export const BLOCKS_MIN_PX = 420;
 /** The width of the block view's toolbox of categories, in pixels. */
-const TOOLBOX_PX = 112;
+export const TOOLBOX_PX = 112;
+/** The least width of a view of the program as blocks: the toolbox and the least blocks area, in pixels. */
+export const BLOCKS_VIEW_MIN_PX = TOOLBOX_PX + BLOCKS_MIN_PX;
 /** The source pane's padding either side, in pixels. */
 const SOURCE_PADDING_PX = 14;
 /** The least width a source pane beside the stage is usable at, in pixels: the toolbox, the least blocks area and the pane's padding. */

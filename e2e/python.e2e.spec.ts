@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { createModelWorld } from "@mearman/motes-wasm";
 import { fnv1a64 } from "../src/web/index.ts";
+import { showOnly, viewFrame } from "./support/views.ts";
 
 const SEED = 7;
 const TICKS = 25;
@@ -21,26 +22,20 @@ function registeredDigest(id: string): string {
 }
 
 /**
- * Shows a model's Python source in the editor and checks that switching between blocks and code changes nothing.
+ * Shows a model's Python in the editor and checks that showing the blocks and the Python again changes nothing.
  * @param page - The model's page.
  */
 async function openPython(page: Page): Promise<void> {
-  const source = page.getByRole("region", { name: "Model source" });
-  await source
-    .getByRole("radiogroup", { name: "Source language" })
-    .getByText("Python", { exact: true })
-    .click();
-  const editor = source.getByRole("region", { name: "Model editor" });
-  await expect(editor).toHaveAttribute("data-language", "py");
-  await expect(editor.getByTestId("editor-status")).toHaveText("No syntax errors");
-  await expect(page.locator(".blocklyDraggable").first()).toBeVisible();
-  // The views are switched one after another, each switch checked before the next.
-  await ["Code", "Split", "Blocks", "Code", "Blocks"].reduce(async (previous, view) => {
+  await showOnly(page, "Python");
+  const code = viewFrame(page, "Python").getByRole("textbox", { name: "Python" });
+  const printed = await code.textContent();
+  // The views are switched one after another, each checked before the next.
+  await (["Blocks", "Python", "Blocks", "Python"] as const).reduce(async (previous, view) => {
     await previous;
-    await editor.getByRole("radiogroup", { name: "View" }).getByText(view, { exact: true }).click();
-    await expect(editor.getByRole("radio", { name: view })).toBeChecked();
+    await showOnly(page, view);
   }, Promise.resolve());
-  await expect(source.getByRole("button", { name: "Restore the shipped source" })).toHaveCount(0);
+  expect(await code.textContent()).toBe(printed);
+  await expect(viewFrame(page, "Python").locator(".cm-lintRange-error")).toHaveCount(0);
 }
 
 /**
@@ -49,9 +44,7 @@ async function openPython(page: Page): Promise<void> {
  * @param id - The model.
  */
 async function runPython(page: Page, id: string): Promise<void> {
-  const run = page
-    .getByRole("region", { name: "Model source" })
-    .getByRole("form", { name: "Run in Python" });
+  const run = viewFrame(page, "Python").getByRole("form", { name: "Run in Python" });
   await run.getByLabel("Seed").fill(String(SEED));
   await run.getByLabel("Ticks").fill(String(TICKS));
   await run.getByRole("button", { name: "Run in Python" }).click();
@@ -71,24 +64,8 @@ async function offlineReady(page: Page): Promise<void> {
   });
 }
 
-for (const id of ["life", "forest-fire"]) {
-  test(`opens the ${id} model's block form and runs its printed Python in Pyodide to the registered model's world`, async ({
-    page,
-  }) => {
-    test.setTimeout(PYTHON_START_MS);
-    const errors: string[] = [];
-    page.on("pageerror", (error) => {
-      errors.push(error.message);
-    });
-    await page.goto(`./#/model/${id}`);
-    await expect(page.getByRole("region", { name: "Model editor" })).toBeVisible();
-    await runPython(page, id);
-    expect(errors).toEqual([]);
-  });
-}
-
-for (const id of ["flocking"]) {
-  test(`opens the Python ${id} model, switches blocks and code without a change, and runs it in Pyodide to the registered model's world`, async ({
+for (const id of ["life", "forest-fire", "flocking"]) {
+  test(`opens the ${id} model's Python, switches it with the blocks without a change, and runs it in Pyodide to the registered model's world`, async ({
     page,
   }) => {
     test.setTimeout(PYTHON_START_MS);

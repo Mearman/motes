@@ -2,7 +2,7 @@ import { Button, Group, SegmentedControl, useComputedColorScheme } from "@mantin
 import { useElementSize, useLocalStorage } from "@mantine/hooks";
 import type { MotesDocument } from "@mearman/motes/document";
 import { Fragment, useId, useState } from "react";
-import type { ReactElement } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { DocumentBlocksView } from "../blocks/document-blocks-view.tsx";
 import { Splitter } from "../workbench/splitter.tsx";
 import { editable, editBlocks, editCode, editorState, PANES } from "./controller.ts";
@@ -10,6 +10,7 @@ import type { EditorState, Pane } from "./controller.ts";
 import { DocumentCodeView } from "./document-code-view.tsx";
 import { documentEditor, paneBar, paneFrame, paneRow } from "./document-editor.css.ts";
 import { PANE_MIN_PX, shownPanes, togglePane } from "./panes.ts";
+import { useTypeProblems } from "./type-check.ts";
 
 /** The name each view is shown by. */
 const PANE_TITLES: Readonly<Record<Pane, string>> = {
@@ -68,6 +69,8 @@ export interface DocumentEditorProps {
   readonly document: MotesDocument;
   /** Called with each new document an edit in any view makes. */
   readonly onDocument?: (document: MotesDocument) => void;
+  /** What the Python view shows under its code, given the code: the run in Pyodide. */
+  readonly pythonTools?: (text: string) => ReactNode;
 }
 
 /**
@@ -76,7 +79,7 @@ export interface DocumentEditorProps {
  * @returns The editor.
  */
 export function DocumentEditor(props: DocumentEditorProps): ReactElement {
-  const { onDocument } = props;
+  const { onDocument, pythonTools } = props;
   const [state, setState] = useState<EditorState>(() => editorState(props.document));
   const dark = useComputedColorScheme("light") === "dark";
   const { ref, width } = useElementSize();
@@ -94,6 +97,7 @@ export function DocumentEditor(props: DocumentEditorProps): ReactElement {
   const chosen = chosenOf(storedPanes);
   const weights = weightsOf(storedSizes);
   const shown = shownPanes(chosen, width);
+  const typeCheck = useTypeProblems(state.code.typescript.text, shown.includes("typescript"));
   const total = shown.reduce((sum, pane) => sum + weights[pane], 0);
   const update = (next: EditorState): void => {
     setState(next);
@@ -109,7 +113,7 @@ export function DocumentEditor(props: DocumentEditorProps): ReactElement {
     const share = (pixels / width) * total;
     setStoredSizes(JSON.stringify({ ...weights, [neighbour]: pair - share, [pane]: share }));
   };
-  const view = (pane: Pane): ReactElement => {
+  const viewOf = (pane: Pane): ReactElement => {
     if (pane === "blocks") {
       return (
         <DocumentBlocksView
@@ -124,8 +128,7 @@ export function DocumentEditor(props: DocumentEditorProps): ReactElement {
       );
     }
     const code = state.code[pane];
-
-    return (
+    const view = (
       <DocumentCodeView
         dark={dark}
         diagnostics={code.diagnostics}
@@ -135,7 +138,17 @@ export function DocumentEditor(props: DocumentEditorProps): ReactElement {
         }}
         readOnly={!editable(state, pane)}
         text={code.text}
+        {...(pane === "typescript" ? { typeCheck } : {})}
       />
+    );
+
+    return pane === "python" && pythonTools !== undefined ? (
+      <>
+        {view}
+        {pythonTools(code.text)}
+      </>
+    ) : (
+      view
     );
   };
 
@@ -186,7 +199,7 @@ export function DocumentEditor(props: DocumentEditorProps): ReactElement {
                 id={`${ids}-${pane}`}
                 style={{ flexGrow: weights[pane] }}
               >
-                {view(pane)}
+                {viewOf(pane)}
               </section>
               {next === undefined ? undefined : (
                 <Splitter
@@ -198,8 +211,8 @@ export function DocumentEditor(props: DocumentEditorProps): ReactElement {
                   }}
                   orientation="vertical"
                   size={{
-                    max: ((weights[pane] + weights[next]) / total) * width - PANE_MIN_PX,
-                    min: PANE_MIN_PX,
+                    max: ((weights[pane] + weights[next]) / total) * width - PANE_MIN_PX[next],
+                    min: PANE_MIN_PX[pane],
                     value: pixels,
                   }}
                 />

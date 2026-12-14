@@ -4,6 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { settleColours } from "./support/settle.ts";
+import { showOnly, showView, VIEWS } from "./support/views.ts";
 
 /** Every kind of page the address can name, by a route that opens it. */
 const ROUTES = [
@@ -139,44 +140,37 @@ for (const scheme of SCHEMES) {
     });
   }
 
-  for (const language of ["TypeScript", "Python"] as const) {
-    test(`the Source panel shows ${language} as blocks, code and both in the ${scheme} scheme with no console error and passes axe`, async ({
-      browserName,
-      page,
-    }) => {
-      test.setTimeout(TEST_WITH_EDITOR_MS);
-      const errors = errorsOf(page);
-      mkdirSync(SCREENSHOTS, { recursive: true });
-      await page.setViewportSize(WIDE);
-      await page.emulateMedia({ colorScheme: scheme });
-      await page.goto("/#/model/flocking");
-      const source = page.getByRole("region", { name: "Model source" });
-      await source
-        .getByRole("radiogroup", { name: "Source language" })
-        .getByText(language, { exact: true })
-        .click();
-      const editor = source.getByRole("region", { name: "Model editor" });
-      await expect(editor).toHaveAttribute("data-language", language === "Python" ? "py" : "ts", {
-        timeout: PAGE_OPEN_MS,
-      });
-      await expect(source.locator(".blocklyDraggable").first()).toBeVisible({
-        timeout: PAGE_OPEN_MS,
-      });
-      await ["Blocks", "Code", "Split"].reduce(async (previous, view) => {
-        await previous;
-        await editor
-          .getByRole("radiogroup", { name: "View" })
-          .getByText(view, { exact: true })
-          .click();
-        await expect(editor.getByRole("radio", { name: view })).toBeChecked();
-        await page.screenshot({
-          path: join(SCREENSHOTS, `${browserName}-source-${language}-${view}-${scheme}.png`),
-        });
-        expect(await violations(page), view).toEqual([]);
-      }, Promise.resolve());
-      expect(errors).toEqual([]);
+  test(`the Source panel shows the document as blocks, TypeScript and Python, alone and together, in the ${scheme} scheme with no console error and passes axe`, async ({
+    browserName,
+    page,
+  }) => {
+    test.setTimeout(TEST_WITH_EDITOR_MS);
+    const errors = errorsOf(page);
+    mkdirSync(SCREENSHOTS, { recursive: true });
+    await page.setViewportSize(WIDE);
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.goto("/#/model/flocking");
+    await expect(page.getByRole("region", { name: "Model editor" })).toBeVisible({
+      timeout: PAGE_OPEN_MS,
     });
-  }
+    // Each view alone, then all of them, as far as the editor's width lets them show together.
+    await [...VIEWS, "all"].reduce(async (previous, view) => {
+      await previous;
+      if (view === "all") {
+        await VIEWS.reduce(async (shown, each) => {
+          await shown;
+          await showView(page, each);
+        }, Promise.resolve());
+      } else {
+        await showOnly(page, view);
+      }
+      await page.screenshot({
+        path: join(SCREENSHOTS, `${browserName}-source-${view}-${scheme}.png`),
+      });
+      expect(await violations(page), view).toEqual([]);
+    }, Promise.resolve());
+    expect(errors).toEqual([]);
+  });
 
   for (const [width, size] of [
     ["narrow", NARROW],
