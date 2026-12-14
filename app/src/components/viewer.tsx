@@ -8,6 +8,7 @@ import { useDebounced } from "../hooks/use-debounced.ts";
 import { useRunner } from "../hooks/use-runner.ts";
 import { runHash } from "../route.ts";
 import { normaliseView } from "../viewer-state.ts";
+import { linkPanes, usePaneChoice } from "../document-editor/pane-choice.ts";
 import { copyLink } from "../workbench/commands.tsx";
 import { InSlot } from "../workbench/slots.tsx";
 import {
@@ -153,6 +154,8 @@ export function Viewer(props: ViewerProps): ReactElement {
   }, [playing]);
 
   const tick = frame?.tick;
+  const [chosen] = usePaneChoice();
+  const panes = linkPanes(chosen);
   const engine = initial.engine;
   const modelId = model.id;
   const snapshotOfState = useMemo(
@@ -165,9 +168,10 @@ export function Viewer(props: ViewerProps): ReactElement {
             seed,
             tick,
             values,
-            view: linkView,
+            // The editor's views ride in the link when they are not the first visit's choice.
+            view: panes === undefined ? linkView : { ...linkView, panes },
           },
-    [engine, linkView, modelId, seed, tick, values],
+    [engine, linkView, modelId, panes, seed, tick, values],
   );
   const writeAddress = useCallback(async (state: ViewerState): Promise<void> => {
     await replaceAddress(async () => runHash(await encodeState(state, deflateCodec)));
