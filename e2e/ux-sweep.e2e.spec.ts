@@ -88,3 +88,19 @@ test("every activity's name is drawn whole inside its button", async ({ page }) 
   })()`);
   expect(clipped).toEqual([]);
 });
+
+for (const width of [768, 1024]) {
+  test(`the link to search the parameters in an experiment shows its whole label at ${String(width)} wide`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ height: 900, width });
+    await page.goto("/#/model/life");
+    const link = page.getByRole("link", { name: "Search them in an experiment" });
+    await expect(link).toBeVisible({ timeout: PAGE_OPEN_MS });
+    // Page script, as text: the label's text is clipped when it is wider than the box that holds it.
+    const clipped: unknown = await link.evaluate(
+      "(link) => { const label = link.querySelector('[class*=\"label\"]'); return label.scrollWidth - label.clientWidth; }",
+    );
+    expect(clipped).toBeLessThanOrEqual(0);
+  });
+}
