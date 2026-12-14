@@ -85,39 +85,39 @@ async function openIn(name: string, baseURL: string, link: string): Promise<stri
 }
 
 for (const id of MODELS) {
-  test(`a link to ${id} made in one engine opens to the identical world in every engine`, async ({
-    baseURL,
-    browserName,
-    page,
-  }) => {
-    if (baseURL === undefined) {
-      throw new Error("the configuration gives no base address");
-    }
-    await page.goto(`/#/model/${id}`);
-    await shownDigest(page);
-    // Each step is pressed after the one before it.
-    await Array.from({ length: STEPS }).reduce<Promise<void>>(async (previous) => {
-      await previous;
-      await page.keyboard.press("ArrowRight");
-    }, Promise.resolve());
-    await expect(page.getByTestId("metrics")).toContainText(`Tick ${String(STEPS)}`);
-    await expect
-      .poll(async () => (await stateOf(page.url()))?.tick, { timeout: ADDRESS_MS })
-      .toBe(STEPS);
-    const link = page.url();
-    const state = await stateOf(link);
-    if (state === undefined) {
-      throw new Error("the address holds no state");
-    }
-    const expected = referenceDigest(state);
-    expect(await shownDigest(page)).toBe(expected);
+  test(
+    `a link to ${id} made in one engine opens to the identical world in every engine`,
+    { tag: "@cross-engine" },
+    async ({ baseURL, browserName, page }) => {
+      if (baseURL === undefined) {
+        throw new Error("the configuration gives no base address");
+      }
+      await page.goto(`/#/model/${id}`);
+      await shownDigest(page);
+      // Each step is pressed after the one before it.
+      await Array.from({ length: STEPS }).reduce<Promise<void>>(async (previous) => {
+        await previous;
+        await page.keyboard.press("ArrowRight");
+      }, Promise.resolve());
+      await expect(page.getByTestId("metrics")).toContainText(`Tick ${String(STEPS)}`);
+      await expect
+        .poll(async () => (await stateOf(page.url()))?.tick, { timeout: ADDRESS_MS })
+        .toBe(STEPS);
+      const link = page.url();
+      const state = await stateOf(link);
+      if (state === undefined) {
+        throw new Error("the address holds no state");
+      }
+      const expected = referenceDigest(state);
+      expect(await shownDigest(page)).toBe(expected);
 
-    const others = requested.filter((engine) => engine !== browserName);
-    const digests = await Promise.all(others.map(async (name) => openIn(name, baseURL, link)));
-    expect(Object.fromEntries(others.map((name, index) => [name, digests[index]]))).toEqual(
-      Object.fromEntries(others.map((name) => [name, expected])),
-    );
-  });
+      const others = requested.filter((engine) => engine !== browserName);
+      const digests = await Promise.all(others.map(async (name) => openIn(name, baseURL, link)));
+      expect(Object.fromEntries(others.map((name, index) => [name, digests[index]]))).toEqual(
+        Object.fromEntries(others.map((name) => [name, expected])),
+      );
+    },
+  );
 }
 
 /** The document the engines hash: the first fixture of the document format. */

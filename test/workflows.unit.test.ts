@@ -358,6 +358,112 @@ describe("GitHub Actions workflows", () => {
     });
   });
 
+  describe("the browser installs", () => {
+    /** The longest a browser install step may run: a normal install takes under a minute, so a stalled mirror fails the step and a rerun gets another runner long before the job's own limit. */
+    const INSTALL_LIMIT_MINUTES = 10;
+    /** The engines a job that opens a link made in one engine in the others needs installed together. */
+    const CROSS_ENGINE_JOB = "cross-engine";
+    const ALL_ENGINES = ["chromium", "firefox", "webkit"];
+
+    /**
+     * Every step that installs a browser or its system packages, by the job that holds it.
+     * @returns The jobs' identifiers with their install steps.
+     */
+    function installers(): [string, Record<string, unknown>][] {
+      return [...jobs().keys()].flatMap((id) =>
+        stepsOf(id)
+          .filter((step) => /playwright install/u.test(String(step.run)))
+          .map((step): [string, Record<string, unknown>] => [id, step]),
+      );
+    }
+
+    /**
+     * The engine names a step's command installs.
+     * @param step - An install step.
+     * @returns The words after `install` or `install-deps`.
+     */
+    function enginesOf(step: Readonly<Record<string, unknown>>): string[] {
+      return String(step.run)
+        .split("\n")
+        .flatMap((line) => {
+          const match = /playwright install(?:-deps)?((?: [^\s&|;]+)*)/u.exec(line);
+
+          const words = (match?.[1] ?? "").match(/\$\{\{[^}]*\}\}|[^\s]+/gu);
+
+          return words ?? [];
+        });
+    }
+
+    it("finds the install steps of the engine, cross-engine and deployed-site jobs", () => {
+      expect(new Set(installers().map(([id]) => id))).toEqual(
+        new Set(["engine", CROSS_ENGINE_JOB, "pages-offline"]),
+      );
+    });
+
+    it("bounds every install step well inside its job's timeout, so a stall fails fast", () => {
+      for (const [id, step] of installers()) {
+        const limit = step["timeout-minutes"];
+        const jobLimit = Number(jobs().get(id)?.["timeout-minutes"]);
+        expect(typeof limit, `${id}: ${String(step.name)}`).toBe("number");
+        expect(Number(limit), `${id}: ${String(step.name)}`).toBeLessThanOrEqual(
+          INSTALL_LIMIT_MINUTES,
+        );
+        expect(Number(limit) * 2, `${id}: ${String(step.name)}`).toBeLessThanOrEqual(jobLimit);
+      }
+    });
+
+    it("installs only the engine a job runs, and all three only where one engine opens the others", () => {
+      for (const [id, step] of installers()) {
+        const names = enginesOf(step);
+        if (id === CROSS_ENGINE_JOB) {
+          expect(names, id).toEqual(ALL_ENGINES);
+        } else {
+          expect(names, `${id}: ${String(step.name)}`).toEqual(["${{ matrix.engine }}"]);
+        }
+      }
+    });
+
+    it("runs no apt step outside a bounded install step", () => {
+      for (const id of jobs().keys()) {
+        for (const step of stepsOf(id)) {
+          if (/\bapt(?:-get)?\b/u.test(String(step.run))) {
+            expect(typeof step["timeout-minutes"], `${id}: ${String(step.name)}`).toBe("number");
+          }
+        }
+      }
+    });
+
+    it("keeps each engine's downloaded browsers in a cache of its own", () => {
+      for (const id of ["engine", "pages-offline"]) {
+        const cache = stepsOf(id).find((step) =>
+          JSON.stringify(step.with ?? {}).includes("ms-playwright"),
+        );
+        expect(JSON.stringify(cache?.with), id).toContain("matrix.engine");
+      }
+    });
+
+    it("keeps the cross-engine checks out of the per-engine shards and in their own job", () => {
+      const shard = stepsOf("engine").find((step) => String(step.run).includes("pnpm e2e"));
+      expect(String(shard?.run)).toContain("--grep-invert @cross-engine");
+      const cross = stepsOf(CROSS_ENGINE_JOB).find((step) => String(step.run).includes("pnpm e2e"));
+      expect(String(cross?.run)).toMatch(/--grep @cross-engine\b/u);
+      expect(jobs().get("engines")?.needs).toEqual(["engine", CROSS_ENGINE_JOB]);
+    });
+
+    it("launches another engine only from the tagged cross-engine checks", () => {
+      const E2E = join(import.meta.dirname, "..", "e2e");
+      const launchers = readdirSync(E2E, { recursive: true, encoding: "utf8" })
+        .filter((name) => name.endsWith(".e2e.spec.ts"))
+        .filter((name) =>
+          /\b(?:chromium|firefox|webkit)\b\s*[,}]/u.test(readFileSync(join(E2E, name), "utf8")),
+        );
+      for (const name of launchers) {
+        expect(readFileSync(join(E2E, name), "utf8"), name).toContain('tag: "@cross-engine"');
+      }
+      expect(launchers.sort()).toEqual(["address.e2e.spec.ts", "world-views.e2e.spec.ts"]);
+    });
+  });
+
   it("publishes only from jobs that name an environment and request an OIDC token", () => {
     const publishing = [...jobs()].filter(([, job]) => isPublishJob(job));
     expect(publishing).not.toEqual([]);

@@ -165,7 +165,7 @@ jobs:
           retention-days: 7
 
   # The same sources are bundled for the browser and run in three engines; every digest of the elementary functions, noise, random stream and simulated worlds must equal Node's, so a shared link opens to the same system everywhere. The WebAssembly package's browser build must reproduce the Rust engine's golden worlds, every model's baseline and the search goldens there too, on a page and in a worker.
-  # Each engine runs as shards in jobs of their own, in parallel, so no job's share of the suite approaches its timeout: a single job per engine ran the whole suite on two workers and finished within a minute of the limit. Every job installs all three browsers, since the cross-engine checks open a link made in one engine in the others.
+  # Each engine runs as shards in jobs of their own, in parallel, so no job's share of the suite approaches its timeout: a single job per engine ran the whole suite on two workers and finished within a minute of the limit. Each shard installs only its own engine; the checks that open a link made in one engine in the others run in the cross-engine job, which installs all three.
   engine:
     name: Browser engine (${{ matrix.engine }}, shard ${{ matrix.shard }})
     if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.tag != '') }}
@@ -201,29 +201,22 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-engine-build-
       - uses: actions/cache@v4
-        id: browsers
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-      # The runner's Ubuntu mirror is sometimes slow enough that the system packages take the whole job's time, so each attempt is bounded and tried again. `timeout` stops playwright but leaves the apt-get it started running, holding the dpkg lock, so the leftover apt and dpkg are killed before the next attempt; the packages already fetched stay in apt's cache and are not fetched again.
+          key: playwright-${{ runner.os }}-${{ matrix.engine }}-${{ hashFiles('pnpm-lock.yaml') }}
+      # A stalled mirror is a stalled runner: each install step has its own short limit, far inside the job's, so a stall fails that step and a rerun gets another runner. Nothing is retried on the stalled one, so no killed attempt leaves an apt-get holding the dpkg lock for a retry to meet. The lock timeout covers a lock held by the runner image's own apt jobs at start.
+      - name: Configure apt
+        timeout-minutes: 2
+        run: |
+          printf '%s\n' 'Acquire::Retries "3";' 'Acquire::http::Timeout "30";' 'Acquire::https::Timeout "30";' 'DPkg::Lock::Timeout "120";' | sudo tee /etc/apt/apt.conf.d/99-ci > /dev/null
       - name: Install the browsers' system packages
-        run: |
-          for _ in 1 2 3; do
-            timeout 300 pnpm exec playwright install-deps chromium firefox webkit && exit 0
-            sudo pkill -KILL -x apt-get || true
-            sudo pkill -KILL -x dpkg || true
-            sudo dpkg --configure -a
-          done
-          exit 1
-      # A browser download that stalls is abandoned and tried again instead of holding the job for hours.
+        timeout-minutes: 6
+        run: pnpm exec playwright install-deps ${{ matrix.engine }}
       - name: Install the browsers
-        run: |
-          for _ in 1 2 3; do
-            timeout 300 pnpm exec playwright install chromium firefox webkit && exit 0
-          done
-          exit 1
+        timeout-minutes: 6
+        run: pnpm exec playwright install ${{ matrix.engine }}
       # A display, so Firefox runs headed and draws WebGL2 with Mesa's software rasteriser (`e2e/engine-launch.ts`); the browser install's system dependencies include Xvfb.
-      - run: xvfb-run --auto-servernum pnpm e2e --project=${{ matrix.engine }} --shard=${{ matrix.shard }}/3
+      - run: xvfb-run --auto-servernum pnpm e2e --project=${{ matrix.engine }} --grep-invert @cross-engine --shard=${{ matrix.shard }}/3
       # A failing check leaves its trace and the report, so a flake that cannot be reproduced still leaves evidence; a job cancelled by its timeout leaves them too, naming the test it was in.
       - if: ${{ !success() }}
         uses: actions/upload-artifact@v4
@@ -244,16 +237,74 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  # The one check the jobs below and the merge gate wait on: it passes only when every engine's job passed.
+  # The checks that open a link made in one engine in each of the others (tagged `@cross-engine`): the link is made in Chromium and opened in Firefox and WebKit, and each must show the Node reference, so every pair agrees through it. This is the one job that installs all three browsers and their system packages; the shards above install their own engine only.
+  cross-engine:
+    name: Browser engines opening each other's links
+    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.tag != '') }}
+    needs: [wasm, pyodide]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: motes-wasm
+          path: packages/motes-wasm/pkg
+      - uses: actions/download-artifact@v4
+        with:
+          name: motes-pyodide
+          path: crates/motes-py/dist-pyodide
+      - run: corepack enable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/cache@v4
+        with:
+          path: .cache/motes-build
+          key: ${{ runner.os }}-engine-build-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-engine-build-
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-all-${{ hashFiles('pnpm-lock.yaml') }}
+      # A stalled mirror is a stalled runner: each install step has its own short limit, far inside the job's, so a stall fails that step and a rerun gets another runner. Nothing is retried on the stalled one, so no killed attempt leaves an apt-get holding the dpkg lock for a retry to meet. The lock timeout covers a lock held by the runner image's own apt jobs at start.
+      - name: Configure apt
+        timeout-minutes: 2
+        run: |
+          printf '%s\n' 'Acquire::Retries "3";' 'Acquire::http::Timeout "30";' 'Acquire::https::Timeout "30";' 'DPkg::Lock::Timeout "120";' | sudo tee /etc/apt/apt.conf.d/99-ci > /dev/null
+      - name: Install the browsers' system packages
+        timeout-minutes: 6
+        run: pnpm exec playwright install-deps chromium firefox webkit
+      - name: Install the browsers
+        timeout-minutes: 6
+        run: pnpm exec playwright install chromium firefox webkit
+      # A display, so Firefox runs headed and draws WebGL2 with Mesa's software rasteriser (`e2e/engine-launch.ts`); the browser install's system dependencies include Xvfb.
+      - run: xvfb-run --auto-servernum pnpm e2e --project=chromium --grep @cross-engine
+      # A failing check leaves its trace and the report, so a flake that cannot be reproduced still leaves evidence; a job cancelled by its timeout leaves them too, naming the test it was in.
+      - if: ${{ !success() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-failure-cross-engine
+          path: |
+            test-results
+            playwright-report
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # The one check the jobs below and the merge gate wait on: it passes only when every engine's shards and the cross-engine job passed.
   engines:
     name: Browser engines
     if: ${{ always() && !(github.event_name == 'workflow_dispatch' && inputs.tag != '') }}
-    needs: [engine]
+    needs: [engine, cross-engine]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Every engine passed
-        run: test "${{ needs.engine.result }}" = success
+        run: test "${{ needs.engine.result }}" = success && test "${{ needs.cross-engine.result }}" = success
 
   # The Rust engine on every operating system the release builds for: formatting, the strict lints (clippy.toml bans every float function a platform may approximate), the tests and the documentation. Platform-specific code is linted only where it compiles, and the golden files pin every bit the engine produces, so passing them on each system is what shows a world is identical everywhere. The toolchain and its components come from rust-toolchain.toml.
   rust:
@@ -467,13 +518,17 @@ jobs:
         if: steps.order.outputs.live != 'newer'
         uses: actions/deploy-pages@v5
 
-  # The live site, once the build Pages serves is this commit's or a later one's: one visit caches everything, then every route, a model, a Python model and an experiment run with the network cut, in three engines. A failure here fails the run, since it is the deployed app that is broken.
+  # The live site, once the build Pages serves is this commit's or a later one's: one visit caches everything, then every route, a model, a Python model and an experiment run with the network cut, in each of three engines in a job of its own. A failure here fails the run, since it is the deployed app that is broken.
   pages-offline:
-    name: Deployed site offline
+    name: Deployed site offline (${{ matrix.engine }})
     needs: pages-deploy
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.repository.private == false
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, firefox, webkit]
     env:
       MOTES_DEPLOYED_URL: ${{ needs.pages-deploy.outputs.page_url }}
     steps:
@@ -493,36 +548,30 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-      # The runner's Ubuntu mirror is sometimes slow enough that the system packages take the whole job's time, so each attempt is bounded and tried again. `timeout` stops playwright but leaves the apt-get it started running, holding the dpkg lock, so the leftover apt and dpkg are killed before the next attempt; the packages already fetched stay in apt's cache and are not fetched again.
+          key: playwright-${{ runner.os }}-${{ matrix.engine }}-${{ hashFiles('pnpm-lock.yaml') }}
+      # A stalled mirror is a stalled runner: each install step has its own short limit, far inside the job's, so a stall fails that step and a rerun gets another runner. Nothing is retried on the stalled one, so no killed attempt leaves an apt-get holding the dpkg lock for a retry to meet. The lock timeout covers a lock held by the runner image's own apt jobs at start.
+      - name: Configure apt
+        timeout-minutes: 2
+        run: |
+          printf '%s\n' 'Acquire::Retries "3";' 'Acquire::http::Timeout "30";' 'Acquire::https::Timeout "30";' 'DPkg::Lock::Timeout "120";' | sudo tee /etc/apt/apt.conf.d/99-ci > /dev/null
       - name: Install the browsers' system packages
-        run: |
-          for _ in 1 2 3; do
-            timeout 300 pnpm exec playwright install-deps chromium firefox webkit && exit 0
-            sudo pkill -KILL -x apt-get || true
-            sudo pkill -KILL -x dpkg || true
-            sudo dpkg --configure -a
-          done
-          exit 1
-      # A browser download that stalls is abandoned and tried again instead of holding the job for hours.
+        timeout-minutes: 6
+        run: pnpm exec playwright install-deps ${{ matrix.engine }}
       - name: Install the browsers
-        run: |
-          for _ in 1 2 3; do
-            timeout 300 pnpm exec playwright install chromium firefox webkit && exit 0
-          done
-          exit 1
+        timeout-minutes: 6
+        run: pnpm exec playwright install ${{ matrix.engine }}
       # Pages serves a deployment some time after it is made and caches responses for minutes, and a later push may replace this commit's deployment (or deploy first) before the check starts. The check therefore waits until the live build is this commit's or a descendant of it on main, and logs which build the spec runs against.
       - name: Wait for this commit's build, or a later one, to be live
         env:
           GH_TOKEN: ${{ github.token }}
         run: scripts/live-build.sh wait "$MOTES_DEPLOYED_URL" "$GITHUB_SHA"
       # Under a display, as the pull request's browser jobs run, so Firefox draws as it does there.
-      - run: xvfb-run --auto-servernum pnpm exec playwright test e2e/offline.e2e.spec.ts
+      - run: xvfb-run --auto-servernum pnpm exec playwright test e2e/offline.e2e.spec.ts --project=${{ matrix.engine }}
       # A failing check leaves its trace, the report and the service worker's install state, so a first visit that never became ready leaves evidence.
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-failure-deployed-offline
+          name: playwright-failure-deployed-offline-${{ matrix.engine }}
           path: |
             test-results
             playwright-report
