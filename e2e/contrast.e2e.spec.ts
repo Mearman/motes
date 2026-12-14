@@ -57,9 +57,10 @@ for (const scheme of SCHEMES) {
     await page.goto("/#/model/predator-prey");
     const step = page.getByRole("button", { name: "Step" });
     await expect(step).toBeVisible({ timeout: OPEN_MS });
-    for (let tick = 0; tick < TICKS; tick += 1) {
+    await Array.from({ length: TICKS }).reduce<Promise<void>>(async (previous) => {
+      await previous;
       await step.click();
-    }
+    }, Promise.resolve());
     await settleColours(page);
     const failures: unknown = await page.evaluate(measure(NON_TEXT_MIN));
     expect(failures).toEqual([]);

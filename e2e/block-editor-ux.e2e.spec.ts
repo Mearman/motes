@@ -13,6 +13,11 @@ const TEXT_MIN_PX = 11;
 /** How far one press of a zoom button may move the text's size, as a ratio: it must change, and not by a jump that loses the reader's place. */
 const ZOOM_RATIO_MAX = 1.5;
 
+/** How far inside a toolbox block's corner it is grabbed, and how far from the workspace's right and bottom edges it is dropped, in pixels. */
+const GRAB_PX = 8;
+const DROP_RIGHT_PX = 120;
+const DROP_UP_PX = 80;
+
 /**
  * Opens the Game of Life with the blocks the only view.
  * @param page - The page.
@@ -88,10 +93,12 @@ test("a block dragged from the toolbox lands in the workspace and undo takes it 
   if (from === null || area === null) {
     throw new Error("the toolbox block or the workspace is not laid out");
   }
-  await page.mouse.move(from.x + 8, from.y + 8);
+  await page.mouse.move(from.x + GRAB_PX, from.y + GRAB_PX);
   await page.mouse.down();
   // The flyout closes as the drag leaves it; the drop is in the workspace's empty lower right.
-  await page.mouse.move(area.x + area.width - 120, area.y + area.height - 80, { steps: 12 });
+  await page.mouse.move(area.x + area.width - DROP_RIGHT_PX, area.y + area.height - DROP_UP_PX, {
+    steps: 12,
+  });
   await page.mouse.up();
   await expect.poll(count).toBeGreaterThan(before);
   await blocks.getByRole("button", { name: "Undo" }).click();
