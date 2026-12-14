@@ -103,7 +103,44 @@ export const tools = style({
   borderBottom: `${rem(1)} solid ${workbench.divider}`,
   display: "flex",
   gap: rem(2),
-  padding: rem(2),
+  padding: `${rem(2)} ${vars.spacing.xs}`,
+});
+
+const DIVIDER_HEIGHT_PX = 16;
+const MARGIN_INLINE_PX = 4;
+const LIST_GAP_PX = 6;
+const LIST_MAX_H_PX = 220;
+const LIST_MAX_W_PX = 340;
+const ITEM_PAD_Y_PX = 4;
+
+/** Subtle hairline divider separating logical toolbar action groups. */
+export const toolDivider = style({
+  backgroundColor: workbench.divider,
+  flex: "none",
+  height: rem(DIVIDER_HEIGHT_PX),
+  marginInline: rem(MARGIN_INLINE_PX),
+  width: rem(1),
+});
+
+/** List of diagnostics inside the editor's problems popover. */
+export const diagnosticList = style({
+  display: "flex",
+  flexDirection: "column",
+  gap: rem(LIST_GAP_PX),
+  listStyle: "none",
+  margin: 0,
+  maxHeight: rem(LIST_MAX_H_PX),
+  maxWidth: rem(LIST_MAX_W_PX),
+  overflow: "auto",
+  padding: 0,
+});
+
+export const diagnosticItem = style({
+  backgroundColor: workbench.surfaceSubtle,
+  border: `${rem(1)} solid ${workbench.borderSubtle}`,
+  borderRadius: vars.radius.sm,
+  fontSize: vars.fontSizes.xs,
+  padding: `${rem(ITEM_PAD_Y_PX)} ${vars.spacing.xs}`,
 });
 
 /** Blockly sizes its workspace from this box, so it has a definite size of its own rather than one resolved from a percentage, which some engines leave at zero. */
@@ -115,6 +152,10 @@ export const workspace = style({
 });
 
 globalStyle(`${workspace} .injectionDiv`, { overflow: "clip" });
+
+globalStyle(`${workspace} .blocklyToolbox, ${workspace} .blocklyToolboxDiv`, {
+  borderInlineEnd: `${rem(1)} solid ${workbench.divider}`,
+});
 
 /** The code view, filling its frame. */
 export const codeView = style({

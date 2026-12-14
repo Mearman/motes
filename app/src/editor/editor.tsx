@@ -8,9 +8,11 @@ import type {
   SourceDiagnostic,
 } from "@mearman/motes/blocks";
 import {
+  Button,
   Group,
   Loader,
   NativeSelect,
+  Popover,
   SegmentedControl,
   Text,
   Tooltip,
@@ -29,6 +31,8 @@ import { BlocksView } from "./blocks-view.tsx";
 import { CodeView } from "./code-view.tsx";
 import {
   bar,
+  diagnosticItem,
+  diagnosticList,
   editor,
   pane,
   panes,
@@ -407,6 +411,24 @@ export function ModelEditor(props: ModelEditorProps): ReactElement {
             </span>
           </Text>
         </Tooltip>
+        {problems.length === 0 ? undefined : (
+          <Popover position="bottom-end" shadow="md" withinPortal>
+            <Popover.Target>
+              <Button color="red" size="compact-sm" variant="light">
+                {problems.length} {problems.length === 1 ? "issue" : "issues"}
+              </Button>
+            </Popover.Target>
+            <Popover.Dropdown>
+              <ul aria-label="Source diagnostics" className={diagnosticList}>
+                {problems.map((problem, index) => (
+                  <li className={diagnosticItem} key={`${String(problem.start)}-${String(index)}`}>
+                    {problem.message}
+                  </li>
+                ))}
+              </ul>
+            </Popover.Dropdown>
+          </Popover>
+        )}
       </div>
       <div className={panes} data-view={shownView}>
         <div className={pane} hidden={shownView === "code"}>
