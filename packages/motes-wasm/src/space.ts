@@ -11,12 +11,12 @@ export type Cell = number;
 export const CH_SURFACE = 0;
 /** Channel 1: four counter-flowing braided river quadrants and connectors. */
 export const CH_RIVER = 1;
-/** Channel 2: hierarchical vacuum monorail express/local tubes. */
-export const CH_MONORAIL = 2;
-/** Channel 3: outer-shell Spin Transfer space docks (9 docks, 3 per strand). */
-export const CH_SPIN_TRANSFER = 3;
-/** Channel 4: axial stay elevators at segment boundary mountain rings. */
-export const CH_STAY = 4;
+/** Channel 2: axial stay elevators at segment boundary mountain rings. */
+export const CH_STAY = 2;
+/** Channel 3: hierarchical vacuum monorail express/local tubes. */
+export const CH_MONORAIL = 3;
+/** Channel 4: outer-shell Spin Transfer space docks (9 docks, 3 per strand). */
+export const CH_SPIN_TRANSFER = 4;
 /** Channel 5: light-speed communications to regional ANEC hubs and orbital nodes. */
 export const CH_COMMS = 5;
 
