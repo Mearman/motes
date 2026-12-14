@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
-import type { Server } from "node:http";
+import type { Server, ServerResponse } from "node:http";
 import { extname, join, normalize, sep } from "node:path";
 
 /** The types the app's files are served with; WebAssembly needs its own for the browser to compile it as it streams in. */
@@ -34,6 +34,8 @@ export interface BuildServer {
   cut: () => void;
   /** Answers the next request for this path with a server error, and every later one with the file, as a server does while a deployment is still settling. */
   failOnce: (path: string) => void;
+  /** Answers every request for this path with its headers and a first byte and goes on answering, as a download that has not finished does, until the returned function ends them. */
+  hold: (path: string) => () => void;
   /** The paths of the requests that reached the server after the cut, each one a request the service worker did not answer from its caches. */
   readonly refused: () => readonly string[];
   close: () => Promise<void>;
@@ -49,6 +51,7 @@ export async function serveBuild(directory: string): Promise<BuildServer> {
   let cut = false;
   const refused: string[] = [];
   const failing = new Set<string>();
+  const holding = new Map<string, Set<ServerResponse>>();
   const server: Server = createServer((request, response) => {
     if (cut) {
       refused.push(request.url ?? "");
@@ -57,6 +60,14 @@ export async function serveBuild(directory: string): Promise<BuildServer> {
       return;
     }
     const path = new URL(request.url ?? "/", "http://localhost").pathname;
+    const held = holding.get(path);
+    if (held !== undefined) {
+      response.writeHead(OK, { "Content-Type": "application/octet-stream" });
+      response.write("x");
+      held.add(response);
+
+      return;
+    }
     if (failing.delete(path)) {
       response.writeHead(UNAVAILABLE).end();
 
@@ -93,6 +104,17 @@ export async function serveBuild(directory: string): Promise<BuildServer> {
   return {
     failOnce: (path) => {
       failing.add(path);
+    },
+    hold: (path) => {
+      const responses = new Set<ServerResponse>();
+      holding.set(path, responses);
+
+      return () => {
+        holding.delete(path);
+        for (const held of responses) {
+          held.end("y");
+        }
+      };
     },
     refused: () => [...refused],
     close: async () =>
