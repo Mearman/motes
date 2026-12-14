@@ -63,9 +63,9 @@ for (const window of WINDOWS) {
       await page.emulateMedia({ colorScheme: scheme });
       await page.setViewportSize(window);
       await page.goto("/#/");
-      await expect(page.getByRole("heading", { exact: true, level: 1, name: "Models" })).toBeVisible(
-        { timeout: OPEN_MS },
-      );
+      await expect(
+        page.getByRole("heading", { exact: true, level: 1, name: "Models" }),
+      ).toBeVisible({ timeout: OPEN_MS });
       await settleColours(page);
       const problems: unknown = await page.evaluate(measure);
       expect(problems).toEqual([]);
