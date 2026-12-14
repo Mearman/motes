@@ -14,7 +14,7 @@ const CHOSEN = { seed: 3, ticks: 4 };
 /** What the program exports: the function that builds the atlas, and the one that summarises it. */
 type Values = Readonly<Record<string, number>>;
 type Build = (seed: number, values?: Values) => Atlas;
-type Summarise = (atlas: Atlas, values?: Values) => Readonly<Record<string, number>>;
+type Summarise = (atlas: Readonly<Atlas>, values?: Values) => Readonly<Record<string, number>>;
 
 /**
  * Reads a function the program exports.

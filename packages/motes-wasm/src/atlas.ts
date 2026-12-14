@@ -161,17 +161,8 @@ function wrapAtlas(handle: Readonly<EngineAtlasHandle>): Atlas {
     tierAddFocus: (tier, id, center, radius) => {
       handle.tierAddFocus(tier, id, assertCellId(center, "center"), radius);
     },
-    tierSpawn: (tier, kind, init) => {
-      const fields = Object.entries(init.fields ?? {});
-
-      return handle.tierSpawn(
-        tier,
-        kind,
-        [...init.position],
-        fields.map(([name]) => name),
-        Float64Array.from(fields, ([, value]) => value),
-      );
-    },
+    tierSpawn: (tier, kind, init) =>
+      handle.tierSpawn(tier, kind, init.position, toEngineJson(init.fields ?? {})),
     tierWokenCells: (tier) => [...handle.tierWokenCells(tier)],
     get tierCount(): number {
       return handle.tierCount;
