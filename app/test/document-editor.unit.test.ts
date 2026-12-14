@@ -4,7 +4,7 @@ import { checkDocument, documentHash, printPython, printTypeScript } from "@mear
 import type { MotesDocument } from "@mearman/motes/document";
 import { describe, expect, it } from "vitest";
 import { editable, editBlocks, editCode, editorState } from "../src/document-editor/controller.ts";
-import { DEFAULT_CHOSEN, linkPanes } from "../src/document-editor/pane-choice.ts";
+import { linkLetters } from "../src/document-editor/pane-choice.ts";
 import {
   PANE_MIN_PX,
   paneLetters,
@@ -129,10 +129,14 @@ describe("the views shown", () => {
 });
 
 describe("the views in a link", () => {
-  it("names the views only when they are not the first visit's choice, and reads back what it names", () => {
-    expect(linkPanes(DEFAULT_CHOSEN)).toBeUndefined();
-    expect(linkPanes(["typescript", "blocks", "python"])).toBeUndefined();
-    expect(linkPanes(["python"])).toBe("p");
-    expect(panesOfLetters(linkPanes(["python", "blocks"]) ?? "")).toEqual(["blocks", "python"]);
+  it("names the views shown only when they are not what the first visit shows at that width, and reads back what it names", () => {
+    expect(linkLetters({ byDefault: ["blocks"], shown: ["blocks"] })).toBeUndefined();
+    expect(linkLetters({ byDefault: ["blocks"], shown: ["python"] })).toBe("p");
+    expect(
+      linkLetters({ byDefault: ["blocks", "typescript"], shown: ["typescript", "blocks"] }),
+    ).toBeUndefined();
+    expect(
+      panesOfLetters(linkLetters({ byDefault: ["blocks"], shown: ["python", "blocks"] }) ?? ""),
+    ).toEqual(["blocks", "python"]);
   });
 });

@@ -1,4 +1,5 @@
 import { useLocalStorage } from "@mantine/hooks";
+import { useSyncExternalStore } from "react";
 import { PANES } from "./controller.ts";
 import type { Pane } from "./controller.ts";
 import { paneLetters } from "./panes.ts";
@@ -43,13 +44,59 @@ export function usePaneChoice(): readonly [readonly Pane[], (next: readonly Pane
   ];
 }
 
+/** The views an editor shows and the views a first visit's choice would show at its width, which the address compares to decide whether to name them. */
+export interface ShownPanes {
+  readonly shown: readonly Pane[];
+  readonly byDefault: readonly Pane[];
+}
+
+let published: ShownPanes | undefined;
+const listeners = new Set<() => void>();
+
 /**
- * The views a link names, as its `o` key: none when they are the first visit's choice, which a window shows as far as it fits without being told.
- * @param chosen - The views chosen.
+ * Publishes the views the editor shows, for the address to name.
+ * @param next - The views shown, and the views the first visit's choice would show.
+ */
+export function publishShownPanes(next: ShownPanes | undefined): void {
+  if (
+    next !== undefined &&
+    published !== undefined &&
+    paneLetters(next.shown) === paneLetters(published.shown) &&
+    paneLetters(next.byDefault) === paneLetters(published.byDefault)
+  ) {
+    return;
+  }
+  published = next;
+  for (const listener of listeners) {
+    listener();
+  }
+}
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+/**
+ * The views the editor on the page shows, as a link's `o` key: none while no editor is drawn, or while it shows what the first visit's choice would at its width, so a link of the default view stays as an earlier revision wrote it.
  * @returns The key's letters, or undefined to leave the key out.
  */
-export function linkPanes(chosen: readonly Pane[]): string | undefined {
-  const letters = paneLetters(chosen);
+export function useLinkPanes(): string | undefined {
+  const shown = useSyncExternalStore(subscribe, () => published);
 
-  return letters === paneLetters(DEFAULT_CHOSEN) ? undefined : letters;
+  return shown === undefined ? undefined : linkLetters(shown);
+}
+
+/**
+ * The views an editor shows as a link's `o` key: none when they are what the first visit's choice shows at its width.
+ * @param panes - The views shown, and the views the first visit's choice would show.
+ * @returns The key's letters, or undefined to leave the key out.
+ */
+export function linkLetters(panes: ShownPanes): string | undefined {
+  const letters = paneLetters(panes.shown);
+
+  return letters === paneLetters(panes.byDefault) ? undefined : letters;
 }

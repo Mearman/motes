@@ -1,7 +1,7 @@
 import { Button, Group, SegmentedControl, useComputedColorScheme } from "@mantine/core";
 import { useElementSize, useLocalStorage } from "@mantine/hooks";
 import type { MotesDocument } from "@mearman/motes/document";
-import { Fragment, useId, useState } from "react";
+import { Fragment, useEffect, useId, useState } from "react";
 import type { ReactElement, ReactNode } from "react";
 import { DocumentBlocksView } from "../blocks/document-blocks-view.tsx";
 import { Splitter } from "../workbench/splitter.tsx";
@@ -9,8 +9,8 @@ import { editable, editBlocks, editCode, editorState, PANES } from "./controller
 import type { EditorState, Pane } from "./controller.ts";
 import { DocumentCodeView } from "./document-code-view.tsx";
 import { documentEditor, paneBar, paneFrame, paneRow } from "./document-editor.css.ts";
-import { PANE_MIN_PX, shownPanes, togglePane } from "./panes.ts";
-import { PANE_KEYS, usePaneChoice } from "./pane-choice.ts";
+import { PANE_MIN_PX, paneLetters, panesOfLetters, shownPanes, togglePane } from "./panes.ts";
+import { DEFAULT_CHOSEN, PANE_KEYS, publishShownPanes, usePaneChoice } from "./pane-choice.ts";
 import { useTypeProblems } from "./type-check.ts";
 
 /** The name each view is shown by. */
@@ -78,6 +78,23 @@ export function DocumentEditor(props: DocumentEditorProps): ReactElement {
   });
   const weights = weightsOf(storedSizes);
   const shown = shownPanes(chosen, width);
+  const byDefault = shownPanes(DEFAULT_CHOSEN, width);
+  const shownLetters = paneLetters(shown);
+  const defaultLetters = paneLetters(byDefault);
+  useEffect(() => {
+    // Until the editor has a width it shows nothing it was asked to, so it names nothing.
+    publishShownPanes(
+      width > 0
+        ? { byDefault: panesOfLetters(defaultLetters), shown: panesOfLetters(shownLetters) }
+        : undefined,
+    );
+  }, [defaultLetters, shownLetters, width]);
+  useEffect(
+    () => () => {
+      publishShownPanes(undefined);
+    },
+    [],
+  );
   const typeCheck = useTypeProblems(state.code.typescript.text, shown.includes("typescript"));
   const total = shown.reduce((sum, pane) => sum + weights[pane], 0);
   const update = (next: EditorState): void => {
