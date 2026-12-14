@@ -286,6 +286,17 @@ describe("the look of the blocks", () => {
     }
   });
 
+  it("puts each field a spawn sets on a row of its own", () => {
+    const [spawn] = drawn(
+      schemaDocument(readJson(join(TEMPLATES, "flocking.json"))),
+    ).getBlocksByType("motes_spawn", false);
+    const ends =
+      spawn?.inputList.filter((input) => input.type === Blockly.inputs.inputTypes.END_ROW) ?? [];
+    expect(ends.length).toBe(
+      (spawn?.inputList.filter((input) => /^value\d+$/u.test(input.name)).length ?? 0) + 1,
+    );
+  });
+
   it("shows a number as the number alone, with no label beside it", () => {
     const [number] = drawn(LIFE).getBlocksByType("motes_number", false);
     const fields = number?.inputList.flatMap((input) => input.fieldRow) ?? [];

@@ -580,6 +580,7 @@ const WIDEST_SOURCE_PX = 1400;
 const WIDE_WINDOW = { height: 1440, width: 2560 } as const;
 
 test("the widest source pane draws the first screen's blocks above the least scale, as large as fits them", async ({
+  browserName,
   page,
 }) => {
   await page.setViewportSize(WIDE_WINDOW);
@@ -591,6 +592,8 @@ test("the widest source pane draws the first screen's blocks above the least sca
   });
   await page.goto("/#/model/flocking");
   await expect(page.locator(SOURCE_SHOWN).first()).toBeVisible({ timeout: DRAW_MS });
+  mkdirSync(SCREENSHOTS, { recursive: true });
+  await page.screenshot({ path: join(SCREENSHOTS, `${browserName}-widest-source.png`) });
   const framed = await framing(page);
   expect(framed.expected).toBeGreaterThan(FIRST_FRAME.minScale);
   expect(framingProblems(framed)).toEqual([]);

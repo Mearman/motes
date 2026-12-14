@@ -132,6 +132,8 @@ function buildInput(block: Blockly.Block, plan: InputPlan): void {
     input = block
       .appendStatementInput(plan.name)
       .setCheck(plan.check === null ? null : [...plan.check]);
+  } else if (plan.input === "endRow") {
+    input = block.appendEndRowInput(plan.name);
   } else {
     input = block.appendDummyInput(plan.name);
   }
