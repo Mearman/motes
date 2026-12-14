@@ -2,21 +2,43 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import {
+  assertCellId,
+  CH_COMMS,
+  CH_MONORAIL,
+  CH_RIVER,
+  CH_SPIN_TRANSFER,
+  CH_STAY,
+  CH_SURFACE,
+  createAtlas,
+  createCanonicalInteriorTopopolis,
+  createCanonicalMacroTopopolis,
   createCubicLattice,
   createGeodesicSphere,
   createHexLattice,
+  createNetworkFromEdges,
+  createOrbitalSystemSpace,
+  createRingNetwork,
   createRng,
   createSmallWorld,
+  createSmallWorldNetwork,
+  createTopopolisSpace,
   createWorld,
   DEFAULT_QUANTUM,
+  DOCK_COUNT,
   exactPowerOfTwo,
+  isValidCellId,
+  materializeTopology,
+  MAX_CELL_ID,
   MAX_TRIG_ARGUMENT,
+  restoreAtlas,
   restoreWorld,
+  riverDirection,
   seedState,
   settleTransfers,
+  settleTransfersSparse,
   sin,
 } from "@mearman/motes-wasm";
-import type { Mote, Space, SystemSpec, WorldSpec } from "@mearman/motes-wasm";
+import type { AtlasAccess, Mote, Space, SystemSpec, WorldSpec } from "@mearman/motes-wasm";
 
 const SIDE = 4;
 const RNG_SEED = 42;
@@ -379,5 +401,384 @@ describe("the README", () => {
     const { identical, total } = await import("./readme-example.ts");
     expect(total).toBe(README_HEAT);
     expect(identical).toBe(true);
+  });
+});
+
+const FRAC_HALF = 1.5;
+const FRAC_QUARTER = 1.25;
+const TEN = 10;
+const NET_NODES = 8;
+const NET_EDGES = 32;
+const SW_NODE_COUNT = 12;
+const SW_P = 0.25;
+const SW_RANDOM_SEED = 77;
+const SMALL_CUSTOM_EDGES = 4;
+const SMALL_TOPO_LIMIT = 10;
+const MACRO_SEGMENTS = 1_800_000;
+const MACRO_SEG_MILES = 560;
+const TOPO_TUBE_MILES = 56;
+const FLOAT_TOLERANCE_6 = 6;
+const FLOAT_TOLERANCE_9 = 9;
+const MAX_MAT_CAP = 4096;
+const VECTOR_DIM = 3;
+const INTERIOR_AXIAL = 4;
+const INTERIOR_CIRC = 8;
+const SAMPLE_SEG = 123_456;
+const SMALL_TOPO_CELLS = 48;
+const SMALL_TOPO_CAP = 64;
+const ORBITAL_RADIUS = 1.5;
+const SPARSE_CELLS = 256;
+const SPARSE_CHUNK = 16;
+const SPARSE_SEED = 9;
+const SPARSE_SIGNAL_VAL = 3.5;
+const SPARSE_TARGET = 200;
+const SPARSE_WAKE = 48;
+const SPARSE_NEXT = 17;
+const SPARSE_SIGNAL_KIND = 7;
+const SPARSE_SIGNAL_P3 = 4;
+const SPARSE_ENERGY_INIT = 10;
+const SPARSE_ENERGY_LOW = 8;
+const SPARSE_ENERGY_HIGH = 12;
+const SPARSE_QUANTUM = 0.5;
+const HIGH_CELL_A = 1_000_000_000_000;
+const HIGH_CELL_B = 1_000_000_000_001;
+const SMALL_DELTA = 4;
+const ATLAS_RUN_TICKS = 3;
+const ATLAS_CHILD_SIDE = 8;
+
+describe("v3 Clean-Slate APIs", () => {
+  test("validates 53-bit safe-integer CellIds cleanly across JS and WASM", () => {
+    expect(isValidCellId(0)).toBe(true);
+    expect(isValidCellId(MAX_CELL_ID)).toBe(true);
+    expect(assertCellId(MAX_CELL_ID)).toBe(MAX_CELL_ID);
+
+    for (const invalid of [-1, FRAC_HALF, Number.NaN, Number.POSITIVE_INFINITY, MAX_CELL_ID + 1]) {
+      expect(isValidCellId(invalid)).toBe(false);
+      expect(() => assertCellId(invalid)).toThrow(RangeError);
+    }
+
+    const lattice = createCubicLattice([{ size: 100, wrap: true }], "von-neumann");
+    expect(() => lattice.neighbours(-1)).toThrow(RangeError);
+    expect(() => lattice.neighbours(FRAC_QUARTER)).toThrow(RangeError);
+    expect(() => lattice.neighbours(MAX_CELL_ID + 1)).toThrow(RangeError);
+    expect(() => settleTransfersSparse([[MAX_CELL_ID + 1, TEN]], [], 1)).toThrow(RangeError);
+  });
+
+  test("constructs ring, small-world, and edge-list NetworkSpaces with delayed links", () => {
+    const ring = createRingNetwork(NET_NODES, 2);
+    expect(ring.cellCount).toBe(NET_NODES);
+    expect(ring.edgeCount).toBe(NET_EDGES);
+    expect(ring.topology.targets.length).toBe(NET_EDGES);
+    expect(ring.kind()).toEqual({ kind: "network", node_count: NET_NODES });
+    expect(Array.from(ring.neighbours(0))).toEqual([1, 2, SIDE + 2, SIDE + VECTOR_DIM]);
+
+    const sw = createSmallWorldNetwork(SW_NODE_COUNT, 2, SW_P, SW_RANDOM_SEED);
+    expect(sw.cellCount).toBe(SW_NODE_COUNT);
+    const linked = sw.withLinks([
+      { channel: CH_COMMS, delay: VECTOR_DIM, source: 0, target: SIDE + 2 },
+    ]);
+    expect(linked.links(0, CH_COMMS)).toEqual([
+      { channel: CH_COMMS, delay: VECTOR_DIM, target: SIDE + 2 },
+    ]);
+
+    const custom = createNetworkFromEdges({
+      edges: [
+        [0, 1],
+        [1, 2],
+      ],
+      nodeCount: VECTOR_DIM,
+    });
+    expect(custom.edgeCount).toBe(SMALL_CUSTOM_EDGES);
+    expect(materializeTopology(custom, SMALL_TOPO_LIMIT).edgeCount).toBe(SMALL_CUSTOM_EDGES);
+  });
+
+  test("keeps 1.8M TopopolisSpace O(1)-RAM and computes deterministic coordinates, frames, and delays", () => {
+    const macro = createCanonicalMacroTopopolis();
+    expect(macro.cellCount).toBe(MACRO_SEGMENTS);
+    expect(macro.topology).toBeUndefined();
+    expect(macro.edgeCount).toBeUndefined();
+    expect(macro.segmentStride).toBe(1);
+    expect(macro.totalLengthMiles).toBeCloseTo(MACRO_SEGMENTS * MACRO_SEG_MILES, FLOAT_TOLERANCE_6);
+    expect(() => materializeTopology(macro, MAX_MAT_CAP)).toThrow(RangeError);
+
+    const dock0 = macro.dockSegment(0);
+    const dock1 = macro.dockSegment(1);
+    expect(dock0).toBe(0);
+    expect(dock1).toBe(MACRO_SEGMENTS / DOCK_COUNT);
+    expect(macro.alongTubeMiles(dock0, dock1)).toBeGreaterThan(0);
+    expect(macro.lightDelayTicks(dock0, dock1)).toBeGreaterThan(0);
+
+    const centre = macro.centerlineAu(dock1);
+    expect(centre).toHaveLength(VECTOR_DIM);
+    const [tangent, normal1, normal2] = macro.frameAt(dock1);
+    expect(Math.hypot(...tangent)).toBeCloseTo(1, FLOAT_TOLERANCE_9);
+    expect(Math.hypot(...normal1)).toBeCloseTo(1, FLOAT_TOLERANCE_9);
+    expect(Math.hypot(...normal2)).toBeCloseTo(1, FLOAT_TOLERANCE_9);
+    expect(macro.point3dAu(dock1, 0, TOPO_TUBE_MILES, 1)).toHaveLength(VECTOR_DIM);
+
+    const interior = createCanonicalInteriorTopopolis(INTERIOR_AXIAL, INTERIOR_CIRC);
+    expect(interior.segmentStride).toBe(INTERIOR_AXIAL * INTERIOR_CIRC);
+    const coord = { axial: 2, circ: VECTOR_DIM + 2, segment: SAMPLE_SEG, shell: 0 };
+    const cell = interior.cellId(coord);
+    expect(interior.decode(cell)).toEqual(coord);
+    expect(riverDirection(interior.riverQuadrant(0))).toBe(1);
+    expect(riverDirection(interior.riverQuadrant(2))).toBe(-1);
+
+    const links0 = interior.links(interior.cellId({ axial: 0, circ: 0, segment: 0, shell: 0 }));
+    expect(links0.some((link) => link.channel === CH_SURFACE)).toBe(true);
+    expect(
+      [CH_SURFACE, CH_RIVER, CH_MONORAIL, CH_SPIN_TRANSFER, CH_STAY, CH_COMMS].every(
+        (ch) => typeof ch === "number",
+      ),
+    ).toBe(true);
+
+    const small = createTopopolisSpace({
+      axialCells: 2,
+      braidRadiusAu: 0.04,
+      circumferentialCells: SIDE,
+      orbitRadiusAu: ORBITAL_RADIUS,
+      radialShells: 1,
+      segmentLengthMiles: 100,
+      segments: SIDE + 2,
+      strands: VECTOR_DIM,
+      tubeRadiusMiles: TEN,
+      twists: 2,
+    });
+    expect(small.cellCount).toBe(SMALL_TOPO_CELLS);
+    expect(materializeTopology(small, SMALL_TOPO_CAP).cellCount).toBe(SMALL_TOPO_CELLS);
+  });
+
+  test("builds OrbitalSystemSpace with Keplerian motion and light delays", () => {
+    const orbital = createOrbitalSystemSpace({
+      bodies: [
+        {
+          angularVelocityRadPerTick: 0,
+          bodyKind: "star",
+          initialAngleRad: 0,
+          name: "Eta Leporis",
+          semiMajorAu: 0,
+          zAu: 0,
+        },
+        {
+          angularVelocityRadPerTick: 0.01,
+          bodyKind: "topopolisSector",
+          initialAngleRad: 0,
+          name: "Sector 0",
+          semiMajorAu: ORBITAL_RADIUS,
+          zAu: 0,
+        },
+        {
+          angularVelocityRadPerTick: 0.01,
+          bodyKind: "spaceDock",
+          initialAngleRad: Math.PI,
+          name: "Dock 0",
+          semiMajorAu: ORBITAL_RADIUS,
+          zAu: 0,
+        },
+      ],
+      starName: "Eta Leporis",
+    });
+    expect(orbital.cellCount).toBe(VECTOR_DIM);
+    expect(orbital.sectorStart).toBe(1);
+    expect(orbital.sectorCount).toBe(1);
+    expect(orbital.dockStart).toBe(2);
+    expect(orbital.dockCount).toBe(1);
+    expect(orbital.positionAtTick(0, TEN)).toEqual([0, 0, 0]);
+    expect(orbital.positionAtTick(1, 0)[0]).toBeCloseTo(ORBITAL_RADIUS, FLOAT_TOLERANCE_9);
+    expect(orbital.lightDelayTicks(1, 2, 0)).toBeGreaterThan(0);
+  });
+
+  test("supports sparse anchored storage, focus regions, delayed signals, and sparse transfers", () => {
+    const space = createCubicLattice([{ size: SPARSE_CELLS, wrap: true }], "von-neumann");
+    const delivered: number[] = [];
+    const world = createWorld({
+      kinds: [
+        {
+          anchored: true,
+          chunkSize: SPARSE_CHUNK,
+          fields: {
+            alert: { initial: 0, type: "f64" },
+            energy: { initial: SPARSE_ENERGY_INIT, quantum: SPARSE_QUANTUM, type: "f64" },
+          },
+          name: "seg",
+        },
+      ],
+      seed: SPARSE_SEED,
+      space,
+      systems: [
+        {
+          kind: "seg",
+          mode: "synchronous",
+          name: "pulse",
+          scope: { halo: 1, mode: "active" },
+          run: (mote, context) => {
+            if (context.tick === 0 && mote.slot === SPARSE_CHUNK) {
+              context.emit({
+                channel: CH_COMMS,
+                deliverTick: 2,
+                kind: SPARSE_SIGNAL_KIND,
+                payload: [SPARSE_SIGNAL_VAL, 1, 2, SPARSE_SIGNAL_P3],
+                source: mote.slot,
+                target: SPARSE_TARGET,
+              });
+              context.wake(SPARSE_WAKE);
+              context.transfer("energy", mote.slot, SPARSE_NEXT, 2);
+            }
+            for (const sig of context.signalsHere()) {
+              delivered.push(sig.target);
+              mote.set("alert", mote.get("alert") + sig.payload[0]);
+            }
+          },
+        },
+      ],
+    });
+
+    world.addFocus(1, SPARSE_CHUNK, 1);
+    expect(world.focusRegions()).toEqual([{ center: SPARSE_CHUNK, id: 1, radius: 1 }]);
+    expect(world.materialisedChunkCount("seg")).toBe(0);
+
+    world.step();
+    expect(world.pendingSignalCount()).toBe(1);
+    expect(world.pendingSignals()).toHaveLength(1);
+    expect(world.wokenCells()).toContain(SPARSE_WAKE);
+    expect(world.read("seg", SPARSE_CHUNK, "energy")).toBe(SPARSE_ENERGY_LOW);
+    expect(world.read("seg", SPARSE_NEXT, "energy")).toBe(SPARSE_ENERGY_HIGH);
+
+    world.step();
+    world.step();
+    expect(delivered).toEqual([SPARSE_TARGET]);
+    expect(world.read("seg", SPARSE_TARGET, "alert")).toBe(SPARSE_SIGNAL_VAL);
+    expect(Array.from(world.readCells("seg", [SPARSE_CHUNK, SPARSE_TARGET], "alert"))).toEqual([
+      0,
+      SPARSE_SIGNAL_VAL,
+    ]);
+    expect(world.editedCells("seg", "alert")).toEqual([[SPARSE_TARGET, SPARSE_SIGNAL_VAL]]);
+    expect(world.materialisedTotal("seg", "alert")).toBe(SPARSE_SIGNAL_VAL);
+    expect(world.compactKind("seg")).toBeGreaterThanOrEqual(0);
+    expect(world.removeFocus(1)).toBe(true);
+    expect(world.removeFocus(1)).toBe(false);
+
+    const sparse = settleTransfersSparse(
+      [
+        [HIGH_CELL_A, TEN],
+        [HIGH_CELL_B, 2],
+      ],
+      [{ amount: SMALL_DELTA, from: HIGH_CELL_A, to: HIGH_CELL_B }],
+      SPARSE_QUANTUM,
+    );
+    expect(sparse.get(HIGH_CELL_A)).toBe(-SMALL_DELTA);
+    expect(sparse.get(HIGH_CELL_B)).toBe(SMALL_DELTA);
+  });
+
+  test("runs multi-tier Atlas couplings, watermarks, ledger conservation, and snapshot restore", () => {
+    const parentSpace = createCubicLattice([{ size: SIDE, wrap: true }], "von-neumann");
+    const childSpace = createCubicLattice([{ size: ATLAS_CHILD_SIDE, wrap: true }], "von-neumann");
+    let capturedAccess: Readonly<AtlasAccess> | undefined;
+
+    const atlasSpec = {
+      couplings: [
+        {
+          childTier: 1,
+          ledgers: [
+            {
+              childField: "budget",
+              childKind: "local",
+              parentField: "budget",
+              parentKind: "macro",
+              quantum: 1,
+            },
+          ],
+          name: "macro-to-local",
+          parentTier: 0,
+          periodRatio: 2,
+          syncDown: (access: Readonly<AtlasAccess>, tick: number): void => {
+            capturedAccess = access;
+            const current = access.getWatermark(0, 0) ?? 0;
+            if (tick >= current) {
+              access.setWatermark(0, 0, tick + 1);
+              access.wakeCell(1, 0);
+            }
+          },
+          syncUp: (access: Readonly<AtlasAccess>, tick: number): void => {
+            const localVal = access.read(1, "local", 0, "work");
+            if (localVal > 0) {
+              access.write({ field: "summary", kind: "macro", slot: 0, tier: 0 }, tick + localVal);
+            }
+          },
+        },
+      ],
+      tiers: [
+        {
+          kinds: [
+            {
+              anchored: true,
+              fields: {
+                budget: { initial: TEN, quantum: 1, type: "f64" as const },
+                summary: { initial: 0, type: "f64" as const },
+              },
+              name: "macro",
+            },
+          ],
+          seed: 1,
+          space: parentSpace,
+          systems: [
+            {
+              kind: "macro",
+              mode: "sequential" as const,
+              name: "step-macro",
+              run: (mote: Mote): void => {
+                mote.set("summary", mote.get("summary") + 1);
+              },
+            },
+          ],
+        },
+        {
+          kinds: [
+            {
+              anchored: true,
+              chunkSize: SIDE,
+              fields: {
+                budget: { initial: 0, quantum: 1, type: "f64" as const },
+                work: { initial: 0, type: "f64" as const },
+              },
+              name: "local",
+            },
+          ],
+          seed: 2,
+          space: childSpace,
+          systems: [
+            {
+              kind: "local",
+              mode: "sequential" as const,
+              name: "step-local",
+              scope: { halo: 0, mode: "active" as const },
+              run: (mote: Mote): void => {
+                mote.set("work", mote.get("work") + 1);
+              },
+            },
+          ],
+        },
+      ],
+    };
+
+    using atlas = createAtlas(atlasSpec);
+    expect(atlas.tierCount).toBe(2);
+    atlas.tierAddFocus(1, 0, 0, 0);
+    atlas.run(ATLAS_RUN_TICKS);
+    expect(atlas.tick).toBe(ATLAS_RUN_TICKS);
+    expect(atlas.tierTick(0)).toBe(ATLAS_RUN_TICKS);
+    expect(atlas.tierTick(1)).toBe(ATLAS_RUN_TICKS);
+    expect(atlas.tierRead(0, "macro", 0, "summary")).toBeGreaterThan(0);
+    expect(atlas.watermarks()).toEqual([{ cell: 0, scope: 0, tick: ATLAS_RUN_TICKS }]);
+    expect(() => capturedAccess?.read(0, "macro", 0, "summary")).toThrow(RangeError);
+
+    const saved = atlas.serialise();
+    atlas.step();
+    const afterStep = atlas.tierRead(0, "macro", 0, "summary");
+
+    using restored = restoreAtlas(atlasSpec, saved);
+    restored.step();
+    expect(restored.tierRead(0, "macro", 0, "summary")).toBe(afterStep);
+    expect(restored.watermarks()).toEqual(atlas.watermarks());
   });
 });

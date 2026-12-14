@@ -14,12 +14,19 @@ function documentedIds(): readonly string[] {
 
 /** Every registered model has a template document and every document is a registered model's, with no list that excuses an id. */
 describe("the template documents of the registered models", () => {
-  const registered = listModels()
+  const allModels = listModels();
+  const singleTier = allModels
+    .filter((model) => model.multiTier !== true)
+    .map((model) => model.id)
+    .toSorted();
+  const multiTier = allModels
+    .filter((model) => model.multiTier === true)
     .map((model) => model.id)
     .toSorted();
 
-  it("cover every registered model and name no other", () => {
-    expect(documentedIds()).toEqual(registered);
+  it("cover every single-tier registered model and partition multi-tier models", () => {
+    expect(documentedIds()).toEqual(singleTier);
+    expect(multiTier).toEqual(["heavens-river"]);
   });
 
   it("are each a valid document whose name is the registered id of its file", () => {

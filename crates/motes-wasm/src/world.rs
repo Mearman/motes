@@ -1,12 +1,17 @@
 //! World specifications built from JavaScript, and the running worlds made from them.
 
-use crate::host::{Column, HOST, Host, to_js, with_host};
-use crate::pass::{EnginePass, slots, spawn_init};
+use crate::cell::{
+    cell_to_js, cells_to_js, opt_cell_to_js, pack_signals, parse_cell_id, parse_safe_u64,
+    parse_u32, u64_to_js, unpack_signal,
+};
+use crate::host::{Column, Host, HostBinding, run_with_host, to_js, with_host};
+use crate::pass::{EnginePass, spawn_init};
 use crate::space::EngineSpace;
 use js_sys::Function;
-use motes::kind::FieldType;
+use motes::kind::{FieldType, StorageMode};
 use motes::{
-    Error, FieldSpec, GeneratorSpec, KindSpec, SystemSpec, UpdateMode, World, WorldSpec, js,
+    CellId, Error, FieldSpec, FocusRegion, GeneratorSpec, KindSpec, SystemScope, SystemSpec,
+    UpdateMode, World, WorldSpec, js,
 };
 use motes_host::WorldToken;
 use wasm_bindgen::prelude::*;
@@ -15,7 +20,7 @@ use wasm_bindgen::prelude::*;
 #[derive(Debug, Clone, Copy)]
 struct Generated {
     seed: u32,
-    chunk_size: usize,
+    chunk_size: u64,
     /// The generator's function in [`Host::generators`].
     function: usize,
 }
@@ -35,6 +40,7 @@ struct FieldDescription {
 struct KindDescription {
     name: String,
     anchored: bool,
+    storage: StorageMode,
 }
 
 #[derive(Debug, Clone)]
@@ -43,6 +49,7 @@ struct SystemDescription {
     kind: String,
     mode: UpdateMode,
     period: u64,
+    scope: SystemScope,
 }
 
 /// A world's specification, kept as a description so any number of worlds (a restored one, a replicate) can be built from it. Fields are numbered in the order they are added across all kinds; that number, the field's column, is how the TypeScript layer names a field.
@@ -79,22 +86,25 @@ impl EngineSpec {
         })
     }
 
-    /// The engine's specification for a world of token `token`, whose behaviours and generators call the functions of its host.
-    fn build(&self, token: WorldToken) -> WorldSpec {
+    /// The engine's specification and host for a world of token `token`, whose behaviours and generators call its functions.
+    #[must_use]
+    pub(crate) fn build_parts(&self, token: WorldToken) -> (WorldSpec, Host) {
         let kinds = self
             .kinds
             .iter()
             .enumerate()
             .map(|(index, kind)| {
-                let base = if kind.anchored {
-                    KindSpec::anchored(&kind.name)
-                } else {
-                    KindSpec::free(&kind.name)
+                let base = match (kind.anchored, kind.storage) {
+                    (true, StorageMode::Sparse { chunk_size }) => {
+                        KindSpec::anchored_sparse(&kind.name, chunk_size)
+                    }
+                    (true, StorageMode::Dense) => KindSpec::anchored(&kind.name),
+                    (false, _) => KindSpec::free(&kind.name),
                 };
                 self.fields
                     .iter()
                     .filter(|field| field.kind == index)
-                    .fold(base, |spec, field| spec.field(&field.name, field_spec(field)))
+                    .fold(base, |spec, field| spec.field(&field.name, field_spec(field, token)))
             })
             .collect();
         let systems = self
@@ -102,18 +112,24 @@ impl EngineSpec {
             .iter()
             .enumerate()
             .map(|(index, system)| {
-                SystemSpec::new(&system.name, &system.kind, system.mode, move |pass| {
+                let spec = SystemSpec::new(&system.name, &system.kind, system.mode, move |pass| {
                     let slot = pass.slot();
-                    motes_host::visit(pass, token, || with_host(|host| host.visit(index, slot)))
+                    motes_host::visit(pass, token, || {
+                        with_host(token, |host| host.visit(index, slot))
+                    })
                 })
-                .every(system.period)
+                .every(system.period);
+                spec.with_scope(system.scope)
             })
             .collect();
-        WorldSpec { space: self.space.shared(), seed: self.seed, kinds, systems }
+        (
+            WorldSpec { space: self.space.shared(), seed: self.seed, kinds, systems },
+            self.host.clone(),
+        )
     }
 }
 
-fn field_spec(field: &FieldDescription) -> FieldSpec {
+fn field_spec(field: &FieldDescription, token: WorldToken) -> FieldSpec {
     let mut spec = FieldSpec::new(field.field_type, field.initial);
     if let Some(quantum) = field.quantum {
         spec = spec.conserved(quantum);
@@ -123,7 +139,7 @@ fn field_spec(field: &FieldDescription) -> FieldSpec {
         spec = spec.generated(GeneratorSpec::new(
             generated.seed,
             generated.chunk_size,
-            move |cell, _space, seed| with_host(|host| host.generate(function, cell, seed)),
+            move |cell, _space, seed| with_host(token, |host| host.generate(function, cell, seed)),
         ));
     }
     spec
@@ -150,12 +166,33 @@ impl EngineSpec {
         }
     }
 
-    /// Adds a kind and returns its index.
+    /// Adds a kind (dense or sparse-anchored when `chunkSize` is provided) and returns its index.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` when a free kind specifies `chunkSize` or `chunkSize` is not a positive safe integer.
     #[wasm_bindgen(js_name = addKind)]
-    pub fn add_kind(&mut self, name: &str, anchored: bool) -> usize {
-        self.kinds.push(KindDescription { name: name.to_owned(), anchored });
+    pub fn add_kind(
+        &mut self,
+        name: &str,
+        anchored: bool,
+        chunk_size: Option<f64>,
+    ) -> Result<usize, JsValue> {
+        let storage = match chunk_size {
+            Some(raw) => {
+                if !anchored {
+                    return Err(to_js(&Error::InvalidSpec(format!(
+                        "free kind {name} cannot use sparse chunk storage"
+                    ))));
+                }
+                let size = js_result(parse_safe_u64(raw, "chunkSize"))?;
+                StorageMode::Sparse { chunk_size: size }
+            }
+            None => StorageMode::Dense,
+        };
+        self.kinds.push(KindDescription { name: name.to_owned(), anchored, storage });
         self.host.kinds.push(name.to_owned());
-        self.kinds.len() - 1
+        Ok(self.kinds.len() - 1)
     }
 
     /// Adds a field to a kind and returns its column.
@@ -201,14 +238,15 @@ impl EngineSpec {
     ///
     /// # Errors
     ///
-    /// A `RangeError` for an unknown column.
+    /// A `RangeError` for an unknown column or invalid `chunkSize`.
     pub fn generate(
         &mut self,
         column: usize,
         seed: f64,
-        chunk_size: usize,
+        chunk_size: f64,
         generate: Function,
     ) -> Result<(), JsValue> {
+        let chunk_size = js_result(parse_safe_u64(chunk_size, "chunkSize"))?;
         let function = self.host.generators.len();
         js_result(self.field_mut(column))?.generated =
             Some(Generated { seed: js::to_uint32(seed), chunk_size, function });
@@ -243,6 +281,7 @@ impl EngineSpec {
             kind: kind.to_owned(),
             mode,
             period: 1,
+            scope: SystemScope::All,
         });
         self.host.systems.push(run);
         Ok(self.systems.len() - 1)
@@ -265,6 +304,29 @@ impl EngineSpec {
         })?;
         Ok(())
     }
+
+    /// Configures a system's execution scope (`"all"` or `"active"` with `halo`).
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` for an unknown system, unknown scope mode, or invalid `halo`.
+    #[wasm_bindgen(js_name = setScope)]
+    pub fn set_scope(&mut self, system: usize, mode: &str, halo: f64) -> Result<(), JsValue> {
+        let halo = js_result(parse_u32(halo, "halo"))?;
+        let Some(described) = self.systems.get_mut(system) else {
+            return Err(to_js(&Error::InvalidSpec(format!("no system #{system}"))));
+        };
+        described.scope = match mode {
+            "all" => SystemScope::All,
+            "active" => SystemScope::Active { halo },
+            other => {
+                return Err(to_js(&Error::InvalidSpec(format!(
+                    "a system scope is all or active, not {other}"
+                ))));
+            }
+        };
+        Ok(())
+    }
 }
 
 /// A running world and the JavaScript functions its behaviours call.
@@ -274,6 +336,7 @@ pub struct EngineWorld {
     world: World,
     host: Host,
     pass: EnginePass,
+    token: WorldToken,
 }
 
 impl EngineWorld {
@@ -282,22 +345,21 @@ impl EngineWorld {
         &mut self,
         operation: impl FnOnce(&mut World) -> Result<R, Error>,
     ) -> Result<R, JsValue> {
-        let Self { world, host, .. } = self;
-        HOST.set(host, || operation(world)).map_err(|error| to_js(&error))
+        let Self { world, host, token, .. } = self;
+        let binding = HostBinding { token: *token, host: host.clone() };
+        run_with_host(&binding, || operation(world)).map_err(|error| to_js(&error))
     }
 
     fn build(spec: &EngineSpec, snapshot: Option<&[u8]>) -> Result<Self, JsValue> {
         let token = WorldToken::fresh();
-        let host = spec.host.clone();
-        let world = HOST
-            .set(&host, || {
-                snapshot.map_or_else(
-                    || World::new(spec.build(token)),
-                    |bytes| World::restore(spec.build(token), bytes),
-                )
-            })
-            .map_err(|error| to_js(&error))?;
-        Ok(Self { world, host, pass: EnginePass::of(token) })
+        let (world_spec, host) = spec.build_parts(token);
+        let binding = HostBinding { token, host: host.clone() };
+        let world = run_with_host(&binding, || match snapshot {
+            None => World::new(world_spec),
+            Some(bytes) => World::restore(world_spec, bytes),
+        })
+        .map_err(|error| to_js(&error))?;
+        Ok(Self { world, host, pass: EnginePass::of(token), token })
     }
 }
 
@@ -333,6 +395,16 @@ impl EngineWorld {
     #[must_use]
     pub fn tick(&self) -> f64 {
         js::u64_to_f64(self.world.tick())
+    }
+
+    /// Total cell count of this world's space.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` when the cell count exceeds 53 bits.
+    #[wasm_bindgen(getter, js_name = cellCount)]
+    pub fn cell_count(&self) -> Result<f64, JsValue> {
+        js_result(u64_to_js(self.world.space().cell_count(), "cellCount"))
     }
 
     /// Computes one tick.
@@ -376,23 +448,36 @@ impl EngineWorld {
     ///
     /// # Errors
     ///
-    /// A `RangeError` for an unknown kind or field or a slot beyond the storage.
-    pub fn read(&mut self, kind: &str, slot: usize, field: &str) -> Result<f64, JsValue> {
+    /// A `RangeError` for an unknown kind or field, invalid 53-bit `slot`, or out-of-range slot.
+    pub fn read(&mut self, kind: &str, slot: f64, field: &str) -> Result<f64, JsValue> {
+        let slot = js_result(parse_cell_id(slot, "slot"))?;
         self.enter(|world| world.read(kind, slot, field))
+    }
+
+    /// Batch-reads a field at multiple slots/cells.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` for an unknown kind or field or any invalid 53-bit cell id.
+    #[wasm_bindgen(js_name = readCells)]
+    pub fn read_cells(
+        &mut self,
+        kind: &str,
+        cells: &[f64],
+        field: &str,
+    ) -> Result<Vec<f64>, JsValue> {
+        let parsed: Vec<CellId> =
+            js_result(cells.iter().map(|&raw| parse_cell_id(raw, "cell")).collect())?;
+        self.enter(|world| world.read_cells(kind, field, &parsed))
     }
 
     /// Writes a field of a mote outside any system.
     ///
     /// # Errors
     ///
-    /// A `RangeError` for an unknown kind or field or a slot beyond the storage.
-    pub fn write(
-        &mut self,
-        kind: &str,
-        slot: usize,
-        field: &str,
-        value: f64,
-    ) -> Result<(), JsValue> {
+    /// A `RangeError` for an unknown kind or field, invalid 53-bit `slot`, or out-of-range slot.
+    pub fn write(&mut self, kind: &str, slot: f64, field: &str, value: f64) -> Result<(), JsValue> {
+        let slot = js_result(parse_cell_id(slot, "slot"))?;
         self.enter(|world| world.write(kind, slot, field, value))
     }
 
@@ -400,9 +485,10 @@ impl EngineWorld {
     ///
     /// # Errors
     ///
-    /// A `RangeError` for an unknown kind or a slot beyond the storage.
+    /// A `RangeError` for an unknown kind or invalid/out-of-range slot.
     #[wasm_bindgen(js_name = positionOf)]
-    pub fn position_of(&mut self, kind: &str, slot: usize) -> Result<Vec<f64>, JsValue> {
+    pub fn position_of(&mut self, kind: &str, slot: f64) -> Result<Vec<f64>, JsValue> {
+        let slot = js_result(parse_cell_id(slot, "slot"))?;
         self.enter(|world| world.position_of(kind, slot))
     }
 
@@ -410,20 +496,21 @@ impl EngineWorld {
     ///
     /// # Errors
     ///
-    /// A `RangeError` for an unknown kind.
-    pub fn occupants(&mut self, kind: &str, cell: usize) -> Result<Vec<u32>, JsValue> {
-        self.enter(|world| world.occupants(kind, cell).and_then(slots))
+    /// A `RangeError` for an unknown kind or invalid cell id.
+    pub fn occupants(&mut self, kind: &str, cell: f64) -> Result<Vec<f64>, JsValue> {
+        let cell = js_result(parse_cell_id(cell, "cell"))?;
+        self.enter(|world| world.occupants(kind, cell).and_then(cells_to_js))
     }
 
     /// The slot of the living mote of a kind with an id.
     ///
     /// # Errors
     ///
-    /// A `RangeError` for an unknown kind.
+    /// A `RangeError` for an unknown kind or slot beyond 53 bits.
     #[wasm_bindgen(js_name = slotOf)]
-    pub fn slot_of(&mut self, kind: &str, id: f64) -> Result<Option<usize>, JsValue> {
-        match js::exact_u64(id) {
-            Some(id) => self.enter(|world| world.slot_of(kind, id)),
+    pub fn slot_of(&mut self, kind: &str, id: f64) -> Result<Option<f64>, JsValue> {
+        match js::exact_u64(id).filter(|&whole| js::is_safe_integer(whole)) {
+            Some(id) => self.enter(|world| world.slot_of(kind, id).and_then(opt_cell_to_js)),
             None => self.enter(|world| world.count(kind).map(|_| None)),
         }
     }
@@ -432,18 +519,18 @@ impl EngineWorld {
     ///
     /// # Errors
     ///
-    /// A `RangeError` for an unknown kind.
-    pub fn slots(&mut self, kind: &str) -> Result<Vec<u32>, JsValue> {
-        self.enter(|world| world.living_slots(kind).and_then(slots))
+    /// A `RangeError` for an unknown kind or slot beyond 53 bits.
+    pub fn slots(&mut self, kind: &str) -> Result<Vec<f64>, JsValue> {
+        self.enter(|world| world.living_slots(kind).and_then(cells_to_js))
     }
 
     /// The number of living motes of a kind.
     ///
     /// # Errors
     ///
-    /// A `RangeError` for an unknown kind.
-    pub fn count(&mut self, kind: &str) -> Result<usize, JsValue> {
-        self.enter(|world| world.count(kind))
+    /// A `RangeError` for an unknown kind or count beyond 53 bits.
+    pub fn count(&mut self, kind: &str) -> Result<f64, JsValue> {
+        self.enter(|world| world.count(kind).and_then(|count| u64_to_js(count, "count")))
     }
 
     /// The sum of a field over the living motes of a kind, in slot order.
@@ -453,6 +540,167 @@ impl EngineWorld {
     /// A `RangeError` for an unknown kind or field.
     pub fn total(&mut self, kind: &str, field: &str) -> Result<f64, JsValue> {
         self.enter(|world| world.total(kind, field))
+    }
+
+    /// Registers or updates a focus region around `center` with hop `radius`.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` for invalid `id`, `center`, or `radius`.
+    #[wasm_bindgen(js_name = addFocus)]
+    pub fn add_focus(&mut self, id: f64, center: f64, radius: f64) -> Result<(), JsValue> {
+        let id = js_result(parse_u32(id, "focus id"))?;
+        let center = js_result(parse_cell_id(center, "center"))?;
+        let radius = js_result(parse_u32(radius, "radius"))?;
+        self.enter(|world| world.add_focus(id, center, radius))
+    }
+
+    /// Removes focus region `id`, returning `true` when it existed.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` for an invalid `id`.
+    #[wasm_bindgen(js_name = removeFocus)]
+    pub fn remove_focus(&mut self, id: f64) -> Result<bool, JsValue> {
+        let id = js_result(parse_u32(id, "focus id"))?;
+        Ok(self.world.remove_focus(id))
+    }
+
+    /// Registered focus regions packed as flat `[id, center, radius, ...]`.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` when any center cell exceeds 53 bits.
+    #[wasm_bindgen(js_name = focusRegions)]
+    pub fn focus_regions(&self) -> Result<Vec<f64>, JsValue> {
+        let regions: Vec<FocusRegion> = self.world.focus_regions();
+        let mut out = Vec::with_capacity(regions.len() * 3);
+        for region in regions {
+            out.push(f64::from(region.id));
+            out.push(js_result(cell_to_js(region.center))?);
+            out.push(f64::from(region.radius));
+        }
+        Ok(out)
+    }
+
+    /// Marks `cell` as woken for active-scoped systems.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` when `cell` is invalid or out of range.
+    #[wasm_bindgen(js_name = wakeCell)]
+    pub fn wake_cell(&mut self, cell: f64) -> Result<(), JsValue> {
+        let cell = js_result(parse_cell_id(cell, "cell"))?;
+        self.enter(|world| world.wake_cell(cell))
+    }
+
+    /// Woken cells queued for the next tick.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` when any cell exceeds 53 bits.
+    #[wasm_bindgen(js_name = wokenCells)]
+    pub fn woken_cells(&self) -> Result<Vec<f64>, JsValue> {
+        js_result(cells_to_js(self.world.woken_cells()))
+    }
+
+    /// Emits a delayed signal with `[deliverTick, source, target]` header into the world queue.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` when signal arguments are invalid or delivery is in the past.
+    pub fn emit(&mut self, header: &[f64], meta: &[u16], payload: &[f64]) -> Result<(), JsValue> {
+        let signal = js_result(unpack_signal(header, meta, payload))?;
+        self.enter(|world| world.emit(signal))
+    }
+
+    /// Number of pending signals queued across future ticks.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` when the count overflows 53 bits.
+    #[wasm_bindgen(js_name = pendingSignalCount)]
+    pub fn pending_signal_count(&self) -> Result<f64, JsValue> {
+        js_result(
+            js::usize_to_cell(self.world.pending_signal_count())
+                .and_then(|count| u64_to_js(count, "pendingSignalCount")),
+        )
+    }
+
+    /// Pending signals packed as flat `[deliverTick, source, target, channel, kind, p0..p3, ...]`.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` when any signal field exceeds 53 bits.
+    #[wasm_bindgen(js_name = pendingSignals)]
+    pub fn pending_signals(&self) -> Result<Vec<f64>, JsValue> {
+        js_result(pack_signals(&self.world.pending_signals()))
+    }
+
+    /// Materialised cell indices for a sparse anchored kind.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` for an unknown/unsupported kind or cell beyond 53 bits.
+    #[wasm_bindgen(js_name = materialisedCells)]
+    pub fn materialised_cells(&self, kind: &str) -> Result<Vec<f64>, JsValue> {
+        js_result(self.world.materialised_cells(kind).and_then(cells_to_js))
+    }
+
+    /// Number of materialised chunks for a sparse anchored kind.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` for an unknown/unsupported kind.
+    #[wasm_bindgen(js_name = materialisedChunkCount)]
+    pub fn materialised_chunk_count(&self, kind: &str) -> Result<f64, JsValue> {
+        js_result(
+            self.world
+                .materialised_chunk_count(kind)
+                .and_then(js::usize_to_cell)
+                .and_then(|count| u64_to_js(count, "materialisedChunkCount")),
+        )
+    }
+
+    /// Prunes unchanged baseline chunks from a sparse anchored kind, returning chunks dropped.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` for an unknown kind.
+    #[wasm_bindgen(js_name = compactKind)]
+    pub fn compact_kind(&mut self, kind: &str) -> Result<f64, JsValue> {
+        self.enter(|world| {
+            world
+                .compact_kind(kind)
+                .and_then(js::usize_to_cell)
+                .and_then(|count| u64_to_js(count, "compacted"))
+        })
+    }
+
+    /// Sum of `field` across currently materialised cells of `kind`.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` for an unknown kind or field.
+    #[wasm_bindgen(js_name = materialisedTotal)]
+    pub fn materialised_total(&self, kind: &str, field: &str) -> Result<f64, JsValue> {
+        js_result(self.world.materialised_total(kind, field))
+    }
+
+    /// Non-default cells and values of `field` packed as flat `[cell, value, ...]`.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` for an unknown kind/field or cell beyond 53 bits.
+    #[wasm_bindgen(js_name = editedCells)]
+    pub fn edited_cells(&self, kind: &str, field: &str) -> Result<Vec<f64>, JsValue> {
+        let entries = js_result(self.world.edited_cells(kind, field))?;
+        let mut out = Vec::with_capacity(entries.len() * 2);
+        for (cell, value) in entries {
+            out.push(js_result(cell_to_js(cell))?);
+            out.push(value);
+        }
+        Ok(out)
     }
 
     /// The state as bytes.

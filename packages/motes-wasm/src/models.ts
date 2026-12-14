@@ -1,6 +1,8 @@
 import { engine } from "./engine.ts";
-import type { EngineModelWorldHandle } from "./engine.ts";
+import type { EngineModelWorldHandle, EngineSpaceDescriptionHandle } from "./engine.ts";
+import { assertCellId } from "./functions.ts";
 import { toEngineJson } from "./json.ts";
+import type { OrbitalBodyKind } from "./space.ts";
 
 /** The value of a parameter: a number for real and integer parameters, a number or a text for a choice. */
 export type ParameterValue = number | string;
@@ -29,6 +31,45 @@ export type Metrics = Readonly<Record<string, number>>;
 /** How a layer's values become colours; the renderer owns the colours themselves. */
 export type PaletteName =
   "binary" | "categorical" | "diverging" | "sequential" | "terrain" | "water";
+
+/** Summary of one cubic axis in a {@link SpaceKind}. */
+export interface CubicAxisSummary {
+  readonly size: number;
+  readonly wrap: boolean;
+}
+
+/** Structural description of a space, matching the Rust `SpaceKind` JSON schema. */
+export type SpaceKind =
+  | { readonly kind: "cubic"; readonly axes: readonly CubicAxisSummary[] }
+  | {
+      readonly kind: "hex";
+      readonly columns: number;
+      readonly rows: number;
+      readonly wrap_q: boolean;
+      readonly wrap_r: boolean;
+    }
+  | { readonly kind: "geodesic"; readonly frequency: number }
+  | { readonly kind: "network"; readonly node_count: number }
+  | {
+      readonly kind: "topopolis";
+      readonly strands: number;
+      readonly twists: number;
+      readonly segments: number;
+      readonly segmentLengthMiles: number;
+      readonly tubeRadiusMiles: number;
+      readonly orbitRadiusAu: number;
+      readonly braidRadiusAu: number;
+      readonly axialCells: number;
+      readonly circumferentialCells: number;
+      readonly radialShells: number;
+    }
+  | {
+      readonly kind: "orbitalSystem";
+      readonly starName: string;
+      readonly bodyCount: number;
+      readonly topopolisSectors: number;
+      readonly dockCount: number;
+    };
 
 /** One drawable layer of a model: a field of a kind, through a palette, over a fixed range or one fitted to what is shown. */
 export interface LayerSpec {
@@ -76,6 +117,63 @@ export interface AgentData {
   readonly heading: Float64Array;
 }
 
+/** Agent telemetry inside a JSON-projected {@link SegmentFrame}. */
+export interface SegmentAgentData {
+  readonly slots: readonly number[];
+  readonly positions: readonly number[];
+  readonly colour: readonly number[];
+  readonly size: readonly number[];
+  readonly heading: readonly number[];
+}
+
+/** Snapshot of one orbiting body or macro node in an {@link OrbitalFrame}. */
+export interface OrbitalBodySnapshot {
+  readonly id: number;
+  readonly name: string;
+  readonly kind: OrbitalBodyKind;
+  readonly posAu: readonly [number, number, number];
+  readonly radiusVis: number;
+  readonly tempK: number;
+  readonly alert: number;
+  readonly population: number;
+}
+
+/** One light-speed signal arc between 3D AU endpoints in an {@link OrbitalFrame}. */
+export interface OrbitalSignalSnapshot {
+  readonly fromAu: readonly [number, number, number];
+  readonly toAu: readonly [number, number, number];
+  readonly intensity: number;
+  readonly channel: number;
+}
+
+/** Pure side-effect-free projection of a hierarchical orbital megastructure system at a tick. */
+export interface OrbitalFrame {
+  readonly tick: number;
+  readonly bodies: readonly OrbitalBodySnapshot[];
+  readonly knotCenterline: readonly (readonly [number, number, number])[];
+  readonly activeSegments: readonly number[];
+  readonly dockSegments: readonly number[];
+  readonly lightSignals: readonly OrbitalSignalSnapshot[];
+}
+
+/** Pure side-effect-free projection of one topopolis segment layer at a tick. */
+export interface SegmentFrame {
+  readonly tick: number;
+  readonly segment: number;
+  readonly strand: number;
+  readonly templateId: number;
+  readonly climateZone: number;
+  readonly dayPhase: number;
+  readonly axialCells: number;
+  readonly circCells: number;
+  readonly radialShells: number;
+  readonly values: readonly number[];
+  readonly min: number;
+  readonly max: number;
+  readonly agents: readonly SegmentAgentData[];
+  readonly isFocused: boolean;
+}
+
 /** The family a model belongs to. */
 export type ModelCategory =
   "collective" | "ecology" | "fluids" | "lattice" | "plants" | "showcase" | "social";
@@ -98,6 +196,8 @@ export interface ModelDefinition {
   readonly layers: readonly LayerSpec[];
   /** The layers of free motes a renderer draws over the cell layer, in drawing order; empty for a model without free motes. */
   readonly agentLayers: readonly AgentLayerSpec[];
+  /** Whether this model uses multiple coupled simulation tiers (e.g. a megastructure atlas). */
+  readonly multiTier?: boolean;
 }
 
 /** The space of a model's world as a renderer needs it. */
@@ -106,18 +206,20 @@ export interface SpaceDescription {
   readonly dimensions: number;
   /** The number of cells. */
   readonly cellCount: number;
-  /** The centre of every cell in cell order, `dimensions` coordinates each: the embedding a renderer draws. */
+  /** The centre of every cell in cell order, `dimensions` coordinates each, or empty when `cellCount > 65536`. */
   readonly centres: Float64Array;
-  /** The cells along each axis of a cubic lattice, in axis order, so a renderer can lay it out as a grid; empty for a space without axes (a hexagonal lattice, a sphere). */
-  readonly axisSizes: Uint32Array;
+  /** The cells along each axis of a cubic lattice or topopolis, or empty for spaces without axes. */
+  readonly axisSizes: readonly number[];
+  /** Structured metadata describing the space topology and parameters. */
+  readonly spaceKind: SpaceKind;
 }
 
 /** One field of the living motes of a kind. */
 export interface LayerData {
   /** Whether the kind is anchored: then `slots` is every cell in order and each mote sits at its cell's centre. */
   readonly anchored: boolean;
-  /** The slot of each living mote, ascending. */
-  readonly slots: Uint32Array;
+  /** The slot of each living mote, ascending (53-bit cell indices for sparse/v3 anchored layers). */
+  readonly slots: number[];
   /** The field's value for each, aligned with `slots`. */
   readonly values: Float64Array;
   /** The position of each free mote, `dimensions` coordinates each; empty for an anchored kind. */
@@ -136,6 +238,8 @@ export interface ModelWorld extends Disposable {
   readonly agentLayers: readonly AgentLayerSpec[];
   /** The ticks computed so far. */
   readonly tick: number;
+  /** Number of simulation tiers in this model (`1` for single-tier, `> 1` for hierarchical atlases). */
+  tierCount: () => number;
   /**
    * Computes ticks.
    * @param ticks - How many; one when absent.
@@ -155,8 +259,28 @@ export interface ModelWorld extends Disposable {
    * @param bytes - The snapshot.
    */
   restore: (bytes: Uint8Array) => void;
-  /** The space, for a renderer. */
+  /** The primary tier space, for a renderer. */
   space: () => SpaceDescription;
+  /**
+   * Snapshot description of tier `tier`'s space.
+   * @param tier - The tier index.
+   */
+  tierSpace: (tier: number) => SpaceDescription;
+  /** Current orbital frame projection, or `undefined` when not hierarchical. */
+  orbitalFrame: () => OrbitalFrame | undefined;
+  /**
+   * Pure windowed projection of one topopolis segment and layer, or `undefined` when unavailable.
+   * @param segment - Segment index.
+   * @param layer - Layer field name.
+   */
+  segmentFrame: (segment: number, layer: string) => SegmentFrame | undefined;
+  /**
+   * Purely observes one cell inside a topopolis segment layer without altering simulation state.
+   * @param segment - Segment index.
+   * @param layer - Layer field name.
+   * @param cell - Cell index within the segment or topopolis.
+   */
+  inspectSegmentCell: (segment: number, layer: string, cell: number) => number;
   /**
    * The cell of the space containing a point: the nearest cell on a sphere, and on a cubic lattice the cell at integer coordinates (a cell's centre is its coordinates), folded along wrapping axes.
    * @param point - One coordinate per dimension of the space.
@@ -195,6 +319,20 @@ export function listModels(): readonly ModelDefinition[] {
   return engine().listModels();
 }
 
+function readSpaceDescription(handle: Readonly<EngineSpaceDescriptionHandle>): SpaceDescription {
+  try {
+    return {
+      axisSizes: Array.from(handle.axisSizes()),
+      cellCount: handle.cellCount,
+      centres: handle.centres(),
+      dimensions: handle.dimensions,
+      spaceKind: handle.spaceKind(),
+    };
+  } finally {
+    handle.free();
+  }
+}
+
 /**
  * Wraps the engine's handle of a model's world.
  * @param handle - The handle.
@@ -204,24 +342,20 @@ function modelWorld(handle: Readonly<EngineModelWorldHandle>): ModelWorld {
   const values = handle.values();
   const layers = handle.layers();
   const agentLayers = handle.agentLayers();
-  const space = (): SpaceDescription => {
-    const centres = handle.centres();
-    const dimensions = handle.dimensions();
-
-    return {
-      axisSizes: handle.axisSizes(),
-      cellCount: centres.length / dimensions,
-      centres,
-      dimensions,
-    };
-  };
+  const space = (): SpaceDescription => ({
+    axisSizes: Array.from(handle.axisSizes()),
+    cellCount: handle.cellCount(),
+    centres: handle.centres(),
+    dimensions: handle.dimensions(),
+    spaceKind: handle.spaceKind(),
+  });
   const layerData = (kind: string, field: string): LayerData => {
     const layer = handle.layer(kind, field);
     try {
       return {
         anchored: layer.anchored,
         positions: layer.positions(),
-        slots: layer.slots(),
+        slots: Array.from(layer.slots()),
         values: layer.values(),
       };
     } finally {
@@ -251,10 +385,17 @@ function modelWorld(handle: Readonly<EngineModelWorldHandle>): ModelWorld {
     get id() {
       return handle.id;
     },
+    inspectSegmentCell: (segment, layer, cell) =>
+      handle.inspectSegmentCell(
+        assertCellId(segment, "segment"),
+        layer,
+        assertCellId(cell, "cell"),
+      ),
     layerBytes: (kind, field) => Uint8Array.from(layerData(kind, field).values),
     layerData,
     layers,
     metrics: () => handle.metrics(),
+    orbitalFrame: () => handle.orbitalFrame() ?? undefined,
     restore: (bytes) => {
       handle.restore(bytes);
     },
@@ -264,6 +405,8 @@ function modelWorld(handle: Readonly<EngineModelWorldHandle>): ModelWorld {
     get seed() {
       return handle.seed;
     },
+    segmentFrame: (segment, layer) =>
+      handle.segmentFrame(assertCellId(segment, "segment"), layer) ?? undefined,
     serialise: () => handle.serialise(),
     space,
     step: (ticks = ONE_TICK) => {
@@ -275,6 +418,8 @@ function modelWorld(handle: Readonly<EngineModelWorldHandle>): ModelWorld {
     get tick() {
       return handle.tick;
     },
+    tierCount: () => handle.tierCount(),
+    tierSpace: (tier) => readSpaceDescription(handle.tierSpace(tier)),
     values,
   };
 }

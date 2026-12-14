@@ -28,6 +28,7 @@ struct Detail<'a> {
     metrics: &'a [String],
     #[serde(rename = "baselineTicks")]
     baseline_ticks: u64,
+    tiers: usize,
 }
 
 /// The greatest of some widths; nothing to measure is a width of zero.
@@ -117,6 +118,7 @@ pub fn show(id: &str, json: bool) -> Result<()> {
     let model = lookup_model(id)?;
     let instance = instantiate(&model, &Values::new(), 1)?;
     let metrics = metric_names(&model, &Values::new())?;
+    let tiers = instance.tier_count();
     if json {
         return output::json_line(&Detail {
             id: &model.id,
@@ -128,6 +130,7 @@ pub fn show(id: &str, json: bool) -> Result<()> {
             layers: &instance.layers,
             metrics: &metrics,
             baseline_ticks: model.baseline_ticks,
+            tiers,
         });
     }
     let mut text = format!(
@@ -152,5 +155,8 @@ pub fn show(id: &str, json: bool) -> Result<()> {
         metrics.join(", "),
         model.baseline_ticks
     );
+    if tiers > 1 {
+        let _ = writeln!(text, "The world has {tiers} coupled tiers.");
+    }
     output::text(&text)
 }

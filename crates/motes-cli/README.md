@@ -23,7 +23,7 @@ Releases publish no prebuilt binaries. Check the install with `motes --version`,
 ```text
 motes models list [--json]
 motes models show <model> [--json]
-motes run <model> [--param NAME=VALUE ...] [--seed N] [--ticks N] [--snapshot FILE] [--metrics-every K] [--resume FILE]
+motes run <model> [--param NAME=VALUE ...] [--seed N] [--ticks N] [--snapshot FILE] [--metrics-every K] [--resume FILE] [--tier N] [--segment S]
 motes search <model> --searcher <grid|random|lhs|sobol|annealing|genetic|nsga2|cmaes|bayesian> --objective METRIC:min|max ... --budget N --param-range NAME=RANGE ... [options]
 motes search merge SHARD... [--out FILE] [--expect N]
 motes analyse <model> --method <morris|sobol> --objective METRIC --param-range NAME=RANGE ... [options]
@@ -80,13 +80,21 @@ $ motes run life --seed 7 --ticks 15 --resume half.bin
 {"tick":30,"metrics":{"alive":372.0,"density":0.16145833333333334}}
 ```
 
+For multi-tier models such as `heavens-river`, `--tier N` validates the tier index and includes a `tierSpace` summary in the final line, and `--segment S` performs a pure projection of segment `S` on the first model layer and includes `segmentFrame` without mutating simulation state or snapshots.
+
+```console
+$ motes run heavens-river --ticks 20 --tier 1
+{"tick":20,"metrics":{"active_segments":0.0,"boojums":9.0,"crew":8.0,"focus_alert":0.6213349879090152,"focus_resistance":0.1548236686449816,"focus_tech":0.20366039306084868,"interior_mean_surv":0.6236659800500063,"interior_mean_tech":0.2029358525409853,"interior_mean_wind":0.11666666666666581,"monorail_pods":8.0,"orbital_heat":40384.0,"patch_heat":331264.0,"patch_water":1596.0,"quin_ir":0.12415079247827762,"quinlans":24.0,"wildlife":16.0},"tierSpace":{"tier":1,"dimensions":3,"cellCount":1800000,"axisSizes":[1800000,1,1],"spaceKind":{"kind":"topopolis","strands":3,"twists":2,"segments":1800000,"segmentLengthMiles":560.0,"tubeRadiusMiles":56.0,"orbitRadiusAu":1.0,"braidRadiusAu":0.08,"axialCells":1,"circumferentialCells":1,"radialShells":1}}}
+$ motes run heavens-river --ticks 20 --tier 1 --segment 900000
+```
+
 ## Digest
 
 `motes digest` runs a model and prints the 64-bit FNV-1a hash of its snapshot bytes as 16 hexadecimal digits. Two platforms that print the same digest hold bit-identical worlds.
 
 ```console
 $ motes digest life --seed 7 --ticks 100
-b1b91cd9782406aa
+9fba0d3e2b46b25b
 ```
 
 ## Share links
@@ -95,9 +103,9 @@ b1b91cd9782406aa
 
 ```console
 $ motes link life --seed 7 --tick 50
-#/run/1.eyJtIjoibGlmZSIsInAiOnsiZGVuc2l0eSI6MC4zLCJzaXplIjo0OH0sInMiOjcsInQiOjUwLCJ2Ijp7ImEiOlswLDFdLCJmIjpbMjQsMjRdLCJsIjowfX0
+#/run/3.eyJtIjoibGlmZSIsInAiOnsiZGVuc2l0eSI6MC4zLCJzaXplIjo0OH0sInMiOjcsInQiOjUwLCJ2Ijp7ImEiOlswLDFdLCJmIjpbMjQsMjRdLCJsIjowfX0
 $ motes link life --param size=16 --base-url https://mearman.github.io/motes/
-https://mearman.github.io/motes/#/run/1.eyJtIjoibGlmZSIsInAiOnsiZGVuc2l0eSI6MC4zLCJzaXplIjoxNn0sInMiOjEsInQiOjAsInYiOnsiYSI6WzAsMV0sImYiOls4LDhdLCJsIjowfX0
+https://mearman.github.io/motes/#/run/3.eyJtIjoibGlmZSIsInAiOnsiZGVuc2l0eSI6MC4zLCJzaXplIjoxNn0sInMiOjEsInQiOjAsInYiOnsiYSI6WzAsMV0sImYiOls4LDhdLCJsIjowfX0
 ```
 
 ## Searching
@@ -119,8 +127,8 @@ Every model run is one line of JSON with its `index` in the log, its `candidate`
 
 ```console
 $ motes search life --searcher random --objective density:max --param-range density=0.1:0.6 --param size=8 --ticks 5 --budget 2 --seed 3
-{"index":0,"candidate":0,"replicate":0,"seed":3815847871,"parameters":{"density":0.4001841981895268},"metrics":{"alive":7.0,"density":0.109375},"link":"#/run/1.eyJtIjoibGlmZSIsInAiOnsiZGVuc2l0eSI6MC40MDAxODQxOTgxODk1MjY4LCJzaXplIjo4fSwicyI6MzgxNTg0Nzg3MSwidCI6NSwidiI6eyJhIjpbMCwxXSwiZiI6WzQsNF0sImwiOjB9fQ"}
-{"index":1,"candidate":1,"replicate":0,"seed":3815847871,"parameters":{"density":0.2081180552719161},"metrics":{"alive":33.0,"density":0.515625},"link":"#/run/1.eyJtIjoibGlmZSIsInAiOnsiZGVuc2l0eSI6MC4yMDgxMTgwNTUyNzE5MTYxLCJzaXplIjo4fSwicyI6MzgxNTg0Nzg3MSwidCI6NSwidiI6eyJhIjpbMCwxXSwiZiI6WzQsNF0sImwiOjB9fQ"}
+{"index":0,"candidate":0,"replicate":0,"seed":3815847871,"parameters":{"density":0.4001841981895268},"metrics":{"alive":7.0,"density":0.109375},"link":"#/run/3.eyJtIjoibGlmZSIsInAiOnsiZGVuc2l0eSI6MC40MDAxODQxOTgxODk1MjY4LCJzaXplIjo4fSwicyI6MzgxNTg0Nzg3MSwidCI6NSwidiI6eyJhIjpbMCwxXSwiZiI6WzQsNF0sImwiOjB9fQ"}
+{"index":1,"candidate":1,"replicate":0,"seed":3815847871,"parameters":{"density":0.2081180552719161},"metrics":{"alive":33.0,"density":0.515625},"link":"#/run/3.eyJtIjoibGlmZSIsInAiOnsiZGVuc2l0eSI6MC4yMDgxMTgwNTUyNzE5MTYxLCJzaXplIjo4fSwicyI6MzgxNTg0Nzg3MSwidCI6NSwidiI6eyJhIjpbMCwxXSwiZiI6WzQsNF0sImwiOjB9fQ"}
 ```
 
 The searchers are `grid`, `random`, `lhs` (Latin hypercube), `sobol` (scrambled Sobol sequence), `annealing`, `genetic`, `nsga2`, `cmaes` and `bayesian`. `--batch-size B` is how many candidates the searcher proposes at once, which is part of what makes a search reproducible.
@@ -219,6 +227,8 @@ Takes the model's id as a positional argument and prints the final metrics as on
 | `--snapshot`      | `FILE`       | none                 | Saves the final world to this file.                                                 |
 | `--metrics-every` | `K`          | none                 | Also prints the metrics at every multiple of `K` ticks.                             |
 | `--resume`        | `FILE`       | none                 | Continues the world saved by an earlier run of the same model, parameters and seed. |
+| `--tier`          | `N`          | none                 | Simulation tier to inspect in the output (`0` is coarsest).                         |
+| `--segment`       | `S`          | none                 | Topopolis segment index to project cleanly at the end of the run.                   |
 
 ### `motes search`
 

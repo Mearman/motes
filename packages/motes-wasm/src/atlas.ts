@@ -1,0 +1,251 @@
+import { engine } from "./engine.ts";
+import type { EngineAtlasAccessHandle, EngineAtlasHandle } from "./engine.ts";
+import { assertCellId } from "./functions.ts";
+import { toEngineJson } from "./json.ts";
+import type { Cell } from "./space.ts";
+import { Binding, buildEngineSpec, packSignalArgs } from "./world.ts";
+import type { Signal, WorldSpec } from "./world.ts";
+
+const WATERMARK_STRIDE = 3;
+
+/** Coordinates a cell write target `(tier, kind, slot, field)` inside an {@link Atlas} or {@link AtlasAccess}. */
+export interface TierFieldRef {
+  readonly tier: number;
+  readonly kind: string;
+  readonly slot: Cell;
+  readonly field: string;
+}
+
+/** Conserved ledger binding reconciling totals across adjacent atlas tiers. */
+export interface LedgerBinding {
+  readonly parentKind: string;
+  readonly parentField: string;
+  readonly childKind: string;
+  readonly childField: string;
+  readonly quantum: number;
+}
+
+/** Recorded watermark entry `(scope, cell, tick)` inside a hierarchical {@link Atlas}. */
+export interface WatermarkEntry {
+  readonly scope: number;
+  readonly cell: Cell;
+  readonly tick: number;
+}
+
+/** Scoped access handle passed into `syncDown` and `syncUp` tier coupling callbacks. */
+export interface AtlasAccess {
+  readonly tick: number;
+  readonly tierCount: number;
+  read: (tier: number, kind: string, slot: Cell, field: string) => number;
+  write: (target: Readonly<TierFieldRef>, value: number) => void;
+  wakeCell: (tier: number, cell: Cell) => void;
+  emit: (tier: number, signal: Readonly<Signal>) => void;
+  total: (tier: number, kind: string, field: string) => number;
+  materialisedTotal: (tier: number, kind: string, field: string) => number;
+  getWatermark: (scope: number, cell: Cell) => number | undefined;
+  setWatermark: (scope: number, cell: Cell, tick: number) => void;
+}
+
+/** Coupling specification connecting a parent tier and a child tier in an {@link AtlasSpec}. */
+export interface TierCouplingSpec {
+  readonly name: string;
+  readonly parentTier: number;
+  readonly childTier: number;
+  readonly periodRatio: number;
+  readonly ledgers?: readonly LedgerBinding[];
+  readonly syncDown?: (access: Readonly<AtlasAccess>, tick: number) => void;
+  readonly syncUp?: (access: Readonly<AtlasAccess>, tick: number) => void;
+}
+
+/** Specification of a deterministic multi-tier hierarchical simulation atlas. */
+export interface AtlasSpec {
+  readonly tiers: readonly WorldSpec[];
+  readonly couplings: readonly TierCouplingSpec[];
+}
+
+/** A running multi-tier simulation atlas. */
+export interface Atlas extends Disposable {
+  readonly tick: number;
+  readonly tierCount: number;
+  step: () => void;
+  run: (ticks: number) => void;
+  tierTick: (tier: number) => number;
+  tierRead: (tier: number, kind: string, slot: Cell, field: string) => number;
+  tierWrite: (target: Readonly<TierFieldRef>, value: number) => void;
+  tierTotal: (tier: number, kind: string, field: string) => number;
+  tierCountOf: (tier: number, kind: string) => number;
+  tierMaterialisedChunkCount: (tier: number, kind: string) => number;
+  tierWakeCell: (tier: number, cell: Cell) => void;
+  tierAddFocus: (tier: number, id: number, center: Cell, radius: number) => void;
+  watermarks: () => readonly WatermarkEntry[];
+  serialise: () => Uint8Array;
+  load: (bytes: Uint8Array) => void;
+}
+
+function wrapAccess(handle: Readonly<EngineAtlasAccessHandle>): AtlasAccess {
+  return {
+    emit: (tier, signal) => {
+      const packed = packSignalArgs(signal);
+      handle.emit(tier, packed.header, packed.meta, packed.payload);
+    },
+    getWatermark: (scope, cell) => handle.getWatermark(scope, assertCellId(cell, "cell")),
+    materialisedTotal: (tier, kind, field) => handle.materialisedTotal(tier, kind, field),
+    read: (tier, kind, slot, field) => handle.read(tier, kind, assertCellId(slot, "slot"), field),
+    setWatermark: (scope, cell, tick) => {
+      handle.setWatermark(scope, assertCellId(cell, "cell"), assertCellId(tick, "tick"));
+    },
+    get tick(): number {
+      return handle.tick;
+    },
+    get tierCount(): number {
+      return handle.tierCount;
+    },
+    total: (tier, kind, field) => handle.total(tier, kind, field),
+    wakeCell: (tier, cell) => {
+      handle.wakeCell(tier, assertCellId(cell, "cell"));
+    },
+    write: (target, value) => {
+      handle.write(
+        Float64Array.of(target.tier, assertCellId(target.slot, "slot")),
+        target.kind,
+        target.field,
+        value,
+      );
+    },
+  };
+}
+
+function unpackWatermarks(packed: Readonly<Float64Array>): WatermarkEntry[] {
+  const entries: WatermarkEntry[] = [];
+  for (let i = 0; i < packed.length; i += WATERMARK_STRIDE) {
+    const scope = packed[i];
+    const cell = packed[i + 1];
+    const tick = packed[i + 2];
+    if (scope === undefined || cell === undefined || tick === undefined) {
+      throw new RangeError("truncated watermark record returned from engine");
+    }
+    entries.push({ cell, scope, tick });
+  }
+
+  return entries;
+}
+
+function wrapAtlas(handle: Readonly<EngineAtlasHandle>): Atlas {
+  return {
+    load: (bytes) => {
+      handle.load(bytes);
+    },
+    run: (ticks) => {
+      handle.run(assertCellId(ticks, "ticks"));
+    },
+    serialise: () => handle.serialise(),
+    step: () => {
+      handle.step();
+    },
+    [Symbol.dispose]: () => {
+      handle.free();
+    },
+    get tick(): number {
+      return handle.tick;
+    },
+    tierAddFocus: (tier, id, center, radius) => {
+      handle.tierAddFocus(tier, id, assertCellId(center, "center"), radius);
+    },
+    get tierCount(): number {
+      return handle.tierCount;
+    },
+    tierCountOf: (tier, kind) => handle.tierCountOf(tier, kind),
+    tierMaterialisedChunkCount: (tier, kind) => handle.tierMaterialisedChunkCount(tier, kind),
+    tierRead: (tier, kind, slot, field) =>
+      handle.tierRead(tier, kind, assertCellId(slot, "slot"), field),
+    tierTick: (tier) => handle.tierTick(tier),
+    tierTotal: (tier, kind, field) => handle.tierTotal(tier, kind, field),
+    tierWakeCell: (tier, cell) => {
+      handle.tierWakeCell(tier, assertCellId(cell, "cell"));
+    },
+    tierWrite: (target, value) => {
+      handle.tierWrite(
+        Float64Array.of(target.tier, assertCellId(target.slot, "slot")),
+        target.kind,
+        target.field,
+        value,
+      );
+    },
+    watermarks: () => unpackWatermarks(handle.watermarks()),
+  };
+}
+
+function buildAtlas(spec: Readonly<AtlasSpec>, snapshot: Uint8Array | undefined): Atlas {
+  const engineAtlasSpec = new (engine().EngineAtlasSpec)();
+  const bindings: Binding[] = [];
+  try {
+    for (const tierSpec of spec.tiers) {
+      const binding = new Binding();
+      bindings.push(binding);
+      const builtTier = buildEngineSpec(tierSpec, binding);
+      try {
+        engineAtlasSpec.addTier(builtTier);
+      } finally {
+        builtTier.free();
+      }
+    }
+
+    for (const coupling of spec.couplings) {
+      const down = coupling.syncDown;
+      const up = coupling.syncUp;
+      const couplingIndex = engineAtlasSpec.addCoupling(
+        coupling.name,
+        Float64Array.of(
+          coupling.parentTier,
+          coupling.childTier,
+          assertCellId(coupling.periodRatio, "periodRatio"),
+        ),
+        down === undefined
+          ? null
+          : (rawAccess, tick): void => {
+              down(wrapAccess(rawAccess), tick);
+            },
+        up === undefined
+          ? null
+          : (rawAccess, tick): void => {
+              up(wrapAccess(rawAccess), tick);
+            },
+      );
+      for (const ledger of coupling.ledgers ?? []) {
+        engineAtlasSpec.addLedger(
+          couplingIndex,
+          toEngineJson({
+            childField: ledger.childField,
+            childKind: ledger.childKind,
+            parentField: ledger.parentField,
+            parentKind: ledger.parentKind,
+          }),
+          ledger.quantum,
+        );
+      }
+    }
+
+    const handle =
+      snapshot === undefined
+        ? engine().EngineAtlas.create(engineAtlasSpec)
+        : engine().EngineAtlas.restore(engineAtlasSpec, snapshot);
+
+    for (const [tier, binding] of bindings.entries()) {
+      binding.bind(handle.tierPass(tier));
+    }
+
+    return wrapAtlas(handle);
+  } finally {
+    engineAtlasSpec.free();
+  }
+}
+
+/** Creates a hierarchical multi-tier {@link Atlas} at tick `0`. */
+export function createAtlas(spec: Readonly<AtlasSpec>): Atlas {
+  return buildAtlas(spec, undefined);
+}
+
+/** Restores a hierarchical multi-tier {@link Atlas} from snapshot bytes. */
+export function restoreAtlas(spec: Readonly<AtlasSpec>, bytes: Uint8Array): Atlas {
+  return buildAtlas(spec, bytes);
+}

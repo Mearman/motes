@@ -137,12 +137,13 @@ fn search_entry(outcome: &Outcome) -> Result<Value> {
 
 #[test]
 fn a_stepped_search_told_in_shuffled_order_reproduces_every_golden_search() -> Result<()> {
-    let expected = golden("search.json")?;
+    let manifest = golden("v3_manifest.json")?;
+    let expected = field(&manifest, "search")?;
     let mut rng = Rng::new(SHUFFLE_SEED);
     for (name, searcher, objectives) in golden_searchers() {
         let search = SteppedSearch::new(golden_request(searcher, objectives, "")?)?;
         let outcome = drive(search, &|values, seed| Ok(near_far(values, seed)), &mut rng)?;
-        assert_eq!(&search_entry(&outcome)?, field(&expected, name)?, "{name}");
+        assert_eq!(&search_entry(&outcome)?, field(expected, name)?, "{name}");
     }
     Ok(())
 }
@@ -251,7 +252,8 @@ fn coordinates(values: &Values) -> Result<Vec<f64>> {
 
 #[test]
 fn the_numerical_searchers_reproduce_their_golden_logs() -> Result<()> {
-    let expected = golden("search_numeric.json")?;
+    let manifest = golden("v3_manifest.json")?;
+    let expected = field(&manifest, "searchNumeric")?;
     let mut rng = Rng::new(SHUFFLE_SEED);
     let rosenbrock = |values: &Values, _seed: u32| {
         let x = coordinates(values)?;
@@ -268,7 +270,7 @@ fn the_numerical_searchers_reproduce_their_golden_logs() -> Result<()> {
         r#"{"space":{"x0":{"kind":"real","min":-2.048,"max":2.048},"x1":{"kind":"real","min":-2.048,"max":2.048}},"objectives":[{"name":"value","direction":"minimise"}],"searcher":{"name":"cmaes"},"budget":160,"seed":3,"batchSize":8}"#,
     )?;
     let outcome = drive(SteppedSearch::new(cmaes)?, &rosenbrock, &mut rng)?;
-    assert_eq!(&numeric_entry(&outcome)?, field(&expected, "cmaes")?);
+    assert_eq!(&numeric_entry(&outcome)?, field(expected, "cmaes")?);
     let multimodal = |values: &Values, _seed: u32| {
         let x = values.number("x")?;
         Ok(Metrics::from([(
@@ -280,7 +282,7 @@ fn the_numerical_searchers_reproduce_their_golden_logs() -> Result<()> {
         r#"{"space":{"x":{"kind":"real","min":0,"max":1.2}},"objectives":[{"name":"value","direction":"minimise"}],"searcher":{"name":"bayesian"},"budget":12,"seed":2,"batchSize":1}"#,
     )?;
     let outcome = drive(SteppedSearch::new(bayesian)?, &multimodal, &mut rng)?;
-    assert_eq!(&numeric_entry(&outcome)?, field(&expected, "bayesian")?);
+    assert_eq!(&numeric_entry(&outcome)?, field(expected, "bayesian")?);
     Ok(())
 }
 
@@ -313,7 +315,8 @@ fn analyse(
 
 #[test]
 fn the_two_step_analyses_reproduce_the_golden_indices() -> Result<()> {
-    let expected = golden("search_numeric.json")?;
+    let manifest = golden("v3_manifest.json")?;
+    let expected = field(&manifest, "searchNumeric")?;
     let morris =
         analyse(&unit_cube_analysis(r#"{"name":"morris","levels":4,"trajectories":8}"#)?, &|p| {
             let [a, b, c] = p else { return Err(Error::Range("three coordinates".to_owned())) };
@@ -326,7 +329,7 @@ fn the_two_step_analyses_reproduce_the_golden_indices() -> Result<()> {
         .values()
         .map(|own| json!({ "mu": bits(own.mu), "muStar": bits(own.mu_star), "sigma": bits(own.sigma), "effects": own.effects.iter().copied().map(bits).collect::<Vec<_>>() }))
         .collect();
-    assert_eq!(&Value::Array(screened), field(&expected, "morris")?);
+    assert_eq!(&Value::Array(screened), field(expected, "morris")?);
     let pi = core::f64::consts::PI;
     let sobol =
         analyse(&unit_cube_analysis(r#"{"name":"sobol","samples":256,"resamples":20}"#)?, &|p| {
@@ -350,7 +353,7 @@ fn the_two_step_analyses_reproduce_the_golden_indices() -> Result<()> {
         Value::Array(parameters.values().map(|own| { let e = pick(own); json!({ "value": bits(e.value), "interval": [bits(e.interval[0]), bits(e.interval[1])] }) }).collect())
     };
     let actual = json!({ "firstOrder": estimates(&|own| own.first_order), "total": estimates(&|own| own.total), "variance": bits(variance) });
-    assert_eq!(&actual, field(&expected, "sobol")?);
+    assert_eq!(&actual, field(expected, "sobol")?);
     Ok(())
 }
 
@@ -514,14 +517,37 @@ fn a_model_world_saves_restores_and_reads_out_its_layers() -> Result<()> {
     world.run(3)?;
     assert_eq!(world.metrics()?, after_five);
     let space = world.space()?;
-    assert_eq!(space.centres.len(), space.cell_count * space.dimensions);
+    assert_eq!(space.centres.len(), js::cell_to_usize(space.cell_count)? * space.dimensions);
     assert_eq!(space.axis_sizes, vec![8, 8]);
     let layer =
         world.layers().first().cloned().ok_or_else(|| Error::Range("no layer".to_owned()))?;
     let data = world.layer(&layer.kind, &layer.field)?;
     assert!(data.anchored);
-    assert_eq!(data.values.len(), space.cell_count);
+    assert_eq!(data.values.len(), js::cell_to_usize(space.cell_count)?);
     assert_eq!(data.positions, Vec::<f64>::new());
     assert!(world.layer("nothing", &layer.field).is_err());
+    Ok(())
+}
+
+#[test]
+fn heavens_river_model_world_exposes_tiers_and_pure_views() -> Result<()> {
+    let mut world = ModelWorld::new("heavens-river", &Values::new(), 7)?;
+    assert_eq!(world.tier_count(), 3);
+    let macro_space = world.space()?;
+    assert_eq!(macro_space.cell_count, 1_800_000);
+    assert!(macro_space.centres.is_empty(), "1.8M macro space must not allocate eager centres");
+    assert_eq!(world.tier_space(0)?.cell_count, 376);
+    assert_eq!(world.tier_space(2)?.cell_count, 3 * 8 * 16 * 3);
+
+    world.run(5)?;
+    let before = world.serialise()?;
+    assert!(before.starts_with(&0x4d4f_5441_u32.to_le_bytes()), "expected MAGIC_ATLAS header");
+    assert!(world.orbital_frame()?.is_some());
+    assert!(world.segment_frame(1_234_567, "water")?.is_some());
+    assert_eq!(
+        world.serialise()?,
+        before,
+        "ModelWorld pure view projections must not mutate state"
+    );
     Ok(())
 }

@@ -1,5 +1,8 @@
 //! The operations a behaviour performs on the mote it is visiting and the world around it. They are methods of a world's [`EnginePass`], which acts on the pass of the running behaviour only when that behaviour belongs to its world, so they are valid only while one of the world's behaviours runs. Fields are named by their column (their index among every field of the specification) and kinds by their index.
 
+use crate::cell::{
+    cells_to_js, opt_cell_to_js, pack_links, pack_signals, parse_cell_id, unpack_signal,
+};
 use crate::host::{Host, to_js, with_host};
 use motes::{Error, Pass, SpawnInit};
 use motes_host::WorldToken;
@@ -23,11 +26,14 @@ impl EnginePass {
         &self,
         operation: impl FnOnce(&Host, &mut Pass<'_>) -> Result<R, Error>,
     ) -> Result<R, JsValue> {
-        let outcome = with_host(|host| {
-            motes_host::with_pass(self.world, |pass| operation(host, pass))
-                .map_err(|outside| Error::NotAllowed(outside.to_string()))?
-        });
-        outcome.map_err(|error| to_js(&error))
+        let token = self.world;
+        let outcome =
+            motes_host::with_pass(token, |pass| with_host(token, |host| operation(host, pass)))
+                .map_err(|outside| Error::NotAllowed(outside.to_string()));
+        match outcome {
+            Ok(inner) => inner.map_err(|error| to_js(&error)),
+            Err(error) => Err(to_js(&error)),
+        }
     }
 }
 
@@ -65,8 +71,8 @@ impl EnginePass {
     /// # Errors
     ///
     /// A `RangeError` outside a behaviour of the world.
-    pub fn cell(&self) -> Result<Option<usize>, JsValue> {
-        self.act(|_, pass| pass.cell())
+    pub fn cell(&self) -> Result<Option<f64>, JsValue> {
+        self.act(|_, pass| opt_cell_to_js(pass.cell()?))
     }
 
     /// Reads a field of the visited mote.
@@ -111,8 +117,9 @@ impl EnginePass {
     /// # Errors
     ///
     /// A `RangeError` outside a behaviour of the world or for a missing mote.
-    pub fn read(&self, column: usize, slot: usize) -> Result<f64, JsValue> {
+    pub fn read(&self, column: usize, slot: f64) -> Result<f64, JsValue> {
         self.act(|host, pass| {
+            let slot = parse_cell_id(slot, "slot")?;
             let (kind, field) = host.column(column)?;
             pass.read(kind, slot, field)
         })
@@ -123,8 +130,9 @@ impl EnginePass {
     /// # Errors
     ///
     /// A `RangeError` outside a behaviour of the world, in a synchronous pass, for a conserved field or a missing mote.
-    pub fn write(&self, column: usize, slot: usize, value: f64) -> Result<(), JsValue> {
+    pub fn write(&self, column: usize, slot: f64, value: f64) -> Result<(), JsValue> {
         self.act(|host, pass| {
+            let slot = parse_cell_id(slot, "slot")?;
             let (kind, field) = host.column(column)?;
             pass.write(kind, slot, field, value)
         })
@@ -136,8 +144,11 @@ impl EnginePass {
     ///
     /// A `RangeError` outside a behaviour of the world, in a synchronous pass, for an anchored kind or a dead slot.
     #[wasm_bindgen(js_name = killMote)]
-    pub fn kill_mote(&self, kind: usize, slot: usize) -> Result<(), JsValue> {
-        self.act(|host, pass| pass.kill_mote(host.kind(kind)?, slot))
+    pub fn kill_mote(&self, kind: usize, slot: f64) -> Result<(), JsValue> {
+        self.act(|host, pass| {
+            let slot = parse_cell_id(slot, "slot")?;
+            pass.kill_mote(host.kind(kind)?, slot)
+        })
     }
 
     /// The living motes of a free kind in a cell, in ascending slot order.
@@ -145,8 +156,11 @@ impl EnginePass {
     /// # Errors
     ///
     /// A `RangeError` outside a behaviour of the world or for an unknown kind.
-    pub fn occupants(&self, kind: usize, cell: usize) -> Result<Vec<u32>, JsValue> {
-        self.act(|host, pass| slots(pass.occupants(host.kind(kind)?, cell)?))
+    pub fn occupants(&self, kind: usize, cell: f64) -> Result<Vec<f64>, JsValue> {
+        self.act(|host, pass| {
+            let cell = parse_cell_id(cell, "cell")?;
+            cells_to_js(pass.occupants(host.kind(kind)?, cell)?)
+        })
     }
 
     /// Asks to move some of a conserved field of the system's kind from the mote in slot `from` to the one in slot `to`.
@@ -154,14 +168,12 @@ impl EnginePass {
     /// # Errors
     ///
     /// A `RangeError` outside a behaviour of the world or for a field that is not conserved.
-    pub fn transfer(
-        &self,
-        column: usize,
-        from: usize,
-        to: usize,
-        amount: f64,
-    ) -> Result<(), JsValue> {
-        self.act(|host, pass| pass.transfer(host.column(column)?.1, from, to, amount))
+    pub fn transfer(&self, column: usize, from: f64, to: f64, amount: f64) -> Result<(), JsValue> {
+        self.act(|host, pass| {
+            let from = parse_cell_id(from, "from")?;
+            let to = parse_cell_id(to, "to")?;
+            pass.transfer(host.column(column)?.1, from, to, amount)
+        })
     }
 
     /// Creates a free mote of a kind, with the fields of `columns` set to `values`.
@@ -179,6 +191,62 @@ impl EnginePass {
         self.act(|host, pass| {
             let init = spawn_init(host, position, columns, values)?;
             pass.spawn(host.kind(kind)?, init)
+        })
+    }
+
+    /// Multi-channel links leaving the visited mote's cell, optionally filtered by `channel`, packed as `[target, channel, delay, ...]`.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` outside a behaviour of the world or when a target exceeds 53 bits.
+    pub fn links(&self, channel: Option<u16>) -> Result<Vec<f64>, JsValue> {
+        self.act(|_, pass| pack_links(&pass.links(channel)?))
+    }
+
+    /// Queues a delayed [`motes::Signal`] with `[deliverTick, source, target]` header for delivery at `deliverTick`.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` outside a behaviour of the world or for an invalid signal.
+    pub fn emit(&self, header: &[f64], meta: &[u16], payload: &[f64]) -> Result<(), JsValue> {
+        self.act(|_, pass| {
+            let signal = unpack_signal(header, meta, payload)?;
+            pass.emit(signal)
+        })
+    }
+
+    /// Signals delivered to `cell` on the current tick, packed as `[deliverTick, source, target, channel, kind, p0, p1, p2, p3, ...]`.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` outside a behaviour of the world or for an invalid cell id.
+    #[wasm_bindgen(js_name = signalsAt)]
+    pub fn signals_at(&self, cell: f64) -> Result<Vec<f64>, JsValue> {
+        self.act(|_, pass| {
+            let cell = parse_cell_id(cell, "cell")?;
+            pack_signals(pass.signals_at(cell))
+        })
+    }
+
+    /// Signals delivered to the visited mote's current cell on this tick, packed as `[deliverTick, source, target, channel, kind, p0, p1, p2, p3, ...]`.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` outside a behaviour of the world.
+    #[wasm_bindgen(js_name = signalsHere)]
+    pub fn signals_here(&self) -> Result<Vec<f64>, JsValue> {
+        self.act(|_, pass| pack_signals(pass.signals_here()?))
+    }
+
+    /// Explicitly wakes `cell` into the active set.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` outside a behaviour of the world or when `cell` is outside the space.
+    pub fn wake(&self, cell: f64) -> Result<(), JsValue> {
+        self.act(|_, pass| {
+            let cell = parse_cell_id(cell, "cell")?;
+            pass.wake(cell)
         })
     }
 
@@ -223,28 +291,13 @@ impl EnginePass {
     }
 }
 
-/// A slot number from JavaScript.
+/// A column index from JavaScript.
 ///
 /// # Errors
 ///
 /// [`Error::OutOfRange`] when it does not fit the platform's index.
 pub fn index(value: u32) -> Result<usize, Error> {
     usize::try_from(value).map_err(|_| Error::OutOfRange(format!("no slot {value}")))
-}
-
-/// Slot numbers for JavaScript.
-///
-/// # Errors
-///
-/// [`Error::OutOfRange`] when one exceeds 32 bits.
-pub fn slots(values: Vec<usize>) -> Result<Vec<u32>, Error> {
-    values
-        .into_iter()
-        .map(|value| {
-            u32::try_from(value)
-                .map_err(|_| Error::OutOfRange(format!("slot {value} is too large")))
-        })
-        .collect()
 }
 
 /// A spawn init from a position and fields named by column.

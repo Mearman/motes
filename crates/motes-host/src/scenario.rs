@@ -2,15 +2,19 @@
 
 use motes::model::{
     AgentData, AgentLayerSpec, LayerSpec, ModelCategory, ModelDefinition, ModelInstance,
-    instantiate, model_by_id, models, resolve_values,
+    OrbitalFrame, SegmentFrame, instantiate, model_by_id, models, resolve_values,
 };
 use motes::search::parameter::{ParameterSpace, Values};
 use motes::search::run::Metrics;
-use motes::{Error, Result, Space};
+use motes::{CellId, Error, Result, Space, SpaceKind, js};
 use serde::Serialize;
 
 /// The seed a model is built with to read the layers it offers: a model's layers do not depend on the seed.
 const DESCRIPTION_SEED: u32 = 1;
+/// Maximum number of cells whose coordinates are eagerly expanded into [`SpaceDescription::centres`].
+const MAX_EAGER_CENTRES: u64 = 65_536;
+/// Maximum number of anchored cells eagerly returned by [`ModelWorld::layer`].
+const MAX_EAGER_LAYER_CELLS: u64 = 262_144;
 
 /// A registered model as plain data: everything a gallery, a form of sliders or a search needs.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -34,6 +38,9 @@ pub struct ModelDescription {
     pub layers: Vec<LayerSpec>,
     /// The layers of free motes a renderer draws over the cell layer, in drawing order.
     pub agent_layers: Vec<AgentLayerSpec>,
+    /// Whether this model runs a coupled multi-tier [`motes::hierarchy::Atlas`] rather than a single-tier world.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub multi_tier: bool,
 }
 
 /// Describes one model.
@@ -43,6 +50,7 @@ pub struct ModelDescription {
 /// Whatever building the model at its defaults returns.
 pub fn describe(model: &ModelDefinition) -> Result<ModelDescription> {
     let instance = instantiate(model, &Values::new(), DESCRIPTION_SEED)?;
+    let multi_tier = instance.tier_count() > 1;
     Ok(ModelDescription {
         id: model.id.clone(),
         title: model.title.clone(),
@@ -53,6 +61,7 @@ pub fn describe(model: &ModelDefinition) -> Result<ModelDescription> {
         baseline_ticks: model.baseline_ticks,
         layers: instance.layers,
         agent_layers: instance.agents,
+        multi_tier,
     })
 }
 
@@ -89,35 +98,45 @@ pub fn list_models() -> Result<Vec<ModelDescription>> {
     models()?.iter().map(describe).collect()
 }
 
-/// The space of a world as a renderer needs it: the number of coordinates of a point, the number of cells, the centre of every cell and the axis sizes of a lattice.
+/// The space of a world as a renderer needs it: coordinates per point, cell count, optional centres (only populated for `<= 65,536` cells), axis sizes, and structured space kind.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SpaceDescription {
     /// Coordinates per point.
     pub dimensions: usize,
-    /// The number of cells.
-    pub cell_count: usize,
-    /// The centre of each cell in cell order, `dimensions` coordinates each.
+    /// The number of cells (`< 2^53`).
+    pub cell_count: u64,
+    /// The centre of each cell in cell order for small spaces (`cell_count <= 65_536`); empty for macro/sparse spaces.
     pub centres: Vec<f64>,
     /// The cells along each axis of a cubic lattice, as [`Space::axis_sizes`] gives them.
-    pub axis_sizes: Vec<usize>,
+    pub axis_sizes: Vec<u64>,
+    /// Structured space kind & projection metadata (`cubic`, `hex`, `geodesic`, `network`, `topopolis`, `orbital`).
+    pub space_kind: SpaceKind,
 }
 
-/// Describes a space.
+/// Describes a space without eagerly allocating massive macro spaces.
 ///
 /// # Errors
 ///
-/// Whatever the space returns for a centre, which a valid space never does.
+/// Whatever the space returns for a centre or cell count conversion.
 pub fn describe_space(space: &dyn Space) -> Result<SpaceDescription> {
-    let mut centres = Vec::with_capacity(space.cell_count() * space.dimensions());
-    for cell in 0..space.cell_count() {
-        centres.extend(space.centre_of(cell)?);
-    }
+    let cell_count = space.cell_count();
+    let centres = if cell_count <= MAX_EAGER_CENTRES {
+        let count_usize = js::cell_to_usize(cell_count)?;
+        let mut out = Vec::with_capacity(count_usize * space.dimensions());
+        for cell in 0..cell_count {
+            out.extend(space.centre_of(cell)?);
+        }
+        out
+    } else {
+        Vec::new()
+    };
     Ok(SpaceDescription {
         dimensions: space.dimensions(),
-        cell_count: space.cell_count(),
+        cell_count,
         centres,
         axis_sizes: space.axis_sizes(),
+        space_kind: space.kind(),
     })
 }
 
@@ -127,7 +146,7 @@ pub struct LayerData {
     /// Whether the kind is anchored: then `slots` holds every cell in order and the positions are the cells' centres.
     pub anchored: bool,
     /// The slot of each living mote, ascending.
-    pub slots: Vec<u32>,
+    pub slots: Vec<CellId>,
     /// The field's value for each, aligned with `slots`.
     pub values: Vec<f64>,
     /// The position of each free mote, `dimensions` coordinates each; empty for an anchored kind.
@@ -186,10 +205,16 @@ impl ModelWorld {
         &self.instance.agents
     }
 
+    /// Number of coupled simulation tiers (`1` for single-tier models).
+    #[must_use]
+    pub const fn tier_count(&self) -> usize {
+        self.instance.tier_count()
+    }
+
     /// The ticks computed so far.
     #[must_use]
     pub const fn tick(&self) -> u64 {
-        self.instance.world.tick()
+        self.instance.tick()
     }
 
     /// Computes `ticks` ticks.
@@ -198,7 +223,7 @@ impl ModelWorld {
     ///
     /// Whatever a tick returns.
     pub fn run(&mut self, ticks: u64) -> Result<()> {
-        self.instance.world.run(ticks)
+        self.instance.run(ticks)
     }
 
     /// The model's metrics now.
@@ -210,13 +235,13 @@ impl ModelWorld {
         self.instance.metrics()
     }
 
-    /// The state as bytes.
+    /// The state as observation-invariant v3 snapshot bytes (`MOTE` or `MOTA`).
     ///
     /// # Errors
     ///
-    /// As [`motes::World::serialise`].
+    /// Whatever serialising the world or atlas returns.
     pub fn serialise(&self) -> Result<Vec<u8>> {
-        self.instance.world.serialise()
+        self.instance.serialise()
     }
 
     /// Replaces the state with bytes `serialise` gave for a world of the same model, values and seed.
@@ -225,10 +250,10 @@ impl ModelWorld {
     ///
     /// [`Error::Snapshot`] when the bytes are not a snapshot of this world's specification.
     pub fn restore(&mut self, bytes: &[u8]) -> Result<()> {
-        self.instance.world.load(bytes)
+        self.instance.load(bytes)
     }
 
-    /// Describes the world's space.
+    /// Describes the world's primary space.
     ///
     /// # Errors
     ///
@@ -237,32 +262,79 @@ impl ModelWorld {
         describe_space(self.instance.space.as_ref())
     }
 
-    /// The cell of the world's space containing a point, as [`Space::cell_containing`]: on a cubic lattice a cell's centre is its integer coordinates, so this also finds the cell at coordinates.
+    /// Describes the space of tier `tier`.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::OutOfRange`] when `tier >= tier_count()`, or whatever [`describe_space`] returns.
+    pub fn tier_space(&self, tier: usize) -> Result<SpaceDescription> {
+        let world = self.instance.tier(tier)?;
+        describe_space(world.space())
+    }
+
+    /// Pure `&self` multi-scale orbital frame if supported by this model.
+    ///
+    /// # Errors
+    ///
+    /// Whatever the projector returns.
+    pub fn orbital_frame(&self) -> Result<Option<OrbitalFrame>> {
+        self.instance.orbital_frame()
+    }
+
+    /// Pure `&self` window over any segment of a topopolis model without mutating state.
+    ///
+    /// # Errors
+    ///
+    /// Whatever the projector returns.
+    pub fn segment_frame(&self, segment: u64, layer: &str) -> Result<Option<SegmentFrame>> {
+        self.instance.segment_frame(segment, layer)
+    }
+
+    /// Pure `&self` single-cell read inside any segment of a multi-scale model.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::NotAllowed`] when the model has no topopolis projector, or whatever the projector returns.
+    pub fn inspect_segment_cell(&self, segment: u64, layer: &str, cell: CellId) -> Result<f64> {
+        self.instance.segment_cell_value(segment, layer, cell)
+    }
+
+    /// The cell of the world's primary space containing a point, as [`Space::cell_containing`].
     ///
     /// # Errors
     ///
     /// [`Error::InvalidArgument`] when the point does not have the space's number of coordinates.
-    pub fn cell_containing(&self, point: &[f64]) -> Result<Option<usize>> {
+    pub fn cell_containing(&self, point: &[f64]) -> Result<Option<CellId>> {
         self.instance.space.cell_containing(point)
     }
 
-    /// Reads one field of every living mote of a kind.
+    /// Reads one field of every living mote of a kind from the owning tier (searching finest-to-coarsest).
     ///
     /// # Errors
     ///
-    /// [`Error::UnknownKind`] or [`Error::UnknownField`]; [`Error::OutOfRange`] when a slot does not fit 32 bits.
+    /// [`Error::UnknownKind`], [`Error::UnknownField`], or [`Error::NotAllowed`] for macro anchored layers exceeding `262_144` cells.
     pub fn layer(&mut self, kind: &str, field: &str) -> Result<LayerData> {
-        let world = &mut self.instance.world;
+        let mut target_tier = None;
+        for tier_idx in (0..self.instance.tier_count()).rev() {
+            let world = self.instance.tier(tier_idx)?;
+            if world.is_anchored(kind).is_ok() {
+                target_tier = Some(tier_idx);
+                break;
+            }
+        }
+        let tier_idx = target_tier.ok_or_else(|| Error::UnknownKind(kind.to_owned()))?;
+        let world = self.instance.tier(tier_idx)?;
         let anchored = world.is_anchored(kind)?;
-        let living = world.living_slots(kind)?;
-        let mut slots = Vec::with_capacity(living.len());
-        let mut values = Vec::with_capacity(living.len());
+        if anchored && world.space().cell_count() > MAX_EAGER_LAYER_CELLS {
+            return Err(Error::NotAllowed(format!(
+                "kind {kind} spans {} cells; use segment_frame for windowed inspection",
+                world.space().cell_count()
+            )));
+        }
+        let slots = world.living_slots(kind)?;
+        let mut values = Vec::with_capacity(slots.len());
         let mut positions = Vec::new();
-        for slot in living {
-            slots.push(
-                u32::try_from(slot)
-                    .map_err(|_| Error::OutOfRange(format!("slot {slot} exceeds 32 bits")))?,
-            );
+        for &slot in &slots {
             values.push(world.read(kind, slot, field)?);
             if !anchored {
                 positions.extend(world.position_of(kind, slot)?);

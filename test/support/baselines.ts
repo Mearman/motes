@@ -10,8 +10,8 @@ const BASELINES = join(
   "crates",
   "motes",
   "tests",
-  "baselines",
-  "models.json",
+  "golden",
+  "v3_manifest.json",
 );
 const HEX = 16;
 const BITS_DIGITS = 16;
@@ -46,18 +46,18 @@ function isAgents(value: unknown): value is BaselineAgents {
 }
 
 /**
- * The stored baselines of the registered models, read from `crates/motes/tests/baselines/models.json`, which the engine's own tests keep equal to the shipped models.
+ * The stored baselines of the registered models, read from `crates/motes/tests/golden/v3_manifest.json`, which the engine's own tests keep equal to the shipped models.
  * @returns Each model's baseline by its id.
  * @throws TypeError when the file is not shaped as the engine writes it.
  */
 export function readBaselines(): Readonly<Record<string, Baseline>> {
   const parsed: unknown = JSON.parse(readFileSync(BASELINES, "utf8"));
-  if (!isRecord(parsed)) {
-    throw new TypeError("models.json is not an object");
+  if (!isRecord(parsed) || !isRecord(parsed.baselines)) {
+    throw new TypeError("v3_manifest.json has no baselines");
   }
 
   return Object.fromEntries(
-    Object.entries(parsed).map(([id, entry]) => {
+    Object.entries(parsed.baselines).map(([id, entry]) => {
       if (
         !isRecord(entry) ||
         typeof entry.seed !== "number" ||

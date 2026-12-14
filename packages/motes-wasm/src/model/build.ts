@@ -382,6 +382,27 @@ function generatedFields(
 }
 
 /**
+ * Returns the shared chunk size when every field of a patch kind is generated with one chunk size.
+ * @param kind - The kind declaration.
+ * @returns The chunk size, or undefined when dense storage is needed.
+ */
+function sparseChunkSize(kind: Readonly<KindDeclaration>): number | undefined {
+  if (!kind.anchored) {
+    return undefined;
+  }
+  const specs = Object.values(kind.fields);
+  if (specs.length === 0) {
+    return undefined;
+  }
+  const first = specs[0]?.generator?.chunkSize;
+  if (first === undefined) {
+    return undefined;
+  }
+
+  return specs.every((spec) => spec.generator?.chunkSize === first) ? first : undefined;
+}
+
+/**
  * Builds a world from a declaration.
  * @param declaration - The declaration.
  * @param seed - The seed.
@@ -413,11 +434,16 @@ export function buildWorld(
     work,
   };
   const world = createWorld({
-    kinds: [...declaration.kinds.values()].map((kind) => ({
-      anchored: kind.anchored,
-      fields: generatedFields(kind, { ...ruleFrame, access: generatorAccess() }, seed32),
-      name: kind.name,
-    })),
+    kinds: [...declaration.kinds.values()].map((kind) => {
+      const chunkSize = sparseChunkSize(kind);
+
+      return {
+        anchored: kind.anchored,
+        ...(chunkSize === undefined ? {} : { chunkSize }),
+        fields: generatedFields(kind, { ...ruleFrame, access: generatorAccess() }, seed32),
+        name: kind.name,
+      };
+    }),
     seed: seed32,
     space,
     systems: declaration.rules.map((rule) => ({
@@ -462,7 +488,7 @@ export function buildWorld(
   const agentLayers = declaration.agentLayers.map((layer) => ({ ...layer }));
   const layerData = (kind: string, field: string): LayerData => {
     const { anchored } = kindOf(declaration, kind);
-    const slots = Uint32Array.from(live().slots(kind));
+    const slots = [...live().slots(kind)];
     const positions: number[] = [];
     const column = Float64Array.from(slots, (slot) => {
       if (!anchored) {
@@ -497,6 +523,15 @@ export function buildWorld(
       slots,
     };
   };
+  const describeSpace = (): SpaceDescription => ({
+    axisSizes: [...sizes],
+    cellCount: space.cellCount,
+    centres: Float64Array.from(
+      indicesBelow(space.cellCount).flatMap((cell) => space.centreOf(cell)),
+    ),
+    dimensions: space.dimensions,
+    spaceKind: space.kind(),
+  });
 
   return {
     agentData,
@@ -504,6 +539,9 @@ export function buildWorld(
     cellContaining: (point) => space.cellContaining(point),
     get id() {
       return declaration.id;
+    },
+    inspectSegmentCell: () => {
+      throw new RangeError("segment cell inspection is only available for multi-tier models");
     },
     layerBytes: (kind, field) => Uint8Array.from(layerData(kind, field).values),
     layerData,
@@ -517,6 +555,7 @@ export function buildWorld(
           [...declaration.metrics].map(([name, report]) => [name, report()]),
         );
       }),
+    orbitalFrame: () => undefined,
     restore: (bytes) => {
       live().load(bytes);
     },
@@ -524,15 +563,9 @@ export function buildWorld(
     get seed() {
       return seed32;
     },
+    segmentFrame: () => undefined,
     serialise: () => live().serialise(),
-    space: (): SpaceDescription => ({
-      axisSizes: Uint32Array.from(sizes),
-      cellCount: space.cellCount,
-      centres: Float64Array.from(
-        indicesBelow(space.cellCount).flatMap((cell) => space.centreOf(cell)),
-      ),
-      dimensions: space.dimensions,
-    }),
+    space: describeSpace,
     step: (ticks = ONE_TICK) => {
       advance(ticks);
     },
@@ -541,6 +574,14 @@ export function buildWorld(
     },
     get tick() {
       return live().tick;
+    },
+    tierCount: () => 1,
+    tierSpace: (tier) => {
+      if (tier !== 0) {
+        throw new RangeError(`tier ${String(tier)} is out of range`);
+      }
+
+      return describeSpace();
     },
     values,
   };

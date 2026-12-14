@@ -29,14 +29,15 @@ Examples:
   motes models show life --json";
 
 const RUN_HELP: &str = "\
-Prints one JSON line {\"tick\":T,\"metrics\":{...}} for the final tick, and one for every multiple of --metrics-every on the way.
+Prints one JSON line {\"tick\":T,\"metrics\":{...}} for the final tick, and one for every multiple of --metrics-every on the way. When --tier or --segment is given, the final line also carries tierSpace or segmentFrame.
 
 Examples:
   motes run life
   motes run life --param size=16 --param density=0.4 --seed 7 --ticks 100
   motes run life --seed 7 --ticks 100 --metrics-every 25
   motes run life --seed 7 --ticks 60 --snapshot saved.bin
-  motes run life --seed 7 --ticks 40 --resume saved.bin";
+  motes run life --seed 7 --ticks 40 --resume saved.bin
+  motes run heavens-river --ticks 20 --tier 1 --segment 900000";
 
 const SEARCH_HELP: &str = "\
 Every model run is one line of JSON: its index in the log, candidate, replicate, seed, searched parameters, metrics and a share link. The log is a deterministic function of the flags, in the same order whatever --jobs is.
@@ -187,6 +188,12 @@ pub struct RunArgs {
     /// Continue the world saved in this file by an earlier run of the same model, parameters and seed.
     #[arg(long, value_name = "FILE")]
     pub resume: Option<PathBuf>,
+    /// Simulation tier to inspect in the output (0 is coarsest).
+    #[arg(long, value_name = "N")]
+    pub tier: Option<usize>,
+    /// Topopolis segment index to project cleanly at the end of the run.
+    #[arg(long, value_name = "S")]
+    pub segment: Option<u64>,
 }
 
 /// The flags of `motes digest`.

@@ -1,13 +1,17 @@
 //! The share link of a run: the URL fragment the web app opens, in the encoding of `src/web/url-state.ts` for a model of the library.
 //!
-//! The fragment is `<engine>.<payload>`, where the payload is unpadded base64url of the UTF-8 of a JSON object with the keys `m` (the model id), `p` (the parameters sorted by name), `s` (the seed), `t` (the tick) and `v` (the view: `a` the two axes drawn, `f` the coordinate fixed along each lattice axis, `l` the layer; the app's `c` and `h` keys, which hide the cells or agent layers, are left out, so every layer is drawn, and so is its `g` key, the three-dimensional view, so a link of the command line opens as the slice). Numbers are spelled as JavaScript's `JSON.stringify` spells them.
+//! The fragment is `<engine>.<payload>`, where the payload is unpadded base64url of the UTF-8 of a JSON object with the keys `m` (the model id), `p` (the parameters sorted by name), `s` (the seed), `t` (the tick) and `v` (the view: `a` the two axes drawn, `f` the coordinate fixed along each lattice axis, `l` the layer, optional `s` for a focused topopolis segment, and optional `u` for a topopolis cutaway mode `"exterior" | "cutaway" | "interior"`; the app's `c` and `h` keys, which hide the cells or agent layers, are left out, so every layer is drawn, and so is its `g` key, the three-dimensional view, so a link of the command line opens as the slice). Numbers are spelled as JavaScript's `JSON.stringify` spells them.
 
 use crate::error::{CliError, Result};
+use core::fmt::Display;
 use motes::model::ModelDefinition;
 use motes::search::parameter::{ParameterValue, Values};
 
 /// The major version of the link format, which the web app checks before opening a link.
-pub const ENGINE_MAJOR_VERSION: u32 = 1;
+pub const ENGINE_MAJOR_VERSION: u32 = 3;
+
+/// The version of the link's three-dimensional view (`v.g.n`), aligned with `src/web/url-state.ts`.
+pub const WORLD_VIEW_VERSION: u32 = 2;
 
 /// The route the web app reads a run from.
 pub const RUN_PREFIX: &str = "#/run/";
@@ -21,7 +25,7 @@ const GROUP_BYTES: usize = 3;
 const EXPONENT_LIMIT_HIGH: i32 = 21;
 const EXPONENT_LIMIT_LOW: i32 = -6;
 
-/// How the web app shows a run: the two axes drawn across and down, the coordinate each lattice axis is cut at, and the layer.
+/// How the web app shows a run: the two axes drawn across and down, the coordinate each lattice axis is cut at, the layer, and optional topopolis segment/cutaway state.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct View {
     /// The layer shown, counting from zero.
@@ -29,17 +33,23 @@ pub struct View {
     /// The lattice axes drawn horizontally and vertically.
     pub axes: [usize; 2],
     /// One coordinate per lattice axis; empty for a space without axes.
-    pub fixed: Vec<usize>,
+    pub fixed: Vec<u64>,
+    /// Optional topopolis segment focused in the view (`"s"` in `v` when present).
+    pub segment: Option<u64>,
+    /// Optional topopolis cutaway mode (`"exterior"`, `"cutaway"`, or `"interior"`, `"u"` in `v` when present).
+    pub cutaway: Option<String>,
 }
 
 impl View {
     /// The view the app opens a system with: the first layer, the first two axes, every axis cut through its middle. `axis_sizes` is the size of each lattice axis, empty for a space without axes.
     #[must_use]
-    pub fn default_for(axis_sizes: &[usize]) -> Self {
+    pub fn default_for(axis_sizes: &[u64]) -> Self {
         Self {
             layer: 0,
             axes: [0, 1.min(axis_sizes.len().saturating_sub(1))],
             fixed: axis_sizes.iter().map(|size| size / 2).collect(),
+            segment: None,
+            cutaway: None,
         }
     }
 }
@@ -126,7 +136,7 @@ fn json_string(text: &str) -> Result<String> {
     Ok(serde_json::to_string(text)?)
 }
 
-fn list(numbers: &[usize]) -> String {
+fn list<T: Display>(numbers: &[T]) -> String {
     let items: Vec<String> = numbers.iter().map(ToString::to_string).collect();
     format!("[{}]", items.join(","))
 }
@@ -148,7 +158,7 @@ fn json_value(name: &str, value: &ParameterValue) -> Result<String> {
 ///
 /// # Errors
 ///
-/// [`CliError::Failure`] when a parameter is not finite.
+/// [`CliError::Failure`] when a parameter is not finite or `cutaway` is invalid.
 pub fn fragment(state: &LinkState<'_>) -> Result<String> {
     let mut entries: Vec<(&str, &ParameterValue)> = state.values.iter().collect();
     entries.sort_by(|(left, _), (right, _)| left.encode_utf16().cmp(right.encode_utf16()));
@@ -156,15 +166,29 @@ pub fn fragment(state: &LinkState<'_>) -> Result<String> {
     for (name, value) in entries {
         parameters.push(format!("{}:{}", json_string(name)?, json_value(name, value)?));
     }
+    let mut view_fields = vec![
+        format!("\"a\":{}", list(&state.view.axes)),
+        format!("\"f\":{}", list(&state.view.fixed)),
+        format!("\"l\":{}", state.view.layer),
+    ];
+    if let Some(segment) = state.view.segment {
+        view_fields.push(format!("\"s\":{segment}"));
+    }
+    if let Some(cutaway) = state.view.cutaway.as_deref() {
+        if !matches!(cutaway, "exterior" | "cutaway" | "interior") {
+            return Err(CliError::failure(format!(
+                "cutaway must be exterior, cutaway, or interior, not {cutaway:?}"
+            )));
+        }
+        view_fields.push(format!("\"u\":{}", json_string(cutaway)?));
+    }
     let payload = format!(
-        "{{\"m\":{},\"p\":{{{}}},\"s\":{},\"t\":{},\"v\":{{\"a\":{},\"f\":{},\"l\":{}}}}}",
+        "{{\"m\":{},\"p\":{{{}}},\"s\":{},\"t\":{},\"v\":{{{}}}}}",
         json_string(state.model)?,
         parameters.join(","),
         state.seed,
         state.tick,
-        list(&state.view.axes),
-        list(&state.view.fixed),
-        state.view.layer,
+        view_fields.join(","),
     );
     Ok(format!("{ENGINE_MAJOR_VERSION}.{}", base64url(payload.as_bytes())?))
 }

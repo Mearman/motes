@@ -12,6 +12,7 @@ import type {
   KindMembers,
   Model,
   ModelOptions,
+  MoteList,
   SpaceSize,
   Parameter,
   PatchKind,
@@ -139,20 +140,39 @@ function declareKind<F extends Fields>(
     }
   }
   declaration.kinds.set(name, kind);
+  const allPatches = anchored ? new WeakMap<object, MoteList<F>>() : undefined;
+  const anchoredAll = (): MoteList<F> => {
+    const { declaration: own, space } = current();
+    spendWork(space.cellCount);
+    let cached = allPatches?.get(space);
+    if (cached === undefined) {
+      cached = listOf(
+        indicesBelow(space.cellCount).map((slot) => moteOf<F>(handleOf(own, name, slot), fields)),
+      );
+      allPatches?.set(space, cached);
+    }
+
+    return cached;
+  };
   const members: KindMembers<F> = {
     all: () => {
-      const { access, declaration: own, space } = current();
-      const slots = anchored ? indicesBelow(space.cellCount) : access.slots(name);
+      if (anchored) {
+        return anchoredAll();
+      }
+      const { access, declaration: own } = current();
+      const slots = access.slots(name);
       spendWork(slots.length);
 
       return listOf(slots.map((slot) => moteOf<F>(handleOf(own, name, slot), fields)));
     },
     anchored,
     byCell: () => {
+      if (anchored) {
+        return anchoredAll();
+      }
       const { access, declaration: own, space } = current();
       spendWork(space.cellCount);
-      const cells = indicesBelow(space.cellCount);
-      const slots = anchored ? cells : cells.flatMap((cell) => access.occupants(name, cell));
+      const slots = indicesBelow(space.cellCount).flatMap((cell) => access.occupants(name, cell));
 
       return listOf(slots.map((slot) => moteOf<F>(handleOf(own, name, slot), fields)));
     },

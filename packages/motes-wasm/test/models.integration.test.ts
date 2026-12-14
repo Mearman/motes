@@ -3,8 +3,13 @@ import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import * as motes from "@mearman/motes-wasm";
 import type { EvaluationRecord, SearchOptions } from "@mearman/motes-wasm";
-import { goldenModels } from "./golden-models.ts";
-import { storedBaselines, storedSearches } from "./stored-goldens.ts";
+import { fnv1a64, goldenModels } from "./golden-models.ts";
+import {
+  storedBaselines,
+  storedCrossLanguageModels,
+  storedManifest,
+  storedSearches,
+} from "./stored-goldens.ts";
 
 const SIZE = 8;
 /** A cell of a lattice by its coordinates, which differ so a swapped axis shows. */
@@ -329,5 +334,74 @@ describe("the README", () => {
     const { identical, shardsMerge } = await import("./readme-search-example.ts");
     expect(identical).toBe(true);
     expect(shardsMerge).toBe(true);
+  });
+});
+
+const V3_FORMAT_VERSION = 3;
+const EAGER_CENTRES_LIMIT = 65_536;
+const INSPECT_INITIAL_RUN = 4;
+const INSPECT_FOLLOWUP_RUN = 6;
+
+describe("v3 manifest crossLanguageModels & Heaven's River ModelWorld", () => {
+  test("verifies v3_manifest crossLanguageModels digests via ModelWorld", () => {
+    const manifest = storedManifest();
+    expect(manifest.formatVersion).toBe(V3_FORMAT_VERSION);
+    const cross = storedCrossLanguageModels();
+    for (const [id, entry] of Object.entries(cross.models)) {
+      using world = motes.createModelWorld(id, {}, cross.seed);
+      world.run(cross.ticks);
+      expect(fnv1a64(world.serialise())).toBe(entry.digest);
+    }
+  });
+
+  test("heavens-river exposes tiered spaces, orbital/segment frames, and pure observation invariance", () => {
+    using inspected = motes.createModelWorld("heavens-river", {}, 1);
+    using clean = motes.createModelWorld("heavens-river", {}, 1);
+
+    expect(inspected.tierCount()).toBeGreaterThan(1);
+    const macroSpace = inspected.space();
+    expect(macroSpace.spaceKind.kind).toBe("topopolis");
+    expect(macroSpace.cellCount).toBeGreaterThan(EAGER_CENTRES_LIMIT);
+    expect(macroSpace.centres.length).toBe(0);
+
+    const tier0 = inspected.tierSpace(0);
+    const tier1 = inspected.tierSpace(1);
+    expect(tier0.spaceKind.kind).toBe("orbitalSystem");
+    expect(tier1.spaceKind.kind).toBe("topopolis");
+    expect(tier1.centres.length).toBe(0);
+    expect(() => inspected.tierSpace(inspected.tierCount())).toThrow(RangeError);
+
+    inspected.run(INSPECT_INITIAL_RUN);
+    clean.run(INSPECT_INITIAL_RUN);
+
+    const orbital = inspected.orbitalFrame();
+    expect(orbital).toBeDefined();
+    expect(orbital?.tick).toBe(INSPECT_INITIAL_RUN);
+    expect(orbital?.bodies.length).toBeGreaterThan(0);
+    expect(orbital?.knotCenterline.length).toBeGreaterThan(0);
+    expect(orbital?.dockSegments.length).toBe(motes.DOCK_COUNT);
+
+    const primaryLayer = inspected.layers[0];
+    expect(primaryLayer).toBeDefined();
+    if (primaryLayer !== undefined) {
+      const segFrame = inspected.segmentFrame(0, primaryLayer.field);
+      expect(segFrame).toBeDefined();
+      expect(segFrame?.segment).toBe(0);
+      expect(segFrame?.values.length).toBeGreaterThan(0);
+      const cellVal = inspected.inspectSegmentCell(0, primaryLayer.field, 0);
+      expect(Number.isFinite(cellVal)).toBe(true);
+      expect(() => inspected.inspectSegmentCell(0, "no-such-layer", 0)).toThrow(RangeError);
+    }
+
+    const layerToRead = inspected.layers.find((layer) => layer.kind === "monorail") ?? primaryLayer;
+    if (layerToRead !== undefined) {
+      const layerReadout = inspected.layerData(layerToRead.kind, layerToRead.field);
+      expect(Array.isArray(layerReadout.slots)).toBe(true);
+    }
+
+    inspected.run(INSPECT_FOLLOWUP_RUN);
+    clean.run(INSPECT_FOLLOWUP_RUN);
+    expect(inspected.serialise()).toEqual(clean.serialise());
+    expect(inspected.metrics()).toEqual(clean.metrics());
   });
 });

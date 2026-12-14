@@ -1,10 +1,12 @@
-//! The engine's pure functions: elementary functions that round identically everywhere, noise, the random generator and transfer settlement.
+//! The engine's pure functions: elementary functions that round identically everywhere, noise, the random generator, and dense & sparse transfer settlement.
 
+use crate::cell::{cell_to_js, parse_cell_id};
 use crate::host::to_js;
 use motes::model::torus::{group_sizes, mean_nearest_neighbour, points_from_pairs};
 use motes::noise::{FractalOptions, fractal_noise};
-use motes::transfer::{Transfer, settle_transfers};
-use motes::{Error, Rng, math, noise, rng};
+use motes::transfer::{Transfer, settle_transfers, settle_transfers_sparse};
+use motes::{CellId, Error, Rng, math, noise, rng};
+use std::collections::BTreeMap;
 use wasm_bindgen::prelude::*;
 
 fn js_result<T>(result: Result<T, Error>) -> Result<T, JsValue> {
@@ -199,30 +201,70 @@ pub fn seed_state(seed: f64) -> Vec<u32> {
     rng::seed_state(motes::js::to_uint32(seed)).to_vec()
 }
 
+fn parse_transfers(requests: &[f64]) -> Result<Vec<Transfer>, Error> {
+    let (triples, rest) = requests.as_chunks::<3>();
+    if !rest.is_empty() {
+        return Err(Error::InvalidArgument(
+            "every transfer needs a source, a target and an amount".to_owned(),
+        ));
+    }
+    triples
+        .iter()
+        .map(|[from, to, amount]| {
+            Ok(Transfer {
+                from: parse_cell_id(*from, "from")?,
+                to: parse_cell_id(*to, "to")?,
+                amount: *amount,
+            })
+        })
+        .collect()
+}
+
 /// Settles transfer requests between balances; `requests` holds one `(from, to, amount)` triple per request. Returns the change of each balance.
 ///
 /// # Errors
 ///
-/// A `RangeError` for a partial triple, an index that is not a whole number, a balance that does not exist or an invalid amount.
+/// A `RangeError` for a partial triple, an index that is not a safe whole number, a balance that does not exist or an invalid amount.
 #[wasm_bindgen(js_name = settleTransfers)]
 pub fn settle(balances: &[f64], requests: &[f64], quantum: f64) -> Result<Vec<f64>, JsValue> {
-    let (triples, rest) = requests.as_chunks::<3>();
-    if !rest.is_empty() {
+    let transfers = js_result(parse_transfers(requests))?;
+    js_result(settle_transfers(balances, &transfers, quantum))
+}
+
+/// Settles transfer requests against sparse balances (`balanceCells` aligned with `balanceValues`), returning flat `[cell, delta, ...]` pairs.
+///
+/// # Errors
+///
+/// A `RangeError` for mismatched balance arrays, duplicate or invalid cell ids, missing balance accounts, or invalid transfer amounts.
+#[wasm_bindgen(js_name = settleTransfersSparse)]
+pub fn settle_sparse(
+    balance_cells: &[f64],
+    balance_values: &[f64],
+    requests: &[f64],
+    quantum: f64,
+) -> Result<Vec<f64>, JsValue> {
+    if balance_cells.len() != balance_values.len() {
         return Err(to_js(&Error::InvalidArgument(
-            "every transfer needs a source, a target and an amount".to_owned(),
+            "sparse balance cells and values must have the same length".to_owned(),
         )));
     }
-    let position = |value: f64| {
-        motes::js::exact_usize(value)
-            .ok_or_else(|| Error::OutOfRange(format!("{value} is not a balance index")))
-    };
-    let transfers = triples
-        .iter()
-        .map(|[from, to, amount]| {
-            Ok(Transfer { from: position(*from)?, to: position(*to)?, amount: *amount })
-        })
-        .collect::<Result<Vec<_>, Error>>();
-    js_result(transfers.and_then(|transfers| settle_transfers(balances, &transfers, quantum)))
+    let mut balances: BTreeMap<CellId, f64> = BTreeMap::new();
+    for (&raw_cell, &value) in balance_cells.iter().zip(balance_values) {
+        let cell = js_result(parse_cell_id(raw_cell, "cell"))?;
+        if balances.insert(cell, value).is_some() {
+            return Err(to_js(&Error::InvalidArgument(format!(
+                "duplicate balance for cell {cell}"
+            ))));
+        }
+    }
+    let transfers = js_result(parse_transfers(requests))?;
+    let deltas = js_result(settle_transfers_sparse(&balances, &transfers, quantum))?;
+    let mut out = Vec::with_capacity(deltas.len() * 2);
+    for (cell, delta) in deltas {
+        out.push(js_result(cell_to_js(cell))?);
+        out.push(delta);
+    }
+    Ok(out)
 }
 
 /// The engine's random generator, xoshiro128** seeded by splitmix32.

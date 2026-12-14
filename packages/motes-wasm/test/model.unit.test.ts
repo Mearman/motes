@@ -173,7 +173,7 @@ const CASES: Readonly<Record<string, () => void>> = {
     const world = m.build(SEED);
     expect(world.cellContaining([SIDE, 0])).toBeUndefined();
     expect(world.cellContaining([SIDE - 1, 0])).toBe(SIDE - 1);
-    expect(world.space().axisSizes).toStrictEqual(Uint32Array.of(SIDE, SIDE));
+    expect(world.space().axisSizes).toStrictEqual([SIDE, SIDE]);
   },
   "model.build": () => {
     const probe = declare();
@@ -684,7 +684,7 @@ const CASES: Readonly<Record<string, () => void>> = {
     expect(space.dimensions).toBe(2);
     expect(space.centres).toHaveLength(2 * CELLS);
     expect(Array.from(space.centres.slice(0, FOUR))).toStrictEqual([0, 0, 1, 0]);
-    expect(space.axisSizes).toStrictEqual(Uint32Array.of(SIDE, SIDE));
+    expect(space.axisSizes).toStrictEqual([SIDE, SIDE]);
   },
   "world.step": () => {
     const world = declare().m.build(SEED);

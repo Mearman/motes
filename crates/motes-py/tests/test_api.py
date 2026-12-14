@@ -5,7 +5,9 @@ from __future__ import annotations
 
 import importlib
 import threading
+from collections.abc import Iterator, Mapping
 from pathlib import Path
+from typing import cast
 
 import motes
 import pytest
@@ -20,6 +22,41 @@ FIRST_SLOT = 0
 THIRD_SLOT = 2
 FIRST_DEATH_TICK = 0
 SECOND_DEATH_TICK = 1
+EXPECTED_MAX_CELL_ID = (1 << 53) - 1
+OVERFLOW_CELL_ID = 1 << 100
+NETWORK_NODES = 3
+SMALL_WORLD_COUNT = 12
+SMALL_WORLD_SEED = 9
+DELAY_TICKS = 4
+CANONICAL_SEGMENTS = 1_800_000
+SPARSE_CHUNK = 256
+PROBE_CELL = 1_234_567
+REMOTE_CELL = 900_000
+SIGNAL_PAYLOAD = 3.25
+TRANSFER_AMOUNT = 0.25
+SAMPLE_SEGMENT_POS = 123.5
+SAMPLE_THETA = 0.5
+SAMPLE_RADIAL = 10.0
+ORBITAL_AU = 1.9
+ORBITAL_TICK = 50
+MOTA_MAGIC_BYTES = 4
+MOTA_MAGIC = (0x4D4F_5441).to_bytes(MOTA_MAGIC_BYTES, "little")
+
+
+class _DictMapping(Mapping[int, float]):
+    """Minimal custom Mapping verifying settle_transfers_sparse accepts any Mapping."""
+
+    def __init__(self, data: dict[int, float]) -> None:
+        self._data = data
+
+    def __getitem__(self, key: int) -> float:
+        return self._data[key]
+
+    def __iter__(self) -> Iterator[int]:
+        return iter(self._data)
+
+    def __len__(self) -> int:
+        return len(self._data)
 
 
 def cells_with(*systems: motes.System) -> motes.WorldSpec:
@@ -249,3 +286,285 @@ def test_the_functions_round_as_the_engine() -> None:
     expect.equal(motes.Rng.from_state(state).next_u32(), first)
     expect.equal(motes.seed_state(1), state)
     expect.equal(motes.settle_transfers([1.0, 0.0], [(0, 1, 1.0)], 1.0), [-1.0, 1.0])
+
+
+def test_cell_id_validation_rejects_bools_negatives_and_values_above_max_cell_id() -> None:
+    """64-bit CellId inputs validate 0 <= id < 2^53 and reject bools, negatives, and overflow."""
+    expect.equal(motes.MAX_CELL_ID, EXPECTED_MAX_CELL_ID)
+    expect.equal(motes.Link(motes.MAX_CELL_ID).target, EXPECTED_MAX_CELL_ID)
+    expect.equal(motes.FocusRegion(0, motes.MAX_CELL_ID, 1).center, EXPECTED_MAX_CELL_ID)
+    expect.equal(motes.TopopolisCoord(motes.MAX_CELL_ID).segment, EXPECTED_MAX_CELL_ID)
+
+    for bad_bool in (True, False):
+        with pytest.raises(TypeError):
+            motes.Link(bad_bool)
+        with pytest.raises(TypeError):
+            motes.settle_transfers_sparse({bad_bool: 1.0}, [], 1.0)
+
+    for bad_int in (-1, motes.MAX_CELL_ID + 1, OVERFLOW_CELL_ID):
+        with pytest.raises(motes.OutOfRangeError):
+            motes.Link(bad_int)
+        with pytest.raises(motes.OutOfRangeError):
+            motes.FocusRegion(0, bad_int, 1)
+        with pytest.raises(motes.OutOfRangeError):
+            motes.settle_transfers_sparse({bad_int: 1.0}, [], 1.0)
+
+
+def test_network_space_links_and_topology() -> None:
+    """NetworkSpace supports explicit topology, small-world generation, and multi-channel links."""
+    net = motes.NetworkSpace([[1], [0, 2], [1]], 2, [0.0, 0.0, 1.0, 0.0, 2.0, 0.0])
+    linked = net.with_links([(0, motes.Link(2, motes.CH_COMMS, DELAY_TICKS))])
+    expect.equal(linked.cell_count, NETWORK_NODES)
+    expect.equal(linked.kind.kind, "network")
+    expect.equal(linked.kind.node_count, NETWORK_NODES)
+    expect.equal(linked.links(0, motes.CH_COMMS), [motes.Link(2, motes.CH_COMMS, DELAY_TICKS)])
+    expect.equal(linked.links(0), [motes.Link(2, motes.CH_COMMS, DELAY_TICKS)])
+    expect.equal(linked.neighbours(0), [1])
+    rebuilt = motes.NetworkSpace.from_topology(
+        net.topology,
+        2,
+        [0.0, 0.0, 1.0, 0.0, 2.0, 0.0],
+    )
+    expect.equal(rebuilt.neighbours(1), [0, 2])
+    sw = motes.NetworkSpace.small_world(
+        SMALL_WORLD_COUNT,
+        2,
+        0.25,
+        motes.Rng(SMALL_WORLD_SEED),
+    )
+    expect.equal(sw.cell_count, SMALL_WORLD_COUNT)
+    expect.equal(sw.kind.kind, "network")
+
+
+def test_topopolis_canonical_1_8m_space_geometry() -> None:
+    """Canonical 1.8M TopopolisSpace answers coordinates, 3D frames, links, and light delays."""
+    topo = motes.TopopolisSpace.canonical_macro()
+    expect.equal(topo.cell_count, CANONICAL_SEGMENTS)
+    expect.equal(topo.segment_stride, 1)
+    expect.equal(topo.kind.kind, "topopolis")
+    expect.true(topo.total_length_miles > 0.0, "positive topopolis length")
+    expect.true(topo.total_surface_sq_miles > 0.0, "positive interior surface area")
+
+    coord = topo.decode(PROBE_CELL)
+    expect.equal(topo.cell_id(coord), PROBE_CELL)
+    center = topo.centerline_au(SAMPLE_SEGMENT_POS)
+    tangent, normal_1, normal_2 = topo.frame_at(SAMPLE_SEGMENT_POS)
+    surface = topo.point_3d_au(SAMPLE_SEGMENT_POS, SAMPLE_THETA, SAMPLE_RADIAL)
+    lengths = (len(center), len(tangent), len(normal_1), len(normal_2), len(surface))
+    expect.equal(lengths, (3, 3, 3, 3, 3))
+    dock = topo.dock_segment(0)
+    expect.true(topo.along_tube_miles(0, dock) >= 0.0, "finite along-tube distance")
+    expect.true(topo.light_delay_ticks(0, REMOTE_CELL) > 0, "positive cross-knot light delay")
+    expect.true(len(topo.neighbours(PROBE_CELL)) > 0, "topopolis neighbours present")
+    expect.true(
+        any(link.channel == motes.CH_RIVER for link in topo.links(PROBE_CELL)),
+        "topopolis links include river channel",
+    )
+
+
+def test_topopolis_sparse_chunks_focus_and_delayed_signals() -> None:
+    """1.8M TopopolisSpace runs sparse chunks, active focus, and delayed signals in O(1)."""
+    topo = motes.TopopolisSpace.canonical_macro()
+
+    def propagate(mote: motes.Mote, context: motes.Context) -> None:
+        slot = mote.slot
+        if context.tick == 0 and slot == PROBE_CELL:
+            context.emit(
+                motes.Signal(
+                    2,
+                    slot,
+                    REMOTE_CELL,
+                    channel=motes.CH_COMMS,
+                    kind=1,
+                    payload=[SIGNAL_PAYLOAD, 0.0, 0.0, 0.0],
+                ),
+            )
+        delta = sum(sig.payload[0] for sig in context.signals_here())
+        if delta != 0.0:
+            mote.set("alert", mote.get("alert") + delta)
+        if slot == PROBE_CELL:
+            next_seg = (slot + 1) % CANONICAL_SEGMENTS
+            context.transfer("energy", slot, next_seg, TRANSFER_AMOUNT)
+
+    seg = motes.Kind(
+        "seg",
+        anchored=True,
+        chunk_size=SPARSE_CHUNK,
+        fields={
+            "energy": motes.Field("f64", 1.0, quantum=0.125),
+            "alert": motes.Field("f64"),
+        },
+    )
+    spec = motes.WorldSpec(
+        topo,
+        1,
+        [seg],
+        [motes.System.active("propagate", "seg", "synchronous", 1, propagate)],
+    )
+    world = motes.World(spec)
+    expect.true(world.is_anchored("seg"), "sparse anchored kind reports anchored")
+    world.add_focus(1, PROBE_CELL, 1)
+    expect.equal(world.focus_regions(), [motes.FocusRegion(1, PROBE_CELL, 1)])
+    world.step()
+    expect.equal(world.pending_signal_count(), 1)
+    expect.equal(len(world.pending_signals()), 1)
+    expect.true(world.materialised_chunk_count("seg") > 0, "active focus materialised chunks")
+    expect.true(len(world.materialised_cells("seg")) < CANONICAL_SEGMENTS, "sparse stay small")
+    expect.equal(world.read_cells("seg", "energy", [PROBE_CELL, PROBE_CELL + 1]), [0.75, 1.25])
+
+    world.step()
+    expect.equal(world.read("seg", REMOTE_CELL, "alert"), 0.0)
+    world.step()
+    expect.equal(world.read("seg", REMOTE_CELL, "alert"), SIGNAL_PAYLOAD)
+    expect.true(world.remove_focus(1), "remove_focus returns True when present")
+    world.wake_cell(REMOTE_CELL)
+    expect.equal(world.woken_cells(), [REMOTE_CELL])
+    expect.equal(dict(world.edited_cells("seg", "alert")), {REMOTE_CELL: SIGNAL_PAYLOAD})
+    expect.true(world.materialised_total("seg", "alert") == SIGNAL_PAYLOAD, "sparse total matches")
+    _ = world.compact_kind("seg")
+
+    restored = motes.World.restore(spec, world.serialise())
+    expect.equal(restored.serialise(), world.serialise())
+
+
+def test_orbital_system_space_positions_and_light_delay() -> None:
+    """OrbitalSystemSpace tracks bodies, Keplerian positions, and light-speed delays."""
+    bodies = [
+        motes.OrbitalBodySpec("Eta Leporis", motes.OrbitalBodyKind.Star, 0.0, 0.0, 0.0, 0.0),
+        motes.OrbitalBodySpec("Quin", motes.OrbitalBodyKind.RockyDead, ORBITAL_AU, 0.0, 0.01, 0.0),
+        motes.OrbitalBodySpec(
+            "Sector 0",
+            motes.OrbitalBodyKind.TopopolisSector,
+            ORBITAL_AU,
+            1.0,
+            0.002,
+            0.02,
+        ),
+        motes.OrbitalBodySpec(
+            "Dock 0",
+            motes.OrbitalBodyKind.SpaceDock,
+            ORBITAL_AU,
+            2.0,
+            0.002,
+            0.0,
+        ),
+    ]
+    orbital = motes.OrbitalSystemSpace("Eta Leporis", bodies)
+    expect.equal(orbital.star_name, "Eta Leporis")
+    expect.equal(len(orbital.bodies), 4)
+    expect.equal(orbital.sector_start, 2)
+    expect.equal(orbital.sector_count, 1)
+    expect.equal(orbital.dock_start, 3)
+    expect.equal(orbital.dock_count, 1)
+    expect.equal(orbital.kind.kind, "orbitalSystem")
+    pos = orbital.position_at_tick(1, ORBITAL_TICK)
+    expect.equal(len(pos), 3)
+    expect.true(orbital.light_delay_ticks(0, 2, ORBITAL_TICK) > 0, "positive orbital delay")
+
+
+def test_settle_transfers_sparse_supports_64bit_cells_and_mappings() -> None:
+    """settle_transfers_sparse accepts arbitrary Mapping[int, float] including 2^53 - 1 cells."""
+    balances = _DictMapping({motes.MAX_CELL_ID: 10.0, 5: 1.0})
+    settled = motes.settle_transfers_sparse(balances, [(motes.MAX_CELL_ID, 5, 2.5)], 0.5)
+    expect.equal(settled, {motes.MAX_CELL_ID: -2.5, 5: 2.5})
+    with pytest.raises(TypeError):
+        motes.settle_transfers_sparse(cast("Mapping[int, float]", [1.0, 2.0]), [], 1.0)
+
+
+def test_atlas_multi_tier_stepping_coupling_hooks_and_mota_snapshot() -> None:
+    """Atlas couples tiers via LedgerBinding, Python TierCoupling hooks, and MOTA snapshots."""
+    events: list[tuple[str, int]] = []
+
+    def sync_down(
+        tiers: list[motes.CouplingTier],
+        watermarks: motes.CouplingWatermarks,
+        tick: int,
+    ) -> None:
+        events.append(("down", tick))
+        watermarks[(1, 0)] = tick
+        expect.equal(watermarks.get((1, 0)), tick)
+        expect.true((1, 0) in watermarks, "watermark present after insert")
+        tiers[1].write("fine", 0, "note", float(tick + 1))
+
+    def sync_up(
+        tiers: list[motes.CouplingTier],
+        watermarks: motes.CouplingWatermarks,
+        tick: int,
+    ) -> None:
+        events.append(("up", tick))
+        child_val = tiers[1].read("fine", 0, "note")
+        tiers[0].write("coarse", 0, "summary", child_val)
+        expect.equal(watermarks[(1, 0)], tick - 1)
+        del watermarks[(1, 0)]
+        expect.equal(len(watermarks), 0)
+
+    coarse_spec = motes.WorldSpec(
+        motes.CubicLattice([motes.Axis(2, wrap=True)]),
+        1,
+        [
+            motes.Kind(
+                "coarse",
+                anchored=True,
+                fields={
+                    "heat": motes.Field("f64", 10.0, quantum=0.5),
+                    "summary": motes.Field("f64"),
+                },
+            ),
+        ],
+    )
+    fine_spec = motes.WorldSpec(
+        motes.CubicLattice([motes.Axis(4, wrap=True)]),
+        2,
+        [
+            motes.Kind(
+                "fine",
+                anchored=True,
+                chunk_size=2,
+                fields={
+                    "heat": motes.Field("f64", 5.0, quantum=0.5),
+                    "note": motes.Field("f64"),
+                },
+            ),
+        ],
+    )
+    ledger = motes.LedgerBinding("coarse", "heat", "fine", "heat", 0.5)
+    coupling = motes.TierCoupling(
+        "coarse_fine",
+        0,
+        1,
+        period_ratio=2,
+        ledgers=[ledger],
+        sync_down=sync_down,
+        sync_up=sync_up,
+    )
+    atlas = motes.Atlas(motes.AtlasSpec([coarse_spec, fine_spec], [coupling]))
+    expect.equal(atlas.tier_count, 2)
+    atlas.run(2)
+    expect.equal(events, [("down", 0), ("up", 1)])
+    expect.equal(atlas.tick, 2)
+    expect.equal(atlas.tier(0).read("coarse", 0, "summary"), 1.0)
+    expect.equal(atlas.watermarks(), {})
+
+    snap = atlas.serialise()
+    expect.equal(snap[:MOTA_MAGIC_BYTES], MOTA_MAGIC)
+    restored = motes.Atlas.restore(atlas.spec, snap)
+    atlas.run(2)
+    restored.run(2)
+    expect.equal(restored.serialise(), atlas.serialise())
+
+    def failing_down(
+        _tiers: list[motes.CouplingTier],
+        _watermarks: motes.CouplingWatermarks,
+        _tick: int,
+    ) -> None:
+        failure = BehaviourError("coupling failed")
+        raise failure
+
+    failing_atlas = motes.Atlas(
+        motes.AtlasSpec(
+            [coarse_spec, fine_spec],
+            [motes.TierCoupling("fail", 0, 1, sync_down=failing_down)],
+        ),
+    )
+    with pytest.raises(BehaviourError, match="coupling failed"):
+        failing_atlas.step()

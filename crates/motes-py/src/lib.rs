@@ -3,6 +3,7 @@
 //! Behaviours are Python callables the engine calls once per mote with a `mote` and a `context`; both act on the pass of the behaviour running on the calling thread (see [`motes_host`]), so they hold no reference into the engine between calls. A run releases the interpreter lock and each behaviour call takes it back, so other Python threads progress while a world steps.
 #![forbid(unsafe_code)]
 
+mod atlas;
 mod behaviour;
 mod errors;
 mod functions;
@@ -18,16 +19,35 @@ use pyo3::prelude::*;
 fn motes_module(module: &Bound<'_, PyModule>) -> PyResult<()> {
     let py = module.py();
     module.add_class::<spaces::Axis>()?;
+    module.add_class::<spaces::Link>()?;
+    module.add_class::<spaces::SpaceKind>()?;
+    module.add_class::<spaces::Topology>()?;
     module.add_class::<spaces::CubicLattice>()?;
-    module.add_class::<spaces::SmallWorld>()?;
     module.add_class::<spaces::HexLattice>()?;
     module.add_class::<spaces::GeodesicSphere>()?;
+    module.add_class::<spaces::SmallWorld>()?;
+    module.add_class::<spaces::NetworkSpace>()?;
+    module.add_class::<spaces::TopopolisCoord>()?;
+    module.add_class::<spaces::TopopolisSpec>()?;
+    module.add_class::<spaces::TopopolisSpace>()?;
+    module.add_class::<spaces::OrbitalBodyKind>()?;
+    module.add_class::<spaces::OrbitalBodySpec>()?;
+    module.add_class::<spaces::OrbitalSystemSpace>()?;
     module.add_class::<world::Generator>()?;
     module.add_class::<world::Field>()?;
     module.add_class::<world::Kind>()?;
+    module.add_class::<world::FocusRegion>()?;
     module.add_class::<world::System>()?;
     module.add_class::<world::WorldSpec>()?;
     module.add_class::<world::World>()?;
+    module.add_class::<atlas::LedgerBinding>()?;
+    module.add_class::<atlas::TierCoupling>()?;
+    module.add_class::<atlas::AtlasSpec>()?;
+    module.add_class::<atlas::Atlas>()?;
+    module.add_class::<atlas::AtlasTier>()?;
+    module.add_class::<atlas::CouplingTier>()?;
+    module.add_class::<atlas::CouplingWatermarks>()?;
+    module.add_class::<behaviour::Signal>()?;
     module.add_class::<behaviour::Mote>()?;
     module.add_class::<behaviour::Context>()?;
     module.add_class::<behaviour::WorldRng>()?;
@@ -54,6 +74,18 @@ fn motes_module(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add("SnapshotError", py.get_type::<errors::SnapshotError>())?;
     module.add("DEFAULT_QUANTUM", motes::transfer::DEFAULT_QUANTUM)?;
     module.add("MAX_TRIG_ARGUMENT", motes::math::MAX_TRIG_ARGUMENT)?;
+    module.add("MAX_CELL_ID", motes::MAX_CELL_ID)?;
+    module.add("MAX_DENSE_VISIT", motes::world::MAX_DENSE_VISIT)?;
+    module.add("CH_SURFACE", motes::CH_SURFACE)?;
+    module.add("CH_RIVER", motes::CH_RIVER)?;
+    module.add("CH_STAY", motes::CH_STAY)?;
+    module.add("CH_MONORAIL", motes::CH_MONORAIL)?;
+    module.add("CH_SPIN_TRANSFER", motes::CH_SPIN_TRANSFER)?;
+    module.add("CH_COMMS", motes::CH_COMMS)?;
+    module.add("DOCK_COUNT", motes::topopolis::DOCK_COUNT)?;
+    module.add("DEFAULT_SECONDS_PER_TICK", motes::topopolis::DEFAULT_SECONDS_PER_TICK)?;
+    module.add("SECONDS_PER_AU", motes::topopolis::SECONDS_PER_AU)?;
+    module.add("MILES_PER_AU", motes::topopolis::MILES_PER_AU)?;
     module.add_function(wrap_pyfunction!(functions::sin, module)?)?;
     module.add_function(wrap_pyfunction!(functions::cos, module)?)?;
     module.add_function(wrap_pyfunction!(functions::tan, module)?)?;
@@ -75,5 +107,6 @@ fn motes_module(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(functions::group_sizes, module)?)?;
     module.add_function(wrap_pyfunction!(functions::seed_state, module)?)?;
     module.add_function(wrap_pyfunction!(functions::settle_transfers, module)?)?;
+    module.add_function(wrap_pyfunction!(functions::settle_transfers_sparse, module)?)?;
     Ok(())
 }

@@ -2,6 +2,7 @@
 //!
 //! Requests arrive as JSON text the TypeScript layer writes (keeping `-0`), and results leave as values `JSON.parse` builds from the engine's JSON text, so every double crosses with its bits and every result is structured-cloneable. The work itself is [`motes_host`]'s, shared with the Python bindings.
 
+use crate::cell::{opt_cell_to_js, parse_cell_id, parse_safe_u64, u64_to_js};
 use crate::host::to_js;
 use motes::model::AgentData;
 use motes::search::parameter::Values;
@@ -9,7 +10,9 @@ use motes::search::run::EvaluationRecord;
 use motes::{Error, js};
 use motes_host::analysis::{AnalysisRequest, run_model_analysis};
 use motes_host::request::{SearchRequest, parse, write};
-use motes_host::scenario::{LayerData, ModelWorld, evaluate, list_models as describe_models};
+use motes_host::scenario::{
+    LayerData, ModelWorld, SpaceDescription, evaluate, list_models as describe_models,
+};
 use motes_host::stepped::{RunRequest, SteppedSearch, evaluate_run, merge_logs, run_model_search};
 use motes_host::summary::summarise_log;
 use wasm_bindgen::prelude::*;
@@ -67,10 +70,13 @@ impl EngineLayer {
         JsValue::from(self.inner.anchored)
     }
 
-    /// The slot of each living mote.
-    #[must_use]
-    pub fn slots(&self) -> Vec<u32> {
-        self.inner.slots.clone()
+    /// The cell of each populated slot.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` when any slot exceeds the 53-bit safe integer range.
+    pub fn slots(&self) -> Result<Vec<f64>, JsValue> {
+        engine(crate::cell::cells_to_js(self.inner.slots.clone()))
     }
 
     /// The field's value for each.
@@ -96,9 +102,21 @@ pub struct EngineAgents {
 #[wasm_bindgen]
 impl EngineAgents {
     /// The slot of each living mote, ascending.
-    #[must_use]
-    pub fn slots(&self) -> Vec<u32> {
-        self.inner.slots.clone()
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` when an agent slot exceeds 32 bits.
+    pub fn slots(&self) -> Result<Vec<u32>, JsValue> {
+        self.inner
+            .slots
+            .iter()
+            .copied()
+            .map(|slot| {
+                u32::try_from(slot).map_err(|_| {
+                    to_js(&Error::OutOfRange(format!("agent slot {slot} exceeds 32 bits")))
+                })
+            })
+            .collect()
     }
 
     /// The position of each, flattened.
@@ -249,7 +267,29 @@ impl EngineModelWorld {
         Ok(engine(self.inner.space())?.dimensions)
     }
 
-    /// The centre of every cell, flattened.
+    /// Total number of cells in the primary tier's space.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` when the cell count exceeds 53 bits.
+    #[wasm_bindgen(js_name = cellCount)]
+    pub fn cell_count(&self) -> Result<f64, JsValue> {
+        let desc = engine(self.inner.space())?;
+        engine(u64_to_js(desc.cell_count, "cellCount"))
+    }
+
+    /// The space kind of the primary tier as parsed JSON data.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` when serialising fails.
+    #[wasm_bindgen(js_name = spaceKind)]
+    pub fn space_kind(&self) -> Result<JsValue, JsValue> {
+        let desc = engine(self.inner.space())?;
+        data(Ok(desc.space_kind))
+    }
+
+    /// The centre of every cell, flattened (empty when `cellCount > 65536`).
     ///
     /// # Errors
     ///
@@ -258,32 +298,84 @@ impl EngineModelWorld {
         Ok(engine(self.inner.space())?.centres)
     }
 
-    /// The cells along each axis of a cubic lattice.
+    /// The cells along each axis of the primary tier's space.
     ///
     /// # Errors
     ///
-    /// A `RangeError` when a size does not fit 32 bits.
+    /// A `RangeError` when any axis size exceeds 53 bits.
     #[wasm_bindgen(js_name = axisSizes)]
-    pub fn axis_sizes(&self) -> Result<Vec<u32>, JsValue> {
+    pub fn axis_sizes(&self) -> Result<Vec<f64>, JsValue> {
         engine(self.inner.space())?
             .axis_sizes
             .into_iter()
-            .map(|size| {
-                u32::try_from(size).map_err(|_| {
-                    to_js(&Error::OutOfRange(format!("an axis of {size} cells exceeds 32 bits")))
-                })
-            })
+            .map(|size| engine(u64_to_js(size, "axisSize")))
             .collect()
+    }
+
+    /// The number of tiers in this model world (`1` for single-tier models, `> 1` for hierarchical atlases).
+    #[wasm_bindgen(js_name = tierCount)]
+    #[must_use]
+    #[allow(clippy::missing_const_for_fn)]
+    pub fn tier_count(&self) -> usize {
+        self.inner.tier_count()
+    }
+
+    /// Snapshot description of tier `tier`'s space.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` when `tier` is out of range or fails.
+    #[wasm_bindgen(js_name = tierSpace)]
+    pub fn tier_space(&self, tier: usize) -> Result<EngineSpaceDescription, JsValue> {
+        Ok(EngineSpaceDescription { inner: engine(self.inner.tier_space(tier))? })
+    }
+
+    /// The current orbital telemetry frame as parsed JSON data, or `null` when unavailable.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` when inspection fails.
+    #[wasm_bindgen(js_name = orbitalFrame)]
+    pub fn orbital_frame(&self) -> Result<JsValue, JsValue> {
+        data(self.inner.orbital_frame())
+    }
+
+    /// A windowed frame of one segment and layer as parsed JSON data, or `null` when unavailable.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` when `segment` is invalid or inspection fails.
+    #[wasm_bindgen(js_name = segmentFrame)]
+    pub fn segment_frame(&self, segment: f64, layer: &str) -> Result<JsValue, JsValue> {
+        let segment = engine(parse_safe_u64(segment, "segment"))?;
+        data(self.inner.segment_frame(segment, layer))
+    }
+
+    /// Purely observes one cell inside a topopolis segment layer without altering simulation state.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` when `segment` or `cell` is invalid or unknown.
+    #[wasm_bindgen(js_name = inspectSegmentCell)]
+    pub fn inspect_segment_cell(
+        &self,
+        segment: f64,
+        layer: &str,
+        cell: f64,
+    ) -> Result<f64, JsValue> {
+        let segment = engine(parse_safe_u64(segment, "segment"))?;
+        let cell = engine(parse_cell_id(cell, "cell"))?;
+        engine(self.inner.inspect_segment_cell(segment, layer, cell))
     }
 
     /// The cell of the space containing a point, or `undefined` outside a bounded space.
     ///
     /// # Errors
     ///
-    /// A `RangeError` when the point does not have the space's number of coordinates.
+    /// A `RangeError` when the point has the wrong dimensionality or the cell exceeds 53 bits.
     #[wasm_bindgen(js_name = cellContaining)]
-    pub fn cell_containing(&self, point: &[f64]) -> Result<Option<usize>, JsValue> {
-        engine(self.inner.cell_containing(point))
+    pub fn cell_containing(&self, point: &[f64]) -> Result<Option<f64>, JsValue> {
+        engine(self.inner.cell_containing(point).and_then(opt_cell_to_js))
     }
 
     /// One field of the living motes of a kind.
@@ -293,6 +385,65 @@ impl EngineModelWorld {
     /// A `RangeError` for an unknown kind or field.
     pub fn layer(&mut self, kind: &str, field: &str) -> Result<EngineLayer, JsValue> {
         Ok(EngineLayer { inner: engine(self.inner.layer(kind, field))? })
+    }
+}
+
+/// Snapshot description of one tier's space in a model world.
+#[wasm_bindgen]
+#[derive(Debug)]
+pub struct EngineSpaceDescription {
+    inner: SpaceDescription,
+}
+
+#[wasm_bindgen]
+impl EngineSpaceDescription {
+    /// Coordinates per point.
+    #[wasm_bindgen(getter)]
+    #[must_use]
+    #[allow(clippy::missing_const_for_fn)]
+    pub fn dimensions(&self) -> usize {
+        self.inner.dimensions
+    }
+
+    /// Total cell count.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` when `cellCount >= 2^53`.
+    #[wasm_bindgen(getter, js_name = cellCount)]
+    pub fn cell_count(&self) -> Result<f64, JsValue> {
+        engine(u64_to_js(self.inner.cell_count, "cellCount"))
+    }
+
+    /// Flattened cell centres (empty for large spaces `> 65536` cells).
+    #[must_use]
+    pub fn centres(&self) -> Vec<f64> {
+        self.inner.centres.clone()
+    }
+
+    /// Axis sizes along each dimension.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` when any axis size exceeds 53 bits.
+    #[wasm_bindgen(js_name = axisSizes)]
+    pub fn axis_sizes(&self) -> Result<Vec<f64>, JsValue> {
+        self.inner
+            .axis_sizes
+            .iter()
+            .copied()
+            .map(|size| engine(u64_to_js(size, "axisSize")))
+            .collect()
+    }
+
+    /// Structured space kind descriptor as parsed JSON data.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` when serialising fails.
+    #[wasm_bindgen(js_name = spaceKind)]
+    pub fn space_kind(&self) -> Result<JsValue, JsValue> {
+        data(Ok(&self.inner.space_kind))
     }
 }
 

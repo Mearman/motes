@@ -1,10 +1,98 @@
-//! The `mote` and `context` objects a behaviour receives. They hold no state of their own: each call acts on the pass of the behaviour running on this thread, so one pair serves every mote of a world, and an object kept after its call raises instead of reaching into the engine.
+//! The `mote`, `context` and `Signal` objects a behaviour uses. `Mote` and `Context` hold no state of their own: each call acts on the pass of the behaviour running on this thread, so one pair serves every mote of a world, and an object kept after its call raises instead of reaching into the engine.
 
-use crate::errors::{outside, py_result};
-use motes::{Error, Pass, SpawnInit};
+use crate::errors::{ValidCellId, outside, py_result};
+use crate::spaces::Link;
+use motes::{CellId, Error, Pass, Signal as EngineSignal, SpawnInit};
 use motes_host::WorldToken;
 use pyo3::prelude::*;
 use std::collections::BTreeMap;
+
+/// A deterministic delayed signal queued for delivery at `deliver_tick`.
+#[pyclass(frozen, module = "motes", eq, from_py_object)]
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Signal {
+    /// Tick at which the signal becomes visible at `target`.
+    #[pyo3(get)]
+    deliver_tick: u64,
+    /// Originating cell.
+    #[pyo3(get)]
+    source: CellId,
+    /// Destination cell.
+    #[pyo3(get)]
+    target: CellId,
+    /// Channel identifier.
+    #[pyo3(get)]
+    channel: u16,
+    /// Domain-specific signal kind discriminant.
+    #[pyo3(get)]
+    kind: u16,
+    payload: [f64; 4],
+}
+
+impl Signal {
+    /// Converts to the engine's `Signal`.
+    pub(crate) const fn to_engine(self) -> EngineSignal {
+        EngineSignal {
+            deliver_tick: self.deliver_tick,
+            source: self.source,
+            target: self.target,
+            channel: self.channel,
+            kind: self.kind,
+            payload: self.payload,
+        }
+    }
+}
+
+impl From<EngineSignal> for Signal {
+    fn from(sig: EngineSignal) -> Self {
+        Self {
+            deliver_tick: sig.deliver_tick,
+            source: sig.source,
+            target: sig.target,
+            channel: sig.channel,
+            kind: sig.kind,
+            payload: sig.payload,
+        }
+    }
+}
+
+#[pymethods]
+impl Signal {
+    #[new]
+    #[pyo3(signature = (deliver_tick, source, target, channel = 0, kind = 0, payload = None))]
+    fn new(
+        deliver_tick: u64,
+        source: ValidCellId,
+        target: ValidCellId,
+        channel: u16,
+        kind: u16,
+        payload: Option<Vec<f64>>,
+    ) -> PyResult<Self> {
+        let payload = match payload {
+            Some(values) => <[f64; 4]>::try_from(values.as_slice()).map_err(|_| {
+                crate::errors::InvalidArgumentError::new_err(format!(
+                    "signal payload must have 4 floats, received {}",
+                    values.len()
+                ))
+            })?,
+            None => [0.0; 4],
+        };
+        Ok(Self { deliver_tick, source: source.0, target: target.0, channel, kind, payload })
+    }
+
+    /// Fixed-size 4-float numeric payload.
+    #[getter]
+    const fn payload(&self) -> [f64; 4] {
+        self.payload
+    }
+
+    fn __repr__(&self) -> String {
+        format!(
+            "Signal(deliver_tick={}, source={}, target={}, channel={}, kind={}, payload={:?})",
+            self.deliver_tick, self.source, self.target, self.channel, self.kind, self.payload
+        )
+    }
+}
 
 /// Applies `operation` to the pass of the running behaviour of a world.
 fn in_pass<R>(
@@ -43,13 +131,13 @@ impl Mote {
 
     /// The mote's slot in its kind's storage: the cell for an anchored kind.
     #[getter]
-    fn slot(&self) -> PyResult<usize> {
+    fn slot(&self) -> PyResult<CellId> {
         in_pass(self.world, |pass| Ok(pass.slot()))
     }
 
     /// The cell the mote is in, or None when a free mote has left a bounded space.
     #[getter]
-    fn cell(&self) -> PyResult<Option<usize>> {
+    fn cell(&self) -> PyResult<Option<CellId>> {
         in_pass(self.world, |pass| pass.cell())
     }
 
@@ -110,7 +198,7 @@ impl WorldRng {
     }
 }
 
-/// What a behaviour may use besides its mote: the tick, the generator, the space and the other motes. Valid only during the call it was passed to.
+/// What a behaviour may use besides its mote: the tick, the generator, the space, signals and the other motes. Valid only during the call it was passed to.
 #[pyclass(frozen, module = "motes")]
 #[derive(Debug)]
 pub struct Context {
@@ -155,23 +243,23 @@ impl Context {
     }
 
     /// Reads a field of any mote, with the same visibility rule as `mote.get`.
-    fn read(&self, kind: &str, slot: usize, field: &str) -> PyResult<f64> {
-        in_pass(self.world, |pass| pass.read(kind, slot, field))
+    fn read(&self, kind: &str, slot: ValidCellId, field: &str) -> PyResult<f64> {
+        in_pass(self.world, |pass| pass.read(kind, slot.0, field))
     }
 
     /// The living motes of a free kind in a cell, in ascending slot order.
-    fn occupants(&self, kind: &str, cell: usize) -> PyResult<Vec<usize>> {
-        in_pass(self.world, |pass| pass.occupants(kind, cell))
+    fn occupants(&self, kind: &str, cell: ValidCellId) -> PyResult<Vec<CellId>> {
+        in_pass(self.world, |pass| pass.occupants(kind, cell.0))
     }
 
     /// Writes a field of any mote at once. Only a sequential pass may do this, and never a conserved field.
-    fn write(&self, kind: &str, slot: usize, field: &str, value: f64) -> PyResult<()> {
-        in_pass(self.world, |pass| pass.write(kind, slot, field, value))
+    fn write(&self, kind: &str, slot: ValidCellId, field: &str, value: f64) -> PyResult<()> {
+        in_pass(self.world, |pass| pass.write(kind, slot.0, field, value))
     }
 
     /// Removes a living mote of a free kind. Only a sequential pass may do this.
-    fn kill(&self, kind: &str, slot: usize) -> PyResult<()> {
-        in_pass(self.world, |pass| pass.kill_mote(kind, slot))
+    fn kill(&self, kind: &str, slot: ValidCellId) -> PyResult<()> {
+        in_pass(self.world, |pass| pass.kill_mote(kind, slot.0))
     }
 
     /// Asks to move some of a conserved field of the system's kind from one mote to another; requests settle together when the pass ends, exactly conserving the total.
@@ -179,11 +267,11 @@ impl Context {
     fn transfer_amount(
         &self,
         field: &str,
-        source: usize,
-        target: usize,
+        source: ValidCellId,
+        target: ValidCellId,
         amount: f64,
     ) -> PyResult<()> {
-        in_pass(self.world, |pass| pass.transfer(field, source, target, amount))
+        in_pass(self.world, |pass| pass.transfer(field, source.0, target.0, amount))
     }
 
     /// Creates a free mote at a position with optional field values.
@@ -195,5 +283,37 @@ impl Context {
         fields: Option<BTreeMap<String, f64>>,
     ) -> PyResult<()> {
         in_pass(self.world, |pass| pass.spawn(kind, spawn_init(position, fields)))
+    }
+
+    /// Multi-channel links leaving the current cell (or the cell containing the current free mote).
+    #[pyo3(signature = (channel = None))]
+    fn links(&self, channel: Option<u16>) -> PyResult<Vec<Link>> {
+        in_pass(self.world, |pass| {
+            pass.links(channel).map(|items| items.into_iter().map(Link::from).collect())
+        })
+    }
+
+    /// Queues a delayed `Signal` for delivery at `signal.deliver_tick` (strictly greater than current tick).
+    fn emit(&self, signal: Signal) -> PyResult<()> {
+        in_pass(self.world, |pass| pass.emit(signal.to_engine()))
+    }
+
+    /// Signals delivered to `cell` on the current tick, in canonical order.
+    fn signals_at(&self, cell: ValidCellId) -> PyResult<Vec<Signal>> {
+        in_pass(self.world, |pass| {
+            Ok(pass.signals_at(cell.0).iter().copied().map(Signal::from).collect())
+        })
+    }
+
+    /// Signals delivered to the visited mote's current cell on this tick.
+    fn signals_here(&self) -> PyResult<Vec<Signal>> {
+        in_pass(self.world, |pass| {
+            pass.signals_here().map(|list| list.iter().copied().map(Signal::from).collect())
+        })
+    }
+
+    /// Explicitly wakes `cell` into the active set.
+    fn wake(&self, cell: ValidCellId) -> PyResult<()> {
+        in_pass(self.world, |pass| pass.wake(cell.0))
     }
 }

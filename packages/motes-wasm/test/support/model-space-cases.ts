@@ -1,7 +1,7 @@
 import { expect } from "vitest";
 import { createGeodesicSphere, createSmallWorld } from "@mearman/motes-wasm";
 import * as api from "@mearman/motes-wasm/model";
-import { FIVE, FOUR, SEED, SIDE, SIX, THREE, withWalkers } from "./model-probe.ts";
+import { declare, FIVE, FOUR, SEED, SIDE, SIX, THREE, withWalkers } from "./model-probe.ts";
 
 const TWELVE = 12;
 const MOST = 40;
@@ -47,7 +47,7 @@ export const SPACE_CASES: Readonly<Record<string, () => void>> = {
     expect(centre).toStrictEqual(Array.from(expected.centreOf(0)));
     expect(world.space().cellCount).toBe(expected.cellCount);
     expect(world.space().dimensions).toBe(THREE);
-    expect(world.space().axisSizes).toStrictEqual(Uint32Array.of());
+    expect(world.space().axisSizes).toStrictEqual([]);
     expect(m.build(SEED, { frequency: FIVE }).space().cellCount).toBe(
       createGeodesicSphere({ frequency: FIVE }).cellCount,
     );
@@ -74,7 +74,7 @@ export const SPACE_CASES: Readonly<Record<string, () => void>> = {
     expect(links).toStrictEqual(Array.from(expected.neighbours(0)));
     expect(world.space().cellCount).toBe(TWELVE);
     expect(world.space().dimensions).toBe(1);
-    expect(world.space().axisSizes).toStrictEqual(Uint32Array.of());
+    expect(world.space().axisSizes).toStrictEqual([]);
     expect(world.cellContaining([SIX])).toBe(SIX);
     expect(m.build(SEED, { nodes: SIX }).space().cellCount).toBe(SIX);
     expect(() => m.build(SEED, { nodes: FIVE })).toThrow(
@@ -201,5 +201,22 @@ export const SPACE_CASES: Readonly<Record<string, () => void>> = {
     expect(seen).toStrictEqual([NEIGHBOURS_OF_ORIGIN]);
     probe.m.metric("outside", () => api.neighboursOf(-1).length);
     expect(() => probe.m.build(SEED).metrics()).toThrow(RangeError);
+  },
+  "world.inspectSegmentCell": () => {
+    expect(() => declare().m.build(SEED).inspectSegmentCell(0, "heat", 0)).toThrow(RangeError);
+  },
+  "world.orbitalFrame": () => {
+    expect(declare().m.build(SEED).orbitalFrame()).toBeUndefined();
+  },
+  "world.segmentFrame": () => {
+    expect(declare().m.build(SEED).segmentFrame(0, "heat")).toBeUndefined();
+  },
+  "world.tierCount": () => {
+    expect(declare().m.build(SEED).tierCount()).toBe(1);
+  },
+  "world.tierSpace": () => {
+    const world = declare().m.build(SEED);
+    expect(world.tierSpace(0)).toStrictEqual(world.space());
+    expect(() => world.tierSpace(1)).toThrow(RangeError);
   },
 };
