@@ -15,7 +15,7 @@ import { DOCK_PHRASES, MOVE_KEYS, PANEL_LABELS } from "./dock-labels.ts";
 import { movePanel, takesFocus } from "./panel-focus.ts";
 import { Slot } from "./slots.tsx";
 import { useWorkbenchStatus } from "./status-store.ts";
-import { bottomHeader, bottomTabList, panelTabs, tabPanel } from "./workbench.css.ts";
+import { bottomHeader, bottomTabList, compactTab, panelTabs, tabPanel } from "./workbench.css.ts";
 
 const ICON = 16;
 
@@ -170,6 +170,7 @@ export function DockTabs(props: DockTabsProps): ReactElement {
         <Tabs.List className={bottomTabList} onKeyDownCapture={onKeyDownCapture}>
           {panels.map((panel) => (
             <Tabs.Tab
+              {...(dock === "left" ? { className: compactTab } : {})}
               data-panel={panel}
               key={panel}
               ref={(element) => {
@@ -189,7 +190,7 @@ export function DockTabs(props: DockTabsProps): ReactElement {
             </Tabs.Tab>
           )}
         </Tabs.List>
-        <Group gap={2} pr="xs" wrap="nowrap">
+        <Group gap={2} ml="auto" pr="xs" wrap="nowrap">
           {props.actions?.(active)}
           {activePanel === undefined ? undefined : <MoveMenu panel={activePanel} />}
           {onHide === undefined ? undefined : (

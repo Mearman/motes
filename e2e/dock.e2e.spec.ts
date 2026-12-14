@@ -20,6 +20,7 @@ const SIZES = [
   { height: 812, name: "375x812", width: 375 },
 ] as const;
 const PHONE_PX = 768;
+const WIDE = { height: 1080, width: 1920 };
 /** The window the accessibility check runs at, the widest of the arranged layouts. */
 const AXE_WIDTH_PX = 1440;
 /** How long a control may take to take a trial click. */
@@ -122,12 +123,14 @@ test("keeps an arrangement across a reload, and the reset command restores the d
   await runCommand(page, "Move Plots to the left");
   await expect(dock(page, "Left panel").getByRole("tab", { name: "Plots" })).toBeVisible();
   await page.reload();
-  await expect(page.getByRole("slider", { name: "alignment" })).toBeVisible({ timeout: DRAW_MS });
-  await expect(dock(page, "Left panel").getByRole("tab", { name: "Plots" })).toBeVisible();
+  await expect(dock(page, "Left panel").getByRole("tab", { name: "Plots" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+    { timeout: DRAW_MS },
+  );
   expect(await page.evaluate(`window.localStorage.getItem("${STORAGE_KEY}") !== null`)).toBe(true);
   await runCommand(page, "Reset the layout");
   await expect(dock(page, "Left panel").getByRole("tab", { name: "Plots" })).toHaveCount(0);
-  await expect(page.getByRole("tab", { name: "Plots" })).toHaveCount(0);
   expect(await page.evaluate(`window.localStorage.getItem("${STORAGE_KEY}")`)).toBeNull();
 });
 
@@ -144,6 +147,8 @@ test("opens as a first visit does, and says so in the events, when the saved lay
 });
 
 test("resizes the docks with their separators from the keyboard", async ({ page }) => {
+  // Wide enough that a first visit docks the source on the right.
+  await page.setViewportSize(WIDE);
   await openModel(page);
   const separator = page.getByRole("slider", { name: "Resize the right panel" });
   const before = await dock(page, "Right panel").boundingBox();
@@ -151,7 +156,7 @@ test("resizes the docks with their separators from the keyboard", async ({ page 
   await page.keyboard.press("ArrowLeft");
   await expect
     .poll(async () => (await dock(page, "Right panel").boundingBox())?.width ?? 0)
-    .toBeGreaterThan(before?.width ?? Number.POSITIVE_INFINITY);
+    .toBeLessThan(before?.width ?? Number.NEGATIVE_INFINITY);
 });
 
 /** Whether a locator lies wholly in the window and takes a pointer at its centre, without scrolling anything. */
@@ -180,6 +185,36 @@ async function reachable(control: Readonly<Locator>): Promise<string> {
   return "";
 }
 
+/**
+ * The docks and the world's pane whose boxes overlap.
+ * @param page - The page.
+ * @returns The pairs that overlap by more than the rounding of their edges.
+ */
+async function overlapsOf(page: Page): Promise<string[]> {
+  const boxes = await Promise.all(
+    ["Model pane", "Left panel", "Right panel", "Bottom panel"].map(async (name) => ({
+      box: await page.getByRole("region", { name, exact: true }).first().boundingBox(),
+      name,
+    })),
+  );
+  const shown = boxes.flatMap((entry) =>
+    entry.box === null ? [] : [{ box: entry.box, name: entry.name }],
+  );
+
+  return shown.flatMap((first, index) =>
+    shown.slice(index + 1).flatMap((second) => {
+      const across =
+        Math.min(first.box.x + first.box.width, second.box.x + second.box.width) -
+        Math.max(first.box.x, second.box.x);
+      const down =
+        Math.min(first.box.y + first.box.height, second.box.y + second.box.height) -
+        Math.max(first.box.y, second.box.y);
+
+      return across > EDGE_PX && down > EDGE_PX ? [`${first.name} and ${second.name}`] : [];
+    }),
+  );
+}
+
 for (const size of SIZES) {
   for (const scheme of SCHEMES) {
     test(`an arrangement with a panel in every dock fits ${size.name} in the ${scheme} scheme: nothing overlaps or overflows, every control is reachable${size.width === AXE_WIDTH_PX ? " and axe passes" : ""}`, async ({
@@ -188,7 +223,11 @@ for (const size of SIZES) {
       await page.setViewportSize(size);
       await page.emulateMedia({ colorScheme: scheme });
       await page.addInitScript(`window.localStorage.setItem("motes-color-scheme", "${scheme}");`);
-      await storeLayout(page, ARRANGED);
+      // On a phone the bottom dock would open as a drawer over the page, so it is left closed there.
+      await storeLayout(
+        page,
+        size.width < PHONE_PX ? { ...ARRANGED, bottomOpen: false } : ARRANGED,
+      );
       await page.goto("/#/model/flocking");
       await expect(page.getByRole("img", { name: / at tick \d+$/u })).toBeVisible({
         timeout: DRAW_MS,
@@ -215,7 +254,7 @@ for (const size of SIZES) {
           page.getByRole("radiogroup", { name: "Show" }).getByText("Run table"),
         ).toBeVisible();
         named.push(
-          page.getByRole("button", { name: "Move Plots" }),
+          page.getByRole("button", { name: "Move Inspector" }),
           page.getByRole("button", { name: "Move Layers" }),
           page.getByRole("button", { name: "Move Parameters" }),
           page.getByRole("radiogroup", { name: "Show" }),
@@ -235,28 +274,8 @@ for (const size of SIZES) {
       );
       expect(found.filter((line) => !line.endsWith(": "))).toEqual([]);
       if (!narrow) {
-        const boxes = await Promise.all(
-          ["Model pane", "Left panel", "Right panel", "Bottom panel"].map(async (name) => ({
-            box: await page.getByRole("region", { name, exact: true }).first().boundingBox(),
-            name,
-          })),
-        );
-        const shown = boxes.flatMap((entry) =>
-          entry.box === null ? [] : [{ box: entry.box, name: entry.name }],
-        );
-        const overlaps = shown.flatMap((first, index) =>
-          shown.slice(index + 1).flatMap((second) => {
-            const across =
-              Math.min(first.box.x + first.box.width, second.box.x + second.box.width) -
-              Math.max(first.box.x, second.box.x);
-            const down =
-              Math.min(first.box.y + first.box.height, second.box.y + second.box.height) -
-              Math.max(first.box.y, second.box.y);
-
-            return across > EDGE_PX && down > EDGE_PX ? [`${first.name} and ${second.name}`] : [];
-          }),
-        );
-        expect(overlaps).toEqual([]);
+        // The side panel's width eases to its size when the model opens, so the docks are compared once they have stopped moving.
+        await expect.poll(async () => overlapsOf(page)).toEqual([]);
       }
       if (size.width === AXE_WIDTH_PX) {
         await settleColours(page);

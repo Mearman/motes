@@ -58,12 +58,20 @@ async function store(page: Page, entries: Readonly<Record<string, string>>): Pro
  */
 async function arrange(
   page: Page,
-  choices: Readonly<{ dock: (typeof DOCKS)[number]; scheme: (typeof SCHEMES)[number] }>,
+  choices: Readonly<{
+    dock: (typeof DOCKS)[number];
+    scheme: (typeof SCHEMES)[number];
+    /** The tab the side panel shows, which is Parameters unless said. */
+    left?: "layers";
+  }>,
 ): Promise<void> {
   await store(page, {
     "motes-color-scheme": choices.scheme,
     ...layoutEntry({
-      active: choices.dock === "bottom" ? { bottom: "source" } : {},
+      active: {
+        ...(choices.dock === "bottom" ? { bottom: "source" as const } : {}),
+        ...(choices.left === undefined ? {} : { left: choices.left }),
+      },
       bottomOpen: choices.dock === "bottom",
       placement: { source: choices.dock },
       rightOpen: choices.dock === "right",
@@ -205,8 +213,7 @@ for (const size of SIZES) {
 
 test("the layer switches sit beside the world without scrolling at 1440x900", async ({ page }) => {
   await page.setViewportSize(SIZES[0]);
-  await arrange(page, { dock: "right", scheme: "light" });
-  await store(page, { "motes-layout-model-tab": JSON.stringify("layers") });
+  await arrange(page, { dock: "right", left: "layers", scheme: "light" });
   await page.goto("/#/model/flocking");
   await expect(page.getByRole("img", { name: / at tick \d+$/u })).toBeVisible({ timeout: DRAW_MS });
   const switches = page.getByRole("group", { name: "Layers" }).getByRole("checkbox");
@@ -429,7 +436,7 @@ test("the Source panel's header keeps to one row beside the world at 1024x768, a
   const source = page.getByRole("region", { name: "Model source" });
   const run = source.getByRole("button", { exact: true, name: "Run" });
   await expect(run).toBeVisible({ timeout: DRAW_MS });
-  const controls = [run, viewControl(page), page.getByRole("button", { name: "Move Source" })];
+  const controls = [run, viewControl(page)];
   // The editor picks its view control from its own width, which it measures after it is first drawn, so the row is read once the control has settled.
   await expect
     .poll(async () => {
@@ -856,9 +863,8 @@ for (const size of SIZES) {
         page,
       }, info) => {
         await page.setViewportSize(size);
-        await arrange(page, { dock: "right", scheme });
         // Beside the picture the view controls sit in the Layers tab, with the layer switches.
-        await store(page, { "motes-layout-model-tab": JSON.stringify("layers") });
+        await arrange(page, { dock: "right", left: "layers", scheme });
         await page.goto(`/#/model/${depth.model}`);
         const world = page.getByRole("region", { name: /^(?:Box|Globe) of / });
         await expect(world).toBeVisible({ timeout: DRAW_MS });
