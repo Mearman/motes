@@ -28,7 +28,7 @@ import type { ReactElement, ReactNode } from "react";
 import type { Route } from "../route.ts";
 import { CommandPalette } from "./command-palette.tsx";
 import { HOTKEYS, useCommands } from "./commands.tsx";
-import { useLayout } from "./layout.tsx";
+import { NARROW_QUERY, useLayout } from "./layout.tsx";
 import {
   ACTIVITY_WIDTH,
   BOTTOM_HEIGHT,
@@ -36,7 +36,7 @@ import {
   SIDE_WIDTH,
   STATUS_HEIGHT,
 } from "./sizes.ts";
-import type { SideView } from "./layout.tsx";
+import type { SideView } from "./dock-layout.ts";
 import { BottomPanel } from "./bottom-panel.tsx";
 import { ShortcutKeys } from "./shortcut-keys.tsx";
 import { ShortcutsDialog } from "./shortcuts-dialog.tsx";
@@ -61,9 +61,6 @@ import {
   sidePanel,
   sideTitle,
 } from "./workbench.css.ts";
-
-/** The width below which the workbench shows one pane at a time: Mantine's `sm` breakpoint. */
-export const NARROW_QUERY = "(max-width: 47.99em)";
 
 const ICON = 22;
 /** The size of an activity button, in pixels: wide enough to fit "Experiments" in the 76px bar while keeping compact 54px vertical rhythm. */
@@ -135,7 +132,9 @@ export function Workbench(props: WorkbenchProps): ReactElement {
   const bottomId = useId();
   const modelOpen = status.model !== undefined;
   /* The model view belongs to an open model; without one the panel shows the models instead, keeping the choice for the next model. On a narrow screen the model's panels are tabs of its page, so the drawer never shows the model view. */
-  const chosenSide = layout.side === "model" && (!modelOpen || narrow) ? "models" : layout.side;
+  const leftHasPanels = layout.panels.left.length > 0;
+  const chosenSide =
+    layout.side === "model" && (!modelOpen || narrow || !leftHasPanels) ? "models" : layout.side;
   const sideOpen = chosenSide !== undefined;
   const shownSide: SideView = chosenSide ?? "models";
   const navWidth = ACTIVITY_WIDTH + (sideOpen ? layout.sideWidth : 0);
@@ -208,10 +207,7 @@ export function Workbench(props: WorkbenchProps): ReactElement {
       </Tooltip>
     );
   };
-  const sourceShown =
-    layout.sourceDock === "bottom"
-      ? layout.bottomOpen && layout.bottomTab === "source"
-      : layout.modelView !== "stage";
+  const sourceShown = layout.shown.has("source");
   let crumb: string | undefined;
   if (route.kind === "model" || route.kind === "run") {
     crumb = status.model?.title;
@@ -303,7 +299,7 @@ export function Workbench(props: WorkbenchProps): ReactElement {
       <AppShell.Navbar aria-label="Side panel" className={navbar} id={sideId}>
         <nav aria-label="Activities" className={activityBar}>
           {ACTIVITIES.map(activityButton)}
-          {modelOpen && !narrow ? activityButton(MODEL_ACTIVITY) : undefined}
+          {modelOpen && !narrow && leftHasPanels ? activityButton(MODEL_ACTIVITY) : undefined}
           <Tooltip
             label={
               modelOpen
@@ -325,7 +321,7 @@ export function Workbench(props: WorkbenchProps): ReactElement {
 
                   return;
                 }
-                layout.toggleSource();
+                layout.toggle("source");
                 nav.close();
               }}
               w={ACTIVITY_BUTTON_W}

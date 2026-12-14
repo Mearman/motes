@@ -5,6 +5,7 @@ import type { Locator, Page } from "@playwright/test";
 import { listModels } from "@mearman/motes-wasm";
 import { FIRST_FRAME } from "../app/src/editor/framing.ts";
 import { BLOCKS_MIN_PX, THREE_COLUMNS_PX } from "../app/src/workbench/sizes.ts";
+import { layoutEntry } from "./support/dock.ts";
 import { showView, viewControl } from "./support/views.ts";
 
 /** Models running across multiple coupled Rust Atlas tiers that display an architecture notice rather than a single-tier Blockly workspace. */
@@ -61,11 +62,13 @@ async function arrange(
 ): Promise<void> {
   await store(page, {
     "motes-color-scheme": choices.scheme,
-    "motes-layout-bottom-open": JSON.stringify(choices.dock === "bottom"),
-    "motes-layout-bottom-tab": JSON.stringify("source"),
-    "motes-layout-model-view": JSON.stringify(choices.dock === "right" ? "split" : "stage"),
-    "motes-layout-side": JSON.stringify("model"),
-    "motes-layout-source-dock": JSON.stringify(choices.dock),
+    ...layoutEntry({
+      active: choices.dock === "bottom" ? { bottom: "source" } : {},
+      bottomOpen: choices.dock === "bottom",
+      placement: { source: choices.dock },
+      rightOpen: choices.dock === "right",
+      side: "model",
+    }),
   });
   await page.emulateMedia({ colorScheme: choices.scheme });
 }
@@ -426,11 +429,7 @@ test("the Source panel's header keeps to one row beside the world at 1024x768, a
   const source = page.getByRole("region", { name: "Model source" });
   const run = source.getByRole("button", { exact: true, name: "Run" });
   await expect(run).toBeVisible({ timeout: DRAW_MS });
-  const controls = [
-    run,
-    viewControl(page),
-    source.getByRole("button", { name: "Dock the source" }),
-  ];
+  const controls = [run, viewControl(page), page.getByRole("button", { name: "Move Source" })];
   // The editor picks its view control from its own width, which it measures after it is first drawn, so the row is read once the control has settled.
   await expect
     .poll(async () => {
@@ -445,7 +444,7 @@ test("the Source panel's header keeps to one row beside the world at 1024x768, a
   const workspace = source.locator(".injectionDiv").first();
   await expect(workspace).toBeVisible({ timeout: DRAW_MS });
   const [pane, drawn] = await Promise.all([
-    page.getByRole("region", { name: "Source pane" }).boundingBox(),
+    page.getByRole("region", { name: "Right panel" }).boundingBox(),
     workspace.boundingBox(),
   ]);
   expect((drawn?.x ?? 0) + (drawn?.width ?? 0)).toBeLessThanOrEqual(
@@ -710,7 +709,7 @@ for (const size of [SIZES[1], SIZES[2]]) {
     await page.goto("/#/model/flocking");
     await expect(page.locator(SOURCE_SHOWN).first()).toBeVisible({ timeout: DRAW_MS });
     const source = page.getByRole("region", { name: "Model source" });
-    await expect(source.getByRole("heading", { name: "Source" })).toBeVisible();
+    await expect(page.getByRole("tab", { name: "Source" })).toBeVisible();
     await expect(source.getByRole("button", { exact: true, name: "Run" })).toContainText("Run");
     await expect(source.getByRole("button", { exact: true, name: "Run" })).toBeVisible();
     const framed = await framing(page);

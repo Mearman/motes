@@ -4,12 +4,11 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { decodeState, deflateCodec, encodeState, ENGINE_MAJOR_VERSION } from "../src/web/index.ts";
 import type { ViewOptions } from "../src/web/index.ts";
+import { storeLayout } from "./support/dock.ts";
 
 // The layer switches are in the side panel's model view; these checks open it at its Layers tab, as a returning visitor who left it there would.
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript(
-    `window.localStorage.setItem("motes-layout-model-tab", ${JSON.stringify(JSON.stringify("layers"))});`,
-  );
+  await storeLayout(page, { active: { left: "layers" } });
 });
 
 /** How long the address may take to follow the view: it is rewritten after a short pause in changes. */

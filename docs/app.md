@@ -28,11 +28,11 @@ The workbench has these parts:
 
 - **Activity bar:** opens the side panel's views (the models, the open model, the worked experiments, settings and help) and toggles the model's source.
 - **Main area:** on a model page the world runs on the stage, drawn as large as the area allows while keeping its shape. The run controls sit above it: play, step back and forward, back to tick 0, the tick scrubber, the speed, the seed and the link.
-- **Side panel:** its model view holds the `parameters`, `layers` and `inspector` tabs.
-- **Bottom panel:** holds the `plots`, `table` and `events` tabs, and the `source` tab when the source is docked there.
+- **Side panel:** its model view is the `left` dock, which holds the panels docked there as tabs: `parameters`, `layers` and `inspector` until they are moved.
+- **Bottom panel:** the `bottom` dock, which holds the `plots` and `table` panels until they are moved, and the `events` tab, which stays.
 - **Status bar:** shows the run state, the model, its tick, seed and engine version. It holds the bottom panel's toggle, the colour scheme toggle and the link copier.
 
-The side panel's model view has three tabs:
+An open model has six panels: `parameters`, `layers`, `inspector`, `plots`, `table` and `source`. The first three are:
 
 - **`parameters`:** a filter and collapsible groups appear when there are many parameters. A parameter changed from its default is marked, and can be reset on its own or with "Reset defaults".
 - **`layers`:** each layer is a card with its swatch, its count and its switch, and a colour bar with the range of its palette. A lattice of more than two dimensions gets its slice here, and topopolis models display **Segment navigator** for jumping segments (`0..1,799,999`), strands, cutaway modes, docks, and promoting a viewed segment to simulation focus.
@@ -40,21 +40,34 @@ The side panel's model view has three tabs:
 
 The gallery at `#/` filters its models by name or topic and by category. The `plots` tab draws a crosshair that reads out every series at the pointer, and its legend switches series on and off. The `table` tab exports its runs as CSV.
 
+### Docking panels
+
+Each panel docks in any of four places: the `left` (the side panel's model view), the `right` of the world, the `bottom` panel, or the `main` area as a tab beside the world. A first visit opens `parameters`, `layers` and `inspector` on the left, `plots` and `table` at the bottom and the source on the right (below the world in a window too narrow for three columns). A dock shows its panels as tabs, one for each panel docked there, and holds none while it is empty.
+
+A panel moves:
+
+- **From its header:** the move button beside the tabs of the dock it is in lists the four docks.
+- **By keyboard:** with a panel's tab focused, Alt+Shift with an arrow key sends it to the dock the arrow points at (Left, Right, Down for the bottom, Up for the main area); the focus stays on the panel.
+- **From the command palette:** "Move Parameters to the bottom" and the like for every panel and dock, and "Show the plots" and the like to reveal a panel where it is. Settings has a select for each panel too.
+- **Back to the first arrangement:** the "Reset the layout" command.
+
+A moved panel keeps its state. The source keeps its edits and undo history, and the others show what the running model shows. Each dock resizes by its separator, by pointer or keyboard, and the right dock stops short of the least width the world keeps.
+
+The layout is one entry in local storage, `motes-layout`, checked against a schema when it is read. An entry that is not a valid layout (edited by hand, truncated or from another version of the app) is discarded for the first-visit layout, and the events say so. It holds only what the user chose, so the defaults still follow the window. The share link's view state is separate and unaffected: the address holds the model's state, the layout stays on the device.
+
 ### The source panel
 
-The Source panel docks on the `right` of the world, in the `bottom` panel or as a tab of the `main` area. Use its dock menu or the command palette to move it. The panel keeps its edits and undo history as it moves.
-
-Its Run button plays or stops the model. The program shows as `blocks`, as `code` or as `split`, with both side by side.
+The Source panel is a panel like the others, so it docks in any of the four places. Its Run button plays or stops the model. The program shows as `blocks`, as `code` or as `split`, with both side by side.
 
 ### Resizing and small screens
 
-The side and bottom panels and the source pane resize by pointer or keyboard, and they collapse. Their sizes, tabs and the dock are kept in local storage on the device.
+The docks resize by pointer or keyboard, and they collapse. Their sizes, tabs and the panels' places are kept in local storage on the device.
 
 Below Mantine's `sm` breakpoint the layout changes:
 
 - The side panel becomes a drawer from the header.
 - The bottom panel becomes a drawer from the bottom.
-- The model page shows the world, the model's panels and the source one at a time.
+- The model page shows the world, the model's panels as tabs under it and the source one at a time; the docks do not apply, and the arrangement returns when the window widens.
 
 Every route keeps its address format, so links made before the workbench still open.
 
@@ -82,18 +95,19 @@ The command palette opens with Ctrl+K, or Cmd+K on a Mac. It reaches every model
 - Copy the link.
 - Switch the colour scheme.
 - Show the program as `blocks`, `code` or `split`.
-- Dock the source, open a panel's tab and arrange the panes.
+- Move a panel to another dock, open a panel's tab and reset the layout.
 
 Press `?` to list the keyboard shortcuts:
 
-| Shortcut     | Action                          |
-| ------------ | ------------------------------- |
-| Ctrl+B       | Toggle the side panel           |
-| Ctrl+J       | Toggle the bottom panel         |
-| Ctrl+Shift+E | Toggle the source               |
-| Ctrl+Shift+L | Switch the colour scheme        |
-| Space        | Play or pause, on a model page  |
-| Arrow keys   | Step the model, on a model page |
+| Shortcut        | Action                                       |
+| --------------- | -------------------------------------------- |
+| Ctrl+B          | Toggle the side panel                        |
+| Ctrl+J          | Toggle the bottom panel                      |
+| Ctrl+Shift+E    | Toggle the source                            |
+| Ctrl+Shift+L    | Switch the colour scheme                     |
+| Space           | Play or pause, on a model page               |
+| Arrow keys      | Step the model, on a model page              |
+| Alt+Shift+Arrow | Move the focused panel's tab to another dock |
 
 A `slider`, a field or a separator keeps the arrow keys for itself while it has focus. Tab reaches every control in order.
 
@@ -116,7 +130,7 @@ A test, [`app/test/styling-guard.unit.test.ts`](../app/test/styling-guard.unit.t
 
 Its allowlist, [`app/test/legacy-styles.txt`](../app/test/legacy-styles.txt), is empty.
 
-The end-to-end checks in [`e2e`](../e2e) render every page and the Source panel's views in both schemes with no console error. They run axe on each. They also check three things at window sizes from a phone to a wide desktop, in both schemes and with the source in each dock:
+The end-to-end checks in [`e2e`](../e2e) render every page and the Source panel's views in both schemes with no console error. They run axe on each. They also check three things at window sizes from a phone to a wide desktop, in both schemes and with the source in each dock, and with a panel in every dock:
 
 - The document does not scroll.
 - Every control the model needs is in view.

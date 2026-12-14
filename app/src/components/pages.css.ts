@@ -164,8 +164,8 @@ export const panes = style({
 /** The world's pane, which takes what the source leaves; the stage inside fits itself to it. */
 export const stagePane = style([pane, { flex: 1, overflow: "hidden" }]);
 
-/** The source pane, sized by its separator. */
-export const sourcePane = style([pane, { flex: "none" }]);
+/** The right dock, sized by its separator; its tabs scroll inside themselves. */
+export const rightDock = style([pane, { flex: "none", overflow: "hidden" }]);
 
 /** A pane shown alone, filling the area. */
 export const fullPane = style([pane, { flex: 1 }]);

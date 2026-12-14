@@ -2,21 +2,11 @@ import { useCallback, useLayoutEffect, useState, useSyncExternalStore } from "re
 import type { ReactElement } from "react";
 import { createPortal } from "react-dom";
 import type { ReactNode } from "react";
+import type { Panel } from "./dock-layout.ts";
 import { slot as slotClass } from "./workbench.css.ts";
 
-/** The places in the workbench a page draws into from its own tree: the model's panels in the side and bottom panels, and the docks of its source. */
-export const SLOT_NAMES = [
-  "parameters",
-  "inspector",
-  "layers",
-  "plots",
-  "table",
-  "source-main",
-  "source-side",
-  "source-bottom",
-] as const;
-/** A place a page draws into. */
-export type SlotName = (typeof SLOT_NAMES)[number];
+/** The places in the workbench a page draws into from its own tree: one for each panel of the model, drawn wherever the panel is docked. */
+export type SlotName = Panel;
 
 const elements = new Map<SlotName, HTMLElement>();
 const listeners = new Set<() => void>();

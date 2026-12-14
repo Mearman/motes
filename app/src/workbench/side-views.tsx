@@ -4,13 +4,13 @@ import {
   Button,
   CloseButton,
   Divider,
+  NativeSelect,
   Group,
   NavLink,
   Paper,
   ScrollArea,
   SegmentedControl,
   Stack,
-  Tabs,
   Text,
   TextInput,
   Title,
@@ -30,10 +30,12 @@ import { models } from "../catalogue.ts";
 import { PRESETS } from "../experiments/presets.ts";
 import { experimentsHash, modelHash, presetHash } from "../route.ts";
 import type { Route } from "../route.ts";
-import { MODEL_TABS, SOURCE_DOCKS, useLayout } from "./layout.tsx";
-import type { ModelTab, SideView, SourceDock } from "./layout.tsx";
-import { Slot } from "./slots.tsx";
-import { modelTab, modelTabList, panelTabs, sideCategoryDot, tabPanel } from "./workbench.css.ts";
+import { DOCK_PHRASES, PANEL_LABELS } from "./dock-labels.ts";
+import { DockTabs } from "./dock-tabs.tsx";
+import { DOCKS, PANELS } from "./dock-layout.ts";
+import type { Dock, SideView } from "./dock-layout.ts";
+import { useLayout } from "./layout.tsx";
+import { sideCategoryDot } from "./workbench.css.ts";
 
 /** The repository, where the documentation lives. */
 const REPOSITORY = "https://github.com/Mearman/motes";
@@ -197,22 +199,16 @@ const SCHEMES: readonly { readonly value: MantineColorScheme; readonly label: st
   { label: "Dark", value: "dark" },
 ];
 
-const DOCK_CHOICES: readonly { readonly value: SourceDock; readonly label: string }[] = [
-  { label: "Right", value: "right" },
-  { label: "Bottom", value: "bottom" },
-  { label: "Tab", value: "main" },
-];
-
 function isScheme(value: string): value is MantineColorScheme {
   return SCHEMES.some((scheme) => scheme.value === value);
 }
 
-function isDock(value: string): value is SourceDock {
-  return SOURCE_DOCKS.some((dock) => dock === value);
+function isDock(value: string): value is Dock {
+  return DOCKS.some((dock) => dock === value);
 }
 
 /**
- * The settings view: the colour scheme, the source dock, and the layout.
+ * The settings view: the colour scheme, where each panel docks, and the layout.
  * @returns The view.
  */
 function SettingsView(): ReactElement {
@@ -245,22 +241,28 @@ function SettingsView(): ReactElement {
         <Divider />
         <Stack gap={6}>
           <Title order={3} size="sm">
-            Source dock
+            Panels
           </Title>
-          <SegmentedControl
-            aria-label="Source dock"
-            data={[...DOCK_CHOICES]}
-            fullWidth
-            onChange={(value) => {
-              if (isDock(value)) {
-                layout.setSourceDock(value);
-              }
-            }}
-            size="xs"
-            value={layout.sourceDock}
-          />
+          {PANELS.map((panel) => (
+            <NativeSelect
+              data={DOCKS.map((dock) => ({
+                label: DOCK_PHRASES[dock].replace("the ", ""),
+                value: dock,
+              }))}
+              key={panel}
+              label={PANEL_LABELS[panel]}
+              onChange={(event) => {
+                if (isDock(event.currentTarget.value)) {
+                  layout.place(panel, event.currentTarget.value);
+                }
+              }}
+              size="xs"
+              value={layout.placement[panel]}
+            />
+          ))}
           <Text c="dimmed" size="xs">
-            Where the block and code editor appears beside the world.
+            Where each of the open model&apos;s panels docks: left, right, bottom, or as a tab of
+            the main area beside the world.
           </Text>
         </Stack>
         <Divider />
@@ -276,8 +278,8 @@ function SettingsView(): ReactElement {
               modals.openConfirmModal({
                 children: (
                   <Text size="sm">
-                    The side and bottom panels and the source go back to their first sizes and
-                    places.
+                    Every panel goes back to the dock it first opens in, and the docks to their
+                    first sizes.
                   </Text>
                 ),
                 labels: { cancel: "Keep it", confirm: "Reset the layout" },
@@ -370,49 +372,12 @@ function HelpView(props: HelpViewProps): ReactElement {
   );
 }
 
-/** The label of each tab of the model view. */
-const MODEL_TAB_LABELS: Readonly<Record<ModelTab, string>> = {
-  inspector: "Inspector",
-  layers: "Layers",
-  parameters: "Parameters",
-};
-
-function isModelTab(value: string | null): value is ModelTab {
-  return MODEL_TABS.some((tab) => tab === value);
-}
-
 /**
- * The open model's view: its parameters, its layers and the inspector as tabs, each a slot the model's page fills, so the controls act on the running model. Each tab scrolls on its own.
+ * The open model's left dock: the panels docked on the left as tabs, each a slot the model's page fills, so the controls act on the running model.
  * @returns The view.
  */
 function ModelView(): ReactElement {
-  const layout = useLayout();
-
-  return (
-    <Tabs
-      className={panelTabs}
-      keepMounted
-      onChange={(value) => {
-        if (isModelTab(value)) {
-          layout.showModelTab(value);
-        }
-      }}
-      value={layout.modelTab}
-    >
-      <Tabs.List className={modelTabList} grow>
-        {MODEL_TABS.map((tab) => (
-          <Tabs.Tab className={modelTab} key={tab} size="xs" value={tab}>
-            {MODEL_TAB_LABELS[tab]}
-          </Tabs.Tab>
-        ))}
-      </Tabs.List>
-      {MODEL_TABS.map((tab) => (
-        <Tabs.Panel className={tabPanel} key={tab} value={tab}>
-          <Slot name={tab} />
-        </Tabs.Panel>
-      ))}
-    </Tabs>
-  );
+  return <DockTabs dock="left" label="Left panel" />;
 }
 
 /** The title of each side view. */

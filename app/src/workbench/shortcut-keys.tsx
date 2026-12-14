@@ -7,8 +7,10 @@ const APPLE = /Mac|iPhone|iPad/u.test(globalThis.navigator.userAgent);
 /** How each part of a hotkey is printed. */
 const KEY_NAMES: Readonly<Record<string, string>> = {
   alt: APPLE ? "Option" : "Alt",
+  arrowdown: "Down",
   arrowleft: "Left",
   arrowright: "Right",
+  arrowup: "Up",
   mod: APPLE ? "Cmd" : "Ctrl",
   shift: "Shift",
   space: "Space",

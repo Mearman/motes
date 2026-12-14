@@ -6,8 +6,13 @@ import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { filterParameters } from "../src/components/parameter-filter.ts";
 import { cellAt, placementOf } from "../src/model/stage-geometry.ts";
+import { DEFAULT_PLACEMENT, STORAGE_KEY, loadStored } from "../src/workbench/dock-layout.ts";
 import { LayoutProvider, useLayout } from "../src/workbench/layout.tsx";
-import type { Layout, LayoutActions } from "../src/workbench/layout.tsx";
+import { SIDE_WIDTH } from "../src/workbench/sizes.ts";
+import { clearLog, useOutputLog } from "../src/workbench/output-log.ts";
+import type { OutputEntry } from "../src/workbench/output-log.ts";
+import type { Layout } from "../src/workbench/dock-layout.ts";
+import type { LayoutActions } from "../src/workbench/layout.tsx";
 import { InSlot, registerSlot, Slot } from "../src/workbench/slots.tsx";
 import { stubMatchMedia, themed } from "./themed.ts";
 
@@ -90,8 +95,12 @@ describe("the workbench's slots", () => {
 /** The layout as last rendered, read by the checks below. */
 let layout: (Layout & LayoutActions) | undefined;
 
+/** The workbench's events as last rendered. */
+let events: readonly OutputEntry[] = [];
+
 function Probe(): null {
   layout = useLayout();
+  events = useOutputLog();
 
   return null;
 }
@@ -111,58 +120,14 @@ function current(): Layout & LayoutActions {
 
 describe("the workbench's layout", () => {
   beforeEach(() => {
+    clearLog();
     act(() => {
       root.render(themed(createElement(LayoutProvider, null, createElement(Probe))));
     });
   });
 
-  it("docks the source in the bottom panel and shows it there, then hides and shows it in place", () => {
-    act(() => {
-      current().setSourceDock("bottom");
-    });
-    expect(current()).toMatchObject({
-      bottomOpen: true,
-      bottomTab: "source",
-      sourceDock: "bottom",
-    });
-    act(() => {
-      current().toggleSource();
-    });
-    expect(current().bottomOpen).toBe(false);
-    act(() => {
-      current().toggleSource();
-    });
-    expect(current()).toMatchObject({ bottomOpen: true, bottomTab: "source" });
-  });
-
-  it("docks the source as a tab of the main area, showing it in place of the world", () => {
-    act(() => {
-      current().setSourceDock("main");
-    });
-    expect(current()).toMatchObject({ modelView: "source", sourceDock: "main" });
-    act(() => {
-      current().toggleSource();
-    });
-    expect(current().modelView).toBe("stage");
-  });
-
-  it("reveals a hidden source when the program's view is picked, and keeps the view", () => {
-    act(() => {
-      current().setModelView("stage");
-    });
-    act(() => {
-      current().setEditorView("code");
-    });
-    expect(current()).toMatchObject({ editorView: "code", modelView: "split" });
-  });
-
-  it("opens the model view at a tab, and keeps a stale stored choice from opening anything else", () => {
-    act(() => {
-      current().showModelTab("inspector");
-    });
-    expect(current()).toMatchObject({ modelTab: "inspector", side: "model" });
-    window.localStorage.setItem("motes-layout-source-dock", JSON.stringify("left"));
-    // A new provider reads local storage afresh, as a page load does.
+  /** A new provider reads local storage afresh, as a page load does. */
+  function reload(): void {
     act(() => {
       root.unmount();
     });
@@ -170,13 +135,81 @@ describe("the workbench's layout", () => {
     act(() => {
       root.render(themed(createElement(LayoutProvider, null, createElement(Probe))));
     });
-    expect(current().sourceDock).toBe("right");
+  }
+
+  it("moves the source to the bottom and shows it there, then hides and shows it in place", () => {
+    act(() => {
+      current().place("source", "bottom");
+    });
+    expect(current()).toMatchObject({
+      active: { bottom: "source" },
+      bottomOpen: true,
+      placement: { source: "bottom" },
+    });
+    act(() => {
+      current().toggle("source");
+    });
+    expect(current().bottomOpen).toBe(false);
+    act(() => {
+      current().toggle("source");
+    });
+    expect(current()).toMatchObject({ active: { bottom: "source" }, bottomOpen: true });
   });
 
-  it("restores every choice on reset", () => {
+  it("moves the source to the main area, showing it in place of the world", () => {
     act(() => {
-      current().setSourceDock("bottom");
-      current().showModelTab("layers");
+      current().place("source", "main");
+    });
+    expect(current().active.main).toBe("source");
+    act(() => {
+      current().toggle("source");
+    });
+    expect(current().active.main).toBe("world");
+  });
+
+  it("reveals a hidden source when the program's view is picked, and keeps the view", () => {
+    act(() => {
+      current().hide("right");
+    });
+    expect(current().shown.has("source")).toBe(false);
+    act(() => {
+      current().setEditorView("code");
+    });
+    expect(current()).toMatchObject({ editorView: "code", rightOpen: true });
+    expect(current().shown.has("source")).toBe(true);
+  });
+
+  it("keeps the layout in one validated entry that a reload reads back", () => {
+    act(() => {
+      current().place("parameters", "bottom");
+      current().setSideWidth(SIDE_WIDTH.min + 1);
+    });
+    const text = window.localStorage.getItem(STORAGE_KEY);
+    expect(text).not.toBeNull();
+    expect(loadStored(text).stored).toMatchObject({
+      placement: { parameters: "bottom" },
+      sizes: { left: SIDE_WIDTH.min + 1 },
+    });
+    reload();
+    expect(current()).toMatchObject({
+      placement: { parameters: "bottom" },
+      sideWidth: SIDE_WIDTH.min + 1,
+    });
+  });
+
+  it("opens an entry that is not a valid layout as the defaults and says so in the events", () => {
+    window.localStorage.setItem(STORAGE_KEY, '{"version":1,"placement":{"source":"top"}}');
+    reload();
+    expect(current().placement.source).toBe("right");
+    expect(
+      events.some((entry) => entry.level === "problem" && entry.message.includes("saved layout")),
+    ).toBe(true);
+  });
+
+  it("restores every choice on reset, and forgets the stored entry", () => {
+    act(() => {
+      current().place("source", "bottom");
+      current().place("plots", "left");
       current().setEditorView("split");
     });
     act(() => {
@@ -185,9 +218,9 @@ describe("the workbench's layout", () => {
     expect(current()).toMatchObject({
       bottomOpen: false,
       editorView: "blocks",
-      modelTab: "parameters",
+      placement: DEFAULT_PLACEMENT,
       side: "models",
-      sourceDock: "right",
     });
+    expect(window.localStorage.getItem(STORAGE_KEY)).toBeNull();
   });
 });
