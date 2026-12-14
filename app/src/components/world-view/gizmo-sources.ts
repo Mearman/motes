@@ -4,8 +4,8 @@
 export const GIZMO_SOURCES = {
   axes: [
     "light-dark(var(--mantine-color-red-8), var(--mantine-color-red-6))",
-    "light-dark(var(--mantine-color-green-8), var(--mantine-color-green-6))",
-    "var(--mantine-color-blue-6)",
+    "light-dark(var(--mantine-color-green-9), var(--mantine-color-green-6))",
+    "light-dark(var(--mantine-color-blue-8), var(--mantine-color-blue-6))",
   ],
   frame: "var(--mantine-color-dimmed)",
 } as const;
