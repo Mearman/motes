@@ -484,6 +484,13 @@ describe("GitHub Actions workflows", () => {
       }
     });
 
+    it("runs as the image's own user's home, which Firefox requires to own", () => {
+      for (const id of BROWSER_JOBS) {
+        const env = jobs().get(id)?.env;
+        expect(isRecord(env) ? env.HOME : undefined, id).toBe("/root");
+      }
+    });
+
     it("installs no system package and downloads no browser in any job: the image holds them", () => {
       for (const id of jobs().keys()) {
         for (const step of stepsOf(id)) {
