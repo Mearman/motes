@@ -205,11 +205,14 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      # The system packages are installed by apt, once and without a time limit: `timeout` stops playwright but leaves the apt-get it started running, holding the dpkg lock, so a retry of the combined install failed on the lock whenever a mirror was slow.
+      - name: Install the browsers' system packages
+        run: pnpm exec playwright install-deps chromium firefox webkit
       # A browser download that stalls is abandoned and tried again instead of holding the job for hours.
       - name: Install the browsers
         run: |
           for _ in 1 2 3; do
-            timeout 300 pnpm exec playwright install --with-deps chromium firefox webkit && exit 0
+            timeout 300 pnpm exec playwright install chromium firefox webkit && exit 0
           done
           exit 1
       # A display, so Firefox runs headed and draws WebGL2 with Mesa's software rasteriser (`e2e/engine-launch.ts`); the browser install's system dependencies include Xvfb.
@@ -484,11 +487,14 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      # The system packages are installed by apt, once and without a time limit: `timeout` stops playwright but leaves the apt-get it started running, holding the dpkg lock, so a retry of the combined install failed on the lock whenever a mirror was slow.
+      - name: Install the browsers' system packages
+        run: pnpm exec playwright install-deps chromium firefox webkit
       # A browser download that stalls is abandoned and tried again instead of holding the job for hours.
       - name: Install the browsers
         run: |
           for _ in 1 2 3; do
-            timeout 300 pnpm exec playwright install --with-deps chromium firefox webkit && exit 0
+            timeout 300 pnpm exec playwright install chromium firefox webkit && exit 0
           done
           exit 1
       # Pages serves a deployment some time after it is made and caches responses for minutes, and a later push may replace this commit's deployment (or deploy first) before the check starts. The check therefore waits until the live build is this commit's or a descendant of it on main, and logs which build the spec runs against.
