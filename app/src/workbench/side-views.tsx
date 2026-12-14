@@ -24,7 +24,7 @@ import type { Route } from "../route.ts";
 import { MODEL_TABS, useLayout } from "./layout.tsx";
 import type { ModelTab, SideView } from "./layout.tsx";
 import { Slot } from "./slots.tsx";
-import { panelTabs, tabPanel } from "./workbench.css.ts";
+import { modelTab, modelTabList, panelTabs, tabPanel } from "./workbench.css.ts";
 
 /** The repository, where the documentation lives. */
 const REPOSITORY = "https://github.com/Mearman/motes";
@@ -282,9 +282,9 @@ function ModelView(): ReactElement {
       }}
       value={layout.modelTab}
     >
-      <Tabs.List grow>
+      <Tabs.List className={modelTabList} grow>
         {MODEL_TABS.map((tab) => (
-          <Tabs.Tab key={tab} size="xs" value={tab}>
+          <Tabs.Tab className={modelTab} key={tab} size="xs" value={tab}>
             {MODEL_TAB_LABELS[tab]}
           </Tabs.Tab>
         ))}
