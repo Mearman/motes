@@ -425,20 +425,23 @@ describe("GitHub Actions workflows", () => {
      * @returns The locked version.
      */
     function lockedPlaywright(): string {
-      const lock = parseAllDocuments(readFileSync(join(import.meta.dirname, "..", "pnpm-lock.yaml"), "utf8"))
-        .map((document): unknown => document.toJS())
-        .find((value) => isRecord(value) && isRecord(value.importers));
-      if (!isRecord(lock) || !isRecord(lock.importers)) {
-        throw new Error("pnpm-lock.yaml has no importers");
-      }
-      const root = lock.importers["."];
-      const dependencies = isRecord(root) ? root.devDependencies : undefined;
-      const entry = isRecord(dependencies) ? dependencies["@playwright/test"] : undefined;
-      if (!isRecord(entry) || typeof entry.version !== "string") {
-        throw new Error("the lockfile does not resolve @playwright/test for the root");
+      // The lockfile opens with a document of its own for the package manager's environment; the workspace's is the one whose root importer lists the dependency.
+      const versions = parseAllDocuments(
+        readFileSync(join(import.meta.dirname, "..", "pnpm-lock.yaml"), "utf8"),
+      ).flatMap((document): string[] => {
+        const lock: unknown = document.toJS();
+        const root = isRecord(lock) && isRecord(lock.importers) ? lock.importers["."] : undefined;
+        const dependencies = isRecord(root) ? root.devDependencies : undefined;
+        const entry = isRecord(dependencies) ? dependencies["@playwright/test"] : undefined;
+
+        return isRecord(entry) && typeof entry.version === "string" ? [entry.version] : [];
+      });
+      const [version] = versions;
+      if (versions.length !== 1 || version === undefined) {
+        throw new Error("the lockfile does not resolve @playwright/test once for the root");
       }
 
-      return entry.version;
+      return version;
     }
 
     /**
