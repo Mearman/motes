@@ -200,6 +200,14 @@ export interface EngineAtlasHandle {
   tierMaterialisedChunkCount: (tier: number, kind: string) => number;
   tierWakeCell: (tier: number, cell: number) => void;
   tierAddFocus: (tier: number, id: number, center: number, radius: number) => void;
+  tierSpawn: (
+    tier: number,
+    kind: string,
+    position: number[],
+    names: string[],
+    values: Float64Array,
+  ) => number;
+  tierWokenCells: (tier: number) => Float64Array;
   watermarks: () => Float64Array;
   serialise: () => Uint8Array;
   load: (bytes: Uint8Array) => void;

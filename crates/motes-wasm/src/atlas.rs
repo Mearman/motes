@@ -1,14 +1,14 @@
 //! Hierarchical multi-tier atlas simulation specifications and runners.
 
 use crate::cell::{
-    cell_to_js, parse_cell_id, parse_safe_u64, parse_safe_usize, parse_u32, u64_to_js,
+    cell_to_js, cells_to_js, parse_cell_id, parse_safe_u64, parse_safe_usize, parse_u32, u64_to_js,
     unpack_signal,
 };
 use crate::host::{Host, host_threw, run_with_atlas_hosts, to_js};
 use crate::world::EngineSpec;
 use js_sys::Function;
 use motes::hierarchy::{Atlas, AtlasSpec, LedgerBinding, TierCoupling};
-use motes::{CellId, Error, World, js};
+use motes::{CellId, Error, SpawnInit, World, js};
 use motes_host::WorldToken;
 use motes_host::request::parse;
 use scoped_tls_hkt::scoped_thread_local;
@@ -661,6 +661,43 @@ impl EngineAtlas {
         let center = js_result(parse_cell_id(center, "center"))?;
         let radius = js_result(parse_u32(radius, "radius"))?;
         self.enter(|atlas| atlas.tier_mut(tier)?.add_focus(id, center, radius))
+    }
+
+    /// Creates a free mote of a kind in `tier` outside any system, with the fields named in `names` set to `values`, and returns its id.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` for an unknown tier, an anchored or unknown kind, an unknown field, a position of the wrong dimension or a name without a value.
+    #[wasm_bindgen(js_name = tierSpawn)]
+    pub fn tier_spawn(
+        &mut self,
+        tier: usize,
+        kind: &str,
+        position: Vec<f64>,
+        names: Vec<String>,
+        values: &[f64],
+    ) -> Result<f64, JsValue> {
+        if names.len() != values.len() {
+            return Err(to_js(&Error::InvalidArgument(
+                "every spawned field needs one value".to_owned(),
+            )));
+        }
+        let mut init = SpawnInit::at(position);
+        for (name, value) in names.iter().zip(values) {
+            init = init.with(name.clone(), *value);
+        }
+        self.enter(|atlas| atlas.tier_mut(tier)?.spawn(kind, &init).map(js::u64_to_f64))
+    }
+
+    /// The cells woken for the next tick in `tier`, in ascending order.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` for an unknown tier or a cell above 53 bits.
+    #[wasm_bindgen(js_name = tierWokenCells)]
+    pub fn tier_woken_cells(&self, tier: usize) -> Result<Vec<f64>, JsValue> {
+        let world = js_result(self.atlas.tier(tier))?;
+        js_result(cells_to_js(world.woken_cells()))
     }
 
     /// Watermarks packed as flat `[scopeId, cell, tick, ...]`.
