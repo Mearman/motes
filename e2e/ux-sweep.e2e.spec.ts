@@ -130,6 +130,15 @@ for (const width of SIDE_PANEL_WIDTHS) {
       (await tabs.all()).map(async (tab) => (await tab.boundingBox())?.y ?? Number.NaN),
     );
     expect(new Set(tops.map(Math.round)).size).toBe(1);
+    // Page script, as text: each tab must end inside the list that holds it, not spill into the pane beside it.
+    const spill: unknown = await page.evaluate(`(() => {
+      const list = document.querySelector('[role=tablist]');
+      const edge = list.getBoundingClientRect().right;
+      return [...list.querySelectorAll('[role=tab]')]
+        .map((tab) => [tab.textContent, Math.round(tab.getBoundingClientRect().right - edge)])
+        .filter(([, past]) => past > 0);
+    })()`);
+    expect(spill).toEqual([]);
   });
 }
 
@@ -152,4 +161,46 @@ for (const window of WINDOWS.slice(1)) {
     expect(world.y - (controls.y + controls.height)).toBeLessThanOrEqual(WORLD_GAP_MAX_PX);
     expect(controls.y).toBeLessThan(world.y);
   });
+}
+
+/** The models whose readouts, legends and controls carry the longest names. */
+const NAMED_MODELS = ["flocking", "planet", "predator-prey", "ant-foraging"] as const;
+
+for (const model of NAMED_MODELS) {
+  for (const window of WINDOWS.slice(1)) {
+    test(`no text of the ${model} model's world pane runs past the pane at ${String(window.width)} wide`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(window);
+      await page.goto(`/#/model/${model}`);
+      const pane = page.getByRole("region", { name: "Model pane" });
+      await expect(pane).toBeVisible({ timeout: PAGE_OPEN_MS });
+      await expect(pane.getByRole("toolbar", { name: "Run controls" })).toBeVisible();
+      // Page script, as text: each element that holds text of its own must end inside the pane, a pixel of rounding aside.
+      const spill: unknown = await page.evaluate(`(() => {
+        const pane = document.querySelector('[aria-label="Model pane"]');
+        const out = [];
+        for (const element of pane.querySelectorAll("*")) {
+          const own = [...element.childNodes].some((node) => node.nodeType === 3 && node.textContent.trim() !== "");
+          // Text for assistive technology alone is clipped to a pixel on purpose.
+          if (!own || element.getBoundingClientRect().width <= 1) continue;
+          const range = document.createRange();
+          range.selectNodeContents(element);
+          const box = range.getBoundingClientRect();
+          if (box.width === 0) continue;
+          // The boundary is the pane or the nearest ancestor that clips, whichever the text reaches past first.
+          for (let holder = element; holder !== null; holder = holder.parentElement) {
+            const clips = holder === pane || getComputedStyle(holder).overflowX !== "visible";
+            if (clips && box.right > holder.getBoundingClientRect().right + 1) {
+              out.push(element.textContent.trim().slice(0, 40) + " ends " + Math.round(box.right - holder.getBoundingClientRect().right) + " px past its box");
+              break;
+            }
+            if (holder === pane) break;
+          }
+        }
+        return out;
+      })()`);
+      expect(spill).toEqual([]);
+    });
+  }
 }
