@@ -285,12 +285,16 @@ type DocumentLoad =
 /** The props of {@link ModelSource}. */
 interface ModelSourceProps {
   readonly model: ModelDefinition;
+  /** Called with each new document an edit of the model makes, which the stage runs. */
+  readonly onDocument?: ((document: MotesDocument) => void) | undefined;
 }
 
 /** The props of {@link BlockModelSource}. */
 interface BlockModelSourceProps {
   /** The model's document. */
   readonly document: MotesDocument;
+  /** Called with each new document an edit makes, which the stage runs. */
+  readonly onDocument?: ((document: MotesDocument) => void) | undefined;
 }
 
 /**
@@ -311,6 +315,7 @@ function BlockModelSource(props: BlockModelSourceProps): ReactElement {
     >
       <DocumentEditor
         document={props.document}
+        {...(props.onDocument === undefined ? {} : { onDocument: props.onDocument })}
         pythonTools={(text) => <PythonRunForm source={text} />}
         renderBar={(control) => <SourceHeader>{control}</SourceHeader>}
       />
@@ -375,5 +380,5 @@ export function ModelSource(props: ModelSourceProps): ReactElement {
     );
   }
 
-  return <BlockModelSource document={loaded.document} />;
+  return <BlockModelSource document={loaded.document} onDocument={props.onDocument} />;
 }

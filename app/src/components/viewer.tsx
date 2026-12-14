@@ -9,6 +9,7 @@ import { useRunner } from "../hooks/use-runner.ts";
 import { runHash } from "../route.ts";
 import { normaliseView } from "../viewer-state.ts";
 import { useLinkPanes } from "../document-editor/pane-choice.ts";
+import type { PrintedModel } from "../runtime/printed.ts";
 import { copyLink } from "../workbench/commands.tsx";
 import { InSlot } from "../workbench/slots.tsx";
 import {
@@ -30,6 +31,8 @@ interface ViewerProps {
   readonly model: ModelDefinition;
   /** The state to open it at: parameters, seed, tick and view. */
   readonly initial: ViewerState;
+  /** The program a block model's edited document prints, run in place of the registry's model, or undefined to run the registry's. */
+  readonly printed?: PrintedModel | undefined;
 }
 
 /** What the viewer says when it cannot draw in three dimensions. */
@@ -68,7 +71,7 @@ function ownsKey(target: EventTarget | null, key: string): boolean {
  * @returns The viewer.
  */
 export function Viewer(props: ViewerProps): ReactElement {
-  const { initial, model } = props;
+  const { initial, model, printed } = props;
   const { send, snapshot } = useRunner();
   const [build, setBuild] = useState({ seed: initial.seed, values: initial.values });
   const [rawView, setRawView] = useState<ViewOptions>(initial.view);
@@ -133,15 +136,25 @@ export function Viewer(props: ViewerProps): ReactElement {
   // The system is rebuilt from its parameters and seed once they have stopped changing; the first build opens at the tick of the link, later ones at tick 0.
   const settledBuild = useDebounced(build, REBUILD_DELAY_MS);
   useEffect(() => {
+    // A printed program takes the values of the parameters it declares; one it adds starts at its default.
+    const values =
+      printed === undefined
+        ? settledBuild.values
+        : Object.fromEntries(
+            Object.entries(settledBuild.values).filter(([name]) =>
+              printed.parameters.includes(name),
+            ),
+          );
     send({
       model: model.id,
       seed: settledBuild.seed,
-      tick: settledBuild === firstBuild ? initial.tick : 0,
+      ...(printed === undefined ? {} : { source: printed.source }),
+      tick: settledBuild === firstBuild && printed === undefined ? initial.tick : 0,
       type: "init",
-      values: settledBuild.values,
+      values,
       view: viewNow.current,
     });
-  }, [firstBuild, initial.tick, model.id, send, settledBuild]);
+  }, [firstBuild, initial.tick, model.id, printed, send, settledBuild]);
   useEffect(() => {
     if (ready !== undefined && wasPlaying.current) {
       send({ ticksPerSecond: speedNow.current, type: "play" });

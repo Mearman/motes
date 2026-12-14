@@ -1,4 +1,5 @@
 import { createGeodesicSphere, createModelWorld } from "@mearman/motes-wasm";
+import { loadPrintedModel } from "./runtime/printed-model.ts";
 import type { ModelWorld, SpaceDescription } from "@mearman/motes-wasm";
 import {
   agentGlobeProjection,
@@ -226,6 +227,9 @@ export function createRunner(
     });
   }
 
+  /** How many builds were asked for, so a program that loads after a later request is not started. */
+  let initialised = 0;
+
   function tickLoop(): void {
     const { run } = running();
     const frameMs = Math.max(
@@ -239,7 +243,30 @@ export function createRunner(
 
   function init(request: Extract<WorkerRequest, { type: "init" }>): void {
     stop();
-    const world = createModelWorld(request.model, request.values, request.seed);
+    // A later request supersedes this one while a program loads.
+    initialised += 1;
+    const asked = initialised;
+    const { source } = request;
+    if (source === undefined) {
+      start(request, createModelWorld(request.model, request.values, request.seed));
+
+      return;
+    }
+    void loadPrintedModel(source).then(
+      (build) => {
+        if (asked === initialised) {
+          start(request, build(request.seed, request.values));
+        }
+      },
+      (error: unknown) => {
+        if (asked === initialised) {
+          emit({ message: error instanceof Error ? error.message : String(error), type: "error" });
+        }
+      },
+    );
+  }
+
+  function start(request: Extract<WorkerRequest, { type: "init" }>, world: ModelWorld): void {
     const run = createTimeTravel({
       budgetBytes: SNAPSHOT_BUDGET_BYTES,
       build: () => ({

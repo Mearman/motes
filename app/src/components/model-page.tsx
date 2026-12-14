@@ -6,6 +6,9 @@ import type { ModelDefinition } from "@mearman/motes-wasm";
 import { usePaneChoice } from "../document-editor/pane-choice.ts";
 import { panesOfLetters } from "../document-editor/panes.ts";
 import { openRoute } from "../open.ts";
+import { printedModel } from "../runtime/printed.ts";
+import type { PrintedModel } from "../runtime/printed.ts";
+import type { MotesDocument } from "@mearman/motes/document";
 import type { Opened } from "../open.ts";
 import type { Route } from "../route.ts";
 import { useLayout } from "../workbench/layout.tsx";
@@ -76,6 +79,8 @@ const NARROW_TABS = [
 /** The properties of {@link Source}. */
 interface SourceProps {
   readonly model: ModelDefinition;
+  /** Called with each new document an edit of a block model makes. */
+  readonly onDocument: (document: MotesDocument) => void;
 }
 
 /**
@@ -94,7 +99,7 @@ function Source(props: SourceProps): ReactElement {
       }}
     >
       <Suspense fallback={<EditorSkeleton />}>
-        <ModelSource model={props.model} />
+        <ModelSource model={props.model} onDocument={props.onDocument} />
       </Suspense>
     </Contained>
   );
@@ -115,6 +120,8 @@ export function ModelPage(props: ModelPageProps): ReactElement {
   const chooseLinkPanes = useEffectEvent((letters: string) => {
     choosePanes(panesOfLetters(letters));
   });
+  // An edit of a block model's document runs on the stage as the program it prints, from then on.
+  const [printed, setPrinted] = useState<PrintedModel>();
   const { ref: panesRef, width: panesWidth } = useElementSize();
 
   useEffect(() => {
@@ -232,7 +239,7 @@ export function ModelPage(props: ModelPageProps): ReactElement {
           className={narrow ? narrowStage : split ? stagePane : fullPane}
           hidden={!stageShown}
         >
-          <Viewer initial={state} model={model} />
+          <Viewer initial={state} model={model} printed={printed} />
         </section>
         {narrow ? (
           <Tabs
@@ -285,7 +292,12 @@ export function ModelPage(props: ModelPageProps): ReactElement {
         )}
       </div>
       <Docked name={dock === "bottom" ? "source-bottom" : "source-main"}>
-        <Source model={model} />
+        <Source
+          model={model}
+          onDocument={(document) => {
+            setPrinted(printedModel(document));
+          }}
+        />
       </Docked>
     </div>
   );
