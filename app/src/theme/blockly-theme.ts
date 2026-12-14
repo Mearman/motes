@@ -21,25 +21,25 @@ interface Tone {
 }
 
 /**
- * How a block's colours are made from its hue in each scheme: the primary fill is dark enough for the blocks' white text to keep its contrast on every hue, the secondary fill (a shadow block) lighter, and the tertiary (the outline) darker. The dark scheme's fills are a little deeper so they do not glare on its charcoal workspace.
+ * How a block's colours are made from its hue in each scheme: the primary fill and the secondary fill (a shadow block, a little lighter and paler) are each dark enough for the blocks' white text to keep AA contrast on every hue, the yellows being the limit, and the tertiary (the outline) darker. The dark scheme's fills are less saturated so they do not glare on its charcoal workspace.
  */
 const BLOCK_TONES: Readonly<
   Record<BlocksScheme, Readonly<Record<"primary" | "secondary" | "tertiary", Tone>>>
 > = {
   dark: {
-    primary: { brightness: 0.48, saturation: 0.5 },
-    secondary: { brightness: 0.62, saturation: 0.35 },
+    primary: { brightness: 0.44, saturation: 0.5 },
+    secondary: { brightness: 0.47, saturation: 0.35 },
     tertiary: { brightness: 0.32, saturation: 0.55 },
   },
   light: {
-    primary: { brightness: 0.5, saturation: 0.6 },
-    secondary: { brightness: 0.72, saturation: 0.4 },
+    primary: { brightness: 0.44, saturation: 0.6 },
+    secondary: { brightness: 0.47, saturation: 0.4 },
     tertiary: { brightness: 0.36, saturation: 0.65 },
   },
 };
 
 /** The opacities of the theme's translucent parts. */
-const OPACITY = { flyout: 1, glow: 0.6, insertion: 0.3, scrollbar: 0.45 } as const;
+const OPACITY = { flyout: 1, glow: 0.6, insertion: 0.3, scrollbar: 0.8 } as const;
 
 /** A shade of one of the theme's colour scales, or a literal colour constant from the palette. */
 type Swatch =
@@ -72,7 +72,7 @@ const COMPONENT_SWATCHES: Readonly<
     flyoutText: { scale: charcoal, shade: 0 },
     insertion: { scale: charcoal, shade: 0 },
     marker: { scale: moss, shade: 3 },
-    scrollbar: { scale: charcoal, shade: 3 },
+    scrollbar: { scale: charcoal, shade: 2 },
     selected: { scale: moss, shade: 4 },
     toolbox: { scale: charcoal, shade: 8 },
     toolboxText: { scale: charcoal, shade: 0 },
@@ -84,7 +84,7 @@ const COMPONENT_SWATCHES: Readonly<
     flyoutText: { scale: DEFAULT_THEME.colors.gray, shade: 9 },
     insertion: { scale: DEFAULT_THEME.colors.gray, shade: 9 },
     marker: { scale: moss, shade: 8 },
-    scrollbar: { scale: DEFAULT_THEME.colors.gray, shade: 5 },
+    scrollbar: { scale: DEFAULT_THEME.colors.gray, shade: 7 },
     selected: { scale: moss, shade: 5 },
     toolbox: { scale: DEFAULT_THEME.colors.gray, shade: 1 },
     toolboxText: { scale: DEFAULT_THEME.colors.gray, shade: 9 },

@@ -168,7 +168,8 @@ globalStyle(`${codeView} .cm-editor`, { height: "100%" });
 // Blockly draws its fields, comments, menus and tooltips as HTML and SVG outside its theme's reach; these rules give them the workbench's colours, through variables that follow the scheme. `body` raises them above the rules Blockly injects when a workspace is made.
 globalStyle("body .blocklyHtmlInput", {
   backgroundColor: vars.colors.body,
-  color: vars.colors.text,
+  // Blockly sets the editor's text colour inline, from the block's, which is a dark blue-grey that is unreadable on the dark scheme's body.
+  color: `${vars.colors.text} !important`,
   fontFamily: vars.fontFamilyMonospace,
 });
 
@@ -180,6 +181,11 @@ globalStyle("body .blocklyWidgetDiv .blocklyMenu, body .blocklyDropDownDiv", {
 });
 
 globalStyle("body .blocklyMenuItem", { color: vars.colors.text });
+
+// The keyboard shortcut a menu item names is Blockly's pale grey otherwise, which is below AA on the menu in the light scheme.
+globalStyle("body .blocklyMenuItemContent .blocklyShortcutContainer .blocklyShortcut", {
+  color: workbench.quiet,
+});
 
 globalStyle("body .blocklyMenuItemHighlight, body .blocklyMenuItem:hover", {
   backgroundColor: vars.colors.defaultHover,
