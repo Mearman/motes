@@ -19,6 +19,7 @@ import type {
   RuleMode,
 } from "./types.ts";
 import type { Neighbourhood } from "../space.ts";
+import type { Work } from "./work.ts";
 
 /** A kind as declared. */
 export interface KindDeclaration {
@@ -111,6 +112,8 @@ export interface Frame {
   readonly values: Values;
   readonly space: Space;
   readonly access: Access;
+  /** The steps the world's callbacks have done in the setup, tick or metrics reading in progress. */
+  readonly work: Work;
   /** The name of the patch kind whose generated field is being computed; present only in a generator. */
   readonly generating?: string;
 }
@@ -144,6 +147,15 @@ export function current(): Frame {
   }
 
   return frame;
+}
+
+/**
+ * Counts steps of work against the running callback's tick. Outside a rule, a setup and a metric nothing runs a tick, so nothing is counted.
+ * @param steps - A non-negative whole number of steps.
+ * @throws RangeError when the steps done in the tick pass `TICK_WORK_BUDGET`.
+ */
+export function spendWork(steps: number): void {
+  frames.at(-1)?.work.spend(steps);
 }
 
 /**

@@ -1,5 +1,5 @@
 import { cellsWithin } from "../space.ts";
-import { current, kindOf } from "./frame.ts";
+import { current, kindOf, spendWork } from "./frame.ts";
 import type { Declaration, KindDeclaration } from "./frame.ts";
 import type { AgentKind, FieldRef, Fields, KindRef, Mote, MoteList, MoteMembers } from "./types.ts";
 
@@ -62,22 +62,20 @@ export class MoteHandle {
     const { declaration, space } = current();
     const kind = this.#patch(declaration);
 
-    return listOf(
-      Array.from(space.neighbours(this[SLOT]), (cell) =>
-        moteOf(handleOf(declaration, kind.name, cell), kind.fields),
-      ),
-    );
+    const cells = Array.from(space.neighbours(this[SLOT]));
+    spendWork(cells.length);
+
+    return listOf(cells.map((cell) => moteOf(handleOf(declaration, kind.name, cell), kind.fields)));
   }
 
   within(radius: number): MoteList<Fields> {
     const { declaration, space } = current();
     const kind = this.#patch(declaration);
 
-    return listOf(
-      cellsWithin(space, this[SLOT], radius).map((cell) =>
-        moteOf(handleOf(declaration, kind.name, cell), kind.fields),
-      ),
-    );
+    const cells = cellsWithin(space, this[SLOT], radius);
+    spendWork(cells.length);
+
+    return listOf(cells.map((cell) => moteOf(handleOf(declaration, kind.name, cell), kind.fields)));
   }
 
   occupants<F extends Fields>(kind: AgentKind<F>): MoteList<F> {
@@ -85,11 +83,10 @@ export class MoteHandle {
     this.#patch(declaration);
     const { fields } = kindOf(declaration, kind.name);
 
-    return listOf(
-      access
-        .occupants(kind.name, this[SLOT])
-        .map((slot) => moteOf<F>(handleOf(declaration, kind.name, slot), fields)),
-    );
+    const slots = access.occupants(kind.name, this[SLOT]);
+    spendWork(slots.length);
+
+    return listOf(slots.map((slot) => moteOf<F>(handleOf(declaration, kind.name, slot), fields)));
   }
 
   count(kind: KindRef): number {

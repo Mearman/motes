@@ -1,10 +1,11 @@
 import type { AgentLayerSpec, LayerSpec, ParameterSpec, ParameterValue } from "../models.ts";
 import type { Neighbourhood } from "../space.ts";
 import { checkValue, buildWorld, layersOf } from "./build.ts";
-import { current, currentValues, kindOf } from "./frame.ts";
+import { current, currentValues, kindOf, spendWork } from "./frame.ts";
 import type { Declaration, KindDeclaration } from "./frame.ts";
-import { DEFAULT_BASELINE_TICKS, checkedCell, range } from "./functions.ts";
+import { DEFAULT_BASELINE_TICKS, checkedCell } from "./functions.ts";
 import { handleOf, listOf, moteOf } from "./motes.ts";
+import { indicesBelow } from "./work.ts";
 import type {
   FieldRef,
   Fields,
@@ -141,16 +142,17 @@ function declareKind<F extends Fields>(
   const members: KindMembers<F> = {
     all: () => {
       const { access, declaration: own, space } = current();
-      const slots = anchored ? range(space.cellCount) : access.slots(name);
+      const slots = anchored ? indicesBelow(space.cellCount) : access.slots(name);
+      spendWork(slots.length);
 
       return listOf(slots.map((slot) => moteOf<F>(handleOf(own, name, slot), fields)));
     },
     anchored,
     byCell: () => {
       const { access, declaration: own, space } = current();
-      const slots = anchored
-        ? range(space.cellCount)
-        : range(space.cellCount).flatMap((cell) => access.occupants(name, cell));
+      spendWork(space.cellCount);
+      const cells = indicesBelow(space.cellCount);
+      const slots = anchored ? cells : cells.flatMap((cell) => access.occupants(name, cell));
 
       return listOf(slots.map((slot) => moteOf<F>(handleOf(own, name, slot), fields)));
     },
@@ -160,6 +162,7 @@ function declareKind<F extends Fields>(
       const { access, declaration: own } = current();
       const here = checkedCell(cell);
       const slots = anchored ? [here] : access.occupants(name, here);
+      spendWork(slots.length);
 
       return listOf(slots.map((slot) => moteOf<F>(handleOf(own, name, slot), fields)));
     },

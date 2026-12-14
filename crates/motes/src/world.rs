@@ -11,6 +11,22 @@ use crate::transfer::{Transfer, settle_transfers};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+/// The cells on a side of the widest square world a registered model offers.
+const LARGEST_SIDE: u64 = 256;
+
+/// The cells of the widest square world a registered model offers.
+const LARGEST_WORLD_CELLS: u64 = LARGEST_SIDE * LARGEST_SIDE;
+
+/// The passes the document format lets a loop make for each cell of the largest world, counting the constant counts and guards of loops nested in one another (`MAX_LOOP_PRODUCT` in `src/document/loop-bounds.ts`).
+const PASSES_PER_CELL: u64 = 256;
+
+/// The most steps of work one tick may do, counted as the motes its systems visit.
+///
+/// It is 256 passes for each cell of the largest world, which is the most one nest of loops may make in a document, so a tick may do as much as one such nest. A system that visits a mote spends one step, so a tick of 256 systems over the largest world's cells spends exactly the budget. The model API of each language counts the passes of its loop helpers and the elements its list helpers touch against the same number, and the table `test/fixtures/model-api-members.json` holds it for all three.
+///
+/// A tick that would pass the budget is refused with [`Error::WorkBudget`] before the system that passes it runs, so the refusal does not depend on what the systems do.
+pub const TICK_WORK_BUDGET: u64 = PASSES_PER_CELL * LARGEST_WORLD_CELLS;
+
 /// How a system visits the motes of its kind.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum UpdateMode {
@@ -677,12 +693,13 @@ impl World {
     ///
     /// # Errors
     ///
-    /// Whatever a behaviour returns, or a refusal of something it asked for. The world is then part way through the tick and should be discarded.
+    /// Whatever a behaviour returns, or a refusal of something it asked for; [`Error::WorkBudget`] when the systems of the tick would visit more than [`TICK_WORK_BUDGET`] motes. The world is then part way through the tick and should be discarded.
     pub fn step(&mut self) -> Result<()> {
         let tick = self.state.tick;
+        let mut visits: u64 = 0;
         for system in &mut self.systems {
             if tick.is_multiple_of(system.period) {
-                run_system(&mut self.state, system)?;
+                run_system(&mut self.state, system, &mut visits)?;
             }
         }
         self.state.tick += 1;
@@ -837,7 +854,22 @@ fn visit_order(store: &KindStore, rng: &mut Rng, mode: UpdateMode) -> Result<Vec
     Ok(order)
 }
 
-fn run_system(state: &mut State, system: &mut SystemSpec) -> Result<()> {
+/// Counts the motes a system is about to visit against the tick's budget.
+///
+/// # Errors
+///
+/// [`Error::WorkBudget`] when the tick's visits, this system's included, would pass [`TICK_WORK_BUDGET`].
+fn spend_visits(spent: &mut u64, visits: usize) -> Result<()> {
+    let total = u64::try_from(visits)
+        .ok()
+        .and_then(|count| spent.checked_add(count))
+        .filter(|total| *total <= TICK_WORK_BUDGET)
+        .ok_or(Error::WorkBudget { budget: TICK_WORK_BUDGET })?;
+    *spent = total;
+    Ok(())
+}
+
+fn run_system(state: &mut State, system: &mut SystemSpec, spent: &mut u64) -> Result<()> {
     let kind = state.kind(&system.kind)?;
     let synchronous = system.mode == UpdateMode::Synchronous;
     let (back, back_positions) = {
@@ -850,6 +882,7 @@ fn run_system(state: &mut State, system: &mut SystemSpec) -> Result<()> {
     };
     let store = state.stores.get(kind).ok_or_else(|| Error::UnknownKind(system.kind.clone()))?;
     let order = visit_order(store, &mut state.rng, system.mode)?;
+    spend_visits(spent, order.len())?;
     let tick = state.tick;
     let mut pass = Pass {
         state,

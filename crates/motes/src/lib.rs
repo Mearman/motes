@@ -61,4 +61,4 @@ pub use error::{Error, Result};
 pub use kind::{FieldSpec, FieldType, GeneratorSpec, KindSpec};
 pub use rng::{Rng, RngState};
 pub use topology::{Space, Topology};
-pub use world::{Pass, SpawnInit, SystemSpec, UpdateMode, World, WorldSpec};
+pub use world::{Pass, SpawnInit, SystemSpec, TICK_WORK_BUDGET, UpdateMode, World, WorldSpec};

@@ -56,6 +56,7 @@ export {
   without,
   xor,
 } from "./functions.ts";
+export { TICK_WORK_BUDGET } from "./work.ts";
 export type {
   AgentKind,
   AgentLayerOptions,

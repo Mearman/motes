@@ -13,8 +13,9 @@ import {
 } from "../functions.ts";
 import { cellsWithin as engineCellsWithin } from "../space.ts";
 import type { FieldSpec } from "../world.ts";
-import { current, kindOf } from "./frame.ts";
+import { current, kindOf, spendWork } from "./frame.ts";
 import { handleOf, isPoint, listOf, moteOf } from "./motes.ts";
+import { indicesBelow } from "./work.ts";
 import type {
   AgentKind,
   FieldRef,
@@ -130,6 +131,7 @@ export function* attempts(limit: number, until: () => boolean): Generator<number
         `the condition of a repeat until still fails after ${String(limit)} passes`,
       );
     }
+    spendWork(ONE);
     yield pass;
   }
 }
@@ -138,14 +140,15 @@ export function* attempts(limit: number, until: () => boolean): Generator<number
  * The integers from 0 up to a count, as doubles.
  * @param limit - A non-negative whole number.
  * @returns `[0, 1, ..., limit - 1]`.
- * @throws RangeError for a count that is not a non-negative whole number.
+ * @throws RangeError for a count that is not a non-negative whole number, or one that takes the tick past its work budget: each integer is a step, spent before the list is made.
  */
 export function range(limit: number): number[] {
   if (!Number.isInteger(limit) || limit < NONE) {
     throw new RangeError(`range takes a non-negative whole number, not ${String(limit)}`);
   }
+  spendWork(limit);
 
-  return Array.from({ length: limit }, (_, index) => index);
+  return indicesBelow(limit);
 }
 
 /**
@@ -238,12 +241,14 @@ export function withAppended<F extends Fields>(
     if (typeof value !== "number") {
       throw new TypeError("a list of numbers takes a number");
     }
+    spendWork(ONE);
 
     return [...list, value];
   }
   if (typeof value === "number") {
     throw new TypeError("a list of motes takes a mote");
   }
+  spendWork(ONE);
 
   return listOf([...list, value]);
 }
@@ -258,6 +263,7 @@ export function withAppended<F extends Fields>(
  */
 export function withItemAt(list: readonly number[], index: number, value: number): number[] {
   checkIndex("withItemAt", index, list.length);
+  spendWork(ONE);
 
   return list.map((element, at) => (at === index ? value : element));
 }
@@ -285,6 +291,8 @@ function totalOrder(a: number, b: number): number {
  * @returns The sorted copy.
  */
 export function ascending(list: readonly number[]): number[] {
+  spendWork(list.length);
+
   return list.toSorted(totalOrder);
 }
 
@@ -308,6 +316,8 @@ export function takeFirst<F extends Fields>(
     throw new RangeError(`takeFirst takes a non-negative whole number, not ${String(length)}`);
   }
 
+  spendWork(ONE);
+
   return isNumbers(list) ? list.slice(NONE, length) : listOf([...list].slice(NONE, length));
 }
 
@@ -318,6 +328,18 @@ export function takeFirst<F extends Fields>(
  * @returns True when some element equals it.
  */
 export function includesValue(list: readonly number[], value: number): boolean {
+  spendWork(list.length);
+
+  return holds(list, value);
+}
+
+/**
+ * Whether a list of numbers holds a number, by IEEE equality, without counting any work: for the helpers that count the whole of their own.
+ * @param list - The list.
+ * @param value - The number.
+ * @returns True when some element equals it.
+ */
+function holds(list: readonly number[], value: number): boolean {
   for (const element of list) {
     if (element === value) {
       return true;
@@ -343,9 +365,12 @@ export function without<F extends Fields>(
   removed: readonly number[] | Readonly<MoteList<F>>,
 ): MoteList<F> | number[] {
   if (isNumbers(list) && isNumbers(removed)) {
-    return list.filter((element) => !includesValue(removed, element));
+    spendWork(list.length + removed.length);
+
+    return list.filter((element) => !holds(removed, element));
   }
   if (!isNumbers(list) && !isNumbers(removed)) {
+    spendWork(list.length + removed.length);
     const slots = new Set(Array.from(removed, (mote) => mote.slot));
 
     return listOf(Array.from(list).filter((mote) => !slots.has(mote.slot)));

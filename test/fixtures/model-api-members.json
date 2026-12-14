@@ -1,6 +1,7 @@
 {
   "constants": {
-    "module.DEFAULT_BASELINE_TICKS": 100
+    "module.DEFAULT_BASELINE_TICKS": 100,
+    "module.TICK_WORK_BUDGET": 16777216
   },
   "members": [
     {
@@ -32,6 +33,11 @@
       "python": "DEFAULT_BASELINE_TICKS",
       "scope": "module",
       "typescript": "DEFAULT_BASELINE_TICKS"
+    },
+    {
+      "python": "TICK_WORK_BUDGET",
+      "scope": "module",
+      "typescript": "TICK_WORK_BUDGET"
     },
     {
       "python": "random",
@@ -1681,5 +1687,55 @@
         "throws": true
       }
     ]
-  }
+  },
+  "work": [
+    {
+      "python": "attempts",
+      "size": 1000,
+      "steps": 1000,
+      "typescript": "attempts"
+    },
+    {
+      "python": "upto",
+      "size": 1000,
+      "steps": 1000,
+      "typescript": "range"
+    },
+    {
+      "python": "ascending",
+      "size": 1000,
+      "steps": 1000,
+      "typescript": "ascending"
+    },
+    {
+      "python": "with_appended",
+      "size": 1000,
+      "steps": 1,
+      "typescript": "withAppended"
+    },
+    {
+      "python": "with_item_at",
+      "size": 1000,
+      "steps": 1,
+      "typescript": "withItemAt"
+    },
+    {
+      "python": "take_first",
+      "size": 1000,
+      "steps": 1,
+      "typescript": "takeFirst"
+    },
+    {
+      "python": "includes_value",
+      "size": 1000,
+      "steps": 1000,
+      "typescript": "includesValue"
+    },
+    {
+      "python": "without",
+      "size": 1000,
+      "steps": 1500,
+      "typescript": "without"
+    }
+  ]
 }
