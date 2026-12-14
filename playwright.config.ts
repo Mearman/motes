@@ -32,6 +32,8 @@ const TEST_HANG_GUARD_MS = 180_000;
 const ACTION_HANG_GUARD_MS = 60_000;
 
 export default defineConfig({
+  // Every test builds its own context and shares nothing, so tests run in parallel and a shard (`--shard`) takes whole tests, not whole files: one file holds most of the suite's work.
+  fullyParallel: true,
   projects: ALL.filter((name) => requested.includes(name)).map((name) => ({
     name,
     use: DEVICES[name],
