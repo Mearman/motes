@@ -144,9 +144,13 @@ export const canvasArea = style({
   minHeight: 0,
   minWidth: 0,
   overflow: "hidden",
-  // Beside its readouts, a square of the stage's full height.
+  // Beside its readouts, a square of the stage's full height, or narrower where the readouts take the width; the picture then sits at the top, under the run controls, rather than centred in a band taller than it.
   "@container": {
-    [LANDSCAPE]: { height: "100%", maxWidth: `calc(100% - ${rem(SIDE_READOUT_MIN_PX)})` },
+    [LANDSCAPE]: {
+      alignItems: "flex-start",
+      height: "100%",
+      maxWidth: `calc(100% - ${rem(SIDE_READOUT_MIN_PX)})`,
+    },
   },
   "@media": {
     // A phone gives the world a square of its width, up to a share of the window's height, ahead of the model's tabs below it.
