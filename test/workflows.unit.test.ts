@@ -168,11 +168,76 @@ describe("GitHub Actions workflows", () => {
     expect(condition).not.toContain("github.event_name == 'push'");
   });
 
-  it("names no release tag on a push, so the push run stays green without releasing", () => {
-    const run = stepsOf("version")
-      .map((step) => step.run)
-      .find((script) => typeof script === "string" && script.includes("INPUT_TAG"));
-    expect(run).toContain('if [ "$EVENT_NAME" = push ]; then');
+  describe("the release tag step", () => {
+    /**
+     * Runs the version job's tag step as the runner would, with `gh` stubbed to succeed.
+     * @param env - The step's environment as the workflow sets it for one kind of run.
+     * @returns The exit status, the stderr and the lines the step wrote to `GITHUB_OUTPUT`.
+     */
+    function tagStep(env: Readonly<Record<string, string>>) {
+      const script = stepsOf("version")
+        .map((step) => step.run)
+        .find((run): run is string => typeof run === "string" && run.includes("INPUT_TAG"));
+      if (script === undefined) {
+        throw new Error("the version job has no tag step");
+      }
+      const output = join(STUBS, "github-output");
+      writeFileSync(output, "");
+      const result = spawnSync("bash", ["-e", "-c", script], {
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          PATH: `${STUBS}:${process.env.PATH ?? ""}`,
+          GITHUB_OUTPUT: output,
+          INPUT_TAG: "",
+          RELEASED_TAG: "",
+          RELEASE_RESULT: "skipped",
+          REPOSITORY: "owner/repo",
+          GH_TOKEN: "",
+          ...env,
+        },
+      });
+
+      return {
+        code: result.status,
+        stderr: result.stderr,
+        outputs: readFileSync(output, "utf8").trim().split("\n"),
+      };
+    }
+
+    it("resolves a push to no tag and succeeds, so no package is built or published", () => {
+      const run = tagStep({ EVENT_NAME: "push" });
+      expect(run.code).toBe(0);
+      expect(run.outputs).toEqual(["tag="]);
+    });
+
+    it("publishes the tag a scheduled run's release cut", () => {
+      const run = tagStep({
+        EVENT_NAME: "schedule",
+        RELEASE_RESULT: "success",
+        RELEASED_TAG: "v1.2.3",
+      });
+      expect(run.code).toBe(0);
+      expect(run.outputs).toEqual(["ref=refs/tags/v1.2.3", "tag=v1.2.3"]);
+    });
+
+    it("resolves a scheduled run that cut nothing to no tag", () => {
+      const run = tagStep({ EVENT_NAME: "schedule", RELEASE_RESULT: "success" });
+      expect(run.code).toBe(0);
+      expect(run.outputs).toEqual(["tag="]);
+    });
+
+    it("publishes the tag a manual run names", () => {
+      const run = tagStep({ EVENT_NAME: "workflow_dispatch", INPUT_TAG: "v1.2.3" });
+      expect(run.code).toBe(0);
+      expect(run.outputs).toEqual(["ref=refs/tags/v1.2.3", "tag=v1.2.3"]);
+    });
+
+    it("fails loudly on a manual run with no tag whose release did not run", () => {
+      const run = tagStep({ EVENT_NAME: "workflow_dispatch" });
+      expect(run.code).toBe(1);
+      expect(run.stderr).toContain("a manual run with no tag must run on main");
+    });
   });
 
   it("schedules at most the release rate the registries allow", () => {
