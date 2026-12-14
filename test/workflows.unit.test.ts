@@ -266,6 +266,44 @@ describe("GitHub Actions workflows", () => {
     expect(unbounded).toEqual([]);
   });
 
+  describe("the Rust job", () => {
+    /** The operating systems the engine must be formatted, linted and tested on: its golden files and cfg-specific code are only proven where they are built. */
+    const OPERATING_SYSTEMS = ["ubuntu-latest", "macos-latest", "windows-latest"];
+
+    it("runs on every operating system through one matrix, not a copy per system", () => {
+      const job = jobs().get("rust");
+      const matrix = isRecord(job?.strategy) ? job.strategy.matrix : undefined;
+      expect(isRecord(matrix) ? matrix.os : undefined).toEqual(OPERATING_SYSTEMS);
+      expect(job?.["runs-on"]).toBe("${{ matrix.os }}");
+      expect([...jobs().keys()].filter((id) => id.startsWith("rust"))).toEqual(["rust"]);
+    });
+
+    it("lets one operating system's failure show beside the others", () => {
+      const strategy = jobs().get("rust")?.strategy;
+      expect(isRecord(strategy) ? strategy["fail-fast"] : undefined).toBe(false);
+    });
+
+    it("checks formatting and denies every clippy warning on each system, with and without default features", () => {
+      const commands = stepsOf("rust").map((step) => String(step.run));
+      expect(commands).toContain("cargo fmt --all --check");
+      expect(commands).toContain(
+        "cargo clippy --workspace --all-targets --all-features -- -D warnings",
+      );
+      expect(commands).toContain(
+        "cargo clippy -p motes --lib --no-default-features -- -D warnings",
+      );
+      expect(commands).toContain("cargo test --workspace --all-features");
+      for (const step of stepsOf("rust")) {
+        if (
+          String(step.run).startsWith("cargo clippy") ||
+          String(step.run).startsWith("cargo fmt")
+        ) {
+          expect(step.if).toBeUndefined();
+        }
+      }
+    });
+  });
+
   describe("the browser engine jobs", () => {
     /** How many times shorter than its job's timeout a single test's limit must be, so one hung test fails that test, with its trace, long before the job is cancelled. */
     const TEST_LIMITS_PER_JOB = 5;
