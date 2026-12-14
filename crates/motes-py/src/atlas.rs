@@ -374,7 +374,7 @@ pub struct CouplingTier {
 }
 
 impl CouplingTier {
-    fn send_and_recv<R>(
+    fn send_and_recv<R: Send>(
         &self,
         make: impl FnOnce(mpsc::Sender<Result<R, Error>>) -> CouplingCmd,
     ) -> PyResult<R> {
@@ -385,7 +385,8 @@ impl CouplingTier {
         if self.tx.send(make(reply_tx)).is_err() {
             return Err(PyRuntimeError::new_err(OUTSIDE_COUPLING));
         }
-        let Ok(result) = reply_rx.recv() else {
+        // The engine thread answers while this thread waits, and answering may call a Python callback (a generated field's generator), which needs the interpreter, so the wait must not hold it.
+        let Ok(result) = Python::attach(|py| py.detach(move || reply_rx.recv())) else {
             return Err(PyRuntimeError::new_err(OUTSIDE_COUPLING));
         };
         py_result(result)
