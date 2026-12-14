@@ -12,6 +12,9 @@ const VIEW_MS = 60_000;
 /** A path under the Python runtime's, which the service worker answers from the network when the runtime's cache lacks it, so the response is the server's to end. */
 const DOWNLOAD = "/pyodide/unfinished.bin";
 
+/** A jump of the page's clock far beyond the wait the notice allows for the browser to activate the new version, so the check does not depend on the wait's value. */
+const PAST_THE_WAIT_MS = 86_400_000;
+
 test("taking an update while the running version is still answering a request says it is updating, and the update completes once the request ends", async ({
   context,
   page,
@@ -47,6 +50,49 @@ test("taking an update while the running version is still answering a request sa
     );
 
     end();
+    await updateTaken(page, watch, NEXT_BUILD_ID, VIEW_MS);
+  } finally {
+    await server.close();
+  }
+});
+
+test("an update the browser does not activate offers a plain reload and keeps Dismiss, and the reload brings the new version once the request ends", async ({
+  context,
+  page,
+}) => {
+  test.setTimeout(TEST_MS);
+  const server = await serveBuild(DIST);
+  try {
+    const watch = await watchFaults(context, page, new URL(server.origin).origin);
+    await page.goto(server.origin);
+    await offlineReady(page, watch);
+    await watch.leave();
+    await page.goto(server.origin);
+    expect(await controlled(page)).toBe(true);
+
+    server.serve(NEXT_BUILD);
+    const end = server.hold(DOWNLOAD);
+    await page.evaluate(
+      "navigator.serviceWorker.getRegistration().then((registration) => registration.update())",
+    );
+    const prompt = page.getByTestId("update-prompt");
+    await expect(prompt).toHaveAttribute("data-update", "waiting", { timeout: READY_MS });
+    await page.evaluate(
+      `fetch(${JSON.stringify(new URL(DOWNLOAD, server.origin).href)}).then((response) => { globalThis.unfinished = response.arrayBuffer(); })`,
+    );
+    await page.waitForFunction("globalThis.unfinished !== undefined");
+    // The page's clock is the test's, so the wait for the browser passes by jumping the clock and not by waiting for it.
+    await page.clock.install();
+    await prompt.getByRole("button", { name: "Reload" }).click();
+    await expect(prompt).toHaveAttribute("data-update", "applying");
+    await page.clock.fastForward(PAST_THE_WAIT_MS);
+    await expect(prompt).toHaveAttribute("data-update", "stalled");
+    await expect(prompt.getByRole("button", { name: "Dismiss" })).toBeEnabled();
+    const reload = prompt.getByRole("button", { name: "Reload" });
+    await expect(reload).toBeEnabled();
+
+    end();
+    await Promise.all([page.waitForEvent("load"), reload.click()]);
     await updateTaken(page, watch, NEXT_BUILD_ID, VIEW_MS);
   } finally {
     await server.close();
