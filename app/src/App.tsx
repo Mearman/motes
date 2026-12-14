@@ -1,13 +1,16 @@
 import { lazy, Suspense, useEffect, useMemo } from "react";
 import type { ReactElement } from "react";
+import { findModel } from "./catalogue.ts";
 import { Gallery } from "./components/gallery.tsx";
 import { ModelPage } from "./components/model-page.tsx";
 import { DocumentSkeleton, PageErrorBoundary, ProblemState } from "./components/states.tsx";
 import { useUpdateNotice } from "./components/update-prompt.tsx";
+import { findPreset } from "./experiments/presets.ts";
 import { useHash } from "./hooks/use-hash.ts";
 import { parseRoute } from "./route.ts";
 import type { Route } from "./route.ts";
 import { LayoutProvider } from "./workbench/layout.tsx";
+import { useWorkbenchStatus } from "./workbench/status-store.ts";
 import { Workbench } from "./workbench/workbench.tsx";
 
 /** The experiments, loaded apart from the viewer since most visits never open them. */
@@ -33,6 +36,37 @@ const DOCUMENT_TITLES: Readonly<Record<Route["kind"], string>> = {
   run: "Model · motes",
   unknown: "Page not found · motes",
 };
+
+function titleFor(route: Route, openModelTitle: string | undefined): string {
+  switch (route.kind) {
+    case "model": {
+      const model = findModel(route.id);
+
+      return model === undefined ? DOCUMENT_TITLES.model : `${model.title} · motes`;
+    }
+    case "run":
+      return openModelTitle === undefined ? DOCUMENT_TITLES.run : `${openModelTitle} · motes`;
+    case "new-experiment": {
+      const model = findModel(route.model);
+
+      return model === undefined
+        ? DOCUMENT_TITLES["new-experiment"]
+        : `Experiment: ${model.title} · motes`;
+    }
+    case "preset": {
+      const preset = findPreset(route.id);
+
+      return preset === undefined ? DOCUMENT_TITLES.preset : `${preset.title} · motes`;
+    }
+    case "experiment":
+    case "experiments":
+    case "gallery":
+    case "unknown":
+      break;
+  }
+
+  return DOCUMENT_TITLES[route.kind];
+}
 
 function Page(props: { readonly route: Route }): ReactElement {
   const { route } = props;
@@ -69,10 +103,11 @@ export function App(): ReactElement {
   const hash = useHash();
   // The route is parsed once per fragment the user arrives at. The viewer rewrites the fragment in place without a hashchange event, so it never reopens itself.
   const route = useMemo(() => parseRoute(hash), [hash]);
+  const { model: openModel } = useWorkbenchStatus();
   useUpdateNotice();
   useEffect(() => {
-    document.title = DOCUMENT_TITLES[route.kind];
-  }, [route]);
+    document.title = titleFor(route, openModel?.title);
+  }, [openModel?.title, route]);
 
   return (
     <LayoutProvider>
