@@ -821,6 +821,8 @@ for (const size of SIZES) {
       }, info) => {
         await page.setViewportSize(size);
         await arrange(page, { dock: "right", scheme });
+        // The view controls sit in the Layers tab, beside the layer switches.
+        await store(page, { "motes-layout-model-tab": JSON.stringify("layers") });
         await page.goto(`/#/model/${depth.model}`);
         const world = page.getByRole("region", { name: /^(?:Box|Globe) of / });
         await expect(world).toBeVisible({ timeout: DRAW_MS });
@@ -828,7 +830,7 @@ for (const size of SIZES) {
           timeout: DRAW_MS,
         });
         if (depth.openCut) {
-          await page.getByRole("switch", { name: "Cut away part of the box" }).check();
+          await page.getByRole("checkbox", { name: "Cut away part of the box" }).check();
         }
         const view = page.getByRole("region", { name: "View" });
         const controls: readonly (readonly [string, Locator])[] = [
