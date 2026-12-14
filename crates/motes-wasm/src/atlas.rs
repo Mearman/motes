@@ -683,8 +683,8 @@ impl EngineAtlas {
             )));
         }
         let mut init = SpawnInit::at(position);
-        for (name, value) in names.iter().zip(values) {
-            init = init.with(name.clone(), *value);
+        for (name, value) in names.into_iter().zip(values) {
+            init = init.with(name, *value);
         }
         self.enter(|atlas| atlas.tier_mut(tier)?.spawn(kind, &init).map(js::u64_to_f64))
     }
