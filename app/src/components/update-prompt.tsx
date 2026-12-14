@@ -4,6 +4,7 @@ import type { ReactElement } from "react";
 import { useRegisterSW } from "virtual:pwa-register/react";
 import { noteRegisterError, watchRegistration } from "../offline/service-worker.ts";
 import { log } from "../workbench/output-log.ts";
+import { activationWaitMs } from "./update-wait.ts";
 
 /** A new version waiting, and how to take it up or put it off. */
 interface WaitingUpdate {
@@ -11,11 +12,19 @@ interface WaitingUpdate {
   readonly reload: () => void;
 }
 
-/** The waiting version, and whether the user has taken it: the browser activates it only once the service worker in use has no request left to answer, so between the click and the reload the notice says it is applying. */
+/** Where the update is: waiting for the user, taken and waiting for the browser to activate it (it does so only once the service worker in use has no request left to answer), or taken and not activated within the wait, which leaves a plain reload to the user. */
+type UpdatePhase = "applying" | "stalled" | "waiting";
+
+/** The waiting version and where it is. */
 interface UpdateState {
-  readonly applying: boolean;
+  readonly phase: UpdatePhase;
   readonly update: WaitingUpdate;
 }
+
+/** How long the notice waits for the browser to activate the new version, from the largest file the service worker answers. */
+const ACTIVATION_WAIT_MS = activationWaitMs(
+  Math.max(...__MOTES_PYTHON_RUNTIME__.files.map((file) => file.bytes)),
+);
 
 let state: UpdateState | undefined;
 const listeners = new Set<() => void>();
@@ -82,15 +91,32 @@ export function useUpdateNotice(): void {
           setNeedRefresh(false);
         },
         reload: () => {
-          setState({ applying: true, update });
+          setState({ phase: "applying", update });
           void updateServiceWorker(true);
+          setTimeout(() => {
+            // The page reloads once the browser activates the version; a notice still applying then has not been served.
+            if (state?.update === update && state.phase === "applying") {
+              setState({ phase: "stalled", update });
+            }
+          }, ACTIVATION_WAIT_MS);
         },
       };
-      setState({ applying: false, update });
+      setState({ phase: "waiting", update });
     } else {
       setState(undefined);
     }
   }, [needRefresh, setNeedRefresh, updateServiceWorker]);
+}
+
+/** What the notice says in each phase. */
+const NOTICE: Readonly<Record<UpdatePhase, string>> = {
+  applying: "Updating.",
+  stalled: "The update has not started yet. Reloading the page offers it again.",
+  waiting: "A new version is available.",
+};
+
+function reloadPage(): void {
+  globalThis.location.reload();
 }
 
 /**
@@ -102,18 +128,18 @@ export function UpdateStatus(): ReactElement | undefined {
   if (current === undefined) {
     return undefined;
   }
-  const { applying, update } = current;
+  const { phase, update } = current;
+  const applying = phase === "applying";
 
   return (
-    <Group
-      data-testid="update-prompt"
-      data-update={applying ? "applying" : "waiting"}
-      gap={4}
-      role="status"
-      wrap="nowrap"
-    >
-      <span>{applying ? "Updating." : "A new version is available."}</span>
-      <Button disabled={applying} onClick={update.reload} size="compact-sm" variant="filled">
+    <Group data-testid="update-prompt" data-update={phase} gap={4} role="status" wrap="nowrap">
+      <span>{NOTICE[phase]}</span>
+      <Button
+        disabled={applying}
+        onClick={phase === "stalled" ? reloadPage : update.reload}
+        size="compact-sm"
+        variant="filled"
+      >
         Reload
       </Button>
       <Button
