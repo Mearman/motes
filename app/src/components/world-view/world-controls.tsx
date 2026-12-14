@@ -269,14 +269,15 @@ export function WorldControls(props: WorldControlsProps): ReactElement | undefin
     );
 
   if (compact) {
-    // One strip under the picture: the mode, the axis that plays, and a menu holding the rest, so the picture keeps its height on a phone.
+    // One strip under the picture: the mode, the axis that plays, and a menu holding the rest (a globe has only its camera reset, so no menu), so the picture keeps its height on a phone.
     const [first, ...others] = held;
 
     return (
       <Stack aria-label="View" component="section" gap="xs">
         <Group gap="xs" justify="space-between" wrap="nowrap">
           {modeControl}
-          {world === undefined ? undefined : (
+          {world?.mode === "globe" ? resetCamera : undefined}
+          {world === undefined || world.mode === "globe" ? undefined : (
             <Popover position="top-end" shadow="md" width={POPOVER_WIDTH_PX} withArrow>
               <Popover.Target>
                 <Button aria-label="Axes and cut" size="compact-sm" variant="default">
