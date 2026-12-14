@@ -1,7 +1,7 @@
-/** The height of the header and of the status bar, and the width of the activity bar, in pixels. */
+/** The height of the header and of the status bar, and the width of the activity bar, in pixels: wide enough for the longest activity name at the label size, with room for a wider font. */
 export const HEADER_HEIGHT = 44;
 export const STATUS_HEIGHT = 28;
-export const ACTIVITY_WIDTH = 64;
+export const ACTIVITY_WIDTH = 76;
 /** The side panel's width in pixels: where it opens, and how narrow and wide it may be dragged. */
 export const SIDE_WIDTH = { initial: 288, max: 560, min: 208 } as const;
 /** The bottom panel's height in pixels. */
