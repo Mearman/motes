@@ -1,19 +1,39 @@
 import { MAX_LOOP_PRODUCT } from "@mearman/motes/document";
 import type { WorkerRequest, WorkerResponse } from "@mearman/motes/web";
 
-/** The most microseconds one step of a tick's work is allowed to take on the slowest engine the app runs in: a mote a rule visits, a pass of a loop or an element of a list, each through the engine and the printed program. */
+/** The microseconds one step of a tick's work takes on an idle machine: a mote a rule visits, a pass of a loop or an element of a list, each through the engine and the printed program. */
 const STEP_MICROSECONDS = 1;
+/** How many times slower a page may run than on an idle machine: it shares its machine with other pages and engines, as the browser checks of CI do. */
+const SHARED_MACHINE_SLOWDOWN = 10;
 const MICROSECONDS_PER_SECOND = 1_000_000;
 const MILLISECONDS_PER_SECOND = 1000;
+/** The ticks a second of a playing run is drawn in frames of: the runner draws at most this many frames a second and computes several ticks per frame above it. */
+const FRAMES_PER_SECOND = 60;
 
 /**
- * How long the page waits for the runner's next answer before it gives up on the model.
+ * How long the page waits for the runner to finish one tick before it gives up on the model.
  *
- * The work budget of a tick (`TICK_WORK_BUDGET`, which the validator's `MAX_LOOP_PRODUCT` equals) ends a tick that does too many steps, so a tick the budget allows is at most that many steps. At the most one step takes, that is the whole budget in microseconds, rounded up to a whole second. A tick that outlasts it is doing work the budget cannot count (native code the engine runs, such as the noise functions with a huge number of octaves), not steps, so the page stops waiting. This is a safety net for the user and no part of the determinism contract: no digest depends on it.
+ * The work budget of a tick (`TICK_WORK_BUDGET`, which the validator's `MAX_LOOP_PRODUCT` equals) ends a tick that does too many steps, so a tick the budget allows is at most that many steps. At the most one step takes on an idle machine, slowed as far as a shared machine slows it, that is the whole budget in microseconds, rounded up to a whole second. A tick that outlasts it is doing work the budget cannot count (native code the engine runs, such as the noise functions with a huge number of octaves, or the copy of an ever longer list), not steps, so the page stops waiting. This is a safety net for the user and no part of the determinism contract: no digest depends on it.
  */
 export const TICK_WATCHDOG_MS =
-  Math.ceil((MAX_LOOP_PRODUCT * STEP_MICROSECONDS) / MICROSECONDS_PER_SECOND) *
-  MILLISECONDS_PER_SECOND;
+  Math.ceil(
+    (MAX_LOOP_PRODUCT * STEP_MICROSECONDS * SHARED_MACHINE_SLOWDOWN) / MICROSECONDS_PER_SECOND,
+  ) * MILLISECONDS_PER_SECOND;
+
+/**
+ * How many ticks a request makes the runner compute before it answers, which its wait is multiplied by: a build computes up to the tick it opens at (and builds the world, which counts as one more), a seek at most the tick it goes to, and a frame of a playing run as many as the speed asks for in a frame.
+ * @param request - The request.
+ * @returns At least 1.
+ */
+function ticksOf(request: WorkerRequest): number {
+  if (request.type === "init" || request.type === "seek") {
+    return request.tick + 1;
+  }
+
+  return request.type === "play"
+    ? Math.max(1, Math.round(request.ticksPerSecond / FRAMES_PER_SECOND))
+    : 1;
+}
 
 /** What the page tells the user when the watchdog stops the runner. */
 export const TICK_STALLED_MESSAGE =
@@ -54,20 +74,22 @@ export function createRunnerWatchdog(
   let timer: ReturnType<typeof setTimeout> | undefined;
   let playing = false;
   let stalled = false;
+  /** The wait of each frame while playing: the ticks of a frame, set by the play request. */
+  let frameTicks = 1;
   const disarm = (): void => {
     if (timer !== undefined) {
       clearTimeout(timer);
       timer = undefined;
     }
   };
-  const arm = (): void => {
+  const arm = (ticks: number): void => {
     disarm();
     timer = setTimeout(() => {
       timer = undefined;
       stalled = true;
       playing = false;
       onStall();
-    }, delay);
+    }, delay * ticks);
   };
 
   return {
@@ -84,7 +106,7 @@ export function createRunnerWatchdog(
         playing = false;
       }
       if (playing) {
-        arm();
+        arm(frameTicks);
       } else {
         disarm();
       }
@@ -95,11 +117,12 @@ export function createRunnerWatchdog(
       }
       if (request.type === "play") {
         playing = true;
+        frameTicks = ticksOf(request);
       }
       if (request.type === "pause") {
         playing = false;
       }
-      arm();
+      arm(ticksOf(request));
     },
   };
 }
