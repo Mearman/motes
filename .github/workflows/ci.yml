@@ -213,11 +213,15 @@ jobs:
       - name: Every engine passed
         run: test "${{ needs.engine.result }}" = success
 
-  # The Rust engine: formatting, the strict lints (clippy.toml bans every float function a platform may approximate), the tests and the documentation. The toolchain and its components come from rust-toolchain.toml.
+  # The Rust engine on every operating system the release builds for: formatting, the strict lints (clippy.toml bans every float function a platform may approximate), the tests and the documentation. Platform-specific code is linted only where it compiles, and the golden files pin every bit the engine produces, so passing them on each system is what shows a world is identical everywhere. The toolchain and its components come from rust-toolchain.toml.
   rust:
-    name: Rust lint, test and docs
+    name: Rust (${{ matrix.os }})
     if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.tag != '') }}
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -231,36 +235,14 @@ jobs:
       - run: cargo doc --workspace --no-deps --all-features
         env:
           RUSTDOCFLAGS: -D warnings
-      # A release stamps the tag's version into the workspace for the build only. Doing it here, last, on this disposable checkout proves the stamped workspace still resolves and the crate still packages, so a release run is never the first to find out.
+      # A release stamps the tag's version into the workspace for the build only, and builds wheels on Windows too. Doing it here, last, on this disposable checkout proves the stamped workspace still resolves and the crate still packages on each system, so a release run is never the first to find out.
       - uses: actions/setup-node@v4
         with:
           node-version: 26
       - run: node scripts/stamp-version.ts v9.9.9
       - run: cargo metadata --locked --format-version 1 > /dev/null
-      - run: cargo package --package motes --allow-dirty --locked
-
-  # The golden files pin every bit the engine produces, so passing them on each operating system is what shows a world is identical everywhere.
-  rust-platforms:
-    name: Rust tests (${{ matrix.os }})
-    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.tag != '') }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - run: rustup toolchain install
-      - uses: Swatinem/rust-cache@v2
-      - run: cargo test --workspace --all-features
-      # The release builds wheels on Windows too, so the stamp must work on its checkout.
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 26
-      - run: node scripts/stamp-version.ts v9.9.9
-      - run: cargo metadata --locked --format-version 1 --no-deps --quiet
         shell: bash
+      - run: cargo package --package motes --allow-dirty --locked
 
   # Every program of the document corpus printed as Python, written to the runner's temp directory beside what the same documents printed as TypeScript do on the WebAssembly engine, and handed to the Python jobs, which run them on the wheel and compare. The printed programs are generated here each run and never committed.
   corpus:
@@ -494,7 +476,7 @@ jobs:
   # Releases only what the check, WebAssembly, Python, smoke, engines and Rust jobs passed, so a red commit is never tagged or published. semantic-release cuts the tag and the GitHub Release and publishes nothing; the tag it cuts, if any, is this job's output, which the packaging jobs below build and publish. A release commits nothing: the tag is the version.
   release:
     name: Release
-    needs: [check, wasm, pyodide, corpus, python, smoke, engines, rust, rust-platforms]
+    needs: [check, wasm, pyodide, corpus, python, smoke, engines, rust]
     if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.tag == ''))
     runs-on: ubuntu-latest
     timeout-minutes: 20
