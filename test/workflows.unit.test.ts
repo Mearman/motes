@@ -168,6 +168,13 @@ describe("GitHub Actions workflows", () => {
     expect(condition).not.toContain("github.event_name == 'push'");
   });
 
+  it("names no release tag on a push, so the push run stays green without releasing", () => {
+    const run = stepsOf("version")
+      .map((step) => step.run)
+      .find((script) => typeof script === "string" && script.includes("INPUT_TAG"));
+    expect(run).toContain('if [ "$EVENT_NAME" = push ]; then');
+  });
+
   it("schedules at most the release rate the registries allow", () => {
     const schedule = triggers().schedule;
     if (!Array.isArray(schedule) || schedule.length !== 1 || !isRecord(schedule[0])) {
