@@ -43,7 +43,7 @@ From there you can change the parameters in the side panel, press the "Copy link
 
 The address of the app always holds the whole state of what you are looking at: the model, its parameters, the seed, the tick, and what is drawn and from where. Copy the address, or press "Copy link", and whoever opens it sees the model as you left it.
 
-A link starts with `#/run/1.`. The `1` is the link format's major version, which is not the release version. A shared link opens paused, at the tick it was copied at, so press "Play" to run it on. The app refuses a link with another major version and says so. Any other link opens, and it rebuilds the same run because the engine is deterministic. GitHub Pages serves the latest build only, so there is no per-version address to pin.
+A link starts with `#/run/3.`. The `3` is the link format's major version, which is not the release version. A shared link opens paused, at the tick it was copied at, so press "Play" to run it on. The app refuses a link with another major version and says so. Any other link opens, and it rebuilds the same run because the engine is deterministic. GitHub Pages serves the latest build only, so there is no per-version address to pin.
 
 The command line writes the same links. `motes link life --seed 7 --tick 50 --base-url https://mearman.github.io/motes/` prints a whole URL. Here `--tick` is the position the link opens at, while `--ticks` on `motes run` and `motes search` is how many ticks to run. Without `--base-url` it prints only the fragment that follows the app's address.
 
@@ -158,7 +158,7 @@ motes models list
 motes run life --param size=16 --param density=0.4 --seed 7 --ticks 20
 ```
 
-`motes models list` prints the id of every model with its category and summary. `motes run` prints the final metrics as one JSON line, the line under "Each snippet below". Add `--metrics-every 10` to print a line every ten ticks.
+`motes models list` prints the id of every model with its category and summary (including `heavens-river`, a full-scale 3-strand `(3, 2)` torus-knot topopolis of `1,800,000 × 560`-mile segments in Eta Leporis). `motes run` prints the final metrics as one JSON line, the line under "Each snippet below". Add `--metrics-every 10` to print a line every ten ticks, or `--tier N` / `--segment S` to project multi-scale topopolis states purely.
 
 `motes link` prints the share link of a run. It carries the parameters you set with `--param`, and any parameter you leave out takes the model's default:
 
@@ -166,7 +166,7 @@ motes run life --param size=16 --param density=0.4 --seed 7 --ticks 20
 motes link life --param size=16 --param density=0.4 --seed 7 --tick 50
 ```
 
-The link is `#/run/1.` followed by the run's state encoded as text. Decoded, that state holds `"m":"life"`, `"p":{"density":0.4,"size":16}`, `"s":7` and `"t":50`, so the link opens the app on exactly that run.
+The link is `#/run/3.` followed by the run's state encoded as text. Decoded, that state holds `"m":"life"`, `"p":{"density":0.4,"size":16}`, `"s":7` and `"t":50`, so the link opens the app on exactly that run.
 
 ## Run a search from the command line
 
@@ -180,9 +180,9 @@ motes search life --searcher random --objective density:min \
 It prints three lines, here with each `link` cut short:
 
 ```text
-{"index":0,"candidate":0,"replicate":0,"seed":3815847871,"parameters":{"density":0.4001841981895268},"metrics":{"alive":43.0,"density":0.16796875},"link":"#/run/1.eyJtIjoi..."}
-{"index":1,"candidate":1,"replicate":0,"seed":3815847871,"parameters":{"density":0.2081180552719161},"metrics":{"alive":53.0,"density":0.20703125},"link":"#/run/1.eyJtIjoi..."}
-{"index":2,"candidate":2,"replicate":0,"seed":3815847871,"parameters":{"density":0.3755946296965703},"metrics":{"alive":47.0,"density":0.18359375},"link":"#/run/1.eyJtIjoi..."}
+{"index":0,"candidate":0,"replicate":0,"seed":3815847871,"parameters":{"density":0.4001841981895268},"metrics":{"alive":43.0,"density":0.16796875},"link":"#/run/3.eyJtIjoi..."}
+{"index":1,"candidate":1,"replicate":0,"seed":3815847871,"parameters":{"density":0.2081180552719161},"metrics":{"alive":53.0,"density":0.20703125},"link":"#/run/3.eyJtIjoi..."}
+{"index":2,"candidate":2,"replicate":0,"seed":3815847871,"parameters":{"density":0.3755946296965703},"metrics":{"alive":47.0,"density":0.18359375},"link":"#/run/3.eyJtIjoi..."}
 ```
 
 The `--objective` flag takes `METRIC:min` to minimise a metric and `METRIC:max` to maximise it. The fields of each line are:
@@ -217,7 +217,7 @@ The file holds 24 lines. The run with the highest `density` metric is index 17:
   "seed": 3815847871,
   "parameters": { "density": 0.3634206706056884 },
   "metrics": { "alive": 74.0, "density": 0.2890625 },
-  "link": "#/run/1.eyJtIjoibGlmZSIs..."
+  "link": "#/run/3.eyJtIjoibGlmZSIs..."
 }
 ```
 

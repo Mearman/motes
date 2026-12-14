@@ -13,7 +13,7 @@ This page describes the second part. Both packages share it through the crate [`
 
 `motes-host` holds everything the two packages expose about models and search. Each package is a thin layer over it, so they cannot drift apart. Its modules are:
 
-- `scenario`: the registry described as data (`listModels` or `motes.models.list`). It also gives a model's world with metrics, snapshots, its space and layer readout. The space covers dimensions, cell count, cell centres, axis sizes and the cell containing a point. The readout covers each agent layer's motes: positions and the fields the model declares for colour, size and heading.
+- `scenario`: the registry described as data (`listModels` or `motes.models.list`). It also gives a model's world with metrics, snapshots (v3 diff-only), its `SpaceDescription` (avoiding eager `centres` allocations on billion-cell spaces), tiered/windowed projections (`tierCount`, `tierSpace`, `orbitalFrame`, `segmentFrame`, `inspectSegmentCell`), and layer readouts. All cell identifiers use validated 64-bit `CellId` integers (`< 2^53`), alongside sparse chunked kinds, multi-channel delayed `Link`s, deterministic `Signal` queues, `NetworkSpace`, `TopopolisSpace`, `OrbitalSystemSpace`, and coupled `Atlas` hierarchies. The readout covers each agent layer's motes: positions and the fields the model declares for colour, size and heading.
 - `request`: a search or analysis as plain data, read from JSON text straight into typed structs. Text is never read through `serde_json::Value`, whose objects sort their keys. The order of a space's parameters is part of the search, so sorting would change it.
 - `stepped`: a search driven a step at a time, shard numbering and the merge of shard logs.
 - `summary`: the statistics of a search's log, finished or still growing (`summariseLog` or `motes.search.summarise`). They are averaged metrics, the objectives the searcher is told, feasibility, non-dominated rank and replicate confidence intervals.
@@ -47,19 +47,20 @@ A shard keeps the runs whose log position `candidate * replicates + replicate` l
 
 ## What the tests pin
 
-Two sets of committed files pin the behaviour:
+A single schema-locked manifest, `crates/motes/tests/golden/v3_manifest.json` (`formatVersion: 3` and `schemaHash`), pins every layer:
 
-- Baselines, in `crates/motes/tests/baselines/models.json`. They hold each model's metrics and, for each agent layer, the number of motes and a digest of every array of its readout.
-- Search goldens, in `crates/motes/tests/golden/search.json` and the search and sensitivity entries of `search_numeric.json`.
+- Layer-A primitives (`maths`, `rng`, `noise`, `transfers`), `spaces` (`cubic`, `hex`, `geodesic`, `network`, `topopolis`, `orbital`), and golden `worlds`.
+- Registered model `baselines` (metrics and agent-layer readouts), `search` and `searchNumeric` goldens, and `crossLanguageModels` snapshot digests.
 
-They are reproduced to the bit by three suites:
+They are reproduced to the bit by all suites:
 
-- `motes-host`'s own tests.
+- `motes` (`golden` and `invariants`) and `motes-host` tests.
 - The WebAssembly package, under Node and in Chromium, Firefox and WebKit, on a page and in a module worker.
-- The wheel, on Linux, macOS and Windows.
+- The Python wheel and Pyodide runtime, on Linux, macOS and Windows.
+- `motes-cli` snapshot links and `run` outputs.
 
 Every search runs through the step API with its runs completed in a shuffled order.
 
-The `linearAlgebra` and `gaussianProcess` entries of `search_numeric.json` pin numerical building blocks that no search option reaches, so the bindings do not reproduce them.
+The `linearAlgebra` and `gaussianProcess` entries of `searchNumeric` pin numerical building blocks that no search option reaches, so the bindings do not reproduce them.
 
 The clean-consumer smoke test also runs a registered model from each packed artefact. It requires the same digest of its metrics everywhere.

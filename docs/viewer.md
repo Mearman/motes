@@ -1,24 +1,29 @@
 # The model viewer
 
-> The viewer draws a model's space in the way that suits it: a `slice`, a box of cells or a `globe`. It is for people reading a running model in the app and for contributors changing how it is drawn.
+> The viewer draws a model's space in the way that suits it: a `slice`, a box of cells, a `globe`, or the hierarchical `orbital` and `topopolis` views for multi-scale worlds. It is for people reading a running model in the app and for contributors changing how it is drawn.
 
 Each space offers a set of view modes. A model opens in the first mode in the table, and the mode switch offers the rest.
 
-| Space                                   | Modes                                      |
-| --------------------------------------- | ------------------------------------------ |
-| A lattice of four or more axes          | `volume4d`, `volume3d`, `slice`            |
-| A lattice of three axes                 | `volume3d`, `slice`                        |
-| A geodesic sphere                       | `globe`, `slice` (the equirectangular map) |
-| A lattice of one or two axes, a network | `slice`                                    |
+| Space                                   | Modes                                               |
+| --------------------------------------- | --------------------------------------------------- |
+| Multi-scale topopolis / orbital system  | `orbital`, `topopolis`, `slice` (unwrapped 4-river) |
+| A lattice of four or more axes          | `volume4d`, `volume3d`, `slice`                     |
+| A lattice of three axes                 | `volume3d`, `slice`                                 |
+| A geodesic sphere                       | `globe`, `slice` (the equirectangular map)          |
+| A lattice of one or two axes, a network | `slice`                                             |
 
 The modes are:
 
-- `slice` is the flat picture of [`src/web/slice.ts`](../src/web/slice.ts). It shows two chosen axes, with a slider for the position along every other axis.
+- `slice` is the flat picture of [`src/web/slice.ts`](../src/web/slice.ts). It shows two chosen axes, with a slider for the position along every other axis, or an unwrapped four-river segment grid on a topopolis.
 - `volume3d` draws three chosen axes as a box of cells, with the other axes held at one position each.
 - `volume4d` is the same box. The first held axis is offered as a slider that also plays through its positions.
 - `globe` draws the sphere as one polygon per cell.
+- `orbital` draws the Eta Leporis star system, planets (including dead Quin and the mined orbital gap), light-speed relay signals, spin-transfer docks, and the 3-strand `(3, 2)` torus-knot megastructure; clicking along the torus knot jumps directly into `topopolis` at that segment.
+- `topopolis` draws one 560-mile topopolis segment in 3D as a curved cylinder with `Exterior`, `Cutaway`, and `Interior` sections, showing its four counter-flowing braided rivers (`Arcadia`, `Utopia`, `Paradise`, `Nirvana`), hollow mountain end walls, iris diaphragms, central light baffle, axial stays, and projected interior agents.
 
-Agents are drawn in every mode from the same `agentLayers`, with the same switches. They appear as marks in the box or on the globe, with a short line for a `heading`. In a box, as in a `slice`, an agent is shown when the cell it is in lies in the box.
+Agents are drawn in every mode from the same `agentLayers`, with the same switches. They appear as marks in the box, on the globe, or inside the curved topopolis cylinder, with a short line for a `heading`. In a box, as in a `slice`, an agent is shown when the cell it is in lies in the box.
+
+On multi-scale topopolis models (`heavens-river`), the `layers` tab also mounts **Segment navigator** so you can jump to any segment `0..1,799,999`, switch strands (`1–3`) or cutaway modes, jump between focus and spin-transfer docks, inspect climate/day-night state purely via `&self` projection without mutating simulation state, and press **Simulate this segment** to promote the viewed segment into the active `focusSegment` parameter.
 
 ## Turning and inspecting
 
@@ -30,15 +35,15 @@ Drag to turn, and use the wheel or a pinch to zoom. You can also focus the pictu
 
 Nothing turns on its own, so the `prefers-reduced-motion` setting needs nothing switched off. A box can be cut away along any of its drawn axes.
 
-Clicking a cell asks the worker for the cell, its coordinates and every layer's value there. Clicking an agent reads out its layer and position. The readout appears in the `inspector` tab of the side panel.
+Clicking a cell (or an orbital body) asks the worker for its readout without mutating world state, snapshot bytes, or RNG streams (strict observation invariance). The readout appears in the `inspector` tab of the side panel.
 
 The background, the box's edges and floor grid, the axis gizmo and the outline of agent marks take the theme's colours. They are read from its CSS variables in [`app/src/theme/theme.ts`](../app/src/theme/theme.ts), so they follow the colour scheme.
 
-Cells keep their palette colours in either scheme, so they match the legend and the `slice`. The `globe` is drawn without lighting for the same reason. A box shades its faces by a fixed amount per side so it reads as a solid.
+Cells keep their palette colours in either scheme, so they match the legend and the `slice`. The `globe` and `topopolis` surfaces are drawn without lighting for the same reason. A box shades its faces by a fixed amount per side so it reads as a solid.
 
-## How the box and the globe are drawn
+## How the box, globe, orbital, and topopolis scenes are drawn
 
-Both are drawn with WebGL2, with no library.
+All are drawn with WebGL2, with no library.
 
 A box is drawn as instanced cubes over only the cells that are visible:
 
@@ -50,26 +55,30 @@ The opaque cells are drawn first with depth writes. The translucent ones are ble
 
 A globe is one triangle fan per cell, built in [`src/web/globe.ts`](../src/web/globe.ts) from the engine's own centres and neighbour lists. Each polygon's corners are the centroids of the triangles around its cell. The three cells sharing a corner compute it identically, so neighbouring polygons share their edges exactly and the polygons cover the sphere. The worker builds the mesh from `createGeodesicSphere` at the world's size. It refuses a sphere whose centres differ from the world's.
 
+Orbital and topopolis scenes are built purely in [`src/web/orbital.ts`](../src/web/orbital.ts) and [`src/web/topopolis.ts`](../src/web/topopolis.ts) from read-only `orbitalFrame()` and `segmentFrame(segment, field)` projections without eagerly materialising the `1,800,000` sparse segments.
+
 Moving the camera redraws without uploading anything. Cell and agent data are uploaded to the GPU when a frame changes. The camera stays in the page rather than going to the Web Worker.
 
 The picture reports the work of its last frame in a caption and in `data-` attributes that the browser checks read. The figures are draw calls, cells, agents and bytes uploaded.
 
-The pure parts are deterministic, because they use the engine's correctly rounded functions (`sin`, `cos` and the rest of `@mearman/motes-wasm`). They are the layouts, instances, clipping, picking, the camera and the polygons. They live in [`src/web/volume.ts`](../src/web/volume.ts), [`src/web/camera.ts`](../src/web/camera.ts) and [`src/web/globe.ts`](../src/web/globe.ts).
+The pure parts are deterministic, because they use the engine's correctly rounded functions (`sin`, `cos`, `log` and the rest of `@mearman/motes-wasm`). They live in [`src/web/volume.ts`](../src/web/volume.ts), [`src/web/camera.ts`](../src/web/camera.ts), [`src/web/globe.ts`](../src/web/globe.ts), [`src/web/orbital.ts`](../src/web/orbital.ts), and [`src/web/topopolis.ts`](../src/web/topopolis.ts).
 
-A browser without WebGL2 shows the slice, with a notice saying why. It keeps the link's three-dimensional view, so the link still opens in 3D elsewhere.
+A browser without WebGL2 shows the slice (or the unwrapped 4-river slice on topopolis models), with a notice saying why. It keeps the link's three-dimensional view, so the link still opens in 3D elsewhere.
 
 ## In the link
 
-The view's `g` key holds the three-dimensional view. Its fields are these keys:
+The view's `g` key holds the three-dimensional view (`WORLD_VIEW_VERSION = 2`), and topopolis views may also store `s` (the viewed segment index) and `u` (the cutaway mode) on `v`:
 
 | Key | Holds                                                                                           |
 | --- | ----------------------------------------------------------------------------------------------- |
-| `m` | The mode.                                                                                       |
+| `m` | The mode (`orbital`, `topopolis`, `volume3d`, `volume4d`, `globe`, `slice`).                    |
 | `d` | The three drawn axes.                                                                           |
 | `k` | The clip plane, a drawn axis and the last position kept, when there is one.                     |
 | `c` | The camera's yaw, pitch, distance and target, as integers in thousandths of a radian or a unit. |
-| `n` | The version of the format.                                                                      |
+| `n` | The version of the 3D view format (`2`).                                                        |
+| `s` | Viewed topopolis segment index (`0..1,799,999`) when set on `v`.                                |
+| `u` | Cutaway mode (`exterior`, `cutaway`, `interior`) when set on `v`.                               |
 
 The position along every axis that is not drawn, the fourth axis included, is the slice's `f`.
 
-`g` is written only when the model is not drawn as the slice, so a slice's link is unchanged from earlier revisions. A link without `g`, or whose `g` has another version, opens as the slice. The command line's `motes link` writes no `g`, so its links open as the slice.
+`g` is written only when the model is not drawn as the slice, so a slice's link omits `g`. A link without `g`, or whose `g` has another version, opens as the slice. The command line's `motes link` writes no `g` (it uses `ENGINE_MAJOR_VERSION = 3`), and encodes `s` / `u` on `v` when requested.
