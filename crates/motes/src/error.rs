@@ -27,6 +27,11 @@ pub enum Error {
     Snapshot(String),
     /// A parameter, objective, sample, searcher state or model value is outside what the search or model library accepts (the reference's `RangeError`).
     Range(String),
+    /// A tick did more steps of work than [`crate::TICK_WORK_BUDGET`] allows: a rule visited more motes in one tick than the budget, so the tick is refused before it runs the system that would pass it.
+    WorkBudget {
+        /// The budget that was passed, in steps.
+        budget: u64,
+    },
     /// A run log replayed into a search was produced by a different search: the record of a candidate and replicate holds other parameter values or another seed.
     LogMismatch {
         /// The id of the candidate whose record differs.
@@ -47,6 +52,9 @@ impl fmt::Display for Error {
             | Self::Range(message) => formatter.write_str(message),
             Self::UnknownKind(kind) => write!(formatter, "unknown kind {kind}"),
             Self::UnknownField { kind, field } => write!(formatter, "{kind} has no field {field}"),
+            Self::WorkBudget { budget } => {
+                write!(formatter, "a tick ran past its work budget of {budget} steps")
+            }
             Self::LogMismatch { candidate, replicate } => write!(
                 formatter,
                 "the log does not match this search at candidate {candidate}, replicate {replicate}"

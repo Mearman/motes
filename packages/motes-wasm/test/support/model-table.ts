@@ -16,9 +16,16 @@ export interface PureCase {
   readonly throws?: boolean;
 }
 
+/** A member that spends work: called with `size` elements (or passes), it spends `steps` of the tick's budget. `without` is given half as many elements to remove as `size`. */
+export interface WorkRow extends Row {
+  readonly size: number;
+  readonly steps: number;
+}
+
 export interface Table {
   readonly constants: Readonly<Record<string, number>>;
   readonly members: readonly Row[];
+  readonly work: readonly WorkRow[];
   readonly pure: Readonly<Record<string, readonly PureCase[]>>;
 }
 
@@ -66,10 +73,19 @@ export function readTable(): Table {
   const members: unknown = property(parsed, "members");
   const constants: unknown = property(parsed, "constants");
   const pure: unknown = property(parsed, "pure");
+  const work: unknown = property(parsed, "work");
   if (
     !Array.isArray(members) ||
     !isObject(constants) ||
     !isObject(pure) ||
+    !Array.isArray(work) ||
+    !work.every(
+      (row: unknown) =>
+        typeof property(row, "typescript") === "string" &&
+        typeof property(row, "python") === "string" &&
+        typeof property(row, "size") === "number" &&
+        typeof property(row, "steps") === "number",
+    ) ||
     !members.every(
       (row: unknown) =>
         typeof property(row, "scope") === "string" &&
@@ -89,6 +105,13 @@ export function readTable(): Table {
     members: members.map((row: Row) => ({
       python: row.python,
       scope: row.scope,
+      typescript: row.typescript,
+    })),
+    work: work.map((row: WorkRow) => ({
+      python: row.python,
+      scope: "work",
+      size: row.size,
+      steps: row.steps,
       typescript: row.typescript,
     })),
     pure: Object.fromEntries(

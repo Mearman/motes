@@ -17,10 +17,11 @@ import type { Context, FieldSpec, Mote as EngineMote, World } from "../world.ts"
 import type { Fields, SpaceSize } from "./types.ts";
 import { inFrame, kindOf, refuse, withValues } from "./frame.ts";
 import type { Access, Declaration, Frame, KindDeclaration } from "./frame.ts";
-import { range } from "./functions.ts";
 import { handleOf } from "./motes.ts";
+import { Work, indicesBelow } from "./work.ts";
 
 const ONE_TICK = 1;
+const NONE = 0;
 /** The least size of an axis, in cells. */
 const MIN_SIZE = 1;
 
@@ -352,7 +353,8 @@ function generatedFields(
   frame: Readonly<Frame>,
   seed: number,
 ): Fields {
-  const generating: Frame = { ...frame, generating: kind.name };
+  // A generator has a budget of its own for each cell it computes, since it runs when something first looks at its chunk, in no tick of its own.
+  const generating: Frame = { ...frame, generating: kind.name, work: new Work() };
 
   return Object.fromEntries(
     Object.entries(kind.fields).map(([name, field]): [string, FieldSpec] => {
@@ -366,8 +368,11 @@ function generatedFields(
               ...field,
               generator: {
                 chunkSize: generator.chunkSize,
-                generate: (cell, space, given) =>
-                  inFrame(generating, () => generator.generate(cell, space, given)),
+                generate: (cell, space, given) => {
+                  generating.work.reset();
+
+                  return inFrame(generating, () => generator.generate(cell, space, given));
+                },
                 seed,
               },
             },
@@ -392,6 +397,7 @@ export function buildWorld(
   const seed32 = seed >>> 0;
   const { space, sizes } = spaceOf(declaration, values, seed32);
   let visit: Visit | undefined;
+  const work = new Work();
   const ruleFrame: Frame = {
     access: ruleAccess(() => {
       if (visit === undefined) {
@@ -404,6 +410,7 @@ export function buildWorld(
     seed: seed32,
     space,
     values,
+    work,
   };
   const world = createWorld({
     kinds: [...declaration.kinds.values()].map((kind) => ({
@@ -429,6 +436,7 @@ export function buildWorld(
   const { setup } = declaration;
   if (setup !== undefined) {
     const stream = createRng((seed32 ^ setup.salt) >>> 0);
+    work.reset();
     inFrame({ ...ruleFrame, access: worldAccess(world, stream, true) }, setup.run);
   }
   const readFrame: Frame = { ...ruleFrame, access: worldAccess(world, undefined, false) };
@@ -439,6 +447,16 @@ export function buildWorld(
     }
 
     return world;
+  };
+  // Each tick has a work budget of its own, so the count starts again before each one.
+  const advance = (ticks: number): void => {
+    if (!Number.isSafeInteger(ticks) || ticks < NONE) {
+      throw new RangeError(`cannot run ${String(ticks)} ticks`);
+    }
+    for (let done = NONE; done < ticks; done += ONE_TICK) {
+      work.reset();
+      live().step();
+    }
   };
   const layers = layersOf(declaration, values);
   const agentLayers = declaration.agentLayers.map((layer) => ({ ...layer }));
@@ -493,6 +511,7 @@ export function buildWorld(
     metrics: () =>
       inFrame(readFrame, () => {
         live();
+        work.reset();
 
         return Object.fromEntries(
           [...declaration.metrics].map(([name, report]) => [name, report()]),
@@ -501,9 +520,7 @@ export function buildWorld(
     restore: (bytes) => {
       live().load(bytes);
     },
-    run: (ticks) => {
-      live().run(ticks);
-    },
+    run: advance,
     get seed() {
       return seed32;
     },
@@ -511,11 +528,13 @@ export function buildWorld(
     space: (): SpaceDescription => ({
       axisSizes: Uint32Array.from(sizes),
       cellCount: space.cellCount,
-      centres: Float64Array.from(range(space.cellCount).flatMap((cell) => space.centreOf(cell))),
+      centres: Float64Array.from(
+        indicesBelow(space.cellCount).flatMap((cell) => space.centreOf(cell)),
+      ),
       dimensions: space.dimensions,
     }),
     step: (ticks = ONE_TICK) => {
-      live().run(ticks);
+      advance(ticks);
     },
     [Symbol.dispose]: () => {
       disposed = true;

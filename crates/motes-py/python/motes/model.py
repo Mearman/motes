@@ -59,6 +59,7 @@ if TYPE_CHECKING:
 __all__ = [
     "DEFAULT_BASELINE_TICKS",
     "INFINITY",
+    "TICK_WORK_BUDGET",
     "AgentKind",
     "AgentLayerOptions",
     "ChoiceOptions",
@@ -130,6 +131,28 @@ __all__ = [
 
 DEFAULT_BASELINE_TICKS = 100
 """The ticks of a model's baseline when it does not say."""
+
+# The cells on a side of the widest square world a registered model offers.
+_LARGEST_SIDE = 256
+# The passes the document format lets a loop make for each cell of the largest world, counting
+# the constant counts and guards of loops nested in one another.
+_PASSES_PER_CELL = 256
+TICK_WORK_BUDGET = _PASSES_PER_CELL * _LARGEST_SIDE * _LARGEST_SIDE
+"""The most steps of work one tick may do: 256 passes for each cell of the largest world.
+
+That is the most one nest of loops may make in a document: a tick may do as much as one such nest.
+
+A step is a pass of a loop helper (`attempts`), an element `upto` makes, an element a list helper
+scans, a mote a list of motes is made of, a call of a helper that copies a list with one change
+(`with_appended`, `with_item_at`, `take_first`), or a mote the engine's systems visit.
+
+A copy is native work that one step stands for, so the budget does not count it by the element: a
+tick that copies ever longer lists is ended by the app's watchdog.
+
+The model API of each language and the engine count them against the same number.
+
+A setup, a tick and a reading of the metrics each have a budget of their own.
+"""
 
 T = TypeVar("T")
 SetupT = TypeVar("SetupT", bound=Callable[[], object])
@@ -532,6 +555,29 @@ class _GeneratorAccess(_Access):
         _refuse("spawn", self._WHERE)
 
 
+class _Work:
+    """The steps the callbacks of one world have done in the setup, tick or metrics reading."""
+
+    def __init__(self) -> None:
+        self._spent = 0
+
+    def reset(self) -> None:
+        """Start a budget of its own: for the setup, each tick and each reading of the metrics."""
+        self._spent = 0
+
+    def spend(self, steps: int) -> None:
+        """Count steps against the budget.
+
+        Raises:
+            ValueError: When the steps done in this tick pass `TICK_WORK_BUDGET`.
+
+        """
+        self._spent += steps
+        if self._spent > TICK_WORK_BUDGET:
+            message = f"a tick ran past its work budget of {TICK_WORK_BUDGET} steps"
+            raise ValueError(message)
+
+
 @dataclass
 class _Frame:
     """A running callback's surroundings: the declaration, the world's values, seed and space."""
@@ -541,6 +587,7 @@ class _Frame:
     space: _Lattice
     access: _Access
     seed: int
+    work: _Work
     generating: str | None = None
 
 
@@ -555,6 +602,19 @@ def _in_frame(frame: _Frame) -> Iterator[None]:
         yield
     finally:
         _frames.pop()
+
+
+def _spend_work(steps: int) -> None:
+    """Count steps of work against the running callback's tick.
+
+    Outside a rule, a setup and a metric nothing runs a tick, so nothing is counted.
+
+    Raises:
+        ValueError: When the steps done in the tick pass `TICK_WORK_BUDGET`.
+
+    """
+    if _frames:
+        _frames[-1].work.spend(steps)
 
 
 def _current() -> _Frame:
@@ -692,26 +752,29 @@ class ModelMote:
     def neighbours(self) -> MoteList:
         """Return the patches next to a patch, in the engine's order."""
         frame = self._patch()
-        return MoteList(ModelMote(self._kind, cell) for cell in frame.space.neighbours(self._slot))
+        cells = list(frame.space.neighbours(self._slot))
+        _spend_work(len(cells))
+        return MoteList(ModelMote(self._kind, cell) for cell in cells)
 
     def within(self, radius: float) -> MoteList:
         """Return the patches within some whole number of steps of a patch, itself first."""
         frame = self._patch()
         rings = _whole("within", radius)
-        return MoteList(
-            ModelMote(self._kind, cell) for cell in frame.space.cells_within(self._slot, rings)
-        )
+        cells = list(frame.space.cells_within(self._slot, rings))
+        _spend_work(len(cells))
+        return MoteList(ModelMote(self._kind, cell) for cell in cells)
 
     def occupants(self, kind: AgentKind) -> MoteList:
         """Return the living free motes of a kind on a patch, in slot order."""
         frame = self._patch()
-        return MoteList(
-            ModelMote(kind.name, slot) for slot in frame.access.occupants(kind.name, self._slot)
-        )
+        slots = frame.access.occupants(kind.name, self._slot)
+        _spend_work(len(slots))
+        return MoteList(ModelMote(kind.name, slot) for slot in slots)
 
     def count(self, kind: AgentKind) -> float:
         """Return the number of living free motes of a kind on a patch, as a float."""
-        return float(len(self.occupants(kind)))
+        frame = self._patch()
+        return float(len(frame.access.occupants(kind.name, self._slot)))
 
     def first(self, kind: AgentKind) -> ModelMote | None:
         """Return the first living free mote of a kind on a patch, or None when there is none."""
@@ -810,6 +873,7 @@ class _KindMembers:
             if self._kind.anchored
             else frame.access.slots(self._kind.name)
         )
+        _spend_work(len(slots))
         return MoteList(ModelMote(self._kind.name, slot) for slot in slots)
 
     def by_cell(self) -> MoteList:
@@ -822,6 +886,7 @@ class _KindMembers:
         frame = _current()
         if self._kind.anchored:
             return self.all()
+        _spend_work(frame.space.cell_count)
         slots = [
             slot
             for cell in range(frame.space.cell_count)
@@ -839,6 +904,7 @@ class _KindMembers:
         frame = _current()
         here = _checked_cell(cell)
         slots = [here] if self._kind.anchored else frame.access.occupants(self._kind.name, here)
+        _spend_work(len(slots))
         return MoteList(ModelMote(self._kind.name, slot) for slot in slots)
 
     def at(self, slot: int) -> ModelMote:
@@ -950,6 +1016,7 @@ def attempts(limit: float, until: Callable[[], bool]) -> Iterator[float]:
         if pass_number >= limit:
             message = f"the condition of a repeat until still fails after {int(limit)} passes"
             raise ValueError(message)
+        _spend_work(1)
         yield float(pass_number)
         pass_number += 1
 
@@ -958,12 +1025,14 @@ def upto(count_to: int) -> list[float]:
     """Return the integers from 0 up to a count, as floats.
 
     Raises:
-        ValueError: For a count that is not a non-negative whole number.
+        ValueError: For a count that is not a non-negative whole number, or one that takes the tick
+            past its work budget: each integer is a step, spent before the list is made.
 
     """
     if count_to != int(count_to) or count_to < 0:
         message = f"upto takes a non-negative whole number, not {count_to}"
         raise ValueError(message)
+    _spend_work(int(count_to))
     return [float(index) for index in range(int(count_to))]
 
 
@@ -1039,10 +1108,12 @@ def with_appended(
         if not isinstance(value, ModelMote):
             message = "a list of motes takes a mote"
             raise TypeError(message)
+        _spend_work(1)
         return MoteList([*items, value])
     if isinstance(value, ModelMote):
         message = "a list of numbers takes a number"
         raise TypeError(message)
+    _spend_work(1)
     return [*items, float(value)]
 
 
@@ -1054,6 +1125,7 @@ def with_item_at(items: Sequence[float], index: float, value: float) -> list[flo
 
     """
     at = _index("with_item_at", index, len(items))
+    _spend_work(1)
     return [float(value) if position == at else element for position, element in enumerate(items)]
 
 
@@ -1069,6 +1141,7 @@ def ascending(items: Sequence[float]) -> list[float]:
 
     Minus zero comes before plus zero, NaN last, and equal numbers keep their original order.
     """
+    _spend_work(len(items))
     return sorted(items, key=_total_order)
 
 
@@ -1091,12 +1164,20 @@ def take_first(items: Sequence[float] | MoteList, length: float) -> list[float] 
         message = f"take_first takes a non-negative whole number, not {length}"
         raise ValueError(message)
     if isinstance(items, MoteList):
+        _spend_work(1)
         return MoteList(items[: int(length)])
+    _spend_work(1)
     return list(items[: int(length)])
 
 
 def includes_value(items: Sequence[float], value: float) -> bool:
     """Return whether a list of numbers holds a number, by IEEE equality: NaN is never found."""
+    _spend_work(len(items))
+    return _holds(items, value)
+
+
+def _holds(items: Sequence[float], value: float) -> bool:
+    """Return whether a list of numbers holds a number, by IEEE equality, counting no work."""
     return any(element == value for element in items)
 
 
@@ -1121,10 +1202,12 @@ def without(
 
     """
     if isinstance(items, MoteList) and isinstance(removed, MoteList):
+        _spend_work(len(items) + len(removed))
         slots = {mote.slot for mote in removed}
         return MoteList([mote for mote in items if mote.slot not in slots])
     if not isinstance(items, MoteList) and not isinstance(removed, MoteList):
-        return [element for element in items if not includes_value(removed, element)]
+        _spend_work(len(items) + len(removed))
+        return [element for element in items if not _holds(removed, element)]
     message = "without takes two lists of numbers or two lists of motes"
     raise TypeError(message)
 
@@ -1593,6 +1676,7 @@ def _generated_fields(kind: _Kind, frame: _Frame, seed: int) -> dict[str, _motes
         compute = generator.generate
 
         def generate(cell: int, space: _Lattice, _seed: int) -> float:
+            frame.work.reset()
             with _in_frame(replace(frame, generating=kind.name)):
                 return compute(cell, space, seed)
 
@@ -1625,13 +1709,22 @@ class Simulation:
         self._seed = seed & _UINT32_MASK
         self._lattice, self._sizes = _lattice_of(declaration, self._values, self._seed)
         rules = _RuleAccess()
-        self._frame = _Frame(declaration, self._values, self._lattice, rules, self._seed)
+        self._work = _Work()
+        self._frame = _Frame(
+            declaration,
+            self._values,
+            self._lattice,
+            rules,
+            self._seed,
+            self._work,
+        )
         generating = _Frame(
             declaration,
             self._values,
             self._lattice,
             _GeneratorAccess(),
             self._seed,
+            _Work(),
         )
         kinds = [
             _motes.Kind(
@@ -1648,8 +1741,16 @@ class Simulation:
             salt, run = declaration.setup
             stream = _motes.Rng((self._seed ^ salt) & _UINT32_MASK)
             setup_access = _WorldAccess(self._world, stream, writable=True)
+            self._work.reset()
             with _in_frame(
-                _Frame(declaration, self._values, self._lattice, setup_access, self._seed),
+                _Frame(
+                    declaration,
+                    self._values,
+                    self._lattice,
+                    setup_access,
+                    self._seed,
+                    self._work,
+                ),
             ):
                 run()
         self._read = _Frame(
@@ -1658,6 +1759,7 @@ class Simulation:
             self._lattice,
             _WorldAccess(self._world, None, writable=False),
             self._seed,
+            self._work,
         )
 
     def _live(self) -> _motes.World:
@@ -1708,14 +1810,21 @@ class Simulation:
 
     def step(self, ticks: int = 1) -> None:
         """Compute ticks, one when absent."""
-        self._live().run(ticks)
+        self.run(ticks)
 
     def run(self, ticks: int) -> None:
-        """Compute ticks."""
-        self._live().run(ticks)
+        """Compute ticks, each with a work budget of its own."""
+        world = self._live()
+        if ticks < 0:
+            # The engine refuses a negative count, as it always has.
+            world.run(ticks)
+        for _ in range(ticks):
+            self._work.reset()
+            world.run(1)
 
     def metrics(self) -> Metrics:
         """Return the model's metrics now, in declaration order."""
+        self._work.reset()
         with _in_frame(self._read):
             return {name: float(report()) for name, report in self._declaration.metrics.items()}
 
