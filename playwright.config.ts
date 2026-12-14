@@ -53,7 +53,8 @@ export default defineConfig({
         webServer: {
           // The first version is previewed; the second is built for the update check.
           command: `pnpm --filter motes-app build && ${NEXT_BUILD_COMMAND} && pnpm --filter motes-app preview`,
-          reuseExistingServer: process.env.CI === undefined && process.env.MOTES_PREVIEW_PORT === undefined,
+          reuseExistingServer:
+            process.env.CI === undefined && process.env.MOTES_PREVIEW_PORT === undefined,
           timeout: SERVER_START_MS,
           url: PREVIEW_ORIGIN,
         },
