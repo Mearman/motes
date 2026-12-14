@@ -2,6 +2,7 @@ import { javascript } from "@codemirror/lang-javascript";
 import { python } from "@codemirror/lang-python";
 import { lintGutter, setDiagnostics } from "@codemirror/lint";
 import { Annotation, Compartment, EditorState } from "@codemirror/state";
+import type { Extension } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import type { ParseDiagnostic } from "@mearman/motes/document";
 import { basicSetup } from "codemirror";
@@ -23,6 +24,15 @@ export interface DocumentCodeViewProps {
   /** Whether the view takes no edits, while another view holds a refused edit. */
   readonly readOnly: boolean;
   readonly dark: boolean;
+}
+
+/**
+ * Whether a view takes edits: a read-only view refuses them and is not editable content, so assistive technology and the browser treat it as read only too.
+ * @param readOnly - Whether the view is read only.
+ * @returns The extensions.
+ */
+function lockOf(readOnly: boolean): Extension {
+  return [EditorState.readOnly.of(readOnly), EditorView.editable.of(!readOnly)];
 }
 
 /** Marks a change that comes from a new `text` rather than from the user, so it is not reported as an edit. */
@@ -60,7 +70,7 @@ export function DocumentCodeView(props: DocumentCodeViewProps): ReactElement {
           lintGutter(),
           first.language === "python" ? python() : javascript(),
           theme.current.of(codeTheme(first.dark ? "dark" : "light")),
-          lock.current.of(EditorState.readOnly.of(first.readOnly)),
+          lock.current.of(lockOf(first.readOnly)),
           // The content is a tab stop of its own, so the scroller around it holds focusable content, as a scrollable region must for keyboard users.
           EditorView.contentAttributes.of({
             "aria-label": first.language === "python" ? "Python" : "TypeScript",
@@ -121,7 +131,7 @@ export function DocumentCodeView(props: DocumentCodeViewProps): ReactElement {
     view.current?.dispatch({
       effects: [
         theme.current.reconfigure(codeTheme(dark ? "dark" : "light")),
-        lock.current.reconfigure(EditorState.readOnly.of(readOnly)),
+        lock.current.reconfigure(lockOf(readOnly)),
       ],
     });
   }, [dark, readOnly]);

@@ -19,7 +19,7 @@ import { loadProgram, programOf } from "./blockly-blocks.ts";
 import { BLOCKLY_MEDIA_DIRECTORY } from "../offline/paths.ts";
 import type { SpanMap } from "./blockly-shape.ts";
 import { innermostSpan, SourceGate } from "./sync.ts";
-import { FIRST_FRAME } from "./framing.ts";
+import { FIRST_FRAME, frameFirstScreen } from "./framing.ts";
 import { toolboxOf } from "./toolbox.ts";
 
 /** The props of the block view. */
@@ -110,31 +110,9 @@ class BlocksSession {
    * Frames the program the first time the workspace has a width, as a reader starts at the top of a file: scaled so the blocks the first screen shows fit its width, between {@link FIRST_FRAME}'s scales, with the program's top left corner in view. Where even the least scale cannot fit them, the least scale holds and the left edge stays in view, so every block shows its start and the rest is a scroll away.
    */
   public frameOnce(): void {
-    const { height, width } = this.workspace.getMetricsManager().getViewMetrics();
-    const box = this.workspace.getBlocksBoundingBox();
-    if (this.framed || width <= 0 || box.right <= box.left) {
-      return;
+    if (!this.framed) {
+      this.framed = frameFirstScreen(this.workspace);
     }
-    this.framed = true;
-    // The first screen reaches furthest down at the least scale, so every block it could show is measured.
-    const firstScreen = box.top + height / FIRST_FRAME.minScale;
-    const right = Math.max(
-      ...this.workspace
-        .getTopBlocks(false)
-        .flatMap((block) => block.getDescendants(false))
-        .map((block) => block.getBoundingRectangleWithoutChildren())
-        .filter((rect) => rect.top < firstScreen)
-        .map((rect) => rect.right),
-    );
-    const scale = Math.min(
-      FIRST_FRAME.maxScale,
-      Math.max(FIRST_FRAME.minScale, (width - FIRST_FRAME.margin * 2) / (right - box.left)),
-    );
-    this.workspace.setScale(scale);
-    this.workspace.scroll(
-      FIRST_FRAME.margin - box.left * scale,
-      FIRST_FRAME.margin - box.top * scale,
-    );
   }
 
   /**

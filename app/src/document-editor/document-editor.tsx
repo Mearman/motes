@@ -21,8 +21,8 @@ const PANE_TITLES: Readonly<Record<Pane, string>> = {
 /** Where the views chosen and their widths are kept between visits. */
 export const PANE_KEYS = { panes: "motes-layout-panes", sizes: "motes-layout-pane-sizes" } as const;
 
-/** Every view chosen, the least recently turned on first: what a first visit shows where it fits. */
-const DEFAULT_CHOSEN = PANES.join(",");
+/** Every view chosen, the least recently turned on first, so the blocks are kept longest: what a first visit shows where it fits. */
+const DEFAULT_CHOSEN = ["python", "typescript", "blocks"].join(",");
 
 function isPane(value: string): value is Pane {
   return PANES.some((pane) => pane === value);

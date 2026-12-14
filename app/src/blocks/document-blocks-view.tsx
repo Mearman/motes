@@ -17,6 +17,7 @@ import type { ReactElement } from "react";
 import { BLOCKLY_MEDIA_DIRECTORY } from "../offline/paths.ts";
 import { BLOCKS_THEMES } from "../theme/blockly-theme.ts";
 import { blocksView, tools, workspace as workspaceClass } from "../editor/editor.css.ts";
+import { FIRST_FRAME, frameFirstScreen } from "../editor/framing.ts";
 import { hatKey } from "./convert.ts";
 import { EditGate } from "./edit-gate.ts";
 import { markedBlock } from "./marks.ts";
@@ -60,8 +61,6 @@ Blockly.setLocale(
 
 /** How long a burst of block events must settle before the workspace is read back, in milliseconds. */
 const EDIT_SETTLE_MS = 120;
-/** The scale the workspace opens at: Scratch's blocks at its own default zoom, large enough to read at the app's type scale and small enough to show a whole rule. */
-const START_SCALE = 0.9;
 /** The least and greatest scales the zoom reaches. */
 const SCALE_RANGE = { max: 2, min: 0.4 } as const;
 /** How much one press of a zoom button scales the workspace, as Blockly's own zoom controls do. */
@@ -184,6 +183,9 @@ class DocumentSession {
 
   public loading = false;
 
+  /** Whether the blocks have been framed, which waits until the workspace has a size: a view drawn hidden has none. */
+  public framed = false;
+
   private marked: readonly string[] = [];
 
   public constructor(
@@ -283,7 +285,7 @@ export function DocumentBlocksView(props: DocumentBlocksViewProps): ReactElement
         maxScale: SCALE_RANGE.max,
         minScale: SCALE_RANGE.min,
         pinch: true,
-        startScale: START_SCALE,
+        startScale: FIRST_FRAME.maxScale,
         wheel: true,
       },
     });
@@ -292,6 +294,7 @@ export function DocumentBlocksView(props: DocumentBlocksViewProps): ReactElement
     const current = new DocumentSession(workspace, search, first.document);
     session.current = current;
     current.draw(first.document);
+    current.framed = frameFirstScreen(workspace);
     let timer: ReturnType<typeof setTimeout> | undefined;
     const listener = (event: Blockly.Events.Abstract): void => {
       if (event.isUiEvent || current.loading) {
@@ -308,6 +311,9 @@ export function DocumentBlocksView(props: DocumentBlocksViewProps): ReactElement
     workspace.addChangeListener(listener);
     const resize = new ResizeObserver(() => {
       Blockly.svgResize(workspace);
+      if (!current.framed) {
+        current.framed = frameFirstScreen(workspace);
+      }
     });
     resize.observe(parent);
 
