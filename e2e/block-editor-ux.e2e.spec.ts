@@ -81,7 +81,7 @@ test("a block dragged from the toolbox lands in the workspace and undo takes it 
   const flyout = page.locator(".blocklyFlyout .blocklyDraggable").first();
   await expect(flyout).toBeVisible({ timeout: OPEN_MS });
   const from = await flyout.boundingBox();
-  const area = await blocks.getByRole("region", { name: "Blocks" }).boundingBox();
+  const area = await blocks.getByRole("region", { exact: true, name: "Blocks" }).boundingBox();
   if (from === null || area === null) {
     throw new Error("the toolbox block or the workspace is not laid out");
   }
