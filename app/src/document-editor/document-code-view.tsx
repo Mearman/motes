@@ -153,6 +153,7 @@ export function DocumentCodeView(props: DocumentCodeViewProps): ReactElement {
   return (
     <div
       className={codeView}
+      data-diagnostics={diagnostics.length}
       data-type-checked={typeCheck?.checked}
       data-type-problems={typeCheck?.problems.length}
       ref={host}
