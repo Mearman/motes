@@ -1,7 +1,7 @@
 import { DEFAULT_THEME } from "@mantine/core";
 import type { MantineColorsTuple } from "@mantine/core";
 import * as Blockly from "blockly/core";
-import { charcoal, moss } from "./palette.ts";
+import { charcoal, moss, PURE_WHITE } from "./palette.ts";
 import { hatStyle, HUES, hueStyle } from "./hue-style.ts";
 import { SANS } from "./theme.ts";
 
@@ -41,13 +41,11 @@ const BLOCK_TONES: Readonly<
 /** The opacities of the theme's translucent parts. */
 const OPACITY = { flyout: 1, glow: 0.6, insertion: 0.3, scrollbar: 0.45 } as const;
 
-/** A shade of one of the theme's colour scales. */
-interface Swatch {
-  readonly scale: MantineColorsTuple;
-  readonly shade: number;
-}
+/** A shade of one of the theme's colour scales, or a literal colour constant from the palette. */
+type Swatch =
+  { readonly scale: MantineColorsTuple; readonly shade: number } | { readonly literal: string };
 
-/** The parts of the editor around the blocks and the shade each takes in each scheme: the workspace in the scheme's body colour, the toolbox and flyout in its panel colours, and the cursor, marker and selection in the primary colour. */
+/** The parts of the editor around the blocks and the shade each takes in each scheme: the workspace in the scheme's surface colour, the toolbox and flyout in its panel colours, and the cursor, marker and selection in the primary colour. */
 const COMPONENT_SWATCHES: Readonly<
   Record<
     BlocksScheme,
@@ -82,15 +80,15 @@ const COMPONENT_SWATCHES: Readonly<
   },
   light: {
     cursor: { scale: moss, shade: 7 },
-    flyout: { scale: DEFAULT_THEME.colors.gray, shade: 1 },
+    flyout: { scale: DEFAULT_THEME.colors.gray, shade: 0 },
     flyoutText: { scale: DEFAULT_THEME.colors.gray, shade: 9 },
     insertion: { scale: DEFAULT_THEME.colors.gray, shade: 9 },
     marker: { scale: moss, shade: 8 },
-    scrollbar: { scale: DEFAULT_THEME.colors.gray, shade: 6 },
+    scrollbar: { scale: DEFAULT_THEME.colors.gray, shade: 5 },
     selected: { scale: moss, shade: 5 },
-    toolbox: { scale: DEFAULT_THEME.colors.gray, shade: 0 },
+    toolbox: { scale: DEFAULT_THEME.colors.gray, shade: 1 },
     toolboxText: { scale: DEFAULT_THEME.colors.gray, shade: 9 },
-    workspace: { scale: DEFAULT_THEME.colors.gray, shade: 0 },
+    workspace: { literal: PURE_WHITE },
   },
 };
 
@@ -127,7 +125,8 @@ function toneOf(hue: number, tone: Tone): string {
  */
 function componentsOf(scheme: BlocksScheme): Blockly.Theme.ComponentStyle {
   const swatches = COMPONENT_SWATCHES[scheme];
-  const colour = (swatch: Swatch): string => shadeOf(swatch.scale, swatch.shade);
+  const colour = (swatch: Swatch): string =>
+    "literal" in swatch ? swatch.literal : shadeOf(swatch.scale, swatch.shade);
 
   return {
     cursorColour: colour(swatches.cursor),

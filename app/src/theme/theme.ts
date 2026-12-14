@@ -8,7 +8,7 @@ import {
 import type { CSSVariablesResolver, MantineColorScheme } from "@mantine/core";
 import { themeToVars } from "@mantine/vanilla-extract";
 import { COLOR_SCHEME_KEY, DEFAULT_COLOR_SCHEME } from "./color-scheme.ts";
-import { charcoal, MARK_COLOURS, moss } from "./palette.ts";
+import { ACCENT_TINT, charcoal, MARK_COLOURS, moss, PURE_WHITE } from "./palette.ts";
 
 /** The shade of the primary colour used for fills in each scheme: white text on it passes AA, and it stands out from the white and the charcoal bodies alike. */
 const PRIMARY_SHADE = { dark: 7, light: 7 } as const;
@@ -24,6 +24,9 @@ const TOOLTIP_DELAY_MS = 400;
 /** The system interface face, so the app feels native on every platform and loads no font; the block editor sets its blocks in it too. */
 export const SANS =
   'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans", Arial, sans-serif';
+/** The scale of headings in the interface, in pixels. */
+const HEADING_PX = { h1: 28, h2: 22, h3: 18, h4: 16, h5: 14, h6: 13 } as const;
+
 /** The face for code, metrics and anything whose digits must line up. */
 const MONO =
   '"JetBrains Mono", "SF Mono", ui-monospace, Menlo, Consolas, "Liberation Mono", monospace';
@@ -59,7 +62,18 @@ export const theme = createTheme({
   defaultRadius: "md",
   fontFamily: SANS,
   fontFamilyMonospace: MONO,
-  headings: { fontFamily: SANS, fontWeight: "650" },
+  headings: {
+    fontFamily: SANS,
+    fontWeight: "650",
+    sizes: {
+      h1: { fontSize: rem(HEADING_PX.h1), lineHeight: "1.2" },
+      h2: { fontSize: rem(HEADING_PX.h2), lineHeight: "1.25" },
+      h3: { fontSize: rem(HEADING_PX.h3), lineHeight: "1.3" },
+      h4: { fontSize: rem(HEADING_PX.h4), lineHeight: "1.35" },
+      h5: { fontSize: rem(HEADING_PX.h5), lineHeight: "1.4" },
+      h6: { fontSize: rem(HEADING_PX.h6), lineHeight: "1.4" },
+    },
+  },
   primaryColor: "moss",
   primaryShade: PRIMARY_SHADE,
   radius: { lg: "0.75rem", md: "0.5rem", sm: "0.3125rem", xl: "1rem", xs: "0.1875rem" },
@@ -70,20 +84,32 @@ export const vars = themeToVars(theme);
 
 /** The names of the workbench's own colour variables, which follow the colour scheme. */
 const WORKBENCH = {
+  /** Subtle primary wash for highlighted cards, active tags, and Pareto-front rows. */
+  accentTint: "--motes-accent-tint",
+  /** Softer inner hairline inside cards and control strips. */
+  borderSubtle: "--motes-border-subtle",
   /** The activity bar and the status bar: the frame around everything. */
   chrome: "--motes-chrome",
+  /** Semantic danger colour for errors and failed states. */
+  danger: "--motes-danger",
   /** Dividers between panes. */
   divider: "--motes-divider",
-  /** The side and bottom panels. */
-  panel: "--motes-panel",
-  /** The area the simulation is drawn on. */
-  stage: "--motes-stage",
-  /** Text on the chrome that is quieter than body text but still readable. */
-  quiet: "--motes-quiet",
   /** The halo drawn under every agent's mark on the world, so a mark stands apart from any patch colour. */
   markHalo: "--motes-mark-halo",
   /** The outline drawn over every agent's mark. */
   markOutline: "--motes-mark-outline",
+  /** The side and bottom panels. */
+  panel: "--motes-panel",
+  /** Text on the chrome that is quieter than body text but still readable. */
+  quiet: "--motes-quiet",
+  /** Thin scrollbar thumb matching the current scheme. */
+  scrollbarThumb: "--motes-scrollbar-thumb",
+  /** The area the simulation is drawn on. */
+  stage: "--motes-stage",
+  /** Elevated card and editor body surface. */
+  surface: "--motes-surface",
+  /** Recessed interior surface for readouts, pills, and dropzones. */
+  surfaceSubtle: "--motes-surface-subtle",
 } as const;
 
 /** The custom properties a canvas reads when it draws, since a canvas takes colours as values rather than as `var()` references. */
@@ -96,13 +122,19 @@ export const CANVAS_PROPERTIES = {
  * The workbench's semantic colours as CSS variable references, for `*.css.ts` files; each resolves per scheme through {@link resolver}.
  */
 export const workbench = {
+  accentTint: `var(${WORKBENCH.accentTint})`,
+  borderSubtle: `var(${WORKBENCH.borderSubtle})`,
   chrome: `var(${WORKBENCH.chrome})`,
+  danger: `var(${WORKBENCH.danger})`,
   divider: `var(${WORKBENCH.divider})`,
   markHalo: `var(${WORKBENCH.markHalo})`,
   markOutline: `var(${WORKBENCH.markOutline})`,
   panel: `var(${WORKBENCH.panel})`,
   quiet: `var(${WORKBENCH.quiet})`,
+  scrollbarThumb: `var(${WORKBENCH.scrollbarThumb})`,
   stage: `var(${WORKBENCH.stage})`,
+  surface: `var(${WORKBENCH.surface})`,
+  surfaceSubtle: `var(${WORKBENCH.surfaceSubtle})`,
 } as const;
 
 /**
@@ -111,23 +143,35 @@ export const workbench = {
  */
 export const resolver: CSSVariablesResolver = () => ({
   dark: {
+    [WORKBENCH.accentTint]: ACCENT_TINT.dark,
+    [WORKBENCH.borderSubtle]: "var(--mantine-color-dark-6)",
     [WORKBENCH.chrome]: "var(--mantine-color-dark-9)",
+    [WORKBENCH.danger]: "var(--mantine-color-red-5)",
     [WORKBENCH.divider]: "var(--mantine-color-dark-5)",
     [WORKBENCH.markHalo]: MARK_COLOURS.dark.halo,
     [WORKBENCH.markOutline]: MARK_COLOURS.dark.outline,
     [WORKBENCH.panel]: "var(--mantine-color-dark-8)",
     [WORKBENCH.quiet]: "var(--mantine-color-dark-1)",
+    [WORKBENCH.scrollbarThumb]: "var(--mantine-color-dark-4)",
     [WORKBENCH.stage]: "var(--mantine-color-dark-9)",
+    [WORKBENCH.surface]: "var(--mantine-color-dark-7)",
+    [WORKBENCH.surfaceSubtle]: "var(--mantine-color-dark-6)",
   },
   light: {
     "--mantine-color-dimmed": "var(--mantine-color-gray-7)",
+    [WORKBENCH.accentTint]: ACCENT_TINT.light,
+    [WORKBENCH.borderSubtle]: "var(--mantine-color-gray-2)",
     [WORKBENCH.chrome]: "var(--mantine-color-gray-1)",
+    [WORKBENCH.danger]: "var(--mantine-color-red-7)",
     [WORKBENCH.divider]: "var(--mantine-color-gray-3)",
     [WORKBENCH.markHalo]: MARK_COLOURS.light.halo,
     [WORKBENCH.markOutline]: MARK_COLOURS.light.outline,
     [WORKBENCH.panel]: "var(--mantine-color-gray-0)",
     [WORKBENCH.quiet]: "var(--mantine-color-gray-7)",
-    [WORKBENCH.stage]: "var(--mantine-color-gray-1)",
+    [WORKBENCH.scrollbarThumb]: "var(--mantine-color-gray-4)",
+    [WORKBENCH.stage]: "var(--mantine-color-gray-2)",
+    [WORKBENCH.surface]: PURE_WHITE,
+    [WORKBENCH.surfaceSubtle]: "var(--mantine-color-gray-1)",
   },
   variables: {},
 });

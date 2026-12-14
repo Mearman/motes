@@ -32,6 +32,15 @@ export const charcoal: MantineColorsTuple = [
   "#111216",
 ];
 
+/** Pure white surface used for light-mode cards and workspaces, kept here so all colour literals live in the theme. */
+export const PURE_WHITE = "#ffffff";
+
+/** Subtle primary tint for highlighting active rows, varied parameters, and selected cards in each scheme. */
+export const ACCENT_TINT = {
+  dark: "rgb(51 179 118 / 12%)",
+  light: "#e8f8f0",
+} as const;
+
 /** The colour the browser paints its own chrome in, per scheme: the activity bar's colour, so the title bar of an installed app continues the workbench. */
 export const BROWSER_CHROME = { dark: "#111216", light: "#f1f3f5" } as const;
 

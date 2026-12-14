@@ -60,13 +60,15 @@ const HIGHLIGHT: Readonly<Record<CodeScheme, HighlightStyle>> = {
  * @param scheme - The colour scheme, which CodeMirror's own dark defaults key on.
  * @returns The editor theme.
  */
+const TOOLTIP_PAD_Y_PX = 4;
+
 function chromeOf(scheme: CodeScheme): Extension {
   const border = `${rem(1)} solid ${workbench.divider}`;
 
   return EditorView.theme(
     {
       "&": {
-        backgroundColor: vars.colors.body,
+        backgroundColor: workbench.surface,
         color: vars.colors.text,
         fontSize: vars.fontSizes.sm,
         height: "100%",
@@ -86,12 +88,19 @@ function chromeOf(scheme: CodeScheme): Extension {
       ".cm-content": {
         caretColor: vars.colors.primaryColors.filled,
         fontFamily: vars.fontFamilyMonospace,
+        paddingBlock: vars.spacing.xs,
       },
       ".cm-cursor, .cm-dropCursor": { borderLeftColor: vars.colors.primaryColors.filled },
       ".cm-foldPlaceholder": {
         backgroundColor: vars.colors.defaultHover,
         border,
+        borderRadius: vars.radius.xs,
         color: workbench.quiet,
+        paddingInline: vars.spacing.xs,
+      },
+      ".cm-gutterElement": {
+        fontVariantNumeric: "tabular-nums",
+        paddingInline: vars.spacing.xs,
       },
       ".cm-gutters": {
         backgroundColor: workbench.panel,
@@ -106,7 +115,12 @@ function chromeOf(scheme: CodeScheme): Extension {
       ".cm-panels": { backgroundColor: workbench.panel, color: vars.colors.text },
       ".cm-panels.cm-panels-bottom": { borderTop: border },
       ".cm-panels.cm-panels-top": { borderBottom: border },
-      ".cm-scroller": { fontFamily: vars.fontFamilyMonospace, lineHeight: vars.lineHeights.md },
+      ".cm-scroller": {
+        fontFamily: vars.fontFamilyMonospace,
+        lineHeight: vars.lineHeights.md,
+        scrollbarColor: `${workbench.scrollbarThumb} transparent`,
+        scrollbarWidth: "thin",
+      },
       ".cm-searchMatch": {
         backgroundColor: vars.colors.yellow.light,
         outline: `${rem(1)} solid ${vars.colors.yellow.filled}`,
@@ -114,11 +128,12 @@ function chromeOf(scheme: CodeScheme): Extension {
       ".cm-searchMatch.cm-searchMatch-selected": { backgroundColor: vars.colors.yellow.lightHover },
       ".cm-selectionMatch": { backgroundColor: vars.colors.primaryColors.light },
       ".cm-tooltip": {
-        backgroundColor: vars.colors.body,
+        backgroundColor: workbench.surface,
         border,
-        borderRadius: vars.radius.sm,
-        boxShadow: vars.shadows.sm,
+        borderRadius: vars.radius.md,
+        boxShadow: vars.shadows.md,
         color: vars.colors.text,
+        padding: `${rem(TOOLTIP_PAD_Y_PX)} ${vars.spacing.xs}`,
       },
       ".cm-tooltip-autocomplete > ul > li[aria-selected]": {
         backgroundColor: vars.colors.primaryColors.filled,
