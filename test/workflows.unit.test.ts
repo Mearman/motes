@@ -145,6 +145,8 @@ const MAX_RELEASES_PER_DAY = 10;
 
 const HOURS_PER_DAY = 24;
 
+const MINUTES_PER_HOUR = 60;
+
 /**
  * Reads the `on` mapping of the workflow.
  * @returns The trigger mapping.
@@ -190,7 +192,8 @@ describe("GitHub Actions workflows", () => {
 
     it("lets the schedule release only when eligible, since its interval is the registry bound", () => {
       const condition = releaseCondition();
-      const scheduled = /\(github\.event_name == 'push' \|\| github\.event_name == 'schedule'\)\s*&&\s*needs\.eligibility\.outputs\.eligible == 'true'/u;
+      const scheduled =
+        /\(github\.event_name == 'push' \|\| github\.event_name == 'schedule'\)\s*&&\s*needs\.eligibility\.outputs\.eligible == 'true'/u;
       expect(condition).toMatch(scheduled);
     });
 
@@ -207,10 +210,10 @@ describe("GitHub Actions workflows", () => {
 
     it("lets the eligibility job wait out the whole interval and no more", () => {
       const timeout = jobs().get("eligibility")?.["timeout-minutes"];
-      const interval = MIN_RELEASE_INTERVAL_HOURS * 60;
+      const interval = MIN_RELEASE_INTERVAL_HOURS * MINUTES_PER_HOUR;
       expect(typeof timeout).toBe("number");
       expect(Number(timeout)).toBeGreaterThan(interval);
-      expect(Number(timeout)).toBeLessThanOrEqual(interval + 60);
+      expect(Number(timeout)).toBeLessThanOrEqual(interval + MINUTES_PER_HOUR);
     });
 
     it("rechecks eligibility in the release job, serialised so two releases cannot both pass it", () => {
