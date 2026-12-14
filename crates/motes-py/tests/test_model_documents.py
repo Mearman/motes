@@ -9,11 +9,10 @@ from pathlib import Path
 import motes
 
 from . import expect
-from ._manifest import load_manifest
 
-ROOT = Path(__file__).resolve().parents[3]
-DOCUMENTS = ROOT / "src" / "models" / "documents"
-EXAMPLES = ROOT / "examples"
+MODELS = Path(__file__).resolve().parents[3] / "src" / "models"
+DOCUMENTS = MODELS / "documents"
+PROGRAMS = MODELS / "programs"
 
 
 def documented() -> list[str]:
@@ -21,26 +20,26 @@ def documented() -> list[str]:
     return sorted(path.stem for path in DOCUMENTS.glob("*.json"))
 
 
-def programmed() -> dict[str, str]:
-    """Return the module of the Python program of each model the manifest holds a program to."""
-    models = load_manifest()["crossLanguageModels"]["models"]
-    return {model_id: entry["module"] for model_id, entry in models.items()}
+def programmed() -> list[str]:
+    """Return the ids that have a program, from the files' names, each with its Python twin."""
+    ids = sorted(path.name.removesuffix(".ts.txt") for path in PROGRAMS.glob("*.ts.txt"))
+    for model_id in ids:
+        assert (PROGRAMS / f"{model_id}.py.txt").is_file(), model_id
+    return ids
 
 
 def test_every_registered_model_has_source_and_only_a_multi_tier_model_has_programs_alone() -> None:
     """A model has a document or a TypeScript and a Python program, and only a multi-tier model lacks a document."""
     all_models = motes.models.list()
-    programs = programmed()
-    for model_id, module in programs.items():
-        assert (EXAMPLES / "typescript" / f"{model_id}.ts").is_file(), model_id
-        assert (EXAMPLES / "python" / f"{module}.py").is_file(), model_id
-    expect.equal(sorted({*documented(), *programs}), sorted(model["id"] for model in all_models))
+    expect.equal(
+        sorted({*documented(), *programmed()}), sorted(model["id"] for model in all_models)
+    )
     expect.equal(
         documented(), sorted(model["id"] for model in all_models if not model.get("multiTier", False))
     )
-    for model in all_models:
-        if model.get("multiTier", False):
-            assert model["id"] in programs, model["id"]
+    expect.equal(
+        programmed(), sorted(model["id"] for model in all_models if model.get("multiTier", False))
+    )
 
 
 def test_a_document_is_named_by_its_registered_id() -> None:
