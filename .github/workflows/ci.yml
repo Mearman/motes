@@ -554,10 +554,26 @@ jobs:
         if: steps.order.outputs.live != 'newer'
         uses: actions/deploy-pages@v5
 
+  # Waits until the build Pages serves is this commit's or a descendant of it on main, apart from the container the browsers run in: the wait script needs the GitHub CLI and jq, which the runner has and the Playwright image does not. Pages serves a deployment some time after it is made and caches responses for minutes, and a later push may replace this commit's deployment (or deploy first) before the check starts; the build the spec runs against is logged.
+  pages-live:
+    name: Deployed site live
+    needs: pages-deploy
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      MOTES_DEPLOYED_URL: ${{ needs.pages-deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Wait for this commit's build, or a later one, to be live
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/live-build.sh wait "$MOTES_DEPLOYED_URL" "$GITHUB_SHA"
+
   # The live site, once the build Pages serves is this commit's or a later one's: one visit caches everything, then every route, a model, a Python model and an experiment run with the network cut, in each of three engines in a job of its own. A failure here fails the run, since it is the deployed app that is broken.
   pages-offline:
     name: Deployed site offline (${{ matrix.engine }})
-    needs: pages-deploy
+    needs: [pages-deploy, pages-live]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.repository.private == false
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -586,11 +602,6 @@ jobs:
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
-      # Pages serves a deployment some time after it is made and caches responses for minutes, and a later push may replace this commit's deployment (or deploy first) before the check starts. The check therefore waits until the live build is this commit's or a descendant of it on main, and logs which build the spec runs against.
-      - name: Wait for this commit's build, or a later one, to be live
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: scripts/live-build.sh wait "$MOTES_DEPLOYED_URL" "$GITHUB_SHA"
       # Under a display, as the pull request's browser jobs run, so Firefox draws as it does there.
       - run: xvfb-run --auto-servernum pnpm exec playwright test e2e/offline.e2e.spec.ts --project=${{ matrix.engine }}
       # A failing check leaves its trace, the report and the service worker's install state, so a first visit that never became ready leaves evidence.
