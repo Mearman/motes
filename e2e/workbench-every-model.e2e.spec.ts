@@ -19,7 +19,10 @@ const SHOWN: readonly View[] = ["Blocks", "TypeScript", "Python"];
 
 /** The committed Rust baselines, by model: one test is made per registered model, so a model with no baseline fails here rather than going unchecked. */
 const BASELINES = readBaselines();
-const MODELS = listModels().map((model) => model.id);
+/** A multi-tier model is built in Rust and has no document, so it has no source to show: it is left out until it has one. */
+const MODELS = listModels()
+  .filter((model) => model.multiTier !== true)
+  .map((model) => model.id);
 
 /**
  * The state an address holds, read with the library's own decoder.
