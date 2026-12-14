@@ -73,8 +73,13 @@ export function SliceControls(props: SliceControlsProps): ReactElement | undefin
               <Text fw={600} id={labelId} size="sm">
                 Position along {axisName(index)}
               </Text>
-              <Text c="dimmed" ff="monospace" size="xs">
-                {position} of {size - 1}
+              <Text
+                c="dimmed"
+                ff="monospace"
+                size="xs"
+                style={{ fontVariantNumeric: "tabular-nums" }}
+              >
+                {position} / {size - 1}
               </Text>
             </Group>
             <Slider

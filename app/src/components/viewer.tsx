@@ -83,7 +83,7 @@ export function Viewer(props: ViewerProps): ReactElement {
   const [drawable, setDrawable] = useState(supportsWebGL2);
   const [fallback, setFallback] = useState(drawable ? undefined : NO_WEBGL);
   const [agentReadout, setAgentReadout] = useState<Readout | undefined>();
-  const [, setRenderWork] = useState<RenderWork | undefined>();
+  const [renderWork, setRenderWork] = useState<RenderWork | undefined>();
   const wasPlaying = useRef(false);
   const speedNow = useRef<number>(SPEED.default);
   const viewNow = useRef(initial.view);
@@ -365,7 +365,9 @@ export function Viewer(props: ViewerProps): ReactElement {
           agentLayers={agentLayers}
           frame={frame}
           model={model}
+          onClearReadout={clearReadout}
           readout={readout}
+          renderWork={world === undefined ? undefined : renderWork}
           seed={seed}
           sizes={sizes}
         />
@@ -374,7 +376,7 @@ export function Viewer(props: ViewerProps): ReactElement {
         <PlotsPanel frame={frame} />
       </InSlot>
       <InSlot name="table">
-        <RunTable frame={frame} />
+        <RunTable frame={frame} modelId={model.id} />
       </InSlot>
     </>
   );

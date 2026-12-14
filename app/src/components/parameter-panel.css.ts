@@ -1,11 +1,59 @@
 import { rem } from "@mantine/core";
 import { style } from "@vanilla-extract/css";
-import { vars } from "../theme/theme.ts";
+import { vars, workbench } from "../theme/theme.ts";
 
 /** The width of a parameter's number field, in pixels: room for a value and its unit. */
 const FIELD_PX = 84;
 /** The least width of a parameter's number field, in pixels, which it narrows to when its name's longest word needs the room: room for a short value. */
 const FIELD_MIN_PX = 56;
+/** The diameter of the modified parameter indicator dot, in pixels. */
+const MODIFIED_DOT_PX = 6;
+const DOT_GAP_PX = 6;
+/** Font size of the subtle logarithmic scale tag, in pixels. */
+const LOG_TAG_PX = 10;
+const TAG_PAD_PX = 4;
+
+/** Header row above parameters shown when at least one parameter differs from its model default. */
+export const panelHeader = style({
+  alignItems: "center",
+  display: "flex",
+  flexWrap: "wrap",
+  gap: vars.spacing.xs,
+  justifyContent: "space-between",
+});
+
+/** Quiet indicator dot displayed beside parameters that differ from their model defaults. */
+export const modifiedDot = style({
+  backgroundColor: vars.colors.primaryColors.filled,
+  borderRadius: "50%",
+  display: "inline-block",
+  flex: "none",
+  height: rem(MODIFIED_DOT_PX),
+  marginInlineEnd: rem(DOT_GAP_PX),
+  verticalAlign: "middle",
+  width: rem(MODIFIED_DOT_PX),
+});
+
+/** Quiet micro-badge noting a logarithmic slider scale. */
+export const logTag = style({
+  backgroundColor: workbench.surfaceSubtle,
+  border: `${rem(1)} solid ${workbench.borderSubtle}`,
+  borderRadius: vars.radius.xs,
+  color: workbench.quiet,
+  fontFamily: vars.fontFamilyMonospace,
+  fontSize: rem(LOG_TAG_PX),
+  lineHeight: 1.3,
+  padding: `0 ${rem(TAG_PAD_PX)}`,
+});
+
+/** Tighter accordion padding inside narrow side panels (down to 208px) so parameter names stay beside fields. */
+export const accordionControl = style({
+  paddingInline: vars.spacing.xs,
+});
+
+export const accordionPanel = style({
+  padding: vars.spacing.xs,
+});
 
 /** A parameter's name beside its value: the rest of the row, and never narrower than its longest word, so a word wraps whole rather than breaking inside. */
 export const parameterLabel = style({

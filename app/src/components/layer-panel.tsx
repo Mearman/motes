@@ -1,10 +1,17 @@
 import { Card, Checkbox, Group, Stack, Text } from "@mantine/core";
-import type { ReactElement } from "react";
+import type { ReactElement, ReactNode } from "react";
 import type { AgentLayerMarks, LayerInfo, ViewOptions } from "@mearman/motes/web";
 import type { AgentLayerSpec } from "@mearman/motes-wasm";
 import { agentSwatch, paletteSwatch } from "../agent-drawing.ts";
 import { agentSummary } from "../agent-summary.ts";
-import { agentSwatch as agentSwatchClass, cellsSwatch, headedSwatch } from "./stage.css.ts";
+import {
+  agentSwatch as agentSwatchClass,
+  cellsSwatch,
+  colourBar,
+  headedSwatch,
+  layerCard,
+} from "./stage.css.ts";
+import { formatMetric } from "./stage.tsx";
 
 /** The properties of the panel that says what is drawn and switches each layer on and off. */
 interface LayerPanelProps {
@@ -27,6 +34,7 @@ interface LayerCardProps {
   /** What the layer shows now, such as how many of its agents the slice holds. */
   readonly detail: string | undefined;
   readonly checked: boolean;
+  readonly extra?: ReactNode;
   readonly onChange: (checked: boolean) => void;
 }
 
@@ -37,7 +45,13 @@ interface LayerCardProps {
  */
 function LayerCard(props: LayerCardProps): ReactElement {
   return (
-    <Card p="xs" radius="md" withBorder>
+    <Card
+      className={layerCard}
+      data-hidden={props.checked ? undefined : ""}
+      p="xs"
+      radius="md"
+      withBorder
+    >
       <Checkbox
         checked={props.checked}
         description={props.detail}
@@ -52,6 +66,7 @@ function LayerCard(props: LayerCardProps): ReactElement {
         }}
         size="sm"
       />
+      {props.extra}
     </Card>
   );
 }
@@ -63,6 +78,11 @@ function LayerCard(props: LayerCardProps): ReactElement {
  */
 export function LayerPanel(props: LayerPanelProps): ReactElement {
   const { agentLayers, cells, drawn, onChange, view } = props;
+  const gradient = paletteSwatch(cells.palette);
+  const [lowLabel, highLabel] =
+    cells.range === "auto"
+      ? ["Auto (low)", "Auto (high)"]
+      : [formatMetric(cells.range[0]), formatMetric(cells.range[1])];
 
   return (
     <Stack aria-label="Layers" gap="xs" role="group">
@@ -72,13 +92,34 @@ export function LayerPanel(props: LayerPanelProps): ReactElement {
       <LayerCard
         checked={view.cells}
         detail={undefined}
+        extra={
+          <Stack gap={4} mt="xs">
+            <div className={colourBar} style={{ background: gradient }} />
+            <Group justify="space-between" wrap="nowrap">
+              <Text
+                c="dimmed"
+                ff="monospace"
+                size="xs"
+                style={{ fontVariantNumeric: "tabular-nums" }}
+              >
+                {lowLabel}
+              </Text>
+              <Text
+                c="dimmed"
+                ff="monospace"
+                size="xs"
+                style={{ fontVariantNumeric: "tabular-nums" }}
+              >
+                {highLabel}
+              </Text>
+            </Group>
+          </Stack>
+        }
         label={cells.label}
         onChange={(checked) => {
           onChange({ ...view, cells: checked });
         }}
-        swatch={
-          <span className={cellsSwatch} style={{ background: paletteSwatch(cells.palette) }} />
-        }
+        swatch={<span className={cellsSwatch} style={{ background: gradient }} />}
       />
       <Text c="dimmed" fw={700} mt="xs" size="xs" tt="uppercase">
         Agents
