@@ -120,6 +120,137 @@ for (const id of MODELS) {
   );
 }
 
+/** The view of a link to Heaven's River that every engine must keep: the mode, the segment and the cutaway the topopolis is drawn in, and the camera. */
+interface HeavensRiverView {
+  readonly mode: string | undefined;
+  readonly segment: number | undefined;
+  readonly cutaway: string | undefined;
+  readonly camera: unknown;
+}
+
+/** The segment the topopolis view is moved to before the link is made, far from the focus. */
+const TOPOPOLIS_SEGMENT = 123_456;
+/** How long a WebGL frame may take to appear under a software renderer on a loaded runner. */
+const FRAME_MS = 20_000;
+
+/**
+ * What a state's view holds of the orbital or topopolis scene.
+ * @param state - The address's state.
+ * @returns The view, without the part of the address that is not the scene.
+ */
+function sceneOf(state: ViewerState): HeavensRiverView {
+  return {
+    camera: state.view.world?.camera,
+    cutaway: state.view.cutaway,
+    mode: state.view.world?.mode,
+    segment: state.view.segment,
+  };
+}
+
+/**
+ * Opens a link in a fresh browser of an engine and reads the digest of the world it shows and the view its address settles on once the engine has drawn the scene.
+ * @param name - Playwright's name for the engine.
+ * @param baseURL - The address the app is served at.
+ * @param link - The link.
+ * @returns The digest and the view.
+ */
+async function openSceneIn(
+  name: string,
+  baseURL: string,
+  link: string,
+): Promise<{ readonly digest: string; readonly view: HeavensRiverView }> {
+  const engine = ENGINES[name];
+  if (engine === undefined || !isEngineName(name)) {
+    throw new Error(`MOTES_BROWSERS names an unknown engine ${name}`);
+  }
+  const browser = await engine.launch(launchOptionsFor(name));
+  try {
+    const page = await browser.newPage({ baseURL });
+    await page.goto(link);
+    await expect(page.getByTestId("metrics")).toContainText(`Tick ${String(STEPS)}`);
+    await expect(page.getByTestId("world-canvas")).toBeVisible({ timeout: FRAME_MS });
+    const digest = await shownDigest(page);
+    // The address is rewritten once the scene has been drawn, so the view read after it is the one the engine settled on.
+    await expect
+      .poll(async () => (await stateOf(page.url()))?.view.world?.mode, { timeout: ADDRESS_MS })
+      .toBeDefined();
+    const state = await stateOf(page.url());
+    if (state === undefined) {
+      throw new Error("the address holds no state");
+    }
+
+    return { digest, view: sceneOf(state) };
+  } finally {
+    await browser.close();
+  }
+}
+
+for (const mode of ["orbital", "topopolis"] as const) {
+  test(`a link to heavens-river in its ${mode} view with the camera moved opens to the identical world and view in every engine`, async ({
+    baseURL,
+    browserName,
+    page,
+  }) => {
+    if (baseURL === undefined) {
+      throw new Error("the configuration gives no base address");
+    }
+    // The view mode and the segment are in the side panel's Layers tab, where a returning visitor who left it there finds them.
+    await page.addInitScript(
+      `window.localStorage.setItem("motes-layout-model-tab", ${JSON.stringify(JSON.stringify("layers"))});`,
+    );
+    await page.goto("/#/model/heavens-river");
+    await shownDigest(page);
+    await Array.from({ length: STEPS }).reduce<Promise<void>>(async (previous) => {
+      await previous;
+      await page.keyboard.press("ArrowRight");
+    }, Promise.resolve());
+    await expect(page.getByTestId("metrics")).toContainText(`Tick ${String(STEPS)}`);
+    const canvas = page.getByTestId("world-canvas");
+    await expect(canvas).toBeVisible({ timeout: FRAME_MS });
+    if (mode === "topopolis") {
+      await page
+        .getByRole("radiogroup", { name: "View mode" })
+        .getByText("Topopolis", { exact: true })
+        .click();
+      const segment = page.getByRole("textbox", { name: "Segment" });
+      await segment.fill(String(TOPOPOLIS_SEGMENT));
+      await segment.press("Enter");
+    }
+    const opening = (await stateOf(page.url()))?.view.world?.camera;
+    // The camera is moved with the keyboard, which orbits it, and the address follows it.
+    await canvas.focus();
+    await canvas.press("ArrowRight");
+    await canvas.press("ArrowUp");
+    await expect
+      .poll(
+        async () => {
+          const view = (await stateOf(page.url()))?.view;
+
+          return (
+            view?.world?.mode === mode &&
+            JSON.stringify(view.world.camera) !== JSON.stringify(opening) &&
+            (mode === "orbital" || view.segment === TOPOPOLIS_SEGMENT)
+          );
+        },
+        { timeout: ADDRESS_MS },
+      )
+      .toBe(true);
+    const link = page.url();
+    const state = await stateOf(link);
+    if (state === undefined) {
+      throw new Error("the address holds no state");
+    }
+    const expected = referenceDigest(state);
+    expect(await shownDigest(page)).toBe(expected);
+
+    const others = requested.filter((engine) => engine !== browserName);
+    const opened = await Promise.all(others.map(async (name) => openSceneIn(name, baseURL, link)));
+    expect(Object.fromEntries(others.map((name, index) => [name, opened[index]]))).toEqual(
+      Object.fromEntries(others.map((name) => [name, { digest: expected, view: sceneOf(state) }])),
+    );
+  });
+}
+
 /** The document the engines hash: the first fixture of the document format. */
 const DOCUMENT_FIXTURE = join(
   import.meta.dirname,
