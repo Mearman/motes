@@ -663,29 +663,23 @@ impl EngineAtlas {
         self.enter(|atlas| atlas.tier_mut(tier)?.add_focus(id, center, radius))
     }
 
-    /// Creates a free mote of a kind in `tier` outside any system, with the fields named in `names` set to `values`, and returns its id.
+    /// Creates a free mote of a kind in `tier` outside any system, with the fields of the JSON object `fields` set, and returns its id.
     ///
     /// # Errors
     ///
-    /// A `RangeError` for an unknown tier, an anchored or unknown kind, an unknown field, a position of the wrong dimension or a name without a value.
+    /// A `RangeError` for an unknown tier, an anchored or unknown kind, an unknown field, a position of the wrong dimension or `fields` that is not a JSON object of numbers.
     #[wasm_bindgen(js_name = tierSpawn)]
     pub fn tier_spawn(
         &mut self,
         tier: usize,
         kind: &str,
         position: Vec<f64>,
-        names: Vec<String>,
-        values: &[f64],
+        fields: &str,
     ) -> Result<f64, JsValue> {
-        if names.len() != values.len() {
-            return Err(to_js(&Error::InvalidArgument(
-                "every spawned field needs one value".to_owned(),
-            )));
-        }
-        let mut init = SpawnInit::at(position);
-        for (name, value) in names.into_iter().zip(values) {
-            init = init.with(name, *value);
-        }
+        let values: BTreeMap<String, f64> = js_result(parse(fields))?;
+        let init = values
+            .into_iter()
+            .fold(SpawnInit::at(position), |init, (name, value)| init.with(name, value));
         self.enter(|atlas| atlas.tier_mut(tier)?.spawn(kind, &init).map(js::u64_to_f64))
     }
 
