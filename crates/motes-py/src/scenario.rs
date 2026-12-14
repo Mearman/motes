@@ -2,10 +2,10 @@
 //!
 //! Requests are Python dicts and lists written to JSON text by the standard library's `json.dumps` (which keeps `-0.0` and every double's digits) and read by the engine; results are the engine's JSON text read back by `json.loads`, so every float keeps its bits and the data matches the other bindings key for key. The work is [`motes_host`]'s, shared with the WebAssembly package. Model runs release the interpreter lock.
 
-use crate::errors::py_result;
-use motes::Error;
+use crate::errors::{ValidCellId, lock_mutex, py_result};
 use motes::search::parameter::Values;
 use motes::search::run::EvaluationRecord;
+use motes::{CellId, Error};
 use motes_host::analysis::{AnalysisRequest, run_model_analysis as analyse};
 use motes_host::request::{SearchRequest, parse, write};
 use motes_host::scenario::{
@@ -16,10 +16,9 @@ use motes_host::stepped::{
     RunRequest, SteppedSearch, evaluate_run, merge_logs as merge, run_model_search as search,
 };
 use motes_host::summary::summarise_log;
-use pyo3::exceptions::PyRuntimeError;
 use pyo3::prelude::*;
 use pyo3::types::{PyBytes, PyDict};
-use std::sync::{Mutex, MutexGuard, TryLockError};
+use std::sync::{Mutex, MutexGuard};
 
 /// Python data as JSON text, by `json.dumps`.
 fn dumps(data: &Bound<'_, PyAny>) -> PyResult<String> {
@@ -39,15 +38,7 @@ fn read<T: for<'de> serde::Deserialize<'de>>(data: &Bound<'_, PyAny>) -> PyResul
 }
 
 fn locked<T>(mutex: &Mutex<T>) -> PyResult<MutexGuard<'_, T>> {
-    match mutex.try_lock() {
-        Ok(guard) => Ok(guard),
-        Err(TryLockError::WouldBlock) => {
-            Err(PyRuntimeError::new_err("busy: another thread is using it"))
-        }
-        Err(TryLockError::Poisoned(_)) => {
-            Err(PyRuntimeError::new_err("a panic left it in an unknown state"))
-        }
-    }
+    lock_mutex(mutex, "busy: another thread is using it")
 }
 
 /// Every registered model as a list of dicts, in the registry's order.
@@ -135,6 +126,12 @@ impl ModelWorld {
         loads(py, Ok(layers))
     }
 
+    /// Number of coupled simulation tiers (`1` for single-tier models).
+    #[getter]
+    fn tier_count(&self) -> PyResult<usize> {
+        self.with(|world| Ok(world.tier_count()))
+    }
+
     /// The ticks computed so far.
     #[getter]
     fn tick(&self) -> PyResult<u64> {
@@ -173,14 +170,47 @@ impl ModelWorld {
         self.with(|world| world.restore(snapshot))
     }
 
-    /// The space: `dimensions`, `cellCount`, `centres` (every cell's centre, flattened) and `axisSizes`.
+    /// The primary space: `dimensions`, `cellCount`, `centres` (populated when `<= 65,536` cells), `axisSizes` and `spaceKind`.
     fn space(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
         let space = self.with(|world| world.space())?;
         loads(py, Ok(space))
     }
 
+    /// Describes the space of tier `tier`.
+    fn tier_space(&self, py: Python<'_>, tier: usize) -> PyResult<Py<PyAny>> {
+        let space = self.with(|world| world.tier_space(tier))?;
+        loads(py, Ok(space))
+    }
+
+    /// Pure multi-scale orbital frame if supported by this model, or None.
+    fn orbital_frame(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+        let frame = self.with(|world| world.orbital_frame())?;
+        loads(py, Ok(frame))
+    }
+
+    /// Pure window over any segment of a topopolis model without mutating state, or None.
+    fn segment_frame(
+        &self,
+        py: Python<'_>,
+        segment: ValidCellId,
+        layer: &str,
+    ) -> PyResult<Py<PyAny>> {
+        let frame = self.with(|world| world.segment_frame(segment.0, layer))?;
+        loads(py, Ok(frame))
+    }
+
+    /// Pure single-cell read inside any segment of a multi-scale model.
+    fn inspect_segment_cell(
+        &self,
+        segment: ValidCellId,
+        layer: &str,
+        cell: ValidCellId,
+    ) -> PyResult<f64> {
+        self.with(|world| world.inspect_segment_cell(segment.0, layer, cell.0))
+    }
+
     /// The cell of the space containing a point, or `None` outside a bounded space.
-    fn cell_containing(&self, point: &Bound<'_, PyAny>) -> PyResult<Option<usize>> {
+    fn cell_containing(&self, point: &Bound<'_, PyAny>) -> PyResult<Option<CellId>> {
         let point = point.extract::<Vec<f64>>()?;
         self.with(|world| world.cell_containing(&point))
     }

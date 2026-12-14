@@ -510,6 +510,31 @@
       "typescript": "dispose"
     },
     {
+      "python": "tier_count",
+      "scope": "world",
+      "typescript": "tierCount"
+    },
+    {
+      "python": "tier_space",
+      "scope": "world",
+      "typescript": "tierSpace"
+    },
+    {
+      "python": "orbital_frame",
+      "scope": "world",
+      "typescript": "orbitalFrame"
+    },
+    {
+      "python": "segment_frame",
+      "scope": "world",
+      "typescript": "segmentFrame"
+    },
+    {
+      "python": "inspect_segment_cell",
+      "scope": "world",
+      "typescript": "inspectSegmentCell"
+    },
+    {
       "python": "exp",
       "scope": "module",
       "typescript": "exp"

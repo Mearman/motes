@@ -130,7 +130,15 @@ PROBED_MARK_CELL = 777
 
 def height(
     cell: int,
-    space: motes.CubicLattice | motes.HexLattice | motes.GeodesicSphere | motes.SmallWorld,
+    space: (
+        motes.CubicLattice
+        | motes.HexLattice
+        | motes.GeodesicSphere
+        | motes.SmallWorld
+        | motes.NetworkSpace
+        | motes.TopopolisSpace
+        | motes.OrbitalSystemSpace
+    ),
     seed: int,
 ) -> float:
     """Return the generated height of a cell: fractal noise over its centre."""
@@ -156,6 +164,7 @@ def generated() -> motes.World:
     ground = motes.Kind(
         "ground",
         anchored=True,
+        chunk_size=CHUNK,
         fields={
             "height": motes.Field("f64", quantum=HEIGHT_QUANTUM, generator=terrain),
             "mark": motes.Field("i32"),
@@ -282,6 +291,78 @@ def cross_probe(world: motes.World) -> list[float]:
     return values
 
 
+SPARSE_SIDE = 128
+SPARSE_CHUNK = 16
+SPARSE_GEN_SEED = 42
+SPARSE_WORLD_SEED = 5
+SPARSE_ENERGY_QUANTUM = 0.125
+SPARSE_MOD = 8
+SPARSE_HALF = 0.5
+SPARSE_ACTIVE_SLOT = 10
+SPARSE_TARGET_SLOT = 90
+SPARSE_TRANSFER_AMOUNT = 0.25
+SPARSE_DELIVER_TICK = 2
+SPARSE_ALERT_PAYLOAD = 1.5
+
+
+def sparse_energy(cell: int, _space: object, _seed: int) -> float:
+    """Return initial sparse segment energy for the sparse-signals golden world."""
+    return float((cell % SPARSE_MOD) + 1) * SPARSE_HALF
+
+
+def sparse_signals() -> motes.World:
+    """Return a 1D sparse-kind world using active scoping, focus regions, and delayed signals."""
+    space = motes.CubicLattice([motes.Axis(SPARSE_SIDE, wrap=True)], "von-neumann")
+
+    def ping(mote: motes.Mote, context: motes.Context) -> None:
+        slot = mote.slot
+        if context.tick == 0 and slot == SPARSE_ACTIVE_SLOT:
+            context.emit(
+                motes.Signal(
+                    SPARSE_DELIVER_TICK,
+                    slot,
+                    SPARSE_TARGET_SLOT,
+                    channel=0,
+                    kind=1,
+                    payload=[SPARSE_ALERT_PAYLOAD, 0.0, 0.0, 0.0],
+                ),
+            )
+        added = sum(sig.payload[0] for sig in context.signals_here())
+        if added != 0.0:
+            mote.set("alert", mote.get("alert") + added)
+        if slot == SPARSE_ACTIVE_SLOT:
+            next_cell = (slot + 1) % SPARSE_SIDE
+            context.transfer("energy", slot, next_cell, SPARSE_TRANSFER_AMOUNT)
+
+    seg = motes.Kind(
+        "seg",
+        anchored=True,
+        chunk_size=SPARSE_CHUNK,
+        fields={
+            "energy": motes.Field(
+                "f64",
+                quantum=SPARSE_ENERGY_QUANTUM,
+                generator=motes.Generator(SPARSE_GEN_SEED, SPARSE_CHUNK, sparse_energy),
+            ),
+            "alert": motes.Field("f64"),
+        },
+    )
+    ping_system = motes.System.active("ping", "seg", "synchronous", 1, ping)
+    world = motes.World(motes.WorldSpec(space, SPARSE_WORLD_SEED, [seg], [ping_system]))
+    world.add_focus(0, SPARSE_ACTIVE_SLOT, 1)
+    return world
+
+
+def sparse_signals_probe(world: motes.World) -> list[float]:
+    """Return active-cell energies, delayed-signal alert, and chunk count."""
+    return [
+        world.read("seg", SPARSE_ACTIVE_SLOT, "energy"),
+        world.read("seg", SPARSE_ACTIVE_SLOT + 1, "energy"),
+        world.read("seg", SPARSE_TARGET_SLOT, "alert"),
+        float(world.materialised_chunk_count("seg")),
+    ]
+
+
 def golden_worlds() -> dict[str, dict[str, object]]:
     """Return every golden world entry, computed with Python behaviours."""
     return {
@@ -290,4 +371,5 @@ def golden_worlds() -> dict[str, dict[str, object]]:
         "occupants": entry(occupants, occupants_probe),
         "rich seed 1": entry(lambda: rich(1), rich_probe),
         "rich seed 7": entry(lambda: rich(SECOND_RICH_SEED), rich_probe),
+        "sparse signals": entry(sparse_signals, sparse_signals_probe),
     }

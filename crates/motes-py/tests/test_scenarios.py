@@ -18,6 +18,7 @@ import motes
 import pytest
 
 from . import expect
+from ._manifest import bits, fnv1a64, load_manifest
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -35,11 +36,7 @@ if TYPE_CHECKING:
         Values,
     )
 
-TESTS = Path(__file__).resolve().parents[3] / "crates" / "motes" / "tests"
 NUMERIC_KEYS = ("bayesian", "cmaes", "morris", "sobol")
-FNV_OFFSET = 0xCBF29CE484222325
-FNV_PRIME = 0x100000001B3
-WORD = (1 << 64) - 1
 SHUFFLE_SEED = 99
 TELL_GROUP = 3
 BIAS_MODULUS = 1000
@@ -50,30 +47,21 @@ SEED = 3
 TICKS = 4
 SHARDS = 3
 README_CELLS = 32 * 32
-
-
-def bits(value: float) -> str:
-    """Write a double as the 16 hex digits of its bit pattern, or "NaN"."""
-    return "NaN" if math.isnan(value) else struct.pack(">d", value).hex()
-
-
-def fnv1a64(data: bytes) -> str:
-    """Hash some bytes with 64-bit FNV-1a, as 16 hex digits."""
-    digest = FNV_OFFSET
-    for byte in data:
-        digest = ((digest ^ byte) * FNV_PRIME) & WORD
-    return f"{digest:016x}"
+REGISTERED_MODEL_COUNT = 33
+HEAVENS_RIVER_SEED = 7
+HEAVENS_RIVER_STEPS = 5
+HEAVENS_RIVER_TIERS = 3
+HEAVENS_RIVER_SEGMENTS = 1_800_000
+ORBITAL_CELLS = 376
+INTERIOR_CELLS = 3 * 8 * 16 * 3
+PROBE_SEGMENT = 1_234_567
+MAGIC_BYTES = 4
+MOTA_MAGIC = (0x4D4F_5441).to_bytes(MAGIC_BYTES, "little")
 
 
 def digest_doubles(values: list[float]) -> str:
     """Hash the little-endian bytes of some doubles."""
     return fnv1a64(b"".join(struct.pack("<d", value) for value in values))
-
-
-def committed(*path: str) -> dict[str, object]:
-    """Read a committed JSON file of the crate's tests."""
-    loaded: dict[str, object] = json.loads(TESTS.joinpath(*path).read_text(encoding="utf-8"))
-    return loaded
 
 
 def number(value: object) -> float:
@@ -137,9 +125,11 @@ def best(outcome: SearchOutcome) -> float:
 
 
 def test_every_registered_model_reproduces_its_baseline() -> None:
-    """Each model of the registry, and only those, has a stored baseline, reproduced to the bit."""
-    stored = committed("baselines", "models.json")
+    """Each of the 33 registered models has a v3_manifest baseline, reproduced to the bit."""
+    stored = load_manifest()["baselines"]
     listed = [model["id"] for model in motes.models.list()]
+    expect.equal(len(listed), REGISTERED_MODEL_COUNT)
+    expect.true("heavens-river" in listed, "heavens-river to be registered")
     expect.equal(listed, list(stored))
     for model_id, entry in stored.items():
         if not isinstance(entry, dict):
@@ -197,8 +187,8 @@ SEARCHERS: list[tuple[str, dict[str, object], int]] = [
 
 
 def test_every_golden_search_is_reproduced_through_the_step_api() -> None:
-    """Each searcher configuration of search.json gives its log digest, metrics and best."""
-    golden = committed("golden", "search.json")
+    """Each searcher configuration of v3_manifest gives its log digest, metrics and best."""
+    golden = load_manifest()["search"]
     rng = motes.Rng(SHUFFLE_SEED)
     computed: dict[str, object] = {}
     for name, searcher, objective_count in SEARCHERS:
@@ -221,7 +211,7 @@ def test_every_golden_search_is_reproduced_through_the_step_api() -> None:
 
 
 def log_entry(outcome: SearchOutcome) -> dict[str, object]:
-    """Summarise a numerical searcher's log as search_numeric.json holds it."""
+    """Summarise a numerical searcher's log as searchNumeric holds it."""
     evaluations = outcome.get("evaluations", [])
     return {
         "evaluations": len(evaluations),
@@ -280,8 +270,8 @@ def as_sobol(outcome: AnalysisOutcome) -> SobolOutcome:
 
 
 def test_the_numerical_searches_and_sensitivity_indices_are_reproduced() -> None:
-    """CMA-ES, Bayesian optimisation, Morris and Sobol give search_numeric.json's entries."""
-    golden = committed("golden", "search_numeric.json")
+    """CMA-ES, Bayesian optimisation, Morris and Sobol match v3_manifest searchNumeric."""
+    golden = load_manifest()["searchNumeric"]
     rng = motes.Rng(SHUFFLE_SEED)
     single = [{"name": "value", "direction": "minimise"}]
     cmaes, _ = drive(
@@ -505,6 +495,10 @@ def test_a_model_world_steps_saves_restores_and_reads_out_layers() -> None:
     space = world.space()
     expect.equal(space["cellCount"], SIZE * SIZE)
     expect.equal(space["axisSizes"], [SIZE, SIZE])
+    expect.equal(
+        space["spaceKind"],
+        {"kind": "cubic", "axes": [{"size": SIZE, "wrap": True}, {"size": SIZE, "wrap": True}]},
+    )
     expect.equal(len(space["centres"]), space["cellCount"] * space["dimensions"])
     expect.equal(world.cell_containing([2, 3]), 3 * SIZE + 2)
     expect.equal(world.cell_containing([SIZE, 0]), 0)
@@ -513,6 +507,48 @@ def test_a_model_world_steps_saves_restores_and_reads_out_layers() -> None:
     expect.true(data["anchored"], "life's cells to be anchored")
     expect.equal(data["slots"], list(range(SIZE * SIZE)))
     expect.equal(data["positions"], [])
+
+
+def test_heavens_river_multiscale_inspection_and_observation_invariance() -> None:
+    """1.8M heavens-river ModelWorld exposes 3 tiers and pure views without state mutation."""
+    world = motes.models.create("heavens-river", seed=HEAVENS_RIVER_SEED)
+    expect.equal(world.tier_count, HEAVENS_RIVER_TIERS)
+    macro_space = world.space()
+    expect.equal(macro_space["cellCount"], HEAVENS_RIVER_SEGMENTS)
+    expect.equal(macro_space["centres"], [])
+    expect.equal(macro_space["spaceKind"]["kind"], "topopolis")
+    expect.equal(world.tier_space(0)["cellCount"], ORBITAL_CELLS)
+    expect.equal(world.tier_space(0)["spaceKind"]["kind"], "orbitalSystem")
+    expect.equal(world.tier_space(2)["cellCount"], INTERIOR_CELLS)
+    expect.equal(world.tier_space(2)["spaceKind"]["kind"], "topopolis")
+    with pytest.raises(motes.OutOfRangeError):
+        world.tier_space(HEAVENS_RIVER_TIERS)
+    with pytest.raises(motes.NotAllowedError):
+        world.layer("segment", "water")
+
+    world.run(HEAVENS_RIVER_STEPS)
+    before = world.serialise()
+    expect.equal(before[:MAGIC_BYTES], MOTA_MAGIC)
+    orbital = world.orbital_frame()
+    expect.true(orbital is not None, "heavens-river to expose orbital_frame")
+    if orbital is not None:
+        expect.equal(orbital["tick"], HEAVENS_RIVER_STEPS)
+        expect.true(len(orbital["bodies"]) > 0, "orbital_frame to list bodies")
+        expect.true(len(orbital["knotCenterline"]) > 0, "orbital_frame to include centerline")
+    segment = world.segment_frame(PROBE_SEGMENT, "water")
+    expect.true(segment is not None, "heavens-river to expose segment_frame")
+    if segment is not None:
+        expect.equal(segment["segment"], PROBE_SEGMENT)
+        expect.true(len(segment["values"]) > 0, "segment_frame to hold grid values")
+    cell_value = world.inspect_segment_cell(PROBE_SEGMENT, "water", 0)
+    expect.true(math.isfinite(cell_value), "inspect_segment_cell to return a finite readout")
+    expect.equal(world.serialise(), before)
+
+    restored = motes.models.create("heavens-river", seed=HEAVENS_RIVER_SEED)
+    restored.restore(before)
+    world.run(2)
+    restored.run(2)
+    expect.equal(restored.serialise(), world.serialise())
 
 
 def test_a_model_world_reads_out_its_agents_as_aligned_lists() -> None:

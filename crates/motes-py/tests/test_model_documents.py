@@ -20,9 +20,12 @@ def documented() -> list[str]:
 
 
 def test_every_registered_model_is_documented_and_no_other_is() -> None:
-    """The registry's ids are the documents'."""
-    registered = sorted(model["id"] for model in motes.models.list())
-    expect.equal(documented(), registered)
+    """Single-tier registry ids match template documents; multi-tier models are partitioned."""
+    all_models = motes.models.list()
+    single_tier = sorted(model["id"] for model in all_models if not model.get("multiTier", False))
+    multi_tier = sorted(model["id"] for model in all_models if model.get("multiTier", False))
+    expect.equal(documented(), single_tier)
+    expect.equal(multi_tier, ["heavens-river"])
 
 
 def test_a_document_is_named_by_its_registered_id() -> None:

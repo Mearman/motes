@@ -11,6 +11,8 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Callable, Literal, TypedDict, Union
 
+from typing_extensions import NotRequired
+
 ParameterValue = Union[float, str]
 """A parameter's value: a number, or for a choice a number or a text."""
 
@@ -113,20 +115,157 @@ class ModelDefinition(TypedDict):
     baselineTicks: int
     layers: list[LayerSpec]
     agentLayers: list[AgentLayerSpec]
+    multiTier: NotRequired[bool]
+
+
+class AxisSummary(TypedDict):
+    """Summary of one axis of a cubic lattice."""
+
+    size: int
+    wrap: bool
+
+
+class CubicSpaceKind(TypedDict):
+    """Structural metadata of a cubic lattice."""
+
+    kind: Literal["cubic"]
+    axes: list[AxisSummary]
+
+
+class HexSpaceKind(TypedDict):
+    """Structural metadata of a hexagonal lattice."""
+
+    kind: Literal["hex"]
+    columns: int
+    rows: int
+    wrap_q: bool
+    wrap_r: bool
+
+
+class GeodesicSpaceKind(TypedDict):
+    """Structural metadata of a geodesic sphere."""
+
+    kind: Literal["geodesic"]
+    frequency: int
+
+
+class NetworkSpaceKind(TypedDict):
+    """Structural metadata of an explicit network space."""
+
+    kind: Literal["network"]
+    node_count: int
+
+
+class TopopolisSpaceKind(TypedDict):
+    """Structural metadata of a torus-knot topopolis megastructure."""
+
+    kind: Literal["topopolis"]
+    strands: int
+    twists: int
+    segments: int
+    segmentLengthMiles: float
+    tubeRadiusMiles: float
+    orbitRadiusAu: float
+    braidRadiusAu: float
+    axialCells: int
+    circumferentialCells: int
+    radialShells: int
+
+
+class OrbitalSystemSpaceKind(TypedDict):
+    """Structural metadata of an orbital star-system space."""
+
+    kind: Literal["orbitalSystem"]
+    starName: str
+    bodyCount: int
+    topopolisSectors: int
+    dockCount: int
+
+
+SpaceKindDict = Union[
+    CubicSpaceKind,
+    HexSpaceKind,
+    GeodesicSpaceKind,
+    NetworkSpaceKind,
+    TopopolisSpaceKind,
+    OrbitalSystemSpaceKind,
+]
+"""Structured descriptor of any space."""
 
 
 class SpaceDescription(TypedDict):
-    """A world's space: coordinates per point, cells, every cell's centre and axis sizes.
+    """A world's space: coordinates per point, cells, centres, axis sizes and space kind.
 
-    The centres are flattened, `dimensions` coordinates each.
+    The centres are flattened, `dimensions` coordinates each, and empty for large spaces.
 
-    The axis sizes are those of a cubic lattice, and empty for a space without axes.
+    The axis sizes are those of a cubic or topopolis lattice, and empty for spaces without axes.
     """
 
     dimensions: int
     cellCount: int
     centres: list[float]
     axisSizes: list[int]
+    spaceKind: SpaceKindDict
+
+
+class OrbitalBodySnapshot(TypedDict):
+    """Snapshot of one orbiting body or macro node for pure viewer rendering."""
+
+    id: int
+    name: str
+    kind: Literal[
+        "star",
+        "rockyDead",
+        "rockyMined",
+        "rocky",
+        "gasGiant",
+        "topopolisSector",
+        "spaceDock",
+    ]
+    posAu: list[float]
+    radiusVis: float
+    tempK: float
+    alert: float
+    population: float
+
+
+class OrbitalSignalSnapshot(TypedDict):
+    """One in-flight or active light-speed signal arc between 3D AU endpoints."""
+
+    fromAu: list[float]
+    toAu: list[float]
+    intensity: float
+    channel: int
+
+
+class OrbitalFrame(TypedDict):
+    """Pure multi-scale projection of an orbital megastructure system at a tick."""
+
+    tick: int
+    bodies: list[OrbitalBodySnapshot]
+    knotCenterline: list[list[float]]
+    activeSegments: list[int]
+    dockSegments: list[int]
+    lightSignals: list[OrbitalSignalSnapshot]
+
+
+class SegmentFrame(TypedDict):
+    """Pure projection of one topopolis segment for 3D cylinder or slice views."""
+
+    tick: int
+    segment: int
+    strand: int
+    templateId: int
+    climateZone: int
+    dayPhase: float
+    axialCells: int
+    circCells: int
+    radialShells: int
+    values: list[float]
+    min: float
+    max: float
+    agents: list[AgentData]
+    isFocused: bool
 
 
 class LayerData(TypedDict):

@@ -50,8 +50,10 @@ if TYPE_CHECKING:
         LayerSpec,
         Metrics,
         ModelDefinition,
+        OrbitalFrame,
         ParameterSpec,
         ParameterValue,
+        SegmentFrame,
         SpaceDescription,
         Values,
     )
@@ -180,7 +182,15 @@ _RESERVED_MEMBERS = frozenset(
     },
 )
 _UINT32_MASK = 0xFFFFFFFF
-_Lattice = Union[_motes.CubicLattice, _motes.HexLattice, _motes.GeodesicSphere, _motes.SmallWorld]
+_Lattice = Union[
+    _motes.CubicLattice,
+    _motes.HexLattice,
+    _motes.GeodesicSphere,
+    _motes.SmallWorld,
+    _motes.NetworkSpace,
+    _motes.TopopolisSpace,
+    _motes.OrbitalSystemSpace,
+]
 HALF = 0.5
 _TORUS_AXES = 2
 
@@ -844,6 +854,7 @@ class _KindMembers:
     def __init__(self, declaration: _Declaration, kind: _Kind) -> None:
         self._declaration = declaration
         self._kind = kind
+        self._patch_motes: dict[int, tuple[ModelMote, ...]] = {}
 
     def __getattr__(self, name: str) -> FieldRef:
         """Return the reference to a field."""
@@ -868,11 +879,15 @@ class _KindMembers:
         Of a free kind, only in the setup and in metrics.
         """
         frame = _current()
-        slots = (
-            range(frame.space.cell_count)
-            if self._kind.anchored
-            else frame.access.slots(self._kind.name)
-        )
+        if self._kind.anchored:
+            count = frame.space.cell_count
+            _spend_work(count)
+            cached = self._patch_motes.get(count)
+            if cached is None:
+                cached = tuple(ModelMote(self._kind.name, slot) for slot in range(count))
+                self._patch_motes[count] = cached
+            return MoteList(cached)
+        slots = frame.access.slots(self._kind.name)
         _spend_work(len(slots))
         return MoteList(ModelMote(self._kind.name, slot) for slot in slots)
 
@@ -1690,6 +1705,21 @@ def _generated_fields(kind: _Kind, frame: _Frame, seed: int) -> dict[str, _motes
     return {name: given(field) for name, field in kind.fields.items()}
 
 
+def _sparse_chunk_size(kind: _Kind) -> int | None:
+    if not kind.anchored or not kind.fields:
+        return None
+    specs = list(kind.fields.values())
+    first = specs[0].generator
+    if first is None:
+        return None
+    chunk_size = first.chunk_size
+    return (
+        chunk_size
+        if all(s.generator is not None and s.generator.chunk_size == chunk_size for s in specs)
+        else None
+    )
+
+
 class Simulation:
     """A model's world, with the surface of a registered model's `motes.ModelWorld`.
 
@@ -1730,6 +1760,7 @@ class Simulation:
             _motes.Kind(
                 kind.name,
                 anchored=kind.anchored,
+                chunk_size=_sparse_chunk_size(kind),
                 fields=_generated_fields(kind, generating, self._seed),
             )
             for kind in declaration.kinds.values()
@@ -1836,8 +1867,13 @@ class Simulation:
         """Replace the state with bytes `serialise` gave for the same model, values and seed."""
         self._live().load(snapshot)
 
+    @property
+    def tier_count(self) -> int:
+        """Number of coupled simulation tiers (1 for single-tier models)."""
+        return 1
+
     def space(self) -> SpaceDescription:
-        """Describe the space: dimensions, cell count, every cell's centre and the axis sizes."""
+        """Describe the space: dimensions, cell count, every cell's centre, axis sizes and kind."""
         return {
             "dimensions": self._lattice.dimensions,
             "cellCount": self._lattice.cell_count,
@@ -1847,7 +1883,30 @@ class Simulation:
                 for coordinate in self._lattice.centre_of(cell)
             ],
             "axisSizes": list(self._sizes),
+            "spaceKind": self._lattice.kind.to_dict(),
         }
+
+    def tier_space(self, tier: int) -> SpaceDescription:
+        """Describe tier `tier`'s space."""
+        if tier != 0:
+            message = f"tier {tier} is out of range"
+            raise ValueError(message)
+        return self.space()
+
+    def orbital_frame(self) -> OrbitalFrame | None:
+        """Return None; single-tier models have no orbital megastructure frame."""
+        return None
+
+    def segment_frame(self, segment: int, layer: str) -> SegmentFrame | None:
+        """Return None; single-tier models have no topopolis segment frame."""
+        _ = (segment, layer)
+        return None
+
+    def inspect_segment_cell(self, segment: int, layer: str, cell: int) -> float:
+        """Raise ValueError; segment cell inspection is only for multi-tier models."""
+        _ = (segment, layer, cell)
+        message = "segment cell inspection is only available for multi-tier models"
+        raise ValueError(message)
 
     def cell_containing(self, point: Sequence[float]) -> int | None:
         """Return the cell of the space containing a point, or None outside a bounded space."""

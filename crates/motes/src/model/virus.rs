@@ -54,9 +54,12 @@ pub const RECOVERED: f64 = 2.0;
 pub fn virus_spec(values: &Values, seed: u32) -> Result<WorldSpec> {
     let nodes = count(values, "virus", "nodes")?;
     let reach = count(values, "virus", "reach")?;
-    let mut wiring = Rng::new(seed ^ NETWORK_SALT);
-    let space =
-        Arc::new(NetworkSpace::small_world(nodes, reach, values.number("rewiring")?, &mut wiring)?);
+    let space = Arc::new(NetworkSpace::seeded(
+        nodes,
+        reach,
+        values.number("rewiring")?,
+        seed ^ NETWORK_SALT,
+    )?);
     let transmission = values.number("transmission")?;
     let recovery = values.number("recovery")?;
     let spread = SystemSpec::synchronous("spread", NODE, move |mote| {

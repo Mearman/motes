@@ -1,11 +1,14 @@
 //! The engine's pure functions: elementary functions that round identically on every platform, noise, the random generator and transfer settlement.
 
-use crate::errors::py_result;
+use crate::errors::{ValidCellId, py_result};
 use motes::model::torus;
 use motes::noise::FractalOptions;
 use motes::transfer::Transfer;
-use motes::{Rng as EngineRng, math, noise, rng};
+use motes::{CellId, Rng as EngineRng, math, noise, rng};
+use pyo3::exceptions::PyTypeError;
 use pyo3::prelude::*;
+use pyo3::types::PyDict;
+use std::collections::BTreeMap;
 
 /// The sine of x, identical on every platform.
 #[pyfunction]
@@ -163,11 +166,13 @@ pub const fn seed_state(seed: u32) -> [u32; 4] {
 #[pyfunction]
 pub fn settle_transfers(
     balances: &Bound<'_, PyAny>,
-    transfers: Vec<(usize, usize, f64)>,
+    transfers: Vec<(ValidCellId, ValidCellId, f64)>,
     quantum: f64,
 ) -> PyResult<Vec<f64>> {
-    let transfers: Vec<Transfer> =
-        transfers.into_iter().map(|(from, to, amount)| Transfer { from, to, amount }).collect();
+    let transfers: Vec<Transfer> = transfers
+        .into_iter()
+        .map(|(from, to, amount)| Transfer { from: from.0, to: to.0, amount })
+        .collect();
     py_result(motes::transfer::settle_transfers(
         &balances.extract::<Vec<f64>>()?,
         &transfers,
@@ -175,11 +180,48 @@ pub fn settle_transfers(
     ))
 }
 
+/// Settles transfer requests `(source, target, amount)` against a sparse mapping `{cell: balance}`, returning non-zero changes bit-for-bit identical to `settle_transfers`.
+#[pyfunction]
+pub fn settle_transfers_sparse(
+    balances: &Bound<'_, PyAny>,
+    transfers: Vec<(ValidCellId, ValidCellId, f64)>,
+    quantum: f64,
+) -> PyResult<BTreeMap<CellId, f64>> {
+    let mut map = BTreeMap::new();
+    if let Ok(dict) = balances.cast::<PyDict>() {
+        for (key, val) in dict.iter() {
+            let cell = key.extract::<ValidCellId>()?.0;
+            let amount = val.extract::<f64>()?;
+            map.insert(cell, amount);
+        }
+    } else {
+        let items = balances
+            .call_method0("items")
+            .map_err(|_| PyTypeError::new_err("balances must be a mapping of cell id to float"))?;
+        for item in items.try_iter()? {
+            let (key, val): (ValidCellId, f64) = item?.extract()?;
+            map.insert(key.0, val);
+        }
+    }
+    let transfers: Vec<Transfer> = transfers
+        .into_iter()
+        .map(|(from, to, amount)| Transfer { from: from.0, to: to.0, amount })
+        .collect();
+    py_result(motes::transfer::settle_transfers_sparse(&map, &transfers, quantum))
+}
+
 /// The engine's random generator, xoshiro128** seeded by splitmix32: the same stream on every platform.
 #[pyclass(module = "motes")]
 #[derive(Debug, Clone)]
 pub struct Rng {
     rng: EngineRng,
+}
+
+impl Rng {
+    /// Mutable access to the inner generator for internal bindings.
+    pub(crate) const fn inner_mut(&mut self) -> &mut EngineRng {
+        &mut self.rng
+    }
 }
 
 #[pymethods]

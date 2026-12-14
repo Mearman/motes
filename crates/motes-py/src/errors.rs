@@ -1,9 +1,13 @@
 //! The Python exceptions engine errors become, and the carrying of a Python exception raised in a behaviour out through the engine.
 
-use motes::Error;
-use pyo3::exceptions::{PyRuntimeError, PyValueError};
+use motes::{CellId, Error, MAX_CELL_ID};
+use pyo3::Borrowed;
+use pyo3::exceptions::{PyOverflowError, PyRuntimeError, PyTypeError, PyValueError};
+use pyo3::prelude::*;
+use pyo3::types::PyBool;
 use pyo3::{PyErr, create_exception};
 use std::cell::RefCell;
+use std::sync::{Mutex, MutexGuard, TryLockError};
 
 create_exception!(motes, MotesError, PyValueError, "The base of every error the engine raises.");
 create_exception!(
@@ -82,4 +86,67 @@ pub fn py_result<T>(result: Result<T, Error>) -> Result<T, PyErr> {
 /// The exception for a mote or context object used after its behaviour call returned.
 pub fn outside(outside: motes_host::Outside) -> PyErr {
     PyRuntimeError::new_err(outside.to_string())
+}
+
+/// Validates that a signed integer lies in `0..=MAX_CELL_ID` (`< 2^53`).
+pub fn validate_i128_cell(value: i128) -> PyResult<CellId> {
+    if value < 0 {
+        return Err(OutOfRangeError::new_err(format!(
+            "cell id must be non-negative, received {value}"
+        )));
+    }
+    let Ok(cell) = u64::try_from(value) else {
+        return Err(OutOfRangeError::new_err(format!(
+            "cell id {value} exceeds the 53-bit limit ({MAX_CELL_ID})"
+        )));
+    };
+    check_cell_id(cell)
+}
+
+/// Validates that a `u64` lies in `0..=MAX_CELL_ID` (`< 2^53`).
+pub fn check_cell_id(cell: u64) -> PyResult<CellId> {
+    if cell <= MAX_CELL_ID {
+        Ok(cell)
+    } else {
+        Err(OutOfRangeError::new_err(format!(
+            "cell id {cell} exceeds the 53-bit limit ({MAX_CELL_ID})"
+        )))
+    }
+}
+
+/// A validated 64-bit cell identifier (`0 <= id <= MAX_CELL_ID`, i.e. `< 2^53`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub struct ValidCellId(pub CellId);
+
+impl FromPyObject<'_, '_> for ValidCellId {
+    type Error = PyErr;
+
+    fn extract(obj: Borrowed<'_, '_, PyAny>) -> PyResult<Self> {
+        if obj.is_instance_of::<PyBool>() {
+            return Err(PyTypeError::new_err("cell id must be an integer, not bool"));
+        }
+        let value = match obj.extract::<i128>() {
+            Ok(val) => val,
+            Err(err) => {
+                if err.is_instance_of::<PyOverflowError>(obj.py()) {
+                    return Err(OutOfRangeError::new_err(format!(
+                        "cell id exceeds the 53-bit limit ({MAX_CELL_ID})"
+                    )));
+                }
+                return Err(err);
+            }
+        };
+        validate_i128_cell(value).map(Self)
+    }
+}
+
+/// Acquires a mutex without blocking, raising `RuntimeError` if already locked or poisoned.
+pub fn lock_mutex<'a, T>(mutex: &'a Mutex<T>, busy: &str) -> PyResult<MutexGuard<'a, T>> {
+    match mutex.try_lock() {
+        Ok(guard) => Ok(guard),
+        Err(TryLockError::WouldBlock) => Err(PyRuntimeError::new_err(busy.to_owned())),
+        Err(TryLockError::Poisoned(_)) => {
+            Err(PyRuntimeError::new_err("a panic left it in an unknown state"))
+        }
+    }
 }

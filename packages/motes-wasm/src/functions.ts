@@ -36,6 +36,31 @@ export interface FractalOptions {
   readonly gain?: number;
 }
 
+/** Largest valid 53-bit cell identifier (`Number.MAX_SAFE_INTEGER`). */
+export const MAX_CELL_ID = Number.MAX_SAFE_INTEGER;
+
+/** Returns whether `value` is a valid non-negative safe-integer `CellId` (`< 2^53`). */
+export function isValidCellId(value: number): boolean {
+  return Number.isSafeInteger(value) && value >= 0;
+}
+
+/**
+ * Validates a `CellId` (`0 <= value < 2^53`).
+ * @param value - Candidate cell or slot index.
+ * @param label - Name used in validation errors.
+ * @returns The validated safe integer.
+ * @throws RangeError when `value` is negative, fractional, non-finite, or `>= 2^53`.
+ */
+export function assertCellId(value: number, label = "cell"): number {
+  if (!isValidCellId(value)) {
+    throw new RangeError(
+      `${label} must be a non-negative safe integer (< 2^53), received ${String(value)}`,
+    );
+  }
+
+  return value;
+}
+
 /** The default transfer quantum, 2^-20. */
 export const DEFAULT_QUANTUM = 0.000_000_953_674_316_406_25;
 
@@ -314,10 +339,57 @@ export function settleTransfers(
   return engine().settleTransfers(
     Float64Array.from(balances),
     Float64Array.from(
-      transfers.flatMap((transfer) => [transfer.from, transfer.to, transfer.amount]),
+      transfers.flatMap((transfer) => [
+        assertCellId(transfer.from, "from"),
+        assertCellId(transfer.to, "to"),
+        transfer.amount,
+      ]),
     ),
     quantum,
   );
+}
+
+/**
+ * Settles transfer requests against sparse `balances` keyed by 53-bit cell index, returning non-zero deltas keyed by cell.
+ * @param balances - Map or iterable of `[cell, balance]` accounts.
+ * @param transfers - The transfer requests.
+ * @param quantum - The quantum amounts are rounded to.
+ * @returns Map of cell indices to net balance deltas.
+ */
+export function settleTransfersSparse(
+  balances: ReadonlyMap<number, number> | Iterable<readonly [number, number]>,
+  transfers: readonly Transfer[],
+  quantum: number = DEFAULT_QUANTUM,
+): Map<number, number> {
+  const cells: number[] = [];
+  const values: number[] = [];
+  for (const [cell, balance] of balances) {
+    cells.push(assertCellId(cell, "cell"));
+    values.push(balance);
+  }
+  const packed = engine().settleTransfersSparse(
+    Float64Array.from(cells),
+    Float64Array.from(values),
+    Float64Array.from(
+      transfers.flatMap((transfer) => [
+        assertCellId(transfer.from, "from"),
+        assertCellId(transfer.to, "to"),
+        transfer.amount,
+      ]),
+    ),
+    quantum,
+  );
+  const deltas = new Map<number, number>();
+  for (let i = 0; i < packed.length; i += 2) {
+    const cell = packed[i];
+    const delta = packed[i + 1];
+    if (cell === undefined || delta === undefined) {
+      throw new RangeError("truncated sparse transfer delta entry from engine");
+    }
+    deltas.set(cell, delta);
+  }
+
+  return deltas;
 }
 
 /** A point of a square torus, in cell units: its `x` then its `y`. */

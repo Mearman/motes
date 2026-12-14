@@ -185,7 +185,7 @@ fn build_rows(
     args: &SearchArgs,
     ticks: u64,
 ) -> Result<Vec<Row>> {
-    let mut axis_sizes: BTreeMap<String, Vec<usize>> = BTreeMap::new();
+    let mut axis_sizes: BTreeMap<String, Vec<u64>> = BTreeMap::new();
     let mut rows = Vec::new();
     for record in log {
         let index = record_index(record.candidate.id, record.replicate, args.replicates);

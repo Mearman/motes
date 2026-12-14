@@ -1254,6 +1254,7 @@ def case_world_space() -> None:
     expect.equal(len(space["centres"]), 2 * CELLS)
     expect.equal(space["centres"][:4], [0, 0, 1, 0])
     expect.equal(space["axisSizes"], [SIDE, SIDE])
+    expect.equal(space["spaceKind"]["kind"], "cubic")
 
 
 def case_world_step() -> None:
@@ -1267,6 +1268,38 @@ def case_world_step() -> None:
 def case_world_tick() -> None:
     """Check that a world starts at tick 0."""
     expect.equal(Probe().m.build(SEED).tick, 0)
+
+
+def case_world_tier_count() -> None:
+    """Check that a model world built from motes.model has tier_count == 1."""
+    expect.equal(Probe().m.build(SEED).tier_count, 1)
+
+
+def case_world_tier_space() -> None:
+    """Check that tier_space(0) matches space() and out-of-range tiers raise ValueError."""
+    world = Probe().m.build(SEED)
+    expect.equal(world.tier_space(0), world.space())
+    with pytest.raises(ValueError, match="out of range"):
+        world.tier_space(1)
+
+
+def case_world_orbital_frame() -> None:
+    """Check that orbital_frame returns None for single-tier models."""
+    expect.true(Probe().m.build(SEED).orbital_frame() is None, "single-tier orbital frame")
+
+
+def case_world_segment_frame() -> None:
+    """Check that segment_frame returns None for single-tier models."""
+    expect.true(
+        Probe().m.build(SEED).segment_frame(0, "heat") is None,
+        "single-tier segment frame",
+    )
+
+
+def case_world_inspect_segment_cell() -> None:
+    """Check that inspect_segment_cell raises ValueError for single-tier models."""
+    with pytest.raises(ValueError, match="multi-tier"):
+        Probe().m.build(SEED).inspect_segment_cell(0, "heat", 0)
 
 
 def case_world_values() -> None:
@@ -1344,17 +1377,22 @@ CASES: dict[str, Callable[[], None]] = {
     "world.cellContaining": case_world_cell_containing,
     "world.dispose": case_world_dispose,
     "world.id": case_world_id,
+    "world.inspectSegmentCell": case_world_inspect_segment_cell,
     "world.layerBytes": case_world_layer_bytes,
     "world.layerData": case_world_layer_data,
     "world.layers": case_world_layers,
     "world.metrics": case_world_metrics,
+    "world.orbitalFrame": case_world_orbital_frame,
     "world.restore": case_world_restore,
     "world.run": case_world_run,
     "world.seed": case_world_seed,
+    "world.segmentFrame": case_world_segment_frame,
     "world.serialise": case_world_serialise,
     "world.space": case_world_space,
     "world.step": case_world_step,
     "world.tick": case_world_tick,
+    "world.tierCount": case_world_tier_count,
+    "world.tierSpace": case_world_tier_space,
     "world.values": case_world_values,
 }
 

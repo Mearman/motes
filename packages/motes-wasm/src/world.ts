@@ -1,12 +1,42 @@
 import { engine } from "./engine.ts";
 import type { EnginePassHandle, EngineSpecHandle, EngineWorldHandle } from "./engine.ts";
-import { drawBelow, rngState } from "./functions.ts";
+import { assertCellId, drawBelow, rngState } from "./functions.ts";
 import type { Rng } from "./functions.ts";
-import { spaceHandle } from "./space.ts";
-import type { Space } from "./space.ts";
+import { spaceHandle, unpackLinks } from "./space.ts";
+import type { Cell, Link, Space } from "./space.ts";
+
+const SIGNAL_STRIDE = 9;
+const SIGNAL_CHANNEL_OFFSET = 3;
+const SIGNAL_KIND_OFFSET = 4;
+const SIGNAL_P0_OFFSET = 5;
+const SIGNAL_P1_OFFSET = 6;
+const SIGNAL_P2_OFFSET = 7;
+const SIGNAL_P3_OFFSET = 8;
+const FOCUS_STRIDE = 3;
 
 /** The storage type of a field: a 64-bit float, a 32-bit signed integer or an unsigned byte. */
 export type FieldType = "f64" | "i32" | "u8";
+
+/** A delayed signal delivered across space links at `deliverTick`. */
+export interface Signal {
+  readonly deliverTick: number;
+  readonly source: Cell;
+  readonly target: Cell;
+  readonly channel: number;
+  readonly kind: number;
+  readonly payload: readonly [number, number, number, number];
+}
+
+/** An active spatial focus region keeping nearby cells awake for `"active"`-scoped systems. */
+export interface FocusRegion {
+  readonly id: number;
+  readonly center: Cell;
+  readonly radius: number;
+}
+
+/** Which cells a system visits on each run. */
+export type SystemScope =
+  { readonly mode: "all" } | { readonly mode: "active"; readonly halo: number };
 
 /** How a field of an anchored kind is generated rather than stored from the start: a pure function of the cell, evaluated lazily one chunk of cells at a time. Generated values are never stored in a snapshot, only the cells behaviours changed since. */
 export interface GeneratorSpec {
@@ -41,6 +71,8 @@ export interface KindSpec {
   readonly name: string;
   /** An anchored kind has exactly one mote per cell, in the slot of its cell; a free kind has any number of motes that move through the space. */
   readonly anchored: boolean;
+  /** Chunk size for O(1)-RAM sparse anchored storage; omit for dense anchored or free kinds. */
+  readonly chunkSize?: number;
   /** The fields, by name, in declaration order. */
   readonly fields: Readonly<Record<string, FieldSpec>>;
 }
@@ -138,6 +170,16 @@ export interface Context {
    * @param init - Its position and any field values that differ from the initial ones.
    */
   spawn: (kind: string, init: SpawnInit) => void;
+  /** Multi-channel delayed links leaving the visited mote's current cell. */
+  links: (channel?: number) => readonly Link[];
+  /** Queues a delayed signal for delivery at `signal.deliverTick`. */
+  emit: (signal: Readonly<Signal>) => void;
+  /** Signals delivered to `cell` on the current tick. */
+  signalsAt: (cell: Cell) => readonly Signal[];
+  /** Signals delivered to the visited mote's current cell on this tick. */
+  signalsHere: () => readonly Signal[];
+  /** Marks `cell` awake for active-scoped systems. */
+  wake: (cell: Cell) => void;
 }
 
 /** A rule applied to every mote of one kind. */
@@ -150,6 +192,8 @@ export interface SystemSpec {
   readonly mode: UpdateMode;
   /** The system runs on ticks that are a multiple of this. At least 1; defaults to 1. */
   readonly period?: number;
+  /** Execution scope (`"all"` cells or `"active"` region + halo). Defaults to `"all"`. */
+  readonly scope?: SystemScope;
   /** The rule, applied to one mote. It must take all its randomness from the context. */
   readonly run: (mote: Mote, context: Context) => void;
 }
@@ -170,6 +214,8 @@ export interface WorldSpec {
 export interface World {
   /** The number of ticks computed so far. */
   readonly tick: number;
+  /** Total number of cells in this world's space. */
+  readonly cellCount: number;
   /** Computes one tick. */
   step: () => void;
   /**
@@ -192,6 +238,8 @@ export interface World {
    * @returns The value.
    */
   read: (kind: string, slot: number, field: string) => number;
+  /** Batch-reads `field` across `cells`. */
+  readCells: (kind: string, cells: readonly Cell[], field: string) => Float64Array;
   /**
    * The position of a mote.
    * @param kind - The kind's name.
@@ -240,6 +288,32 @@ export interface World {
    * @returns The sum.
    */
   total: (kind: string, field: string) => number;
+  /** Registers or updates a focus region around `center` with hop `radius`. */
+  addFocus: (id: number, center: Cell, radius: number) => void;
+  /** Removes focus region `id`. */
+  removeFocus: (id: number) => boolean;
+  /** Currently registered focus regions. */
+  focusRegions: () => readonly FocusRegion[];
+  /** Marks `cell` awake for the next tick. */
+  wakeCell: (cell: Cell) => void;
+  /** Currently woken cells. */
+  wokenCells: () => readonly Cell[];
+  /** Queues a delayed signal into the world queue. */
+  emit: (signal: Readonly<Signal>) => void;
+  /** Total signals queued across future ticks. */
+  pendingSignalCount: () => number;
+  /** Currently queued delayed signals. */
+  pendingSignals: () => readonly Signal[];
+  /** Cells currently materialised in sparse anchored `kind`. */
+  materialisedCells: (kind: string) => readonly Cell[];
+  /** Number of allocated sparse chunks in `kind`. */
+  materialisedChunkCount: (kind: string) => number;
+  /** Prunes unchanged baseline chunks from sparse anchored `kind`. */
+  compactKind: (kind: string) => number;
+  /** Sum of `field` across materialised cells of `kind`. */
+  materialisedTotal: (kind: string, field: string) => number;
+  /** Non-default `[cell, value]` entries for `field` of `kind`. */
+  editedCells: (kind: string, field: string) => readonly (readonly [Cell, number])[];
   /**
    * Replaces the whole evolving state with a snapshot of the same specification.
    * @param bytes - The bytes of `serialise`.
@@ -252,6 +326,92 @@ export interface World {
   serialise: () => Uint8Array;
 }
 
+/** Packs and validates a {@link Signal} for WASM boundary calls. */
+export interface PackedSignalArgs {
+  readonly header: Float64Array;
+  readonly meta: Uint16Array;
+  readonly payload: Float64Array;
+}
+
+export function packSignalArgs(signal: Readonly<Signal>): PackedSignalArgs {
+  return {
+    header: Float64Array.of(
+      assertCellId(signal.deliverTick, "deliverTick"),
+      assertCellId(signal.source, "source"),
+      assertCellId(signal.target, "target"),
+    ),
+    meta: Uint16Array.of(signal.channel, signal.kind),
+    payload: Float64Array.from(signal.payload),
+  };
+}
+
+export function unpackSignals(packed: Readonly<Float64Array>): Signal[] {
+  const signals: Signal[] = [];
+  for (let i = 0; i < packed.length; i += SIGNAL_STRIDE) {
+    const deliverTick = packed[i];
+    const source = packed[i + 1];
+    const target = packed[i + 2];
+    const channel = packed[i + SIGNAL_CHANNEL_OFFSET];
+    const kind = packed[i + SIGNAL_KIND_OFFSET];
+    const p0 = packed[i + SIGNAL_P0_OFFSET];
+    const p1 = packed[i + SIGNAL_P1_OFFSET];
+    const p2 = packed[i + SIGNAL_P2_OFFSET];
+    const p3 = packed[i + SIGNAL_P3_OFFSET];
+    if (
+      deliverTick === undefined ||
+      source === undefined ||
+      target === undefined ||
+      channel === undefined ||
+      kind === undefined ||
+      p0 === undefined ||
+      p1 === undefined ||
+      p2 === undefined ||
+      p3 === undefined
+    ) {
+      throw new RangeError("truncated signal record returned from engine");
+    }
+    signals.push({
+      channel,
+      deliverTick,
+      kind,
+      payload: [p0, p1, p2, p3],
+      source,
+      target,
+    });
+  }
+
+  return signals;
+}
+
+function unpackFocusRegions(packed: Readonly<Float64Array>): FocusRegion[] {
+  const regions: FocusRegion[] = [];
+  for (let i = 0; i < packed.length; i += FOCUS_STRIDE) {
+    const id = packed[i];
+    const center = packed[i + 1];
+    const radius = packed[i + 2];
+    if (id === undefined || center === undefined || radius === undefined) {
+      throw new RangeError("truncated focus region record returned from engine");
+    }
+    regions.push({ center, id, radius });
+  }
+
+  return regions;
+}
+
+function unpackEditedCells(packed: Readonly<Float64Array>): (readonly [Cell, number])[] {
+  const entries: (readonly [Cell, number])[] = [];
+  for (let i = 0; i < packed.length; i += 2) {
+    const cell = packed[i];
+    const value = packed[i + 1];
+    if (cell === undefined || value === undefined) {
+      throw new RangeError("truncated edited cell record returned from engine");
+    }
+    entries.push([cell, value]);
+  }
+
+  return entries;
+}
+
 /** A kind of the specification: its index and its fields' columns (their indices among every field of the specification), so the hot path names them by number. */
 interface KindColumns {
   readonly index: number;
@@ -259,7 +419,7 @@ interface KindColumns {
 }
 
 /** The world a behaviour's mote and context belong to: its kinds, and the pass its behaviours act through once the engine has created it. */
-class Binding {
+export class Binding {
   readonly kinds = new Map<string, KindColumns>();
 
   #pass: EnginePassHandle | undefined;
@@ -418,13 +578,21 @@ function passRng(binding: Binding): Rng {
  */
 function systemContext(binding: Binding, space: Space, kind: string): Context {
   return {
-    kill: (target, slot) => {
-      binding.pass.killMote(binding.kind(target).index, slot);
+    emit: (signal) => {
+      const packed = packSignalArgs(signal);
+      binding.pass.emit(packed.header, packed.meta, packed.payload);
     },
+    kill: (target, slot) => {
+      binding.pass.killMote(binding.kind(target).index, assertCellId(slot, "slot"));
+    },
+    links: (channel) => unpackLinks(binding.pass.links(channel ?? null)),
     occupants: (target, cell) =>
-      Array.from(binding.pass.occupants(binding.kind(target).index, cell)),
-    read: (target, slot, field) => binding.pass.read(binding.column(target, field), slot),
+      Array.from(binding.pass.occupants(binding.kind(target).index, assertCellId(cell, "cell"))),
+    read: (target, slot, field) =>
+      binding.pass.read(binding.column(target, field), assertCellId(slot, "slot")),
     rng: passRng(binding),
+    signalsAt: (cell) => unpackSignals(binding.pass.signalsAt(assertCellId(cell, "cell"))),
+    signalsHere: () => unpackSignals(binding.pass.signalsHere()),
     space,
     spawn: (target, init) => {
       const entries = Object.entries(init.fields ?? {});
@@ -439,10 +607,18 @@ function systemContext(binding: Binding, space: Space, kind: string): Context {
       return binding.pass.tick();
     },
     transfer: (field, from, to, amount) => {
-      binding.pass.transfer(binding.column(kind, field), from, to, amount);
+      binding.pass.transfer(
+        binding.column(kind, field),
+        assertCellId(from, "from"),
+        assertCellId(to, "to"),
+        amount,
+      );
+    },
+    wake: (cell) => {
+      binding.pass.wake(assertCellId(cell, "cell"));
     },
     write: (target, slot, field, value) => {
-      binding.pass.write(binding.column(target, field), slot, value);
+      binding.pass.write(binding.column(target, field), assertCellId(slot, "slot"), value);
     },
   };
 }
@@ -453,10 +629,15 @@ function systemContext(binding: Binding, space: Space, kind: string): Context {
  * @param binding - The world the behaviours belong to, bound once the engine has created it.
  * @returns The engine's specification.
  */
-function engineSpec(spec: Readonly<WorldSpec>, binding: Binding): EngineSpecHandle {
+export function buildEngineSpec(spec: Readonly<WorldSpec>, binding: Binding): EngineSpecHandle {
   const built = new (engine().EngineSpec)(spaceHandle(spec.space), spec.seed);
   for (const kind of spec.kinds) {
-    const index = built.addKind(kind.name, kind.anchored);
+    if (!kind.anchored && kind.chunkSize !== undefined) {
+      throw new RangeError(`free kind ${kind.name} cannot use sparse chunk storage`);
+    }
+    const chunkSize =
+      kind.chunkSize === undefined ? null : assertCellId(kind.chunkSize, "chunkSize");
+    const index = built.addKind(kind.name, kind.anchored, chunkSize);
     const columns = new Map<string, number>();
     for (const [name, field] of Object.entries(kind.fields)) {
       const column = built.addField(index, name, field.type, field.initial);
@@ -467,8 +648,11 @@ function engineSpec(spec: Readonly<WorldSpec>, binding: Binding): EngineSpecHand
 
       const { generator } = field;
       if (generator !== undefined) {
-        built.generate(column, generator.seed, generator.chunkSize, (cell, seed) =>
-          generator.generate(cell, spec.space, seed),
+        built.generate(
+          column,
+          generator.seed,
+          assertCellId(generator.chunkSize, "chunkSize"),
+          (cell, seed) => generator.generate(cell, spec.space, seed),
         );
       }
     }
@@ -491,6 +675,13 @@ function engineSpec(spec: Readonly<WorldSpec>, binding: Binding): EngineSpecHand
     if (system.period !== undefined) {
       built.every(index, system.period);
     }
+    if (system.scope !== undefined) {
+      if (system.scope.mode === "active") {
+        built.setScope(index, "active", system.scope.halo);
+      } else {
+        built.setScope(index, "all", 0);
+      }
+    }
   }
 
   return built;
@@ -504,13 +695,38 @@ function engineSpec(spec: Readonly<WorldSpec>, binding: Binding): EngineSpecHand
  */
 function wrapWorld(handle: Readonly<EngineWorldHandle>, binding: Binding): World {
   return {
+    addFocus: (id, center, radius) => {
+      handle.addFocus(id, assertCellId(center, "center"), radius);
+    },
+    get cellCount(): number {
+      return handle.cellCount;
+    },
+    compactKind: (kind) => handle.compactKind(kind),
     count: (kind) => handle.count(kind),
+    editedCells: (kind, field) => unpackEditedCells(handle.editedCells(kind, field)),
+    emit: (signal) => {
+      const packed = packSignalArgs(signal);
+      handle.emit(packed.header, packed.meta, packed.payload);
+    },
+    focusRegions: () => unpackFocusRegions(handle.focusRegions()),
     load: (bytes) => {
       handle.load(bytes);
     },
-    occupants: (kind, cell) => Array.from(handle.occupants(kind, cell)),
-    positionOf: (kind, slot) => Array.from(handle.positionOf(kind, slot)),
-    read: (kind, slot, field) => handle.read(kind, slot, field),
+    materialisedCells: (kind) => Array.from(handle.materialisedCells(kind)),
+    materialisedChunkCount: (kind) => handle.materialisedChunkCount(kind),
+    materialisedTotal: (kind, field) => handle.materialisedTotal(kind, field),
+    occupants: (kind, cell) => Array.from(handle.occupants(kind, assertCellId(cell, "cell"))),
+    pendingSignalCount: () => handle.pendingSignalCount(),
+    pendingSignals: () => unpackSignals(handle.pendingSignals()),
+    positionOf: (kind, slot) => Array.from(handle.positionOf(kind, assertCellId(slot, "slot"))),
+    read: (kind, slot, field) => handle.read(kind, assertCellId(slot, "slot"), field),
+    readCells: (kind, cells, field) =>
+      handle.readCells(
+        kind,
+        Float64Array.from(cells, (cell) => assertCellId(cell, "cell")),
+        field,
+      ),
+    removeFocus: (id) => handle.removeFocus(id),
     run: (ticks) => {
       handle.run(ticks);
     },
@@ -534,8 +750,12 @@ function wrapWorld(handle: Readonly<EngineWorldHandle>, binding: Binding): World
       return handle.tick;
     },
     total: (kind, field) => handle.total(kind, field),
+    wakeCell: (cell) => {
+      handle.wakeCell(assertCellId(cell, "cell"));
+    },
+    wokenCells: () => Array.from(handle.wokenCells()),
     write: (kind, slot, field, value) => {
-      handle.write(kind, slot, field, value);
+      handle.write(kind, assertCellId(slot, "slot"), field, value);
     },
   };
 }
@@ -548,7 +768,7 @@ function wrapWorld(handle: Readonly<EngineWorldHandle>, binding: Binding): World
  */
 function build(spec: WorldSpec, snapshot: Uint8Array | undefined): World {
   const binding = new Binding();
-  const built = engineSpec(spec, binding);
+  const built = buildEngineSpec(spec, binding);
   const handle =
     snapshot === undefined
       ? engine().EngineWorld.create(built)

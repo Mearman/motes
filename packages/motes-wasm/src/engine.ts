@@ -2,7 +2,16 @@
  * The WebAssembly engine as the TypeScript layer uses it. The build generates the bindings from `crates/motes-wasm` and type-checks them against {@link Engine}, so a change on either side that breaks the other fails the build.
  */
 
-import type { AgentLayerSpec, LayerSpec, Metrics, ModelDefinition, Values } from "./models.ts";
+import type {
+  AgentLayerSpec,
+  LayerSpec,
+  Metrics,
+  ModelDefinition,
+  OrbitalFrame,
+  SegmentFrame,
+  SpaceKind,
+  Values,
+} from "./models.ts";
 import type {
   AnalysisOutcome,
   EvaluationRecord,
@@ -10,29 +19,64 @@ import type {
   RunRequest,
   SearchOutcome,
 } from "./search.ts";
+import type { OrbitalBodySpec, TopopolisSpec } from "./space.ts";
 
 /** A space held by the engine. Handles are passed back into the engine, so they declare every member of the generated class. */
 export interface EngineSpaceHandle extends Disposable {
   free: () => void;
-  neighbours: (cell: number) => Uint32Array;
   readonly dimensions: number;
   readonly cellCount: number;
-  readonly edgeCount: number;
-  topologyArrays: () => Int32Array;
+  readonly edgeCount: number | undefined;
+  kind: () => SpaceKind;
+  denseTopologyArrays: () => Float64Array | undefined;
+  materializeTopology: (maxCells: number) => Float64Array;
+  neighbours: (cell: number) => Float64Array;
+  links: (cell: number, channel?: number | null) => Float64Array;
   centreOf: (cell: number) => Float64Array;
   cellContaining: (point: Float64Array) => number | undefined;
-  cellsWithin: (cell: number, rings: number) => Uint32Array;
-  axisSizes: () => Uint32Array;
+  cellsWithin: (cell: number, rings: number) => Float64Array;
+  axisSizes: () => Float64Array;
   axisWraps: () => Uint8Array;
-  coordinatesOf: (cell: number) => Uint32Array;
-  cellAt: (coordinates: Int32Array) => number | undefined;
+  coordinatesOf: (cell: number) => Float64Array;
+  cellAt: (coordinates: Float64Array) => number | undefined;
   frequency: () => number | undefined;
+  topopolisSpec: () => TopopolisSpec;
+  segmentStride: () => number;
+  totalLengthMiles: () => number;
+  totalSurfaceSqMiles: () => number;
+  cellId: (segment: number, axial: number, circ: number, shell: number) => number;
+  decode: (cell: number) => Float64Array;
+  riverQuadrant: (circ: number) => number;
+  dockSegment: (dockIndex: number) => number;
+  alongTubeMiles: (segA: number, segB: number) => number;
+  centerlineAu: (segmentPos: number) => Float64Array;
+  frameAt: (segmentPos: number) => Float64Array;
+  point3dAu: (
+    segmentPos: number,
+    thetaRad: number,
+    radialOffsetMiles: number,
+    radiusExaggeration: number,
+  ) => Float64Array;
+  topopolisLightDelayTicks: (segA: number, segB: number) => number;
+  orbitalBodies: () => readonly OrbitalBodySpec[];
+  sectorStart: () => number;
+  sectorCount: () => number;
+  dockStart: () => number;
+  dockCount: () => number;
+  positionAtTick: (cell: number, tick: number) => Float64Array;
+  orbitalLightDelayTicks: (cellA: number, cellB: number, tick: number) => number;
+  withLinks: (
+    sources: Float64Array,
+    targets: Float64Array,
+    channels: Uint16Array,
+    delays: Uint32Array,
+  ) => EngineSpaceHandle;
 }
 
 /** A world specification being built in the engine. Fields are numbered by column, their index among every field of the specification. */
 export interface EngineSpecHandle extends Disposable {
   free: () => void;
-  addKind: (name: string, anchored: boolean) => number;
+  addKind: (name: string, anchored: boolean, chunkSize?: number | null) => number;
   addField: (kind: number, name: string, fieldType: string, initial: number) => number;
   conserve: (column: number, quantum: number) => void;
   generate: (
@@ -43,6 +87,7 @@ export interface EngineSpecHandle extends Disposable {
   ) => void;
   addSystem: (name: string, kind: string, mode: string, run: (slot: number) => void) => number;
   every: (system: number, period: number) => void;
+  setScope: (system: number, mode: string, halo: number) => void;
 }
 
 /** The pass of a running behaviour, as one world's behaviours reach it. */
@@ -58,9 +103,14 @@ export interface EnginePassHandle {
   read: (column: number, slot: number) => number;
   write: (column: number, slot: number, value: number) => void;
   killMote: (kind: number, slot: number) => void;
-  occupants: (kind: number, cell: number) => Uint32Array;
+  occupants: (kind: number, cell: number) => Float64Array;
   transfer: (column: number, from: number, to: number, amount: number) => void;
   spawn: (kind: number, position: Float64Array, columns: Uint32Array, values: Float64Array) => void;
+  links: (channel?: number | null) => Float64Array;
+  emit: (header: Float64Array, meta: Uint16Array, payload: Float64Array) => void;
+  signalsAt: (cell: number) => Float64Array;
+  signalsHere: () => Float64Array;
+  wake: (cell: number) => void;
   nextU32: () => number;
   nextFloat: () => number;
   nextInt: (bound: number) => number;
@@ -69,8 +119,10 @@ export interface EnginePassHandle {
 
 /** A running world held by the engine. */
 export interface EngineWorldHandle {
+  free: () => void;
   readonly pass: EnginePassHandle;
   readonly tick: number;
+  readonly cellCount: number;
   step: () => void;
   run: (ticks: number) => void;
   spawn: (
@@ -80,13 +132,75 @@ export interface EngineWorldHandle {
     values: Float64Array,
   ) => number;
   read: (kind: string, slot: number, field: string) => number;
+  readCells: (kind: string, cells: Float64Array, field: string) => Float64Array;
   write: (kind: string, slot: number, field: string, value: number) => void;
   positionOf: (kind: string, slot: number) => Float64Array;
-  occupants: (kind: string, cell: number) => Uint32Array;
+  occupants: (kind: string, cell: number) => Float64Array;
   slotOf: (kind: string, id: number) => number | undefined;
-  slots: (kind: string) => Uint32Array;
+  slots: (kind: string) => Float64Array;
   count: (kind: string) => number;
   total: (kind: string, field: string) => number;
+  addFocus: (id: number, center: number, radius: number) => void;
+  removeFocus: (id: number) => boolean;
+  focusRegions: () => Float64Array;
+  wakeCell: (cell: number) => void;
+  wokenCells: () => Float64Array;
+  emit: (header: Float64Array, meta: Uint16Array, payload: Float64Array) => void;
+  pendingSignalCount: () => number;
+  pendingSignals: () => Float64Array;
+  materialisedCells: (kind: string) => Float64Array;
+  materialisedChunkCount: (kind: string) => number;
+  compactKind: (kind: string) => number;
+  materialisedTotal: (kind: string, field: string) => number;
+  editedCells: (kind: string, field: string) => Float64Array;
+  serialise: () => Uint8Array;
+  load: (bytes: Uint8Array) => void;
+}
+
+/** Scoped handle passed to atlas coupling hooks. */
+export interface EngineAtlasAccessHandle {
+  readonly tick: number;
+  readonly tierCount: number;
+  read: (tier: number, kind: string, slot: number, field: string) => number;
+  write: (slotRef: Float64Array, kind: string, field: string, value: number) => void;
+  wakeCell: (tier: number, cell: number) => void;
+  emit: (tier: number, header: Float64Array, meta: Uint16Array, payload: Float64Array) => void;
+  total: (tier: number, kind: string, field: string) => number;
+  materialisedTotal: (tier: number, kind: string, field: string) => number;
+  getWatermark: (scope: number, cell: number) => number | undefined;
+  setWatermark: (scope: number, cell: number, tick: number) => void;
+}
+
+/** A multi-tier hierarchical simulation atlas specification held by the engine. */
+export interface EngineAtlasSpecHandle extends Disposable {
+  free: () => void;
+  addTier: (spec: Readonly<EngineSpecHandle>) => number;
+  addCoupling: (
+    name: string,
+    timing: Float64Array,
+    syncDown: ((access: Readonly<EngineAtlasAccessHandle>, tick: number) => void) | null,
+    syncUp: ((access: Readonly<EngineAtlasAccessHandle>, tick: number) => void) | null,
+  ) => number;
+  addLedger: (coupling: number, ledgerJson: string, quantum: number) => void;
+}
+
+/** A running multi-tier simulation atlas held by the engine. */
+export interface EngineAtlasHandle {
+  free: () => void;
+  readonly tick: number;
+  readonly tierCount: number;
+  step: () => void;
+  run: (ticks: number) => void;
+  tierTick: (tier: number) => number;
+  tierPass: (tier: number) => EnginePassHandle;
+  tierRead: (tier: number, kind: string, slot: number, field: string) => number;
+  tierWrite: (slotRef: Float64Array, kind: string, field: string, value: number) => void;
+  tierTotal: (tier: number, kind: string, field: string) => number;
+  tierCountOf: (tier: number, kind: string) => number;
+  tierMaterialisedChunkCount: (tier: number, kind: string) => number;
+  tierWakeCell: (tier: number, cell: number) => void;
+  tierAddFocus: (tier: number, id: number, center: number, radius: number) => void;
+  watermarks: () => Float64Array;
   serialise: () => Uint8Array;
   load: (bytes: Uint8Array) => void;
 }
@@ -95,7 +209,7 @@ export interface EngineWorldHandle {
 export interface EngineLayerHandle {
   free: () => void;
   readonly anchored: boolean;
-  slots: () => Uint32Array;
+  slots: () => Float64Array;
   values: () => Float64Array;
   positions: () => Float64Array;
 }
@@ -108,6 +222,16 @@ export interface EngineAgentsHandle {
   colour: () => Float64Array;
   size: () => Float64Array;
   heading: () => Float64Array;
+}
+
+/** Snapshot description of one tier's space in a registered model. */
+export interface EngineSpaceDescriptionHandle {
+  free: () => void;
+  readonly dimensions: number;
+  readonly cellCount: number;
+  centres: () => Float64Array;
+  axisSizes: () => Float64Array;
+  spaceKind: () => SpaceKind;
 }
 
 /** A registered model's world held by the engine. Plain-data results are built by `JSON.parse` from the engine's JSON text. */
@@ -125,8 +249,15 @@ export interface EngineModelWorldHandle {
   serialise: () => Uint8Array;
   restore: (bytes: Uint8Array) => void;
   dimensions: () => number;
+  cellCount: () => number;
+  spaceKind: () => SpaceKind;
   centres: () => Float64Array;
-  axisSizes: () => Uint32Array;
+  axisSizes: () => Float64Array;
+  tierCount: () => number;
+  tierSpace: (tier: number) => EngineSpaceDescriptionHandle;
+  orbitalFrame: () => OrbitalFrame | null;
+  segmentFrame: (segment: number, layer: string) => SegmentFrame | null;
+  inspectSegmentCell: (segment: number, layer: string, cell: number) => number;
   cellContaining: (point: Float64Array) => number | undefined;
   layer: (kind: string, field: string) => EngineLayerHandle;
 }
@@ -153,15 +284,41 @@ export interface EngineRngHandle {
 /** What the TypeScript layer needs from the generated bindings. */
 export interface Engine {
   readonly EngineSpace: {
-    cubic: (sizes: Uint32Array, wraps: Uint8Array, moore: boolean) => EngineSpaceHandle;
+    cubic: (sizes: Float64Array, wraps: Uint8Array, moore: boolean) => EngineSpaceHandle;
     hex: (columns: number, rows: number, wrapQ: boolean, wrapR: boolean) => EngineSpaceHandle;
     geodesic: (frequency: number) => EngineSpaceHandle;
+    networkRing: (nodes: number, reach: number) => EngineSpaceHandle;
+    networkSmallWorld: (
+      nodes: number,
+      reach: number,
+      rewiring: number,
+      seed: number,
+    ) => EngineSpaceHandle;
+    networkFromEdges: (
+      nodeCount: number,
+      edges: Float64Array,
+      dimensions: number,
+      centres: Float64Array,
+    ) => EngineSpaceHandle;
+    topopolis: (specJson: string) => EngineSpaceHandle;
+    canonicalMacroTopopolis: (secondsPerTick?: number | null) => EngineSpaceHandle;
+    canonicalInteriorTopopolis: (
+      axialCells: number,
+      circumferentialCells: number,
+      secondsPerTick?: number | null,
+    ) => EngineSpaceHandle;
+    orbitalSystem: (specJson: string) => EngineSpaceHandle;
     smallWorld: (nodes: number, reach: number, rewiring: number, seed: number) => EngineSpaceHandle;
   };
   readonly EngineSpec: new (space: EngineSpaceHandle, seed: number) => EngineSpecHandle;
   readonly EngineWorld: {
     create: (spec: Readonly<EngineSpecHandle>) => EngineWorldHandle;
     restore: (spec: Readonly<EngineSpecHandle>, bytes: Uint8Array) => EngineWorldHandle;
+  };
+  readonly EngineAtlasSpec: new () => EngineAtlasSpecHandle;
+  readonly EngineAtlas: {
+    create: (spec: Readonly<EngineAtlasSpecHandle>) => EngineAtlasHandle;
+    restore: (spec: Readonly<EngineAtlasSpecHandle>, bytes: Uint8Array) => EngineAtlasHandle;
   };
   readonly EngineRng: {
     new (seed: number): EngineRngHandle;
@@ -197,12 +354,18 @@ export interface Engine {
   hashToUnit: (seed: number, coordinates: Uint32Array) => number;
   valueNoise: (seed: number, point: Float64Array) => number;
   fractalDefaults: (octaves: number) => Float64Array;
+  fractalNoise: (seed: number, point: Float64Array, octaves: number, shape: Float64Array) => number;
   meanNearestNeighbour: (points: Float64Array, size: number) => number;
   groupSizes: (points: Float64Array, size: number, link: number) => Uint32Array;
-  fractalNoise: (seed: number, point: Float64Array, octaves: number, shape: Float64Array) => number;
   seedState: (seed: number) => Uint32Array;
   settleTransfers: (
     balances: Float64Array,
+    requests: Float64Array,
+    quantum: number,
+  ) => Float64Array;
+  settleTransfersSparse: (
+    balanceCells: Float64Array,
+    balanceValues: Float64Array,
     requests: Float64Array,
     quantum: number,
   ) => Float64Array;

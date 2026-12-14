@@ -137,6 +137,8 @@ export function isPoint(target: MoteMembers | readonly number[]): target is read
   return Array.isArray(target);
 }
 
+const fieldKeysCache = new WeakMap<Fields, readonly string[]>();
+
 /**
  * Whether a handle has every field of its kind as a property, which its class defines, so it is the kind's mote.
  * @param handle - A handle.
@@ -147,7 +149,13 @@ function hasFields<F extends Fields>(
   handle: MoteHandle,
   fields: Fields,
 ): handle is MoteHandle & Mote<F> {
-  return Object.keys(fields).every((field) => field in handle);
+  let keys = fieldKeysCache.get(fields);
+  if (keys === undefined) {
+    keys = Object.keys(fields);
+    fieldKeysCache.set(fields, keys);
+  }
+
+  return keys.every((field) => field in handle);
 }
 
 /**

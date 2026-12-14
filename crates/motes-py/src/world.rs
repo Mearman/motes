@@ -1,19 +1,18 @@
-//! Kinds, fields, systems and world specifications described in Python, and the running worlds built from them.
+//! Kinds, fields, systems, focus regions and world specifications described in Python, and the running worlds built from them.
 
-use crate::behaviour::{Context, Mote, spawn_init};
-use crate::errors::{py_result, python_raised, to_python};
+use crate::behaviour::{Context, Mote, Signal, spawn_init};
+use crate::errors::{ValidCellId, lock_mutex, py_result, python_raised, to_python};
 use crate::spaces::shared_space;
 use motes::kind::FieldType;
 use motes::{
-    Error, FieldSpec, GeneratorSpec, KindSpec, SystemSpec, UpdateMode, World as EngineWorld,
-    WorldSpec as EngineSpec,
+    CellId, Error, FieldSpec, FocusRegion as EngineFocusRegion, GeneratorSpec, KindSpec,
+    SystemScope, SystemSpec, UpdateMode, World as EngineWorld, WorldSpec as EngineSpec,
 };
 use motes_host::WorldToken;
-use pyo3::exceptions::PyRuntimeError;
 use pyo3::prelude::*;
 use pyo3::types::{PyBytes, PyDict};
 use std::collections::BTreeMap;
-use std::sync::{Mutex, MutexGuard, TryLockError};
+use std::sync::{Mutex, MutexGuard};
 
 /// How a field of an anchored kind is generated rather than stored from the start: `generate(cell, space, seed)` must be a pure function, evaluated lazily `chunk_size` cells at a time. Generated values are never stored in a snapshot, only the cells behaviours changed since.
 #[pyclass(frozen, module = "motes")]
@@ -24,7 +23,7 @@ pub struct Generator {
     seed: u32,
     /// The number of consecutive cells realised together.
     #[pyo3(get)]
-    chunk_size: usize,
+    chunk_size: u64,
     /// The value of the field at a cell.
     #[pyo3(get)]
     generate: Py<PyAny>,
@@ -34,8 +33,8 @@ pub struct Generator {
 impl Generator {
     #[new]
     #[pyo3(signature = (seed, chunk_size, generate))]
-    const fn new(seed: u32, chunk_size: usize, generate: Py<PyAny>) -> Self {
-        Self { seed, chunk_size, generate }
+    const fn new(seed: u32, chunk_size: ValidCellId, generate: Py<PyAny>) -> Self {
+        Self { seed, chunk_size: chunk_size.0, generate }
     }
 }
 
@@ -71,7 +70,7 @@ impl Field {
     }
 }
 
-/// A kind of mote: a name, whether its motes are anchored one per cell, and its fields in the order given.
+/// A kind of mote: a name, whether its motes are anchored one per cell, optional sparse chunk size, and its fields in the order given.
 #[pyclass(frozen, module = "motes")]
 #[derive(Debug)]
 pub struct Kind {
@@ -81,21 +80,34 @@ pub struct Kind {
     /// Whether the kind has exactly one mote per cell.
     #[pyo3(get)]
     anchored: bool,
+    /// Sparse chunk size when using sparse anchored storage, or None for dense storage.
+    #[pyo3(get)]
+    chunk_size: Option<u64>,
     fields: Vec<(String, Py<Field>)>,
 }
 
 #[pymethods]
 impl Kind {
     #[new]
-    #[pyo3(signature = (name, *, anchored = false, fields = None))]
-    fn new(name: &str, anchored: bool, fields: Option<&Bound<'_, PyDict>>) -> PyResult<Self> {
+    #[pyo3(signature = (name, *, anchored = false, fields = None, chunk_size = None))]
+    fn new(
+        name: &str,
+        anchored: bool,
+        fields: Option<&Bound<'_, PyDict>>,
+        chunk_size: Option<ValidCellId>,
+    ) -> PyResult<Self> {
         let mut declared = Vec::new();
         if let Some(fields) = fields {
             for (field_name, field) in fields.iter() {
                 declared.push((field_name.extract::<String>()?, field.extract::<Py<Field>>()?));
             }
         }
-        Ok(Self { name: name.to_owned(), anchored, fields: declared })
+        Ok(Self {
+            name: name.to_owned(),
+            anchored,
+            chunk_size: chunk_size.map(|c| c.0),
+            fields: declared,
+        })
     }
 
     /// The fields, by name, in the order given.
@@ -109,7 +121,40 @@ impl Kind {
     }
 }
 
-/// A rule applied to every living mote of one kind: `run(mote, context)` is called once per mote, `"sequential"` in a shuffled order where each sees the writes before it, or `"synchronous"` where every mote reads the state from the start of the pass. It runs on ticks that are a multiple of `period`.
+/// A deterministic region of interest pinned in simulation state that keeps surrounding cells active.
+#[pyclass(frozen, module = "motes", eq, ord, from_py_object)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub struct FocusRegion {
+    /// Stable caller-assigned region identifier.
+    #[pyo3(get)]
+    id: u32,
+    /// Center cell of the focus region.
+    #[pyo3(get)]
+    center: CellId,
+    /// Number of neighbour rings around `center` kept active.
+    #[pyo3(get)]
+    radius: u32,
+}
+
+impl From<EngineFocusRegion> for FocusRegion {
+    fn from(region: EngineFocusRegion) -> Self {
+        Self { id: region.id, center: region.center, radius: region.radius }
+    }
+}
+
+#[pymethods]
+impl FocusRegion {
+    #[new]
+    const fn new(id: u32, center: ValidCellId, radius: u32) -> Self {
+        Self { id, center: center.0, radius }
+    }
+
+    fn __repr__(&self) -> String {
+        format!("FocusRegion(id={}, center={}, radius={})", self.id, self.center, self.radius)
+    }
+}
+
+/// A rule applied to living motes of one kind: `run(mote, context)` is called once per mote, `"sequential"`, `"synchronous"`, or `"active"` (active-set synchronous, or paired with `halo`). It runs on ticks that are a multiple of `period`.
 #[pyclass(frozen, module = "motes")]
 #[derive(Debug)]
 pub struct System {
@@ -119,7 +164,7 @@ pub struct System {
     /// The kind whose motes the rule visits.
     #[pyo3(get)]
     kind: String,
-    /// `"sequential"` or `"synchronous"`.
+    /// `"sequential"`, `"synchronous"`, or `"active"`.
     #[pyo3(get)]
     mode: String,
     /// The rule.
@@ -128,30 +173,101 @@ pub struct System {
     /// The system runs on ticks that are a multiple of this.
     #[pyo3(get)]
     period: u64,
+    /// Halo ring count when active-scoped, or None for full-kind scope.
+    #[pyo3(get)]
+    halo: Option<u32>,
+    scope_name: &'static str,
 }
 
 #[pymethods]
 impl System {
     #[new]
-    #[pyo3(signature = (name, kind, mode, run, *, period = 1))]
-    fn new(name: &str, kind: &str, mode: &str, run: Py<PyAny>, period: u64) -> PyResult<Self> {
-        update_mode(mode)?;
+    #[pyo3(signature = (name, kind, mode, run, *, period = 1, halo = None, scope = None))]
+    fn new(
+        name: &str,
+        kind: &str,
+        mode: &str,
+        run: Py<PyAny>,
+        period: u64,
+        halo: Option<u32>,
+        scope: Option<&str>,
+    ) -> PyResult<Self> {
+        let (_, resolved_scope) = parse_system_mode_and_scope(mode, halo, scope)?;
+        let (scope_name, resolved_halo) = match resolved_scope {
+            SystemScope::All => ("all", None),
+            SystemScope::Active { halo: h } => ("active", Some(h)),
+        };
         Ok(Self {
             name: name.to_owned(),
             kind: kind.to_owned(),
             mode: mode.to_owned(),
             run,
             period,
+            halo: resolved_halo,
+            scope_name,
         })
+    }
+
+    /// Creates an active-scoped system that visits only active seed cells expanded by `halo` rings.
+    #[staticmethod]
+    #[pyo3(signature = (name, kind, mode, halo, run, *, period = 1))]
+    fn active(
+        name: &str,
+        kind: &str,
+        mode: &str,
+        halo: u32,
+        run: Py<PyAny>,
+        period: u64,
+    ) -> PyResult<Self> {
+        Self::new(name, kind, mode, run, period, Some(halo), Some("active"))
+    }
+
+    /// Visit scope: `"all"` or `"active"`.
+    #[getter]
+    const fn scope(&self) -> &'static str {
+        self.scope_name
     }
 }
 
-fn update_mode(mode: &str) -> PyResult<UpdateMode> {
+fn parse_system_mode_and_scope(
+    mode: &str,
+    halo: Option<u32>,
+    scope: Option<&str>,
+) -> PyResult<(UpdateMode, SystemScope)> {
+    let default_halo = halo.unwrap_or(0);
     match mode {
-        "sequential" => Ok(UpdateMode::Sequential),
-        "synchronous" => Ok(UpdateMode::Synchronous),
+        "active" => {
+            if let Some(given) = scope
+                && given != "active"
+            {
+                return py_result(Err(Error::InvalidSpec(format!(
+                    "mode 'active' requires active scope, not {given}"
+                ))));
+            }
+            Ok((UpdateMode::Synchronous, SystemScope::Active { halo: default_halo }))
+        }
+        "sequential" | "synchronous" => {
+            let update =
+                if mode == "sequential" { UpdateMode::Sequential } else { UpdateMode::Synchronous };
+            let system_scope = match (scope, halo) {
+                (None | Some("all"), None) => SystemScope::All,
+                (Some("all"), Some(_)) => {
+                    return py_result(Err(Error::InvalidSpec(
+                        "halo is only valid with active scope".to_owned(),
+                    )));
+                }
+                (None | Some("active"), Some(h)) => SystemScope::Active { halo: h },
+                (Some("active"), None) => SystemScope::Active { halo: 0 },
+                (Some(other), _) => {
+                    return py_result(Err(Error::InvalidSpec(format!(
+                        "a system scope is all or active, not {other}"
+                    ))));
+                }
+            };
+            Ok((update, system_scope))
+        }
         other => py_result(Err(Error::InvalidSpec(format!(
-            "a system is sequential or synchronous, not {other}"
+            "a system is sequential, synchronous or active, not {other}"
         )))),
     }
 }
@@ -227,13 +343,25 @@ fn field_spec(py: Python<'_>, field: &Field, space: &Py<PyAny>) -> PyResult<Fiel
 }
 
 /// The engine's specification, whose behaviours call the Python functions with one shared mote and context.
-fn engine_spec(py: Python<'_>, spec: &WorldSpec) -> PyResult<EngineSpec> {
+pub fn engine_spec(py: Python<'_>, spec: &WorldSpec) -> PyResult<EngineSpec> {
     let space = shared_space(spec.space.bind(py))?;
     let mut kinds = Vec::with_capacity(spec.kinds.len());
     for kind in &spec.kinds {
         let kind = kind.get();
-        let mut built =
-            if kind.anchored { KindSpec::anchored(&kind.name) } else { KindSpec::free(&kind.name) };
+        let mut built = kind.chunk_size.map_or_else(
+            || {
+                if kind.anchored {
+                    KindSpec::anchored(&kind.name)
+                } else {
+                    KindSpec::free(&kind.name)
+                }
+            },
+            |chunk_size| {
+                let mut sparse = KindSpec::anchored_sparse(&kind.name, chunk_size);
+                sparse.anchored = kind.anchored;
+                sparse
+            },
+        );
         for (name, field) in &kind.fields {
             built = built.field(name, field_spec(py, field.get(), &spec.space)?);
         }
@@ -245,11 +373,13 @@ fn engine_spec(py: Python<'_>, spec: &WorldSpec) -> PyResult<EngineSpec> {
     let mut systems = Vec::with_capacity(spec.systems.len());
     for system in &spec.systems {
         let system = system.get();
+        let (update_mode, scope) =
+            parse_system_mode_and_scope(&system.mode, system.halo, Some(system.scope_name))?;
         let run = system.run.clone_ref(py);
         let mote = mote.clone_ref(py);
         let context = context.clone_ref(py);
         systems.push(
-            SystemSpec::new(&system.name, &system.kind, update_mode(&system.mode)?, move |pass| {
+            SystemSpec::new(&system.name, &system.kind, update_mode, move |pass| {
                 motes_host::visit(pass, token, || {
                     Python::attach(|py| {
                         run.bind(py)
@@ -259,6 +389,7 @@ fn engine_spec(py: Python<'_>, spec: &WorldSpec) -> PyResult<EngineSpec> {
                     })
                 })
             })
+            .with_scope(scope)
             .every(system.period),
         );
     }
@@ -275,15 +406,7 @@ pub struct World {
 
 impl World {
     fn lock(&self) -> PyResult<MutexGuard<'_, EngineWorld>> {
-        match self.world.try_lock() {
-            Ok(world) => Ok(world),
-            Err(TryLockError::WouldBlock) => Err(PyRuntimeError::new_err(
-                "the world is busy: a behaviour or another thread is running it",
-            )),
-            Err(TryLockError::Poisoned(_)) => {
-                Err(PyRuntimeError::new_err("a panic left the world in an unknown state"))
-            }
-        }
+        lock_mutex(&self.world, "the world is busy: a behaviour or another thread is running it")
     }
 
     /// Applies `operation` to the world, holding the interpreter lock.
@@ -361,38 +484,44 @@ impl World {
         self.with(|world| world.spawn(kind, &spawn_init(position, fields)))
     }
 
-    /// Reads a field of a mote.
-    fn read(&self, kind: &str, slot: usize, field: &str) -> PyResult<f64> {
-        self.with(|world| world.read(kind, slot, field))
+    /// Reads a field of a mote purely, evaluating untouched sparse/generated cells without altering snapshots.
+    fn read(&self, kind: &str, slot: ValidCellId, field: &str) -> PyResult<f64> {
+        self.with(|world| world.read(kind, slot.0, field))
+    }
+
+    /// Reads a list of cells of one field purely for windowed projection.
+    fn read_cells(&self, kind: &str, field: &str, cells: Vec<ValidCellId>) -> PyResult<Vec<f64>> {
+        let ids: Vec<CellId> = cells.into_iter().map(|c| c.0).collect();
+        self.with(|world| world.read_cells(kind, field, &ids))
     }
 
     /// Writes a field of a mote outside any system, conserved fields included.
-    fn write(&self, kind: &str, slot: usize, field: &str, value: f64) -> PyResult<()> {
-        self.with(|world| world.write(kind, slot, field, value))
+    fn write(&self, kind: &str, slot: ValidCellId, field: &str, value: f64) -> PyResult<()> {
+        self.with(|world| world.write(kind, slot.0, field, value))
     }
 
     /// The position of a mote: the centre of its cell for an anchored kind.
-    fn position_of(&self, kind: &str, slot: usize) -> PyResult<Vec<f64>> {
-        self.with(|world| world.position_of(kind, slot))
+    fn position_of(&self, kind: &str, slot: ValidCellId) -> PyResult<Vec<f64>> {
+        self.with(|world| world.position_of(kind, slot.0))
     }
 
     /// The living motes of a free kind in a cell, in ascending slot order.
-    fn occupants(&self, kind: &str, cell: usize) -> PyResult<Vec<usize>> {
-        self.with(|world| world.occupants(kind, cell))
+    fn occupants(&self, kind: &str, cell: ValidCellId) -> PyResult<Vec<CellId>> {
+        self.with(|world| world.occupants(kind, cell.0))
     }
 
     /// The slot of the living mote of a kind with an id, or None.
-    fn slot_of(&self, kind: &str, mote_id: u64) -> PyResult<Option<usize>> {
+    fn slot_of(&self, kind: &str, mote_id: u64) -> PyResult<Option<CellId>> {
         self.with(|world| world.slot_of(kind, mote_id))
     }
 
-    /// The slots of the living motes of a kind in ascending order: every cell for an anchored kind.
-    fn slots(&self, kind: &str) -> PyResult<Vec<usize>> {
+    /// The slots of the living motes of a kind in ascending order: every cell for an anchored kind. Refuses large sparse kinds (use `materialised_cells`).
+    fn slots(&self, kind: &str) -> PyResult<Vec<CellId>> {
         self.with(|world| world.living_slots(kind))
     }
 
     /// The number of living motes of a kind.
-    fn count(&self, kind: &str) -> PyResult<usize> {
+    fn count(&self, kind: &str) -> PyResult<u64> {
         self.with(|world| world.count(kind))
     }
 
@@ -401,7 +530,77 @@ impl World {
         self.with(|world| world.total(kind, field))
     }
 
-    /// The whole evolving state as bytes.
+    /// Registers or updates a deterministic `FocusRegion`.
+    fn add_focus(&self, id: u32, center: ValidCellId, radius: u32) -> PyResult<()> {
+        self.with(|world| world.add_focus(id, center.0, radius))
+    }
+
+    /// Removes a `FocusRegion`, returning whether it existed.
+    fn remove_focus(&self, id: u32) -> PyResult<bool> {
+        self.with(|world| Ok(world.remove_focus(id)))
+    }
+
+    /// Current registered focus regions in deterministic `id` order.
+    fn focus_regions(&self) -> PyResult<Vec<FocusRegion>> {
+        self.with(|world| Ok(world.focus_regions().into_iter().map(FocusRegion::from).collect()))
+    }
+
+    /// Explicitly marks `cell` active for the next tick.
+    fn wake_cell(&self, cell: ValidCellId) -> PyResult<()> {
+        self.with(|world| world.wake_cell(cell.0))
+    }
+
+    /// Explicitly woken cells scheduled for the next tick, in ascending order.
+    fn woken_cells(&self) -> PyResult<Vec<CellId>> {
+        self.with(|world| Ok(world.woken_cells()))
+    }
+
+    /// Queues a delayed `Signal` outside a system pass.
+    fn emit(&self, signal: Signal) -> PyResult<()> {
+        self.with(|world| world.emit(signal.to_engine()))
+    }
+
+    /// Number of pending signals across all future ticks.
+    fn pending_signal_count(&self) -> PyResult<usize> {
+        self.with(|world| Ok(world.pending_signal_count()))
+    }
+
+    /// Pending signals ordered deterministically.
+    fn pending_signals(&self) -> PyResult<Vec<Signal>> {
+        self.with(|world| Ok(world.pending_signals().into_iter().map(Signal::from).collect()))
+    }
+
+    /// Currently materialised cells of a sparse anchored kind (or all living slots of a dense kind).
+    fn materialised_cells(&self, kind: &str) -> PyResult<Vec<CellId>> {
+        self.with(|world| world.materialised_cells(kind))
+    }
+
+    /// Number of materialised sparse chunks for `kind` (0 for dense kinds).
+    fn materialised_chunk_count(&self, kind: &str) -> PyResult<usize> {
+        self.with(|world| world.materialised_chunk_count(kind))
+    }
+
+    /// Evicts sparse chunk pages of `kind` whose cells all match their baseline.
+    fn compact_kind(&self, kind: &str) -> PyResult<usize> {
+        self.with(|world| world.compact_kind(kind))
+    }
+
+    /// Whether a kind is anchored.
+    fn is_anchored(&self, kind: &str) -> PyResult<bool> {
+        self.with(|world| world.is_anchored(kind))
+    }
+
+    /// Sums a field strictly over currently materialised sparse cells (or all living motes if dense).
+    fn materialised_total(&self, kind: &str, field: &str) -> PyResult<f64> {
+        self.with(|world| world.materialised_total(kind, field))
+    }
+
+    /// Canonical `(cell, value)` edits differing from baseline for a field.
+    fn edited_cells(&self, kind: &str, field: &str) -> PyResult<Vec<(CellId, f64)>> {
+        self.with(|world| world.edited_cells(kind, field))
+    }
+
+    /// The whole evolving state as v3 observation-invariant bytes.
     fn serialise<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyBytes>> {
         let bytes = self.with(|world| world.serialise())?;
         Ok(PyBytes::new(py, &bytes))

@@ -176,7 +176,7 @@ fn digest_matches_the_committed_golden() -> TestResult {
     // The same bytes on every platform: CI checks this literal on each of them.
     assert_eq!(
         motes(&["digest", "life", "--seed", "7", "--ticks", "100"])?.trim_end(),
-        "b1b91cd9782406aa"
+        "9fba0d3e2b46b25b"
     );
     Ok(())
 }
@@ -220,7 +220,7 @@ fn search_rows_carry_parameters_seed_metrics_and_a_link() -> TestResult {
         let density = at(row, "/parameters/density").as_f64().ok_or("density")?;
         assert!((0.1..=0.6).contains(&density));
         assert!(at(row, "/metrics/density").is_f64());
-        assert!(at(row, "/link").as_str().ok_or("link")?.starts_with("#/run/1."));
+        assert!(at(row, "/link").as_str().ok_or("link")?.starts_with("#/run/3."));
     }
     let first = all.first().ok_or("a row")?;
     let linked = motes(&[
@@ -239,7 +239,7 @@ fn search_rows_carry_parameters_seed_metrics_and_a_link() -> TestResult {
     let based = motes(&search_args("random", "2", &["--base-url", "https://example.com/app/"]))?;
     let row = json(based.lines().next().ok_or("a row")?)?;
     assert!(
-        at(&row, "/link").as_str().ok_or("link")?.starts_with("https://example.com/app/#/run/1.")
+        at(&row, "/link").as_str().ok_or("link")?.starts_with("https://example.com/app/#/run/3.")
     );
     Ok(())
 }
@@ -374,7 +374,7 @@ fn search_writes_csv_and_out_files() -> TestResult {
 #[test]
 fn search_golden_log_digest() -> TestResult {
     // The same bytes on every platform: CI checks this literal on each of them.
-    assert_eq!(fnv1a64(motes(&search_args("genetic", "16", &[]))?.as_bytes()), "d760b1946b0204d1");
+    assert_eq!(fnv1a64(motes(&search_args("genetic", "16", &[]))?.as_bytes()), "1b918bb76d85b995");
     Ok(())
 }
 
@@ -500,7 +500,7 @@ fn analyse_prints_indices_for_both_methods() -> TestResult {
 #[test]
 fn link_prints_a_fragment_or_a_whole_url() -> TestResult {
     let fragment = motes(&["link", "life", "--seed", "7", "--tick", "50"])?;
-    assert!(fragment.starts_with("#/run/1.eyJt"), "{fragment}");
+    assert!(fragment.starts_with("#/run/3.eyJt"), "{fragment}");
     let url = motes(&[
         "link",
         "life",
@@ -539,6 +539,10 @@ fn run_errors_are_one_line_on_standard_error_with_a_status() -> TestResult {
         (vec!["run", "life", "--param", "size=abc"], 2, "not a finite number"),
         (vec!["run", "life", "--param", "size=9", "--param", "size=10"], 2, "twice"),
         (vec!["run", "life", "--metrics-every", "0"], 2, "at least 1"),
+        (vec!["run", "life", "--tier", "1"], 2, "--tier 1"),
+        (vec!["run", "heavens-river", "--tier", "3"], 2, "--tier 3"),
+        (vec!["run", "life", "--segment", "0"], 2, "--segment"),
+        (vec!["run", "heavens-river", "--segment", "1800000"], 2, "out of range"),
         (vec!["run", "life", "--resume", "missing.bin"], 1, "missing.bin"),
     ])
 }
@@ -763,5 +767,94 @@ fn the_help_subcommands_print_help_and_succeed() -> TestResult {
     assert!(motes(&["help", "run"])?.contains("--metrics-every"));
     assert!(motes(&["models", "help", "show"])?.contains(" models show "));
     assert!(motes_fails(&["help", "nosuch"], 2)?.contains("no command named `nosuch`"));
+    Ok(())
+}
+
+#[test]
+fn heavens_river_canonical_run_tier_and_segment_projections_are_pure_and_bounded() -> TestResult {
+    let show = json(&motes(&["models", "show", "heavens-river", "--json"])?)?;
+    assert_eq!(at(&show, "/tiers"), 3);
+
+    let tier_only = json(&motes(&["run", "heavens-river", "--ticks", "20", "--tier", "1"])?)?;
+    assert_eq!(at(&tier_only, "/tick"), 20);
+    assert_eq!(at(&tier_only, "/tierSpace/tier"), 1);
+    assert_eq!(at(&tier_only, "/tierSpace/cellCount"), 1_800_000);
+    assert_eq!(at(&tier_only, "/tierSpace/axisSizes"), serde_json::json!([1_800_000, 1, 1]));
+    assert_eq!(at(&tier_only, "/tierSpace/spaceKind/kind"), "topopolis");
+    assert_eq!(at(&tier_only, "/segmentFrame"), Value::Null);
+
+    let directory = scratch("heavens-river-purity")?;
+    let plain_out = motes_ok_in(
+        &directory,
+        &["run", "heavens-river", "--ticks", "20", "--snapshot", "plain.bin"],
+    )?;
+    let projected_out = motes_ok_in(
+        &directory,
+        &[
+            "run",
+            "heavens-river",
+            "--ticks",
+            "20",
+            "--tier",
+            "1",
+            "--segment",
+            "900000",
+            "--snapshot",
+            "projected.bin",
+        ],
+    )?;
+    assert_eq!(
+        std::fs::read(directory.join("plain.bin"))?,
+        std::fs::read(directory.join("projected.bin"))?,
+        "segment projection must not mutate snapshots"
+    );
+    let plain = json(last_line(&plain_out)?)?;
+    let projected = json(last_line(&projected_out)?)?;
+    assert_eq!(at(&projected, "/tick"), 20);
+    assert_eq!(at(&projected, "/metrics"), at(&plain, "/metrics"));
+    assert_eq!(at(&projected, "/tierSpace"), Value::Null);
+    assert_eq!(at(&projected, "/segmentFrame/segment"), 900_000);
+    assert_eq!(at(&projected, "/segmentFrame/strand"), 1);
+    assert_eq!(at(&projected, "/segmentFrame/isFocused"), true);
+    let values_value = at(&projected, "/segmentFrame/values");
+    let values = values_value.as_array().ok_or("segment values")?;
+    assert_eq!(values.len(), 8 * 16 * 3);
+    assert!(values.iter().all(|entry| entry.as_f64().is_some_and(f64::is_finite)));
+
+    let unfocused =
+        json(&motes(&["run", "heavens-river", "--ticks", "20", "--segment", "1234567"])?)?;
+    assert_eq!(at(&unfocused, "/segmentFrame/segment"), 1_234_567);
+    assert_eq!(at(&unfocused, "/segmentFrame/isFocused"), false);
+
+    let streamed = rows(&motes(&[
+        "run",
+        "heavens-river",
+        "--ticks",
+        "10",
+        "--metrics-every",
+        "5",
+        "--tier",
+        "1",
+        "--segment",
+        "900000",
+    ])?)?;
+    assert_eq!(streamed.len(), 2);
+    let first = streamed.first().ok_or("first line")?;
+    let second = streamed.get(1).ok_or("second line")?;
+    assert_eq!(at(first, "/tick"), 5);
+    assert_eq!(at(first, "/segmentFrame"), Value::Null);
+    assert_eq!(at(second, "/tick"), 10);
+    assert_eq!(at(second, "/segmentFrame/segment"), 900_000);
+    Ok(())
+}
+
+#[test]
+fn heavens_river_link_and_digest_work_on_canonical_world() -> TestResult {
+    let link = motes(&["link", "heavens-river"])?;
+    assert!(link.starts_with("#/run/3."), "{link}");
+    let first = motes(&["digest", "heavens-river", "--ticks", "10"])?;
+    assert_eq!(first.trim_end().len(), 16);
+    assert_eq!(first, motes(&["digest", "heavens-river", "--ticks", "10"])?);
+    assert_ne!(first, motes(&["digest", "heavens-river", "--seed", "2", "--ticks", "10"])?);
     Ok(())
 }

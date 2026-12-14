@@ -1,8 +1,50 @@
 import { engine } from "./engine.ts";
 import type { EngineSpaceHandle } from "./engine.ts";
+import { assertCellId } from "./functions.ts";
+import { toEngineJson } from "./json.ts";
+import type { SpaceKind } from "./models.ts";
 
-/** A cell of a space: an integer in [0, cellCount). */
+/** A cell of a space: a non-negative 53-bit integer in `[0, cellCount)`. */
 export type Cell = number;
+
+/** Channel 0: local cylinder/lattice surface adjacency. */
+export const CH_SURFACE = 0;
+/** Channel 1: four counter-flowing braided river quadrants and connectors. */
+export const CH_RIVER = 1;
+/** Channel 2: hierarchical vacuum monorail express/local tubes. */
+export const CH_MONORAIL = 2;
+/** Channel 3: outer-shell Spin Transfer space docks (9 docks, 3 per strand). */
+export const CH_SPIN_TRANSFER = 3;
+/** Channel 4: axial stay elevators at segment boundary mountain rings. */
+export const CH_STAY = 4;
+/** Channel 5: light-speed communications to regional ANEC hubs and orbital nodes. */
+export const CH_COMMS = 5;
+
+/** Canonical number of outer-shell space docks across the 3 strands. */
+export const DOCK_COUNT = 9;
+/** Default physical seconds simulated per tick for light-speed delay calculation (10 minutes per tick). */
+export const DEFAULT_SECONDS_PER_TICK = 600;
+
+const LINK_STRIDE = 3;
+const TOPOPOLIS_COORD_LEN = 4;
+const VECTOR_LEN = 3;
+const FRAME_LEN = 9;
+const DEFAULT_MAX_MATERIALIZE_CELLS = 1_048_576;
+
+/** A directed multi-channel link leaving a cell, with physical propagation delay in ticks. */
+export interface Link {
+  readonly target: Cell;
+  readonly channel: number;
+  readonly delay: number;
+}
+
+/** An explicit directed link attached to a {@link NetworkSpace}. */
+export interface NetworkLink {
+  readonly source: Cell;
+  readonly target: Cell;
+  readonly channel: number;
+  readonly delay: number;
+}
 
 /**
  * The shape of a space as a set of cells and a neighbour relation, stored as compressed sparse rows: the edges leaving cell `c` are [rowStart[c], rowStart[c + 1]), the targets of a row are distinct and ascending, and `reverseEdge` maps each edge to the edge between the same two cells in the opposite direction.
@@ -13,19 +55,19 @@ export interface Topology {
   /** The number of directed edges, the length of `targets`. */
   readonly edgeCount: number;
   /** Length cellCount + 1. */
-  readonly rowStart: Readonly<Int32Array>;
+  readonly rowStart: Readonly<Float64Array>;
   /** Length edgeCount. The cell an edge arrives at. */
-  readonly targets: Readonly<Int32Array>;
+  readonly targets: Readonly<Float64Array>;
   /** Length edgeCount. The cell an edge leaves from. */
-  readonly sources: Readonly<Int32Array>;
+  readonly sources: Readonly<Float64Array>;
   /** Length edgeCount. The edge from `targets[e]` back to `sources[e]`. */
-  readonly reverseEdge: Readonly<Int32Array>;
+  readonly reverseEdge: Readonly<Float64Array>;
   /**
    * The neighbours of a cell.
    * @param cell - A cell of this topology.
    * @returns A view of the neighbouring cells in ascending order, aliasing `targets`; it must not be modified.
    */
-  neighbours: (cell: Cell) => Readonly<Int32Array>;
+  neighbours: (cell: Cell) => Readonly<Float64Array>;
 }
 
 /**
@@ -48,8 +90,15 @@ export interface Embedding {
   cellContaining: (point: readonly number[]) => Cell | undefined;
 }
 
-/** A topology with an embedding: everything a model needs to place, move and look up motes. */
-export type Space = Embedding & Topology;
+/** A discrete cell space with embedding, lazy neighbour queries, and optional explicit CSR topology. */
+export interface Space extends Embedding {
+  readonly cellCount: number;
+  readonly edgeCount?: number | undefined;
+  kind: () => SpaceKind;
+  neighbours: (cell: Cell) => Readonly<Float64Array>;
+  links: (cell: Cell, channel?: number) => readonly Link[];
+  readonly topology?: Topology | undefined;
+}
 
 /** One axis of a cubic lattice. */
 export interface Axis {
@@ -119,6 +168,10 @@ export interface GeodesicOptions {
 export interface GeodesicSphere extends Space {
   /** The subdivision frequency. */
   readonly frequency: number;
+  /** Total number of directed edges in the graph. */
+  readonly edgeCount: number;
+  /** Materialised CSR topology. */
+  readonly topology: Topology;
 }
 
 /** The shape of a small-world network. */
@@ -136,42 +189,129 @@ export interface SmallWorldOptions {
 /** A ring of nodes, each linked to its nearest neighbours and some links rewired at random. A cell is a node and a point is one coordinate, a node's index, so the nearest index is the cell containing it. */
 export type SmallWorld = Space;
 
+/** An explicit graph space (ring, small-world, or custom edge list) with optional multi-channel delayed links. */
+export interface NetworkSpace extends Space {
+  readonly edgeCount: number;
+  readonly topology: Topology;
+  withLinks: (links: readonly NetworkLink[]) => NetworkSpace;
+}
+
+/** Options for {@link createNetworkFromEdges}. */
+export interface NetworkFromEdgesOptions {
+  readonly nodeCount: number;
+  readonly edges: readonly (readonly [number, number])[];
+  readonly dimensions?: number;
+  readonly centres?: readonly number[];
+}
+
+/** Specification of a torus-knot topopolis megastructure. */
+export interface TopopolisSpec {
+  readonly strands: number;
+  readonly twists: number;
+  readonly segments: number;
+  readonly segmentLengthMiles: number;
+  readonly tubeRadiusMiles: number;
+  readonly orbitRadiusAu: number;
+  readonly braidRadiusAu: number;
+  readonly axialCells: number;
+  readonly circumferentialCells: number;
+  readonly radialShells: number;
+  readonly secondsPerTick?: number;
+}
+
+/** Integer coordinates of one cell inside a {@link TopopolisSpace}. */
+export interface TopopolisCoord {
+  readonly segment: number;
+  readonly axial: number;
+  readonly circ: number;
+  readonly shell: number;
+}
+
+/** 3D point in astronomical units. */
+export type Point3 = readonly [number, number, number];
+
+/** Orthonormal Frenet-like frame `[tangent, normal1, normal2]` along a torus knot. */
+export type TorusFrame = readonly [Point3, Point3, Point3];
+
+/** Implicit O(1)-RAM `(p, q)` torus-knot megastructure cylinder with rivers, stays, monorail, docks and comms. */
+export interface TopopolisSpace extends Space {
+  readonly spec: TopopolisSpec;
+  readonly segmentStride: number;
+  readonly totalLengthMiles: number;
+  readonly totalSurfaceSqMiles: number;
+  cellId: (coord: TopopolisCoord) => Cell;
+  decode: (cell: Cell) => TopopolisCoord;
+  riverQuadrant: (circ: number) => number;
+  dockSegment: (dockIndex: number) => number;
+  alongTubeMiles: (segA: number, segB: number) => number;
+  centerlineAu: (segmentPos: number) => Point3;
+  frameAt: (segmentPos: number) => TorusFrame;
+  point3dAu: (
+    segmentPos: number,
+    thetaRad: number,
+    radialOffsetMiles: number,
+    radiusExaggeration: number,
+  ) => Point3;
+  lightDelayTicks: (segA: number, segB: number) => number;
+}
+
+/** Classification of a discrete node in an {@link OrbitalSystemSpace}. */
+export type OrbitalBodyKind =
+  "star" | "rockyDead" | "rockyMined" | "rocky" | "gasGiant" | "topopolisSector" | "spaceDock";
+
+/** Specification of one orbital node in an {@link OrbitalSystemSpace}. */
+export interface OrbitalBodySpec {
+  readonly name: string;
+  readonly bodyKind: OrbitalBodyKind;
+  readonly semiMajorAu: number;
+  readonly initialAngleRad: number;
+  readonly angularVelocityRadPerTick: number;
+  readonly zAu: number;
+}
+
+/** Configuration for {@link createOrbitalSystemSpace}. */
+export interface OrbitalSystemOptions {
+  readonly starName: string;
+  readonly bodies: readonly OrbitalBodySpec[];
+  readonly secondsPerTick?: number;
+}
+
+/** Keplerian orbital star-system space with deterministic positions and light-speed delays. */
+export interface OrbitalSystemSpace extends Space {
+  readonly bodies: readonly OrbitalBodySpec[];
+  readonly sectorStart: number;
+  readonly sectorCount: number;
+  readonly dockStart: number;
+  readonly dockCount: number;
+  positionAtTick: (cell: Cell, tick: number) => Point3;
+  lightDelayTicks: (cellA: Cell, cellB: Cell, tick: number) => number;
+}
+
 /** The engine's space behind each space this module created, so a world can be built in it. */
 const handles = new WeakMap<object, EngineSpaceHandle>();
 
 /**
  * The engine's space behind a space.
- * @param space - A space made by `createCubicLattice`, `createHexLattice`, `createGeodesicSphere` or `createSmallWorld`.
+ * @param space - A space constructed by `@mearman/motes-wasm`.
  * @returns Its handle.
  * @throws TypeError for any other object: the engine cannot call back into a space written in TypeScript.
  */
 export function spaceHandle(space: Space): EngineSpaceHandle {
   const handle = handles.get(space);
   if (handle === undefined) {
-    throw new TypeError(
-      "a space must come from createCubicLattice, createHexLattice, createGeodesicSphere or createSmallWorld",
-    );
+    throw new TypeError("a space must be created by @mearman/motes-wasm constructors");
   }
 
   return handle;
 }
 
-/** The topology arrays a space holds, in the order `topologyArrays` concatenates them, each preceded by its length. */
-interface TopologyArrays {
-  readonly rowStart: Int32Array;
-  readonly targets: Int32Array;
-  readonly sources: Int32Array;
-  readonly reverseEdge: Int32Array;
-}
-
-/**
- * Splits the engine's concatenated topology arrays.
- * @param joined - The arrays, each preceded by its length.
- * @returns The four arrays.
- */
-function splitTopology(joined: Int32Array): TopologyArrays {
+function buildTopology(
+  cellCount: number,
+  edgeCount: number,
+  joined: Readonly<Float64Array>,
+): Topology {
   let cursor = 0;
-  const take = (): Int32Array => {
+  const take = (): Float64Array => {
     const length = joined[cursor];
     if (length === undefined) {
       throw new RangeError("the engine returned a truncated topology");
@@ -184,25 +324,13 @@ function splitTopology(joined: Int32Array): TopologyArrays {
   const rowStart = take();
   const targets = take();
   const sources = take();
-
-  return { reverseEdge: take(), rowStart, sources, targets };
-}
-
-/**
- * The members every space shares, read once from the engine.
- * @param handle - The engine's space.
- * @returns The topology and embedding.
- */
-function spaceOf(handle: Readonly<EngineSpaceHandle>): Space {
-  const { reverseEdge, rowStart, sources, targets } = splitTopology(handle.topologyArrays());
+  const reverseEdge = take();
 
   return {
-    cellContaining: (point) => handle.cellContaining(Float64Array.from(point)),
-    cellCount: handle.cellCount,
-    centreOf: (cell) => Array.from(handle.centreOf(cell)),
-    dimensions: handle.dimensions,
-    edgeCount: handle.edgeCount,
+    cellCount,
+    edgeCount,
     neighbours: (cell) => {
+      assertCellId(cell, "cell");
       const start = rowStart[cell];
       const end = rowStart[cell + 1];
       if (start === undefined || end === undefined) {
@@ -218,6 +346,84 @@ function spaceOf(handle: Readonly<EngineSpaceHandle>): Space {
   };
 }
 
+export function unpackLinks(packed: Readonly<Float64Array>): Link[] {
+  const links: Link[] = [];
+  for (let i = 0; i < packed.length; i += LINK_STRIDE) {
+    const target = packed[i];
+    const channel = packed[i + 1];
+    const delay = packed[i + 2];
+    if (target === undefined || channel === undefined || delay === undefined) {
+      throw new RangeError("the engine returned a truncated link entry");
+    }
+    links.push({ channel, delay, target });
+  }
+
+  return links;
+}
+
+function toPoint3(coords: Readonly<Float64Array>, label: string): Point3 {
+  const [x, y, z] = coords;
+  if (coords.length !== VECTOR_LEN || x === undefined || y === undefined || z === undefined) {
+    throw new RangeError(`${label} expected 3 coordinates, received ${String(coords.length)}`);
+  }
+
+  return [x, y, z];
+}
+
+function toFrame(coords: Readonly<Float64Array>): TorusFrame {
+  if (coords.length !== FRAME_LEN) {
+    throw new RangeError(`frameAt expected 9 coordinates, received ${String(coords.length)}`);
+  }
+
+  return [
+    toPoint3(coords.subarray(0, VECTOR_LEN), "tangent"),
+    toPoint3(coords.subarray(VECTOR_LEN, VECTOR_LEN * 2), "normal1"),
+    toPoint3(coords.subarray(VECTOR_LEN * 2, FRAME_LEN), "normal2"),
+  ];
+}
+
+const LAZY_NEIGHBOUR_CACHE_MAX_CELLS = 16_384;
+
+/**
+ * The base members every space shares without forcing eager graph materialisation.
+ * @param handle - The engine's space.
+ * @returns The base space object.
+ */
+function spaceOf(handle: Readonly<EngineSpaceHandle>): Space {
+  const dense = handle.denseTopologyArrays();
+  const topology =
+    dense === undefined ? undefined : buildTopology(handle.cellCount, handle.edgeCount ?? 0, dense);
+  let cachedTopology: Topology | undefined = topology;
+  const neighbours = (cell: Cell): Readonly<Float64Array> => {
+    if (cachedTopology !== undefined) {
+      return cachedTopology.neighbours(cell);
+    }
+    if (handle.cellCount <= LAZY_NEIGHBOUR_CACHE_MAX_CELLS) {
+      const joined = handle.materializeTopology(LAZY_NEIGHBOUR_CACHE_MAX_CELLS);
+      const temp = buildTopology(handle.cellCount, 0, joined);
+      cachedTopology = buildTopology(handle.cellCount, temp.targets.length, joined);
+
+      return cachedTopology.neighbours(cell);
+    }
+
+    return handle.neighbours(assertCellId(cell, "cell"));
+  };
+  const base: Space = {
+    cellContaining: (point) => handle.cellContaining(Float64Array.from(point)),
+    cellCount: handle.cellCount,
+    centreOf: (cell) => Array.from(handle.centreOf(assertCellId(cell, "cell"))),
+    dimensions: handle.dimensions,
+    edgeCount: handle.edgeCount,
+    kind: () => handle.kind(),
+    links: (cell, channel) =>
+      unpackLinks(handle.links(assertCellId(cell, "cell"), channel ?? null)),
+    neighbours,
+    topology,
+  };
+
+  return base;
+}
+
 /**
  * Records the handle behind a space and returns it.
  * @param space - The space object.
@@ -231,23 +437,23 @@ function register<S extends Space>(space: S, handle: Readonly<EngineSpaceHandle>
 }
 
 /**
- * Checks that every coordinate is an integer, as the engine's 32-bit coordinates require.
+ * Checks that every coordinate is a signed 53-bit safe integer.
  * @param coordinates - The coordinates.
- * @returns Them as 32-bit integers.
+ * @returns Them as a Float64Array.
  */
-function integers(coordinates: readonly number[]): Int32Array {
+function safeIntegers(coordinates: readonly number[]): Float64Array {
   for (const value of coordinates) {
-    if (!Number.isInteger(value)) {
-      throw new RangeError(`coordinates must be integers, received ${String(value)}`);
+    if (!Number.isSafeInteger(value)) {
+      throw new RangeError(`coordinates must be safe integers, received ${String(value)}`);
     }
   }
 
-  return Int32Array.from(coordinates);
+  return Float64Array.from(coordinates);
 }
 
 /**
- * Creates a cubic lattice. The first axis varies fastest in the cell numbering.
- * @param axes - The axes, at least one, each with a positive integer size.
+ * Creates a cubic lattice in O(1) memory. The first axis varies fastest in the cell numbering.
+ * @param axes - The axes, at least one, each with a positive safe-integer size.
  * @param neighbourhood - Which cells count as neighbours.
  * @returns The lattice.
  */
@@ -256,7 +462,7 @@ export function createCubicLattice(
   neighbourhood: Neighbourhood,
 ): CubicLattice {
   const handle = engine().EngineSpace.cubic(
-    Uint32Array.from(axes, (axis) => axis.size),
+    Float64Array.from(axes, (axis) => assertCellId(axis.size, "axis size")),
     Uint8Array.from(axes, (axis) => Number(axis.wrap)),
     neighbourhood === "moore",
   );
@@ -265,30 +471,30 @@ export function createCubicLattice(
   const lattice: CubicLattice = {
     ...spaceOf(handle),
     axes: Array.from(sizes, (size, index) => ({ size, wrap: wraps[index] === 1 })),
-    cellAt: (coordinates) => handle.cellAt(integers(coordinates)),
-    coordinatesOf: (cell) => Array.from(handle.coordinatesOf(cell)),
+    cellAt: (coordinates) => handle.cellAt(safeIntegers(coordinates)),
+    coordinatesOf: (cell) => Array.from(handle.coordinatesOf(assertCellId(cell, "cell"))),
   };
 
   return register(lattice, handle);
 }
 
 /**
- * Creates a hexagonal lattice.
+ * Creates a hexagonal lattice in O(1) memory.
  * @param options - Its columns, rows and which axes wrap.
  * @returns The lattice.
  */
-export function createHexLattice(options: HexLatticeOptions): HexLattice {
+export function createHexLattice(options: Readonly<HexLatticeOptions>): HexLattice {
   const handle = engine().EngineSpace.hex(
-    options.columns,
-    options.rows,
+    assertCellId(options.columns, "columns"),
+    assertCellId(options.rows, "rows"),
     options.wrapQ,
     options.wrapR,
   );
   const lattice: HexLattice = {
     ...spaceOf(handle),
-    cellAt: (q, r) => handle.cellAt(integers([q, r])),
+    cellAt: (q, r) => handle.cellAt(safeIntegers([q, r])),
     coordinatesOf: (cell) => {
-      const [q, r] = handle.coordinatesOf(cell);
+      const [q, r] = handle.coordinatesOf(assertCellId(cell, "cell"));
       if (q === undefined || r === undefined) {
         throw new RangeError(`no cell ${String(cell)}`);
       }
@@ -305,11 +511,73 @@ export function createHexLattice(options: HexLatticeOptions): HexLattice {
  * @param options - Its frequency.
  * @returns The sphere.
  */
-export function createGeodesicSphere(options: GeodesicOptions): GeodesicSphere {
-  const handle = engine().EngineSpace.geodesic(options.frequency);
-  const sphere: GeodesicSphere = { ...spaceOf(handle), frequency: options.frequency };
+export function createGeodesicSphere(options: Readonly<GeodesicOptions>): GeodesicSphere {
+  const handle = engine().EngineSpace.geodesic(assertCellId(options.frequency, "frequency"));
+  const base = spaceOf(handle);
+  const { edgeCount, topology } = base;
+  if (edgeCount === undefined || topology === undefined) {
+    throw new RangeError("geodesic sphere did not expose dense topology");
+  }
+  const sphere: GeodesicSphere = {
+    ...base,
+    edgeCount,
+    frequency: options.frequency,
+    topology,
+  };
 
   return register(sphere, handle);
+}
+
+function wrapNetwork(handle: Readonly<EngineSpaceHandle>): NetworkSpace {
+  const base = spaceOf(handle);
+  const { edgeCount, topology } = base;
+  if (edgeCount === undefined || topology === undefined) {
+    throw new RangeError("network space did not expose dense topology");
+  }
+  const network: NetworkSpace = {
+    ...base,
+    edgeCount,
+    topology,
+    withLinks: (links) => {
+      const next = handle.withLinks(
+        Float64Array.from(links, (link) => assertCellId(link.source, "source")),
+        Float64Array.from(links, (link) => assertCellId(link.target, "target")),
+        Uint16Array.from(links, (link) => link.channel),
+        Uint32Array.from(links, (link) => link.delay),
+      );
+
+      return wrapNetwork(next);
+    },
+  };
+
+  return register(network, handle);
+}
+
+/** Creates a regular ring network embedded on the 2D unit circle. */
+export function createRingNetwork(nodes: number, reach: number): NetworkSpace {
+  const handle = engine().EngineSpace.networkRing(
+    assertCellId(nodes, "nodes"),
+    assertCellId(reach, "reach"),
+  );
+
+  return wrapNetwork(handle);
+}
+
+/** Creates a Watts-Strogatz small-world network on the 2D unit circle. */
+export function createSmallWorldNetwork(
+  nodes: number,
+  reach: number,
+  rewiring: number,
+  seed: number,
+): NetworkSpace {
+  const handle = engine().EngineSpace.networkSmallWorld(
+    assertCellId(nodes, "nodes"),
+    assertCellId(reach, "reach"),
+    rewiring,
+    seed,
+  );
+
+  return wrapNetwork(handle);
 }
 
 /**
@@ -318,7 +586,7 @@ export function createGeodesicSphere(options: GeodesicOptions): GeodesicSphere {
  * @returns The network.
  * @throws RangeError when the ring cannot hold the links or the rewiring is not from 0 to 1.
  */
-export function createSmallWorld(options: SmallWorldOptions): SmallWorld {
+export function createSmallWorld(options: Readonly<SmallWorldOptions>): SmallWorld {
   const handle = engine().EngineSpace.smallWorld(
     options.nodes,
     options.reach,
@@ -329,6 +597,171 @@ export function createSmallWorld(options: SmallWorldOptions): SmallWorld {
   return register(spaceOf(handle), handle);
 }
 
+/** Creates an explicit undirected graph network from edge pairs and optional node coordinates. */
+export function createNetworkFromEdges(options: Readonly<NetworkFromEdgesOptions>): NetworkSpace {
+  const edges = Float64Array.from(
+    options.edges.flatMap(([u, v]) => [assertCellId(u, "source"), assertCellId(v, "target")]),
+  );
+  const handle = engine().EngineSpace.networkFromEdges(
+    assertCellId(options.nodeCount, "nodeCount"),
+    edges,
+    options.dimensions ?? 2,
+    Float64Array.from(options.centres ?? []),
+  );
+
+  return wrapNetwork(handle);
+}
+
+function wrapTopopolis(handle: Readonly<EngineSpaceHandle>): TopopolisSpace {
+  const base = spaceOf(handle);
+  const spec = handle.topopolisSpec();
+  const topopolis: TopopolisSpace = {
+    ...base,
+    alongTubeMiles: (segA, segB) =>
+      handle.alongTubeMiles(assertCellId(segA, "segA"), assertCellId(segB, "segB")),
+    cellId: (coord) =>
+      handle.cellId(assertCellId(coord.segment, "segment"), coord.axial, coord.circ, coord.shell),
+    centerlineAu: (segmentPos) => toPoint3(handle.centerlineAu(segmentPos), "centerlineAu"),
+    decode: (cell) => {
+      const decoded = handle.decode(assertCellId(cell, "cell"));
+      const [segment, axial, circ, shell] = decoded;
+      if (
+        decoded.length !== TOPOPOLIS_COORD_LEN ||
+        segment === undefined ||
+        axial === undefined ||
+        circ === undefined ||
+        shell === undefined
+      ) {
+        throw new RangeError("truncated decoded topopolis coordinate");
+      }
+
+      return { axial, circ, segment, shell };
+    },
+    dockSegment: (dockIndex) => handle.dockSegment(dockIndex),
+    frameAt: (segmentPos) => toFrame(handle.frameAt(segmentPos)),
+    lightDelayTicks: (segA, segB) =>
+      handle.topopolisLightDelayTicks(assertCellId(segA, "segA"), assertCellId(segB, "segB")),
+    point3dAu: (segmentPos, thetaRad, radialOffsetMiles, radiusExaggeration) =>
+      toPoint3(
+        handle.point3dAu(segmentPos, thetaRad, radialOffsetMiles, radiusExaggeration),
+        "point3dAu",
+      ),
+    riverQuadrant: (circ) => handle.riverQuadrant(circ),
+    segmentStride: handle.segmentStride(),
+    spec,
+    totalLengthMiles: handle.totalLengthMiles(),
+    totalSurfaceSqMiles: handle.totalSurfaceSqMiles(),
+  };
+
+  return register(topopolis, handle);
+}
+
+/** Creates an implicit O(1)-RAM `(p, q)` torus-knot {@link TopopolisSpace} from a specification. */
+export function createTopopolisSpace(spec: Readonly<TopopolisSpec>): TopopolisSpace {
+  const payload = {
+    axialCells: spec.axialCells,
+    braidRadiusAu: spec.braidRadiusAu,
+    circumferentialCells: spec.circumferentialCells,
+    orbitRadiusAu: spec.orbitRadiusAu,
+    radialShells: spec.radialShells,
+    ...(spec.secondsPerTick === undefined ? {} : { secondsPerTick: spec.secondsPerTick }),
+    segmentLengthMiles: spec.segmentLengthMiles,
+    segments: assertCellId(spec.segments, "segments"),
+    strands: spec.strands,
+    tubeRadiusMiles: spec.tubeRadiusMiles,
+    twists: spec.twists,
+  };
+  const handle = engine().EngineSpace.topopolis(toEngineJson(payload));
+
+  return wrapTopopolis(handle);
+}
+
+/** Creates the canonical 1,800,000-segment macro Heaven's River {@link TopopolisSpace}. */
+export function createCanonicalMacroTopopolis(secondsPerTick?: number): TopopolisSpace {
+  const handle = engine().EngineSpace.canonicalMacroTopopolis(secondsPerTick ?? null);
+
+  return wrapTopopolis(handle);
+}
+
+/** Creates a canonical interior Heaven's River {@link TopopolisSpace} across all 1.8M segments. */
+export function createCanonicalInteriorTopopolis(
+  axialCells: number,
+  circumferentialCells: number,
+  secondsPerTick?: number,
+): TopopolisSpace {
+  const handle = engine().EngineSpace.canonicalInteriorTopopolis(
+    axialCells,
+    circumferentialCells,
+    secondsPerTick ?? null,
+  );
+
+  return wrapTopopolis(handle);
+}
+
+/** Flow direction along the cylinder axis for a river quadrant: `+1` for Arcadia/Paradise, `-1` for Utopia/Nirvana. */
+export function riverDirection(quadrant: number): 1 | -1 {
+  return quadrant % 2 === 0 ? 1 : -1;
+}
+
+/** Creates an {@link OrbitalSystemSpace} with deterministic Keplerian positions and light-speed delays. */
+export function createOrbitalSystemSpace(
+  options: Readonly<OrbitalSystemOptions>,
+): OrbitalSystemSpace {
+  const payload = {
+    bodies: options.bodies.map((body) => ({
+      angularVelocityRadPerTick: body.angularVelocityRadPerTick,
+      bodyKind: body.bodyKind,
+      initialAngleRad: body.initialAngleRad,
+      name: body.name,
+      semiMajorAu: body.semiMajorAu,
+      zAu: body.zAu,
+    })),
+    ...(options.secondsPerTick === undefined ? {} : { secondsPerTick: options.secondsPerTick }),
+    starName: options.starName,
+  };
+  const handle = engine().EngineSpace.orbitalSystem(toEngineJson(payload));
+  const base = spaceOf(handle);
+  const orbital: OrbitalSystemSpace = {
+    ...base,
+    bodies: handle.orbitalBodies(),
+    dockCount: handle.dockCount(),
+    dockStart: handle.dockStart(),
+    lightDelayTicks: (cellA, cellB, tick) =>
+      handle.orbitalLightDelayTicks(
+        assertCellId(cellA, "cellA"),
+        assertCellId(cellB, "cellB"),
+        assertCellId(tick, "tick"),
+      ),
+    positionAtTick: (cell, tick) =>
+      toPoint3(
+        handle.positionAtTick(assertCellId(cell, "cell"), assertCellId(tick, "tick")),
+        "positionAtTick",
+      ),
+    sectorCount: handle.sectorCount(),
+    sectorStart: handle.sectorStart(),
+  };
+
+  return register(orbital, handle);
+}
+
+/**
+ * Materialises a bounded explicit CSR topology up to `maxCells` cells.
+ * @param space - Any space created by this package.
+ * @param maxCells - Upper cell limit preventing accidental OOM on implicit megastructure spaces.
+ * @returns Compressed sparse row topology.
+ */
+export function materializeTopology(
+  space: Space,
+  maxCells: number = DEFAULT_MAX_MATERIALIZE_CELLS,
+): Topology {
+  const handle = spaceHandle(space);
+  const limit = assertCellId(maxCells, "maxCells");
+  const joined = handle.materializeTopology(limit);
+  const temp = buildTopology(handle.cellCount, 0, joined);
+
+  return buildTopology(handle.cellCount, temp.targets.length, joined);
+}
+
 /**
  * The cells within some rings of a cell, by breadth-first search over the space's topology.
  * @param space - A space made by this package.
@@ -337,5 +770,7 @@ export function createSmallWorld(options: SmallWorldOptions): SmallWorld {
  * @returns The cells, the centre first.
  */
 export function cellsWithin(space: Space, cell: Cell, rings: number): Cell[] {
-  return Array.from(spaceHandle(space).cellsWithin(cell, rings));
+  return Array.from(
+    spaceHandle(space).cellsWithin(assertCellId(cell, "cell"), assertCellId(rings, "rings")),
+  );
 }

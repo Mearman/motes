@@ -231,6 +231,7 @@ function generated(motes: typeof Motes): Motes.World {
     kinds: [
       {
         anchored: true,
+        chunkSize: CHUNK,
         fields: {
           height: {
             generator: {
@@ -362,6 +363,87 @@ function crossWrites(motes: typeof Motes): Motes.World {
   return world;
 }
 
+const SPARSE_SIDE = 128;
+const SPARSE_CHUNK = 16;
+const SPARSE_GEN_SEED = 42;
+const SPARSE_WORLD_SEED = 5;
+const SPARSE_FOCUS_CELL = 10;
+const SPARSE_TARGET_CELL = 90;
+const SPARSE_NEXT_CELL = 11;
+const SPARSE_DELAY = 2;
+const SPARSE_SIGNAL_VAL = 1.5;
+const SPARSE_QUANTUM = 0.125;
+const SPARSE_TRANSFER = 0.25;
+const SPARSE_MOD = 8;
+const SPARSE_SCALE = 0.5;
+
+/**
+ * Sparse anchored storage with focus-only active scheduling, delayed cross-chunk signals and conserved transfer.
+ * @param motes - The package.
+ * @returns The world at tick 0.
+ */
+function sparseSignals(motes: typeof Motes): Motes.World {
+  const space = motes.createCubicLattice([{ size: SPARSE_SIDE, wrap: true }], "von-neumann");
+  const world = motes.createWorld({
+    kinds: [
+      {
+        anchored: true,
+        chunkSize: SPARSE_CHUNK,
+        fields: {
+          energy: {
+            generator: {
+              chunkSize: SPARSE_CHUNK,
+              generate: (cell): number => ((cell % SPARSE_MOD) + 1) * SPARSE_SCALE,
+              seed: SPARSE_GEN_SEED,
+            },
+            initial: 0,
+            quantum: SPARSE_QUANTUM,
+            type: "f64",
+          },
+          alert: { initial: 0, type: "f64" },
+        },
+        name: "seg",
+      },
+    ],
+    seed: SPARSE_WORLD_SEED,
+    space,
+    systems: [
+      {
+        kind: "seg",
+        mode: "synchronous",
+        name: "ping",
+        scope: { halo: 1, mode: "active" },
+        run: (mote, context): void => {
+          const { slot } = mote;
+          if (context.tick === 0 && slot === SPARSE_FOCUS_CELL) {
+            context.emit({
+              channel: 0,
+              deliverTick: SPARSE_DELAY,
+              kind: 1,
+              payload: [SPARSE_SIGNAL_VAL, 0, 0, 0],
+              source: slot,
+              target: SPARSE_TARGET_CELL,
+            });
+          }
+          let added = 0;
+          for (const signal of context.signalsHere()) {
+            added += signal.payload[0];
+          }
+          if (added !== 0) {
+            mote.set("alert", mote.get("alert") + added);
+          }
+          if (slot === SPARSE_FOCUS_CELL) {
+            context.transfer("energy", slot, (slot + 1) % SPARSE_SIDE, SPARSE_TRANSFER);
+          }
+        },
+      },
+    ],
+  });
+  world.addFocus(0, SPARSE_FOCUS_CELL, 1);
+
+  return world;
+}
+
 /**
  * Snapshots after each tick count and reads after every tick of a run, as `crates/motes-fixtures` computes them.
  * @param make - Builds the world at tick 0.
@@ -388,7 +470,7 @@ function entry(make: () => Motes.World, probe: (world: Motes.World) => number[])
 /**
  * Every golden world entry, computed with the given package.
  * @param motes - The package, from the Node or the browser build.
- * @returns The entries, keyed as in `worlds.json`.
+ * @returns The entries, keyed as in `v3_manifest.json`.
  */
 export function goldenWorlds(motes: typeof Motes): Record<string, GoldenEntry> {
   const crossProbe = (world: Motes.World): number[] => {
@@ -412,6 +494,12 @@ export function goldenWorlds(motes: typeof Motes): Record<string, GoldenEntry> {
     world.count("walker"),
     world.total("walker", "energy"),
   ];
+  const sparseProbe = (world: Motes.World): number[] => [
+    world.read("seg", SPARSE_FOCUS_CELL, "energy"),
+    world.read("seg", SPARSE_NEXT_CELL, "energy"),
+    world.read("seg", SPARSE_TARGET_CELL, "alert"),
+    world.materialisedChunkCount("seg"),
+  ];
 
   return {
     "cross writes": entry(() => crossWrites(motes), crossProbe),
@@ -431,5 +519,6 @@ export function goldenWorlds(motes: typeof Motes): Record<string, GoldenEntry> {
         entry(() => rich(motes, seed), richProbe),
       ]),
     ),
+    "sparse signals": entry(() => sparseSignals(motes), sparseProbe),
   };
 }
