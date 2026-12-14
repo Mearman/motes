@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { parse } from "yaml";
+import { commitTypes } from "../release.config.ts";
 
 const WORKFLOWS = join(import.meta.dirname, "..", ".github", "workflows");
 
@@ -137,9 +138,50 @@ afterAll(() => {
   rmSync(STUBS, { recursive: true, force: true });
 });
 
+/** The most releases a day the schedule may allow. crates.io refuses a crate's versions past a rolling daily cap (observed as twenty for this crate), so the schedule must leave at least half of it for manual runs and re-runs. */
+const MAX_RELEASES_PER_DAY = 10;
+
+/**
+ * Reads the `on` mapping of the workflow.
+ * @returns The trigger mapping.
+ */
+function triggers(): Record<string, unknown> {
+  const workflow: unknown = parse(readFileSync(join(WORKFLOWS, WORKFLOW_FILE), "utf8"));
+  if (!isRecord(workflow) || !isRecord(workflow.on)) {
+    throw new Error(`${WORKFLOW_FILE} has no on mapping`);
+  }
+
+  return workflow.on;
+}
+
 describe("GitHub Actions workflows", () => {
   it(`keeps every workflow in ${WORKFLOW_FILE}`, () => {
     expect(readdirSync(WORKFLOWS)).toEqual([WORKFLOW_FILE]);
+  });
+
+  it("releases only on a schedule or a manual run, never per push", () => {
+    const condition = jobs().get("release")?.if;
+    expect(typeof condition).toBe("string");
+    expect(condition).toContain("github.event_name == 'schedule'");
+    expect(condition).not.toContain("github.event_name == 'push'");
+  });
+
+  it("schedules at most the release rate the registries allow", () => {
+    const schedule = triggers().schedule;
+    if (!Array.isArray(schedule) || schedule.length !== 1 || !isRecord(schedule[0])) {
+      throw new Error("expected exactly one schedule entry");
+    }
+    const [minute, hour, ...rest] = String(schedule[0].cron).split(" ");
+    expect(rest).toEqual(["*", "*", "*"]);
+    expect(minute).toMatch(/^\d+$/u);
+    const step = /^\*\/(?<step>\d+)$/u.exec(hour ?? "")?.groups?.step;
+    const perDay = step === undefined ? 24 : Math.ceil(24 / Number(step));
+    expect(perDay).toBeLessThanOrEqual(MAX_RELEASES_PER_DAY);
+  });
+
+  it("releases no version for test, style, ci, docs, chore, build or refactor commits", () => {
+    const releasing = commitTypes.filter((t) => t.release !== false).map((t) => t.type);
+    expect(releasing.sort()).toEqual(["feat", "fix", "perf", "revert"]);
   });
 
   it("bounds every job with timeout-minutes", () => {
