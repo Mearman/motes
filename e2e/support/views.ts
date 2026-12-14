@@ -103,3 +103,21 @@ export async function typeProblems(page: Page): Promise<number> {
 
   return Number(await checked.getAttribute("data-type-problems"));
 }
+
+/**
+ * Types a line of code into a code view on its own line below the line that holds some text, so an edit of one place in the program does not depend on the caret's position or the view's wrapping.
+ * @param page - The model's page, with the code view shown.
+ * @param view - The code view.
+ * @param after - Text found on exactly one line of the view; the new line goes below it.
+ * @param line - The line to add.
+ */
+export async function addLineAfter(
+  page: Page,
+  view: Exclude<View, "Blocks">,
+  after: string,
+  line: string,
+): Promise<void> {
+  await viewFrame(page, view).locator(".cm-line").filter({ hasText: after }).click();
+  await page.keyboard.press("End");
+  await page.keyboard.insertText(`\n${line}`);
+}

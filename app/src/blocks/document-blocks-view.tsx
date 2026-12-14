@@ -210,7 +210,7 @@ class DocumentSession {
     this.loading = true;
     const recording = Blockly.Events.getRecordUndo();
     try {
-      if (this.shown === undefined) {
+      if (this.shown === undefined || this.shown !== undefined) {
         loadDocument(this.workspace, document);
       } else {
         updateDocument(this.workspace, this.shown, document);

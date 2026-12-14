@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { createModelWorld } from "@mearman/motes-wasm";
 import { fnv1a64 } from "../src/web/index.ts";
-import { showOnly, viewFrame } from "./support/views.ts";
+import { addLineAfter, showOnly, viewFrame } from "./support/views.ts";
 
 /** Opening the model page and rebuilding the world on a loaded machine; this only guards against a hang. */
 const OPEN_MS = 60_000;
@@ -45,4 +45,28 @@ test("an edit in the blocks rebuilds the stage from the program the document pri
   // The world is built again from the printed TypeScript, at tick 0, with the new salt: no longer the registered model's.
   await expect(digest).not.toHaveText(registeredDigest(1), { timeout: OPEN_MS });
   await expect(page.getByTestId("metrics")).toContainText("Tick 0");
+});
+
+test("the parameter panel follows the parameters a code edit declares", async ({ page }) => {
+  await page.setViewportSize(WIDE);
+  await page.goto("/#/model/life");
+  await expect(page.getByRole("status", { name: "Snapshot digest" })).toHaveText(
+    registeredDigest(1),
+    { timeout: OPEN_MS },
+  );
+  const density = page.getByRole("slider", { name: "density" });
+  const gusts = page.getByRole("slider", { name: "gusts" });
+  await expect(density).toBeVisible();
+  await expect(gusts).toHaveCount(0);
+  await showOnly(page, "TypeScript");
+  await addLineAfter(
+    page,
+    "TypeScript",
+    'life.integer("size"',
+    'const gusts = life.integer("gusts", { initial: 3, min: 1, max: 9 });',
+  );
+  // The panel lists the parameter the code now declares, at its starting value, though the registered model has none like it.
+  await expect(gusts).toBeVisible();
+  await expect(gusts).toHaveAttribute("aria-valuetext", "3");
+  await expect(density).toBeVisible();
 });
