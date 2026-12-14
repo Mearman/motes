@@ -430,12 +430,15 @@ describe("GitHub Actions workflows", () => {
      * The shard count the job's matrix and its Playwright step agree on.
      * @returns The matrix's shard numbers and the count the step names.
      */
-    function shards(): { readonly count: number; readonly numbers: readonly unknown[]; readonly run: string } {
+    function shards(): {
+      readonly count: number;
+      readonly numbers: readonly unknown[];
+      readonly run: string;
+    } {
       const matrix = isRecord(jobs().get(JOB)?.strategy) ? jobs().get(JOB)?.strategy : undefined;
-      const declared = isRecord(matrix) && isRecord(matrix.matrix) ? matrix.matrix.shard : undefined;
-      const run = String(
-        stepsOf(JOB).find((step) => String(step.run).includes("pnpm e2e"))?.run,
-      );
+      const declared =
+        isRecord(matrix) && isRecord(matrix.matrix) ? matrix.matrix.shard : undefined;
+      const run = String(stepsOf(JOB).find((step) => String(step.run).includes("pnpm e2e"))?.run);
       const match = /--shard=\$\{\{ matrix\.shard \}\}\/(\d+)/u.exec(run);
 
       return { count: Number(match?.[1]), numbers: Array.isArray(declared) ? declared : [], run };
@@ -573,10 +576,10 @@ describe("GitHub Actions workflows", () => {
 
     it("keeps the cross-engine checks out of the per-engine shards and in their own job", () => {
       const shard = stepsOf("engine").find((step) => String(step.run).includes("pnpm e2e"));
-      expect(String(shard?.run)).toContain("--grep-invert \"@cross-engine|@every-model\"");
+      expect(String(shard?.run)).toContain('--grep-invert "@cross-engine|@every-model"');
       const cross = stepsOf(CROSS_ENGINE_JOB).find((step) => String(step.run).includes("pnpm e2e"));
       expect(String(cross?.run)).toMatch(/--grep @cross-engine\b/u);
-      expect(jobs().get("engines")?.needs).toEqual(["engine", CROSS_ENGINE_JOB]);
+      expect(jobs().get("engines")?.needs).toEqual(["engine", CROSS_ENGINE_JOB, EVERY_MODEL_JOB]);
     });
 
     it("launches another engine only from the tagged cross-engine checks", () => {
