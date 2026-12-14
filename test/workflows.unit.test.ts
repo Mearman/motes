@@ -623,13 +623,31 @@ describe("GitHub Actions workflows", () => {
     expect(steps[deployment]?.if).toBe("steps.order.outputs.live != 'newer'");
   });
 
-  it("waits for the live build to be this commit or a descendant before the deployed-site spec", () => {
+  it("waits for the live build to be this commit or a descendant before the deployed-site spec, outside the browser container", () => {
+    const wait = stepsOf("pages-live").filter((step) =>
+      String(step.run).includes("scripts/live-build.sh wait"),
+    );
+    expect(wait).toHaveLength(1);
+    expect(jobs().get("pages-live")?.container).toBeUndefined();
+    expect(jobs().get("pages-offline")?.needs).toEqual(["pages-deploy", "pages-live"]);
     const steps = stepsOf("pages-offline");
-    const wait = steps.findIndex((step) => String(step.run).includes("scripts/live-build.sh wait"));
     const spec = steps.findIndex((step) => String(step.run).includes("e2e/offline.e2e.spec.ts"));
-    expect(wait).toBeGreaterThanOrEqual(0);
-    expect(spec).toBeGreaterThan(wait);
+    expect(spec).toBeGreaterThanOrEqual(0);
+    expect(steps.filter((step) => String(step.run).includes("live-build.sh"))).toEqual([]);
     expect(steps.filter((step) => String(step.run).includes("version.json"))).toEqual([]);
+  });
+
+  it("runs no script that needs the GitHub CLI or jq inside a browser container, whose image lacks both", () => {
+    for (const [id, job] of jobs()) {
+      if (job.container === undefined) {
+        continue;
+      }
+      for (const step of stepsOf(id)) {
+        expect(String(step.run), `${id}: ${String(step.name)}`).not.toMatch(
+          /\bgh\b|\bjq\b|live-build\.sh/u,
+        );
+      }
+    }
   });
 
   it("accepts a live build that is the commit or newer and rejects an older one", () => {
