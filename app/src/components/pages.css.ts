@@ -196,14 +196,17 @@ export const narrowPanes = style({
   minHeight: 0,
 });
 
-/** The world on a narrow screen, above the model's tabs. */
-export const narrowStage = style([pane, { flex: "none", overflow: "hidden" }]);
+/** The least height, in pixels, of the model's tabs on a narrow screen: the tab row, so a tall world never squeezes it out of the window. */
+const NARROW_TABS_MIN_PX = 36;
+
+/** The world on a narrow screen, above the model's tabs: its own height when it fits, else less than that, scrolling inside itself so the tabs below keep their room. */
+export const narrowStage = style([pane, { flex: "0 1 auto", minHeight: 0, overflowY: "auto" }]);
 
 /** The model's tabs under the world on a narrow screen, scrolling inside themselves. */
 export const narrowTabs = style({
   borderTop: `${rem(1)} solid ${workbench.divider}`,
   flex: 1,
-  minHeight: 0,
+  minHeight: rem(NARROW_TABS_MIN_PX),
   // The doubled class outranks the block display Mantine gives the root, which would let a tall panel push past the window instead of scrolling inside the tabs.
   selectors: {
     "&&": { display: "flex", flexDirection: "column" },
