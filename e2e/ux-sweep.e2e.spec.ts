@@ -65,7 +65,7 @@ for (const window of WINDOWS) {
   }
 }
 
-test("every activity's name is drawn whole inside the activity bar", async ({ page }) => {
+test("every activity's name is drawn whole inside its button", async ({ page }) => {
   await page.setViewportSize({ height: 900, width: 1440 });
   await page.goto("/#/model/life");
   const activities = page.getByRole("navigation", { name: "Activities" });
@@ -73,17 +73,17 @@ test("every activity's name is drawn whole inside the activity bar", async ({ pa
     timeout: PAGE_OPEN_MS,
   });
   await page.evaluate("document.fonts.ready.then(() => true)");
-  // Page script, as text, since the checks are compiled without the DOM's types: each name's text range must lie inside the bar.
+  // Page script, as text, since the checks are compiled without the DOM's types: each name's text range must lie inside its button, which clips what overflows it.
   const clipped: unknown = await page.evaluate(`(() => {
     const bar = document.querySelector('nav[aria-label="Activities"]');
-    const box = bar.getBoundingClientRect();
     return [...bar.querySelectorAll("button")].flatMap((button) => {
+      const box = button.getBoundingClientRect();
       const range = document.createRange();
       range.selectNodeContents(button);
       const text = range.getBoundingClientRect();
       return text.left >= box.left && text.right <= box.right
         ? []
-        : [button.textContent + ": " + text.width + " wide in a bar " + box.width + " wide"];
+        : [button.textContent + ": " + text.width + " wide in a button " + box.width + " wide"];
     });
   })()`);
   expect(clipped).toEqual([]);
