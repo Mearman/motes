@@ -325,8 +325,8 @@ test("the world takes its share of a phone and of a wide stage", async ({ page }
   expect(small?.height ?? 0).toBeGreaterThanOrEqual(phone.height * PHONE_WORLD_SHARE);
   // The model's summary, cut short under its name, is whole in the inspector, so a touch screen reaches it without hovering.
   const summary = await page.locator("header p[title]").getAttribute("title");
-  await page.getByRole("tab", { name: "Inspector" }).click();
-  await expect(page.getByRole("tabpanel", { name: "Inspector" })).toContainText(
+  await page.getByRole("tab", { name: "Inspect" }).click();
+  await expect(page.getByRole("tabpanel", { name: "Inspect" })).toContainText(
     summary ?? "no summary",
   );
   await page.setViewportSize(wide);
@@ -454,7 +454,7 @@ for (const width of [SIZES[3].width, SMALL_PHONE_PX]) {
   }) => {
     await page.setViewportSize({ height: SIZES[3].height, width });
     await page.goto("/#/model/life");
-    await expect(page.getByRole("tab", { name: "Run table" })).toBeVisible({ timeout: DRAW_MS });
+    await expect(page.getByRole("tab", { name: "Table" })).toBeVisible({ timeout: DRAW_MS });
     const overflow = Number(
       await page.evaluate(
         "(() => { const list = document.querySelector('[role=tablist]'); return list.scrollWidth - list.clientWidth; })()",
