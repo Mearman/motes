@@ -247,3 +247,66 @@ export async function cutNetwork(context: BrowserContext, browserName: string): 
 export async function controlled(page: Page): Promise<boolean> {
   return page.evaluate<boolean>("navigator.serviceWorker.controller !== null");
 }
+
+/**
+ * The files a generated service worker precaches, read from its precache manifest.
+ * @param source - The service worker's source.
+ * @returns The paths below the app's base, as the manifest lists them.
+ */
+export function precacheManifest(source: string): string[] {
+  return [...source.matchAll(/\{url:"(?<url>[^"]+)",revision:/gu)].map(
+    (match) => match.groups?.url ?? "",
+  );
+}
+
+/** Where a cached request came from: the cache that holds it and its address. */
+export interface CachedRequest {
+  readonly cache: string;
+  readonly url: string;
+}
+
+/**
+ * Every request the page's caches hold, which is what the service worker answers from with the network cut. A precache entry is stored under its address and a revision in the query, which is dropped here, so an entry is named by the address the app asks for.
+ * @param page - The app's page.
+ * @returns The requests, each with the cache that holds it.
+ */
+export async function cachedRequests(page: Page): Promise<CachedRequest[]> {
+  return page.evaluate<CachedRequest[]>(`(async () => {
+    const found = [];
+    for (const cache of await caches.keys()) {
+      for (const request of await (await caches.open(cache)).keys()) {
+        const url = new URL(request.url);
+        url.search = "";
+        found.push({ cache, url: url.href });
+      }
+    }
+
+    return found;
+  })()`);
+}
+
+/**
+ * The addresses among these that the page cannot load, each fetched through the service worker, so a file stored but not served is found.
+ * @param page - The app's page.
+ * @param urls - The addresses.
+ * @returns Each address that did not answer with a success, with what it answered.
+ */
+export async function unloadable(page: Page, urls: readonly string[]): Promise<string[]> {
+  return page.evaluate<string[], readonly string[]>(
+    async (addresses) =>
+      (
+        await Promise.all(
+          addresses.map(async (address) => {
+            try {
+              const response = await fetch(address);
+
+              return response.ok ? undefined : `${String(response.status)} ${address}`;
+            } catch (error) {
+              return `${String(error)} ${address}`;
+            }
+          }),
+        )
+      ).filter((failure) => failure !== undefined),
+    urls,
+  );
+}
