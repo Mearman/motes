@@ -24,28 +24,19 @@ const GRAB_PX = 8;
 const DRAG_STEPS = 12;
 /** Tabbing from the top of the page reaches the blocks after the tools and the toolbox; this only guards against a hang. */
 const TAB_HANG_GUARD_MS = 20_000;
-/** Run in the page: the accessible name of what holds the focus. */
-const FOCUSED_LABEL = 'document.activeElement?.getAttribute("aria-label") ?? ""';
-/** The keys that build a step into the Game of Life's rule from the workspace's focus, as the test describes them. */
-const KEYBOARD_BUILD = [
-  "ArrowDown",
-  "ArrowDown",
-  "ArrowRight",
-  "ArrowDown",
-  "ArrowDown",
-  "ArrowDown",
-  "t",
-  "ArrowDown",
-  "ArrowRight",
-  "ArrowDown",
-  "ArrowDown",
-  "ArrowDown",
-  "ArrowDown",
-  "Enter",
-  "ArrowDown",
-  "ArrowDown",
-  "Enter",
-] as const;
+/** Run in the page: the accessible name, or else the text, of what holds the focus: Blockly marks the block, field or toolbox category it has focused, which the document's own focus may sit around. */
+const FOCUSED_LABEL = `(() => {
+  const focused = document.querySelector(".blocklyActiveFocus") ?? document.activeElement;
+  return focused?.getAttribute("aria-label") ?? focused?.textContent?.trim() ?? "";
+})()`;
+/** How long a press is given to take effect before the next, in milliseconds. */
+const PRESS_SETTLE_MS = 250;
+/** The most presses a keyboard step may take to reach what it looks for: more than the blocks and places it passes on the way. */
+const PRESS_LIMIT = 30;
+/** Run in the page: whether the block being placed by keyboard marks a place in the Game of Life's rule, which it does by an insertion marker or a highlighted connection in the rule's blocks. */
+const MARKED_IN_RULE = `document.querySelector('[data-id="b/rules/0"] .blocklyInsertionMarker, [data-id="b/rules/0"] .blocklyHighlightedConnectionPathVisible') !== null`;
+/** Run in the page: whether a block is being placed by keyboard, drawn on the drag surface. */
+const PLACING = 'document.querySelector(".blocklyBlockDragSurface .blocklyActiveFocus") !== null';
 /** Run in the page: the left edge and the bottom of the lowest step of the Game of Life's rule; a step's group holds the steps after it, so the first step's box reaches the bottom of the stack. */
 const LAST_STEP = `(() => {
   const steps = [...document.querySelectorAll('[data-id^="b/rules/0/body/"]')].filter((element) => /^b\\/rules\\/0\\/body\\/\\d+$/u.test(element.getAttribute("data-id")));
@@ -271,11 +262,46 @@ test("builds a rule with the keyboard alone: a block from the toolbox put into t
       { timeout: TAB_HANG_GUARD_MS },
     )
     .toContain("stacks of blocks");
-  // Down through the setup to the end of its stack; T opens the toolbox; Down to Control and Right into its flyout; Down four blocks to let; Enter takes it into the workspace to be placed, Down twice moves it on into the rule, and Enter puts it there.
-  await KEYBOARD_BUILD.reduce(async (pressed, key) => {
-    await pressed;
-    await page.keyboard.press(key);
-  }, Promise.resolve());
+  // Each key is pressed only once the one before has taken effect, so the steps hold in an engine that handles a key's focus change after the next key arrives.
+  const pressUntil = async (
+    key: string,
+    goal: string,
+    reached: () => Promise<boolean>,
+  ): Promise<void> => {
+    await expect
+      .poll(
+        async () => {
+          // What a press did is read on the next try, a moment later, once the engine has drawn it.
+          if (await reached()) {
+            return true;
+          }
+          await page.keyboard.press(key);
+
+          return false;
+        },
+        {
+          intervals: [PRESS_SETTLE_MS],
+          message: `pressing ${key} to reach ${goal}`,
+          timeout: PRESS_LIMIT * PRESS_SETTLE_MS,
+        },
+      )
+      .toBe(true);
+  };
+  const labelled = (pattern: RegExp) => async (): Promise<boolean> => pattern.test(await focused());
+  // Down to the first stack's hat; T opens the toolbox; Down to Control and Right into its flyout; Down to let; Enter takes it into the workspace to be placed; Down until it marks a place in the rule, and Enter puts it there.
+  await pressUntil("ArrowDown", "the first hat", labelled(/^Begin stack/u));
+  await page.keyboard.press("t");
+  await pressUntil("ArrowDown", "Control", labelled(/^Control/u));
+  await pressUntil("ArrowRight", "the if block", labelled(/^if,/u));
+  await pressUntil("ArrowDown", "the let block", labelled(/^let, name, be/u));
+  await page.keyboard.press("Enter");
+  await expect.poll(async () => page.evaluate(PLACING)).toBe(true);
+  await pressUntil(
+    "ArrowDown",
+    "a place in the rule",
+    async () => (await page.evaluate(MARKED_IN_RULE)) === true,
+  );
+  await page.keyboard.press("Enter");
   await expect
     .poll(async () => probe(page, "document.rules[0].body.length"))
     .toBe(JSON.stringify(Number(before) + 1));
