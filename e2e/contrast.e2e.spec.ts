@@ -66,3 +66,48 @@ for (const scheme of SCHEMES) {
     expect(failures).toEqual([]);
   });
 }
+
+/** The theme variables the three-dimensional views draw their gizmo's axes and box edges with. */
+const GIZMO_SOURCES = [
+  "var(--mantine-color-red-6)",
+  "var(--mantine-color-green-6)",
+  "var(--mantine-color-blue-6)",
+  "var(--mantine-color-dimmed)",
+] as const;
+
+for (const scheme of SCHEMES) {
+  test(`the 3D views' gizmo axes and box edges contrast with their stage in the ${scheme} scheme`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.setViewportSize(WINDOW);
+    await page.goto("/#/model/life-cubic");
+    await expect(page.getByTestId("world-canvas")).toBeVisible({ timeout: OPEN_MS });
+    await settleColours(page);
+    const failures: unknown = await page.evaluate(`(() => {
+      const pixel = document.createElement("canvas");
+      pixel.width = 1; pixel.height = 1;
+      const context = pixel.getContext("2d", { willReadFrequently: true });
+      const rgb = (css) => {
+        const probe = document.createElement("span");
+        probe.style.color = css;
+        document.body.append(probe);
+        const resolved = getComputedStyle(probe).color;
+        probe.remove();
+        context.clearRect(0, 0, 1, 1);
+        context.fillStyle = resolved;
+        context.fillRect(0, 0, 1, 1);
+        return [...context.getImageData(0, 0, 1, 1).data.subarray(0, 3)];
+      };
+      const channel = (v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+      const luminance = ([r, g, b]) => 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+      const ratio = (a, b) => { const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05); };
+      const stage = rgb(getComputedStyle(document.documentElement).getPropertyValue("--motes-stage") || "white");
+      return ${JSON.stringify(GIZMO_SOURCES)}
+        .map((source) => [source, ratio(rgb(source), stage)])
+        .filter(([, r]) => r < ${String(NON_TEXT_MIN)})
+        .map(([source, r]) => source + " on the stage: " + r.toFixed(2));
+    })()`);
+    expect(failures).toEqual([]);
+  });
+}
