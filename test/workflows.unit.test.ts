@@ -269,6 +269,8 @@ describe("GitHub Actions workflows", () => {
   describe("the browser engine jobs", () => {
     /** How many times shorter than its job's timeout a single test's limit must be, so one hung test fails that test, with its trace, long before the job is cancelled. */
     const TEST_LIMITS_PER_JOB = 5;
+    /** The milliseconds in a minute, the unit of a job's timeout. */
+    const MS_PER_MINUTE = 60_000;
 
     /**
      * Reads the engine job's matrix and the shard argument of its Playwright step.
@@ -305,7 +307,7 @@ describe("GitHub Actions workflows", () => {
 
     it("limits one test to a fraction of the job's timeout, so a hang fails its test and not the job", () => {
       const job = jobs().get("engine");
-      const jobMs = Number(job?.["timeout-minutes"]) * 60_000;
+      const jobMs = Number(job?.["timeout-minutes"]) * MS_PER_MINUTE;
       expect(playwrightConfig.timeout).toBeLessThanOrEqual(jobMs / TEST_LIMITS_PER_JOB);
     });
 
