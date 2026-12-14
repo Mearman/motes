@@ -806,12 +806,37 @@ for (const [view, address] of [
   });
 }
 
-/** The depth views: a model that opens in 3D, the controls its view needs and the one that turns it on, by name. */
+/** The widest window, in pixels, that shows the depth views' controls as a strip: 30em. */
+const COMPACT_MAX_PX = 480;
+/** The depth views: a model that opens in 3D and the controls its view keeps on screen, by name; `cut` says the cut controls are checked, in the strip's menu on a phone. */
 const DEPTH_MODELS = [
-  { controls: ["Cut along", "Last position kept"], model: "life-cubic", openCut: true },
-  { controls: ["Position along w", "Play through the fourth axis"], model: "life-hypercubic", openCut: false },
-  { controls: [], model: "planet", openCut: false },
+  { cut: true, model: "life-cubic", on: [] },
+  {
+    cut: false,
+    model: "life-hypercubic",
+    on: ["Position along w", "Play through the fourth axis"],
+  },
+  { cut: false, model: "planet", on: [] },
 ] as const;
+
+/**
+ * The first reason a list of controls is not all in view and uncovered.
+ * @param controls - Each control by name.
+ * @returns The problems, each with its control's name.
+ */
+async function unreachableAmong(
+  controls: readonly (readonly [string, Locator])[],
+): Promise<readonly string[]> {
+  const found: string[] = [];
+  for (const [name, control] of controls) {
+    const problem = await unreachable(control);
+    if (problem !== "") {
+      found.push(`${name}: ${problem}`);
+    }
+  }
+
+  return found;
+}
 
 for (const size of SIZES) {
   for (const scheme of SCHEMES) {
@@ -821,47 +846,58 @@ for (const size of SIZES) {
       }, info) => {
         await page.setViewportSize(size);
         await arrange(page, { dock: "right", scheme });
-        // The view controls sit in the Layers tab, beside the layer switches.
+        // Beside the picture the view controls sit in the Layers tab, with the layer switches.
         await store(page, { "motes-layout-model-tab": JSON.stringify("layers") });
         await page.goto(`/#/model/${depth.model}`);
         const world = page.getByRole("region", { name: /^(?:Box|Globe) of / });
         await expect(world).toBeVisible({ timeout: DRAW_MS });
-        await expect(page.getByTestId("world-canvas")).toHaveAttribute("data-frames", /^[1-9]\d*$/u, {
-          timeout: DRAW_MS,
-        });
-        if (size.width < NARROW_PX) {
-          // A phone shows the model's tabs under the picture rather than in a side panel.
-          const layers = page.getByRole("tab", { name: "Layers" });
-          expect(await unreachable(layers), "the Layers tab before it is pressed").toBe("");
-          await layers.click();
-        }
-        if (depth.openCut) {
-          await page.getByRole("switch", { name: "Cut away part of the box" }).check();
-        }
+        await expect(page.getByTestId("world-canvas")).toHaveAttribute(
+          "data-frames",
+          /^[1-9]\d*$/u,
+          { timeout: DRAW_MS },
+        );
         const view = page.getByRole("region", { name: "View" });
-        const controls: readonly (readonly [string, Locator])[] = [
+        // Under 480 pixels the view is a strip under the picture, and the axes and the cut are in a menu it opens.
+        const strip = size.width <= COMPACT_MAX_PX;
+        const onScreen: readonly (readonly [string, Locator])[] = [
           ...keyControls(page).filter(([name]) => name !== "world"),
           ["world", world],
           ["view mode", view.getByRole("radiogroup", { name: "View mode" })],
-          ...depth.controls.map((name): readonly [string, Locator] => [
-            name,
-            name === "Cut along"
-              ? view.getByRole("radiogroup", { name })
-              : view.getByRole("slider", { name }).or(view.getByRole("button", { name })),
-          ]),
+          ...(strip ? [["Axes and cut", view.getByRole("button", { name: "Axes and cut" })] as const] : []),
+          ...depth.on.map(
+            (name): readonly [string, Locator] => [
+              name,
+              view.getByRole("slider", { name }).or(view.getByRole("button", { name })),
+            ],
+          ),
         ];
         mkdirSync(SCREENSHOTS, { recursive: true });
         await page.screenshot({
           path: join(SCREENSHOTS, `${depth.model}-${info.project.name}-${size.name}-${scheme}.png`),
         });
         expect(await documentOverflow(page)).toEqual({ across: 0, down: 0 });
-        const problems = await controls.reduce<Promise<string[]>>(async (previous, [name, control]) => {
-          const found = await previous;
-          const problem = await unreachable(control);
-
-          return problem === "" ? found : [...found, `${name}: ${problem}`];
-        }, Promise.resolve([]));
-        expect(problems).toEqual([]);
+        expect(await unreachableAmong(onScreen)).toEqual([]);
+        if (depth.cut) {
+          const menu = strip ? page.getByRole("dialog") : view;
+          if (strip) {
+            await view.getByRole("button", { name: "Axes and cut" }).click();
+            await expect(menu).toBeVisible();
+          }
+          await menu.getByRole("switch", { name: "Cut away part of the box" }).check();
+          expect(
+            await unreachableAmong([
+              ["Cut away", menu.getByRole("switch", { name: "Cut away part of the box" })],
+              ["Cut along", menu.getByRole("radiogroup", { name: "Cut along" })],
+              ["Last position kept", menu.getByRole("slider", { name: "Last position kept" })],
+            ]),
+          ).toEqual([]);
+          await page.screenshot({
+            path: join(
+              SCREENSHOTS,
+              `${depth.model}-menu-${info.project.name}-${size.name}-${scheme}.png`,
+            ),
+          });
+        }
       });
     }
   }

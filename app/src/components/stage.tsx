@@ -95,6 +95,8 @@ export interface StageState {
   readonly readout: Readout | undefined;
   /** The world drawn in three dimensions (a box or a globe), drawn in place of the slice when the view asks for one. */
   readonly worldView: ReactNode;
+  /** The strip that chooses the world's view, drawn under it where the panel for it is out of reach (a phone), or nothing. */
+  readonly worldControls: ReactNode;
 }
 
 /** What the stage's controls do. */
@@ -346,6 +348,7 @@ export function Stage(props: StageProps): ReactElement {
               </div>
             )}
           </div>
+          {state.worldControls}
           <div className={stageSide}>
             {state.worldView !== undefined || state.readout === undefined ? undefined : (
               <Text

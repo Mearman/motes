@@ -1,3 +1,4 @@
+import { useMediaQuery } from "@mantine/hooks";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactElement } from "react";
 import { deflateCodec, encodeState } from "@mearman/motes/web";
@@ -22,6 +23,7 @@ import {
 } from "./model-panels.tsx";
 import { SEED_MAX, SPEED, Stage } from "./stage.tsx";
 import { supportsWebGL2 } from "./world-view/renderer.ts";
+import { COMPACT_QUERY, WorldControls } from "./world-view/world-controls.tsx";
 import { cellReadout, fitWorldView } from "./world-view/view-model.ts";
 import type { Readout } from "./world-view/view-model.ts";
 import { WorldViewCanvas } from "./world-view/world-view.tsx";
@@ -239,6 +241,7 @@ export function Viewer(props: ViewerProps): ReactElement {
   }, [snapshotOfState, writeAddress]);
 
   const sizes = ready?.axisSizes;
+  const compactControls = useMediaQuery(COMPACT_QUERY, false, { getInitialValueInEffect: false });
   const layers = ready?.layers ?? [];
   const agentLayers = ready?.agentLayers ?? [];
   const layer = layers[view.layer];
@@ -295,6 +298,17 @@ export function Viewer(props: ViewerProps): ReactElement {
           seed,
           speed,
           view,
+          worldControls:
+            compactControls && ready?.modes !== undefined ? (
+              <WorldControls
+                compact
+                drawable={drawable}
+                modes={ready.modes}
+                onChange={updateView}
+                sizes={sizes ?? []}
+                view={view}
+              />
+            ) : undefined,
           worldView:
             world === undefined ? undefined : (
               <WorldViewCanvas
@@ -327,6 +341,7 @@ export function Viewer(props: ViewerProps): ReactElement {
       <InSlot name="layers">
         <LayersPanel
           agentLayers={agentLayers}
+          controlsBesidePicture={compactControls}
           drawable={drawable}
           modes={ready?.modes}
           frame={frame}
