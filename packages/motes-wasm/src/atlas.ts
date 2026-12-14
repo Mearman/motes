@@ -162,7 +162,12 @@ function wrapAtlas(handle: Readonly<EngineAtlasHandle>): Atlas {
       handle.tierAddFocus(tier, id, assertCellId(center, "center"), radius);
     },
     tierSpawn: (tier, kind, init) =>
-      handle.tierSpawn(tier, kind, init.position, toEngineJson(init.fields ?? {})),
+      handle.tierSpawn(
+        tier,
+        kind,
+        Float64Array.from(init.position),
+        toEngineJson(init.fields ?? {}),
+      ),
     tierWokenCells: (tier) => [...handle.tierWokenCells(tier)],
     get tierCount(): number {
       return handle.tierCount;
