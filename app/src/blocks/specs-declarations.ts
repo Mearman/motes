@@ -6,11 +6,11 @@ import type { BlockSpec } from "./spec-types.ts";
 export const DECLARATION_SPECS: Readonly<Record<DeclarationKind, readonly BlockSpec[]>> = {
   agentLayer: single("agentLayer", {
     members: {
-      colour: { m: "json" },
-      heading: { m: "json", optional: true },
+      colour: { m: "agentColour" },
+      heading: { m: "agentHeading" },
       kind: KIND,
       label: { m: "text" },
-      size: { m: "json", optional: true },
+      size: { m: "agentSize" },
     },
     message: "agent layer %label of %kind colour %colour heading %heading size %size",
     shape: { as: "declaration", check: "AgentLayer" },

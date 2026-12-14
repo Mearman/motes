@@ -10,11 +10,6 @@ import type { BlockSpec, Member } from "./spec-types.ts";
 /** The kinds that a document has exactly one of, whose hats every workspace already holds. */
 const SINGLETONS: ReadonlySet<BlockKind> = new Set(["model", "setup"]);
 
-/** The JSON value a `json` member starts with in the toolbox, by member. */
-const JSON_STARTS: Readonly<Record<string, unknown>> = {
-  colour: { by: "class", class: 0 },
-};
-
 /** The value one member of a new block starts with. */
 function startOf(key: string, member: Member): unknown {
   switch (member.m) {
@@ -53,8 +48,14 @@ function startOf(key: string, member: Member): unknown {
     case "mark": {
       return undefined;
     }
-    case "json": {
-      return member.optional === true ? undefined : JSON_STARTS[key];
+    case "agentColour": {
+      return { by: "class", class: 0 };
+    }
+    case "agentHeading": {
+      return [];
+    }
+    case "agentSize": {
+      return undefined;
     }
     case "choiceValue": {
       return 1;

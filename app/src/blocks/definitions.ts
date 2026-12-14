@@ -251,6 +251,14 @@ function resizable(key: string, member: Member): Resize | undefined {
     case "choiceValues": {
       return { add: "Add a choice", least: 1, remove: "Remove the last choice", start: 0 };
     }
+    case "agentHeading": {
+      return {
+        add: "Add a field to point along",
+        least: 0,
+        remove: "Remove the last field to point along",
+        start: 0,
+      };
+    }
     case "routineParams": {
       return {
         add: "Add a parameter",
@@ -259,11 +267,12 @@ function resizable(key: string, member: Member): Resize | undefined {
         start: 0,
       };
     }
+    case "agentColour":
+    case "agentSize":
     case "body":
     case "choiceValue":
     case "const":
     case "flag":
-    case "json":
     case "mark":
     case "name":
     case "number":

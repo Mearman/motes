@@ -1,5 +1,6 @@
-import { BINARY_MATH } from "@mearman/motes/document";
+import { BINARY_MATH, PALETTES } from "@mearman/motes/document";
 import { messageParts, SETTING_OPTIONS } from "./specs.ts";
+import { options } from "./spec-types.ts";
 import type { BlockSpec, Member, NameSource, Options, StackCheck } from "./spec-types.ts";
 
 /** What a block keeps beside its fields and child blocks, as its extra state: the trivia of its node, which optional members are present, how many items each list member has, the order of a hat among its kind, and on the model hat the positions the document gave and the ones it was drawn at. */
@@ -119,6 +120,53 @@ export function routineParamNames(
   return { kind: `${item}_kind`, name: `${item}_name`, type: `${item}_type` };
 }
 
+/** The palettes an agent layer's colour takes. */
+const PALETTE_OPTIONS: Options = options(PALETTES);
+
+/** The palette the colour of an agent layer shows while it follows a class, which the document does not hold. */
+export const DEFAULT_PALETTE = "sequential";
+
+/** What an agent layer's colour follows: a class of the categorical palette, or a field through a palette. */
+export const COLOUR_BY: Options = [
+  ["a class", "class"],
+  ["a field", "field"],
+];
+
+/** What an agent layer's size follows: nothing, so every mark is the same size, or a field. */
+export const SIZE_BY: Options = [
+  ["nothing", ABSENT],
+  ["a field", "field"],
+];
+
+/** The names of the fields of a number range typed into a block: the dropdown of its mode and its two ends. */
+export function numberRangeNames(key: string): {
+  readonly max: string;
+  readonly min: string;
+  readonly mode: string;
+} {
+  return { max: `${key}_max`, min: `${key}_min`, mode: `${key}_mode` };
+}
+
+/** The names of the fields of an agent layer's colour. */
+export function agentColourNames(key: string): {
+  readonly by: string;
+  readonly class: string;
+  readonly field: string;
+  readonly palette: string;
+} {
+  return {
+    by: `${key}_by`,
+    class: `${key}_class`,
+    field: `${key}_field`,
+    palette: `${key}_palette`,
+  };
+}
+
+/** The names of the fields of an agent layer's size. */
+export function agentSizeNames(key: string): { readonly by: string; readonly field: string } {
+  return { by: `${key}_by`, field: `${key}_field` };
+}
+
 /** The name of the dummy input that starts a list member, holding the words before its items. */
 export function headName(key: string): string {
   return `${key}_head`;
@@ -212,6 +260,16 @@ function socketCheck(member: Extract<Member, { m: "value" | "values" }>): InputP
   return member.socket === "condition" ? CONDITION_CHECK : null;
 }
 
+/** Plans a range of numbers typed into the block: its mode, then the ends it holds when fixed. */
+function planNumberRange(planner: Planner, key: string): void {
+  const names = numberRangeNames(key);
+  planner.field({ field: "label", text: "over" });
+  planner.field({ field: "dropdown", name: names.mode, options: RANGE_OPTIONS });
+  planner.field({ field: "number", name: names.min });
+  planner.field({ field: "label", text: "to" });
+  planner.field({ field: "number", name: names.max });
+}
+
 /** Plans the fields and inputs one member draws. */
 function planMember(planner: Planner, key: string, member: Member, extra: BlockExtra): void {
   switch (member.m) {
@@ -273,8 +331,7 @@ function planMember(planner: Planner, key: string, member: Member, extra: BlockE
       );
       break;
     }
-    case "text":
-    case "json": {
+    case "text": {
       planner.field({ field: "text", name: key });
       break;
     }
@@ -305,6 +362,35 @@ function planMember(planner: Planner, key: string, member: Member, extra: BlockE
         planner.field({ field: "names", name: names.kind, of: "kind" });
         planner.input(endName(itemName(key, index)), "endRow");
       }
+      break;
+    }
+    case "agentColour": {
+      const names = agentColourNames(key);
+      planner.field({ field: "dropdown", name: names.by, options: COLOUR_BY });
+      planner.field({ field: "label", text: "class" });
+      planner.field({ field: "number", name: names.class });
+      planner.field({ field: "label", text: "field" });
+      planner.field({ field: "names", name: names.field, of: "field" });
+      planner.field({ field: "label", text: "in" });
+      planner.field({ field: "dropdown", name: names.palette, options: PALETTE_OPTIONS });
+      planNumberRange(planner, `${key}_range`);
+      planner.input(endName(key), "endRow");
+      break;
+    }
+    case "agentHeading": {
+      planner.input(headName(key), "endRow");
+      for (let index = 0; index < count(extra, key, 0); index++) {
+        planner.field({ field: "names", name: itemName(key, index), of: "field" });
+        planner.input(endName(itemName(key, index)), "endRow");
+      }
+      break;
+    }
+    case "agentSize": {
+      const names = agentSizeNames(key);
+      planner.field({ field: "dropdown", name: names.by, options: SIZE_BY });
+      planner.field({ field: "label", text: "field" });
+      planner.field({ field: "names", name: names.field, of: "field" });
+      planNumberRange(planner, `${key}_range`);
       break;
     }
     case "number": {

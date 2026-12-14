@@ -575,7 +575,7 @@ describe("fields in place of JSON text", () => {
     }
     expect(marks.getFieldValue("colour_by")).toBe("field");
     expect(marks.getFieldValue("colour_palette")).toBe("diverging");
-    expect(marks.getFieldValue("colour_min")).toBe(-1);
+    expect(marks.getFieldValue("colour_range_min")).toBe(-1);
     expect(marks.getFieldValue("heading1")).toBe("alive");
     expect(marks.getFieldValue("size_by")).toBe("field");
     expect(plain.getFieldValue("colour_class")).toBe(3);

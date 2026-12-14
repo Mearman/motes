@@ -18,7 +18,9 @@ export type Options = readonly (readonly [label: string, value: string])[];
  * - `option`: one of a fixed set of words, from a dropdown.
  * - `flag`: a boolean, from a dropdown of two labels.
  * - `mark`: `true` or absent, from a dropdown of two labels.
- * - `json`: any other value, typed as JSON.
+ * - `agentColour`: how an agent layer's marks are coloured: by a class or by a field with its palette and range.
+ * - `agentHeading`: the fields an agent layer takes its heading from, one dropdown each, none meaning the marks have no heading.
+ * - `agentSize`: whether an agent layer sizes its marks by a field, and that field with its range.
  * - `choiceValue`: a value a choice parameter may take, a number or a text, typed with a dropdown of which.
  * - `choiceValues`: a list of them, one row each.
  * - `routineParams`: the parameters of a routine, each its name, its type and, for a mote, its kind.
@@ -35,7 +37,9 @@ export type Member =
   | { readonly m: "const"; readonly value: string }
   | { readonly m: "fieldValues" }
   | { readonly m: "flag"; readonly labels: readonly [whenFalse: string, whenTrue: string] }
-  | { readonly m: "json"; readonly optional?: true }
+  | { readonly m: "agentColour" }
+  | { readonly m: "agentHeading" }
+  | { readonly m: "agentSize" }
   | { readonly m: "choiceValue" }
   | { readonly m: "choiceValues" }
   | { readonly m: "routineParams" }
