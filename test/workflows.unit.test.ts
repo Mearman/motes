@@ -3,6 +3,7 @@ import { chmodSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
+import { listModels } from "@mearman/motes-wasm";
 import { parse, parseAllDocuments } from "yaml";
 import playwrightConfig from "../playwright.config.ts";
 import { commitTypes } from "../release.config.ts";
@@ -413,11 +414,65 @@ describe("GitHub Actions workflows", () => {
     });
   });
 
+  describe("the every-model jobs", () => {
+    const JOB = "every-model";
+    /** The most of a job's timeout a shard may be expected to take, so a runner slower than the measurements has the rest to spare. */
+    const BUDGET_FRACTION = 0.6;
+    /** What a shard does besides its models: starting the container, checking out, installing, restoring the build and starting Pyodide once, measured on the runners at several minutes and stated here with a margin. */
+    const SHARD_OVERHEAD_SECONDS = 360;
+    /** What one model costs in a worker that already holds Pyodide, as the cost of a whole open, three views and a run of the baseline's ticks in Python: measured at 27 seconds on average and 84 at most (the heaviest model) on a four-core host running WebKit, so the budget takes twice the average. */
+    const MODEL_SECONDS = 60;
+    /** Models the registry may gain before the shard count must be revisited, so a new model does not by itself fail the budget in the change that adds it. */
+    const HEADROOM_MODELS = 1;
+    const SECONDS_PER_MINUTE = 60;
+
+    /**
+     * The shard count the job's matrix and its Playwright step agree on.
+     * @returns The matrix's shard numbers and the count the step names.
+     */
+    function shards(): { readonly count: number; readonly numbers: readonly unknown[]; readonly run: string } {
+      const matrix = isRecord(jobs().get(JOB)?.strategy) ? jobs().get(JOB)?.strategy : undefined;
+      const declared = isRecord(matrix) && isRecord(matrix.matrix) ? matrix.matrix.shard : undefined;
+      const run = String(
+        stepsOf(JOB).find((step) => String(step.run).includes("pnpm e2e"))?.run,
+      );
+      const match = /--shard=\$\{\{ matrix\.shard \}\}\/(\d+)/u.exec(run);
+
+      return { count: Number(match?.[1]), numbers: Array.isArray(declared) ? declared : [], run };
+    }
+
+    it("runs only the tagged checks, in one worker so Pyodide starts once per shard, split over the shards that cover them once", () => {
+      const { count, numbers, run } = shards();
+      expect(run).toContain("--grep @every-model");
+      expect(run).toContain("--workers=1");
+      expect(numbers).toEqual(Array.from({ length: count }, (_, index) => index + 1));
+    });
+
+    it("tags every test of the spec and no test of another", () => {
+      const E2E = join(import.meta.dirname, "..", "e2e");
+      const tagged = readdirSync(E2E)
+        .filter((name) => name.endsWith(".e2e.spec.ts"))
+        .filter((name) => readFileSync(join(E2E, name), "utf8").includes("@every-model"));
+      expect(tagged).toEqual(["workbench-every-model.e2e.spec.ts"]);
+    });
+
+    it("splits the models over enough shards that each stays inside its share of the job's timeout, with room for a model more", () => {
+      const { count } = shards();
+      const limitSeconds = Number(jobs().get(JOB)?.["timeout-minutes"]) * SECONDS_PER_MINUTE;
+      const perShard = Math.ceil((listModels().length + HEADROOM_MODELS) / count);
+      expect(SHARD_OVERHEAD_SECONDS + perShard * MODEL_SECONDS).toBeLessThanOrEqual(
+        BUDGET_FRACTION * limitSeconds,
+      );
+    });
+  });
+
   describe("the browser jobs' container", () => {
     /** The job that opens a link made in one engine in the others. */
     const CROSS_ENGINE_JOB = "cross-engine";
+    /** The job that opens every registered model in the app. */
+    const EVERY_MODEL_JOB = "every-model";
     /** Every job that launches a browser: each runs in the Playwright image, whose browsers and system packages are baked in. */
-    const BROWSER_JOBS = ["engine", CROSS_ENGINE_JOB, "pages-offline"];
+    const BROWSER_JOBS = ["engine", CROSS_ENGINE_JOB, EVERY_MODEL_JOB, "pages-offline"];
     const IMAGE = /^mcr\.microsoft\.com\/playwright:v(\d+\.\d+\.\d+)-[a-z]+$/u;
 
     /**
@@ -518,7 +573,7 @@ describe("GitHub Actions workflows", () => {
 
     it("keeps the cross-engine checks out of the per-engine shards and in their own job", () => {
       const shard = stepsOf("engine").find((step) => String(step.run).includes("pnpm e2e"));
-      expect(String(shard?.run)).toContain("--grep-invert @cross-engine");
+      expect(String(shard?.run)).toContain("--grep-invert \"@cross-engine|@every-model\"");
       const cross = stepsOf(CROSS_ENGINE_JOB).find((step) => String(step.run).includes("pnpm e2e"));
       expect(String(cross?.run)).toMatch(/--grep @cross-engine\b/u);
       expect(jobs().get("engines")?.needs).toEqual(["engine", CROSS_ENGINE_JOB]);
