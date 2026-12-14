@@ -122,9 +122,9 @@ export function ModelPage(props: ModelPageProps): ReactElement {
     void openRoute(route).then((result) => {
       if (current) {
         // A link that names the editor's views opens with them chosen, before the editor is drawn.
-        const panes = result.kind === "open" ? result.state.view.panes : undefined;
-        if (panes !== undefined) {
-          chooseLinkPanes(panes);
+        const letters = result.kind === "open" ? result.state.view.panes : undefined;
+        if (letters !== undefined) {
+          chooseLinkPanes(letters);
         }
         setOpened(result);
       }

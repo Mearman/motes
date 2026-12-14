@@ -8,7 +8,7 @@ import { useDebounced } from "../hooks/use-debounced.ts";
 import { useRunner } from "../hooks/use-runner.ts";
 import { runHash } from "../route.ts";
 import { normaliseView } from "../viewer-state.ts";
-import { linkPanes, usePaneChoice } from "../document-editor/pane-choice.ts";
+import { useLinkPanes } from "../document-editor/pane-choice.ts";
 import { copyLink } from "../workbench/commands.tsx";
 import { InSlot } from "../workbench/slots.tsx";
 import {
@@ -154,8 +154,7 @@ export function Viewer(props: ViewerProps): ReactElement {
   }, [playing]);
 
   const tick = frame?.tick;
-  const [chosen] = usePaneChoice();
-  const panes = linkPanes(chosen);
+  const panes = useLinkPanes();
   const engine = initial.engine;
   const modelId = model.id;
   const snapshotOfState = useMemo(
@@ -168,7 +167,7 @@ export function Viewer(props: ViewerProps): ReactElement {
             seed,
             tick,
             values,
-            // The editor's views ride in the link when they are not the first visit's choice.
+            // The editor's views ride in the link when they are not what the first visit shows at the editor's width.
             view: panes === undefined ? linkView : { ...linkView, panes },
           },
     [engine, linkView, modelId, panes, seed, tick, values],
