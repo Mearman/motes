@@ -372,7 +372,7 @@ describe("GitHub Actions workflows", () => {
     function installers(): [string, Record<string, unknown>][] {
       return [...jobs().keys()].flatMap((id) =>
         stepsOf(id)
-          .filter((step) => /playwright install/u.test(String(step.run)))
+          .filter((step) => String(step.run).includes("playwright install"))
           .map((step): [string, Record<string, unknown>] => [id, step]),
       );
     }
