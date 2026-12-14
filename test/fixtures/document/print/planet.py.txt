@@ -1,0 +1,257 @@
+from motes.model import (
+    INFINITY,
+    ascending,
+    attempts,
+    below,
+    cell_index,
+    centre_of,
+    coordinate,
+    count,
+    divide,
+    empty_motes,
+    floor,
+    fmod,
+    fractal_noise,
+    i32,
+    item_at,
+    length_of,
+    maximum,
+    minimum,
+    model,
+    nearest,
+    neighbours_of,
+    pick,
+    random,
+    seed,
+    spawn,
+    tick,
+    total,
+    upto,
+    with_appended,
+    xor,
+)
+
+# A geodesic planet where slow tectonics, medium weather and fast life share one ledger of water and matter, and organisms with interacting genes evolve on the soil their ancestors left.
+planet = model("planet")
+evaporation = planet.integer("evaporation", initial=1, minimum=0, maximum=8)
+harshness = planet.integer("harshness", initial=2, minimum=1, maximum=8)
+mutation = planet.real("mutation", initial=0.1, minimum=0, maximum=1)
+organisms = planet.integer("organisms", initial=60, minimum=0, maximum=400)
+size = planet.integer("size", initial=6, minimum=2, maximum=16)
+soil = planet.integer("soil", initial=12, minimum=0, maximum=16)
+uplift = planet.integer("uplift", initial=1, minimum=0, maximum=4)
+planet.sphere(size)
+cell = planet.patches("cell", rock=i32(0), sediment=i32(0), soil=i32(0), water=i32(0), vapour=i32(0), uplift=i32(0), downwind=i32(0), flux_out=i32(0), flux_in=i32(0), appetite_layer=i32(0), clock_tectonics=i32(0), clock_weather=i32(0), clock_life=i32(0))
+organism = planet.agents("organism", biomass=i32(0), appetite=i32(0), thrift=i32(0), investment=i32(0), born=i32(0), last=i32(-1))
+# A product of whole numbers shared out by a denominator and rounded down, exact while the product stays below 2 to the 53rd.
+def share(amount: float, numerator: float, denominator: float) -> float:
+    product = amount * numerator
+    return divide(product - fmod(product, denominator), denominator)
+# What holding its genes costs an organism each tick: one unit plus the square of its appetite scaled by the harshness and divided by four plus its thrift.
+def upkeep(appetite: float, thrift: float) -> float:
+    return 1.0 + share(harshness.value * appetite * appetite, 1.0, 4.0 + thrift)
+# The biomass at which an organism reproduces.
+def reproduction_threshold(thrift: float) -> float:
+    return 6.0 + thrift
+# The ticks an organism lives at most.
+def lifespan(thrift: float) -> float:
+    growth = 5.0 * thrift
+    return 40.0 + growth
+# The biomass a parent gives a child, leaving the parent at least one unit.
+def child_share(biomass: float, investment: float) -> float:
+    return minimum(share(biomass, investment + 1.0, 20.0), biomass - 1.0)
+# The height of a cell: its rock and its sediment.
+def surface(site: cell) -> float:
+    return site.rock + site.sediment
+# A gene of a child: the parent's, moved one step up or down with the probability of the mutation and kept from 0 to 15.
+def inherit(gene: float) -> float:
+    value = gene
+    if random() < mutation.value:
+        step = 1.0
+        if random() < 0.5:
+            step = -1.0
+        value = minimum(maximum(value + step, 0.0), 15.0)
+    return value
+# The neighbour of a cell that lies furthest east, the direction the wind blows: the one whose offset has the greatest dot product with the east vector at the cell.
+def downwind_of(index: float) -> float:
+    centre = centre_of(index)
+    east_x = -1.0 * coordinate(centre, 1.0)
+    east_y = coordinate(centre, 0.0)
+    best_dot = 0.0 - INFINITY
+    best = index
+    for near in neighbours_of(index):
+        there = centre_of(near)
+        along = 0.0 + (coordinate(there, 0.0) - coordinate(centre, 0.0)) * east_x
+        along = along + (coordinate(there, 1.0) - coordinate(centre, 1.0)) * east_y
+        along = along + (coordinate(there, 2.0) - coordinate(centre, 2.0)) * 0.0
+        if along > best_dot:
+            best_dot = along
+            best = near
+    return best
+# Moves water units, and the sediment they carry, from a cell to a lower neighbour, detaching rock on the way.
+def flow(source: cell, to: cell, moved: float) -> None:
+    rock = source.rock
+    detached = minimum(maximum(rock - 8.0, 0.0), share(moved, 1.0, 8.0))
+    source.set(cell.rock, rock - detached)
+    sediment = source.sediment + detached
+    present = source.water
+    carried = minimum(sediment, share(sediment, moved, present))
+    source.set(cell.sediment, sediment - carried)
+    source.set(cell.water, present - moved)
+    to.set(cell.sediment, to.sediment + carried)
+    to.set(cell.water, to.water + moved)
+    source.set(cell.flux_out, source.flux_out + moved)
+    to.set(cell.flux_in, to.flux_in + moved)
+# One organism's turn: feed, pay upkeep, grow old or starve and die, or reproduce into a free neighbouring cell. An organism that has acted this tick does not act again.
+def act(host: cell, who: organism) -> None:
+    now = tick()
+    if who.last == now:
+        return
+    who.set(organism.last, now)
+    appetite = who.appetite
+    thrift = who.thrift
+    investment = who.investment
+    biomass = who.biomass
+    here = host.soil
+    taken = 0.0
+    if host.water > 0.0:
+        taken = minimum(here, 1.0 + appetite)
+    paid = minimum(upkeep(appetite, thrift), biomass + taken)
+    held = biomass + taken - paid
+    host.set(cell.soil, here - taken + paid)
+    age = now - who.born
+    if held <= 0.0 or age >= lifespan(thrift):
+        host.set(cell.soil, host.soil + held)
+        who.die()
+        return
+    who.set(organism.biomass, held)
+    if held < reproduction_threshold(thrift):
+        return
+    target = pick(host.neighbours())
+    if target.count(organism) > 0.0:
+        return
+    given = child_share(held, investment)
+    child_appetite = inherit(appetite)
+    child_thrift = inherit(thrift)
+    child_investment = inherit(investment)
+    who.set(organism.biomass, held - given)
+    spawn(organism, {"biomass": given, "appetite": child_appetite, "thrift": child_thrift, "investment": child_investment, "born": now, "last": now}, target)
+# The planet is laid out from noise: rock from the continents, the cells tectonics lifts, the cell the wind carries vapour to, soil everywhere and oceans up to the median rock, then organisms are placed at random on distinct cells with random genes.
+@planet.setup(0x9a1e)
+def setup():
+    rocks = []
+    for c in cell.all():
+        centre = centre_of(cell_index(c))
+        point = [coordinate(centre, 0.0) * 2.5, coordinate(centre, 1.0) * 2.5, coordinate(centre, 2.0) * 2.5]
+        relief = fractal_noise(xor(seed(), 39454.0), point, 4.0)
+        lifted = fractal_noise(xor(seed(), 32455.0), point, 4.0)
+        rock = 100.0 + nearest(relief * 300.0)
+        rocks = with_appended(rocks, rock)
+        c.set(cell.rock, rock)
+        c.set(cell.sediment, 2.0)
+        c.set(cell.soil, soil.value)
+        if lifted > 0.65:
+            c.set(cell.uplift, 1.0)
+        else:
+            c.set(cell.uplift, 0.0)
+        c.set(cell.downwind, downwind_of(cell_index(c)))
+    ranked = ascending(rocks)
+    sea = item_at(ranked, floor(divide(length_of(ranked), 2.0)))
+    for c in cell.all():
+        c.set(cell.water, maximum(sea - c.rock, 0.0))
+    wanted = minimum(organisms.value, count(cell))
+    placed = 0.0
+    for attempt in attempts(65536, lambda: placed >= wanted):
+        site = below(count(cell))
+        if length_of(organism.occupants_at(site)) == 0.0:
+            placed += 1.0
+            first_gene = floor(random() * 16.0)
+            second_gene = floor(random() * 16.0)
+            third_gene = floor(random() * 16.0)
+            spawn(organism, {"biomass": 8.0, "appetite": first_gene, "thrift": second_gene, "investment": third_gene}, centre_of(site))
+# Tectonics lifts a flagged cell by drawing rock from its lowest neighbour that has rock to spare.
+@planet.rule("tectonics", cell, "sequential", period=16)
+def tectonics_rule(me):
+    me.set(cell.clock_tectonics, me.clock_tectonics + 1.0)
+    if me.uplift != 1.0:
+        return
+    lowest = INFINITY
+    source = me
+    found = 0.0
+    for n in me.neighbours():
+        if n.rock >= 8.0 + uplift.value:
+            level = surface(n)
+            if level < lowest:
+                lowest = level
+                source = n
+                found = 1.0
+    if found == 1.0:
+        source.set(cell.rock, source.rock - uplift.value)
+        me.set(cell.rock, me.rock + uplift.value)
+# Weather evaporates, rains out part of the vapour over a cell and passes the rest downwind, then sheds the water above soil moisture to its lower neighbours, and turns sediment under water into soil.
+@planet.rule("weather", cell, "sequential", period=4)
+def weather_rule(me):
+    me.set(cell.clock_weather, me.clock_weather + 1.0)
+    water = me.water
+    evaporated = minimum(water, evaporation.value)
+    me.set(cell.water, water - evaporated)
+    vapour = me.vapour + evaporated
+    height = surface(me)
+    rain = share(vapour, height, height + 200.0)
+    me.set(cell.water, me.water + rain)
+    me.set(cell.vapour, 0.0)
+    wind = item_at(cell.all(), me.downwind)
+    wind.set(cell.vapour, wind.vapour + (vapour - rain))
+    present = me.water
+    movable = present - minimum(present, 2.0)
+    if movable > 0.0:
+        level = height + present
+        lower = empty_motes(cell)
+        drops = []
+        for n in me.neighbours():
+            there = surface(n) + n.water
+            if there < level:
+                lower = with_appended(lower, n)
+                drops = with_appended(drops, level - there)
+        parts = length_of(lower) + 1.0
+        remaining = movable
+        for index in upto(length_of(lower)):
+            amount = minimum(remaining, share(item_at(drops, index), 1.0, parts))
+            if amount > 0.0:
+                flow(me, item_at(lower, index), amount)
+                remaining = remaining - amount
+    if me.water > 0.0 and me.sediment > 0.0:
+        me.set(cell.sediment, me.sediment - 1.0)
+        me.set(cell.soil, me.soil + 1.0)
+# Life lets every organism in a cell act, and the cell shows the appetite of the first that remains.
+@planet.rule("life", cell, "sequential", period=1)
+def life_rule(me):
+    me.set(cell.clock_life, me.clock_life + 1.0)
+    for who in me.occupants(organism):
+        act(me, who)
+    if me.count(organism) > 0.0:
+        me.set(cell.appetite_layer, me.first(organism).appetite)
+    else:
+        me.set(cell.appetite_layer, 0.0)
+planet.metric("appetite", lambda: divide(total(organism.appetite), count(organism)) if count(organism) > 0.0 else 0.0)
+planet.metric("biomass", lambda: total(organism.biomass))
+planet.metric("investment", lambda: divide(total(organism.investment), count(organism)) if count(organism) > 0.0 else 0.0)
+planet.metric("matter", lambda: total(cell.rock) + total(cell.sediment) + total(cell.soil) + total(organism.biomass))
+planet.metric("organisms", lambda: count(organism))
+@planet.metric("relief")
+def relief_metric():
+    highest = 0.0 - INFINITY
+    lowest = INFINITY
+    for c in cell.all():
+        height = c.rock + c.sediment
+        highest = maximum(highest, height)
+        lowest = minimum(lowest, height)
+    return highest - lowest
+planet.metric("thrift", lambda: divide(total(organism.thrift), count(organism)) if count(organism) > 0.0 else 0.0)
+planet.metric("water", lambda: total(cell.water) + total(cell.vapour))
+planet.layer(cell.rock, "Rock", "terrain")
+planet.layer(cell.water, "Water", "water")
+planet.layer(cell.soil, "Soil", "sequential")
+planet.layer(cell.appetite_layer, "Appetite gene", "sequential", (0, 15))
+planet.agent_layer(organism, "Organisms", colour_by="appetite", palette="sequential", colour_range=(0, 15), size_by="biomass")
+build = planet.build
