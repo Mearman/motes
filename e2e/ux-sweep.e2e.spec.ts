@@ -132,3 +132,24 @@ for (const width of SIDE_PANEL_WIDTHS) {
     expect(new Set(tops.map(Math.round)).size).toBe(1);
   });
 }
+
+/** The most space the world may leave between the run controls and its own top edge, in pixels: the stage's own gaps, never a band the picture is centred in. */
+const WORLD_GAP_MAX_PX = 24;
+
+for (const window of WINDOWS.slice(1)) {
+  test(`the world sits under the run controls at ${String(window.width)} wide, with no blank band above it`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(window);
+    await page.goto("/#/model/life");
+    const picture = page.getByRole("img", { name: /^Alive at tick/u });
+    await expect(picture).toBeVisible({ timeout: PAGE_OPEN_MS });
+    const controls = await page.getByRole("toolbar", { name: "Run controls" }).boundingBox();
+    const world = await picture.boundingBox();
+    if (controls === null || world === null) {
+      throw new Error("the run controls or the world are not laid out");
+    }
+    expect(world.y - (controls.y + controls.height)).toBeLessThanOrEqual(WORLD_GAP_MAX_PX);
+    expect(controls.y).toBeLessThan(world.y);
+  });
+}
