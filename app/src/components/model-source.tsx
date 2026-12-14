@@ -398,11 +398,23 @@ export function ModelSource(props: ModelSourceProps): ReactElement {
     };
   }, [load]);
   if (loaded.kind === "loading") {
+    // The header is drawn while the document loads, so the panel holds its controls from the start, as a scrollable region must for keyboard users.
     return (
-      <div role="status">
-        <VisuallyHidden>Loading the source.</VisuallyHidden>
-        <Skeleton h={EDITOR_PLACEHOLDER_PX} radius="md" />
-      </div>
+      <Stack
+        aria-label="Model source"
+        className={sourcePanel}
+        component="section"
+        flex={1}
+        gap="xs"
+        mih={0}
+        p="xs"
+      >
+        <SourceHeader />
+        <div role="status">
+          <VisuallyHidden>Loading the source.</VisuallyHidden>
+          <Skeleton h={EDITOR_PLACEHOLDER_PX} radius="md" />
+        </div>
+      </Stack>
     );
   }
 
