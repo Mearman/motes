@@ -42,9 +42,11 @@ for (const visit of FIRST_VISITS) {
       await expect(editor.locator("section")).toHaveCount(visit.views.length, {
         timeout: OPEN_MS,
       });
-      for (const view of visit.views) {
-        await expect(editor.locator(`section[aria-label="${view}"]`)).toBeVisible();
-      }
+      await Promise.all(
+        visit.views.map(async (view) =>
+          expect(editor.locator(`section[aria-label="${view}"]`)).toBeVisible(),
+        ),
+      );
       await expect(
         editor.locator('section[aria-label="Blocks"] .blocklyDraggable').first(),
       ).toBeVisible({ timeout: OPEN_MS });
