@@ -4,7 +4,7 @@ import { assertCellId } from "./functions.ts";
 import { toEngineJson } from "./json.ts";
 import type { Cell } from "./space.ts";
 import { Binding, buildEngineSpec, packSignalArgs } from "./world.ts";
-import type { Signal, WorldSpec } from "./world.ts";
+import type { Signal, SpawnInit, WorldSpec } from "./world.ts";
 
 const WATERMARK_STRIDE = 3;
 
@@ -77,6 +77,16 @@ export interface Atlas extends Disposable {
   tierMaterialisedChunkCount: (tier: number, kind: string) => number;
   tierWakeCell: (tier: number, cell: Cell) => void;
   tierAddFocus: (tier: number, id: number, center: Cell, radius: number) => void;
+  /**
+   * Creates a free mote of a kind in a tier outside any system.
+   * @param tier - The tier.
+   * @param kind - A free kind of the tier.
+   * @param init - Its position and any field values that differ from the initial ones.
+   * @returns The new mote's id.
+   */
+  tierSpawn: (tier: number, kind: string, init: Readonly<SpawnInit>) => number;
+  /** The cells woken for the next tick in a tier, in ascending order. */
+  tierWokenCells: (tier: number) => readonly Cell[];
   watermarks: () => readonly WatermarkEntry[];
   serialise: () => Uint8Array;
   load: (bytes: Uint8Array) => void;
@@ -151,6 +161,18 @@ function wrapAtlas(handle: Readonly<EngineAtlasHandle>): Atlas {
     tierAddFocus: (tier, id, center, radius) => {
       handle.tierAddFocus(tier, id, assertCellId(center, "center"), radius);
     },
+    tierSpawn: (tier, kind, init) => {
+      const fields = Object.entries(init.fields ?? {});
+
+      return handle.tierSpawn(
+        tier,
+        kind,
+        [...init.position],
+        fields.map(([name]) => name),
+        Float64Array.from(fields, ([, value]) => value),
+      );
+    },
+    tierWokenCells: (tier) => [...handle.tierWokenCells(tier)],
     get tierCount(): number {
       return handle.tierCount;
     },
