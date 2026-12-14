@@ -1,4 +1,4 @@
-//! Every registered model has a template document in `src/models/documents`, named by the model's id. Until the last model is ported, `src/models/models-pending.json` names the ids still to port. The list can only shrink: a pending id has no document, every registered id is documented or pending, and the last batch deletes the file together with the subtraction below.
+//! Every registered model has a template document in `src/models/documents`, named by the model's id, and every document is a registered model's.
 
 use motes::model::models;
 use serde_json::Value;
@@ -38,36 +38,10 @@ fn documents() -> Result<Vec<(String, String)>, Box<dyn std::error::Error>> {
     Ok(found)
 }
 
-fn pending() -> Result<Vec<String>, Box<dyn std::error::Error>> {
-    let list: Value = serde_json::from_str(&std::fs::read_to_string(
-        models_directory().join("models-pending.json"),
-    )?)?;
-    list.get("pending")
-        .and_then(Value::as_array)
-        .ok_or("models-pending.json has no pending list")?
-        .iter()
-        .map(|id| Ok(id.as_str().ok_or("a pending id is not text")?.to_owned()))
-        .collect()
-}
-
 #[test]
 fn every_registered_model_has_a_document_and_every_document_a_registered_model() -> TestResult {
     let documented: BTreeSet<String> = documents()?.into_iter().map(|(id, _)| id).collect();
-    let pending: BTreeSet<String> = pending()?.into_iter().collect();
-    let mut accounted = documented;
-    accounted.extend(pending);
-    assert_eq!(accounted, registered()?);
-    Ok(())
-}
-
-#[test]
-fn a_pending_id_is_listed_once_and_has_no_document() -> TestResult {
-    let pending = pending()?;
-    let unique: BTreeSet<&String> = pending.iter().collect();
-    assert_eq!(unique.len(), pending.len(), "a pending id is listed twice");
-    let documented: BTreeSet<String> = documents()?.into_iter().map(|(id, _)| id).collect();
-    let both: Vec<&String> = pending.iter().filter(|id| documented.contains(*id)).collect();
-    assert!(both.is_empty(), "documented and still pending: {both:?}");
+    assert_eq!(documented, registered()?);
     Ok(())
 }
 

@@ -57,11 +57,10 @@ Every route keeps its address format, so links made before the workbench still o
 
 ## Editing a model as blocks or code
 
-The Source panel shows a model's program and lets you edit it. Open it with the "Source" button in the activity bar or with Ctrl+Shift+E. A model offers a source only when the repository holds an example for it in [`examples/typescript`](../examples/typescript) or [`examples/python`](../examples/python). Other models say they are built into the engine.
+The Source panel shows a model's program and lets you edit it. Open it with the "Source" button in the activity bar or with Ctrl+Shift+E. Every model opens its template document in [`src/models/documents`](../src/models/documents) as blocks, TypeScript and Python.
 
 The panel has these controls:
 
-- **Source language:** a "TypeScript" and "Python" switch, shown when the model has both modules.
 - **Blocks, Code and Split:** the view switch. "Blocks" draws the program as blocks, "Code" as text in a code editor, and "Split" shows both side by side. The command palette offers the same three views.
 - **Run:** plays or stops the model on the stage. It reads "Stop" while the model plays.
 - **Restore the shipped source:** appears once you have edited a module, and puts the original back.
