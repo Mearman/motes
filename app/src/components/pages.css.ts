@@ -153,7 +153,10 @@ export const narrowTabs = style({
   flex: 1,
   minHeight: 0,
   // The doubled class outranks the block display Mantine gives the root, which would let a tall panel push past the window instead of scrolling inside the tabs.
-  selectors: { "&&": { display: "flex", flexDirection: "column" }, "&&[hidden]": { display: "none" } },
+  selectors: {
+    "&&": { display: "flex", flexDirection: "column" },
+    "&&[hidden]": { display: "none" },
+  },
 });
 
 /** The model's tab list on a narrow screen: one row that scrolls sideways rather than wrapping, so no tab sits alone on a second row. */
