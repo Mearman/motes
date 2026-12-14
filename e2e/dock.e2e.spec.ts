@@ -23,12 +23,10 @@ const PHONE_PX = 768;
 const WIDE = { height: 1080, width: 1920 };
 /** The window the accessibility check runs at, the widest of the arranged layouts. */
 const AXE_WIDTH_PX = 1440;
-/** How long a control may take to take a trial click. */
-/** How many lines of a failed trial click's message say what covered the control. */
-const CALL_LOG_LINES = 3;
-const TRIAL_MS = 2000;
 /** How much two panels may overlap, in pixels, for the rounding of their edges. */
 const EDGE_PX = 1;
+/** How many lines of a failed trial click's message say what covered the control. */
+const CALL_LOG_LINES = 3;
 
 /**
  * Opens a model's page and waits until its world is drawn and the side panel shows its panels.
@@ -175,7 +173,7 @@ async function reachable(control: Readonly<Locator>): Promise<string> {
     return `outside the window at ${JSON.stringify(box)}`;
   }
   try {
-    await control.click({ timeout: TRIAL_MS, trial: true });
+    await control.click({ trial: true });
   } catch (error) {
     return error instanceof Error
       ? error.message.split("\n").slice(0, CALL_LOG_LINES).join(" ")
@@ -269,9 +267,18 @@ for (const size of SIZES) {
         path: join(SCREENSHOTS, `${info.project.name}-${size.name}-${scheme}.png`),
       });
       if (!narrow) {
-        // The docks are compared before any control is clicked, since a trial click scrolls its target into view, and once they have stopped moving: the side panel's width eases to its size when the model opens.
+        // The docks are compared as the page opens, once the side panel has stopped easing to its size, and again after every control has been exercised, since a dock must not overlap another after interaction either.
         await expect.poll(async () => overlapsOf(page)).toEqual([]);
       }
+      // The body is hidden from scrolling, yet something reaching past it still lets a control scrolled into view move the whole page, so its own scroll extent must match the window's.
+      expect({
+        across: Number(
+          await page.evaluate("document.body.scrollWidth - document.body.clientWidth"),
+        ),
+        down: Number(
+          await page.evaluate("document.body.scrollHeight - document.body.clientHeight"),
+        ),
+      }).toEqual({ across: 0, down: 0 });
       const root = "document.documentElement";
       expect({
         across: Number(await page.evaluate(`${root}.scrollWidth - ${root}.clientWidth`)),
@@ -281,6 +288,9 @@ for (const size of SIZES) {
         named.map(async (control) => `${String(control)}: ${await reachable(control)}`),
       );
       expect(found.filter((line) => !line.endsWith(": "))).toEqual([]);
+      if (!narrow) {
+        await expect.poll(async () => overlapsOf(page)).toEqual([]);
+      }
       if (size.width === AXE_WIDTH_PX) {
         await settleColours(page);
         const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
