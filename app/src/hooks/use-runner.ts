@@ -6,6 +6,8 @@ import type {
   ReadyResponse,
   WorkerRequest,
 } from "@mearman/motes/web";
+import { TICK_STALLED_MESSAGE, createRunnerWatchdog } from "../runtime/runner-watchdog.ts";
+import type { RunnerWatchdog } from "../runtime/runner-watchdog.ts";
 import { setRunState } from "../workbench/status-store.ts";
 
 /** What the worker last reported. */
@@ -34,38 +36,61 @@ const NOTHING: RunnerSnapshot = {
 export function useRunner(): { snapshot: RunnerSnapshot; send: (request: WorkerRequest) => void } {
   const [snapshot, setSnapshot] = useState<RunnerSnapshot>(NOTHING);
   const worker = useRef<Worker | undefined>(undefined);
+  const watchdog = useRef<RunnerWatchdog | undefined>(undefined);
 
   useEffect(() => {
-    const created = new Worker(new URL("../worker/runner.worker.ts", import.meta.url), {
-      type: "module",
+    let created: Worker | undefined;
+    // The worker is made again after the watchdog ends it, so each one is listened to by this one function.
+    const start = (): Worker => {
+      const next = new Worker(new URL("../worker/runner.worker.ts", import.meta.url), {
+        type: "module",
+      });
+      next.addEventListener("message", (event: MessageEvent<unknown>) => {
+        const response = parseResponse(event.data);
+        watchdog.current?.received(response);
+        switch (response.type) {
+          case "ready":
+            setSnapshot((previous) => ({
+              ...previous,
+              error: undefined,
+              inspection: undefined,
+              ready: response,
+            }));
+            break;
+          case "frame":
+            setSnapshot((previous) => ({ ...previous, frame: response }));
+            break;
+          case "inspection":
+            setSnapshot((previous) => ({ ...previous, inspection: response }));
+            break;
+          case "error":
+            setSnapshot((previous) => ({ ...previous, error: response.message }));
+            break;
+        }
+      });
+
+      return next;
+    };
+    // A tick that does not finish holds the worker, so the only way to stop it is to end it: the page then says so, and the next build starts a fresh worker.
+    const watching = createRunnerWatchdog(() => {
+      created?.terminate();
+      created = start();
+      worker.current = created;
+      setSnapshot((previous) => ({
+        ...previous,
+        error: TICK_STALLED_MESSAGE,
+        frame: previous.frame === undefined ? undefined : { ...previous.frame, playing: false },
+      }));
     });
-    created.addEventListener("message", (event: MessageEvent<unknown>) => {
-      const response = parseResponse(event.data);
-      switch (response.type) {
-        case "ready":
-          setSnapshot((previous) => ({
-            ...previous,
-            error: undefined,
-            inspection: undefined,
-            ready: response,
-          }));
-          break;
-        case "frame":
-          setSnapshot((previous) => ({ ...previous, frame: response }));
-          break;
-        case "inspection":
-          setSnapshot((previous) => ({ ...previous, inspection: response }));
-          break;
-        case "error":
-          setSnapshot((previous) => ({ ...previous, error: response.message }));
-          break;
-      }
-    });
+    created = start();
     worker.current = created;
+    watchdog.current = watching;
 
     return () => {
-      created.terminate();
+      watching.dispose();
+      created?.terminate();
       worker.current = undefined;
+      watchdog.current = undefined;
     };
   }, []);
 
@@ -74,6 +99,10 @@ export function useRunner(): { snapshot: RunnerSnapshot; send: (request: WorkerR
     if (request.type === "init") {
       setSeed(request.seed);
     }
+    if (watchdog.current?.accepts(request) === false) {
+      return;
+    }
+    watchdog.current?.sent(request);
     worker.current?.postMessage(request);
   }, []);
 
