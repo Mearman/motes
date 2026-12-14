@@ -1,5 +1,5 @@
 # Copyright 2026 Joseph Mearman
-"""The Python source of Heaven's River reaches the registered model's atlas and metrics to the bit."""
+"""The Python source of Heaven's River reaches the registered model's atlas and its metrics."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ if TYPE_CHECKING:
     from types import ModuleType
 
 PROGRAM = ROOT / "src" / "models" / "programs" / "heavens-river.py.txt"
-# The snapshot is compared on the first few ticks, where the couplings first act, and every tenth after.
+# The snapshot is compared on the first ticks, where the couplings first act, then every tenth.
 FIRST_TICKS = 3
 CHECK_EVERY = 10
 
@@ -36,7 +36,7 @@ def program() -> ModuleType:
 
 
 def test_the_program_reaches_the_registered_snapshot_and_the_baseline_metrics() -> None:
-    """Every compared tick's snapshot equals the registered model's, and the baseline's metrics do too."""
+    """Each compared snapshot equals the registered model's, and so do the baseline's metrics."""
     baseline = load_manifest()["baselines"]["heavens-river"]
     atlas = program().build(baseline["seed"])
     registered = motes.models.create("heavens-river", seed=baseline["seed"])
@@ -55,7 +55,7 @@ def test_the_program_reaches_the_registered_snapshot_and_the_baseline_metrics() 
 
 
 def test_the_program_builds_the_registered_world_from_chosen_values_and_refuses_bad_ones() -> None:
-    """Chosen values reach the registered model's world, and a value outside its range is refused."""
+    """Chosen values reach the registered model's world, and a value out of range is refused."""
     values = {"focusSegment": 1234, "riverFlow": 1.5, "segments": 3600, "surveillance": 0.4}
     module = program()
     atlas = module.build(3, values)
@@ -64,5 +64,5 @@ def test_the_program_builds_the_registered_world_from_chosen_values_and_refuses_
     registered.run(4)
     expect.equal(fnv1a64(atlas.serialise()), fnv1a64(registered.serialise()))
     for bad in ({"riverFlow": 3}, {"segments": 100}, {"focusSegment": 1.5}, {"unknown": 1}):
-        with pytest.raises(ValueError, match="heavens-river|outside|whole"):
+        with pytest.raises(ValueError, match=r"heavens-river|outside|whole"):
             module.build(1, bad)
