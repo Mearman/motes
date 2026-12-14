@@ -10,6 +10,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent, PointerEvent, ReactElement } from "react";
 import {
   boxPlacement,
+  buildOrbitalScene,
+  buildTopopolisMesh,
   defaultCamera,
   dragOrbit,
   extent,
@@ -17,6 +19,8 @@ import {
   KEY_TURN,
   nearestCell,
   orbit,
+  pickOrbital,
+  pickTopopolisCell,
   pickVoxel,
   quantiseCamera,
   rayThrough,
@@ -32,6 +36,7 @@ import type {
   GlobeMesh,
   LayerInfo,
   OrbitCamera,
+  TopopolisInfo,
   Vector3,
   VolumeInstances,
   WorldView,
@@ -52,7 +57,7 @@ import * as classes from "./world-view.css.ts";
 
 /** The properties of the three-dimensional view. */
 export interface WorldViewProps {
-  /** The frame to draw, in a box or globe mode. */
+  /** The frame to draw, in a box, globe, orbital, or topopolis mode. */
   readonly frame: FrameResponse;
   /** The view: its three-dimensional part sets the mode, the drawn axes, the clip plane and the camera the view opens with. */
   readonly world: WorldView;
@@ -64,7 +69,9 @@ export interface WorldViewProps {
   readonly agentLayers: readonly AgentLayerSpec[];
   /** The globe's mesh, for the globe mode. */
   readonly globe: GlobeMesh | undefined;
-  /** The readout to show, the last inspection's or a picked agent's. */
+  /** Multi-scale topopolis metadata when the model is hierarchical. */
+  readonly topopolis?: TopopolisInfo | undefined;
+  /** The readout to show, the last inspection's or a picked agent/body's. */
   readonly readout: Readout | undefined;
   /**
    * Called with the camera once an interaction ends, so the link keeps it.
@@ -77,14 +84,19 @@ export interface WorldViewProps {
    */
   readonly onPickCell: (entry: number) => void;
   /**
-   * Called when an agent mark is picked, or with `undefined` when a pick found nothing.
-   * @param readout - The agent's readout.
+   * Called when an agent mark or orbital body is picked, or with `undefined` when a pick found nothing.
+   * @param readout - The readout.
    */
   readonly onPickAgent: (readout: Readout | undefined) => void;
   /** Clears the current picked readout, if provided. */
   readonly onClearReadout?: () => void;
   /** Reports WebGL frame render statistics cleanly to the inspector. */
   readonly onWork?: (work: RenderWork) => void;
+  /**
+   * Called when clicking along the torus knot in orbital view selects a topopolis segment.
+   * @param segment - Selected global segment index.
+   */
+  readonly onSelectSegment?: ((segment: number) => void) | undefined;
   /**
    * Called when WebGL2 cannot draw the view after all, so the viewer falls back to the slice.
    * @param message - What failed.
@@ -100,6 +112,7 @@ const AGENT_PICK_PX = 8;
 const WHEEL_SETTLE_MS = 250;
 const TWO_FINGERS = 2;
 const CAMERA_ICON = 15;
+const DEFAULT_TOPOPOLIS_SEGMENTS = 1_800_000;
 /** The instances of a box whose cells are hidden: none. */
 const NO_INSTANCES = volumeInstances(
   [],
@@ -143,9 +156,10 @@ export function WorldViewCanvas(props: WorldViewProps): ReactElement {
     onFailure,
     onPickAgent,
     onPickCell,
+    onSelectSegment,
     onWork,
   } = props;
-  const { readout, world } = props;
+  const { readout, topopolis, world } = props;
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const renderer = useRef<SceneRenderer | undefined>(undefined);
@@ -226,6 +240,8 @@ export function WorldViewCanvas(props: WorldViewProps): ReactElement {
   }, []);
 
   const isBox = world.mode === "volume3d" || world.mode === "volume4d";
+  const isOrbital = world.mode === "orbital";
+  const isTopopolis = world.mode === "topopolis";
   const instances: VolumeInstances = useMemo(
     () =>
       isBox && cells
@@ -234,6 +250,17 @@ export function WorldViewCanvas(props: WorldViewProps): ReactElement {
     [cells, frame, isBox, layer, world.clip],
   );
   const drawnEntries = useMemo(() => new Set(instances.entries), [instances]);
+  const orbitalScene = useMemo(
+    () => (isOrbital && frame.orbital !== undefined ? buildOrbitalScene(frame.orbital) : undefined),
+    [frame.orbital, isOrbital],
+  );
+  const topopolisMesh = useMemo(
+    () =>
+      isTopopolis && frame.segmentFrame !== undefined
+        ? buildTopopolisMesh(frame.segmentFrame, frame.view.cutaway ?? "cutaway")
+        : undefined,
+    [frame.segmentFrame, frame.view.cutaway, isTopopolis],
+  );
 
   useEffect(() => {
     const current = renderer.current;
@@ -245,6 +272,10 @@ export function WorldViewCanvas(props: WorldViewProps): ReactElement {
       frame.view.fixed,
       frame.view.hiddenAgents,
       frame.view.layer,
+      frame.view.segment,
+      frame.view.cutaway,
+      frame.segmentFrame?.segment,
+      frame.orbital?.tick,
       cells,
       world.clip,
     ]);
@@ -254,12 +285,29 @@ export function WorldViewCanvas(props: WorldViewProps): ReactElement {
     uploaded.current = key;
     if (isBox) {
       current.setCells({ instances, kind: "box", size: boxSize(frame) });
+    } else if (isOrbital && orbitalScene !== undefined) {
+      current.setCells({ kind: "orbital", scene: orbitalScene });
+    } else if (isTopopolis && topopolisMesh !== undefined && frame.segmentFrame !== undefined) {
+      const shown = cells ? frame.values : new Float32Array(frame.values.length).fill(Number.NaN);
+      current.setCells({ kind: "topopolis", layer, mesh: topopolisMesh, values: shown });
     } else if (globe !== undefined) {
       const shown = cells ? frame.values : new Float32Array(frame.values.length).fill(Number.NaN);
       current.setCells({ kind: "globe", layer, mesh: globe, values: shown });
     }
     current.setAgents({ marks: frame.agents.map((entry) => entry.marks) });
-  }, [cells, frame, globe, instances, isBox, layer, world.clip]);
+  }, [
+    cells,
+    frame,
+    globe,
+    instances,
+    isBox,
+    isOrbital,
+    isTopopolis,
+    layer,
+    orbitalScene,
+    topopolisMesh,
+    world.clip,
+  ]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -281,7 +329,19 @@ export function WorldViewCanvas(props: WorldViewProps): ReactElement {
     return () => {
       cancelAnimationFrame(handle);
     };
-  }, [camera, colours, frame, size, cells, instances, onWork]);
+  }, [
+    camera,
+    colours,
+    frame,
+    size,
+    cells,
+    instances,
+    isOrbital,
+    isTopopolis,
+    orbitalScene,
+    topopolisMesh,
+    onWork,
+  ]);
 
   const aspect = size.width / Math.max(1, size.height);
 
@@ -335,6 +395,40 @@ export function WorldViewCanvas(props: WorldViewProps): ReactElement {
       return;
     }
     const ray = rayThrough(camera, aspect, ndc);
+    if (isOrbital && frame.orbital !== undefined) {
+      const orbitalHit = pickOrbital(
+        ray,
+        frame.orbital,
+        topopolis?.segments ?? DEFAULT_TOPOPOLIS_SEGMENTS,
+      );
+      if (orbitalHit?.kind === "segment") {
+        onSelectSegment?.(orbitalHit.segment);
+      } else if (orbitalHit?.kind === "body") {
+        onPickAgent({
+          alert: orbitalHit.body.alert,
+          bodyKind: orbitalHit.body.kind,
+          kind: "body",
+          name: orbitalHit.body.name,
+          population: orbitalHit.body.population,
+          position: orbitalHit.position,
+          tempK: orbitalHit.body.tempK,
+        });
+      } else {
+        onPickAgent(undefined);
+      }
+
+      return;
+    }
+    if (isTopopolis && topopolisMesh !== undefined) {
+      const entry = pickTopopolisCell(ray, topopolisMesh);
+      if (entry === undefined) {
+        onPickAgent(undefined);
+      } else {
+        onPickCell(entry);
+      }
+
+      return;
+    }
     if (isBox) {
       const entry = pickVoxel(ray, boxSize(frame), (at) => drawnEntries.has(at));
       if (entry === undefined) {
@@ -439,6 +533,14 @@ export function WorldViewCanvas(props: WorldViewProps): ReactElement {
   }
 
   const [low, high] = extent(frame.values);
+  const drawnCount = isBox
+    ? instances.count
+    : isOrbital
+      ? (frame.orbital?.bodies.length ?? 0)
+      : isTopopolis
+        ? frame.values.length
+        : frame.width;
+  const segment = frame.segmentFrame?.segment ?? frame.view.segment;
   const summary = worldSummary({
     agents: frame.agents.flatMap((entry) => {
       const spec = agentLayers[entry.index];
@@ -447,15 +549,24 @@ export function WorldViewCanvas(props: WorldViewProps): ReactElement {
     }),
     axes: world.axes,
     camera,
-    drawn: isBox ? instances.count : frame.width,
+    drawn: drawnCount,
     layer: { high, label: layer.label, low },
     mode: world.mode,
-    size: isBox ? boxSize(frame) : [frame.width],
+    ...(segment === undefined ? {} : { segment }),
+    size: isBox ? boxSize(frame) : [drawnCount],
   });
+  const subject =
+    world.mode === "globe"
+      ? `Globe of ${layer.label}`
+      : world.mode === "orbital"
+        ? "Orbital view of Eta Leporis"
+        : world.mode === "topopolis"
+          ? `Topopolis view of ${layer.label}`
+          : `Box of ${layer.label}`;
 
   return (
     <div
-      aria-label={`${world.mode === "globe" ? "Globe" : "Box"} of ${layer.label}. Drag or use the arrow keys to turn, the wheel or plus and minus to zoom, Home to reset; click a cell to inspect it.`}
+      aria-label={`${subject}. Drag or use the arrow keys to turn, the wheel or plus and minus to zoom, Home to reset; click a cell to inspect it.`}
       className={classes.stage}
       ref={stageRef}
       role="region"

@@ -13,12 +13,14 @@ import type {
  * Which two dimensions of a space to show and where to cut through the others.
  */
 export interface SliceChoice {
-  /** The cubic axes drawn horizontally and vertically, as indices into the lattice's axes. Ignored for a one-dimensional lattice, which is drawn as a strip, and for hexagonal and geodesic spaces, whose projections are fixed. */
+  /** The cubic axes drawn horizontally and vertically, as indices into the lattice's axes. Ignored for a one-dimensional lattice, which is drawn as a strip, and for hexagonal, geodesic, and topopolis spaces, whose projections are fixed. */
   readonly axes: readonly [number, number];
   /** One integer coordinate per lattice axis, giving the position of the cut along every axis that is not drawn. The entries at the drawn axes are ignored. Ignored for non-cubic spaces. */
   readonly fixed: readonly number[];
   /** The width in pixels of the equirectangular map of a geodesic sphere, which is twice as wide as it is tall. Defaults to {@link GEODESIC_MAP_WIDTH}. Ignored for other spaces. */
   readonly mapWidth?: number;
+  /** Optional segment index for topopolis worlds, overriding `fixed[0]`. */
+  readonly segment?: number;
 }
 
 /**
@@ -31,6 +33,8 @@ export interface SliceLayout {
   readonly height: number;
   /** The cell shown by each pixel. */
   readonly cells: Readonly<Int32Array>;
+  /** Segment index projected when slicing a multi-scale topopolis world. */
+  readonly segment?: number;
 }
 
 /**
@@ -63,7 +67,7 @@ const HALF_TURN = Math.PI;
 const MAP_ASPECT = 2;
 const SPHERE_DIMENSIONS = 3;
 
-/** How a space is laid out as a picture: a lattice by its axes, a hexagonal lattice by its axial grid, a sphere by an equirectangular map, and a space of cells with one coordinate and no axes (a network) as a strip in cell order. */
+/** How a space is laid out as a picture: a lattice by its axes, a hexagonal lattice by its axial grid, a sphere by an equirectangular map, a topopolis segment as its unwrapped four-river grid, and a space of cells with one coordinate and no axes (a network) as a strip in cell order. */
 type Shape =
   | { readonly kind: "hex"; readonly lattice: HexLattice }
   | {
@@ -77,7 +81,8 @@ type Shape =
       readonly source: Sliceable;
       readonly cellContaining: (point: readonly number[]) => Cell | undefined;
     }
-  | { readonly kind: "strip"; readonly cellCount: number };
+  | { readonly kind: "strip"; readonly cellCount: number }
+  | { readonly kind: "topopolis"; readonly segments: number; readonly world: ModelWorld };
 
 function isModelWorld(source: Sliceable): source is ModelWorld {
   return "layerData" in source;
@@ -112,7 +117,13 @@ function noSlice(): RangeError {
 }
 
 function modelShape(world: ModelWorld): Shape {
-  const { axisSizes: sizes, cellCount, dimensions } = world.space();
+  const { axisSizes: sizes, cellCount, dimensions, spaceKind } = world.space();
+  if (spaceKind.kind === "topopolis" || spaceKind.kind === "orbitalSystem") {
+    const segments =
+      spaceKind.kind === "topopolis" ? spaceKind.segments : Math.max(1, sizes[0] ?? 1);
+
+    return { kind: "topopolis", segments, world };
+  }
   if (sizes.length > 0) {
     // A lattice cell's centre is its integer coordinates, so the cell containing the coordinates is the cell at them.
     return {
@@ -128,7 +139,7 @@ function modelShape(world: ModelWorld): Shape {
       source: world,
     };
   }
-  if (dimensions === 1) {
+  if (dimensions === 1 || spaceKind.kind === "network") {
     return { cellCount, kind: "strip" };
   }
   throw noSlice();
@@ -289,12 +300,33 @@ export function defaultSlice(source: Sliceable): SliceChoice {
   };
 }
 
+function topopolisLayout(world: ModelWorld, segments: number, choice: SliceChoice): SliceLayout {
+  const requested = choice.segment ?? choice.fixed[0] ?? 0;
+  const segment = Math.min(Math.max(0, Math.trunc(requested)), Math.max(0, segments - 1));
+  const field = world.layers[0]?.field ?? "water";
+  const frame = world.segmentFrame(segment, field);
+  if (frame === undefined) {
+    throw noSlice();
+  }
+  const width = frame.circCells;
+  const height = frame.axialCells;
+  const shells = frame.radialShells;
+  const cells = new Int32Array(width * height);
+  for (let axial = 0; axial < height; axial++) {
+    for (let circ = 0; circ < width; circ++) {
+      cells[axial * width + circ] = (axial * width + circ) * shells;
+    }
+  }
+
+  return { cells, height, segment, width };
+}
+
 /**
  * Chooses which cell each pixel of a two-dimensional picture of a space shows.
  *
- * A cubic lattice of N dimensions shows the plane spanned by two of its axes at fixed coordinates along the others; a one-dimensional lattice is a strip one pixel high, and so is a space of cells with one coordinate and no axes (a network), in cell order. A hexagonal lattice shows its axial grid: pixel (q, r) is the cell with axial coordinates (q, r), so the rows are not shifted by the half cell the true layout shifts them by, and the picture is the lattice sheared into a rectangle. A geodesic sphere shows an equirectangular map, twice as wide as tall, with longitude running left to right from -180 to 180 degrees and latitude from 90 degrees at the top to -90 at the bottom; each pixel shows the cell the engine finds containing the point at its centre. A registered model's world is laid out by its own space, which it describes; such a space with two coordinates and no axes has no slice.
+ * A cubic lattice of N dimensions shows the plane spanned by two of its axes at fixed coordinates along the others; a one-dimensional lattice is a strip one pixel high, and so is a space of cells with one coordinate and no axes (a network), in cell order. A hexagonal lattice shows its axial grid: pixel (q, r) is the cell with axial coordinates (q, r), so the rows are not shifted by the half cell the true layout shifts them by, and the picture is the lattice sheared into a rectangle. A geodesic sphere shows an equirectangular map, twice as wide as tall, with longitude running left to right from -180 to 180 degrees and latitude from 90 degrees at the top to -90 at the bottom; each pixel shows the cell the engine finds containing the point at its centre. A multi-scale topopolis projects one segment (`choice.segment` or `choice.fixed[0]`) as an unwrapped four-river surface grid (`circCells × axialCells`). A registered model's world is laid out by its own space, which it describes; such a space with two coordinates and no axes has no slice.
  * @param source - The space, or a registered model's world.
- * @param choice - The axes and cut of a cubic lattice and the map width of a sphere.
+ * @param choice - The axes and cut of a cubic lattice, segment of a topopolis, and map width of a sphere.
  * @returns The pixel grid.
  * @throws RangeError when a cubic choice names an axis that does not exist, the same axis twice, or a coordinate outside the lattice, or the space has no slice.
  */
@@ -308,6 +340,9 @@ export function sliceLayout(source: Sliceable, choice: SliceChoice): SliceLayout
   }
   if (shape.kind === "sphere") {
     return sphereLayout(shape, choice.mapWidth ?? GEODESIC_MAP_WIDTH);
+  }
+  if (shape.kind === "topopolis") {
+    return topopolisLayout(shape.world, shape.segments, choice);
   }
 
   return stripLayout(shape.cellCount);
@@ -354,7 +389,7 @@ function cellValues(world: ModelWorld, layer: LayerField): Float64Array {
 }
 
 /**
- * Reads a field through a layout: of an anchored kind of a world, or of any kind of a registered model's world, where a free kind shows at each cell the mean over the motes in it and nothing where it has none.
+ * Reads a field through a layout: of an anchored kind of a world, or of any kind of a registered model's world, where a free kind shows at each cell the mean over the motes in it and nothing where it has none. Multi-scale topopolis worlds read via pure `segmentFrame` without materialising sparse 1.8M segments.
  * @param world - The world, or a registered model's world.
  * @param layout - The pixel grid.
  * @param layer - The kind and the field to read.
@@ -367,6 +402,18 @@ export function readSlice(
 ): Slice {
   const values = new Float64Array(layout.cells.length);
   if ("layerData" in world) {
+    const desc = world.space();
+    if (desc.spaceKind.kind === "topopolis" || desc.spaceKind.kind === "orbitalSystem") {
+      const seg = layout.segment ?? Math.floor(desc.cellCount / 2);
+      const frame = world.segmentFrame(seg, layer.field);
+      if (frame !== undefined) {
+        for (const [pixel, cell] of layout.cells.entries()) {
+          values[pixel] = frame.values[cell] ?? Number.NaN;
+        }
+
+        return { ...layout, values };
+      }
+    }
     const byCell = cellValues(world, layer);
     for (const [pixel, cell] of layout.cells.entries()) {
       values[pixel] = entry(byCell, cell);

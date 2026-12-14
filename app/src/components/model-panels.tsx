@@ -15,7 +15,13 @@ import {
 import { IconCopy, IconCrosshair, IconDownload, IconFlask } from "@tabler/icons-react";
 import type { ReactElement, ReactNode } from "react";
 import type { AgentLayerSpec, ModelDefinition, ParameterValue } from "@mearman/motes-wasm";
-import type { FrameResponse, LayerInfo, ViewMode, ViewOptions } from "@mearman/motes/web";
+import type {
+  FrameResponse,
+  LayerInfo,
+  TopopolisInfo,
+  ViewMode,
+  ViewOptions,
+} from "@mearman/motes/web";
 import { agentSummary } from "../agent-summary.ts";
 import { newExperimentHash } from "../route.ts";
 import { announce } from "../workbench/output-log.ts";
@@ -34,6 +40,7 @@ import {
   stickyTableHead,
 } from "./stage.css.ts";
 import type { RenderWork } from "./world-view/renderer.ts";
+import { SegmentNavigator } from "./world-view/segment-navigator.tsx";
 import type { Readout } from "./world-view/view-model.ts";
 import { WorldControls } from "./world-view/world-controls.tsx";
 
@@ -108,10 +115,14 @@ interface LayersPanelProps {
   readonly drawable: boolean;
   /** Whether the view controls sit in a strip under the picture instead, as on a phone. */
   readonly controlsBesidePicture: boolean;
+  /** Multi-scale topopolis metadata when active. */
+  readonly topopolis?: TopopolisInfo | undefined;
+  /** Promotes a viewed segment into simulation focus. */
+  readonly onSimulateSegment?: ((segment: number) => void) | undefined;
 }
 
 /**
- * What the world draws and how: the view mode with its axes, cut and fourth-axis player, the cell layer shown, each layer's switch and swatch, and the slice through a lattice of more than two dimensions.
+ * What the world draws and how: the view mode with its axes, cut and fourth-axis player, the cell layer shown, each layer's switch and swatch, and the slice through a lattice of more than two dimensions or a topopolis segment navigator.
  * @param props - The layers, the frame, the axis sizes, the view, its change handler, the modes and whether 3D can be drawn.
  * @returns The panel.
  */
@@ -124,7 +135,9 @@ export function LayersPanel(props: LayersPanelProps): ReactElement {
     layers,
     modes,
     onChange,
+    onSimulateSegment,
     sizes,
+    topopolis,
     view,
   } = props;
   const layer = layers[view.layer];
@@ -137,6 +150,15 @@ export function LayersPanel(props: LayersPanelProps): ReactElement {
           modes={modes}
           onChange={onChange}
           sizes={sizes ?? []}
+          view={view}
+        />
+      )}
+      {topopolis === undefined || onSimulateSegment === undefined ? undefined : (
+        <SegmentNavigator
+          onChange={onChange}
+          onSimulateSegment={onSimulateSegment}
+          segmentFrame={frame?.segmentFrame}
+          topopolis={topopolis}
           view={view}
         />
       )}
@@ -164,7 +186,10 @@ export function LayersPanel(props: LayersPanelProps): ReactElement {
           view={view}
         />
       )}
-      {sizes === undefined || sizes.length <= 2 || view.world !== undefined ? undefined : (
+      {sizes === undefined ||
+      sizes.length <= 2 ||
+      view.world !== undefined ||
+      topopolis !== undefined ? undefined : (
         <Stack gap="xs">
           <Title order={3} size="sm">
             Slice
@@ -183,10 +208,12 @@ interface InspectorPanelProps {
   readonly sizes: readonly number[] | undefined;
   readonly seed: number;
   readonly agentLayers: readonly AgentLayerSpec[];
-  /** What the last pick on the world found: a cell and every layer's value there, or an agent. */
+  /** What the last pick on the world found: a cell and every layer's value there, an orbital body, or an agent. */
   readonly readout: Readout | undefined;
   readonly onClearReadout?: (() => void) | undefined;
   readonly renderWork?: RenderWork | undefined;
+  /** Multi-scale topopolis metadata when active. */
+  readonly topopolis?: TopopolisInfo | undefined;
 }
 
 /** The properties of {@link Facts}. */
@@ -238,11 +265,68 @@ function Facts(props: FactsProps): ReactElement {
  * @returns The panel.
  */
 export function InspectorPanel(props: InspectorPanelProps): ReactElement {
-  const { agentLayers, frame, model, onClearReadout, readout, renderWork, seed, sizes } = props;
+  const { agentLayers, frame, model, onClearReadout, readout, renderWork, seed, sizes, topopolis } =
+    props;
   let spaceRow: readonly [string, string] = ["Lattice", "Building"];
-  if (sizes !== undefined) {
+  if (topopolis !== undefined) {
+    spaceRow = ["Space", `${topopolis.segments.toLocaleString("en-GB")} segments`];
+  } else if (sizes !== undefined) {
     spaceRow = sizes.length === 0 ? ["Space", "Geodesic sphere"] : ["Lattice", sizes.join(" × ")];
   }
+  const worldRows: (readonly [string, ReactNode])[] = [
+    ["Model", model.title],
+    ["Tick", frame === undefined ? "Building" : String(frame.tick)],
+    ["Seed", String(seed)],
+    spaceRow,
+    ...(topopolis === undefined
+      ? []
+      : ([["Focus", `Segment ${topopolis.focusSegment.toLocaleString("en-GB")}`]] as const)),
+    [
+      "Digest",
+      frame === undefined ? (
+        "Building"
+      ) : (
+        <Group align="center" gap={4} wrap="nowrap">
+          <Code className={inspectorDigest}>{frame.digest}</Code>
+          <Tooltip label="Copy digest">
+            <ActionIcon
+              aria-label="Copy snapshot digest"
+              color="gray"
+              onClick={() => {
+                void copyDigest(frame.digest);
+              }}
+              size="sm"
+              variant="subtle"
+            >
+              <IconCopy aria-hidden size={SMALL_ICON} />
+            </ActionIcon>
+          </Tooltip>
+        </Group>
+      ),
+    ],
+  ];
+  const readoutCaption =
+    readout === undefined
+      ? ""
+      : readout.kind === "cell"
+        ? `Cell ${String(readout.cell)} at (${readout.coordinates.map(formatMetric).join(", ")})`
+        : readout.kind === "body"
+          ? readout.name
+          : `${readout.layer} ${String(readout.index + 1)}`;
+  const readoutRows: readonly (readonly [string, ReactNode])[] =
+    readout === undefined
+      ? []
+      : readout.kind === "cell"
+        ? readout.values.map((entry) => [entry.label, formatMetric(entry.value)] as const)
+        : readout.kind === "body"
+          ? [
+              ["Kind", readout.bodyKind],
+              ["Temp (K)", formatMetric(readout.tempK)],
+              ["Population", formatMetric(readout.population)],
+              ["Alert", formatMetric(readout.alert)],
+              ["Position", readout.position.map(formatMetric).join(", ")],
+            ]
+          : [["Position", readout.position.map(formatMetric).join(", ")]];
 
   return (
     <div className={modelPanel}>
@@ -264,51 +348,12 @@ export function InspectorPanel(props: InspectorPanelProps): ReactElement {
                 <CloseButton aria-label="Clear selection" onClick={onClearReadout} size="sm" />
               )
             }
-            caption={
-              readout.kind === "cell"
-                ? `Cell ${String(readout.cell)} at (${readout.coordinates.map(formatMetric).join(", ")})`
-                : `${readout.layer} ${String(readout.index + 1)}`
-            }
-            rows={
-              readout.kind === "cell"
-                ? readout.values.map((entry) => [entry.label, formatMetric(entry.value)] as const)
-                : [["Position", readout.position.map(formatMetric).join(", ")]]
-            }
+            caption={readoutCaption}
+            rows={readoutRows}
           />
         </Paper>
       )}
-      <Facts
-        caption="World"
-        rows={[
-          ["Model", model.title],
-          ["Tick", frame === undefined ? "Building" : String(frame.tick)],
-          ["Seed", String(seed)],
-          spaceRow,
-          [
-            "Digest",
-            frame === undefined ? (
-              "Building"
-            ) : (
-              <Group align="center" gap={4} wrap="nowrap">
-                <Code className={inspectorDigest}>{frame.digest}</Code>
-                <Tooltip label="Copy digest">
-                  <ActionIcon
-                    aria-label="Copy snapshot digest"
-                    color="gray"
-                    onClick={() => {
-                      void copyDigest(frame.digest);
-                    }}
-                    size="sm"
-                    variant="subtle"
-                  >
-                    <IconCopy aria-hidden size={SMALL_ICON} />
-                  </ActionIcon>
-                </Tooltip>
-              </Group>
-            ),
-          ],
-        ]}
-      />
+      <Facts caption="World" rows={worldRows} />
       <Facts
         caption="Metrics"
         rows={Object.entries(frame?.metrics ?? {}).map(

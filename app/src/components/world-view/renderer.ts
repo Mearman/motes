@@ -12,10 +12,24 @@ import type {
   LayerInfo,
   Matrix4,
   OrbitCamera,
+  OrbitalScene,
+  TopopolisMesh,
   Vector3,
   VolumeInstances,
 } from "@mearman/motes/web";
 import type { SchemeColours } from "./scheme-colours.ts";
+import {
+  CUBE_FRAGMENT,
+  CUBE_VERTEX,
+  GLOBE_FRAGMENT,
+  GLOBE_VERTEX,
+  LINE_FRAGMENT,
+  LINE_VERTEX,
+  POINT_FRAGMENT,
+  POINT_VERTEX,
+  program,
+  uniform,
+} from "./shaders.ts";
 
 /**
  * The work one drawn frame did, counted rather than timed: what a test bounds and the debug readout shows.
@@ -23,7 +37,7 @@ import type { SchemeColours } from "./scheme-colours.ts";
 export interface RenderWork {
   /** Draw calls issued. */
   readonly drawCalls: number;
-  /** Cells drawn: cube instances of a box, polygons of a globe. */
+  /** Cells drawn: cube instances of a box, polygons of a globe or topopolis, bodies of orbital view. */
   readonly cells: number;
   /** Agent marks drawn. */
   readonly agents: number;
@@ -31,7 +45,7 @@ export interface RenderWork {
   readonly bytesUploaded: number;
 }
 
-/** What the scene shows: a box of cells or a globe, the agents over it, and the camera. */
+/** What the scene shows: a box of cells, a globe, an orbital overview, or a topopolis segment. */
 export type SceneCells =
   | {
       readonly kind: "box";
@@ -41,6 +55,16 @@ export type SceneCells =
   | {
       readonly kind: "globe";
       readonly mesh: GlobeMesh;
+      readonly values: Float32Array;
+      readonly layer: LayerInfo;
+    }
+  | {
+      readonly kind: "orbital";
+      readonly scene: OrbitalScene;
+    }
+  | {
+      readonly kind: "topopolis";
+      readonly mesh: TopopolisMesh;
       readonly values: Float32Array;
       readonly layer: LayerInfo;
     };
@@ -82,119 +106,6 @@ export interface SceneRenderer {
   /** Frees every GPU resource. */
   readonly dispose: () => void;
 }
-
-const CUBE_VERTEX = `#version 300 es
-layout(location = 0) in vec3 aCorner;
-layout(location = 1) in float aShade;
-layout(location = 2) in vec3 aOffset;
-layout(location = 3) in vec4 aColour;
-uniform mat4 uViewProjection;
-uniform vec3 uCorner;
-uniform float uUnit;
-uniform float uGap;
-uniform vec3 uEye;
-out vec4 vColour;
-out float vDistance;
-out vec3 vCorner;
-void main() {
-  vCorner = aCorner;
-  vec3 local = (aCorner - 0.5) * uGap + 0.5;
-  vec3 world = uCorner + (aOffset + local) * uUnit;
-  gl_Position = uViewProjection * vec4(world, 1.0);
-  vColour = vec4(aColour.rgb * aShade, aColour.a);
-  vDistance = distance(world, uEye);
-}`;
-
-const CUBE_FRAGMENT = `#version 300 es
-precision highp float;
-in vec4 vColour;
-in float vDistance;
-in vec3 vCorner;
-uniform vec3 uBackground;
-uniform vec3 uFog;
-out vec4 outColour;
-void main() {
-  // On a face one coordinate is fixed at 0 or 1, so the middle of the three distances to a face's sides is the distance to the nearest edge.
-  vec3 side = min(vCorner, 1.0 - vCorner);
-  float edge = side.x + side.y + side.z - max(side.x, max(side.y, side.z)) - min(side.x, min(side.y, side.z));
-  float outline = 1.0 - 0.38 * (1.0 - smoothstep(0.04, 0.09, edge));
-  float fog = clamp((vDistance - uFog.x) / (uFog.y - uFog.x), 0.0, 1.0) * uFog.z;
-  vec3 colour = mix(vColour.rgb * outline, uBackground, fog);
-  outColour = vec4(colour * vColour.a, vColour.a);
-}`;
-
-const GLOBE_VERTEX = `#version 300 es
-layout(location = 0) in vec3 aPosition;
-layout(location = 1) in float aCell;
-layout(location = 2) in float aRim;
-uniform mat4 uViewProjection;
-uniform sampler2D uColours;
-uniform int uWidth;
-out vec4 vColour;
-out float vRim;
-void main() {
-  int cell = int(aCell + 0.5);
-  vColour = texelFetch(uColours, ivec2(cell % uWidth, cell / uWidth), 0);
-  vRim = aRim;
-  gl_Position = uViewProjection * vec4(aPosition, 1.0);
-}`;
-
-const GLOBE_FRAGMENT = `#version 300 es
-precision highp float;
-in vec4 vColour;
-in float vRim;
-uniform float uOutline;
-out vec4 outColour;
-void main() {
-  float edge = smoothstep(0.86, 1.0, vRim) * uOutline;
-  vec3 colour = vColour.a > 0.0 ? vColour.rgb : vec3(0.5);
-  outColour = vec4(colour * (1.0 - edge), 1.0);
-}`;
-
-const LINE_VERTEX = `#version 300 es
-layout(location = 0) in vec3 aPosition;
-layout(location = 1) in vec4 aColour;
-uniform mat4 uViewProjection;
-out vec4 vColour;
-void main() {
-  vColour = aColour;
-  gl_Position = uViewProjection * vec4(aPosition, 1.0);
-}`;
-
-const LINE_FRAGMENT = `#version 300 es
-precision highp float;
-in vec4 vColour;
-out vec4 outColour;
-void main() {
-  outColour = vec4(vColour.rgb * vColour.a, vColour.a);
-}`;
-
-const POINT_VERTEX = `#version 300 es
-layout(location = 0) in vec3 aPosition;
-layout(location = 1) in vec4 aColour;
-layout(location = 2) in float aSize;
-uniform mat4 uViewProjection;
-uniform float uPointPixels;
-out vec4 vColour;
-void main() {
-  vColour = aColour;
-  gl_Position = uViewProjection * vec4(aPosition, 1.0);
-  gl_PointSize = uPointPixels * (0.7 + 0.6 * aSize);
-}`;
-
-const POINT_FRAGMENT = `#version 300 es
-precision highp float;
-in vec4 vColour;
-uniform vec3 uOutline;
-out vec4 outColour;
-void main() {
-  float radius = length(gl_PointCoord - vec2(0.5)) * 2.0;
-  if (radius > 1.0) {
-    discard;
-  }
-  vec3 colour = radius > 0.72 ? uOutline : vColour.rgb;
-  outColour = vec4(colour, 1.0);
-}`;
 
 /** Unit cube triangles: per vertex a corner in [0, 1] and a face shade, so the faces read as a solid without lighting. */
 const CUBE_FACES: readonly { readonly corners: readonly number[]; readonly shade: number }[] = [
@@ -252,52 +163,6 @@ const GRID_ALPHA = 0.35;
 /** Where each kind of attribute lives in a program, matching the shaders' `layout(location)`. */
 const LOCATION = { first: 0, fourth: 3, second: 1, third: 2 } as const;
 
-function compile(gl: WebGL2RenderingContext, type: number, source: string): WebGLShader {
-  const shader = gl.createShader(type);
-  if (shader === null) {
-    throw new Error("WebGL could not create a shader");
-  }
-  gl.shaderSource(shader, source);
-  gl.compileShader(shader);
-  if (gl.getShaderParameter(shader, gl.COMPILE_STATUS) !== true) {
-    throw new Error(`a shader did not compile: ${gl.getShaderInfoLog(shader) ?? ""}`);
-  }
-
-  return shader;
-}
-
-function program(gl: WebGL2RenderingContext, vertex: string, fragment: string): Shader {
-  const linked = gl.createProgram();
-  gl.attachShader(linked, compile(gl, gl.VERTEX_SHADER, vertex));
-  gl.attachShader(linked, compile(gl, gl.FRAGMENT_SHADER, fragment));
-  gl.linkProgram(linked);
-  if (gl.getProgramParameter(linked, gl.LINK_STATUS) !== true) {
-    throw new Error(`a program did not link: ${gl.getProgramInfoLog(linked) ?? ""}`);
-  }
-
-  return { program: linked, uniforms: new Map() };
-}
-
-/** A linked program and the uniform locations looked up in it so far. */
-interface Shader {
-  readonly program: WebGLProgram;
-  readonly uniforms: Map<string, WebGLUniformLocation>;
-}
-
-function uniform(gl: WebGL2RenderingContext, shader: Shader, name: string): WebGLUniformLocation {
-  const known = shader.uniforms.get(name);
-  if (known !== undefined) {
-    return known;
-  }
-  const location = gl.getUniformLocation(shader.program, name);
-  if (location === null) {
-    throw new Error(`the program has no uniform ${name}`);
-  }
-  shader.uniforms.set(name, location);
-
-  return location;
-}
-
 /** A buffer read as one vertex attribute. */
 interface AttributeSource {
   readonly buffer: WebGLBuffer;
@@ -326,6 +191,13 @@ function rgbaBytes(colour: Vector3, alpha: number): number[] {
 interface LineBuffers {
   readonly positions: WebGLBuffer;
   readonly colours: WebGLBuffer;
+}
+
+/** A set of GPU buffers holding points: positions, colours, sizes. */
+interface PointBuffers {
+  readonly positions: WebGLBuffer;
+  readonly colours: WebGLBuffer;
+  readonly sizes: WebGLBuffer;
 }
 
 /** Lines in one buffer: three floats of position then four colour bytes per vertex, packed as floats and bytes in parallel arrays. */
@@ -409,6 +281,13 @@ export function createSceneRenderer(canvas: HTMLCanvasElement): SceneRenderer {
   const pointPositions = makeBuffer();
   const pointColours = makeBuffer();
   const pointSizes = makeBuffer();
+  const orbitalLinePositions = makeBuffer();
+  const orbitalLineColours = makeBuffer();
+  const orbitalPointPositions = makeBuffer();
+  const orbitalPointColours = makeBuffer();
+  const orbitalPointSizes = makeBuffer();
+  const structureLinePositions = makeBuffer();
+  const structureLineColours = makeBuffer();
   const gizmoPositions = makeBuffer();
   const gizmoColours = makeBuffer();
   const colourTexture = gl.createTexture();
@@ -418,12 +297,28 @@ export function createSceneRenderer(canvas: HTMLCanvasElement): SceneRenderer {
   let agentMarks: readonly AgentMarks[] = [];
   let pendingBytes = 0;
   let agentCount = 0;
+  let orbitalLineVertices = 0;
+  let orbitalPointCount = 0;
+  let structureLineVertices = 0;
   let headings: Lines = { colours: [], positions: [] };
   /** What the uploaded line buffers were built from; they are rebuilt only when it changes, so a frame that only moves the camera uploads nothing. */
   let linesKey = "";
   let lineVertices = 0;
   let gizmoKey = "";
   let linesVersion = 0;
+
+  function uploadColourTexture(values: Float32Array, layer: LayerInfo): void {
+    const pixels = colourise(values, layer.range, layer.palette);
+    const width = Math.min(TEXTURE_ROW, Math.max(1, values.length));
+    const rows = Math.max(1, Math.ceil(values.length / width));
+    const texels = new Uint8Array(width * rows * CHANNELS);
+    texels.set(pixels.subarray(0, texels.length));
+    gl.bindTexture(gl.TEXTURE_2D, colourTexture);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, width, rows, 0, gl.RGBA, gl.UNSIGNED_BYTE, texels);
+    pendingBytes += texels.byteLength;
+  }
 
   function setCells(next: SceneCells | undefined): void {
     cells = next;
@@ -440,6 +335,70 @@ export function createSceneRenderer(canvas: HTMLCanvasElement): SceneRenderer {
 
       return;
     }
+    if (next.kind === "orbital") {
+      const {
+        bodyColours,
+        bodyPositions,
+        bodySizes,
+        knotColours,
+        knotPositions,
+        orbitColours,
+        orbitPositions,
+        signalColours,
+        signalPositions,
+      } = next.scene;
+      const linePos = new Float32Array(
+        orbitPositions.length + knotPositions.length + signalPositions.length,
+      );
+      linePos.set(orbitPositions, 0);
+      linePos.set(knotPositions, orbitPositions.length);
+      linePos.set(signalPositions, orbitPositions.length + knotPositions.length);
+      const lineCol = new Uint8Array(
+        orbitColours.length + knotColours.length + signalColours.length,
+      );
+      lineCol.set(orbitColours, 0);
+      lineCol.set(knotColours, orbitColours.length);
+      lineCol.set(signalColours, orbitColours.length + knotColours.length);
+      gl.bindBuffer(gl.ARRAY_BUFFER, orbitalLinePositions);
+      gl.bufferData(gl.ARRAY_BUFFER, linePos, gl.DYNAMIC_DRAW);
+      gl.bindBuffer(gl.ARRAY_BUFFER, orbitalLineColours);
+      gl.bufferData(gl.ARRAY_BUFFER, lineCol, gl.DYNAMIC_DRAW);
+      orbitalLineVertices = linePos.length / XYZ;
+      gl.bindBuffer(gl.ARRAY_BUFFER, orbitalPointPositions);
+      gl.bufferData(gl.ARRAY_BUFFER, bodyPositions, gl.DYNAMIC_DRAW);
+      gl.bindBuffer(gl.ARRAY_BUFFER, orbitalPointColours);
+      gl.bufferData(gl.ARRAY_BUFFER, bodyColours, gl.DYNAMIC_DRAW);
+      gl.bindBuffer(gl.ARRAY_BUFFER, orbitalPointSizes);
+      gl.bufferData(gl.ARRAY_BUFFER, bodySizes, gl.DYNAMIC_DRAW);
+      orbitalPointCount = bodySizes.length;
+      pendingBytes +=
+        linePos.byteLength +
+        lineCol.byteLength +
+        bodyPositions.byteLength +
+        bodyColours.byteLength +
+        bodySizes.byteLength;
+
+      return;
+    }
+    if (next.kind === "topopolis") {
+      const { mesh } = next;
+      gl.bindBuffer(gl.ARRAY_BUFFER, globePositions);
+      gl.bufferData(gl.ARRAY_BUFFER, mesh.positions, gl.STATIC_DRAW);
+      gl.bindBuffer(gl.ARRAY_BUFFER, globeCells);
+      gl.bufferData(gl.ARRAY_BUFFER, Float32Array.from(mesh.cells), gl.STATIC_DRAW);
+      gl.bindBuffer(gl.ARRAY_BUFFER, globeRims);
+      gl.bufferData(gl.ARRAY_BUFFER, mesh.rims, gl.STATIC_DRAW);
+      pendingBytes += mesh.positions.byteLength + mesh.cells.byteLength + mesh.rims.byteLength;
+      uploadColourTexture(next.values, next.layer);
+      gl.bindBuffer(gl.ARRAY_BUFFER, structureLinePositions);
+      gl.bufferData(gl.ARRAY_BUFFER, mesh.structurePositions, gl.DYNAMIC_DRAW);
+      gl.bindBuffer(gl.ARRAY_BUFFER, structureLineColours);
+      gl.bufferData(gl.ARRAY_BUFFER, mesh.structureColours, gl.DYNAMIC_DRAW);
+      structureLineVertices = mesh.structurePositions.length / XYZ;
+      pendingBytes += mesh.structurePositions.byteLength + mesh.structureColours.byteLength;
+
+      return;
+    }
     const { mesh } = next;
     const vertexCount = mesh.cells.length;
     gl.bindBuffer(gl.ARRAY_BUFFER, globePositions);
@@ -450,16 +409,7 @@ export function createSceneRenderer(canvas: HTMLCanvasElement): SceneRenderer {
     const rims = new Float32Array(vertexCount).map((_, index) => (index % XYZ === 0 ? 0 : 1));
     gl.bindBuffer(gl.ARRAY_BUFFER, globeRims);
     gl.bufferData(gl.ARRAY_BUFFER, rims, gl.STATIC_DRAW);
-    const pixels = colourise(next.values, next.layer.range, next.layer.palette);
-    const width = Math.min(TEXTURE_ROW, next.values.length);
-    const rows = Math.ceil(next.values.length / width);
-    const texels = new Uint8Array(width * rows * CHANNELS);
-    texels.set(pixels);
-    gl.bindTexture(gl.TEXTURE_2D, colourTexture);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, width, rows, 0, gl.RGBA, gl.UNSIGNED_BYTE, texels);
-    pendingBytes += texels.byteLength;
+    uploadColourTexture(next.values, next.layer);
   }
 
   function scenePoint(marks: AgentMarks, index: number): Vector3 {
@@ -470,6 +420,9 @@ export function createSceneRenderer(canvas: HTMLCanvasElement): SceneRenderer {
       const { corner, unit } = boxPlacement(cells.size);
 
       return [corner[0] + x * unit, corner[1] + y * unit, corner[2] + z * unit];
+    }
+    if (cells?.kind === "orbital" || cells?.kind === "topopolis") {
+      return [x, y, z];
     }
 
     return [x * GLOBE_LIFT, y * GLOBE_LIFT, z * GLOBE_LIFT];
@@ -711,8 +664,60 @@ export function createSceneRenderer(canvas: HTMLCanvasElement): SceneRenderer {
     return 1;
   }
 
-  function drawPoints(matrix: Matrix4, colours: SchemeColours): number {
-    if (agentCount === 0) {
+  function drawTopopolis(
+    matrix: Matrix4,
+    topo: Extract<SceneCells, { readonly kind: "topopolis" }>,
+  ): number {
+    let calls = 0;
+    if (topo.mesh.cells.length > 0 && topo.values.length > 0) {
+      gl.useProgram(globe.program);
+      gl.uniformMatrix4fv(uniform(gl, globe, "uViewProjection"), false, matrix);
+      gl.uniform1i(
+        uniform(gl, globe, "uWidth"),
+        Math.min(TEXTURE_ROW, Math.max(1, topo.values.length)),
+      );
+      gl.uniform1f(uniform(gl, globe, "uOutline"), GLOBE_OUTLINE);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, colourTexture);
+      gl.uniform1i(uniform(gl, globe, "uColours"), 0);
+      attribute(
+        LOCATION.first,
+        { buffer: globePositions, normalised: false, size: XYZ, type: gl.FLOAT },
+        PER_VERTEX,
+      );
+      attribute(
+        LOCATION.second,
+        { buffer: globeCells, normalised: false, size: 1, type: gl.FLOAT },
+        PER_VERTEX,
+      );
+      attribute(
+        LOCATION.third,
+        { buffer: globeRims, normalised: false, size: 1, type: gl.FLOAT },
+        PER_VERTEX,
+      );
+      gl.disable(gl.CULL_FACE);
+      gl.drawArrays(gl.TRIANGLES, 0, topo.mesh.cells.length);
+      resetAttributes();
+      calls += 1;
+    }
+
+    return (
+      calls +
+      drawLines(
+        matrix,
+        { colours: structureLineColours, positions: structureLinePositions },
+        structureLineVertices,
+      )
+    );
+  }
+
+  function drawPointBuffers(
+    matrix: Matrix4,
+    colours: SchemeColours,
+    source: PointBuffers,
+    count: number,
+  ): number {
+    if (count === 0) {
       return 0;
     }
     gl.useProgram(points.program);
@@ -724,23 +729,32 @@ export function createSceneRenderer(canvas: HTMLCanvasElement): SceneRenderer {
     );
     attribute(
       LOCATION.first,
-      { buffer: pointPositions, normalised: false, size: XYZ, type: gl.FLOAT },
+      { buffer: source.positions, normalised: false, size: XYZ, type: gl.FLOAT },
       PER_VERTEX,
     );
     attribute(
       LOCATION.second,
-      { buffer: pointColours, normalised: true, size: CHANNELS, type: gl.UNSIGNED_BYTE },
+      { buffer: source.colours, normalised: true, size: CHANNELS, type: gl.UNSIGNED_BYTE },
       PER_VERTEX,
     );
     attribute(
       LOCATION.third,
-      { buffer: pointSizes, normalised: false, size: 1, type: gl.FLOAT },
+      { buffer: source.sizes, normalised: false, size: 1, type: gl.FLOAT },
       PER_VERTEX,
     );
-    gl.drawArrays(gl.POINTS, 0, agentCount);
+    gl.drawArrays(gl.POINTS, 0, count);
     resetAttributes();
 
     return 1;
+  }
+
+  function drawPoints(matrix: Matrix4, colours: SchemeColours): number {
+    return drawPointBuffers(
+      matrix,
+      colours,
+      { colours: pointColours, positions: pointPositions, sizes: pointSizes },
+      agentCount,
+    );
   }
 
   function frameLines(colours: SchemeColours): Lines {
@@ -835,6 +849,26 @@ export function createSceneRenderer(canvas: HTMLCanvasElement): SceneRenderer {
     } else if (cells?.kind === "globe") {
       drawCalls += drawGlobe(matrix, cells);
       cellCount = cells.mesh.centres.length / XYZ;
+    } else if (cells?.kind === "orbital") {
+      drawCalls += drawLines(
+        matrix,
+        { colours: orbitalLineColours, positions: orbitalLinePositions },
+        orbitalLineVertices,
+      );
+      drawCalls += drawPointBuffers(
+        matrix,
+        colours,
+        {
+          colours: orbitalPointColours,
+          positions: orbitalPointPositions,
+          sizes: orbitalPointSizes,
+        },
+        orbitalPointCount,
+      );
+      cellCount = orbitalPointCount;
+    } else if (cells?.kind === "topopolis") {
+      drawCalls += drawTopopolis(matrix, cells);
+      cellCount = cells.values.length;
     }
     const key = `${String(linesVersion)} ${JSON.stringify(colours.frame)}`;
     if (key !== linesKey) {

@@ -25,6 +25,7 @@ const REVERSING: ByteCodec = {
 };
 
 const RANDOM_STATES = 300;
+const HEAVENS_RIVER_FOCUS = 900_000;
 const SEED = 20260101;
 const NAME_POOL = ["alpha", "beta", "gamma", "delta", "wind", "size", "rate"];
 const CHOICE_POOL = ["north", "é", "\u{1F600}", "a b", '"quoted"', "back\\slash", ""];
@@ -398,6 +399,42 @@ describe("the three-dimensional view in a link", () => {
         ).rejects.toBeInstanceOf(UrlStateError),
       ),
     );
+  });
+
+  it("round trips topopolis segment, cutaway mode, and orbital/topopolis 3D views", async () => {
+    const shown = firstGolden();
+    const states = (["orbital", "topopolis"] as const).map((mode): ViewerState => ({
+      ...shown,
+      model: { id: "heavens-river", kind: "id" },
+      view: {
+        ...shown.view,
+        cutaway: "interior",
+        fixed: [HEAVENS_RIVER_FOCUS, 0, 0],
+        segment: 1_234_567,
+        world: { ...volumeView(), axes: [0, 1, 2], clip: undefined, mode },
+      },
+    }));
+    await Promise.all(
+      states.map(async (state) => {
+        const text = await encodeState(state, REVERSING);
+        expect(text.startsWith(`${String(ENGINE_MAJOR_VERSION)}.`)).toBe(true);
+        expect(viewOf(text)).toMatchObject({ s: 1_234_567, u: "interior" });
+        expect(await decodeState(text, REVERSING)).toEqual(state);
+      }),
+    );
+    const forged = {
+      m: "heavens-river",
+      p: {},
+      s: 1,
+      t: 0,
+      v: { a: [0, 1], f: [0, 0, 0], l: 0, u: "exploded" },
+    };
+    await expect(
+      decodeState(
+        `${String(ENGINE_MAJOR_VERSION)}.${base64urlEncode(utf8Encode(JSON.stringify(forged)))}`,
+        REVERSING,
+      ),
+    ).rejects.toBeInstanceOf(UrlStateError);
   });
 });
 

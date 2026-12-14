@@ -83,10 +83,12 @@ export function normaliseView(
   return {
     axes: [across, down],
     cells: view.cells,
+    ...(view.cutaway === undefined ? {} : { cutaway: view.cutaway }),
     fixed: sizes.map((size, index) =>
       Math.min(size - 1, Math.max(0, view.fixed[index] ?? Math.floor(size / 2))),
     ),
     hiddenAgents: view.hiddenAgents.filter((index) => index < agentLayers),
     layer: view.layer < layers ? view.layer : 0,
+    ...(view.segment === undefined ? {} : { segment: Math.max(0, Math.trunc(view.segment)) }),
   };
 }

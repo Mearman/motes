@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 /** Stand-ins for the Python worker, each failing to load as a module script whose file is gone does. */

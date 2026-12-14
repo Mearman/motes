@@ -2,12 +2,13 @@ import { base64urlDecode, base64urlEncode } from "./base64url.ts";
 import { utf8Decode, utf8Encode } from "./utf8.ts";
 import type { ParameterValue } from "@mearman/motes-wasm";
 import type { OrbitCamera } from "./camera.ts";
-import type { ClipPlane, ViewMode, WorldView } from "./volume.ts";
+import { CUTAWAY_MODES } from "./volume.ts";
+import type { ClipPlane, CutawayMode, ViewMode, WorldView } from "./volume.ts";
 
 /**
  * The major version of the engine and of the link format. A link made by another major version is rejected, because the same state would not rebuild the same system.
  */
-export const ENGINE_MAJOR_VERSION = 1;
+export const ENGINE_MAJOR_VERSION = 3;
 
 /**
  * How the interface shows the system. All of it is applied after the system is rebuilt, so none changes what the system does.
@@ -27,13 +28,17 @@ export interface ViewOptions {
   readonly world?: WorldView | undefined;
   /** The views of the model's editor that are shown, as letters in a fixed order (`b` the blocks, `t` the TypeScript, `p` the Python), or `undefined` (or absent) for the default of the window the link opens in. */
   readonly panes?: string | undefined;
+  /** Optional focused topopolis segment index (`s` in `v` when present). */
+  readonly segment?: number | undefined;
+  /** Optional topopolis cutaway mode (`u` in `v` when present). */
+  readonly cutaway?: CutawayMode | undefined;
 }
 
 /** The letters of the editor's views a link may name, at least one, in their fixed order. */
 const PANES_PATTERN = /^(?=.)b?t?p?$/u;
 
 /** The version of the link's three-dimensional view (the view's `g` key). A link whose `g` has another version opens as the slice, as a link without one does. */
-export const WORLD_VIEW_VERSION = 1;
+export const WORLD_VIEW_VERSION = 2;
 /** The link keeps the camera's angles in milliradians and its distance and target in thousandths of a unit, as integers, so a view round-trips exactly. */
 export const CAMERA_STEPS_PER_UNIT = 1000;
 
@@ -154,7 +159,14 @@ function integerList(value: unknown, name: string): number[] {
   return value.map((entry: unknown) => integer(entry, name));
 }
 
-const LINK_MODES: readonly ViewMode[] = ["globe", "slice", "volume3d", "volume4d"];
+const LINK_MODES: readonly ViewMode[] = [
+  "globe",
+  "orbital",
+  "slice",
+  "topopolis",
+  "volume3d",
+  "volume4d",
+];
 const CAMERA_FIELDS = 6;
 const VOLUME_AXES = 3;
 
@@ -222,6 +234,15 @@ function parseWorld(value: unknown): WorldView | undefined {
   return { axes: [a, b, c], camera: { distance, pitch, target: [x, y, z], yaw }, clip, mode };
 }
 
+function parseCutaway(value: unknown): CutawayMode {
+  const cutaway = CUTAWAY_MODES.find((entry) => entry === value);
+  if (cutaway === undefined) {
+    return fail("the cutaway mode is not known");
+  }
+
+  return cutaway;
+}
+
 function parseView(value: unknown): ViewOptions {
   if (!isRecord(value)) {
     return fail("the view must be an object");
@@ -236,15 +257,19 @@ function parseView(value: unknown): ViewOptions {
     return fail("the cells switch must be 0 or 1");
   }
   const hidden = "h" in value ? integerList(value.h, "the hidden agent layers") : [];
+  const segment = "s" in value ? integer(value.s, "the segment") : undefined;
+  const cutaway = "u" in value ? parseCutaway(value.u) : undefined;
 
   return {
     axes: [across, down],
     cells: cells === 1,
+    ...(cutaway === undefined ? {} : { cutaway }),
     fixed: integerList(requireKey(value, "f"), "the fixed coordinates"),
     hiddenAgents: [...new Set(hidden)].toSorted((a, b) => a - b),
     layer: integer(requireKey(value, "l"), "the layer"),
-    world: "g" in value ? parseWorld(value.g) : undefined,
     ...("o" in value ? { panes: parsePanes(value.o) } : {}),
+    ...(segment === undefined ? {} : { segment }),
+    world: "g" in value ? parseWorld(value.g) : undefined,
   };
 }
 
@@ -294,6 +319,8 @@ function checkCounts(state: ViewerState): void {
           ["the clip axis", clip.axis],
           ["the clip position", clip.position],
         ];
+  const segmentCounts: readonly [string, number][] =
+    state.view.segment === undefined ? [] : [["the segment", state.view.segment]];
   for (const [name, value] of [
     ["the engine version", state.engine],
     ["the seed", state.seed],
@@ -304,10 +331,14 @@ function checkCounts(state: ViewerState): void {
     ...state.view.hiddenAgents.map((index): [string, number] => ["a hidden agent layer", index]),
     ...(state.view.world?.axes ?? []).map((axis): [string, number] => ["a drawn axis", axis]),
     ...clipCounts,
+    ...segmentCounts,
   ] as const) {
     if (!Number.isSafeInteger(value) || value < 0) {
       throw new UrlStateError(`${name} must be a non-negative integer.`);
     }
+  }
+  if (state.view.cutaway !== undefined && !CUTAWAY_MODES.includes(state.view.cutaway)) {
+    throw new UrlStateError("the cutaway mode must be exterior, cutaway, or interior.");
   }
   const camera = state.view.world?.camera;
   if (
@@ -321,7 +352,7 @@ function checkCounts(state: ViewerState): void {
 /**
  * Encodes a state as the text of a URL fragment.
  *
- * The text is `<engine>.<payload>` for a library model, and `<engine>.<payload>.<source>` for a model written by the user. The payload is base64url of the UTF-8 of a JSON object whose keys are in a fixed order (`m` the model id, `p` the parameters sorted by name, `s` the seed, `t` the tick, `v` the view: `a` the axes, `f` the fixed coordinates, `l` the layer, only when something is not drawn `c` 0 for hidden cells and `h` the hidden agent layers, ascending, and only when the system is drawn in three dimensions `g` the three-dimensional view: `c` the camera's yaw, pitch, distance and target x, y and z as integers per {@link CAMERA_STEPS_PER_UNIT}, `d` the three drawn axes, `k` the clip plane's drawn axis and last kept position when there is one, `m` the mode and `n` {@link WORLD_VIEW_VERSION}, and only when they are not the window's default `o` the editor's views shown, as letters in the fixed order `b`, `t`, `p`), so equal states give equal strings. The source is base64url of the compressed UTF-8 of the model text. Compressed bytes depend on the compressor, so two engines may spell the same custom source differently; both spellings decode to the same state.
+ * The text is `<engine>.<payload>` for a library model, and `<engine>.<payload>.<source>` for a model written by the user. The payload is base64url of the UTF-8 of a JSON object whose keys are in a fixed order (`m` the model id, `p` the parameters sorted by name, `s` the seed, `t` the tick, `v` the view: `a` the axes, `f` the fixed coordinates, `l` the layer, only when something is not drawn `c` 0 for hidden cells and `h` the hidden agent layers, ascending, only when the system is drawn in three dimensions `g` the three-dimensional view: `c` the camera's yaw, pitch, distance and target x, y and z as integers per {@link CAMERA_STEPS_PER_UNIT}, `d` the three drawn axes, `k` the clip plane's drawn axis and last kept position when there is one, `m` the mode and `n` {@link WORLD_VIEW_VERSION}, only when they are not the window's default `o` the editor's views shown as letters in the fixed order `b`, `t`, `p`, and optionally `s` the viewed topopolis segment and `u` its cutaway mode), so equal states give equal strings. The source is base64url of the compressed UTF-8 of the model text. Compressed bytes depend on the compressor, so two engines may spell the same custom source differently; both spellings decode to the same state.
  * @param state - The state.
  * @param codec - Compresses a custom model's source. Not called for a library model.
  * @returns The fragment text, without a leading `#`.
@@ -380,6 +411,12 @@ export async function encodeState(state: ViewerState, codec: Readonly<ByteCodec>
       );
     }
     view.o = state.view.panes;
+  }
+  if (state.view.segment !== undefined) {
+    view.s = state.view.segment;
+  }
+  if (state.view.cutaway !== undefined) {
+    view.u = state.view.cutaway;
   }
   payload.v = view;
   const segments = [String(state.engine), base64urlEncode(utf8Encode(JSON.stringify(payload)))];

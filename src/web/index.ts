@@ -50,6 +50,7 @@ export type {
   ReadyResponse,
   SeekRequest,
   StepRequest,
+  TopopolisInfo,
   ViewRequest,
   ViewSelection,
   WorkerRequest,
@@ -79,6 +80,7 @@ export {
   boxPlacement,
   BYTES_PER_INSTANCE,
   cellOrderLayout,
+  CUTAWAY_MODES,
   defaultCamera,
   defaultWorldView,
   insideClip,
@@ -93,6 +95,7 @@ export {
 } from "./volume.ts";
 export type {
   ClipPlane,
+  CutawayMode,
   SpaceShape,
   ViewMode,
   VolumeInstances,
@@ -111,5 +114,17 @@ export {
   sphericalTriangleArea,
 } from "./globe.ts";
 export type { CellMesh, CellPolygons, SphereCells } from "./globe.ts";
+export { buildOrbitalScene, orbitalScenePoint, pickOrbital } from "./orbital.ts";
+export type { OrbitalPickHit, OrbitalScene } from "./orbital.ts";
+export {
+  buildTopopolisMesh,
+  pickTopopolisCell,
+  projectTopopolisAgents,
+  TOPOPOLIS_CLIMATE_NAMES,
+  TOPOPOLIS_RIVER_NAMES,
+  topopolisCellCoords,
+  topopolisCylinderPoint,
+} from "./topopolis.ts";
+export type { TopopolisCellCoords, TopopolisMesh } from "./topopolis.ts";
 export { sampleHistory } from "./series.ts";
 export type { MetricSeries } from "./series.ts";

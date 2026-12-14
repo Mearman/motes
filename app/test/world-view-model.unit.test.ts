@@ -24,9 +24,26 @@ const FAR = 0.5;
 const PLANET_CELLS = 362;
 const INSPECTED_CELL = 12;
 const FRACTION = 0.25;
+const TOPOPOLIS_SEGMENTS = 1_800_000;
+const VIEWED_SEGMENT = 42;
+const BODY_COUNT = 12;
+const QUIN_TEMP = 180;
+const SEGMENT_CELLS = 384;
 
-function ready(axisSizes: readonly number[], modes: ReadyResponse["modes"]): ReadyResponse {
-  return { agentLayers: [], axisSizes, globe: undefined, layers: [], modes, type: "ready" };
+function ready(
+  axisSizes: readonly number[],
+  modes: ReadyResponse["modes"],
+  topopolis?: ReadyResponse["topopolis"],
+): ReadyResponse {
+  return {
+    agentLayers: [],
+    axisSizes,
+    globe: undefined,
+    layers: [],
+    modes,
+    ...(topopolis === undefined ? {} : { topopolis }),
+    type: "ready",
+  };
 }
 
 function marks(points: readonly (readonly [number, number, number])[]): AgentMarks {
@@ -58,6 +75,8 @@ describe("the world view's model", () => {
     expect(modeLabel("slice", true)).toBe("Map");
     expect(modeLabel("slice", false)).toBe("Slice");
     expect(modeLabel("volume4d", false)).toBe("4D");
+    expect(modeLabel("orbital", false)).toBe("Orbital");
+    expect(modeLabel("topopolis", false)).toBe("Topopolis");
   });
 
   it("keeps a view the system offers and the browser can draw, and drops it otherwise", () => {
@@ -68,6 +87,14 @@ describe("the world view's model", () => {
     expect(fitWorldView(undefined, cube, true)).toBeUndefined();
     const sphere = ready([], ["globe", "slice"]);
     expect(fitWorldView({ ...BOX, mode: "globe" }, sphere, true)?.mode).toBe("globe");
+    const hr = ready([TOPOPOLIS_SEGMENTS, 1, 1], ["orbital", "topopolis", "slice"], {
+      dockSegments: [0],
+      focusSegment: 0,
+      segments: TOPOPOLIS_SEGMENTS,
+    });
+    expect(fitWorldView({ ...BOX, mode: "orbital" }, hr, true)?.mode).toBe("orbital");
+    expect(fitWorldView({ ...BOX, mode: "topopolis" }, hr, true)?.mode).toBe("topopolis");
+    expect(fitWorldView({ ...BOX, mode: "orbital" }, hr, false)).toBeUndefined();
   });
 
   it("holds every axis a box does not draw", () => {
@@ -108,7 +135,7 @@ describe("the world view's model", () => {
     ).toBeUndefined();
   });
 
-  it("reads a cell or an agent as one line", () => {
+  it("reads a cell, orbital body, or agent as one line", () => {
     const cell = cellReadout({
       cell: INSPECTED_CELL,
       centre: [1, 2, FRACTION],
@@ -120,6 +147,17 @@ describe("the world view's model", () => {
     expect(
       readoutText({ index: 0, kind: "agent", layer: "Boids", position: [FRACTION, 0, 1] }),
     ).toBe("Boids 1 at (0.250, 0, 1)");
+    expect(
+      readoutText({
+        alert: FAR,
+        bodyKind: "rockyDead",
+        kind: "body",
+        name: "Quin",
+        population: 0,
+        position: [1, 0, 0],
+        tempK: QUIN_TEMP,
+      }),
+    ).toContain("Quin (rockyDead)");
   });
 
   it("summarises what the view shows for a screen reader", () => {
@@ -137,5 +175,28 @@ describe("the world view's model", () => {
     expect(text).toBe(
       "Globe of 362 cells, 362 drawn. Height from 0 to 1. Agents: 2 organisms. Viewed from the front, 26 degrees above, at distance 3.2.",
     );
+    expect(
+      worldSummary({
+        agents: [],
+        axes: [0, 1, 2],
+        camera: defaultCamera("orbital"),
+        drawn: BODY_COUNT,
+        layer: { high: 1, label: "Water", low: 0 },
+        mode: "orbital",
+        size: [BODY_COUNT],
+      }),
+    ).toContain("Orbital view of Eta Leporis, 12 bodies.");
+    expect(
+      worldSummary({
+        agents: [],
+        axes: [0, 1, 2],
+        camera: defaultCamera("topopolis"),
+        drawn: SEGMENT_CELLS,
+        layer: { high: 1, label: "Water", low: 0 },
+        mode: "topopolis",
+        segment: VIEWED_SEGMENT,
+        size: [SEGMENT_CELLS],
+      }),
+    ).toContain("Topopolis segment 42, 384 cells drawn.");
   });
 });

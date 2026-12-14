@@ -13,6 +13,14 @@ const OTHER_HELD = 3;
 const INSPECTED = 7;
 const UNIT_DIGITS = 5;
 const DIMENSIONS = 3;
+const HEAVENS_RIVER_SEGMENTS = 1_800_000;
+const TEST_SEGMENT = 123_456;
+const TOPOPOLIS_CELLS = 384;
+const SLICE_WIDTH = 16;
+const SLICE_HEIGHT = 8;
+const SLICE_CELLS = SLICE_WIDTH * SLICE_HEIGHT;
+const DOCK_COUNT = 9;
+const TOPOPOLIS_COORD_PARTS = 4;
 
 function frames(received: readonly WorkerResponse[]): Extract<WorkerResponse, { type: "frame" }>[] {
   return received.flatMap((response) => (response.type === "frame" ? [response] : []));
@@ -141,5 +149,64 @@ describe("the runner's three-dimensional drawings", () => {
     expect(inspection.centre).toHaveLength(DIMENSIONS);
     handle({ entry: CUBE_SIDE ** DIMENSIONS, type: "inspect" });
     expect(received.at(-1)?.type).toBe("error");
+  });
+
+  it("renders Heaven's River across orbital, topopolis, and slice views while preserving snapshot digest", () => {
+    const { handle, received } = started("heavens-river", {}, worldView("orbital", []));
+    const ready = received.find((response) => response.type === "ready");
+    if (ready?.type !== "ready" || ready.topopolis === undefined) {
+      throw new Error("heavens-river publishes topopolis metadata");
+    }
+    expect(ready.modes).toEqual(["orbital", "topopolis", "slice"]);
+    expect(ready.topopolis.segments).toBe(HEAVENS_RIVER_SEGMENTS);
+    expect(ready.topopolis.dockSegments).toHaveLength(DOCK_COUNT);
+    const [orbitalFrame] = frames(received);
+    if (orbitalFrame?.orbital === undefined) {
+      throw new Error("orbital frame missing");
+    }
+    expect(orbitalFrame.mode).toBe("orbital");
+    expect(orbitalFrame.orbital.bodies.length).toBeGreaterThan(0);
+    const baselineDigest = orbitalFrame.digest;
+
+    handle({
+      type: "view",
+      view: {
+        ...worldView("topopolis", [TEST_SEGMENT, 0, 0]),
+        cutaway: "interior",
+        segment: TEST_SEGMENT,
+      },
+    });
+    const topoFrame = frames(received).at(-1);
+    expect(topoFrame?.mode).toBe("topopolis");
+    expect(topoFrame?.segmentFrame?.segment).toBe(TEST_SEGMENT);
+    expect(topoFrame?.values).toHaveLength(TOPOPOLIS_CELLS);
+    expect(topoFrame?.digest).toBe(baselineDigest);
+
+    handle({ entry: 0, type: "inspect" });
+    const inspection = received.at(-1);
+    if (inspection?.type !== "inspection") {
+      throw new Error("expected topopolis inspection");
+    }
+    expect(inspection.centre).toHaveLength(TOPOPOLIS_COORD_PARTS);
+    expect(inspection.centre[0]).toBe(TEST_SEGMENT);
+    expect(inspection.values.every((entry) => Number.isFinite(entry.value))).toBe(true);
+
+    handle({
+      type: "view",
+      view: {
+        axes: [0, 1],
+        cells: true,
+        fixed: [TEST_SEGMENT, 0, 0],
+        hiddenAgents: [],
+        layer: 0,
+        segment: TEST_SEGMENT,
+      },
+    });
+    const sliceFrame = frames(received).at(-1);
+    expect(sliceFrame?.mode).toBe("slice");
+    expect([sliceFrame?.width, sliceFrame?.height]).toEqual([SLICE_WIDTH, SLICE_HEIGHT]);
+    expect(sliceFrame?.values).toHaveLength(SLICE_CELLS);
+    expect(sliceFrame?.segmentFrame?.segment).toBe(TEST_SEGMENT);
+    expect(sliceFrame?.digest).toBe(baselineDigest);
   });
 });

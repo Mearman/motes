@@ -145,6 +145,27 @@ describe("worker protocol", () => {
     expect(sent.type === "frame" && sent.values.byteLength).toBe(0);
   });
 
+  it("deduplicates shared backing ArrayBuffers so structuredClone transfers cleanly", () => {
+    const base = frame();
+    if (base.type !== "frame" || base.agents[0] === undefined) {
+      throw new Error("expected frame with one agent layer");
+    }
+    const shared = new Float32Array(0);
+    const sharedFrame: WorkerResponse = {
+      ...base,
+      agents: [
+        {
+          index: 0,
+          marks: { ...base.agents[0].marks, dx: shared, dy: shared, dz: shared, z: shared },
+        },
+      ],
+    };
+    const buffers = transferablesOf(sharedFrame);
+    expect(new Set(buffers).size).toBe(buffers.length);
+    expect(buffers).toHaveLength(MARK_ARRAYS);
+    structuredClone(sharedFrame, { transfer: buffers });
+  });
+
   it("covers every message type of each union", () => {
     expect(new Set(REQUESTS.map((request) => request.type)).size).toBe(REQUESTS.length);
     expect(new Set(responses().map((response) => response.type)).size).toBe(responses().length);

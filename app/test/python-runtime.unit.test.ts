@@ -12,6 +12,9 @@ const WHEELS = join(ROOT, "crates", "motes-py", "dist-pyodide");
 const MODELS = join(ROOT, "examples", "python");
 /** Starting Pyodide and installing the engine reads about fourteen megabytes and compiles them, slow on a loaded machine. */
 const START_TIMEOUT_MS = 120_000;
+const EXPECTED_FORMAT_VERSION = 3;
+const MANIFEST_SCHEMA_DESCRIPTOR =
+  "motes-v3-manifest|top:baselines,crossLanguageModels,formatVersion,maths,noise,rng,schemaHash,search,searchNumeric,spaces,transfers,worlds|space:axisSizes,cellContaining,cellCount,cellsWithin(0, 2),centres,kind,reverseEdge,rowStart,sources,targets|world:probesAfterEachTick,snapshots";
 
 interface ModelDigests {
   readonly seed: number;
@@ -19,28 +22,42 @@ interface ModelDigests {
   readonly models: Readonly<Record<string, { readonly digest: string; readonly module: string }>>;
 }
 
+function isObjectRecord(value: unknown): value is Readonly<Record<string, unknown>> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 function isModelDigests(value: unknown): value is ModelDigests {
   return (
-    typeof value === "object" &&
-    value !== null &&
+    isObjectRecord(value) &&
     "seed" in value &&
     typeof value.seed === "number" &&
     "ticks" in value &&
     typeof value.ticks === "number" &&
     "models" in value &&
-    typeof value.models === "object"
+    isObjectRecord(value.models)
   );
 }
 
 function readDigests(): ModelDigests {
   const parsed: unknown = JSON.parse(
-    readFileSync(join(ROOT, "test", "fixtures", "python-model-digests.json"), "utf8"),
+    readFileSync(join(ROOT, "crates", "motes", "tests", "golden", "v3_manifest.json"), "utf8"),
   );
-  if (!isModelDigests(parsed)) {
-    throw new TypeError("python-model-digests.json is malformed");
+  if (!isObjectRecord(parsed)) {
+    throw new TypeError("v3_manifest.json is malformed");
+  }
+  if (parsed.formatVersion !== EXPECTED_FORMAT_VERSION) {
+    throw new Error(`expected formatVersion === 3, got ${String(parsed.formatVersion)}`);
+  }
+  const expectedHash = fnv1a64(new TextEncoder().encode(MANIFEST_SCHEMA_DESCRIPTOR));
+  if (parsed.schemaHash !== expectedHash) {
+    throw new Error(`expected schemaHash ${expectedHash}, got ${String(parsed.schemaHash)}`);
+  }
+  const crossLanguage = parsed.crossLanguageModels;
+  if (!isModelDigests(crossLanguage)) {
+    throw new TypeError("v3_manifest.json crossLanguageModels is malformed");
   }
 
-  return parsed;
+  return crossLanguage;
 }
 
 /** The one motes wheel built for Pyodide, which `pnpm build:pyodide` makes. */
