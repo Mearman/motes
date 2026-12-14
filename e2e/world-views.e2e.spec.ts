@@ -291,33 +291,35 @@ async function openIn(name: string, baseURL: string, link: string): Promise<Worl
   }
 }
 
-test("opens a 3D link made in one engine with the same view in every engine", async ({
-  baseURL,
-  browserName,
-  page,
-}) => {
-  if (baseURL === undefined) {
-    throw new Error("the configuration names no address the app is served at");
-  }
-  await page.goto("/#/model/life-hypercubic");
-  await expectWebGL2(page);
-  const canvas = page.getByTestId("world-canvas");
-  await expect(canvas).toBeVisible({ timeout: FRAME_MS });
-  await canvas.focus();
-  await canvas.press("ArrowRight");
-  await canvas.press("ArrowUp");
-  await expect
-    .poll(async () => (await addressState(page)).view.world?.camera.pitch, { timeout: ADDRESS_MS })
-    .toBeGreaterThan(OPENING.pitch);
-  const made = await addressState(page);
-  const link = new URL(page.url()).hash;
-  // The link is made in this project's engine and opened in each of the others, as the address checks do.
-  const names = Object.keys(ENGINES).filter(
-    (engine) => requested.includes(engine) && engine !== browserName,
-  );
-  const opened = await Promise.all(names.map(async (name) => openIn(name, baseURL, `/${link}`)));
-  for (const [index, world] of opened.entries()) {
-    // Every engine draws the link in 3D and keeps its view.
-    expect(world, names[index]).toEqual(made.view.world);
-  }
-});
+test(
+  "opens a 3D link made in one engine with the same view in every engine",
+  { tag: "@cross-engine" },
+  async ({ baseURL, browserName, page }) => {
+    if (baseURL === undefined) {
+      throw new Error("the configuration names no address the app is served at");
+    }
+    await page.goto("/#/model/life-hypercubic");
+    await expectWebGL2(page);
+    const canvas = page.getByTestId("world-canvas");
+    await expect(canvas).toBeVisible({ timeout: FRAME_MS });
+    await canvas.focus();
+    await canvas.press("ArrowRight");
+    await canvas.press("ArrowUp");
+    await expect
+      .poll(async () => (await addressState(page)).view.world?.camera.pitch, {
+        timeout: ADDRESS_MS,
+      })
+      .toBeGreaterThan(OPENING.pitch);
+    const made = await addressState(page);
+    const link = new URL(page.url()).hash;
+    // The link is made in this project's engine and opened in each of the others, as the address checks do.
+    const names = Object.keys(ENGINES).filter(
+      (engine) => requested.includes(engine) && engine !== browserName,
+    );
+    const opened = await Promise.all(names.map(async (name) => openIn(name, baseURL, `/${link}`)));
+    for (const [index, world] of opened.entries()) {
+      // Every engine draws the link in 3D and keeps its view.
+      expect(world, names[index]).toEqual(made.view.world);
+    }
+  },
+);
