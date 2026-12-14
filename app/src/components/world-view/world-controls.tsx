@@ -162,7 +162,12 @@ export function WorldControls(props: WorldControlsProps): ReactElement | undefin
           <Group justify="space-between" wrap="nowrap">
             <Text size="xs">Position along {axisName(axis)}</Text>
             <Group gap="xs" wrap="nowrap">
-              <Text ff="monospace" size="xs">
+              <Text
+                c="dimmed"
+                ff="monospace"
+                size="xs"
+                style={{ fontVariantNumeric: "tabular-nums" }}
+              >
                 {position} / {size - 1}
               </Text>
               {isPlayer ? (
@@ -261,7 +266,7 @@ export function WorldControls(props: WorldControlsProps): ReactElement | undefin
         onClick={() => {
           setWorld({ ...world, camera: defaultCamera(world.mode) });
         }}
-        size="compact-xs"
+        size="compact-sm"
         variant="default"
       >
         Reset camera
@@ -302,6 +307,9 @@ export function WorldControls(props: WorldControlsProps): ReactElement | undefin
 
   return (
     <Stack aria-label="View" component="section" gap="xs">
+      <Text c="dimmed" fw={700} size="xs" tt="uppercase">
+        View
+      </Text>
       {modeControl}
       {axisSelects}
       {heldSliders(held)}

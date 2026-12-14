@@ -8,12 +8,16 @@ const SWATCH_PX = 12;
 const ARROW_TURN = "rotate(45deg)";
 
 /** The widest the tick scrubber's least width is, in pixels, before the bar wraps it onto a row of its own. */
-const SCRUBBER_MIN_PX = 160;
-const SPEED_WIDTH_PX = 96;
+const SCRUBBER_MIN_PX = 132;
+const SPEED_WIDTH_PX = 84;
+const NARROW_SPEED_WIDTH_PX = 76;
 const SEED_WIDTH_PX = 150;
 const NARROW_SEED_WIDTH_PX = 96;
 /** The least height in pixels the stage's spare space must have for the plot to be drawn there. */
-const STAGE_PLOT_MIN_PX = 96;
+const STAGE_PLOT_MIN_PX = 124;
+const STAGE_PLOT_CHROME_PX = 68;
+const PLOT_MAX_HEIGHT_PX = 108;
+const INSPECTOR_DIGEST_PX = 11;
 const PLAY_WIDTH_PX = 96;
 /** The side of a transport button beside Play, in pixels: Mantine's large action icon. */
 const TRANSPORT_PX = 34;
@@ -21,8 +25,17 @@ const TRANSPORT_PX = 34;
 const NARROW_WORLD_VH = 38;
 /** A phone's width: Mantine's `sm` breakpoint, as the workbench's. */
 const NARROW = "screen and (max-width: 47.99em)";
+/** Smallest phone width below which the numeric speed readout hides to keep the speed row single-line. */
+const TINY_PHONE = "screen and (max-width: 22.5em)";
 /** The toolbar's padding above and below its controls, in pixels. */
 const TOOLBAR_PAD_PX = 4;
+const TOOLBAR_DIVIDER_PX = 20;
+const TOOLBAR_WRAP_PX = 760;
+const COLOUR_BAR_HEIGHT_PX = 8;
+const PILL_GAP_PX = 5;
+const GAP_SM_PX = 6;
+/** Minimum WCAG 2.2 SC 2.5.8 target height for legend toggle buttons. */
+const LEGEND_TARGET_PX = 24;
 /** The least width of the readouts beside the world where the stage is wider than tall, in pixels: room for a metric's name and value on a line. */
 const SIDE_READOUT_MIN_PX = 160;
 
@@ -52,10 +65,21 @@ export const toolbar = style({
   backgroundColor: workbench.panel,
   border: `${rem(1)} solid ${workbench.divider}`,
   borderRadius: vars.radius.md,
+  containerType: "inline-size",
   display: "flex",
   flexWrap: "wrap",
   gap: vars.spacing.xs,
   padding: `${rem(TOOLBAR_PAD_PX)} ${vars.spacing.xs}`,
+});
+
+/** Subtle hairline divider separating logical control groups when the toolbar spans one row. */
+export const toolbarDivider = style({
+  backgroundColor: workbench.divider,
+  flex: "none",
+  height: rem(TOOLBAR_DIVIDER_PX),
+  width: rem(1),
+  "@container": { [`(max-width: ${String(TOOLBAR_WRAP_PX)}px)`]: { display: "none" } },
+  "@media": { [NARROW]: { display: "none" } },
 });
 
 /** The tick scrubber, which takes the bar's spare width. */
@@ -65,7 +89,21 @@ export const tickSlider = style({
 });
 
 /** The speed slider. */
-export const speedSlider = style({ width: rem(SPEED_WIDTH_PX) });
+export const speedSlider = style({
+  width: rem(SPEED_WIDTH_PX),
+  "@media": { [NARROW]: { width: rem(NARROW_SPEED_WIDTH_PX) } },
+});
+
+/** Fixed-width live speed readout beside the speed slider so controls never shift as digits change. */
+export const speedValue = style({
+  color: workbench.quiet,
+  flex: "none",
+  fontFamily: vars.fontFamilyMonospace,
+  fontVariantNumeric: "tabular-nums",
+  textAlign: "right",
+  width: "5ch",
+  "@media": { [TINY_PHONE]: { display: "none" } },
+});
 
 /** The seed field, wide enough for the largest seed, and narrower on a phone so the transport and the seed share a row. */
 export const seedField = style({
@@ -172,13 +210,18 @@ export const stagePlot = style({
 
 /** The plot itself, hidden in a stage too short to read it. */
 export const stagePlotFigure = style({
+  borderTop: `${rem(1)} solid ${workbench.borderSubtle}`,
+  paddingTop: vars.spacing.xs,
   "@container": { [`(max-height: ${String(STAGE_PLOT_MIN_PX)}px)`]: { display: "none" } },
 });
 
-globalStyle(`${stagePlotFigure} svg`, { maxHeight: `calc(100cqh - ${vars.spacing.xl})` });
+globalStyle(`${stagePlotFigure} svg`, {
+  maxHeight: `min(${rem(PLOT_MAX_HEIGHT_PX)}, calc(100cqh - ${rem(STAGE_PLOT_CHROME_PX)}))`,
+});
 
 /** The positioned box that holds the cell canvas with the agent canvas laid exactly over it, sized by the stage to the largest box of the picture's shape the area holds. */
 export const pictureFrame = style({
+  cursor: "crosshair",
   maxHeight: "100%",
   maxWidth: "100%",
   position: "relative",
@@ -198,13 +241,31 @@ export const worldFrame = style({
 
 globalStyle(`${worldFrame} > *`, { maxHeight: "100%" });
 
+/** Framed inline bar displaying the cell or agent picked on the 2D slice. */
+export const readoutBar = style({
+  alignItems: "center",
+  backgroundColor: workbench.surfaceSubtle,
+  border: `${rem(1)} solid ${workbench.divider}`,
+  borderRadius: vars.radius.sm,
+  display: "flex",
+  gap: vars.spacing.xs,
+  justifyContent: "space-between",
+  padding: `${rem(2)} ${vars.spacing.xs}`,
+});
+
 /** The readout of the cell last picked on the slice. */
-export const readoutLine = style({ display: "block", overflowWrap: "anywhere" });
+export const readoutLine = style({
+  alignItems: "center",
+  display: "flex",
+  gap: rem(GAP_SM_PX),
+  minWidth: 0,
+  overflowWrap: "anywhere",
+});
 
 /** The metrics of the tick shown and the world's digest, on one line that wraps. */
 export const metricsStrip = style({
-  alignItems: "baseline",
-  columnGap: vars.spacing.md,
+  alignItems: "center",
+  gap: `${rem(TOOLBAR_PAD_PX)} ${vars.spacing.md}`,
   display: "flex",
   flexWrap: "wrap",
   fontVariantNumeric: "tabular-nums",
@@ -214,12 +275,38 @@ export const metricsStrip = style({
 globalStyle(`${metricsStrip} > p`, {
   display: "flex",
   flexWrap: "wrap",
-  columnGap: vars.spacing.md,
+  gap: rem(TOOLBAR_PAD_PX),
   margin: 0,
+  overflowWrap: "anywhere",
+});
+
+/** Structured metric readout pill inside the strip (keeps sibling textContent contiguous). */
+export const metricPill = style({
+  alignItems: "baseline",
+  backgroundColor: workbench.surfaceSubtle,
+  border: `${rem(1)} solid ${workbench.borderSubtle}`,
+  borderRadius: vars.radius.sm,
+  display: "inline-flex",
+  gap: rem(PILL_GAP_PX),
+  padding: `${rem(1)} ${rem(GAP_SM_PX)}`,
+});
+
+export const metricKey = style({
+  color: workbench.quiet,
+  fontSize: vars.fontSizes.xs,
+});
+
+export const metricVal = style({
+  fontFamily: vars.fontFamilyMonospace,
+  fontWeight: 600,
 });
 
 /** The digest that shows two engines reached the same world, in the monospace face so its digits line up. */
-export const digest = style({});
+export const digest = style({
+  alignItems: "center",
+  display: "inline-flex",
+  gap: rem(TOOLBAR_PAD_PX),
+});
 
 globalStyle(`${digest} output`, { fontFamily: vars.fontFamilyMonospace });
 
@@ -227,6 +314,8 @@ globalStyle(`${digest} output`, { fontFamily: vars.fontFamilyMonospace });
 export const pixelCanvas = style({
   backgroundColor: workbench.stage,
   border: `${rem(1)} solid ${workbench.divider}`,
+  borderRadius: vars.radius.sm,
+  boxShadow: vars.shadows.xs,
   display: "block",
   height: "100%",
   imageRendering: "pixelated",
@@ -247,6 +336,8 @@ export const agentCanvas = style({
 export const plotSvg = style({
   display: "block",
   height: "auto",
+  maxHeight: rem(PLOT_MAX_HEIGHT_PX),
+  touchAction: "none",
   width: "100%",
 });
 
@@ -255,6 +346,45 @@ export const plotFrame = style({
   fill: workbench.panel,
   stroke: workbench.divider,
 });
+
+/** Quiet dashed reference gridline inside the live metrics plot. */
+export const plotGridLine = style({
+  stroke: workbench.divider,
+  strokeDasharray: "3 3",
+  strokeWidth: 1,
+});
+
+/** Interactive hover crosshair inside the live metrics plot. */
+export const plotCrosshair = style({
+  stroke: workbench.quiet,
+  strokeWidth: 1,
+});
+
+/** Clickable legend chip inside the metrics plot, sized to meet the 24px target minimum. */
+export const plotLegendChip = style({
+  alignItems: "center",
+  border: `${rem(1)} solid ${workbench.borderSubtle}`,
+  borderRadius: vars.radius.sm,
+  cursor: "pointer",
+  display: "inline-flex",
+  fontVariantNumeric: "tabular-nums",
+  maxWidth: "100%",
+  minHeight: rem(LEGEND_TARGET_PX),
+  padding: `${rem(2)} ${vars.spacing.xs}`,
+  transition: "background-color 120ms ease-out, opacity 120ms ease-out",
+  selectors: {
+    "&:hover": { backgroundColor: workbench.surfaceSubtle },
+    "&[data-hidden]": { opacity: 0.5 },
+    "&:focus-visible": {
+      outline: `${rem(2)} solid ${vars.colors.primaryColors.filled}`,
+      outlineOffset: rem(1),
+    },
+  },
+  "@media": { "(prefers-reduced-motion: reduce)": { transition: "none" } },
+});
+
+/** A legend entry of the plot: its swatch, name, and sample value, breaking gracefully if a metric name is very long. */
+export const legendEntry = style({ minWidth: 0, overflowWrap: "anywhere" });
 
 /** A legend swatch: a small square of a line's or a layer's colour. */
 export const swatch = style({
@@ -283,6 +413,55 @@ export const headedSwatch = style([
   agentSwatch,
   { borderRadius: "50% 0 50% 50%", transform: ARROW_TURN },
 ]);
+
+/** Subtle gradient colourbar strip showing a continuous cell layer's value mapping. */
+export const colourBar = style({
+  border: `${rem(1)} solid ${workbench.divider}`,
+  borderRadius: vars.radius.xs,
+  height: rem(COLOUR_BAR_HEIGHT_PX),
+  width: "100%",
+});
+
+/** Card wrapper for each layer switch, dimmed when unchecked. */
+export const layerCard = style({
+  backgroundColor: workbench.surface,
+  transition: "opacity 120ms ease-out",
+  selectors: { "&[data-hidden]": { opacity: 0.72 } },
+  "@media": { "(prefers-reduced-motion: reduce)": { transition: "none" } },
+});
+
+/** Highlighted inspector card when a cell or agent is selected. */
+export const inspectorCard = style({
+  backgroundColor: workbench.accentTint,
+  borderColor: vars.colors.primaryColors.filled,
+});
+
+/** Quiet prompt card inside the inspector before a cell or agent is picked. */
+export const inspectorPrompt = style({
+  backgroundColor: workbench.surfaceSubtle,
+});
+
+/** Compact monospace styling so 16-character snapshot digests stay on one line at default panel width. */
+export const inspectorDigest = style({
+  fontSize: rem(INSPECTOR_DIGEST_PX),
+  overflowWrap: "anywhere",
+  paddingInline: rem(TOOLBAR_PAD_PX),
+});
+
+/** Header strip above the run table inside the bottom panel. */
+export const runTableHeader = style({
+  alignItems: "center",
+  borderBottom: `${rem(1)} solid ${workbench.borderSubtle}`,
+  display: "flex",
+  justifyContent: "space-between",
+  padding: `${rem(GAP_SM_PX)} ${vars.spacing.sm}`,
+});
+
+/** Opaque sticky table header so scrolled rows do not show through in the run table. */
+export const stickyTableHead = style({
+  backgroundColor: workbench.panel,
+  zIndex: 1,
+});
 
 /** A panel of the model in the side or bottom panel: a padded column that scrolls inside its pane. */
 export const modelPanel = style({

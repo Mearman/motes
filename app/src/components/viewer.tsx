@@ -23,6 +23,7 @@ import {
 } from "./model-panels.tsx";
 import { SEED_MAX, SPEED, Stage } from "./stage.tsx";
 import { supportsWebGL2 } from "./world-view/renderer.ts";
+import type { RenderWork } from "./world-view/renderer.ts";
 import { COMPACT_QUERY, WorldControls } from "./world-view/world-controls.tsx";
 import { cellReadout, fitWorldView } from "./world-view/view-model.ts";
 import type { Readout } from "./world-view/view-model.ts";
@@ -75,13 +76,14 @@ function ownsKey(target: EventTarget | null, key: string): boolean {
  */
 export function Viewer(props: ViewerProps): ReactElement {
   const { initial, model, printed } = props;
-  const { send, snapshot } = useRunner();
+  const { clearInspection, send, snapshot } = useRunner();
   const [build, setBuild] = useState({ seed: initial.seed, values: initial.values });
   const [rawView, setRawView] = useState<ViewOptions>(initial.view);
   const [speed, setSpeed] = useState<number>(SPEED.default);
   const [drawable, setDrawable] = useState(supportsWebGL2);
   const [fallback, setFallback] = useState(drawable ? undefined : NO_WEBGL);
   const [agentReadout, setAgentReadout] = useState<Readout | undefined>();
+  const [, setRenderWork] = useState<RenderWork | undefined>();
   const wasPlaying = useRef(false);
   const speedNow = useRef<number>(SPEED.default);
   const viewNow = useRef(initial.view);
@@ -126,6 +128,10 @@ export function Viewer(props: ViewerProps): ReactElement {
     [rawView, ready, view],
   );
   const readout = agentReadout ?? (inspection === undefined ? undefined : cellReadout(inspection));
+  const clearReadout = useCallback(() => {
+    setAgentReadout(undefined);
+    clearInspection();
+  }, [clearInspection]);
   const pickCell = useCallback(
     (entry: number) => {
       setAgentReadout(undefined);
@@ -257,6 +263,7 @@ export function Viewer(props: ViewerProps): ReactElement {
           back: () => {
             send({ type: "back" });
           },
+          clearReadout,
           copyLink: () => {
             void copy();
           },
@@ -320,9 +327,11 @@ export function Viewer(props: ViewerProps): ReactElement {
                 onCamera={(camera) => {
                   updateView({ ...view, world: { ...world.world, camera } });
                 }}
+                onClearReadout={clearReadout}
                 onFailure={failWorld}
                 onPickAgent={setAgentReadout}
                 onPickCell={pickCell}
+                onWork={setRenderWork}
                 readout={readout}
                 world={world.world}
               />
