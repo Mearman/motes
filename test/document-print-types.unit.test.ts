@@ -6,8 +6,11 @@ import { checkDocument, printTypeScript } from "../src/document/index.ts";
 import { TEMPLATES } from "./support/documents.ts";
 import { CHECK_TIMEOUT_MS, typeProblems } from "./support/type-check.ts";
 
-describe("the TypeScript every registered model prints", () => {
-  for (const { id } of listModels()) {
+/** A multi-tier model is built in Rust and has no document, so it has no printed program. */
+const DOCUMENTED = listModels().filter((model) => model.multiTier !== true);
+
+describe("the TypeScript every documented registered model prints", () => {
+  for (const { id } of DOCUMENTED) {
     it(
       `${id}: type checks with no problem, as the app's TypeScript view marks it`,
       async () => {
