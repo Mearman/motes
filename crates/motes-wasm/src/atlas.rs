@@ -598,8 +598,8 @@ impl EngineAtlas {
     ///
     /// A `RangeError` for invalid tier, kind, or field.
     #[wasm_bindgen(js_name = tierTotal)]
-    pub fn tier_total(&self, tier: usize, kind: &str, field: &str) -> Result<f64, JsValue> {
-        js_result(self.atlas.tier(tier).and_then(|world| world.total(kind, field)))
+    pub fn tier_total(&mut self, tier: usize, kind: &str, field: &str) -> Result<f64, JsValue> {
+        self.enter(|atlas| atlas.tier(tier)?.total(kind, field))
     }
 
     /// Count of living motes/cells of `kind` in `tier`.
@@ -721,8 +721,8 @@ impl EngineAtlas {
     /// # Errors
     ///
     /// A `RangeError` when serialisation fails.
-    pub fn serialise(&self) -> Result<Vec<u8>, JsValue> {
-        js_result(self.atlas.serialise())
+    pub fn serialise(&mut self) -> Result<Vec<u8>, JsValue> {
+        self.enter(|atlas| atlas.serialise())
     }
 
     /// Loads snapshot bytes into this atlas.

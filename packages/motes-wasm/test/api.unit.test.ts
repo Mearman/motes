@@ -532,6 +532,26 @@ describe("v3 Clean-Slate APIs", () => {
       ),
     ).toBe(true);
 
+    // Each channel constant names the channel the engine gives its links: a Spin Transfer link joins a dock to the next dock, a monorail link leaves every segment for many others, and a stay joins a cell to another of its ring.
+    const firstDock = macro.dockSegment(0);
+    expect(macro.links(firstDock, CH_SPIN_TRANSFER)).toEqual([
+      {
+        channel: CH_SPIN_TRANSFER,
+        delay: macro.lightDelayTicks(firstDock, macro.dockSegment(1)),
+        target: macro.dockSegment(1),
+      },
+    ]);
+    expect(macro.links(0, CH_MONORAIL).length).toBeGreaterThan(1);
+    expect(macro.links(0, CH_MONORAIL).every((link) => link.channel === CH_MONORAIL)).toBe(true);
+    const stayCell = interior.cellId({ axial: 0, circ: 0, segment: 0, shell: 0 });
+    const stays = interior.links(stayCell, CH_STAY);
+    expect(stays.length).toBeGreaterThan(0);
+    for (const stay of stays) {
+      expect(stay.channel).toBe(CH_STAY);
+      expect(interior.decode(stay.target)).toMatchObject({ axial: 0, segment: 0 });
+      expect(stay.target).not.toBe(stayCell);
+    }
+
     const small = createTopopolisSpace({
       axialCells: 2,
       braidRadiusAu: 0.04,
