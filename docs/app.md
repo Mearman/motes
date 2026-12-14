@@ -10,14 +10,15 @@ The viewer draws a model's patches as a cell layer through a palette. Free agent
 
 Each kind of space has its own view:
 
+- A multi-scale topopolis / orbital system (`heavens-river`) opens in `orbital` view (Eta Leporis, planets, 3-strand torus knot, docks) and switches into a 3D curved `topopolis` cylinder (`Exterior`, `Cutaway`, `Interior`) or an unwrapped 4-river `slice`.
 - A lattice of three axes opens as a `volume3d` box of cells to orbit, cut away and click.
 - A lattice of four axes opens as a `volume4d` box with a slider that plays through the fourth axis.
 - The planet's geodesic sphere opens as a `globe` of its own cells.
-- Every model also keeps its `slice`: a cut through two chosen axes, or a sphere's map.
+- Every model also keeps its `slice`: a cut through two chosen axes, a sphere's map, or an unwrapped topopolis river grid.
 
 [`viewer.md`](viewer.md) describes the modes and how they are drawn. A legend switches the patches and each agent layer on and off in every view. Clicking a cell or an agent reads out its coordinates and values in the `inspector` tab.
 
-The address always holds the whole reproducible state: model, parameters, seed, tick, what is drawn and from where. A link such as `#/run/1.<payload>` therefore shares a running model as it was shown.
+The address always holds the whole reproducible state: model, parameters, seed, tick, what is drawn and from where. A link such as `#/run/3.<payload>` therefore shares a running model as it was shown.
 
 The experiments page at `#/experiments` searches a model's parameters on a pool of workers in the browser. It shows live charts, offers downloads identical to `motes search` and writes links that rerun an experiment. See [`experiments.md`](experiments.md).
 
@@ -34,8 +35,8 @@ The workbench has these parts:
 The side panel's model view has three tabs:
 
 - **`parameters`:** a filter and collapsible groups appear when there are many parameters. A parameter changed from its default is marked, and can be reset on its own or with "Reset defaults".
-- **`layers`:** each layer is a card with its swatch, its count and its switch, and a colour bar with the range of its palette. A lattice of more than two dimensions also gets its slice here.
-- **`inspector`:** the cell under the pointer with every layer's value there, the world's tick, seed, lattice and digest (which can be copied), the metrics and the agents drawn. A selection can be dismissed, and a 3D view adds how it was rendered.
+- **`layers`:** each layer is a card with its swatch, its count and its switch, and a colour bar with the range of its palette. A lattice of more than two dimensions gets its slice here, and topopolis models display **Segment navigator** for jumping segments (`0..1,799,999`), strands, cutaway modes, docks, and promoting a viewed segment to simulation focus.
+- **`inspector`:** the cell under the pointer with every layer's value there, the world's tick, seed, lattice or segment count and digest (which can be copied), the metrics and the agents drawn. A selection can be dismissed, and a 3D view adds how it was rendered.
 
 The gallery at `#/` filters its models by name or topic and by category. The `plots` tab draws a crosshair that reads out every series at the pointer, and its legend switches series on and off. The `table` tab exports its runs as CSV.
 
