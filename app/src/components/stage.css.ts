@@ -212,6 +212,7 @@ export const metricsStrip = style({
 });
 
 globalStyle(`${metricsStrip} > p`, {
+  overflowWrap: "anywhere",
   display: "flex",
   flexWrap: "wrap",
   columnGap: vars.spacing.md,
@@ -301,3 +302,6 @@ export const searchButton = style({
 });
 
 globalStyle(`${searchButton} .mantine-Button-label`, { textAlign: "start", whiteSpace: "normal" });
+
+/** A legend entry of the plot: its swatch and name, the name breaking where it is longer than the room beside the swatch. */
+export const legendEntry = style({ minWidth: 0, overflowWrap: "anywhere" });

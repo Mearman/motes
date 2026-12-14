@@ -2,7 +2,7 @@ import { Box, Group, Text, useComputedColorScheme } from "@mantine/core";
 import type { ReactElement } from "react";
 import { categoricalClassCount, paletteColour } from "@mearman/motes/web";
 import { plotLines } from "../plot.ts";
-import { plotFrame, plotSvg, swatch } from "./stage.css.ts";
+import { legendEntry, plotFrame, plotSvg, swatch } from "./stage.css.ts";
 
 /** The properties of the metrics plot. */
 interface MetricsPlotProps {
@@ -76,7 +76,7 @@ export function MetricsPlot(props: MetricsPlotProps): ReactElement {
       </svg>
       <Group component="figcaption" gap="xs" mt={6}>
         {lines.map((line, index) => (
-          <Group component="span" gap={6} key={line.name} wrap="nowrap">
+          <Group className={legendEntry} component="span" gap={6} key={line.name} wrap="nowrap">
             <span className={swatch} style={{ background: lineColour(index, scheme) }} />
             <Text component="span" size="xs">
               {line.name}
