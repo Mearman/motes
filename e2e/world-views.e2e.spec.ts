@@ -36,6 +36,7 @@ const OPENING = defaultCamera("volume4d");
 /** The hypercube's default side, whose middle is where its fourth axis is held at first. */
 const HYPER_SIDE = 7;
 const W_AXIS = 3;
+const HEAVENS_RIVER_TEST_SEGMENT = 123_456;
 
 /**
  * Whether the page's browser can draw WebGL2, which decides whether the 3D path or its fallback is checked.
@@ -196,6 +197,72 @@ test.describe("the three-dimensional views", () => {
     await expect
       .poll(async () => (await addressState(page)).view.world, { timeout: ADDRESS_MS })
       .toBeUndefined();
+  });
+
+  test("draws Heaven's River in orbital and topopolis modes, navigates segments cleanly, preserves observation invariance, and round-trips links", async ({
+    page,
+  }) => {
+    await page.goto("/#/model/heavens-river");
+    await expectWebGL2(page);
+    const canvas = page.getByTestId("world-canvas");
+    await expect(canvas).toBeVisible({ timeout: FRAME_MS });
+    expect(await work(canvas, "draw-calls")).toBeGreaterThanOrEqual(1);
+    expect(await work(canvas, "cells")).toBeGreaterThanOrEqual(1);
+    const initialDigest = await page.getByLabel("Snapshot digest").textContent();
+
+    await page
+      .getByRole("radiogroup", { name: "View mode" })
+      .getByText("Topopolis", { exact: true })
+      .click();
+    const segmentInput = page.getByRole("textbox", { name: "Segment" });
+    await expect(segmentInput).toBeVisible();
+    await segmentInput.fill(String(HEAVENS_RIVER_TEST_SEGMENT));
+    await segmentInput.press("Enter");
+    await page
+      .getByRole("radiogroup", { name: "Cutaway mode" })
+      .getByText("Interior", { exact: true })
+      .click();
+
+    await expect
+      .poll(
+        async () => {
+          const state = await addressState(page);
+
+          return (
+            state.view.world?.mode === "topopolis" &&
+            state.view.segment === HEAVENS_RIVER_TEST_SEGMENT &&
+            state.view.cutaway === "interior"
+          );
+        },
+        { timeout: ADDRESS_MS },
+      )
+      .toBe(true);
+    expect(await page.getByLabel("Snapshot digest").textContent()).toBe(initialDigest);
+
+    const shareHash = new URL(page.url()).hash;
+    await page.goto(`/${shareHash}`);
+    await expect(page.getByTestId("world-canvas")).toBeVisible({ timeout: FRAME_MS });
+    const reloaded = await addressState(page);
+    expect(reloaded.view.world?.mode).toBe("topopolis");
+    expect(reloaded.view.segment).toBe(HEAVENS_RIVER_TEST_SEGMENT);
+    expect(reloaded.view.cutaway).toBe("interior");
+  });
+
+  test("falls back to the unwrapped 4-river slice on Heaven's River when WebGL2 is missing", async ({
+    page,
+  }) => {
+    await page.addInitScript(`{
+      const original = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (kind, ...rest) {
+        return kind === "webgl2" ? null : original.call(this, kind, ...rest);
+      };
+    }`);
+    await page.goto("/#/model/heavens-river");
+    await expect(page.getByTestId("world-fallback")).toBeVisible();
+    await expect(page.getByTestId("world-fallback")).toContainText("WebGL2 is unavailable");
+    await expect(page.getByRole("img", { name: /^Rivers & Straits at tick/u })).toBeVisible();
+    await expect(page.getByTestId("world-canvas")).toHaveCount(0);
+    expect((await addressState(page)).view.world?.mode).toBe("orbital");
   });
 });
 

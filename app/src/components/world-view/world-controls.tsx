@@ -45,6 +45,10 @@ const BOX_AXES = 3;
 /** The width of the menu of axes and cut in the compact strip, in pixels: three axis selects across, as the panel holds them. */
 const POPOVER_WIDTH_PX = 300;
 
+function isBoxMode(mode: ViewMode): boolean {
+  return mode === "volume3d" || mode === "volume4d";
+}
+
 /**
  * The view for a mode the user switched to: the first three axes and the mode's camera, or the slice.
  * @param mode - The mode.
@@ -55,7 +59,7 @@ function switchedWorld(mode: ViewMode, current: WorldView | undefined): WorldVie
   if (mode === "slice") {
     return undefined;
   }
-  if (current !== undefined && current.mode !== "globe" && mode !== "globe") {
+  if (current !== undefined && isBoxMode(current.mode) && isBoxMode(mode)) {
     return { ...current, mode };
   }
 
@@ -71,7 +75,8 @@ export function WorldControls(props: WorldControlsProps): ReactElement | undefin
   const { compact = false, drawable, modes, onChange, sizes, view } = props;
   const world = view.world;
   const [playing, setPlaying] = useState(false);
-  const held = world === undefined ? [] : heldAxes(sizes.length, world.axes);
+  const showBoxControls = world !== undefined && isBoxMode(world.mode);
+  const held = showBoxControls ? heldAxes(sizes.length, world.axes) : [];
   const [player] = held;
   const playerSize = player === undefined ? 0 : (sizes[player] ?? 0);
 
@@ -120,37 +125,36 @@ export function WorldControls(props: WorldControlsProps): ReactElement | undefin
       value={world?.mode ?? "slice"}
     />
   );
-  const axisSelects =
-    world === undefined || world.mode === "globe" ? undefined : (
-      <Group gap="xs" grow>
-        {(["Across", "Up", "In depth"] as const).map((label, slot) => (
-          <Select
-            allowDeselect={false}
-            data={axisOptions}
-            key={label}
-            label={label}
-            onChange={(value) => {
-              if (value === null) {
-                return;
-              }
-              const chosen = Number(value);
-              const axes = [...world.axes];
-              const previous = axes[slot] ?? chosen;
-              // Choosing an axis already drawn swaps the two, so the three stay different.
-              const other = axes.indexOf(chosen);
-              if (other >= 0) {
-                axes[other] = previous;
-              }
-              axes[slot] = chosen;
-              const [a = 0, b = 1, c = 2] = axes;
-              setWorld({ ...world, axes: [a, b, c] });
-            }}
-            size="xs"
-            value={String(world.axes[slot] ?? slot)}
-          />
-        ))}
-      </Group>
-    );
+  const axisSelects = showBoxControls ? (
+    <Group gap="xs" grow>
+      {(["Across", "Up", "In depth"] as const).map((label, slot) => (
+        <Select
+          allowDeselect={false}
+          data={axisOptions}
+          key={label}
+          label={label}
+          onChange={(value) => {
+            if (value === null) {
+              return;
+            }
+            const chosen = Number(value);
+            const axes = [...world.axes];
+            const previous = axes[slot] ?? chosen;
+            // Choosing an axis already drawn swaps the two, so the three stay different.
+            const other = axes.indexOf(chosen);
+            if (other >= 0) {
+              axes[other] = previous;
+            }
+            axes[slot] = chosen;
+            const [a = 0, b = 1, c = 2] = axes;
+            setWorld({ ...world, axes: [a, b, c] });
+          }}
+          size="xs"
+          value={String(world.axes[slot] ?? slot)}
+        />
+      ))}
+    </Group>
+  ) : undefined;
   const heldSliders = (axes: readonly number[]): ReactElement[] =>
     axes.map((axis) => {
       const size = sizes[axis] ?? 1;
@@ -207,59 +211,58 @@ export function WorldControls(props: WorldControlsProps): ReactElement | undefin
         </Stack>
       );
     });
-  const cutControls =
-    world === undefined || world.mode === "globe" ? undefined : (
-      <Stack gap={4}>
-        <Switch
-          checked={clip !== undefined}
-          label="Cut away part of the box"
-          onChange={(event) => {
-            const axis = BOX_AXES - 1;
-            const size = sizes[world.axes[axis] ?? 0] ?? 1;
-            setWorld({
-              ...world,
-              clip: event.currentTarget.checked
-                ? { axis, position: Math.floor((size - 1) / 2) }
-                : undefined,
-            });
-          }}
-          size="xs"
-        />
-        {clip === undefined ? undefined : (
-          <>
-            <SegmentedControl
-              aria-label="Cut along"
-              data={world.axes.map((axis, slot) => ({
-                label: axisName(axis),
-                value: String(slot),
-              }))}
-              onChange={(value) => {
-                const axis = Number(value);
-                const size = sizes[world.axes[axis] ?? 0] ?? 1;
-                setWorld({
-                  ...world,
-                  clip: { axis, position: Math.min(clip.position, size - 1) },
-                });
-              }}
-              size="xs"
-              value={String(clip.axis)}
-            />
-            <Slider
-              thumbLabel="Last position kept"
-              label={(value) => `${axisName(world.axes[clip.axis] ?? 0)} ≤ ${String(value)}`}
-              max={(sizes[world.axes[clip.axis] ?? 0] ?? 1) - 1}
-              min={0}
-              onChange={(position) => {
-                setWorld({ ...world, clip: { ...clip, position } });
-              }}
-              size="sm"
-              step={1}
-              value={clip.position}
-            />
-          </>
-        )}
-      </Stack>
-    );
+  const cutControls = showBoxControls ? (
+    <Stack gap={4}>
+      <Switch
+        checked={clip !== undefined}
+        label="Cut away part of the box"
+        onChange={(event) => {
+          const axis = BOX_AXES - 1;
+          const size = sizes[world.axes[axis] ?? 0] ?? 1;
+          setWorld({
+            ...world,
+            clip: event.currentTarget.checked
+              ? { axis, position: Math.floor((size - 1) / 2) }
+              : undefined,
+          });
+        }}
+        size="xs"
+      />
+      {clip === undefined ? undefined : (
+        <>
+          <SegmentedControl
+            aria-label="Cut along"
+            data={world.axes.map((axis, slot) => ({
+              label: axisName(axis),
+              value: String(slot),
+            }))}
+            onChange={(value) => {
+              const axis = Number(value);
+              const size = sizes[world.axes[axis] ?? 0] ?? 1;
+              setWorld({
+                ...world,
+                clip: { axis, position: Math.min(clip.position, size - 1) },
+              });
+            }}
+            size="xs"
+            value={String(clip.axis)}
+          />
+          <Slider
+            thumbLabel="Last position kept"
+            label={(value) => `${axisName(world.axes[clip.axis] ?? 0)} ≤ ${String(value)}`}
+            max={(sizes[world.axes[clip.axis] ?? 0] ?? 1) - 1}
+            min={0}
+            onChange={(position) => {
+              setWorld({ ...world, clip: { ...clip, position } });
+            }}
+            size="sm"
+            step={1}
+            value={clip.position}
+          />
+        </>
+      )}
+    </Stack>
+  ) : undefined;
   const resetCamera =
     world === undefined ? undefined : (
       <Button
@@ -274,15 +277,15 @@ export function WorldControls(props: WorldControlsProps): ReactElement | undefin
     );
 
   if (compact) {
-    // One strip under the picture: the mode, the axis that plays, and a menu holding the rest (a globe has only its camera reset, so no menu), so the picture keeps its height on a phone.
+    // One strip under the picture: the mode, the axis that plays, and a menu holding the rest (a globe, orbital, or topopolis view has only its camera reset, so no menu), so the picture keeps its height on a phone.
     const [first, ...others] = held;
 
     return (
       <Stack aria-label="View" component="section" gap="xs">
         <Group gap="xs" justify="space-between" wrap="nowrap">
           {modeControl}
-          {world?.mode === "globe" ? resetCamera : undefined}
-          {world === undefined || world.mode === "globe" ? undefined : (
+          {world !== undefined && !isBoxMode(world.mode) ? resetCamera : undefined}
+          {showBoxControls ? (
             <Popover position="top-end" shadow="md" width={POPOVER_WIDTH_PX} withArrow>
               <Popover.Target>
                 <Button aria-label="Axes and cut" size="compact-sm" variant="default">
@@ -298,7 +301,7 @@ export function WorldControls(props: WorldControlsProps): ReactElement | undefin
                 </Stack>
               </Popover.Dropdown>
             </Popover>
-          )}
+          ) : undefined}
         </Group>
         {world === undefined || first === undefined ? undefined : heldSliders([first])}
       </Stack>

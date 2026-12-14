@@ -26,6 +26,7 @@ import cases from "./fixtures/web-world-view-cases.json" with { type: "json" };
 
 const VOLUME = cases.volume;
 const CUBE_SIDE = VOLUME.cubeSide;
+const TOPOPOLIS_SEGMENTS = 1_800_000;
 const LIFE = { field: "alive", kind: "cell" };
 const BINARY = { palette: "binary", range: [0, 1] } as const;
 const OPAQUE = 255;
@@ -70,12 +71,16 @@ describe("view modes", () => {
     expect(spaceShape(cube)).toEqual({
       axisSizes: [CUBE_SIDE, CUBE_SIDE, CUBE_SIDE],
       dimensions: AXES,
+      spaceKind: "cubic",
     });
     expect(defaultWorldView(spaceShape(cube))?.mode).toBe("volume3d");
     using planet = createModelWorld("planet", { size: 2 }, 1);
     expect(defaultWorldView(spaceShape(planet))?.mode).toBe("globe");
     using life = createModelWorld("life", {}, 1);
     expect(defaultWorldView(spaceShape(life))).toBeUndefined();
+    using hr = createModelWorld("heavens-river", {}, 1);
+    expect(viewModes(spaceShape(hr))).toEqual(["orbital", "topopolis", "slice"]);
+    expect(defaultWorldView(spaceShape(hr))?.mode).toBe("orbital");
   });
 
   it("fits a view to the space: unknown modes to the slice, axes made different, the clip into its axis", () => {
@@ -93,6 +98,14 @@ describe("view modes", () => {
     expect(normaliseWorldView({ ...view, mode: "globe" }, shape)).toBeUndefined();
     expect(normaliseWorldView(view, { axisSizes: [1, 1], dimensions: 2 })).toBeUndefined();
     expect(normaliseWorldView(undefined, shape)).toBeUndefined();
+    const topopolisShape = {
+      axisSizes: [TOPOPOLIS_SEGMENTS, 1, 1],
+      dimensions: 3,
+      spaceKind: "topopolis" as const,
+    };
+    const topopolisView = defaultWorldView(topopolisShape);
+    expect(topopolisView?.mode).toBe("orbital");
+    expect(normaliseWorldView(topopolisView, topopolisShape)?.mode).toBe("orbital");
   });
 });
 

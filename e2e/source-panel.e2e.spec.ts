@@ -12,7 +12,7 @@ interface Box {
 
 /** A flocking system paused at tick 603, as a shared link stores it: the state that showed the crash on choosing Python. */
 const FLOCKING_RUN =
-  "#/run/1.eyJtIjoiZmxvY2tpbmciLCJwIjp7ImFsaWdubWVudCI6MC4zLCJjb2hlc2lvbiI6MC4xLCJjb3VudCI6NjAsInNlcGFyYXRpb24iOjAuNCwic2VwYXJhdGlvbkRpc3RhbmNlIjoxLjUsInNpemUiOjI0LCJzcGVlZExpbWl0IjowLjQsInZpc2lvbiI6M30sInMiOjEsInQiOjYwMywidiI6eyJhIjpbMCwxXSwiZiI6WzEyLDEyXSwibCI6MH19";
+  "#/run/3.eyJtIjoiZmxvY2tpbmciLCJwIjp7ImFsaWdubWVudCI6MC4zLCJjb2hlc2lvbiI6MC4xLCJjb3VudCI6NjAsInNlcGFyYXRpb24iOjAuNCwic2VwYXJhdGlvbkRpc3RhbmNlIjoxLjUsInNpemUiOjI0LCJzcGVlZExpbWl0IjowLjQsInZpc2lvbiI6M30sInMiOjEsInQiOjYwMywidiI6eyJhIjpbMCwxXSwiZiI6WzEyLDEyXSwibCI6MH19";
 /** Loading Python's parser and drawing several hundred blocks on a loaded machine. */
 const DRAW_MS = 60_000;
 /** The waits for a drawn view the switching test may need at most, one per view shown. */

@@ -1,4 +1,4 @@
-import type { LayerSpec, ModelWorld, PaletteName } from "@mearman/motes-wasm";
+import type { LayerSpec, ModelWorld, PaletteName, SpaceKind } from "@mearman/motes-wasm";
 import { clampCamera } from "./camera.ts";
 import type { OrbitCamera, Ray, Vector3 } from "./camera.ts";
 import { colourise, extent } from "./palettes.ts";
@@ -6,17 +6,38 @@ import { axisSizes } from "./slice.ts";
 import type { SliceLayout, Sliceable } from "./slice.ts";
 
 /**
+ * How a multi-scale topopolis cylinder is sectioned in three dimensions.
+ *
+ * - `exterior`: closed 360-degree habitat cylinder and mountain end walls.
+ * - `cutaway`: upper quadrant opened so the curved four-river interior and central light baffle are visible.
+ * - `interior`: open cutaway shell emphasizing radial relief and illuminated central baffle.
+ */
+export type CutawayMode = "exterior" | "cutaway" | "interior";
+
+/** Every topopolis cutaway mode, in control order. */
+export const CUTAWAY_MODES: readonly CutawayMode[] = ["exterior", "cutaway", "interior"];
+
+/**
  * How a space is drawn.
  *
- * - `slice`: the two-dimensional picture of `sliceLayout`: a cut through two lattice axes, a strip, or a sphere's equirectangular map.
+ * - `slice`: the two-dimensional picture of `sliceLayout`: a cut through two lattice axes, a strip, a sphere's equirectangular map, or an unwrapped four-river topopolis slice.
  * - `volume3d`: a lattice of three or more axes drawn as a box of cells over three chosen axes, cut at a coordinate along every other axis.
  * - `volume4d`: the same box on a lattice of four or more axes, with the first held axis offered as a slider that can play through its positions.
  * - `globe`: a geodesic sphere drawn as a sphere of polygons, one per cell.
+ * - `orbital`: the hierarchical Eta Leporis orbital overview showing the star, planets, spin-transfer docks, light-speed signals, and three-strand (3, 2) torus-knot megastructure.
+ * - `topopolis`: a three-dimensional curved topopolis cylinder showing a focused or previewed segment, its four counter-flowing rivers, hollow mountain walls, diaphragms, central baffle, and stays.
  */
-export type ViewMode = "globe" | "slice" | "volume3d" | "volume4d";
+export type ViewMode = "globe" | "orbital" | "slice" | "topopolis" | "volume3d" | "volume4d";
 
 /** Every mode, in the order an interface offers them. */
-export const VIEW_MODES: readonly ViewMode[] = ["volume4d", "volume3d", "globe", "slice"];
+export const VIEW_MODES: readonly ViewMode[] = [
+  "orbital",
+  "topopolis",
+  "volume4d",
+  "volume3d",
+  "globe",
+  "slice",
+];
 
 /** A plane that clips a box: the cells beyond `position` along drawn axis `axis` (0, 1 or 2 of the three drawn) are hidden. */
 export interface ClipPlane {
@@ -40,12 +61,14 @@ export interface WorldView {
   readonly camera: OrbitCamera;
 }
 
-/** What the modes on offer depend on: the lattice's axis sizes (empty for a space without axes) and the coordinates per point. */
+/** What the modes on offer depend on: the lattice's axis sizes (empty for a space without axes), coordinates per point, and optional space kind. */
 export interface SpaceShape {
   /** The cells along each lattice axis, or an empty list. */
   readonly axisSizes: readonly number[];
   /** Coordinates per point. */
   readonly dimensions: number;
+  /** The topological kind when known (used to route hierarchical orbital/topopolis worlds). */
+  readonly spaceKind?: SpaceKind["kind"] | undefined;
 }
 
 const SPHERE_DIMENSIONS = 3;
@@ -55,17 +78,28 @@ const FOUR_AXES = 4;
 const VOLUME_DISTANCE = 2.2;
 /** The distance a unit sphere is first seen from. */
 const GLOBE_DISTANCE = 3.2;
+/** The distance and angle the Eta Leporis orbital overview opens from. */
+const ORBITAL_DISTANCE = 3.4;
+const ORBITAL_PITCH = 0.55;
+const ORBITAL_YAW = 0.4;
+/** The distance and angle a 3D curved topopolis segment cylinder opens from. */
+const TOPOPOLIS_DISTANCE = 2.6;
+const TOPOPOLIS_PITCH = 0.35;
+const TOPOPOLIS_YAW = 0.5;
 /** The camera a view opens with: turned a little to the right and looking slightly down, so three faces of a box show. */
 const DEFAULT_YAW = 0.6;
 const DEFAULT_PITCH = 0.45;
 const ORIGIN: Vector3 = [0, 0, 0];
 
 /**
- * The modes a space can be drawn in, the preferred first: a lattice of four or more axes `volume4d` then `volume3d`, of three `volume3d`, a geodesic sphere `globe`; every space also has its `slice`.
- * @param shape - The space's axis sizes and coordinates per point.
+ * The modes a space can be drawn in, the preferred first: hierarchical orbital/topopolis spaces offer `orbital`, `topopolis`, and `slice`; a lattice of four or more axes `volume4d` then `volume3d`, of three `volume3d`, a geodesic sphere `globe`; every space also has its `slice`.
+ * @param shape - The space's axis sizes, coordinates per point, and optional space kind.
  * @returns The modes, the default first.
  */
 export function viewModes(shape: SpaceShape): readonly ViewMode[] {
+  if (shape.spaceKind === "topopolis" || shape.spaceKind === "orbitalSystem") {
+    return ["orbital", "topopolis", "slice"];
+  }
   const axes = shape.axisSizes.length;
   if (axes >= FOUR_AXES) {
     return ["volume4d", "volume3d", "slice"];
@@ -83,12 +117,13 @@ export function viewModes(shape: SpaceShape): readonly ViewMode[] {
 /**
  * The shape of a space or a model's world.
  * @param source - The space, or a registered model's world.
- * @returns Its axis sizes and coordinates per point.
+ * @returns Its axis sizes, coordinates per point, and space kind.
  */
 export function spaceShape(source: Sliceable): SpaceShape {
   const dimensions = "layerData" in source ? source.space().dimensions : source.dimensions;
+  const spaceKind = "layerData" in source ? source.space().spaceKind.kind : source.kind().kind;
 
-  return { axisSizes: axisSizes(source), dimensions };
+  return { axisSizes: axisSizes(source), dimensions, spaceKind };
 }
 
 /**
@@ -97,6 +132,18 @@ export function spaceShape(source: Sliceable): SpaceShape {
  * @returns The camera.
  */
 export function defaultCamera(mode: ViewMode): OrbitCamera {
+  if (mode === "orbital") {
+    return { distance: ORBITAL_DISTANCE, pitch: ORBITAL_PITCH, target: ORIGIN, yaw: ORBITAL_YAW };
+  }
+  if (mode === "topopolis") {
+    return {
+      distance: TOPOPOLIS_DISTANCE,
+      pitch: TOPOPOLIS_PITCH,
+      target: ORIGIN,
+      yaw: TOPOPOLIS_YAW,
+    };
+  }
+
   return {
     distance: mode === "globe" ? GLOBE_DISTANCE : VOLUME_DISTANCE,
     pitch: DEFAULT_PITCH,
@@ -131,6 +178,9 @@ export function normaliseWorldView(
 ): WorldView | undefined {
   if (view === undefined || view.mode === "slice" || !viewModes(shape).includes(view.mode)) {
     return undefined;
+  }
+  if (view.mode === "orbital" || view.mode === "topopolis") {
+    return { axes: [0, 1, 2], camera: clampCamera(view.camera), clip: undefined, mode: view.mode };
   }
   const sizes = shape.axisSizes;
   const axes: [number, number, number] = [0, 1, 2];

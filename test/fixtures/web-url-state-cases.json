@@ -80,7 +80,7 @@
   ],
   "golden": [
     {
-      "encoded": "1.eyJtIjoibGlmZSIsInAiOnsiZGVuc2l0eSI6MC4zLCJzaXplIjo0OH0sInMiOjEsInQiOjAsInYiOnsiYSI6WzAsMV0sImYiOlsyNCwyNF0sImwiOjB9fQ",
+      "encoded": "3.eyJtIjoibGlmZSIsInAiOnsiZGVuc2l0eSI6MC4zLCJzaXplIjo0OH0sInMiOjEsInQiOjAsInYiOnsiYSI6WzAsMV0sImYiOlsyNCwyNF0sImwiOjB9fQ",
       "model": "life",
       "name": "life defaults",
       "seed": 1,
@@ -102,7 +102,7 @@
       }
     },
     {
-      "encoded": "1.eyJtIjoiZmlyZS1zcHJlYWQiLCJwIjp7ImJ1cm4iOjAuMTI1LCJuYW1lIjoiw6kiLCJ3aW5kIjoibm9ydGgtZWFzdCJ9LCJzIjo0MDAwMDAwMDAwLCJ0IjoxMjM0NSwidiI6eyJhIjpbMiwwXSwiZiI6WzAsMywwXSwibCI6MX19",
+      "encoded": "3.eyJtIjoiZmlyZS1zcHJlYWQiLCJwIjp7ImJ1cm4iOjAuMTI1LCJuYW1lIjoiw6kiLCJ3aW5kIjoibm9ydGgtZWFzdCJ9LCJzIjo0MDAwMDAwMDAwLCJ0IjoxMjM0NSwidiI6eyJhIjpbMiwwXSwiZiI6WzAsMywwXSwibCI6MX19",
       "model": "fire-spread",
       "name": "later tick with choice and unicode",
       "seed": 4000000000,
@@ -141,50 +141,55 @@
     },
     {
       "name": "too many parts",
-      "text": "1.e30.e30.e30"
+      "text": "3.e30.e30.e30"
     },
     {
       "name": "not base64url",
-      "text": "1.***"
+      "text": "3.***"
     },
     {
       "name": "not json",
-      "text": "1.bm9wZQ"
+      "text": "3.bm9wZQ"
     },
     {
       "name": "not an object",
-      "text": "1.WzFd"
+      "text": "3.WzFd"
     },
     {
       "name": "no model",
-      "text": "1.eyJwIjp7fSwicyI6MSwidCI6MCwidiI6eyJhIjpbMCwxXSwiZiI6W10sImwiOjB9fQ"
+      "text": "3.eyJwIjp7fSwicyI6MSwidCI6MCwidiI6eyJhIjpbMCwxXSwiZiI6W10sImwiOjB9fQ"
     },
     {
       "name": "bad id",
-      "text": "1.eyJtIjoiTGlmZSEiLCJwIjp7fSwicyI6MSwidCI6MCwidiI6eyJhIjpbMCwxXSwiZiI6W10sImwiOjB9fQ"
+      "text": "3.eyJtIjoiTGlmZSEiLCJwIjp7fSwicyI6MSwidCI6MCwidiI6eyJhIjpbMCwxXSwiZiI6W10sImwiOjB9fQ"
     },
     {
       "name": "negative tick",
-      "text": "1.eyJtIjoibGlmZSIsInAiOnt9LCJzIjoxLCJ0IjotMSwidiI6eyJhIjpbMCwxXSwiZiI6W10sImwiOjB9fQ"
+      "text": "3.eyJtIjoibGlmZSIsInAiOnt9LCJzIjoxLCJ0IjotMSwidiI6eyJhIjpbMCwxXSwiZiI6W10sImwiOjB9fQ"
     },
     {
       "name": "fractional seed",
-      "text": "1.eyJtIjoibGlmZSIsInAiOnt9LCJzIjoxLjUsInQiOjAsInYiOnsiYSI6WzAsMV0sImYiOltdLCJsIjowfX0"
+      "text": "3.eyJtIjoibGlmZSIsInAiOnt9LCJzIjoxLjUsInQiOjAsInYiOnsiYSI6WzAsMV0sImYiOltdLCJsIjowfX0"
     },
     {
       "name": "three axes",
-      "text": "1.eyJtIjoibGlmZSIsInAiOnt9LCJzIjoxLCJ0IjowLCJ2Ijp7ImEiOlswLDEsMl0sImYiOltdLCJsIjowfX0"
+      "text": "3.eyJtIjoibGlmZSIsInAiOnt9LCJzIjoxLCJ0IjowLCJ2Ijp7ImEiOlswLDEsMl0sImYiOltdLCJsIjowfX0"
     },
     {
       "name": "object parameter",
-      "text": "1.eyJtIjoibGlmZSIsInAiOnsieCI6e319LCJzIjoxLCJ0IjowLCJ2Ijp7ImEiOlswLDFdLCJmIjpbXSwibCI6MH19"
+      "text": "3.eyJtIjoibGlmZSIsInAiOnsieCI6e319LCJzIjoxLCJ0IjowLCJ2Ijp7ImEiOlswLDFdLCJmIjpbXSwibCI6MH19"
     },
     {
       "name": "missing view",
-      "text": "1.eyJtIjoibGlmZSIsInAiOnt9LCJzIjoxLCJ0IjowfQ"
+      "text": "3.eyJtIjoibGlmZSIsInAiOnt9LCJzIjoxLCJ0IjowfQ"
     }
   ],
   "otherVersions": [
+    {
+      "name": "legacy v1 major version",
+      "text": "1.eyJtIjoibGlmZSIsInAiOnt9LCJzIjoxLCJ0IjowLCJ2Ijp7ImEiOlswLDFdLCJmIjpbMCwwXSwibCI6MH19",
+      "version": 1
+    },
     {
       "name": "another major version",
       "text": "2.eyJtIjoibGlmZSIsInAiOnt9LCJzIjoxLCJ0IjowLCJ2Ijp7ImEiOlswLDFdLCJmIjpbMCwwXSwibCI6MH19",
@@ -200,5 +205,5 @@
     192,
     128
   ],
-  "sameVersionWithExtraKeys": "1.eyJtIjoibGlmZSIsInAiOnt9LCJzIjoxLCJ0IjowLCJ2Ijp7ImEiOlswLDFdLCJmIjpbMCwwXSwibCI6MCwieiI6OX0sImV4dHJhIjpbMSwyLDNdfQ"
+  "sameVersionWithExtraKeys": "3.eyJtIjoibGlmZSIsInAiOnt9LCJzIjoxLCJ0IjowLCJ2Ijp7ImEiOlswLDFdLCJmIjpbMCwwXSwibCI6MCwieiI6OX0sImV4dHJhIjpbMSwyLDNdfQ"
 }

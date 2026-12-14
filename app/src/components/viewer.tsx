@@ -1,7 +1,7 @@
 import { useMediaQuery } from "@mantine/hooks";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactElement } from "react";
-import { deflateCodec, encodeState } from "@mearman/motes/web";
+import { defaultCamera, deflateCodec, encodeState } from "@mearman/motes/web";
 import type { ViewerState, ViewOptions } from "@mearman/motes/web";
 import type { ModelDefinition } from "@mearman/motes-wasm";
 import { replaceAddress } from "../hooks/replace-address.ts";
@@ -107,21 +107,27 @@ export function Viewer(props: ViewerProps): ReactElement {
   const [firstBuild] = useState(build);
 
   // A link may be edited by hand or made for another shape of lattice, so the view is fitted to the system once its axes are known; its three-dimensional part is drawn only where the space offers it and the browser can, and the link keeps the one asked for either way.
-  const view = useMemo(
-    () =>
-      ready === undefined
-        ? rawView
-        : {
-            ...normaliseView(
-              rawView,
-              ready.axisSizes,
-              ready.layers.length,
-              ready.agentLayers.length,
-            ),
-            world: fitWorldView(rawView.world, ready, drawable),
-          },
-    [drawable, rawView, ready],
-  );
+  const view = useMemo(() => {
+    if (ready === undefined) {
+      return rawView;
+    }
+    const normalised = normaliseView(
+      rawView,
+      ready.axisSizes,
+      ready.layers.length,
+      ready.agentLayers.length,
+    );
+    const segment =
+      ready.topopolis !== undefined && normalised.segment !== undefined
+        ? Math.min(Math.max(0, ready.topopolis.segments - 1), Math.max(0, normalised.segment))
+        : normalised.segment;
+
+    return {
+      ...normalised,
+      ...(segment === undefined ? {} : { segment }),
+      world: fitWorldView(rawView.world, ready, drawable),
+    };
+  }, [drawable, rawView, ready]);
   const linkView = useMemo(
     () =>
       ready === undefined ? rawView : { ...view, world: fitWorldView(rawView.world, ready, true) },
@@ -146,6 +152,30 @@ export function Viewer(props: ViewerProps): ReactElement {
   const updateView = useCallback((next: ViewOptions) => {
     viewNow.current = next;
     setRawView(next);
+  }, []);
+  const selectSegment = useCallback(
+    (segment: number) => {
+      const current = viewNow.current;
+      updateView({
+        ...current,
+        cutaway: current.cutaway ?? "cutaway",
+        fixed: current.fixed.map((value, index) => (index === 0 ? segment : value)),
+        segment,
+        world: {
+          axes: [0, 1, 2],
+          camera: defaultCamera("topopolis"),
+          clip: undefined,
+          mode: "topopolis",
+        },
+      });
+    },
+    [updateView],
+  );
+  const simulateSegment = useCallback((segment: number) => {
+    setBuild((previous) => ({
+      ...previous,
+      values: { ...previous.values, focusSegment: segment },
+    }));
   }, []);
   // The camera is the page's alone: the worker is sent a view only when what it draws changes, so turning the camera never recomputes or re-uploads a frame.
   const drawnKey = JSON.stringify({ ...view, world: view.world && { ...view.world, camera: 0 } });
@@ -331,8 +361,10 @@ export function Viewer(props: ViewerProps): ReactElement {
                 onFailure={failWorld}
                 onPickAgent={setAgentReadout}
                 onPickCell={pickCell}
+                onSelectSegment={selectSegment}
                 onWork={setRenderWork}
                 readout={readout}
+                topopolis={ready?.topopolis}
                 world={world.world}
               />
             ),
@@ -353,10 +385,12 @@ export function Viewer(props: ViewerProps): ReactElement {
           controlsBesidePicture={compactControls}
           drawable={drawable}
           modes={ready?.modes}
+          onSimulateSegment={simulateSegment}
           frame={frame}
           layers={layers}
           onChange={updateView}
           sizes={sizes}
+          topopolis={ready?.topopolis}
           view={view}
         />
       </InSlot>
@@ -370,6 +404,7 @@ export function Viewer(props: ViewerProps): ReactElement {
           renderWork={world === undefined ? undefined : renderWork}
           seed={seed}
           sizes={sizes}
+          topopolis={ready?.topopolis}
         />
       </InSlot>
       <InSlot name="plots">

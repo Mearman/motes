@@ -5,7 +5,11 @@ import { extname, join } from "node:path";
 import { build } from "esbuild";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { storedBaselines, storedSearches } from "../packages/motes-wasm/test/stored-goldens.ts";
+import {
+  storedBaselines,
+  storedManifest,
+  storedSearches,
+} from "../packages/motes-wasm/test/stored-goldens.ts";
 
 /**
  * The WebAssembly package's browser build, loaded as a module on a page and in a module worker, must reproduce the committed golden worlds of the Rust engine bit for bit in every engine, and every registered model's baseline and the search goldens through the plain-data API. It needs the package built first (`pnpm build:wasm`).
@@ -13,7 +17,6 @@ import { storedBaselines, storedSearches } from "../packages/motes-wasm/test/sto
 
 const PACKAGE = join(import.meta.dirname, "..", "packages", "motes-wasm");
 const BUILT = join(PACKAGE, "pkg");
-const GOLDEN = join(import.meta.dirname, "..", "crates", "motes", "tests", "golden", "worlds.json");
 const OK = 200;
 const NOT_FOUND = 404;
 const POLL_MS = 100;
@@ -162,7 +165,7 @@ test("the browser build reproduces every golden world on a page and in a module 
   page,
 }) => {
   test.setTimeout(COMPUTE_MS + COMPUTE_MS);
-  const golden: unknown = JSON.parse(await readFile(GOLDEN, "utf8"));
+  const golden = storedManifest().worlds;
   const [inWorker, onPage] = await computeInWorkerAndPage(
     page,
     "browser-entry.ts",

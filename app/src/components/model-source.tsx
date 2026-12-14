@@ -362,6 +362,26 @@ export function ModelSource(props: ModelSourceProps): ReactElement {
     };
   }, [load]);
   if (load === undefined) {
+    if (model.multiTier === true) {
+      return (
+        <Stack
+          aria-label="Model source"
+          className={sourcePanel}
+          component="section"
+          flex={1}
+          gap="xs"
+          mih={0}
+          p="xs"
+        >
+          <SourceHeader />
+          <Text c="dimmed" size="sm">
+            {model.title} runs in the Rust engine as a three-tier coupled Atlas hierarchy (Tier 0
+            orbital system, Tier 1 sparse topopolis segments, and Tier 2 interior patches), so it
+            has no single-tier block document.
+          </Text>
+        </Stack>
+      );
+    }
     throw new Error(`the model ${model.id} has no template document`);
   }
   if (loaded.kind === "failed") {

@@ -26,7 +26,9 @@ export function axisName(index: number): string {
 /** What the mode switch calls each mode. */
 const MODE_LABELS: Readonly<Record<ViewMode, string>> = {
   globe: "Globe",
+  orbital: "Orbital",
   slice: "Slice",
+  topopolis: "Topopolis",
   volume3d: "3D",
   volume4d: "4D",
 };
@@ -59,8 +61,13 @@ export function fitWorldView(
     return undefined;
   }
   const dimensions = ready.modes.includes("globe") ? SPHERE_DIMENSIONS : ready.axisSizes.length;
+  const spaceKind = ready.topopolis !== undefined ? "topopolis" : undefined;
 
-  return normaliseWorldView(world, { axisSizes: ready.axisSizes, dimensions });
+  return normaliseWorldView(world, {
+    axisSizes: ready.axisSizes,
+    dimensions,
+    ...(spaceKind === undefined ? {} : { spaceKind }),
+  });
 }
 
 /**
@@ -85,7 +92,7 @@ export function pinchSteps(before: number, after: number): number {
   return before <= 0 || after <= 0 ? 0 : Math.log(after / before) / Math.log(ZOOM_STEP);
 }
 
-/** What the inspector shows: a cell and every layer's value there, or an agent mark. */
+/** What the inspector shows: a cell and every layer's value there, an orbital body, or an agent mark. */
 export type Readout =
   | {
       readonly kind: "cell";
@@ -103,6 +110,15 @@ export type Readout =
       /** The mark's index among the layer's shown marks. */
       readonly index: number;
       /** Where it is drawn: box coordinates, or a point of the unit sphere. */
+      readonly position: Vector3;
+    }
+  | {
+      readonly kind: "body";
+      readonly name: string;
+      readonly bodyKind: string;
+      readonly tempK: number;
+      readonly population: number;
+      readonly alert: number;
       readonly position: Vector3;
     };
 
@@ -134,6 +150,9 @@ function formatNumber(value: number): string {
 export function readoutText(readout: Readout): string {
   if (readout.kind === "agent") {
     return `${readout.layer} ${String(readout.index + 1)} at (${readout.position.map(formatNumber).join(", ")})`;
+  }
+  if (readout.kind === "body") {
+    return `${readout.name} (${readout.bodyKind}) at (${readout.position.map(formatNumber).join(", ")}): ${formatNumber(readout.tempK)} K, pop ${formatNumber(readout.population)}, alert ${formatNumber(readout.alert)}`;
   }
   const values = readout.values.map((entry) => `${entry.label} ${formatNumber(entry.value)}`);
 
@@ -209,6 +228,8 @@ export interface SummaryInput {
   /** Each agent layer drawn, with its number of marks shown. */
   readonly agents: readonly { readonly spec: AgentLayerSpec; readonly shown: number }[];
   readonly camera: OrbitCamera;
+  /** Active topopolis segment when drawing `topopolis`. */
+  readonly segment?: number | undefined;
 }
 
 /**
@@ -220,13 +241,27 @@ export function worldSummary(input: SummaryInput): string {
   const shape =
     input.mode === "globe"
       ? `Globe of ${String(input.size[0] ?? 0)} cells`
-      : `Box of ${input.size.join(" by ")} cells over axes ${input.axes.map(axisName).join(", ")}`;
+      : input.mode === "orbital"
+        ? "Orbital view of Eta Leporis"
+        : input.mode === "topopolis"
+          ? `Topopolis segment ${String(input.segment ?? 0)}`
+          : `Box of ${input.size.join(" by ")} cells over axes ${input.axes.map(axisName).join(", ")}`;
+  const shapeSentence =
+    input.mode === "orbital"
+      ? `${shape}, ${String(input.drawn)} bodies.`
+      : input.mode === "topopolis"
+        ? `${shape}, ${String(input.drawn)} cells drawn.`
+        : `${shape}, ${String(input.drawn)} drawn.`;
   const agents = input.agents.map(
     (entry) => `${String(entry.shown)} ${entry.spec.label.toLowerCase()}`,
   );
+  const layerSentence =
+    input.mode === "orbital"
+      ? ""
+      : `${input.layer.label} from ${formatNumber(input.layer.low)} to ${formatNumber(input.layer.high)}.`;
   const parts = [
-    `${shape}, ${String(input.drawn)} drawn.`,
-    `${input.layer.label} from ${formatNumber(input.layer.low)} to ${formatNumber(input.layer.high)}.`,
+    shapeSentence,
+    layerSentence,
     agents.length === 0 ? "" : `Agents: ${agents.join(", ")}.`,
     `${describeCamera(input.camera)}.`,
   ];

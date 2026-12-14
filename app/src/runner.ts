@@ -1,31 +1,42 @@
 import { createGeodesicSphere, createModelWorld } from "@mearman/motes-wasm";
 import { loadPrintedModel } from "./runtime/printed-model.ts";
-import type { ModelWorld, SpaceDescription } from "@mearman/motes-wasm";
+import type {
+  AgentLayerSpec,
+  ModelWorld,
+  SegmentFrame,
+  SpaceDescription,
+} from "@mearman/motes-wasm";
 import {
   agentGlobeProjection,
   agentProjection,
   agentVolumeProjection,
   axisSizes,
+  categoricalClassCount,
   cellMesh,
   cellOrderLayout,
   cellPolygons,
   createTimeTravel,
   fnv1a64,
   frequencyOf,
+  paletteColour,
   projectAgents,
+  projectTopopolisAgents,
   readSlice,
   sampleHistory,
   sliceLayout,
   spaceShape,
+  topopolisCellCoords,
   viewModes,
   volumeLayout,
 } from "@mearman/motes/web";
 import type {
   AgentLayerMarks,
+  AgentMarks,
   AgentProjection,
   GlobeMesh,
   SliceLayout,
   TimeTravel,
+  TopopolisInfo,
   ViewMode,
   ViewSelection,
   WorkerRequest,
@@ -43,12 +54,19 @@ const SNAPSHOT_BUDGET_BYTES = SNAPSHOT_BUDGET_MEBIBYTES * BYTES_PER_MEBIBYTE;
 const MILLISECONDS_PER_SECOND = 1000;
 /** The most frames drawn per second while playing; faster speeds compute several ticks per frame instead. */
 const MAX_FRAMES_PER_SECOND = 60;
+const HALF = 0.5;
+const XYZ = 3;
+const BITS_PER_BYTE = 8;
+const RED_SHIFT = BITS_PER_BYTE * 2;
+const INSPECT_COORD_PARTS = 4;
 
 interface Running {
   readonly world: ModelWorld;
   readonly run: TimeTravel;
   /** The space, read once: its cells never change. */
   readonly space: SpaceDescription;
+  /** Multi-scale topopolis metadata when the world uses a hierarchical space. */
+  readonly topopolis: TopopolisInfo | undefined;
 }
 
 /** What a frame's values are laid out as, and how free motes land on it. */
@@ -59,6 +77,126 @@ interface Drawing {
   readonly width: number;
   readonly height: number;
   readonly depth: number;
+}
+
+function isTopopolisSpace(space: SpaceDescription): boolean {
+  return space.spaceKind.kind === "topopolis" || space.spaceKind.kind === "orbitalSystem";
+}
+
+function topopolisInfoOf(world: ModelWorld, space: SpaceDescription): TopopolisInfo | undefined {
+  if (!isTopopolisSpace(space)) {
+    return undefined;
+  }
+  let segments = Math.max(1, Math.trunc(Number(world.values.segments ?? space.axisSizes[0] ?? 1)));
+  if (space.spaceKind.kind === "topopolis") {
+    segments = space.spaceKind.segments;
+  } else if (world.tierCount() > 1) {
+    const tierOne = world.tierSpace(1);
+    if (tierOne.spaceKind.kind === "topopolis") {
+      segments = tierOne.spaceKind.segments;
+    }
+  }
+  const orbital = world.orbitalFrame();
+  const dockSegments = orbital?.dockSegments ?? [];
+  const rawFocus = Number(world.values.focusSegment ?? 0);
+  const focusSegment = Math.min(segments - 1, Math.max(0, Math.trunc(rawFocus)));
+
+  return { dockSegments, focusSegment, segments };
+}
+
+function clampSegment(segment: number, segments: number): number {
+  return Math.min(Math.max(0, segments - 1), Math.max(0, Math.trunc(segment)));
+}
+
+function fieldRange(
+  values: readonly number[],
+  declared: readonly [number, number] | "auto",
+): readonly [number, number] {
+  if (declared !== "auto") {
+    return declared;
+  }
+  let low = Number.POSITIVE_INFINITY;
+  let high = Number.NEGATIVE_INFINITY;
+  for (const value of values) {
+    if (Number.isFinite(value)) {
+      low = Math.min(low, value);
+      high = Math.max(high, value);
+    }
+  }
+
+  return Number.isFinite(low) && Number.isFinite(high) ? [low, high] : [0, 1];
+}
+
+function packRgb(rgb: readonly [number, number, number]): number {
+  return (rgb[0] << RED_SHIFT) | (rgb[1] << BITS_PER_BYTE) | rgb[2];
+}
+
+function projectSliceTopopolisAgents(
+  segmentFrame: SegmentFrame,
+  agentLayers: readonly AgentLayerSpec[],
+  hiddenAgents: readonly number[],
+): readonly AgentLayerMarks[] {
+  const layerOffset = Math.max(0, agentLayers.length - segmentFrame.agents.length);
+  const classes = categoricalClassCount();
+  const projected: AgentLayerMarks[] = [];
+
+  for (const [localIndex, data] of segmentFrame.agents.entries()) {
+    const specIndex = localIndex + layerOffset;
+    const spec = agentLayers[specIndex];
+    if (spec === undefined || hiddenAgents.includes(specIndex)) {
+      continue;
+    }
+    const [low, high] =
+      spec.colour.by === "field" ? fieldRange(data.colour, spec.colour.range) : [0, 1];
+    const colourSpan = high - low;
+    const [sizeLow, sizeHigh] =
+      spec.size === undefined ? [0, 1] : fieldRange(data.size, spec.size.range);
+    const sizeSpan = sizeHigh - sizeLow;
+    const xs = new Float32Array(data.slots.length);
+    const ys = new Float32Array(data.slots.length);
+    const colours = new Uint32Array(data.slots.length);
+    const sizes = new Float32Array(spec.size === undefined ? 0 : data.slots.length);
+
+    for (let slot = 0; slot < data.slots.length; slot++) {
+      const base = slot * XYZ;
+      const rawAxial = data.positions[base] ?? 0;
+      const rawCirc = data.positions[base + 1] ?? 0;
+      const axial =
+        ((rawAxial % segmentFrame.axialCells) + segmentFrame.axialCells) % segmentFrame.axialCells;
+      const circ =
+        ((rawCirc % segmentFrame.circCells) + segmentFrame.circCells) % segmentFrame.circCells;
+      xs[slot] = circ + HALF;
+      ys[slot] = axial + HALF;
+      if (spec.colour.by === "class") {
+        colours[slot] = packRgb(
+          paletteColour("categorical", ((spec.colour.class % classes) + HALF) / classes),
+        );
+      } else {
+        const value = data.colour[slot] ?? low;
+        const unit = colourSpan <= 0 ? HALF : Math.min(1, Math.max(0, (value - low) / colourSpan));
+        colours[slot] = packRgb(paletteColour(spec.colour.palette, unit));
+      }
+      if (spec.size !== undefined) {
+        const rawSize = data.size[slot] ?? sizeLow;
+        sizes[slot] =
+          sizeSpan <= 0 ? HALF : Math.min(1, Math.max(0, (rawSize - sizeLow) / sizeSpan));
+      }
+    }
+    const marks: AgentMarks = {
+      colour: colours,
+      dx: new Float32Array(0),
+      dy: new Float32Array(0),
+      dz: new Float32Array(0),
+      size: sizes,
+      total: data.slots.length,
+      x: xs,
+      y: ys,
+      z: new Float32Array(0),
+    };
+    projected.push({ index: specIndex, marks });
+  }
+
+  return projected;
 }
 
 /**
@@ -125,7 +263,11 @@ function drawingOf(world: ModelWorld, space: SpaceDescription, view: ViewSelecti
       width: space.cellCount,
     };
   }
-  const choice = { axes: view.axes, fixed: view.fixed };
+  const choice = {
+    axes: view.axes,
+    fixed: view.fixed,
+    ...(view.segment === undefined ? {} : { segment: view.segment }),
+  };
   const layout = sliceLayout(world, choice);
 
   return {
@@ -152,6 +294,8 @@ export function createRunner(
   let layoutKey = "";
   let ticksPerSecond = 1;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let lastSegmentFrame: SegmentFrame | undefined;
+  let lastSegment = 0;
 
   function running(): Running {
     if (current === undefined) {
@@ -168,15 +312,120 @@ export function createRunner(
     }
   }
 
+  function frameTopopolis(
+    state: Running,
+    layer: ModelWorld["layers"][number],
+    topopolis: TopopolisInfo,
+  ): void {
+    const { run, world } = state;
+    const viewedSegment = clampSegment(view.segment ?? topopolis.focusSegment, topopolis.segments);
+    const cutaway = view.cutaway ?? "cutaway";
+    const mode = view.world?.mode ?? "slice";
+    const { series, ticks } = sampleHistory(run.history, PLOT_POINTS);
+    const digest = fnv1a64(world.serialise());
+    const metrics = world.metrics();
+    const playing = timer !== undefined;
+
+    if (mode === "orbital") {
+      const orbital = world.orbitalFrame();
+      lastSegmentFrame = undefined;
+      emit({
+        agents: [],
+        depth: 1,
+        digest,
+        height: 0,
+        metrics,
+        mode: "orbital",
+        ...(orbital === undefined ? {} : { orbital }),
+        playing,
+        series,
+        tick: run.tick,
+        ticks,
+        type: "frame",
+        values: new Float32Array(0),
+        view,
+        width: 0,
+      });
+
+      return;
+    }
+
+    const segmentFrame = world.segmentFrame(viewedSegment, layer.field);
+    if (segmentFrame === undefined) {
+      throw new RangeError(`no segment frame for segment ${String(viewedSegment)}`);
+    }
+    lastSegmentFrame = segmentFrame;
+    lastSegment = viewedSegment;
+
+    if (mode === "topopolis") {
+      const agents = projectTopopolisAgents(
+        segmentFrame,
+        world.agentLayers,
+        view.hiddenAgents,
+        cutaway,
+      );
+      emit({
+        agents,
+        depth: segmentFrame.radialShells,
+        digest,
+        height: segmentFrame.axialCells,
+        metrics,
+        mode: "topopolis",
+        playing,
+        segmentFrame,
+        series,
+        tick: run.tick,
+        ticks,
+        type: "frame",
+        values: Float32Array.from(segmentFrame.values),
+        view,
+        width: segmentFrame.circCells,
+      });
+
+      return;
+    }
+
+    const effectiveView: ViewSelection = { ...view, segment: viewedSegment };
+    const key = JSON.stringify(["slice", view.axes, view.fixed, viewedSegment, cutaway]);
+    if (sliced === undefined || key !== layoutKey) {
+      sliced = drawingOf(world, state.space, effectiveView);
+      layoutKey = key;
+    }
+    const slice = readSlice(world, sliced.layout, layer);
+    emit({
+      agents: projectSliceTopopolisAgents(segmentFrame, world.agentLayers, view.hiddenAgents),
+      depth: 1,
+      digest,
+      height: sliced.height,
+      metrics,
+      mode: "slice",
+      playing,
+      segmentFrame,
+      series,
+      tick: run.tick,
+      ticks,
+      type: "frame",
+      values: Float32Array.from(slice.values),
+      view,
+      width: sliced.width,
+    });
+  }
+
   function frame(): void {
-    const { run, world } = running();
+    const state = running();
+    const { run, topopolis, world } = state;
     const layer = world.layers[view.layer];
     if (layer === undefined) {
       throw new RangeError(`there is no layer ${String(view.layer)}`);
     }
+    if (topopolis !== undefined) {
+      frameTopopolis(state, layer, topopolis);
+
+      return;
+    }
     const key = JSON.stringify([view.world?.mode, view.world?.axes, view.axes, view.fixed]);
     if (sliced === undefined || key !== layoutKey) {
-      sliced = drawingOf(world, running().space, view);
+      sliced = drawingOf(world, state.space, view);
       layoutKey = key;
     }
     const { depth, height, layout, mode, projection, width } = sliced;
@@ -207,7 +456,38 @@ export function createRunner(
   }
 
   function inspect(entry: number): void {
-    const { space, world } = running();
+    const { space, topopolis, world } = running();
+    if (topopolis !== undefined) {
+      if (lastSegmentFrame === undefined) {
+        throw new RangeError("no topopolis segment is active to inspect");
+      }
+      const cell = view.world?.mode === "topopolis" ? entry : sliced?.layout.cells[entry];
+      if (
+        cell === undefined ||
+        !Number.isInteger(cell) ||
+        cell < 0 ||
+        cell >= lastSegmentFrame.values.length
+      ) {
+        throw new RangeError(`the picture has no entry ${String(entry)}`);
+      }
+      const coords = topopolisCellCoords(cell, lastSegmentFrame);
+      const centre = [lastSegment, coords.axial, coords.circ, coords.shell];
+      if (centre.length !== INSPECT_COORD_PARTS) {
+        throw new RangeError("invalid topopolis inspection coordinates");
+      }
+      emit({
+        cell,
+        centre,
+        entry,
+        type: "inspection",
+        values: world.layers.map((layer) => ({
+          label: layer.label,
+          value: world.inspectSegmentCell(lastSegment, layer.field, cell),
+        })),
+      });
+
+      return;
+    }
     const cell = sliced?.layout.cells[entry];
     if (cell === undefined) {
       throw new RangeError(`the picture has no entry ${String(entry)}`);
@@ -288,9 +568,13 @@ export function createRunner(
     });
     current?.world[Symbol.dispose]();
     const space = world.space();
-    current = { run, space, world };
+    const topopolis = topopolisInfoOf(world, space);
+    current = { run, space, topopolis, world };
     view = request.view;
     sliced = undefined;
+    layoutKey = "";
+    lastSegmentFrame = undefined;
+    lastSegment = 0;
     const modes = viewModes(spaceShape(world));
     emit({
       agentLayers: world.agentLayers,
@@ -298,6 +582,7 @@ export function createRunner(
       globe: modes.includes("globe") ? globeMesh(space) : undefined,
       layers: world.layers.map(({ label, palette, range }) => ({ label, palette, range })),
       modes,
+      ...(topopolis === undefined ? {} : { topopolis }),
       type: "ready",
     });
     run.seek(request.tick);

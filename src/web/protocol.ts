@@ -1,9 +1,16 @@
-import type { AgentLayerSpec, LayerSpec, PaletteName, ParameterValue } from "@mearman/motes-wasm";
+import type {
+  AgentLayerSpec,
+  LayerSpec,
+  OrbitalFrame,
+  PaletteName,
+  ParameterValue,
+  SegmentFrame,
+} from "@mearman/motes-wasm";
 import type { AgentMarks } from "./agents.ts";
-import type { ViewMode, WorldView } from "./volume.ts";
+import type { CutawayMode, ViewMode, WorldView } from "./volume.ts";
 
 /**
- * How the system is shown: which layer, and the slice of a lattice of more than two dimensions.
+ * How the system is shown: which layer, and the slice of a lattice of more than two dimensions or topopolis segment.
  */
 export interface ViewSelection {
   /** The index of the layer, in the order the model lists them. */
@@ -18,6 +25,10 @@ export interface ViewSelection {
   readonly hiddenAgents: readonly number[];
   /** The three-dimensional view, or `undefined` (or absent) for the slice. */
   readonly world?: WorldView | undefined;
+  /** Optional viewed topopolis segment index. */
+  readonly segment?: number | undefined;
+  /** Optional cutaway mode when drawing a topopolis segment. */
+  readonly cutaway?: CutawayMode | undefined;
 }
 
 /** Builds a model and puts it at a tick; every later message refers to this system. */
@@ -97,6 +108,13 @@ export interface LayerInfo {
   readonly range: LayerSpec["range"];
 }
 
+/** Hierarchical metadata published for multi-scale topopolis / orbital models. */
+export interface TopopolisInfo {
+  readonly segments: number;
+  readonly dockSegments: readonly number[];
+  readonly focusSegment: number;
+}
+
 /** The system is built: what can be shown of it. */
 export interface ReadyResponse {
   readonly type: "ready";
@@ -110,6 +128,8 @@ export interface ReadyResponse {
   readonly modes: readonly ViewMode[];
   /** The triangles of a geodesic sphere's cells for the globe, or `undefined` for any other space. Its typed arrays are transferred. */
   readonly globe: GlobeMesh | undefined;
+  /** Metadata for multi-scale topopolis models, or `undefined` for single-tier spaces. */
+  readonly topopolis?: TopopolisInfo | undefined;
 }
 
 /** A geodesic sphere as the globe draws it. */
@@ -139,7 +159,7 @@ export interface FrameResponse {
   readonly playing: boolean;
   /** The view this frame was made for. */
   readonly view: ViewSelection;
-  /** What the frame's values are laid out as: a picture of `width` by `height` for `slice`, a box of `width` by `height` by `depth` (x fastest) for the volume modes, and every cell in order (`width` cells) for `globe`. */
+  /** What the frame's values are laid out as: a picture of `width` by `height` for `slice`, a box of `width` by `height` by `depth` (x fastest) for the volume modes, every cell in order (`width` cells) for `globe`, or an orbital/topopolis frame. */
   readonly mode: ViewMode;
   /** The box's cells in depth; 1 for a picture or a globe. */
   readonly depth: number;
@@ -159,6 +179,10 @@ export interface FrameResponse {
   readonly series: Readonly<Record<string, Float64Array>>;
   /** The 64-bit FNV-1a digest of the world's snapshot at this tick, as 16 hexadecimal digits: equal digests in two engines show the same world. */
   readonly digest: string;
+  /** Pure Tier 0 orbital frame projection for multi-scale orbital views. */
+  readonly orbital?: OrbitalFrame | undefined;
+  /** Pure Tier 1/2 topopolis segment frame projection for topopolis and slice fallback views. */
+  readonly segmentFrame?: SegmentFrame | undefined;
 }
 
 /** What is at an entry of the frame's layout. */
@@ -185,6 +209,17 @@ export interface ErrorResponse {
  */
 export type WorkerResponse = ErrorResponse | FrameResponse | InspectionResponse | ReadyResponse;
 
+function uniqueArrayBuffers(candidates: readonly ArrayBufferLike[]): ArrayBuffer[] {
+  const seen = new Set<ArrayBuffer>();
+  for (const buffer of candidates) {
+    if (buffer instanceof ArrayBuffer) {
+      seen.add(buffer);
+    }
+  }
+
+  return [...seen];
+}
+
 /**
  * The typed-array buffers of a response, to pass as the transfer list of `postMessage` so they move instead of being copied.
  * @param response - A response.
@@ -196,14 +231,12 @@ export function transferablesOf(response: WorkerResponse): ArrayBuffer[] {
 
     return globe === undefined
       ? []
-      : [globe.positions.buffer, globe.cells.buffer, globe.centres.buffer].filter(
-          (buffer): buffer is ArrayBuffer => buffer instanceof ArrayBuffer,
-        );
+      : uniqueArrayBuffers([globe.positions.buffer, globe.cells.buffer, globe.centres.buffer]);
   }
   if (response.type !== "frame") {
     return [];
   }
-  const buffers = [response.values.buffer, response.ticks.buffer];
+  const buffers: ArrayBufferLike[] = [response.values.buffer, response.ticks.buffer];
   for (const { marks } of response.agents) {
     buffers.push(
       marks.x.buffer,
@@ -220,7 +253,7 @@ export function transferablesOf(response: WorkerResponse): ArrayBuffer[] {
     buffers.push(values.buffer);
   }
 
-  return buffers.filter((buffer): buffer is ArrayBuffer => buffer instanceof ArrayBuffer);
+  return uniqueArrayBuffers(buffers);
 }
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
@@ -231,7 +264,14 @@ function isNumberList(value: unknown): value is number[] {
   return Array.isArray(value) && value.every((entry) => typeof entry === "number");
 }
 
-const VIEW_MODE_NAMES: readonly unknown[] = ["globe", "slice", "volume3d", "volume4d"];
+const VIEW_MODE_NAMES: readonly unknown[] = [
+  "globe",
+  "orbital",
+  "slice",
+  "topopolis",
+  "volume3d",
+  "volume4d",
+];
 const VOLUME_AXES = 3;
 
 function isViewMode(value: unknown): value is ViewMode {
@@ -261,6 +301,10 @@ function isWorldView(value: unknown): value is WorldView {
   );
 }
 
+function isCutaway(value: unknown): value is CutawayMode {
+  return value === "exterior" || value === "cutaway" || value === "interior";
+}
+
 function isView(value: unknown): value is ViewSelection {
   return (
     isRecord(value) &&
@@ -270,7 +314,9 @@ function isView(value: unknown): value is ViewSelection {
     isNumberList(value.fixed) &&
     typeof value.cells === "boolean" &&
     isNumberList(value.hiddenAgents) &&
-    (value.world === undefined || isWorldView(value.world))
+    (value.world === undefined || isWorldView(value.world)) &&
+    (value.segment === undefined || typeof value.segment === "number") &&
+    (value.cutaway === undefined || isCutaway(value.cutaway))
   );
 }
 
@@ -416,6 +462,41 @@ function isGlobeMesh(value: unknown): value is GlobeMesh {
   );
 }
 
+function isTopopolisInfo(value: unknown): value is TopopolisInfo {
+  return (
+    isRecord(value) &&
+    typeof value.segments === "number" &&
+    typeof value.focusSegment === "number" &&
+    isNumberList(value.dockSegments)
+  );
+}
+
+function isOrbitalFrame(value: unknown): value is OrbitalFrame {
+  return (
+    isRecord(value) &&
+    typeof value.tick === "number" &&
+    Array.isArray(value.bodies) &&
+    Array.isArray(value.knotCenterline) &&
+    isNumberList(value.activeSegments) &&
+    isNumberList(value.dockSegments) &&
+    Array.isArray(value.lightSignals)
+  );
+}
+
+function isSegmentFrame(value: unknown): value is SegmentFrame {
+  return (
+    isRecord(value) &&
+    typeof value.tick === "number" &&
+    typeof value.segment === "number" &&
+    typeof value.axialCells === "number" &&
+    typeof value.circCells === "number" &&
+    typeof value.radialShells === "number" &&
+    isNumberList(value.values) &&
+    Array.isArray(value.agents) &&
+    typeof value.isFocused === "boolean"
+  );
+}
+
 function isLayerInfo(value: unknown): value is LayerInfo {
   return (
     isRecord(value) &&
@@ -443,7 +524,8 @@ export function parseResponse(data: unknown): WorkerResponse {
           data.agentLayers.every(isAgentLayer) &&
           Array.isArray(data.modes) &&
           data.modes.every(isViewMode) &&
-          (data.globe === undefined || isGlobeMesh(data.globe))
+          (data.globe === undefined || isGlobeMesh(data.globe)) &&
+          (data.topopolis === undefined || isTopopolisInfo(data.topopolis))
         ) {
           return {
             agentLayers: data.agentLayers,
@@ -451,6 +533,7 @@ export function parseResponse(data: unknown): WorkerResponse {
             globe: data.globe,
             layers: data.layers,
             modes: data.modes,
+            ...(data.topopolis === undefined ? {} : { topopolis: data.topopolis }),
             type: "ready",
           };
         }
@@ -470,7 +553,9 @@ export function parseResponse(data: unknown): WorkerResponse {
           isSeries(data.series) &&
           typeof data.digest === "string" &&
           Array.isArray(data.agents) &&
-          data.agents.every(isLayerMarks)
+          data.agents.every(isLayerMarks) &&
+          (data.orbital === undefined || isOrbitalFrame(data.orbital)) &&
+          (data.segmentFrame === undefined || isSegmentFrame(data.segmentFrame))
         ) {
           return {
             agents: data.agents,
@@ -479,7 +564,9 @@ export function parseResponse(data: unknown): WorkerResponse {
             height: data.height,
             metrics: data.metrics,
             mode: data.mode,
+            ...(data.orbital === undefined ? {} : { orbital: data.orbital }),
             playing: data.playing,
+            ...(data.segmentFrame === undefined ? {} : { segmentFrame: data.segmentFrame }),
             series: data.series,
             tick: data.tick,
             ticks: data.ticks,
