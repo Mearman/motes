@@ -1,15 +1,12 @@
-import { BLOCKS_VIEW_MIN_PX } from "../workbench/sizes.ts";
+import { BLOCKS_VIEW_MIN_PX, CODE_VIEW_MIN_PX } from "../workbench/sizes.ts";
 import { PANES } from "./controller.ts";
 import type { Pane } from "./controller.ts";
-
-/** The least width a code view needs, in CSS pixels: 22rem at the browser's default 16px, room for most lines of a model. */
-const CODE_MIN_PX = 352;
 
 /** The least width each view needs, in CSS pixels: the blocks their toolbox and the least area the first statements show whole in, the code its lines. */
 export const PANE_MIN_PX: Readonly<Record<Pane, number>> = {
   blocks: BLOCKS_VIEW_MIN_PX,
-  python: CODE_MIN_PX,
-  typescript: CODE_MIN_PX,
+  python: CODE_VIEW_MIN_PX,
+  typescript: CODE_VIEW_MIN_PX,
 };
 
 /** The letter of each view in a share link's `o` key, in the views' fixed order. */

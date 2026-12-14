@@ -1,0 +1,64 @@
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { STAGE_COMFORT_PX } from "../app/src/workbench/sizes.ts";
+import { settleColours } from "./support/settle.ts";
+
+const SCREENSHOTS = join(import.meta.dirname, "screenshots");
+const SCHEMES = ["light", "dark"] as const;
+/** The windows a first visit's pane defaults were chosen from, with the views the editor shows at its first width and where the source docks. */
+const FIRST_VISITS = [
+  { dock: "right", height: 1080, name: "1920x1080", views: ["Blocks", "TypeScript"], width: 1920 },
+  { dock: "bottom", height: 800, name: "1280x800", views: ["Blocks", "TypeScript"], width: 1280 },
+] as const;
+/** Opening the model page loads Blockly, the parsers and the engine on a loaded machine; this only guards against a hang. */
+const OPEN_MS = 60_000;
+
+/**
+ * How far the document reaches past the window, which a fixed-viewport application never does.
+ * @param page - The page.
+ * @returns The overflow down and across, in pixels.
+ */
+async function documentOverflow(page: Page): Promise<{ across: number; down: number }> {
+  const root = "document.documentElement";
+
+  return {
+    across: Number(await page.evaluate(`${root}.scrollWidth - ${root}.clientWidth`)),
+    down: Number(await page.evaluate(`${root}.scrollHeight - ${root}.clientHeight`)),
+  };
+}
+
+for (const visit of FIRST_VISITS) {
+  for (const scheme of SCHEMES) {
+    test(`a first visit at ${visit.name} in the ${scheme} scheme shows ${visit.views.join(" and ")} with the source docked ${visit.dock}, and the page does not scroll`, async ({
+      page,
+    }, info) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.setViewportSize(visit);
+      await page.goto("/#/model/life");
+      const editor = page.getByRole("region", { name: "Model editor" });
+      await expect(editor).toBeVisible({ timeout: OPEN_MS });
+      await expect(editor.locator("section")).toHaveCount(visit.views.length, {
+        timeout: OPEN_MS,
+      });
+      for (const view of visit.views) {
+        await expect(editor.locator(`section[aria-label="${view}"]`)).toBeVisible();
+      }
+      await expect(
+        editor.locator('section[aria-label="Blocks"] .blocklyDraggable').first(),
+      ).toBeVisible({ timeout: OPEN_MS });
+      const world = await page.getByRole("region", { name: "Model pane" }).boundingBox();
+      expect(world?.width ?? 0).toBeGreaterThanOrEqual(STAGE_COMFORT_PX);
+      // The dock is where a first visit puts the source: beside the world on the right, or in the bottom panel below it.
+      const bottom = page.getByRole("region", { name: "Bottom panel" });
+      await expect(bottom).toBeVisible({ visible: visit.dock === "bottom" });
+      expect(await documentOverflow(page)).toEqual({ across: 0, down: 0 });
+      await settleColours(page);
+      mkdirSync(SCREENSHOTS, { recursive: true });
+      await page.screenshot({
+        path: join(SCREENSHOTS, `${info.project.name}-pane-defaults-${visit.name}-${scheme}.png`),
+      });
+    });
+  }
+}
