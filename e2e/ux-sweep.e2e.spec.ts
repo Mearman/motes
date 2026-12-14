@@ -179,15 +179,24 @@ for (const model of NAMED_MODELS) {
       // Page script, as text: each element that holds text of its own must end inside the pane, a pixel of rounding aside.
       const spill: unknown = await page.evaluate(`(() => {
         const pane = document.querySelector('[aria-label="Model pane"]');
-        const edge = pane.getBoundingClientRect().right + 1;
         const out = [];
         for (const element of pane.querySelectorAll("*")) {
           const own = [...element.childNodes].some((node) => node.nodeType === 3 && node.textContent.trim() !== "");
-          if (!own) continue;
+          // Text for assistive technology alone is clipped to a pixel on purpose.
+          if (!own || element.getBoundingClientRect().width <= 1) continue;
           const range = document.createRange();
           range.selectNodeContents(element);
           const box = range.getBoundingClientRect();
-          if (box.width > 0 && box.right > edge) out.push(element.textContent.trim().slice(0, 40) + " ends " + Math.round(box.right - edge) + " px past");
+          if (box.width === 0) continue;
+          // The boundary is the pane or the nearest ancestor that clips, whichever the text reaches past first.
+          for (let holder = element; holder !== null; holder = holder.parentElement) {
+            const clips = holder === pane || getComputedStyle(holder).overflowX !== "visible";
+            if (clips && box.right > holder.getBoundingClientRect().right + 1) {
+              out.push(element.textContent.trim().slice(0, 40) + " ends " + Math.round(box.right - holder.getBoundingClientRect().right) + " px past its box");
+              break;
+            }
+            if (holder === pane) break;
+          }
         }
         return out;
       })()`);
