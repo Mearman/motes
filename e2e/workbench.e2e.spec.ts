@@ -241,7 +241,7 @@ test("the source pane's separator resizes by keyboard without stepping the model
 }) => {
   await page.setViewportSize(WIDE);
   await open(page, ROUTES[1]);
-  const separator = page.getByRole("slider", { name: "Resize the source pane" });
+  const separator = page.getByRole("slider", { name: "Resize the right panel" });
   const before = Number(await separator.inputValue());
   await separator.focus();
   await page.keyboard.press("ArrowRight");
@@ -251,7 +251,7 @@ test("the source pane's separator resizes by keyboard without stepping the model
   // The viewer steps on the right arrow anywhere outside a field; the separator keeps the key.
   await expect(page.getByTestId("metrics")).toContainText("Tick 0");
   await page.reload();
-  await expect(page.getByRole("slider", { name: "Resize the source pane" })).toHaveValue(resized);
+  await expect(page.getByRole("slider", { name: "Resize the right panel" })).toHaveValue(resized);
 });
 
 test("the side panel's and the bottom panel's separators resize by keyboard, and both sizes are kept", async ({

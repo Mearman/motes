@@ -225,12 +225,24 @@ export const bottomHeader = style({
   alignItems: "center",
   borderBottom: `${rem(1)} solid ${workbench.divider}`,
   display: "flex",
+  // A dock too narrow for its tabs and its buttons on one row puts the buttons on a second, so no tab is ever pushed out of view.
+  flexWrap: "wrap",
   justifyContent: "space-between",
+});
+
+/** The padding of a compact dock's tab, in pixels, so the three tabs of the side panel fit its least width on one row. */
+const COMPACT_TAB_PAD_PX = 4;
+
+/** A tab of a compact dock: its label plus an equal share of the row's free space with little padding of its own. */
+export const compactTab = style({
+  selectors: {
+    "&&": { flex: "1 1 auto", minWidth: 0, paddingInline: rem(COMPACT_TAB_PAD_PX) },
+  },
 });
 
 /** The tabs of a dock: one row that scrolls sideways rather than wrapping, whatever the dock's width, with the header's divider under it instead of the list's own. */
 export const bottomTabList = style({
-  flex: "0 1 auto",
+  flex: "1 1 auto",
   minWidth: 0,
   selectors: {
     "&&": { flexWrap: "nowrap", overflowX: "auto", scrollbarWidth: "none" },
