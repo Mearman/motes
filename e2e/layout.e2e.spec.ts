@@ -558,12 +558,7 @@ for (const size of [SIZES[1], SIZES[2]]) {
       const found = await previous;
       await page.goto(`/${href}`);
       const blocks = page.locator(SOURCE_SHOWN).first();
-      await expect(blocks.or(page.getByText("has no example source"))).toBeVisible({
-        timeout: DRAW_MS,
-      });
-      if (!(await blocks.isVisible())) {
-        return found;
-      }
+      await expect(blocks).toBeVisible({ timeout: DRAW_MS });
 
       return [
         ...found,
