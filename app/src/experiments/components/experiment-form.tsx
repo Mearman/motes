@@ -1,11 +1,14 @@
 import {
+  Badge,
   Button,
   Checkbox,
   Fieldset,
+  Group,
   NativeSelect,
   NumberInput,
   Paper,
   SimpleGrid,
+  Stack,
   Text,
   Title,
   VisuallyHidden,
@@ -24,7 +27,7 @@ import type {
 import { parseSearcher } from "../codec.ts";
 import { fullRange, SEARCHERS, singleObjective } from "../experiment.ts";
 import type { Experiment } from "../experiment.ts";
-import { form, panel, row } from "./experiments.css.ts";
+import { form, pairGrid, panel, row, variedFieldset } from "./experiments.css.ts";
 
 /** The properties of the experiment form. */
 interface ExperimentFormProps {
@@ -82,6 +85,7 @@ function NumberField(props: {
         }
       }}
       placeholder={optional ? "default" : undefined}
+      size="xs"
       value={value ?? ""}
       {...(max === undefined ? {} : { max })}
       {...(min === undefined ? {} : { min })}
@@ -124,12 +128,24 @@ function ParameterRow(props: {
     onChange({ ...experiment, ranges: otherRanges, values: { ...otherValues, [name]: next } });
   };
   const step = spec.kind === "integer" ? 1 : "any";
+  const varied = range !== undefined;
 
   return (
-    <Fieldset className={row} legend={name}>
-      <Text c="dimmed" size="xs">
-        Declared: {declared(spec)}.
-      </Text>
+    <Fieldset
+      className={`${row} ${variedFieldset}`}
+      data-varied={varied ? "" : undefined}
+      legend={name}
+    >
+      <Group align="center" gap="xs" justify="space-between" wrap="nowrap">
+        <Text c="dimmed" size="xs">
+          Declared: {declared(spec)}.
+        </Text>
+        {varied ? (
+          <Badge color="moss" size="xs" variant="light">
+            Varied
+          </Badge>
+        ) : undefined}
+      </Group>
       <NativeSelect
         label="Treatment"
         onChange={(event) => {
@@ -139,7 +155,8 @@ function ParameterRow(props: {
             setValue(value);
           }
         }}
-        value={range === undefined ? "fix" : "vary"}
+        size="xs"
+        value={varied ? "vary" : "fix"}
       >
         <option value="fix">Hold at a value</option>
         <option value="vary">Vary over a range</option>
@@ -181,12 +198,13 @@ function ParameterRow(props: {
                   setRange({ choices: chosen });
                 }
               }}
+              size="xs"
             />
           ))}
         </Fieldset>
       ) : undefined}
       {range !== undefined && "min" in range && spec.kind !== "choice" ? (
-        <SimpleGrid cols={2} spacing="sm">
+        <SimpleGrid className={pairGrid} cols={2} spacing="sm">
           <NumberField
             label={`${name} from`}
             max={spec.max}
@@ -234,6 +252,7 @@ function ChoiceField(props: {
           onChange(chosen);
         }
       }}
+      size="xs"
       value={String(value)}
     >
       {choices.map((choice) => (
@@ -256,32 +275,36 @@ function ObjectiveRow(props: {
 
   return (
     <Fieldset className={row} legend={`Objective ${String(position + 1)}`}>
-      <NativeSelect
-        label="Metric"
-        onChange={(event) => {
-          onChange({ ...objective, name: event.target.value });
-        }}
-        value={objective.name}
-      >
-        {options.map((name) => (
-          <option key={name} value={name}>
-            {name}
-          </option>
-        ))}
-      </NativeSelect>
-      <NativeSelect
-        label="Direction"
-        onChange={(event) => {
-          onChange({
-            ...objective,
-            direction: event.target.value === "maximise" ? "maximise" : "minimise",
-          });
-        }}
-        value={objective.direction}
-      >
-        <option value="minimise">Minimise</option>
-        <option value="maximise">Maximise</option>
-      </NativeSelect>
+      <SimpleGrid className={pairGrid} cols={2} spacing="xs">
+        <NativeSelect
+          label="Metric"
+          onChange={(event) => {
+            onChange({ ...objective, name: event.target.value });
+          }}
+          size="xs"
+          value={objective.name}
+        >
+          {options.map((name) => (
+            <option key={name} value={name}>
+              {name}
+            </option>
+          ))}
+        </NativeSelect>
+        <NativeSelect
+          label="Direction"
+          onChange={(event) => {
+            onChange({
+              ...objective,
+              direction: event.target.value === "maximise" ? "maximise" : "minimise",
+            });
+          }}
+          size="xs"
+          value={objective.direction}
+        >
+          <option value="minimise">Minimise</option>
+          <option value="maximise">Maximise</option>
+        </NativeSelect>
+      </SimpleGrid>
       <NumberField
         hint={
           objective.direction === "minimise"
@@ -364,6 +387,7 @@ export function ExperimentForm(props: ExperimentFormProps): ReactElement {
     onChange({ ...experiment, ...change });
   };
   const { method } = experiment.sensitivity;
+  const variedCount = Object.keys(experiment.ranges).length;
 
   return (
     <Fieldset
@@ -378,9 +402,14 @@ export function ExperimentForm(props: ExperimentFormProps): ReactElement {
         component="section"
         withBorder
       >
-        <Title id={`${searcherId}-parameters`} order={2} size="h5">
-          Parameters
-        </Title>
+        <Group align="center" justify="space-between" wrap="nowrap">
+          <Title id={`${searcherId}-parameters`} order={2} size="h5">
+            Parameters
+          </Title>
+          <Badge color={variedCount > 0 ? "moss" : "gray"} size="xs" variant="light">
+            {variedCount} varied
+          </Badge>
+        </Group>
         {Object.entries(model.parameters).map(([name, spec]) => {
           const fallback = model.defaults[name];
           if (fallback === undefined) {
@@ -405,9 +434,14 @@ export function ExperimentForm(props: ExperimentFormProps): ReactElement {
         component="section"
         withBorder
       >
-        <Title id={`${searcherId}-objectives`} order={2} size="h5">
-          Objectives
-        </Title>
+        <Group align="center" justify="space-between" wrap="nowrap">
+          <Title id={`${searcherId}-objectives`} order={2} size="h5">
+            Objectives
+          </Title>
+          <Badge color="gray" size="xs" variant="light">
+            {experiment.objectives.length}
+          </Badge>
+        </Group>
         {experiment.objectives.map((objective, position) => (
           <ObjectiveRow
             key={objective.name}
@@ -430,8 +464,6 @@ export function ExperimentForm(props: ExperimentFormProps): ReactElement {
         <Button
           disabled={!multi && experiment.objectives.length > 0}
           leftSection={<IconPlus aria-hidden size={16} />}
-          size="xs"
-          variant="light"
           onClick={() => {
             const unused = metrics.find(
               (name) => !experiment.objectives.some((objective) => objective.name === name),
@@ -442,6 +474,8 @@ export function ExperimentForm(props: ExperimentFormProps): ReactElement {
               });
             }
           }}
+          size="xs"
+          variant="light"
         >
           Add an objective
         </Button>
@@ -466,6 +500,7 @@ export function ExperimentForm(props: ExperimentFormProps): ReactElement {
           onChange={(event) => {
             set({ searcher: parseSearcher({ name: event.target.value }) });
           }}
+          size="xs"
           value={experiment.searcher.name}
         >
           {SEARCHERS.map((entry) => (
@@ -487,53 +522,60 @@ export function ExperimentForm(props: ExperimentFormProps): ReactElement {
             value={setting(experiment.searcher, entry.key)}
           />
         ))}
-        <SimpleGrid cols={2} spacing="sm">
-          <NumberField
-            hint="The most model runs to spend."
-            label="Budget"
-            min={1}
-            onChange={(budget) => {
-              if (budget !== undefined) {
-                set({ budget });
-              }
-            }}
-            value={experiment.budget}
-          />
-          <NumberField
-            hint="Runs per candidate, averaged; each replicate uses the same seed for every candidate."
-            label="Replicates"
-            min={1}
-            onChange={(replicates) => {
-              if (replicates !== undefined) {
-                set({ replicates });
-              }
-            }}
-            value={experiment.replicates}
-          />
-        </SimpleGrid>
-        <SimpleGrid cols={2} spacing="sm">
-          <NumberField
-            label="Search seed"
-            min={0}
-            onChange={(seed) => {
-              if (seed !== undefined) {
-                set({ seed });
-              }
-            }}
-            value={experiment.seed}
-          />
-          <NumberField
-            hint="Candidates proposed at once; part of what makes the search reproducible."
-            label="Batch size"
-            min={1}
-            onChange={(batchSize) => {
-              if (batchSize !== undefined) {
-                set({ batchSize });
-              }
-            }}
-            value={experiment.batchSize}
-          />
-        </SimpleGrid>
+        <Stack gap={4}>
+          <SimpleGrid className={pairGrid} cols={2} spacing="sm">
+            <NumberField
+              label="Budget"
+              min={1}
+              onChange={(budget) => {
+                if (budget !== undefined) {
+                  set({ budget });
+                }
+              }}
+              value={experiment.budget}
+            />
+            <NumberField
+              label="Replicates"
+              min={1}
+              onChange={(replicates) => {
+                if (replicates !== undefined) {
+                  set({ replicates });
+                }
+              }}
+              value={experiment.replicates}
+            />
+          </SimpleGrid>
+          <Text c="dimmed" size="xs">
+            Budget: max runs to spend. Replicates: averaged runs per candidate with shared seeds.
+          </Text>
+        </Stack>
+        <Stack gap={4}>
+          <SimpleGrid className={pairGrid} cols={2} spacing="sm">
+            <NumberField
+              label="Search seed"
+              min={0}
+              onChange={(seed) => {
+                if (seed !== undefined) {
+                  set({ seed });
+                }
+              }}
+              value={experiment.seed}
+            />
+            <NumberField
+              label="Batch size"
+              min={1}
+              onChange={(batchSize) => {
+                if (batchSize !== undefined) {
+                  set({ batchSize });
+                }
+              }}
+              value={experiment.batchSize}
+            />
+          </SimpleGrid>
+          <Text c="dimmed" size="xs">
+            Candidates proposed per batch; seed and batch size determine reproducibility.
+          </Text>
+        </Stack>
         <NumberField
           hint={`Ticks each run lasts before its metrics are read; the model's baseline is ${String(model.baselineTicks)}.`}
           label="Ticks per run"
@@ -545,29 +587,33 @@ export function ExperimentForm(props: ExperimentFormProps): ReactElement {
           }}
           value={experiment.ticks}
         />
-        <SimpleGrid cols={2} spacing="sm">
-          <NumberField
-            hint="Run only this shard of the search, as motes search --shard i/n."
-            label="Shard"
-            min={1}
-            onChange={(index) => {
-              if (index !== undefined) {
-                set({ shard: { ...experiment.shard, index } });
-              }
-            }}
-            value={experiment.shard.index}
-          />
-          <NumberField
-            label="of shards"
-            min={1}
-            onChange={(count) => {
-              if (count !== undefined) {
-                set({ shard: { ...experiment.shard, count } });
-              }
-            }}
-            value={experiment.shard.count}
-          />
-        </SimpleGrid>
+        <Stack gap={4}>
+          <SimpleGrid className={pairGrid} cols={2} spacing="sm">
+            <NumberField
+              label="Shard"
+              min={1}
+              onChange={(index) => {
+                if (index !== undefined) {
+                  set({ shard: { ...experiment.shard, index } });
+                }
+              }}
+              value={experiment.shard.index}
+            />
+            <NumberField
+              label="of shards"
+              min={1}
+              onChange={(count) => {
+                if (count !== undefined) {
+                  set({ shard: { ...experiment.shard, count } });
+                }
+              }}
+              value={experiment.shard.count}
+            />
+          </SimpleGrid>
+          <Text c="dimmed" size="xs">
+            Run only this shard of the search, as motes search --shard i/n.
+          </Text>
+        </Stack>
       </Paper>
       <Paper
         aria-labelledby={`${searcherId}-sensitivity`}
@@ -583,6 +629,7 @@ export function ExperimentForm(props: ExperimentFormProps): ReactElement {
           onChange={(event) => {
             set({ sensitivity: { ...experiment.sensitivity, metric: event.target.value } });
           }}
+          size="xs"
           value={experiment.sensitivity.metric}
         >
           {metrics.map((name) => (
@@ -601,13 +648,14 @@ export function ExperimentForm(props: ExperimentFormProps): ReactElement {
               },
             });
           }}
+          size="xs"
           value={method.name}
         >
           <option value="morris">Morris elementary effects</option>
           <option value="sobol">Sobol indices</option>
         </NativeSelect>
         {method.name === "morris" ? (
-          <SimpleGrid cols={2} spacing="sm">
+          <SimpleGrid className={pairGrid} cols={2} spacing="sm">
             <NumberField
               label="Levels"
               min={2}

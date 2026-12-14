@@ -13,9 +13,9 @@ import {
   Text,
   Title,
 } from "@mantine/core";
-import { IconPlayerPlay } from "@tabler/icons-react";
+import { IconCopy, IconLink, IconPlayerPlay, IconUpload } from "@tabler/icons-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import type { ReactElement } from "react";
+import type { DragEvent, ReactElement } from "react";
 import { mergeLogs } from "@mearman/motes-wasm";
 import type {
   EvaluationRecord,
@@ -29,6 +29,7 @@ import { documentPage } from "../../components/pages.css.ts";
 import { experimentHash, experimentsHash, modelHash } from "../../route.ts";
 import type { Route } from "../../route.ts";
 import { DEFAULT_SEED } from "../../viewer-state.ts";
+import { announce } from "../../workbench/output-log.ts";
 import { decodeExperiment, encodeExperiment } from "../codec.ts";
 import { commandLine, defaultExperiment, problems, WHOLE } from "../experiment.ts";
 import type { Experiment } from "../experiment.ts";
@@ -39,9 +40,13 @@ import { defaultWorkerCount, MAX_WORKERS } from "../workers.ts";
 import { ConvergenceChart, ParallelChart, ParetoChart, SensitivityCharts } from "./charts.tsx";
 import { ExperimentForm } from "./experiment-form.tsx";
 import {
+  breadcrumb,
+  breadcrumbSep,
   chartGrid,
   command as commandStyle,
   container,
+  dropzone,
+  emptyResultsCard,
   fileInput,
   layout,
   panel,
@@ -57,8 +62,21 @@ import {
 } from "./results.tsx";
 
 const ICON = 16;
+const SMALL_ICON = 14;
 /** The scale of a progress bar. */
 const PERCENT = 100;
+
+async function copyText(text: string, label: string): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(text);
+    announce("success", `${label} copied to the clipboard.`);
+  } catch (error) {
+    announce(
+      "problem",
+      `${label} could not be copied: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+}
 
 /** What an experiment route opens to. */
 type Opened =
@@ -245,6 +263,7 @@ function Workbench(props: {
   const [workers, setWorkers] = useState(() => defaultWorkerCount(navigator.hardwareConcurrency));
   const [fileProblem, setFileProblem] = useState<string>();
   const [merged, setMerged] = useState<string>();
+  const [dragging, setDragging] = useState(false);
   const filesId = useId();
   const filesInput = useRef<HTMLInputElement>(null);
   const run = useExperimentRun();
@@ -258,6 +277,7 @@ function Workbench(props: {
   const command = commandLine(experiment);
   const busy = view.status === "running" || view.status === "paused";
   const total = Math.floor(shown.budget / Math.max(1, shown.replicates)) * shown.replicates;
+  const progress = (PERCENT * view.records.length) / Math.max(1, total);
   const space = useMemo(() => {
     const declared: Record<string, ParameterSpec> = {};
     for (const [name, range] of Object.entries(shown.ranges)) {
@@ -292,6 +312,15 @@ function Workbench(props: {
     );
   };
 
+  const handleDrop = (event: DragEvent<HTMLDivElement>): void => {
+    event.preventDefault();
+    setDragging(false);
+    if (busy) {
+      return;
+    }
+    onFiles(Array.from(event.dataTransfer.files));
+  };
+
   const statusText: Record<typeof view.status, string> = {
     cancelled: "Cancelled.",
     done: "Done.",
@@ -304,14 +333,35 @@ function Workbench(props: {
   return (
     <div className={`${documentPage} ${container}`}>
       <Stack component="header" gap={6} mb="md">
+        <nav aria-label="Breadcrumb" className={breadcrumb}>
+          <Anchor href={experimentsHash()} size="xs">
+            Experiments
+          </Anchor>
+          <span aria-hidden className={breadcrumbSep}>
+            /
+          </span>
+          <span>{model.title}</span>
+        </nav>
         <Title order={1} size="h2">
           Experiment: {model.title}
         </Title>
         {question === undefined ? undefined : <Text size="lg">{question}</Text>}
-        <Text c="dimmed" size="sm">
-          The address is a link to this experiment: open it anywhere to rerun the same search to the
-          same results. <Anchor href={modelHash(model.id)}>Open the model on its own</Anchor>.
-        </Text>
+        <Group align="center" gap="sm" wrap="wrap">
+          <Text c="dimmed" size="sm">
+            The address is a link to this experiment: open it anywhere to rerun the same search to
+            the same results. <Anchor href={modelHash(model.id)}>Open the model on its own</Anchor>.
+          </Text>
+          <Button
+            leftSection={<IconLink aria-hidden size={SMALL_ICON} />}
+            onClick={() => {
+              void copyText(window.location.href, "Experiment link");
+            }}
+            size="compact-sm"
+            variant="default"
+          >
+            Copy experiment link
+          </Button>
+        </Group>
       </Stack>
       <div className={layout}>
         <ExperimentForm
@@ -352,6 +402,7 @@ function Workbench(props: {
                   setWorkers(count);
                 }
               }}
+              size="xs"
               value={workers}
             />
             <Group gap="xs">
@@ -375,13 +426,29 @@ function Workbench(props: {
               </Button>
             </Group>
             {busy ? (
-              <Progress
-                animated={view.status === "running"}
-                aria-label="Runs told"
-                value={(PERCENT * view.records.length) / Math.max(1, total)}
-              />
+              <Group align="center" gap="xs" wrap="nowrap">
+                <Progress
+                  animated={view.status === "running"}
+                  aria-label="Runs told"
+                  flex={1}
+                  value={progress}
+                />
+                <Text
+                  c="dimmed"
+                  ff="monospace"
+                  size="xs"
+                  style={{ fontVariantNumeric: "tabular-nums" }}
+                >
+                  {Math.round(progress)}%
+                </Text>
+              </Group>
             ) : undefined}
-            <Text aria-live="polite" role="status" size="sm">
+            <Text
+              aria-live="polite"
+              role="status"
+              size="sm"
+              style={{ fontVariantNumeric: "tabular-nums" }}
+            >
               {statusText[view.status]} {view.records.length} of {total} runs told
               {shown.shard.count > 1
                 ? ` (shard ${String(shown.shard.index)} of ${String(shown.shard.count)})`
@@ -398,12 +465,29 @@ function Workbench(props: {
                 {view.error}
               </Alert>
             )}
-            <Stack gap={4}>
-              <Text component="label" fw={500} htmlFor={filesId} size="sm">
-                Resume from a log, or merge shard logs (choose or drop files)
-              </Text>
+            <div
+              className={dropzone}
+              data-dragging={dragging ? "" : undefined}
+              onDragLeave={() => {
+                setDragging(false);
+              }}
+              onDragOver={(event) => {
+                event.preventDefault();
+                if (!busy) {
+                  setDragging(true);
+                }
+              }}
+              onDrop={handleDrop}
+            >
+              <Group align="center" gap="xs" wrap="nowrap">
+                <IconUpload aria-hidden size={SMALL_ICON} />
+                <Text component="label" fw={500} htmlFor={filesId} size="sm">
+                  Resume from a log, or merge shard logs (choose or drop files)
+                </Text>
+              </Group>
               <input
                 accept=".jsonl,.json,application/jsonl,text/plain"
+                className={fileInput}
                 disabled={busy}
                 id={filesId}
                 multiple
@@ -415,7 +499,6 @@ function Workbench(props: {
                   }
                 }}
                 ref={filesInput}
-                className={fileInput}
                 type="file"
               />
               <Text c="dimmed" size="xs">
@@ -433,7 +516,7 @@ function Workbench(props: {
                   {fileProblem}
                 </Alert>
               )}
-            </Stack>
+            </div>
             {view.log === undefined || view.experiment === undefined ? undefined : (
               <Downloads experiment={view.experiment} log={view.log} />
             )}
@@ -441,28 +524,49 @@ function Workbench(props: {
               <Accordion.Item value="command">
                 <Accordion.Control>The same search on the command line</Accordion.Control>
                 <Accordion.Panel>
-                  <Code block className={commandStyle}>
-                    {command.command}
-                  </Code>
-                  {command.unsupported.length === 0 ? (
-                    <Text c="dimmed" size="sm">
-                      This command runs the same search and writes the same log.
-                    </Text>
-                  ) : (
-                    <Text c="dimmed" size="sm">
-                      The command line has no flag for {command.unsupported.join(", ")}, so this
-                      command runs a different search; set them here instead.
-                    </Text>
-                  )}
+                  <Stack gap="xs">
+                    <Code block className={commandStyle}>
+                      {command.command}
+                    </Code>
+                    <Group justify="space-between" wrap="wrap">
+                      {command.unsupported.length === 0 ? (
+                        <Text c="dimmed" size="sm">
+                          This command runs the same search and writes the same log.
+                        </Text>
+                      ) : (
+                        <Text c="dimmed" size="sm">
+                          The command line has no flag for {command.unsupported.join(", ")}, so this
+                          command runs a different search; set them here instead.
+                        </Text>
+                      )}
+                      <Button
+                        leftSection={<IconCopy aria-hidden size={SMALL_ICON} />}
+                        onClick={() => {
+                          void copyText(command.command, "Command");
+                        }}
+                        size="compact-sm"
+                        variant="default"
+                      >
+                        Copy command
+                      </Button>
+                    </Group>
+                  </Stack>
                 </Accordion.Panel>
               </Accordion.Item>
             </Accordion>
           </Paper>
           {view.summary === undefined || view.experiment === undefined ? (
-            <Text c="dimmed" size="sm">
-              Run the search to see its convergence, every run, the candidates in parallel
-              coordinates and, with several objectives, the Pareto front.
-            </Text>
+            <Paper className={emptyResultsCard} p="md" radius="md" withBorder>
+              <Stack gap="xs">
+                <Title order={3} size="h6">
+                  Results will appear here
+                </Title>
+                <Text c="dimmed" size="sm">
+                  Run the search to see its convergence, every run, the candidates in parallel
+                  coordinates and, with several objectives, the Pareto front.
+                </Text>
+              </Stack>
+            </Paper>
           ) : (
             <>
               <BestResult experiment={view.experiment} links={links} summary={view.summary} />

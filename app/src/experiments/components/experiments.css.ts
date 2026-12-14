@@ -27,6 +27,24 @@ export const layout = style({
 /** The container the layout measures: the experiment page's own width, which the workbench's panels change. */
 export const container = style({ containerType: "inline-size" });
 
+const COMPACT_GAP_PX = 6;
+const CHIP_GAP_PX = 4;
+
+/** Breadcrumb bar above an experiment page title. */
+export const breadcrumb = style({
+  alignItems: "center",
+  color: workbench.quiet,
+  display: "flex",
+  flexWrap: "wrap",
+  fontSize: vars.fontSizes.xs,
+  gap: rem(COMPACT_GAP_PX),
+});
+
+export const breadcrumbSep = style({
+  color: workbench.divider,
+  userSelect: "none",
+});
+
 /** The settings, a column of panels. */
 export const form = style({
   display: "flex",
@@ -40,6 +58,7 @@ export const results = style([form]);
 
 /** A panel of settings or results: its title and fields spaced evenly. */
 export const panel = style({
+  backgroundColor: workbench.surface,
   display: "flex",
   flexDirection: "column",
   gap: vars.spacing.sm,
@@ -55,6 +74,55 @@ export const row = style({
   minWidth: 0,
 });
 
+/** Parameter fieldset accented cleanly when varied in the search. */
+export const variedFieldset = style({
+  transition: "background-color 120ms ease-out, border-color 120ms ease-out",
+  selectors: {
+    "&[data-varied]": {
+      backgroundColor: workbench.accentTint,
+      borderColor: vars.colors.primaryColors.filled,
+    },
+  },
+  "@media": { "(prefers-reduced-motion: reduce)": { transition: "none" } },
+});
+
+/** Dropzone framing the file picker for resuming or merging logs. */
+export const dropzone = style({
+  backgroundColor: workbench.surfaceSubtle,
+  border: `${rem(1)} dashed ${workbench.divider}`,
+  borderRadius: vars.radius.md,
+  display: "flex",
+  flexDirection: "column",
+  gap: vars.spacing.xs,
+  padding: vars.spacing.sm,
+  transition: "background-color 120ms ease-out, border-color 120ms ease-out",
+  selectors: {
+    "&:hover, &[data-dragging]": {
+      backgroundColor: workbench.accentTint,
+      borderColor: vars.colors.primaryColors.filled,
+    },
+  },
+  "@media": { "(prefers-reduced-motion: reduce)": { transition: "none" } },
+});
+
+/** Pre-run guidance card inside the results column. */
+export const emptyResultsCard = style({
+  backgroundColor: workbench.surfaceSubtle,
+});
+
+/** Structured monospace parameter/objective pill inside BestResult. */
+export const resultChip = style({
+  alignItems: "baseline",
+  backgroundColor: workbench.surfaceSubtle,
+  border: `${rem(1)} solid ${workbench.borderSubtle}`,
+  borderRadius: vars.radius.sm,
+  display: "inline-flex",
+  fontFamily: vars.fontFamilyMonospace,
+  fontSize: vars.fontSizes.xs,
+  gap: rem(CHIP_GAP_PX),
+  padding: `${rem(2)} ${vars.spacing.xs}`,
+});
+
 /** The charts, as many to a row as fit. */
 export const chartGrid = style({
   display: "grid",
@@ -62,8 +130,21 @@ export const chartGrid = style({
   gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, ${rem(CHART_MIN_PX)}), 1fr))`,
 });
 
+/** Bordered card framing an analytical figure and its table disclosure. */
+export const chartCard = style({
+  backgroundColor: workbench.surface,
+  minWidth: 0,
+  padding: vars.spacing.sm,
+});
+
 /** A chart with its caption and data table. */
-export const chart = style({ margin: 0, minWidth: 0 });
+export const chart = style({
+  display: "flex",
+  flexDirection: "column",
+  gap: vars.spacing.xs,
+  margin: 0,
+  minWidth: 0,
+});
 
 /** A chart's drawing, scaling with its column. */
 export const chartSvg = style({
@@ -79,8 +160,21 @@ export const chartText = style({ fill: vars.colors.text, fontSize: CHART_TEXT_PX
 /** The plotting area of a chart. */
 export const plotFrame = style({ fill: workbench.stage, stroke: workbench.divider });
 
+/** Subtle dashed gridline inside experiment plots. */
+export const chartGridLine = style({
+  stroke: workbench.divider,
+  strokeDasharray: "3 3",
+  strokeWidth: 1,
+});
+
 /** An axis. */
 export const axisLine = style({ stroke: workbench.divider });
+
+/** Soft tinted area under the convergence step curve. */
+export const convergenceArea = style({
+  fill: workbench.accentTint,
+  stroke: "none",
+});
 
 /** A series drawn as a line. */
 export const seriesLine = style({
@@ -102,6 +196,22 @@ export const dominatedMark = style({
   fill: "none",
   stroke: vars.colors.dimmed,
   strokeWidth: 1.5,
+});
+
+/** Compact visual legend strip inside Pareto and parallel coordinate charts. */
+export const chartLegend = style({
+  alignItems: "center",
+  color: workbench.quiet,
+  display: "flex",
+  flexWrap: "wrap",
+  fontSize: vars.fontSizes.xs,
+  gap: `${rem(CHIP_GAP_PX)} ${vars.spacing.md}`,
+});
+
+export const legendItem = style({
+  alignItems: "center",
+  display: "inline-flex",
+  gap: rem(COMPACT_GAP_PX),
 });
 
 /** A candidate's line across the parallel axes. */
@@ -128,12 +238,40 @@ export const command = style({
   whiteSpace: "pre-wrap",
 });
 
+/** Card wrapping experiment data tables so headers never clip inside horizontal scrollers. */
+export const tableCard = style({
+  backgroundColor: workbench.surface,
+  overflow: "hidden",
+});
+
+export const tableHeader = style({
+  alignItems: "center",
+  backgroundColor: workbench.surfaceSubtle,
+  borderBottom: `${rem(1)} solid ${workbench.divider}`,
+  display: "flex",
+  flexWrap: "wrap",
+  gap: vars.spacing.xs,
+  justifyContent: "space-between",
+  padding: `${vars.spacing.xs} ${vars.spacing.sm}`,
+});
+
 /** A table of numbers: digits that line up down its columns, and cells that never wrap. */
 export const numericTable = style({ fontVariantNumeric: "tabular-nums" });
 globalStyle(`${numericTable} :is(th, td)`, { whiteSpace: "nowrap" });
 
+/** Right-aligned numeric table cell. */
+export const numericCell = style({ textAlign: "right" });
+
+/** Pareto front diamond indicator inside the run table. */
+export const frontDiamond = style({
+  color: vars.colors.primaryColors.filled,
+});
+
 /** A row of the run table on the Pareto front. */
-export const frontRow = style({ fontWeight: 600 });
+export const frontRow = style({
+  backgroundColor: workbench.accentTint,
+  fontWeight: 600,
+});
 
 /** The native file picker, its button drawn like the theme's default buttons. */
 export const fileInput = style({
@@ -153,3 +291,6 @@ export const fileInput = style({
     "&::file-selector-button:hover": { backgroundColor: vars.colors.defaultHover },
   },
 });
+
+/** Bottom-aligns paired form fields so inputs stay level even when one label wraps onto two lines. */
+export const pairGrid = style({ alignItems: "end" });
