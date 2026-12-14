@@ -471,7 +471,8 @@ describe("GitHub Actions workflows", () => {
       const manifest: unknown = JSON.parse(
         readFileSync(join(import.meta.dirname, "..", "package.json"), "utf8"),
       );
-      const dependencies = isRecord(manifest) && isRecord(manifest.devDependencies) ? manifest.devDependencies : {};
+      const dependencies =
+        isRecord(manifest) && isRecord(manifest.devDependencies) ? manifest.devDependencies : {};
       expect(dependencies["@playwright/test"]).toBe(lockedPlaywright());
     });
 
@@ -498,7 +499,9 @@ describe("GitHub Actions workflows", () => {
 
     it("runs each browser job's tests under a display, which the image provides", () => {
       for (const id of BROWSER_JOBS) {
-        const runs = stepsOf(id).filter((step) => /\bplaywright test\b|\bpnpm e2e\b/u.test(String(step.run)));
+        const runs = stepsOf(id).filter((step) =>
+          /\bplaywright test\b|\bpnpm e2e\b/u.test(String(step.run)),
+        );
         expect(runs, id).not.toEqual([]);
         for (const step of runs) {
           expect(String(step.run), id).toContain("xvfb-run --auto-servernum");
