@@ -27,7 +27,7 @@ test("a model outside the block dialect shows its blocks view as code only and i
   expect(await typeProblems(page)).toBe(0);
   await showOnly(page, "Python");
   await expect(viewFrame(page, "Python").getByRole("textbox", { name: "Python" })).toContainText(
-    "motes.Atlas",
+    "three-tier coupled atlas",
   );
   await expect(page.getByText(REMOVED_MESSAGES)).toHaveCount(0);
 });
