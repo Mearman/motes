@@ -831,7 +831,9 @@ for (const size of SIZES) {
         });
         if (size.width < NARROW_PX) {
           // A phone shows the model's tabs under the picture rather than in a side panel.
-          await page.getByRole("tab", { name: "Layers" }).click();
+          const layers = page.getByRole("tab", { name: "Layers" });
+          expect(await unreachable(layers), "the Layers tab before it is pressed").toBe("");
+          await layers.click();
         }
         if (depth.openCut) {
           await page.getByRole("switch", { name: "Cut away part of the box" }).check();
