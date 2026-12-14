@@ -9,6 +9,7 @@ import { useRunner } from "../hooks/use-runner.ts";
 import { runHash } from "../route.ts";
 import { normaliseView } from "../viewer-state.ts";
 import { useLinkPanes } from "../document-editor/pane-choice.ts";
+import { shownModel, valuesFor } from "../runtime/printed.ts";
 import type { PrintedModel } from "../runtime/printed.ts";
 import { copyLink } from "../workbench/commands.tsx";
 import { InSlot } from "../workbench/slots.tsx";
@@ -84,7 +85,21 @@ export function Viewer(props: ViewerProps): ReactElement {
   const viewNow = useRef(initial.view);
   const cells = useRef<HTMLCanvasElement>(null);
   const { error, frame, inspection, ready } = snapshot;
-  const { seed, values } = build;
+  const { seed } = build;
+  // The parameters the panel lists and the values it shows follow the document once it is edited, not the registered model.
+  const shown = useMemo(() => shownModel(model, printed), [model, printed]);
+  const values = useMemo(
+    () => (printed === undefined ? build.values : valuesFor(shown, build.values)),
+    [build.values, printed, shown],
+  );
+  // The link names the registered model, so it holds only the parameters that model has.
+  const linkValues = useMemo(
+    () =>
+      printed === undefined
+        ? values
+        : Object.fromEntries(Object.entries(values).filter(([name]) => name in model.parameters)),
+    [model.parameters, printed, values],
+  );
   const [firstBuild] = useState(build);
 
   // A link may be edited by hand or made for another shape of lattice, so the view is fitted to the system once its axes are known; its three-dimensional part is drawn only where the space offers it and the browser can, and the link keeps the one asked for either way.
@@ -138,13 +153,7 @@ export function Viewer(props: ViewerProps): ReactElement {
   useEffect(() => {
     // A printed program takes the values of the parameters it declares; one it adds starts at its default.
     const fitted =
-      printed === undefined
-        ? settledBuild.values
-        : Object.fromEntries(
-            Object.entries(settledBuild.values).filter(([name]) =>
-              printed.parameters.includes(name),
-            ),
-          );
+      printed === undefined ? settledBuild.values : valuesFor(shown, settledBuild.values);
     send({
       model: model.id,
       seed: settledBuild.seed,
@@ -154,7 +163,7 @@ export function Viewer(props: ViewerProps): ReactElement {
       values: fitted,
       view: viewNow.current,
     });
-  }, [firstBuild, initial.tick, model.id, printed, send, settledBuild]);
+  }, [firstBuild, initial.tick, model.id, printed, send, settledBuild, shown]);
   useEffect(() => {
     if (ready !== undefined && wasPlaying.current) {
       send({ ticksPerSecond: speedNow.current, type: "play" });
@@ -179,11 +188,11 @@ export function Viewer(props: ViewerProps): ReactElement {
             model: { id: modelId, kind: "id" as const },
             seed,
             tick,
-            values,
+            values: linkValues,
             // The editor's views ride in the link when they are not what the first visit shows at the editor's width.
             view: panes === undefined ? linkView : { ...linkView, panes },
           },
-    [engine, linkView, modelId, panes, seed, tick, values],
+    [engine, linkValues, linkView, modelId, panes, seed, tick],
   );
   const writeAddress = useCallback(async (state: ViewerState): Promise<void> => {
     await replaceAddress(async () => runHash(await encodeState(state, deflateCodec)));
@@ -308,7 +317,7 @@ export function Viewer(props: ViewerProps): ReactElement {
       />
       <InSlot name="parameters">
         <ParametersPanel
-          model={model}
+          model={shown}
           onChange={(next) => {
             setBuild({ ...build, values: next });
           }}

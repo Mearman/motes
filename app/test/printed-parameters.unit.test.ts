@@ -9,7 +9,10 @@ import { printedModel, shownModel, valuesFor } from "../src/runtime/printed.ts";
 function documentOf(id: string): MotesDocument {
   const result = checkDocument(
     JSON.parse(
-      readFileSync(join(import.meta.dirname, "..", "..", "src", "models", "documents", `${id}.json`), "utf8"),
+      readFileSync(
+        join(import.meta.dirname, "..", "..", "src", "models", "documents", `${id}.json`),
+        "utf8",
+      ),
     ),
   );
   if (!result.ok) {
@@ -24,7 +27,13 @@ const REGISTERED: ModelDefinition = {
   agentLayers: [],
   baselineTicks: 0,
   category: "ecology",
-  defaults: { density: 0.55, growth: 0.01, lightning: 0.0001, neighbourhood: "von-neumann", size: 128 },
+  defaults: {
+    density: 0.55,
+    growth: 0.01,
+    lightning: 0.0001,
+    neighbourhood: "von-neumann",
+    size: 128,
+  },
   id: "forest-fire",
   layers: [],
   parameters: {
@@ -70,7 +79,9 @@ describe("the parameters of an edited document", () => {
     const narrowed: MotesDocument = {
       ...forest,
       params: forest.params.map((parameter) =>
-        parameter.id === "density" && parameter.t === "real" ? { ...parameter, max: 0.4 } : parameter,
+        parameter.id === "density" && parameter.t === "real"
+          ? { ...parameter, max: 0.4 }
+          : parameter,
       ),
     };
     const shown = shownModel(REGISTERED, printedModel(narrowed));
