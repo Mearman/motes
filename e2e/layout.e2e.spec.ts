@@ -830,7 +830,7 @@ for (const size of SIZES) {
           timeout: DRAW_MS,
         });
         if (depth.openCut) {
-          await page.getByRole("checkbox", { name: "Cut away part of the box" }).check();
+          await page.getByRole("switch", { name: "Cut away part of the box" }).check();
         }
         const view = page.getByRole("region", { name: "View" });
         const controls: readonly (readonly [string, Locator])[] = [
