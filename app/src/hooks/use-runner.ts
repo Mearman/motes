@@ -33,7 +33,11 @@ const NOTHING: RunnerSnapshot = {
  * Runs the simulation in a module worker for as long as the component lives.
  * @returns The latest state the worker reported, and a function that sends it a request.
  */
-export function useRunner(): { snapshot: RunnerSnapshot; send: (request: WorkerRequest) => void } {
+export function useRunner(): {
+  clearInspection: () => void;
+  send: (request: WorkerRequest) => void;
+  snapshot: RunnerSnapshot;
+} {
   const [snapshot, setSnapshot] = useState<RunnerSnapshot>(NOTHING);
   const worker = useRef<Worker | undefined>(undefined);
   const watchdog = useRef<RunnerWatchdog | undefined>(undefined);
@@ -105,6 +109,9 @@ export function useRunner(): { snapshot: RunnerSnapshot; send: (request: WorkerR
     watchdog.current?.sent(request);
     worker.current?.postMessage(request);
   }, []);
+  const clearInspection = useCallback(() => {
+    setSnapshot((previous) => ({ ...previous, inspection: undefined }));
+  }, []);
 
   // The workbench's status bar and command palette read the simulation through the status store, since the viewer that owns this hook is one component among the panes.
   const { error, frame } = snapshot;
@@ -118,5 +125,5 @@ export function useRunner(): { snapshot: RunnerSnapshot; send: (request: WorkerR
     [],
   );
 
-  return { send, snapshot };
+  return { clearInspection, send, snapshot };
 }

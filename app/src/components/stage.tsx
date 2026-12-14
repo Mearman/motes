@@ -2,6 +2,7 @@ import {
   ActionIcon,
   Alert,
   Button,
+  CloseButton,
   Group,
   NumberInput,
   Skeleton,
@@ -13,6 +14,8 @@ import {
 } from "@mantine/core";
 import {
   IconAlertTriangle,
+  IconCopy,
+  IconCrosshair,
   IconDice5,
   IconLink,
   IconPlayerPause,
@@ -26,6 +29,7 @@ import type { AgentLayerSpec, ModelDefinition } from "@mearman/motes-wasm";
 import type { FrameResponse, LayerInfo, ViewOptions } from "@mearman/motes/web";
 import { overlayLabel } from "../agent-summary.ts";
 import { cellAt, placementOf } from "../model/stage-geometry.ts";
+import { announce } from "../workbench/output-log.ts";
 import { AgentCanvas } from "./agent-canvas.tsx";
 import { MetricsPlot } from "./metrics-plot.tsx";
 import { PixelCanvas } from "./pixel-canvas.tsx";
@@ -34,14 +38,18 @@ import type { Readout } from "./world-view/view-model.ts";
 import {
   canvasArea,
   digest,
+  metricKey,
+  metricPill,
   metricsStrip,
-  readoutLine,
-  worldFrame,
+  metricVal,
   pictureFrame,
   playButton,
   playLabel,
+  readoutBar,
+  readoutLine,
   seedField,
   speedSlider,
+  speedValue,
   stage,
   stageBody,
   stageBodyLayout,
@@ -52,6 +60,8 @@ import {
   summary as summaryClass,
   tickSlider,
   toolbar,
+  toolbarDivider,
+  worldFrame,
 } from "./stage.css.ts";
 
 /** Ticks per second the speed slider offers. */
@@ -59,6 +69,7 @@ export const SPEED = { default: 20, max: 240, min: 1 } as const;
 /** The largest seed, the largest unsigned 32-bit integer. */
 export const SEED_MAX = 4_294_967_295;
 const ICON = 18;
+const SMALL_ICON = 14;
 /** The lines the model's summary takes under its name; the whole of it is also the inspector's first line, so nothing is reachable only by hovering. */
 const SUMMARY_LINES = 2;
 const PRECISION = 4;
@@ -75,6 +86,18 @@ export function formatMetric(value: number): string {
 /** The viewer plays and steps on the space bar and the arrow keys anywhere on its page; a key meant for a control stops at the control. */
 function keepKey(event: KeyboardEvent): void {
   event.stopPropagation();
+}
+
+async function copyDigest(value: string): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(value);
+    announce("success", "Digest copied to the clipboard.");
+  } catch (error) {
+    announce(
+      "problem",
+      `The digest could not be copied: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
 }
 
 /** What the stage shows: the model, its latest frame and what it is drawn with. */
@@ -109,6 +132,8 @@ export interface StageActions {
   readonly setSeed: (seed: number) => void;
   readonly reroll: () => void;
   readonly copyLink: () => void;
+  /** Clears the inspected cell or agent readout. */
+  readonly clearReadout: () => void;
   /** Asks for the cell at an entry of the frame's picture, for the inspector. */
   readonly pickCell: (entry: number) => void;
 }
@@ -173,6 +198,7 @@ function RunControls(props: Omit<StageProps, "cells">): ReactElement {
           </ActionIcon>
         </Tooltip>
       </Group>
+      <span aria-hidden className={toolbarDivider} />
       <Group gap={4} wrap="nowrap">
         <NumberInput
           allowDecimal={false}
@@ -209,6 +235,7 @@ function RunControls(props: Omit<StageProps, "cells">): ReactElement {
           </ActionIcon>
         </Tooltip>
       </Group>
+      <span aria-hidden className={toolbarDivider} />
       <Slider
         className={tickSlider}
         label={(value) => `Tick ${String(value)}`}
@@ -223,6 +250,9 @@ function RunControls(props: Omit<StageProps, "cells">): ReactElement {
       <Group gap={6} wrap="nowrap">
         <Text c="dimmed" component="span" size="xs">
           Speed
+        </Text>
+        <Text className={speedValue} component="span" size="xs">
+          {state.speed}/s
         </Text>
         <Slider
           className={speedSlider}
@@ -351,29 +381,54 @@ export function Stage(props: StageProps): ReactElement {
           {state.worldControls}
           <div className={stageSide}>
             {state.worldView !== undefined || state.readout === undefined ? undefined : (
-              <Text
-                aria-live="polite"
-                className={readoutLine}
-                component="output"
-                data-testid="inspector-readout"
-                ff="monospace"
-                size="xs"
-              >
-                {readoutText(state.readout)}
-              </Text>
+              <div className={readoutBar}>
+                <Text
+                  aria-live="polite"
+                  className={readoutLine}
+                  component="output"
+                  data-testid="inspector-readout"
+                  ff="monospace"
+                  size="xs"
+                >
+                  <IconCrosshair aria-hidden size={SMALL_ICON} />
+                  <span>{readoutText(state.readout)}</span>
+                </Text>
+                <CloseButton
+                  aria-label="Clear selection"
+                  onClick={actions.clearReadout}
+                  size="sm"
+                />
+              </div>
             )}
             <div className={metricsStrip}>
               <Text component="p" data-testid="metrics" role="status" size="sm">
-                <span>Tick {frame?.tick ?? 0}</span>
+                <span className={metricPill}>
+                  <span className={metricKey}>Tick</span>{" "}
+                  <span className={metricVal}>{frame?.tick ?? 0}</span>
+                </span>
                 {Object.entries(frame?.metrics ?? {}).map(([name, value]) => (
-                  <span key={name}>
-                    {name} {formatMetric(value)}
+                  <span className={metricPill} key={name}>
+                    <span className={metricKey}>{name}</span>{" "}
+                    <span className={metricVal}>{formatMetric(value)}</span>
                   </span>
                 ))}
               </Text>
               {frame === undefined ? undefined : (
                 <Text c="dimmed" className={digest} component="p" size="xs">
-                  Digest <output aria-label="Snapshot digest">{frame.digest}</output>
+                  <span>Digest</span>
+                  <output aria-label="Snapshot digest">{frame.digest}</output>
+                  <Tooltip label="Copy digest">
+                    <ActionIcon
+                      aria-label="Copy digest"
+                      color="gray"
+                      onClick={() => {
+                        void copyDigest(frame.digest);
+                      }}
+                      size="sm"
+                    >
+                      <IconCopy aria-hidden size={SMALL_ICON} />
+                    </ActionIcon>
+                  </Tooltip>
                 </Text>
               )}
             </div>

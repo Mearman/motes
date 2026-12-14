@@ -43,23 +43,44 @@ export const gizmoLabel = style({
   transform: "translate(-50%, -50%)",
 });
 
+const READOUT_PAD_PX = 4;
+
 /** The readout of the cell or agent last picked, in the stage's top left corner. */
 export const readout = style({
-  background: workbench.panel,
+  alignItems: "center",
+  background: workbench.surface,
   border: `${rem(1)} solid ${workbench.divider}`,
-  borderRadius: vars.radius.sm,
+  borderRadius: vars.radius.md,
+  boxShadow: vars.shadows.sm,
+  display: "flex",
   fontFamily: vars.fontFamilyMonospace,
   fontSize: vars.fontSizes.xs,
+  gap: vars.spacing.xs,
   left: vars.spacing.xs,
-  maxWidth: "60%",
-  padding: `${vars.spacing.xs} ${vars.spacing.sm}`,
+  maxWidth: "70%",
+  padding: `${rem(READOUT_PAD_PX)} ${vars.spacing.xs}`,
   position: "absolute",
   top: vars.spacing.xs,
 });
 
-/** The counted work of the last frame, a quiet caption under the stage. */
-export const work = style({
-  color: workbench.quiet,
-  fontFamily: vars.fontFamilyMonospace,
-  fontSize: vars.fontSizes.xs,
+const CAMERA_HIDE_H_PX = 140;
+const CAMERA_HIDE_W_PX = 180;
+
+/** Floating camera controls overlaid in the bottom-right corner of the 3D stage. */
+export const cameraTools = style({
+  "@container": {
+    [`(max-height: ${String(CAMERA_HIDE_H_PX)}px)`]: { display: "none" },
+    [`(max-width: ${String(CAMERA_HIDE_W_PX)}px)`]: { display: "none" },
+  },
+  alignItems: "center",
+  background: workbench.surface,
+  border: `${rem(1)} solid ${workbench.divider}`,
+  borderRadius: vars.radius.md,
+  bottom: vars.spacing.xs,
+  boxShadow: vars.shadows.sm,
+  display: "flex",
+  gap: rem(2),
+  padding: rem(2),
+  position: "absolute",
+  right: vars.spacing.xs,
 });

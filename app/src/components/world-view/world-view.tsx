@@ -1,4 +1,11 @@
-import { useComputedColorScheme, VisuallyHidden } from "@mantine/core";
+import {
+  ActionIcon,
+  CloseButton,
+  Tooltip,
+  useComputedColorScheme,
+  VisuallyHidden,
+} from "@mantine/core";
+import { IconFocusCentered, IconZoomIn, IconZoomOut } from "@tabler/icons-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent, PointerEvent, ReactElement } from "react";
 import {
@@ -74,6 +81,10 @@ export interface WorldViewProps {
    * @param readout - The agent's readout.
    */
   readonly onPickAgent: (readout: Readout | undefined) => void;
+  /** Clears the current picked readout, if provided. */
+  readonly onClearReadout?: () => void;
+  /** Reports WebGL frame render statistics cleanly to the inspector. */
+  readonly onWork?: (work: RenderWork) => void;
   /**
    * Called when WebGL2 cannot draw the view after all, so the viewer falls back to the slice.
    * @param message - What failed.
@@ -88,6 +99,7 @@ const AGENT_PICK_PX = 8;
 /** How long after the last wheel notch the camera is written to the link. */
 const WHEEL_SETTLE_MS = 250;
 const TWO_FINGERS = 2;
+const CAMERA_ICON = 15;
 /** The instances of a box whose cells are hidden: none. */
 const NO_INSTANCES = volumeInstances(
   [],
@@ -120,8 +132,19 @@ function boxSize(frame: FrameResponse): [number, number, number] {
  * @returns The view.
  */
 export function WorldViewCanvas(props: WorldViewProps): ReactElement {
-  const { agentLayers, cells, frame, globe, layer, onCamera, onFailure, onPickAgent, onPickCell } =
-    props;
+  const {
+    agentLayers,
+    cells,
+    frame,
+    globe,
+    layer,
+    onCamera,
+    onClearReadout,
+    onFailure,
+    onPickAgent,
+    onPickCell,
+    onWork,
+  } = props;
   const { readout, world } = props;
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -251,13 +274,14 @@ export function WorldViewCanvas(props: WorldViewProps): ReactElement {
       const drawn = current.draw(camera, colours);
       setLabels(drawn.labels);
       setWork(drawn.work);
+      onWork?.(drawn.work);
       setFrames((count) => count + 1);
     });
 
     return () => {
       cancelAnimationFrame(handle);
     };
-  }, [camera, colours, frame, size, cells, instances]);
+  }, [camera, colours, frame, size, cells, instances, onWork]);
 
   const aspect = size.width / Math.max(1, size.height);
 
@@ -430,58 +454,106 @@ export function WorldViewCanvas(props: WorldViewProps): ReactElement {
   });
 
   return (
-    <>
-      <div
-        aria-label={`${world.mode === "globe" ? "Globe" : "Box"} of ${layer.label}. Drag or use the arrow keys to turn, the wheel or plus and minus to zoom, Home to reset; click a cell to inspect it.`}
-        className={classes.stage}
-        ref={stageRef}
-        role="region"
-      >
-        <canvas
-          className={classes.canvas}
-          data-agents={work?.agents}
-          data-bytes-uploaded={work?.bytesUploaded}
-          data-cells={work?.cells}
-          data-draw-calls={work?.drawCalls}
-          data-frames={frames}
-          data-testid="world-canvas"
-          onKeyDown={onKeyDown}
-          onKeyUp={(event) => {
-            if (KEY_ACTIONS[event.key] !== undefined) {
-              commit();
-            }
-          }}
-          onPointerCancel={onPointerUp}
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={onPointerUp}
-          ref={canvasRef}
-          tabIndex={0}
-        />
-        {labels.map((label) => (
-          <span
-            className={classes.gizmoLabel}
-            key={label.text}
-            style={{ left: label.x, top: label.y }}
-          >
-            {axisName(world.axes[Number(label.text)] ?? 0)}
-          </span>
-        ))}
-        {readout === undefined ? undefined : (
-          <output aria-live="polite" className={classes.readout} data-testid="inspector-readout">
+    <div
+      aria-label={`${world.mode === "globe" ? "Globe" : "Box"} of ${layer.label}. Drag or use the arrow keys to turn, the wheel or plus and minus to zoom, Home to reset; click a cell to inspect it.`}
+      className={classes.stage}
+      ref={stageRef}
+      role="region"
+    >
+      <canvas
+        className={classes.canvas}
+        data-agents={work?.agents}
+        data-bytes-uploaded={work?.bytesUploaded}
+        data-cells={work?.cells}
+        data-draw-calls={work?.drawCalls}
+        data-frames={frames}
+        data-testid="world-canvas"
+        onKeyDown={onKeyDown}
+        onKeyUp={(event) => {
+          if (KEY_ACTIONS[event.key] !== undefined) {
+            commit();
+          }
+        }}
+        onPointerCancel={onPointerUp}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        ref={canvasRef}
+        tabIndex={0}
+      />
+      {labels.map((label) => (
+        <span
+          className={classes.gizmoLabel}
+          key={label.text}
+          style={{ left: label.x, top: label.y }}
+        >
+          {axisName(world.axes[Number(label.text)] ?? 0)}
+        </span>
+      ))}
+      {readout === undefined ? undefined : (
+        <div className={classes.readout}>
+          <output aria-live="polite" data-testid="inspector-readout">
             {readoutText(readout)}
           </output>
-        )}
-        <VisuallyHidden aria-live="polite" data-testid="world-summary">
-          {summary}
-        </VisuallyHidden>
-      </div>
-      {work === undefined ? undefined : (
-        <p className={classes.work} data-testid="render-work">
-          {work.drawCalls} draw calls, {work.cells} cells, {work.agents} agents,{" "}
-          {work.bytesUploaded} bytes uploaded
-        </p>
+          {onClearReadout === undefined ? undefined : (
+            <CloseButton aria-label="Clear selection" onClick={onClearReadout} size="sm" />
+          )}
+        </div>
       )}
-    </>
+      <div
+        aria-label="Camera controls"
+        className={classes.cameraTools}
+        onPointerDown={(event) => {
+          event.stopPropagation();
+        }}
+        role="toolbar"
+      >
+        <Tooltip label="Zoom in (+)">
+          <ActionIcon
+            aria-label="Zoom in"
+            color="gray"
+            onClick={() => {
+              turn(zoom(cameraNow.current, 1));
+              commit();
+            }}
+            size="sm"
+            variant="subtle"
+          >
+            <IconZoomIn aria-hidden size={CAMERA_ICON} />
+          </ActionIcon>
+        </Tooltip>
+        <Tooltip label="Zoom out (-)">
+          <ActionIcon
+            aria-label="Zoom out"
+            color="gray"
+            onClick={() => {
+              turn(zoom(cameraNow.current, -1));
+              commit();
+            }}
+            size="sm"
+            variant="subtle"
+          >
+            <IconZoomOut aria-hidden size={CAMERA_ICON} />
+          </ActionIcon>
+        </Tooltip>
+        <Tooltip label="Reset camera (Home)">
+          <ActionIcon
+            aria-label="Reset camera"
+            color="gray"
+            onClick={() => {
+              turn(home);
+              commit();
+            }}
+            size="sm"
+            variant="subtle"
+          >
+            <IconFocusCentered aria-hidden size={CAMERA_ICON} />
+          </ActionIcon>
+        </Tooltip>
+      </div>
+      <VisuallyHidden aria-live="polite" data-testid="world-summary">
+        {summary}
+      </VisuallyHidden>
+    </div>
   );
 }
