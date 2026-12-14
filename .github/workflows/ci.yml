@@ -207,7 +207,7 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-engine-build-
       # A display, so Firefox runs headed and draws WebGL2 with Mesa's software rasteriser (`e2e/engine-launch.ts`); the Playwright image includes Xvfb.
-      - run: xvfb-run --auto-servernum pnpm e2e --project=${{ matrix.engine }} --grep-invert @cross-engine --shard=${{ matrix.shard }}/3
+      - run: xvfb-run --auto-servernum pnpm e2e --project=${{ matrix.engine }} --grep-invert "@cross-engine|@every-model" --shard=${{ matrix.shard }}/3
       # A failing check leaves its trace and the report, so a flake that cannot be reproduced still leaves evidence; a job cancelled by its timeout leaves them too, naming the test it was in.
       - if: ${{ !success() }}
         uses: actions/upload-artifact@v4
@@ -277,16 +277,70 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # The one check the jobs below and the merge gate wait on: it passes only when every engine's shards and the cross-engine job passed.
+  # The check that opens every registered model in the app (tagged `@every-model`, `e2e/workbench-every-model.e2e.spec.ts`), in jobs of their own so the other shards do not carry it. A worker starts Pyodide once and the models share its page, so a shard's cost is its start plus its models' share; the shard count is derived from the models' count and the measured cost of one in `test/workflows.unit.test.ts`, which fails when a new model would push a shard past its budget. One worker, so one Pyodide start per shard.
+  every-model:
+    name: Every model (${{ matrix.engine }}, shard ${{ matrix.shard }})
+    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.tag != '') }}
+    needs: [wasm, pyodide]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.1-noble
+      options: --init --ipc=host
+    # Firefox starts only when $HOME is owned by the user running it, and a container job's default HOME belongs to another user, so the job runs with the image's own.
+    env:
+      HOME: /root
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, firefox, webkit]
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: motes-wasm
+          path: packages/motes-wasm/pkg
+      - uses: actions/download-artifact@v4
+        with:
+          name: motes-pyodide
+          path: crates/motes-py/dist-pyodide
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/cache@v4
+        with:
+          path: .cache/motes-build
+          key: ${{ runner.os }}-engine-build-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-engine-build-
+      # A display, so Firefox runs headed and draws WebGL2 with Mesa's software rasteriser (`e2e/engine-launch.ts`); the Playwright image includes Xvfb.
+      - run: xvfb-run --auto-servernum pnpm e2e --project=${{ matrix.engine }} --grep @every-model --workers=1 --shard=${{ matrix.shard }}/4
+      # A failing check leaves its trace and the report, so a flake that cannot be reproduced still leaves evidence; a job cancelled by its timeout leaves them too, naming the test it was in.
+      - if: ${{ !success() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-failure-every-model-${{ matrix.engine }}-${{ matrix.shard }}
+          path: |
+            test-results
+            playwright-report
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # The one check the jobs below and the merge gate wait on: it passes only when every engine's shards, the cross-engine job and the every-model shards passed.
   engines:
     name: Browser engines
     if: ${{ always() && !(github.event_name == 'workflow_dispatch' && inputs.tag != '') }}
-    needs: [engine, cross-engine]
+    needs: [engine, cross-engine, every-model]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Every engine passed
-        run: test "${{ needs.engine.result }}" = success && test "${{ needs.cross-engine.result }}" = success
+        run: test "${{ needs.engine.result }}" = success && test "${{ needs.cross-engine.result }}" = success && test "${{ needs.every-model.result }}" = success
 
   # The Rust engine on every operating system the release builds for: formatting, the strict lints (clippy.toml bans every float function a platform may approximate), the tests and the documentation. Platform-specific code is linted only where it compiles, and the golden files pin every bit the engine produces, so passing them on each system is what shows a world is identical everywhere. The toolchain and its components come from rust-toolchain.toml.
   rust:
