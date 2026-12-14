@@ -34,7 +34,8 @@ export type FieldPlan =
 /** An input of a block with the fields drawn before it. */
 export interface InputPlan {
   readonly name: string;
-  readonly input: "dummy" | "statement" | "value";
+  /** A row's end, after which the block's next input starts a row of its own, takes no block. */
+  readonly input: "dummy" | "endRow" | "statement" | "value";
   /** The connection check: the declarations a statement input takes, or `Boolean` for a condition socket so it is drawn as one. */
   readonly check: readonly string[] | null;
   readonly fields: readonly FieldPlan[];
@@ -79,6 +80,15 @@ export function rangeNames(key: string): {
   readonly mode: string;
 } {
   return { max: `${key}_max`, min: `${key}_min`, mode: `${key}_mode` };
+}
+
+/**
+ * The name of the end of the row an input closes.
+ * @param input - The input's name.
+ * @returns The row end's name.
+ */
+export function endName(input: string): string {
+  return `${input}_end`;
 }
 
 /** The name of the dummy input that starts a list member, holding the words before its items. */
@@ -215,13 +225,15 @@ function planMember(planner: Planner, key: string, member: Member, extra: BlockE
       break;
     }
     case "fieldValues": {
-      planner.input(headName(key), "dummy");
+      // Each field set starts a row of its own, as a list of settings reads down the page rather than across it.
+      planner.input(headName(key), "endRow");
       for (let index = 0; index < count(extra, key, 0); index++) {
         const names = fieldValueNames(index);
         planner.field({ field: "label", text: "with" });
         planner.field({ field: "text", name: names.field });
         planner.field({ field: "label", text: "=" });
         planner.input(names.value, "value");
+        planner.input(endName(names.value), "endRow");
       }
       break;
     }
