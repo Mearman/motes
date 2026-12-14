@@ -1,11 +1,20 @@
 import { em, rem } from "@mantine/core";
-import { globalStyle, style } from "@vanilla-extract/css";
+import { globalStyle, keyframes, style } from "@vanilla-extract/css";
 import { vars, workbench } from "../theme/theme.ts";
 import { ACTIVITY_WIDTH, STATUS_HEIGHT } from "./sizes.ts";
 
-const ACCENT_BAR = rem(2);
+const ACCENT_WIDTH_PX = 3;
+const ACCENT_BAR = rem(ACCENT_WIDTH_PX);
 /** How far the open activity's accent bar stops short of its button's top and bottom, in pixels. */
-const ACCENT_INSET_PX = 6;
+const ACCENT_INSET_PX = 8;
+/** Horizontal offset placing the active bar along the left edge of the 76px activity bar outside the 72px button. */
+const ACCENT_OFFSET_PX = -2;
+const CRUMB_MAX_PX = 220;
+const TAB_PAD_X_PX = 4;
+const OUTPUT_PAD_Y_PX = 3;
+const OUTPUT_PAD_X_PX = 6;
+const STATUS_DIVIDER_PX = 12;
+const FOCUS_INSET_PX = -2;
 /** The width of the side panel's resize handle's target, in pixels: the WCAG 2.2 least target size. */
 const RESIZE_TARGET_PX = 24;
 /** The height of a panel's title row, in pixels. */
@@ -17,10 +26,21 @@ const STATUS_TARGET_PX = 24;
 const STATUS_PADDING_PX = 6;
 /** The width below which the status bar drops its secondary items, in pixels. */
 const WIDE_STATUS_PX = 720;
+const TINY_STATUS_PX = 360;
+const TINY_STATUS_GAP_PX = 2;
 /** The diameter of the run state's dot, in pixels. */
 const RUN_DOT_PX = 8;
+/** The diameter of the error indicator dot on the bottom panel toggle, in pixels. */
+const PROBLEM_DOT_PX = 6;
+/** The diameter of a category dot inside the side explorer, in pixels. */
+const SIDE_DOT_PX = 8;
 
-/** The header: the brand, where the user is, the command palette's button and the scheme toggle. */
+const playPulse = keyframes({
+  "0%, 100%": { opacity: 1, transform: "scale(1)" },
+  "50%": { opacity: 0.55, transform: "scale(0.85)" },
+});
+
+/** The header: the brand, where the user is, the command palette's button and the shortcuts toggle. */
 export const header = style({
   alignItems: "center",
   backgroundColor: workbench.chrome,
@@ -33,13 +53,35 @@ export const header = style({
 /** The brand mark and name, a link home. */
 export const brand = style({
   alignItems: "center",
+  borderRadius: vars.radius.sm,
   color: vars.colors.text,
   display: "flex",
   flex: "none",
   fontWeight: 700,
   gap: vars.spacing.xs,
-  letterSpacing: "-0.01em",
+  letterSpacing: "-0.02em",
+  paddingInline: rem(2),
   textDecoration: "none",
+  selectors: {
+    "&:focus-visible": {
+      outline: `${rem(2)} solid ${vars.colors.primaryColors.filled}`,
+      outlineOffset: rem(2),
+    },
+  },
+});
+
+/** Quiet breadcrumb separator and current page label beside the brand on wide screens. */
+export const headerSep = style({
+  color: workbench.divider,
+  flex: "none",
+  fontSize: vars.fontSizes.sm,
+  userSelect: "none",
+});
+
+export const headerCrumb = style({
+  color: workbench.quiet,
+  maxWidth: rem(CRUMB_MAX_PX),
+  minWidth: 0,
 });
 
 /** The button that opens the command palette, centred like an editor's command centre. */
@@ -47,6 +89,8 @@ export const paletteButton = style({
   flex: "0 1 28rem",
   marginInline: "auto",
   minWidth: 0,
+  transition: "border-color 120ms ease-out, background-color 120ms ease-out",
+  "@media": { "(prefers-reduced-motion: reduce)": { transition: "none" } },
 });
 
 /** The navbar holds the activity bar and the side panel side by side. */
@@ -73,17 +117,23 @@ export const activityBar = style({
 /** An activity button; the open one carries a bar in the primary colour on its leading edge, as in an editor. */
 export const activity = style({
   position: "relative",
+  transition: "background-color 120ms ease-out, color 120ms ease-out",
   selectors: {
     '&[aria-pressed="true"]::before': {
       backgroundColor: vars.colors.primaryColors.filled,
       borderRadius: ACCENT_BAR,
       content: '""',
       insetBlock: rem(ACCENT_INSET_PX),
-      insetInlineStart: `calc(-1 * ${vars.spacing.xs} + ${rem(1)})`,
+      insetInlineStart: rem(ACCENT_OFFSET_PX),
       position: "absolute",
       width: ACCENT_BAR,
     },
+    "&[data-disabled]": {
+      cursor: "not-allowed",
+      opacity: 0.42,
+    },
   },
+  "@media": { "(prefers-reduced-motion: reduce)": { transition: "none" } },
 });
 
 /** The size of an activity's label, in pixels. */
@@ -94,11 +144,15 @@ export const activityLabel = style({
   display: "block",
   fontSize: rem(ACTIVITY_LABEL_PX),
   fontWeight: 500,
+  letterSpacing: "-0.01em",
   lineHeight: 1.1,
   marginTop: rem(2),
 });
 
-globalStyle(`${activity} .mantine-ActionIcon-icon`, { flexDirection: "column" });
+globalStyle(`${activity} .mantine-ActionIcon-icon`, {
+  flexDirection: "column",
+  paddingInline: rem(2),
+});
 
 /** Pushes the last activity buttons to the bottom of the bar. */
 export const activitySpacer = style({ flex: 1 });
@@ -110,11 +164,14 @@ export const sidePanel = style({
   flexDirection: "column",
   minHeight: 0,
   minWidth: 0,
+  scrollbarColor: `${workbench.scrollbarThumb} transparent`,
+  scrollbarWidth: "thin",
 });
 
 /** The side panel's title row. */
 export const sideTitle = style({
   alignItems: "center",
+  borderBottom: `${rem(1)} solid ${workbench.divider}`,
   color: workbench.quiet,
   display: "flex",
   fontSize: vars.fontSizes.xs,
@@ -124,6 +181,31 @@ export const sideTitle = style({
   minHeight: rem(TITLE_HEIGHT_PX),
   paddingInline: vars.spacing.sm,
   textTransform: "uppercase",
+});
+
+/** Keeps the three Model side-panel tabs on one row even at the narrowest 208px width, scrolling horizontally if dragged narrower. */
+export const modelTabList = style({
+  selectors: { "&&": { flexWrap: "nowrap", overflowX: "auto", scrollbarWidth: "none" } },
+});
+
+export const modelTab = style({
+  selectors: {
+    "&&": {
+      flex: "1 1 auto",
+      fontSize: vars.fontSizes.xs,
+      minWidth: 0,
+      paddingInline: rem(TAB_PAD_X_PX),
+    },
+  },
+});
+
+/** Coloured category dot inside the side model explorer. */
+export const sideCategoryDot = style({
+  borderRadius: "50%",
+  display: "inline-block",
+  flex: "none",
+  height: rem(SIDE_DOT_PX),
+  width: rem(SIDE_DOT_PX),
 });
 
 /** The main area: the page above the bottom panel, filling the space between the header and the status bar. */
@@ -142,6 +224,8 @@ export const page = style({
   minHeight: 0,
   minWidth: 0,
   overflow: "auto",
+  scrollbarColor: `${workbench.scrollbarThumb} transparent`,
+  scrollbarWidth: "thin",
 });
 
 /** The bottom panel. */
@@ -153,13 +237,41 @@ export const bottomPanel = style({
   minHeight: 0,
 });
 
+/** Full-width header bar of the bottom panel so the divider spans underneath the action icons as well as the tabs. */
+export const bottomHeader = style({
+  alignItems: "center",
+  borderBottom: `${rem(1)} solid ${workbench.divider}`,
+  display: "flex",
+  justifyContent: "space-between",
+});
+
+export const bottomTabList = style({
+  selectors: { "&&::before": { borderBottom: "none" } },
+});
+
 /** The rows of the output log, in the monospace face. */
 export const outputList = style({
   fontFamily: vars.fontFamilyMonospace,
   fontSize: vars.fontSizes.xs,
-  margin: 0,
-  padding: `0 ${vars.spacing.sm} ${vars.spacing.sm}`,
   listStyle: "none",
+  margin: 0,
+  padding: `${vars.spacing.xs} ${vars.spacing.sm}`,
+});
+
+export const outputEntry = style({
+  alignItems: "baseline",
+  borderRadius: vars.radius.xs,
+  display: "flex",
+  gap: vars.spacing.xs,
+  padding: `${rem(OUTPUT_PAD_Y_PX)} ${rem(OUTPUT_PAD_X_PX)}`,
+  selectors: { "&:hover": { backgroundColor: workbench.surfaceSubtle } },
+});
+
+export const outputDot = style({
+  borderRadius: "50%",
+  flex: "none",
+  height: rem(PROBLEM_DOT_PX),
+  width: rem(PROBLEM_DOT_PX),
 });
 
 /** The status bar along the bottom. */
@@ -170,10 +282,24 @@ export const statusBar = style({
   color: workbench.quiet,
   display: "flex",
   fontSize: vars.fontSizes.xs,
-  gap: rem(2),
+  gap: rem(STATUS_GAP_PX),
   overflow: "hidden",
   paddingInline: vars.spacing.xs,
   whiteSpace: "nowrap",
+  "@media": {
+    [`(max-width: ${em(TINY_STATUS_PX)})`]: {
+      gap: rem(TINY_STATUS_GAP_PX),
+      paddingInline: rem(STATUS_GAP_PX),
+    },
+  },
+});
+
+/** Hairline vertical separator between status segments. */
+export const statusDivider = style({
+  backgroundColor: workbench.divider,
+  flex: "none",
+  height: rem(STATUS_DIVIDER_PX),
+  width: rem(1),
 });
 
 /** An item of the status bar, with digits that line up as they change. */
@@ -190,6 +316,27 @@ export const statusItem = style({
   textOverflow: "ellipsis",
 });
 
+/** Interactive button in the status bar with clean hover and focus styles. */
+export const statusButton = style([
+  statusItem,
+  {
+    borderRadius: vars.radius.sm,
+    cursor: "pointer",
+    transition: "background-color 120ms ease-out, color 120ms ease-out",
+    selectors: {
+      "&:hover": {
+        backgroundColor: vars.colors.defaultHover,
+        color: vars.colors.text,
+      },
+      "&:focus-visible": {
+        outline: `${rem(2)} solid ${vars.colors.primaryColors.filled}`,
+        outlineOffset: rem(FOCUS_INSET_PX),
+      },
+    },
+    "@media": { "(prefers-reduced-motion: reduce)": { transition: "none" } },
+  },
+]);
+
 /** A status bar item that keeps its whole width when the bar runs short. */
 export const keep = style({ flexShrink: 0 });
 
@@ -201,14 +348,45 @@ export const wideOnly = style({
   "@media": { [`(max-width: ${em(WIDE_STATUS_PX)})`]: { display: "none" } },
 });
 
-/** The dot that shows whether the simulation runs. */
+/** Secondary text inside a status badge hidden on tiny phones (icon + VisuallyHidden text remain). */
+export const compactStatusLabel = style({
+  "@media": { [`(max-width: ${em(TINY_STATUS_PX)})`]: { display: "none" } },
+});
+
+/** The dot that shows whether the simulation runs or stopped with an error. */
 export const runDot = style({
+  backgroundColor: vars.colors.gray[6],
   borderRadius: "50%",
   flex: "none",
   height: rem(RUN_DOT_PX),
   width: rem(RUN_DOT_PX),
-  backgroundColor: vars.colors.gray[6],
-  selectors: { "&[data-playing]": { backgroundColor: vars.colors.primaryColors.filled } },
+  selectors: {
+    "&[data-error]": { backgroundColor: workbench.danger },
+    "&[data-playing]": {
+      animation: `${playPulse} 1.4s ease-in-out infinite`,
+      backgroundColor: vars.colors.primaryColors.filled,
+    },
+  },
+  "@media": {
+    "(prefers-reduced-motion: reduce)": {
+      selectors: { "&[data-playing]": { animation: "none" } },
+    },
+  },
+});
+
+/** Small problem dot badge overlaid on the bottom panel toggle when an error has been logged. */
+export const problemBadge = style({
+  position: "relative",
+});
+
+export const problemDot = style({
+  backgroundColor: workbench.danger,
+  borderRadius: "50%",
+  height: rem(PROBLEM_DOT_PX),
+  position: "absolute",
+  right: rem(2),
+  top: rem(2),
+  width: rem(PROBLEM_DOT_PX),
 });
 
 /** The bottom-right stack of toasts, where the app shows them, lifted clear of the status bar. Mantine renders a stack for every position, so only that one moves; the doubled class outranks the position Mantine gives it. */
@@ -242,18 +420,6 @@ export const panelTabs = style({
   selectors: { "&[hidden]": { display: "none" } },
 });
 
-/** The model view's tab list: one row at the side panel's narrowest, so no tab sits alone on a second row. */
-export const modelTabList = style({
-  // The doubled class outranks the wrapping Mantine gives the list.
-  selectors: { "&&": { flexWrap: "nowrap" } },
-});
-
-/** A tab of the model view: its label plus an equal share of the row's free space, with less padding than Mantine's, so the three fit the side panel at its narrowest whatever the font's metrics. */
-export const modelTab = style({
-  // The doubled class outranks the padding Mantine gives a tab.
-  selectors: { "&&": { flex: "1 1 auto", paddingInline: vars.spacing.xs } },
-});
-
 /** A tab's panel, filling what the tab list leaves and scrolling inside itself. */
 export const tabPanel = style({
   display: "flex",
@@ -261,4 +427,6 @@ export const tabPanel = style({
   flexDirection: "column",
   minHeight: 0,
   overflow: "auto",
+  scrollbarColor: `${workbench.scrollbarThumb} transparent`,
+  scrollbarWidth: "thin",
 });

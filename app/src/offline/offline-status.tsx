@@ -1,15 +1,17 @@
-import { Button, Group, Progress } from "@mantine/core";
+import { Button, Group, Progress, Tooltip, VisuallyHidden } from "@mantine/core";
+import { IconCloud, IconCloudCheck, IconCloudDownload, IconCloudOff } from "@tabler/icons-react";
 import { useEffect } from "react";
 import type { ReactElement } from "react";
 import { log } from "../workbench/output-log.ts";
-import { statusItem } from "../workbench/workbench.css.ts";
+import { compactStatusLabel, statusItem } from "../workbench/workbench.css.ts";
 import type { OfflineState } from "./offline-cache.ts";
 import { startOffline, useOfflineState } from "./offline-store.ts";
 
 const BYTES_PER_MEGABYTE = 1_000_000;
 const PERCENT = 100;
+const ICON = 14;
 /** The width of the progress bar in the status bar, in pixels. */
-const PROGRESS_WIDTH = 64;
+const PROGRESS_WIDTH = 56;
 /** The words of the states that carry nothing to show. */
 const FIXED_TEXT = {
   deferred: "Ready to work offline except Python, which is not saved while data saver is on.",
@@ -50,6 +52,43 @@ export function offlineText(state: OfflineState): string {
   return FIXED_TEXT[state.kind];
 }
 
+const COMPACT_LABELS: Readonly<
+  Record<Exclude<OfflineState["kind"], "caching" | "retrying">, string>
+> = {
+  deferred: "Offline (no Python)",
+  failed: "Offline failed",
+  installing: "Preparing offline",
+  ready: "Offline ready",
+  unsupported: "Online only",
+};
+
+function compactOfflineLabel(state: OfflineState): string {
+  if (state.kind === "caching") {
+    return `Saving ${String(Math.floor((state.done / state.total) * PERCENT))}%`;
+  }
+  if (state.kind === "retrying") {
+    return `Retrying ${String(state.attempt + 1)}/${String(state.attempts)}`;
+  }
+
+  return COMPACT_LABELS[state.kind];
+}
+
+function OfflineIcon(props: { readonly kind: OfflineState["kind"] }): ReactElement {
+  switch (props.kind) {
+    case "ready":
+      return <IconCloudCheck aria-hidden size={ICON} />;
+    case "caching":
+    case "installing":
+    case "retrying":
+      return <IconCloudDownload aria-hidden size={ICON} />;
+    case "failed":
+    case "unsupported":
+      return <IconCloudOff aria-hidden size={ICON} />;
+    case "deferred":
+      return <IconCloud aria-hidden size={ICON} />;
+  }
+}
+
 /**
  * The status bar's word on whether the app works offline: preparing, saving the Python runtime with its progress, ready with the space the app stores, or what stopped it, with a way to go on. Starts the background caching when it first shows, and notes in the output log when the app is ready.
  * @returns The status.
@@ -65,6 +104,8 @@ export function OfflineStatus(): ReactElement {
     }
   }, [state.kind]);
 
+  const fullText = offlineText(state);
+
   return (
     <Group
       className={statusItem}
@@ -75,7 +116,15 @@ export function OfflineStatus(): ReactElement {
       role="status"
       wrap="nowrap"
     >
-      <span>{offlineText(state)}</span>
+      <Tooltip label={fullText}>
+        <Group component="span" gap={4} wrap="nowrap">
+          <OfflineIcon kind={state.kind} />
+          <span aria-hidden className={compactStatusLabel}>
+            {compactOfflineLabel(state)}
+          </span>
+          <VisuallyHidden>{fullText}</VisuallyHidden>
+        </Group>
+      </Tooltip>
       {state.kind === "caching" ? (
         <Progress.Root w={PROGRESS_WIDTH}>
           <Progress.Section
@@ -90,7 +139,7 @@ export function OfflineStatus(): ReactElement {
             startOffline(true);
           }}
           color="gray"
-          size="compact-xs"
+          size="compact-sm"
           variant="subtle"
         >
           {state.kind === "deferred" ? "Save Python for offline use" : "Try again"}

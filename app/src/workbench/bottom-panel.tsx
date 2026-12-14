@@ -1,13 +1,22 @@
-import { ActionIcon, Group, ScrollArea, Tabs, Text, Tooltip } from "@mantine/core";
-import { IconClearAll, IconX } from "@tabler/icons-react";
+import { ActionIcon, Box, Group, ScrollArea, Tabs, Text, Tooltip } from "@mantine/core";
+import { IconClearAll, IconCopy, IconX } from "@tabler/icons-react";
+import { useEffect, useRef } from "react";
 import type { ReactElement } from "react";
 import { BOTTOM_TABS, useLayout } from "./layout.tsx";
 import type { BottomTab } from "./layout.tsx";
-import { clearLog, useOutputLog } from "./output-log.ts";
+import { announce, clearLog, useOutputLog } from "./output-log.ts";
 import type { OutputLevel } from "./output-log.ts";
 import { Slot } from "./slots.tsx";
 import { useWorkbenchStatus } from "./status-store.ts";
-import { outputList, panelTabs, tabPanel } from "./workbench.css.ts";
+import {
+  bottomHeader,
+  bottomTabList,
+  outputDot,
+  outputEntry,
+  outputList,
+  panelTabs,
+  tabPanel,
+} from "./workbench.css.ts";
 
 const ICON = 16;
 
@@ -16,6 +25,12 @@ const LEVEL_COLOURS: Readonly<Record<OutputLevel, string>> = {
   info: "dimmed",
   problem: "red",
   success: "moss",
+};
+
+const DOT_COLOURS: Readonly<Record<OutputLevel, string>> = {
+  info: "gray.5",
+  problem: "red.6",
+  success: "moss.6",
 };
 
 /** The label of each tab. */
@@ -36,24 +51,33 @@ function isBottomTab(value: string | null): value is BottomTab {
  */
 function Events(): ReactElement {
   const entries = useOutputLog();
+  const tail = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    tail.current?.scrollIntoView({ block: "end" });
+  }, [entries.length]);
 
   return entries.length === 0 ? (
     <Text c="dimmed" p="sm" size="xs">
       Nothing yet. Links copied, updates and problems are listed here.
     </Text>
   ) : (
-    <ol aria-live="polite" className={outputList}>
-      {entries.map((entry) => (
-        <li key={entry.id}>
-          <Text c="dimmed" component="time" dateTime={entry.at.toISOString()} inherit span>
-            {entry.at.toLocaleTimeString("en-GB")}
-          </Text>{" "}
-          <Text c={LEVEL_COLOURS[entry.level]} component="span" inherit>
-            {entry.message}
-          </Text>
-        </li>
-      ))}
-    </ol>
+    <>
+      <ol aria-live="polite" className={outputList}>
+        {entries.map((entry) => (
+          <li className={outputEntry} key={entry.id}>
+            <Box bg={DOT_COLOURS[entry.level]} className={outputDot} />
+            <Text c="dimmed" component="time" dateTime={entry.at.toISOString()} inherit span>
+              {entry.at.toLocaleTimeString("en-GB")}
+            </Text>
+            <Text c={LEVEL_COLOURS[entry.level]} component="span" inherit>
+              {entry.message}
+            </Text>
+          </li>
+        ))}
+      </ol>
+      <div ref={tail} />
+    </>
   );
 }
 
@@ -73,6 +97,7 @@ interface BottomPanelProps {
 export function BottomPanel(props: BottomPanelProps): ReactElement {
   const layout = useLayout();
   const { model } = useWorkbenchStatus();
+  const entries = useOutputLog();
   const offered = BOTTOM_TABS.filter((tab) => {
     if (tab === "events") {
       return true;
@@ -83,6 +108,24 @@ export function BottomPanel(props: BottomPanelProps): ReactElement {
     );
   });
   const shown = offered.includes(layout.bottomTab) ? layout.bottomTab : "events";
+
+  const copyEvents = async (): Promise<void> => {
+    if (entries.length === 0) {
+      return;
+    }
+    const text = entries
+      .map((entry) => `${entry.at.toLocaleTimeString("en-GB")} [${entry.level}] ${entry.message}`)
+      .join("\n");
+    try {
+      await navigator.clipboard.writeText(text);
+      announce("success", "Events copied to the clipboard.");
+    } catch (error) {
+      announce(
+        "problem",
+        `Events could not be copied: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  };
 
   return (
     <Tabs
@@ -99,8 +142,8 @@ export function BottomPanel(props: BottomPanelProps): ReactElement {
       value={shown}
       variant="default"
     >
-      <Group gap={0} justify="space-between" wrap="nowrap">
-        <Tabs.List>
+      <div className={bottomHeader}>
+        <Tabs.List className={bottomTabList}>
           {offered.map((tab) => (
             <Tabs.Tab key={tab} size="xs" value={tab}>
               {TAB_LABELS[tab]}
@@ -109,24 +152,42 @@ export function BottomPanel(props: BottomPanelProps): ReactElement {
         </Tabs.List>
         <Group gap={2} pr="xs" wrap="nowrap">
           {shown === "events" ? (
-            <Tooltip label="Clear the events">
-              <ActionIcon aria-label="Clear the events" color="gray" onClick={clearLog} size="sm">
-                <IconClearAll aria-hidden size={ICON} />
+            <>
+              {entries.length > 0 ? (
+                <Tooltip label="Copy events">
+                  <ActionIcon
+                    aria-label="Copy events"
+                    color="gray"
+                    onClick={() => {
+                      void copyEvents();
+                    }}
+                    size="sm"
+                  >
+                    <IconCopy aria-hidden size={ICON} />
+                  </ActionIcon>
+                </Tooltip>
+              ) : undefined}
+              <Tooltip label="Clear the events">
+                <ActionIcon aria-label="Clear the events" color="gray" onClick={clearLog} size="sm">
+                  <IconClearAll aria-hidden size={ICON} />
+                </ActionIcon>
+              </Tooltip>
+            </>
+          ) : undefined}
+          {props.narrow ? undefined : (
+            <Tooltip label="Hide the bottom panel">
+              <ActionIcon
+                aria-label="Hide the bottom panel"
+                color="gray"
+                onClick={layout.toggleBottom}
+                size="sm"
+              >
+                <IconX aria-hidden size={ICON} />
               </ActionIcon>
             </Tooltip>
-          ) : undefined}
-          <Tooltip label="Hide the bottom panel">
-            <ActionIcon
-              aria-label="Hide the bottom panel"
-              color="gray"
-              onClick={layout.toggleBottom}
-              size="sm"
-            >
-              <IconX aria-hidden size={ICON} />
-            </ActionIcon>
-          </Tooltip>
+          )}
         </Group>
-      </Group>
+      </div>
       {offered.map((tab) => (
         <Tabs.Panel className={tabPanel} key={tab} value={tab}>
           {tab === "events" ? (

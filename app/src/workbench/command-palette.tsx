@@ -1,6 +1,21 @@
 import { Spotlight } from "@mantine/spotlight";
 import type { SpotlightActionGroupData } from "@mantine/spotlight";
-import { IconSearch } from "@tabler/icons-react";
+import {
+  IconAdjustmentsHorizontal,
+  IconBox,
+  IconCode,
+  IconFlask,
+  IconKeyboard,
+  IconLayout,
+  IconLink,
+  IconMoon,
+  IconPlayerPlay,
+  IconPlayerSkipBack,
+  IconPlayerTrackNext,
+  IconPlayerTrackPrev,
+  IconSearch,
+  IconSun,
+} from "@tabler/icons-react";
 import type { ReactElement } from "react";
 import type { Command } from "./commands.tsx";
 import { HOTKEYS } from "./commands.tsx";
@@ -8,6 +23,53 @@ import { ShortcutKeys } from "./shortcut-keys.tsx";
 
 /** The most actions the palette lists at once; typing narrows the rest. */
 const LIMIT = 40;
+const ICON = 16;
+
+function iconFor(command: Command): ReactElement {
+  if (command.id === "copy-link") {
+    return <IconLink aria-hidden size={ICON} stroke={1.5} />;
+  }
+  if (command.id === "run-toggle") {
+    return <IconPlayerPlay aria-hidden size={ICON} stroke={1.5} />;
+  }
+  if (command.id === "run-step") {
+    return <IconPlayerTrackNext aria-hidden size={ICON} stroke={1.5} />;
+  }
+  if (command.id === "run-back") {
+    return <IconPlayerTrackPrev aria-hidden size={ICON} stroke={1.5} />;
+  }
+  if (command.id === "run-reset") {
+    return <IconPlayerSkipBack aria-hidden size={ICON} stroke={1.5} />;
+  }
+  if (command.id === "scheme-light") {
+    return <IconSun aria-hidden size={ICON} stroke={1.5} />;
+  }
+  if (command.id === "scheme-dark") {
+    return <IconMoon aria-hidden size={ICON} stroke={1.5} />;
+  }
+  if (command.group === "Go to") {
+    return command.id === "go-experiments" ? (
+      <IconFlask aria-hidden size={ICON} stroke={1.5} />
+    ) : (
+      <IconBox aria-hidden size={ICON} stroke={1.5} />
+    );
+  }
+  if (command.group === "View") {
+    return command.id.startsWith("editor-") || command.id.startsWith("dock-") ? (
+      <IconCode aria-hidden size={ICON} stroke={1.5} />
+    ) : (
+      <IconLayout aria-hidden size={ICON} stroke={1.5} />
+    );
+  }
+  const groupIcons: Readonly<Record<Exclude<Command["group"], "Go to" | "View">, ReactElement>> = {
+    Appearance: <IconAdjustmentsHorizontal aria-hidden size={ICON} stroke={1.5} />,
+    Experiments: <IconFlask aria-hidden size={ICON} stroke={1.5} />,
+    Help: <IconKeyboard aria-hidden size={ICON} stroke={1.5} />,
+    Run: <IconPlayerPlay aria-hidden size={ICON} stroke={1.5} />,
+  };
+
+  return groupIcons[command.group];
+}
 
 /** The properties of {@link CommandPalette}. */
 interface CommandPaletteProps {
@@ -26,6 +88,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement {
     group.actions.push({
       id: command.id,
       label: command.label,
+      leftSection: iconFor(command),
       onClick: command.run,
       ...(command.description === undefined ? {} : { description: command.description }),
       ...(command.keywords === undefined ? {} : { keywords: [...command.keywords] }),

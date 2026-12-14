@@ -1,4 +1,4 @@
-import { Modal, Table, Text } from "@mantine/core";
+import { Modal, Stack, Table, Text, Title } from "@mantine/core";
 import type { ReactElement } from "react";
 import type { Command } from "./commands.tsx";
 import { HOTKEYS, NAVIGATION_KEYS, VIEWER_KEYS } from "./commands.tsx";
@@ -12,44 +12,67 @@ interface ShortcutsDialogProps {
   readonly commands: readonly Command[];
 }
 
-/**
- * The keyboard shortcuts: the command palette, every command with a hotkey, and the keys the running model answers to.
- * @param props - Whether it is open, how to close it, and the commands.
- * @returns The dialog.
- */
-export function ShortcutsDialog(props: ShortcutsDialogProps): ReactElement {
-  const rows = [
-    { hotkey: HOTKEYS.palette, label: "Open the command palette" },
-    ...props.commands.flatMap((command) =>
-      command.hotkey === undefined ? [] : [{ hotkey: command.hotkey, label: command.label }],
-    ),
-    ...VIEWER_KEYS.map((key) => ({ hotkey: key.keys, label: `${key.label} (on a model page)` })),
-    ...NAVIGATION_KEYS.map((key) => ({ hotkey: key.keys, label: key.label })),
-  ];
+interface ShortcutRow {
+  readonly hotkey: string;
+  readonly label: string;
+}
 
+function ShortcutSection(props: {
+  readonly title: string;
+  readonly rows: readonly ShortcutRow[];
+}): ReactElement {
   return (
-    <Modal onClose={props.onClose} opened={props.opened} size="lg" title="Keyboard shortcuts">
-      <Table highlightOnHover verticalSpacing={6}>
-        <Table.Thead>
-          <Table.Tr>
-            <Table.Th>Action</Table.Th>
-            <Table.Th>Keys</Table.Th>
-          </Table.Tr>
-        </Table.Thead>
+    <Stack gap={4}>
+      <Title c="dimmed" order={3} size="xs" tt="uppercase">
+        {props.title}
+      </Title>
+      <Table highlightOnHover verticalSpacing={5}>
         <Table.Tbody>
-          {rows.map((row) => (
+          {props.rows.map((row) => (
             <Table.Tr key={row.label}>
               <Table.Td>{row.label}</Table.Td>
-              <Table.Td>
+              <Table.Td align="right">
                 <ShortcutKeys hotkey={row.hotkey} />
               </Table.Td>
             </Table.Tr>
           ))}
         </Table.Tbody>
       </Table>
-      <Text c="dimmed" mt="sm" size="xs">
-        Every other command is in the command palette.
-      </Text>
+    </Stack>
+  );
+}
+
+/**
+ * The keyboard shortcuts: grouped into Workbench, Simulation, and Navigation sections.
+ * @param props - Whether it is open, how to close it, and the commands.
+ * @returns The dialog.
+ */
+export function ShortcutsDialog(props: ShortcutsDialogProps): ReactElement {
+  const workbenchRows: ShortcutRow[] = [
+    { hotkey: HOTKEYS.palette, label: "Open the command palette" },
+    ...props.commands.flatMap((command) =>
+      command.hotkey === undefined ? [] : [{ hotkey: command.hotkey, label: command.label }],
+    ),
+  ];
+  const simulationRows: ShortcutRow[] = VIEWER_KEYS.map((key) => ({
+    hotkey: key.keys,
+    label: key.label,
+  }));
+  const navigationRows: ShortcutRow[] = NAVIGATION_KEYS.map((key) => ({
+    hotkey: key.keys,
+    label: key.label,
+  }));
+
+  return (
+    <Modal onClose={props.onClose} opened={props.opened} size="lg" title="Keyboard shortcuts">
+      <Stack gap="md">
+        <ShortcutSection rows={workbenchRows} title="Workbench" />
+        <ShortcutSection rows={simulationRows} title="Simulation (on a model page)" />
+        <ShortcutSection rows={navigationRows} title="Navigation" />
+        <Text c="dimmed" size="xs">
+          Every other command is in the command palette.
+        </Text>
+      </Stack>
     </Modal>
   );
 }

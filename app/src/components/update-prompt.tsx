@@ -98,10 +98,10 @@ export function UpdateStatus(): ReactElement | undefined {
   return (
     <Group data-testid="update-prompt" gap={4} role="status" wrap="nowrap">
       <span>A new version is available.</span>
-      <Button onClick={update.reload} size="compact-xs" variant="filled">
+      <Button onClick={update.reload} size="compact-sm" variant="filled">
         Reload
       </Button>
-      <Button color="gray" onClick={update.dismiss} size="compact-xs" variant="subtle">
+      <Button color="gray" onClick={update.dismiss} size="compact-sm" variant="subtle">
         Dismiss
       </Button>
     </Group>
