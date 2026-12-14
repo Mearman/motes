@@ -150,11 +150,10 @@ export const narrowStage = style([pane, { flex: "none", overflow: "hidden" }]);
 /** The model's tabs under the world on a narrow screen, scrolling inside themselves. */
 export const narrowTabs = style({
   borderTop: `${rem(1)} solid ${workbench.divider}`,
-  display: "flex",
   flex: 1,
-  flexDirection: "column",
   minHeight: 0,
-  selectors: { "&[hidden]": { display: "none" } },
+  // The doubled class outranks the block display Mantine gives the root, which would let a tall panel push past the window instead of scrolling inside the tabs.
+  selectors: { "&&": { display: "flex", flexDirection: "column" }, "&&[hidden]": { display: "none" } },
 });
 
 /** The model's tab list on a narrow screen: one row that scrolls sideways rather than wrapping, so no tab sits alone on a second row. */
