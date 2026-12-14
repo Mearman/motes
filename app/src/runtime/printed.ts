@@ -23,25 +23,21 @@ export interface PrintedModel {
  * @returns Its spec.
  */
 function specOf(parameter: MotesDocument["params"][number]): ParameterSpec {
-  switch (parameter.t) {
-    case "choice":
-      return { choices: parameter.choices, kind: "choice" };
-    case "int":
-      return {
-        kind: "integer",
-        max: parameter.max,
-        min: parameter.min,
-        ...(parameter.unit === undefined ? {} : { unit: parameter.unit }),
-      };
-    case "real":
-      return {
-        kind: "real",
-        max: parameter.max,
-        min: parameter.min,
-        ...(parameter.scale === undefined ? {} : { scale: parameter.scale }),
-        ...(parameter.unit === undefined ? {} : { unit: parameter.unit }),
-      };
+  if (parameter.t === "choice") {
+    return { choices: parameter.choices, kind: "choice" };
   }
+  const unit = parameter.unit === undefined ? {} : { unit: parameter.unit };
+  if (parameter.t === "int") {
+    return { kind: "integer", max: parameter.max, min: parameter.min, ...unit };
+  }
+
+  return {
+    kind: "real",
+    max: parameter.max,
+    min: parameter.min,
+    ...(parameter.scale === undefined ? {} : { scale: parameter.scale }),
+    ...unit,
+  };
 }
 
 /**
