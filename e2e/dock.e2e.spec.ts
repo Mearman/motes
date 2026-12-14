@@ -210,7 +210,11 @@ async function overlapsOf(page: Page): Promise<string[]> {
         Math.min(first.box.y + first.box.height, second.box.y + second.box.height) -
         Math.max(first.box.y, second.box.y);
 
-      return across > EDGE_PX && down > EDGE_PX ? [`${first.name} and ${second.name}`] : [];
+      return across > EDGE_PX && down > EDGE_PX
+        ? [
+            `${first.name} ${JSON.stringify(first.box)} and ${second.name} ${JSON.stringify(second.box)}`,
+          ]
+        : [];
     }),
   );
 }
@@ -264,6 +268,10 @@ for (const size of SIZES) {
       await page.screenshot({
         path: join(SCREENSHOTS, `${info.project.name}-${size.name}-${scheme}.png`),
       });
+      if (!narrow) {
+        // The docks are compared before any control is clicked, since a trial click scrolls its target into view, and once they have stopped moving: the side panel's width eases to its size when the model opens.
+        await expect.poll(async () => overlapsOf(page)).toEqual([]);
+      }
       const root = "document.documentElement";
       expect({
         across: Number(await page.evaluate(`${root}.scrollWidth - ${root}.clientWidth`)),
@@ -273,10 +281,6 @@ for (const size of SIZES) {
         named.map(async (control) => `${String(control)}: ${await reachable(control)}`),
       );
       expect(found.filter((line) => !line.endsWith(": "))).toEqual([]);
-      if (!narrow) {
-        // The side panel's width eases to its size when the model opens, so the docks are compared once they have stopped moving.
-        await expect.poll(async () => overlapsOf(page)).toEqual([]);
-      }
       if (size.width === AXE_WIDTH_PX) {
         await settleColours(page);
         const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();

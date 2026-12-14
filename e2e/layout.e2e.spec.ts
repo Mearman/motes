@@ -63,6 +63,8 @@ async function arrange(
     scheme: (typeof SCHEMES)[number];
     /** The tab the side panel shows, which is Parameters unless said. */
     left?: "layers";
+    /** The width of the right dock, in pixels, where the test needs more than a first visit gives it. */
+    rightWidth?: number;
   }>,
 ): Promise<void> {
   await store(page, {
@@ -76,6 +78,7 @@ async function arrange(
       placement: { source: choices.dock },
       rightOpen: choices.dock === "right",
       side: "model",
+      ...(choices.rightWidth === undefined ? {} : { sizes: { right: choices.rightWidth } }),
     }),
   });
   await page.emulateMedia({ colorScheme: choices.scheme });
@@ -615,12 +618,9 @@ test("the widest source pane draws the first screen's blocks above the least sca
   page,
 }) => {
   await page.setViewportSize(WIDE_WINDOW);
-  await arrange(page, { dock: "right", scheme: "light" });
+  await arrange(page, { dock: "right", rightWidth: WIDEST_SOURCE_PX, scheme: "light" });
   // The blocks are the one view chosen, so they take the whole of the widest pane.
-  await store(page, {
-    "motes-layout-panes": "blocks",
-    "motes-layout-source-width": JSON.stringify(WIDEST_SOURCE_PX),
-  });
+  await store(page, { "motes-layout-panes": "blocks" });
   await page.goto("/#/model/flocking");
   await expect(page.locator(SOURCE_SHOWN).first()).toBeVisible({ timeout: DRAW_MS });
   mkdirSync(SCREENSHOTS, { recursive: true });
@@ -665,7 +665,7 @@ for (const side of [undefined, NARROWEST_SIDE_PX]) {
     test.setTimeout(DRAW_MS * MODEL_VISITS_BUDGET);
     await page.setViewportSize(SIZES[1]);
     if (side !== undefined) {
-      await store(page, { "motes-layout-side-width": JSON.stringify(side) });
+      await store(page, layoutEntry({ sizes: { left: side } }));
     }
     const broken = await (
       await galleryModels(page)
