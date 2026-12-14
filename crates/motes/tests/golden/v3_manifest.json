@@ -1041,6 +1041,10 @@
         "digest": "b1fb297a2629f5e3",
         "module": "heat_diffusion"
       },
+      "heavens-river": {
+        "digest": "9dbe90502b5aa39c",
+        "module": "heavens_river"
+      },
       "life": {
         "digest": "3770d4ba41c618f2",
         "module": "life"
