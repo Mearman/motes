@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { parse } from "yaml";
+import playwrightConfig from "../playwright.config.ts";
 import { commitTypes } from "../release.config.ts";
 
 const WORKFLOWS = join(import.meta.dirname, "..", ".github", "workflows");
@@ -263,6 +264,58 @@ describe("GitHub Actions workflows", () => {
       .filter(([, job]) => typeof job["timeout-minutes"] !== "number")
       .map(([id]) => id);
     expect(unbounded).toEqual([]);
+  });
+
+  describe("the browser engine jobs", () => {
+    /** How many times shorter than its job's timeout a single test's limit must be, so one hung test fails that test, with its trace, long before the job is cancelled. */
+    const TEST_LIMITS_PER_JOB = 5;
+
+    /**
+     * Reads the engine job's matrix and the shard argument of its Playwright step.
+     * @returns The matrix's shard numbers and the shard count the step names.
+     */
+    function sharding(): { readonly shards: readonly unknown[]; readonly count: number } {
+      const job = jobs().get("engine");
+      const strategy = job?.strategy;
+      const matrix = isRecord(strategy) ? strategy.matrix : undefined;
+      const shards =
+        isRecord(matrix) && Array.isArray(matrix.shard) ? (matrix.shard as unknown[]) : [];
+      const step = stepsOf("engine").find((candidate) =>
+        String(candidate.run).includes("pnpm e2e"),
+      );
+      const match = /--shard=\$\{\{ matrix\.shard \}\}\/(\d+)/u.exec(String(step?.run));
+
+      return { count: Number(match?.[1]), shards };
+    }
+
+    it("splits each engine's suite into shards that together cover every test once", () => {
+      const { count, shards } = sharding();
+      expect(shards).toEqual(Array.from({ length: count }, (_, index) => index + 1));
+      expect(count).toBeGreaterThan(1);
+    });
+
+    it("runs tests in parallel, so a shard takes whole tests and one large file cannot fill a job", () => {
+      expect(playwrightConfig.fullyParallel).toBe(true);
+    });
+
+    it("prints each test as it finishes and keeps a trace of any that fails or times out", () => {
+      expect(playwrightConfig.reporter).toContainEqual(["list"]);
+      expect(playwrightConfig.use?.trace).toBe("retain-on-failure");
+    });
+
+    it("limits one test to a fraction of the job's timeout, so a hang fails its test and not the job", () => {
+      const job = jobs().get("engine");
+      const jobMs = Number(job?.["timeout-minutes"]) * 60_000;
+      expect(playwrightConfig.timeout).toBeLessThanOrEqual(jobMs / TEST_LIMITS_PER_JOB);
+    });
+
+    it("uploads each shard's evidence when its job fails or is cancelled", () => {
+      const upload = stepsOf("engine").find((step) =>
+        String(step.uses).startsWith("actions/upload-artifact@"),
+      );
+      expect(upload?.if).toBe("${{ !success() }}");
+      expect(JSON.stringify(upload?.with)).toContain("matrix.shard");
+    });
   });
 
   it("publishes only from jobs that name an environment and request an OIDC token", () => {

@@ -139,9 +139,9 @@ jobs:
           retention-days: 7
 
   # The same sources are bundled for the browser and run in three engines; every digest of the elementary functions, noise, random stream and simulated worlds must equal Node's, so a shared link opens to the same system everywhere. The WebAssembly package's browser build must reproduce the Rust engine's golden worlds, every model's baseline and the search goldens there too, on a page and in a worker.
-  # Each engine runs in a job of its own, in parallel; every job installs all three browsers, since the cross-engine checks open a link made in one engine in the others.
+  # Each engine runs as shards in jobs of their own, in parallel, so no job's share of the suite approaches its timeout: a single job per engine ran the whole suite on two workers and finished within a minute of the limit. Every job installs all three browsers, since the cross-engine checks open a link made in one engine in the others.
   engine:
-    name: Browser engine (${{ matrix.engine }})
+    name: Browser engine (${{ matrix.engine }}, shard ${{ matrix.shard }})
     if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.tag != '') }}
     needs: [wasm, pyodide]
     runs-on: ubuntu-latest
@@ -150,6 +150,7 @@ jobs:
       fail-fast: false
       matrix:
         engine: [chromium, firefox, webkit]
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -180,12 +181,12 @@ jobs:
           done
           exit 1
       # A display, so Firefox runs headed and draws WebGL2 with Mesa's software rasteriser (`e2e/engine-launch.ts`); the browser install's system dependencies include Xvfb.
-      - run: xvfb-run --auto-servernum pnpm e2e --project=${{ matrix.engine }}
-      # A failing check leaves its trace and the report, so a flake that cannot be reproduced still leaves evidence.
-      - if: failure()
+      - run: xvfb-run --auto-servernum pnpm e2e --project=${{ matrix.engine }} --shard=${{ matrix.shard }}/3
+      # A failing check leaves its trace and the report, so a flake that cannot be reproduced still leaves evidence; a job cancelled by its timeout leaves them too, naming the test it was in.
+      - if: ${{ !success() }}
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-failure-${{ matrix.engine }}
+          name: playwright-failure-${{ matrix.engine }}-${{ matrix.shard }}
           path: |
             test-results
             playwright-report
