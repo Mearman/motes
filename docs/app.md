@@ -33,9 +33,11 @@ The workbench has these parts:
 
 The side panel's model view has three tabs:
 
-- **`parameters`:** a filter and collapsible groups appear when there are many parameters.
-- **`layers`:** each layer is a card with its swatch, its count and its switch. A lattice of more than two dimensions also gets its slice here.
-- **`inspector`:** the cell under the pointer with every layer's value there, the world's tick, seed, lattice and digest, the metrics and the agents drawn.
+- **`parameters`:** a filter and collapsible groups appear when there are many parameters. A parameter changed from its default is marked, and can be reset on its own or with "Reset defaults".
+- **`layers`:** each layer is a card with its swatch, its count and its switch, and a colour bar with the range of its palette. A lattice of more than two dimensions also gets its slice here.
+- **`inspector`:** the cell under the pointer with every layer's value there, the world's tick, seed, lattice and digest (which can be copied), the metrics and the agents drawn. A selection can be dismissed, and a 3D view adds how it was rendered.
+
+The gallery at `#/` filters its models by name or topic and by category. The `plots` tab draws a crosshair that reads out every series at the pointer, and its legend switches series on and off. The `table` tab exports its runs as CSV.
 
 ### The source panel
 
