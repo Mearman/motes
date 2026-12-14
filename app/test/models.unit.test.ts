@@ -21,15 +21,18 @@ describe.each(models.map((model) => [model.id, model] as const))(
       const cells = thumbnail.width * thumbnail.height;
       const counts = new Map<string, number>();
       for (let cell = 0; cell < cells; cell += 1) {
-        const colour = thumbnail.pixels.subarray(cell * PIXEL_BYTES, (cell + 1) * PIXEL_BYTES).join();
+        const colour = thumbnail.pixels
+          .subarray(cell * PIXEL_BYTES, (cell + 1) * PIXEL_BYTES)
+          .join();
         counts.set(colour, (counts.get(colour) ?? 0) + 1);
       }
       const dominant = Math.max(...counts.values());
       expect(counts.size, "colours drawn").toBeGreaterThan(1);
       // At least this share of the picture is not its commonest colour, so a lone pixel on a flat field does not pass.
-      expect(1 - dominant / cells, "share of the picture off its commonest colour").toBeGreaterThanOrEqual(
-        THUMBNAIL_MIN_VARIATION,
-      );
+      expect(
+        1 - dominant / cells,
+        "share of the picture off its commonest colour",
+      ).toBeGreaterThanOrEqual(THUMBNAIL_MIN_VARIATION);
     });
 
     it("opens at a tick and shows the same picture after seeking away and back", () => {
