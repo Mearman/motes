@@ -5,7 +5,7 @@ use motes::{Error, KindSpec, Result, SystemSpec, TICK_WORK_BUDGET, World, WorldS
 use std::sync::Arc;
 
 /// The cells on a side of the world whose visits reach the budget: 256 by 256 cells visited by 256 systems is the budget exactly.
-const SIDE: usize = 256;
+const SIDE: u64 = 256;
 const SYSTEMS: usize = 256;
 
 /// The budget the member table of the model API lists, which TypeScript and Python read too.
@@ -40,7 +40,7 @@ fn the_budget_is_the_one_the_member_table_lists() -> Result<()> {
 #[test]
 fn a_tick_that_visits_exactly_the_budget_runs_and_each_tick_counts_afresh() -> Result<()> {
     let visits =
-        u64::try_from(SIDE * SIDE * SYSTEMS).map_err(|_| Error::Range("size".to_owned()))?;
+        SIDE * SIDE * u64::try_from(SYSTEMS).map_err(|_| Error::Range("size".to_owned()))?;
     assert_eq!(visits, TICK_WORK_BUDGET);
     let mut world = world_of(SYSTEMS)?;
     world.run(2)?;

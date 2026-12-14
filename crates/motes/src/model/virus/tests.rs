@@ -4,6 +4,7 @@ use crate::model::testing::{
     TestResult, deterministic_and_seed_sensitive, mean, measure, never_rises, resumes_identically,
     same, series,
 };
+use crate::topology::Space;
 
 const SEEDS: [u32; 8] = [1, 2, 3, 4, 5, 6, 7, 8];
 const RUN: u64 = 200;
@@ -12,7 +13,7 @@ const RUN: u64 = 200;
 fn attack(values: &Values, seed: u32) -> Result<f64> {
     let model = virus()?;
     let mut instance = instantiate(&model, values, seed)?;
-    instance.world.run(RUN)?;
+    instance.run(RUN)?;
     measure(&mut instance, "attack_rate")
 }
 
@@ -76,10 +77,10 @@ fn more_rewiring_brings_the_peak_sooner() -> TestResult {
         assert!(found.len() >= SEEDS.len() - 1, "rewiring {rewiring}: outbreaks {found:?}");
         peaks.push(mean(&found));
     }
-    let [few, many] = peaks[..] else {
+    let [few, many] = peaks.as_slice() else {
         return Err("two rewirings were measured".into());
     };
-    assert!(many < few * 0.67, "{peaks:?}");
+    assert!(*many < few * 0.67, "{peaks:?}");
     Ok(())
 }
 
@@ -91,6 +92,43 @@ fn without_transmission_nobody_new_is_infected() -> TestResult {
         let found = series(&model, &values, seed, 100, "attack_rate")?;
         assert!(found.iter().all(|&rate| same(rate, SEEDS_DEFAULT / NODES_DEFAULT)), "seed {seed}");
     }
+    Ok(())
+}
+
+#[test]
+fn the_network_keeps_its_links_under_any_rewiring() -> TestResult {
+    // A ring where each node links to 2 on either side has 4 links a node, 2 directed edges each; rewiring swaps a link for another, so the count never changes.
+    for rewiring in [0.0, 0.3, 1.0] {
+        for seed in SEEDS {
+            let mut rng = Rng::new(seed);
+            let network = NetworkSpace::small_world(100, 2, rewiring, &mut rng)?;
+            assert_eq!(
+                network.topology().targets().len(),
+                100 * 4,
+                "rewiring {rewiring} seed {seed}"
+            );
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn an_unrewired_ring_gives_every_node_the_nodes_either_side() -> TestResult {
+    let mut rng = Rng::new(1);
+    let network = NetworkSpace::small_world(20, 2, 0.0, &mut rng)?;
+    assert_eq!(network.neighbours(0)?, vec![1, 2, 18, 19]);
+    assert_eq!(network.neighbours(10)?, vec![8, 9, 11, 12]);
+    Ok(())
+}
+
+#[test]
+fn rewiring_changes_the_network_and_a_ring_too_small_is_refused() -> TestResult {
+    let mut first = Rng::new(1);
+    let mut second = Rng::new(1);
+    let ring = NetworkSpace::small_world(40, 2, 0.0, &mut first)?;
+    let rewired = NetworkSpace::small_world(40, 2, 0.5, &mut second)?;
+    assert_ne!(ring.topology(), rewired.topology());
+    assert!(NetworkSpace::small_world(5, 2, 0.0, &mut first).is_err());
     Ok(())
 }
 

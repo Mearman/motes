@@ -77,7 +77,7 @@ pub fn erosion_spec(values: &Values, seed: u32) -> Result<WorldSpec> {
         let mut steepest = 0.0;
         let mut outlet = None;
         let mut floor = height;
-        for neighbour in mote.space().neighbours(slot).to_vec() {
+        for neighbour in mote.space().neighbours(slot)? {
             let level = if is_land(neighbour, size) {
                 let ground = mote.read(CELL, neighbour, HEIGHT)?;
                 floor = js::min(floor, ground);
@@ -184,7 +184,7 @@ fn at(values: &[f64], index: usize) -> Result<f64> {
 }
 
 /// The terrain's roughness and height, where the sediment is, and the water by account.
-fn measure(world: &mut World, size: usize) -> Result<Metrics> {
+fn measure(world: &World, size: usize) -> Result<Metrics> {
     let heights = land_values(world, size, HEIGHT)?;
     let loads = land_values(world, size, SEDIMENT)?;
     let mut ground = 0.0;
@@ -267,7 +267,7 @@ mod tests {
         for seed in seeds(SEEDS) {
             let mut instance = build_with(&[], seed)?;
             let before = metric(&instance.metrics()?, "solid")?;
-            instance.world.run(RUN_TICKS)?;
+            instance.run(RUN_TICKS)?;
             let metrics = instance.metrics()?;
             assert!(js::equal(metric(&metrics, "solid")?, before), "seed {seed}");
             assert!(metric(&metrics, "suspended")? + metric(&metrics, "exported")? > 0.0);
@@ -288,9 +288,9 @@ mod tests {
             let mut instance = build_with(&[], seed)?;
             let start = metric(&instance.metrics()?, "roughness")?;
             let top = metric(&instance.metrics()?, "highest")?;
-            instance.world.run(RUN_TICKS / 2)?;
+            instance.run(RUN_TICKS / 2)?;
             let middle = metric(&instance.metrics()?, "roughness")?;
-            instance.world.run(RUN_TICKS / 2)?;
+            instance.run(RUN_TICKS / 2)?;
             let end = instance.metrics()?;
             assert!(start > middle && middle > metric(&end, "roughness")?, "seed {seed}");
             assert!(metric(&end, "highest")? < top, "seed {seed}");
@@ -302,9 +302,9 @@ mod tests {
     fn leaves_the_ground_alone_when_it_cannot_erode() -> TestResult {
         for seed in seeds(SEEDS) {
             let mut instance = build_with(&[("erodibility", 0.0)], seed)?;
-            let before = land_values(&mut instance.world, SIDE, HEIGHT)?;
-            instance.world.run(RUN_TICKS)?;
-            assert_eq!(land_values(&mut instance.world, SIDE, HEIGHT)?, before, "seed {seed}");
+            let before = land_values(instance.world()?, SIDE, HEIGHT)?;
+            instance.run(RUN_TICKS)?;
+            assert_eq!(land_values(instance.world()?, SIDE, HEIGHT)?, before, "seed {seed}");
             assert!(js::equal(metric(&instance.metrics()?, "exported")?, 0.0), "seed {seed}");
         }
         Ok(())
@@ -332,9 +332,9 @@ mod tests {
     fn cuts_the_steep_cells_and_lays_the_sediment_down_on_the_gentle_ones() -> TestResult {
         for seed in seeds(SEEDS) {
             let mut instance = build_with(&[], seed)?;
-            let before = land_values(&mut instance.world, SIDE, HEIGHT)?;
-            instance.world.run(RUN_TICKS)?;
-            let after = land_values(&mut instance.world, SIDE, HEIGHT)?;
+            let before = land_values(instance.world()?, SIDE, HEIGHT)?;
+            instance.run(RUN_TICKS)?;
+            let after = land_values(instance.world()?, SIDE, HEIGHT)?;
             let (mut cut, mut laid) = (Vec::new(), Vec::new());
             for (cell, drop) in drops(&before)? {
                 let change = at(&after, cell)? - at(&before, cell)?;
@@ -360,15 +360,15 @@ mod tests {
     fn keeps_the_carved_terrain_in_a_snapshot_as_edits_of_the_generated_one() -> TestResult {
         for seed in seeds(SEEDS) {
             let mut instance = build_with(&[], seed)?;
-            let fresh = land_values(&mut instance.world, SIDE, HEIGHT)?;
-            instance.world.run(PAUSE)?;
-            let carved = land_values(&mut instance.world, SIDE, HEIGHT)?;
+            let fresh = land_values(instance.world()?, SIDE, HEIGHT)?;
+            instance.run(PAUSE)?;
+            let carved = land_values(instance.world()?, SIDE, HEIGHT)?;
             assert_ne!(carved, fresh, "seed {seed}");
-            let bytes = instance.world.serialise()?;
+            let bytes = instance.serialise()?;
             let values =
                 resolve_values(&erosion()?, &Values::new().with("size", js::usize_to_f64(SIDE)))?;
-            let mut restored = World::restore(erosion_spec(&values, seed)?, &bytes)?;
-            assert_eq!(land_values(&mut restored, SIDE, HEIGHT)?, carved, "seed {seed}");
+            let restored = World::restore(erosion_spec(&values, seed)?, &bytes)?;
+            assert_eq!(land_values(&restored, SIDE, HEIGHT)?, carved, "seed {seed}");
         }
         Ok(())
     }

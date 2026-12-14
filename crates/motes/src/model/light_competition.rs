@@ -19,6 +19,7 @@ use crate::model::{
 use crate::rng::Rng;
 use crate::search::parameter::{ParameterSpace, ParameterSpec, Values};
 use crate::search::run::Metrics;
+use crate::topology::CellId;
 use crate::world::{SystemSpec, World, WorldSpec};
 use std::sync::Arc;
 
@@ -50,19 +51,19 @@ pub const ROOTED: &str = "rooted";
 
 /// The ring corner that holds the water locked up in plants: the top right.
 #[must_use]
-pub const fn plant_cell(size: usize) -> usize {
+pub fn plant_cell(size: usize) -> CellId {
     corner(size, 1)
 }
 
 /// The ring corner that holds the water plants drew and could not use for want of light: the bottom right.
 #[must_use]
-pub const fn air_cell(size: usize) -> usize {
+pub fn air_cell(size: usize) -> CellId {
     corner(size, 2)
 }
 
 /// The ring corner that holds the water drained from the soil: the bottom left.
 #[must_use]
-pub const fn drain_cell(size: usize) -> usize {
+pub fn drain_cell(size: usize) -> CellId {
     corner(size, 3)
 }
 
@@ -100,7 +101,7 @@ pub fn light_competition_spec(values: &Values, seed: u32) -> Result<WorldSpec> {
         }
         let own = mote.get(MASS)?;
         let mut taller = 0.0;
-        for other in cells_within(mote.space().topology(), slot, SHADE_REACH)? {
+        for other in cells_within(mote.space(), slot, SHADE_REACH)? {
             if other == slot || !is_land(other, size) || mote.read(CELL, other, ROOTED)? < 1.0 {
                 continue;
             }
@@ -111,7 +112,7 @@ pub fn light_competition_spec(values: &Values, seed: u32) -> Result<WorldSpec> {
         }
         let dimming = shade * taller;
         let light = 1.0 / (1.0 + dimming);
-        let mut reach = mote.space().neighbours(slot).to_vec();
+        let mut reach = mote.space().neighbours(slot)?;
         reach.push(slot);
         let mut grown = 0.0;
         for source in reach {
@@ -195,7 +196,7 @@ fn gini(sizes: &mut [f64]) -> Result<f64> {
 }
 
 /// The plants, how unequal they are, and the water by account.
-fn measure(world: &mut World, size: usize) -> Result<Metrics> {
+fn measure(world: &World, size: usize) -> Result<Metrics> {
     let masses = land_values(world, size, MASS)?;
     let mut plants: Vec<f64> = masses.iter().copied().filter(|&mass| mass > 0.0).collect();
     let count = js::usize_to_f64(plants.len());
@@ -269,7 +270,7 @@ mod tests {
     fn run(extra: &[(&str, f64)], seed: u32) -> Result<(f64, Metrics)> {
         let mut instance = build_with(extra, seed)?;
         let start = metric(&instance.metrics()?, "inequality")?;
-        instance.world.run(RUN_TICKS)?;
+        instance.run(RUN_TICKS)?;
         Ok((start, instance.metrics()?))
     }
 
@@ -278,7 +279,7 @@ mod tests {
         for seed in seeds(SEEDS) {
             let mut instance = build_with(&[], seed)?;
             let seedlings = metric(&instance.metrics()?, "totalMass")?;
-            instance.world.run(RUN_TICKS)?;
+            instance.run(RUN_TICKS)?;
             let metrics = instance.metrics()?;
             assert!(metric(&metrics, "air")? > 0.0 && metric(&metrics, "plantWater")? > 0.0);
             let held = metric(&metrics, "soil")?
@@ -287,7 +288,7 @@ mod tests {
                 + metric(&metrics, "drained")?;
             assert!(js::equal(held, metric(&metrics, "rained")?), "seed {seed}");
             assert!(
-                js::equal(instance.world.total(CELL, DEPTH)?, reservoir_water()),
+                js::equal(instance.world()?.total(CELL, DEPTH)?, reservoir_water()),
                 "seed {seed}"
             );
             // What the plants have grown is the water they were given, so it is what the ledger says.
@@ -309,16 +310,16 @@ mod tests {
         for shade in [0.0, SHADE_DEFAULT] {
             let mut instance = build_with(&[("density", 0.0), ("shade", shade)], 1)?;
             for (cell, mass) in [(tall, 2.0), (short, 1.0)] {
-                instance.world.write(CELL, cell, ROOTED, 1.0)?;
-                instance.world.write(CELL, cell, MASS, mass)?;
+                instance.world_mut()?.write(CELL, cell, ROOTED, 1.0)?;
+                instance.world_mut()?.write(CELL, cell, MASS, mass)?;
             }
-            instance.world.run(PAIR_TICKS)?;
+            instance.run(PAIR_TICKS)?;
             finals.push((
-                instance.world.read(CELL, tall, MASS)?,
-                instance.world.read(CELL, short, MASS)?,
+                instance.world()?.read(CELL, tall, MASS)?,
+                instance.world()?.read(CELL, short, MASS)?,
             ));
         }
-        let [(tall_open, short_open), (tall_shaded, short_shaded)] = finals[..] else {
+        let [(tall_open, short_open), (tall_shaded, short_shaded)] = finals.as_slice() else {
             return Err(Error::Range("two runs were made".to_owned()).into());
         };
         // Without shade the two grow alike from the water they share; with it only the shorter is held back.

@@ -11,6 +11,7 @@ use crate::kind::{FieldSpec, GeneratorSpec};
 use crate::math::exact_power_of_two;
 use crate::model::shared::plane;
 use crate::noise::{FractalOptions, fractal_noise};
+use crate::topology::CellId;
 use crate::world::{SystemSpec, World};
 use std::sync::Arc;
 
@@ -21,7 +22,7 @@ pub const HEIGHT: &str = "height";
 /// The depth of water standing on a cell, a conserved quantity.
 pub const DEPTH: &str = "depth";
 /// The ring corner that holds the water still to fall as rain: the top left.
-pub const RESERVOIR_CELL: usize = 0;
+pub const RESERVOIR_CELL: CellId = 0;
 /// The exponent of the water the reservoir starts with: a power of two, so every balance stays exact.
 const RESERVOIR_EXPONENT: i32 = 30;
 const WATER_QUANTUM_EXPONENT: i32 = -16;
@@ -32,7 +33,7 @@ const WAVES: f64 = 3.0;
 const MIN_WAVELENGTH: f64 = 4.0;
 /// The share of the terrain that is noise; the rest is a tilt from the top left down to the bottom right, which gives the water somewhere to go.
 const NOISE_SHARE: f64 = 0.7;
-const CHUNK_CELLS: usize = 64;
+const CHUNK_CELLS: u64 = 64;
 /// Water at least this deep makes a cell wet.
 pub const WET_DEPTH: f64 = 0.05;
 
@@ -67,7 +68,7 @@ pub fn quantise_height(height: f64) -> f64 {
 ///
 /// As [`CubicLattice::new`].
 pub fn ring_space(size: usize) -> Result<Arc<CubicLattice>> {
-    let width = size + 2;
+    let width = js::usize_to_cell(size + 2)?;
     Ok(Arc::new(CubicLattice::new(
         &[Axis::bounded(width), Axis::bounded(width)],
         Neighbourhood::VonNeumann,
@@ -76,38 +77,50 @@ pub fn ring_space(size: usize) -> Result<Arc<CubicLattice>> {
 
 /// Whether a cell is land rather than ring.
 #[must_use]
-pub const fn is_land(cell: usize, size: usize) -> bool {
-    let width = size + 2;
+pub fn is_land(cell: CellId, size: usize) -> bool {
+    let Ok(size_u64) = u64::try_from(size) else {
+        return false;
+    };
+    let width = size_u64 + 2;
     let x = cell % width;
     let y = cell / width;
-    x >= 1 && x <= size && y >= 1 && y <= size
+    x >= 1 && x <= size_u64 && y >= 1 && y <= size_u64
 }
 
 /// Whether a cell is on the ring but not a corner: the cells water drains into.
 #[must_use]
-pub const fn is_edge(cell: usize, size: usize) -> bool {
-    let width = size + 2;
+pub fn is_edge(cell: CellId, size: usize) -> bool {
+    let Ok(size_u64) = u64::try_from(size) else {
+        return false;
+    };
+    let width = size_u64 + 2;
     let x = cell % width;
     let y = cell / width;
     if is_land(cell, size) {
         return false;
     }
-    let corner_x = x == 0 || x == size + 1;
-    let corner_y = y == 0 || y == size + 1;
+    let corner_x = x == 0 || x == size_u64 + 1;
+    let corner_y = y == 0 || y == size_u64 + 1;
     !(corner_x && corner_y)
 }
 
 /// The cell at a position of the land, from 0 at its left and top edges.
 #[must_use]
-pub const fn land_cell(size: usize, x: usize, y: usize) -> usize {
-    x + 1 + (y + 1) * (size + 2)
+pub fn land_cell(size: usize, x: usize, y: usize) -> CellId {
+    let (Ok(sx), Ok(sy), Ok(ss)) = (u64::try_from(x), u64::try_from(y), u64::try_from(size)) else {
+        return 0;
+    };
+    sx + 1 + (sy + 1) * (ss + 2)
 }
 
 /// The ring corner that touches no land, by number clockwise from the reservoir: 0 the top left, 1 the top right, 2 the bottom right, 3 the bottom left. Corners other than the reservoir are free to serve as ledgers.
 #[must_use]
-pub const fn corner(size: usize, number: usize) -> usize {
-    let last = size + 1;
-    let width = size + 2;
+pub fn corner(size: usize, number: usize) -> CellId {
+    let Ok(ss) = u64::try_from(size) else {
+        return 0;
+    };
+    let last = ss + 1;
+    let width = ss + 2;
     match number {
         0 => 0,
         1 => last,
@@ -169,7 +182,7 @@ pub fn flow_system(size: usize, spread: f64) -> SystemSpec {
             return Ok(());
         }
         let surface = mote.get(HEIGHT)? + depth;
-        for neighbour in mote.space().neighbours(slot).to_vec() {
+        for neighbour in mote.space().neighbours(slot)? {
             let drop = if is_land(neighbour, size) {
                 surface
                     - (mote.read(CELL, neighbour, HEIGHT)? + mote.read(CELL, neighbour, DEPTH)?)
@@ -200,7 +213,7 @@ pub struct Ledger {
 /// # Errors
 ///
 /// Whatever reading a cell returns.
-pub fn ledger(world: &mut World, size: usize) -> Result<Ledger> {
+pub fn ledger(world: &World, size: usize) -> Result<Ledger> {
     let mut stored = 0.0;
     let mut drained = 0.0;
     for cell in 0..world.count(CELL)? {
@@ -219,7 +232,7 @@ pub fn ledger(world: &mut World, size: usize) -> Result<Ledger> {
 /// # Errors
 ///
 /// Whatever reading a cell returns.
-pub fn land_values(world: &mut World, size: usize, field: &str) -> Result<Vec<f64>> {
+pub fn land_values(world: &World, size: usize, field: &str) -> Result<Vec<f64>> {
     let mut values = Vec::with_capacity(size * size);
     for y in 0..size {
         for x in 0..size {

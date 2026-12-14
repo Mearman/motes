@@ -6,6 +6,7 @@ use crate::js;
 use crate::model::{LayerRange, LayerSpec, PaletteName};
 use crate::rng::Rng;
 use crate::search::parameter::Values;
+use crate::topology::CellId;
 
 /// A parameter that must be a whole, non-negative count, such as a lattice side or a number of agents.
 ///
@@ -18,13 +19,25 @@ pub fn count(values: &Values, model: &str, name: &str) -> Result<usize> {
         .ok_or_else(|| Error::Range(format!("{model}.{name}: {number} is not a whole count")))
 }
 
+/// A whole number parameter fitting JS safe integer `u64` (`0..=MAX_CELL_ID`).
+///
+/// # Errors
+///
+/// [`Error::Range`] when the parameter is missing, not a number, or not a whole count.
+pub fn count_u64(values: &Values, model: &str, name: &str) -> Result<u64> {
+    let number = values.number(name)?;
+    js::exact_u64(number)
+        .ok_or_else(|| Error::Range(format!("{model}.{name}: {number} is not a whole count")))
+}
+
 /// A square lattice of `size` cells a side whose both axes wrap.
 ///
 /// # Errors
 ///
 /// As [`CubicLattice::new`].
 pub fn square_torus(size: usize, neighbourhood: Neighbourhood) -> Result<CubicLattice> {
-    CubicLattice::new(&[Axis::wrapped(size), Axis::wrapped(size)], neighbourhood)
+    let length = js::usize_to_cell(size)?;
+    CubicLattice::new(&[Axis::wrapped(length), Axis::wrapped(length)], neighbourhood)
 }
 
 /// A uniform index in `0..bound`.
@@ -37,6 +50,22 @@ pub fn pick(rng: &mut Rng, bound: usize) -> Result<usize> {
         .map_err(|_| Error::InvalidArgument(format!("{bound} is beyond a 32-bit bound")))?;
     let drawn = rng.next_int(bound)?;
     usize::try_from(drawn).map_err(|_| Error::InvalidArgument("index overflow".to_owned()))
+}
+
+/// A uniform cell index in `0..bound`.
+///
+/// # Errors
+///
+/// [`Error::InvalidArgument`] when `bound` is zero or exceeds `MAX_CELL_ID`.
+pub fn pick_cell(rng: &mut Rng, bound: u64) -> Result<CellId> {
+    if let Ok(limit) = u32::try_from(bound) {
+        Ok(u64::from(rng.next_int(limit)?))
+    } else {
+        let low_bound = u32::MAX;
+        let a = u64::from(rng.next_int(low_bound)?);
+        let b = u64::from(rng.next_int(low_bound)?);
+        Ok(((a << 21) ^ b) % bound)
+    }
 }
 
 /// A layer over a field of a kind.

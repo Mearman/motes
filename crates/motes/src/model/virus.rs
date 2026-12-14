@@ -3,11 +3,11 @@
 use crate::error::Result;
 use crate::js;
 use crate::kind::{FieldSpec, KindSpec};
-use crate::model::shared::{count, layer, pick};
+use crate::model::shared::{count, count_u64, layer, pick_cell};
 use crate::model::{
     LayerRange, ModelCategory, ModelDefinition, ModelInstance, PaletteName, define_model,
 };
-use crate::network::Network;
+use crate::network::NetworkSpace;
 use crate::rng::Rng;
 use crate::search::parameter::{ParameterSpace, ParameterSpec, Values};
 use crate::search::run::Metrics;
@@ -54,8 +54,9 @@ pub const RECOVERED: f64 = 2.0;
 pub fn virus_spec(values: &Values, seed: u32) -> Result<WorldSpec> {
     let nodes = count(values, "virus", "nodes")?;
     let reach = count(values, "virus", "reach")?;
+    let mut wiring = Rng::new(seed ^ NETWORK_SALT);
     let space =
-        Arc::new(Network::seeded(nodes, reach, values.number("rewiring")?, seed ^ NETWORK_SALT)?);
+        Arc::new(NetworkSpace::small_world(nodes, reach, values.number("rewiring")?, &mut wiring)?);
     let transmission = values.number("transmission")?;
     let recovery = values.number("recovery")?;
     let spread = SystemSpec::synchronous("spread", NODE, move |mote| {
@@ -69,8 +70,7 @@ pub fn virus_spec(values: &Values, seed: u32) -> Result<WorldSpec> {
         if !js::equal(state, SUSCEPTIBLE) {
             return Ok(());
         }
-        let neighbours = mote.space().neighbours(mote.slot()).to_vec();
-        for neighbour in neighbours {
+        for neighbour in mote.space().neighbours(mote.slot())? {
             if js::equal(mote.read(NODE, neighbour, STATE)?, INFECTED)
                 && mote.rng().next_float() < transmission
             {
@@ -94,9 +94,9 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
     let nodes = space.cell_count();
     let mut choose = Rng::new(seed ^ INITIAL_STATE_SALT);
     let mut infected = 0;
-    let wanted = count(values, "virus", "initial_infected")?.min(nodes);
+    let wanted = count_u64(values, "virus", "initial_infected")?.min(nodes);
     while infected < wanted {
-        let node = pick(&mut choose, nodes)?;
+        let node = pick_cell(&mut choose, nodes)?;
         if js::equal(world.read(NODE, node, STATE)?, SUSCEPTIBLE) {
             world.write(NODE, node, STATE, INFECTED)?;
             infected += 1;
@@ -104,7 +104,7 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
     }
     let layers =
         vec![layer(NODE, STATE, "State", PaletteName::Categorical, LayerRange::Fixed([0.0, 2.0]))];
-    let population = js::usize_to_f64(nodes);
+    let population = js::u64_to_f64(nodes);
     Ok(ModelInstance::new(world, space, layers, Vec::new(), move |world| {
         let mut tally = [0.0; 3];
         for node in 0..nodes {

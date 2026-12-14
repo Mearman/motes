@@ -71,7 +71,7 @@ pub fn forest_fire_spec(values: &Values, seed: u32) -> Result<WorldSpec> {
         }
         let slot = mote.slot();
         let mut ignited = false;
-        for neighbour in mote.space().neighbours(slot).to_vec() {
+        for neighbour in mote.space().neighbours(slot)? {
             if js::equal(mote.read(CELL, neighbour, STATE)?, BURNING) {
                 ignited = true;
                 break;
@@ -110,7 +110,7 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
             if scatter.next_float() < density { TREE } else { EMPTY },
         )?;
     }
-    let cell_count = js::usize_to_f64(space.cell_count());
+    let cell_count = js::u64_to_f64(space.cell_count());
     let layers = vec![LayerSpec {
         kind: CELL.to_owned(),
         field: STATE.to_owned(),
@@ -169,8 +169,9 @@ mod tests {
     use super::*;
     use crate::model::testing::{TestResult, metric, resumes_identically, seeds};
     use crate::model::{evaluate_model, instantiate};
+    use crate::topology::CellId;
 
-    const SIDE: usize = 12;
+    const SIDE: u64 = 12;
     const SEEDS: u32 = 5;
     const RUN_TICKS: u64 = 60;
     const PAUSE: u64 = 25;
@@ -184,8 +185,8 @@ mod tests {
     /// Over seeds 1 to 40 on the 12-cell torus the steady tree fraction ranged from 0.153 to 0.785; the bounds leave a margin of 0.05 and 0.16 beyond those extremes.
     const STEADY_FLOOR: f64 = 0.1;
     const STEADY_CEILING: f64 = 0.95;
-    const DIAGONAL_CELL: usize = SIDE + 1;
-    const ORIGIN: usize = 0;
+    const DIAGONAL_CELL: CellId = SIDE + 1;
+    const ORIGIN: CellId = 0;
 
     fn base() -> Values {
         Values::new()
@@ -193,7 +194,7 @@ mod tests {
             .with("growth", 0.0)
             .with("lightning", 0.0)
             .with("neighbourhood", VON_NEUMANN)
-            .with("size", js::usize_to_f64(SIDE))
+            .with("size", js::u64_to_f64(SIDE))
     }
 
     fn build_with(extra: &[(&str, f64)], seed: u32) -> Result<ModelInstance> {
@@ -209,10 +210,10 @@ mod tests {
         let mut failures = Vec::new();
         for seed in seeds(SEEDS) {
             let mut instance = build_with(&[("density", 1.0)], seed)?;
-            instance.world.write(CELL, ORIGIN, STATE, BURNING)?;
-            instance.world.run(FULL_BURN_BOUND)?;
+            instance.world_mut()?.write(CELL, ORIGIN, STATE, BURNING)?;
+            instance.run(FULL_BURN_BOUND)?;
             let metrics = instance.metrics()?;
-            let expected_burnt = js::usize_to_f64(SIDE * SIDE - 1);
+            let expected_burnt = js::u64_to_f64(SIDE * SIDE - 1);
             if !js::equal(metric(&metrics, "burning")?, 0.0)
                 || !js::equal(metric(&metrics, "treeFraction")?, 0.0)
                 || !js::equal(metric(&metrics, "burnt")?, expected_burnt)
@@ -233,10 +234,10 @@ mod tests {
                 let mut values = base();
                 values.insert("neighbourhood", neighbourhood);
                 let mut instance = instantiate(&forest_fire()?, &values, seed)?;
-                instance.world.write(CELL, DIAGONAL_CELL, STATE, TREE)?;
-                instance.world.write(CELL, ORIGIN, STATE, BURNING)?;
-                instance.world.run(2)?;
-                states.push(instance.world.read(CELL, DIAGONAL_CELL, STATE)?);
+                instance.world_mut()?.write(CELL, DIAGONAL_CELL, STATE, TREE)?;
+                instance.world_mut()?.write(CELL, ORIGIN, STATE, BURNING)?;
+                instance.run(2)?;
+                states.push(instance.world()?.read(CELL, DIAGONAL_CELL, STATE)?);
             }
             if states != [TREE, EMPTY] {
                 wrong.push(seed);
@@ -250,7 +251,7 @@ mod tests {
     fn never_lights_a_forest_without_lightning_or_a_spark() -> TestResult {
         for seed in seeds(SEEDS) {
             let mut instance = build_with(&[("density", 1.0), ("growth", GROWTH)], seed)?;
-            instance.world.run(GROWTH_TICKS)?;
+            instance.run(GROWTH_TICKS)?;
             let metrics = instance.metrics()?;
             assert!(js::equal(metric(&metrics, "burnt")?, 0.0), "seed {seed}");
             assert!(js::equal(metric(&metrics, "treeFraction")?, 1.0), "seed {seed}");
@@ -263,7 +264,7 @@ mod tests {
         for seed in seeds(SEEDS) {
             let mut instance = build_with(&[("growth", GROWTH)], seed)?;
             let before = metric(&instance.metrics()?, "treeFraction")?;
-            instance.world.run(GROWTH_TICKS)?;
+            instance.run(GROWTH_TICKS)?;
             let after = metric(&instance.metrics()?, "treeFraction")?;
             // A cell is a tree after 30 ticks at 0.1 with probability 1 - 0.9^30, about 0.96, so a gain below 0.8 is a regrowth rule gone wrong.
             assert!(after - before > 0.8, "seed {seed}: {before} to {after}");
@@ -278,7 +279,7 @@ mod tests {
                 &[("density", 0.5), ("growth", STEADY_GROWTH), ("lightning", STEADY_LIGHTNING)],
                 seed,
             )?;
-            instance.world.run(STEADY_TICKS)?;
+            instance.run(STEADY_TICKS)?;
             let metrics = instance.metrics()?;
             let fraction = metric(&metrics, "treeFraction")?;
             assert!((STEADY_FLOOR..=STEADY_CEILING).contains(&fraction), "seed {seed}: {fraction}");
@@ -299,7 +300,7 @@ mod tests {
     #[test]
     fn resumes_from_a_snapshot_to_exactly_the_bytes_of_an_uninterrupted_run() -> TestResult {
         let model = forest_fire()?;
-        let chosen = Values::new().with("lightning", 0.005).with("size", js::usize_to_f64(SIDE));
+        let chosen = Values::new().with("lightning", 0.005).with("size", js::u64_to_f64(SIDE));
         for seed in seeds(SEEDS) {
             assert!(
                 resumes_identically(&model, forest_fire_spec, &chosen, seed, RUN_TICKS, PAUSE)?,

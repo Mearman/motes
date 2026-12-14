@@ -13,7 +13,7 @@ fn mean_at(values: &Values, ticks: u64, name: &str) -> Result<f64> {
     let mut found = Vec::new();
     for seed in SEEDS {
         let mut instance = instantiate(&model, values, seed)?;
-        instance.world.run(ticks)?;
+        instance.run(ticks)?;
         found.push(measure(&mut instance, name)?);
     }
     Ok(mean(&found))
@@ -26,7 +26,7 @@ fn consensus_is_absorbing_under_both_rules() -> TestResult {
             let values = Values::new().with("rule", rule).with("initial_share", share);
             for seed in SEEDS {
                 let mut instance = instantiate(&voting()?, &values, seed)?;
-                instance.world.run(30)?;
+                instance.run(30)?;
                 let metrics = instance.metrics()?;
                 assert!(same(metric(&metrics, "consensus")?, 1.0), "{rule} {share} seed {seed}");
                 assert!(same(metric(&metrics, "share")?, share), "{rule} {share} seed {seed}");
@@ -90,7 +90,7 @@ fn the_voter_rule_does_not_favour_a_majority() -> TestResult {
         let mut found = Vec::new();
         for seed in 1..=40 {
             let mut instance = instantiate(&model, &values, seed)?;
-            instance.world.run(20)?;
+            instance.run(20)?;
             found.push(measure(&mut instance, "share")?);
         }
         Ok(mean(&found))

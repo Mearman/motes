@@ -1,8 +1,8 @@
 //! # motes
 //!
-//! Agent-based modelling with one primitive for agents and environment, in any number of dimensions, deterministic to the last bit on every platform.
+//! Agent-based modelling with one primitive for agents and environment, in any number of dimensions and up to astronomical megastructure scale, deterministic to the last bit on every platform.
 //!
-//! A mote is the single primitive: a patch, a turtle and a terrain generator are all motes, anchored to a cell of a [`Space`] or free to move through it. A [`World`] holds the motes of each [`KindSpec`] in structure-of-arrays storage and applies [`SystemSpec`]s to them tick by tick. Every random draw comes from the world's seeded [`Rng`], every elementary function from [`math`], and [`World::serialise`] writes the whole evolving state as bytes from which [`World::restore`] continues the identical run.
+//! A mote is the single primitive: a patch, a turtle, a terrain generator, or a megastructure segment are all motes, anchored to a cell of a [`Space`] or free to move through it. A [`World`] holds the motes of each [`KindSpec`] in dense or zero-RAM sparse storage and applies [`SystemSpec`]s to them tick by tick, while [`Atlas`] couples multi-scale tiers deterministically. Every random draw comes from the world's seeded [`Rng`], every elementary function from [`math`], and [`World::serialise`] writes an observation-invariant v3 snapshot from which [`World::restore`] continues the identical run.
 //!
 //! ```
 //! use std::sync::Arc;
@@ -15,7 +15,7 @@
 //! let spread = SystemSpec::synchronous("spread", "cell", |mote| {
 //!     let share = mote.get("heat")? / 8.0;
 //!     let slot = mote.slot();
-//!     for neighbour in mote.space().neighbours(slot).to_vec() {
+//!     for neighbour in mote.space().neighbours(slot)? {
 //!         mote.transfer("heat", slot, neighbour, share)?;
 //!     }
 //!     Ok(())
@@ -26,8 +26,6 @@
 //! assert_eq!(world.total("cell", "heat")?, 100.0);
 //! # Ok::<(), motes::Error>(())
 //! ```
-//!
-//! A behaviour is a closure over one [`Pass`], which is both the mote being visited and the context it acts in. Fallible operations return [`Result`] instead of panicking, and a behaviour returns `Result<()>` so `?` carries a refusal out of the tick.
 //!
 //! # Features
 //!
@@ -40,6 +38,7 @@ pub mod cubic;
 pub mod error;
 pub mod geodesic;
 pub mod hex;
+pub mod hierarchy;
 pub mod js;
 pub mod kind;
 pub mod math;
@@ -47,18 +46,33 @@ pub mod math;
 pub mod model;
 pub mod network;
 pub mod noise;
+pub mod orbital;
 pub mod rng;
 #[cfg(feature = "search")]
 pub mod search;
 pub mod snapshot;
 mod store;
 pub mod topology;
+pub mod topopolis;
 pub mod transfer;
 pub mod world;
 
 pub use cells_within::cells_within;
 pub use error::{Error, Result};
-pub use kind::{FieldSpec, FieldType, GeneratorSpec, KindSpec};
+pub use hierarchy::{Atlas, AtlasSpec, LedgerBinding, TierCoupling};
+pub use kind::{FieldSpec, FieldType, GeneratorSpec, KindSpec, StorageMode};
+pub use network::NetworkSpace;
+pub use orbital::{OrbitalBodyKind, OrbitalBodySpec, OrbitalSystemSpace};
 pub use rng::{Rng, RngState};
-pub use topology::{Space, Topology};
-pub use world::{Pass, SpawnInit, SystemSpec, TICK_WORK_BUDGET, UpdateMode, World, WorldSpec};
+pub use topology::{
+    AxisSummary, CellId, Link, MAX_CELL_ID, OrbitalSystemMeta, Space, SpaceKind, Topology,
+    TopopolisMeta,
+};
+pub use topopolis::{
+    CH_COMMS, CH_MONORAIL, CH_RIVER, CH_SPIN_TRANSFER, CH_STAY, CH_SURFACE, TopopolisCoord,
+    TopopolisSpace, TopopolisSpec,
+};
+pub use world::{
+    FocusRegion, Pass, Signal, SpawnInit, SystemScope, SystemSpec, TICK_WORK_BUDGET, UpdateMode,
+    World, WorldSpec,
+};

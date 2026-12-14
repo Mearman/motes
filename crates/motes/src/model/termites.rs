@@ -14,7 +14,7 @@ use crate::model::{
 use crate::rng::Rng;
 use crate::search::parameter::{ParameterSpace, ParameterSpec, Values};
 use crate::search::run::Metrics;
-use crate::topology::Space;
+use crate::topology::{CellId, Space};
 use crate::world::{Pass, SpawnInit, SystemSpec, World, WorldSpec};
 use std::sync::Arc;
 
@@ -54,7 +54,7 @@ fn pick(rng: &mut Rng, length: usize) -> Result<usize> {
 }
 
 /// Whether a termite acted on this tick in a given way, by its slot.
-fn acted(pass: &mut Pass<'_>, other: usize, action: f64) -> Result<bool> {
+fn acted(pass: &Pass<'_>, other: CellId, action: f64) -> Result<bool> {
     let tick = js::u64_to_f64(pass.tick());
     Ok(js::equal(pass.read(TERMITE, other, ACTION_TICK)?, tick)
         && js::equal(pass.read(TERMITE, other, ACTION)?, action))
@@ -63,7 +63,7 @@ fn acted(pass: &mut Pass<'_>, other: usize, action: f64) -> Result<bool> {
 /// How many chips a cell holds once the actions termites have already taken this tick are counted.
 ///
 /// A chip picked up where the termite stands is gone, and a chip put down on the cell from the termite's own or a neighbouring cell is there. Only termites that acted this tick count, so two termites cannot take the same chip or fill the same cell.
-fn chips_after_actions(pass: &mut Pass<'_>, cell: usize) -> Result<f64> {
+fn chips_after_actions(pass: &Pass<'_>, cell: CellId) -> Result<f64> {
     let mut chips = pass.read(PATCH, cell, CHIP)?;
     for other in pass.occupants(TERMITE, cell)? {
         if acted(pass, other, PICKED_UP)? {
@@ -71,11 +71,12 @@ fn chips_after_actions(pass: &mut Pass<'_>, cell: usize) -> Result<f64> {
         }
     }
     let mut near_cells = vec![cell];
-    near_cells.extend_from_slice(pass.space().neighbours(cell));
+    near_cells.extend(pass.space().neighbours(cell)?);
+    let cell_value = js::u64_to_f64(cell);
     for near in near_cells {
         for other in pass.occupants(TERMITE, near)? {
             if acted(pass, other, PUT_DOWN)?
-                && js::equal(pass.read(TERMITE, other, DROP_CELL)?, js::usize_to_f64(cell))
+                && js::equal(pass.read(TERMITE, other, DROP_CELL)?, cell_value)
             {
                 chips += 1.0;
             }
@@ -98,7 +99,7 @@ pub fn termites_world_spec(values: &Values, seed: u32) -> Result<WorldSpec> {
         let cell = mote
             .cell()?
             .ok_or_else(|| Error::OutOfRange("a termite has left the torus".to_owned()))?;
-        let around = mote.space().neighbours(cell).to_vec();
+        let around = mote.space().neighbours(cell)?;
         let step = pick(mote.rng(), around.len())?;
         let here = at(&around, step, "neighbours")?;
         let centre = mote.space().centre_of(here)?;
@@ -113,7 +114,7 @@ pub fn termites_world_spec(values: &Values, seed: u32) -> Result<WorldSpec> {
             return mote.set(ACTION_TICK, tick);
         }
         let mut free = Vec::new();
-        for neighbour in mote.space().neighbours(here).to_vec() {
+        for neighbour in mote.space().neighbours(here)? {
             if js::equal(chips_after_actions(mote, neighbour)?, 0.0) {
                 free.push(neighbour);
             }
@@ -123,7 +124,7 @@ pub fn termites_world_spec(values: &Values, seed: u32) -> Result<WorldSpec> {
             mote.set(CARRYING, 0.0)?;
             mote.set(ACTION, PUT_DOWN)?;
             mote.set(ACTION_TICK, tick)?;
-            mote.set(DROP_CELL, js::usize_to_f64(target))?;
+            mote.set(DROP_CELL, js::u64_to_f64(target))?;
         }
         Ok(())
     });
@@ -132,7 +133,8 @@ pub fn termites_world_spec(values: &Values, seed: u32) -> Result<WorldSpec> {
         let slot = mote.slot();
         let tick = js::u64_to_f64(mote.tick());
         let mut near_cells = vec![slot];
-        near_cells.extend_from_slice(mote.space().neighbours(slot));
+        near_cells.extend(mote.space().neighbours(slot)?);
+        let slot_value = js::u64_to_f64(slot);
         for near in near_cells {
             for other in mote.occupants(TERMITE, near)? {
                 if !js::equal(mote.read(TERMITE, other, ACTION_TICK)?, tick) {
@@ -142,7 +144,7 @@ pub fn termites_world_spec(values: &Values, seed: u32) -> Result<WorldSpec> {
                 if js::equal(action, PICKED_UP) && near == slot {
                     chips -= 1.0;
                 } else if js::equal(action, PUT_DOWN)
-                    && js::equal(mote.read(TERMITE, other, DROP_CELL)?, js::usize_to_f64(slot))
+                    && js::equal(mote.read(TERMITE, other, DROP_CELL)?, slot_value)
                 {
                     chips += 1.0;
                 }
@@ -166,26 +168,28 @@ pub fn termites_world_spec(values: &Values, seed: u32) -> Result<WorldSpec> {
 }
 
 /// The sizes of the piles of chips on the ground: maximal sets of cells holding a chip that are joined by neighbour links.
-fn piles(world: &mut World, space: &dyn Space) -> Result<Vec<usize>> {
-    let cell_count = space.cell_count();
+fn piles(world: &World, space: &dyn Space) -> Result<Vec<usize>> {
+    let cell_count = js::cell_to_usize(space.cell_count())?;
     let mut seen = vec![false; cell_count];
     let mut sizes = Vec::new();
     for start in 0..cell_count {
-        if js::equal(world.read(PATCH, start, CHIP)?, 0.0) || at(&seen, start, "visited")? {
+        let start_cell = js::usize_to_cell(start)?;
+        if js::equal(world.read(PATCH, start_cell, CHIP)?, 0.0) || at(&seen, start, "visited")? {
             continue;
         }
         if let Some(flag) = seen.get_mut(start) {
             *flag = true;
         }
-        let mut pending = vec![start];
+        let mut pending = vec![start_cell];
         let mut size = 0;
         while let Some(next) = pending.pop() {
             size += 1;
-            for &neighbour in space.neighbours(next) {
+            for neighbour in space.neighbours(next)? {
+                let neighbour_idx = js::cell_to_usize(neighbour)?;
                 if js::equal(world.read(PATCH, neighbour, CHIP)?, 1.0)
-                    && !at(&seen, neighbour, "visited")?
+                    && !at(&seen, neighbour_idx, "visited")?
                 {
-                    if let Some(flag) = seen.get_mut(neighbour) {
+                    if let Some(flag) = seen.get_mut(neighbour_idx) {
                         *flag = true;
                     }
                     pending.push(neighbour);
@@ -278,7 +282,7 @@ mod tests {
 
     const SEEDS: u32 = 5;
     const TICKS: u64 = 200;
-    const CELLS: usize = 24 * 24;
+    const CELLS: u64 = 24 * 24;
     /// Over seeds 1 to 40 and 400 ticks the number of piles fell to between 0.28 and 0.75 of its start and the mean pile size grew by a factor of 1.003 to 2.8; a single run can be short of larger piles at 200 ticks (a factor of 0.91 was measured), so the gathering is judged at the longer run, with the bounds just outside those extremes.
     const GATHER_TICKS: u64 = 400;
     const GATHER_SEEDS: u32 = 20;
@@ -291,7 +295,7 @@ mod tests {
         for seed in seeds(GATHER_SEEDS) {
             let mut instance = instantiate(&model, &Values::new(), seed)?;
             let before = instance.metrics()?;
-            instance.world.run(GATHER_TICKS)?;
+            instance.run(GATHER_TICKS)?;
             let after = instance.metrics()?;
             assert!(
                 metric(&after, "clusters")? < metric(&before, "clusters")? * FEWER
@@ -309,13 +313,13 @@ mod tests {
             let mut instance = instantiate(&model, &Values::new(), seed)?;
             let chips = metric(&instance.metrics()?, "chips")?;
             for tick in 0..TICKS {
-                instance.world.step()?;
-                let held = instance.world.total(TERMITE, CARRYING)?;
-                let ground = instance.world.total(PATCH, CHIP)?;
+                instance.step()?;
+                let held = instance.world()?.total(TERMITE, CARRYING)?;
+                let ground = instance.world()?.total(PATCH, CHIP)?;
                 assert!(js::equal(held + ground, chips), "seed {seed} tick {tick}");
                 for cell in 0..CELLS {
                     assert!(
-                        instance.world.read(PATCH, cell, CHIP)? <= 1.0,
+                        instance.world()?.read(PATCH, cell, CHIP)? <= 1.0,
                         "seed {seed} tick {tick}"
                     );
                 }
@@ -327,7 +331,7 @@ mod tests {
     #[test]
     fn holds_still_when_there_are_no_chips() -> TestResult {
         let mut instance = instantiate(&termites()?, &Values::new().with("density", 0.0), 1)?;
-        instance.world.run(TICKS)?;
+        instance.run(TICKS)?;
         let metrics = instance.metrics()?;
         for name in ["chips", "clusters", "meanPileSize"] {
             assert!(js::equal(metric(&metrics, name)?, 0.0), "{name}");

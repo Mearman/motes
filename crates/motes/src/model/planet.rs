@@ -8,7 +8,7 @@ use crate::error::{Error, Result};
 use crate::geodesic::GeodesicSphere;
 use crate::js;
 use crate::kind::{FieldSpec, KindSpec};
-use crate::model::shared::count;
+use crate::model::shared::{count, pick_cell};
 use crate::model::{
     AgentLayerSpec, LayerRange, LayerSpec, ModelCategory, ModelDefinition, ModelInstance,
     PaletteName, define_model,
@@ -17,7 +17,7 @@ use crate::noise::{FractalOptions, fractal_noise};
 use crate::rng::Rng;
 use crate::search::parameter::{ParameterSpace, ParameterSpec, Values};
 use crate::search::run::Metrics;
-use crate::topology::Space;
+use crate::topology::{CellId, Space};
 use crate::world::{Pass, SpawnInit, SystemSpec, World, WorldSpec};
 use std::sync::Arc;
 
@@ -154,21 +154,21 @@ fn bump(mote: &mut Pass, clock: &str) -> Result<()> {
     mote.set(clock, runs + 1.0)
 }
 
-fn cell_at(mote: &mut Pass, cell: usize, field: &str) -> Result<f64> {
+fn cell_at(mote: &Pass<'_>, cell: CellId, field: &str) -> Result<f64> {
     mote.read(CELL, cell, field)
 }
 
-fn add(mote: &mut Pass, cell: usize, field: &str, amount: f64) -> Result<()> {
+fn add(mote: &mut Pass<'_>, cell: CellId, field: &str, amount: f64) -> Result<()> {
     let value = cell_at(mote, cell, field)?;
     mote.write(CELL, cell, field, value + amount)
 }
 
-fn surface(mote: &mut Pass, cell: usize) -> Result<f64> {
+fn surface(mote: &Pass<'_>, cell: CellId) -> Result<f64> {
     Ok(cell_at(mote, cell, ROCK)? + cell_at(mote, cell, SEDIMENT)?)
 }
 
 /// Lifts a flagged cell by `amount` units of rock drawn from its lowest neighbour that has rock to spare.
-fn lift(mote: &mut Pass, amount: f64) -> Result<()> {
+fn lift(mote: &mut Pass<'_>, amount: f64) -> Result<()> {
     bump(mote, CLOCK_TECTONICS)?;
     if !js::equal(mote.get(UPLIFT)?, 1.0) {
         return Ok(());
@@ -176,7 +176,7 @@ fn lift(mote: &mut Pass, amount: f64) -> Result<()> {
     let slot = mote.slot();
     let mut source = None;
     let mut lowest = f64::INFINITY;
-    for neighbour in mote.space().neighbours(slot).to_vec() {
+    for neighbour in mote.space().neighbours(slot)? {
         if cell_at(mote, neighbour, ROCK)? < ROCK_FLOOR + amount {
             continue;
         }
@@ -194,7 +194,7 @@ fn lift(mote: &mut Pass, amount: f64) -> Result<()> {
 }
 
 /// Moves `water` units, and the sediment they carry, from the visited cell to a lower neighbour, detaching rock on the way.
-fn flow(mote: &mut Pass, to: usize, water: f64) -> Result<()> {
+fn flow(mote: &mut Pass<'_>, to: CellId, water: f64) -> Result<()> {
     let rock = mote.get(ROCK)?;
     let detached = js::min(js::max(rock - ROCK_FLOOR, 0.0), share(water, 1.0, EROSION_DENOMINATOR));
     mote.set(ROCK, rock - detached)?;
@@ -210,7 +210,7 @@ fn flow(mote: &mut Pass, to: usize, water: f64) -> Result<()> {
 }
 
 /// One visit of the weather system: evaporate, rain out part of the vapour and pass the rest downwind, then shed water downhill and turn sediment under water into soil.
-fn weather(mote: &mut Pass, evaporation: f64) -> Result<()> {
+fn weather(mote: &mut Pass<'_>, evaporation: f64) -> Result<()> {
     bump(mote, CLOCK_WEATHER)?;
     let slot = mote.slot();
     let water = mote.get(WATER)?;
@@ -221,7 +221,7 @@ fn weather(mote: &mut Pass, evaporation: f64) -> Result<()> {
     let rain = share(vapour, height, height + RAIN_HEIGHT);
     mote.set(WATER, mote.get(WATER)? + rain)?;
     mote.set(VAPOUR, 0.0)?;
-    let downwind = js::exact_usize(mote.get(DOWNWIND)?)
+    let downwind = js::exact_u64(mote.get(DOWNWIND)?)
         .ok_or_else(|| Error::OutOfRange("a downwind cell is not a cell".to_owned()))?;
     add(mote, downwind, VAPOUR, vapour - rain)?;
     let present = mote.get(WATER)?;
@@ -229,7 +229,7 @@ fn weather(mote: &mut Pass, evaporation: f64) -> Result<()> {
     if movable > 0.0 {
         let level = height + present;
         let mut lower = Vec::new();
-        for neighbour in mote.space().neighbours(slot).to_vec() {
+        for neighbour in mote.space().neighbours(slot)? {
             let there = surface(mote, neighbour)? + cell_at(mote, neighbour, WATER)?;
             if there < level {
                 lower.push((neighbour, level - there));
@@ -253,7 +253,7 @@ fn weather(mote: &mut Pass, evaporation: f64) -> Result<()> {
 }
 
 /// The genes of a child: the parent's, each moved one step up or down with probability `mutation` and kept within bounds.
-fn inherit(mote: &mut Pass, parent: usize, mutation: f64) -> Result<[f64; 3]> {
+fn inherit(mote: &mut Pass<'_>, parent: CellId, mutation: f64) -> Result<[f64; 3]> {
     let mut genes = [0.0; 3];
     for (gene, name) in genes.iter_mut().zip([APPETITE, THRIFT, INVESTMENT]) {
         let mut value = mote.read(ORGANISM, parent, name)?;
@@ -267,7 +267,7 @@ fn inherit(mote: &mut Pass, parent: usize, mutation: f64) -> Result<[f64; 3]> {
 }
 
 /// One organism's turn: feed, pay upkeep, grow old or starve and die, or reproduce.
-fn act(mote: &mut Pass, organism: usize, harshness: f64, mutation: f64) -> Result<()> {
+fn act(mote: &mut Pass<'_>, organism: CellId, harshness: f64, mutation: f64) -> Result<()> {
     let cell = mote.slot();
     let tick = js::u64_to_f64(mote.tick());
     if js::equal(mote.read(ORGANISM, organism, LAST)?, tick) {
@@ -292,7 +292,7 @@ fn act(mote: &mut Pass, organism: usize, harshness: f64, mutation: f64) -> Resul
     if held < reproduction_threshold(thrift) {
         return Ok(());
     }
-    let neighbours = mote.space().neighbours(cell).to_vec();
+    let neighbours = mote.space().neighbours(cell)?;
     let bound = u32::try_from(neighbours.len())
         .map_err(|_| Error::Range("a cell has too many neighbours".to_owned()))?;
     let pick = usize::try_from(mote.rng().next_int(bound)?)
@@ -321,7 +321,7 @@ fn act(mote: &mut Pass, organism: usize, harshness: f64, mutation: f64) -> Resul
 }
 
 /// One visit of the life system: every organism in the cell acts, and the cell shows the appetite of the one that remains.
-fn live(mote: &mut Pass, harshness: f64, mutation: f64) -> Result<()> {
+fn live(mote: &mut Pass<'_>, harshness: f64, mutation: f64) -> Result<()> {
     bump(mote, CLOCK_LIFE)?;
     let slot = mote.slot();
     for organism in mote.occupants(ORGANISM, slot)? {
@@ -417,7 +417,7 @@ fn dot(a: &[f64], b: &[f64]) -> f64 {
 }
 
 /// The neighbour of a cell that lies furthest east, the direction the wind blows, or the first neighbour where there is no east (the poles).
-fn downwind_of(space: &GeodesicSphere, cell: usize) -> Result<usize> {
+fn downwind_of(space: &GeodesicSphere, cell: CellId) -> Result<CellId> {
     let centre = space.centre_of(cell)?;
     let [x, y, _] = centre.as_slice() else {
         return Err(Error::InvalidSpec("a sphere cell is not a point in space".to_owned()));
@@ -425,7 +425,7 @@ fn downwind_of(space: &GeodesicSphere, cell: usize) -> Result<usize> {
     let east = [-y, *x, 0.0];
     let mut best = None;
     let mut best_dot = f64::NEG_INFINITY;
-    for &neighbour in space.neighbours(cell) {
+    for neighbour in space.neighbours(cell)? {
         let there = space.centre_of(neighbour)?;
         let offset: Vec<f64> = there.iter().zip(&centre).map(|(a, b)| a - b).collect();
         let along = dot(&offset, &east);
@@ -444,7 +444,8 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
     let sphere = GeodesicSphere::new(rules.frequency)?;
     let mut world = World::new(spec)?;
     let cells = space.cell_count();
-    let mut rocks = Vec::with_capacity(cells);
+    let cells_usize = js::cell_to_usize(cells)?;
+    let mut rocks = Vec::with_capacity(cells_usize);
     for cell in 0..cells {
         let point: Vec<f64> =
             space.centre_of(cell)?.into_iter().map(|axis| axis * CONTINENT_SCALE).collect();
@@ -457,28 +458,27 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
         world.write(CELL, cell, SEDIMENT, BASE_SEDIMENT)?;
         world.write(CELL, cell, SOIL, values.number("soil")?)?;
         world.write(CELL, cell, UPLIFT, if lifted > UPLIFT_THRESHOLD { 1.0 } else { 0.0 })?;
-        world.write(CELL, cell, DOWNWIND, js::usize_to_f64(downwind_of(&sphere, cell)?))?;
+        world.write(CELL, cell, DOWNWIND, js::u64_to_f64(downwind_of(&sphere, cell)?))?;
     }
     // Oceans fill every cell lower than the median land to that level.
     let mut sorted = rocks.clone();
     sorted.sort_by(f64::total_cmp);
     let sea = sorted
-        .get(cells / 2)
+        .get(cells_usize / 2)
         .copied()
         .ok_or_else(|| Error::InvalidSpec("the planet has no cells".to_owned()))?;
-    for (cell, rock) in rocks.iter().enumerate() {
+    for (index, rock) in rocks.iter().enumerate() {
+        let cell = js::usize_to_cell(index)?;
         world.write(CELL, cell, WATER, js::max(sea - rock, 0.0))?;
     }
     let mut scatter = Rng::new(seed ^ INITIAL_STATE_SALT);
     let wanted = count(values, "planet", "organisms")?;
-    let mut taken = vec![false; cells];
-    let bound = u32::try_from(cells)
-        .map_err(|_| Error::Range("the planet has too many cells".to_owned()))?;
+    let mut taken = vec![false; cells_usize];
     let mut placed = 0;
-    while placed < wanted.min(cells) {
-        let cell = usize::try_from(scatter.next_int(bound)?)
-            .map_err(|_| Error::Range("a cell index does not fit".to_owned()))?;
-        let Some(slot) = taken.get_mut(cell) else { continue };
+    while placed < wanted.min(cells_usize) {
+        let cell = pick_cell(&mut scatter, cells)?;
+        let cell_idx = js::cell_to_usize(cell)?;
+        let Some(slot) = taken.get_mut(cell_idx) else { continue };
         if *slot {
             continue;
         }
@@ -545,7 +545,7 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
 /// # Errors
 ///
 /// [`Error::UnknownKind`] or [`Error::UnknownField`] when the world is not a planet.
-pub fn water_total(world: &mut World) -> Result<f64> {
+pub fn water_total(world: &World) -> Result<f64> {
     Ok(world.total(CELL, WATER)? + world.total(CELL, VAPOUR)?)
 }
 
@@ -554,16 +554,16 @@ pub fn water_total(world: &mut World) -> Result<f64> {
 /// # Errors
 ///
 /// [`Error::UnknownKind`] or [`Error::UnknownField`] when the world is not a planet.
-pub fn matter_total(world: &mut World) -> Result<f64> {
+pub fn matter_total(world: &World) -> Result<f64> {
     Ok(world.total(CELL, ROCK)?
         + world.total(CELL, SEDIMENT)?
         + world.total(CELL, SOIL)?
         + world.total(ORGANISM, BIOMASS)?)
 }
 
-fn measure(world: &mut World, cells: usize) -> Result<Metrics> {
-    let living = js::usize_to_f64(world.count(ORGANISM)?);
-    let mean = |world: &mut World, gene: &str| -> Result<f64> {
+fn measure(world: &World, cells: u64) -> Result<Metrics> {
+    let living = js::u64_to_f64(world.count(ORGANISM)?);
+    let mean = |world: &World, gene: &str| -> Result<f64> {
         if living > 0.0 { Ok(world.total(ORGANISM, gene)? / living) } else { Ok(0.0) }
     };
     let (mut highest, mut lowest) = (f64::NEG_INFINITY, f64::INFINITY);
@@ -664,7 +664,7 @@ mod tests {
         Ok(world)
     }
 
-    fn organism(world: &mut World, cell: usize, biomass: f64, genes: [f64; 3]) -> Result<()> {
+    fn organism(world: &mut World, cell: CellId, biomass: f64, genes: [f64; 3]) -> Result<()> {
         let centre = world.space().centre_of(cell)?;
         world.spawn(
             ORGANISM,
@@ -677,7 +677,7 @@ mod tests {
         Ok(())
     }
 
-    fn genotypes(world: &mut World) -> Result<BTreeSet<[i64; 3]>> {
+    fn genotypes(world: &World) -> Result<BTreeSet<[i64; 3]>> {
         let mut found = BTreeSet::new();
         for cell in 0..world.space().cell_count() {
             for slot in world.occupants(ORGANISM, cell)? {
@@ -696,8 +696,8 @@ mod tests {
         for frequency in 1..=5 {
             let sphere = GeodesicSphere::new(frequency)?;
             for cell in 0..sphere.cell_count() {
-                for &neighbour in sphere.neighbours(cell) {
-                    assert!(sphere.neighbours(neighbour).contains(&cell), "frequency {frequency}");
+                for neighbour in sphere.neighbours(cell)? {
+                    assert!(sphere.neighbours(neighbour)?.contains(&cell), "frequency {frequency}");
                 }
             }
         }
@@ -711,13 +711,13 @@ mod tests {
         let chosen = Values::new().with("size", SMALL);
         for ticks in [1, 16, 17, 70] {
             let mut instance = instantiate(&model, &chosen, 1)?;
-            instance.world.run(ticks)?;
+            instance.run(ticks)?;
             for cell in 0..instance.space.cell_count() {
                 // The documented periods, written out so that changing a constant fails here.
                 for (clock, period) in [(CLOCK_TECTONICS, 16), (CLOCK_WEATHER, 4), (CLOCK_LIFE, 1)]
                 {
                     assert!(
-                        js::equal(instance.world.read(CELL, cell, clock)?, runs(ticks, period)),
+                        js::equal(instance.world()?.read(CELL, cell, clock)?, runs(ticks, period)),
                         "{clock} after {ticks} ticks"
                     );
                 }
@@ -732,38 +732,38 @@ mod tests {
         let chosen = Values::new().with("size", SMALL).with("mutation", 0.3);
         for seed in seeds(SEEDS) {
             let mut instance = instantiate(&model, &chosen, seed)?;
-            let water = water_total(&mut instance.world)?;
-            let matter = matter_total(&mut instance.world)?;
-            let soil = instance.world.total(CELL, SOIL)?;
-            let (mut births, mut deaths, mut previous) = (0, 0, instance.world.count(ORGANISM)?);
+            let water = water_total(instance.world()?)?;
+            let matter = matter_total(instance.world()?)?;
+            let soil = instance.world()?.total(CELL, SOIL)?;
+            let (mut births, mut deaths, mut previous) = (0, 0, instance.world()?.count(ORGANISM)?);
             for tick in 0..CONSERVATION_TICKS {
-                instance.world.step()?;
-                let now = instance.world.count(ORGANISM)?;
+                instance.step()?;
+                let now = instance.world()?.count(ORGANISM)?;
                 births += usize::from(now > previous);
                 deaths += usize::from(now < previous);
                 previous = now;
                 if tick % CHECK_EVERY == 0 {
                     assert!(
-                        js::equal(water_total(&mut instance.world)?, water),
+                        js::equal(water_total(instance.world()?)?, water),
                         "seed {seed}, tick {tick}"
                     );
                     assert!(
-                        js::equal(matter_total(&mut instance.world)?, matter),
+                        js::equal(matter_total(instance.world()?)?, matter),
                         "seed {seed}, tick {tick}"
                     );
                     for cell in 0..instance.space.cell_count() {
                         assert!(
-                            instance.world.occupants(ORGANISM, cell)?.len() <= 1,
+                            instance.world()?.occupants(ORGANISM, cell)?.len() <= 1,
                             "seed {seed}"
                         );
                     }
                 }
             }
-            assert!(js::equal(water_total(&mut instance.world)?, water), "seed {seed}");
-            assert!(js::equal(matter_total(&mut instance.world)?, matter), "seed {seed}");
+            assert!(js::equal(water_total(instance.world()?)?, water), "seed {seed}");
+            assert!(js::equal(matter_total(instance.world()?)?, matter), "seed {seed}");
             assert!(births > 0 && deaths > 0, "seed {seed}: {births} births, {deaths} deaths");
             assert!(
-                !js::equal(instance.world.total(CELL, SOIL)?, soil),
+                !js::equal(instance.world()?.total(CELL, SOIL)?, soil),
                 "seed {seed}: soil never moved"
             );
             let metrics = instance.metrics()?;
@@ -784,7 +784,7 @@ mod tests {
                 let mut world = flat(frequency, &[])?;
                 world.write(CELL, source, WATER, SOURCE_WATER)?;
                 world.step()?;
-                let neighbours = world.space().neighbours(source).to_vec();
+                let neighbours = world.space().neighbours(source)?;
                 let given = js::usize_to_f64(neighbours.len());
                 assert!(
                     js::equal(world.read(CELL, source, WATER)?, SOURCE_WATER - given),
@@ -821,17 +821,18 @@ mod tests {
             let cells = instance.space.cell_count();
             let mut before = Vec::new();
             for cell in 0..cells {
-                before.push(instance.world.read(CELL, cell, WATER)?);
+                before.push(instance.world()?.read(CELL, cell, WATER)?);
             }
-            instance.world.run(WEATHER_PERIOD * 10)?;
+            instance.run(WEATHER_PERIOD * 10)?;
             let (mut out, mut arrived) = (0.0, 0.0);
-            for (cell, then) in before.iter().enumerate() {
-                let now = instance.world.read(CELL, cell, WATER)?;
-                let flux_in = instance.world.read(CELL, cell, FLUX_IN)?;
-                let flux_out = instance.world.read(CELL, cell, FLUX_OUT)?;
+            for (index, then) in before.iter().enumerate() {
+                let cell = js::usize_to_cell(index)?;
+                let now = instance.world()?.read(CELL, cell, WATER)?;
+                let flux_in = instance.world()?.read(CELL, cell, FLUX_IN)?;
+                let flux_out = instance.world()?.read(CELL, cell, FLUX_OUT)?;
                 let rain = now - then - flux_in + flux_out;
                 assert!(
-                    rain >= 0.0 || js::equal(instance.world.read(CELL, cell, VAPOUR)?, 0.0),
+                    rain >= 0.0 || js::equal(instance.world()?.read(CELL, cell, VAPOUR)?, 0.0),
                     "seed {seed}"
                 );
                 out += flux_out;
@@ -847,7 +848,7 @@ mod tests {
     fn lifts_a_flagged_cell_with_rock_from_its_lowest_neighbour() -> TestResult {
         let mut world = flat(3.0, &[("uplift", 2.0)])?;
         let lifted = 7;
-        let neighbours = world.space().neighbours(lifted).to_vec();
+        let neighbours = world.space().neighbours(lifted)?;
         let chosen = at(&neighbours, 2, "a neighbour of the lifted cell")?;
         world.write(CELL, lifted, UPLIFT, 1.0)?;
         world.write(CELL, chosen, ROCK, FLAT_ROCK - 30.0)?;
@@ -865,12 +866,12 @@ mod tests {
         organism(&mut world, 3, 10.0, [3.0, 0.0, 0.0])?;
         world.write(CELL, 3, SOIL, 10.0)?;
         world.write(CELL, 3, WATER, 1.0)?;
-        let matter = matter_total(&mut world)?;
+        let matter = matter_total(&world)?;
         world.step()?;
         // Uptake 4, upkeep 1 + (2 * 9) / 4 = 5.
         assert!(js::equal(world.total(ORGANISM, BIOMASS)?, 9.0));
         assert!(js::equal(world.read(CELL, 3, SOIL)?, 11.0));
-        assert!(js::equal(matter_total(&mut world)?, matter));
+        assert!(js::equal(matter_total(&world)?, matter));
         Ok(())
     }
 
@@ -883,9 +884,9 @@ mod tests {
         assert!(js::equal(world.total(ORGANISM, BIOMASS)?, 5.0));
         assert!(js::equal(world.read(CELL, 3, SOIL)?, 15.0));
         organism(&mut world, 4, 3.0, [3.0, 0.0, 0.0])?;
-        let matter = matter_total(&mut world)?;
+        let matter = matter_total(&world)?;
         world.step()?;
-        assert!(js::equal(matter_total(&mut world)?, matter));
+        assert!(js::equal(matter_total(&world)?, matter));
         // Both now hold no more than their upkeep, so both die and give back all they held.
         assert_eq!(world.count(ORGANISM)?, 0);
         assert!(js::equal(world.read(CELL, 4, SOIL)?, 3.0));
@@ -899,11 +900,11 @@ mod tests {
         organism(&mut world, 5, 12.0, [0.0, 0.0, 0.0])?;
         world.write(ORGANISM, 0, BORN, -100.0)?;
         world.write(CELL, 5, WATER, 1.0)?;
-        let matter = matter_total(&mut world)?;
+        let matter = matter_total(&world)?;
         world.step()?;
         assert_eq!(world.count(ORGANISM)?, 0);
         assert!(js::equal(world.read(CELL, 5, SOIL)?, 12.0));
-        assert!(js::equal(matter_total(&mut world)?, matter));
+        assert!(js::equal(matter_total(&world)?, matter));
         Ok(())
     }
 
@@ -913,12 +914,12 @@ mod tests {
         organism(&mut world, 3, 40.0, [1.0, 0.0, 10.0])?;
         world.write(CELL, 3, SOIL, 10.0)?;
         world.write(CELL, 3, WATER, 1.0)?;
-        let matter = matter_total(&mut world)?;
+        let matter = matter_total(&world)?;
         world.step()?;
         // Uptake 2, upkeep 1 + 2 / 4 = 1: held 41, the child takes 41 * 11 / 20 = 22.
         assert_eq!(world.count(ORGANISM)?, 2);
         assert!(js::equal(world.total(ORGANISM, BIOMASS)?, 41.0));
-        let neighbours = world.space().neighbours(3).to_vec();
+        let neighbours = world.space().neighbours(3)?;
         let child_cell = neighbours
             .iter()
             .copied()
@@ -926,8 +927,8 @@ mod tests {
         let child_cell = child_cell.ok_or("no child in a neighbouring cell")?;
         let child = world.occupants(ORGANISM, child_cell)?;
         assert!(js::equal(world.read(ORGANISM, first(&child, "the child")?, BIOMASS)?, 22.0));
-        assert_eq!(genotypes(&mut world)?, BTreeSet::from([[1, 0, 10]]));
-        assert!(js::equal(matter_total(&mut world)?, matter));
+        assert_eq!(genotypes(&world)?, BTreeSet::from([[1, 0, 10]]));
+        assert!(js::equal(matter_total(&world)?, matter));
         Ok(())
     }
 
@@ -949,9 +950,9 @@ mod tests {
         let initial_and_after = |mutation: f64, seed: u32| -> Result<(usize, usize)> {
             let chosen = Values::new().with("size", SMALL).with("mutation", mutation);
             let mut instance = instantiate(&model, &chosen, seed)?;
-            let start = genotypes(&mut instance.world)?;
-            instance.world.run(EVOLVE_TICKS)?;
-            let end = genotypes(&mut instance.world)?;
+            let start = genotypes(instance.world()?)?;
+            instance.run(EVOLVE_TICKS)?;
+            let end = genotypes(instance.world()?)?;
             Ok((start.len(), end.difference(&start).count()))
         };
         for seed in seeds(SEEDS) {
@@ -972,7 +973,7 @@ mod tests {
                 let chosen = Values::new().with("size", SMALL).with("harshness", harshness);
                 let mut instance = instantiate(&model, &chosen, seed)?;
                 start = metric(&instance.metrics()?, "appetite")?;
-                instance.world.run(EVOLVE_TICKS)?;
+                instance.run(EVOLVE_TICKS)?;
                 *end = metric(&instance.metrics()?, "appetite")?;
                 assert!(metric(&instance.metrics()?, "organisms")? > 0.0, "seed {seed}: extinct");
             }
@@ -996,7 +997,7 @@ mod tests {
             let relief = |uplift: f64| -> Result<f64> {
                 let chosen = Values::new().with("size", SMALL).with("uplift", uplift);
                 let mut instance = instantiate(&model, &chosen, seed)?;
-                instance.world.run(TECTONICS_PERIOD * 20)?;
+                instance.run(TECTONICS_PERIOD * 20)?;
                 metric(&instance.metrics()?, "relief")
             };
             assert!(relief(4.0)? > relief(0.0)?, "seed {seed}");

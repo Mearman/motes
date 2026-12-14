@@ -11,7 +11,7 @@ use crate::model::{
 use crate::rng::Rng;
 use crate::search::parameter::{ParameterSpace, ParameterSpec, Values};
 use crate::search::run::Metrics;
-use crate::topology::Space;
+use crate::topology::{CellId, Space};
 use crate::world::{SystemSpec, World, WorldSpec};
 use std::sync::Arc;
 
@@ -41,8 +41,12 @@ fn like_share(others: &[f64], group: f64) -> Option<f64> {
 }
 
 /// The groups on the cells around a cell.
-fn around(world: &mut World, space: &dyn Space, cell: usize) -> Result<Vec<f64>> {
-    space.neighbours(cell).iter().map(|&neighbour| world.read(CELL, neighbour, GROUP)).collect()
+fn around(world: &World, space: &dyn Space, cell: CellId) -> Result<Vec<f64>> {
+    space
+        .neighbours(cell)?
+        .into_iter()
+        .map(|neighbour| world.read(CELL, neighbour, GROUP))
+        .collect()
 }
 
 /// The world of a Schelling model of `values["size"]` cells a side with the values' tolerance: every cell vacant.
@@ -62,7 +66,7 @@ pub fn segregation_spec(values: &Values, seed: u32) -> Result<WorldSpec> {
             return Ok(());
         }
         let slot = mote.slot();
-        let neighbours = mote.space().neighbours(slot).to_vec();
+        let neighbours = mote.space().neighbours(slot)?;
         let mut others = Vec::with_capacity(neighbours.len());
         for &neighbour in &neighbours {
             others.push(mote.read(CELL, neighbour, GROUP)?);

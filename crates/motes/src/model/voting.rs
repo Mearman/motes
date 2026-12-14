@@ -50,7 +50,7 @@ pub fn voting_spec(values: &Values, seed: u32) -> Result<WorldSpec> {
         other => return Err(Error::Range(format!("voting.rule: {other} is not a rule"))),
     };
     let update = SystemSpec::sequential("update", CELL, move |mote| {
-        let neighbours = mote.space().neighbours(mote.slot()).to_vec();
+        let neighbours = mote.space().neighbours(mote.slot())?;
         if majority {
             // The cell votes with its neighbours, so the group is odd and never ties.
             let mut ones = mote.get(OPINION)?;
@@ -98,14 +98,14 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
         for cell in 0..cells {
             let opinion = world.read(CELL, cell, OPINION)?;
             ones += opinion;
-            for &neighbour in measured_space.neighbours(cell) {
+            for neighbour in measured_space.neighbours(cell)? {
                 pairs += 1.0;
                 if !js::equal(opinion, world.read(CELL, neighbour, OPINION)?) {
                     split += 1.0;
                 }
             }
         }
-        let total = js::usize_to_f64(cells);
+        let total = js::u64_to_f64(cells);
         let unanimous = js::equal(ones, 0.0) || js::equal(ones, total);
         Ok(Metrics::from([
             ("consensus".to_owned(), if unanimous { 1.0 } else { 0.0 }),

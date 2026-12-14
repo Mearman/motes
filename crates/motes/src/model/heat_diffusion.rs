@@ -7,7 +7,7 @@ use crate::error::Result;
 use crate::js;
 use crate::kind::{FieldSpec, KindSpec};
 use crate::math::exact_power_of_two;
-use crate::model::shared::count;
+use crate::model::shared::count_u64;
 use crate::model::{
     LayerRange, LayerSpec, ModelCategory, ModelDefinition, ModelInstance, PaletteName, define_model,
 };
@@ -54,7 +54,7 @@ pub fn heat_quantum() -> f64 {
 ///
 /// [`crate::Error::Range`] when `size`, `conductivity` or `boundary` is missing or malformed; [`crate::Error::InvalidSpec`] when the size is zero.
 pub fn heat_diffusion_spec(values: &Values, seed: u32) -> Result<WorldSpec> {
-    let size = count(values, "heat-diffusion", "size")?;
+    let size = count_u64(values, "heat-diffusion", "size")?;
     let conductivity = values.number("conductivity")?;
     let axis = if values.text("boundary")? == PERIODIC {
         Axis::wrapped(size)
@@ -65,7 +65,7 @@ pub fn heat_diffusion_spec(values: &Values, seed: u32) -> Result<WorldSpec> {
     let conduction = SystemSpec::synchronous("conduction", CELL, move |mote| {
         let own = mote.get(TEMPERATURE)?;
         let slot = mote.slot();
-        for neighbour in mote.space().neighbours(slot).to_vec() {
+        for neighbour in mote.space().neighbours(slot)? {
             let excess = own - mote.read(CELL, neighbour, TEMPERATURE)?;
             if excess > 0.0 {
                 mote.transfer(TEMPERATURE, slot, neighbour, conductivity * excess)?;
@@ -88,7 +88,7 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
     let spec = heat_diffusion_spec(values, seed)?;
     let space = Arc::clone(&spec.space);
     let mut world = World::new(spec)?;
-    let size = count(values, "heat-diffusion", "size")?;
+    let size = count_u64(values, "heat-diffusion", "size")?;
     let heat = values.number("heat")?;
     if values.text("start")? == RANDOM {
         let hot_fraction = values.number("hotFraction")?;
@@ -166,9 +166,9 @@ mod tests {
     use crate::model::{evaluate_model, instantiate};
 
     const SEEDS: u32 = 3;
-    const SIDE: usize = 10;
-    const ODD_SIDE: usize = 15;
-    const EDGE_SIDE: usize = 8;
+    const SIDE: u64 = 10;
+    const ODD_SIDE: u64 = 15;
+    const EDGE_SIDE: u64 = 8;
     const TICKS: u64 = 80;
     /// Over seeds 1 to 40, both boundaries and both starts, the spread after these ticks was at most 0.0046 of the initial spread, against the bound below.
     const SETTLING_TICKS: u64 = 200;
@@ -179,17 +179,17 @@ mod tests {
     const BOUNDARIES: [&str; 2] = [PERIODIC, INSULATING];
     const STARTS: [&str; 2] = [SPOT, RANDOM];
 
-    fn build_with(boundary: &str, start: &str, size: usize, seed: u32) -> Result<ModelInstance> {
+    fn build_with(boundary: &str, start: &str, size: u64, seed: u32) -> Result<ModelInstance> {
         let values = Values::new()
             .with("boundary", boundary)
             .with("heat", HEAT)
-            .with("size", js::usize_to_f64(size))
+            .with("size", js::u64_to_f64(size))
             .with("start", start);
         instantiate(&heat_diffusion()?, &values, seed)
     }
 
-    fn temperature(instance: &mut ModelInstance, size: usize, x: usize, y: usize) -> Result<f64> {
-        instance.world.read(CELL, x + y * size, TEMPERATURE)
+    fn temperature(instance: &ModelInstance, size: u64, x: u64, y: u64) -> Result<f64> {
+        instance.world()?.read(CELL, x + y * size, TEMPERATURE)
     }
 
     #[test]
@@ -199,7 +199,7 @@ mod tests {
                 for seed in seeds(SEEDS) {
                     let mut instance = build_with(boundary, start, SIDE, seed)?;
                     let before = metric(&instance.metrics()?, "total")?;
-                    instance.world.run(TICKS)?;
+                    instance.run(TICKS)?;
                     let after = metric(&instance.metrics()?, "total")?;
                     assert!(js::equal(before, after), "{boundary} {start} {seed}");
                 }
@@ -216,7 +216,7 @@ mod tests {
                 let mut hottest = metric(&instance.metrics()?, "hottest")?;
                 let mut coolest = metric(&instance.metrics()?, "coolest")?;
                 for tick in 0..TICKS {
-                    instance.world.step()?;
+                    instance.step()?;
                     let next_hottest = metric(&instance.metrics()?, "hottest")?;
                     let next_coolest = metric(&instance.metrics()?, "coolest")?;
                     assert!(
@@ -238,7 +238,7 @@ mod tests {
                 for seed in seeds(SEEDS) {
                     let mut instance = build_with(boundary, start, SIDE, seed)?;
                     let initial = instance.metrics()?;
-                    instance.world.run(SETTLING_TICKS)?;
+                    instance.run(SETTLING_TICKS)?;
                     let settled = instance.metrics()?;
                     assert!(
                         metric(&settled, "spread")?
@@ -263,21 +263,21 @@ mod tests {
     fn keeps_a_centred_hot_spot_symmetric_under_every_reflection() -> TestResult {
         for boundary in BOUNDARIES {
             let mut instance = build_with(boundary, SPOT, ODD_SIDE, 1)?;
-            instance.world.run(MIRROR_TICKS)?;
+            instance.run(MIRROR_TICKS)?;
             let last = ODD_SIDE - 1;
             for y in 0..ODD_SIDE {
                 for x in 0..ODD_SIDE {
-                    let here = temperature(&mut instance, ODD_SIDE, x, y)?;
+                    let here = temperature(&instance, ODD_SIDE, x, y)?;
                     assert!(
-                        js::equal(here, temperature(&mut instance, ODD_SIDE, last - x, y)?),
+                        js::equal(here, temperature(&instance, ODD_SIDE, last - x, y)?),
                         "{boundary} {x},{y}"
                     );
                     assert!(
-                        js::equal(here, temperature(&mut instance, ODD_SIDE, x, last - y)?),
+                        js::equal(here, temperature(&instance, ODD_SIDE, x, last - y)?),
                         "{boundary} {x},{y}"
                     );
                     assert!(
-                        js::equal(here, temperature(&mut instance, ODD_SIDE, y, x)?),
+                        js::equal(here, temperature(&instance, ODD_SIDE, y, x)?),
                         "{boundary} {x},{y}"
                     );
                 }
@@ -288,10 +288,10 @@ mod tests {
 
     #[test]
     fn moves_no_heat_when_the_conductivity_is_zero() -> TestResult {
-        let values = Values::new().with("conductivity", 0.0).with("size", js::usize_to_f64(SIDE));
+        let values = Values::new().with("conductivity", 0.0).with("size", js::u64_to_f64(SIDE));
         let mut instance = instantiate(&heat_diffusion()?, &values, 1)?;
         let before = instance.metrics()?;
-        instance.world.run(TICKS)?;
+        instance.run(TICKS)?;
         assert_eq!(instance.metrics()?, before);
         Ok(())
     }
@@ -301,10 +301,15 @@ mod tests {
         let mut reached = Vec::new();
         for boundary in BOUNDARIES {
             let mut instance = build_with(boundary, SPOT, EDGE_SIDE, 1)?;
-            instance.world.write(CELL, 0, TEMPERATURE, HEAT)?;
-            instance.world.write(CELL, (EDGE_SIDE / 2) * (EDGE_SIDE + 1), TEMPERATURE, 0.0)?;
-            instance.world.step()?;
-            reached.push(temperature(&mut instance, EDGE_SIDE, EDGE_SIDE - 1, 0)?);
+            instance.world_mut()?.write(CELL, 0, TEMPERATURE, HEAT)?;
+            instance.world_mut()?.write(
+                CELL,
+                (EDGE_SIDE / 2) * (EDGE_SIDE + 1),
+                TEMPERATURE,
+                0.0,
+            )?;
+            instance.step()?;
+            reached.push(temperature(&instance, EDGE_SIDE, EDGE_SIDE - 1, 0)?);
         }
         assert_eq!(reached.len(), 2);
         assert!(reached.first().is_some_and(|&heat| heat > 0.0));

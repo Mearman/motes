@@ -216,6 +216,35 @@ pub fn index_of(value: u32) -> crate::error::Result<usize> {
     })
 }
 
+/// Converts a 64-bit cell identifier into a host `usize` index.
+///
+/// # Errors
+///
+/// [`crate::error::Error::OutOfRange`] when the cell exceeds `usize::MAX` (for example on 32-bit targets).
+pub fn cell_to_usize(cell: u64) -> crate::error::Result<usize> {
+    usize::try_from(cell).map_err(|_| {
+        crate::error::Error::OutOfRange(format!("cell {cell} does not fit a platform index"))
+    })
+}
+
+/// Converts a `usize` index into a 64-bit safe cell identifier (`< 2^53`).
+///
+/// # Errors
+///
+/// [`crate::error::Error::OutOfRange`] when the index exceeds `2^53 - 1`.
+pub fn usize_to_cell(value: usize) -> crate::error::Result<u64> {
+    let cell = u64::try_from(value).map_err(|_| {
+        crate::error::Error::OutOfRange(format!("{value} does not fit a 64-bit cell id"))
+    })?;
+    if is_safe_integer(cell) {
+        Ok(cell)
+    } else {
+        Err(crate::error::Error::OutOfRange(format!(
+            "cell {cell} exceeds the 53-bit safe integer range"
+        )))
+    }
+}
+
 /// An index as a double, exact below 2^53.
 #[must_use]
 pub fn usize_to_f64(value: usize) -> f64 {

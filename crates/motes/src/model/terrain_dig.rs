@@ -1,4 +1,4 @@
-//! Procedural terrain that diggers lower: a height field generated from fractal noise, chunk by chunk, only where something looks, with every dug cell kept as an edit of the generated value.
+//! Procedural terrain that diggers lower: a height field generated from fractal noise, chunk by chunk, only where something writes, with every dug cell kept as an edit of the generated value.
 //!
 //! The height of a cell is a pure function of the cell and the seed ([`terrain_height`]), so the engine never stores it: a snapshot holds the seed and the cells whose height a digger changed. The size of a snapshot therefore grows with the number of edits and not with the size of the terrain.
 
@@ -15,7 +15,7 @@ use crate::noise::{FractalOptions, fractal_noise};
 use crate::rng::Rng;
 use crate::search::parameter::{ParameterSpace, ParameterSpec, Values};
 use crate::search::run::Metrics;
-use crate::topology::Space;
+use crate::topology::{CellId, Space};
 use crate::world::{SpawnInit, SystemSpec, World, WorldSpec};
 use std::sync::Arc;
 
@@ -42,8 +42,8 @@ pub const AMPLITUDE: f64 = 24.0;
 const HEIGHT_STEPS: f64 = 64.0;
 /// How many digs of the smallest depth make one unit of height.
 const DEPTH_STEPS: f64 = 8.0;
-/// The number of consecutive cells the generator realises together.
-pub const CHUNK_SIZE: usize = 64;
+/// The number of consecutive cells per sparse chunk page.
+pub const CHUNK_SIZE: u64 = 64;
 /// Separates the stream that places the diggers from the world's own stream, which no initial state may consume.
 const INITIAL_STATE_SALT: u32 = 0x7e44;
 
@@ -58,13 +58,13 @@ pub const DUG: &str = "dug";
 
 /// The height of a cell before any digger has touched it: fractal noise at the cell's centre scaled by `scale`, taking `octaves` layers, multiplied by [`AMPLITUDE`] and rounded to a multiple of 1/64.
 ///
-/// It is pure: the same cell, space, seed and shape always give the same height, in any order of evaluation, which is what lets the engine generate the terrain lazily and drop it from a snapshot.
+/// It is pure: the same cell, space, seed and shape always give the same height, in any order of evaluation, which is what lets the engine evaluate untouched terrain purely on read and drop it from a snapshot.
 ///
 /// # Errors
 ///
 /// [`Error::InvalidArgument`] when `octaves` is zero; as [`Space::centre_of`] when the cell does not exist.
 pub fn terrain_height(
-    cell: usize,
+    cell: CellId,
     space: &dyn Space,
     seed: u32,
     scale: f64,
@@ -101,8 +101,9 @@ impl Shape {
 }
 
 fn world_spec(shape: Shape, seed: u32) -> Result<WorldSpec> {
+    let side = js::usize_to_cell(shape.size)?;
     let space = Arc::new(CubicLattice::new(
-        &[Axis::bounded(shape.size), Axis::bounded(shape.size)],
+        &[Axis::bounded(side), Axis::bounded(side)],
         Neighbourhood::Moore,
     )?);
     let Shape { scale, octaves, depth, ridge, .. } = shape;
@@ -120,7 +121,7 @@ fn world_spec(shape: Shape, seed: u32) -> Result<WorldSpec> {
         mote.write(CELL, cell, HEIGHT, after)?;
         let dug = mote.get(DUG)? + (before - after);
         mote.set(DUG, dug)?;
-        let neighbours = mote.space().neighbours(cell).to_vec();
+        let neighbours = mote.space().neighbours(cell)?;
         let mut target =
             neighbour_at(&neighbours, mote.rng().next_int(neighbour_count(&neighbours)?)?)?;
         if mote.rng().next_float() < ridge {
@@ -140,19 +141,19 @@ fn world_spec(shape: Shape, seed: u32) -> Result<WorldSpec> {
         space,
         seed,
         kinds: vec![
-            KindSpec::anchored(CELL).field(HEIGHT, height),
+            KindSpec::anchored_sparse(CELL, CHUNK_SIZE).field(HEIGHT, height),
             KindSpec::free(DIGGER).field(DUG, FieldSpec::f64(0.0)),
         ],
         systems: vec![dig],
     })
 }
 
-fn neighbour_count(neighbours: &[usize]) -> Result<u32> {
+fn neighbour_count(neighbours: &[CellId]) -> Result<u32> {
     u32::try_from(neighbours.len())
         .map_err(|_| Error::Range("a cell has too many neighbours".to_owned()))
 }
 
-fn neighbour_at(neighbours: &[usize], pick: u32) -> Result<usize> {
+fn neighbour_at(neighbours: &[CellId], pick: u32) -> Result<CellId> {
     usize::try_from(pick)
         .ok()
         .and_then(|index| neighbours.get(index))
@@ -180,8 +181,7 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
     let cells = u32::try_from(space.cell_count())
         .map_err(|_| Error::Range("the terrain has too many cells".to_owned()))?;
     for _ in 0..count(values, "terrain-dig", "diggers")? {
-        let cell = usize::try_from(scatter.next_int(cells)?)
-            .map_err(|_| Error::Range("a cell index does not fit".to_owned()))?;
+        let cell = u64::from(scatter.next_int(cells)?);
         world.spawn(DIGGER, &SpawnInit::at(space.centre_of(cell)?))?;
     }
     let layers = vec![LayerSpec {
@@ -261,15 +261,15 @@ mod tests {
     const SIZE: usize = 24;
     const TICKS: u64 = 60;
     const PAUSE: u64 = 25;
-    /// Bytes a snapshot spends on one edited cell: a 32-bit cell number and a double.
-    const EDIT_BYTES: usize = 12;
+    /// Bytes a v3 snapshot spends on one edited cell: a 64-bit cell identifier and a double.
+    const EDIT_BYTES: usize = 16;
 
     fn small(seed: u32) -> Result<ModelInstance> {
         let values = Values::new().with("size", 24.0).with("diggers", 6.0);
         instantiate(&terrain_dig()?, &values, seed)
     }
 
-    fn base(instance: &ModelInstance, cell: usize, seed: u32, shape: Shape) -> Result<f64> {
+    fn base(instance: &ModelInstance, cell: CellId, seed: u32, shape: Shape) -> Result<f64> {
         terrain_height(cell, instance.space.as_ref(), seed, shape.scale, shape.octaves)
     }
 
@@ -281,10 +281,11 @@ mod tests {
     }
 
     /// The cells every digger stood on at the start of a tick, which are the cells it dug that tick.
-    fn digger_cells(instance: &ModelInstance) -> Result<Vec<usize>> {
+    fn digger_cells(instance: &ModelInstance) -> Result<Vec<CellId>> {
+        let world = instance.world()?;
         let mut cells = Vec::new();
-        for slot in 0..instance.world.count(DIGGER)? {
-            let position = instance.world.position_of(DIGGER, slot)?;
+        for slot in 0..world.count(DIGGER)? {
+            let position = world.position_of(DIGGER, slot)?;
             cells.extend(instance.space.cell_containing(&position)?);
         }
         Ok(cells)
@@ -299,18 +300,20 @@ mod tests {
             let mut digs = vec![0.0; SIZE * SIZE];
             for _ in 0..TICKS {
                 for cell in digger_cells(&instance)? {
-                    if let Some(total) = digs.get_mut(cell) {
+                    let index = js::cell_to_usize(cell)?;
+                    if let Some(total) = digs.get_mut(index) {
                         *total += 1.0;
                     }
                 }
-                instance.world.step()?;
+                instance.step()?;
             }
             let mut edited = 0;
-            for (cell, dug) in digs.iter().enumerate() {
+            for (index, dug) in digs.iter().enumerate() {
+                let cell = js::usize_to_cell(index)?;
                 let generated = base(&instance, cell, seed, shape)?;
                 let expected = js::max(generated - dug * depth, 0.0);
                 assert!(
-                    js::equal(instance.world.read(CELL, cell, HEIGHT)?, expected),
+                    js::equal(instance.world()?.read(CELL, cell, HEIGHT)?, expected),
                     "seed {seed}, cell {cell}"
                 );
                 if *dug > 0.0 {
@@ -328,24 +331,25 @@ mod tests {
         let shape = default_shape()?;
         for seed in seeds(SEEDS) {
             let mut instance = small(seed)?;
-            instance.world.run(TICKS)?;
-            let bytes = instance.world.serialise()?;
+            instance.run(TICKS)?;
+            let bytes = instance.serialise()?;
             let values = crate::model::resolve_values(
                 &terrain_dig()?,
                 &Values::new().with("size", 24.0).with("diggers", 6.0),
             )?;
-            let mut restored = World::restore(terrain_dig_spec(&values, seed)?, &bytes)?;
-            for cell in 0..SIZE * SIZE {
+            let restored = World::restore(terrain_dig_spec(&values, seed)?, &bytes)?;
+            let cells = instance.space.cell_count();
+            for cell in 0..cells {
                 assert!(
                     js::equal(
                         restored.read(CELL, cell, HEIGHT)?,
-                        instance.world.read(CELL, cell, HEIGHT)?
+                        instance.world()?.read(CELL, cell, HEIGHT)?
                     ),
                     "seed {seed}, cell {cell}"
                 );
             }
             let mut lowered = 0;
-            for cell in 0..SIZE * SIZE {
+            for cell in 0..cells {
                 if restored.read(CELL, cell, HEIGHT)? < base(&instance, cell, seed, shape)? {
                     lowered += 1;
                 }
@@ -360,39 +364,52 @@ mod tests {
         let seed = 3;
         let shape = default_shape()?;
         let mut instance = small(seed)?;
-        let target = 10;
+        let target: CellId = 10;
         let generated = base(&instance, target, seed, shape)?;
-        instance.world.write(CELL, target, HEIGHT, generated - 1.0)?;
-        // Reading every other cell realises every chunk; the edited chunk is realised already and must not be regenerated over the edit.
-        for cell in (0..SIZE * SIZE).rev() {
+        instance.world_mut()?.write(CELL, target, HEIGHT, generated - 1.0)?;
+        assert_eq!(instance.world()?.materialised_chunk_count(CELL)?, 1);
+        let bytes = instance.serialise()?;
+        // Reading untouched cells evaluates purely without materialising chunks or altering snapshot bytes.
+        for cell in (0..instance.space.cell_count()).rev() {
             let expected =
                 if cell == target { generated - 1.0 } else { base(&instance, cell, seed, shape)? };
-            assert!(js::equal(instance.world.read(CELL, cell, HEIGHT)?, expected), "cell {cell}");
+            assert!(
+                js::equal(instance.world()?.read(CELL, cell, HEIGHT)?, expected),
+                "cell {cell}"
+            );
         }
-        let bytes = instance.world.serialise()?;
+        assert_eq!(instance.world()?.materialised_chunk_count(CELL)?, 1);
+        assert_eq!(instance.serialise()?, bytes);
         let mut fresh = small(seed)?;
-        fresh.world.load(&bytes)?;
-        assert!(js::equal(fresh.world.read(CELL, target, HEIGHT)?, generated - 1.0));
+        fresh.load(&bytes)?;
+        assert_eq!(fresh.world()?.materialised_chunk_count(CELL)?, 1);
+        assert!(js::equal(fresh.world()?.read(CELL, target, HEIGHT)?, generated - 1.0));
         assert!(js::equal(
-            fresh.world.read(CELL, target + 1, HEIGHT)?,
+            fresh.world()?.read(CELL, target + 1, HEIGHT)?,
             base(&fresh, target + 1, seed, shape)?
         ));
+        assert_eq!(fresh.world()?.materialised_chunk_count(CELL)?, 1);
+        assert_eq!(fresh.serialise()?, bytes);
         Ok(())
     }
 
-    /// The size of a snapshot of a world of the given side with `edits` cells changed by hand and every chunk realised.
+    /// The size of a snapshot of a world of the given side after reading every cell and writing `edits` cells by hand.
     fn snapshot_size(size: usize, edits: usize) -> Result<usize> {
         let values = Values::new().with("size", js::usize_to_f64(size)).with("diggers", 1.0);
         let mut instance = instantiate(&terrain_dig()?, &values, 1)?;
-        let cells = size * size;
-        for cell in 0..cells {
-            instance.world.read(CELL, cell, HEIGHT)?;
+        let before_reads = instance.serialise()?;
+        assert_eq!(instance.world()?.materialised_chunk_count(CELL)?, 0);
+        for cell in 0..instance.space.cell_count() {
+            instance.world()?.read(CELL, cell, HEIGHT)?;
         }
-        for cell in 0..edits {
-            let generated = instance.world.read(CELL, cell * 3, HEIGHT)?;
-            instance.world.write(CELL, cell * 3, HEIGHT, generated + 1.0)?;
+        assert_eq!(instance.world()?.materialised_chunk_count(CELL)?, 0);
+        assert_eq!(instance.serialise()?, before_reads);
+        for edit in 0..edits {
+            let cell = js::usize_to_cell(edit * 3)?;
+            let generated = instance.world()?.read(CELL, cell, HEIGHT)?;
+            instance.world_mut()?.write(CELL, cell, HEIGHT, generated + 1.0)?;
         }
-        Ok(instance.world.serialise()?.len())
+        Ok(instance.serialise()?.len())
     }
 
     #[test]
@@ -407,10 +424,8 @@ mod tests {
                 );
             }
         }
-        // The terrain of a larger world is not in the snapshot: only the per-chunk flags grow with the cell count.
-        let flags = |size: usize| (size * size).div_ceil(CHUNK_SIZE);
-        let growth = snapshot_size(40, 0)? - snapshot_size(16, 0)?;
-        assert_eq!(growth, flags(40) - flags(16));
+        // v3 snapshots store zero chunk realised bitmaps, so reading untouched cells across any world size adds zero bytes.
+        assert_eq!(snapshot_size(40, 0)?, snapshot_size(16, 0)?);
         Ok(())
     }
 
@@ -418,13 +433,23 @@ mod tests {
     fn grows_a_snapshot_by_exactly_the_edited_cells_of_a_real_run() -> TestResult {
         for seed in seeds(SEEDS) {
             let mut instance = small(seed)?;
-            let before = instance.world.serialise()?.len();
-            instance.world.run(TICKS)?;
-            let after = instance.world.serialise()?.len();
+            let before = instance.serialise()?;
+            assert_eq!(instance.world()?.materialised_chunk_count(CELL)?, 0);
+            let _ = instance.metrics()?;
+            assert_eq!(instance.world()?.materialised_chunk_count(CELL)?, 0);
+            assert_eq!(instance.serialise()?, before);
+            instance.run(TICKS)?;
+            let after = instance.serialise()?;
+            let chunks = instance.world()?.materialised_chunk_count(CELL)?;
             let edits = metric(&instance.metrics()?, "edits")?;
+            assert_eq!(instance.world()?.materialised_chunk_count(CELL)?, chunks, "seed {seed}");
+            assert_eq!(instance.serialise()?, after, "seed {seed}");
             assert!(edits > 0.0, "seed {seed}");
             assert!(
-                js::equal(js::usize_to_f64(after - before), edits * js::usize_to_f64(EDIT_BYTES)),
+                js::equal(
+                    js::usize_to_f64(after.len() - before.len()),
+                    edits * js::usize_to_f64(EDIT_BYTES)
+                ),
                 "seed {seed}"
             );
         }
@@ -437,14 +462,14 @@ mod tests {
             let mut instance = small(seed)?;
             assert!(js::equal(metric(&instance.metrics()?, "dug_volume")?, 0.0));
             assert!(js::equal(metric(&instance.metrics()?, "edits")?, 0.0));
-            instance.world.run(TICKS)?;
+            instance.run(TICKS)?;
             let metrics = instance.metrics()?;
-            let carried = instance.world.total(DIGGER, DUG)?;
+            let carried = instance.world()?.total(DIGGER, DUG)?;
             assert!(js::equal(metric(&metrics, "dug_volume")?, carried), "seed {seed}");
             assert!(metric(&metrics, "deepest")? >= 0.25, "seed {seed}");
             assert!(metric(&metrics, "deepest")? <= carried, "seed {seed}");
-            for cell in 0..SIZE * SIZE {
-                assert!(instance.world.read(CELL, cell, HEIGHT)? >= 0.0, "seed {seed}");
+            for cell in 0..instance.space.cell_count() {
+                assert!(instance.world()?.read(CELL, cell, HEIGHT)? >= 0.0, "seed {seed}");
             }
         }
         Ok(())

@@ -19,6 +19,7 @@ use crate::model::{
 use crate::rng::Rng;
 use crate::search::parameter::{ParameterSpace, ParameterSpec, Values};
 use crate::search::run::Metrics;
+use crate::topology::CellId;
 use crate::world::{Pass, SpawnInit, SystemSpec, World, WorldSpec};
 use std::sync::Arc;
 
@@ -41,11 +42,11 @@ const DAM: &str = "dam";
 /// How far the target basin is sunk below the terrain it replaces.
 const PIT_DEPTH: f64 = 2.0;
 /// How many cells, along the grid, the target basin extends from its centre.
-const TARGET_REACH: usize = 1;
+const TARGET_REACH: u64 = 1;
 /// How much a canal bed falls per cell of distance walked to the target: a power of two, so beds are exact.
 const GRADE: f64 = 0.0625;
 /// The share of the land's side the rain patch covers.
-const PATCH_DENOMINATOR: usize = 4;
+const PATCH_DENOMINATOR: u64 = 4;
 /// Separates the stream that places the diggers from the world's own stream.
 const INITIAL_STATE_SALT: u32 = 0x000c_a7a1;
 
@@ -54,32 +55,35 @@ pub const DIGGER: &str = "digger";
 
 /// The cell of the target basin's centre: three quarters of the way across and down the land.
 #[must_use]
-pub const fn target_cell(size: usize) -> usize {
+pub fn target_cell(size: usize) -> CellId {
     land_cell(size, size * 3 / 4, size * 3 / 4)
 }
 
 /// Whether a land cell lies in the rain patch.
 #[must_use]
-pub const fn in_patch(cell: usize, size: usize) -> bool {
-    let width = size + 2;
+pub fn in_patch(cell: CellId, size: usize) -> bool {
+    let Ok(size_u64) = u64::try_from(size) else {
+        return false;
+    };
+    let width = size_u64 + 2;
     let x = cell % width;
     let y = cell / width;
-    is_land(cell, size) && x <= size / PATCH_DENOMINATOR && y <= size / PATCH_DENOMINATOR
+    is_land(cell, size) && x <= size_u64 / PATCH_DENOMINATOR && y <= size_u64 / PATCH_DENOMINATOR
 }
 
 /// How many cells apart two cells are along the grid.
-const fn grid_distance(size: usize, from: usize, to: usize) -> usize {
-    let width = size + 2;
-    (from % width).abs_diff(to % width) + (from / width).abs_diff(to / width)
+fn grid_distance(size: usize, from: CellId, to: CellId) -> Result<u64> {
+    let width = js::usize_to_cell(size)? + 2;
+    Ok((from % width).abs_diff(to % width) + (from / width).abs_diff(to / width))
 }
 
 /// Whether a cell belongs to the target basin.
-const fn in_target(cell: usize, size: usize) -> bool {
-    grid_distance(size, cell, target_cell(size)) <= TARGET_REACH
+fn in_target(cell: CellId, size: usize) -> Result<bool> {
+    Ok(grid_distance(size, cell, target_cell(size))? <= TARGET_REACH)
 }
 
 /// One of `options`, chosen uniformly from the pass's generator.
-fn pick(pass: &mut Pass<'_>, options: &[usize]) -> Result<usize> {
+fn pick(pass: &mut Pass<'_>, options: &[CellId]) -> Result<CellId> {
     let bound = u32::try_from(options.len())
         .map_err(|_| Error::Range(format!("{} options are too many", options.len())))?;
     let index = usize::try_from(pass.rng().next_int(bound)?)
@@ -91,13 +95,13 @@ fn pick(pass: &mut Pass<'_>, options: &[usize]) -> Result<usize> {
 }
 
 /// A canal digger: cut the cell down to the bed that falls to the target, then step towards the target.
-fn canal_step(pass: &mut Pass<'_>, cell: usize, size: usize, dig: f64) -> Result<()> {
+fn canal_step(pass: &mut Pass<'_>, cell: CellId, size: usize, dig: f64) -> Result<()> {
     let target = target_cell(size);
-    if in_target(cell, size) {
+    if in_target(cell, size)? {
         return Ok(());
     }
-    let distance = grid_distance(size, cell, target);
-    let fall = GRADE * js::usize_to_f64(distance);
+    let distance = grid_distance(size, cell, target)?;
+    let fall = GRADE * js::u64_to_f64(distance);
     let bed = pass.read(CELL, target, HEIGHT)?;
     let level = bed + fall;
     let height = pass.read(CELL, cell, HEIGHT)?;
@@ -105,29 +109,25 @@ fn canal_step(pass: &mut Pass<'_>, cell: usize, size: usize, dig: f64) -> Result
         let cut = js::min(dig, height - level);
         return pass.write(CELL, cell, HEIGHT, height - cut);
     }
-    let nearer: Vec<usize> = pass
-        .space()
-        .neighbours(cell)
-        .iter()
-        .copied()
-        .filter(|&neighbour| {
-            is_land(neighbour, size) && grid_distance(size, neighbour, target) < distance
-        })
-        .collect();
+    let mut nearer = Vec::new();
+    for neighbour in pass.space().neighbours(cell)? {
+        if is_land(neighbour, size) && grid_distance(size, neighbour, target)? < distance {
+            nearer.push(neighbour);
+        }
+    }
     let next = pick(pass, &nearer)?;
     let centre = pass.space().centre_of(next)?;
     pass.move_to(&centre)
 }
 
 /// A dam digger: raise the lowest neighbouring ground towards the water standing here, then follow the water.
-fn dam_step(pass: &mut Pass<'_>, cell: usize, size: usize, dig: f64) -> Result<()> {
+fn dam_step(pass: &mut Pass<'_>, cell: CellId, size: usize, dig: f64) -> Result<()> {
     let here = pass.read(CELL, cell, DEPTH)?;
     let surface = pass.read(CELL, cell, HEIGHT)? + here;
-    let around: Vec<usize> = pass
+    let around: Vec<CellId> = pass
         .space()
-        .neighbours(cell)
-        .iter()
-        .copied()
+        .neighbours(cell)?
+        .into_iter()
         .filter(|&neighbour| is_land(neighbour, size))
         .collect();
     let mut lowest = None;
@@ -209,12 +209,12 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
     let mut world = World::new(spec)?;
     world.write(CELL, 0, DEPTH, reservoir_water())?;
     for cell in 0..space.cell_count() {
-        if in_target(cell, size) && is_land(cell, size) {
+        if in_target(cell, size)? && is_land(cell, size) {
             let height = world.read(CELL, cell, HEIGHT)?;
             world.write(CELL, cell, HEIGHT, height - PIT_DEPTH)?;
         }
     }
-    let patch: Vec<usize> = (0..space.cell_count()).filter(|&cell| in_patch(cell, size)).collect();
+    let patch: Vec<CellId> = (0..space.cell_count()).filter(|&cell| in_patch(cell, size)).collect();
     let bound = u32::try_from(patch.len())
         .map_err(|_| Error::Range("the rain patch is too large".to_owned()))?;
     let mut place = Rng::new(seed ^ INITIAL_STATE_SALT);
@@ -248,14 +248,14 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
 }
 
 /// The water by account, how much has reached the target and how the diggers have changed the land.
-fn measure(world: &mut World, size: usize) -> Result<Metrics> {
+fn measure(world: &World, size: usize) -> Result<Metrics> {
     let water = ledger(world, size)?;
     let depths = land_values(world, size, DEPTH)?;
     let heights = land_values(world, size, HEIGHT)?;
     let mut delivered = 0.0;
     for y in 0..size {
         for x in 0..size {
-            if in_target(land_cell(size, x, y), size)
+            if in_target(land_cell(size, x, y), size)?
                 && let Some(depth) = depths.get(x + y * size)
             {
                 delivered += depth;
@@ -328,7 +328,7 @@ mod tests {
 
     fn run(extra: &[(&str, f64)], mode: &str, seed: u32) -> Result<Metrics> {
         let mut instance = build_with(extra, mode, seed)?;
-        instance.world.run(RUN_TICKS)?;
+        instance.run(RUN_TICKS)?;
         instance.metrics()
     }
 
@@ -338,13 +338,13 @@ mod tests {
             for seed in seeds(CONSERVATION_SEEDS) {
                 let mut instance = build_with(&[], mode, seed)?;
                 let before = metric(&instance.metrics()?, "meanHeight")?;
-                instance.world.run(RUN_TICKS)?;
+                instance.run(RUN_TICKS)?;
                 let metrics = instance.metrics()?;
                 assert!(!js::equal(metric(&metrics, "meanHeight")?, before), "{mode} seed {seed}");
                 let held = metric(&metrics, "stored")? + metric(&metrics, "drained")?;
                 assert!(js::equal(held, metric(&metrics, "rained")?), "{mode} seed {seed}");
                 assert!(
-                    js::equal(instance.world.total(CELL, DEPTH)?, reservoir_water()),
+                    js::equal(instance.world()?.total(CELL, DEPTH)?, reservoir_water()),
                     "{mode} seed {seed}"
                 );
             }
@@ -406,24 +406,25 @@ mod tests {
         for seed in seeds(CONSERVATION_SEEDS) {
             let mut instance = build_with(&[], CANAL, seed)?;
             let target = target_cell(SIDE);
-            let distance = |instance: &ModelInstance| -> Result<usize> {
+            let distance = |instance: &ModelInstance| -> Result<u64> {
                 let mut total = 0;
-                for slot in 0..instance.world.count(DIGGER)? {
-                    let position = instance.world.position_of(DIGGER, slot)?;
+                let world = instance.world()?;
+                for slot in 0..world.count(DIGGER)? {
+                    let position = world.position_of(DIGGER, slot)?;
                     let cell = instance.space.cell_containing(&position)?.ok_or_else(|| {
                         Error::OutOfRange("a digger has left the lattice".to_owned())
                     })?;
-                    total += grid_distance(SIDE, cell, target);
+                    total += grid_distance(SIDE, cell, target)?;
                 }
                 Ok(total)
             };
             let start = distance(&instance)?;
-            instance.world.run(RUN_TICKS)?;
+            instance.run(RUN_TICKS)?;
             assert!(distance(&instance)? < start, "seed {seed}");
             let mut empty = build_with(&[("diggers", 0.0)], CANAL, seed)?;
-            let before = land_values(&mut empty.world, SIDE, HEIGHT)?;
-            empty.world.run(PAUSE)?;
-            assert_eq!(land_values(&mut empty.world, SIDE, HEIGHT)?, before, "seed {seed}");
+            let before = land_values(empty.world()?, SIDE, HEIGHT)?;
+            empty.run(PAUSE)?;
+            assert_eq!(land_values(empty.world()?, SIDE, HEIGHT)?, before, "seed {seed}");
         }
         Ok(())
     }

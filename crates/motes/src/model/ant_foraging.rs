@@ -14,6 +14,7 @@ use crate::model::{
 };
 use crate::search::parameter::{ParameterSpace, ParameterSpec, Values};
 use crate::search::run::Metrics;
+use crate::topology::CellId;
 use crate::world::{Pass, SpawnInit, SystemSpec, World, WorldSpec};
 use std::sync::Arc;
 
@@ -106,7 +107,7 @@ pub fn ant_foraging_parameters(values: &Values) -> Result<AntForagingParameters>
 }
 
 /// One of `options`, chosen uniformly from the pass's generator.
-fn pick(pass: &mut Pass<'_>, options: &[usize]) -> Result<usize> {
+fn pick(pass: &mut Pass<'_>, options: &[CellId]) -> Result<CellId> {
     let bound = u32::try_from(options.len())
         .map_err(|_| Error::Range(format!("{} options are too many", options.len())))?;
     let index = usize::try_from(pass.rng().next_int(bound)?)
@@ -115,7 +116,7 @@ fn pick(pass: &mut Pass<'_>, options: &[usize]) -> Result<usize> {
 }
 
 /// The neighbours that score highest on a patch field, ties kept so the choice among them is random.
-fn best(pass: &mut Pass<'_>, around: &[usize], field: &str) -> Result<Vec<usize>> {
+fn best(pass: &Pass<'_>, around: &[CellId], field: &str) -> Result<Vec<CellId>> {
     let mut top = f64::NEG_INFINITY;
     let mut chosen = Vec::new();
     for &neighbour in around {
@@ -131,7 +132,7 @@ fn best(pass: &mut Pass<'_>, around: &[usize], field: &str) -> Result<Vec<usize>
 }
 
 /// The number of ants in a cell that picked food up on this tick.
-fn pickups_in(pass: &mut Pass<'_>, cell: usize) -> Result<f64> {
+fn pickups_in(pass: &Pass<'_>, cell: CellId) -> Result<f64> {
     let tick = js::u64_to_f64(pass.tick());
     let mut claimed = 0.0;
     for other in pass.occupants(ANT, cell)? {
@@ -158,7 +159,7 @@ pub fn ant_foraging_world_spec(values: &Values, seed: u32) -> Result<WorldSpec> 
         let cell = mote
             .cell()?
             .ok_or_else(|| Error::OutOfRange("an ant has left the torus".to_owned()))?;
-        let around = mote.space().neighbours(cell).to_vec();
+        let around = mote.space().neighbours(cell)?;
         if js::equal(mote.get(CARRYING)?, 1.0) {
             if js::equal(mote.read(PATCH, cell, NEST)?, 1.0) {
                 mote.set(CARRYING, 0.0)?;
@@ -203,7 +204,7 @@ pub fn ant_foraging_world_spec(values: &Values, seed: u32) -> Result<WorldSpec> 
                 laid += mote.read(ANT, other, STRENGTH)?;
             }
         }
-        let around = mote.space().neighbours(slot).to_vec();
+        let around = mote.space().neighbours(slot)?;
         let mut neighbours = 0.0;
         for &neighbour in &around {
             neighbours += mote.read(PATCH, neighbour, CHEMICAL)?;
@@ -241,7 +242,7 @@ fn chebyshev(a: Point, b: Point, size: f64) -> f64 {
 }
 
 /// The food that is not yet in the nest: on the ground and in the mandibles of ants.
-fn outside_nest(world: &mut World) -> Result<f64> {
+fn outside_nest(world: &World) -> Result<f64> {
     Ok(world.total(PATCH, FOOD)? + world.total(ANT, CARRYING)?)
 }
 
@@ -349,7 +350,7 @@ mod tests {
 
     const SEEDS: u32 = 5;
     const TICKS: u64 = 300;
-    const CELLS: usize = 32 * 32;
+    const CELLS: u64 = 32 * 32;
     const PILES: f64 = 3.0;
     const PILE_CELLS: f64 = 9.0;
     const FOOD_PER_CELL: f64 = 5.0;
@@ -383,8 +384,8 @@ mod tests {
     #[test]
     fn lays_no_pheromone_when_the_deposit_is_zero() -> TestResult {
         let mut instance = instantiate(&ant_foraging()?, &Values::new().with("deposit", 0.0), 1)?;
-        instance.world.run(TICKS)?;
-        assert!(js::equal(instance.world.total(PATCH, CHEMICAL)?, 0.0));
+        instance.run(TICKS)?;
+        assert!(js::equal(instance.world()?.total(PATCH, CHEMICAL)?, 0.0));
         Ok(())
     }
 
@@ -395,16 +396,16 @@ mod tests {
             // One unit a cell and many ants make several ants reach the same unit in a tick.
             let values = Values::new().with("ants", CROWD).with("food", 1.0);
             let mut instance = instantiate(&model, &values, seed)?;
-            let piles = instance.world.total(PATCH, FOOD)?;
+            let piles = instance.world()?.total(PATCH, FOOD)?;
             for tick in 0..CROWDED_TICKS {
-                instance.world.step()?;
+                instance.step()?;
                 let metrics = instance.metrics()?;
                 let carried = metric(&metrics, "foodCarried")?;
                 let in_nest = metric(&metrics, "foodInNest")?;
                 let remaining = metric(&metrics, "foodRemaining")?;
                 let mut ground = 0.0;
                 for cell in 0..CELLS {
-                    let food = instance.world.read(PATCH, cell, FOOD)?;
+                    let food = instance.world()?.read(PATCH, cell, FOOD)?;
                     assert!(food >= 0.0, "seed {seed} tick {tick}: negative food");
                     ground += food;
                 }

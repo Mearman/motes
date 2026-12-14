@@ -15,6 +15,7 @@ use crate::model::{
 use crate::rng::Rng;
 use crate::search::parameter::{ParameterSpace, ParameterSpec, Values};
 use crate::search::run::Metrics;
+use crate::topology::CellId;
 use crate::world::{SpawnInit, SystemSpec, World, WorldSpec};
 use std::sync::Arc;
 
@@ -106,13 +107,13 @@ pub fn heat_seekers_world_spec(values: &Values, seed: u32) -> Result<WorldSpec> 
     let climb = SystemSpec::sequential("seek", BUG, move |mote| {
         let cell =
             mote.cell()?.ok_or_else(|| Error::OutOfRange("a bug has left the torus".to_owned()))?;
-        let around = mote.space().neighbours(cell).to_vec();
+        let around = mote.space().neighbours(cell)?;
         let step = pick(mote.rng(), around.len())?;
         let random_target = at(&around, step, "neighbours")?;
         let target = if mote.rng().next_float() >= wiggle && mote.rng().next_float() < drive {
             let here = mote.read(PATCH, cell, HEAT)?;
             let mut warmest = here + tolerance;
-            let mut best: Vec<usize> = Vec::new();
+            let mut best: Vec<CellId> = Vec::new();
             for &neighbour in &around {
                 let heat = mote.read(PATCH, neighbour, HEAT)?;
                 if heat > warmest {
@@ -138,7 +139,7 @@ pub fn heat_seekers_world_spec(values: &Values, seed: u32) -> Result<WorldSpec> 
         if js::equal(mote.get(SOURCE)?, 1.0) {
             return mote.set(HEAT, SOURCE_HEAT);
         }
-        let around = mote.space().neighbours(mote.slot()).to_vec();
+        let around = mote.space().neighbours(mote.slot())?;
         let mut neighbours = 0.0;
         for &neighbour in &around {
             neighbours += mote.read(PATCH, neighbour, HEAT)?;
@@ -205,7 +206,7 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
                 .ok_or_else(|| Error::OutOfRange("a bug has left the torus".to_owned()))?;
             temperature += world.read(PATCH, cell, HEAT)?;
         }
-        let bugs = js::max(js::usize_to_f64(living), 1.0);
+        let bugs = js::max(js::u64_to_f64(living), 1.0);
         Ok(Metrics::from([
             ("meanTemperature".to_owned(), temperature / bugs),
             ("nearSource".to_owned(), near / bugs),
@@ -257,8 +258,8 @@ mod tests {
 
     const SEEDS: u32 = 5;
     const TICKS: u64 = 150;
-    const SIZE: usize = 32;
-    const CENTRE: usize = SIZE / 2;
+    const SIZE: u64 = 32;
+    const CENTRE: u64 = SIZE / 2;
     const SEEKERS: f64 = 0.9;
     /// Over seeds 1 to 40 seekers had at least 0.875 of the bugs near the source, wanderers at most 0.15, and seekers stood on ground at least 71 hotter.
     const ARRIVED: f64 = 0.8;
@@ -288,10 +289,10 @@ mod tests {
     #[test]
     fn holds_the_source_at_its_temperature_and_cools_away_from_it() -> TestResult {
         let mut instance = instantiate(&heat_seekers()?, &Values::new().with("bugs", 1.0), 1)?;
-        instance.world.run(TICKS)?;
+        instance.run(TICKS)?;
         let mut profile = Vec::new();
         for offset in 0..CENTRE {
-            profile.push(instance.world.read(PATCH, (CENTRE + offset) * SIZE + CENTRE, HEAT)?);
+            profile.push(instance.world()?.read(PATCH, (CENTRE + offset) * SIZE + CENTRE, HEAT)?);
         }
         assert!(profile.first().is_some_and(|&heat| js::equal(heat, SOURCE_HEAT)));
         assert!(profile.windows(2).all(|pair| pair.get(1) < pair.first()));
@@ -302,14 +303,14 @@ mod tests {
     #[test]
     fn moves_each_bug_by_at_most_one_cell_a_tick() -> TestResult {
         let mut instance = instantiate(&heat_seekers()?, &Values::new(), 1)?;
-        let bugs = instance.world.count(BUG)?;
+        let bugs = instance.world()?.count(BUG)?;
         let positions = |instance: &ModelInstance| -> Result<Vec<Vec<f64>>> {
-            (0..bugs).map(|slot| instance.world.position_of(BUG, slot)).collect()
+            (0..bugs).map(|slot| instance.world()?.position_of(BUG, slot)).collect()
         };
-        let side = js::usize_to_f64(SIZE);
+        let side = js::u64_to_f64(SIZE);
         let mut previous = positions(&instance)?;
         for tick in 0..TICKS {
-            instance.world.step()?;
+            instance.step()?;
             let current = positions(&instance)?;
             for (now, before) in current.iter().zip(&previous) {
                 for (a, b) in now.iter().zip(before) {

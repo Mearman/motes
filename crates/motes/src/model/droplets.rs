@@ -18,6 +18,7 @@ use crate::model::{
 };
 use crate::search::parameter::{ParameterSpace, ParameterSpec, Values};
 use crate::search::run::Metrics;
+use crate::topology::CellId;
 use crate::world::{SpawnInit, SystemSpec, World, WorldSpec};
 use std::sync::Arc;
 
@@ -42,12 +43,12 @@ pub const SPLASH: &str = "splash";
 pub const DROP_VOLUME: f64 = 0.25;
 /// The corner of the ring that holds the volume of the droplets in flight: the top right.
 #[must_use]
-pub const fn atmosphere_cell(size: usize) -> usize {
+pub fn atmosphere_cell(size: usize) -> CellId {
     corner(size, 1)
 }
 
 /// The level of the water surface of a cell, or negative infinity for the ring, which swallows anything that reaches it.
-fn surface(pass: &mut crate::world::Pass<'_>, cell: usize, size: usize) -> Result<f64> {
+fn surface(pass: &crate::world::Pass<'_>, cell: CellId, size: usize) -> Result<f64> {
     if is_land(cell, size) {
         Ok(pass.read(CELL, cell, HEIGHT)? + pass.read(CELL, cell, DEPTH)?)
     } else {
@@ -87,7 +88,7 @@ pub fn droplets_spec(values: &Values, seed: u32) -> Result<WorldSpec> {
         let splash = mote.get(SPLASH)? > 0.0;
         let mut lowest = if splash { f64::INFINITY } else { surface(mote, cell, size)? };
         let mut target = None;
-        for neighbour in mote.space().neighbours(cell).to_vec() {
+        for neighbour in mote.space().neighbours(cell)? {
             let level = surface(mote, neighbour, size)?;
             if level < lowest {
                 lowest = level;
@@ -170,7 +171,7 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
 }
 
 /// The water by account and how it lies on the land.
-fn measure(world: &mut World, size: usize) -> Result<Metrics> {
+fn measure(world: &World, size: usize) -> Result<Metrics> {
     let water = ledger(world, size)?;
     let airborne = world.read(CELL, atmosphere_cell(size), DEPTH)?;
     let depths = land_values(world, size, DEPTH)?;
@@ -200,7 +201,7 @@ fn measure(world: &mut World, size: usize) -> Result<Metrics> {
         ("airborne".to_owned(), airborne),
         ("deepest".to_owned(), deepest),
         ("drained".to_owned(), water.drained),
-        ("droplets".to_owned(), js::usize_to_f64(world.count(DROP)?)),
+        ("droplets".to_owned(), js::u64_to_f64(world.count(DROP)?)),
         ("lowlandShare".to_owned(), share),
         ("rained".to_owned(), reservoir_water() - water.reservoir),
         ("stored".to_owned(), water.stored),
@@ -260,11 +261,11 @@ mod tests {
     fn accounts_for_every_drop_of_water_exactly() -> TestResult {
         for seed in seeds(SEEDS) {
             let mut instance = build_with(&[], seed)?;
-            instance.world.run(RUN_TICKS)?;
+            instance.run(RUN_TICKS)?;
             let metrics = instance.metrics()?;
             assert!(metric(&metrics, "rained")? > 0.0, "seed {seed}");
             assert!(
-                js::equal(instance.world.total(CELL, DEPTH)?, reservoir_water()),
+                js::equal(instance.world()?.total(CELL, DEPTH)?, reservoir_water()),
                 "seed {seed}"
             );
             let held = metric(&metrics, "stored")?
@@ -280,7 +281,7 @@ mod tests {
         for seed in seeds(SEEDS) {
             let mut instance = build_with(&[], seed)?;
             for _ in 0..RUN_TICKS {
-                instance.world.step()?;
+                instance.step()?;
                 let metrics = instance.metrics()?;
                 let flying = metric(&metrics, "droplets")? * DROP_VOLUME;
                 assert!(js::equal(metric(&metrics, "airborne")?, flying), "seed {seed}");
@@ -295,33 +296,33 @@ mod tests {
             let mut instance = build_with(&[("rain", 0.0)], seed)?;
             let mut heights = Vec::new();
             for cell in 0..instance.space.cell_count() {
-                heights.push(instance.world.read(CELL, cell, HEIGHT)?);
+                heights.push(instance.world()?.read(CELL, cell, HEIGHT)?);
             }
-            let inner: Vec<usize> = (1..SIDE - 1)
+            let inner: Vec<CellId> = (1..SIDE - 1)
                 .flat_map(|y| (1..SIDE - 1).map(move |x| land_cell(SIDE, x, y)))
                 .collect();
             let mut ids = Vec::new();
             for &cell in &inner {
                 let centre = instance.space.centre_of(cell)?;
-                ids.push(instance.world.spawn(DROP, &SpawnInit::at(centre))?);
+                ids.push(instance.world_mut()?.spawn(DROP, &SpawnInit::at(centre))?);
             }
             let funded = js::usize_to_f64(inner.len()) * DROP_VOLUME;
-            instance.world.write(CELL, atmosphere_cell(SIDE), DEPTH, funded)?;
-            instance.world.step()?;
+            instance.world_mut()?.write(CELL, atmosphere_cell(SIDE), DEPTH, funded)?;
+            instance.step()?;
             let (mut rolled, mut pooled) = (0, 0);
             for (&cell, &id) in inner.iter().zip(&ids) {
                 let own = level(&heights, cell)?;
                 let mut lowest = own;
                 let mut expected = None;
-                for &neighbour in instance.space.neighbours(cell) {
+                for neighbour in instance.space.neighbours(cell)? {
                     if level(&heights, neighbour)? < lowest {
                         lowest = level(&heights, neighbour)?;
                         expected = Some(neighbour);
                     }
                 }
-                match (expected, instance.world.slot_of(DROP, id)?) {
+                match (expected, instance.world()?.slot_of(DROP, id)?) {
                     (Some(next), Some(slot)) => {
-                        let now = instance.world.position_of(DROP, slot)?;
+                        let now = instance.world()?.position_of(DROP, slot)?;
                         assert_eq!(
                             instance.space.cell_containing(&now)?,
                             Some(next),
@@ -330,7 +331,7 @@ mod tests {
                         rolled += 1;
                     }
                     (None, None) => {
-                        let depth = instance.world.read(CELL, cell, DEPTH)?;
+                        let depth = instance.world()?.read(CELL, cell, DEPTH)?;
                         assert!(depth >= DROP_VOLUME, "seed {seed} cell {cell}");
                         pooled += 1;
                     }
@@ -342,11 +343,12 @@ mod tests {
         Ok(())
     }
 
-    fn level(heights: &[f64], cell: usize) -> Result<f64> {
-        heights.get(cell).copied().ok_or_else(|| Error::OutOfRange(format!("no cell {cell}")))
+    fn level(heights: &[f64], cell: CellId) -> Result<f64> {
+        let index = js::cell_to_usize(cell)?;
+        heights.get(index).copied().ok_or_else(|| Error::OutOfRange(format!("no cell {cell}")))
     }
 
-    fn rule_broken(seed: u32, cell: usize) -> Result<()> {
+    fn rule_broken(seed: u32, cell: CellId) -> Result<()> {
         Err(Error::Range(format!("seed {seed} cell {cell}: a droplet did not follow the rule")))
     }
 
@@ -355,14 +357,15 @@ mod tests {
         for seed in seeds(SEEDS) {
             let mut instance = build_with(&[("rain", 0.0), ("capacity", CAPACITY_MIN)], seed)?;
             let origin = land_cell(SIDE, SIDE / 2, SIDE / 2);
-            instance.world.write(CELL, origin, DEPTH, 2.0)?;
-            instance.world.run(2)?;
-            assert_eq!(instance.world.count(DROP)?, 2, "seed {seed}");
+            instance.world_mut()?.write(CELL, origin, DEPTH, 2.0)?;
+            instance.run(2)?;
+            assert_eq!(instance.world()?.count(DROP)?, 2, "seed {seed}");
+            let around = instance.space.neighbours(origin)?;
             let mut away = 0;
             for slot in 0..2 {
-                let position = instance.world.position_of(DROP, slot)?;
+                let position = instance.world()?.position_of(DROP, slot)?;
                 let cell = instance.space.cell_containing(&position)?;
-                if cell.is_some_and(|cell| instance.space.neighbours(origin).contains(&cell)) {
+                if cell.is_some_and(|cell| around.contains(&cell)) {
                     away += 1;
                 }
             }
@@ -376,7 +379,7 @@ mod tests {
     fn gathers_the_water_in_the_low_ground() -> TestResult {
         for seed in seeds(SEEDS) {
             let mut instance = build_with(&[], seed)?;
-            instance.world.run(RUN_TICKS)?;
+            instance.run(RUN_TICKS)?;
             assert!(metric(&instance.metrics()?, "lowlandShare")? > LOWLAND_FLOOR, "seed {seed}");
         }
         Ok(())

@@ -79,7 +79,7 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
 }
 
 /// The water by account, and how it lies on the land.
-fn measure(world: &mut World, size: usize) -> Result<Metrics> {
+fn measure(world: &World, size: usize) -> Result<Metrics> {
     let water = ledger(world, size)?;
     let depths = land_values(world, size, DEPTH)?;
     let heights = land_values(world, size, HEIGHT)?;
@@ -166,7 +166,7 @@ mod tests {
     fn accounts_for_every_drop_exactly() -> TestResult {
         for seed in seeds(SEEDS) {
             let mut instance = build_with(RAIN_DEFAULT, RELIEF_DEFAULT, seed)?;
-            instance.world.run(RUN_TICKS)?;
+            instance.run(RUN_TICKS)?;
             let metrics = instance.metrics()?;
             let rained = metric(&metrics, "rained")?;
             assert!(rained > 0.0, "seed {seed}");
@@ -175,7 +175,7 @@ mod tests {
                 "seed {seed}"
             );
             assert!(
-                js::equal(instance.world.total(CELL, DEPTH)?, reservoir_water()),
+                js::equal(instance.world()?.total(CELL, DEPTH)?, reservoir_water()),
                 "seed {seed}"
             );
         }
@@ -186,7 +186,7 @@ mod tests {
     fn leaves_a_flat_dry_plane_dry() -> TestResult {
         for seed in seeds(SEEDS) {
             let mut instance = build_with(0.0, 0.0, seed)?;
-            instance.world.run(RUN_TICKS)?;
+            instance.run(RUN_TICKS)?;
             let metrics = instance.metrics()?;
             assert!(js::equal(metric(&metrics, "stored")?, 0.0), "seed {seed}");
             assert!(js::equal(metric(&metrics, "drained")?, 0.0), "seed {seed}");
@@ -199,7 +199,7 @@ mod tests {
     fn gathers_the_water_in_the_low_ground() -> TestResult {
         for seed in seeds(SEEDS) {
             let mut instance = build_with(RAIN_DEFAULT, RELIEF_DEFAULT, seed)?;
-            instance.world.run(RUN_TICKS)?;
+            instance.run(RUN_TICKS)?;
             let metrics = instance.metrics()?;
             assert!(metric(&metrics, "lowlandShare")? > LOWLAND_FLOOR, "seed {seed}");
         }
@@ -210,7 +210,7 @@ mod tests {
     fn drains_water_off_the_land_over_its_edge() -> TestResult {
         for seed in seeds(SEEDS) {
             let mut instance = build_with(RAIN_DEFAULT, RELIEF_DEFAULT, seed)?;
-            instance.world.run(RUN_TICKS)?;
+            instance.run(RUN_TICKS)?;
             assert!(metric(&instance.metrics()?, "drained")? > 0.0, "seed {seed}");
         }
         Ok(())
@@ -230,11 +230,11 @@ mod tests {
         for seed in seeds(SEEDS) {
             let mut instance = build_with(RAIN_DEFAULT, RELIEF_DEFAULT, seed)?;
             let cell = land_cell(SIDE, 3, 4);
-            let original = instance.world.read(CELL, cell, HEIGHT)?;
+            let original = instance.world()?.read(CELL, cell, HEIGHT)?;
             let raised = original + EDIT_STEP;
-            instance.world.write(CELL, cell, HEIGHT, raised)?;
-            instance.world.run(PAUSE)?;
-            let bytes = instance.world.serialise()?;
+            instance.world_mut()?.write(CELL, cell, HEIGHT, raised)?;
+            instance.run(PAUSE)?;
+            let bytes = instance.serialise()?;
             let resolved = crate::model::resolve_values(
                 &rain_flow()?,
                 &Values::new()
@@ -242,15 +242,15 @@ mod tests {
                     .with("relief", RELIEF_DEFAULT)
                     .with("size", js::usize_to_f64(SIDE)),
             )?;
-            let mut restored = World::restore(rain_flow_spec(&resolved, seed)?, &bytes)?;
+            let restored = World::restore(rain_flow_spec(&resolved, seed)?, &bytes)?;
             let edited = restored.read(CELL, cell, HEIGHT)?;
             assert!(js::equal(edited, raised), "seed {seed}");
             let untouched = land_cell(SIDE, 8, 8);
-            let mut fresh = build_with(RAIN_DEFAULT, RELIEF_DEFAULT, seed)?;
+            let fresh = build_with(RAIN_DEFAULT, RELIEF_DEFAULT, seed)?;
             assert!(
                 js::equal(
                     restored.read(CELL, untouched, HEIGHT)?,
-                    fresh.world.read(CELL, untouched, HEIGHT)?
+                    fresh.world()?.read(CELL, untouched, HEIGHT)?
                 ),
                 "seed {seed}"
             );

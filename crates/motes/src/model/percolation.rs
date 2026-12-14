@@ -4,14 +4,14 @@ use crate::cubic::{Axis, CubicLattice, Neighbourhood};
 use crate::error::Result;
 use crate::js;
 use crate::kind::{FieldSpec, KindSpec};
-use crate::model::shared::{at, count, plane};
+use crate::model::shared::{at, count, count_u64, plane};
 use crate::model::{
     LayerRange, LayerSpec, ModelCategory, ModelDefinition, ModelInstance, PaletteName, define_model,
 };
 use crate::rng::Rng;
 use crate::search::parameter::{ParameterSpace, ParameterSpec, Values};
 use crate::search::run::Metrics;
-use crate::topology::Space;
+use crate::topology::{CellId, Space};
 use crate::world::{World, WorldSpec};
 use std::sync::Arc;
 
@@ -48,21 +48,22 @@ pub struct ClusterStatistics {
 /// [`crate::Error::OutOfRange`] when a cell reached is not in the space, which a consistent space never gives.
 pub fn cluster_statistics(
     space: &dyn Space,
-    is_occupied: &mut dyn FnMut(usize) -> Result<bool>,
+    is_occupied: &mut dyn FnMut(CellId) -> Result<bool>,
     rows: usize,
 ) -> Result<ClusterStatistics> {
     let cell_count = space.cell_count();
-    let mut seen = vec![false; cell_count];
+    let mut seen = vec![false; js::cell_to_usize(cell_count)?];
     let last_row = js::usize_to_f64(rows) - 1.0;
     let mut clusters = 0_usize;
     let mut largest = 0_usize;
     let mut spans = false;
     for start in 0..cell_count {
-        if at(&seen, start, "visited")? || !is_occupied(start)? {
+        let start_idx = js::cell_to_usize(start)?;
+        if at(&seen, start_idx, "visited")? || !is_occupied(start)? {
             continue;
         }
         clusters += 1;
-        if let Some(flag) = seen.get_mut(start) {
+        if let Some(flag) = seen.get_mut(start_idx) {
             *flag = true;
         }
         let mut queue = vec![start];
@@ -74,9 +75,10 @@ pub fn cluster_statistics(
             let row = plane(&space.centre_of(cell)?)?.1;
             touches_top = touches_top || js::equal(row, 0.0);
             touches_bottom = touches_bottom || js::equal(row, last_row);
-            for &neighbour in space.neighbours(cell) {
-                if !at(&seen, neighbour, "visited")? && is_occupied(neighbour)? {
-                    if let Some(flag) = seen.get_mut(neighbour) {
+            for neighbour in space.neighbours(cell)? {
+                let neighbour_idx = js::cell_to_usize(neighbour)?;
+                if !at(&seen, neighbour_idx, "visited")? && is_occupied(neighbour)? {
+                    if let Some(flag) = seen.get_mut(neighbour_idx) {
                         *flag = true;
                     }
                     queue.push(neighbour);
@@ -88,7 +90,7 @@ pub fn cluster_statistics(
     }
     Ok(ClusterStatistics {
         clusters,
-        largest_fraction: js::usize_to_f64(largest) / js::usize_to_f64(cell_count),
+        largest_fraction: js::usize_to_f64(largest) / js::u64_to_f64(cell_count),
         spans,
     })
 }
@@ -101,7 +103,7 @@ pub fn cluster_statistics(
 ///
 /// [`crate::Error::Range`] when `size` is missing or not a whole number of cells; [`crate::Error::InvalidSpec`] when it is zero.
 pub fn percolation_spec(values: &Values, seed: u32) -> Result<WorldSpec> {
-    let size = count(values, "percolation", "size")?;
+    let size = count_u64(values, "percolation", "size")?;
     let space = Arc::new(CubicLattice::new(
         &[Axis::bounded(size), Axis::bounded(size)],
         Neighbourhood::VonNeumann,
@@ -125,7 +127,7 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
         let occupied = if scatter.next_float() < occupation { 1.0 } else { 0.0 };
         world.write(CELL, cell, OCCUPIED, occupied)?;
     }
-    let cell_count = js::usize_to_f64(space.cell_count());
+    let cell_count = js::u64_to_f64(space.cell_count());
     let layers = vec![LayerSpec {
         kind: CELL.to_owned(),
         field: OCCUPIED.to_owned(),
@@ -196,8 +198,9 @@ mod tests {
     }
 
     fn occupy(instance: &mut ModelInstance, cells: &[(usize, usize)]) -> Result<()> {
-        for (x, y) in cells {
-            instance.world.write(CELL, x + y * SIDE, OCCUPIED, 1.0)?;
+        for &(x, y) in cells {
+            let cell = js::usize_to_cell(x + y * SIDE)?;
+            instance.world_mut()?.write(CELL, cell, OCCUPIED, 1.0)?;
         }
         Ok(())
     }

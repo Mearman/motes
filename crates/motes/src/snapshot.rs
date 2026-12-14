@@ -1,21 +1,27 @@
-//! The snapshot byte format (version 2).
+//! Observation-invariant snapshot byte formats (`MOTE` v3 for worlds and `MOTA` v3 for multi-tier atlases).
 //!
-//! Every number is little-endian. The header is eleven 32-bit words: the magic `MOTE` (0x4d4f5445), the format version, the tick as a double, the four generator words, the next id as a double, and the number of kinds. Then, for each kind in declaration order: its high-water mark as a 32-bit word; for a free kind, the ids (doubles) and liveness flags (bytes) of every slot below it and the positions (doubles, `dimensions` per slot); and, in field declaration order, each stored field's values below the high-water mark in its storage type, or for a generated field the chunk count (32-bit), one flag byte per chunk, the number of edited cells (32-bit) and each edit as a 32-bit cell and a double value.
+//! Every number is little-endian. Reading untouched cells never alters snapshot bytes because sparse and generated fields store only canonical ascending `(CellId, f64)` edits that differ from pure baseline values, with zero chunk realised bitmaps.
 
 use crate::error::{Error, Result};
 use crate::js;
+use crate::kind::StorageMode;
 use crate::rng::RngState;
-use crate::store::KindStore;
-use crate::topology::Space;
+use crate::store::{KindStore, StoreBacking};
+use crate::topology::{CellId, Space};
+use crate::world::{FocusRegion, Signal, World};
+use std::collections::{BTreeMap, BTreeSet};
 
-const MAGIC: u32 = 0x4d4f_5445;
-const FORMAT_VERSION: u32 = 2;
+const MAGIC_WORLD: u32 = 0x4d4f_5445;
+const MAGIC_ATLAS: u32 = 0x4d4f_5441;
+/// Snapshot format major version (clean-slate v3).
+pub const FORMAT_VERSION: u32 = 3;
 const WORD_BYTES: usize = 4;
+const U64_BYTES: usize = 8;
 const DOUBLE_BYTES: usize = 8;
-/// Header layout in 32-bit words: magic, version, tick (2 words), generator state (4), next id (2), kind count.
-const HEADER_WORDS: usize = 11;
+const TAG_DENSE: u8 = 0;
+const TAG_SPARSE: u8 = 1;
 
-/// The evolving state a snapshot holds besides the per-kind storage.
+/// The evolving header a world snapshot holds besides per-kind storage, focus regions, and queued signals.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct SnapshotHeader {
     pub tick: u64,
@@ -29,96 +35,22 @@ fn word(value: usize) -> Result<[u8; WORD_BYTES]> {
         .map_err(|_| Error::Snapshot(format!("{value} does not fit a 32-bit word")))
 }
 
-fn safe_double(value: u64) -> Result<[u8; DOUBLE_BYTES]> {
-    if js::is_safe_integer(value) {
-        Ok(js::u64_to_f64(value).to_le_bytes())
-    } else {
-        Err(Error::Snapshot(format!("{value} is beyond the integers a double holds exactly")))
-    }
+fn write_u16(out: &mut Vec<u8>, value: u16) {
+    out.extend(value.to_le_bytes());
 }
 
-fn generated_bytes(
-    store: &KindStore,
-    field: usize,
-    space: &dyn Space,
-    out: &mut Vec<u8>,
-) -> Result<()> {
-    // A stored field has no generator and so no realised chunks.
-    let realised = store
-        .generated
-        .get(field)
-        .and_then(Option::as_ref)
-        .map_or_else(Vec::new, |state| state.realised.clone());
-    let column = store.column(field)?;
-    let mut edits: Vec<(usize, f64)> = Vec::new();
-    for (chunk, flag) in realised.iter().enumerate() {
-        if *flag != 1 {
-            continue;
-        }
-        let chunk_size = store.chunk_size(field).ok_or_else(|| {
-            Error::Snapshot(format!("field {field} has realised chunks but no generator"))
-        })?;
-        let first = chunk * chunk_size;
-        let last = (first + chunk_size).min(store.high_water);
-        for cell in first..last {
-            let value = column.get(cell).ok_or_else(|| store.no_slot(cell))?;
-            if !js::same_value(value, store.generated_value(field, cell, space)?) {
-                edits.push((cell, value));
-            }
-        }
-    }
-    out.extend(word(realised.len())?);
-    out.extend(&realised);
-    out.extend(word(edits.len())?);
-    for (cell, value) in edits {
-        out.extend(word(cell)?);
-        out.extend(value.to_le_bytes());
-    }
-    Ok(())
+fn write_u32(out: &mut Vec<u8>, value: u32) {
+    out.extend(value.to_le_bytes());
 }
 
-/// Writes a world's evolving state as bytes.
-pub(crate) fn write_snapshot(
-    header: SnapshotHeader,
-    stores: &[KindStore],
-    space: &dyn Space,
-) -> Result<Vec<u8>> {
-    let mut out = Vec::new();
-    out.extend(MAGIC.to_le_bytes());
-    out.extend(FORMAT_VERSION.to_le_bytes());
-    out.extend(safe_double(header.tick)?);
-    for value in header.rng {
-        out.extend(value.to_le_bytes());
-    }
-    out.extend(safe_double(header.next_id)?);
-    out.extend(word(stores.len())?);
-    for store in stores {
-        let high_water = store.high_water;
-        out.extend(word(high_water)?);
-        // An anchored kind's ids and liveness follow from the space (one living mote per cell, numbered when the world is built), so only a free kind stores them.
-        if !store.spec.anchored {
-            for id in store.ids.iter().take(high_water) {
-                out.extend(safe_double(*id)?);
-            }
-            out.extend(store.alive.iter().take(high_water));
-        }
-        if store.dimensions > 0 {
-            for value in store.positions.iter().take(high_water * store.dimensions) {
-                out.extend(value.to_le_bytes());
-            }
-        }
-        for field in 0..store.columns.len() {
-            if store.generated.get(field).is_some_and(Option::is_some) {
-                generated_bytes(store, field, space, &mut out)?;
-            } else {
-                out.extend(store.column(field)?.bytes(high_water));
-            }
-        }
-    }
-    Ok(out)
+fn write_u64(out: &mut Vec<u8>, value: u64) {
+    out.extend(value.to_le_bytes());
 }
 
-/// A cursor over the snapshot bytes that refuses to read past the end.
+fn truncated() -> Error {
+    Error::Snapshot("the snapshot is truncated".to_owned())
+}
+
 struct Reader<'a> {
     bytes: &'a [u8],
     offset: usize,
@@ -132,10 +64,26 @@ impl<'a> Reader<'a> {
         Ok(slice)
     }
 
+    fn byte(&mut self) -> Result<u8> {
+        self.take(1)?.first().copied().ok_or_else(truncated)
+    }
+
+    fn u16_le(&mut self) -> Result<u16> {
+        let mut bytes = [0; 2];
+        bytes.copy_from_slice(self.take(2)?);
+        Ok(u16::from_le_bytes(bytes))
+    }
+
     fn word(&mut self) -> Result<u32> {
         let mut bytes = [0; WORD_BYTES];
         bytes.copy_from_slice(self.take(WORD_BYTES)?);
         Ok(u32::from_le_bytes(bytes))
+    }
+
+    fn u64_le(&mut self) -> Result<u64> {
+        let mut bytes = [0; U64_BYTES];
+        bytes.copy_from_slice(self.take(U64_BYTES)?);
+        Ok(u64::from_le_bytes(bytes))
     }
 
     const fn remaining(&self) -> usize {
@@ -151,131 +99,416 @@ impl<'a> Reader<'a> {
         bytes.copy_from_slice(self.take(DOUBLE_BYTES)?);
         Ok(f64::from_le_bytes(bytes))
     }
-
-    fn integer(&mut self) -> Result<u64> {
-        let value = self.double()?;
-        js::exact_u64(value)
-            .ok_or_else(|| Error::Snapshot(format!("{value} is not a whole number")))
-    }
 }
 
-fn truncated() -> Error {
-    Error::Snapshot("the snapshot is truncated".to_owned())
-}
-
-fn read_generated(
-    store: &mut KindStore,
-    field: usize,
-    reader: &mut Reader<'_>,
+/// Writes a world's evolving state as `MOTE` v3 bytes.
+pub(crate) fn write_snapshot(
+    header: SnapshotHeader,
+    stores: &[KindStore],
     space: &dyn Space,
-) -> Result<()> {
-    let chunks =
-        store.generated.get(field).and_then(Option::as_ref).map_or(0, |state| state.realised.len());
-    if reader.index()? != chunks {
-        return Err(Error::Snapshot(format!(
-            "the snapshot has a different chunk count for {}.{}",
-            store.spec.name,
-            store.field_name(field)
-        )));
+    focus_regions: &BTreeMap<u32, FocusRegion>,
+    woken_cells: &BTreeSet<CellId>,
+    signal_queue: &BTreeMap<u64, Vec<Signal>>,
+) -> Result<Vec<u8>> {
+    let mut out = Vec::new();
+    write_u32(&mut out, MAGIC_WORLD);
+    write_u32(&mut out, FORMAT_VERSION);
+    write_u64(&mut out, header.tick);
+    for value in header.rng {
+        write_u32(&mut out, value);
     }
-    let mask = reader.take(chunks)?;
-    for (chunk, flag) in mask.iter().enumerate() {
-        if *flag == 1 {
-            store.realise_chunk(field, chunk, space)?;
+    write_u64(&mut out, header.next_id);
+
+    write_u32(
+        &mut out,
+        u32::try_from(focus_regions.len())
+            .map_err(|_| Error::Snapshot("too many focus regions".to_owned()))?,
+    );
+    for region in focus_regions.values() {
+        write_u32(&mut out, region.id);
+        write_u64(&mut out, region.center);
+        write_u32(&mut out, region.radius);
+    }
+
+    write_u32(
+        &mut out,
+        u32::try_from(woken_cells.len())
+            .map_err(|_| Error::Snapshot("too many woken cells".to_owned()))?,
+    );
+    for &cell in woken_cells {
+        write_u64(&mut out, cell);
+    }
+
+    let mut all_signals: Vec<Signal> = signal_queue.values().flatten().copied().collect();
+    all_signals.sort_by(Signal::compare_canonical);
+    write_u32(
+        &mut out,
+        u32::try_from(all_signals.len())
+            .map_err(|_| Error::Snapshot("too many pending signals".to_owned()))?,
+    );
+    for signal in all_signals {
+        write_u64(&mut out, signal.deliver_tick);
+        write_u64(&mut out, signal.source);
+        write_u64(&mut out, signal.target);
+        write_u16(&mut out, signal.channel);
+        write_u16(&mut out, signal.kind);
+        for val in signal.payload {
+            out.extend(val.to_le_bytes());
         }
     }
-    let edit_count = reader.index()?;
-    for _ in 0..edit_count {
-        let cell = reader.index()?;
-        let value = reader.double()?;
-        if !store.column_mut(field)?.set(cell, value) {
-            return Err(Error::Snapshot(format!("the snapshot edits the missing cell {cell}")));
+
+    out.extend(word(stores.len())?);
+    for store in stores {
+        let tag = match store.spec.storage {
+            StorageMode::Dense => TAG_DENSE,
+            StorageMode::Sparse { .. } => TAG_SPARSE,
+        };
+        out.push(tag);
+        let high_water = store.high_water_cells();
+        write_u64(&mut out, high_water);
+
+        if !store.spec.anchored {
+            let StoreBacking::Dense { ids, alive, positions, high_water: hw, .. } = &store.backing
+            else {
+                return Err(Error::Snapshot("free kind cannot be sparse".to_owned()));
+            };
+            for id in ids.iter().take(*hw) {
+                write_u64(&mut out, *id);
+            }
+            out.extend(alive.iter().take(*hw));
+            if store.dimensions > 0 {
+                for value in positions.iter().take(*hw * store.dimensions) {
+                    out.extend(value.to_le_bytes());
+                }
+            }
+        }
+
+        for field in 0..store.spec.fields.len() {
+            let is_diff = store.is_sparse() || store.field_spec(field)?.generator.is_some();
+            if is_diff {
+                let edits = store.snapshot_edits(field, space)?;
+                write_u64(
+                    &mut out,
+                    u64::try_from(edits.len())
+                        .map_err(|_| Error::Snapshot("edit count overflow".to_owned()))?,
+                );
+                for (cell, value) in edits {
+                    write_u64(&mut out, cell);
+                    out.extend(value.to_le_bytes());
+                }
+            } else {
+                let hw = js::cell_to_usize(high_water)
+                    .map_err(|_| Error::Snapshot("dense high-water exceeds usize".to_owned()))?;
+                out.extend(store.dense_column(field)?.bytes(hw));
+            }
+        }
+    }
+    Ok(out)
+}
+
+fn read_focus_and_signals(
+    reader: &mut Reader<'_>,
+    space: &dyn Space,
+    focus_regions: &mut BTreeMap<u32, FocusRegion>,
+    woken_cells: &mut BTreeSet<CellId>,
+    signal_queue: &mut BTreeMap<u64, Vec<Signal>>,
+) -> Result<()> {
+    let focus_count = reader.index()?;
+    if focus_count.checked_mul(16).is_none_or(|needed| needed > reader.remaining()) {
+        return Err(truncated());
+    }
+    for _ in 0..focus_count {
+        let id = reader.word()?;
+        let center = reader.u64_le()?;
+        let radius = reader.word()?;
+        if center >= space.cell_count() {
+            return Err(Error::Snapshot(format!(
+                "focus region {id} targets missing cell {center}"
+            )));
+        }
+        focus_regions.insert(id, FocusRegion { id, center, radius });
+    }
+
+    let woken_count = reader.index()?;
+    if woken_count.checked_mul(U64_BYTES).is_none_or(|needed| needed > reader.remaining()) {
+        return Err(truncated());
+    }
+    for _ in 0..woken_count {
+        let cell = reader.u64_le()?;
+        if cell >= space.cell_count() {
+            return Err(Error::Snapshot(format!("woken cell {cell} is outside the space")));
+        }
+        woken_cells.insert(cell);
+    }
+
+    let signal_count = reader.index()?;
+    // Each signal is 3*8 + 2*2 + 4*8 = 60 bytes.
+    if signal_count.checked_mul(60).is_none_or(|needed| needed > reader.remaining()) {
+        return Err(truncated());
+    }
+    for _ in 0..signal_count {
+        let deliver_tick = reader.u64_le()?;
+        let source = reader.u64_le()?;
+        let target = reader.u64_le()?;
+        let channel = reader.u16_le()?;
+        let kind = reader.u16_le()?;
+        let payload = [reader.double()?, reader.double()?, reader.double()?, reader.double()?];
+        if target >= space.cell_count() {
+            return Err(Error::Snapshot(format!("signal targets missing cell {target}")));
+        }
+        signal_queue.entry(deliver_tick).or_default().push(Signal {
+            deliver_tick,
+            source,
+            target,
+            channel,
+            kind,
+            payload,
+        });
+    }
+    Ok(())
+}
+
+fn read_free_slots(reader: &mut Reader<'_>, store: &mut KindStore, high_water: u64) -> Result<()> {
+    let hw = js::cell_to_usize(high_water)
+        .map_err(|_| Error::Snapshot("snapshot free count exceeds platform usize".to_owned()))?;
+    let slot_bytes = U64_BYTES + 1 + DOUBLE_BYTES * store.dimensions;
+    if hw.checked_mul(slot_bytes).is_none_or(|needed| needed > reader.remaining()) {
+        return Err(truncated());
+    }
+    store.grow_dense_to(hw)?;
+    let mut ids_read = Vec::with_capacity(hw);
+    for _ in 0..hw {
+        ids_read.push(reader.u64_le()?);
+    }
+    let alive_bytes = reader.take(hw)?;
+    let mut pos_read = Vec::with_capacity(hw * store.dimensions);
+    for _ in 0..(hw * store.dimensions) {
+        pos_read.push(reader.double()?);
+    }
+    if let StoreBacking::Dense {
+        ids,
+        alive,
+        positions,
+        high_water: store_hw,
+        slot_of_id,
+        free,
+        live_count,
+        ..
+    } = &mut store.backing
+    {
+        *store_hw = hw;
+        if let Some(target) = ids.get_mut(..hw) {
+            target.copy_from_slice(&ids_read);
+        }
+        if let Some(target) = alive.get_mut(..hw) {
+            target.copy_from_slice(alive_bytes);
+        }
+        if store.dimensions > 0
+            && let Some(target) = positions.get_mut(..hw * store.dimensions)
+        {
+            target.copy_from_slice(&pos_read);
+        }
+        slot_of_id.clear();
+        free.clear();
+        *live_count = 0;
+        for slot in 0..hw {
+            if alive.get(slot).is_some_and(|flag| *flag == 1) {
+                let id = ids.get(slot).copied().ok_or_else(truncated)?;
+                slot_of_id.insert(id, slot);
+                *live_count += 1;
+            } else {
+                free.push(core::cmp::Reverse(slot));
+            }
         }
     }
     Ok(())
 }
 
-/// Reads a snapshot into freshly created stores of the same specification, returning the header.
+fn read_store_fields(
+    reader: &mut Reader<'_>,
+    store: &mut KindStore,
+    space: &dyn Space,
+    high_water: u64,
+) -> Result<()> {
+    for field in 0..store.spec.fields.len() {
+        let is_diff = store.is_sparse() || store.field_spec(field)?.generator.is_some();
+        if is_diff {
+            let edit_count_u64 = reader.u64_le()?;
+            let edit_count = usize::try_from(edit_count_u64).map_err(|_| truncated())?;
+            if edit_count
+                .checked_mul(U64_BYTES + DOUBLE_BYTES)
+                .is_none_or(|n| n > reader.remaining())
+            {
+                return Err(truncated());
+            }
+            for _ in 0..edit_count {
+                let cell = reader.u64_le()?;
+                let value = reader.double()?;
+                store.write(field, cell, value, space).map_err(|_| {
+                    Error::Snapshot(format!("the snapshot edits missing cell {cell}"))
+                })?;
+            }
+        } else {
+            let hw = js::cell_to_usize(high_water).map_err(|_| truncated())?;
+            let col = store.dense_column_mut(field)?;
+            let width = col.width();
+            let needed = hw.checked_mul(width).ok_or_else(truncated)?;
+            let raw = reader.take(needed)?;
+            col.load(raw);
+        }
+    }
+    Ok(())
+}
+
+/// Reads a `MOTE` v3 snapshot into freshly created stores of the same specification, returning the header.
 pub(crate) fn read_snapshot(
     bytes: &[u8],
     stores: &mut [KindStore],
     space: &dyn Space,
+    focus_regions: &mut BTreeMap<u32, FocusRegion>,
+    woken_cells: &mut BTreeSet<CellId>,
+    signal_queue: &mut BTreeMap<u64, Vec<Signal>>,
 ) -> Result<SnapshotHeader> {
     let mut reader = Reader { bytes, offset: 0 };
-    if bytes.len() < HEADER_WORDS * WORD_BYTES || reader.word()? != MAGIC {
+    if bytes.len() < 40 || reader.word()? != MAGIC_WORLD {
         return Err(Error::Snapshot("these bytes are not a motes snapshot".to_owned()));
     }
     if reader.word()? != FORMAT_VERSION {
         return Err(Error::Snapshot("this snapshot has an unsupported format version".to_owned()));
     }
-    let tick = reader.integer()?;
+    let tick = reader.u64_le()?;
     let rng = [reader.word()?, reader.word()?, reader.word()?, reader.word()?];
-    let next_id = reader.integer()?;
+    let next_id = reader.u64_le()?;
+    read_focus_and_signals(&mut reader, space, focus_regions, woken_cells, signal_queue)?;
+
     if reader.index()? != stores.len() {
         return Err(Error::Snapshot("this snapshot has a different number of kinds".to_owned()));
     }
     for store in stores.iter_mut() {
-        let high_water = reader.index()?;
-        if store.spec.anchored && high_water != store.high_water {
+        let tag = reader.byte()?;
+        let expected_tag = match store.spec.storage {
+            StorageMode::Dense => TAG_DENSE,
+            StorageMode::Sparse { .. } => TAG_SPARSE,
+        };
+        if tag != expected_tag {
             return Err(Error::Snapshot(format!(
-                "the snapshot has {high_water} motes of {} but the space has {} cells",
-                store.spec.name, store.high_water
+                "storage mode mismatch for kind {}",
+                store.spec.name
             )));
         }
-        // A free kind's ids, liveness and positions take this many bytes per slot, so a high-water mark the remaining bytes cannot hold is refused before any storage is allocated for it.
-        let slot_bytes = DOUBLE_BYTES + 1 + DOUBLE_BYTES * store.dimensions;
-        if !store.spec.anchored
-            && high_water.checked_mul(slot_bytes).is_none_or(|needed| needed > reader.remaining())
-        {
-            return Err(truncated());
+        let high_water = reader.u64_le()?;
+        if store.spec.anchored && high_water != store.high_water_cells() {
+            return Err(Error::Snapshot(format!(
+                "the snapshot has {high_water} motes of {} but the space has {} cells",
+                store.spec.name,
+                store.high_water_cells()
+            )));
         }
-        store.high_water = high_water;
-        store.grow_to(high_water);
         if !store.spec.anchored {
-            for slot in 0..high_water {
-                let id = reader.integer()?;
-                if let Some(entry) = store.ids.get_mut(slot) {
-                    *entry = id;
-                }
-            }
-            let alive = reader.take(high_water)?;
-            store.alive.get_mut(..high_water).ok_or_else(truncated)?.copy_from_slice(alive);
+            read_free_slots(&mut reader, store, high_water)?;
         }
-        if store.dimensions > 0 {
-            let count = high_water * store.dimensions;
-            for slot in 0..count {
-                let value = reader.double()?;
-                if let Some(entry) = store.positions.get_mut(slot) {
-                    *entry = value;
-                }
-            }
-        }
-        for field in 0..store.columns.len() {
-            if store.generated.get(field).is_some_and(Option::is_some) {
-                read_generated(store, field, &mut reader, space)?;
-            } else {
-                let column = store.column_mut(field)?;
-                let width = column.width();
-                let raw = reader.take(high_water * width)?;
-                column.load(raw);
-            }
-        }
-        // The derived indexes are rebuilt from the arrays: living slots by id, dead slots into the free heap.
-        store.slot_of_id.clear();
-        store.free.clear();
-        store.live_count = 0;
-        for slot in 0..high_water {
-            if store.is_alive(slot) {
-                let id = store.ids.get(slot).copied().ok_or_else(|| store.no_slot(slot))?;
-                store.slot_of_id.insert(id, slot);
-                store.live_count += 1;
-            } else {
-                store.free.push(core::cmp::Reverse(slot));
-            }
-        }
+        read_store_fields(&mut reader, store, space, high_water)?;
     }
     if reader.offset != bytes.len() {
         return Err(Error::Snapshot("the snapshot has trailing bytes".to_owned()));
     }
     Ok(SnapshotHeader { tick, rng, next_id })
+}
+
+/// Serialises a multi-tier [`crate::hierarchy::Atlas`] to `MOTA` v3 bytes.
+pub(crate) fn write_atlas_snapshot(
+    tick: u64,
+    tiers: &[World],
+    watermarks: &BTreeMap<(u32, CellId), u64>,
+) -> Result<Vec<u8>> {
+    let mut out = Vec::new();
+    write_u32(&mut out, MAGIC_ATLAS);
+    write_u32(&mut out, FORMAT_VERSION);
+    write_u64(&mut out, tick);
+    write_u32(
+        &mut out,
+        u32::try_from(tiers.len())
+            .map_err(|_| Error::Snapshot("too many atlas tiers".to_owned()))?,
+    );
+    for tier in tiers {
+        let bytes = tier.serialise()?;
+        write_u32(
+            &mut out,
+            u32::try_from(bytes.len())
+                .map_err(|_| Error::Snapshot("tier snapshot exceeds 32-bit length".to_owned()))?,
+        );
+        out.extend(bytes);
+    }
+    write_u32(
+        &mut out,
+        u32::try_from(watermarks.len())
+            .map_err(|_| Error::Snapshot("too many atlas watermarks".to_owned()))?,
+    );
+    for (&(tier_idx, cell), &last_tick) in watermarks {
+        write_u32(&mut out, tier_idx);
+        write_u64(&mut out, cell);
+        write_u64(&mut out, last_tick);
+    }
+    Ok(out)
+}
+
+/// Reads `MOTA` v3 bytes atomically into `tick`, `tiers`, and `watermarks`.
+pub(crate) fn read_atlas_snapshot(
+    bytes: &[u8],
+    tick: &mut u64,
+    tiers: &mut [World],
+    watermarks: &mut BTreeMap<(u32, CellId), u64>,
+) -> Result<()> {
+    let mut reader = Reader { bytes, offset: 0 };
+    if bytes.len() < 24 || reader.word()? != MAGIC_ATLAS {
+        return Err(Error::Snapshot("these bytes are not a motes atlas snapshot".to_owned()));
+    }
+    if reader.word()? != FORMAT_VERSION {
+        return Err(Error::Snapshot(
+            "this atlas snapshot has an unsupported format version".to_owned(),
+        ));
+    }
+    let parsed_tick = reader.u64_le()?;
+    let tier_count = reader.index()?;
+    if tier_count != tiers.len() {
+        return Err(Error::Snapshot(format!(
+            "atlas snapshot has {tier_count} tiers, expected {}",
+            tiers.len()
+        )));
+    }
+    let mut tier_slices = Vec::with_capacity(tier_count);
+    for _ in 0..tier_count {
+        let len = reader.index()?;
+        tier_slices.push(reader.take(len)?);
+    }
+    let wm_count = reader.index()?;
+    if wm_count.checked_mul(20).is_none_or(|n| n > reader.remaining()) {
+        return Err(truncated());
+    }
+    let mut parsed_watermarks = BTreeMap::new();
+    for _ in 0..wm_count {
+        let tier_idx = reader.word()?;
+        let cell = reader.u64_le()?;
+        let last_tick = reader.u64_le()?;
+        parsed_watermarks.insert((tier_idx, cell), last_tick);
+    }
+    if reader.offset != bytes.len() {
+        return Err(Error::Snapshot("the atlas snapshot has trailing bytes".to_owned()));
+    }
+    // Validate and commit tier snapshots via backup slices so any tier mismatch leaves the atlas untouched.
+    let mut backups = Vec::with_capacity(tiers.len());
+    for tier in tiers.iter() {
+        backups.push(tier.serialise()?);
+    }
+    for (index, (tier, slice)) in tiers.iter_mut().zip(tier_slices).enumerate() {
+        if let Err(err) = tier.load(slice) {
+            for (restore_tier, backup) in tiers.iter_mut().take(index).zip(&backups) {
+                let _ = restore_tier.load(backup);
+            }
+            return Err(err);
+        }
+    }
+    *tick = parsed_tick;
+    *watermarks = parsed_watermarks;
+    Ok(())
 }

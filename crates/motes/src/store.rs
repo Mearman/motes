@@ -1,97 +1,115 @@
-//! Structure-of-arrays storage of the motes of one kind.
+//! Structure-of-arrays storage of the motes of one kind, supporting dense arrays and zero-RAM sparse chunked pages.
 
 use crate::error::{Error, Result};
 use crate::js;
-use crate::kind::{Column, FieldSpec, KindSpec};
-use crate::topology::Space;
+use crate::kind::{Column, KindSpec, StorageMode};
+use crate::topology::{CellId, Space};
 use core::cmp::Reverse;
-use std::collections::{BTreeMap, BinaryHeap};
+use std::collections::{BTreeMap, BTreeSet, BinaryHeap};
 
-/// The lazily realised state of one generated field: one flag per chunk, whether its cells have been filled from the generator.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct GeneratedState {
-    /// One flag (0 or 1) per chunk.
-    pub realised: Vec<u8>,
+/// Storage backing one kind of mote.
+#[derive(Debug, Clone)]
+pub enum StoreBacking {
+    /// Contiguous columns for dense anchored kinds (`cell_count` slots) and free kinds (`high_water` slots).
+    Dense {
+        columns: Vec<Column>,
+        /// Free kind per-slot metadata (empty for anchored kinds).
+        ids: Vec<u64>,
+        alive: Vec<u8>,
+        positions: Vec<f64>,
+        high_water: usize,
+        free: BinaryHeap<Reverse<usize>>,
+        slot_of_id: BTreeMap<u64, usize>,
+        live_count: usize,
+        cell_of_slot: Vec<Option<CellId>>,
+        buckets: BTreeMap<CellId, Vec<usize>>,
+    },
+    /// Zero-RAM untouched chunk pages keyed by `cell / chunk_size`, strictly for anchored kinds.
+    Sparse { chunk_size: u64, cell_count: CellId, pages: BTreeMap<u64, Vec<Column>> },
 }
 
-/// The storage of every mote of one kind, as one typed column per field, so the layout can be shared with a worker or a GPU buffer without conversion.
-///
-/// A mote lives in a slot. An anchored kind has one slot per cell, slot equal to cell, created with the store. A free kind takes the lowest dead slot, or a new one at the high-water mark, so the layout is a function of which slots are dead and not of the order they died in; that is what lets a snapshot restore the identical layout.
+/// The storage of every mote of one kind.
 #[derive(Debug, Clone)]
 pub struct KindStore {
     pub(crate) spec: KindSpec,
     /// The number of coordinates of a free mote's position; zero for an anchored kind.
     pub(crate) dimensions: usize,
-    /// One column per field, in declaration order.
-    pub(crate) columns: Vec<Column>,
-    /// The id of each slot. A dead slot keeps the id of its last mote.
-    pub(crate) ids: Vec<u64>,
-    /// Whether each slot holds a living mote (0 or 1).
-    pub(crate) alive: Vec<u8>,
-    /// `dimensions` coordinates per slot.
-    pub(crate) positions: Vec<f64>,
-    /// Slots at or beyond this have never been used.
-    pub(crate) high_water: usize,
-    /// The dead slots below `high_water`, lowest first.
-    pub(crate) free: BinaryHeap<Reverse<usize>>,
-    /// The slot of each living mote, by id.
-    pub(crate) slot_of_id: BTreeMap<u64, usize>,
-    /// The number of living motes.
-    pub(crate) live_count: usize,
-    /// The cell each slot's mote is in, `None` when it is dead, anchored or outside a bounded space.
-    pub(crate) cell_of_slot: Vec<Option<usize>>,
-    /// The living free motes of each occupied cell, in the order they arrived.
-    buckets: BTreeMap<usize, Vec<usize>>,
-    /// The generated state of each field, `None` for a stored field.
-    pub(crate) generated: Vec<Option<GeneratedState>>,
+    pub(crate) backing: StoreBacking,
 }
 
 impl KindStore {
-    /// Creates the storage of a kind in a space: one living mote per cell for an anchored kind, none for a free kind.
-    pub(crate) fn new(spec: KindSpec, space: &dyn Space) -> Self {
+    /// Creates storage for a kind in `space`:
+    /// - dense anchored: evaluates generated fields up front so reads are pure `&self` and snapshots stay observation-invariant;
+    /// - sparse anchored: allocates zero pages until written;
+    /// - free: starts empty.
+    pub(crate) fn new(spec: KindSpec, space: &dyn Space) -> Result<Self> {
         let cell_count = space.cell_count();
-        let slots = if spec.anchored { cell_count } else { 0 };
         let dimensions = if spec.anchored { 0 } else { space.dimensions() };
-        let columns = spec
-            .fields
-            .iter()
-            .map(|(_, field)| Column::filled(field.field_type, slots, field.initial))
-            .collect();
-        let generated = spec
-            .fields
-            .iter()
-            .map(|(_, field)| {
-                field.generator.as_ref().map(|generator| GeneratedState {
-                    realised: vec![0; cell_count.div_ceil(generator.chunk_size)],
-                })
-            })
-            .collect();
-        Self {
-            dimensions,
-            columns,
-            ids: vec![0; slots],
-            alive: vec![u8::from(spec.anchored); slots],
-            positions: Vec::new(),
-            high_water: slots,
-            free: BinaryHeap::new(),
-            slot_of_id: BTreeMap::new(),
-            live_count: slots,
-            cell_of_slot: vec![None; slots],
-            buckets: BTreeMap::new(),
-            generated,
-            spec,
+        let backing = match spec.storage {
+            StorageMode::Dense => {
+                let slots = if spec.anchored { js::cell_to_usize(cell_count)? } else { 0 };
+                let mut columns: Vec<Column> = spec
+                    .fields
+                    .iter()
+                    .map(|(_, field)| Column::filled(field.field_type, slots, field.initial))
+                    .collect();
+                if spec.anchored {
+                    for (field_idx, (_, field)) in spec.fields.iter().enumerate() {
+                        if let Some(generator) = &field.generator {
+                            for slot in 0..slots {
+                                let cell = js::usize_to_cell(slot)?;
+                                let raw = (generator.generate)(cell, space, generator.seed)?;
+                                let value = field.quantum.map_or(raw, |q| js::round(raw / q) * q);
+                                if let Some(col) = columns.get_mut(field_idx) {
+                                    col.set(slot, value);
+                                }
+                            }
+                        }
+                    }
+                }
+                StoreBacking::Dense {
+                    columns,
+                    ids: vec![0; slots],
+                    alive: vec![u8::from(spec.anchored); slots],
+                    positions: Vec::new(),
+                    high_water: slots,
+                    free: BinaryHeap::new(),
+                    slot_of_id: BTreeMap::new(),
+                    live_count: slots,
+                    cell_of_slot: vec![None; slots],
+                    buckets: BTreeMap::new(),
+                }
+            }
+            StorageMode::Sparse { chunk_size } => {
+                StoreBacking::Sparse { chunk_size, cell_count, pages: BTreeMap::new() }
+            }
+        };
+        Ok(Self { spec, dimensions, backing })
+    }
+
+    pub(crate) const fn is_sparse(&self) -> bool {
+        matches!(self.backing, StoreBacking::Sparse { .. })
+    }
+
+    pub(crate) fn high_water_cells(&self) -> u64 {
+        match &self.backing {
+            StoreBacking::Dense { high_water, .. } => {
+                let Ok(n) = u64::try_from(*high_water) else {
+                    return 0;
+                };
+                n
+            }
+            StoreBacking::Sparse { cell_count, .. } => *cell_count,
         }
     }
 
-    /// The index of a field.
     pub(crate) fn field_index(&self, name: &str) -> Result<usize> {
         self.spec.fields.iter().position(|(field, _)| field == name).ok_or_else(|| {
             Error::UnknownField { kind: self.spec.name.clone(), field: name.to_owned() }
         })
     }
 
-    /// The specification of a field by index.
-    pub(crate) fn field_spec(&self, index: usize) -> Result<&FieldSpec> {
+    pub(crate) fn field_spec(&self, index: usize) -> Result<&crate::kind::FieldSpec> {
         self.spec.fields.get(index).map(|(_, field)| field).ok_or_else(|| self.missing_field(index))
     }
 
@@ -99,155 +117,298 @@ impl KindStore {
         Error::UnknownField { kind: self.spec.name.clone(), field: format!("#{index}") }
     }
 
-    pub(crate) fn column(&self, index: usize) -> Result<&Column> {
-        self.columns.get(index).ok_or_else(|| self.missing_field(index))
-    }
-
-    pub(crate) fn column_mut(&mut self, index: usize) -> Result<&mut Column> {
-        let error = self.missing_field(index);
-        self.columns.get_mut(index).ok_or(error)
-    }
-
-    /// The error for a slot beyond the store.
-    pub(crate) fn no_slot(&self, slot: usize) -> Error {
-        Error::OutOfRange(format!("{} has no slot {slot}", self.spec.name))
-    }
-
-    /// The value a generated field has at a cell before any behaviour changes it, rounded to the field's quantum when it is conserved.
-    pub(crate) fn generated_value(
-        &self,
-        field: usize,
-        cell: usize,
-        space: &dyn Space,
-    ) -> Result<f64> {
-        let spec = self.field_spec(field)?;
-        let generator = spec.generator.as_ref().ok_or_else(|| {
-            Error::InvalidArgument(format!(
-                "{}.{} is not generated",
-                self.spec.name,
-                self.field_name(field)
-            ))
-        })?;
-        let value = (generator.generate)(cell, space, generator.seed)?;
-        Ok(spec.quantum.map_or(value, |quantum| js::round(value / quantum) * quantum))
-    }
-
     pub(crate) fn field_name(&self, field: usize) -> &str {
         self.spec.fields.get(field).map_or("", |(name, _)| name.as_str())
     }
 
-    /// The chunk size of a generated field.
-    pub(crate) fn chunk_size(&self, field: usize) -> Option<usize> {
-        self.spec.fields.get(field)?.1.generator.as_ref().map(|generator| generator.chunk_size)
+    pub(crate) fn no_slot(&self, slot: CellId) -> Error {
+        Error::OutOfRange(format!("{} has no slot {slot}", self.spec.name))
     }
 
-    /// Fills a chunk of a generated field from its generator, if it has not been filled yet. Does nothing for a stored field or a chunk beyond the field.
-    pub(crate) fn realise_chunk(
-        &mut self,
+    /// The pure baseline value of `field` at `cell` before any edits: generated value if a generator exists, otherwise the field's initial value coerced to its storage type.
+    pub(crate) fn baseline_value(
+        &self,
         field: usize,
-        chunk: usize,
+        cell: CellId,
         space: &dyn Space,
-    ) -> Result<()> {
-        let Some(chunk_size) = self.chunk_size(field) else { return Ok(()) };
-        let Some(Some(state)) = self.generated.get(field) else { return Ok(()) };
-        if state.realised.get(chunk).is_none_or(|flag| *flag == 1) {
-            return Ok(());
-        }
-        let first = chunk * chunk_size;
-        let last = (first + chunk_size).min(self.high_water);
-        for cell in first..last {
-            let value = self.generated_value(field, cell, space)?;
-            self.column_mut(field)?.set(cell, value);
-        }
-        if let Some(Some(state)) = self.generated.get_mut(field)
-            && let Some(flag) = state.realised.get_mut(chunk)
-        {
-            *flag = 1;
-        }
-        Ok(())
+    ) -> Result<f64> {
+        let spec = self.field_spec(field)?;
+        let raw = if let Some(generator) = &spec.generator {
+            let generated = (generator.generate)(cell, space, generator.seed)?;
+            spec.quantum.map_or(generated, |quantum| js::round(generated / quantum) * quantum)
+        } else {
+            spec.initial
+        };
+        Ok(Column::coerce(spec.field_type, raw))
     }
 
-    /// Fills every chunk of every generated field.
-    pub(crate) fn realise_all(&mut self, space: &dyn Space) -> Result<()> {
-        for field in 0..self.generated.len() {
-            let chunks = self
-                .generated
-                .get(field)
-                .and_then(Option::as_ref)
-                .map_or(0, |state| state.realised.len());
-            for chunk in 0..chunks {
-                self.realise_chunk(field, chunk, space)?;
+    /// Reads a field purely (`&self`), evaluating untouched sparse cells on the fly without allocating or mutating state.
+    pub(crate) fn read(&self, field: usize, slot: CellId, space: &dyn Space) -> Result<f64> {
+        let _ = self.field_spec(field)?;
+        match &self.backing {
+            StoreBacking::Dense { columns, high_water, .. } => {
+                let idx = js::cell_to_usize(slot).map_err(|_| self.no_slot(slot))?;
+                if idx >= *high_water {
+                    return Err(self.no_slot(slot));
+                }
+                columns
+                    .get(field)
+                    .ok_or_else(|| self.missing_field(field))?
+                    .get(idx)
+                    .ok_or_else(|| self.no_slot(slot))
+            }
+            StoreBacking::Sparse { chunk_size, cell_count, pages } => {
+                if slot >= *cell_count {
+                    return Err(self.no_slot(slot));
+                }
+                let chunk_id = slot / *chunk_size;
+                if let Some(page) = pages.get(&chunk_id) {
+                    let offset = js::cell_to_usize(slot % *chunk_size)?;
+                    page.get(field)
+                        .ok_or_else(|| self.missing_field(field))?
+                        .get(offset)
+                        .ok_or_else(|| self.no_slot(slot))
+                } else {
+                    self.baseline_value(field, slot, space)
+                }
             }
         }
-        Ok(())
     }
 
-    fn realise_slot(&mut self, field: usize, slot: usize, space: &dyn Space) -> Result<()> {
-        if let Some(chunk_size) = self.chunk_size(field) {
-            self.realise_chunk(field, slot / chunk_size, space)?;
-        }
-        Ok(())
-    }
-
-    /// Reads a field of a mote, realising its chunk first when the field is generated.
-    pub(crate) fn read(&mut self, field: usize, slot: usize, space: &dyn Space) -> Result<f64> {
-        self.realise_slot(field, slot, space)?;
-        self.column(field)?.get(slot).ok_or_else(|| self.no_slot(slot))
-    }
-
-    /// Writes a field of a mote, realising its chunk first when the field is generated so the write is kept as an edit of the generated value.
+    /// Writes a field, materialising the owning sparse chunk page if needed.
     pub(crate) fn write(
         &mut self,
         field: usize,
-        slot: usize,
+        slot: CellId,
         value: f64,
         space: &dyn Space,
     ) -> Result<()> {
-        self.realise_slot(field, slot, space)?;
-        if self.column_mut(field)?.set(slot, value) { Ok(()) } else { Err(self.no_slot(slot)) }
+        let _ = self.field_spec(field)?;
+        match &self.backing {
+            StoreBacking::Dense { high_water, .. } => {
+                let idx = js::cell_to_usize(slot).map_err(|_| self.no_slot(slot))?;
+                if idx >= *high_water {
+                    return Err(self.no_slot(slot));
+                }
+                let col = self.dense_column_mut(field)?;
+                if col.set(idx, value) { Ok(()) } else { Err(self.no_slot(slot)) }
+            }
+            StoreBacking::Sparse { chunk_size, cell_count, .. } => {
+                if slot >= *cell_count {
+                    return Err(self.no_slot(slot));
+                }
+                let chunk_size = *chunk_size;
+                let chunk_id = slot / chunk_size;
+                let offset = js::cell_to_usize(slot % chunk_size)?;
+                self.ensure_sparse_page(chunk_id, space)?;
+                let mut set_result: Option<bool> = None;
+                let mut missing_page = false;
+                if let StoreBacking::Sparse { pages, .. } = &mut self.backing {
+                    if let Some(page) = pages.get_mut(&chunk_id) {
+                        if let Some(col) = page.get_mut(field) {
+                            set_result = Some(col.set(offset, value));
+                        }
+                    } else {
+                        missing_page = true;
+                    }
+                }
+                if missing_page {
+                    return Err(self.no_slot(slot));
+                }
+                match set_result {
+                    Some(true) => Ok(()),
+                    Some(false) => Err(self.no_slot(slot)),
+                    None => Err(self.missing_field(field)),
+                }
+            }
+        }
     }
 
-    /// Grows every per-slot array to `length` slots, new slots dead, at the fields' initial values.
-    pub(crate) fn grow_to(&mut self, length: usize) {
-        if length <= self.ids.len() {
-            return;
+    fn ensure_sparse_page(&mut self, chunk_id: u64, space: &dyn Space) -> Result<()> {
+        let (chunk_size, cell_count, already) = match &self.backing {
+            StoreBacking::Sparse { chunk_size, cell_count, pages } => {
+                (*chunk_size, *cell_count, pages.contains_key(&chunk_id))
+            }
+            StoreBacking::Dense { .. } => return Ok(()),
+        };
+        if already {
+            return Ok(());
         }
-        for (column, (_, field)) in self.columns.iter_mut().zip(&self.spec.fields) {
+        let first = chunk_id * chunk_size;
+        let len_u64 = (cell_count - first).min(chunk_size);
+        let len = js::cell_to_usize(len_u64)?;
+        let mut cols = Vec::with_capacity(self.spec.fields.len());
+        for (field_idx, (_, field)) in self.spec.fields.iter().enumerate() {
+            let mut col = Column::filled(field.field_type, len, field.initial);
+            if field.generator.is_some() {
+                for offset in 0..len {
+                    let cell = first + js::usize_to_cell(offset)?;
+                    let val = self.baseline_value(field_idx, cell, space)?;
+                    col.set(offset, val);
+                }
+            }
+            cols.push(col);
+        }
+        if let StoreBacking::Sparse { pages, .. } = &mut self.backing {
+            pages.insert(chunk_id, cols);
+        }
+        Ok(())
+    }
+
+    /// Evicts sparse chunk pages whose cells all equal their pure baseline across every field.
+    pub(crate) fn compact_unchanged_chunks(&mut self, space: &dyn Space) -> Result<usize> {
+        let StoreBacking::Sparse { chunk_size, cell_count, pages } = &self.backing else {
+            return Ok(0);
+        };
+        let chunk_size = *chunk_size;
+        let cell_count = *cell_count;
+        let mut to_remove = Vec::new();
+        for (&chunk_id, page) in pages {
+            let first = chunk_id * chunk_size;
+            let len = js::cell_to_usize((cell_count - first).min(chunk_size))?;
+            let mut unchanged = true;
+            'fields: for (field_idx, col) in page.iter().enumerate() {
+                for offset in 0..len {
+                    let cell = first + js::usize_to_cell(offset)?;
+                    let Some(val) = col.get(offset) else {
+                        unchanged = false;
+                        break 'fields;
+                    };
+                    let base = self.baseline_value(field_idx, cell, space)?;
+                    if !js::same_value(val, base) {
+                        unchanged = false;
+                        break 'fields;
+                    }
+                }
+            }
+            if unchanged {
+                to_remove.push(chunk_id);
+            }
+        }
+        let evicted = to_remove.len();
+        if let StoreBacking::Sparse { pages, .. } = &mut self.backing {
+            for id in to_remove {
+                pages.remove(&id);
+            }
+        }
+        Ok(evicted)
+    }
+
+    /// Returns all currently materialised cells in ascending order (sparse kinds only; dense returns empty or `0..high_water` via `living_slots`).
+    pub(crate) fn materialised_cells(&self) -> Result<Vec<CellId>> {
+        let StoreBacking::Sparse { chunk_size, cell_count, pages } = &self.backing else {
+            return Ok(Vec::new());
+        };
+        let mut out = Vec::new();
+        for (&chunk_id, page) in pages {
+            let first = chunk_id * *chunk_size;
+            let len = page.first().map_or(0, Column::len);
+            for offset in 0..len {
+                let cell = first + js::usize_to_cell(offset)?;
+                if cell < *cell_count {
+                    out.push(cell);
+                }
+            }
+        }
+        Ok(out)
+    }
+
+    pub(crate) fn materialised_chunk_count(&self) -> usize {
+        match &self.backing {
+            StoreBacking::Sparse { pages, .. } => pages.len(),
+            StoreBacking::Dense { .. } => 0,
+        }
+    }
+
+    pub(crate) fn dense_column(&self, index: usize) -> Result<&Column> {
+        match &self.backing {
+            StoreBacking::Dense { columns, .. } => {
+                columns.get(index).ok_or_else(|| self.missing_field(index))
+            }
+            StoreBacking::Sparse { .. } => Err(Error::NotAllowed(format!(
+                "{} uses sparse storage and has no dense column",
+                self.spec.name
+            ))),
+        }
+    }
+
+    pub(crate) fn dense_column_mut(&mut self, index: usize) -> Result<&mut Column> {
+        let error = self.missing_field(index);
+        match &mut self.backing {
+            StoreBacking::Dense { columns, .. } => columns.get_mut(index).ok_or(error),
+            StoreBacking::Sparse { .. } => Err(Error::NotAllowed(format!(
+                "{} uses sparse storage and has no dense column",
+                self.spec.name
+            ))),
+        }
+    }
+
+    pub(crate) fn grow_dense_to(&mut self, length: usize) -> Result<()> {
+        let spec_fields = &self.spec.fields;
+        let dimensions = self.dimensions;
+        let StoreBacking::Dense { columns, ids, alive, positions, cell_of_slot, .. } =
+            &mut self.backing
+        else {
+            return Err(Error::NotAllowed("cannot resize sparse backing".to_owned()));
+        };
+        if length <= ids.len() {
+            return Ok(());
+        }
+        for (column, (_, field)) in columns.iter_mut().zip(spec_fields) {
             column.resize(length, field.initial);
         }
-        self.ids.resize(length, 0);
-        self.alive.resize(length, 0);
-        self.positions.resize(length * self.dimensions, 0.0);
-        self.cell_of_slot.resize(length, None);
+        ids.resize(length, 0);
+        alive.resize(length, 0);
+        positions.resize(length * dimensions, 0.0);
+        cell_of_slot.resize(length, None);
+        Ok(())
     }
 
-    /// Takes the lowest free slot of a free kind, growing the store if there is none, and resets its fields to their initial values.
     pub(crate) fn allocate(&mut self) -> Result<usize> {
-        let slot = if let Some(Reverse(reused)) = self.free.pop() {
-            reused
-        } else {
-            let slot = self.high_water;
-            self.high_water += 1;
-            self.grow_to(self.high_water);
-            slot
+        let slot = match &mut self.backing {
+            StoreBacking::Dense { free, high_water, .. } => {
+                if let Some(Reverse(reused)) = free.pop() {
+                    reused
+                } else {
+                    let s = *high_water;
+                    *high_water += 1;
+                    s
+                }
+            }
+            StoreBacking::Sparse { .. } => {
+                return Err(Error::NotAllowed(format!(
+                    "{} is anchored sparse and cannot allocate free slots",
+                    self.spec.name
+                )));
+            }
         };
-        for index in 0..self.columns.len() {
+        let high_water_after = match &self.backing {
+            StoreBacking::Dense { high_water, .. } => *high_water,
+            StoreBacking::Sparse { .. } => 0,
+        };
+        self.grow_dense_to(high_water_after)?;
+        for index in 0..self.spec.fields.len() {
             let initial = self.field_spec(index)?.initial;
-            self.column_mut(index)?.set(slot, initial);
+            self.dense_column_mut(index)?.set(slot, initial);
         }
-        if let Some(flag) = self.alive.get_mut(slot) {
-            *flag = 1;
+        if let StoreBacking::Dense { alive, live_count, .. } = &mut self.backing {
+            if let Some(flag) = alive.get_mut(slot) {
+                *flag = 1;
+            }
+            *live_count += 1;
         }
-        self.live_count += 1;
         Ok(slot)
     }
 
-    /// Whether a slot holds a living mote.
     pub(crate) fn is_alive(&self, slot: usize) -> bool {
-        self.alive.get(slot).is_some_and(|flag| *flag == 1)
+        match &self.backing {
+            StoreBacking::Dense { alive, .. } => alive.get(slot).is_some_and(|flag| *flag == 1),
+            StoreBacking::Sparse { cell_count, .. } => {
+                u64::try_from(slot).is_ok_and(|c| c < *cell_count)
+            }
+        }
     }
 
-    /// Frees the slot of a living mote of a free kind.
     pub(crate) fn release(&mut self, slot: usize) -> Result<()> {
         if !self.is_alive(slot) {
             return Err(Error::NotAllowed(format!(
@@ -256,24 +417,32 @@ impl KindStore {
             )));
         }
         self.unindex_slot(slot);
-        if let Some(id) = self.ids.get(slot) {
-            self.slot_of_id.remove(id);
+        let name = self.spec.name.clone();
+        let StoreBacking::Dense { ids, alive, slot_of_id, live_count, free, .. } =
+            &mut self.backing
+        else {
+            return Err(Error::NotAllowed(format!("{name} is anchored and cannot release slots")));
+        };
+        if let Some(id) = ids.get(slot) {
+            slot_of_id.remove(id);
         }
-        if let Some(flag) = self.alive.get_mut(slot) {
+        if let Some(flag) = alive.get_mut(slot) {
             *flag = 0;
         }
-        self.live_count -= 1;
-        self.free.push(Reverse(slot));
+        *live_count -= 1;
+        free.push(Reverse(slot));
         Ok(())
     }
 
-    /// The position of a free mote's slot.
     pub(crate) fn position(&self, slot: usize) -> Result<&[f64]> {
+        let cell = js::usize_to_cell(slot)?;
+        let StoreBacking::Dense { positions, .. } = &self.backing else {
+            return Err(self.no_slot(cell));
+        };
         let start = slot * self.dimensions;
-        self.positions.get(start..start + self.dimensions).ok_or_else(|| self.no_slot(slot))
+        positions.get(start..start + self.dimensions).ok_or_else(|| self.no_slot(cell))
     }
 
-    /// Sets the position of a free mote's slot.
     pub(crate) fn set_position(&mut self, slot: usize, point: &[f64]) -> Result<()> {
         if point.len() != self.dimensions {
             return Err(Error::InvalidArgument(format!(
@@ -283,46 +452,59 @@ impl KindStore {
                 point.len()
             )));
         }
+        let cell = js::usize_to_cell(slot)?;
+        let no_slot = self.no_slot(cell);
         let start = slot * self.dimensions;
-        let error = self.no_slot(slot);
-        self.positions.get_mut(start..start + self.dimensions).ok_or(error)?.copy_from_slice(point);
+        let StoreBacking::Dense { positions, .. } = &mut self.backing else {
+            return Err(no_slot);
+        };
+        positions.get_mut(start..start + self.dimensions).ok_or(no_slot)?.copy_from_slice(point);
         Ok(())
     }
 
-    /// Records which cell a living free mote is in, from its position.
     pub(crate) fn index_slot(&mut self, slot: usize, space: &dyn Space) -> Result<()> {
         if self.dimensions == 0 {
             return Ok(());
         }
         let cell = space.cell_containing(self.position(slot)?)?;
-        if let Some(entry) = self.cell_of_slot.get_mut(slot) {
+        let StoreBacking::Dense { cell_of_slot, buckets, .. } = &mut self.backing else {
+            return Ok(());
+        };
+        if let Some(entry) = cell_of_slot.get_mut(slot) {
             *entry = cell;
         }
         if let Some(cell) = cell {
-            self.buckets.entry(cell).or_default().push(slot);
+            buckets.entry(cell).or_default().push(slot);
         }
         Ok(())
     }
 
-    /// Forgets the cell of a free mote, before it moves or dies.
     pub(crate) fn unindex_slot(&mut self, slot: usize) {
-        let Some(entry) = self.cell_of_slot.get_mut(slot) else { return };
+        let StoreBacking::Dense { cell_of_slot, buckets, .. } = &mut self.backing else {
+            return;
+        };
+        let Some(entry) = cell_of_slot.get_mut(slot) else { return };
         let Some(cell) = entry.take() else { return };
-        if let Some(bucket) = self.buckets.get_mut(&cell) {
+        if let Some(bucket) = buckets.get_mut(&cell) {
             if let Some(at) = bucket.iter().position(|other| *other == slot) {
                 bucket.remove(at);
             }
             if bucket.is_empty() {
-                self.buckets.remove(&cell);
+                buckets.remove(&cell);
             }
         }
     }
 
-    /// Rebuilds the cell index of every living free mote from the positions.
     pub(crate) fn rebuild_index(&mut self, space: &dyn Space) -> Result<()> {
-        self.buckets.clear();
-        self.cell_of_slot.fill(None);
-        for slot in 0..self.high_water {
+        let high_water = match &mut self.backing {
+            StoreBacking::Dense { buckets, cell_of_slot, high_water, .. } => {
+                buckets.clear();
+                cell_of_slot.fill(None);
+                *high_water
+            }
+            StoreBacking::Sparse { .. } => return Ok(()),
+        };
+        for slot in 0..high_water {
             if self.is_alive(slot) {
                 self.index_slot(slot, space)?;
             }
@@ -330,23 +512,124 @@ impl KindStore {
         Ok(())
     }
 
-    /// The living free motes in a cell, in ascending slot order.
-    pub(crate) fn occupants_of(&self, cell: usize) -> Vec<usize> {
-        let mut slots = self.buckets.get(&cell).map_or_else(Vec::new, Clone::clone);
+    pub(crate) fn occupants_of(&self, cell: CellId) -> Result<Vec<CellId>> {
+        let StoreBacking::Dense { buckets, .. } = &self.backing else {
+            return Ok(Vec::new());
+        };
+        let mut slots = buckets.get(&cell).map_or_else(Vec::new, Clone::clone);
         slots.sort_unstable();
-        slots
+        slots.into_iter().map(js::usize_to_cell).collect()
     }
 
-    /// The sum of a field over the living motes, added in slot order.
-    pub(crate) fn total(&mut self, field: usize, space: &dyn Space) -> Result<f64> {
-        self.realise_all(space)?;
-        let column = self.column(field)?;
-        let mut sum = 0.0;
-        for slot in 0..self.high_water {
-            if self.is_alive(slot) {
-                sum += column.get(slot).ok_or_else(|| self.no_slot(slot))?;
+    pub(crate) fn occupied_cells(&self, out: &mut BTreeSet<CellId>) {
+        if let StoreBacking::Dense { buckets, .. } = &self.backing {
+            out.extend(buckets.keys().copied());
+        }
+    }
+
+    pub(crate) fn live_count(&self) -> u64 {
+        match &self.backing {
+            StoreBacking::Dense { live_count, .. } => {
+                let Ok(n) = u64::try_from(*live_count) else {
+                    return 0;
+                };
+                n
+            }
+            StoreBacking::Sparse { cell_count, .. } => *cell_count,
+        }
+    }
+
+    /// Sums a field purely (`&self`) over living motes. Refuses sparse kinds larger than `262_144` cells (use [`Self::materialised_total`] instead).
+    pub(crate) fn total(&self, field: usize, space: &dyn Space) -> Result<f64> {
+        let _ = self.field_spec(field)?;
+        match &self.backing {
+            StoreBacking::Dense { columns, high_water, alive, .. } => {
+                let col = columns.get(field).ok_or_else(|| self.missing_field(field))?;
+                let mut sum = 0.0;
+                for slot in 0..*high_water {
+                    if alive.get(slot).is_some_and(|flag| *flag == 1) {
+                        let cell = js::usize_to_cell(slot)?;
+                        sum += col.get(slot).ok_or_else(|| self.no_slot(cell))?;
+                    }
+                }
+                Ok(sum)
+            }
+            StoreBacking::Sparse { cell_count, .. } => {
+                const MAX_FULL_SPARSE_TOTAL: u64 = 262_144;
+                if *cell_count > MAX_FULL_SPARSE_TOTAL {
+                    return Err(Error::NotAllowed(format!(
+                        "{}.{} spans {} sparse cells; use materialised_total instead",
+                        self.spec.name,
+                        self.field_name(field),
+                        cell_count
+                    )));
+                }
+                let mut sum = 0.0;
+                for cell in 0..*cell_count {
+                    sum += self.read(field, cell, space)?;
+                }
+                Ok(sum)
             }
         }
-        Ok(sum)
+    }
+
+    /// Sums a field strictly over currently materialised cells of a sparse kind (or all living motes of a dense kind).
+    pub(crate) fn materialised_total(&self, field: usize, space: &dyn Space) -> Result<f64> {
+        let _ = self.field_spec(field)?;
+        match &self.backing {
+            StoreBacking::Dense { .. } => self.total(field, space),
+            StoreBacking::Sparse { chunk_size, cell_count, pages } => {
+                let mut sum = 0.0;
+                for (&chunk_id, page) in pages {
+                    let first = chunk_id * *chunk_size;
+                    let col = page.get(field).ok_or_else(|| self.missing_field(field))?;
+                    for offset in 0..col.len() {
+                        let cell = first + js::usize_to_cell(offset)?;
+                        if cell < *cell_count {
+                            sum += col.get(offset).ok_or_else(|| self.no_slot(cell))?;
+                        }
+                    }
+                }
+                Ok(sum)
+            }
+        }
+    }
+
+    /// Canonical ascending `(cell, value)` edits differing from `baseline_value`.
+    pub(crate) fn snapshot_edits(
+        &self,
+        field: usize,
+        space: &dyn Space,
+    ) -> Result<Vec<(CellId, f64)>> {
+        let mut edits = Vec::new();
+        match &self.backing {
+            StoreBacking::Dense { columns, high_water, .. } => {
+                let col = columns.get(field).ok_or_else(|| self.missing_field(field))?;
+                for slot in 0..*high_water {
+                    let cell = js::usize_to_cell(slot)?;
+                    let value = col.get(slot).ok_or_else(|| self.no_slot(cell))?;
+                    if !js::same_value(value, self.baseline_value(field, cell, space)?) {
+                        edits.push((cell, value));
+                    }
+                }
+            }
+            StoreBacking::Sparse { chunk_size, cell_count, pages } => {
+                for (&chunk_id, page) in pages {
+                    let first = chunk_id * *chunk_size;
+                    let col = page.get(field).ok_or_else(|| self.missing_field(field))?;
+                    for offset in 0..col.len() {
+                        let cell = first + js::usize_to_cell(offset)?;
+                        if cell >= *cell_count {
+                            break;
+                        }
+                        let value = col.get(offset).ok_or_else(|| self.no_slot(cell))?;
+                        if !js::same_value(value, self.baseline_value(field, cell, space)?) {
+                            edits.push((cell, value));
+                        }
+                    }
+                }
+            }
+        }
+        Ok(edits)
     }
 }

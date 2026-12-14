@@ -12,7 +12,7 @@ fn main() -> motes::Result<()> {
     let spread = SystemSpec::synchronous("spread", "cell", |mote| {
         let share = mote.get("heat")? / 8.0;
         let slot = mote.slot();
-        for neighbour in mote.space().neighbours(slot).to_vec() {
+        for neighbour in mote.space().neighbours(slot)? {
             mote.transfer("heat", slot, neighbour, share)?;
         }
         Ok(())
@@ -42,8 +42,7 @@ fn main() -> motes::Result<()> {
         world.spawn("walker", &SpawnInit::at([at, at + at]))?;
     }
     world.run(20)?;
-    let metrics =
-        evaluate_model(&model_by_id("life")?, &Values::new().with("size", 16.0), 1, 10)?;
+    let metrics = evaluate_model(&model_by_id("life")?, &Values::new().with("size", 16.0), 1, 10)?;
     let bits: Vec<u8> = metrics.values().flat_map(|value| value.to_le_bytes()).collect();
     println!("{} {}", fnv1a(&world.serialise()?), fnv1a(&bits));
     Ok(())

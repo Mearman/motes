@@ -18,6 +18,7 @@ use crate::model::{
 use crate::rng::Rng;
 use crate::search::parameter::{ParameterSpace, ParameterSpec, Values};
 use crate::search::run::Metrics;
+use crate::topology::CellId;
 use crate::world::{SpawnInit, SystemSpec, World, WorldSpec};
 use std::sync::Arc;
 
@@ -136,20 +137,22 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
     let maturity = values.number("maturity")?;
     let mut world = World::new(spec)?;
     let cells = space.cell_count();
-    let bound = u32::try_from(cells)
+    let cell_count = js::cell_to_usize(cells)?;
+    let bound = u32::try_from(cell_count)
         .map_err(|_| Error::Range("the torus has too many cells".to_owned()))?;
     let mut scatter = Rng::new(seed ^ INITIAL_STATE_SALT);
-    let mut taken = vec![false; cells];
+    let mut taken = vec![false; cell_count];
     let mut placed = 0;
-    while placed < founders.min(cells) {
-        let cell = usize::try_from(scatter.next_int(bound)?)
+    while placed < founders.min(cell_count) {
+        let index = usize::try_from(scatter.next_int(bound)?)
             .map_err(|_| Error::Range("a pick is not an index".to_owned()))?;
-        if at(&taken, cell, "taken cells")? {
+        if at(&taken, index, "taken cells")? {
             continue;
         }
-        if let Some(entry) = taken.get_mut(cell) {
+        if let Some(entry) = taken.get_mut(index) {
             *entry = true;
         }
+        let cell = js::usize_to_cell(index)?;
         world.spawn(PLANT, &SpawnInit::at(space.centre_of(cell)?).with(AGE, maturity))?;
         placed += 1;
     }
@@ -161,7 +164,6 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
         range: LayerRange::Auto,
     }];
     let span = js::usize_to_f64(size);
-    let cells = space.cell_count();
     let agents = vec![AgentLayerSpec::field(
         PLANT,
         "Plants",
@@ -173,7 +175,7 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
 }
 
 /// The plants' number, how clumped they lie and how far their seeds flew.
-fn measure(world: &mut World, cells: usize, span: f64) -> Result<Metrics> {
+fn measure(world: &World, cells: CellId, span: f64) -> Result<Metrics> {
     let mut points = Vec::new();
     let (mut flights, mut drifts, mut seeded) = (0.0, 0.0, 0.0);
     for cell in 0..cells {
@@ -271,8 +273,9 @@ mod tests {
     }
 
     fn occupancy(instance: &ModelInstance) -> Result<Vec<usize>> {
+        let world = instance.world()?;
         (0..instance.space.cell_count())
-            .map(|cell| Ok(instance.world.occupants(PLANT, cell)?.len()))
+            .map(|cell| Ok(world.occupants(PLANT, cell)?.len()))
             .collect()
     }
 
@@ -281,17 +284,17 @@ mod tests {
         for seed in seeds(SEEDS) {
             let mut instance = build_with(&[("fecundity", 4.0), ("size", 16.0)], seed)?;
             for _ in 0..OCCUPANCY_CHECKS {
-                instance.world.run(5)?;
+                instance.run(5)?;
                 let crowded = occupancy(&instance)?;
                 assert!(crowded.iter().all(|&plants| plants <= 1), "seed {seed}");
                 assert_eq!(
-                    crowded.iter().sum::<usize>(),
-                    instance.world.count(PLANT)?,
+                    js::usize_to_cell(crowded.iter().sum::<usize>())?,
+                    instance.world()?.count(PLANT)?,
                     "seed {seed}"
                 );
             }
             // The torus fills, so the check had crowding to refuse.
-            assert!(instance.world.count(PLANT)? > 16 * 16 / 2, "seed {seed}");
+            assert!(instance.world()?.count(PLANT)? > 16 * 16 / 2, "seed {seed}");
         }
         Ok(())
     }
@@ -300,8 +303,8 @@ mod tests {
     fn clumps_the_plants_less_the_further_the_seeds_fly() -> TestResult {
         for seed in seeds(SEEDS) {
             let (mut short, mut long) = (spreading(SHORT, seed)?, spreading(LONG, seed)?);
-            short.world.run(SPREAD_TICKS)?;
-            long.world.run(SPREAD_TICKS)?;
+            short.run(SPREAD_TICKS)?;
+            long.run(SPREAD_TICKS)?;
             let (near, far) = (short.metrics()?, long.metrics()?);
             // Over seeds 1 to 8 the clumping was at least 1.59 after short flights and at most 0.94 after long ones.
             assert!(metric(&near, "clumping")? > CLUMPED, "seed {seed}");
@@ -321,7 +324,7 @@ mod tests {
                 build_with(&[("fecundity", 0.0), ("mortality", 0.1), ("founders", 40.0)], seed)?;
             let mut last = metric(&instance.metrics()?, "population")?;
             for _ in 0..DIE_OUT_CHECKS {
-                instance.world.run(20)?;
+                instance.run(20)?;
                 let now = metric(&instance.metrics()?, "population")?;
                 assert!(now <= last, "seed {seed}: {last} to {now}");
                 last = now;
@@ -339,16 +342,20 @@ mod tests {
             let mut start = Vec::new();
             for &id in &founders {
                 let slot = instance
-                    .world
+                    .world()?
                     .slot_of(PLANT, id)?
                     .ok_or_else(|| Error::OutOfRange("a founder".to_owned()))?;
-                start.push((id, instance.world.position_of(PLANT, slot)?));
+                start.push((id, instance.world()?.position_of(PLANT, slot)?));
             }
-            instance.world.run(RUN_TICKS)?;
+            instance.run(RUN_TICKS)?;
             let mut survivors = 0;
             for (id, position) in start {
-                if let Some(slot) = instance.world.slot_of(PLANT, id)? {
-                    assert_eq!(instance.world.position_of(PLANT, slot)?, position, "seed {seed}");
+                if let Some(slot) = instance.world()?.slot_of(PLANT, id)? {
+                    assert_eq!(
+                        instance.world()?.position_of(PLANT, slot)?,
+                        position,
+                        "seed {seed}"
+                    );
                     survivors += 1;
                 }
             }
@@ -362,8 +369,8 @@ mod tests {
         for seed in seeds(SEEDS) {
             let mut calm = build_with(&[("wind", 0.0)], seed)?;
             let mut windy = build_with(&[("wind", 1.0)], seed)?;
-            calm.world.run(RUN_TICKS)?;
-            windy.world.run(RUN_TICKS)?;
+            calm.run(RUN_TICKS)?;
+            windy.run(RUN_TICKS)?;
             assert!(metric(&calm.metrics()?, "meanDrift")?.abs() < CALM_DRIFT, "seed {seed}");
             // Over seeds 1 to 8 the mean drift with the wind was between 2.5 and 2.9 cells, for a mean flight of 3.
             assert!(metric(&windy.metrics()?, "meanDrift")? > WINDY_DRIFT, "seed {seed}");

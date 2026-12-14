@@ -13,6 +13,7 @@ use crate::model::{
 use crate::rng::Rng;
 use crate::search::parameter::{ParameterSpace, ParameterSpec, Values};
 use crate::search::run::Metrics;
+use crate::topology::CellId;
 use crate::world::{SystemSpec, World, WorldSpec};
 use std::sync::Arc;
 
@@ -70,7 +71,9 @@ pub fn traffic_parameters(values: &Values) -> Result<TrafficParameters> {
 /// As [`traffic_parameters`], and [`crate::Error::InvalidSpec`] when the length is zero.
 pub fn traffic_world_spec(values: &Values, seed: u32) -> Result<WorldSpec> {
     let TrafficParameters { length, max_speed, slowdown, .. } = traffic_parameters(values)?;
-    let space = Arc::new(CubicLattice::new(&[Axis::wrapped(length)], Neighbourhood::VonNeumann)?);
+    let road_len = js::usize_to_cell(length)?;
+    let max_speed_u64 = js::usize_to_cell(max_speed)?;
+    let space = Arc::new(CubicLattice::new(&[Axis::wrapped(road_len)], Neighbourhood::VonNeumann)?);
     let top_speed = js::usize_to_f64(max_speed);
     let drive = SystemSpec::synchronous("drive", ROAD, move |mote| {
         if js::equal(mote.get(LABEL)?, 0.0) {
@@ -78,9 +81,9 @@ pub fn traffic_world_spec(values: &Values, seed: u32) -> Result<WorldSpec> {
         }
         let mut pace = js::min(mote.get(SPEED)? + 1.0, top_speed);
         let slot = mote.slot();
-        for ahead in 1..=max_speed {
-            if mote.read(ROAD, (slot + ahead) % length, LABEL)? > 0.0 {
-                pace = js::usize_to_f64(ahead) - 1.0;
+        for ahead in 1..=max_speed_u64 {
+            if mote.read(ROAD, (slot + ahead) % road_len, LABEL)? > 0.0 {
+                pace = js::u64_to_f64(ahead) - 1.0;
                 break;
             }
         }
@@ -92,11 +95,10 @@ pub fn traffic_world_spec(values: &Values, seed: u32) -> Result<WorldSpec> {
     let advance = SystemSpec::synchronous("move", ROAD, move |mote| {
         let mut label = 0.0;
         let mut pace = 0.0;
-        for back in 0..=max_speed {
-            let source = (mote.slot() + length - back) % length;
+        for back in 0..=max_speed_u64 {
+            let source = (mote.slot() + road_len - back) % road_len;
             let arriving = mote.read(ROAD, source, SPEED)?;
-            if mote.read(ROAD, source, LABEL)? > 0.0 && js::equal(arriving, js::usize_to_f64(back))
-            {
+            if mote.read(ROAD, source, LABEL)? > 0.0 && js::equal(arriving, js::u64_to_f64(back)) {
                 label = mote.read(ROAD, source, LABEL)?;
                 pace = arriving;
                 break;
@@ -122,7 +124,8 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
     let spec = traffic_world_spec(values, seed)?;
     let space = Arc::clone(&spec.space);
     let mut world = World::new(spec)?;
-    let mut cells: Vec<usize> = (0..length).collect();
+    let road_len = js::usize_to_cell(length)?;
+    let mut cells: Vec<CellId> = (0..road_len).collect();
     let mut scatter = Rng::new(seed ^ INITIAL_STATE_SALT);
     let cars = js::exact_usize(js::round(density * js::usize_to_f64(length))).ok_or_else(|| {
         crate::Error::Range(format!("traffic.density: {density} gives no car count"))
@@ -135,7 +138,7 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
             .map_err(|_| crate::Error::Range("a pick is not a cell".to_owned()))?;
         cells.swap(index, index + offset);
     }
-    let mut occupied: Vec<usize> = cells.into_iter().take(cars).collect();
+    let mut occupied: Vec<CellId> = cells.into_iter().take(cars).collect();
     occupied.sort_unstable();
     for (rank, cell) in occupied.into_iter().enumerate() {
         world.write(ROAD, cell, LABEL, js::usize_to_f64(rank + 1))?;
@@ -161,7 +164,7 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
         let mut present = 0.0;
         let mut stopped = 0.0;
         let mut total = 0.0;
-        for cell in 0..length {
+        for cell in 0..road_len {
             if world.read(ROAD, cell, LABEL)? > 0.0 {
                 present += 1.0;
                 let pace = world.read(ROAD, cell, SPEED)?;
@@ -236,19 +239,20 @@ mod tests {
         let mut total = 0.0;
         for seed in seeds(SEEDS) {
             let mut instance = instantiate(&model, &values, seed)?;
-            instance.world.run(WARM_UP)?;
+            instance.run(WARM_UP)?;
             for _ in 0..AVERAGED {
-                instance.world.step()?;
+                instance.step()?;
                 total += metric(&instance.metrics()?, "flow")?;
             }
         }
         Ok(total / (f64::from(SEEDS) * js::u64_to_f64(AVERAGED)))
     }
 
-    fn labels_around(instance: &mut ModelInstance) -> Result<Vec<f64>> {
+    fn labels_around(instance: &ModelInstance) -> Result<Vec<f64>> {
+        let world = instance.world()?;
         let mut found = Vec::new();
         for cell in 0..instance.space.cell_count() {
-            let label = instance.world.read(ROAD, cell, LABEL)?;
+            let label = world.read(ROAD, cell, LABEL)?;
             if label > 0.0 {
                 found.push(label);
             }
@@ -278,7 +282,7 @@ mod tests {
     fn has_no_jams_without_random_slowdown_at_low_density() -> TestResult {
         for seed in seeds(SEEDS) {
             let mut instance = ring(LOW_DENSITY, Some(0.0), seed)?;
-            instance.world.run(WARM_UP)?;
+            instance.run(WARM_UP)?;
             assert!(js::equal(metric(&instance.metrics()?, "jams")?, 0.0), "seed {seed}");
         }
         Ok(())
@@ -289,10 +293,10 @@ mod tests {
     {
         for seed in seeds(SEEDS) {
             let mut free = ring(LOW_DENSITY, Some(0.0), seed)?;
-            free.world.run(WARM_UP)?;
+            free.run(WARM_UP)?;
             assert!(js::equal(metric(&free.metrics()?, "meanSpeed")?, MAX_SPEED), "seed {seed}");
             let mut slowed = ring(LOW_DENSITY, Some(0.5), seed)?;
-            slowed.world.run(WARM_UP)?;
+            slowed.run(WARM_UP)?;
             let mean = metric(&slowed.metrics()?, "meanSpeed")?;
             assert!(mean <= MAX_SPEED - MARGIN, "seed {seed}: {mean}");
         }
@@ -302,7 +306,7 @@ mod tests {
     #[test]
     fn makes_jams_at_high_density() -> TestResult {
         let mut instance = ring(HIGH_DENSITY, None, 1)?;
-        instance.world.run(WARM_UP)?;
+        instance.run(WARM_UP)?;
         assert!(metric(&instance.metrics()?, "jams")? > 0.0);
         Ok(())
     }
@@ -316,8 +320,8 @@ mod tests {
             let mut instance = instantiate(&model, &values, seed)?;
             let cars = metric(&instance.metrics()?, "cars")?;
             for tick in 0..RING_TICKS {
-                instance.world.step()?;
-                let labels = labels_around(&mut instance)?;
+                instance.step()?;
+                let labels = labels_around(&instance)?;
                 assert!(js::equal(js::usize_to_f64(labels.len()), cars), "seed {seed} tick {tick}");
                 for (index, &label) in labels.iter().enumerate() {
                     let next = at(&labels, (index + 1) % labels.len(), "labels")?;
@@ -333,7 +337,7 @@ mod tests {
         let values =
             Values::new().with("density", RING_DENSITY).with("length", js::usize_to_f64(RING));
         let mut instance = instantiate(&traffic()?, &values, 1)?;
-        instance.world.run(RING_TICKS)?;
+        instance.run(RING_TICKS)?;
         let metrics = instance.metrics()?;
         let cars = metric(&metrics, "cars")?;
         assert!(js::equal(cars, js::round(RING_DENSITY * js::usize_to_f64(RING))));

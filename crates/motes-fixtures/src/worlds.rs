@@ -3,13 +3,13 @@
 /// The rich world: a synchronous conserved diffusion on anchored cells, a sequential system of free walkers that move, breed and die, and a slower system on another period.
 pub mod rich {
     use motes::cubic::{Axis, CubicLattice, Neighbourhood};
-    use motes::topology::coordinates;
+    use motes::topology::{CellId, coordinates};
     use motes::{FieldSpec, KindSpec, Pass, Result, SystemSpec, WorldSpec};
     use motes::{SpawnInit, World, js};
     use std::sync::Arc;
 
     /// The side of the square torus.
-    pub const SIDE: usize = 8;
+    pub const SIDE: u64 = 8;
     /// The quantum of the water field, 2^-4.
     pub const QUANTUM: f64 = 0.0625;
     const DIFFUSION_SHARE: f64 = 8.0;
@@ -20,7 +20,7 @@ pub mod rich {
     const GROW_PERIOD: u64 = 3;
     /// The water the first cell starts with.
     pub const INITIAL_WATER: f64 = 100.0;
-    const SECOND_WATER_CELL: usize = 27;
+    const SECOND_WATER_CELL: CellId = 27;
     const SECOND_WATER_AMOUNT: f64 = 50.5;
     const WALKER_COUNT: u32 = 5;
     const WALKER_ENERGY: f64 = 4.0;
@@ -28,7 +28,7 @@ pub mod rich {
     fn diffuse(mote: &mut Pass<'_>) -> Result<()> {
         let amount = mote.get("water")? / DIFFUSION_SHARE;
         let slot = mote.slot();
-        let neighbours = mote.space().neighbours(slot).to_vec();
+        let neighbours = mote.space().neighbours(slot)?;
         for neighbour in neighbours {
             mote.transfer("water", slot, neighbour, amount)?;
         }
@@ -119,25 +119,25 @@ pub mod rich {
         Ok(vec![
             world.total("cell", "water")?,
             world.total("cell", "soil")?,
-            js::usize_to_f64(world.count("walker")?),
+            js::u64_to_f64(world.count("walker")?),
             world.total("walker", "energy")?,
         ])
     }
 }
 
-/// A generated terrain: heights from fractal noise, realised lazily by chunk and conserved, dug by a synchronous system every fifth tick.
+/// A generated terrain: heights from fractal noise, read purely on demand and conserved, dug by a synchronous system every fifth tick.
 pub mod generated {
     use motes::cubic::{Axis, CubicLattice, Neighbourhood};
     use motes::noise::{FractalOptions, fractal_noise};
-    use motes::topology::coordinates;
+    use motes::topology::{CellId, coordinates};
     use motes::{FieldSpec, KindSpec, Pass, Result, SystemSpec, WorldSpec};
     use motes::{GeneratorSpec, Space};
     use std::sync::Arc;
 
     /// The side of the square torus.
-    pub const SIDE: usize = 40;
-    /// The number of cells realised together.
-    pub const CHUNK: usize = 64;
+    pub const SIDE: u64 = 40;
+    /// The number of cells per sparse chunk.
+    pub const CHUNK: u64 = 64;
     /// The seed of the terrain generator.
     pub const TERRAIN_SEED: u32 = 99;
     const NOISE_SCALE: f64 = 9.0;
@@ -155,7 +155,7 @@ pub mod generated {
     /// # Errors
     ///
     /// Whatever building the space or the world, or a behaviour, returns; none for these models.
-    pub fn height(cell: usize, space: &dyn Space, seed: u32) -> Result<f64> {
+    pub fn height(cell: CellId, space: &dyn Space, seed: u32) -> Result<f64> {
         let centre = space.centre_of(cell)?;
         let [x, y] = coordinates::<2>(&centre)?;
         Ok(fractal_noise(seed, &[x / NOISE_SCALE, y / NOISE_SCALE], FractalOptions::new(OCTAVES))?
@@ -163,14 +163,10 @@ pub mod generated {
     }
 
     /// The ground kind with a given height generator.
-    ///
-    /// # Errors
-    ///
-    /// Whatever building the space or the world, or a behaviour, returns; none for these models.
     pub fn kind_with(
-        generate: impl Fn(usize, &dyn Space, u32) -> Result<f64> + Send + Sync + 'static,
+        generate: impl Fn(CellId, &dyn Space, u32) -> Result<f64> + Send + Sync + 'static,
     ) -> KindSpec {
-        KindSpec::anchored("ground")
+        KindSpec::anchored_sparse("ground", CHUNK)
             .field(
                 "height",
                 FieldSpec::f64(0.0).conserved(QUANTUM).generated(GeneratorSpec::new(
@@ -187,7 +183,7 @@ pub mod generated {
         let added = f64::from(mote.rng().next_int(MARK_CHOICES)?);
         mote.set("mark", mark + added)?;
         let slot = mote.slot();
-        let neighbours = mote.space().neighbours(slot).to_vec();
+        let neighbours = mote.space().neighbours(slot)?;
         // A cell with no neighbours has none lower than itself.
         let lowest_found = neighbours.first().copied();
         let mut lowest = lowest_found.unwrap_or(slot);
@@ -214,7 +210,6 @@ pub mod generated {
         )?))
     }
 
-    /// The specification with the given systems.
     /// The specification with the given systems.
     ///
     /// # Errors
@@ -243,9 +238,9 @@ pub mod occupants {
     use std::sync::Arc;
 
     /// The side of the square torus.
-    pub const SIDE: usize = 5;
+    pub const SIDE: u64 = 5;
     const SIDE_FLOAT: f64 = 5.0;
-    const WALKERS: usize = 12;
+    const WALKERS: u64 = 12;
     const STEP_CHOICES: u32 = 3;
 
     fn wander(mote: &mut Pass<'_>) -> Result<()> {
@@ -288,7 +283,7 @@ pub mod occupants {
     pub fn populated() -> Result<World> {
         let mut world = World::new(spec()?)?;
         for index in 0..WALKERS {
-            let position = [js::usize_to_f64(index % SIDE), js::usize_to_f64(index / SIDE)];
+            let position = [js::u64_to_f64(index % SIDE), js::u64_to_f64(index / SIDE)];
             world.spawn("walker", &SpawnInit::at(position))?;
         }
         Ok(world)
@@ -304,10 +299,10 @@ pub mod cross_writes {
     use std::sync::Arc;
 
     /// The side of the square torus.
-    pub const SIDE: usize = 4;
+    pub const SIDE: u64 = 4;
     const SIDE_FLOAT: f64 = 4.0;
     /// The number of walkers.
-    pub const WALKERS: usize = 6;
+    pub const WALKERS: u64 = 6;
     const STEP_CHOICES: u32 = 3;
     const WATER_QUANTUM: f64 = 0.5;
 
@@ -365,7 +360,7 @@ pub mod cross_writes {
     pub fn populated_with(systems: Vec<SystemSpec>) -> Result<World> {
         let mut world = World::new(spec_with(systems)?)?;
         for index in 0..WALKERS {
-            let position = [js::usize_to_f64(index % SIDE), js::usize_to_f64(index / SIDE)];
+            let position = [js::u64_to_f64(index % SIDE), js::u64_to_f64(index / SIDE)];
             world.spawn("walker", &SpawnInit::at(position))?;
         }
         Ok(world)
