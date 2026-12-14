@@ -8,6 +8,7 @@ import {
   Group,
   Text,
   Tooltip,
+  VisuallyHidden,
   useAppShellResize,
 } from "@mantine/core";
 import { useDisclosure, useHotkeys, useMediaQuery } from "@mantine/hooks";
@@ -53,6 +54,8 @@ import {
   bottomPanel,
   brand,
   header,
+  headerCrumb,
+  headerSep,
   main,
   navbar,
   page,
@@ -65,8 +68,9 @@ import {
 export const NARROW_QUERY = "(max-width: 47.99em)";
 
 const ICON = 22;
-/** The size of an activity button, in pixels: its icon and, on a wide screen, its label under it. */
-const ACTIVITY_BUTTON = 72;
+/** The size of an activity button, in pixels: wide enough to fit "Experiments" in the 76px bar while keeping compact 54px vertical rhythm. */
+const ACTIVITY_BUTTON_W = 72;
+const ACTIVITY_BUTTON_H = 54;
 const SMALL_ICON = 16;
 
 /** Each activity of the bar: the side view it opens, its icon and its label. */
@@ -196,8 +200,8 @@ export function Workbench(props: WorkbenchProps): ReactElement {
               layout.toggleSide(entry.view);
             }
           }}
-          w={ACTIVITY_BUTTON}
-          h={ACTIVITY_BUTTON}
+          w={ACTIVITY_BUTTON_W}
+          h={ACTIVITY_BUTTON_H}
           variant={pressed ? "light" : "subtle"}
         >
           {entry.icon}
@@ -210,6 +214,17 @@ export function Workbench(props: WorkbenchProps): ReactElement {
     layout.sourceDock === "bottom"
       ? layout.bottomOpen && layout.bottomTab === "source"
       : layout.modelView !== "stage";
+  let crumb: string | undefined;
+  if (route.kind === "model" || route.kind === "run") {
+    crumb = status.model?.title;
+  } else if (
+    route.kind === "experiments" ||
+    route.kind === "experiment" ||
+    route.kind === "new-experiment" ||
+    route.kind === "preset"
+  ) {
+    crumb = "Experiments";
+  }
 
   return (
     <AppShell
@@ -231,14 +246,26 @@ export function Workbench(props: WorkbenchProps): ReactElement {
           opened={navOpen}
           size="sm"
         />
-        <a className={brand} href="#/">
-          <svg aria-hidden height="22" viewBox="0 0 24 24" width="22">
-            <circle cx="7" cy="8" fill="var(--mantine-primary-color-filled)" r="3.5" />
-            <circle cx="16.5" cy="7" fill="var(--mantine-color-orange-5)" r="2.5" />
-            <circle cx="12" cy="16" fill="var(--mantine-color-cyan-5)" r="4" />
-          </svg>
-          <span>motes</span>
-        </a>
+        <Group component="span" gap={6} wrap="nowrap">
+          <a className={brand} href="#/">
+            <svg aria-hidden height="22" viewBox="0 0 24 24" width="22">
+              <circle cx="7" cy="8" fill="var(--mantine-primary-color-filled)" r="3.5" />
+              <circle cx="16.5" cy="7" fill="var(--mantine-color-orange-5)" r="2.5" />
+              <circle cx="12" cy="16" fill="var(--mantine-color-cyan-5)" r="4" />
+            </svg>
+            <span>motes</span>
+          </a>
+          {crumb === undefined ? undefined : (
+            <Group component="span" gap={6} visibleFrom="sm" wrap="nowrap">
+              <span aria-hidden className={headerSep}>
+                /
+              </span>
+              <Text className={headerCrumb} component="span" size="sm" truncate>
+                {crumb}
+              </Text>
+            </Group>
+          )}
+        </Group>
         <Tooltip label={withKeys("Search commands and models", HOTKEYS.palette)}>
           <Button
             aria-keyshortcuts="Control+K Meta+K"
@@ -255,8 +282,11 @@ export function Workbench(props: WorkbenchProps): ReactElement {
             size="xs"
             variant="default"
           >
-            <Text c="dimmed" inherit truncate>
+            <Text c="dimmed" inherit truncate visibleFrom="sm">
               Search commands and models
+            </Text>
+            <Text c="dimmed" hiddenFrom="sm" inherit truncate>
+              Search<VisuallyHidden> commands and models</VisuallyHidden>
             </Text>
           </Button>
         </Tooltip>
@@ -300,8 +330,8 @@ export function Workbench(props: WorkbenchProps): ReactElement {
                 layout.toggleSource();
                 nav.close();
               }}
-              w={ACTIVITY_BUTTON}
-              h={ACTIVITY_BUTTON}
+              w={ACTIVITY_BUTTON_W}
+              h={ACTIVITY_BUTTON_H}
               variant={modelOpen && sourceShown ? "light" : "subtle"}
             >
               <IconCode aria-hidden size={ICON} stroke={1.5} />
