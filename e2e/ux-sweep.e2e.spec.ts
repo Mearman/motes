@@ -107,3 +107,16 @@ for (const width of [768, 1024]) {
     expect(clipped).toBeLessThanOrEqual(0);
   });
 }
+
+for (const width of [768, 1024, 1440]) {
+  test(`the side panel's tabs share one row at ${String(width)} wide`, async ({ page }) => {
+    await page.setViewportSize({ height: 900, width });
+    await page.goto("/#/model/life");
+    const tabs = page.getByRole("tab", { name: /^(?:Parameters|Layers|Inspector)$/u });
+    await expect(tabs).toHaveCount(3, { timeout: PAGE_OPEN_MS });
+    const tops = await Promise.all(
+      (await tabs.all()).map(async (tab) => (await tab.boundingBox())?.y ?? Number.NaN),
+    );
+    expect(new Set(tops.map(Math.round)).size).toBe(1);
+  });
+}
