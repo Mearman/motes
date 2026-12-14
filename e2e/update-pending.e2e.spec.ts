@@ -56,7 +56,7 @@ test("taking an update while the running version is still answering a request sa
   }
 });
 
-test("an update the browser does not activate offers a plain reload and keeps Dismiss, and the reload brings the new version once the request ends", async ({
+test("an update the browser does not activate offers a plain reload and keeps Dismiss, and the reloaded page offers the update again", async ({
   context,
   page,
 }) => {
@@ -87,12 +87,18 @@ test("an update the browser does not activate offers a plain reload and keeps Di
     await expect(prompt).toHaveAttribute("data-update", "applying");
     await page.clock.fastForward(PAST_THE_WAIT_MS);
     await expect(prompt).toHaveAttribute("data-update", "stalled");
+    // The faked clock holds the page's animation frames still, which the clicks' checks wait for.
+    await page.clock.resume();
     await expect(prompt.getByRole("button", { name: "Dismiss" })).toBeEnabled();
     const reload = prompt.getByRole("button", { name: "Reload" });
     await expect(reload).toBeEnabled();
 
+    // The click starts a navigation that detaches the button, which a pressed click would retry on the new page.
+    await Promise.all([page.waitForEvent("load"), reload.dispatchEvent("click")]);
+    await page.clock.resume();
+    // The browser still holds the new version back, so the reloaded page offers it again, and the update completes by itself once the request has ended.
+    await expect(prompt).toHaveAttribute("data-update", "waiting", { timeout: READY_MS });
     end();
-    await Promise.all([page.waitForEvent("load"), reload.click()]);
     await updateTaken(page, watch, NEXT_BUILD_ID, VIEW_MS);
   } finally {
     await server.close();
