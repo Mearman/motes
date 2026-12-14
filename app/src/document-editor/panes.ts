@@ -9,6 +9,22 @@ export const PANE_MIN_PX: Readonly<Record<Pane, number>> = {
   typescript: CODE_VIEW_MIN_PX,
 };
 
+const [narrowest = 0, nextNarrowest = 0] = PANES.map((pane) => PANE_MIN_PX[pane]).toSorted(
+  (left, right) => left - right,
+);
+
+/** The least width at which any two views fit side by side, in CSS pixels. */
+export const MIN_TWO_PANES_PX = narrowest + nextNarrowest;
+
+/**
+ * Whether an editor of a width can show more than one view side by side.
+ * @param width - The editor's width in CSS pixels.
+ * @returns Whether at least the two narrowest views fit together.
+ */
+export function fitsMultiplePanes(width: number): boolean {
+  return width >= MIN_TWO_PANES_PX;
+}
+
 /** The letter of each view in a share link's `o` key, in the views' fixed order. */
 const LETTERS: Readonly<Record<Pane, string>> = { blocks: "b", python: "p", typescript: "t" };
 
@@ -27,7 +43,37 @@ export function togglePane(chosen: readonly Pane[], pane: Pane): readonly Pane[]
 }
 
 /**
- * The views shown in an editor of a width: the most recently chosen view, and before it as many of the others, most recent first, as fit beside it at their least widths. At least one is always shown; they are shown in the views' fixed order.
+ * Brings a view to the front as the most recently chosen, keeping the other chosen views behind it so widening the editor can show them again.
+ * @param chosen - The views chosen, the least recently turned on first.
+ * @param pane - The view picked.
+ * @returns The views chosen with `pane` last.
+ */
+export function pickPane(chosen: readonly Pane[], pane: Pane): readonly Pane[] {
+  return [...chosen.filter((other) => other !== pane), pane];
+}
+
+/**
+ * Toggles a view from the views currently shown: turning off a shown view keeps only the remaining shown views (never turning off the last shown view or reopening views that were hidden for want of width), and turning on an unshown view appends it to the currently shown views in their recency order so widening the editor can still reveal a view it displaced.
+ * @param chosen - The views chosen, the least recently turned on first.
+ * @param shown - The views currently shown.
+ * @param pane - The view toggled.
+ * @returns The views chosen after the toggle.
+ */
+export function toggleShownPane(
+  chosen: readonly Pane[],
+  shown: readonly Pane[],
+  pane: Pane,
+): readonly Pane[] {
+  const visible = chosen.filter((other) => shown.includes(other));
+  if (shown.includes(pane)) {
+    return visible.length > 1 ? visible.filter((other) => other !== pane) : chosen;
+  }
+
+  return [...visible, pane];
+}
+
+/**
+ * The views shown in an editor of a width: the most recently chosen view, and before it as many of the others, most recent first, as fit beside it at their least widths (skipping any earlier view that is too wide while still checking whether narrower earlier views fit). At least one is always shown; they are shown in the views' fixed order.
  * @param chosen - The views chosen, the least recently turned on first.
  * @param width - The editor's width in CSS pixels.
  * @returns The views shown, in their fixed order.
@@ -37,13 +83,35 @@ export function shownPanes(chosen: readonly Pane[], width: number): readonly Pan
   let used = 0;
   for (const pane of chosen.toReversed()) {
     if (kept.length > 0 && used + PANE_MIN_PX[pane] > width) {
-      break;
+      continue;
     }
     kept.push(pane);
     used += PANE_MIN_PX[pane];
   }
 
   return PANES.filter((pane) => kept.includes(pane));
+}
+
+/**
+ * The currently shown views that turning an unshown view on would hide at the editor's width, in their fixed order; empty when the view is already shown or fits alongside them.
+ * @param chosen - The views chosen, the least recently turned on first.
+ * @param shown - The views currently shown.
+ * @param pane - The view considered.
+ * @param width - The editor's width in CSS pixels.
+ * @returns The shown views that would be displaced.
+ */
+export function replacedByToggle(
+  chosen: readonly Pane[],
+  shown: readonly Pane[],
+  pane: Pane,
+  width: number,
+): readonly Pane[] {
+  if (shown.includes(pane)) {
+    return [];
+  }
+  const next = shownPanes(toggleShownPane(chosen, shown, pane), width);
+
+  return shown.filter((other) => !next.includes(other));
 }
 
 /**

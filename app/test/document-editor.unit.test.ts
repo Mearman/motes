@@ -6,11 +6,16 @@ import { describe, expect, it } from "vitest";
 import { editable, editBlocks, editCode, editorState } from "../src/document-editor/controller.ts";
 import { linkLetters } from "../src/document-editor/pane-choice.ts";
 import {
+  fitsMultiplePanes,
+  MIN_TWO_PANES_PX,
   PANE_MIN_PX,
   paneLetters,
   panesOfLetters,
+  pickPane,
+  replacedByToggle,
   shownPanes,
   togglePane,
+  toggleShownPane,
 } from "../src/document-editor/panes.ts";
 
 function readDocument(name: string): MotesDocument {
@@ -119,6 +124,80 @@ describe("the views shown", () => {
     expect(shownPanes(chosen, PANE_MIN_PX.blocks + PANE_MIN_PX.typescript - 1)).toEqual(["blocks"]);
     expect(shownPanes(chosen, PANE_MIN_PX.blocks / 2)).toEqual(["blocks"]);
     expect(shownPanes(["blocks", "python"], PANE_MIN_PX.python)).toEqual(["python"]);
+    expect(shownPanes(["python", "blocks", "typescript"], MIN_TWO_PANES_PX)).toEqual([
+      "typescript",
+      "python",
+    ]);
+  });
+
+  it("knows when at least the two narrowest views fit side by side", () => {
+    const extra = 100;
+    expect(fitsMultiplePanes(0)).toBe(false);
+    expect(fitsMultiplePanes(MIN_TWO_PANES_PX - 1)).toBe(false);
+    expect(fitsMultiplePanes(MIN_TWO_PANES_PX)).toBe(true);
+    expect(fitsMultiplePanes(MIN_TWO_PANES_PX + extra)).toBe(true);
+  });
+
+  it("brings a picked view to the front while keeping earlier choices behind it", () => {
+    expect(pickPane(["python", "typescript", "blocks"], "typescript")).toEqual([
+      "python",
+      "blocks",
+      "typescript",
+    ]);
+    expect(pickPane(["typescript"], "blocks")).toEqual(["typescript", "blocks"]);
+  });
+
+  it("toggles against the views actually shown without resurrecting hidden views", () => {
+    expect(
+      toggleShownPane(["python", "typescript", "blocks"], ["blocks", "typescript"], "typescript"),
+    ).toEqual(["blocks"]);
+    expect(
+      toggleShownPane(["python", "typescript", "blocks"], ["blocks", "typescript"], "blocks"),
+    ).toEqual(["typescript"]);
+    expect(toggleShownPane(["python", "typescript", "blocks"], ["blocks"], "blocks")).toEqual([
+      "python",
+      "typescript",
+      "blocks",
+    ]);
+    expect(toggleShownPane(["python", "typescript", "blocks"], ["blocks"], "typescript")).toEqual([
+      "blocks",
+      "typescript",
+    ]);
+    expect(
+      toggleShownPane(["python", "typescript", "blocks"], ["blocks", "typescript"], "python"),
+    ).toEqual(["typescript", "blocks", "python"]);
+  });
+
+  it("reports which shown views turning on another view would displace for want of width", () => {
+    const midWidth = 800;
+    const twoViewWidth = 892;
+    expect(
+      replacedByToggle(["typescript", "python"], ["typescript", "python"], "blocks", midWidth),
+    ).toEqual(["typescript", "python"]);
+    expect(
+      replacedByToggle(
+        ["python", "typescript", "blocks"],
+        ["blocks", "typescript"],
+        "python",
+        twoViewWidth,
+      ),
+    ).toEqual(["typescript"]);
+    expect(
+      replacedByToggle(
+        ["python", "typescript", "blocks"],
+        ["blocks", "typescript"],
+        "blocks",
+        twoViewWidth,
+      ),
+    ).toEqual([]);
+    expect(
+      replacedByToggle(
+        ["python", "typescript", "blocks"],
+        ["blocks", "typescript"],
+        "python",
+        PANE_MIN_PX.blocks + PANE_MIN_PX.typescript + PANE_MIN_PX.python,
+      ),
+    ).toEqual([]);
   });
 
   it("writes and reads the views as the link's letters", () => {
