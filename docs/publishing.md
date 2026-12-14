@@ -12,7 +12,9 @@ Every package is published at the version of each release tag:
 
 Everything happens in the one workflow, `.github/workflows/ci.yml`.
 
-On a push to `main`, once the checks pass, semantic-release runs in the `release` job. It reads the conventional commits since the last tag, creates the tag and the GitHub Release, and publishes nothing. The tag it creates is that job's output.
+A push to `main` runs the checks and deploys the app to Pages, and releases nothing. The release runs on a schedule (every three hours, at most eight a day) or on a manual run with no tag: `gh workflow run ci.yml --repo Mearman/motes --ref main`. Releasing per merge outran crates.io, which refuses a new version of a crate once too many were published to it in a rolling 24 hours (HTTP 429, "You have published too many versions of this crate in the last 24 hours"; the check counts the crate's versions created in the last 24 hours, `src/controllers/krate/publish.rs` in <https://github.com/rust-lang/crates.io>, and the cap is operator configuration, `MAX_NEW_VERSIONS_DAILY`, not published; the observed cap for `motes` is twenty). The per-minute publish limit is separate (<https://github.com/rust-lang/crates.io/blob/main/src/rate_limiter.rs>). A refused publish fails the job; once the window has room, `gh run rerun --failed` on that run, or a manual run naming the tag, publishes it, since every publish job skips a version its registry already holds.
+
+Once the checks pass, semantic-release runs in the `release` job. It reads the conventional commits since the last tag, creates the tag and the GitHub Release, and publishes nothing. The tag it creates is that job's output.
 
 When there is a tag, the same run checks out the tag's commit. It builds, smoke-tests and publishes every package. A tag pushed with `GITHUB_TOKEN` starts no workflow of its own, so nothing waits for the tag to start another run. When the commits warrant no release, the packaging and publish jobs skip.
 

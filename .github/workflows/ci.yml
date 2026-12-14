@@ -2,7 +2,7 @@ name: CI
 
 # Every check, the GitHub Pages deployment, the release and the publishing of every package, in one workflow: the registries' trusted publishers name this file.
 #
-# A pull request runs the checks and builds and smoke-tests every package at a stand-in version, publishing nothing. A push to main runs the checks, deploys the app to Pages, and lets semantic-release cut the next tag and GitHub Release from the conventional commits since the last tag; when it cuts one, the same run builds every package from that tag, smoke-tests the packed artefacts and publishes them: the crate `motes` then the command line `motes-cli` to crates.io, the wheels and sdist of `motes` to PyPI, and `@mearman/motes-wasm` then `@mearman/motes` to npm. A tag pushed with GITHUB_TOKEN starts no workflow, which is why the publishing runs here rather than on the tag.
+# A pull request runs the checks and builds and smoke-tests every package at a stand-in version, publishing nothing. A push to main runs the checks and deploys the app to Pages. A scheduled run (every three hours, so releases are bounded by design below crates.io's per-crate daily cap) runs the checks and lets semantic-release cut the next tag and GitHub Release from the conventional commits since the last tag; when it cuts one, the same run builds every package from that tag, smoke-tests the packed artefacts and publishes them: the crate `motes` then the command line `motes-cli` to crates.io, the wheels and sdist of `motes` to PyPI, and `@mearman/motes-wasm` then `@mearman/motes` to npm. A tag pushed with GITHUB_TOKEN starts no workflow, which is why the publishing runs here rather than on the tag.
 #
 # A manual run (`gh workflow run ci.yml --ref main -f tag=v1.2.3`) builds and publishes that existing tag again and skips the checks and the release, which already passed for it; each publish skips a version its registry already holds, so the run finishes what an earlier one left unpublished. A manual run with no tag runs the checks and the release as a push to main would, then publishes whatever tag the release cuts. Nothing is committed back: the tag is the version.
 
@@ -10,6 +10,9 @@ on:
   push:
     branches: [main]
   pull_request:
+  # The only trigger that releases: a push to main checks and deploys but never cuts a version, so the release rate is set by this schedule and not by how often changes merge. crates.io refuses a crate's versions past a daily cap (see docs/publishing.md); every three hours is at most eight releases a day, and a run with no releasable commit cuts none.
+  schedule:
+    - cron: "17 */3 * * *"
   workflow_dispatch:
     inputs:
       tag:
@@ -482,7 +485,7 @@ jobs:
   release:
     name: Release
     needs: [check, wasm, pyodide, corpus, python, smoke, engines, rust, rust-platforms]
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.tag == ''))
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.tag == ''))
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
