@@ -1,0 +1,352 @@
+import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { CONTRAST_HELPERS } from "./support/page-contrast.ts";
+import { settleColours } from "./support/settle.ts";
+import { showOnly } from "./support/views.ts";
+import AxeBuilder from "@axe-core/playwright";
+
+const SCHEMES = ["light", "dark"] as const;
+/** The window the surfaces are read in: wide enough for the editor and the side panel beside the world. */
+const WINDOW = { height: 1080, width: 1920 };
+/** The least contrast of text against its background: WCAG 2.2 SC 1.4.3 Contrast (Minimum), level AA. */
+const TEXT_MIN = 4.5;
+/** The least contrast of a graphical object against what it is drawn on: WCAG 2.2 SC 1.4.11 Non-text Contrast. */
+const NON_TEXT_MIN = 3;
+/** How far from the workspace's corner a click lands, in pixels, clear of its scrollbars. */
+const EDGE_PX = 40;
+/** The WCAG levels the axe sweeps hold each surface to. */
+const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+/** How much of an offending element's markup a violation shows. */
+const HTML_SHOWN = 160;
+/** The dashed reference lines a plot draws before its crosshair. */
+const GRID_LINES = 3;
+/** Opening the model page on a loaded machine; this only guards against a hang. */
+const OPEN_MS = 60_000;
+
+/**
+ * Opens a model's page in a scheme.
+ * @param page - The page.
+ * @param scheme - The colour scheme.
+ * @param model - The model's id.
+ */
+async function open(page: Page, scheme: (typeof SCHEMES)[number], model: string): Promise<void> {
+  await page.emulateMedia({ colorScheme: scheme });
+  await page.setViewportSize(WINDOW);
+  await page.goto(`/#/model/${model}`);
+  await expect(page.getByRole("status", { name: "Snapshot digest" })).toBeVisible({
+    timeout: OPEN_MS,
+  });
+}
+
+/**
+ * Run in the page: one line for each element matching a selector that holds text of its own whose colour contrasts with what it is drawn on by less than the least, or one line saying nothing matched.
+ * @param selector - Which elements to read.
+ * @param least - The least contrast.
+ * @returns The page script.
+ */
+function textContrast(selector: string, least: number): string {
+  return `(() => {
+    ${CONTRAST_HELPERS}
+    const problems = [];
+    let count = 0;
+    for (const element of document.querySelectorAll(${JSON.stringify(selector)})) {
+      const own = [...element.childNodes].some((node) => node.nodeType === 3 && node.textContent.trim() !== "");
+      // A disabled control is exempt from the contrast rule.
+      if (!own || element.closest("[aria-disabled=true], [disabled], .blocklyMenuItemDisabled") !== null) continue;
+      const style = getComputedStyle(element);
+      const background = behind(element);
+      const colour = drawn(rgba(style.color), background);
+      count += 1;
+      const found = ratio(colour, background);
+      if (found < ${String(least)}) problems.push(JSON.stringify(element.textContent.trim().slice(0, 30)) + " is rgb(" + colour.slice(0, 3).map(Math.round) + ") on rgb(" + background.slice(0, 3).map(Math.round) + "): " + found.toFixed(2));
+    }
+    if (count === 0) problems.push("nothing matched " + ${JSON.stringify(selector)});
+    return problems;
+  })()`;
+}
+
+/** The two toasts the app draws for copying a link: the clipboard accepts it, or refuses it. */
+const CLIPBOARD_OUTCOMES = ["accepted", "refused"] as const;
+
+for (const scheme of SCHEMES) {
+  for (const outcome of CLIPBOARD_OUTCOMES) {
+    test(`the toast for a link the clipboard ${outcome} contrasts with its background in the ${scheme} scheme`, async ({
+      page,
+    }) => {
+      // The page's clipboard is a stub, so the toast for each outcome is drawn the same in every engine.
+      await page.addInitScript((accepts: boolean) => {
+        Reflect.set(navigator, "clipboard", {
+          writeText: async () => (accepts ? Promise.resolve() : Promise.reject(new Error("no"))),
+        });
+      }, outcome === "accepted");
+      await open(page, scheme, "life");
+      await page.getByRole("button", { name: "Copy link" }).click();
+      await expect(page.locator(".mantine-Notification-root").first()).toBeVisible();
+      await settleColours(page);
+      const failures: unknown = await page.evaluate(
+        textContrast(".mantine-Notification-root, .mantine-Notification-root *", TEXT_MIN),
+      );
+      expect(failures).toEqual([]);
+    });
+  }
+}
+
+/** The code views, each with a model whose source has strings, numbers, comments and keywords. */
+const CODE_VIEWS = ["TypeScript", "Python"] as const;
+
+for (const scheme of SCHEMES) {
+  for (const view of CODE_VIEWS) {
+    test(`every token colour of the ${view} view contrasts with the editor's background in the ${scheme} scheme`, async ({
+      page,
+    }) => {
+      await open(page, scheme, "life");
+      await showOnly(page, view);
+      await settleColours(page);
+      const failures: unknown = await page.evaluate(
+        textContrast(
+          ".cm-content .cm-line, .cm-content .cm-line span, .cm-gutterElement",
+          TEXT_MIN,
+        ),
+      );
+      expect(failures).toEqual([]);
+    });
+  }
+}
+
+/**
+ * Run in the page: one line for each scrolling element that sets a scrollbar colour, or whose scrollbars Blockly draws, whose thumb contrasts with what it sits on by less than the least.
+ * @returns The page script.
+ */
+const SCROLLBARS = `(() => {
+  ${CONTRAST_HELPERS}
+  const problems = [];
+  let count = 0;
+  for (const element of document.querySelectorAll("*")) {
+    const style = getComputedStyle(element);
+    // The colour is inherited, so only a box that scrolls draws a thumb with it.
+    if (style.scrollbarColor === "auto" || !["auto", "scroll"].includes(style.overflowX) && !["auto", "scroll"].includes(style.overflowY)) continue;
+    // The thumb is the first of the two colours: the second is the track, which the app leaves clear.
+    const thumb = rgba(style.scrollbarColor.slice(0, style.scrollbarColor.indexOf(")") + 1));
+    const background = behind(element);
+    count += 1;
+    const found = ratio(drawn(thumb, background), background);
+    if (found < ${String(NON_TEXT_MIN)}) problems.push((element.getAttribute("aria-label") ?? element.className) + ": thumb " + found.toFixed(2));
+  }
+  for (const handle of document.querySelectorAll(".blocklyScrollbarHandle")) {
+    const holder = handle.closest(".injectionDiv");
+    // The workspace's svg paints its own background, under the scrollbars.
+    const background = rgba(getComputedStyle(holder.querySelector("svg.blocklySvg")).backgroundColor);
+    const style = getComputedStyle(handle);
+    const fill = rgba(style.fill);
+    fill[3] *= parseFloat(style.fillOpacity) * parseFloat(style.opacity);
+    count += 1;
+    const found = ratio(drawn(fill, background), background);
+    if (found < ${String(NON_TEXT_MIN)}) problems.push("a Blockly scrollbar: thumb " + found.toFixed(2));
+  }
+  if (count === 0) problems.push("no scrollbar was found to measure");
+  return problems;
+})()`;
+
+for (const scheme of SCHEMES) {
+  test(`every scrollbar thumb contrasts with what it sits on in the ${scheme} scheme`, async ({
+    page,
+  }) => {
+    await open(page, scheme, "life");
+    await settleColours(page);
+    const failures: unknown = await page.evaluate(SCROLLBARS);
+    expect(failures).toEqual([]);
+  });
+}
+
+/**
+ * Run in the page: one line for each text drawn by Blockly inside a root, in a block or a flyout, that contrasts with the fill it is drawn on (its field's box, else its block's body, else the flyout's background) by less than the text least, or one line saying no text was found.
+ * @param root - A selector for the part of the page to read.
+ * @returns The page script.
+ */
+function blocklyText(root: string): string {
+  return `(() => {
+    ${CONTRAST_HELPERS}
+    const problems = [];
+    let count = 0;
+    const fillOf = (element, fallback) => {
+      const style = getComputedStyle(element);
+      const colour = rgba(style.fill);
+      colour[3] *= parseFloat(style.fillOpacity);
+      return drawn(colour, fallback);
+    };
+    for (const container of document.querySelectorAll(${JSON.stringify(root)})) {
+      const flyout = container.closest(".blocklyFlyout");
+      const sheet = flyout === null ? [255, 255, 255, 1] : fillOf(flyout.querySelector(".blocklyFlyoutBackground"), [255, 255, 255, 1]);
+      for (const text of container.querySelectorAll("text")) {
+        if (text.textContent.trim() === "") continue;
+        const block = text.closest(".blocklyDraggable");
+        const field = text.parentElement.querySelector(":scope > rect.blocklyFieldRect");
+        const body = block === null ? sheet : fillOf(block.querySelector(":scope > path.blocklyPath"), sheet);
+        const background = field === null ? body : fillOf(field, body);
+        const colour = fillOf(text, background);
+        count += 1;
+        const found = ratio(colour, background);
+        if (found < ${String(TEXT_MIN)}) problems.push(JSON.stringify(text.textContent.trim().slice(0, 24)) + " is rgb(" + colour.slice(0, 3).map(Math.round) + ") on rgb(" + background.slice(0, 3).map(Math.round) + "): " + found.toFixed(2));
+      }
+    }
+    if (count === 0) problems.push("no Blockly text was found in ${root}");
+    return problems;
+  })()`;
+}
+
+for (const scheme of SCHEMES) {
+  test(`every block's text contrasts with its block and its fields in the ${scheme} scheme`, async ({
+    page,
+  }) => {
+    await open(page, scheme, "life");
+    await showOnly(page, "Blocks");
+    await settleColours(page);
+    const failures: unknown = await page.evaluate(blocklyText(".blocklyWorkspace"));
+    expect(failures).toEqual([]);
+  });
+
+  test(`the toolbox, its flyout and the flyout's blocks contrast with their backgrounds in the ${scheme} scheme`, async ({
+    page,
+  }) => {
+    await open(page, scheme, "life");
+    await showOnly(page, "Blocks");
+    const toolbox = page.locator(".blocklyToolbox");
+    await expect(toolbox).toBeVisible();
+    await toolbox.locator(".blocklyToolboxCategory").first().click();
+    await expect(page.locator(".blocklyFlyout .blocklyDraggable").first()).toBeVisible();
+    await settleColours(page);
+    const labels: unknown = await page.evaluate(
+      textContrast(".blocklyToolbox .blocklyToolboxCategoryLabel", TEXT_MIN),
+    );
+    expect(labels).toEqual([]);
+    const flyout: unknown = await page.evaluate(blocklyText(".blocklyFlyout"));
+    expect(flyout).toEqual([]);
+  });
+
+  test(`the block editor's context menu contrasts with its background in the ${scheme} scheme`, async ({
+    page,
+  }) => {
+    await open(page, scheme, "life");
+    await showOnly(page, "Blocks");
+    // Away from the blocks, which cover the middle of the workspace.
+    const workspace = page.locator(".blocklyMainBackground").first();
+    const box = await workspace.boundingBox();
+    if (box === null) {
+      throw new Error("the workspace is not laid out");
+    }
+    await workspace.click({
+      button: "right",
+      position: { x: box.width - EDGE_PX, y: box.height - EDGE_PX },
+    });
+    await expect(page.locator(".blocklyContextMenu").first()).toBeVisible();
+    await settleColours(page);
+    const failures: unknown = await page.evaluate(textContrast(".blocklyContextMenu *", TEXT_MIN));
+    expect(failures).toEqual([]);
+  });
+}
+
+for (const scheme of SCHEMES) {
+  test(`a block field's editor and a dropdown's menu contrast with their backgrounds in the ${scheme} scheme`, async ({
+    page,
+  }) => {
+    await open(page, scheme, "life");
+    await showOnly(page, "Blocks");
+    const fields = page.locator(".blocklyWorkspace .blocklyEditableField");
+    await fields.first().click();
+    const input = page.locator("input.blocklyHtmlInput");
+    const dropdown = page.locator(".blocklyDropDownDiv");
+    // The first editable field is a typed one or a dropdown, whichever the model's first block holds; one of the two editors opens.
+    await expect(input.or(dropdown.locator(".blocklyMenuItem").first())).toBeVisible();
+    await settleColours(page);
+    const failures: unknown = await page.evaluate(`(() => {
+      ${CONTRAST_HELPERS}
+      const problems = [];
+      let count = 0;
+      for (const input of document.querySelectorAll("input.blocklyHtmlInput")) {
+        const style = getComputedStyle(input);
+        const background = behind(input);
+        count += 1;
+        const found = ratio(drawn(rgba(style.color), background), background);
+        if (found < ${String(TEXT_MIN)}) problems.push("a field editor's text rgb(" + rgba(style.color).slice(0, 3) + ") on rgb(" + background.slice(0, 3) + "): " + found.toFixed(2));
+      }
+      for (const item of document.querySelectorAll(".blocklyDropDownDiv .blocklyMenuItem, .blocklyDropDownDiv .blocklyMenuItemContent")) {
+        if (item.closest(".blocklyMenuItemDisabled") !== null) continue;
+        const background = behind(item);
+        count += 1;
+        const found = ratio(drawn(rgba(getComputedStyle(item).color), background), background);
+        if (found < ${String(TEXT_MIN)}) problems.push("a dropdown item " + JSON.stringify(item.textContent.trim().slice(0, 20)) + ": " + found.toFixed(2));
+      }
+      if (count === 0) problems.push("no open field editor was found to measure");
+      return problems;
+    })()`);
+    expect(failures).toEqual([]);
+  });
+
+  test(`the plot's hover crosshair contrasts with the plot in the ${scheme} scheme`, async ({
+    page,
+  }) => {
+    await open(page, scheme, "predator-prey");
+    const step = page.getByRole("button", { name: "Step" });
+    await step.click();
+    await step.click();
+    const plot = page.getByRole("img", { name: /^Metrics over time/u }).first();
+    await expect(plot).toBeVisible();
+    await plot.hover();
+    // The crosshair is drawn while the pointer is on the plot, and the settle helper moves the pointer away, so it is read as it stands.
+    await expect(plot.locator("line").nth(GRID_LINES)).toBeAttached();
+    const failures: unknown = await page.evaluate(`(() => {
+      ${CONTRAST_HELPERS}
+      const svg = document.querySelector('svg[aria-label^="Metrics over time"]');
+      const frame = rgba(getComputedStyle(svg.querySelector("rect")).fill);
+      const lines = [...svg.querySelectorAll("line")];
+      const crosshair = lines[lines.length - 1];
+      const found = ratio(rgba(getComputedStyle(crosshair).stroke), frame);
+      return found < ${String(NON_TEXT_MIN)} ? ["the crosshair is " + found.toFixed(2)] : [];
+    })()`);
+    expect(failures).toEqual([]);
+  });
+
+  test(`every panel tab passes axe in the ${scheme} scheme`, async ({ page }) => {
+    await open(page, scheme, "predator-prey");
+    const step = page.getByRole("button", { name: "Step" });
+    await step.click();
+    await step.click();
+    const tabs = page.getByRole("tab");
+    await expect(tabs.first()).toBeVisible();
+    const names = await tabs.allTextContents();
+    expect(names.length).toBeGreaterThan(1);
+    const seen = await names.reduce<Promise<string[]>>(async (previous, name) => {
+      const found = await previous;
+      await page.getByRole("tab", { exact: true, name }).first().click();
+      await settleColours(page);
+      const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
+
+      return [
+        ...found,
+        ...results.violations.flatMap((violation) =>
+          violation.nodes.map(
+            (node) => `${name}: ${violation.id}: ${node.html.slice(0, HTML_SHOWN)}`,
+          ),
+        ),
+      ];
+    }, Promise.resolve([]));
+    expect(seen).toEqual([]);
+  });
+
+  test(`the 3D view's axis labels and camera tools pass in the ${scheme} scheme`, async ({
+    page,
+  }) => {
+    await open(page, scheme, "life-cubic");
+    await expect(page.getByTestId("world-canvas")).toHaveAttribute("data-frames", /^[1-9]\d*$/u, {
+      timeout: OPEN_MS,
+    });
+    await settleColours(page);
+    const labels: unknown = await page.evaluate(textContrast("[aria-label^=Box] > span", TEXT_MIN));
+    expect(labels).toEqual([]);
+    const results = await new AxeBuilder({ page })
+      .include('[aria-label^="Box of"]')
+      .withTags(WCAG_TAGS)
+      .analyze();
+    expect(results.violations.map((violation) => violation.id)).toEqual([]);
+  });
+}
