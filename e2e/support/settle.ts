@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 /** How many animation frames in a row the colours must hold still for before the page counts as settled. */
 const STABLE_FRAMES = 2;
@@ -56,4 +56,34 @@ export async function settleColoursInPlace(page: Page): Promise<void> {
   await page.evaluate(
     `${WAIT_FOR_SETTLE}(${String(STABLE_FRAMES)}, ${String(SETTLE_HANG_GUARD_MS)})`,
   );
+}
+
+/**
+ * Run in the page with an element: resolves once the element's box has held still for the given number of animation frames. A box read before then can be one a floating panel (a popover, a menu) is about to leave, since such a panel is placed a frame after its content changes.
+ */
+const WAIT_FOR_BOX = `
+(async (element, [stableFrames, hangGuardMs]) => {
+  const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+  const started = performance.now();
+  const read = () => { const box = element.getBoundingClientRect(); return [box.x, box.y, box.width, box.height].join(","); };
+  let previous = read();
+  let stable = 0;
+  while (stable < stableFrames) {
+    if (performance.now() - started > hangGuardMs) {
+      throw new Error("the element never held still: " + previous);
+    }
+    await frame();
+    const current = read();
+    stable = current === previous ? stable + 1 : 0;
+    previous = current;
+  }
+})
+`;
+
+/**
+ * Waits for an element's box to hold still, so a check that reads where it is (its centre, what is drawn over it) reads where it ends up and not where it was a frame before a floating panel placed it.
+ * @param control - The element's locator, resolved to one visible element.
+ */
+export async function settleBox(control: Readonly<Locator>): Promise<void> {
+  await control.evaluate(WAIT_FOR_BOX, [STABLE_FRAMES, SETTLE_HANG_GUARD_MS]);
 }

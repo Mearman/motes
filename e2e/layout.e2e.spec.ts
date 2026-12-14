@@ -6,6 +6,7 @@ import { listModels } from "@mearman/motes-wasm";
 import { FIRST_FRAME } from "../app/src/editor/framing.ts";
 import { BLOCKS_MIN_PX, THREE_COLUMNS_PX } from "../app/src/workbench/sizes.ts";
 import { layoutEntry } from "./support/dock.ts";
+import { settleBox } from "./support/settle.ts";
 import { showView, viewControl } from "./support/views.ts";
 
 /** Models running across multiple coupled Rust Atlas tiers that display an architecture notice rather than a single-tier Blockly workspace. */
@@ -123,6 +124,8 @@ async function galleryModels(page: Page): Promise<string[]> {
  * @returns A description of what is wrong, or an empty string when it is reachable.
  */
 async function unreachable(control: Readonly<Locator>): Promise<string> {
+  // A control in a floating panel is placed a frame after its content changes, so its box is read once it holds still.
+  await settleBox(control);
   const box = await control.boundingBox();
   const size = control.page().viewportSize();
   if (box === null || size === null) {
