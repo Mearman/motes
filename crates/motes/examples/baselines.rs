@@ -1,6 +1,6 @@
-//! Regenerates the stored model baselines in `tests/baselines/models.json` from the shipped models.
+//! Regenerates the unified v3 golden & baseline manifest in `tests/golden/v3_manifest.json`.
 //!
-//! Run `cargo run -p motes --example baselines` after a deliberate change to a model and review the diff: a baseline moving is a behaviour change.
+//! Run `cargo run -p motes --example baselines` (or `golden`) after a deliberate change to a model and review the diff.
 
 use std::path::Path;
 
@@ -11,6 +11,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if let Some(directory) = path.parent() {
         std::fs::create_dir_all(directory)?;
     }
-    std::fs::write(&path, motes_fixtures::golden::render(&motes_fixtures::baselines::all()?))?;
+    std::fs::write(&path, motes_fixtures::golden::render(&motes_fixtures::golden::v3_manifest()?))?;
     Ok(())
 }

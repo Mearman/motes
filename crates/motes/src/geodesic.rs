@@ -2,7 +2,7 @@
 
 use crate::error::{Error, Result};
 use crate::js;
-use crate::topology::{Space, Topology, coordinates, no_cell};
+use crate::topology::{CellId, Space, SpaceKind, Topology, coordinates, no_cell};
 use std::collections::{BTreeMap, BTreeSet};
 
 const DIMENSIONS: usize = 3;
@@ -64,20 +64,19 @@ fn faces(corners: &[Vector]) -> Vec<[(usize, Vector); 3]> {
 
 /// A space whose cells are the vertices of a subdivided icosahedron projected onto the unit sphere. Twelve cells (the icosahedron corners) have five neighbours and every other cell has six.
 ///
-/// Each face is subdivided into `frequency` squared small triangles. A vertex is identified by the integer weights it gives the corners of its face, keyed by the corners with a non-zero weight, so a vertex shared by several faces is the same cell whichever face reaches it, with no float comparison. Cells are numbered in order of first appearance, walking the faces in order and, within a face, the weights (a, b, c) with b ascending and then c ascending. A centre is a unit vector, and a point belongs to the cell whose centre has the largest dot product with it.
-///
 /// ```
 /// use motes::geodesic::GeodesicSphere;
 /// use motes::Space;
 /// let sphere = GeodesicSphere::new(2)?;
 /// assert_eq!(sphere.cell_count(), 42);
-/// assert_eq!(sphere.neighbours(0).len(), 5);
+/// assert_eq!(sphere.neighbours(0)?.len(), 5);
 /// assert_eq!(sphere.cell_containing(&sphere.centre_of(17)?)?, Some(17));
 /// # Ok::<(), motes::Error>(())
 /// ```
 #[derive(Debug, Clone, PartialEq)]
 pub struct GeodesicSphere {
     frequency: usize,
+    frequency_u32: u32,
     centres: Vec<Vector>,
     topology: Topology,
 }
@@ -87,19 +86,21 @@ impl GeodesicSphere {
     ///
     /// # Errors
     ///
-    /// [`Error::InvalidSpec`] when the frequency is 0.
+    /// [`Error::InvalidSpec`] when the frequency is 0 or does not fit `u32`.
     pub fn new(frequency: usize) -> Result<Self> {
         if frequency < 1 {
             return Err(Error::InvalidSpec(
                 "frequency must be a positive integer, received 0".to_owned(),
             ));
         }
+        let frequency_u32 = u32::try_from(frequency)
+            .map_err(|_| Error::InvalidSpec("geodesic frequency exceeds 32 bits".to_owned()))?;
         let corners = corners();
         let mut centres: Vec<Vector> = Vec::new();
         let mut cell_of_key: BTreeMap<Vec<(usize, usize)>, usize> = BTreeMap::new();
-        let mut neighbour_sets: Vec<BTreeSet<usize>> = Vec::new();
+        let mut neighbour_sets: Vec<BTreeSet<CellId>> = Vec::new();
         for face in faces(&corners) {
-            let mut cell_of = |b: usize, c: usize| -> usize {
+            let mut cell_of = |b: usize, c: usize| -> Result<usize> {
                 let a = frequency - b - c;
                 let [(index_a, vector_a), (index_b, vector_b), (index_c, vector_c)] = face;
                 let key: Vec<(usize, usize)> = [(index_a, a), (index_b, b), (index_c, c)]
@@ -107,7 +108,7 @@ impl GeodesicSphere {
                     .filter(|(_, weight)| *weight != 0)
                     .collect();
                 if let Some(&known) = cell_of_key.get(&key) {
-                    return known;
+                    return Ok(known);
                 }
                 let (wa, wb, wc) = (js::usize_to_f64(a), js::usize_to_f64(b), js::usize_to_f64(c));
                 let [ax, ay, az] = vector_a;
@@ -125,40 +126,53 @@ impl GeodesicSphere {
                 centres.push([x / length, y / length, z / length]);
                 neighbour_sets.push(BTreeSet::new());
                 cell_of_key.insert(key, cell);
-                cell
+                Ok(cell)
             };
             for b in 0..=frequency {
                 for c in 0..=frequency - b {
-                    cell_of(b, c);
+                    let _ = cell_of(b, c)?;
                 }
             }
             let mut links = Vec::new();
             for b in 0..frequency {
                 for c in 0..frequency - b {
-                    let origin = cell_of(b, c);
-                    let along_b = cell_of(b + 1, c);
-                    let along_c = cell_of(b, c + 1);
+                    let origin = cell_of(b, c)?;
+                    let along_b = cell_of(b + 1, c)?;
+                    let along_c = cell_of(b, c + 1)?;
                     links.extend([(origin, along_b), (origin, along_c), (along_b, along_c)]);
                 }
             }
             for (a, b) in links {
+                let cell_a = js::usize_to_cell(a)?;
+                let cell_b = js::usize_to_cell(b)?;
                 if let Some(set) = neighbour_sets.get_mut(a) {
-                    set.insert(b);
+                    set.insert(cell_b);
                 }
                 if let Some(set) = neighbour_sets.get_mut(b) {
-                    set.insert(a);
+                    set.insert(cell_a);
                 }
             }
         }
-        let lists: Vec<Vec<usize>> =
+        let lists: Vec<Vec<CellId>> =
             neighbour_sets.into_iter().map(|set| set.into_iter().collect()).collect();
-        Ok(Self { frequency, centres, topology: Topology::from_neighbour_lists(&lists)? })
+        Ok(Self {
+            frequency,
+            frequency_u32,
+            centres,
+            topology: Topology::from_neighbour_lists(&lists)?,
+        })
     }
 
     /// How many segments each icosahedron edge is divided into.
     #[must_use]
     pub const fn frequency(&self) -> usize {
         self.frequency
+    }
+
+    /// The explicit CSR [`Topology`] of this geodesic sphere.
+    #[must_use]
+    pub const fn topology(&self) -> &Topology {
+        &self.topology
     }
 }
 
@@ -172,24 +186,33 @@ fn dot(a: Vector, b: Vector) -> f64 {
 }
 
 impl Space for GeodesicSphere {
-    fn topology(&self) -> &Topology {
-        &self.topology
+    fn cell_count(&self) -> u64 {
+        self.topology.cell_count()
     }
 
     fn dimensions(&self) -> usize {
         DIMENSIONS
     }
 
-    fn centre_of(&self, cell: usize) -> Result<Vec<f64>> {
-        self.centres.get(cell).map(|centre| centre.to_vec()).ok_or_else(|| no_cell(cell))
+    fn dense_topology(&self) -> Option<&Topology> {
+        Some(&self.topology)
     }
 
-    fn cell_containing(&self, point: &[f64]) -> Result<Option<usize>> {
+    fn kind(&self) -> SpaceKind {
+        SpaceKind::Geodesic { frequency: self.frequency_u32 }
+    }
+
+    fn centre_of(&self, cell: CellId) -> Result<Vec<f64>> {
+        let index = js::cell_to_usize(cell).map_err(|_| no_cell(cell))?;
+        self.centres.get(index).map(|centre| centre.to_vec()).ok_or_else(|| no_cell(cell))
+    }
+
+    fn cell_containing(&self, point: &[f64]) -> Result<Option<CellId>> {
         let vector: Vector = coordinates(point)?;
         if vector.iter().all(|coordinate| *coordinate == 0.0) {
             return Err(Error::InvalidArgument("the zero vector has no direction".to_owned()));
         }
-        let mut best = 0;
+        let mut best: usize = 0;
         let mut best_dot = f64::NEG_INFINITY;
         for (cell, centre) in self.centres.iter().enumerate() {
             let dot = dot(vector, *centre);
@@ -198,6 +221,14 @@ impl Space for GeodesicSphere {
                 best = cell;
             }
         }
-        Ok(Some(best))
+        Ok(Some(js::usize_to_cell(best)?))
+    }
+
+    fn neighbours_into(&self, cell: CellId, out: &mut Vec<CellId>) -> Result<()> {
+        if cell >= self.cell_count() {
+            return Err(no_cell(cell));
+        }
+        out.extend_from_slice(self.topology.neighbours(cell));
+        Ok(())
     }
 }

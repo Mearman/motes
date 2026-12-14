@@ -1,4 +1,5 @@
 use super::*;
+use crate::topology::Space;
 
 const SEEDS: [u32; 8] = [1, 2, 3, 4, 5, 6, 7, 8];
 type TestResult = core::result::Result<(), Box<dyn core::error::Error>>;
@@ -24,8 +25,8 @@ fn the_network_keeps_its_links_under_any_rewiring() -> TestResult {
 fn an_unrewired_ring_gives_every_node_the_nodes_either_side() -> TestResult {
     let mut rng = Rng::new(1);
     let network = Network::small_world(20, 2, 0.0, &mut rng)?;
-    assert_eq!(network.neighbours(0), &[1, 2, 18, 19]);
-    assert_eq!(network.neighbours(10), &[8, 9, 11, 12]);
+    assert_eq!(network.neighbours(0)?, vec![1, 2, 18, 19]);
+    assert_eq!(network.neighbours(10)?, vec![8, 9, 11, 12]);
     Ok(())
 }
 

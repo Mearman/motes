@@ -15,6 +15,7 @@ use crate::model::{
 };
 use crate::search::parameter::{ParameterSpace, ParameterSpec, Values};
 use crate::search::run::Metrics;
+use crate::topology::CellId;
 use crate::world::{SystemSpec, World, WorldSpec};
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -34,7 +35,7 @@ pub const DOWN: &str = "down";
 /// The basin a cell drains to: the cell number of its pit, or [`SEA`].
 pub const OUTLET: &str = "outlet";
 /// The label of the sea: every cell of the ring, and every land cell that drains off the land.
-pub const SEA: usize = 0;
+pub const SEA: CellId = 0;
 
 /// The world of a watershed of `values["size"]` land cells a side with the terrain of `seed`.
 ///
@@ -50,12 +51,12 @@ pub fn watershed_spec(values: &Values, seed: u32) -> Result<WorldSpec> {
     let route = SystemSpec::synchronous("route", CELL, move |mote| {
         let slot = mote.slot();
         if !is_land(slot, size) {
-            mote.set(DOWN, js::usize_to_f64(slot))?;
-            return mote.set(OUTLET, js::usize_to_f64(SEA));
+            mote.set(DOWN, js::u64_to_f64(slot))?;
+            return mote.set(OUTLET, js::u64_to_f64(SEA));
         }
         let mut lowest = mote.get(HEIGHT)?;
         let mut target = slot;
-        for neighbour in mote.space().neighbours(slot).to_vec() {
+        for neighbour in mote.space().neighbours(slot)? {
             if !is_land(neighbour, size) {
                 target = neighbour;
                 break;
@@ -66,7 +67,7 @@ pub fn watershed_spec(values: &Values, seed: u32) -> Result<WorldSpec> {
                 target = neighbour;
             }
         }
-        mote.set(DOWN, js::usize_to_f64(target))?;
+        mote.set(DOWN, js::u64_to_f64(target))?;
         let outlet = if target == slot {
             slot
         } else if is_land(target, size) {
@@ -74,7 +75,7 @@ pub fn watershed_spec(values: &Values, seed: u32) -> Result<WorldSpec> {
         } else {
             SEA
         };
-        mote.set(OUTLET, js::usize_to_f64(outlet))
+        mote.set(OUTLET, js::u64_to_f64(outlet))
     });
     Ok(WorldSpec {
         space: ring_space(size)?,
@@ -91,13 +92,14 @@ pub fn watershed_spec(values: &Values, seed: u32) -> Result<WorldSpec> {
 }
 
 /// The cell number a stored label or drainage target holds.
-fn label_of(value: f64) -> Result<usize> {
-    js::exact_usize(value).ok_or_else(|| Error::OutOfRange(format!("{value} is not a cell number")))
+fn label_of(value: f64) -> Result<CellId> {
+    js::exact_u64(value).ok_or_else(|| Error::OutOfRange(format!("{value} is not a cell number")))
 }
 
 /// Every cell's drainage target and label, in cell order.
-fn drainage(world: &mut World, cells: usize) -> Result<Vec<(usize, usize)>> {
-    let mut found = Vec::with_capacity(cells);
+fn drainage(world: &World, cells: CellId) -> Result<Vec<(CellId, CellId)>> {
+    let cap = js::cell_to_usize(cells)?;
+    let mut found = Vec::with_capacity(cap);
     for cell in 0..cells {
         found.push((
             label_of(world.read(CELL, cell, DOWN)?)?,
@@ -143,13 +145,14 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
 }
 
 /// The basins found so far, how big the largest is, how many cells lie on a divide and how many labels are still unsettled.
-fn measure(world: &mut World, size: usize, cells: usize) -> Result<Metrics> {
+fn measure(world: &World, size: usize, cells: CellId) -> Result<Metrics> {
     let found = drainage(world, cells)?;
     let width = size + 2;
-    let mut sizes: BTreeMap<usize, usize> = BTreeMap::new();
+    let mut sizes: BTreeMap<CellId, usize> = BTreeMap::new();
     let mut unsettled = 0.0;
     let mut divide = 0.0;
-    for (cell, &(down, label)) in found.iter().enumerate() {
+    for (cell_idx, &(down, label)) in found.iter().enumerate() {
+        let cell = js::usize_to_cell(cell_idx)?;
         if !is_land(cell, size) {
             continue;
         }
@@ -157,16 +160,22 @@ fn measure(world: &mut World, size: usize, cells: usize) -> Result<Metrics> {
         let below = if down == cell {
             cell
         } else if is_land(down, size) {
-            found.get(down).map_or(SEA, |&(_, label)| label)
+            let down_idx = js::cell_to_usize(down)?;
+            found.get(down_idx).map_or(SEA, |&(_, label)| label)
         } else {
             SEA
         };
         if below != label {
             unsettled += 1.0;
         }
-        let across = [cell - 1, cell + 1, cell - width, cell + width].iter().any(|&other| {
-            is_land(other, size) && found.get(other).is_some_and(|&(_, other)| other != label)
-        });
+        let across =
+            [cell_idx - 1, cell_idx + 1, cell_idx - width, cell_idx + width].iter().any(|&other| {
+                let Ok(other_cell) = js::usize_to_cell(other) else {
+                    return false;
+                };
+                is_land(other_cell, size)
+                    && found.get(other).is_some_and(|&(_, other)| other != label)
+            });
         if across {
             divide += 1.0;
         }
@@ -234,39 +243,43 @@ mod tests {
         instantiate(&watershed()?, &values, seed)
     }
 
-    fn labels(instance: &mut ModelInstance) -> Result<Vec<f64>> {
-        land_values(&mut instance.world, SIDE, OUTLET)
+    fn labels(instance: &ModelInstance) -> Result<Vec<f64>> {
+        land_values(instance.world()?, SIDE, OUTLET)
     }
 
     /// The basin of every land cell found from the terrain alone, by following the lowest lower neighbour (a ring neighbour counts as lowest) down to a pit or the sea.
-    fn reference_labels(instance: &mut ModelInstance) -> Result<Vec<usize>> {
+    fn reference_labels(instance: &ModelInstance) -> Result<Vec<CellId>> {
+        let world = instance.world()?;
         let mut heights = Vec::new();
         for cell in 0..instance.space.cell_count() {
-            heights.push(instance.world.read(CELL, cell, HEIGHT)?);
+            heights.push(world.read(CELL, cell, HEIGHT)?);
         }
-        let descend = |cell: usize| -> Option<usize> {
-            let mut lowest = *heights.get(cell)?;
+        let descend = |cell: CellId| -> Result<CellId> {
+            let cell_idx = js::cell_to_usize(cell)?;
+            let mut lowest =
+                *heights.get(cell_idx).ok_or_else(|| Error::OutOfRange("cell".to_owned()))?;
             let mut target = cell;
-            for &neighbour in instance.space.neighbours(cell) {
+            for neighbour in instance.space.neighbours(cell)? {
                 if !is_land(neighbour, SIDE) {
-                    return Some(neighbour);
+                    return Ok(neighbour);
                 }
-                let height = *heights.get(neighbour)?;
+                let neighbour_idx = js::cell_to_usize(neighbour)?;
+                let height = *heights
+                    .get(neighbour_idx)
+                    .ok_or_else(|| Error::OutOfRange("neighbour".to_owned()))?;
                 if height < lowest {
                     lowest = height;
                     target = neighbour;
                 }
             }
-            Some(target)
+            Ok(target)
         };
         let mut found = Vec::new();
         for y in 0..SIDE {
             for x in 0..SIDE {
                 let mut cell = land_cell(SIDE, x, y);
                 loop {
-                    let Some(next) = descend(cell) else {
-                        return Err(Error::OutOfRange("cell".to_owned()));
-                    };
+                    let next = descend(cell)?;
                     if next == cell {
                         found.push(cell);
                         break;
@@ -286,11 +299,11 @@ mod tests {
     fn labels_every_cell_by_the_pit_or_the_sea_it_drains_to() -> TestResult {
         for seed in seeds(SEEDS) {
             let mut instance = build_with(0.0, RELIEF_DEFAULT, seed)?;
-            instance.world.run(SETTLE_TICKS)?;
+            instance.run(SETTLE_TICKS)?;
             assert!(js::equal(metric(&instance.metrics()?, "unsettled")?, 0.0), "seed {seed}");
-            let found: Vec<usize> =
-                labels(&mut instance)?.into_iter().map(label_of).collect::<Result<_>>()?;
-            assert_eq!(found, reference_labels(&mut instance)?, "seed {seed}");
+            let found: Vec<CellId> =
+                labels(&instance)?.into_iter().map(label_of).collect::<Result<_>>()?;
+            assert_eq!(found, reference_labels(&instance)?, "seed {seed}");
         }
         Ok(())
     }
@@ -300,10 +313,10 @@ mod tests {
         for seed in seeds(SEEDS) {
             let mut dry = build_with(0.0, RELIEF_DEFAULT, seed)?;
             let mut wet = build_with(0.05, RELIEF_DEFAULT, seed)?;
-            dry.world.run(SETTLE_TICKS)?;
-            wet.world.run(SETTLE_TICKS)?;
+            dry.run(SETTLE_TICKS)?;
+            wet.run(SETTLE_TICKS)?;
             assert!(metric(&wet.metrics()?, "stored")? > WET, "seed {seed}");
-            assert_eq!(labels(&mut dry)?, labels(&mut wet)?, "seed {seed}");
+            assert_eq!(labels(&dry)?, labels(&wet)?, "seed {seed}");
         }
         Ok(())
     }
@@ -312,7 +325,7 @@ mod tests {
     fn finds_several_basins_and_a_divide_between_them() -> TestResult {
         for seed in seeds(SEEDS) {
             let mut instance = build_with(0.0, RELIEF_DEFAULT, seed)?;
-            instance.world.run(SETTLE_TICKS)?;
+            instance.run(SETTLE_TICKS)?;
             let metrics = instance.metrics()?;
             assert!(metric(&metrics, "basins")? >= BASINS_FLOOR, "seed {seed}");
             let largest = metric(&metrics, "largestShare")?;
@@ -327,7 +340,7 @@ mod tests {
     fn makes_a_pit_of_every_cell_of_a_flat_plane_that_does_not_touch_the_edge() -> TestResult {
         for seed in seeds(SEEDS) {
             let mut instance = build_with(0.0, 0.0, seed)?;
-            instance.world.run(SETTLE_TICKS)?;
+            instance.run(SETTLE_TICKS)?;
             let metrics = instance.metrics()?;
             // The inner cells are pits of their own and the cells beside the ring drain to the sea.
             let inner = (SIDE - 2) * (SIDE - 2);

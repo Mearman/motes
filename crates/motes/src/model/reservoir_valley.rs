@@ -18,6 +18,7 @@ use crate::model::{
 use crate::noise::value_noise;
 use crate::search::parameter::{ParameterSpace, ParameterSpec, Values};
 use crate::search::run::Metrics;
+use crate::topology::CellId;
 use crate::world::{SystemSpec, World, WorldSpec};
 use std::sync::Arc;
 
@@ -42,7 +43,7 @@ const RIPPLE: f64 = 0.3;
 /// The wavelength of the ripple, in cells.
 const RIPPLE_WAVELENGTH: f64 = 3.0;
 /// The rain misses this fraction of the land's width at each side, expressed as its divisor.
-const CATCHMENT_MARGIN_DIVISOR: usize = 4;
+const CATCHMENT_MARGIN_DIVISOR: u64 = 4;
 /// The dam is this many cells thick.
 const DAM_THICKNESS: usize = 2;
 
@@ -56,21 +57,23 @@ pub const fn dam_column(size: usize) -> usize {
 }
 
 /// The position of a land cell along and across the land, from 0.
-const fn position_of(cell: usize, size: usize) -> (usize, usize) {
-    let width = size + 2;
-    (cell % width - 1, cell / width - 1)
+fn position_of(cell: CellId, size: usize) -> Result<(u64, u64)> {
+    let size_u64 = js::usize_to_cell(size)?;
+    let width = size_u64 + 2;
+    Ok(((cell % width).saturating_sub(1), (cell / width).saturating_sub(1)))
 }
 
 /// Whether the storm rains on a land cell: the middle of the valley above the dam, so that none of it falls on the side walls beside the ring, where it would drain without ever reaching the dam.
-const fn in_catchment(cell: usize, size: usize) -> bool {
-    let (column, row) = position_of(cell, size);
-    column < dam_column(size)
-        && row >= size / CATCHMENT_MARGIN_DIVISOR
-        && row < size - size / CATCHMENT_MARGIN_DIVISOR
+fn in_catchment(cell: CellId, size: usize) -> Result<bool> {
+    let (column, row) = position_of(cell, size)?;
+    let size_u64 = js::usize_to_cell(size)?;
+    let dam = js::usize_to_cell(dam_column(size))?;
+    let margin = size_u64 / CATCHMENT_MARGIN_DIVISOR;
+    Ok(column < dam && row >= margin && row < size_u64 - margin)
 }
 
 /// The height of the valley at a land cell with a dam of `dam` height: floor plus wall plus ripple, raised to the crest across the dam.
-fn valley_height(cell: usize, size: usize, dam: f64, seed: u32, x: f64, y: f64) -> f64 {
+fn valley_height(cell: CellId, size: usize, dam: f64, seed: u32, x: f64, y: f64) -> Result<f64> {
     let length = js::usize_to_f64(size);
     let centre = (length - 1.0) / 2.0;
     let across = (y - centre) / centre;
@@ -78,13 +81,15 @@ fn valley_height(cell: usize, size: usize, dam: f64, seed: u32, x: f64, y: f64) 
     let wall = WALL_HEIGHT * across * across;
     let ripple = RIPPLE * value_noise(seed, &[x / RIPPLE_WAVELENGTH, y / RIPPLE_WAVELENGTH]);
     let natural = floor + wall + ripple;
-    let (column, _) = position_of(cell, size);
-    if column >= dam_column(size) && column < dam_column(size) + DAM_THICKNESS {
+    let (column, _) = position_of(cell, size)?;
+    let dam_start = js::usize_to_cell(dam_column(size))?;
+    let dam_end = js::usize_to_cell(dam_column(size) + DAM_THICKNESS)?;
+    if column >= dam_start && column < dam_end {
         let fall = FLOOR_FALL * (1.0 - js::usize_to_f64(dam_column(size)) / length);
         let crest = fall + dam;
-        return quantise_height(js::max(natural, crest));
+        return Ok(quantise_height(js::max(natural, crest)));
     }
-    quantise_height(natural)
+    Ok(quantise_height(natural))
 }
 
 /// The world of a valley of `values["size"]` land cells with a dam of `values["damHeight"]`.
@@ -104,11 +109,11 @@ pub fn reservoir_valley_spec(values: &Values, seed: u32) -> Result<WorldSpec> {
                 return Ok(0.0);
             }
             let (x, y) = plane(&space.centre_of(cell)?)?;
-            Ok(valley_height(cell, size, dam, seed, x - 1.0, y - 1.0))
+            valley_height(cell, size, dam, seed, x - 1.0, y - 1.0)
         }));
     let storm = SystemSpec::synchronous("storm", CELL, move |mote| {
         let slot = mote.slot();
-        if mote.tick() < STORM_TICKS && is_land(slot, size) && in_catchment(slot, size) {
+        if mote.tick() < STORM_TICKS && is_land(slot, size) && in_catchment(slot, size)? {
             mote.transfer(DEPTH, 0, slot, rain)?;
         }
         Ok(())
@@ -165,7 +170,7 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
 }
 
 /// The lake, the flood below the dam and the water by account.
-fn measure(world: &mut World, size: usize) -> Result<Metrics> {
+fn measure(world: &World, size: usize) -> Result<Metrics> {
     let water = ledger(world, size)?;
     let depths = land_values(world, size, DEPTH)?;
     let marks = land_values(world, size, FLOODED)?;
@@ -275,13 +280,13 @@ mod tests {
         for seed in seeds(SEEDS) {
             let values = Values::new().with("size", js::usize_to_f64(SIDE));
             let mut instance = instantiate(&reservoir_valley()?, &values, seed)?;
-            instance.world.run(BASELINE_TICKS)?;
+            instance.run(BASELINE_TICKS)?;
             let metrics = instance.metrics()?;
             assert!(metric(&metrics, "rained")? > 0.0, "seed {seed}");
             let held = metric(&metrics, "storedVolume")? + metric(&metrics, "overflow")?;
             assert!(js::equal(held, metric(&metrics, "rained")?), "seed {seed}");
             assert!(
-                js::equal(instance.world.total(CELL, DEPTH)?, reservoir_water()),
+                js::equal(instance.world()?.total(CELL, DEPTH)?, reservoir_water()),
                 "seed {seed}"
             );
         }

@@ -4,7 +4,7 @@ use crate::cubic::Neighbourhood;
 use crate::error::{Error, Result};
 use crate::js;
 use crate::kind::{FieldSpec, KindSpec};
-use crate::model::shared::{at, count, layer, pick, square_torus};
+use crate::model::shared::{at, count, layer, pick, pick_cell, square_torus};
 use crate::model::{
     AgentLayerSpec, LayerRange, ModelCategory, ModelDefinition, ModelInstance, PaletteName,
     define_model,
@@ -85,7 +85,7 @@ pub fn rabbits_grass_spec(values: &Values, seed: u32) -> Result<WorldSpec> {
     let graze = SystemSpec::sequential("graze", RABBIT, move |mote| {
         let here =
             mote.cell()?.ok_or_else(|| Error::OutOfRange("a rabbit left the world".to_owned()))?;
-        let neighbours = mote.space().neighbours(here).to_vec();
+        let neighbours = mote.space().neighbours(here)?;
         let target = at(&neighbours, pick(mote.rng(), neighbours.len())?, "a neighbouring cell")?;
         let centre = mote.space().centre_of(target)?;
         mote.move_to(&centre)?;
@@ -128,7 +128,7 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
         }
     }
     for _ in 0..count(values, "rabbits-grass", "initial_rabbits")? {
-        let cell = pick(&mut scatter, cells)?;
+        let cell = pick_cell(&mut scatter, cells)?;
         let position = space.centre_of(cell)?;
         // Below the birth threshold, so a rabbit's first offspring depends on food it has eaten.
         let energy = 1.0 + js::round(scatter.next_float() * (rules.threshold - 2.0));
@@ -141,7 +141,7 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
     ];
     Ok(ModelInstance::new(world, space, layers, agents, |world| {
         Ok(Metrics::from([
-            ("rabbits".to_owned(), js::usize_to_f64(world.count(RABBIT)?)),
+            ("rabbits".to_owned(), js::u64_to_f64(world.count(RABBIT)?)),
             ("grass".to_owned(), world.total(PATCH, GRASS)?),
         ]))
     }))

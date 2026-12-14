@@ -4,7 +4,7 @@ use crate::cubic::Neighbourhood;
 use crate::error::{Error, Result};
 use crate::js;
 use crate::kind::{FieldSpec, KindSpec};
-use crate::model::shared::{at, count, layer, pick, square_torus};
+use crate::model::shared::{at, count, layer, pick, pick_cell, square_torus};
 use crate::model::{
     AgentLayerSpec, LayerRange, ModelCategory, ModelDefinition, ModelInstance, PaletteName,
     define_model,
@@ -12,6 +12,7 @@ use crate::model::{
 use crate::rng::Rng;
 use crate::search::parameter::{ParameterSpace, ParameterSpec, Values};
 use crate::search::run::Metrics;
+use crate::topology::CellId;
 use crate::world::{Pass, SpawnInit, SystemSpec, World, WorldSpec};
 use std::sync::Arc;
 
@@ -79,10 +80,10 @@ fn rates(values: &Values) -> Result<Rates> {
 }
 
 /// Moves the animal to a random neighbouring cell and returns it.
-fn step(mote: &mut Pass<'_>) -> Result<usize> {
+fn step(mote: &mut Pass<'_>) -> Result<CellId> {
     let here =
         mote.cell()?.ok_or_else(|| Error::OutOfRange("an animal left the world".to_owned()))?;
-    let neighbours = mote.space().neighbours(here).to_vec();
+    let neighbours = mote.space().neighbours(here)?;
     let target = at(&neighbours, pick(mote.rng(), neighbours.len())?, "a neighbouring cell")?;
     let centre = mote.space().centre_of(target)?;
     mote.move_to(&centre)?;
@@ -182,7 +183,7 @@ fn scatter(world: &mut World, values: &Values, seed: u32) -> Result<()> {
         [(SHEEP, "initial_sheep", rates.sheep_gain), (WOLF, "initial_wolves", rates.wolf_gain)]
     {
         for _ in 0..count(values, "predator-prey", name)? {
-            let cell = pick(&mut scatter, cells)?;
+            let cell = pick_cell(&mut scatter, cells)?;
             let position = world.space().centre_of(cell)?;
             let energy = js::round(scatter.next_float() * 2.0 * gain) + 1.0;
             world.spawn(kind, &SpawnInit::at(position).with(ENERGY, energy))?;
@@ -207,8 +208,8 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
     ];
     Ok(ModelInstance::new(world, space, layers, agents, |world| {
         Ok(Metrics::from([
-            ("sheep".to_owned(), js::usize_to_f64(world.count(SHEEP)?)),
-            ("wolves".to_owned(), js::usize_to_f64(world.count(WOLF)?)),
+            ("sheep".to_owned(), js::u64_to_f64(world.count(SHEEP)?)),
+            ("wolves".to_owned(), js::u64_to_f64(world.count(WOLF)?)),
             ("grass".to_owned(), world.total(PATCH, GRASS)?),
         ]))
     }))

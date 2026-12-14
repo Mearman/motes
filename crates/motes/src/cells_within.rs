@@ -1,31 +1,36 @@
-//! Cells within a number of neighbour steps.
+//! Cells within a number of neighbour steps on any [`Space`].
 
 use crate::error::Result;
-use crate::topology::{Topology, no_cell};
+use crate::topology::{CellId, Space, no_cell};
 use std::collections::BTreeSet;
 
-/// The cells within `rings` steps of a cell along neighbour links: the cell itself, its neighbours, their neighbours and so on, in ascending order. A vision or interaction range that works on any topology.
+/// The cells within `rings` neighbour steps of a cell, in ascending order.
+///
+/// Includes the cell itself, its neighbours, their neighbours, and so on, in O(degree^rings) on any implicit or explicit [`Space`].
 ///
 /// ```
-/// use motes::{cells_within, cubic::{Axis, CubicLattice, Neighbourhood}, Space};
+/// use motes::{cells_within, cubic::{Axis, CubicLattice, Neighbourhood}};
 /// let line = CubicLattice::new(&[Axis::bounded(5)], Neighbourhood::VonNeumann)?;
-/// assert_eq!(cells_within(line.topology(), 2, 1)?, vec![1, 2, 3]);
+/// assert_eq!(cells_within(&line, 2, 1)?, vec![1, 2, 3]);
 /// # Ok::<(), motes::Error>(())
 /// ```
 ///
 /// # Errors
 ///
-/// [`crate::Error::OutOfRange`] when `cell` is not in the topology.
-pub fn cells_within(topology: &Topology, cell: usize, rings: usize) -> Result<Vec<usize>> {
-    if cell >= topology.cell_count() {
+/// [`crate::Error::OutOfRange`] when `cell` is not in the space.
+pub fn cells_within(space: &dyn Space, cell: CellId, rings: usize) -> Result<Vec<CellId>> {
+    if cell >= space.cell_count() {
         return Err(no_cell(cell));
     }
     let mut reached = BTreeSet::from([cell]);
     let mut frontier = vec![cell];
+    let mut scratch = Vec::new();
     for _ in 0..rings {
         let mut next = Vec::new();
         for from in frontier {
-            for &to in topology.neighbours(from) {
+            scratch.clear();
+            space.neighbours_into(from, &mut scratch)?;
+            for &to in &scratch {
                 if reached.insert(to) {
                     next.push(to);
                 }

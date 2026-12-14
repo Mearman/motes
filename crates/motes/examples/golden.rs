@@ -1,4 +1,4 @@
-//! Regenerates the committed golden files in `tests/golden/` from the engine.
+//! Regenerates the committed `v3_manifest.json` in `tests/golden/` from the engine.
 //!
 //! Run `cargo run -p motes --example golden` after a deliberate change to the engine and review the diff: a golden value moving is a behaviour change, and every platform must then reproduce the new values.
 

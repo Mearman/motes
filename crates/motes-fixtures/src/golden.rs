@@ -5,7 +5,10 @@
 use motes::cubic::{Axis, CubicLattice, Neighbourhood};
 use motes::geodesic::GeodesicSphere;
 use motes::hex::{HexLattice, HexLatticeOptions};
+use motes::model::{instantiate, model_by_id};
+use motes::network::NetworkSpace;
 use motes::noise::{FractalOptions, fractal_noise, hash_to_unit, value_noise};
+use motes::orbital::{OrbitalBodyKind, OrbitalBodySpec, OrbitalSystemSpace};
 use motes::search::gaussian_process::{GaussianProcess, Hyperparameters, normal_cdf};
 use motes::search::linear_algebra::{cholesky, symmetric_eigen, times};
 use motes::search::objective::{Direction, ObjectiveSpec};
@@ -22,15 +25,30 @@ use motes::search::searchers::random::RandomSearcher;
 use motes::search::searchers::sobol::{SobolOptions, SobolSearcher};
 use motes::search::sensitivity::morris::{MorrisOptions, morris};
 use motes::search::sensitivity::sobol_indices::{SobolIndicesOptions, sobol};
-use motes::topology::coordinates;
+use motes::topology::{Topology, coordinates};
+use motes::topopolis::{DEFAULT_SECONDS_PER_TICK, TopopolisSpace, TopopolisSpec};
 use motes::transfer::{DEFAULT_QUANTUM, Transfer, settle_transfers};
-use motes::{Error, Result, Rng, Space, World, cells_within, js, math};
+use motes::{
+    Error, FieldSpec, KindSpec, Result, Rng, Signal, Space, SystemSpec, UpdateMode, World,
+    WorldSpec, cells_within, js, math,
+};
 use serde_json::{Map, Value, json};
 use std::sync::Arc;
 
 use crate::benchmarks::{self, Benchmark};
 use crate::digest::{self, digest_doubles};
 use crate::worlds;
+
+/// Schema version locked into `v3_manifest.json`.
+pub const MANIFEST_FORMAT_VERSION: u32 = 3;
+/// Canonical schema layout descriptor hashed into `MANIFEST_SCHEMA_HASH`.
+pub const MANIFEST_SCHEMA_DESCRIPTOR: &str = "motes-v3-manifest|top:baselines,crossLanguageModels,formatVersion,maths,noise,rng,schemaHash,search,searchNumeric,spaces,transfers,worlds|space:axisSizes,cellContaining,cellCount,cellsWithin(0, 2),centres,kind,reverseEdge,rowStart,sources,targets|world:probesAfterEachTick,snapshots";
+
+/// Computes the deterministic FNV-1a schema hash for `v3_manifest.json`.
+#[must_use]
+pub fn manifest_schema_hash() -> String {
+    digest::fnv1a64(MANIFEST_SCHEMA_DESCRIPTOR.as_bytes())
+}
 
 /// The number of points in each grid of arguments of the elementary functions.
 const GRID: usize = 401;
@@ -289,8 +307,28 @@ pub fn noise() -> Result<Value> {
     Ok(json!({ "hashToUnit": hashes, "valueNoise": values, "fractalNoise": fractal }))
 }
 
+fn canonicalise_numbers(value: Value) -> Value {
+    match value {
+        Value::Number(num) => {
+            if let Some(v) = num.as_f64()
+                && v.is_finite()
+                && !(v == 0.0 && v.is_sign_negative())
+                && let Some(whole) = js::exact_u64(v.abs()).and_then(|w| i64::try_from(w).ok())
+            {
+                return if v < 0.0 { json!(-whole) } else { json!(whole) };
+            }
+            Value::Number(num)
+        }
+        Value::Array(items) => Value::Array(items.into_iter().map(canonicalise_numbers).collect()),
+        Value::Object(map) => {
+            Value::Object(map.into_iter().map(|(k, v)| (k, canonicalise_numbers(v))).collect())
+        }
+        other => other,
+    }
+}
+
 fn space_entry(space: &dyn Space) -> Result<Value> {
-    let topology = space.topology();
+    let topology = Topology::materialize(space, 4096)?;
     let centres: Vec<Value> = (0..space.cell_count())
         .map(|cell| space.centre_of(cell).map(bits_all))
         .collect::<Result<_>>()?;
@@ -303,34 +341,89 @@ fn space_entry(space: &dyn Space) -> Result<Value> {
         containing.push(json!(space.cell_containing(&point)?));
     }
     Ok(json!({
+        "axisSizes": space.axis_sizes(),
+        "cellCount": space.cell_count(),
+        "kind": canonicalise_numbers(json!(space.kind())),
         "rowStart": topology.row_start(),
         "targets": topology.targets(),
         "sources": topology.sources(),
         "reverseEdge": topology.reverse_edge(),
         "centres": centres,
         "cellContaining": containing,
-        "cellsWithin(0, 2)": cells_within(topology, 0, 2)?,
+        "cellsWithin(0, 2)": cells_within(space, 0, 2)?,
     }))
 }
 
-/// Compressed rows, centres and point lookups of cubic, hexagonal and geodesic spaces.
+fn sample_orbital_space() -> Result<OrbitalSystemSpace> {
+    OrbitalSystemSpace::new(
+        "Eta Leporis",
+        vec![
+            OrbitalBodySpec {
+                name: "Eta Leporis".to_owned(),
+                body_kind: OrbitalBodyKind::Star,
+                semi_major_au: 0.0,
+                initial_angle_rad: 0.0,
+                angular_velocity_rad_per_tick: 0.0,
+                z_au: 0.0,
+            },
+            OrbitalBodySpec {
+                name: "Quin".to_owned(),
+                body_kind: OrbitalBodyKind::RockyDead,
+                semi_major_au: 1.4,
+                initial_angle_rad: 0.25,
+                angular_velocity_rad_per_tick: 0.005,
+                z_au: 0.0,
+            },
+            OrbitalBodySpec {
+                name: "Sector 0".to_owned(),
+                body_kind: OrbitalBodyKind::TopopolisSector,
+                semi_major_au: 1.9,
+                initial_angle_rad: 0.0,
+                angular_velocity_rad_per_tick: 0.002,
+                z_au: 0.02,
+            },
+            OrbitalBodySpec {
+                name: "Sector 1".to_owned(),
+                body_kind: OrbitalBodyKind::TopopolisSector,
+                semi_major_au: 1.9,
+                initial_angle_rad: 2.0,
+                angular_velocity_rad_per_tick: 0.002,
+                z_au: -0.02,
+            },
+            OrbitalBodySpec {
+                name: "Dock 0".to_owned(),
+                body_kind: OrbitalBodyKind::SpaceDock,
+                semi_major_au: 1.9,
+                initial_angle_rad: 1.0,
+                angular_velocity_rad_per_tick: 0.002,
+                z_au: 0.0,
+            },
+        ],
+        DEFAULT_SECONDS_PER_TICK,
+    )
+}
+
+/// Compressed rows, centres and point lookups of cubic, hexagonal, geodesic, network, topopolis, and orbital spaces.
 ///
 /// # Errors
 ///
 /// Never in practice: every shape is valid.
 pub fn spaces() -> Result<Value> {
     let mut out = Map::new();
-    let sizes = [1_usize, 2, 3];
+    let sizes = [1_u64, 2, 3];
     for dimensions in 1..=4_usize {
         for wrap in [false, true] {
             for neighbourhood in [Neighbourhood::Moore, Neighbourhood::VonNeumann] {
                 for size in sizes {
-                    // A four-dimensional lattice grows as the fourth power of its side, so only the small sides are recorded.
                     if dimensions == 4 && size > 2 {
                         continue;
                     }
-                    let axes: Vec<Axis> =
-                        (0..dimensions).map(|axis| Axis { size: size + axis % 2, wrap }).collect();
+                    let axes: Vec<Axis> = (0..dimensions)
+                        .map(|axis| {
+                            let extra = u64::from(!axis.is_multiple_of(2));
+                            Axis { size: size + extra, wrap }
+                        })
+                        .collect();
                     let name = format!(
                         "cubic {dimensions}d size {size} {} {neighbourhood:?}",
                         if wrap { "wrapped" } else { "bounded" }
@@ -340,7 +433,7 @@ pub fn spaces() -> Result<Value> {
             }
         }
     }
-    for (columns, rows) in [(1_usize, 1_usize), (2, 3), (3, 3), (5, 4)] {
+    for (columns, rows) in [(1_u64, 1_u64), (2, 3), (3, 3), (5, 4)] {
         for wrap_q in [false, true] {
             for wrap_r in [false, true] {
                 let hex = HexLattice::new(HexLatticeOptions { columns, rows, wrap_q, wrap_r })?;
@@ -354,6 +447,22 @@ pub fn spaces() -> Result<Value> {
     for frequency in 1..=3 {
         out.insert(format!("geodesic {frequency}"), space_entry(&GeodesicSphere::new(frequency)?)?);
     }
+    let network = NetworkSpace::small_world(16, 2, 0.25, &mut Rng::new(77))?;
+    out.insert("network small world 16".to_owned(), space_entry(&network)?);
+    let topopolis = TopopolisSpace::new(TopopolisSpec {
+        strands: 3,
+        twists: 2,
+        segments: 12,
+        segment_length_miles: 560.0,
+        tube_radius_miles: 56.0,
+        orbit_radius_au: 1.9,
+        braid_radius_au: 0.04,
+        axial_cells: 1,
+        circumferential_cells: 4,
+        radial_shells: 1,
+    })?;
+    out.insert("topopolis sample".to_owned(), space_entry(&topopolis)?);
+    out.insert("orbital sample".to_owned(), space_entry(&sample_orbital_space()?)?);
     Ok(Value::Object(out))
 }
 
@@ -376,8 +485,8 @@ pub fn transfers() -> Result<Value> {
         }
         let mut requests = Vec::new();
         for _ in 0..generator.next_int(30)? {
-            let from = js::index_of(generator.next_int(count)?)?;
-            let to = js::index_of(generator.next_int(count)?)?;
+            let from = u64::from(generator.next_int(count)?);
+            let to = u64::from(generator.next_int(count)?);
             let amount = generator.next_float() * f64::from(generator.next_int(2000)?);
             requests.push(Transfer { from, to, amount });
         }
@@ -411,6 +520,54 @@ fn world_entry(
     Ok(json!({ "snapshots": snapshots, "probesAfterEachTick": probes }))
 }
 
+fn sparse_signals_world() -> Result<World> {
+    let space = Arc::new(CubicLattice::new(&[Axis::wrapped(128)], Neighbourhood::VonNeumann)?);
+    let seg = KindSpec::anchored_sparse("seg", 16)
+        .field(
+            "energy",
+            FieldSpec::f64(0.0).conserved(0.125).generated(motes::GeneratorSpec::new(
+                42,
+                16,
+                |cell, _, _| Ok(js::u64_to_f64((cell % 8) + 1) * 0.5),
+            )),
+        )
+        .field("alert", FieldSpec::f64(0.0));
+    let ping = SystemSpec::active("ping", "seg", UpdateMode::Synchronous, 1, |mote| {
+        let slot = mote.slot();
+        if mote.tick() == 0 && slot == 10 {
+            mote.emit(Signal {
+                deliver_tick: 2,
+                source: slot,
+                target: 90,
+                channel: 0,
+                kind: 1,
+                payload: [1.5, 0.0, 0.0, 0.0],
+            })?;
+        }
+        let added: f64 = mote
+            .signals_here()?
+            .iter()
+            .map(|sig| {
+                let [delta, ..] = sig.payload;
+                delta
+            })
+            .sum();
+        if added != 0.0 {
+            let next = mote.get("alert")? + added;
+            mote.set("alert", next)?;
+        }
+        if slot == 10 {
+            let next_cell = (slot + 1) % 128;
+            mote.transfer("energy", slot, next_cell, 0.25)?;
+        }
+        Ok(())
+    });
+    let mut world =
+        World::new(WorldSpec { space, seed: 5, kinds: vec![seg], systems: vec![ping] })?;
+    world.add_focus(0, 10, 1)?;
+    Ok(world)
+}
+
 /// Snapshots of the shared worlds after several tick counts, and reads after every tick of a run.
 ///
 /// # Errors
@@ -433,12 +590,19 @@ pub fn worlds() -> Result<Value> {
         ])
     };
     let mud = |world: &mut World| -> Result<Vec<f64>> {
-        let mut values =
-            vec![world.total("patch", "mud")?, js::usize_to_f64(world.count("walker")?)];
+        let mut values = vec![world.total("patch", "mud")?, js::u64_to_f64(world.count("walker")?)];
         for slot in 0..worlds::cross_writes::WALKERS {
             values.extend(world.position_of("walker", slot)?);
         }
         Ok(values)
+    };
+    let sparse_probe = |world: &mut World| -> Result<Vec<f64>> {
+        Ok(vec![
+            world.read("seg", 10, "energy")?,
+            world.read("seg", 11, "energy")?,
+            world.read("seg", 90, "alert")?,
+            js::usize_to_f64(world.materialised_chunk_count("seg")?),
+        ])
     };
     Ok(json!({
         "rich seed 1": world_entry(&|| worlds::rich::seeded(1), &worlds::rich::probe)?,
@@ -446,6 +610,7 @@ pub fn worlds() -> Result<Value> {
         "generated": world_entry(&|| World::new(worlds::generated::spec()?), &generated_probe)?,
         "occupants": world_entry(&worlds::occupants::populated, &occupants_probe)?,
         "cross writes": world_entry(&worlds::cross_writes::populated, &mud)?,
+        "sparse signals": world_entry(&sparse_signals_world, &sparse_probe)?,
     }))
 }
 
@@ -725,22 +890,70 @@ pub fn search_numeric() -> Result<Value> {
     }))
 }
 
+/// Cross-language model snapshot digests matching the Python and TypeScript examples.
+///
+/// # Errors
+///
+/// Whatever instantiating or running the 4 reference models returns.
+pub fn cross_language_models() -> Result<Value> {
+    const SEED: u32 = 7;
+    const TICKS: u64 = 25;
+    let specs = [
+        ("flocking", "flocking"),
+        ("forest-fire", "forest_fire"),
+        ("heat-diffusion", "heat_diffusion"),
+        ("life", "life"),
+    ];
+    let mut entries = Map::new();
+    for (id, module) in specs {
+        let model = model_by_id(id)?;
+        let mut instance = instantiate(&model, &Values::new(), SEED)?;
+        instance.run(TICKS)?;
+        let digest_hex = digest::fnv1a64(&instance.serialise()?);
+        entries.insert(
+            id.to_owned(),
+            json!({
+                "digest": digest_hex,
+                "module": module,
+            }),
+        );
+    }
+    Ok(json!({
+        "models": entries,
+        "seed": SEED,
+        "ticks": TICKS,
+    }))
+}
+
+/// The unified schema-locked v3 manifest covering primitives, spaces, worlds, searches, baselines, and cross-language models.
+///
+/// # Errors
+///
+/// Whatever building any section returns.
+pub fn v3_manifest() -> Result<Value> {
+    Ok(json!({
+        "baselines": crate::baselines::all()?,
+        "crossLanguageModels": cross_language_models()?,
+        "formatVersion": MANIFEST_FORMAT_VERSION,
+        "maths": maths()?,
+        "noise": noise()?,
+        "rng": rng()?,
+        "schemaHash": manifest_schema_hash(),
+        "search": searches()?,
+        "searchNumeric": search_numeric()?,
+        "spaces": spaces()?,
+        "transfers": transfers()?,
+        "worlds": worlds()?,
+    }))
+}
+
 /// Every golden file: its name and its canonical value.
 ///
 /// # Errors
 ///
-/// As the builders above.
+/// As [`v3_manifest`].
 pub fn files() -> Result<Vec<(&'static str, Value)>> {
-    Ok(vec![
-        ("maths.json", maths()?),
-        ("rng.json", rng()?),
-        ("noise.json", noise()?),
-        ("spaces.json", spaces()?),
-        ("transfers.json", transfers()?),
-        ("worlds.json", worlds()?),
-        ("search.json", searches()?),
-        ("search_numeric.json", search_numeric()?),
-    ])
+    Ok(vec![("v3_manifest.json", v3_manifest()?)])
 }
 
 /// The text of a golden file: `JSON.stringify(value, null, 2)` form (two-space indentation, one member or element per line) with sorted keys and a final newline, the canonical form the repository's JSON lint enforces.

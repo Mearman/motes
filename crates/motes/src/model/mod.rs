@@ -56,10 +56,12 @@ mod testing;
 pub mod torus;
 
 use crate::error::{Error, Result};
+use crate::hierarchy::Atlas;
 use crate::js;
+use crate::orbital::OrbitalBodyKind;
 use crate::search::parameter::{ParameterSpace, ParameterSpec, ParameterValue, Values};
 use crate::search::run::Metrics;
-use crate::topology::Space;
+use crate::topology::{CellId, Space};
 use crate::world::World;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
@@ -234,7 +236,7 @@ impl AgentLayerSpec {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct AgentData {
     /// The slot of each living mote, ascending.
-    pub slots: Vec<u32>,
+    pub slots: Vec<CellId>,
     /// The position of each, `dimensions` coordinates each: the embedding of the space, so a lattice coordinate is in cells and a point of a sphere is on the unit sphere.
     pub positions: Vec<f64>,
     /// The value of the colour field of each; empty when the layer draws one class.
@@ -243,6 +245,129 @@ pub struct AgentData {
     pub size: Vec<f64>,
     /// The heading of each, `dimensions` components each; empty when the layer has none.
     pub heading: Vec<f64>,
+}
+
+/// Snapshot of one orbiting body or macro node for pure viewer rendering.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OrbitalBodySnapshot {
+    /// Cell ID in the orbital space.
+    pub id: CellId,
+    /// Human-readable body name.
+    pub name: String,
+    /// Body classification (star, planet, space dock, or macro sector).
+    pub kind: OrbitalBodyKind,
+    /// 3D coordinates in astronomical units (`[x, y, z]`).
+    pub pos_au: [f64; 3],
+    /// Visual radius scale.
+    pub radius_vis: f64,
+    /// Surface or equilibrium temperature in Kelvin.
+    pub temp_k: f64,
+    /// Surveillance or alert intensity in `[0, 1]`.
+    pub alert: f64,
+    /// Estimated population rollup.
+    pub population: f64,
+}
+
+/// One in-flight or active light-speed signal arc between 3D AU endpoints.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OrbitalSignalSnapshot {
+    /// 3D source position in AU.
+    pub from_au: [f64; 3],
+    /// 3D destination position in AU.
+    pub to_au: [f64; 3],
+    /// Signal intensity in `[0, 1]`.
+    pub intensity: f64,
+    /// Channel identifier.
+    pub channel: u16,
+}
+
+/// Pure `&self` projection of a multi-scale orbital megastructure system at a tick.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OrbitalFrame {
+    /// Current simulation tick.
+    pub tick: u64,
+    /// Orbiting star, planets, docks, and macro sectors.
+    pub bodies: Vec<OrbitalBodySnapshot>,
+    /// Sampled 3D `(p, q)` torus-knot centerline coordinates in AU.
+    pub knot_centerline: Vec<[f64; 3]>,
+    /// Segment indices currently awake in the macro tier.
+    pub active_segments: Vec<u64>,
+    /// Segment indices hosting the 9 outer-shell space docks.
+    pub dock_segments: Vec<u64>,
+    /// Light-speed signal arcs currently in transit.
+    pub light_signals: Vec<OrbitalSignalSnapshot>,
+}
+
+/// Pure `&self` projection of one topopolis segment (`0..segments-1`) for 3D cylinder or slice views.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SegmentFrame {
+    /// Current simulation tick.
+    pub tick: u64,
+    /// Segment index around the torus knot.
+    pub segment: u64,
+    /// Strand index (`0..strands-1`).
+    pub strand: u32,
+    /// Procedural mod-12 segment template index.
+    pub template_id: u32,
+    /// Climate zone index.
+    pub climate_zone: u32,
+    /// Day/night illumination phase (`0.0` night .. `1.0` day).
+    pub day_phase: f64,
+    /// Axial resolution of the segment grid.
+    pub axial_cells: u32,
+    /// Circumferential resolution (4 river quadrants).
+    pub circ_cells: u32,
+    /// Radial shell count.
+    pub radial_shells: u32,
+    /// Cell field values ordered `(axial * circ_cells + circ) * radial_shells + shell`.
+    pub values: Vec<f64>,
+    /// Minimum scale value for the selected layer.
+    pub min: f64,
+    /// Maximum scale value for the selected layer.
+    pub max: f64,
+    /// Free agents inside or projected for this segment.
+    pub agents: Vec<AgentData>,
+    /// Whether this segment is the active simulated interior tier.
+    pub is_focused: bool,
+}
+
+/// Side-effect-free multi-scale inspector for [`Atlas`] models (`&self` only — never mutates [`World`] or snapshots).
+pub trait ViewProjector: Send + Sync {
+    /// Projects the macro orbital frame (Tier 0) if this model supports orbital viewing.
+    ///
+    /// # Errors
+    ///
+    /// Whatever pure reads return.
+    fn orbital_frame(&self, atlas: &Atlas) -> Result<Option<OrbitalFrame>>;
+
+    /// Projects one topopolis segment (`0..segments-1`) for `layer` without mutating any chunk or state.
+    ///
+    /// # Errors
+    ///
+    /// Whatever pure reads return, or [`Error::OutOfRange`] when `segment` is out of bounds.
+    fn segment_frame(
+        &self,
+        atlas: &Atlas,
+        segment: u64,
+        layer: &str,
+    ) -> Result<Option<SegmentFrame>>;
+
+    /// Reads one cell value inside a projected segment cleanly.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::segment_frame`].
+    fn segment_cell_value(
+        &self,
+        atlas: &Atlas,
+        segment: u64,
+        layer: &str,
+        cell: CellId,
+    ) -> Result<f64>;
 }
 
 /// The family a model belongs to, for browsing.
@@ -265,27 +390,34 @@ pub enum ModelCategory {
     Social,
 }
 
-/// Reads a model's metrics from its world.
+/// Reads a single-tier model's metrics from its world.
 pub type Measure = dyn Fn(&mut World) -> Result<Metrics> + Send + Sync;
+
+/// Reads a multi-tier atlas model's metrics purely across all tiers.
+pub type AtlasMeasure = dyn Fn(&Atlas) -> Result<Metrics> + Send + Sync;
+
+enum ModelBacking {
+    Single { world: World, measure: Arc<Measure> },
+    Atlas { atlas: Atlas, measure: Arc<AtlasMeasure>, projector: Arc<dyn ViewProjector> },
+}
 
 /// A model brought to life with chosen parameter values and a seed.
 pub struct ModelInstance {
-    /// The world, at tick 0 with the model's initial state in place.
-    pub world: World,
-    /// The space the world lives in.
+    backing: ModelBacking,
+    /// The space the model's primary view lives in.
     pub space: Arc<dyn Space>,
     /// The layers a renderer should offer, first the one shown by default.
     pub layers: Vec<LayerSpec>,
-    /// The layers of free motes a renderer draws over the cell layer, in drawing order: every free kind of the world has at least one (the model tests check it), and a model with no free kind has none.
+    /// The layers of free motes a renderer draws over the cell layer, in drawing order.
     pub agents: Vec<AgentLayerSpec>,
-    measure: Arc<Measure>,
 }
 
 impl core::fmt::Debug for ModelInstance {
     fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         formatter
             .debug_struct("ModelInstance")
-            .field("world", &self.world)
+            .field("tick", &self.tick())
+            .field("tiers", &self.tier_count())
             .field("layers", &self.layers)
             .field("agents", &self.agents)
             .finish_non_exhaustive()
@@ -293,7 +425,7 @@ impl core::fmt::Debug for ModelInstance {
 }
 
 impl ModelInstance {
-    /// An instance from its world, space, cell layers, agent layers and the function that reads its metrics.
+    /// A single-tier model instance from its world, space, cell layers, agent layers and measure.
     pub fn new(
         world: World,
         space: Arc<dyn Space>,
@@ -301,54 +433,285 @@ impl ModelInstance {
         agents: Vec<AgentLayerSpec>,
         measure: impl Fn(&mut World) -> Result<Metrics> + Send + Sync + 'static,
     ) -> Self {
-        Self { world, space, layers, agents, measure: Arc::new(measure) }
+        Self {
+            backing: ModelBacking::Single { world, measure: Arc::new(measure) },
+            space,
+            layers,
+            agents,
+        }
     }
 
-    /// Reads the living motes of an agent layer: their slots, positions and the fields the layer draws, in ascending slot order.
+    /// A multi-tier coupled [`Atlas`] model instance with pure `&self` multi-scale projection.
+    pub fn new_atlas(
+        atlas: Atlas,
+        space: Arc<dyn Space>,
+        layers: Vec<LayerSpec>,
+        agents: Vec<AgentLayerSpec>,
+        measure: impl Fn(&Atlas) -> Result<Metrics> + Send + Sync + 'static,
+        projector: Arc<dyn ViewProjector>,
+    ) -> Self {
+        Self {
+            backing: ModelBacking::Atlas { atlas, measure: Arc::new(measure), projector },
+            space,
+            layers,
+            agents,
+        }
+    }
+
+    /// Current simulation tick.
+    #[must_use]
+    pub const fn tick(&self) -> u64 {
+        match &self.backing {
+            ModelBacking::Single { world, .. } => world.tick(),
+            ModelBacking::Atlas { atlas, .. } => atlas.tick(),
+        }
+    }
+
+    /// Advances the simulation by one tick.
     ///
     /// # Errors
     ///
-    /// [`Error::OutOfRange`] for an index past the last agent layer or a slot that does not fit 32 bits; [`Error::UnknownKind`] or [`Error::UnknownField`] for a layer naming what the world lacks, which the model tests rule out.
-    pub fn agent_data(&mut self, index: usize) -> Result<AgentData> {
+    /// Whatever stepping the underlying world or atlas returns.
+    pub fn step(&mut self) -> Result<()> {
+        match &mut self.backing {
+            ModelBacking::Single { world, .. } => world.step(),
+            ModelBacking::Atlas { atlas, .. } => atlas.step(),
+        }
+    }
+
+    /// Advances the simulation by `ticks` ticks.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::step`].
+    pub fn run(&mut self, ticks: u64) -> Result<()> {
+        match &mut self.backing {
+            ModelBacking::Single { world, .. } => world.run(ticks),
+            ModelBacking::Atlas { atlas, .. } => atlas.run(ticks),
+        }
+    }
+
+    /// Observation-invariant v3 snapshot bytes (`MOTE` for single-tier, `MOTA` for multi-tier atlas).
+    ///
+    /// # Errors
+    ///
+    /// Whatever serialising the world or atlas returns.
+    pub fn serialise(&self) -> Result<Vec<u8>> {
+        match &self.backing {
+            ModelBacking::Single { world, .. } => world.serialise(),
+            ModelBacking::Atlas { atlas, .. } => atlas.serialise(),
+        }
+    }
+
+    /// Restores state atomically from v3 snapshot bytes.
+    ///
+    /// # Errors
+    ///
+    /// Whatever loading into the world or atlas returns.
+    pub fn load(&mut self, bytes: &[u8]) -> Result<()> {
+        match &mut self.backing {
+            ModelBacking::Single { world, .. } => world.load(bytes),
+            ModelBacking::Atlas { atlas, .. } => atlas.load(bytes),
+        }
+    }
+
+    /// The primary [`World`] (tier 0 for multi-tier atlas models).
+    ///
+    /// # Errors
+    ///
+    /// [`Error::OutOfRange`] if an atlas unexpectedly has no tier 0.
+    pub fn world(&self) -> Result<&World> {
+        match &self.backing {
+            ModelBacking::Single { world, .. } => Ok(world),
+            ModelBacking::Atlas { atlas, .. } => atlas.tier(0),
+        }
+    }
+
+    /// Mutable access to the primary [`World`] (tier 0 for multi-tier atlas models).
+    ///
+    /// # Errors
+    ///
+    /// [`Error::OutOfRange`] if an atlas unexpectedly has no tier 0.
+    pub fn world_mut(&mut self) -> Result<&mut World> {
+        match &mut self.backing {
+            ModelBacking::Single { world, .. } => Ok(world),
+            ModelBacking::Atlas { atlas, .. } => atlas.tier_mut(0),
+        }
+    }
+
+    /// Underlying [`Atlas`] if this model is multi-tier.
+    #[must_use]
+    pub const fn atlas(&self) -> Option<&Atlas> {
+        match &self.backing {
+            ModelBacking::Single { .. } => None,
+            ModelBacking::Atlas { atlas, .. } => Some(atlas),
+        }
+    }
+
+    /// Mutable reference to the underlying [`Atlas`] if this model is multi-tier.
+    pub const fn atlas_mut(&mut self) -> Option<&mut Atlas> {
+        match &mut self.backing {
+            ModelBacking::Single { .. } => None,
+            ModelBacking::Atlas { atlas, .. } => Some(atlas),
+        }
+    }
+
+    /// Number of coupled simulation tiers (`1` for single-tier models).
+    #[must_use]
+    pub const fn tier_count(&self) -> usize {
+        match &self.backing {
+            ModelBacking::Single { .. } => 1,
+            ModelBacking::Atlas { atlas, .. } => atlas.tier_count(),
+        }
+    }
+
+    /// Reference to tier `index`.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::OutOfRange`] when `index >= tier_count()`.
+    pub fn tier(&self, index: usize) -> Result<&World> {
+        match &self.backing {
+            ModelBacking::Single { world, .. } => {
+                if index == 0 {
+                    Ok(world)
+                } else {
+                    Err(Error::OutOfRange(format!("no tier {index} in single-tier model")))
+                }
+            }
+            ModelBacking::Atlas { atlas, .. } => atlas.tier(index),
+        }
+    }
+
+    /// Mutable reference to tier `index`.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::OutOfRange`] when `index >= tier_count()`.
+    pub fn tier_mut(&mut self, index: usize) -> Result<&mut World> {
+        match &mut self.backing {
+            ModelBacking::Single { world, .. } => {
+                if index == 0 {
+                    Ok(world)
+                } else {
+                    Err(Error::OutOfRange(format!("no tier {index} in single-tier model")))
+                }
+            }
+            ModelBacking::Atlas { atlas, .. } => atlas.tier_mut(index),
+        }
+    }
+
+    /// Reads the living motes of an agent layer purely (`&self`), searching tiers cleanly.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::OutOfRange`] or [`Error::UnknownKind`] / [`Error::UnknownField`].
+    pub fn agent_data(&self, index: usize) -> Result<AgentData> {
         let layer = self.agents.get(index).cloned().ok_or_else(|| {
             Error::OutOfRange(format!("no agent layer {index} of {}", self.agents.len()))
         })?;
-        let world = &mut self.world;
-        let living = world.living_slots(&layer.kind)?;
-        let mut data = AgentData {
-            slots: Vec::with_capacity(living.len()),
-            positions: Vec::new(),
-            colour: Vec::new(),
-            size: Vec::new(),
-            heading: Vec::new(),
-        };
-        for slot in living {
-            data.slots.push(
-                u32::try_from(slot)
-                    .map_err(|_| Error::OutOfRange(format!("slot {slot} exceeds 32 bits")))?,
-            );
-            data.positions.extend(world.position_of(&layer.kind, slot)?);
-            if let AgentColour::Field { field, .. } = &layer.colour {
-                data.colour.push(world.read(&layer.kind, slot, field)?);
-            }
-            if let Some(size) = &layer.size {
-                data.size.push(world.read(&layer.kind, slot, &size.field)?);
-            }
-            for field in layer.heading.iter().flatten() {
-                data.heading.push(world.read(&layer.kind, slot, field)?);
-            }
-        }
-        Ok(data)
+        let world = self.find_world_for_kind(&layer.kind)?;
+        read_world_agents(world, &layer)
     }
 
-    /// Named numbers that summarise the current state: what a search optimises, what an interface plots and what the stored baselines pin. Reading may realise generated chunks, hence `&mut self`.
+    fn find_world_for_kind(&self, kind: &str) -> Result<&World> {
+        match &self.backing {
+            ModelBacking::Single { world, .. } => Ok(world),
+            ModelBacking::Atlas { atlas, .. } => {
+                for tier_idx in (0..atlas.tier_count()).rev() {
+                    let w = atlas.tier(tier_idx)?;
+                    if w.is_anchored(kind).is_ok() {
+                        return Ok(w);
+                    }
+                }
+                atlas.tier(0)
+            }
+        }
+    }
+
+    /// Named metrics summarising the current simulation state.
     ///
     /// # Errors
     ///
     /// Whatever the model's measure returns.
     pub fn metrics(&mut self) -> Result<Metrics> {
-        (self.measure)(&mut self.world)
+        match &mut self.backing {
+            ModelBacking::Single { world, measure } => measure(world),
+            ModelBacking::Atlas { atlas, measure, .. } => measure(atlas),
+        }
     }
+
+    /// Pure `&self` multi-scale orbital frame if supported by this model.
+    ///
+    /// # Errors
+    ///
+    /// Whatever the projector returns.
+    pub fn orbital_frame(&self) -> Result<Option<OrbitalFrame>> {
+        match &self.backing {
+            ModelBacking::Single { .. } => Ok(None),
+            ModelBacking::Atlas { atlas, projector, .. } => projector.orbital_frame(atlas),
+        }
+    }
+
+    /// Pure `&self` inspection frame of segment `segment` for `layer`, leaving simulation state & snapshots unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Whatever the projector returns.
+    pub fn segment_frame(&self, segment: u64, layer: &str) -> Result<Option<SegmentFrame>> {
+        match &self.backing {
+            ModelBacking::Single { .. } => Ok(None),
+            ModelBacking::Atlas { atlas, projector, .. } => {
+                projector.segment_frame(atlas, segment, layer)
+            }
+        }
+    }
+
+    /// Pure `&self` single-cell read inside any projected segment.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::NotAllowed`] when this model has no topopolis projector, or whatever the projector returns.
+    pub fn segment_cell_value(&self, segment: u64, layer: &str, cell: CellId) -> Result<f64> {
+        match &self.backing {
+            ModelBacking::Single { .. } => {
+                Err(Error::NotAllowed("model does not support segment inspection".to_owned()))
+            }
+            ModelBacking::Atlas { atlas, projector, .. } => {
+                projector.segment_cell_value(atlas, segment, layer, cell)
+            }
+        }
+    }
+}
+
+/// Reads living motes of `layer` purely (`&World`) into [`AgentData`].
+///
+/// # Errors
+///
+/// [`Error::UnknownKind`], [`Error::UnknownField`], or [`Error::OutOfRange`].
+pub fn read_world_agents(world: &World, layer: &AgentLayerSpec) -> Result<AgentData> {
+    let living = world.living_slots(&layer.kind)?;
+    let mut data = AgentData {
+        slots: Vec::with_capacity(living.len()),
+        positions: Vec::new(),
+        colour: Vec::new(),
+        size: Vec::new(),
+        heading: Vec::new(),
+    };
+    for slot in living {
+        data.slots.push(slot);
+        data.positions.extend(world.position_of(&layer.kind, slot)?);
+        if let AgentColour::Field { field, .. } = &layer.colour {
+            data.colour.push(world.read(&layer.kind, slot, field)?);
+        }
+        if let Some(size) = &layer.size {
+            data.size.push(world.read(&layer.kind, slot, &size.field)?);
+        }
+        for field in layer.heading.iter().flatten() {
+            data.heading.push(world.read(&layer.kind, slot, field)?);
+        }
+    }
+    Ok(data)
 }
 
 /// Builds a model's instance from a value for every parameter and a seed.
@@ -470,7 +833,7 @@ pub fn evaluate_model(
     ticks: u64,
 ) -> Result<Metrics> {
     let mut instance = instantiate(model, chosen, seed)?;
-    instance.world.run(ticks)?;
+    instance.run(ticks)?;
     instance.metrics()
 }
 

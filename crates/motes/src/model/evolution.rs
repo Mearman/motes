@@ -5,7 +5,7 @@ use crate::error::{Error, Result};
 use crate::js;
 use crate::kind::{FieldSpec, KindSpec};
 use crate::math::exp;
-use crate::model::shared::{approximate_normal, at, count, layer, pick, square_torus};
+use crate::model::shared::{approximate_normal, at, count, layer, pick, pick_cell, square_torus};
 use crate::model::{
     AgentLayerSpec, LayerRange, ModelCategory, ModelDefinition, ModelInstance, PaletteName,
     define_model,
@@ -13,6 +13,7 @@ use crate::model::{
 use crate::rng::Rng;
 use crate::search::parameter::{ParameterSpace, ParameterSpec, Values};
 use crate::search::run::Metrics;
+use crate::topology::CellId;
 use crate::world::{SpawnInit, SystemSpec, World, WorldSpec};
 use std::sync::Arc;
 
@@ -84,7 +85,7 @@ pub fn evolution_spec(values: &Values, seed: u32) -> Result<WorldSpec> {
         let here = mote
             .cell()?
             .ok_or_else(|| Error::OutOfRange("an organism left the world".to_owned()))?;
-        let neighbours = mote.space().neighbours(here).to_vec();
+        let neighbours = mote.space().neighbours(here)?;
         let target = at(&neighbours, pick(mote.rng(), neighbours.len())?, "a neighbouring cell")?;
         let centre = mote.space().centre_of(target)?;
         mote.move_to(&centre)?;
@@ -120,7 +121,7 @@ pub fn evolution_spec(values: &Values, seed: u32) -> Result<WorldSpec> {
 }
 
 /// The trait of every living organism.
-fn traits(world: &mut World, cells: usize) -> Result<Vec<f64>> {
+fn traits(world: &World, cells: CellId) -> Result<Vec<f64>> {
     let mut found = Vec::new();
     for cell in 0..cells {
         for slot in world.occupants(ORGANISM, cell)? {
@@ -150,7 +151,7 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
     let cells = space.cell_count();
     let mut scatter = Rng::new(seed ^ INITIAL_STATE_SALT);
     for _ in 0..count(values, "evolution", "initial_population")? {
-        let position = space.centre_of(pick(&mut scatter, cells)?)?;
+        let position = space.centre_of(pick_cell(&mut scatter, cells)?)?;
         let shift = spread * approximate_normal(&mut scatter);
         let inherited = bounded(start + shift);
         world.spawn(
@@ -179,7 +180,7 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
         let (mean, variance) = mean_and_variance(&traits(world, cells)?);
         Ok(Metrics::from([
             ("mean_trait".to_owned(), mean),
-            ("population".to_owned(), js::usize_to_f64(world.count(ORGANISM)?)),
+            ("population".to_owned(), js::u64_to_f64(world.count(ORGANISM)?)),
             ("variance".to_owned(), variance),
         ]))
     }))

@@ -28,9 +28,9 @@ pub const CELL: &str = "cell";
 /// The cell's state: 1 alive, 0 dead.
 pub const ALIVE: &str = "alive";
 
-fn side(values: &Values) -> Result<usize> {
+fn side(values: &Values) -> Result<u64> {
     let size = values.number("size")?;
-    js::exact_usize(size)
+    js::exact_u64(size)
         .ok_or_else(|| Error::Range(format!("life.size: {size} is not a cell count")))
 }
 
@@ -50,7 +50,7 @@ pub fn life_spec(values: &Values, seed: u32) -> Result<WorldSpec> {
     let rule = SystemSpec::synchronous("life", CELL, |mote| {
         let slot = mote.slot();
         let mut neighbours = 0.0;
-        for cell in mote.space().neighbours(slot).to_vec() {
+        for cell in mote.space().neighbours(slot)? {
             neighbours += mote.read(CELL, cell, ALIVE)?;
         }
         let alive = js::equal(mote.get(ALIVE)?, 1.0);
@@ -75,7 +75,7 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
     for cell in 0..space.cell_count() {
         world.write(CELL, cell, ALIVE, if scatter.next_float() < density { 1.0 } else { 0.0 })?;
     }
-    let cell_count = js::usize_to_f64(space.cell_count());
+    let cell_count = js::u64_to_f64(space.cell_count());
     let layers = vec![LayerSpec {
         kind: CELL.to_owned(),
         field: ALIVE.to_owned(),
@@ -103,9 +103,9 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
 /// use motes::search::parameter::Values;
 /// let mut instance = instantiate(&life()?, &Values::new().with("size", 8.0).with("density", 0.0), 3)?;
 /// for cell in [1, 9, 17] {
-///     instance.world.write(CELL, cell, ALIVE, 1.0)?;
+///     instance.world_mut()?.write(CELL, cell, ALIVE, 1.0)?;
 /// }
-/// instance.world.step()?;
+/// instance.step()?;
 /// assert_eq!(instance.metrics()?["alive"], 3.0);
 /// # Ok::<(), motes::Error>(())
 /// ```

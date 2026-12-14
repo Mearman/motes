@@ -1,14 +1,15 @@
-//! Worlds: kinds of mote in a space, advanced tick by tick by systems.
+//! Worlds: kinds of mote in a space, advanced tick by tick by systems with active-set scoping and deterministic delayed signals.
 
 use crate::error::{Error, Result};
 use crate::js;
-use crate::kind::{Column, KindSpec, validate_kind};
+use crate::kind::{Column, KindSpec};
 use crate::rng::Rng;
 use crate::snapshot::{SnapshotHeader, read_snapshot, write_snapshot};
-use crate::store::KindStore;
-use crate::topology::Space;
-use crate::transfer::{Transfer, settle_transfers};
-use std::collections::BTreeMap;
+use crate::store::{KindStore, StoreBacking};
+use crate::topology::{CellId, Link, Space, no_cell};
+use crate::transfer::{Transfer, settle_transfers, settle_transfers_sparse};
+use core::cmp::Ordering;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 /// The cells on a side of the widest square world a registered model offers.
@@ -27,6 +28,9 @@ const PASSES_PER_CELL: u64 = 256;
 /// A tick that would pass the budget is refused with [`Error::WorkBudget`] before the system that passes it runs, so the refusal does not depend on what the systems do.
 pub const TICK_WORK_BUDGET: u64 = PASSES_PER_CELL * LARGEST_WORLD_CELLS;
 
+/// Maximum cell count permitted for a `SystemScope::All` dense pass.
+pub const MAX_DENSE_VISIT: u64 = 1_000_000;
+
 /// How a system visits the motes of its kind.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum UpdateMode {
@@ -36,10 +40,69 @@ pub enum UpdateMode {
     Synchronous,
 }
 
+/// Which cells or motes a system pass visits each tick.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SystemScope {
+    /// Visit every living mote (dense anchored kinds and free kinds). Refused for sparse anchored kinds above [`MAX_DENSE_VISIT`].
+    All,
+    /// Visit only cells in the deterministic active set (focus regions, woken/materialised cells, occupied cells, signal recipients) expanded by `halo` local neighbour rings.
+    Active {
+        /// Number of local neighbour rings around each active seed cell.
+        halo: u32,
+    },
+}
+
+/// A deterministic region of interest pinned in simulation state (not camera state) that keeps its surrounding patch cells active.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub struct FocusRegion {
+    /// Stable caller-assigned region identifier.
+    pub id: u32,
+    /// Center cell of the focus region.
+    pub center: CellId,
+    /// Number of neighbour rings around `center` kept active.
+    pub radius: u32,
+}
+
+/// A deterministic delayed signal queued for delivery at `deliver_tick`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Signal {
+    /// Tick at which the signal becomes visible at `target`.
+    pub deliver_tick: u64,
+    /// Originating cell.
+    pub source: CellId,
+    /// Destination cell (automatically woken into the active set at `deliver_tick`).
+    pub target: CellId,
+    /// Channel identifier (for example `CH_MONORAIL` or `CH_COMMS`).
+    pub channel: u16,
+    /// Domain-specific signal kind discriminant.
+    pub kind: u16,
+    /// Fixed-size numeric payload.
+    pub payload: [f64; 4],
+}
+
+impl Signal {
+    /// Canonical deterministic ordering independent of emission order.
+    #[must_use]
+    pub fn compare_canonical(&self, other: &Self) -> Ordering {
+        let [a0, a1, a2, a3] = self.payload;
+        let [b0, b1, b2, b3] = other.payload;
+        self.deliver_tick
+            .cmp(&other.deliver_tick)
+            .then(self.target.cmp(&other.target))
+            .then(self.source.cmp(&other.source))
+            .then(self.channel.cmp(&other.channel))
+            .then(self.kind.cmp(&other.kind))
+            .then_with(|| a0.to_bits().cmp(&b0.to_bits()))
+            .then_with(|| a1.to_bits().cmp(&b1.to_bits()))
+            .then_with(|| a2.to_bits().cmp(&b2.to_bits()))
+            .then_with(|| a3.to_bits().cmp(&b3.to_bits()))
+    }
+}
+
 /// The rule a system applies to one mote. It must take all its randomness from [`Pass::rng`].
 pub type Behaviour = dyn FnMut(&mut Pass<'_>) -> Result<()> + Send;
 
-/// A rule applied to every living mote of one kind.
+/// A rule applied to living motes of one kind.
 pub struct SystemSpec {
     /// A name, for reports.
     pub name: String,
@@ -47,6 +110,8 @@ pub struct SystemSpec {
     pub kind: String,
     /// How the motes are visited.
     pub mode: UpdateMode,
+    /// Which subset of motes is visited.
+    pub scope: SystemScope,
     /// The system runs on ticks that are a multiple of this. At least 1.
     pub period: u64,
     /// The rule.
@@ -54,17 +119,24 @@ pub struct SystemSpec {
 }
 
 impl SystemSpec {
-    /// A system that runs every tick.
+    /// A system that visits every living mote of `kind` every tick.
     pub fn new(
         name: impl Into<String>,
         kind: impl Into<String>,
         mode: UpdateMode,
         run: impl FnMut(&mut Pass<'_>) -> Result<()> + Send + 'static,
     ) -> Self {
-        Self { name: name.into(), kind: kind.into(), mode, period: 1, run: Box::new(run) }
+        Self {
+            name: name.into(),
+            kind: kind.into(),
+            mode,
+            scope: SystemScope::All,
+            period: 1,
+            run: Box::new(run),
+        }
     }
 
-    /// A sequential system that runs every tick.
+    /// A sequential system that visits every living mote every tick.
     pub fn sequential(
         name: impl Into<String>,
         kind: impl Into<String>,
@@ -73,7 +145,7 @@ impl SystemSpec {
         Self::new(name, kind, UpdateMode::Sequential, run)
     }
 
-    /// A synchronous system that runs every tick.
+    /// A synchronous system that visits every living mote every tick.
     pub fn synchronous(
         name: impl Into<String>,
         kind: impl Into<String>,
@@ -82,7 +154,32 @@ impl SystemSpec {
         Self::new(name, kind, UpdateMode::Synchronous, run)
     }
 
-    /// The system run only on ticks that are a multiple of `period`.
+    /// An active-scoped system that visits only active seed cells expanded by `halo` rings.
+    pub fn active(
+        name: impl Into<String>,
+        kind: impl Into<String>,
+        mode: UpdateMode,
+        halo: u32,
+        run: impl FnMut(&mut Pass<'_>) -> Result<()> + Send + 'static,
+    ) -> Self {
+        Self {
+            name: name.into(),
+            kind: kind.into(),
+            mode,
+            scope: SystemScope::Active { halo },
+            period: 1,
+            run: Box::new(run),
+        }
+    }
+
+    /// Sets the system's visit scope.
+    #[must_use]
+    pub const fn with_scope(mut self, scope: SystemScope) -> Self {
+        self.scope = scope;
+        self
+    }
+
+    /// The system runs only on ticks that are a multiple of `period`.
     #[must_use]
     pub const fn every(mut self, period: u64) -> Self {
         self.period = period;
@@ -97,6 +194,7 @@ impl core::fmt::Debug for SystemSpec {
             .field("name", &self.name)
             .field("kind", &self.kind)
             .field("mode", &self.mode)
+            .field("scope", &self.scope)
             .field("period", &self.period)
             .finish_non_exhaustive()
     }
@@ -150,13 +248,18 @@ impl core::fmt::Debug for WorldSpec {
 }
 
 /// The evolving state of a world, apart from its systems.
-struct State {
-    space: Arc<dyn Space>,
-    stores: Vec<KindStore>,
-    kind_index: BTreeMap<String, usize>,
-    tick: u64,
-    next_id: u64,
-    rng: Rng,
+pub(crate) struct State {
+    pub(crate) space: Arc<dyn Space>,
+    pub(crate) stores: Vec<KindStore>,
+    pub(crate) kind_index: BTreeMap<String, usize>,
+    pub(crate) tick: u64,
+    pub(crate) next_id: u64,
+    pub(crate) rng: Rng,
+    pub(crate) focus_regions: BTreeMap<u32, FocusRegion>,
+    pub(crate) woken_cells: BTreeSet<CellId>,
+    pub(crate) current_woken: BTreeSet<CellId>,
+    pub(crate) signal_queue: BTreeMap<u64, Vec<Signal>>,
+    pub(crate) delivered_signals: BTreeMap<CellId, Vec<Signal>>,
 }
 
 impl State {
@@ -183,19 +286,26 @@ impl State {
         Ok((store, self.space.as_ref()))
     }
 
-    fn read(&mut self, kind: &str, slot: usize, field: &str) -> Result<f64> {
-        let kind = self.kind(kind)?;
-        let (store, space) = self.store_and_space(kind)?;
-        let field = store.field_index(field)?;
-        store.read(field, slot, space)
+    fn read(&self, kind: &str, slot: CellId, field: &str) -> Result<f64> {
+        let kind_idx = self.kind(kind)?;
+        let store = self.store(kind_idx)?;
+        let field_idx = store.field_index(field)?;
+        store.read(field_idx, slot, self.space.as_ref())
     }
 
-    fn position_of(&self, kind: usize, slot: usize) -> Result<Vec<f64>> {
+    fn read_by_index(&self, kind: usize, slot: CellId, field: &str) -> Result<f64> {
+        let store = self.store(kind)?;
+        let field_idx = store.field_index(field)?;
+        store.read(field_idx, slot, self.space.as_ref())
+    }
+
+    fn position_of(&self, kind: usize, slot: CellId) -> Result<Vec<f64>> {
         let store = self.store(kind)?;
         if store.spec.anchored {
             self.space.centre_of(slot)
         } else {
-            Ok(store.position(slot)?.to_vec())
+            let idx = js::cell_to_usize(slot).map_err(|_| store.no_slot(slot))?;
+            Ok(store.position(idx)?.to_vec())
         }
     }
 
@@ -231,17 +341,60 @@ impl State {
             fields.push((field, *value));
         }
         let slot = store.allocate()?;
-        if let Some(entry) = store.ids.get_mut(slot) {
-            *entry = id;
+        if let StoreBacking::Dense { ids, slot_of_id, .. } = &mut store.backing {
+            if let Some(entry) = ids.get_mut(slot) {
+                *entry = id;
+            }
+            slot_of_id.insert(id, slot);
         }
-        store.slot_of_id.insert(id, slot);
         store.set_position(slot, &init.position)?;
         store.index_slot(slot, space)?;
         for (field, value) in fields {
-            store.column_mut(field)?.set(slot, value);
+            store.dense_column_mut(field)?.set(slot, value);
         }
         self.next_id += 1;
         Ok(id)
+    }
+
+    fn active_cells(&self, target_kind: usize, halo: u32) -> Result<Vec<CellId>> {
+        let mut seeds = BTreeSet::new();
+        let target_store = self.store(target_kind)?;
+        if target_store.is_sparse() {
+            for cell in target_store.materialised_cells()? {
+                seeds.insert(cell);
+            }
+        }
+        seeds.extend(self.current_woken.iter().copied());
+        seeds.extend(self.delivered_signals.keys().copied());
+        for store in &self.stores {
+            store.occupied_cells(&mut seeds);
+        }
+        for region in self.focus_regions.values() {
+            for cell in crate::cells_within(
+                self.space.as_ref(),
+                region.center,
+                usize::try_from(region.radius)
+                    .map_err(|_| Error::OutOfRange("focus radius overflow".to_owned()))?,
+            )? {
+                seeds.insert(cell);
+            }
+        }
+        let mut frontier: Vec<CellId> = seeds.iter().copied().collect();
+        let mut scratch = Vec::new();
+        for _ in 0..halo {
+            let mut next = Vec::new();
+            for cell in frontier {
+                scratch.clear();
+                self.space.neighbours_into(cell, &mut scratch)?;
+                for &neighbour in &scratch {
+                    if seeds.insert(neighbour) {
+                        next.push(neighbour);
+                    }
+                }
+            }
+            frontier = next;
+        }
+        Ok(seeds.into_iter().collect())
     }
 }
 
@@ -267,21 +420,21 @@ fn synchronous_refusal(what: &str) -> Error {
 }
 
 /// A mote as seen from inside a behaviour, with the rest of the world it may use.
-///
-/// It carries the tick, the world's generator, the space, and the other motes. One `Pass` serves every mote of a system's pass, so it is valid only for the duration of the call.
-///
-/// The reference engine hands a behaviour two objects, the mote and a context; here both are this one value, because a behaviour that changes its mote and reads the world needs mutable access to both at once.
 pub struct Pass<'a> {
     state: &'a mut State,
     kind: usize,
     synchronous: bool,
+    sparse: bool,
     tick: u64,
-    current: usize,
-    /// The columns a synchronous pass writes; empty in a sequential pass, which writes the store's own.
+    current: CellId,
+    /// The columns a dense synchronous pass writes; empty in sequential or sparse passes.
     back: Vec<Column>,
     back_positions: Vec<f64>,
+    /// Sparse writes recorded during a sparse synchronous pass: `(field_index, cell) -> value`.
+    sparse_back: BTreeMap<(usize, CellId), f64>,
     pending_spawns: Vec<(String, SpawnInit)>,
-    pending_kills: Vec<usize>,
+    pending_kills: Vec<CellId>,
+    pending_signals: Vec<Signal>,
     /// Transfer requests by field, in the order each field was first asked for.
     requests: Vec<(usize, Vec<Transfer>)>,
 }
@@ -308,9 +461,9 @@ impl Pass<'_> {
         self.state.space.as_ref()
     }
 
-    /// The mote's slot in its kind's storage: the cell for an anchored kind.
+    /// The mote's slot or [`CellId`] (`CellId` for an anchored kind; slot index as `u64` for a free kind).
     #[must_use]
-    pub const fn slot(&self) -> usize {
+    pub const fn slot(&self) -> CellId {
         self.current
     }
 
@@ -318,10 +471,26 @@ impl Pass<'_> {
     ///
     /// # Errors
     ///
-    /// [`Error::OutOfRange`] if the pass's storage has lost the slot, which a correct engine never does.
+    /// [`Error::OutOfRange`] if the storage lacks the slot.
     pub fn id(&self) -> Result<u64> {
         let store = self.store()?;
-        store.ids.get(self.current).copied().ok_or_else(|| store.no_slot(self.current))
+        if store.spec.anchored {
+            let mut offset: u64 = 0;
+            for other in &self.state.stores {
+                if core::ptr::eq(other, store) {
+                    return Ok(offset + self.current);
+                }
+                if other.spec.anchored {
+                    offset += self.state.space.cell_count();
+                }
+            }
+            return Err(store.no_slot(self.current));
+        }
+        let idx = js::cell_to_usize(self.current).map_err(|_| store.no_slot(self.current))?;
+        let StoreBacking::Dense { ids, .. } = &store.backing else {
+            return Err(store.no_slot(self.current));
+        };
+        ids.get(idx).copied().ok_or_else(|| store.no_slot(self.current))
     }
 
     /// The mote's position: the centre of its cell for an anchored kind. In a synchronous pass, where it was when the pass began.
@@ -338,7 +507,7 @@ impl Pass<'_> {
     /// # Errors
     ///
     /// As [`Space::cell_containing`].
-    pub fn cell(&self) -> Result<Option<usize>> {
+    pub fn cell(&self) -> Result<Option<CellId>> {
         if self.store()?.spec.anchored {
             return Ok(Some(self.current));
         }
@@ -351,16 +520,14 @@ impl Pass<'_> {
     ///
     /// [`Error::UnknownField`] when the kind has no such field.
     pub fn get(&self, field: &str) -> Result<f64> {
-        let store = self.store()?;
-        let field = store.field_index(field)?;
-        store.column(field)?.get(self.current).ok_or_else(|| store.no_slot(self.current))
+        self.state.read_by_index(self.kind, self.current, field)
     }
 
     /// Writes a field of this mote. In a synchronous pass the value takes effect when the pass ends.
     ///
     /// # Errors
     ///
-    /// [`Error::UnknownField`] for a missing field; [`Error::NotAllowed`] for a conserved field, which only moves by [`Pass::transfer`].
+    /// [`Error::UnknownField`] for a missing field; [`Error::NotAllowed`] for a conserved field.
     pub fn set(&mut self, field: &str, value: f64) -> Result<()> {
         let store = self.state.store(self.kind)?;
         let index = store.field_index(field)?;
@@ -371,18 +538,24 @@ impl Pass<'_> {
             )));
         }
         let slot = self.current;
-        let column = if self.synchronous {
-            self.back.get_mut(index).ok_or_else(|| Error::UnknownField {
+        if self.synchronous {
+            if self.sparse {
+                self.sparse_back.insert((index, slot), value);
+                return Ok(());
+            }
+            let idx = js::cell_to_usize(slot)?;
+            let column = self.back.get_mut(index).ok_or_else(|| Error::UnknownField {
                 kind: String::new(),
                 field: field.to_owned(),
-            })?
+            })?;
+            if column.set(idx, value) {
+                Ok(())
+            } else {
+                Err(Error::OutOfRange(format!("no slot {slot}")))
+            }
         } else {
-            self.state.store_mut(self.kind)?.column_mut(index)?
-        };
-        if column.set(slot, value) {
-            Ok(())
-        } else {
-            Err(Error::OutOfRange(format!("no slot {slot}")))
+            let (store, space) = self.state.store_and_space(self.kind)?;
+            store.write(index, slot, value, space)
         }
     }
 
@@ -408,8 +581,9 @@ impl Pass<'_> {
                 point.len()
             )));
         }
+        let idx = js::cell_to_usize(slot).map_err(|_| store.no_slot(slot))?;
         if self.synchronous {
-            let start = slot * store.dimensions;
+            let start = idx * store.dimensions;
             let target = self
                 .back_positions
                 .get_mut(start..start + point.len())
@@ -417,9 +591,9 @@ impl Pass<'_> {
             target.copy_from_slice(point);
             Ok(())
         } else {
-            store.unindex_slot(slot);
-            store.set_position(slot, point)?;
-            store.index_slot(slot, space)
+            store.unindex_slot(idx);
+            store.set_position(idx, point)?;
+            store.index_slot(idx, space)
         }
     }
 
@@ -441,16 +615,17 @@ impl Pass<'_> {
             self.pending_kills.push(slot);
             Ok(())
         } else {
-            store.release(slot)
+            let idx = js::cell_to_usize(slot).map_err(|_| store.no_slot(slot))?;
+            store.release(idx)
         }
     }
 
-    /// Reads a field of any mote of any kind, with the same visibility rule as [`Pass::get`] for the system's own kind.
+    /// Reads a field of any mote of any kind purely (`&self`), with the same visibility rule as [`Pass::get`] for the system's own kind.
     ///
     /// # Errors
     ///
     /// [`Error::UnknownKind`], [`Error::UnknownField`], or [`Error::OutOfRange`] for a slot beyond the kind's storage.
-    pub fn read(&mut self, kind: &str, slot: usize, field: &str) -> Result<f64> {
+    pub fn read(&self, kind: &str, slot: CellId, field: &str) -> Result<f64> {
         self.state.read(kind, slot, field)
     }
 
@@ -459,16 +634,16 @@ impl Pass<'_> {
     /// # Errors
     ///
     /// [`Error::UnknownKind`].
-    pub fn occupants(&self, kind: &str, cell: usize) -> Result<Vec<usize>> {
-        Ok(self.state.named(kind)?.occupants_of(cell))
+    pub fn occupants(&self, kind: &str, cell: CellId) -> Result<Vec<CellId>> {
+        self.state.named(kind)?.occupants_of(cell)
     }
 
-    /// Writes a field of any mote of any kind, taking effect at once, as an agent changing the patch it stands on. Only a sequential pass may do this: a synchronous pass must give the same result whatever order its motes are visited in.
+    /// Writes a field of any mote of any kind, taking effect at once. Only a sequential pass may do this.
     ///
     /// # Errors
     ///
-    /// [`Error::NotAllowed`] in a synchronous pass or for a conserved field; [`Error::UnknownKind`], [`Error::UnknownField`] or [`Error::OutOfRange`] for a missing target.
-    pub fn write(&mut self, kind: &str, slot: usize, field: &str, value: f64) -> Result<()> {
+    /// [`Error::NotAllowed`] in a synchronous pass or for a conserved field; [`Error::UnknownKind`], [`Error::UnknownField`] or [`Error::OutOfRange`].
+    pub fn write(&mut self, kind: &str, slot: CellId, field: &str, value: f64) -> Result<()> {
         if self.synchronous {
             return Err(synchronous_refusal("write"));
         }
@@ -486,7 +661,7 @@ impl Pass<'_> {
     /// # Errors
     ///
     /// [`Error::NotAllowed`] in a synchronous pass, for an anchored kind or for a dead slot.
-    pub fn kill_mote(&mut self, kind: &str, slot: usize) -> Result<()> {
+    pub fn kill_mote(&mut self, kind: &str, slot: CellId) -> Result<()> {
         if self.synchronous {
             return Err(synchronous_refusal("remove"));
         }
@@ -495,15 +670,16 @@ impl Pass<'_> {
         if store.spec.anchored {
             return Err(Error::NotAllowed(format!("{kind} is anchored and cannot be killed")));
         }
-        store.release(slot)
+        let idx = js::cell_to_usize(slot).map_err(|_| store.no_slot(slot))?;
+        store.release(idx)
     }
 
-    /// Asks to move some of a conserved field from one mote to another of the system's kind. Requests are settled together when the pass ends against the values the pass produced, exactly conserving the total; each amount is rounded down to the field's quantum and scaled down if the source cannot afford all its requests.
+    /// Asks to move some of a conserved field from one mote to another of the system's kind.
     ///
     /// # Errors
     ///
     /// [`Error::NotAllowed`] when the field is not conserved; [`Error::UnknownField`] when there is no such field.
-    pub fn transfer(&mut self, field: &str, from: usize, to: usize, amount: f64) -> Result<()> {
+    pub fn transfer(&mut self, field: &str, from: CellId, to: CellId, amount: f64) -> Result<()> {
         let store = self.store()?;
         let index = store.field_index(field)?;
         if store.field_spec(index)?.quantum.is_none() {
@@ -518,7 +694,7 @@ impl Pass<'_> {
         Ok(())
     }
 
-    /// Creates a free mote. In a synchronous pass it appears when the pass ends. In a sequential pass it appears at once in the lowest free slot; the order of visit is fixed when the pass begins, so a mote born into a slot freed earlier in the same pass is visited later in that pass, and one born into a new slot first acts on the next pass of its kind.
+    /// Creates a free mote.
     ///
     /// # Errors
     ///
@@ -539,35 +715,77 @@ impl Pass<'_> {
             self.state.spawn_now(kind, &init, false).map(|_| ())
         }
     }
+
+    /// Multi-channel links leaving the current cell (or the cell containing the current free mote).
+    ///
+    /// # Errors
+    ///
+    /// As [`Space::links`].
+    pub fn links(&self, channel: Option<u16>) -> Result<Vec<Link>> {
+        let Some(cell) = self.cell()? else {
+            return Ok(Vec::new());
+        };
+        self.state.space.links(cell, channel)
+    }
+
+    /// Queues a delayed [`Signal`] for delivery at `signal.deliver_tick` (strictly greater than the current tick).
+    ///
+    /// # Errors
+    ///
+    /// [`Error::InvalidArgument`] when `deliver_tick <= current_tick` or payload contains non-finite values; [`Error::OutOfRange`] when `target >= cell_count()`.
+    pub fn emit(&mut self, signal: Signal) -> Result<()> {
+        if signal.deliver_tick <= self.tick {
+            return Err(Error::InvalidArgument(format!(
+                "signal deliver_tick ({}) must exceed current tick ({})",
+                signal.deliver_tick, self.tick
+            )));
+        }
+        if signal.target >= self.state.space.cell_count() {
+            return Err(no_cell(signal.target));
+        }
+        if signal.payload.iter().any(|v| !v.is_finite()) {
+            return Err(Error::InvalidArgument("signal payload must be finite".to_owned()));
+        }
+        self.pending_signals.push(signal);
+        Ok(())
+    }
+
+    /// Signals delivered to `cell` on the current tick, in canonical order.
+    #[must_use]
+    pub fn signals_at(&self, cell: CellId) -> &[Signal] {
+        match self.state.delivered_signals.get(&cell) {
+            Some(list) => list.as_slice(),
+            None => &[],
+        }
+    }
+
+    /// Signals delivered to the visited mote's current cell on this tick.
+    ///
+    /// # Errors
+    ///
+    /// As [`Pass::cell`].
+    pub fn signals_here(&self) -> Result<&[Signal]> {
+        let Some(cell) = self.cell()? else {
+            return Ok(&[]);
+        };
+        Ok(self.signals_at(cell))
+    }
+
+    /// Explicitly wakes `cell` into the active set.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::OutOfRange`] when `cell >= cell_count()`.
+    pub fn wake(&mut self, cell: CellId) -> Result<()> {
+        if cell >= self.state.space.cell_count() {
+            return Err(no_cell(cell));
+        }
+        self.state.woken_cells.insert(cell);
+        Ok(())
+    }
 }
 
 /// A running simulation.
-///
-/// ```
-/// use std::sync::Arc;
-/// use motes::cubic::{Axis, CubicLattice, Neighbourhood};
-/// use motes::kind::{FieldSpec, KindSpec};
-/// use motes::world::{SpawnInit, SystemSpec, World, WorldSpec};
-///
-/// let space = Arc::new(CubicLattice::new(&[Axis::wrapped(8), Axis::wrapped(8)], Neighbourhood::Moore)?);
-/// let walker = KindSpec::free("walker").field("steps", FieldSpec::i32(0.0));
-/// let wander = SystemSpec::sequential("wander", "walker", |mote| {
-///     let position = mote.position()?;
-///     let dx = f64::from(mote.rng().next_int(3)?) - 1.0;
-///     let dy = f64::from(mote.rng().next_int(3)?) - 1.0;
-///     mote.move_to(&[position[0] + dx, position[1] + dy])?;
-///     mote.set("steps", mote.get("steps")? + 1.0)
-/// });
-/// let spec = || WorldSpec { space: space.clone(), seed: 7, kinds: vec![walker.clone()], systems: vec![] };
-/// let mut world = World::new(WorldSpec { systems: vec![wander], ..spec() })?;
-/// world.spawn("walker", &SpawnInit::at([0.0, 0.0]))?;
-/// world.run(10)?;
-/// assert_eq!(world.total("walker", "steps")?, 10.0);
-/// let bytes = world.serialise()?;
-/// let restored = World::restore(spec(), &bytes)?;
-/// assert_eq!(restored.serialise()?, bytes);
-/// # Ok::<(), motes::Error>(())
-/// ```
 pub struct World {
     systems: Vec<SystemSpec>,
     state: State,
@@ -584,16 +802,16 @@ impl core::fmt::Debug for World {
 }
 
 impl World {
-    /// Builds a world at tick 0: one store per kind, a generator from the seed, and anchored motes with ids in kind order.
+    /// Builds a world at tick 0.
     ///
     /// # Errors
     ///
-    /// [`Error::InvalidSpec`] when the specification is inconsistent (duplicate or unknown names, invalid fields or periods).
+    /// [`Error::InvalidSpec`] when the specification is inconsistent.
     pub fn new(spec: WorldSpec) -> Result<Self> {
         Self::build(spec, None)
     }
 
-    /// Rebuilds a world from the bytes of [`World::serialise`], to continue exactly as the original would have.
+    /// Rebuilds a world from the bytes of [`World::serialise`].
     ///
     /// # Errors
     ///
@@ -607,43 +825,71 @@ impl World {
         let mut stores = Vec::with_capacity(kinds.len());
         let mut kind_index = BTreeMap::new();
         for kind in kinds {
-            validate_kind(&kind)?;
+            crate::kind::validate_kind(&kind)?;
             if kind_index.insert(kind.name.clone(), stores.len()).is_some() {
                 return Err(Error::InvalidSpec(format!(
                     "the kind {} is declared twice",
                     kind.name
                 )));
             }
-            stores.push(KindStore::new(kind, space.as_ref()));
+            stores.push(KindStore::new(kind, space.as_ref())?);
         }
         for system in &systems {
-            if !kind_index.contains_key(&system.kind) {
+            let Some(&kind_idx) = kind_index.get(&system.kind) else {
                 return Err(Error::InvalidSpec(format!(
                     "the system {} visits the unknown kind {}",
                     system.name, system.kind
                 )));
-            }
+            };
             if system.period < 1 {
                 return Err(Error::InvalidSpec(format!(
                     "the system {} has the invalid period 0",
                     system.name
                 )));
             }
+            if system.scope == SystemScope::All
+                && stores.get(kind_idx).is_some_and(KindStore::is_sparse)
+                && space.cell_count() > MAX_DENSE_VISIT
+            {
+                return Err(Error::InvalidSpec(format!(
+                    "system {} uses SystemScope::All on sparse kind {} over {} cells",
+                    system.name,
+                    system.kind,
+                    space.cell_count()
+                )));
+            }
         }
         let mut next_id: u64 = 0;
-        // Anchored motes are created with the world, one per cell, with ids in kind order.
         for store in &mut stores {
             if store.spec.anchored {
-                for slot in 0..store.high_water {
-                    if let Some(entry) = store.ids.get_mut(slot) {
-                        *entry = next_id;
+                let cells = space.cell_count();
+                if let StoreBacking::Dense { ids, slot_of_id, high_water, .. } = &mut store.backing
+                {
+                    for slot in 0..*high_water {
+                        if let Some(entry) = ids.get_mut(slot) {
+                            *entry = next_id;
+                        }
+                        slot_of_id.insert(next_id, slot);
+                        next_id += 1;
                     }
-                    store.slot_of_id.insert(next_id, slot);
-                    next_id += 1;
+                } else {
+                    next_id += cells;
                 }
             }
         }
-        let state = State { space, stores, kind_index, tick: 0, next_id, rng: Rng::new(seed) };
+        let state = State {
+            space,
+            stores,
+            kind_index,
+            tick: 0,
+            next_id,
+            rng: Rng::new(seed),
+            focus_regions: BTreeMap::new(),
+            woken_cells: BTreeSet::new(),
+            current_woken: BTreeSet::new(),
+            signal_queue: BTreeMap::new(),
+            delivered_signals: BTreeMap::new(),
+        };
         let mut world = Self { systems, state };
         if let Some(bytes) = snapshot {
             world.load(bytes)?;
@@ -651,21 +897,37 @@ impl World {
         Ok(world)
     }
 
-    /// Replaces the whole evolving state, tick and generator included, with a snapshot of the same specification, so the world continues exactly as the snapshotted one would have. On an error the world is left as it was.
+    /// Replaces the whole evolving state with a snapshot of the same specification. On error, the world is left unchanged.
     ///
     /// # Errors
     ///
-    /// [`Error::Snapshot`] when the bytes are not a snapshot of this specification; a generator's error while regenerating the chunks the snapshot lists.
+    /// [`Error::Snapshot`] when the bytes are invalid for this specification.
     pub fn load(&mut self, bytes: &[u8]) -> Result<()> {
         let space = self.state.space.as_ref();
-        let mut stores = self.state.stores.clone();
-        // A generated chunk the snapshot does not list must be regenerated, not kept from the state being replaced, so every chunk starts unrealised.
-        for store in &mut stores {
-            for state in store.generated.iter_mut().flatten() {
-                state.realised.fill(0);
+        let mut stores = Vec::with_capacity(self.state.stores.len());
+        for existing in &self.state.stores {
+            let mut fresh = KindStore::new(existing.spec.clone(), space)?;
+            if fresh.spec.anchored
+                && let StoreBacking::Dense { ids, slot_of_id, .. } = &mut fresh.backing
+                && let StoreBacking::Dense { ids: old_ids, slot_of_id: old_map, .. } =
+                    &existing.backing
+            {
+                ids.clone_from(old_ids);
+                slot_of_id.clone_from(old_map);
             }
+            stores.push(fresh);
         }
-        let header = read_snapshot(bytes, &mut stores, space)?;
+        let mut focus_regions = BTreeMap::new();
+        let mut woken_cells = BTreeSet::new();
+        let mut signal_queue = BTreeMap::new();
+        let header = read_snapshot(
+            bytes,
+            &mut stores,
+            space,
+            &mut focus_regions,
+            &mut woken_cells,
+            &mut signal_queue,
+        )?;
         let rng = Rng::from_state(header.rng)?;
         for store in &mut stores {
             store.rebuild_index(space)?;
@@ -674,6 +936,11 @@ impl World {
         self.state.tick = header.tick;
         self.state.next_id = header.next_id;
         self.state.rng = rng;
+        self.state.focus_regions = focus_regions;
+        self.state.woken_cells = woken_cells;
+        self.state.current_woken.clear();
+        self.state.signal_queue = signal_queue;
+        self.state.delivered_signals.clear();
         Ok(())
     }
 
@@ -689,19 +956,115 @@ impl World {
         self.state.space.as_ref()
     }
 
-    /// Computes one tick: each system whose period divides the tick, in order.
+    /// Registers or updates a deterministic [`FocusRegion`].
     ///
     /// # Errors
     ///
-    /// Whatever a behaviour returns, or a refusal of something it asked for; [`Error::WorkBudget`] when the systems of the tick would visit more than [`TICK_WORK_BUDGET`] motes. The world is then part way through the tick and should be discarded.
+    /// [`Error::OutOfRange`] when `center >= space.cell_count()`.
+    pub fn add_focus(&mut self, id: u32, center: CellId, radius: u32) -> Result<()> {
+        if center >= self.state.space.cell_count() {
+            return Err(no_cell(center));
+        }
+        self.state.focus_regions.insert(id, FocusRegion { id, center, radius });
+        Ok(())
+    }
+
+    /// Removes a [`FocusRegion`], returning whether it existed.
+    pub fn remove_focus(&mut self, id: u32) -> bool {
+        self.state.focus_regions.remove(&id).is_some()
+    }
+
+    /// Current registered focus regions in deterministic `id` order.
+    #[must_use]
+    pub fn focus_regions(&self) -> Vec<FocusRegion> {
+        self.state.focus_regions.values().copied().collect()
+    }
+
+    /// Explicitly marks `cell` active for the next tick.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::OutOfRange`] when `cell >= space.cell_count()`.
+    pub fn wake_cell(&mut self, cell: CellId) -> Result<()> {
+        if cell >= self.state.space.cell_count() {
+            return Err(no_cell(cell));
+        }
+        self.state.woken_cells.insert(cell);
+        Ok(())
+    }
+
+    /// Queues a delayed [`Signal`] outside a system pass.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::InvalidArgument`] when `deliver_tick < current_tick` or payload is non-finite; [`Error::OutOfRange`] when `target >= cell_count()`.
+    pub fn emit(&mut self, signal: Signal) -> Result<()> {
+        if signal.deliver_tick < self.state.tick {
+            return Err(Error::InvalidArgument(format!(
+                "signal deliver_tick ({}) precedes current tick ({})",
+                signal.deliver_tick, self.state.tick
+            )));
+        }
+        if signal.target >= self.state.space.cell_count() {
+            return Err(no_cell(signal.target));
+        }
+        if signal.payload.iter().any(|v| !v.is_finite()) {
+            return Err(Error::InvalidArgument("signal payload must be finite".to_owned()));
+        }
+        self.state.signal_queue.entry(signal.deliver_tick).or_default().push(signal);
+        Ok(())
+    }
+
+    /// Number of pending signals across all future ticks.
+    #[must_use]
+    pub fn pending_signal_count(&self) -> usize {
+        self.state.signal_queue.values().map(Vec::len).sum()
+    }
+
+    /// Pending signals ordered deterministically by `(deliver_tick, Signal::compare_canonical)`.
+    #[must_use]
+    pub fn pending_signals(&self) -> Vec<Signal> {
+        let mut out = Vec::new();
+        for list in self.state.signal_queue.values() {
+            let start = out.len();
+            out.extend(list.iter().copied());
+            if let Some(tail) = out.get_mut(start..) {
+                tail.sort_by(Signal::compare_canonical);
+            }
+        }
+        out
+    }
+
+    /// Explicitly woken cells scheduled for the next tick, in ascending cell order.
+    #[must_use]
+    pub fn woken_cells(&self) -> Vec<CellId> {
+        self.state.woken_cells.iter().copied().collect()
+    }
+
+    /// Computes one tick: delivers queued signals for `tick`, runs each system whose period divides `tick` in order, then increments `tick`.
+    ///
+    /// # Errors
+    ///
+    /// Whatever a behaviour returns, or [`Error::WorkBudget`] when the systems of the tick would visit more than [`TICK_WORK_BUDGET`] motes.
     pub fn step(&mut self) -> Result<()> {
         let tick = self.state.tick;
         let mut visits: u64 = 0;
+        self.state.delivered_signals.clear();
+        self.state.current_woken = core::mem::take(&mut self.state.woken_cells);
+        if let Some(mut due) = self.state.signal_queue.remove(&tick) {
+            due.sort_by(Signal::compare_canonical);
+            for signal in due {
+                self.state.current_woken.insert(signal.target);
+                self.state.delivered_signals.entry(signal.target).or_default().push(signal);
+            }
+        }
         for system in &mut self.systems {
             if tick.is_multiple_of(system.period) {
                 run_system(&mut self.state, system, &mut visits)?;
             }
         }
+        self.state.delivered_signals.clear();
+        self.state.current_woken.clear();
         self.state.tick += 1;
         Ok(())
     }
@@ -722,41 +1085,58 @@ impl World {
     ///
     /// # Errors
     ///
-    /// [`Error::NotAllowed`] for an anchored kind; [`Error::InvalidArgument`] for a position of the wrong dimension or a conserved value that is not a multiple of its quantum; [`Error::UnknownKind`] or [`Error::UnknownField`].
+    /// As [`World`] spawn rules.
     pub fn spawn(&mut self, kind: &str, init: &SpawnInit) -> Result<u64> {
         self.state.spawn_now(kind, init, true)
     }
 
-    /// Reads a field of a mote, realising its chunk first when the field is generated (hence `&mut self`).
+    /// Reads a field of a mote purely (`&self`), evaluating untouched sparse/generated cells without mutating state or snapshots.
     ///
     /// # Errors
     ///
-    /// [`Error::UnknownKind`], [`Error::UnknownField`], or [`Error::OutOfRange`] for a slot beyond the kind's storage.
-    pub fn read(&mut self, kind: &str, slot: usize, field: &str) -> Result<f64> {
+    /// [`Error::UnknownKind`], [`Error::UnknownField`], or [`Error::OutOfRange`].
+    pub fn read(&self, kind: &str, slot: CellId, field: &str) -> Result<f64> {
         self.state.read(kind, slot, field)
+    }
+
+    /// Reads a slice of cells of one field purely (`&self`) for windowed projection.
+    ///
+    /// # Errors
+    ///
+    /// As [`World::read`].
+    pub fn read_cells(&self, kind: &str, field: &str, cells: &[CellId]) -> Result<Vec<f64>> {
+        let kind_idx = self.state.kind(kind)?;
+        let store = self.state.store(kind_idx)?;
+        let field_idx = store.field_index(field)?;
+        let space = self.state.space.as_ref();
+        let mut out = Vec::with_capacity(cells.len());
+        for &cell in cells {
+            out.push(store.read(field_idx, cell, space)?);
+        }
+        Ok(out)
     }
 
     /// Writes a field of a mote outside any system, for initialising a world. Conserved fields may be written here, which fixes the total the systems then conserve.
     ///
     /// # Errors
     ///
-    /// [`Error::UnknownKind`], [`Error::UnknownField`], or [`Error::OutOfRange`] for a slot beyond the kind's storage; [`Error::InvalidArgument`] for a conserved field when the value is not a multiple of its quantum.
-    pub fn write(&mut self, kind: &str, slot: usize, field: &str, value: f64) -> Result<()> {
+    /// [`Error::UnknownKind`], [`Error::UnknownField`], or [`Error::OutOfRange`]; [`Error::InvalidArgument`] for a conserved field when the value is not a multiple of its quantum.
+    pub fn write(&mut self, kind: &str, slot: CellId, field: &str, value: f64) -> Result<()> {
         let index = self.state.kind(kind)?;
         let (store, space) = self.state.store_and_space(index)?;
-        let field = store.field_index(field)?;
-        if let Some(quantum) = store.field_spec(field)?.quantum {
-            on_quantum(&store.spec.name, store.field_name(field), value, quantum)?;
+        let field_idx = store.field_index(field)?;
+        if let Some(quantum) = store.field_spec(field_idx)?.quantum {
+            on_quantum(kind, field, value, quantum)?;
         }
-        store.write(field, slot, value, space)
+        store.write(field_idx, slot, value, space)
     }
 
     /// The position of a mote: the centre of its cell for an anchored kind.
     ///
     /// # Errors
     ///
-    /// [`Error::UnknownKind`], or [`Error::OutOfRange`] for a slot beyond the kind's storage.
-    pub fn position_of(&self, kind: &str, slot: usize) -> Result<Vec<f64>> {
+    /// [`Error::UnknownKind`] or [`Error::OutOfRange`].
+    pub fn position_of(&self, kind: &str, slot: CellId) -> Result<Vec<f64>> {
         self.state.position_of(self.state.kind(kind)?, slot)
     }
 
@@ -765,8 +1145,8 @@ impl World {
     /// # Errors
     ///
     /// [`Error::UnknownKind`].
-    pub fn occupants(&self, kind: &str, cell: usize) -> Result<Vec<usize>> {
-        Ok(self.state.named(kind)?.occupants_of(cell))
+    pub fn occupants(&self, kind: &str, cell: CellId) -> Result<Vec<CellId>> {
+        self.state.named(kind)?.occupants_of(cell)
     }
 
     /// The slot of the living mote of a kind with an id, `None` when no living mote of the kind has it.
@@ -774,8 +1154,15 @@ impl World {
     /// # Errors
     ///
     /// [`Error::UnknownKind`].
-    pub fn slot_of(&self, kind: &str, id: u64) -> Result<Option<usize>> {
-        Ok(self.state.named(kind)?.slot_of_id.get(&id).copied())
+    pub fn slot_of(&self, kind: &str, id: u64) -> Result<Option<CellId>> {
+        let store = self.state.named(kind)?;
+        match &store.backing {
+            StoreBacking::Dense { slot_of_id, .. } => match slot_of_id.get(&id).copied() {
+                Some(slot) => Ok(Some(js::usize_to_cell(slot)?)),
+                None => Ok(None),
+            },
+            StoreBacking::Sparse { .. } => Ok(None),
+        }
     }
 
     /// The number of living motes of a kind.
@@ -783,27 +1170,75 @@ impl World {
     /// # Errors
     ///
     /// [`Error::UnknownKind`].
-    pub fn count(&self, kind: &str) -> Result<usize> {
-        Ok(self.state.named(kind)?.live_count)
+    pub fn count(&self, kind: &str) -> Result<u64> {
+        Ok(self.state.named(kind)?.live_count())
     }
 
-    /// The slots of the living motes of a kind, in ascending order: every cell for an anchored kind. A renderer reads a layer through these.
+    /// The slots of the living motes of a kind, in ascending order. Refuses sparse kinds above [`MAX_DENSE_VISIT`] (use [`World::materialised_cells`] instead).
+    ///
+    /// # Errors
+    ///
+    /// [`Error::UnknownKind`] or [`Error::NotAllowed`].
+    pub fn living_slots(&self, kind: &str) -> Result<Vec<CellId>> {
+        let store = self.state.named(kind)?;
+        match &store.backing {
+            StoreBacking::Dense { high_water, .. } => {
+                let mut slots = Vec::new();
+                for slot in 0..*high_water {
+                    if store.is_alive(slot) {
+                        slots.push(js::usize_to_cell(slot)?);
+                    }
+                }
+                Ok(slots)
+            }
+            StoreBacking::Sparse { cell_count, .. } => {
+                if *cell_count > MAX_DENSE_VISIT {
+                    return Err(Error::NotAllowed(format!(
+                        "{kind} spans {cell_count} sparse cells; use materialised_cells"
+                    )));
+                }
+                Ok((0..*cell_count).collect())
+            }
+        }
+    }
+
+    /// Currently materialised cells of a sparse anchored kind (or all living slots of a dense kind).
     ///
     /// # Errors
     ///
     /// [`Error::UnknownKind`].
-    pub fn living_slots(&self, kind: &str) -> Result<Vec<usize>> {
+    pub fn materialised_cells(&self, kind: &str) -> Result<Vec<CellId>> {
         let store = self.state.named(kind)?;
-        Ok((0..store.high_water).filter(|slot| store.is_alive(*slot)).collect())
+        if store.is_sparse() { store.materialised_cells() } else { self.living_slots(kind) }
     }
 
-    /// The specification of every kind, in the order the world was given them.
+    /// Number of materialised sparse chunks for `kind` (0 for dense kinds).
+    ///
+    /// # Errors
+    ///
+    /// [`Error::UnknownKind`].
+    pub fn materialised_chunk_count(&self, kind: &str) -> Result<usize> {
+        Ok(self.state.named(kind)?.materialised_chunk_count())
+    }
+
+    /// Evicts sparse chunk pages of `kind` whose cells all match their baseline.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::UnknownKind`].
+    pub fn compact_kind(&mut self, kind: &str) -> Result<usize> {
+        let index = self.state.kind(kind)?;
+        let (store, space) = self.state.store_and_space(index)?;
+        store.compact_unchanged_chunks(space)
+    }
+
+    /// The specification of every kind, in declaration order.
     #[must_use]
     pub fn kinds(&self) -> Vec<&KindSpec> {
         self.state.stores.iter().map(|store| &store.spec).collect()
     }
 
-    /// Whether a kind is anchored, one mote per cell whose slot is its cell.
+    /// Whether a kind is anchored.
     ///
     /// # Errors
     ///
@@ -812,44 +1247,125 @@ impl World {
         Ok(self.state.named(kind)?.spec.anchored)
     }
 
-    /// The sum of a field over the living motes of a kind, added in slot order so the result is reproducible. Realises every generated chunk of the kind first.
+    /// Sums a field purely (`&self`) over living motes of a dense kind (or small sparse kind).
+    ///
+    /// # Errors
+    ///
+    /// [`Error::UnknownKind`], [`Error::UnknownField`], or [`Error::NotAllowed`].
+    pub fn total(&self, kind: &str, field: &str) -> Result<f64> {
+        let index = self.state.kind(kind)?;
+        let store = self.state.store(index)?;
+        let field_idx = store.field_index(field)?;
+        store.total(field_idx, self.state.space.as_ref())
+    }
+
+    /// Sums a field strictly over currently materialised sparse cells (or all living motes if dense).
     ///
     /// # Errors
     ///
     /// [`Error::UnknownKind`] or [`Error::UnknownField`].
-    pub fn total(&mut self, kind: &str, field: &str) -> Result<f64> {
+    pub fn materialised_total(&self, kind: &str, field: &str) -> Result<f64> {
         let index = self.state.kind(kind)?;
-        let (store, space) = self.state.store_and_space(index)?;
-        let field = store.field_index(field)?;
-        store.total(field, space)
+        let store = self.state.store(index)?;
+        let field_idx = store.field_index(field)?;
+        store.materialised_total(field_idx, self.state.space.as_ref())
     }
 
-    /// The state as bytes (see [`crate::snapshot`]): restoring them with the same specification and running on gives exactly the run that would have continued.
+    /// Canonical `(cell, value)` edits differing from baseline for a field.
     ///
     /// # Errors
     ///
-    /// [`Error::Snapshot`] when a count or id no longer fits the format, or a generator fails.
+    /// [`Error::UnknownKind`] or [`Error::UnknownField`].
+    pub fn edited_cells(&self, kind: &str, field: &str) -> Result<Vec<(CellId, f64)>> {
+        let index = self.state.kind(kind)?;
+        let store = self.state.store(index)?;
+        let field_idx = store.field_index(field)?;
+        store.snapshot_edits(field_idx, self.state.space.as_ref())
+    }
+
+    /// Serialises the world state to v3 bytes (observation-invariant: reading untouched cells never changes the output).
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Snapshot`] when counts exceed format limits.
     pub fn serialise(&self) -> Result<Vec<u8>> {
         let header = SnapshotHeader {
             tick: self.state.tick,
             rng: self.state.rng.state(),
             next_id: self.state.next_id,
         };
-        write_snapshot(header, &self.state.stores, self.state.space.as_ref())
+        write_snapshot(
+            header,
+            &self.state.stores,
+            self.state.space.as_ref(),
+            &self.state.focus_regions,
+            &self.state.woken_cells,
+            &self.state.signal_queue,
+        )
     }
 }
 
-/// The living slots of a store in the order a pass visits them: slot order, shuffled by Fisher-Yates from the world's generator for a sequential pass.
-fn visit_order(store: &KindStore, rng: &mut Rng, mode: UpdateMode) -> Result<Vec<usize>> {
-    let mut order: Vec<usize> =
-        (0..store.high_water).filter(|slot| store.is_alive(*slot)).collect();
-    if mode == UpdateMode::Sequential {
-        for index in (1..order.len()).rev() {
-            let bound = u32::try_from(index + 1)
-                .map_err(|_| Error::OutOfRange("too many motes to shuffle".to_owned()))?;
-            let other = usize::try_from(rng.next_int(bound)?).map_err(|_| store.no_slot(index))?;
-            order.swap(index, other);
+fn shuffle_order(order: &mut [CellId], rng: &mut Rng) -> Result<()> {
+    for index in (1..order.len()).rev() {
+        let bound = u32::try_from(index + 1)
+            .map_err(|_| Error::OutOfRange("too many motes to shuffle".to_owned()))?;
+        let other = usize::try_from(rng.next_int(bound)?)
+            .map_err(|_| Error::OutOfRange("shuffle index overflow".to_owned()))?;
+        order.swap(index, other);
+    }
+    Ok(())
+}
+
+fn visit_order(
+    state: &mut State,
+    kind: usize,
+    mode: UpdateMode,
+    scope: SystemScope,
+) -> Result<Vec<CellId>> {
+    let mut order = match scope {
+        SystemScope::All => {
+            let store = state.store(kind)?;
+            match &store.backing {
+                StoreBacking::Dense { high_water, .. } => {
+                    let mut list = Vec::with_capacity(*high_water);
+                    for slot in 0..*high_water {
+                        if store.is_alive(slot) {
+                            list.push(js::usize_to_cell(slot)?);
+                        }
+                    }
+                    list
+                }
+                StoreBacking::Sparse { cell_count, .. } => {
+                    if *cell_count > MAX_DENSE_VISIT {
+                        return Err(Error::NotAllowed(format!(
+                            "SystemScope::All refused on sparse kind {} ({cell_count} cells)",
+                            store.spec.name
+                        )));
+                    }
+                    (0..*cell_count).collect()
+                }
+            }
         }
+        SystemScope::Active { halo } => {
+            let store = state.store(kind)?;
+            if store.spec.anchored {
+                state.active_cells(kind, halo)?
+            } else {
+                let StoreBacking::Dense { high_water, .. } = &store.backing else {
+                    return Ok(Vec::new());
+                };
+                let mut list = Vec::new();
+                for slot in 0..*high_water {
+                    if store.is_alive(slot) {
+                        list.push(js::usize_to_cell(slot)?);
+                    }
+                }
+                list
+            }
+        }
+    };
+    if mode == UpdateMode::Sequential {
+        shuffle_order(&mut order, &mut state.rng)?;
     }
     Ok(order)
 }
@@ -869,76 +1385,171 @@ fn spend_visits(spent: &mut u64, visits: usize) -> Result<()> {
     Ok(())
 }
 
-fn run_system(state: &mut State, system: &mut SystemSpec, spent: &mut u64) -> Result<()> {
-    let kind = state.kind(&system.kind)?;
-    let synchronous = system.mode == UpdateMode::Synchronous;
-    let (back, back_positions) = {
-        let (store, space) = state.store_and_space(kind)?;
-        // A pass visits every mote of the kind, so its generated fields are filled in before the copies a synchronous pass takes.
-        store.realise_all(space)?;
-        let back = if synchronous { store.columns.clone() } else { Vec::new() };
-        let back_positions = if synchronous { store.positions.clone() } else { Vec::new() };
-        (back, back_positions)
-    };
-    let store = state.stores.get(kind).ok_or_else(|| Error::UnknownKind(system.kind.clone()))?;
-    let order = visit_order(store, &mut state.rng, system.mode)?;
-    spend_visits(spent, order.len())?;
-    let tick = state.tick;
-    let mut pass = Pass {
-        state,
-        kind,
-        synchronous,
-        tick,
-        current: 0,
-        back,
-        back_positions,
-        pending_spawns: Vec::new(),
-        pending_kills: Vec::new(),
-        requests: Vec::new(),
-    };
-    for slot in order {
-        if !pass.state.store(kind)?.is_alive(slot) {
-            continue;
-        }
-        pass.current = slot;
-        (system.run)(&mut pass)?;
-    }
-    let Pass { state, back, back_positions, pending_spawns, pending_kills, requests, .. } = pass;
-    let (store, space) = state.store_and_space(kind)?;
-    let mut back = back;
-    // Transfers settle at the end of the pass against the values the pass produced.
+fn settle_kind_transfers(
+    state: &mut State,
+    kind: usize,
+    sparse: bool,
+    requests: Vec<(usize, Vec<Transfer>)>,
+) -> Result<()> {
     for (field, list) in requests {
-        let quantum = store.field_spec(field)?.quantum.ok_or_else(|| {
-            Error::NotAllowed(format!("{} is not a conserved field", store.field_name(field)))
+        let quantum = state.store(kind)?.field_spec(field)?.quantum.ok_or_else(|| {
+            let name = state.store(kind).map_or("", |s| s.field_name(field));
+            Error::NotAllowed(format!("{name} is not a conserved field"))
         })?;
-        let high_water = store.high_water;
-        let column = if synchronous { back.get_mut(field) } else { store.columns.get_mut(field) };
-        let Some(Column::F64(values)) = column else {
-            return Err(Error::NotAllowed(format!(
-                "{} is not a conserved f64 field",
-                store.field_name(field)
-            )));
-        };
-        let balances = values
-            .get_mut(..high_water)
-            .ok_or_else(|| Error::OutOfRange("the column is short".to_owned()))?;
-        let change = settle_transfers(balances, &list, quantum)?;
-        for (balance, delta) in balances.iter_mut().zip(change) {
-            *balance += delta;
-        }
-    }
-    if synchronous {
-        store.columns = back;
-        store.positions = back_positions;
-        store.rebuild_index(space)?;
-        for slot in pending_kills {
-            if store.is_alive(slot) {
-                store.release(slot)?;
+        if sparse {
+            let mut participants = BTreeSet::new();
+            for req in &list {
+                participants.insert(req.from);
+                participants.insert(req.to);
             }
-        }
-        for (kind, init) in pending_spawns {
-            state.spawn_now(&kind, &init, false)?;
+            let mut balances = BTreeMap::new();
+            {
+                let store = state.store(kind)?;
+                let space = state.space.as_ref();
+                for cell in participants {
+                    balances.insert(cell, store.read(field, cell, space)?);
+                }
+            }
+            let deltas = settle_transfers_sparse(&balances, &list, quantum)?;
+            let (store, space) = state.store_and_space(kind)?;
+            for (cell, delta) in deltas {
+                if delta != 0.0 {
+                    let prev = balances.get(&cell).copied().ok_or_else(|| store.no_slot(cell))?;
+                    store.write(field, cell, prev + delta, space)?;
+                }
+            }
+        } else {
+            let (store, _) = state.store_and_space(kind)?;
+            let StoreBacking::Dense { columns, high_water, .. } = &mut store.backing else {
+                return Err(Error::NotAllowed(
+                    "sparse store cannot use dense transfers".to_owned(),
+                ));
+            };
+            let high = *high_water;
+            let Some(Column::F64(values)) = columns.get_mut(field) else {
+                return Err(Error::NotAllowed("field is not a conserved f64 field".to_owned()));
+            };
+            let balances = values
+                .get_mut(..high)
+                .ok_or_else(|| Error::OutOfRange("the column is short".to_owned()))?;
+            let change = settle_transfers(balances, &list, quantum)?;
+            for (balance, delta) in balances.iter_mut().zip(change) {
+                *balance += delta;
+            }
         }
     }
     Ok(())
+}
+
+struct PassOutcome {
+    synchronous: bool,
+    sparse: bool,
+    kind: usize,
+    back: Vec<Column>,
+    back_positions: Vec<f64>,
+    sparse_back: BTreeMap<(usize, CellId), f64>,
+    pending_spawns: Vec<(String, SpawnInit)>,
+    pending_kills: Vec<CellId>,
+    pending_signals: Vec<Signal>,
+    requests: Vec<(usize, Vec<Transfer>)>,
+}
+
+fn commit_system_outputs(state: &mut State, outcome: PassOutcome) -> Result<()> {
+    let mut back = outcome.back;
+    if outcome.synchronous && outcome.sparse {
+        for ((field_idx, cell), val) in &outcome.sparse_back {
+            let (store, space) = state.store_and_space(outcome.kind)?;
+            store.write(*field_idx, *cell, *val, space)?;
+        }
+    } else if outcome.synchronous && !outcome.sparse {
+        let (store, space) = state.store_and_space(outcome.kind)?;
+        if let StoreBacking::Dense { columns, positions, .. } = &mut store.backing {
+            *columns = back;
+            *positions = outcome.back_positions;
+        }
+        back = Vec::new();
+        store.rebuild_index(space)?;
+    }
+    let _ = back;
+    settle_kind_transfers(state, outcome.kind, outcome.sparse, outcome.requests)?;
+    if outcome.synchronous {
+        for slot in outcome.pending_kills {
+            let store = state.store_mut(outcome.kind)?;
+            let idx = js::cell_to_usize(slot).map_err(|_| store.no_slot(slot))?;
+            if store.is_alive(idx) {
+                store.release(idx)?;
+            }
+        }
+        for (spawn_kind, init) in outcome.pending_spawns {
+            state.spawn_now(&spawn_kind, &init, false)?;
+        }
+    }
+    for signal in outcome.pending_signals {
+        state.signal_queue.entry(signal.deliver_tick).or_default().push(signal);
+    }
+    Ok(())
+}
+
+fn run_system(state: &mut State, system: &mut SystemSpec, spent: &mut u64) -> Result<()> {
+    let kind = state.kind(&system.kind)?;
+    let synchronous = system.mode == UpdateMode::Synchronous;
+    let sparse = state.store(kind)?.is_sparse();
+    let (back, back_positions) = if synchronous && !sparse {
+        let store = state.store(kind)?;
+        let StoreBacking::Dense { columns, positions, .. } = &store.backing else {
+            return Err(Error::NotAllowed("sparse store cannot use dense back-buffer".to_owned()));
+        };
+        (columns.clone(), positions.clone())
+    } else {
+        (Vec::new(), Vec::new())
+    };
+    let order = visit_order(state, kind, system.mode, system.scope)?;
+    spend_visits(spent, order.len())?;
+    let tick = state.tick;
+    let outcome = {
+        let mut pass = Pass {
+            state,
+            kind,
+            synchronous,
+            sparse,
+            tick,
+            current: 0,
+            back,
+            back_positions,
+            sparse_back: BTreeMap::new(),
+            pending_spawns: Vec::new(),
+            pending_kills: Vec::new(),
+            pending_signals: Vec::new(),
+            requests: Vec::new(),
+        };
+        for slot in order {
+            let still_alive = {
+                let store = pass.state.store(kind)?;
+                if store.spec.anchored {
+                    true
+                } else {
+                    let idx = js::cell_to_usize(slot).map_err(|_| store.no_slot(slot))?;
+                    store.is_alive(idx)
+                }
+            };
+            if !still_alive {
+                continue;
+            }
+            pass.current = slot;
+            (system.run)(&mut pass)?;
+        }
+        PassOutcome {
+            synchronous,
+            sparse,
+            kind,
+            back: pass.back,
+            back_positions: pass.back_positions,
+            sparse_back: pass.sparse_back,
+            pending_spawns: pass.pending_spawns,
+            pending_kills: pass.pending_kills,
+            pending_signals: pass.pending_signals,
+            requests: pass.requests,
+        }
+    };
+    commit_system_outputs(state, outcome)
 }

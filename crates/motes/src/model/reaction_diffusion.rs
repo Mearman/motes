@@ -69,7 +69,7 @@ pub fn reaction_diffusion_spec(values: &Values, seed: u32) -> Result<WorldSpec> 
         let u = mote.get(U)?;
         let v = mote.get(V)?;
         let slot = mote.slot();
-        let neighbours = mote.space().neighbours(slot).to_vec();
+        let neighbours = mote.space().neighbours(slot)?;
         let degree = js::usize_to_f64(neighbours.len());
         let mut laplacian_u = -u * degree;
         let mut laplacian_v = -v * degree;
@@ -109,14 +109,14 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
     let mut noise = Rng::new(seed ^ INITIAL_STATE_SALT);
     for y in start..start + seeded {
         for x in start..start + seeded {
-            let cell = x + y * size;
+            let cell = js::usize_to_cell(x + y * size)?;
             world.write(CELL, cell, U, SEED_U)?;
             let jitter = SEED_NOISE * noise.next_float();
             world.write(CELL, cell, V, SEED_V + jitter)?;
         }
     }
-    let cells = js::usize_to_f64(space.cell_count());
     let cell_count = space.cell_count();
+    let cells = js::u64_to_f64(cell_count);
     let layers = vec![
         LayerSpec {
             kind: CELL.to_owned(),
@@ -203,11 +203,12 @@ mod tests {
         instantiate(&reaction_diffusion()?, &values, seed)
     }
 
-    fn column(instance: &mut ModelInstance, field: &str) -> Result<Vec<f64>> {
-        (0..CELLS).map(|cell| instance.world.read(CELL, cell, field)).collect()
+    fn column(instance: &ModelInstance, field: &str) -> Result<Vec<f64>> {
+        let count = js::usize_to_cell(CELLS)?;
+        (0..count).map(|cell| instance.world()?.read(CELL, cell, field)).collect()
     }
 
-    fn high_share(instance: &mut ModelInstance) -> Result<f64> {
+    fn high_share(instance: &ModelInstance) -> Result<f64> {
         let v = column(instance, V)?;
         let half =
             v.iter().fold(f64::NEG_INFINITY, |largest, &value| js::max(largest, value)) / 2.0;
@@ -220,19 +221,13 @@ mod tests {
         for (feed, kill) in REGIMES {
             for seed in seeds(SEEDS) {
                 let mut instance = build_with(feed, kill, seed)?;
-                for cell in 0..CELLS {
-                    instance.world.write(CELL, cell, U, 1.0)?;
-                    instance.world.write(CELL, cell, V, 0.0)?;
+                for cell in 0..js::usize_to_cell(CELLS)? {
+                    instance.world_mut()?.write(CELL, cell, U, 1.0)?;
+                    instance.world_mut()?.write(CELL, cell, V, 0.0)?;
                 }
-                instance.world.run(FIXED_POINT_TICKS)?;
-                assert!(
-                    column(&mut instance, U)?.iter().all(|&u| js::equal(u, 1.0)),
-                    "{feed} {seed}"
-                );
-                assert!(
-                    column(&mut instance, V)?.iter().all(|&v| js::equal(v, 0.0)),
-                    "{feed} {seed}"
-                );
+                instance.run(FIXED_POINT_TICKS)?;
+                assert!(column(&instance, U)?.iter().all(|&u| js::equal(u, 1.0)), "{feed} {seed}");
+                assert!(column(&instance, V)?.iter().all(|&v| js::equal(v, 0.0)), "{feed} {seed}");
             }
         }
         Ok(())
@@ -243,7 +238,7 @@ mod tests {
         for seed in seeds(SEEDS) {
             let mut instance = build_with(SPOTS_FEED, SPOTS_KILL, seed)?;
             let before = metric(&instance.metrics()?, "varianceV")?;
-            instance.world.run(PATTERN_TICKS)?;
+            instance.run(PATTERN_TICKS)?;
             let after = metric(&instance.metrics()?, "varianceV")?;
             assert!(after >= before * VARIANCE_GAIN, "seed {seed}: {before} to {after}");
         }
@@ -256,8 +251,8 @@ mod tests {
         for (feed, kill) in REGIMES {
             for seed in seeds(SEEDS) {
                 let mut instance = build_with(feed, kill, seed)?;
-                instance.world.run(PATTERN_TICKS)?;
-                let share = high_share(&mut instance)?;
+                instance.run(PATTERN_TICKS)?;
+                let share = high_share(&instance)?;
                 if js::equal(feed, SPOTS_FEED) {
                     assert!(share <= SPOTS_SHARE_CEILING, "spots seed {seed}: {share}");
                 } else {
@@ -273,9 +268,9 @@ mod tests {
         for (feed, kill) in REGIMES {
             for seed in seeds(SEEDS) {
                 let mut instance = build_with(feed, kill, seed)?;
-                instance.world.run(PATTERN_TICKS)?;
+                instance.run(PATTERN_TICKS)?;
                 for field in [U, V] {
-                    let outside = column(&mut instance, field)?
+                    let outside = column(&instance, field)?
                         .into_iter()
                         .filter(|&value| !(0.0..=1.0).contains(&value))
                         .count();
@@ -289,12 +284,12 @@ mod tests {
     #[test]
     fn starts_with_the_seeded_square_of_v_inside_a_field_of_u_only() -> TestResult {
         let mut instance = build_with(SPOTS_FEED, SPOTS_KILL, 1)?;
-        let v = column(&mut instance, V)?;
+        let v = column(&instance, V)?;
         let seeded = v.iter().filter(|&&value| value > 0.0).count();
         assert!(seeded > 0);
         assert!(seeded < CELLS / 2);
         let untouched =
-            column(&mut instance, U)?.iter().filter(|&&value| js::equal(value, 1.0)).count();
+            column(&instance, U)?.iter().filter(|&&value| js::equal(value, 1.0)).count();
         assert_eq!(untouched, CELLS - seeded);
         assert!(metric(&instance.metrics()?, "meanV")? > 0.0);
         Ok(())

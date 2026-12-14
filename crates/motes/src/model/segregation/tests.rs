@@ -7,12 +7,12 @@ use crate::model::testing::{
 const SEEDS: [u32; 8] = [1, 2, 3, 4, 5, 6, 7, 8];
 
 /// The group on every cell.
-fn groups_of(world: &mut World, cells: usize) -> Result<Vec<f64>> {
+fn groups_of(world: &World, cells: CellId) -> Result<Vec<f64>> {
     (0..cells).map(|cell| world.read(CELL, cell, GROUP)).collect()
 }
 
 /// How many cells hold each group, as (vacant, first, second).
-fn census(world: &mut World, cells: usize) -> Result<(usize, usize, usize)> {
+fn census(world: &World, cells: CellId) -> Result<(usize, usize, usize)> {
     let mut found = (0, 0, 0);
     for group in groups_of(world, cells)? {
         match js::to_uint8(group) {
@@ -50,10 +50,10 @@ fn a_stricter_tolerance_segregates_further() -> TestResult {
         }
         means.push(total / js::usize_to_f64(SEEDS.len()));
     }
-    let [strict, strictest] = means[..] else {
+    let [strict, strictest] = means.as_slice() else {
         return Err("two tolerances were measured".into());
     };
-    assert!(strictest > strict + 0.05, "{means:?}");
+    assert!(*strictest > strict + 0.05, "{means:?}");
     Ok(())
 }
 
@@ -74,9 +74,9 @@ fn with_a_tolerance_of_zero_nothing_moves() -> TestResult {
     for seed in SEEDS {
         let mut instance = instantiate(&segregation()?, &values, seed)?;
         let cells = instance.space.cell_count();
-        let before = groups_of(&mut instance.world, cells)?;
-        instance.world.run(20)?;
-        assert_eq!(groups_of(&mut instance.world, cells)?, before, "seed {seed}");
+        let before = groups_of(instance.world()?, cells)?;
+        instance.run(20)?;
+        assert_eq!(groups_of(instance.world()?, cells)?, before, "seed {seed}");
         assert_eq!(measure(&mut instance, "unhappy")?, 0.0);
     }
     Ok(())
@@ -88,9 +88,9 @@ fn agents_of_each_group_are_conserved_and_the_vacancies_with_them() -> TestResul
         let mut instance =
             instantiate(&segregation()?, &Values::new().with("tolerance", 0.6), seed)?;
         let cells = instance.space.cell_count();
-        let before = census(&mut instance.world, cells)?;
-        instance.world.run(30)?;
-        assert_eq!(census(&mut instance.world, cells)?, before, "seed {seed}");
+        let before = census(instance.world()?, cells)?;
+        instance.run(30)?;
+        assert_eq!(census(instance.world()?, cells)?, before, "seed {seed}");
     }
     Ok(())
 }
@@ -103,18 +103,23 @@ fn an_unhappy_agent_moves_to_a_vacant_cell_and_the_content_stay() -> TestResult 
     let mut instance = instantiate(&segregation()?, &values, 1)?;
     let cells = instance.space.cell_count();
     for cell in 0..cells {
-        instance.world.write(CELL, cell, GROUP, if [1, 2].contains(&cell) { 0.0 } else { 2.0 })?;
+        instance.world_mut()?.write(
+            CELL,
+            cell,
+            GROUP,
+            if [1, 2].contains(&cell) { 0.0 } else { 2.0 },
+        )?;
     }
-    instance.world.write(CELL, 27, GROUP, 1.0)?;
-    instance.world.step()?;
-    let found = groups_of(&mut instance.world, cells)?;
+    instance.world_mut()?.write(CELL, 27, GROUP, 1.0)?;
+    instance.step()?;
+    let found = groups_of(instance.world()?, cells)?;
     assert_eq!(found.get(27).copied(), Some(0.0), "the unhappy agent left");
     let moved_to: Vec<usize> =
-        [1, 2].into_iter().filter(|&cell| found.get(cell) == Some(&1.0)).collect();
+        [1_usize, 2].into_iter().filter(|&cell| found.get(cell) == Some(&1.0)).collect();
     assert_eq!(moved_to.len(), 1, "it took exactly one vacancy: {moved_to:?}");
-    assert_eq!(census(&mut instance.world, cells)?, (2, 1, 61));
+    assert_eq!(census(instance.world()?, cells)?, (2, 1, 61));
     let moved = first(&moved_to, "the vacancy taken")?;
-    let others_stayed = (0..cells)
+    let others_stayed = (0..found.len())
         .filter(|cell| ![1, 2, 27].contains(cell))
         .all(|cell| found.get(cell).is_some_and(|&group| js::equal(group, 2.0)));
     assert!(others_stayed, "the content agents did not move; the newcomer is at {moved}");

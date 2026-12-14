@@ -93,7 +93,7 @@ pub fn slime_mould_world_spec(values: &Values, seed: u32) -> Result<WorldSpec> {
             .cell()?
             .ok_or_else(|| Error::OutOfRange("a slime-mould cell has left the torus".to_owned()))?;
         let mut options = vec![cell];
-        options.extend_from_slice(mote.space().neighbours(cell));
+        options.extend(mote.space().neighbours(cell)?);
         let mut levels = Vec::with_capacity(options.len());
         for &option in &options {
             levels.push(mote.read(PATCH, option, CHEMICAL)?);
@@ -115,7 +115,7 @@ pub fn slime_mould_world_spec(values: &Values, seed: u32) -> Result<WorldSpec> {
         mote.move_to(&centre)
     });
     let diffuse = SystemSpec::synchronous("diffuse", PATCH, move |mote| {
-        let around = mote.space().neighbours(mote.slot()).to_vec();
+        let around = mote.space().neighbours(mote.slot())?;
         let mut neighbours = 0.0;
         for &neighbour in &around {
             neighbours += mote.read(PATCH, neighbour, CHEMICAL)?;
@@ -234,7 +234,7 @@ mod tests {
         let mut instance =
             instantiate(&slime_mould()?, &Values::new().with("sensitivity", sensitivity), seed)?;
         let before = instance.metrics()?;
-        instance.world.run(TICKS)?;
+        instance.run(TICKS)?;
         let after = instance.metrics()?;
         Ok((
             metric(&after, "largestAggregate")? - metric(&before, "largestAggregate")?,
@@ -245,8 +245,8 @@ mod tests {
     fn chemical_total(deposit: f64, evaporation: f64) -> Result<f64> {
         let values = Values::new().with("deposit", deposit).with("evaporation", evaporation);
         let mut instance = instantiate(&slime_mould()?, &values, 1)?;
-        instance.world.run(DEPOSITED_TICKS)?;
-        instance.world.total(PATCH, CHEMICAL)
+        instance.run(DEPOSITED_TICKS)?;
+        instance.world()?.total(PATCH, CHEMICAL)
     }
 
     #[test]
@@ -295,13 +295,14 @@ mod tests {
     #[test]
     fn keeps_every_cell_on_the_torus_moving_at_most_one_patch_a_tick() -> TestResult {
         let mut instance = instantiate(&slime_mould()?, &Values::new(), 1)?;
-        let cells = instance.world.count(SLIME)?;
+        let cells = instance.world()?.count(SLIME)?;
         let positions = |instance: &ModelInstance| -> Result<Vec<Vec<f64>>> {
-            (0..cells).map(|slot| instance.world.position_of(SLIME, slot)).collect()
+            let world = instance.world()?;
+            (0..cells).map(|slot| world.position_of(SLIME, slot)).collect()
         };
         let mut previous = positions(&instance)?;
         for tick in 0..DEPOSITED_TICKS {
-            instance.world.step()?;
+            instance.step()?;
             let current = positions(&instance)?;
             for (now, before) in current.iter().zip(&previous) {
                 for (a, b) in now.iter().zip(before) {

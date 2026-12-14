@@ -82,14 +82,20 @@ pub fn centre_cut(dimensions: usize, size: usize) -> Vec<usize> {
 ///
 /// [`crate::Error::InvalidSpec`] when there are no dimensions, the side is zero or the cell count overflows.
 pub fn bays_spec(dimensions: usize, size: usize, rule: BaysRule, seed: u32) -> Result<WorldSpec> {
-    let space =
-        Arc::new(CubicLattice::new(&vec![Axis::wrapped(size); dimensions], Neighbourhood::Moore)?);
+    let length = js::usize_to_cell(size)?;
+    let space = Arc::new(CubicLattice::new(
+        &vec![Axis::wrapped(length); dimensions],
+        Neighbourhood::Moore,
+    )?);
     let survive = (js::usize_to_f64(rule.survive_min), js::usize_to_f64(rule.survive_max));
     let birth = (js::usize_to_f64(rule.birth_min), js::usize_to_f64(rule.birth_max));
+    let mut scratch = Vec::new();
     let system = SystemSpec::synchronous("bays", CELL, move |mote| {
         let slot = mote.slot();
+        scratch.clear();
+        mote.space().neighbours_into(slot, &mut scratch)?;
         let mut neighbours = 0.0;
-        for cell in mote.space().neighbours(slot).to_vec() {
+        for &cell in &scratch {
             neighbours += mote.read(CELL, cell, ALIVE)?;
         }
         let range = if js::equal(mote.get(ALIVE)?, 1.0) { survive } else { birth };
@@ -130,7 +136,7 @@ pub(crate) fn build_bays(
     let space = Arc::clone(&spec.space);
     let mut world = World::new(spec)?;
     scatter(&mut world, values.number("density")?, seed)?;
-    let cell_count = js::usize_to_f64(space.cell_count());
+    let cell_count = js::u64_to_f64(space.cell_count());
     let layers = vec![LayerSpec {
         kind: CELL.to_owned(),
         field: ALIVE.to_owned(),
@@ -208,6 +214,7 @@ pub fn life_3d() -> Result<ModelDefinition> {
 #[cfg(test)]
 pub(crate) mod support {
     use super::*;
+    use crate::topology::CellId;
     use std::collections::BTreeSet;
 
     /// A tiny torus of `dimensions` dimensions and `size` cells a side with the given cells alive.
@@ -219,30 +226,28 @@ pub(crate) mod support {
     ) -> Result<World> {
         let mut world = World::new(bays_spec(dimensions, size, rule, 1)?)?;
         for coordinates in alive {
-            world.write(CELL, index(size, coordinates), ALIVE, 1.0)?;
+            world.write(CELL, index(size, coordinates)?, ALIVE, 1.0)?;
         }
         Ok(world)
     }
 
     /// The cell at coordinates, the first axis varying fastest.
-    pub fn index(size: usize, coordinates: &[usize]) -> usize {
-        coordinates.iter().rev().fold(0, |cell, coordinate| cell * size + coordinate)
+    pub fn index(size: usize, coordinates: &[usize]) -> Result<CellId> {
+        let cell = coordinates.iter().rev().fold(0, |cell, coordinate| cell * size + coordinate);
+        js::usize_to_cell(cell)
     }
 
     /// The coordinates of every living cell.
-    pub fn living(
-        world: &mut World,
-        dimensions: usize,
-        size: usize,
-    ) -> Result<BTreeSet<Vec<usize>>> {
+    pub fn living(world: &World, dimensions: usize, size: usize) -> Result<BTreeSet<Vec<usize>>> {
+        let size_u64 = js::usize_to_cell(size)?;
         let mut found = BTreeSet::new();
         for cell in 0..world.space().cell_count() {
             if js::equal(world.read(CELL, cell, ALIVE)?, 1.0) {
                 let mut rest = cell;
                 let mut coordinates = Vec::new();
                 for _ in 0..dimensions {
-                    coordinates.push(rest % size);
-                    rest /= size;
+                    coordinates.push(js::cell_to_usize(rest % size_u64)?);
+                    rest /= size_u64;
                 }
                 found.insert(coordinates);
             }
@@ -281,14 +286,14 @@ mod tests {
         let block = [vec![1, 1], vec![2, 1], vec![1, 2], vec![2, 2]];
         let mut world = tiny(2, 7, CONWAY, &block)?;
         world.run(5)?;
-        assert_eq!(living(&mut world, 2, 7)?, set(&block));
+        assert_eq!(living(&world, 2, 7)?, set(&block));
         let row = [vec![2, 3], vec![3, 3], vec![4, 3]];
         let column = [vec![3, 2], vec![3, 3], vec![3, 4]];
         let mut blinker = tiny(2, 7, CONWAY, &row)?;
         blinker.step()?;
-        assert_eq!(living(&mut blinker, 2, 7)?, set(&column));
+        assert_eq!(living(&blinker, 2, 7)?, set(&column));
         blinker.step()?;
-        assert_eq!(living(&mut blinker, 2, 7)?, set(&row));
+        assert_eq!(living(&blinker, 2, 7)?, set(&row));
         let glider = [vec![2, 1], vec![3, 2], vec![1, 3], vec![2, 3], vec![3, 3]];
         let mut moving = tiny(2, 9, CONWAY, &glider)?;
         moving.run(4)?;
@@ -296,7 +301,7 @@ mod tests {
             .iter()
             .map(|cell| cell.iter().map(|coordinate| coordinate + 1).collect())
             .collect();
-        assert_eq!(living(&mut moving, 2, 9)?, set(&shifted));
+        assert_eq!(living(&moving, 2, 9)?, set(&shifted));
         Ok(())
     }
 
@@ -305,7 +310,7 @@ mod tests {
         let block = cube(3, 2);
         let mut world = tiny(3, 7, DEFAULT_RULE, &block)?;
         world.run(6)?;
-        assert_eq!(living(&mut world, 3, 7)?, set(&block));
+        assert_eq!(living(&world, 3, 7)?, set(&block));
         Ok(())
     }
 
@@ -333,12 +338,12 @@ mod tests {
         .collect();
         let mut world = tiny(3, 8, DEFAULT_RULE, &start)?;
         world.run(SETTLE_TICKS)?;
-        let state = living(&mut world, 3, 8)?;
+        let state = living(&world, 3, 8)?;
         world.step()?;
-        let flipped = living(&mut world, 3, 8)?;
+        let flipped = living(&world, 3, 8)?;
         world.step()?;
         assert_ne!(flipped, state);
-        assert_eq!(living(&mut world, 3, 8)?, state);
+        assert_eq!(living(&world, 3, 8)?, state);
         assert!(!state.is_empty());
         Ok(())
     }
@@ -361,8 +366,8 @@ mod tests {
             let mut alive = tiny(3, 7, rule, &alive_centre)?;
             dead.step()?;
             alive.step()?;
-            let born = js::equal(dead.read(CELL, index(7, &[2, 2, 2]), ALIVE)?, 1.0);
-            let survived = js::equal(alive.read(CELL, index(7, &[2, 2, 2]), ALIVE)?, 1.0);
+            let born = js::equal(dead.read(CELL, index(7, &[2, 2, 2])?, ALIVE)?, 1.0);
+            let survived = js::equal(alive.read(CELL, index(7, &[2, 2, 2])?, ALIVE)?, 1.0);
             assert_eq!(
                 born,
                 (rule.birth_min..=rule.birth_max).contains(&neighbours),
@@ -384,7 +389,7 @@ mod tests {
         for (dimensions, expected) in [(2, 8), (3, 26), (4, 80)] {
             let mut world = tiny(dimensions, 5, rule, &[vec![2; dimensions]])?;
             world.step()?;
-            let found = living(&mut world, dimensions, 5)?;
+            let found = living(&world, dimensions, 5)?;
             assert_eq!(found.len(), expected, "{dimensions} dimensions");
             assert!(!found.contains(&vec![2; dimensions]), "{dimensions} dimensions");
         }
@@ -405,7 +410,7 @@ mod tests {
             let block = cube(dimensions, 1);
             let mut world = tiny(dimensions, 5, rule, &block)?;
             world.run(4)?;
-            assert_eq!(living(&mut world, dimensions, 5)?, set(&block), "{dimensions} dimensions");
+            assert_eq!(living(&world, dimensions, 5)?, set(&block), "{dimensions} dimensions");
         }
         Ok(())
     }
@@ -415,11 +420,11 @@ mod tests {
         let model = life_3d()?;
         for seed in seeds(SEEDS) {
             let mut instance = instantiate(&model, &Values::new(), seed)?;
-            instance.world.run(RUN_TICKS)?;
+            instance.run(RUN_TICKS)?;
             let mut previous = metric(&instance.metrics()?, "alive")?;
             let mut changed = false;
             for _ in 0..SETTLED_WINDOW {
-                instance.world.step()?;
+                instance.step()?;
                 let now = metric(&instance.metrics()?, "alive")?;
                 changed |= !js::equal(now, previous);
                 previous = now;
@@ -436,7 +441,7 @@ mod tests {
         let values = Values::new().with("size", 6.0).with("density", 0.0);
         let mut instance = instantiate(&life_3d()?, &values, 1)?;
         for coordinates in cube(3, 2) {
-            instance.world.write(CELL, index(6, &coordinates), ALIVE, 1.0)?;
+            instance.world_mut()?.write(CELL, index(6, &coordinates)?, ALIVE, 1.0)?;
         }
         let metrics = instance.metrics()?;
         assert!(js::equal(metric(&metrics, "alive")?, 8.0));

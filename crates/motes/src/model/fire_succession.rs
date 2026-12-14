@@ -108,7 +108,7 @@ pub fn fire_succession_spec(values: &Values, seed: u32) -> Result<WorldSpec> {
         let flammability = flammability_of(stage);
         let mut ignited = mote.rng().next_float() < lightning * flammability;
         if !ignited {
-            for neighbour in mote.space().neighbours(mote.slot()).to_vec() {
+            for neighbour in mote.space().neighbours(mote.slot())? {
                 if js::equal(mote.read(CELL, neighbour, STATE)?, BURNING)
                     && mote.rng().next_float() < spread * flammability
                 {
@@ -157,7 +157,7 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
         palette: PaletteName::Categorical,
         range: LayerRange::Fixed([GRASS, BURNING]),
     }];
-    let cell_count = js::usize_to_f64(space.cell_count());
+    let cell_count = js::u64_to_f64(space.cell_count());
     Ok(ModelInstance::new(world, space, layers, Vec::new(), move |world| {
         let (mut grass, mut shrub, mut forest, mut burning) = (0.0, 0.0, 0.0, 0.0);
         for cell in 0..world.count(CELL)? {
@@ -238,8 +238,8 @@ mod tests {
     fn uniform(values: &Values, stage: f64, age: f64, seed: u32) -> Result<ModelInstance> {
         let mut instance = instantiate(&fire_succession()?, values, seed)?;
         for cell in 0..instance.space.cell_count() {
-            instance.world.write(CELL, cell, STATE, stage)?;
-            instance.world.write(CELL, cell, AGE, age)?;
+            instance.world_mut()?.write(CELL, cell, STATE, stage)?;
+            instance.world_mut()?.write(CELL, cell, AGE, age)?;
         }
         Ok(instance)
     }
@@ -252,11 +252,11 @@ mod tests {
             let mut instance = uniform(&base(MATURITY), GRASS, 0.0, seed)?;
             let shrub_age = js::exact_u64((MATURITY * SHRUB_FRACTION).floor())
                 .ok_or_else(|| crate::error::Error::Range("shrub age".to_owned()))?;
-            instance.world.run(shrub_age - 1)?;
+            instance.run(shrub_age - 1)?;
             assert!(js::equal(metric(&instance.metrics()?, "grass")?, 1.0), "seed {seed}");
-            instance.world.step()?;
+            instance.step()?;
             assert!(js::equal(metric(&instance.metrics()?, "shrub")?, 1.0), "seed {seed}");
-            instance.world.run(maturity_ticks - shrub_age)?;
+            instance.run(maturity_ticks - shrub_age)?;
             let metrics = instance.metrics()?;
             assert!(js::equal(metric(&metrics, "forest")?, 1.0), "seed {seed}");
             assert!(js::equal(metric(&metrics, "burnt")?, 0.0), "seed {seed}");
@@ -270,10 +270,10 @@ mod tests {
             let mut values = base(MATURITY);
             values.insert("spread", 1.0);
             let mut instance = uniform(&values, FOREST, 2.0 * MATURITY, seed)?;
-            instance.world.write(CELL, 0, STATE, BURNING)?;
-            instance.world.step()?;
-            assert!(js::equal(instance.world.read(CELL, 0, STATE)?, GRASS), "seed {seed}");
-            assert!(js::equal(instance.world.read(CELL, 0, AGE)?, 0.0), "seed {seed}");
+            instance.world_mut()?.write(CELL, 0, STATE, BURNING)?;
+            instance.step()?;
+            assert!(js::equal(instance.world()?.read(CELL, 0, STATE)?, GRASS), "seed {seed}");
+            assert!(js::equal(instance.world()?.read(CELL, 0, AGE)?, 0.0), "seed {seed}");
             // Its four neighbours are forest and caught fire, with certainty at this spread.
             assert!(
                 js::equal(
@@ -282,8 +282,8 @@ mod tests {
                 ),
                 "seed {seed}"
             );
-            instance.world.step()?;
-            assert!(js::equal(instance.world.read(CELL, 0, AGE)?, 1.0), "seed {seed}");
+            instance.step()?;
+            assert!(js::equal(instance.world()?.read(CELL, 0, AGE)?, 1.0), "seed {seed}");
         }
         Ok(())
     }
@@ -298,8 +298,8 @@ mod tests {
                 (FOREST, MATURITY),
             ]) {
                 let mut instance = uniform(&base(MATURITY), stage, age, seed)?;
-                instance.world.write(CELL, 0, STATE, BURNING)?;
-                instance.world.run(SPARK_TICKS)?;
+                instance.world_mut()?.write(CELL, 0, STATE, BURNING)?;
+                instance.run(SPARK_TICKS)?;
                 *total += metric(&instance.metrics()?, "burnt")?;
             }
         }
@@ -320,10 +320,10 @@ mod tests {
             values.insert("lightning", RARE_LIGHTNING);
             values.insert("size", js::usize_to_f64(RARE_SIDE));
             let mut instance = instantiate(&fire_succession()?, &values, seed)?;
-            instance.world.run(WARM_UP)?;
+            instance.run(WARM_UP)?;
             let mut forest = 0.0;
             for _ in 0..RARE_TICKS {
-                instance.world.step()?;
+                instance.step()?;
                 forest += metric(&instance.metrics()?, "forest")?;
             }
             shares.push(forest / js::u64_to_f64(RARE_TICKS));
@@ -344,10 +344,10 @@ mod tests {
         let mut regrown = 0;
         for seed in seeds(SEEDS) {
             let mut instance = uniform(&base(MATURITY), FOREST, 2.0 * MATURITY, seed)?;
-            instance.world.write(CELL, 0, STATE, BURNING)?;
+            instance.world_mut()?.write(CELL, 0, STATE, BURNING)?;
             let mut out = false;
             for _ in 0..BURN_BOUND {
-                instance.world.step()?;
+                instance.step()?;
                 if js::equal(metric(&instance.metrics()?, "burning")?, 0.0) {
                     out = true;
                     break;
@@ -368,7 +368,7 @@ mod tests {
                 metric(&burnt, "grass")? + metric(&burnt, "shrub")? > metric(&burnt, "forest")?,
                 "seed {seed}"
             );
-            instance.world.run(maturity_ticks)?;
+            instance.run(maturity_ticks)?;
             assert!(js::equal(metric(&instance.metrics()?, "forest")?, 1.0), "seed {seed}");
         }
         // The fire died out in 10 of seeds 1 to 12, so most seeds show a regrowth.

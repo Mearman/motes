@@ -115,7 +115,7 @@ pub fn flocking_world_spec(values: &Values, seed: u32) -> Result<WorldSpec> {
         let (mut velocity_x, mut velocity_y) = (0.0, 0.0);
         let (mut offset_x, mut offset_y) = (0.0, 0.0);
         let (mut push_x, mut push_y) = (0.0, 0.0);
-        let near_cells = cells_within(mote.space().topology(), cell, vision)?;
+        let near_cells = cells_within(mote.space(), cell, vision)?;
         for near in near_cells {
             for other in mote.occupants(BOID, near)? {
                 if other == mote.slot() {
@@ -177,7 +177,7 @@ pub fn flocking_world_spec(values: &Values, seed: u32) -> Result<WorldSpec> {
     })
 }
 
-fn boid_points(world: &mut World) -> Result<Vec<Point>> {
+fn boid_points(world: &World) -> Result<Vec<Point>> {
     let mut points = Vec::new();
     for slot in 0..world.count(BOID)? {
         points.push(Point { x: world.read(BOID, slot, "x")?, y: world.read(BOID, slot, "y")? });
@@ -218,7 +218,7 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
     Ok(ModelInstance::new(world, space, layers, agents, move |world| {
         let points = boid_points(world)?;
         let (mut heading_x, mut heading_y) = (0.0, 0.0);
-        for slot in 0..points.len() {
+        for slot in 0..js::usize_to_cell(points.len())? {
             let vx = world.read(BOID, slot, "vx")?;
             let vy = world.read(BOID, slot, "vy")?;
             let magnitude = hypot(vx, vy);
@@ -311,7 +311,7 @@ mod tests {
         for seed in seeds(SEEDS) {
             let mut instance = instantiate(&model, &weights(1.0, 0.0, 0.0), seed)?;
             let before = metric(&instance.metrics()?, "polarisation")?;
-            instance.world.run(TICKS)?;
+            instance.run(TICKS)?;
             let after = metric(&instance.metrics()?, "polarisation")?;
             assert!(after > POLARISED && after > before + RISE, "seed {seed}: {before} -> {after}");
         }
@@ -333,12 +333,12 @@ mod tests {
             let y = CROWD_ORIGIN + offset_y;
             world.spawn(BOID, &SpawnInit::at(vec![x, y]).with("x", x).with("y", y))?;
         }
-        let nearest = |world: &mut World| -> Result<f64> {
+        let nearest = |world: &World| -> Result<f64> {
             Ok(mean_nearest_neighbour(&boid_points(world)?, SIZE))
         };
-        let before = nearest(&mut world)?;
+        let before = nearest(&world)?;
         world.run(SPREAD_TICKS)?;
-        Ok(nearest(&mut world)? / before)
+        Ok(nearest(&world)? / before)
     }
 
     #[test]
@@ -360,15 +360,13 @@ mod tests {
             let values = Values::new().with("size", SIZE).with("speedLimit", limit);
             let mut instance = instantiate(&model, &values, seed)?;
             for tick in 0..TICKS {
-                instance.world.step()?;
-                for slot in 0..instance.world.count(BOID)? {
-                    let x = instance.world.read(BOID, slot, "x")?;
-                    let y = instance.world.read(BOID, slot, "y")?;
-                    let speed = hypot(
-                        instance.world.read(BOID, slot, "vx")?,
-                        instance.world.read(BOID, slot, "vy")?,
-                    );
-                    let position = instance.world.position_of(BOID, slot)?;
+                instance.step()?;
+                let world = instance.world()?;
+                for slot in 0..world.count(BOID)? {
+                    let x = world.read(BOID, slot, "x")?;
+                    let y = world.read(BOID, slot, "y")?;
+                    let speed = hypot(world.read(BOID, slot, "vx")?, world.read(BOID, slot, "vy")?);
+                    let position = world.position_of(BOID, slot)?;
                     let at = position.first().zip(position.get(1)).map(|(&px, &py)| (px, py));
                     assert!(
                         speed <= limit + SPEED_TOLERANCE,

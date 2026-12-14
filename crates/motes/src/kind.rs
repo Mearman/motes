@@ -1,9 +1,21 @@
-//! Kinds of mote and their typed fields.
+//! Kinds of mote, storage modes, and their typed fields.
 
 use crate::error::{Error, Result};
 use crate::js;
-use crate::topology::Space;
+use crate::topology::{CellId, Space};
 use std::sync::Arc;
+
+/// How an anchored kind stores its per-cell columns.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StorageMode {
+    /// Contiguous flat arrays covering every cell; best for dense lattices and spheres.
+    Dense,
+    /// Zero-RAM untouched chunked pages keyed by `cell / chunk_size`; untouched chunks evaluate pure generators or initial values on read without allocating.
+    Sparse {
+        /// Cells per sparse chunk page. At least 1.
+        chunk_size: u64,
+    },
+}
 
 /// The storage type of a field. Values are read and written as `f64`; a write to an integer field wraps exactly as the reference's typed arrays do (see [`js::to_int32`] and [`js::to_uint8`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -16,26 +28,26 @@ pub enum FieldType {
     U8,
 }
 
-/// The value of a generated field at a cell: `generate(cell, space, seed)`. It must be pure, so chunks can be realised in any order and regenerated for a snapshot.
-pub type Generate = dyn Fn(usize, &dyn Space, u32) -> Result<f64> + Send + Sync;
+/// The value of a generated field at a cell: `generate(cell, space, seed)`. It must be pure, so any cell can be evaluated on demand without mutating world state or snapshots.
+pub type Generate = dyn Fn(CellId, &dyn Space, u32) -> Result<f64> + Send + Sync;
 
-/// How a field of an anchored kind is generated rather than stored from the start: a pure function of the cell, evaluated lazily one chunk of cells at a time when first needed. Generated values are never stored in a snapshot; only the cells behaviours changed are, so a large generated world serialises as its seed plus its edits.
+/// How a field of an anchored kind is generated rather than stored from the start: a pure function of the cell. Generated values are never stored in a snapshot; only the cells behaviours changed are, so reading untouched terrain never alters a snapshot.
 #[derive(Clone)]
 pub struct GeneratorSpec {
     /// Selects the generated content; passed to `generate` so one function serves many worlds.
     pub seed: u32,
-    /// The number of consecutive cells realised together. At least 1.
-    pub chunk_size: usize,
-    /// The generator.
+    /// Hint for chunked generation grouping. At least 1.
+    pub chunk_size: u64,
+    /// The pure generator function.
     pub generate: Arc<Generate>,
 }
 
 impl GeneratorSpec {
-    /// A generator from a seed, a chunk size and a pure function of the cell.
+    /// A generator from a seed, a chunk size, and a pure function of the cell.
     pub fn new(
         seed: u32,
-        chunk_size: usize,
-        generate: impl Fn(usize, &dyn Space, u32) -> Result<f64> + Send + Sync + 'static,
+        chunk_size: u64,
+        generate: impl Fn(CellId, &dyn Space, u32) -> Result<f64> + Send + Sync + 'static,
     ) -> Self {
         Self { seed, chunk_size, generate: Arc::new(generate) }
     }
@@ -60,7 +72,7 @@ pub struct FieldSpec {
     pub initial: f64,
     /// Makes the field a conserved quantity: only a transfer may move amounts of it between motes, each a multiple of this quantum (a power of two). Only `f64` fields can be conserved.
     pub quantum: Option<f64>,
-    /// Generates the field's values lazily instead of starting every mote at `initial`. Only for anchored kinds.
+    /// Generates the field's baseline values purely instead of starting every mote at `initial`. Only for anchored kinds.
     pub generator: Option<GeneratorSpec>,
 }
 
@@ -104,15 +116,17 @@ impl FieldSpec {
     }
 }
 
-/// A kind of mote: a name and the fields every mote of the kind has, in declaration order (the order they are serialised in).
+/// A kind of mote: a name, storage layout, and the fields every mote of the kind has, in declaration order (the order they are serialised in).
 ///
-/// An anchored kind has exactly one mote per cell of the space, created with the world and never destroyed, and the mote of cell `c` lives in slot `c`. A free kind has any number of motes, each with a position it can move through the space.
+/// An anchored kind has one mote per cell of the space (`slot == CellId`), created with the world and never destroyed. A sparse anchored kind allocates zero memory for untouched chunks. A free kind has any number of motes, each with a position it can move through the space.
 ///
 /// ```
 /// use motes::kind::{FieldSpec, KindSpec};
 /// let cell = KindSpec::anchored("cell").field("soil", FieldSpec::i32(0.0)).field("water", FieldSpec::f64(0.0).conserved(0.0625));
+/// let sparse_cell = KindSpec::anchored_sparse("segment", 64).field("tech", FieldSpec::f64(0.0));
 /// let walker = KindSpec::free("walker").field("energy", FieldSpec::f64(4.0));
 /// assert_eq!(cell.fields.len(), 2);
+/// assert!(sparse_cell.anchored);
 /// assert!(!walker.anchored);
 /// ```
 #[derive(Debug, Clone)]
@@ -121,21 +135,34 @@ pub struct KindSpec {
     pub name: String,
     /// Whether motes of the kind are anchored, one per cell.
     pub anchored: bool,
+    /// Dense or sparse chunked storage layout.
+    pub storage: StorageMode,
     /// The fields, by name, in declaration order.
     pub fields: Vec<(String, FieldSpec)>,
 }
 
 impl KindSpec {
-    /// An anchored kind with no fields yet.
+    /// A dense anchored kind with no fields yet.
     #[must_use]
     pub fn anchored(name: impl Into<String>) -> Self {
-        Self { name: name.into(), anchored: true, fields: Vec::new() }
+        Self { name: name.into(), anchored: true, storage: StorageMode::Dense, fields: Vec::new() }
+    }
+
+    /// A sparse chunked anchored kind with no fields yet, allocating zero memory for untouched chunks.
+    #[must_use]
+    pub fn anchored_sparse(name: impl Into<String>, chunk_size: u64) -> Self {
+        Self {
+            name: name.into(),
+            anchored: true,
+            storage: StorageMode::Sparse { chunk_size },
+            fields: Vec::new(),
+        }
     }
 
     /// A free kind with no fields yet.
     #[must_use]
     pub fn free(name: impl Into<String>) -> Self {
-        Self { name: name.into(), anchored: false, fields: Vec::new() }
+        Self { name: name.into(), anchored: false, storage: StorageMode::Dense, fields: Vec::new() }
     }
 
     /// The kind with one more field.
@@ -171,8 +198,22 @@ const FRACTION_MASK: u64 = (1 << FRACTION_BITS) - 1;
 ///
 /// # Errors
 ///
-/// [`Error::InvalidSpec`] when a field name is repeated or all digits, a generated field is on a free kind or has chunk size 0, or a conserved field is not `f64`, its quantum is not a power of two or its initial value is not a multiple of it.
+/// [`Error::InvalidSpec`] when storage mode is invalid, a field name is repeated or all digits, a generated field is on a free kind or has chunk size 0, or a conserved field is not `f64`, its quantum is not a power of two or its initial value is not a multiple of it.
 pub fn validate_kind(spec: &KindSpec) -> Result<()> {
+    if let StorageMode::Sparse { chunk_size } = spec.storage {
+        if !spec.anchored {
+            return Err(Error::InvalidSpec(format!(
+                "{}: only an anchored kind can use sparse storage",
+                spec.name
+            )));
+        }
+        if chunk_size < 1 {
+            return Err(Error::InvalidSpec(format!(
+                "{}: sparse chunk size must be positive",
+                spec.name
+            )));
+        }
+    }
     let invalid = |name: &str, message: &str| {
         Err(Error::InvalidSpec(format!("{}.{name}: {message}", spec.name)))
     };
@@ -205,7 +246,7 @@ pub fn validate_kind(spec: &KindSpec) -> Result<()> {
     Ok(())
 }
 
-/// The typed array that stores one field of every mote of a kind.
+/// The typed array that stores one field of every mote of a kind or chunk page.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Column {
     /// 64-bit floats.
@@ -224,6 +265,16 @@ impl Column {
             FieldType::F64 => Self::F64(vec![initial; length]),
             FieldType::I32 => Self::I32(vec![js::to_int32(initial); length]),
             FieldType::U8 => Self::U8(vec![js::to_uint8(initial); length]),
+        }
+    }
+
+    /// Converts `value` to the column's canonical storage representation.
+    #[must_use]
+    pub fn coerce(field_type: FieldType, value: f64) -> f64 {
+        match field_type {
+            FieldType::F64 => value,
+            FieldType::I32 => f64::from(js::to_int32(value)),
+            FieldType::U8 => f64::from(js::to_uint8(value)),
         }
     }
 

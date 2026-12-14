@@ -5,7 +5,7 @@ use crate::cubic::Neighbourhood;
 use crate::error::{Error, Result};
 use crate::js;
 use crate::kind::{FieldSpec, GeneratorSpec, KindSpec};
-use crate::model::shared::{at, count, layer, pick, square_torus};
+use crate::model::shared::{at, count, layer, pick, pick_cell, square_torus};
 use crate::model::{
     AgentLayerSpec, LayerRange, ModelCategory, ModelDefinition, ModelInstance, PaletteName,
     define_model,
@@ -14,6 +14,7 @@ use crate::noise::{FractalOptions, fractal_noise};
 use crate::rng::Rng;
 use crate::search::parameter::{ParameterSpace, ParameterSpec, Values};
 use crate::search::run::Metrics;
+use crate::topology::CellId;
 use crate::world::{SpawnInit, SystemSpec, World, WorldSpec};
 use std::sync::Arc;
 
@@ -63,7 +64,7 @@ pub const METABOLISM: &str = "metabolism";
 pub const VISION: &str = "vision";
 
 /// The capacity of a patch: fractal noise over the patch's position, spread over whole levels from 0 to 4.
-fn capacity_at(cell: usize, space: &dyn crate::Space, seed: u32) -> Result<f64> {
+fn capacity_at(cell: CellId, space: &dyn crate::Space, seed: u32) -> Result<f64> {
     let centre = space.centre_of(cell)?;
     let point: Vec<f64> = centre.iter().map(|coordinate| coordinate / FEATURE_SIZE).collect();
     let noise = fractal_noise(seed, &point, FractalOptions::new(OCTAVES))?;
@@ -98,7 +99,7 @@ pub fn sugarscape_spec(values: &Values, seed: u32) -> Result<WorldSpec> {
         let mut best = (-1.0, 0, Vec::new());
         let mut visited = Vec::new();
         for ring in 0..=reach {
-            let within = cells_within(mote.space().topology(), here, ring)?;
+            let within = cells_within(mote.space(), here, ring)?;
             for &cell in within.iter().filter(|cell| !visited.contains(*cell)) {
                 if mote.occupants(AGENT, cell)?.iter().any(|&other| other != me) {
                     continue;
@@ -164,7 +165,7 @@ fn gini(amounts: &mut [f64]) -> f64 {
 }
 
 /// The wealth of every living agent.
-fn wealths(world: &mut World, cells: usize) -> Result<Vec<f64>> {
+fn wealths(world: &World, cells: CellId) -> Result<Vec<f64>> {
     let mut found = Vec::new();
     for cell in 0..cells {
         for slot in world.occupants(AGENT, cell)? {
@@ -188,7 +189,7 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
     let vision = values.number("vision")?;
     let mut scatter = Rng::new(seed ^ INITIAL_STATE_SALT);
     for _ in 0..count(values, "sugarscape", "initial_agents")? {
-        let position = space.centre_of(pick(&mut scatter, cells)?)?;
+        let position = space.centre_of(pick_cell(&mut scatter, cells)?)?;
         // Metabolism and vision each range over 1 up to the parameter's value.
         let burn = 1.0 + js::round(scatter.next_float() * (metabolism - 1.0));
         let sight = 1.0 + js::round(scatter.next_float() * (vision - 1.0));

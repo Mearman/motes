@@ -37,7 +37,7 @@ fn without_regrowth(model: &ModelDefinition, seed: u32) -> Result<ModelInstance>
     let mut instance =
         instantiate(model, &Values::new().with("regrowth_time", REGROWTH_MAX), seed)?;
     for cell in 0..instance.space.cell_count() {
-        instance.world.write(PATCH, cell, TIMER, 1e9)?;
+        instance.world_mut()?.write(PATCH, cell, TIMER, 1e9)?;
     }
     Ok(instance)
 }
@@ -49,7 +49,7 @@ fn without_regrowth_the_sheep_go_extinct_and_then_the_wolves() -> TestResult {
         let mut instance = without_regrowth(&model, seed)?;
         let (mut sheep, mut wolves, mut grass) = (Vec::new(), Vec::new(), Vec::new());
         for _ in 0..400 {
-            instance.world.step()?;
+            instance.step()?;
             let found = instance.metrics()?;
             sheep.push(metric(&found, "sheep")?);
             wolves.push(metric(&found, "wolves")?);
@@ -100,14 +100,14 @@ fn eaten_grass_regrows_after_exactly_the_regrowth_time() -> TestResult {
     let values = Values::new().with("initial_sheep", 0.0).with("initial_wolves", 0.0);
     let mut instance = instantiate(&model, &values, 1)?;
     // The world starts with half its patches eaten: eat one more by hand and time it.
-    instance.world.write(PATCH, 0, GRASS, 0.0)?;
-    instance.world.write(PATCH, 0, TIMER, 5.0)?;
+    instance.world_mut()?.write(PATCH, 0, GRASS, 0.0)?;
+    instance.world_mut()?.write(PATCH, 0, TIMER, 5.0)?;
     for tick in 1..=4 {
-        instance.world.step()?;
-        assert_eq!(instance.world.read(PATCH, 0, GRASS)?, 0.0, "tick {tick}");
+        instance.step()?;
+        assert_eq!(instance.world()?.read(PATCH, 0, GRASS)?, 0.0, "tick {tick}");
     }
-    instance.world.step()?;
-    assert_eq!(instance.world.read(PATCH, 0, GRASS)?, 1.0);
+    instance.step()?;
+    assert_eq!(instance.world()?.read(PATCH, 0, GRASS)?, 1.0);
     Ok(())
 }
 
@@ -125,18 +125,18 @@ fn a_wolf_eats_a_sheep_it_meets_and_gains_its_energy() -> TestResult {
     for seed in 1..=8 {
         let mut instance = instantiate(&model, &values, seed)?;
         for cell in 0..64 {
-            instance.world.write(PATCH, cell, GRASS, 0.0)?;
-            instance.world.write(PATCH, cell, TIMER, REGROWTH_MAX)?;
+            instance.world_mut()?.write(PATCH, cell, GRASS, 0.0)?;
+            instance.world_mut()?.write(PATCH, cell, TIMER, REGROWTH_MAX)?;
             let position = instance.space.centre_of(cell)?;
-            instance.world.spawn(SHEEP, &SpawnInit::at(position).with(ENERGY, 1000.0))?;
+            instance.world_mut()?.spawn(SHEEP, &SpawnInit::at(position).with(ENERGY, 1000.0))?;
         }
         let position = instance.space.centre_of(0)?;
-        instance.world.spawn(WOLF, &SpawnInit::at(position).with(ENERGY, 10.0))?;
-        instance.world.step()?;
-        let ate = instance.world.count(SHEEP)? == 63;
-        assert!(ate || instance.world.count(SHEEP)? == 64, "seed {seed}");
+        instance.world_mut()?.spawn(WOLF, &SpawnInit::at(position).with(ENERGY, 10.0))?;
+        instance.step()?;
+        let ate = instance.world()?.count(SHEEP)? == 63;
+        assert!(ate || instance.world()?.count(SHEEP)? == 64, "seed {seed}");
         let meal = if ate { WOLF_GAIN_DEFAULT } else { 0.0 };
-        assert_eq!(instance.world.total(WOLF, ENERGY)?, 10.0 - UPKEEP + meal, "seed {seed}");
+        assert_eq!(instance.world()?.total(WOLF, ENERGY)?, 10.0 - UPKEEP + meal, "seed {seed}");
         meals += i32::from(ate);
     }
     assert!(meals > 0, "no wolf ever met a sheep");

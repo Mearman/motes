@@ -13,7 +13,7 @@ fn final_means(values: &Values, ticks: u64) -> Result<Vec<f64>> {
     let mut means = Vec::new();
     for seed in SEEDS {
         let mut instance = instantiate(&model, values, seed)?;
-        instance.world.run(ticks)?;
+        instance.run(ticks)?;
         means.push(measure(&mut instance, "mean_trait")?);
     }
     Ok(means)
@@ -42,7 +42,7 @@ fn the_population_persists_while_it_adapts() -> TestResult {
     for seed in SEEDS {
         let mut instance = instantiate(&model, &Values::new(), seed)?;
         for _ in 0..RUN {
-            instance.world.step()?;
+            instance.step()?;
             assert!(measure(&mut instance, "population")? > 40.0, "seed {seed}");
         }
     }
@@ -50,9 +50,9 @@ fn the_population_persists_while_it_adapts() -> TestResult {
 }
 
 /// The traits of every organism, read from a world.
-fn all_traits(instance: &mut ModelInstance) -> Result<Vec<f64>> {
+fn all_traits(instance: &ModelInstance) -> Result<Vec<f64>> {
     let cells = instance.space.cell_count();
-    traits(&mut instance.world, cells)
+    traits(instance.world()?, cells)
 }
 
 #[test]
@@ -62,15 +62,15 @@ fn without_mutation_no_new_trait_appears_and_the_variance_collapses() -> TestRes
     let values = Values::new().with("mutation", 0.0);
     for seed in SEEDS {
         let mut instance = instantiate(&model, &values, seed)?;
-        let founders = all_traits(&mut instance)?;
+        let founders = all_traits(&instance)?;
         let (low, high) = (
             founders.iter().copied().fold(f64::INFINITY, js::min),
             founders.iter().copied().fold(f64::NEG_INFINITY, js::max),
         );
         let start = measure(&mut instance, "variance")?;
         for _ in 0..RUN {
-            instance.world.step()?;
-            let now = all_traits(&mut instance)?;
+            instance.step()?;
+            let now = all_traits(&instance)?;
             assert!(now.iter().all(|&found| found >= low && found <= high), "seed {seed}");
             assert!(measure(&mut instance, "variance")? < start * 1.15, "seed {seed}");
         }
@@ -90,7 +90,7 @@ fn selection_holds_the_variance_below_what_flat_fitness_allows() -> TestResult {
             [(Values::new(), &mut selected), (Values::new().with("selection", 0.0), &mut flat)]
         {
             let mut instance = instantiate(&model, &values, seed)?;
-            instance.world.run(RUN)?;
+            instance.run(RUN)?;
             into.push(measure(&mut instance, "variance")?);
         }
     }
@@ -115,11 +115,11 @@ fn an_offspring_inherits_its_parents_trait_exactly_without_mutation() -> TestRes
     let mut instance = instantiate(&evolution()?, &values, 1)?;
     let position = instance.space.centre_of(0)?;
     instance
-        .world
+        .world_mut()?
         .spawn(ORGANISM, &SpawnInit::at(position).with(TRAIT, 0.37).with(ENERGY, 50.0))?;
-    instance.world.step()?;
-    assert_eq!(instance.world.count(ORGANISM)?, 2);
-    assert!(all_traits(&mut instance)?.iter().all(|&found| js::equal(found, 0.37)));
+    instance.step()?;
+    assert_eq!(instance.world()?.count(ORGANISM)?, 2);
+    assert!(all_traits(&instance)?.iter().all(|&found| js::equal(found, 0.37)));
     Ok(())
 }
 
@@ -131,11 +131,11 @@ fn an_offspring_inherits_its_parents_trait_plus_a_mutation_of_the_stated_size() 
     for cell in 0..40 {
         let position = instance.space.centre_of(cell)?;
         instance
-            .world
+            .world_mut()?
             .spawn(ORGANISM, &SpawnInit::at(position).with(TRAIT, 0.5).with(ENERGY, 50.0))?;
     }
-    instance.world.step()?;
-    let found = all_traits(&mut instance)?;
+    instance.step()?;
+    let found = all_traits(&instance)?;
     assert_eq!(found.len(), 80);
     let children: Vec<f64> =
         found.iter().copied().filter(|&value| !js::equal(value, 0.5)).collect();

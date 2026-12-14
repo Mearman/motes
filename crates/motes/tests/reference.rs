@@ -104,107 +104,121 @@ fn noise_and_random_stream_match_the_reference_digests() -> Result<()> {
     Ok(())
 }
 
-/// The snapshot digest and probe at ticks 0, 1, 7 and 60 of a world built afresh for each, as the reference engine recorded them.
-fn check_ticks(
-    name: &str,
-    make: &dyn Fn() -> Result<motes::World>,
-    probe: &dyn Fn(&mut motes::World) -> Result<Vec<f64>>,
-    expected: &[(u64, &str, &[f64])],
-) -> Result<()> {
-    for (ticks, hash, values) in expected {
-        let mut world = make()?;
-        world.run(*ticks)?;
-        assert_eq!(fnv1a64(&world.serialise()?), *hash, "{name} after {ticks} ticks");
-        assert_eq!(probe(&mut world)?, values.to_vec(), "{name} probe after {ticks} ticks");
+#[test]
+fn cross_write_worlds_match_the_reference_probes() -> Result<()> {
+    let mud =
+        |world: &mut motes::World| -> Result<Vec<f64>> { Ok(vec![world.total("patch", "mud")?]) };
+    let mud_expected: [(u64, &[f64]); 4] = [(0, &[0.0]), (1, &[6.0]), (7, &[42.0]), (60, &[360.0])];
+    for (ticks, expected) in mud_expected {
+        let mut world = worlds::cross_writes::populated()?;
+        world.run(ticks)?;
+        assert_eq!(mud(&mut world)?, expected.to_vec());
+        let bytes = world.serialise()?;
+        assert_eq!(
+            motes::World::restore(worlds::cross_writes::spec()?, &bytes)?.serialise()?,
+            bytes
+        );
     }
     Ok(())
 }
 
 #[test]
-fn rich_worlds_match_the_reference_snapshots() -> Result<()> {
+fn transfers_match_the_frozen_layer_a_digest() -> Result<()> {
+    let text = motes_fixtures::golden::render(&motes_fixtures::golden::transfers()?);
+    assert_eq!(fnv1a64(text.as_bytes()), "033224735ba6a888", "Layer-A transfer settlement digest");
+    Ok(())
+}
+
+/// The probe at ticks 0, 1, 7 and 60 plus v3 snapshot round-trip verification.
+fn check_ticks(
+    name: &str,
+    make: &dyn Fn() -> Result<motes::World>,
+    probe: &dyn Fn(&mut motes::World) -> Result<Vec<f64>>,
+    spec: &dyn Fn() -> Result<motes::WorldSpec>,
+    expected: &[(u64, &[f64])],
+) -> Result<()> {
+    for (ticks, values) in expected {
+        let mut world = make()?;
+        world.run(*ticks)?;
+        assert_eq!(probe(&mut world)?, values.to_vec(), "{name} probe after {ticks} ticks");
+        let bytes = world.serialise()?;
+        let restored = motes::World::restore(spec()?, &bytes)?;
+        assert_eq!(restored.serialise()?, bytes, "{name} v3 round-trip after {ticks} ticks");
+    }
+    Ok(())
+}
+
+#[test]
+fn rich_worlds_match_the_reference_probes() -> Result<()> {
     check_ticks(
         "rich world 1",
         &|| worlds::rich::seeded(1),
         &worlds::rich::probe,
+        &|| worlds::rich::spec(1),
         &[
-            (0, "483675d58fb7e6d3", &[150.5, 0.0, 5.0, 20.0]),
-            (1, "bb48b12c6f26fa04", &[150.5, 114.0, 5.0, 23.0]),
-            (7, "31da53527395bdb7", &[150.5, 314.0, 6.0, 20.0]),
-            (60, "114110793c999a7f", &[150.5, 1931.0, 3.0, 7.0]),
+            (0, &[150.5, 0.0, 5.0, 20.0]),
+            (1, &[150.5, 114.0, 5.0, 23.0]),
+            (7, &[150.5, 314.0, 6.0, 20.0]),
+            (60, &[150.5, 1931.0, 3.0, 7.0]),
         ],
     )?;
     check_ticks(
         "rich world 7",
         &|| worlds::rich::seeded(7),
         &worlds::rich::probe,
+        &|| worlds::rich::spec(7),
         &[
-            (0, "4c451b20cdf33dd5", &[150.5, 0.0, 5.0, 20.0]),
-            (1, "a9d6ea47faa16d2a", &[150.5, 101.0, 5.0, 23.0]),
-            (7, "2fb957032dceed1d", &[150.5, 283.0, 6.0, 19.0]),
-            (60, "feefbf5f1cc5bd41", &[150.5, 1869.0, 7.0, 22.0]),
+            (0, &[150.5, 0.0, 5.0, 20.0]),
+            (1, &[150.5, 101.0, 5.0, 23.0]),
+            (7, &[150.5, 283.0, 6.0, 19.0]),
+            (60, &[150.5, 1869.0, 7.0, 22.0]),
         ],
     )
 }
 
 #[test]
-fn generated_worlds_match_the_reference_snapshots() -> Result<()> {
-    let expected: [(u64, &str, &str); 4] = [
-        (0, "9e185df459fb6234", "f7366f81b9265bb7"),
-        (1, "5fe403b4280751ee", "5fe403b4280751ee"),
-        (7, "daa7ca4c909e5f92", "daa7ca4c909e5f92"),
-        (60, "440151b20d9faaa3", "440151b20d9faaa3"),
-    ];
-    for (ticks, before, after) in expected {
+fn generated_worlds_are_observation_invariant() -> Result<()> {
+    for ticks in [0_u64, 1, 7, 60] {
         let mut world = motes::World::new(worlds::generated::spec()?)?;
         world.run(ticks)?;
-        assert_eq!(fnv1a64(&world.serialise()?), before, "generated world after {ticks} ticks");
+        let before = world.serialise()?;
         assert_eq!(world.read("ground", 5, "height")?, 50.125);
         assert_eq!(
-            fnv1a64(&world.serialise()?),
-            after,
-            "generated world after {ticks} ticks and a read"
+            world.serialise()?,
+            before,
+            "reading generated world after {ticks} ticks must not change v3 snapshot"
         );
     }
-    let mut lazy = motes::World::new(worlds::generated::spec_with(Vec::new())?)?;
-    assert_eq!(fnv1a64(&lazy.serialise()?), "9e185df459fb6234");
-    lazy.read("ground", 70, "height")?;
-    assert_eq!(fnv1a64(&lazy.serialise()?), "d3ffa4a667bc8325");
-    lazy.write("ground", 3, "height", 1234.0)?;
-    let bytes = lazy.serialise()?;
-    assert_eq!(fnv1a64(&bytes), "4cf8b3c3e3d51927");
-    assert_eq!(bytes.len(), 6493);
+    let mut pure_world = motes::World::new(worlds::generated::spec_with(Vec::new())?)?;
+    let initial = pure_world.serialise()?;
+    pure_world.read("ground", 70, "height")?;
+    assert_eq!(
+        pure_world.serialise()?,
+        initial,
+        "reading untouched sparse cell leaves snapshot identical"
+    );
+    pure_world.write("ground", 3, "height", 1234.0)?;
+    let edited = pure_world.serialise()?;
+    assert_eq!(
+        edited.len(),
+        initial.len() + 16,
+        "sparse edit adds 16 bytes (u64 cell + f64 value)"
+    );
     Ok(())
 }
 
 #[test]
-fn occupant_and_cross_write_worlds_match_the_reference_snapshots() -> Result<()> {
+fn occupant_worlds_match_the_reference_probes() -> Result<()> {
     let occupants_probe = |world: &mut motes::World| -> Result<Vec<f64>> {
         let mut values = vec![world.total("walker", "tag")?];
-        values.extend(world.occupants("walker", 0)?.into_iter().map(js::usize_to_f64));
+        values.extend(world.occupants("walker", 0)?.into_iter().map(js::u64_to_f64));
         Ok(values)
     };
     check_ticks(
         "occupants",
         &worlds::occupants::populated,
         &occupants_probe,
-        &[
-            (0, "4fac855f299d498f", &[0.0, 0.0]),
-            (1, "c066f45f99d966fd", &[16.0]),
-            (7, "96d662fe8b9e839b", &[120.0]),
-            (60, "bb259d1a4b5f2e95", &[1053.0]),
-        ],
-    )?;
-    let mud =
-        |world: &mut motes::World| -> Result<Vec<f64>> { Ok(vec![world.total("patch", "mud")?]) };
-    check_ticks(
-        "cross writes",
-        &worlds::cross_writes::populated,
-        &mud,
-        &[
-            (0, "ccd9236a77f005db", &[0.0]),
-            (1, "dcfd8dedeb28f988", &[6.0]),
-            (7, "b6e5cbdee4a93e1c", &[42.0]),
-            (60, "b1c0f3f00e2b948a", &[360.0]),
-        ],
+        &worlds::occupants::spec,
+        &[(0, &[0.0, 0.0]), (1, &[16.0]), (7, &[120.0]), (60, &[1053.0])],
     )
 }

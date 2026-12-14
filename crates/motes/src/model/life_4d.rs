@@ -174,7 +174,7 @@ mod tests {
             for tick in 0..SLAB_TICKS {
                 world.step()?;
                 expected = reference_step(&expected, 4, SLAB_SIZE, rule);
-                assert_eq!(living(&mut world, 4, SLAB_SIZE)?, expected, "seed {seed}, tick {tick}");
+                assert_eq!(living(&world, 4, SLAB_SIZE)?, expected, "seed {seed}, tick {tick}");
             }
         }
         Ok(())
@@ -197,13 +197,13 @@ mod tests {
             for tick in 0..SLAB_TICKS {
                 world.step()?;
                 flat_world.step()?;
-                let found = living(&mut world, 4, SLAB_SIZE)?;
+                let found = living(&world, 4, SLAB_SIZE)?;
                 assert!(found.iter().all(|cell| cell.get(3) == Some(&SLAB_LAYER)), "seed {seed}");
                 let projected: BTreeSet<Vec<usize>> =
                     found.iter().map(|cell| cell.iter().take(3).copied().collect()).collect();
                 assert_eq!(
                     projected,
-                    living(&mut flat_world, 3, SLAB_SIZE)?,
+                    living(&flat_world, 3, SLAB_SIZE)?,
                     "seed {seed}, tick {tick}"
                 );
             }
@@ -220,7 +220,7 @@ mod tests {
             let (four, _) = slab(seed);
             let mut world = tiny(4, SLAB_SIZE, rule, &four)?;
             world.step()?;
-            let found = living(&mut world, 4, SLAB_SIZE)?;
+            let found = living(&world, 4, SLAB_SIZE)?;
             left += found.iter().filter(|cell| cell.get(3) != Some(&SLAB_LAYER)).count();
         }
         assert!(left > 0);
@@ -232,11 +232,11 @@ mod tests {
         let model = life_4d()?;
         for seed in seeds(SEEDS) {
             let mut instance = instantiate(&model, &Values::new(), seed)?;
-            instance.world.run(SETTLE_TICKS)?;
+            instance.run(SETTLE_TICKS)?;
             let mut previous = metric(&instance.metrics()?, "alive")?;
             let mut changed = false;
             for _ in 0..SETTLED_WINDOW {
-                instance.world.step()?;
+                instance.step()?;
                 let now = metric(&instance.metrics()?, "alive")?;
                 changed |= !js::equal(now, previous);
                 previous = now;
@@ -251,8 +251,8 @@ mod tests {
     fn reports_the_number_and_share_of_living_cells() -> TestResult {
         let values = Values::new().with("size", 5.0).with("density", 0.0);
         let mut instance = instantiate(&life_4d()?, &values, 1)?;
-        instance.world.write(CELL, index(5, &[1, 2, 3, 4]), ALIVE, 1.0)?;
-        instance.world.write(CELL, index(5, &[0, 0, 0, 0]), ALIVE, 1.0)?;
+        instance.world_mut()?.write(CELL, index(5, &[1, 2, 3, 4])?, ALIVE, 1.0)?;
+        instance.world_mut()?.write(CELL, index(5, &[0, 0, 0, 0])?, ALIVE, 1.0)?;
         let metrics = instance.metrics()?;
         assert!(js::equal(metric(&metrics, "alive")?, 2.0));
         assert!(js::equal(metric(&metrics, "density")?, 2.0 / 625.0));

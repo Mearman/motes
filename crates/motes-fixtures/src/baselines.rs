@@ -15,8 +15,8 @@ use crate::golden::bits;
 /// The seed every stored baseline is computed from.
 pub const BASELINE_SEED: u32 = 1;
 
-/// The file's path relative to the `motes` crate's manifest directory.
-pub const PATH: [&str; 3] = ["tests", "baselines", "models.json"];
+/// The unified v3 manifest's path relative to the `motes` crate's manifest directory.
+pub const PATH: [&str; 3] = ["tests", "golden", "v3_manifest.json"];
 
 /// The text ECMAScript's `Number::toString` (and so RFC 8785) gives a finite double, from the shortest round-trip digits `serde_json` writes.
 fn canonical_text(value: f64) -> Option<String> {
@@ -69,7 +69,7 @@ fn readable(value: f64) -> Option<Value> {
 
 /// The readout of one agent layer as a baseline holds it: the number of motes and a digest of each array, so every bit of every position and drawn field is pinned in a few lines.
 fn agents_entry(kind: &str, data: &AgentData) -> Value {
-    let slots: Vec<f64> = data.slots.iter().map(|slot| f64::from(*slot)).collect();
+    let slots: Vec<f64> = data.slots.iter().map(|slot| js::u64_to_f64(*slot)).collect();
     json!({
         "colour": digest_doubles(&data.colour),
         "count": data.slots.len(),
@@ -88,7 +88,7 @@ fn agents_entry(kind: &str, data: &AgentData) -> Value {
 /// Whatever building or running the model, or reading its agents, returns.
 pub fn baseline_for(model: &ModelDefinition) -> Result<Value> {
     let mut instance = instantiate(model, &Values::new(), BASELINE_SEED)?;
-    instance.world.run(model.baseline_ticks)?;
+    instance.run(model.baseline_ticks)?;
     let metrics = instance.metrics()?;
     let mut entries = Map::new();
     for (name, value) in metrics {

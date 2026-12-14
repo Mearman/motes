@@ -57,11 +57,11 @@ fn a_birth_costs_energy_and_leaves_half_the_cost_to_the_offspring() -> TestResul
         .with("grass_growth", 0.0);
     let mut instance = instantiate(&rabbits_grass()?, &values, 1)?;
     let position = instance.space.centre_of(0)?;
-    instance.world.spawn(RABBIT, &SpawnInit::at(position).with(ENERGY, 20.0))?;
-    instance.world.step()?;
-    assert_eq!(instance.world.count(RABBIT)?, 2);
+    instance.world_mut()?.spawn(RABBIT, &SpawnInit::at(position).with(ENERGY, 20.0))?;
+    instance.step()?;
+    assert_eq!(instance.world()?.count(RABBIT)?, 2);
     // 20 less the upkeep of 1 is 19, which reaches the threshold of 12: the parent pays 6 and the offspring starts with 3.
-    assert!(same(instance.world.total(RABBIT, ENERGY)?, 19.0 - COST_DEFAULT / 2.0));
+    assert!(same(instance.world()?.total(RABBIT, ENERGY)?, 19.0 - COST_DEFAULT / 2.0));
     Ok(())
 }
 
@@ -74,10 +74,10 @@ fn a_rabbit_that_eats_regains_the_grass_energy_and_leaves_a_bare_patch() -> Test
         .with("grass_growth", 0.0);
     let mut instance = instantiate(&rabbits_grass()?, &values, 1)?;
     let position = instance.space.centre_of(0)?;
-    instance.world.spawn(RABBIT, &SpawnInit::at(position).with(ENERGY, 5.0))?;
-    instance.world.step()?;
-    assert_eq!(instance.world.total(PATCH, GRASS)?, 63.0);
-    assert!(same(instance.world.total(RABBIT, ENERGY)?, 5.0 - UPKEEP + GRASS_ENERGY_DEFAULT));
+    instance.world_mut()?.spawn(RABBIT, &SpawnInit::at(position).with(ENERGY, 5.0))?;
+    instance.step()?;
+    assert_eq!(instance.world()?.total(PATCH, GRASS)?, 63.0);
+    assert!(same(instance.world()?.total(RABBIT, ENERGY)?, 5.0 - UPKEEP + GRASS_ENERGY_DEFAULT));
     Ok(())
 }
 

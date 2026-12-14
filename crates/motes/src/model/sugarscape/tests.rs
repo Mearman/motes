@@ -34,9 +34,9 @@ fn some_agents_starve_and_the_survivors_grow_richer() -> TestResult {
 }
 
 /// The wealth of every living agent.
-fn held(instance: &mut ModelInstance) -> Result<Vec<f64>> {
+fn held(instance: &ModelInstance) -> Result<Vec<f64>> {
     let cells = instance.space.cell_count();
-    wealths(&mut instance.world, cells)
+    wealths(instance.world()?, cells)
 }
 
 #[test]
@@ -45,20 +45,21 @@ fn no_agent_ever_holds_negative_or_no_wealth() -> TestResult {
     for seed in SEEDS {
         let mut instance = instantiate(&model, &Values::new(), seed)?;
         for _ in 0..100 {
-            instance.world.step()?;
-            assert!(held(&mut instance)?.iter().all(|&wealth| wealth > 0.0), "seed {seed}");
+            instance.step()?;
+            assert!(held(&instance)?.iter().all(|&wealth| wealth > 0.0), "seed {seed}");
         }
     }
     Ok(())
 }
 
 /// The sugar burned in a tick by every living agent.
-fn burn(instance: &mut ModelInstance) -> Result<f64> {
+fn burn(instance: &ModelInstance) -> Result<f64> {
     let cells = instance.space.cell_count();
+    let world = instance.world()?;
     let mut burned = 0.0;
     for cell in 0..cells {
-        for slot in instance.world.occupants(AGENT, cell)? {
-            burned += instance.world.read(AGENT, slot, METABOLISM)?;
+        for slot in world.occupants(AGENT, cell)? {
+            burned += world.read(AGENT, slot, METABOLISM)?;
         }
     }
     Ok(burned)
@@ -76,8 +77,8 @@ fn without_growback_sugar_on_the_patches_plus_wealth_falls_by_exactly_the_metabo
         };
         for tick in 0..20 {
             let before = total(&mut instance)?;
-            let burned = burn(&mut instance)?;
-            instance.world.step()?;
+            let burned = burn(&instance)?;
+            instance.step()?;
             assert_eq!(total(&mut instance)?, before - burned, "seed {seed} tick {tick}");
         }
     }
@@ -90,13 +91,13 @@ fn patches_regrow_to_their_capacity_and_no_further() -> TestResult {
     let mut instance = instantiate(&sugarscape()?, &values, 2)?;
     let cells = instance.space.cell_count();
     for cell in 0..cells {
-        instance.world.write(PATCH, cell, SUGAR, 0.0)?;
+        instance.world_mut()?.write(PATCH, cell, SUGAR, 0.0)?;
     }
     for tick in 1..=6 {
-        instance.world.step()?;
+        instance.step()?;
         for cell in 0..cells {
-            let capacity = instance.world.read(PATCH, cell, CAPACITY)?;
-            let sugar = instance.world.read(PATCH, cell, SUGAR)?;
+            let capacity = instance.world()?.read(PATCH, cell, CAPACITY)?;
+            let sugar = instance.world()?.read(PATCH, cell, SUGAR)?;
             assert_eq!(sugar, js::min(capacity, js::usize_to_f64(tick)), "cell {cell} tick {tick}");
         }
     }
@@ -107,13 +108,13 @@ fn patches_regrow_to_their_capacity_and_no_further() -> TestResult {
 fn the_landscape_has_every_level_of_capacity_and_comes_from_the_seed() -> TestResult {
     let values = Values::new().with("initial_agents", 0.0);
     let mut levels = BTreeSet::new();
-    let mut first = instantiate(&sugarscape()?, &values, 1)?;
-    let mut second = instantiate(&sugarscape()?, &values, 2)?;
+    let first = instantiate(&sugarscape()?, &values, 1)?;
+    let second = instantiate(&sugarscape()?, &values, 2)?;
     let mut differs = false;
     for cell in 0..first.space.cell_count() {
-        let capacity = first.world.read(PATCH, cell, CAPACITY)?;
+        let capacity = first.world()?.read(PATCH, cell, CAPACITY)?;
         levels.insert(js::to_uint8(capacity));
-        differs |= !js::equal(capacity, second.world.read(PATCH, cell, CAPACITY)?);
+        differs |= !js::equal(capacity, second.world()?.read(PATCH, cell, CAPACITY)?);
     }
     assert_eq!(levels, BTreeSet::from([0, 1, 2, 3, 4]));
     assert!(differs, "two seeds gave one landscape");
@@ -124,14 +125,14 @@ fn the_landscape_has_every_level_of_capacity_and_comes_from_the_seed() -> TestRe
 fn a_restored_world_regenerates_the_landscape_from_its_seed() -> TestResult {
     let model = sugarscape()?;
     let mut instance = instantiate(&model, &Values::new(), 3)?;
-    instance.world.run(25)?;
-    let bytes = instance.world.serialise()?;
+    instance.run(25)?;
+    let bytes = instance.serialise()?;
     let values = crate::model::resolve_values(&model, &Values::new())?;
-    let mut restored = World::restore(sugarscape_spec(&values, 3)?, &bytes)?;
+    let restored = World::restore(sugarscape_spec(&values, 3)?, &bytes)?;
     for cell in 0..instance.space.cell_count() {
         assert_eq!(
             restored.read(PATCH, cell, CAPACITY)?,
-            instance.world.read(PATCH, cell, CAPACITY)?,
+            instance.world()?.read(PATCH, cell, CAPACITY)?,
             "cell {cell}"
         );
     }
@@ -144,23 +145,23 @@ fn an_agent_moves_to_the_richest_visible_free_patch_and_the_nearest_of_equals() 
     let mut instance = instantiate(&sugarscape()?, &values, 1)?;
     let cells = instance.space.cell_count();
     for cell in 0..cells {
-        instance.world.write(PATCH, cell, SUGAR, 0.0)?;
-        instance.world.write(PATCH, cell, CAPACITY, 4.0)?;
+        instance.world_mut()?.write(PATCH, cell, SUGAR, 0.0)?;
+        instance.world_mut()?.write(PATCH, cell, CAPACITY, 4.0)?;
     }
-    let cell_at = |x: usize, y: usize| x + y * 16;
+    let cell_at = |x: u64, y: u64| x + y * 16;
     // The agent stands at (5, 5) with vision 3: a poor patch next door, the richest ones three away and six away (out of sight), and an equally rich one two away that wins as the nearest.
     for (x, y, sugar) in [(6, 5, 3.0), (5, 8, 4.0), (5, 11, 4.0), (7, 5, 4.0)] {
-        instance.world.write(PATCH, cell_at(x, y), SUGAR, sugar)?;
+        instance.world_mut()?.write(PATCH, cell_at(x, y), SUGAR, sugar)?;
     }
     let position = instance.space.centre_of(cell_at(5, 5))?;
-    instance.world.spawn(
+    instance.world_mut()?.spawn(
         AGENT,
         &SpawnInit::at(position).with(WEALTH, 10.0).with(METABOLISM, 1.0).with(VISION, 3.0),
     )?;
-    instance.world.step()?;
-    assert_eq!(instance.world.occupants(AGENT, cell_at(7, 5))?.len(), 1);
-    assert_eq!(instance.world.read(PATCH, cell_at(7, 5), SUGAR)?, 0.0);
-    assert_eq!(instance.world.total(AGENT, WEALTH)?, 10.0 + 4.0 - 1.0);
+    instance.step()?;
+    assert_eq!(instance.world()?.occupants(AGENT, cell_at(7, 5))?.len(), 1);
+    assert_eq!(instance.world()?.read(PATCH, cell_at(7, 5), SUGAR)?, 0.0);
+    assert_eq!(instance.world()?.total(AGENT, WEALTH)?, 10.0 + 4.0 - 1.0);
     Ok(())
 }
 
@@ -169,8 +170,8 @@ fn bare(seed: u32) -> Result<ModelInstance> {
     let values = Values::new().with("size", 16.0).with("initial_agents", 0.0).with("growback", 0.0);
     let mut instance = instantiate(&sugarscape()?, &values, seed)?;
     for cell in 0..instance.space.cell_count() {
-        instance.world.write(PATCH, cell, SUGAR, 0.0)?;
-        instance.world.write(PATCH, cell, CAPACITY, 4.0)?;
+        instance.world_mut()?.write(PATCH, cell, SUGAR, 0.0)?;
+        instance.world_mut()?.write(PATCH, cell, CAPACITY, 4.0)?;
     }
     Ok(instance)
 }
@@ -180,17 +181,20 @@ fn an_agent_never_moves_onto_a_patch_another_agent_stands_on() -> TestResult {
     // Agent A at (5, 5) sees all the sugar there is on the patch under agent B at (6, 5), and B's best patch is its own. Whichever acts first, they must never end on one patch; with occupancy ignored A takes the patch whenever it acts before B, which over these seeds is about half the time.
     for seed in 1..=12 {
         let mut instance = bare(seed)?;
-        instance.world.write(PATCH, 6 + 5 * 16, SUGAR, 4.0)?;
-        for x in [5, 6] {
+        instance.world_mut()?.write(PATCH, 6 + 5 * 16, SUGAR, 4.0)?;
+        for x in [5_u64, 6] {
             let position = instance.space.centre_of(x + 5 * 16)?;
-            instance.world.spawn(
+            instance.world_mut()?.spawn(
                 AGENT,
                 &SpawnInit::at(position).with(WEALTH, 10.0).with(METABOLISM, 1.0).with(VISION, 1.0),
             )?;
         }
-        instance.world.step()?;
+        instance.step()?;
         for cell in 0..instance.space.cell_count() {
-            assert!(instance.world.occupants(AGENT, cell)?.len() <= 1, "seed {seed} cell {cell}");
+            assert!(
+                instance.world()?.occupants(AGENT, cell)?.len() <= 1,
+                "seed {seed} cell {cell}"
+            );
         }
     }
     Ok(())
@@ -200,12 +204,12 @@ fn an_agent_never_moves_onto_a_patch_another_agent_stands_on() -> TestResult {
 fn an_agent_with_no_wealth_left_dies() -> TestResult {
     let mut instance = bare(1)?;
     let position = instance.space.centre_of(0)?;
-    instance.world.spawn(
+    instance.world_mut()?.spawn(
         AGENT,
         &SpawnInit::at(position).with(WEALTH, 1.0).with(METABOLISM, 1.0).with(VISION, 1.0),
     )?;
-    instance.world.step()?;
-    assert_eq!(instance.world.count(AGENT)?, 0);
+    instance.step()?;
+    assert_eq!(instance.world()?.count(AGENT)?, 0);
     Ok(())
 }
 
