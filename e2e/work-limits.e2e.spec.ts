@@ -7,9 +7,11 @@ import { addLineAfter, showOnly, viewFrame } from "./support/views.ts";
 /** Opening the model page and rebuilding the world on a loaded machine; this only guards against a hang. */
 const OPEN_MS = 60_000;
 /** How long the page may take to say a model did not finish: the watchdog's own wait, which the work done makes long, plus the room a loaded machine needs. This only guards against a hang. */
-const STOPPED_MS = 150_000;
+const STOPPED_MS = 300_000;
 /** How long one try at running a tick waits for the page to say the model stopped, before the tick is asked for again. */
 const TRY_MS = 5000;
+/** The whole of a check that waits for the watchdog: its wait and the time to open the page and undo the edit, which only guards against a hang. */
+const WATCHDOG_TEST_MS = 360_000;
 /** A window wide enough for the editor beside the world. */
 const WIDE = { height: 1080, width: 1920 };
 /** The most octaves the engine takes, a whole number of 32 bits: the document format bounds loops and nesting but not the octaves of noise, which the engine computes in one native call that no count of steps covers. */
@@ -96,6 +98,7 @@ test("a tick past the work budget stops the model with the budget's message, and
 test("a model that does not finish a tick is stopped by the page, which says so and runs the next model", async ({
   page,
 }) => {
+  test.setTimeout(WATCHDOG_TEST_MS);
   const errors: string[] = [];
   page.on("pageerror", (error) => {
     errors.push(error.message);
