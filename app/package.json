@@ -58,7 +58,7 @@
     "build": "vite build",
     "dev": "vite",
     "e2e": "playwright test",
-    "preview": "vite preview --host 127.0.0.1 --port 4173 --strictPort",
+    "preview": "vite preview --host 127.0.0.1 --port ${MOTES_PREVIEW_PORT:-4173} --strictPort",
     "test": "vitest run --project unit",
     "test:integration": "vitest run --project integration",
     "typecheck": "tsc --noEmit"
