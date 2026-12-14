@@ -418,12 +418,21 @@ test("the Source panel's header keeps to one row beside the world at 1024x768, a
   const source = page.getByRole("region", { name: "Model source" });
   const run = source.getByRole("button", { exact: true, name: "Run" });
   await expect(run).toBeVisible({ timeout: DRAW_MS });
-  const tops = await Promise.all(
-    [run, viewControl(page), source.getByRole("button", { name: "Dock the source" })].map(
-      async (control) => (await control.boundingBox())?.y ?? Number.NaN,
-    ),
-  );
-  expect(Math.max(...tops) - Math.min(...tops)).toBeLessThanOrEqual(ONE_ROW_PX);
+  const controls = [
+    run,
+    viewControl(page),
+    source.getByRole("button", { name: "Dock the source" }),
+  ];
+  // The editor picks its view control from its own width, which it measures after it is first drawn, so the row is read once the control has settled.
+  await expect
+    .poll(async () => {
+      const tops = await Promise.all(
+        controls.map(async (control) => (await control.boundingBox())?.y ?? Number.NaN),
+      );
+
+      return Math.max(...tops) - Math.min(...tops);
+    })
+    .toBeLessThanOrEqual(ONE_ROW_PX);
   await showView(page, "Blocks");
   const workspace = source.locator(".injectionDiv").first();
   await expect(workspace).toBeVisible({ timeout: DRAW_MS });
