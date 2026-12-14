@@ -247,6 +247,33 @@ describe("the block language", () => {
   });
 });
 
+describe("the empty sockets of each block kind", () => {
+  const SPEC_TYPES = Object.values(BLOCK_SPECS)
+    .flat()
+    .map((spec) => spec.type)
+    .filter((type) => type !== "motes_model" && type !== "motes_setup");
+
+  it("finds the empty socket of a block with nothing plugged in, so a clean result means something", () => {
+    const workspace = new Blockly.Workspace();
+    const [withSocket] = SPEC_TYPES.filter((type) => {
+      const block = workspace.newBlock(type);
+      return block.inputList.some((input) => input.type === Blockly.inputs.inputTypes.VALUE);
+    });
+    expect(withSocket).toBeDefined();
+    expect(emptySockets(workspace).length).toBeGreaterThan(0);
+  });
+
+  it.each(SPEC_TYPES)("offers %s from the toolbox with every socket filled", (type) => {
+    const offered = [...toolboxBlocks().values()].flat().filter((block) => block.type === type);
+    expect(offered.length).toBeGreaterThan(0);
+    const workspace = new Blockly.Workspace();
+    for (const block of offered) {
+      Blockly.serialization.blocks.append(block, workspace);
+    }
+    expect(emptySockets(workspace)).toEqual([]);
+  });
+});
+
 describe("the look of the blocks", () => {
   it("puts each slot of a block that holds steps on its own row, and keeps every other block on one line", () => {
     const workspace = drawn(LIFE);
