@@ -16,6 +16,8 @@ const WATCHDOG_TEST_MS = 360_000;
 const WIDE = { height: 1080, width: 1920 };
 /** The most octaves the engine takes, a whole number of 32 bits: the document format bounds loops and nesting but not the octaves of noise, which the engine computes in one native call that no count of steps covers. */
 const MOST_OCTAVES = 4_294_967_295;
+/** How many times the metric asks for them: more than a fast engine computes before the watchdog's wait is over. */
+const NOISE_CALLS = 16;
 /** The loop counts of a nest whose product is the most the validator allows: no tick finishes it within the work budget. */
 const LOOP_SIDE = 4096;
 /** The line of the printed program that imports the model API, up to where more names are added to it. */
@@ -103,11 +105,15 @@ test("a model that does not finish a tick is stopped by the page, which says so 
   page.on("pageerror", (error) => {
     errors.push(error.message);
   });
-  // A metric asks for the most octaves of noise the engine takes, which the engine computes in one native call: no budget of steps counts it, so only the page can stop it.
+  // A metric asks for the most octaves of noise the engine takes, several times over: each call is one native call that no budget of steps counts, and the sum of them is more than any engine finishes, so only the page can stop it.
+  const noise = Array.from(
+    { length: NOISE_CALLS },
+    () => `fractalNoise(seed(), [0, 0], ${String(MOST_OCTAVES)})`,
+  ).join(" + ");
   await editProgram(
     page,
     ", fractalNoise, seed",
-    `life.metric("noise", () => fractalNoise(seed(), [0, 0], ${String(MOST_OCTAVES)}));`,
+    `life.metric("noise", () => ${noise});`,
     'life.metric("density"',
   );
   await expect(page.getByRole("alert")).toContainText("The model did not finish a tick", {
