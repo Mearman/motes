@@ -4,8 +4,12 @@ import { useMemo } from "react";
 import { models } from "../catalogue.ts";
 import { PRESETS } from "../experiments/presets.ts";
 import { experimentsHash, modelHash, newExperimentHash, presetHash } from "../route.ts";
-import { useLayout } from "./layout.tsx";
-import type { BottomTab, EditorViewName, ModelTab, ModelView, SourceDock } from "./layout.tsx";
+import { useMediaQuery } from "@mantine/hooks";
+import { DOCK_PHRASES, PANEL_LABELS } from "./dock-labels.ts";
+import { movePanel } from "./panel-focus.ts";
+import { DOCKS, EVENTS_TAB, PANELS } from "./dock-layout.ts";
+import type { EditorViewName } from "./dock-layout.ts";
+import { NARROW_QUERY, useLayout } from "./layout.tsx";
 import { announce } from "./output-log.ts";
 import { sendToRunner, useWorkbenchStatus } from "./status-store.ts";
 
@@ -49,6 +53,11 @@ export const NAVIGATION_KEYS: readonly ViewerKey[] = [
   },
   { keys: "Home", label: "Take a focused slider or separator to its least value" },
   { keys: "End", label: "Take a focused slider or separator to its greatest value" },
+  {
+    keys: "alt+shift+ArrowRight",
+    label:
+      "Move the focused panel tab to the dock the arrow points at (Left, Right, Down for the bottom, Up for the main area)",
+  },
   { keys: "Escape", label: "Close the palette, a dialog, a menu or a drawer" },
 ];
 
@@ -97,35 +106,10 @@ export async function copyLink(): Promise<void> {
   }
 }
 
-const VIEW_LABELS: Readonly<Record<ModelView, string>> = {
-  source: "Show only the source",
-  split: "Show the model and its source side by side",
-  stage: "Show only the running model",
-};
-
 const EDITOR_VIEW_LABELS: Readonly<Record<EditorViewName, string>> = {
   blocks: "Show the source as blocks",
   code: "Show the source as code",
   split: "Show the source as blocks and code side by side",
-};
-
-const DOCK_LABELS: Readonly<Record<SourceDock, string>> = {
-  bottom: "Dock the source in the bottom panel",
-  main: "Dock the source in the main area, as a tab beside the world",
-  right: "Dock the source on the right of the world",
-};
-
-const MODEL_TAB_LABELS: Readonly<Record<ModelTab, string>> = {
-  inspector: "Show the inspector",
-  layers: "Show the layers",
-  parameters: "Show the parameters",
-};
-
-const BOTTOM_TAB_LABELS: Readonly<Record<BottomTab, string>> = {
-  events: "Show the events",
-  plots: "Show the plots",
-  source: "Show the source in the bottom panel",
-  table: "Show the run table",
 };
 
 const SCHEME_LABELS: Readonly<Record<MantineColorScheme, string>> = {
@@ -144,6 +128,7 @@ export function useCommands(openShortcuts: () => void): readonly Command[] {
   const { model, run } = useWorkbenchStatus();
   const { setColorScheme } = useMantineColorScheme();
   const computed = useComputedColorScheme("dark");
+  const narrow = useMediaQuery(NARROW_QUERY, false, { getInitialValueInEffect: false });
 
   return useMemo(() => {
     const running = run !== undefined;
@@ -230,22 +215,15 @@ export function useCommands(openShortcuts: () => void): readonly Command[] {
     }
     if (model !== undefined) {
       commands.push(
-        ...(["stage", "split", "source"] as const).map((view): Command => ({
-          group: "View",
-          id: `view-${view}`,
-          keywords: ["layout", "world", "stage"],
-          label: VIEW_LABELS[view],
-          run: () => {
-            layout.setModelView(view);
-          },
-        })),
         {
           group: "View",
           hotkey: HOTKEYS.source,
           id: "view-toggle-source",
           keywords: ["editor", "blocks", "code"],
           label: "Show or hide the source",
-          run: layout.toggleSource,
+          run: () => {
+            layout.toggle("source");
+          },
         },
         ...(["blocks", "code", "split"] as const).map((view): Command => ({
           group: "View",
@@ -256,33 +234,28 @@ export function useCommands(openShortcuts: () => void): readonly Command[] {
             layout.setEditorView(view);
           },
         })),
-        ...(["right", "bottom", "main"] as const).map((dock): Command => ({
+        ...PANELS.map((panel): Command => ({
           group: "View",
-          id: `dock-${dock}`,
-          keywords: ["dock", "source", "editor", "move"],
-          label: DOCK_LABELS[dock],
+          id: `show-${panel}`,
+          keywords: ["panel", "dock", panel],
+          label: `Show the ${PANEL_LABELS[panel].toLowerCase()}`,
           run: () => {
-            layout.setSourceDock(dock);
+            layout.show(panel);
           },
         })),
-        ...(["parameters", "layers", "inspector"] as const).map((tab): Command => ({
-          group: "View",
-          id: `model-${tab}`,
-          keywords: ["side", "panel", tab],
-          label: MODEL_TAB_LABELS[tab],
-          run: () => {
-            layout.showModelTab(tab);
-          },
-        })),
-        ...(["plots", "table"] as const).map((tab): Command => ({
-          group: "View",
-          id: `bottom-${tab}`,
-          keywords: ["bottom", "panel", "metrics"],
-          label: BOTTOM_TAB_LABELS[tab],
-          run: () => {
-            layout.showBottomTab(tab);
-          },
-        })),
+        ...(narrow
+          ? []
+          : PANELS.flatMap((panel) =>
+              DOCKS.filter((dock) => dock !== layout.placement[panel]).map((dock): Command => ({
+                group: "View",
+                id: `move-${panel}-${dock}`,
+                keywords: ["dock", "panel", "layout", panel, dock],
+                label: `Move ${PANEL_LABELS[panel]} to ${DOCK_PHRASES[dock]}`,
+                run: () => {
+                  movePanel(layout.place, panel, dock);
+                },
+              })),
+            )),
       );
     }
     commands.push(
@@ -314,9 +287,9 @@ export function useCommands(openShortcuts: () => void): readonly Command[] {
         group: "View",
         id: "bottom-events",
         keywords: ["output", "log"],
-        label: BOTTOM_TAB_LABELS.events,
+        label: "Show the events",
         run: () => {
-          layout.showBottomTab("events");
+          layout.showTab("bottom", EVENTS_TAB);
         },
       },
       { group: "View", id: "reset-layout", label: "Reset the layout", run: layout.reset },
@@ -353,5 +326,5 @@ export function useCommands(openShortcuts: () => void): readonly Command[] {
     );
 
     return commands;
-  }, [computed, layout, model, openShortcuts, run, setColorScheme]);
+  }, [computed, layout, model, narrow, openShortcuts, run, setColorScheme]);
 }

@@ -1,6 +1,6 @@
-import { Box, SegmentedControl, Tabs } from "@mantine/core";
+import { Box, Group, SegmentedControl, Tabs } from "@mantine/core";
 import { useElementSize, useMediaQuery } from "@mantine/hooks";
-import { lazy, Suspense, useEffect, useEffectEvent, useId, useState } from "react";
+import { lazy, Suspense, useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import type { LazyExoticComponent, ReactElement } from "react";
 import type { ModelDefinition } from "@mearman/motes-wasm";
 import { usePaneChoice } from "../document-editor/pane-choice.ts";
@@ -11,14 +11,17 @@ import type { PrintedModel } from "../runtime/printed.ts";
 import type { MotesDocument } from "@mearman/motes/document";
 import type { Opened } from "../open.ts";
 import type { Route } from "../route.ts";
-import { useLayout } from "../workbench/layout.tsx";
+import { PANEL_LABELS } from "../workbench/dock-labels.ts";
+import { DockTabs, MoveMenu, useMoveKeys } from "../workbench/dock-tabs.tsx";
+import { takesFocus } from "../workbench/panel-focus.ts";
+import { WORLD_TAB } from "../workbench/dock-layout.ts";
+import { NARROW_QUERY, useLayout } from "../workbench/layout.tsx";
 import { SOURCE_WIDTH, STAGE_MIN_PX } from "../workbench/sizes.ts";
 import { log } from "../workbench/output-log.ts";
 import { Splitter } from "../workbench/splitter.tsx";
 import { Docked, Slot } from "../workbench/slots.tsx";
 import { setOpenModel } from "../workbench/status-store.ts";
 import { tabPanel } from "../workbench/workbench.css.ts";
-import { NARROW_QUERY } from "../workbench/workbench.tsx";
 import { Contained } from "./error-boundary.tsx";
 import type { ModelSource as ModelSourceComponent } from "./model-source.tsx";
 import { EditorSkeleton, ModelSkeleton, ProblemState } from "./states.tsx";
@@ -32,7 +35,7 @@ import {
   page,
   panes,
   paneSwitch,
-  sourcePane,
+  rightDock,
   stagePane,
 } from "./pages.css.ts";
 import { Viewer } from "./viewer.tsx";
@@ -105,6 +108,47 @@ function Source(props: SourceProps): ReactElement {
   );
 }
 /**
+ * The switch between the world and the panels docked in the main area, with the menu that moves the panel shown; nothing while no panel is docked there.
+ * @returns The switch, or nothing.
+ */
+function MainSwitch(): ReactElement | undefined {
+  const layout = useLayout();
+  const panels = layout.panels.main;
+  const activePanel = panels.find((panel) => panel === layout.active.main);
+  const switchRef = useRef<HTMLDivElement>(null);
+  const onKeyDownCapture = useMoveKeys(() => activePanel);
+  // A panel moved here from the keyboard keeps the keyboard's focus, on the switch's choice for it.
+  useEffect(() => {
+    if (activePanel !== undefined && takesFocus(activePanel)) {
+      switchRef.current?.querySelector<HTMLInputElement>("input:checked")?.focus();
+    }
+  }, [activePanel]);
+  if (panels.length === 0) {
+    return undefined;
+  }
+
+  return (
+    <Group className={paneSwitch} gap="xs" onKeyDownCapture={onKeyDownCapture} wrap="nowrap">
+      <SegmentedControl
+        aria-label="Show"
+        data={[
+          { label: "World", value: WORLD_TAB },
+          ...panels.map((panel) => ({ label: PANEL_LABELS[panel], value: panel })),
+        ]}
+        onChange={(value) => {
+          const panel = panels.find((each) => each === value);
+          layout.showTab("main", panel ?? WORLD_TAB);
+        }}
+        ref={switchRef}
+        size="xs"
+        value={layout.active.main}
+      />
+      {activePanel === undefined ? undefined : <MoveMenu panel={activePanel} />}
+    </Group>
+  );
+}
+
+/**
  * Opens a route to a model and lays it out across the workbench: the world on the stage in the main area, the parameters, layers and inspector in the side panel's model view, the plots and run table in the bottom panel, and the source where the user docks it (on the right of the world with a separator between them, in the bottom panel, or as a tab of the main area). A narrow screen shows the world with the model's panels as tabs under it, or the source. Everything stays mounted, so moving a pane never stops the simulation or loses an edit.
  * @param props - The route.
  * @returns The page.
@@ -115,7 +159,7 @@ export function ModelPage(props: ModelPageProps): ReactElement {
   const layout = useLayout();
   const narrow = useMediaQuery(NARROW_QUERY, false, { getInitialValueInEffect: false });
   const [narrowPane, setNarrowPane] = useState<NarrowPane>("stage");
-  const sourceId = useId();
+  const rightId = useId();
   const [, choosePanes] = usePaneChoice();
   const chooseLinkPanes = useEffectEvent((letters: string) => {
     choosePanes(panesOfLetters(letters));
@@ -174,32 +218,19 @@ export function ModelPage(props: ModelPageProps): ReactElement {
     return <ProblemState message={opened.message} title={opened.title} />;
   }
   const { model, state } = opened;
-  const dock = narrow ? "main" : layout.sourceDock;
-  // Which panes the main area shows: on a narrow screen the one picked; docked on the right, the world, the source or both; docked as a tab, the world or the source; docked in the bottom panel, the world.
-  let stageShown = layout.modelView !== "source";
-  let sourceShown = layout.modelView !== "stage";
-  if (narrow) {
-    stageShown = narrowPane === "stage";
-    sourceShown = narrowPane === "source";
-  } else if (dock === "main") {
-    stageShown = layout.modelView === "stage";
-    sourceShown = !stageShown;
-  } else if (dock === "bottom") {
-    stageShown = true;
-    sourceShown = false;
-  }
-  const split = stageShown && sourceShown;
-  // The source's width as the user set it, narrowed while the area cannot also hold the world at its least width.
-  const sourceMax = Math.max(
+  const mainPanels = layout.panels.main;
+  const mainActive = layout.active.main;
+  // Which panes the main area shows: on a narrow screen the one picked; otherwise the world or the panel docked in the main area that is shown, beside the right dock while it is open.
+  const stageShown = narrow ? narrowPane === "stage" : mainActive === "world";
+  const rightShown = !narrow && layout.rightOpen && layout.panels.right.length > 0;
+  // The right dock's width as the user set it, narrowed while the area cannot also hold the world at its least width.
+  const rightMax = Math.max(
     SOURCE_WIDTH.min,
     Math.min(SOURCE_WIDTH.max, panesWidth - STAGE_MIN_PX),
   );
-  // The pane's width is set in CSS, capped there to leave the world its least width, so it is right from the first paint and nothing beside the run controls moves once the area is measured; the measurement only bounds the separator.
-  const sourceWidth = Math.min(
-    layout.sourceWidth,
-    panesWidth === 0 ? layout.sourceWidth : sourceMax,
-  );
-  const sourceCss = `max(${String(SOURCE_WIDTH.min)}px, min(${String(layout.sourceWidth)}px, calc(100% - ${String(STAGE_MIN_PX)}px)))`;
+  const rightWidth = Math.min(layout.rightWidth, panesWidth === 0 ? layout.rightWidth : rightMax);
+  // The dock's width is set in CSS, capped there to leave the world its least width, so it is right from the first paint and nothing beside the run controls moves once the area is measured; the measurement only bounds the separator.
+  const rightCss = `max(${String(SOURCE_WIDTH.min)}px, min(${String(layout.rightWidth)}px, calc(100% - ${String(STAGE_MIN_PX)}px)))`;
 
   return (
     <div className={page}>
@@ -217,26 +248,15 @@ export function ModelPage(props: ModelPageProps): ReactElement {
           size="xs"
           value={narrowPane}
         />
-      ) : undefined}
-      {!narrow && dock === "main" ? (
-        <SegmentedControl
-          aria-label="Show"
-          className={paneSwitch}
-          data={[
-            { label: "World", value: "stage" },
-            { label: "Source", value: "source" },
-          ]}
-          onChange={(value) => {
-            layout.setModelView(value === "source" ? "source" : "stage");
-          }}
-          size="xs"
-          value={stageShown ? "stage" : "source"}
-        />
-      ) : undefined}
+      ) : (
+        <MainSwitch />
+      )}
       <div className={narrow ? narrowPanes : panes} ref={panesRef}>
         <section
           aria-label="Model pane"
-          className={narrow ? narrowStage : split ? stagePane : fullPane}
+          className={
+            narrow ? narrowStage : rightShown || mainPanels.length > 0 ? stagePane : fullPane
+          }
           hidden={!stageShown}
         >
           <Viewer initial={state} model={model} printed={printed} />
@@ -262,30 +282,47 @@ export function ModelPage(props: ModelPageProps): ReactElement {
             ))}
           </Tabs>
         ) : undefined}
-        {split ? (
-          <Splitter
-            controls={sourceId}
-            direction={-1}
-            label="Resize the source pane"
-            onResize={layout.setSourceWidth}
-            orientation="vertical"
-            size={{ max: sourceMax, min: SOURCE_WIDTH.min, value: sourceWidth }}
-          />
-        ) : undefined}
-        {dock === "bottom" ? undefined : (
-          <Box
-            aria-label="Source pane"
-            className={split ? sourcePane : fullPane}
-            component="section"
-            hidden={!sourceShown}
-            id={sourceId}
-            w={split ? sourceCss : undefined}
-          >
-            <Slot name="source-main" />
-          </Box>
+        {narrow ? (
+          <section aria-label="Source pane" className={fullPane} hidden={narrowPane !== "source"}>
+            <Slot name="source" />
+          </section>
+        ) : (
+          mainPanels.map((panel) => (
+            <section
+              aria-label={`${PANEL_LABELS[panel]} pane`}
+              className={fullPane}
+              hidden={mainActive !== panel}
+              key={panel}
+            >
+              <Slot name={panel} />
+            </section>
+          ))
         )}
+        {rightShown ? (
+          <>
+            <Splitter
+              controls={rightId}
+              direction={-1}
+              label="Resize the right panel"
+              onResize={layout.setRightWidth}
+              orientation="vertical"
+              size={{ max: rightMax, min: SOURCE_WIDTH.min, value: rightWidth }}
+            />
+            <Box className={rightDock} w={rightCss}>
+              <DockTabs
+                dock="right"
+                hideLabel="Hide the right panel"
+                id={rightId}
+                label="Right panel"
+                onHide={() => {
+                  layout.hide("right");
+                }}
+              />
+            </Box>
+          </>
+        ) : undefined}
       </div>
-      <Docked name={dock === "bottom" ? "source-bottom" : "source-main"}>
+      <Docked name="source">
         <Source
           model={model}
           onDocument={(document) => {

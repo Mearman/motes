@@ -10,7 +10,6 @@ const ACCENT_INSET_PX = 8;
 /** Horizontal offset placing the active bar along the left edge of the 76px activity bar outside the 72px button. */
 const ACCENT_OFFSET_PX = -2;
 const CRUMB_MAX_PX = 220;
-const TAB_PAD_X_PX = 4;
 const OUTPUT_PAD_Y_PX = 3;
 const OUTPUT_PAD_X_PX = 6;
 const STATUS_DIVIDER_PX = 12;
@@ -183,22 +182,6 @@ export const sideTitle = style({
   textTransform: "uppercase",
 });
 
-/** Keeps the three Model side-panel tabs on one row even at the narrowest 208px width, scrolling horizontally if dragged narrower. */
-export const modelTabList = style({
-  selectors: { "&&": { flexWrap: "nowrap", overflowX: "auto", scrollbarWidth: "none" } },
-});
-
-export const modelTab = style({
-  selectors: {
-    "&&": {
-      flex: "1 1 auto",
-      fontSize: vars.fontSizes.xs,
-      minWidth: 0,
-      paddingInline: rem(TAB_PAD_X_PX),
-    },
-  },
-});
-
 /** Coloured category dot inside the side model explorer. */
 export const sideCategoryDot = style({
   borderRadius: "50%",
@@ -245,8 +228,14 @@ export const bottomHeader = style({
   justifyContent: "space-between",
 });
 
+/** The tabs of a dock: one row that scrolls sideways rather than wrapping, whatever the dock's width, with the header's divider under it instead of the list's own. */
 export const bottomTabList = style({
-  selectors: { "&&::before": { borderBottom: "none" } },
+  flex: "0 1 auto",
+  minWidth: 0,
+  selectors: {
+    "&&": { flexWrap: "nowrap", overflowX: "auto", scrollbarWidth: "none" },
+    "&&::before": { borderBottom: "none" },
+  },
 });
 
 /** The rows of the output log, in the monospace face. */

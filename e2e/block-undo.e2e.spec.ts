@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { moveSource } from "./support/dock.ts";
 import { addLineAfter, viewFrame } from "./support/views.ts";
 
 /** Opening the model page and drawing the blocks on a loaded machine; this only guards against a hang. */
@@ -9,14 +10,13 @@ const WIDE = { height: 1080, width: 1920 };
 const NEW_SALT = 4242;
 /** The base the printed program writes a setup's salt in. */
 const HEXADECIMAL = 16;
-/** The menu item that docks the source as a tab beside the world, where the three views fit side by side. */
-const DOCK_AS_TAB = "As a tab beside the world";
 
 test("a code edit keeps the undo of an edit made in the blocks", async ({ page }) => {
   await page.setViewportSize(WIDE);
   await page.goto("/#/model/life");
-  await page.getByRole("button", { name: "Dock the source" }).click({ timeout: OPEN_MS });
-  await page.getByRole("menuitem", { name: DOCK_AS_TAB }).click();
+  // The three views fit side by side where the source is a tab beside the world.
+  await expect(page.getByRole("button", { name: "Move Source" })).toBeVisible({ timeout: OPEN_MS });
+  await moveSource(page, "main");
   const blocks = viewFrame(page, "Blocks");
   const typescript = viewFrame(page, "TypeScript").getByRole("textbox", { name: "TypeScript" });
   // The setup hat's own field, its salt, apart from the fields of the steps it holds.

@@ -3,6 +3,7 @@ import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { moveSource } from "./support/dock.ts";
 import { settleColours } from "./support/settle.ts";
 
 const SCREENSHOTS = join(import.meta.dirname, "screenshots");
@@ -13,8 +14,6 @@ const WIDE = { height: 1080, width: 1920 };
 const NARROW = { height: 800, width: 1280 };
 /** Opening the model page loads Blockly, the parsers and the engine on a loaded machine; this only guards against a hang. */
 const EDITOR_OPEN_MS = 60_000;
-/** The dock menu's item for each place the source docks. */
-const DOCKS = { main: "As a tab beside the world", right: "On the right of the world" } as const;
 /** Text outside the dialect, appended to the TypeScript. */
 const OUTSIDE = "\nwhile (true) {}\n";
 
@@ -33,8 +32,7 @@ async function openLife(page: Page, dock: "main" | "right" = "main"): Promise<st
     timeout: EDITOR_OPEN_MS,
   });
   // Three views want width, so the source is docked as a tab of the main area, as the design has a block model open.
-  await page.getByRole("button", { name: "Dock the source" }).click();
-  await page.getByRole("menuitem", { name: DOCKS[dock] }).click();
+  await moveSource(page, dock);
 
   return errors;
 }

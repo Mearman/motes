@@ -1,24 +1,14 @@
-import { ActionIcon, Box, Group, ScrollArea, Tabs, Text, Tooltip } from "@mantine/core";
+import { ActionIcon, Box, ScrollArea, Text, Tooltip } from "@mantine/core";
 import IconClearAll from "@tabler/icons-react/icons/IconClearAll";
 import IconCopy from "@tabler/icons-react/icons/IconCopy";
-import IconX from "@tabler/icons-react/icons/IconX";
 import { useEffect, useRef } from "react";
 import type { ReactElement } from "react";
-import { BOTTOM_TABS, useLayout } from "./layout.tsx";
-import type { BottomTab } from "./layout.tsx";
+import { DockTabs } from "./dock-tabs.tsx";
+import { EVENTS_TAB } from "./dock-layout.ts";
+import { useLayout } from "./layout.tsx";
 import { announce, clearLog, useOutputLog } from "./output-log.ts";
 import type { OutputLevel } from "./output-log.ts";
-import { Slot } from "./slots.tsx";
-import { useWorkbenchStatus } from "./status-store.ts";
-import {
-  bottomHeader,
-  bottomTabList,
-  outputDot,
-  outputEntry,
-  outputList,
-  panelTabs,
-  tabPanel,
-} from "./workbench.css.ts";
+import { outputDot, outputEntry, outputList } from "./workbench.css.ts";
 
 const ICON = 16;
 
@@ -34,18 +24,6 @@ const DOT_COLOURS: Readonly<Record<OutputLevel, string>> = {
   problem: "red.6",
   success: "moss.6",
 };
-
-/** The label of each tab. */
-const TAB_LABELS: Readonly<Record<BottomTab, string>> = {
-  events: "Events",
-  plots: "Plots",
-  source: "Source",
-  table: "Run table",
-};
-
-function isBottomTab(value: string | null): value is BottomTab {
-  return BOTTOM_TABS.some((tab) => tab === value);
-}
 
 /**
  * The workbench's events: what it did and what went wrong, newest last, with the time of each.
@@ -87,29 +65,18 @@ function Events(): ReactElement {
 interface BottomPanelProps {
   /** The panel's id, which its separator controls. */
   readonly id: string;
-  /** Whether the screen is narrow, where the model's plots and run table are tabs of its page and the panel holds only the events. */
+  /** Whether the screen is narrow, where the model's panels are tabs of its page and the panel holds only the events. */
   readonly narrow: boolean;
 }
 
 /**
- * The bottom panel, in the manner of an editor's: tabs for the open model's plots and run table, the workbench's events, and the source when it is docked here. The model's tabs are slots its page fills, so they show what the running model shows; each tab scrolls on its own.
+ * The bottom dock, in the manner of an editor's panel: tabs for the panels docked here and the workbench's events. The panels are slots their page fills, so they show what the running model shows; each tab scrolls on its own. Events are the whole panel on a narrow screen.
  * @param props - The panel's id and whether the screen is narrow.
  * @returns The panel.
  */
 export function BottomPanel(props: BottomPanelProps): ReactElement {
   const layout = useLayout();
-  const { model } = useWorkbenchStatus();
   const entries = useOutputLog();
-  const offered = BOTTOM_TABS.filter((tab) => {
-    if (tab === "events") {
-      return true;
-    }
-
-    return (
-      model !== undefined && !props.narrow && (tab !== "source" || layout.sourceDock === "bottom")
-    );
-  });
-  const shown = offered.includes(layout.bottomTab) ? layout.bottomTab : "events";
 
   const copyEvents = async (): Promise<void> => {
     if (entries.length === 0) {
@@ -130,77 +97,43 @@ export function BottomPanel(props: BottomPanelProps): ReactElement {
   };
 
   return (
-    <Tabs
-      aria-label="Bottom panel"
-      className={panelTabs}
-      component="section"
-      id={props.id}
-      keepMounted
-      onChange={(value) => {
-        if (isBottomTab(value)) {
-          layout.showBottomTab(value);
-        }
-      }}
-      value={shown}
-      variant="default"
-    >
-      <div className={bottomHeader}>
-        <Tabs.List className={bottomTabList}>
-          {offered.map((tab) => (
-            <Tabs.Tab key={tab} size="xs" value={tab}>
-              {TAB_LABELS[tab]}
-            </Tabs.Tab>
-          ))}
-        </Tabs.List>
-        <Group gap={2} pr="xs" wrap="nowrap">
-          {shown === "events" ? (
-            <>
-              {entries.length > 0 ? (
-                <Tooltip label="Copy events">
-                  <ActionIcon
-                    aria-label="Copy events"
-                    color="gray"
-                    onClick={() => {
-                      void copyEvents();
-                    }}
-                    size="sm"
-                  >
-                    <IconCopy aria-hidden size={ICON} />
-                  </ActionIcon>
-                </Tooltip>
-              ) : undefined}
-              <Tooltip label="Clear the events">
-                <ActionIcon aria-label="Clear the events" color="gray" onClick={clearLog} size="sm">
-                  <IconClearAll aria-hidden size={ICON} />
+    <DockTabs
+      actions={(tab) =>
+        tab === EVENTS_TAB ? (
+          <>
+            {entries.length > 0 ? (
+              <Tooltip label="Copy events">
+                <ActionIcon
+                  aria-label="Copy events"
+                  color="gray"
+                  onClick={() => {
+                    void copyEvents();
+                  }}
+                  size="sm"
+                >
+                  <IconCopy aria-hidden size={ICON} />
                 </ActionIcon>
               </Tooltip>
-            </>
-          ) : undefined}
-          {props.narrow ? undefined : (
-            <Tooltip label="Hide the bottom panel">
-              <ActionIcon
-                aria-label="Hide the bottom panel"
-                color="gray"
-                onClick={layout.toggleBottom}
-                size="sm"
-              >
-                <IconX aria-hidden size={ICON} />
+            ) : undefined}
+            <Tooltip label="Clear the events">
+              <ActionIcon aria-label="Clear the events" color="gray" onClick={clearLog} size="sm">
+                <IconClearAll aria-hidden size={ICON} />
               </ActionIcon>
             </Tooltip>
-          )}
-        </Group>
-      </div>
-      {offered.map((tab) => (
-        <Tabs.Panel className={tabPanel} key={tab} value={tab}>
-          {tab === "events" ? (
-            <ScrollArea h="100%" type="auto">
-              <Events />
-            </ScrollArea>
-          ) : (
-            <Slot name={tab === "source" ? "source-bottom" : tab} />
-          )}
-        </Tabs.Panel>
-      ))}
-    </Tabs>
+          </>
+        ) : undefined
+      }
+      dock="bottom"
+      events={
+        <ScrollArea h="100%" type="auto">
+          <Events />
+        </ScrollArea>
+      }
+      hideLabel="Hide the bottom panel"
+      id={props.id}
+      label="Bottom panel"
+      narrow={props.narrow}
+      {...(props.narrow ? {} : { onHide: layout.toggleBottom })}
+    />
   );
 }

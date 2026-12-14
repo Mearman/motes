@@ -4,31 +4,13 @@ import { fnv1a64 } from "@mearman/motes/web";
 import { checkDocument } from "@mearman/motes/document";
 import type { MotesDocument } from "@mearman/motes/document";
 import { DocumentEditor } from "../document-editor/document-editor.tsx";
-import {
-  ActionIcon,
-  Button,
-  Group,
-  Menu,
-  NumberInput,
-  Skeleton,
-  Stack,
-  Text,
-  Title,
-  Tooltip,
-  VisuallyHidden,
-} from "@mantine/core";
-import IconCheck from "@tabler/icons-react/icons/IconCheck";
-import IconLayoutBottombar from "@tabler/icons-react/icons/IconLayoutBottombar";
-import IconLayoutNavbar from "@tabler/icons-react/icons/IconLayoutNavbar";
-import IconLayoutSidebarRight from "@tabler/icons-react/icons/IconLayoutSidebarRight";
+import { Button, Group, NumberInput, Skeleton, Stack, Text, VisuallyHidden } from "@mantine/core";
 import IconPlayerPlay from "@tabler/icons-react/icons/IconPlayerPlay";
 import IconPlayerStop from "@tabler/icons-react/icons/IconPlayerStop";
 import { useEffect, useState } from "react";
 import type { ReactElement, ReactNode, SyntheticEvent } from "react";
 import { runPythonModel } from "../runtime/python-client.ts";
 import { togglePlaying } from "../workbench/commands.tsx";
-import { SOURCE_DOCKS, useLayout } from "../workbench/layout.tsx";
-import type { SourceDock } from "../workbench/layout.tsx";
 import { useWorkbenchStatus } from "../workbench/status-store.ts";
 import {
   compactHidden,
@@ -43,15 +25,6 @@ const DEFAULT_TICKS = 50;
 const ICON = 14;
 /** The height the editor is drawn at while its source loads, in pixels, so the panel does not jump when it arrives. */
 const EDITOR_PLACEHOLDER_PX = 420;
-/** Each place the source docks, as the dock menu offers it. */
-const DOCKS: Readonly<
-  Record<SourceDock, { readonly label: string; readonly icon: typeof IconCheck }>
-> = {
-  bottom: { icon: IconLayoutBottombar, label: "In the bottom panel" },
-  main: { icon: IconLayoutNavbar, label: "As a tab beside the world" },
-  right: { icon: IconLayoutSidebarRight, label: "On the right of the world" },
-};
-
 /**
  * A whole number typed into a field, or undefined while the field holds no number.
  * @param value - What the field gives: a number, or the text it holds.
@@ -95,83 +68,35 @@ interface SourceHeaderProps {
 }
 
 /**
- * The source panel's header: its title, the Run button, what the view of the source adds, and the menu that docks the source.
+ * The source panel's header: the Run button and what the view of the source adds. The dock the source is in names it and moves it.
  * @param props - What the view of the source adds to the header.
  * @returns The header.
  */
 function SourceHeader(props: SourceHeaderProps): ReactElement {
   const { children } = props;
-  const layout = useLayout();
   const { run: simulation } = useWorkbenchStatus();
   const running = simulation?.playing === true;
 
   return (
     <Group className={sourceHeader} gap="xs" justify="space-between" wrap="nowrap">
-      <Group gap="xs" wrap="nowrap">
-        <Title className={compactHidden} order={2} size="h5">
-          Source
-        </Title>
-        <Button
-          className={sourceRunButton}
-          color={running ? "red" : "moss"}
-          leftSection={
-            running ? (
-              <IconPlayerStop aria-hidden size={ICON} />
-            ) : (
-              <IconPlayerPlay aria-hidden size={ICON} />
-            )
-          }
-          aria-label={running ? "Stop" : "Run"}
-          onClick={togglePlaying}
-          size="compact-sm"
-          variant={running ? "light" : "filled"}
-        >
-          <span className={compactHidden}>{running ? "Stop" : "Run"}</span>
-        </Button>
-      </Group>
-      <Group gap="xs" wrap="nowrap">
-        {children}
-        <Menu position="bottom-end" shadow="md" withinPortal>
-          <Menu.Target>
-            <Tooltip label="Move the source">
-              <ActionIcon
-                aria-label="Dock the source"
-                color="gray"
-                flex="none"
-                size="md"
-                variant="default"
-              >
-                {(() => {
-                  const Icon = DOCKS[layout.sourceDock].icon;
-
-                  return <Icon aria-hidden size={ICON + 2} />;
-                })()}
-              </ActionIcon>
-            </Tooltip>
-          </Menu.Target>
-          <Menu.Dropdown>
-            <Menu.Label>Dock the source</Menu.Label>
-            {SOURCE_DOCKS.map((dock) => {
-              const Icon = DOCKS[dock].icon;
-
-              return (
-                <Menu.Item
-                  key={dock}
-                  leftSection={<Icon aria-hidden size={ICON + 2} />}
-                  onClick={() => {
-                    layout.setSourceDock(dock);
-                  }}
-                  rightSection={
-                    dock === layout.sourceDock ? <IconCheck aria-hidden size={ICON} /> : undefined
-                  }
-                >
-                  {DOCKS[dock].label}
-                </Menu.Item>
-              );
-            })}
-          </Menu.Dropdown>
-        </Menu>
-      </Group>
+      <Button
+        className={sourceRunButton}
+        color={running ? "red" : "moss"}
+        leftSection={
+          running ? (
+            <IconPlayerStop aria-hidden size={ICON} />
+          ) : (
+            <IconPlayerPlay aria-hidden size={ICON} />
+          )
+        }
+        aria-label={running ? "Stop" : "Run"}
+        onClick={togglePlaying}
+        size="compact-sm"
+        variant={running ? "light" : "filled"}
+      >
+        <span className={compactHidden}>{running ? "Stop" : "Run"}</span>
+      </Button>
+      {children}
     </Group>
   );
 }
