@@ -2,15 +2,11 @@ import { BLOCK_KINDS, DOCUMENT_VERSION } from "@mearman/motes/document";
 import type { BlockForm, BlockKind, DocumentPath, MotesDocument } from "@mearman/motes/document";
 import {
   ABSENT,
-  agentColourNames,
-  agentSizeNames,
   choiceValueNames,
   clauseNames,
-  DEFAULT_PALETTE,
   FLAG,
   fieldValueNames,
   itemName,
-  numberRangeNames,
   OUTPUTS_TYPE,
   rangeNames,
   routineParamNames,
@@ -18,6 +14,12 @@ import {
   SETTING_TYPES,
   settingOptions,
 } from "./plan.ts";
+import {
+  agentColourFields,
+  agentSizeFields,
+  readAgentColour,
+  readAgentSize,
+} from "./agent-fields.ts";
 import type { BlockExtra, HatLayout, Position } from "./plan.ts";
 import { BLOCK_SPECS, SPECS_BY_TYPE } from "./specs.ts";
 import type { BlockSpec, Member, Socket } from "./spec-types.ts";
@@ -365,16 +367,7 @@ class StateWriter {
         break;
       }
       case "agentColour": {
-        const names = agentColourNames(key);
-        const classOf = memberOf(value, "class");
-        const fieldOf = memberOf(value, "field");
-        const paletteOf = memberOf(value, "palette");
-        // The members of the other way to colour show what its fields start at, which the document does not hold and does not read back.
-        fields[names.by] = memberOf(value, "by") === "field" ? "field" : "class";
-        fields[names.class] = typeof classOf === "number" ? classOf : 0;
-        fields[names.field] = typeof fieldOf === "string" ? fieldOf : "";
-        fields[names.palette] = typeof paletteOf === "string" ? paletteOf : DEFAULT_PALETTE;
-        numberRangeFields(fields, `${key}_range`, memberOf(value, "range"));
+        Object.assign(fields, agentColourFields(key, value));
         break;
       }
       case "agentHeading": {
@@ -386,11 +379,7 @@ class StateWriter {
         break;
       }
       case "agentSize": {
-        const names = agentSizeNames(key);
-        const fieldOf = memberOf(value, "field");
-        fields[names.by] = value === undefined ? ABSENT : "field";
-        fields[names.field] = typeof fieldOf === "string" ? fieldOf : "";
-        numberRangeFields(fields, `${key}_range`, memberOf(value, "range"));
+        Object.assign(fields, agentSizeFields(key, value));
         break;
       }
       case "choiceValue": {
@@ -702,16 +691,7 @@ class StateReader {
         return field === FLAG.true ? true : undefined;
       }
       case "agentColour": {
-        const names = agentColourNames(key);
-
-        return fields[names.by] === "field"
-          ? {
-              by: "field",
-              field: fields[names.field],
-              palette: fields[names.palette],
-              range: readNumberRange(fields, `${key}_range`),
-            }
-          : { by: "class", class: fields[names.class] };
+        return readAgentColour(fields, key);
       }
       case "agentHeading": {
         const names = Array.from(
@@ -723,11 +703,7 @@ class StateReader {
         return names.length === 0 ? undefined : names;
       }
       case "agentSize": {
-        const names = agentSizeNames(key);
-
-        return fields[names.by] === "field"
-          ? { field: fields[names.field], range: readNumberRange(fields, `${key}_range`) }
-          : undefined;
+        return readAgentSize(fields, key);
       }
       case "choiceValue": {
         return readChoice(fields, key);
@@ -797,36 +773,6 @@ function readChoice(fields: Readonly<Record<string, unknown>>, key: string): unk
   const number = Number(text);
 
   return text.trim() === "" || Number.isNaN(number) ? text : number;
-}
-
-/**
- * Writes a range of numbers into a block's fields: its mode and its ends. An automatic range shows the ends a fixed one starts from, 0 to 1, which it does not read back.
- * @param fields - The block's fields, which this adds to.
- * @param key - The range's name.
- * @param range - `"auto"`, a pair of numbers, or absent.
- */
-function numberRangeFields(
-  fields: Record<string, number | string>,
-  key: string,
-  range: unknown,
-): void {
-  const names = numberRangeNames(key);
-  const [min, max] = Array.isArray(range) ? range : [];
-  fields[names.mode] = Array.isArray(range) ? "fixed" : "auto";
-  fields[names.min] = typeof min === "number" ? min : 0;
-  fields[names.max] = typeof max === "number" ? max : 1;
-}
-
-/**
- * Reads a range of numbers from a block's fields.
- * @param fields - The block's fields.
- * @param key - The range's name.
- * @returns `"auto"`, or the pair of numbers.
- */
-function readNumberRange(fields: Readonly<Record<string, unknown>>, key: string): unknown {
-  const names = numberRangeNames(key);
-
-  return fields[names.mode] === "auto" ? "auto" : [fields[names.min], fields[names.max]];
 }
 
 /**

@@ -508,6 +508,10 @@ describe("the order the rules run in", () => {
   });
 });
 
+/** The classes of the categorical palette two agent layers are coloured by. */
+const FIRST_CLASS = 3;
+const SECOND_CLASS = 5;
+
 /** A choice that is a number with a fraction, which its text must spell exactly. */
 const FRACTION = 2.5;
 
@@ -561,7 +565,7 @@ describe("fields in place of JSON text", () => {
           label: "Marks",
           size: { field: "alive", range: "auto" },
         },
-        { colour: { by: "class", class: 3 }, kind: "cell", label: "Plain" },
+        { colour: { by: "class", class: FIRST_CLASS }, kind: "cell", label: "Plain" },
       ],
     });
     expectLossless(layered);
@@ -578,12 +582,13 @@ describe("fields in place of JSON text", () => {
     expect(marks.getFieldValue("colour_range_min")).toBe(-1);
     expect(marks.getFieldValue("heading1")).toBe("alive");
     expect(marks.getFieldValue("size_by")).toBe("field");
-    expect(plain.getFieldValue("colour_class")).toBe(3);
+    expect(plain.getFieldValue("colour_class")).toBe(FIRST_CLASS);
     expect(plain.getFieldValue("size_by")).toBe("");
     marks.setFieldValue("sequential", "colour_palette");
     marks.setFieldValue("", "size_by");
-    plain.setFieldValue(5, "colour_class");
+    plain.setFieldValue(SECOND_CLASS, "colour_class");
     plain.setFieldValue("field", "size_by");
+    plain.setFieldValue("alive", "size_field");
     const read = schemaDocument(readWorkspace(workspace).draft).agentLayers;
     expect(read[0]?.colour).toEqual({
       by: "field",
@@ -592,7 +597,7 @@ describe("fields in place of JSON text", () => {
       range: [-1, FRACTION],
     });
     expect(read[0]?.size).toBeUndefined();
-    expect(read[1]?.colour).toEqual({ by: "class", class: 5 });
-    expect(read[1]?.size).toEqual({ field: "", range: "auto" });
+    expect(read[1]?.colour).toEqual({ by: "class", class: SECOND_CLASS });
+    expect(read[1]?.size).toEqual({ field: "alive", range: "auto" });
   });
 });
