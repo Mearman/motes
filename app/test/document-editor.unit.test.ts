@@ -116,16 +116,14 @@ describe("the views shown", () => {
     expect(togglePane(["python"], "python")).toEqual(["python"]);
   });
 
-  it("shows as many chosen views as fit, dropping the least recently chosen, in the fixed order", () => {
-    const chosen = ["python", "blocks", "typescript"] as const;
-    expect(shownPanes(chosen, PANE_MIN_PX * PANES.length)).toEqual([
-      "blocks",
-      "typescript",
-      "python",
-    ]);
-    expect(shownPanes(chosen, PANE_MIN_PX * 2)).toEqual(["blocks", "typescript"]);
-    expect(shownPanes(chosen, PANE_MIN_PX)).toEqual(["typescript"]);
-    expect(shownPanes(chosen, PANE_MIN_PX / 2)).toEqual(["typescript"]);
+  it("shows as many chosen views as fit at their least widths, dropping the least recently chosen, in the fixed order", () => {
+    const chosen = ["python", "typescript", "blocks"] as const;
+    const all = PANE_MIN_PX.blocks + PANE_MIN_PX.typescript + PANE_MIN_PX.python;
+    expect(shownPanes(chosen, all)).toEqual(["blocks", "typescript", "python"]);
+    expect(shownPanes(chosen, all - 1)).toEqual(["blocks", "typescript"]);
+    expect(shownPanes(chosen, PANE_MIN_PX.blocks + PANE_MIN_PX.typescript - 1)).toEqual(["blocks"]);
+    expect(shownPanes(chosen, PANE_MIN_PX.blocks / 2)).toEqual(["blocks"]);
+    expect(shownPanes(["blocks", "python"], PANE_MIN_PX.python)).toEqual(["python"]);
   });
 
   it("writes and reads the views as the link's letters", () => {

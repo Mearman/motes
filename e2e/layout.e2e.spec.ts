@@ -4,6 +4,7 @@ import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 import { FIRST_FRAME } from "../app/src/editor/framing.ts";
 import { BLOCKS_MIN_PX, THREE_COLUMNS_PX } from "../app/src/workbench/sizes.ts";
+import { showView, viewControl } from "./support/views.ts";
 
 /** The window sizes the workbench must fit without the document scrolling: a large and a small laptop, a tablet held sideways, and a phone. */
 const SIZES = [
@@ -418,13 +419,12 @@ test("the Source panel's header keeps to one row beside the world at 1024x768, a
   const run = source.getByRole("button", { exact: true, name: "Run" });
   await expect(run).toBeVisible({ timeout: DRAW_MS });
   const tops = await Promise.all(
-    [
-      run,
-      source.getByRole("radiogroup", { name: "Source language" }),
-      source.getByRole("button", { name: "Dock the source" }),
-    ].map(async (control) => (await control.boundingBox())?.y ?? Number.NaN),
+    [run, viewControl(page), source.getByRole("button", { name: "Dock the source" })].map(
+      async (control) => (await control.boundingBox())?.y ?? Number.NaN,
+    ),
   );
   expect(Math.max(...tops) - Math.min(...tops)).toBeLessThanOrEqual(ONE_ROW_PX);
+  await showView(page, "Blocks");
   const workspace = source.locator(".injectionDiv").first();
   await expect(workspace).toBeVisible({ timeout: DRAW_MS });
   const [pane, drawn] = await Promise.all([
@@ -649,29 +649,21 @@ for (const side of [undefined, NARROWEST_SIDE_PX]) {
 }
 
 for (const size of [SIZES[1], SIZES[2]]) {
-  test(`the Source toolbar keeps the view switch and the syntax status to one row at ${size.name}`, async ({
-    page,
-  }) => {
+  test(`the editor's view control keeps its views to one row at ${size.name}`, async ({ page }) => {
     await page.setViewportSize(size);
     await arrange(page, { dock: "right", scheme: "light" });
     await page.goto("/#/model/flocking");
-    const editor = page.getByRole("region", { name: "Model editor" });
-    await expect(editor.getByTestId("editor-status")).toHaveText("No syntax errors", {
-      timeout: DRAW_MS,
-    });
-    const [view, syntax] = await Promise.all([
-      editor.getByRole("radiogroup", { name: "View" }).boundingBox(),
-      editor
-        .getByRole("status")
-        .filter({ hasText: /syntax/u })
-        .boundingBox(),
-    ]);
-    if (view === null || syntax === null) {
-      throw new Error("the Source toolbar is not laid out");
-    }
-    expect(Math.abs(syntax.y + syntax.height / 2 - (view.y + view.height / 2))).toBeLessThanOrEqual(
-      ONE_ROW_PX,
+    const control = viewControl(page);
+    await expect(control).toBeVisible({ timeout: DRAW_MS });
+    const views = control.getByRole("button").or(control.getByRole("radio"));
+    await expect(views).not.toHaveCount(0);
+    // A string, as the e2e checks are compiled without the DOM's types: the middle of each view's control, a switcher's radio by its label.
+    const measured: unknown = await views.evaluateAll(
+      "(elements) => elements.map((element) => { const box = (element.closest('label') ?? element).getBoundingClientRect(); return box.top + box.height / 2; })",
     );
+    const middles = Array.isArray(measured) ? measured.map(Number) : [];
+    expect(middles.length).toBeGreaterThan(0);
+    expect(Math.max(...middles) - Math.min(...middles)).toBeLessThanOrEqual(ONE_ROW_PX);
   });
 }
 

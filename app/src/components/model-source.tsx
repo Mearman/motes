@@ -2,7 +2,7 @@ import { typescriptLanguage } from "@mearman/motes/blocks";
 import type { SourceDiagnostic } from "@mearman/motes/blocks";
 import type { ModelDefinition } from "@mearman/motes-wasm";
 import { fnv1a64 } from "@mearman/motes/web";
-import { checkDocument, printPython } from "@mearman/motes/document";
+import { checkDocument } from "@mearman/motes/document";
 import type { MotesDocument } from "@mearman/motes/document";
 import { DocumentEditor } from "../document-editor/document-editor.tsx";
 import {
@@ -351,8 +351,6 @@ interface BlockModelSourceProps {
  * @returns The section.
  */
 function BlockModelSource(props: BlockModelSourceProps): ReactElement {
-  const [document, setDocument] = useState(props.document);
-
   return (
     <Stack
       aria-label="Model source"
@@ -364,8 +362,10 @@ function BlockModelSource(props: BlockModelSourceProps): ReactElement {
       p="xs"
     >
       <SourceHeader />
-      <DocumentEditor document={props.document} onDocument={setDocument} />
-      <PythonRunForm source={printPython(document).text} />
+      <DocumentEditor
+        document={props.document}
+        pythonTools={(text) => <PythonRunForm source={text} />}
+      />
     </Stack>
   );
 }

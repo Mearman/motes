@@ -44,3 +44,16 @@ export function categoryStyle(category: BlockCategory): string {
 export function categoryHatStyle(category: BlockCategory): string {
   return hatStyle(CATEGORY_HUES[category]);
 }
+
+/** The name each category goes by in the toolbox, short enough for the toolbox's width: the motes category says what its blocks act on. */
+export const CATEGORY_LABELS: Readonly<Record<BlockCategory, string>> = {
+  "Agents and patches": "Motes",
+  Control: "Control",
+  Lists: "Lists",
+  Metrics: "Metrics",
+  Model: "Model",
+  Neighbours: "Neighbours",
+  Operators: "Operators",
+  Random: "Random",
+  Routines: "Routines",
+};

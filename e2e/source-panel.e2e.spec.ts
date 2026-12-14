@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
+import { showOnly, showView, viewControl, viewFrame } from "./support/views.ts";
 
 /** Where an element is drawn in the window, in pixels. */
 interface Box {
@@ -14,10 +15,8 @@ const FLOCKING_RUN =
   "#/run/1.eyJtIjoiZmxvY2tpbmciLCJwIjp7ImFsaWdubWVudCI6MC4zLCJjb2hlc2lvbiI6MC4xLCJjb3VudCI6NjAsInNlcGFyYXRpb24iOjAuNCwic2VwYXJhdGlvbkRpc3RhbmNlIjoxLjUsInNpemUiOjI0LCJzcGVlZExpbWl0IjowLjQsInZpc2lvbiI6M30sInMiOjEsInQiOjYwMywidiI6eyJhIjpbMCwxXSwiZiI6WzEyLDEyXSwibCI6MH19";
 /** Loading Python's parser and drawing several hundred blocks on a loaded machine. */
 const DRAW_MS = 60_000;
-/** Long enough for the palette to be checked after a language change, which happens once the source has been still for half a second. */
-const PALETTE_SETTLE_MS = 2000;
-/** The waits for a drawn editor the switching test may need at most, one per language shown before its own quick ones. */
-const SWITCHES = 4;
+/** The waits for a drawn view the switching test may need at most, one per view shown. */
+const SWITCHES = 5;
 const PAGE_SIZE = { height: 900, width: 1400 };
 
 /** Run in the page before its own scripts: wraps `setAttribute` to report any attribute written as `NaN`, whatever value type the caller passes, which the browser converts to text. It is page script, so it is written as text, outside this file's types. */
@@ -58,21 +57,6 @@ async function watch(page: Page): Promise<Faults> {
   await page.addInitScript(REPORT_NAN);
 
   return faults;
-}
-
-/**
- * Waits for the source panel's editor to show the chosen language parsed and drawn as blocks.
- * @param source - The source panel.
- * @param language - The language the editor's select should show.
- */
-async function drawn(source: Readonly<Locator>, language: string): Promise<void> {
-  const editor = source.getByRole("region", { name: "Model editor" });
-  await expect(editor).toHaveAttribute("data-language", language, { timeout: DRAW_MS });
-  await expect(editor.getByTestId("editor-status")).not.toHaveText(/^Loading/u, {
-    timeout: DRAW_MS,
-  });
-  await expect(source.locator(".blocklyDraggable").first()).toBeVisible({ timeout: DRAW_MS });
-  await source.page().waitForTimeout(PALETTE_SETTLE_MS);
 }
 
 /**
@@ -123,24 +107,20 @@ async function overlapping(
   );
 }
 
-test("opens a shared flocking link and switches its source between TypeScript and Python, back and forth, with no error", async ({
+test("opens a shared flocking link and switches its document between blocks, TypeScript and Python, back and forth, with no error", async ({
   page,
 }) => {
   test.setTimeout(SWITCHES * DRAW_MS);
   const faults = await watch(page);
   await page.setViewportSize(PAGE_SIZE);
   await page.goto(`./${FLOCKING_RUN}`);
-  const source = page.getByRole("region", { name: "Model source" });
-  await drawn(source, "ts");
-  const languages = source.getByRole("radiogroup", { name: "Source language" });
-  await languages.getByText("Python", { exact: true }).click();
-  await drawn(source, "py");
-  await languages.getByText("TypeScript", { exact: true }).click();
-  await drawn(source, "ts");
-  await languages.getByText("Python", { exact: true }).click();
-  await drawn(source, "py");
-  await languages.getByText("TypeScript", { exact: true }).click();
-  await drawn(source, "ts");
+  await (["Blocks", "Python", "TypeScript", "Python", "Blocks", "TypeScript"] as const).reduce(
+    async (previous, view) => {
+      await previous;
+      await showOnly(page, view);
+    },
+    Promise.resolve(),
+  );
   expect(faults.errors).toEqual([]);
 });
 
@@ -150,25 +130,18 @@ test("keeps the offline status clear of the editor's controls wherever the page 
   test.setTimeout(DRAW_MS * 2);
   await page.setViewportSize(PAGE_SIZE);
   await page.goto("./#/model/flocking");
-  const source = page.getByRole("region", { name: "Model source" });
-  await source
-    .getByRole("radiogroup", { name: "Source language" })
-    .getByText("Python", { exact: true })
-    .click();
-  await drawn(source, "py");
   const notice = page.getByTestId("offline-status");
   await expect(notice).toBeVisible({ timeout: DRAW_MS });
-  const editor = source.getByRole("region", { name: "Model editor" });
-  const controls = [
-    source.getByRole("button", { name: "Run in Python" }),
-    source.getByRole("radiogroup", { name: "Source language" }),
-    editor.getByRole("radiogroup", { name: "View" }),
+  // Each control is shown in the view that holds it, then scrolled to the foot of the window, where a notice fixed or stuck there would cover it; a trial click cannot show this, since it scrolls a covered target elsewhere until it is clear.
+  const controls: readonly (readonly ["Blocks" | "Python", Locator])[] = [
+    ["Python", viewFrame(page, "Python").getByRole("button", { name: "Run in Python" })],
+    ["Python", viewControl(page)],
     // The zoom controls sit at the workspace's lower right, where a notice at the window's lower right lands.
-    editor.getByRole("button", { name: "Zoom in" }),
+    ["Blocks", viewFrame(page, "Blocks").getByRole("button", { name: "Zoom in" })],
   ];
-  // Each control is scrolled to the foot of the window, where a notice fixed or stuck there would cover it; a trial click cannot show this, since it scrolls a covered target elsewhere until it is clear.
-  const overlaps = await controls.reduce<Promise<string[]>>(async (previous, control) => {
+  const overlaps = await controls.reduce<Promise<string[]>>(async (previous, [view, control]) => {
     const found = await previous;
+    await showView(page, view);
     await footOf(control);
     const covered = await overlapping(control, [notice]);
 
@@ -188,8 +161,8 @@ test("draws the blocks at a readable size, with the toolbox in the app's type an
   test.setTimeout(DRAW_MS * 2);
   await page.setViewportSize(PAGE_SIZE);
   await page.goto("./#/model/flocking");
-  const source = page.getByRole("region", { name: "Model source" });
-  await drawn(source, "ts");
+  await showOnly(page, "Blocks");
+  const source = viewFrame(page, "Blocks");
   const text = source.locator(".blocklyBlockCanvas .blocklyText").first();
   await expect
     .poll(async () => (await text.boundingBox())?.height ?? 0)

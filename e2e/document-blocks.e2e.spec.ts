@@ -60,8 +60,13 @@ interface Point {
   readonly y: number;
 }
 
-/** A point on the workspace's empty background below the Game of Life's rule, in CSS pixels. */
-const BACKGROUND: Point = { x: 700, y: 700 };
+/** Points on the workspace where its empty background may be, right of the hats' column and clear of the right edge by the drag's length, in CSS pixels; the first that is background is dragged. */
+const BACKGROUND_CANDIDATES: readonly Point[] = [
+  { x: 900, y: 860 },
+  { x: 900, y: 700 },
+  { x: 900, y: 120 },
+  { x: 700, y: 860 },
+];
 /** How far the workspace is dragged right before a block is dragged from the flyout, in CSS pixels: further than the flyout is wide. */
 const SCROLL_RIGHT_PX = 450;
 
@@ -77,6 +82,28 @@ async function drag(page: Page, from: Point, to: Point): Promise<void> {
   await page.mouse.move(from.x + GRAB_PX, from.y + GRAB_PX, { steps: DRAG_STEPS });
   await page.mouse.move(to.x, to.y, { steps: DRAG_STEPS });
   await page.mouse.up();
+}
+
+/**
+ * The first candidate point where the pointer reaches the workspace's empty background rather than a block.
+ * @param page - The page.
+ * @returns The point.
+ * @throws Error when every candidate is covered.
+ */
+async function emptyBackground(page: Page): Promise<Point> {
+  const hits = await Promise.all(
+    BACKGROUND_CANDIDATES.map(async ({ x, y }) =>
+      page.evaluate(
+        `document.elementFromPoint(${String(x)}, ${String(y)})?.classList.contains("blocklyMainBackground") === true`,
+      ),
+    ),
+  );
+  const found = BACKGROUND_CANDIDATES.find((_, index) => hits[index] === true);
+  if (found === undefined) {
+    throw new Error("no candidate point is the workspace's background");
+  }
+
+  return found;
 }
 
 function memberOf(value: unknown, key: string): unknown {
@@ -189,7 +216,8 @@ test("drops a block from the toolbox into a rule, updating the document, and und
   const errors = await open(page, "light");
   const before = await probe(page, "document.rules[0].body.length");
   // The rule opens at the workspace's left, where the toolbox's flyout opens over it, so the workspace is dragged right first, by its empty background below the rule.
-  await drag(page, BACKGROUND, { x: BACKGROUND.x + SCROLL_RIGHT_PX, y: BACKGROUND.y });
+  const background = await emptyBackground(page);
+  await drag(page, background, { x: background.x + SCROLL_RIGHT_PX, y: background.y });
   await page.getByRole("treeitem", { name: "Control" }).click();
   // The let block is near the top of the Control flyout, in view without scrolling it.
   const letBlock = page

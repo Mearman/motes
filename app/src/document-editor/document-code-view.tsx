@@ -4,7 +4,9 @@ import { lintGutter, setDiagnostics } from "@codemirror/lint";
 import { Annotation, Compartment, EditorState } from "@codemirror/state";
 import type { Extension } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
+import type { SourceDiagnostic } from "@mearman/motes/blocks";
 import type { ParseDiagnostic } from "@mearman/motes/document";
+import type { TypeCheck } from "./type-check.ts";
 import { basicSetup } from "codemirror";
 import { useEffect, useRef } from "react";
 import type { ReactElement } from "react";
@@ -21,6 +23,8 @@ export interface DocumentCodeViewProps {
   readonly onEdit: (text: string) => void;
   /** Why the text is refused, marked in place. */
   readonly diagnostics: readonly ParseDiagnostic[];
+  /** What the language service found of types, marked in place beside the parser's findings, for a view that is type checked. */
+  readonly typeCheck?: TypeCheck;
   /** Whether the view takes no edits, while another view holds a refused edit. */
   readonly readOnly: boolean;
   readonly dark: boolean;
@@ -35,6 +39,9 @@ function lockOf(readOnly: boolean): Extension {
   return [EditorState.readOnly.of(readOnly), EditorView.editable.of(!readOnly)];
 }
 
+/** No problems of types, for a view that is not type checked. */
+const NO_PROBLEMS: readonly SourceDiagnostic[] = [];
+
 /** Marks a change that comes from a new `text` rather than from the user, so it is not reported as an edit. */
 const FROM_PROPS = Annotation.define<boolean>();
 
@@ -44,7 +51,8 @@ const FROM_PROPS = Annotation.define<boolean>();
  * @returns The view.
  */
 export function DocumentCodeView(props: DocumentCodeViewProps): ReactElement {
-  const { dark, diagnostics, language, onEdit, readOnly, text } = props;
+  const { dark, diagnostics, language, onEdit, readOnly, text, typeCheck } = props;
+  const typeProblems = typeCheck?.problems ?? NO_PROBLEMS;
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
   const theme = useRef(new Compartment());
@@ -115,17 +123,23 @@ export function DocumentCodeView(props: DocumentCodeViewProps): ReactElement {
     }
     const length = editor.state.doc.length;
     editor.dispatch(
-      setDiagnostics(
-        editor.state,
-        diagnostics.map((diagnostic) => ({
+      setDiagnostics(editor.state, [
+        ...diagnostics.map((diagnostic) => ({
           from: Math.min(diagnostic.from, length),
           message: diagnostic.reason,
-          severity: "error",
+          severity: "error" as const,
           to: Math.min(Math.max(diagnostic.to, diagnostic.from), length),
         })),
-      ),
+        ...typeProblems.map((problem) => ({
+          from: Math.min(problem.start, length),
+          message: problem.message,
+          severity: problem.severity === "suggestion" ? ("info" as const) : problem.severity,
+          source: "TypeScript",
+          to: Math.min(problem.start + problem.length, length),
+        })),
+      ]),
     );
-  }, [diagnostics, text]);
+  }, [diagnostics, text, typeProblems]);
 
   useEffect(() => {
     view.current?.dispatch({
@@ -136,5 +150,12 @@ export function DocumentCodeView(props: DocumentCodeViewProps): ReactElement {
     });
   }, [dark, readOnly]);
 
-  return <div className={codeView} ref={host} />;
+  return (
+    <div
+      className={codeView}
+      data-type-checked={typeCheck?.checked}
+      data-type-problems={typeCheck?.problems.length}
+      ref={host}
+    />
+  );
 }

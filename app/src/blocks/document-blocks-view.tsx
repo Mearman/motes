@@ -69,14 +69,15 @@ const ZOOM_STEP = 1;
 const LAYOUT_GAP = 32;
 const ICON = 16;
 
-/** The order the view lays hats out in: the scripts (the setup, the rules and the routines) in the first column, where the workspace opens, and the model's declarations and outputs in the second. */
+/** The order the view lays hats out in, one column: the scripts (the setup, the rules and the routines) first, where the workspace opens, then the model's declarations and its outputs. One column keeps the first screen to the scripts' width, which the framing fits. */
 const COLUMNS: readonly (readonly ((type: string) => boolean)[])[] = [
   [
     (type) => type === "motes_setup",
     (type) => type === "motes_rule",
     (type) => type.startsWith("motes_routine_"),
+    (type) => type === "motes_model",
+    (type) => type === "motes_outputs",
   ],
-  [(type) => type === "motes_model", (type) => type === "motes_outputs"],
 ];
 
 function keyOf(block: Blockly.Block): string | undefined {
