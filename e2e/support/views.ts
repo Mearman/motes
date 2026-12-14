@@ -7,6 +7,9 @@ export type View = "Blocks" | "Python" | "TypeScript";
 /** Every view, in the editor's fixed order. */
 export const VIEWS: readonly View[] = ["Blocks", "TypeScript", "Python"];
 
+/** The name of the region that stands for the blocks of a model that has none. */
+export const CODE_ONLY = "Blocks, code only";
+
 /** How long one try at picking a view waits for its control and its frame before the control is read again. */
 const TRY_MS = 5000;
 /** Drawing the blocks, parsing the code or starting the type check's worker on a loaded machine; this only guards against a hang. */
@@ -63,9 +66,13 @@ export async function showView(page: Page, view: View): Promise<void> {
     }
     await expect(frame).toBeVisible({ timeout: TRY_MS });
   }).toPass({ timeout: VIEW_MS });
+  // A model the block dialect cannot express says it is code only where its blocks would be.
   await expect(
     view === "Blocks"
-      ? frame.locator(".blocklyDraggable").first()
+      ? frame
+          .locator(".blocklyDraggable")
+          .first()
+          .or(frame.getByRole("region", { name: CODE_ONLY }))
       : frame.getByRole("textbox", { name: view }),
   ).toBeVisible({ timeout: VIEW_MS });
 }

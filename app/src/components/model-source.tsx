@@ -4,6 +4,7 @@ import { fnv1a64 } from "@mearman/motes/web";
 import { checkDocument } from "@mearman/motes/document";
 import type { MotesDocument } from "@mearman/motes/document";
 import { DocumentEditor } from "../document-editor/document-editor.tsx";
+import { ProgramEditor } from "../document-editor/program-editor.tsx";
 import { Button, Group, NumberInput, Skeleton, Stack, Text, VisuallyHidden } from "@mantine/core";
 import IconPlayerPlay from "@tabler/icons-react/icons/IconPlayerPlay";
 import IconPlayerStop from "@tabler/icons-react/icons/IconPlayerStop";
@@ -206,6 +207,15 @@ function PythonRunForm(props: PythonRunFormProps): ReactElement {
 const DOCUMENTS = import.meta.glob<unknown>("../../../src/models/documents/*.json", {
   import: "default",
 });
+/** The TypeScript and Python programs in `src/models/programs`, by file name, each loaded as text on first use: the source of a model that has no document. */
+const TYPESCRIPT_PROGRAMS = import.meta.glob<string>("../../../src/models/programs/*.ts.txt", {
+  import: "default",
+  query: "?raw",
+});
+const PYTHON_PROGRAMS = import.meta.glob<string>("../../../src/models/programs/*.py.txt", {
+  import: "default",
+  query: "?raw",
+});
 
 /** What loading a model's document gives: nothing yet, a valid document, or why it is not one. */
 type DocumentLoad =
@@ -254,11 +264,118 @@ function BlockModelSource(props: BlockModelSourceProps): ReactElement {
   );
 }
 
+/** The props of {@link ProgramModelSource}. */
+interface ProgramModelSourceProps {
+  readonly model: ModelDefinition;
+  readonly typescript: string;
+  readonly python: string;
+}
+
 /**
- * The source of a model: its template document, which every registered model has, opened in the editor of blocks, TypeScript and Python.
+ * The source of a model the block dialect cannot express yet, in the same three views: the Blocks view says the model is code only and why, and the TypeScript and Python are the program that builds the model's world, which the Run form runs in Pyodide.
+ * @param props - The model and its two programs.
+ * @returns The section.
+ */
+function ProgramModelSource(props: ProgramModelSourceProps): ReactElement {
+  const { model, python, typescript } = props;
+
+  return (
+    <Stack
+      aria-label="Model source"
+      className={sourcePanel}
+      component="section"
+      flex={1}
+      gap="xs"
+      mih={0}
+      p="xs"
+    >
+      <ProgramEditor
+        codeOnly={
+          <>
+            {model.title} is code only: the block dialect has no tiers, so a model of three coupled
+            worlds (the star system, the topopolis and the interior cylinder) cannot be shown as
+            blocks yet. It also uses topopolis and orbital spaces, sparse generated kinds, active
+            scope with focus regions and light-delay signals. The TypeScript and Python views are
+            the program that builds the model&apos;s world, bit for bit the registered model, and
+            the Run form runs the Python.
+          </>
+        }
+        python={python}
+        pythonTools={(text) => <PythonRunForm source={text} />}
+        renderBar={(control) => <SourceHeader>{control}</SourceHeader>}
+        typescript={typescript}
+      />
+    </Stack>
+  );
+}
+
+/** The props of {@link ProgramSource}. */
+interface ProgramSourceProps {
+  readonly model: ModelDefinition;
+}
+
+/** What loading the programs of a model gives: nothing yet, or both. */
+type ProgramLoad =
+  | { readonly kind: "loaded"; readonly typescript: string; readonly python: string }
+  | { readonly kind: "loading" };
+
+/**
+ * The source of a model that has no document: the programs in `src/models/programs`, named by the model's id.
  * @param props - The model.
  * @returns The section.
- * @throws Error when the model has no template document or its document is not valid, which the error boundary shows.
+ * @throws Error when the model has neither a document nor programs, which the error boundary shows.
+ */
+function ProgramSource(props: ProgramSourceProps): ReactElement {
+  const { model } = props;
+  const typescript = TYPESCRIPT_PROGRAMS[`../../../src/models/programs/${model.id}.ts.txt`];
+  const python = PYTHON_PROGRAMS[`../../../src/models/programs/${model.id}.py.txt`];
+  const [loaded, setLoaded] = useState<ProgramLoad>({ kind: "loading" });
+  useEffect(() => {
+    if (typescript === undefined || python === undefined) {
+      return undefined;
+    }
+    let live = true;
+    void Promise.all([typescript(), python()]).then(([typescriptText, pythonText]) => {
+      if (live) {
+        setLoaded({ kind: "loaded", python: pythonText, typescript: typescriptText });
+      }
+    });
+
+    return () => {
+      live = false;
+    };
+  }, [typescript, python]);
+  if (typescript === undefined || python === undefined) {
+    throw new Error(`the model ${model.id} has neither a template document nor programs`);
+  }
+  if (loaded.kind === "loading") {
+    return (
+      <Stack
+        aria-label="Model source"
+        className={sourcePanel}
+        component="section"
+        flex={1}
+        gap="xs"
+        mih={0}
+        p="xs"
+      >
+        <SourceHeader />
+        <div role="status">
+          <VisuallyHidden>Loading the source.</VisuallyHidden>
+          <Skeleton h={EDITOR_PLACEHOLDER_PX} radius="md" />
+        </div>
+      </Stack>
+    );
+  }
+
+  return <ProgramModelSource model={model} python={loaded.python} typescript={loaded.typescript} />;
+}
+
+/**
+ * The source of a model: its template document opened in the editor of blocks, TypeScript and Python, or, for a model the block dialect cannot express, its TypeScript and Python programs with the blocks view saying it is code only. Every registered model has one or the other.
+ * @param props - The model.
+ * @returns The section.
+ * @throws Error when the model has no source or its document is not valid, which the error boundary shows.
  */
 export function ModelSource(props: ModelSourceProps): ReactElement {
   const { model } = props;
@@ -285,27 +402,7 @@ export function ModelSource(props: ModelSourceProps): ReactElement {
     };
   }, [load]);
   if (load === undefined) {
-    if (model.multiTier === true) {
-      return (
-        <Stack
-          aria-label="Model source"
-          className={sourcePanel}
-          component="section"
-          flex={1}
-          gap="xs"
-          mih={0}
-          p="xs"
-        >
-          <SourceHeader />
-          <Text c="dimmed" size="sm">
-            {model.title} runs in the Rust engine as a three-tier coupled Atlas hierarchy (Tier 0
-            orbital system, Tier 1 sparse topopolis segments, and Tier 2 interior patches), so it
-            has no single-tier block document.
-          </Text>
-        </Stack>
-      );
-    }
-    throw new Error(`the model ${model.id} has no template document`);
+    return <ProgramSource model={model} />;
   }
   if (loaded.kind === "failed") {
     throw new Error(`the template document of ${model.id} is not valid: ${loaded.message}`);

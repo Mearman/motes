@@ -73,7 +73,7 @@ Every route keeps its address format, so links made before the workbench still o
 
 ## Editing a model as blocks or code
 
-The Source panel shows a model's program and lets you edit it. Open it with the "Source" button in the activity bar or with Ctrl+Shift+E. Every model opens its template document in [`src/models/documents`](../src/models/documents) as blocks, TypeScript and Python.
+The Source panel shows a model's program and lets you edit it. Open it with the "Source" button in the activity bar or with Ctrl+Shift+E. Every model opens its template document in [`src/models/documents`](../src/models/documents) as blocks, TypeScript and Python. A model the block dialect cannot express yet, which for now is a multi-tier atlas such as `heavens-river`, opens its programs in [`examples`](../examples) instead: its TypeScript and Python are shown read only, the Run form runs the Python, and its Blocks view says the model is code only and which constructs keep it out of the dialect.
 
 The panel has these controls:
 

@@ -1,0 +1,183 @@
+import { Button, Group, SegmentedControl } from "@mantine/core";
+import { useElementSize, useLocalStorage } from "@mantine/hooks";
+import { Fragment, useEffect, useId } from "react";
+import type { ReactElement, ReactNode } from "react";
+import { Splitter } from "../workbench/splitter.tsx";
+import { PANES } from "./controller.ts";
+import type { Pane } from "./controller.ts";
+import { documentEditor, paneBar, paneFrame, paneRow } from "./document-editor.css.ts";
+import { PANE_MIN_PX, paneLetters, panesOfLetters, shownPanes, togglePane } from "./panes.ts";
+import { DEFAULT_CHOSEN, PANE_KEYS, publishShownPanes, usePaneChoice } from "./pane-choice.ts";
+
+/** The name each view is shown by. */
+const PANE_TITLES: Readonly<Record<Pane, string>> = {
+  blocks: "Blocks",
+  python: "Python",
+  typescript: "TypeScript",
+};
+
+function isPane(value: string): value is Pane {
+  return PANES.some((pane) => pane === value);
+}
+
+/**
+ * The share of the row each view takes, read from storage: a positive weight per view, one by default.
+ * @param stored - The stored JSON.
+ * @returns The weights.
+ */
+function weightsOf(stored: string): Readonly<Record<Pane, number>> {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(stored);
+  } catch {
+    // Storage that does not hold JSON is a first visit's: every view takes an equal share.
+    parsed = {};
+  }
+  const weight = (pane: Pane): number => {
+    const value: unknown =
+      typeof parsed === "object" && parsed !== null ? Reflect.get(parsed, pane) : undefined;
+
+    return typeof value === "number" && value > 0 ? value : 1;
+  };
+
+  return { blocks: weight("blocks"), python: weight("python"), typescript: weight("typescript") };
+}
+
+/** The props of the pane editor. */
+export interface PaneEditorProps {
+  /** Draws one view, called for each view shown. */
+  readonly renderPane: (pane: Pane) => ReactElement;
+  /** Places the control that picks the views, as the source panel puts it in its header's row; the editor draws it on a bar of its own without this. */
+  readonly renderBar?: (control: ReactNode) => ReactNode;
+}
+
+/**
+ * The frame of a model's three views, blocks, TypeScript and Python, in any combination side by side: the control that picks them, their widths and which of them fit. The editor measures its own width: the views chosen that fit are shown, dropping the least recently chosen, and when only one fits a switcher picks it. The views chosen and their widths are kept between visits. What each view shows is the caller's.
+ * @param props - How to draw a view and where to put the control.
+ * @returns The editor.
+ */
+export function PaneEditor(props: PaneEditorProps): ReactElement {
+  const { renderBar, renderPane } = props;
+  const { ref, width } = useElementSize();
+  const ids = useId();
+  const [chosen, choose] = usePaneChoice();
+  const [storedSizes, setStoredSizes] = useLocalStorage({
+    defaultValue: "{}",
+    getInitialValueInEffect: false,
+    key: PANE_KEYS.sizes,
+  });
+  const weights = weightsOf(storedSizes);
+  const shown = shownPanes(chosen, width);
+  const byDefault = shownPanes(DEFAULT_CHOSEN, width);
+  const shownLetters = paneLetters(shown);
+  const defaultLetters = paneLetters(byDefault);
+  useEffect(() => {
+    // Until the editor has a width it shows nothing it was asked to, so it names nothing.
+    publishShownPanes(
+      width > 0
+        ? { byDefault: panesOfLetters(defaultLetters), shown: panesOfLetters(shownLetters) }
+        : undefined,
+    );
+  }, [defaultLetters, shownLetters, width]);
+  useEffect(
+    () => () => {
+      publishShownPanes(undefined);
+    },
+    [],
+  );
+  const total = shown.reduce((sum, pane) => sum + weights[pane], 0);
+  // Each view shown takes its least width, and the width left over is shared by the views' weights.
+  const extra = Math.max(0, width - shown.reduce((sum, pane) => sum + PANE_MIN_PX[pane], 0));
+  const widthOf = (pane: Pane): number =>
+    total > 0 ? PANE_MIN_PX[pane] + (extra * weights[pane]) / total : PANE_MIN_PX[pane];
+  const resize = (pane: Pane, neighbour: Pane, pixels: number): void => {
+    if (extra <= 0) {
+      return;
+    }
+    const pair = weights[pane] + weights[neighbour];
+    const share = ((pixels - PANE_MIN_PX[pane]) / extra) * total;
+    setStoredSizes(JSON.stringify({ ...weights, [neighbour]: pair - share, [pane]: share }));
+  };
+  const control =
+    shown.length < chosen.length && shown.length === 1 ? (
+      <SegmentedControl
+        aria-label="View shown"
+        data={chosen.map((pane) => ({ label: PANE_TITLES[pane], value: pane }))}
+        onChange={(value) => {
+          if (typeof value === "string" && isPane(value)) {
+            choose([...chosen.filter((pane) => pane !== value), value]);
+          }
+        }}
+        size="xs"
+        value={shown[0] ?? chosen[0] ?? "blocks"}
+      />
+    ) : (
+      <Group aria-label="Views" gap={4} role="group" wrap="nowrap">
+        {PANES.map((pane) => (
+          <Button
+            aria-pressed={shown.includes(pane)}
+            color="gray"
+            key={pane}
+            onClick={() => {
+              // A view chosen but left out for want of width comes forward; a view shown is turned off.
+              choose(
+                shown.includes(pane)
+                  ? togglePane(chosen, pane)
+                  : [...chosen.filter((other) => other !== pane), pane],
+              );
+            }}
+            size="compact-sm"
+            variant={shown.includes(pane) ? "filled" : "default"}
+          >
+            {PANE_TITLES[pane]}
+          </Button>
+        ))}
+      </Group>
+    );
+
+  return (
+    <div
+      aria-label="Model editor"
+      className={documentEditor}
+      // Until the editor has been measured it shows one view and offers a switcher whatever its width, so a check that picks views waits for this.
+      data-measured={width > 0}
+      role="region"
+    >
+      {renderBar === undefined ? <div className={paneBar}>{control}</div> : renderBar(control)}
+      <div className={paneRow} ref={ref}>
+        {shown.map((pane, index) => {
+          const next = shown[index + 1];
+
+          return (
+            <Fragment key={pane}>
+              <section
+                aria-label={PANE_TITLES[pane]}
+                className={paneFrame}
+                id={`${ids}-${pane}`}
+                style={{ flexBasis: PANE_MIN_PX[pane], flexGrow: weights[pane] }}
+              >
+                {renderPane(pane)}
+              </section>
+              {next === undefined ? undefined : (
+                <Splitter
+                  controls={`${ids}-${pane}`}
+                  direction={1}
+                  label={`Width of the ${PANE_TITLES[pane]} view`}
+                  onResize={(size) => {
+                    resize(pane, next, size);
+                  }}
+                  orientation="vertical"
+                  size={{
+                    max: widthOf(pane) + widthOf(next) - PANE_MIN_PX[next],
+                    min: PANE_MIN_PX[pane],
+                    value: widthOf(pane),
+                  }}
+                />
+              )}
+            </Fragment>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
