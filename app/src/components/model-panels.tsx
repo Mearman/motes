@@ -10,7 +10,7 @@ import { MetricsPlot } from "./metrics-plot.tsx";
 import { ParameterPanel } from "./parameter-panel.tsx";
 import { SliceControls } from "./slice-controls.tsx";
 import { formatMetric } from "./stage.tsx";
-import { modelPanel } from "./stage.css.ts";
+import { modelPanel, searchButton } from "./stage.css.ts";
 import type { Readout } from "./world-view/view-model.ts";
 import { WorldControls } from "./world-view/world-controls.tsx";
 
@@ -35,6 +35,7 @@ export function ParametersPanel(props: ParametersPanelProps): ReactElement {
     <div className={modelPanel}>
       <ParameterPanel model={props.model} onChange={props.onChange} values={props.values} />
       <Button
+        className={searchButton}
         component="a"
         href={newExperimentHash(props.model.id)}
         leftSection={<IconFlask aria-hidden size={ICON} />}
