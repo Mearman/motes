@@ -310,6 +310,123 @@
       "seed": 1,
       "ticks": 100
     },
+    "heavens-river": {
+      "agents": [
+        {
+          "colour": "3ecb33e15783bec5",
+          "count": 9,
+          "heading": "cbf29ce484222325",
+          "kind": "boojum",
+          "positions": "29951503b3ec7669",
+          "size": "cbf29ce484222325",
+          "slots": "2865c8a4e6c21d70"
+        },
+        {
+          "colour": "0672544dc816daa5",
+          "count": 24,
+          "heading": "cbf29ce484222325",
+          "kind": "quinlan",
+          "positions": "0f30405e1417741f",
+          "size": "7798be4f2a922ca5",
+          "slots": "bf3450a7ffdf3b10"
+        },
+        {
+          "colour": "cbf29ce484222325",
+          "count": 16,
+          "heading": "cbf29ce484222325",
+          "kind": "wildlife",
+          "positions": "f4fa7ecc4c5c74c0",
+          "size": "02b3446cba7af045",
+          "slots": "401e715097b12d90"
+        },
+        {
+          "colour": "01254f26d3b0bba5",
+          "count": 8,
+          "heading": "cbf29ce484222325",
+          "kind": "monorail",
+          "positions": "9e9bb6a4932071cd",
+          "size": "cbf29ce484222325",
+          "slots": "20062299e1827990"
+        },
+        {
+          "colour": "b9b23f3a46fd0825",
+          "count": 8,
+          "heading": "cbf29ce484222325",
+          "kind": "crew",
+          "positions": "f15449663c1930b9",
+          "size": "cbf29ce484222325",
+          "slots": "20062299e1827990"
+        }
+      ],
+      "metrics": {
+        "active_segments": {
+          "bits": "0000000000000000",
+          "value": 0
+        },
+        "boojums": {
+          "bits": "4022000000000000",
+          "value": 9
+        },
+        "crew": {
+          "bits": "4020000000000000",
+          "value": 8
+        },
+        "focus_alert": {
+          "bits": "3fe6c5b47574e239",
+          "value": 0.7116339010308997
+        },
+        "focus_resistance": {
+          "bits": "3fb7297b8286a9f6",
+          "value": 0.09047672211332966
+        },
+        "focus_tech": {
+          "bits": "3fca118152adeb85",
+          "value": 0.20365921532706124
+        },
+        "interior_mean_surv": {
+          "bits": "3fe6d78ef580e419",
+          "value": 0.7138132853498319
+        },
+        "interior_mean_tech": {
+          "bits": "3fc9ed7859f36516",
+          "value": 0.20255951301695835
+        },
+        "interior_mean_wind": {
+          "bits": "3fbddddddddddda2",
+          "value": 0.11666666666666584
+        },
+        "monorail_pods": {
+          "bits": "4020000000000000",
+          "value": 8
+        },
+        "orbital_heat": {
+          "bits": "40e3b80000000000",
+          "value": 40384
+        },
+        "patch_heat": {
+          "bits": "4114380000000000",
+          "value": 331264
+        },
+        "patch_water": {
+          "bits": "4098f00000000000",
+          "value": 1596
+        },
+        "quin_ir": {
+          "bits": "3fbdde8546dc8d41",
+          "value": 0.11667664508836585
+        },
+        "quinlans": {
+          "bits": "4038000000000000",
+          "value": 24
+        },
+        "wildlife": {
+          "bits": "4030000000000000",
+          "value": 16
+        }
+      },
+      "seed": 1,
+      "ticks": 40
+    },
     "life": {
       "agents": [],
       "metrics": {
