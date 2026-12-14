@@ -507,3 +507,46 @@ describe("the order the rules run in", () => {
     expect(actions.map((action) => action.enabled)).toEqual([false, false]);
   });
 });
+
+/** A choice that is a number with a fraction, which its text must spell exactly. */
+const FRACTION = 2.5;
+
+describe("fields in place of JSON text", () => {
+  it("keeps a choice that is a number apart from one that is the same digits as text, in either order", () => {
+    const choices = schemaDocument({
+      ...LIFE,
+      params: [
+        ...LIFE.params,
+        { choices: [1, "1", "two", FRACTION], def: "1", id: "mode", t: "choice" },
+      ],
+    });
+    expectLossless(choices);
+    const [block] = drawn(choices).getBlocksByType("motes_parameter_choice", false);
+    expect(block?.getFieldValue("choices0_type")).toBe("number");
+    expect(block?.getFieldValue("choices1_type")).toBe("text");
+    expect(block?.getFieldValue("def_type")).toBe("text");
+  });
+
+  it("shows a routine's parameters as fields, a mote's kind among them, and reads an edit of one", () => {
+    const routines = CORPUS_DOCUMENTS.find(([name]) => name === "routines.json")?.[1];
+    if (routines === undefined) {
+      throw new Error("the corpus has a case of routines");
+    }
+    const workspace = drawn(routines);
+    const hat = workspace
+      .getTopBlocks(false)
+      .find(
+        (block) =>
+          block.type.startsWith("motes_routine_") && block.getField("params0_name") !== null,
+      );
+    if (hat === undefined) {
+      throw new Error("a routine of the case takes a parameter");
+    }
+    expect(hat.getField("params")).toBeNull();
+    hat.setFieldValue("renamed", "params0_name");
+    const read = schemaDocument(readWorkspace(workspace).draft);
+    expect(read.routines.flatMap((routine) => routine.params.map((param) => param.name))).toContain(
+      "renamed",
+    );
+  });
+});

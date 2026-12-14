@@ -2,12 +2,14 @@ import { BLOCK_KINDS, DOCUMENT_VERSION } from "@mearman/motes/document";
 import type { BlockForm, BlockKind, DocumentPath, MotesDocument } from "@mearman/motes/document";
 import {
   ABSENT,
+  choiceValueNames,
   clauseNames,
   FLAG,
   fieldValueNames,
   itemName,
   OUTPUTS_TYPE,
   rangeNames,
+  routineParamNames,
   SETTING_FIELD,
   SETTING_TYPES,
   settingOptions,
@@ -362,6 +364,34 @@ class StateWriter {
         fields[key] = value === undefined ? "" : JSON.stringify(value);
         break;
       }
+      case "choiceValue": {
+        for (const [name, text] of Object.entries(choiceFields(key, value))) {
+          fields[name] = text;
+        }
+        break;
+      }
+      case "choiceValues": {
+        const values = listOf(value);
+        counts[key] = values.length;
+        values.forEach((item, index) => {
+          for (const [name, text] of Object.entries(choiceFields(itemName(key, index), item))) {
+            fields[name] = text;
+          }
+        });
+        break;
+      }
+      case "routineParams": {
+        const params = listOf(value);
+        counts[key] = params.length;
+        params.forEach((param, index) => {
+          const names = routineParamNames(key, index);
+          fields[names.name] = String(memberOf(param, "name"));
+          fields[names.type] = String(memberOf(param, "t"));
+          const kind = memberOf(param, "kind");
+          fields[names.kind] = typeof kind === "string" ? kind : "";
+        });
+        break;
+      }
       case "range": {
         const names = rangeNames(key);
         // An automatic range shows the ends a fixed one starts from, 0 to 1, which it does not read back.
@@ -649,6 +679,25 @@ class StateReader {
 
         return parseJson(field);
       }
+      case "choiceValue": {
+        return readChoice(fields, key);
+      }
+      case "choiceValues": {
+        return Array.from({ length: counted(0) }, (_, index) =>
+          readChoice(fields, itemName(key, index)),
+        );
+      }
+      case "routineParams": {
+        return Array.from({ length: counted(0) }, (_, index) => {
+          const names = routineParamNames(key, index);
+          const type = fields[names.type];
+
+          // Only a mote has a kind; the kind field of another type shows the last kind chosen, which the document does not hold.
+          return type === "mote"
+            ? { kind: fields[names.kind], name: fields[names.name], t: type }
+            : { name: fields[names.name], t: type };
+        });
+      }
       case "range": {
         const names = rangeNames(key);
 
@@ -666,6 +715,38 @@ class StateReader {
 
     return undefined;
   }
+}
+
+/**
+ * The fields of a choice parameter's value: the dropdown of its type and the text of its value.
+ * @param key - The value's name.
+ * @param value - A number or a text.
+ * @returns The fields by name.
+ */
+function choiceFields(key: string, value: unknown): Readonly<Record<string, string>> {
+  const names = choiceValueNames(key);
+
+  return {
+    [names.type]: typeof value === "number" ? "number" : "text",
+    [names.value]: String(value),
+  };
+}
+
+/**
+ * Reads a choice parameter's value: the text as typed, or the number it spells when its type is number. A number's text is the shortest that reads back as the same number, so a value reads back exactly; text that spells no number stays text, which the schema then names.
+ * @param fields - The block's fields.
+ * @param key - The value's name.
+ * @returns The value.
+ */
+function readChoice(fields: Readonly<Record<string, unknown>>, key: string): unknown {
+  const names = choiceValueNames(key);
+  const text = fields[names.value];
+  if (fields[names.type] !== "number" || typeof text !== "string") {
+    return text;
+  }
+  const number = Number(text);
+
+  return text.trim() === "" || Number.isNaN(number) ? text : number;
 }
 
 function parseJson(text: unknown): unknown {

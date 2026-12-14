@@ -19,6 +19,9 @@ export type Options = readonly (readonly [label: string, value: string])[];
  * - `flag`: a boolean, from a dropdown of two labels.
  * - `mark`: `true` or absent, from a dropdown of two labels.
  * - `json`: any other value, typed as JSON.
+ * - `choiceValue`: a value a choice parameter may take, a number or a text, typed with a dropdown of which.
+ * - `choiceValues`: a list of them, one row each.
+ * - `routineParams`: the parameters of a routine, each its name, its type and, for a mote, its kind.
  * - `range`: a palette range, a pair of numbers or `"auto"`.
  * - `clauses`: the condition and body of each branch of an `if`.
  * - `fieldValues`: the field and starting value of each field a spawn sets.
@@ -33,6 +36,9 @@ export type Member =
   | { readonly m: "fieldValues" }
   | { readonly m: "flag"; readonly labels: readonly [whenFalse: string, whenTrue: string] }
   | { readonly m: "json"; readonly optional?: true }
+  | { readonly m: "choiceValue" }
+  | { readonly m: "choiceValues" }
+  | { readonly m: "routineParams" }
   | { readonly m: "mark"; readonly labels: readonly [whenAbsent: string, whenTrue: string] }
   | { readonly m: "name"; readonly of?: NameSource; readonly optional?: true }
   | { readonly m: "number"; readonly optional?: true; readonly absent?: number }

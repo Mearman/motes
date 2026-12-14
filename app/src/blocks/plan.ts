@@ -91,6 +91,34 @@ export function endName(input: string): string {
   return `${input}_end`;
 }
 
+/** Whether a choice parameter's value is a number or a text, as its dropdown says. */
+export const CHOICE_TYPES: Options = [
+  ["number", "number"],
+  ["text", "text"],
+];
+
+/** The types a routine's parameter takes: a number, a list of numbers, or a mote of a kind. */
+export const ROUTINE_PARAM_TYPES: Options = [
+  ["number", "number"],
+  ["list of numbers", "numbers"],
+  ["mote", "mote"],
+];
+
+/** The names of the fields of a choice value: the dropdown of its type and the text of its value. */
+export function choiceValueNames(key: string): { readonly type: string; readonly value: string } {
+  return { type: `${key}_type`, value: `${key}_value` };
+}
+
+/** The names of the fields of the `index`th parameter of a routine. */
+export function routineParamNames(
+  key: string,
+  index: number,
+): { readonly kind: string; readonly name: string; readonly type: string } {
+  const item = itemName(key, index);
+
+  return { kind: `${item}_kind`, name: `${item}_name`, type: `${item}_type` };
+}
+
 /** The name of the dummy input that starts a list member, holding the words before its items. */
 export function headName(key: string): string {
   return `${key}_head`;
@@ -248,6 +276,35 @@ function planMember(planner: Planner, key: string, member: Member, extra: BlockE
     case "text":
     case "json": {
       planner.field({ field: "text", name: key });
+      break;
+    }
+    case "choiceValue": {
+      const names = choiceValueNames(key);
+      planner.field({ field: "dropdown", name: names.type, options: CHOICE_TYPES });
+      planner.field({ field: "text", name: names.value });
+      break;
+    }
+    case "choiceValues": {
+      planner.input(headName(key), "endRow");
+      for (let index = 0; index < count(extra, key, 0); index++) {
+        const names = choiceValueNames(itemName(key, index));
+        planner.field({ field: "dropdown", name: names.type, options: CHOICE_TYPES });
+        planner.field({ field: "text", name: names.value });
+        planner.input(endName(itemName(key, index)), "endRow");
+      }
+      break;
+    }
+    case "routineParams": {
+      planner.input(headName(key), "endRow");
+      for (let index = 0; index < count(extra, key, 0); index++) {
+        const names = routineParamNames(key, index);
+        planner.field({ field: "text", name: names.name });
+        planner.field({ field: "label", text: "a" });
+        planner.field({ field: "dropdown", name: names.type, options: ROUTINE_PARAM_TYPES });
+        planner.field({ field: "label", text: "of kind" });
+        planner.field({ field: "names", name: names.kind, of: "kind" });
+        planner.input(endName(itemName(key, index)), "endRow");
+      }
       break;
     }
     case "number": {

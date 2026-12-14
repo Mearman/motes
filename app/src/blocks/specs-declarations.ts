@@ -133,8 +133,8 @@ export const DECLARATION_SPECS: Readonly<Record<DeclarationKind, readonly BlockS
     },
     {
       members: {
-        choices: { m: "json" },
-        def: { m: "json" },
+        choices: { m: "choiceValues" },
+        def: { m: "choiceValue" },
         id: NAME,
         t: { m: "const", value: "choice" },
       },
@@ -151,7 +151,7 @@ export const DECLARATION_SPECS: Readonly<Record<DeclarationKind, readonly BlockS
         e: NUMBER,
         gives: { m: "option", options: options(["number", "condition"]) },
         id: NAME,
-        params: { m: "json" },
+        params: { m: "routineParams" },
         t: { m: "const", value: "reporter" },
       },
       message: "reporter %id taking %params gives a %gives %body report %e",
@@ -163,7 +163,7 @@ export const DECLARATION_SPECS: Readonly<Record<DeclarationKind, readonly BlockS
       members: {
         body: BODY,
         id: NAME,
-        params: { m: "json" },
+        params: { m: "routineParams" },
         t: { m: "const", value: "procedure" },
       },
       message: "procedure %id taking %params %body",

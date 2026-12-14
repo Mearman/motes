@@ -12,10 +12,7 @@ const SINGLETONS: ReadonlySet<BlockKind> = new Set(["model", "setup"]);
 
 /** The JSON value a `json` member starts with in the toolbox, by member. */
 const JSON_STARTS: Readonly<Record<string, unknown>> = {
-  choices: [1, 2],
   colour: { by: "class", class: 0 },
-  def: 1,
-  params: [],
 };
 
 /** The value one member of a new block starts with. */
@@ -58,6 +55,15 @@ function startOf(key: string, member: Member): unknown {
     }
     case "json": {
       return member.optional === true ? undefined : JSON_STARTS[key];
+    }
+    case "choiceValue": {
+      return 1;
+    }
+    case "choiceValues": {
+      return [1, 2];
+    }
+    case "routineParams": {
+      return [];
     }
     case "range": {
       return "auto";
