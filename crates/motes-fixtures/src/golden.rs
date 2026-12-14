@@ -894,7 +894,7 @@ pub fn search_numeric() -> Result<Value> {
 ///
 /// # Errors
 ///
-/// Whatever instantiating or running the reference models returns.
+/// Whatever instantiating or running the 4 reference models returns.
 pub fn cross_language_models() -> Result<Value> {
     const SEED: u32 = 7;
     const TICKS: u64 = 25;
@@ -902,7 +902,6 @@ pub fn cross_language_models() -> Result<Value> {
         ("flocking", "flocking"),
         ("forest-fire", "forest_fire"),
         ("heat-diffusion", "heat_diffusion"),
-        ("heavens-river", "heavens_river"),
         ("life", "life"),
     ];
     let mut entries = Map::new();

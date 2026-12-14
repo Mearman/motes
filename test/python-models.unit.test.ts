@@ -2,10 +2,10 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { createModelWorld } from "@mearman/motes-wasm";
+import type { World } from "@mearman/motes-wasm";
 import { build as buildFlocking } from "../examples/typescript/flocking.ts";
 import { build as buildForestFire } from "../examples/typescript/forest-fire.ts";
 import { build as buildHeatDiffusion } from "../examples/typescript/heat-diffusion.ts";
-import { build as buildHeavensRiver } from "../examples/typescript/heavens-river.ts";
 import { build as buildLife } from "../examples/typescript/life.ts";
 import { isRecord } from "./support/records.ts";
 import { fnv1a64 } from "../src/web/index.ts";
@@ -53,18 +53,11 @@ function readDigests(): ModelDigests {
   return crossLanguage;
 }
 
-/** What a source's world gives: it runs for some ticks and writes its snapshot, as a single world and an atlas of tiers both do. */
-interface RunnableWorld {
-  readonly run: (ticks: number) => void;
-  readonly serialise: () => Uint8Array;
-}
-
 /** The TypeScript sources of the models, each building a world on the WebAssembly engine as its Python source does on the Python package. */
-const TYPESCRIPT_MODELS: Readonly<Record<string, (seed: number) => RunnableWorld>> = {
+const TYPESCRIPT_MODELS: Readonly<Record<string, (seed: number) => World>> = {
   flocking: buildFlocking,
   "forest-fire": (seed) => buildForestFire(seed),
   "heat-diffusion": (seed) => buildHeatDiffusion(seed),
-  "heavens-river": (seed) => buildHeavensRiver(seed),
   life: buildLife,
 };
 

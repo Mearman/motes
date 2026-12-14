@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import importlib.machinery
 import importlib.util
 from typing import TYPE_CHECKING, Callable, cast
 
@@ -16,7 +17,7 @@ if TYPE_CHECKING:
     from collections.abc import Mapping
     from types import ModuleType
 
-PROGRAM = ROOT / "examples" / "python" / "heavens_river.py"
+PROGRAM = ROOT / "src" / "models" / "programs" / "heavens-river.py.txt"
 # The snapshot is compared on the first few ticks, where the couplings first act, and every tenth after.
 FIRST_TICKS = 3
 CHECK_EVERY = 10
@@ -24,12 +25,13 @@ CHECK_EVERY = 10
 
 def program() -> ModuleType:
     """Load the program, which exports `build` and `metrics`."""
-    spec = importlib.util.spec_from_file_location("heavens_river", PROGRAM)
-    if spec is None or spec.loader is None:
+    loader = importlib.machinery.SourceFileLoader("heavens_river", str(PROGRAM))
+    spec = importlib.util.spec_from_loader("heavens_river", loader)
+    if spec is None:
         message = f"no program {PROGRAM}"
         raise FileNotFoundError(message)
     loaded = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(loaded)
+    loader.exec_module(loaded)
     return loaded
 
 
