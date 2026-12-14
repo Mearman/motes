@@ -694,6 +694,41 @@
       }
     },
     {
+      "id": "planet",
+      "registered": "planet",
+      "seed": 1,
+      "template": "planet",
+      "ticks": 200
+    },
+    {
+      "id": "planet-harsh",
+      "registered": "planet",
+      "seed": 2,
+      "template": "planet",
+      "ticks": 120,
+      "values": {
+        "evaporation": 3,
+        "harshness": 5,
+        "mutation": 0.5,
+        "organisms": 200,
+        "size": 3,
+        "soil": 4,
+        "uplift": 3
+      }
+    },
+    {
+      "id": "planet-bare",
+      "registered": "planet",
+      "seed": 3,
+      "template": "planet",
+      "ticks": 64,
+      "values": {
+        "organisms": 0,
+        "size": 8,
+        "uplift": 0
+      }
+    },
+    {
       "document": "corpus/small-world.json",
       "expect": {
         "firstNeighbours": 42,

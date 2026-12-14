@@ -1,0 +1,293 @@
+import {
+  INFINITY,
+  ascending,
+  attempts,
+  below,
+  cellIndex,
+  centreOf,
+  coordinate,
+  count,
+  emptyMotes,
+  floor,
+  fractalNoise,
+  i32,
+  itemAt,
+  lengthOf,
+  max,
+  min,
+  model,
+  nearest,
+  neighboursOf,
+  pick,
+  random,
+  range,
+  seed,
+  spawn,
+  tick,
+  total,
+  withAppended,
+  xor,
+} from "@mearman/motes-wasm/model";
+
+// A geodesic planet where slow tectonics, medium weather and fast life share one ledger of water and matter, and organisms with interacting genes evolve on the soil their ancestors left.
+const planet = model("planet");
+const evaporation = planet.integer("evaporation", { initial: 1, min: 0, max: 8 });
+const harshness = planet.integer("harshness", { initial: 2, min: 1, max: 8 });
+const mutation = planet.real("mutation", { initial: 0.1, min: 0, max: 1 });
+const organisms = planet.integer("organisms", { initial: 60, min: 0, max: 400 });
+const size = planet.integer("size", { initial: 6, min: 2, max: 16 });
+const soil = planet.integer("soil", { initial: 12, min: 0, max: 16 });
+const uplift = planet.integer("uplift", { initial: 1, min: 0, max: 4 });
+planet.sphere(size);
+const cell = planet.patches("cell", { rock: i32(0), sediment: i32(0), soil: i32(0), water: i32(0), vapour: i32(0), uplift: i32(0), downwind: i32(0), flux_out: i32(0), flux_in: i32(0), appetite_layer: i32(0), clock_tectonics: i32(0), clock_weather: i32(0), clock_life: i32(0) });
+const organism = planet.agents("organism", { biomass: i32(0), appetite: i32(0), thrift: i32(0), investment: i32(0), born: i32(0), last: i32(-1) });
+// A product of whole numbers shared out by a denominator and rounded down, exact while the product stays below 2 to the 53rd.
+function share(amount: number, numerator: number, denominator: number): number {
+  let product = amount * numerator;
+  return (product - product % denominator) / denominator;
+}
+// What holding its genes costs an organism each tick: one unit plus the square of its appetite scaled by the harshness and divided by four plus its thrift.
+function upkeep(appetite: number, thrift: number): number {
+  return 1 + share(harshness.value * appetite * appetite, 1, 4 + thrift);
+}
+// The biomass at which an organism reproduces.
+function reproduction_threshold(thrift: number): number {
+  return 6 + thrift;
+}
+// The ticks an organism lives at most.
+function lifespan(thrift: number): number {
+  let growth = 5 * thrift;
+  return 40 + growth;
+}
+// The biomass a parent gives a child, leaving the parent at least one unit.
+function child_share(biomass: number, investment: number): number {
+  return min(share(biomass, investment + 1, 20), biomass - 1);
+}
+// The height of a cell: its rock and its sediment.
+function surface(site: ReturnType<typeof cell.at>): number {
+  return site.rock + site.sediment;
+}
+// A gene of a child: the parent's, moved one step up or down with the probability of the mutation and kept from 0 to 15.
+function inherit(gene: number): number {
+  let value = gene;
+  if (random() < mutation.value) {
+    let step = 1;
+    if (random() < 0.5) {
+      step = -1;
+    }
+    value = min(max(value + step, 0), 15);
+  }
+  return value;
+}
+// The neighbour of a cell that lies furthest east, the direction the wind blows: the one whose offset has the greatest dot product with the east vector at the cell.
+function downwind_of(index: number): number {
+  let centre = centreOf(index);
+  let east_x = -1 * coordinate(centre, 1);
+  let east_y = coordinate(centre, 0);
+  let best_dot = 0 - INFINITY;
+  let best = index;
+  for (const near of neighboursOf(index)) {
+    let there = centreOf(near);
+    let along = 0 + (coordinate(there, 0) - coordinate(centre, 0)) * east_x;
+    along = along + (coordinate(there, 1) - coordinate(centre, 1)) * east_y;
+    along = along + (coordinate(there, 2) - coordinate(centre, 2)) * 0;
+    if (along > best_dot) {
+      best_dot = along;
+      best = near;
+    }
+  }
+  return best;
+}
+// Moves water units, and the sediment they carry, from a cell to a lower neighbour, detaching rock on the way.
+function flow(source: ReturnType<typeof cell.at>, to: ReturnType<typeof cell.at>, moved: number): void {
+  let rock = source.rock;
+  let detached = min(max(rock - 8, 0), share(moved, 1, 8));
+  source.set(cell.rock, rock - detached);
+  let sediment = source.sediment + detached;
+  let present = source.water;
+  let carried = min(sediment, share(sediment, moved, present));
+  source.set(cell.sediment, sediment - carried);
+  source.set(cell.water, present - moved);
+  to.set(cell.sediment, to.sediment + carried);
+  to.set(cell.water, to.water + moved);
+  source.set(cell.flux_out, source.flux_out + moved);
+  to.set(cell.flux_in, to.flux_in + moved);
+}
+// One organism's turn: feed, pay upkeep, grow old or starve and die, or reproduce into a free neighbouring cell. An organism that has acted this tick does not act again.
+function act(host: ReturnType<typeof cell.at>, who: ReturnType<typeof organism.at>): void {
+  let now = tick();
+  if (who.last === now) {
+    return;
+  }
+  who.set(organism.last, now);
+  let appetite = who.appetite;
+  let thrift = who.thrift;
+  let investment = who.investment;
+  let biomass = who.biomass;
+  let here = host.soil;
+  let taken = 0;
+  if (host.water > 0) {
+    taken = min(here, 1 + appetite);
+  }
+  let paid = min(upkeep(appetite, thrift), biomass + taken);
+  let held = biomass + taken - paid;
+  host.set(cell.soil, here - taken + paid);
+  let age = now - who.born;
+  if (held <= 0 || age >= lifespan(thrift)) {
+    host.set(cell.soil, host.soil + held);
+    who.die();
+    return;
+  }
+  who.set(organism.biomass, held);
+  if (held < reproduction_threshold(thrift)) {
+    return;
+  }
+  let target = pick(host.neighbours());
+  if (target.count(organism) > 0) {
+    return;
+  }
+  let given = child_share(held, investment);
+  let child_appetite = inherit(appetite);
+  let child_thrift = inherit(thrift);
+  let child_investment = inherit(investment);
+  who.set(organism.biomass, held - given);
+  spawn(organism, { biomass: given, appetite: child_appetite, thrift: child_thrift, investment: child_investment, born: now, last: now }, target);
+}
+// The planet is laid out from noise: rock from the continents, the cells tectonics lifts, the cell the wind carries vapour to, soil everywhere and oceans up to the median rock, then organisms are placed at random on distinct cells with random genes.
+planet.setup(0x9a1e, () => {
+  let rocks = [];
+  for (const c of cell.all()) {
+    let centre = centreOf(cellIndex(c));
+    let point = [coordinate(centre, 0) * 2.5, coordinate(centre, 1) * 2.5, coordinate(centre, 2) * 2.5];
+    let relief = fractalNoise(xor(seed(), 39454), point, 4);
+    let lifted = fractalNoise(xor(seed(), 32455), point, 4);
+    let rock = 100 + nearest(relief * 300);
+    rocks = withAppended(rocks, rock);
+    c.set(cell.rock, rock);
+    c.set(cell.sediment, 2);
+    c.set(cell.soil, soil.value);
+    if (lifted > 0.65) {
+      c.set(cell.uplift, 1);
+    } else {
+      c.set(cell.uplift, 0);
+    }
+    c.set(cell.downwind, downwind_of(cellIndex(c)));
+  }
+  let ranked = ascending(rocks);
+  let sea = itemAt(ranked, floor(lengthOf(ranked) / 2));
+  for (const c of cell.all()) {
+    c.set(cell.water, max(sea - c.rock, 0));
+  }
+  let wanted = min(organisms.value, count(cell));
+  let placed = 0;
+  for (const attempt of attempts(65536, () => placed >= wanted)) {
+    let site = below(count(cell));
+    if (lengthOf(organism.occupantsAt(site)) === 0) {
+      placed += 1;
+      let first_gene = floor(random() * 16);
+      let second_gene = floor(random() * 16);
+      let third_gene = floor(random() * 16);
+      spawn(organism, { biomass: 8, appetite: first_gene, thrift: second_gene, investment: third_gene }, centreOf(site));
+    }
+  }
+});
+// Tectonics lifts a flagged cell by drawing rock from its lowest neighbour that has rock to spare.
+planet.rule("tectonics", cell, { mode: "sequential", period: 16 }, (me) => {
+  me.set(cell.clock_tectonics, me.clock_tectonics + 1);
+  if (me.uplift !== 1) {
+    return;
+  }
+  let lowest = INFINITY;
+  let source = me;
+  let found = 0;
+  for (const n of me.neighbours()) {
+    if (n.rock >= 8 + uplift.value) {
+      let level = surface(n);
+      if (level < lowest) {
+        lowest = level;
+        source = n;
+        found = 1;
+      }
+    }
+  }
+  if (found === 1) {
+    source.set(cell.rock, source.rock - uplift.value);
+    me.set(cell.rock, me.rock + uplift.value);
+  }
+});
+// Weather evaporates, rains out part of the vapour over a cell and passes the rest downwind, then sheds the water above soil moisture to its lower neighbours, and turns sediment under water into soil.
+planet.rule("weather", cell, { mode: "sequential", period: 4 }, (me) => {
+  me.set(cell.clock_weather, me.clock_weather + 1);
+  let water = me.water;
+  let evaporated = min(water, evaporation.value);
+  me.set(cell.water, water - evaporated);
+  let vapour = me.vapour + evaporated;
+  let height = surface(me);
+  let rain = share(vapour, height, height + 200);
+  me.set(cell.water, me.water + rain);
+  me.set(cell.vapour, 0);
+  let wind = itemAt(cell.all(), me.downwind);
+  wind.set(cell.vapour, wind.vapour + (vapour - rain));
+  let present = me.water;
+  let movable = present - min(present, 2);
+  if (movable > 0) {
+    let level = height + present;
+    let lower = emptyMotes(cell);
+    let drops = [];
+    for (const n of me.neighbours()) {
+      let there = surface(n) + n.water;
+      if (there < level) {
+        lower = withAppended(lower, n);
+        drops = withAppended(drops, level - there);
+      }
+    }
+    let parts = lengthOf(lower) + 1;
+    let remaining = movable;
+    for (const index of range(lengthOf(lower))) {
+      let amount = min(remaining, share(itemAt(drops, index), 1, parts));
+      if (amount > 0) {
+        flow(me, itemAt(lower, index), amount);
+        remaining = remaining - amount;
+      }
+    }
+  }
+  if (me.water > 0 && me.sediment > 0) {
+    me.set(cell.sediment, me.sediment - 1);
+    me.set(cell.soil, me.soil + 1);
+  }
+});
+// Life lets every organism in a cell act, and the cell shows the appetite of the first that remains.
+planet.rule("life", cell, { mode: "sequential", period: 1 }, (me) => {
+  me.set(cell.clock_life, me.clock_life + 1);
+  for (const who of me.occupants(organism)) {
+    act(me, who);
+  }
+  if (me.count(organism) > 0) {
+    me.set(cell.appetite_layer, me.first(organism).appetite);
+  } else {
+    me.set(cell.appetite_layer, 0);
+  }
+});
+planet.metric("appetite", () => count(organism) > 0 ? total(organism.appetite) / count(organism) : 0);
+planet.metric("biomass", () => total(organism.biomass));
+planet.metric("investment", () => count(organism) > 0 ? total(organism.investment) / count(organism) : 0);
+planet.metric("matter", () => total(cell.rock) + total(cell.sediment) + total(cell.soil) + total(organism.biomass));
+planet.metric("organisms", () => count(organism));
+planet.metric("relief", () => {
+  let highest = 0 - INFINITY;
+  let lowest = INFINITY;
+  for (const c of cell.all()) {
+    let height = c.rock + c.sediment;
+    highest = max(highest, height);
+    lowest = min(lowest, height);
+  }
+  return highest - lowest;
+});
+planet.metric("thrift", () => count(organism) > 0 ? total(organism.thrift) / count(organism) : 0);
+planet.metric("water", () => total(cell.water) + total(cell.vapour));
+planet.layer(cell.rock, "Rock", "terrain");
+planet.layer(cell.water, "Water", "water");
+planet.layer(cell.soil, "Soil", "sequential");
+planet.layer(cell.appetite_layer, "Appetite gene", "sequential", [0, 15]);
+planet.agentLayer(organism, "Organisms", { colourBy: "appetite", palette: "sequential", colourRange: [0, 15], sizeBy: "biomass" });
+export const build = planet.build;

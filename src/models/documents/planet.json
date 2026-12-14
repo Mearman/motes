@@ -1,0 +1,3307 @@
+{
+  "agentLayers": [
+    {
+      "colour": {
+        "by": "field",
+        "field": "appetite",
+        "palette": "sequential",
+        "range": [
+          0,
+          15
+        ]
+      },
+      "kind": "organism",
+      "label": "Organisms",
+      "size": {
+        "field": "biomass",
+        "range": "auto"
+      }
+    }
+  ],
+  "kinds": [
+    {
+      "fields": [
+        {
+          "id": "rock",
+          "init": 0,
+          "t": "i32"
+        },
+        {
+          "id": "sediment",
+          "init": 0,
+          "t": "i32"
+        },
+        {
+          "id": "soil",
+          "init": 0,
+          "t": "i32"
+        },
+        {
+          "id": "water",
+          "init": 0,
+          "t": "i32"
+        },
+        {
+          "id": "vapour",
+          "init": 0,
+          "t": "i32"
+        },
+        {
+          "id": "uplift",
+          "init": 0,
+          "t": "i32"
+        },
+        {
+          "id": "downwind",
+          "init": 0,
+          "t": "i32"
+        },
+        {
+          "id": "flux_out",
+          "init": 0,
+          "t": "i32"
+        },
+        {
+          "id": "flux_in",
+          "init": 0,
+          "t": "i32"
+        },
+        {
+          "id": "appetite_layer",
+          "init": 0,
+          "t": "i32"
+        },
+        {
+          "id": "clock_tectonics",
+          "init": 0,
+          "t": "i32"
+        },
+        {
+          "id": "clock_weather",
+          "init": 0,
+          "t": "i32"
+        },
+        {
+          "id": "clock_life",
+          "init": 0,
+          "t": "i32"
+        }
+      ],
+      "id": "cell",
+      "patch": true
+    },
+    {
+      "fields": [
+        {
+          "id": "biomass",
+          "init": 0,
+          "t": "i32"
+        },
+        {
+          "id": "appetite",
+          "init": 0,
+          "t": "i32"
+        },
+        {
+          "id": "thrift",
+          "init": 0,
+          "t": "i32"
+        },
+        {
+          "id": "investment",
+          "init": 0,
+          "t": "i32"
+        },
+        {
+          "id": "born",
+          "init": 0,
+          "t": "i32"
+        },
+        {
+          "id": "last",
+          "init": -1,
+          "t": "i32"
+        }
+      ],
+      "id": "organism",
+      "patch": false
+    }
+  ],
+  "layers": [
+    {
+      "field": "rock",
+      "kind": "cell",
+      "label": "Rock",
+      "palette": "terrain",
+      "range": "auto"
+    },
+    {
+      "field": "water",
+      "kind": "cell",
+      "label": "Water",
+      "palette": "water",
+      "range": "auto"
+    },
+    {
+      "field": "soil",
+      "kind": "cell",
+      "label": "Soil",
+      "palette": "sequential",
+      "range": "auto"
+    },
+    {
+      "field": "appetite_layer",
+      "kind": "cell",
+      "label": "Appetite gene",
+      "palette": "sequential",
+      "range": [
+        0,
+        15
+      ]
+    }
+  ],
+  "metrics": [
+    {
+      "body": [],
+      "e": {
+        "k": "cond",
+        "otherwise": 0,
+        "then": {
+          "a": {
+            "field": "appetite",
+            "k": "total",
+            "kind": "organism"
+          },
+          "b": {
+            "k": "count",
+            "kind": "organism"
+          },
+          "k": "arith",
+          "op": "/"
+        },
+        "when": {
+          "a": {
+            "k": "count",
+            "kind": "organism"
+          },
+          "b": 0,
+          "k": "cmp",
+          "op": ">"
+        }
+      },
+      "id": "appetite"
+    },
+    {
+      "body": [],
+      "e": {
+        "field": "biomass",
+        "k": "total",
+        "kind": "organism"
+      },
+      "id": "biomass"
+    },
+    {
+      "body": [],
+      "e": {
+        "k": "cond",
+        "otherwise": 0,
+        "then": {
+          "a": {
+            "field": "investment",
+            "k": "total",
+            "kind": "organism"
+          },
+          "b": {
+            "k": "count",
+            "kind": "organism"
+          },
+          "k": "arith",
+          "op": "/"
+        },
+        "when": {
+          "a": {
+            "k": "count",
+            "kind": "organism"
+          },
+          "b": 0,
+          "k": "cmp",
+          "op": ">"
+        }
+      },
+      "id": "investment"
+    },
+    {
+      "body": [],
+      "e": {
+        "a": {
+          "a": {
+            "a": {
+              "field": "rock",
+              "k": "total",
+              "kind": "cell"
+            },
+            "b": {
+              "field": "sediment",
+              "k": "total",
+              "kind": "cell"
+            },
+            "k": "arith",
+            "op": "+"
+          },
+          "b": {
+            "field": "soil",
+            "k": "total",
+            "kind": "cell"
+          },
+          "k": "arith",
+          "op": "+"
+        },
+        "b": {
+          "field": "biomass",
+          "k": "total",
+          "kind": "organism"
+        },
+        "k": "arith",
+        "op": "+"
+      },
+      "id": "matter"
+    },
+    {
+      "body": [],
+      "e": {
+        "k": "count",
+        "kind": "organism"
+      },
+      "id": "organisms"
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "highest",
+          "value": {
+            "a": 0,
+            "b": {
+              "k": "infinity"
+            },
+            "k": "arith",
+            "op": "-"
+          }
+        },
+        {
+          "k": "let",
+          "name": "lowest",
+          "value": {
+            "k": "infinity"
+          }
+        },
+        {
+          "body": [
+            {
+              "k": "let",
+              "name": "height",
+              "value": {
+                "a": {
+                  "field": "rock",
+                  "k": "of",
+                  "mote": {
+                    "k": "local",
+                    "name": "c"
+                  }
+                },
+                "b": {
+                  "field": "sediment",
+                  "k": "of",
+                  "mote": {
+                    "k": "local",
+                    "name": "c"
+                  }
+                },
+                "k": "arith",
+                "op": "+"
+              }
+            },
+            {
+              "k": "assign",
+              "name": "highest",
+              "value": {
+                "fn": "max",
+                "k": "math",
+                "x": {
+                  "k": "local",
+                  "name": "highest"
+                },
+                "y": {
+                  "k": "local",
+                  "name": "height"
+                }
+              }
+            },
+            {
+              "k": "assign",
+              "name": "lowest",
+              "value": {
+                "fn": "min",
+                "k": "math",
+                "x": {
+                  "k": "local",
+                  "name": "lowest"
+                },
+                "y": {
+                  "k": "local",
+                  "name": "height"
+                }
+              }
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "all",
+            "kind": "cell"
+          },
+          "var": "c"
+        }
+      ],
+      "e": {
+        "a": {
+          "k": "local",
+          "name": "highest"
+        },
+        "b": {
+          "k": "local",
+          "name": "lowest"
+        },
+        "k": "arith",
+        "op": "-"
+      },
+      "id": "relief"
+    },
+    {
+      "body": [],
+      "e": {
+        "k": "cond",
+        "otherwise": 0,
+        "then": {
+          "a": {
+            "field": "thrift",
+            "k": "total",
+            "kind": "organism"
+          },
+          "b": {
+            "k": "count",
+            "kind": "organism"
+          },
+          "k": "arith",
+          "op": "/"
+        },
+        "when": {
+          "a": {
+            "k": "count",
+            "kind": "organism"
+          },
+          "b": 0,
+          "k": "cmp",
+          "op": ">"
+        }
+      },
+      "id": "thrift"
+    },
+    {
+      "body": [],
+      "e": {
+        "a": {
+          "field": "water",
+          "k": "total",
+          "kind": "cell"
+        },
+        "b": {
+          "field": "vapour",
+          "k": "total",
+          "kind": "cell"
+        },
+        "k": "arith",
+        "op": "+"
+      },
+      "id": "water"
+    }
+  ],
+  "name": "planet",
+  "params": [
+    {
+      "def": 1,
+      "id": "evaporation",
+      "max": 8,
+      "min": 0,
+      "t": "int"
+    },
+    {
+      "def": 2,
+      "id": "harshness",
+      "max": 8,
+      "min": 1,
+      "t": "int"
+    },
+    {
+      "def": 0.1,
+      "id": "mutation",
+      "max": 1,
+      "min": 0,
+      "t": "real"
+    },
+    {
+      "def": 60,
+      "id": "organisms",
+      "max": 400,
+      "min": 0,
+      "t": "int"
+    },
+    {
+      "def": 6,
+      "id": "size",
+      "max": 16,
+      "min": 2,
+      "t": "int"
+    },
+    {
+      "def": 12,
+      "id": "soil",
+      "max": 16,
+      "min": 0,
+      "t": "int"
+    },
+    {
+      "def": 1,
+      "id": "uplift",
+      "max": 4,
+      "min": 0,
+      "t": "int"
+    }
+  ],
+  "routines": [
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "product",
+          "value": {
+            "a": {
+              "k": "local",
+              "name": "amount"
+            },
+            "b": {
+              "k": "local",
+              "name": "numerator"
+            },
+            "k": "arith",
+            "op": "*"
+          }
+        }
+      ],
+      "e": {
+        "a": {
+          "a": {
+            "k": "local",
+            "name": "product"
+          },
+          "b": {
+            "a": {
+              "k": "local",
+              "name": "product"
+            },
+            "b": {
+              "k": "local",
+              "name": "denominator"
+            },
+            "k": "rem"
+          },
+          "k": "arith",
+          "op": "-"
+        },
+        "b": {
+          "k": "local",
+          "name": "denominator"
+        },
+        "k": "arith",
+        "op": "/"
+      },
+      "gives": "number",
+      "id": "share",
+      "params": [
+        {
+          "name": "amount",
+          "t": "number"
+        },
+        {
+          "name": "numerator",
+          "t": "number"
+        },
+        {
+          "name": "denominator",
+          "t": "number"
+        }
+      ],
+      "t": "reporter",
+      "trivia": {
+        "c": [
+          "A product of whole numbers shared out by a denominator and rounded down, exact while the product stays below 2 to the 53rd."
+        ]
+      }
+    },
+    {
+      "body": [],
+      "e": {
+        "a": 1,
+        "b": {
+          "args": [
+            {
+              "a": {
+                "a": {
+                  "k": "param",
+                  "name": "harshness"
+                },
+                "b": {
+                  "k": "local",
+                  "name": "appetite"
+                },
+                "k": "arith",
+                "op": "*"
+              },
+              "b": {
+                "k": "local",
+                "name": "appetite"
+              },
+              "k": "arith",
+              "op": "*"
+            },
+            1,
+            {
+              "a": 4,
+              "b": {
+                "k": "local",
+                "name": "thrift"
+              },
+              "k": "arith",
+              "op": "+"
+            }
+          ],
+          "k": "call",
+          "name": "share"
+        },
+        "k": "arith",
+        "op": "+"
+      },
+      "gives": "number",
+      "id": "upkeep",
+      "params": [
+        {
+          "name": "appetite",
+          "t": "number"
+        },
+        {
+          "name": "thrift",
+          "t": "number"
+        }
+      ],
+      "t": "reporter",
+      "trivia": {
+        "c": [
+          "What holding its genes costs an organism each tick: one unit plus the square of its appetite scaled by the harshness and divided by four plus its thrift."
+        ]
+      }
+    },
+    {
+      "body": [],
+      "e": {
+        "a": 6,
+        "b": {
+          "k": "local",
+          "name": "thrift"
+        },
+        "k": "arith",
+        "op": "+"
+      },
+      "gives": "number",
+      "id": "reproduction_threshold",
+      "params": [
+        {
+          "name": "thrift",
+          "t": "number"
+        }
+      ],
+      "t": "reporter",
+      "trivia": {
+        "c": [
+          "The biomass at which an organism reproduces."
+        ]
+      }
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "growth",
+          "value": {
+            "a": 5,
+            "b": {
+              "k": "local",
+              "name": "thrift"
+            },
+            "k": "arith",
+            "op": "*"
+          }
+        }
+      ],
+      "e": {
+        "a": 40,
+        "b": {
+          "k": "local",
+          "name": "growth"
+        },
+        "k": "arith",
+        "op": "+"
+      },
+      "gives": "number",
+      "id": "lifespan",
+      "params": [
+        {
+          "name": "thrift",
+          "t": "number"
+        }
+      ],
+      "t": "reporter",
+      "trivia": {
+        "c": [
+          "The ticks an organism lives at most."
+        ]
+      }
+    },
+    {
+      "body": [],
+      "e": {
+        "fn": "min",
+        "k": "math",
+        "x": {
+          "args": [
+            {
+              "k": "local",
+              "name": "biomass"
+            },
+            {
+              "a": {
+                "k": "local",
+                "name": "investment"
+              },
+              "b": 1,
+              "k": "arith",
+              "op": "+"
+            },
+            20
+          ],
+          "k": "call",
+          "name": "share"
+        },
+        "y": {
+          "a": {
+            "k": "local",
+            "name": "biomass"
+          },
+          "b": 1,
+          "k": "arith",
+          "op": "-"
+        }
+      },
+      "gives": "number",
+      "id": "child_share",
+      "params": [
+        {
+          "name": "biomass",
+          "t": "number"
+        },
+        {
+          "name": "investment",
+          "t": "number"
+        }
+      ],
+      "t": "reporter",
+      "trivia": {
+        "c": [
+          "The biomass a parent gives a child, leaving the parent at least one unit."
+        ]
+      }
+    },
+    {
+      "body": [],
+      "e": {
+        "a": {
+          "field": "rock",
+          "k": "of",
+          "mote": {
+            "k": "local",
+            "name": "site"
+          }
+        },
+        "b": {
+          "field": "sediment",
+          "k": "of",
+          "mote": {
+            "k": "local",
+            "name": "site"
+          }
+        },
+        "k": "arith",
+        "op": "+"
+      },
+      "gives": "number",
+      "id": "surface",
+      "params": [
+        {
+          "kind": "cell",
+          "name": "site",
+          "t": "mote"
+        }
+      ],
+      "t": "reporter",
+      "trivia": {
+        "c": [
+          "The height of a cell: its rock and its sediment."
+        ]
+      }
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "value",
+          "value": {
+            "k": "local",
+            "name": "gene"
+          }
+        },
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "k": "let",
+                  "name": "step",
+                  "value": 1
+                },
+                {
+                  "clauses": [
+                    {
+                      "body": [
+                        {
+                          "k": "assign",
+                          "name": "step",
+                          "value": -1
+                        }
+                      ],
+                      "when": {
+                        "a": {
+                          "k": "random"
+                        },
+                        "b": 0.5,
+                        "k": "cmp",
+                        "op": "<"
+                      }
+                    }
+                  ],
+                  "k": "if",
+                  "otherwise": []
+                },
+                {
+                  "k": "assign",
+                  "name": "value",
+                  "value": {
+                    "fn": "min",
+                    "k": "math",
+                    "x": {
+                      "fn": "max",
+                      "k": "math",
+                      "x": {
+                        "a": {
+                          "k": "local",
+                          "name": "value"
+                        },
+                        "b": {
+                          "k": "local",
+                          "name": "step"
+                        },
+                        "k": "arith",
+                        "op": "+"
+                      },
+                      "y": 0
+                    },
+                    "y": 15
+                  }
+                }
+              ],
+              "when": {
+                "a": {
+                  "k": "random"
+                },
+                "b": {
+                  "k": "param",
+                  "name": "mutation"
+                },
+                "k": "cmp",
+                "op": "<"
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        }
+      ],
+      "e": {
+        "k": "local",
+        "name": "value"
+      },
+      "gives": "number",
+      "id": "inherit",
+      "params": [
+        {
+          "name": "gene",
+          "t": "number"
+        }
+      ],
+      "t": "reporter",
+      "trivia": {
+        "c": [
+          "A gene of a child: the parent's, moved one step up or down with the probability of the mutation and kept from 0 to 15."
+        ]
+      }
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "centre",
+          "value": {
+            "cell": {
+              "k": "local",
+              "name": "index"
+            },
+            "k": "centreOf"
+          }
+        },
+        {
+          "k": "let",
+          "name": "east_x",
+          "value": {
+            "a": -1,
+            "b": {
+              "at": {
+                "k": "local",
+                "name": "centre"
+              },
+              "axis": 1,
+              "k": "coordinate"
+            },
+            "k": "arith",
+            "op": "*"
+          }
+        },
+        {
+          "k": "let",
+          "name": "east_y",
+          "value": {
+            "at": {
+              "k": "local",
+              "name": "centre"
+            },
+            "axis": 0,
+            "k": "coordinate"
+          }
+        },
+        {
+          "k": "let",
+          "name": "best_dot",
+          "value": {
+            "a": 0,
+            "b": {
+              "k": "infinity"
+            },
+            "k": "arith",
+            "op": "-"
+          }
+        },
+        {
+          "k": "let",
+          "name": "best",
+          "value": {
+            "k": "local",
+            "name": "index"
+          }
+        },
+        {
+          "body": [
+            {
+              "k": "let",
+              "name": "there",
+              "value": {
+                "cell": {
+                  "k": "local",
+                  "name": "near"
+                },
+                "k": "centreOf"
+              }
+            },
+            {
+              "k": "let",
+              "name": "along",
+              "value": {
+                "a": 0,
+                "b": {
+                  "a": {
+                    "a": {
+                      "at": {
+                        "k": "local",
+                        "name": "there"
+                      },
+                      "axis": 0,
+                      "k": "coordinate"
+                    },
+                    "b": {
+                      "at": {
+                        "k": "local",
+                        "name": "centre"
+                      },
+                      "axis": 0,
+                      "k": "coordinate"
+                    },
+                    "k": "arith",
+                    "op": "-"
+                  },
+                  "b": {
+                    "k": "local",
+                    "name": "east_x"
+                  },
+                  "k": "arith",
+                  "op": "*"
+                },
+                "k": "arith",
+                "op": "+"
+              }
+            },
+            {
+              "k": "assign",
+              "name": "along",
+              "value": {
+                "a": {
+                  "k": "local",
+                  "name": "along"
+                },
+                "b": {
+                  "a": {
+                    "a": {
+                      "at": {
+                        "k": "local",
+                        "name": "there"
+                      },
+                      "axis": 1,
+                      "k": "coordinate"
+                    },
+                    "b": {
+                      "at": {
+                        "k": "local",
+                        "name": "centre"
+                      },
+                      "axis": 1,
+                      "k": "coordinate"
+                    },
+                    "k": "arith",
+                    "op": "-"
+                  },
+                  "b": {
+                    "k": "local",
+                    "name": "east_y"
+                  },
+                  "k": "arith",
+                  "op": "*"
+                },
+                "k": "arith",
+                "op": "+"
+              }
+            },
+            {
+              "k": "assign",
+              "name": "along",
+              "value": {
+                "a": {
+                  "k": "local",
+                  "name": "along"
+                },
+                "b": {
+                  "a": {
+                    "a": {
+                      "at": {
+                        "k": "local",
+                        "name": "there"
+                      },
+                      "axis": 2,
+                      "k": "coordinate"
+                    },
+                    "b": {
+                      "at": {
+                        "k": "local",
+                        "name": "centre"
+                      },
+                      "axis": 2,
+                      "k": "coordinate"
+                    },
+                    "k": "arith",
+                    "op": "-"
+                  },
+                  "b": 0,
+                  "k": "arith",
+                  "op": "*"
+                },
+                "k": "arith",
+                "op": "+"
+              }
+            },
+            {
+              "clauses": [
+                {
+                  "body": [
+                    {
+                      "k": "assign",
+                      "name": "best_dot",
+                      "value": {
+                        "k": "local",
+                        "name": "along"
+                      }
+                    },
+                    {
+                      "k": "assign",
+                      "name": "best",
+                      "value": {
+                        "k": "local",
+                        "name": "near"
+                      }
+                    }
+                  ],
+                  "when": {
+                    "a": {
+                      "k": "local",
+                      "name": "along"
+                    },
+                    "b": {
+                      "k": "local",
+                      "name": "best_dot"
+                    },
+                    "k": "cmp",
+                    "op": ">"
+                  }
+                }
+              ],
+              "k": "if",
+              "otherwise": []
+            }
+          ],
+          "k": "each",
+          "list": {
+            "cell": {
+              "k": "local",
+              "name": "index"
+            },
+            "k": "neighboursOf"
+          },
+          "var": "near"
+        }
+      ],
+      "e": {
+        "k": "local",
+        "name": "best"
+      },
+      "gives": "number",
+      "id": "downwind_of",
+      "params": [
+        {
+          "name": "index",
+          "t": "number"
+        }
+      ],
+      "t": "reporter",
+      "trivia": {
+        "c": [
+          "The neighbour of a cell that lies furthest east, the direction the wind blows: the one whose offset has the greatest dot product with the east vector at the cell."
+        ]
+      }
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "rock",
+          "value": {
+            "field": "rock",
+            "k": "of",
+            "mote": {
+              "k": "local",
+              "name": "source"
+            }
+          }
+        },
+        {
+          "k": "let",
+          "name": "detached",
+          "value": {
+            "fn": "min",
+            "k": "math",
+            "x": {
+              "fn": "max",
+              "k": "math",
+              "x": {
+                "a": {
+                  "k": "local",
+                  "name": "rock"
+                },
+                "b": 8,
+                "k": "arith",
+                "op": "-"
+              },
+              "y": 0
+            },
+            "y": {
+              "args": [
+                {
+                  "k": "local",
+                  "name": "moved"
+                },
+                1,
+                8
+              ],
+              "k": "call",
+              "name": "share"
+            }
+          }
+        },
+        {
+          "field": "rock",
+          "k": "set",
+          "mote": {
+            "k": "local",
+            "name": "source"
+          },
+          "value": {
+            "a": {
+              "k": "local",
+              "name": "rock"
+            },
+            "b": {
+              "k": "local",
+              "name": "detached"
+            },
+            "k": "arith",
+            "op": "-"
+          }
+        },
+        {
+          "k": "let",
+          "name": "sediment",
+          "value": {
+            "a": {
+              "field": "sediment",
+              "k": "of",
+              "mote": {
+                "k": "local",
+                "name": "source"
+              }
+            },
+            "b": {
+              "k": "local",
+              "name": "detached"
+            },
+            "k": "arith",
+            "op": "+"
+          }
+        },
+        {
+          "k": "let",
+          "name": "present",
+          "value": {
+            "field": "water",
+            "k": "of",
+            "mote": {
+              "k": "local",
+              "name": "source"
+            }
+          }
+        },
+        {
+          "k": "let",
+          "name": "carried",
+          "value": {
+            "fn": "min",
+            "k": "math",
+            "x": {
+              "k": "local",
+              "name": "sediment"
+            },
+            "y": {
+              "args": [
+                {
+                  "k": "local",
+                  "name": "sediment"
+                },
+                {
+                  "k": "local",
+                  "name": "moved"
+                },
+                {
+                  "k": "local",
+                  "name": "present"
+                }
+              ],
+              "k": "call",
+              "name": "share"
+            }
+          }
+        },
+        {
+          "field": "sediment",
+          "k": "set",
+          "mote": {
+            "k": "local",
+            "name": "source"
+          },
+          "value": {
+            "a": {
+              "k": "local",
+              "name": "sediment"
+            },
+            "b": {
+              "k": "local",
+              "name": "carried"
+            },
+            "k": "arith",
+            "op": "-"
+          }
+        },
+        {
+          "field": "water",
+          "k": "set",
+          "mote": {
+            "k": "local",
+            "name": "source"
+          },
+          "value": {
+            "a": {
+              "k": "local",
+              "name": "present"
+            },
+            "b": {
+              "k": "local",
+              "name": "moved"
+            },
+            "k": "arith",
+            "op": "-"
+          }
+        },
+        {
+          "field": "sediment",
+          "k": "change",
+          "mote": {
+            "k": "local",
+            "name": "to"
+          },
+          "value": {
+            "k": "local",
+            "name": "carried"
+          }
+        },
+        {
+          "field": "water",
+          "k": "change",
+          "mote": {
+            "k": "local",
+            "name": "to"
+          },
+          "value": {
+            "k": "local",
+            "name": "moved"
+          }
+        },
+        {
+          "field": "flux_out",
+          "k": "change",
+          "mote": {
+            "k": "local",
+            "name": "source"
+          },
+          "value": {
+            "k": "local",
+            "name": "moved"
+          }
+        },
+        {
+          "field": "flux_in",
+          "k": "change",
+          "mote": {
+            "k": "local",
+            "name": "to"
+          },
+          "value": {
+            "k": "local",
+            "name": "moved"
+          }
+        }
+      ],
+      "id": "flow",
+      "params": [
+        {
+          "kind": "cell",
+          "name": "source",
+          "t": "mote"
+        },
+        {
+          "kind": "cell",
+          "name": "to",
+          "t": "mote"
+        },
+        {
+          "name": "moved",
+          "t": "number"
+        }
+      ],
+      "t": "procedure",
+      "trivia": {
+        "c": [
+          "Moves water units, and the sediment they carry, from a cell to a lower neighbour, detaching rock on the way."
+        ]
+      }
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "now",
+          "value": {
+            "k": "tick"
+          }
+        },
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "k": "stop"
+                }
+              ],
+              "when": {
+                "a": {
+                  "field": "last",
+                  "k": "of",
+                  "mote": {
+                    "k": "local",
+                    "name": "who"
+                  }
+                },
+                "b": {
+                  "k": "local",
+                  "name": "now"
+                },
+                "k": "cmp",
+                "op": "=="
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        },
+        {
+          "field": "last",
+          "k": "set",
+          "mote": {
+            "k": "local",
+            "name": "who"
+          },
+          "value": {
+            "k": "local",
+            "name": "now"
+          }
+        },
+        {
+          "k": "let",
+          "name": "appetite",
+          "value": {
+            "field": "appetite",
+            "k": "of",
+            "mote": {
+              "k": "local",
+              "name": "who"
+            }
+          }
+        },
+        {
+          "k": "let",
+          "name": "thrift",
+          "value": {
+            "field": "thrift",
+            "k": "of",
+            "mote": {
+              "k": "local",
+              "name": "who"
+            }
+          }
+        },
+        {
+          "k": "let",
+          "name": "investment",
+          "value": {
+            "field": "investment",
+            "k": "of",
+            "mote": {
+              "k": "local",
+              "name": "who"
+            }
+          }
+        },
+        {
+          "k": "let",
+          "name": "biomass",
+          "value": {
+            "field": "biomass",
+            "k": "of",
+            "mote": {
+              "k": "local",
+              "name": "who"
+            }
+          }
+        },
+        {
+          "k": "let",
+          "name": "here",
+          "value": {
+            "field": "soil",
+            "k": "of",
+            "mote": {
+              "k": "local",
+              "name": "host"
+            }
+          }
+        },
+        {
+          "k": "let",
+          "name": "taken",
+          "value": 0
+        },
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "k": "assign",
+                  "name": "taken",
+                  "value": {
+                    "fn": "min",
+                    "k": "math",
+                    "x": {
+                      "k": "local",
+                      "name": "here"
+                    },
+                    "y": {
+                      "a": 1,
+                      "b": {
+                        "k": "local",
+                        "name": "appetite"
+                      },
+                      "k": "arith",
+                      "op": "+"
+                    }
+                  }
+                }
+              ],
+              "when": {
+                "a": {
+                  "field": "water",
+                  "k": "of",
+                  "mote": {
+                    "k": "local",
+                    "name": "host"
+                  }
+                },
+                "b": 0,
+                "k": "cmp",
+                "op": ">"
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        },
+        {
+          "k": "let",
+          "name": "paid",
+          "value": {
+            "fn": "min",
+            "k": "math",
+            "x": {
+              "args": [
+                {
+                  "k": "local",
+                  "name": "appetite"
+                },
+                {
+                  "k": "local",
+                  "name": "thrift"
+                }
+              ],
+              "k": "call",
+              "name": "upkeep"
+            },
+            "y": {
+              "a": {
+                "k": "local",
+                "name": "biomass"
+              },
+              "b": {
+                "k": "local",
+                "name": "taken"
+              },
+              "k": "arith",
+              "op": "+"
+            }
+          }
+        },
+        {
+          "k": "let",
+          "name": "held",
+          "value": {
+            "a": {
+              "a": {
+                "k": "local",
+                "name": "biomass"
+              },
+              "b": {
+                "k": "local",
+                "name": "taken"
+              },
+              "k": "arith",
+              "op": "+"
+            },
+            "b": {
+              "k": "local",
+              "name": "paid"
+            },
+            "k": "arith",
+            "op": "-"
+          }
+        },
+        {
+          "field": "soil",
+          "k": "set",
+          "mote": {
+            "k": "local",
+            "name": "host"
+          },
+          "value": {
+            "a": {
+              "a": {
+                "k": "local",
+                "name": "here"
+              },
+              "b": {
+                "k": "local",
+                "name": "taken"
+              },
+              "k": "arith",
+              "op": "-"
+            },
+            "b": {
+              "k": "local",
+              "name": "paid"
+            },
+            "k": "arith",
+            "op": "+"
+          }
+        },
+        {
+          "k": "let",
+          "name": "age",
+          "value": {
+            "a": {
+              "k": "local",
+              "name": "now"
+            },
+            "b": {
+              "field": "born",
+              "k": "of",
+              "mote": {
+                "k": "local",
+                "name": "who"
+              }
+            },
+            "k": "arith",
+            "op": "-"
+          }
+        },
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "field": "soil",
+                  "k": "change",
+                  "mote": {
+                    "k": "local",
+                    "name": "host"
+                  },
+                  "value": {
+                    "k": "local",
+                    "name": "held"
+                  }
+                },
+                {
+                  "k": "die",
+                  "mote": {
+                    "k": "local",
+                    "name": "who"
+                  }
+                },
+                {
+                  "k": "stop"
+                }
+              ],
+              "when": {
+                "a": {
+                  "a": {
+                    "k": "local",
+                    "name": "held"
+                  },
+                  "b": 0,
+                  "k": "cmp",
+                  "op": "<="
+                },
+                "b": {
+                  "a": {
+                    "k": "local",
+                    "name": "age"
+                  },
+                  "b": {
+                    "args": [
+                      {
+                        "k": "local",
+                        "name": "thrift"
+                      }
+                    ],
+                    "k": "call",
+                    "name": "lifespan"
+                  },
+                  "k": "cmp",
+                  "op": ">="
+                },
+                "k": "or"
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        },
+        {
+          "field": "biomass",
+          "k": "set",
+          "mote": {
+            "k": "local",
+            "name": "who"
+          },
+          "value": {
+            "k": "local",
+            "name": "held"
+          }
+        },
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "k": "stop"
+                }
+              ],
+              "when": {
+                "a": {
+                  "k": "local",
+                  "name": "held"
+                },
+                "b": {
+                  "args": [
+                    {
+                      "k": "local",
+                      "name": "thrift"
+                    }
+                  ],
+                  "k": "call",
+                  "name": "reproduction_threshold"
+                },
+                "k": "cmp",
+                "op": "<"
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        },
+        {
+          "k": "let",
+          "name": "target",
+          "value": {
+            "k": "pick",
+            "list": {
+              "k": "neighbours",
+              "of": {
+                "k": "local",
+                "name": "host"
+              }
+            }
+          }
+        },
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "k": "stop"
+                }
+              ],
+              "when": {
+                "a": {
+                  "at": {
+                    "k": "local",
+                    "name": "target"
+                  },
+                  "k": "occupantCount",
+                  "kind": "organism"
+                },
+                "b": 0,
+                "k": "cmp",
+                "op": ">"
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        },
+        {
+          "k": "let",
+          "name": "given",
+          "value": {
+            "args": [
+              {
+                "k": "local",
+                "name": "held"
+              },
+              {
+                "k": "local",
+                "name": "investment"
+              }
+            ],
+            "k": "call",
+            "name": "child_share"
+          }
+        },
+        {
+          "k": "let",
+          "name": "child_appetite",
+          "value": {
+            "args": [
+              {
+                "k": "local",
+                "name": "appetite"
+              }
+            ],
+            "k": "call",
+            "name": "inherit"
+          }
+        },
+        {
+          "k": "let",
+          "name": "child_thrift",
+          "value": {
+            "args": [
+              {
+                "k": "local",
+                "name": "thrift"
+              }
+            ],
+            "k": "call",
+            "name": "inherit"
+          }
+        },
+        {
+          "k": "let",
+          "name": "child_investment",
+          "value": {
+            "args": [
+              {
+                "k": "local",
+                "name": "investment"
+              }
+            ],
+            "k": "call",
+            "name": "inherit"
+          }
+        },
+        {
+          "field": "biomass",
+          "k": "set",
+          "mote": {
+            "k": "local",
+            "name": "who"
+          },
+          "value": {
+            "a": {
+              "k": "local",
+              "name": "held"
+            },
+            "b": {
+              "k": "local",
+              "name": "given"
+            },
+            "k": "arith",
+            "op": "-"
+          }
+        },
+        {
+          "at": {
+            "k": "local",
+            "name": "target"
+          },
+          "fields": [
+            {
+              "field": "biomass",
+              "value": {
+                "k": "local",
+                "name": "given"
+              }
+            },
+            {
+              "field": "appetite",
+              "value": {
+                "k": "local",
+                "name": "child_appetite"
+              }
+            },
+            {
+              "field": "thrift",
+              "value": {
+                "k": "local",
+                "name": "child_thrift"
+              }
+            },
+            {
+              "field": "investment",
+              "value": {
+                "k": "local",
+                "name": "child_investment"
+              }
+            },
+            {
+              "field": "born",
+              "value": {
+                "k": "local",
+                "name": "now"
+              }
+            },
+            {
+              "field": "last",
+              "value": {
+                "k": "local",
+                "name": "now"
+              }
+            }
+          ],
+          "k": "spawn",
+          "kind": "organism"
+        }
+      ],
+      "id": "act",
+      "params": [
+        {
+          "kind": "cell",
+          "name": "host",
+          "t": "mote"
+        },
+        {
+          "kind": "organism",
+          "name": "who",
+          "t": "mote"
+        }
+      ],
+      "t": "procedure",
+      "trivia": {
+        "c": [
+          "One organism's turn: feed, pay upkeep, grow old or starve and die, or reproduce into a free neighbouring cell. An organism that has acted this tick does not act again."
+        ]
+      }
+    }
+  ],
+  "rules": [
+    {
+      "body": [
+        {
+          "field": "clock_tectonics",
+          "k": "change",
+          "mote": {
+            "k": "me"
+          },
+          "value": 1
+        },
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "k": "stop"
+                }
+              ],
+              "when": {
+                "a": {
+                  "field": "uplift",
+                  "k": "of",
+                  "mote": {
+                    "k": "me"
+                  }
+                },
+                "b": 1,
+                "k": "cmp",
+                "op": "!="
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        },
+        {
+          "k": "let",
+          "name": "lowest",
+          "value": {
+            "k": "infinity"
+          }
+        },
+        {
+          "k": "let",
+          "name": "source",
+          "value": {
+            "k": "me"
+          }
+        },
+        {
+          "k": "let",
+          "name": "found",
+          "value": 0
+        },
+        {
+          "body": [
+            {
+              "clauses": [
+                {
+                  "body": [
+                    {
+                      "k": "let",
+                      "name": "level",
+                      "value": {
+                        "args": [
+                          {
+                            "k": "local",
+                            "name": "n"
+                          }
+                        ],
+                        "k": "call",
+                        "name": "surface"
+                      }
+                    },
+                    {
+                      "clauses": [
+                        {
+                          "body": [
+                            {
+                              "k": "assign",
+                              "name": "lowest",
+                              "value": {
+                                "k": "local",
+                                "name": "level"
+                              }
+                            },
+                            {
+                              "k": "assign",
+                              "name": "source",
+                              "value": {
+                                "k": "local",
+                                "name": "n"
+                              }
+                            },
+                            {
+                              "k": "assign",
+                              "name": "found",
+                              "value": 1
+                            }
+                          ],
+                          "when": {
+                            "a": {
+                              "k": "local",
+                              "name": "level"
+                            },
+                            "b": {
+                              "k": "local",
+                              "name": "lowest"
+                            },
+                            "k": "cmp",
+                            "op": "<"
+                          }
+                        }
+                      ],
+                      "k": "if",
+                      "otherwise": []
+                    }
+                  ],
+                  "when": {
+                    "a": {
+                      "field": "rock",
+                      "k": "of",
+                      "mote": {
+                        "k": "local",
+                        "name": "n"
+                      }
+                    },
+                    "b": {
+                      "a": 8,
+                      "b": {
+                        "k": "param",
+                        "name": "uplift"
+                      },
+                      "k": "arith",
+                      "op": "+"
+                    },
+                    "k": "cmp",
+                    "op": ">="
+                  }
+                }
+              ],
+              "k": "if",
+              "otherwise": []
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "neighbours",
+            "of": {
+              "k": "me"
+            }
+          },
+          "var": "n"
+        },
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "field": "rock",
+                  "k": "set",
+                  "mote": {
+                    "k": "local",
+                    "name": "source"
+                  },
+                  "value": {
+                    "a": {
+                      "field": "rock",
+                      "k": "of",
+                      "mote": {
+                        "k": "local",
+                        "name": "source"
+                      }
+                    },
+                    "b": {
+                      "k": "param",
+                      "name": "uplift"
+                    },
+                    "k": "arith",
+                    "op": "-"
+                  }
+                },
+                {
+                  "field": "rock",
+                  "k": "change",
+                  "mote": {
+                    "k": "me"
+                  },
+                  "value": {
+                    "k": "param",
+                    "name": "uplift"
+                  }
+                }
+              ],
+              "when": {
+                "a": {
+                  "k": "local",
+                  "name": "found"
+                },
+                "b": 1,
+                "k": "cmp",
+                "op": "=="
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        }
+      ],
+      "every": 16,
+      "mode": "seq",
+      "name": "tectonics",
+      "on": "cell",
+      "trivia": {
+        "c": [
+          "Tectonics lifts a flagged cell by drawing rock from its lowest neighbour that has rock to spare."
+        ]
+      }
+    },
+    {
+      "body": [
+        {
+          "field": "clock_weather",
+          "k": "change",
+          "mote": {
+            "k": "me"
+          },
+          "value": 1
+        },
+        {
+          "k": "let",
+          "name": "water",
+          "value": {
+            "field": "water",
+            "k": "of",
+            "mote": {
+              "k": "me"
+            }
+          }
+        },
+        {
+          "k": "let",
+          "name": "evaporated",
+          "value": {
+            "fn": "min",
+            "k": "math",
+            "x": {
+              "k": "local",
+              "name": "water"
+            },
+            "y": {
+              "k": "param",
+              "name": "evaporation"
+            }
+          }
+        },
+        {
+          "field": "water",
+          "k": "set",
+          "mote": {
+            "k": "me"
+          },
+          "value": {
+            "a": {
+              "k": "local",
+              "name": "water"
+            },
+            "b": {
+              "k": "local",
+              "name": "evaporated"
+            },
+            "k": "arith",
+            "op": "-"
+          }
+        },
+        {
+          "k": "let",
+          "name": "vapour",
+          "value": {
+            "a": {
+              "field": "vapour",
+              "k": "of",
+              "mote": {
+                "k": "me"
+              }
+            },
+            "b": {
+              "k": "local",
+              "name": "evaporated"
+            },
+            "k": "arith",
+            "op": "+"
+          }
+        },
+        {
+          "k": "let",
+          "name": "height",
+          "value": {
+            "args": [
+              {
+                "k": "me"
+              }
+            ],
+            "k": "call",
+            "name": "surface"
+          }
+        },
+        {
+          "k": "let",
+          "name": "rain",
+          "value": {
+            "args": [
+              {
+                "k": "local",
+                "name": "vapour"
+              },
+              {
+                "k": "local",
+                "name": "height"
+              },
+              {
+                "a": {
+                  "k": "local",
+                  "name": "height"
+                },
+                "b": 200,
+                "k": "arith",
+                "op": "+"
+              }
+            ],
+            "k": "call",
+            "name": "share"
+          }
+        },
+        {
+          "field": "water",
+          "k": "change",
+          "mote": {
+            "k": "me"
+          },
+          "value": {
+            "k": "local",
+            "name": "rain"
+          }
+        },
+        {
+          "field": "vapour",
+          "k": "set",
+          "mote": {
+            "k": "me"
+          },
+          "value": 0
+        },
+        {
+          "k": "let",
+          "name": "wind",
+          "value": {
+            "index": {
+              "field": "downwind",
+              "k": "of",
+              "mote": {
+                "k": "me"
+              }
+            },
+            "k": "item",
+            "list": {
+              "k": "all",
+              "kind": "cell"
+            }
+          }
+        },
+        {
+          "field": "vapour",
+          "k": "change",
+          "mote": {
+            "k": "local",
+            "name": "wind"
+          },
+          "value": {
+            "a": {
+              "k": "local",
+              "name": "vapour"
+            },
+            "b": {
+              "k": "local",
+              "name": "rain"
+            },
+            "k": "arith",
+            "op": "-"
+          }
+        },
+        {
+          "k": "let",
+          "name": "present",
+          "value": {
+            "field": "water",
+            "k": "of",
+            "mote": {
+              "k": "me"
+            }
+          }
+        },
+        {
+          "k": "let",
+          "name": "movable",
+          "value": {
+            "a": {
+              "k": "local",
+              "name": "present"
+            },
+            "b": {
+              "fn": "min",
+              "k": "math",
+              "x": {
+                "k": "local",
+                "name": "present"
+              },
+              "y": 2
+            },
+            "k": "arith",
+            "op": "-"
+          }
+        },
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "k": "let",
+                  "name": "level",
+                  "value": {
+                    "a": {
+                      "k": "local",
+                      "name": "height"
+                    },
+                    "b": {
+                      "k": "local",
+                      "name": "present"
+                    },
+                    "k": "arith",
+                    "op": "+"
+                  }
+                },
+                {
+                  "k": "let",
+                  "name": "lower",
+                  "value": {
+                    "k": "motes",
+                    "kind": "cell"
+                  }
+                },
+                {
+                  "k": "let",
+                  "name": "drops",
+                  "value": {
+                    "items": [],
+                    "k": "numbers"
+                  }
+                },
+                {
+                  "body": [
+                    {
+                      "k": "let",
+                      "name": "there",
+                      "value": {
+                        "a": {
+                          "args": [
+                            {
+                              "k": "local",
+                              "name": "n"
+                            }
+                          ],
+                          "k": "call",
+                          "name": "surface"
+                        },
+                        "b": {
+                          "field": "water",
+                          "k": "of",
+                          "mote": {
+                            "k": "local",
+                            "name": "n"
+                          }
+                        },
+                        "k": "arith",
+                        "op": "+"
+                      }
+                    },
+                    {
+                      "clauses": [
+                        {
+                          "body": [
+                            {
+                              "k": "append",
+                              "name": "lower",
+                              "value": {
+                                "k": "local",
+                                "name": "n"
+                              }
+                            },
+                            {
+                              "k": "append",
+                              "name": "drops",
+                              "value": {
+                                "a": {
+                                  "k": "local",
+                                  "name": "level"
+                                },
+                                "b": {
+                                  "k": "local",
+                                  "name": "there"
+                                },
+                                "k": "arith",
+                                "op": "-"
+                              }
+                            }
+                          ],
+                          "when": {
+                            "a": {
+                              "k": "local",
+                              "name": "there"
+                            },
+                            "b": {
+                              "k": "local",
+                              "name": "level"
+                            },
+                            "k": "cmp",
+                            "op": "<"
+                          }
+                        }
+                      ],
+                      "k": "if",
+                      "otherwise": []
+                    }
+                  ],
+                  "k": "each",
+                  "list": {
+                    "k": "neighbours",
+                    "of": {
+                      "k": "me"
+                    }
+                  },
+                  "var": "n"
+                },
+                {
+                  "k": "let",
+                  "name": "parts",
+                  "value": {
+                    "a": {
+                      "k": "length",
+                      "list": {
+                        "k": "local",
+                        "name": "lower"
+                      }
+                    },
+                    "b": 1,
+                    "k": "arith",
+                    "op": "+"
+                  }
+                },
+                {
+                  "k": "let",
+                  "name": "remaining",
+                  "value": {
+                    "k": "local",
+                    "name": "movable"
+                  }
+                },
+                {
+                  "body": [
+                    {
+                      "k": "let",
+                      "name": "amount",
+                      "value": {
+                        "fn": "min",
+                        "k": "math",
+                        "x": {
+                          "k": "local",
+                          "name": "remaining"
+                        },
+                        "y": {
+                          "args": [
+                            {
+                              "index": {
+                                "k": "local",
+                                "name": "index"
+                              },
+                              "k": "item",
+                              "list": {
+                                "k": "local",
+                                "name": "drops"
+                              }
+                            },
+                            1,
+                            {
+                              "k": "local",
+                              "name": "parts"
+                            }
+                          ],
+                          "k": "call",
+                          "name": "share"
+                        }
+                      }
+                    },
+                    {
+                      "clauses": [
+                        {
+                          "body": [
+                            {
+                              "args": [
+                                {
+                                  "k": "me"
+                                },
+                                {
+                                  "index": {
+                                    "k": "local",
+                                    "name": "index"
+                                  },
+                                  "k": "item",
+                                  "list": {
+                                    "k": "local",
+                                    "name": "lower"
+                                  }
+                                },
+                                {
+                                  "k": "local",
+                                  "name": "amount"
+                                }
+                              ],
+                              "k": "invoke",
+                              "name": "flow"
+                            },
+                            {
+                              "k": "assign",
+                              "name": "remaining",
+                              "value": {
+                                "a": {
+                                  "k": "local",
+                                  "name": "remaining"
+                                },
+                                "b": {
+                                  "k": "local",
+                                  "name": "amount"
+                                },
+                                "k": "arith",
+                                "op": "-"
+                              }
+                            }
+                          ],
+                          "when": {
+                            "a": {
+                              "k": "local",
+                              "name": "amount"
+                            },
+                            "b": 0,
+                            "k": "cmp",
+                            "op": ">"
+                          }
+                        }
+                      ],
+                      "k": "if",
+                      "otherwise": []
+                    }
+                  ],
+                  "count": {
+                    "k": "length",
+                    "list": {
+                      "k": "local",
+                      "name": "lower"
+                    }
+                  },
+                  "k": "repeat",
+                  "var": "index"
+                }
+              ],
+              "when": {
+                "a": {
+                  "k": "local",
+                  "name": "movable"
+                },
+                "b": 0,
+                "k": "cmp",
+                "op": ">"
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        },
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "field": "sediment",
+                  "k": "set",
+                  "mote": {
+                    "k": "me"
+                  },
+                  "value": {
+                    "a": {
+                      "field": "sediment",
+                      "k": "of",
+                      "mote": {
+                        "k": "me"
+                      }
+                    },
+                    "b": 1,
+                    "k": "arith",
+                    "op": "-"
+                  }
+                },
+                {
+                  "field": "soil",
+                  "k": "change",
+                  "mote": {
+                    "k": "me"
+                  },
+                  "value": 1
+                }
+              ],
+              "when": {
+                "a": {
+                  "a": {
+                    "field": "water",
+                    "k": "of",
+                    "mote": {
+                      "k": "me"
+                    }
+                  },
+                  "b": 0,
+                  "k": "cmp",
+                  "op": ">"
+                },
+                "b": {
+                  "a": {
+                    "field": "sediment",
+                    "k": "of",
+                    "mote": {
+                      "k": "me"
+                    }
+                  },
+                  "b": 0,
+                  "k": "cmp",
+                  "op": ">"
+                },
+                "k": "and"
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        }
+      ],
+      "every": 4,
+      "mode": "seq",
+      "name": "weather",
+      "on": "cell",
+      "trivia": {
+        "c": [
+          "Weather evaporates, rains out part of the vapour over a cell and passes the rest downwind, then sheds the water above soil moisture to its lower neighbours, and turns sediment under water into soil."
+        ]
+      }
+    },
+    {
+      "body": [
+        {
+          "field": "clock_life",
+          "k": "change",
+          "mote": {
+            "k": "me"
+          },
+          "value": 1
+        },
+        {
+          "body": [
+            {
+              "args": [
+                {
+                  "k": "me"
+                },
+                {
+                  "k": "local",
+                  "name": "who"
+                }
+              ],
+              "k": "invoke",
+              "name": "act"
+            }
+          ],
+          "k": "each",
+          "list": {
+            "at": {
+              "k": "me"
+            },
+            "k": "occupants",
+            "kind": "organism"
+          },
+          "var": "who"
+        },
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "field": "appetite_layer",
+                  "k": "set",
+                  "mote": {
+                    "k": "me"
+                  },
+                  "value": {
+                    "field": "appetite",
+                    "k": "of",
+                    "mote": {
+                      "at": {
+                        "k": "me"
+                      },
+                      "k": "firstOccupant",
+                      "kind": "organism"
+                    }
+                  }
+                }
+              ],
+              "when": {
+                "a": {
+                  "at": {
+                    "k": "me"
+                  },
+                  "k": "occupantCount",
+                  "kind": "organism"
+                },
+                "b": 0,
+                "k": "cmp",
+                "op": ">"
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": [
+            {
+              "field": "appetite_layer",
+              "k": "set",
+              "mote": {
+                "k": "me"
+              },
+              "value": 0
+            }
+          ]
+        }
+      ],
+      "every": 1,
+      "mode": "seq",
+      "name": "life",
+      "on": "cell",
+      "trivia": {
+        "c": [
+          "Life lets every organism in a cell act, and the cell shows the appetite of the first that remains."
+        ]
+      }
+    }
+  ],
+  "setup": {
+    "body": [
+      {
+        "k": "let",
+        "name": "rocks",
+        "value": {
+          "items": [],
+          "k": "numbers"
+        }
+      },
+      {
+        "body": [
+          {
+            "k": "let",
+            "name": "centre",
+            "value": {
+              "cell": {
+                "k": "cellIndex",
+                "mote": {
+                  "k": "local",
+                  "name": "c"
+                }
+              },
+              "k": "centreOf"
+            }
+          },
+          {
+            "k": "let",
+            "name": "point",
+            "value": {
+              "items": [
+                {
+                  "a": {
+                    "at": {
+                      "k": "local",
+                      "name": "centre"
+                    },
+                    "axis": 0,
+                    "k": "coordinate"
+                  },
+                  "b": 2.5,
+                  "k": "arith",
+                  "op": "*"
+                },
+                {
+                  "a": {
+                    "at": {
+                      "k": "local",
+                      "name": "centre"
+                    },
+                    "axis": 1,
+                    "k": "coordinate"
+                  },
+                  "b": 2.5,
+                  "k": "arith",
+                  "op": "*"
+                },
+                {
+                  "a": {
+                    "at": {
+                      "k": "local",
+                      "name": "centre"
+                    },
+                    "axis": 2,
+                    "k": "coordinate"
+                  },
+                  "b": 2.5,
+                  "k": "arith",
+                  "op": "*"
+                }
+              ],
+              "k": "numbers"
+            }
+          },
+          {
+            "k": "let",
+            "name": "relief",
+            "value": {
+              "k": "fractalNoise",
+              "octaves": 4,
+              "point": {
+                "k": "local",
+                "name": "point"
+              },
+              "seed": {
+                "fn": "xor",
+                "k": "math",
+                "x": {
+                  "k": "seed"
+                },
+                "y": 39454
+              }
+            }
+          },
+          {
+            "k": "let",
+            "name": "lifted",
+            "value": {
+              "k": "fractalNoise",
+              "octaves": 4,
+              "point": {
+                "k": "local",
+                "name": "point"
+              },
+              "seed": {
+                "fn": "xor",
+                "k": "math",
+                "x": {
+                  "k": "seed"
+                },
+                "y": 32455
+              }
+            }
+          },
+          {
+            "k": "let",
+            "name": "rock",
+            "value": {
+              "a": 100,
+              "b": {
+                "fn": "nearest",
+                "k": "math",
+                "x": {
+                  "a": {
+                    "k": "local",
+                    "name": "relief"
+                  },
+                  "b": 300,
+                  "k": "arith",
+                  "op": "*"
+                }
+              },
+              "k": "arith",
+              "op": "+"
+            }
+          },
+          {
+            "k": "append",
+            "name": "rocks",
+            "value": {
+              "k": "local",
+              "name": "rock"
+            }
+          },
+          {
+            "field": "rock",
+            "k": "set",
+            "mote": {
+              "k": "local",
+              "name": "c"
+            },
+            "value": {
+              "k": "local",
+              "name": "rock"
+            }
+          },
+          {
+            "field": "sediment",
+            "k": "set",
+            "mote": {
+              "k": "local",
+              "name": "c"
+            },
+            "value": 2
+          },
+          {
+            "field": "soil",
+            "k": "set",
+            "mote": {
+              "k": "local",
+              "name": "c"
+            },
+            "value": {
+              "k": "param",
+              "name": "soil"
+            }
+          },
+          {
+            "clauses": [
+              {
+                "body": [
+                  {
+                    "field": "uplift",
+                    "k": "set",
+                    "mote": {
+                      "k": "local",
+                      "name": "c"
+                    },
+                    "value": 1
+                  }
+                ],
+                "when": {
+                  "a": {
+                    "k": "local",
+                    "name": "lifted"
+                  },
+                  "b": 0.65,
+                  "k": "cmp",
+                  "op": ">"
+                }
+              }
+            ],
+            "k": "if",
+            "otherwise": [
+              {
+                "field": "uplift",
+                "k": "set",
+                "mote": {
+                  "k": "local",
+                  "name": "c"
+                },
+                "value": 0
+              }
+            ]
+          },
+          {
+            "field": "downwind",
+            "k": "set",
+            "mote": {
+              "k": "local",
+              "name": "c"
+            },
+            "value": {
+              "args": [
+                {
+                  "k": "cellIndex",
+                  "mote": {
+                    "k": "local",
+                    "name": "c"
+                  }
+                }
+              ],
+              "k": "call",
+              "name": "downwind_of"
+            }
+          }
+        ],
+        "k": "each",
+        "list": {
+          "k": "all",
+          "kind": "cell"
+        },
+        "var": "c"
+      },
+      {
+        "k": "let",
+        "name": "ranked",
+        "value": {
+          "k": "ascending",
+          "list": {
+            "k": "local",
+            "name": "rocks"
+          }
+        }
+      },
+      {
+        "k": "let",
+        "name": "sea",
+        "value": {
+          "index": {
+            "fn": "floor",
+            "k": "math",
+            "x": {
+              "a": {
+                "k": "length",
+                "list": {
+                  "k": "local",
+                  "name": "ranked"
+                }
+              },
+              "b": 2,
+              "k": "arith",
+              "op": "/"
+            }
+          },
+          "k": "item",
+          "list": {
+            "k": "local",
+            "name": "ranked"
+          }
+        }
+      },
+      {
+        "body": [
+          {
+            "field": "water",
+            "k": "set",
+            "mote": {
+              "k": "local",
+              "name": "c"
+            },
+            "value": {
+              "fn": "max",
+              "k": "math",
+              "x": {
+                "a": {
+                  "k": "local",
+                  "name": "sea"
+                },
+                "b": {
+                  "field": "rock",
+                  "k": "of",
+                  "mote": {
+                    "k": "local",
+                    "name": "c"
+                  }
+                },
+                "k": "arith",
+                "op": "-"
+              },
+              "y": 0
+            }
+          }
+        ],
+        "k": "each",
+        "list": {
+          "k": "all",
+          "kind": "cell"
+        },
+        "var": "c"
+      },
+      {
+        "k": "let",
+        "name": "wanted",
+        "value": {
+          "fn": "min",
+          "k": "math",
+          "x": {
+            "k": "param",
+            "name": "organisms"
+          },
+          "y": {
+            "k": "count",
+            "kind": "cell"
+          }
+        }
+      },
+      {
+        "k": "let",
+        "name": "placed",
+        "value": 0
+      },
+      {
+        "body": [
+          {
+            "k": "let",
+            "name": "site",
+            "value": {
+              "k": "below",
+              "n": {
+                "k": "count",
+                "kind": "cell"
+              }
+            }
+          },
+          {
+            "clauses": [
+              {
+                "body": [
+                  {
+                    "k": "bump",
+                    "name": "placed",
+                    "value": 1
+                  },
+                  {
+                    "k": "let",
+                    "name": "first_gene",
+                    "value": {
+                      "fn": "floor",
+                      "k": "math",
+                      "x": {
+                        "a": {
+                          "k": "random"
+                        },
+                        "b": 16,
+                        "k": "arith",
+                        "op": "*"
+                      }
+                    }
+                  },
+                  {
+                    "k": "let",
+                    "name": "second_gene",
+                    "value": {
+                      "fn": "floor",
+                      "k": "math",
+                      "x": {
+                        "a": {
+                          "k": "random"
+                        },
+                        "b": 16,
+                        "k": "arith",
+                        "op": "*"
+                      }
+                    }
+                  },
+                  {
+                    "k": "let",
+                    "name": "third_gene",
+                    "value": {
+                      "fn": "floor",
+                      "k": "math",
+                      "x": {
+                        "a": {
+                          "k": "random"
+                        },
+                        "b": 16,
+                        "k": "arith",
+                        "op": "*"
+                      }
+                    }
+                  },
+                  {
+                    "at": {
+                      "cell": {
+                        "k": "local",
+                        "name": "site"
+                      },
+                      "k": "centreOf"
+                    },
+                    "fields": [
+                      {
+                        "field": "biomass",
+                        "value": 8
+                      },
+                      {
+                        "field": "appetite",
+                        "value": {
+                          "k": "local",
+                          "name": "first_gene"
+                        }
+                      },
+                      {
+                        "field": "thrift",
+                        "value": {
+                          "k": "local",
+                          "name": "second_gene"
+                        }
+                      },
+                      {
+                        "field": "investment",
+                        "value": {
+                          "k": "local",
+                          "name": "third_gene"
+                        }
+                      }
+                    ],
+                    "k": "spawn",
+                    "kind": "organism"
+                  }
+                ],
+                "when": {
+                  "a": {
+                    "k": "length",
+                    "list": {
+                      "cell": {
+                        "k": "local",
+                        "name": "site"
+                      },
+                      "k": "occupantsAt",
+                      "kind": "organism"
+                    }
+                  },
+                  "b": 0,
+                  "k": "cmp",
+                  "op": "=="
+                }
+              }
+            ],
+            "k": "if",
+            "otherwise": []
+          }
+        ],
+        "k": "repeatUntil",
+        "limit": 65536,
+        "until": {
+          "a": {
+            "k": "local",
+            "name": "placed"
+          },
+          "b": {
+            "k": "local",
+            "name": "wanted"
+          },
+          "k": "cmp",
+          "op": ">="
+        },
+        "var": "attempt"
+      }
+    ],
+    "salt": 39454,
+    "trivia": {
+      "c": [
+        "The planet is laid out from noise: rock from the continents, the cells tectonics lifts, the cell the wind carries vapour to, soil everywhere and oceans up to the median rock, then organisms are placed at random on distinct cells with random genes."
+      ]
+    }
+  },
+  "space": {
+    "frequency": {
+      "k": "param",
+      "name": "size"
+    },
+    "shape": "sphere"
+  },
+  "title": "A geodesic planet where slow tectonics, medium weather and fast life share one ledger of water and matter, and organisms with interacting genes evolve on the soil their ancestors left.",
+  "v": 2
+}
