@@ -242,19 +242,16 @@ export const panelTabs = style({
   selectors: { "&[hidden]": { display: "none" } },
 });
 
-/** The side padding of a model tab, in pixels: the three labels and their padding fit the side panel at its opening width with room for a wider font. */
-const TAB_PADDING_PX = 4;
-
 /** The model view's tab list: one row at the side panel's narrowest, so no tab sits alone on a second row, and scrolling sideways where the panel is dragged narrower than its labels. */
 export const modelTabList = style({
   // The doubled class outranks the wrapping Mantine gives the list.
   selectors: { "&&": { flexWrap: "nowrap", overflowX: "auto", scrollbarWidth: "none" } },
 });
 
-/** A tab of the model view: its label plus an equal share of the row's free space, with less padding than Mantine's, so the three fit the side panel at its narrowest whatever the font's metrics. */
+/** A tab of the model view: its label plus an equal share of the row's free space, with no fixed padding, so the three fit the side panel as it narrows with the window whatever the font's metrics. */
 export const modelTab = style({
   // The doubled class outranks the padding Mantine gives a tab.
-  selectors: { "&&": { flex: "1 1 auto", paddingInline: rem(TAB_PADDING_PX) } },
+  selectors: { "&&": { flex: "1 1 auto", paddingInline: 0 } },
 });
 
 /** A tab's panel, filling what the tab list leaves and scrolling inside itself. */
