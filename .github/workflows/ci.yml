@@ -175,6 +175,9 @@ jobs:
     container:
       image: mcr.microsoft.com/playwright:v1.64.1-noble
       options: --init --ipc=host
+    # Firefox starts only when $HOME is owned by the user running it, and a container job's default HOME belongs to another user, so the job runs with the image's own.
+    env:
+      HOME: /root
     strategy:
       fail-fast: false
       matrix:
@@ -235,6 +238,9 @@ jobs:
     container:
       image: mcr.microsoft.com/playwright:v1.64.1-noble
       options: --init --ipc=host
+    # Firefox starts only when $HOME is owned by the user running it, and a container job's default HOME belongs to another user, so the job runs with the image's own.
+    env:
+      HOME: /root
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -508,7 +514,9 @@ jobs:
       fail-fast: false
       matrix:
         engine: [chromium, firefox, webkit]
+    # Firefox starts only when $HOME is owned by the user running it, and a container job's default HOME belongs to another user, so the job runs with the image's own.
     env:
+      HOME: /root
       MOTES_DEPLOYED_URL: ${{ needs.pages-deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
