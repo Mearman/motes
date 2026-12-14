@@ -463,3 +463,47 @@ describe("a document changed from outside", () => {
     expect(emptySockets(workspace)).toEqual([]);
   });
 });
+
+describe("the order the rules run in", () => {
+  it("moves a rule later from its menu, reading back in the new order, and undo puts it back", async () => {
+    const [rule] = LIFE.rules;
+    if (rule === undefined) {
+      throw new Error("life has a rule");
+    }
+    const two = schemaDocument({ ...LIFE, rules: [rule, { ...rule, name: "second" }] });
+    const workspace = drawn(two);
+    const first = workspace
+      .getBlocksByType("motes_rule", false)
+      .find((block) => block.getFieldValue("name") === "life");
+    const later =
+      first === undefined
+        ? undefined
+        : blockMenu(first).find((action) => action.text === "Run later");
+    if (later === undefined) {
+      throw new Error("a rule offers to run later");
+    }
+    expect(later.enabled).toBe(true);
+    later.run();
+    expect(schemaDocument(readWorkspace(workspace).draft).rules.map((each) => each.name)).toEqual([
+      "second",
+      "life",
+    ]);
+    // Blockly records an event for undo once the events queued in this turn have fired.
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
+    workspace.undo(false);
+    expect(schemaDocument(readWorkspace(workspace).draft).rules.map((each) => each.name)).toEqual([
+      "life",
+      "second",
+    ]);
+  });
+
+  it("offers no earlier place to the first rule and no later one to the last", () => {
+    const workspace = drawn(LIFE);
+    const [only] = workspace.getBlocksByType("motes_rule", false);
+    const actions =
+      only === undefined ? [] : blockMenu(only).filter((action) => action.text.startsWith("Run "));
+    expect(actions.map((action) => action.enabled)).toEqual([false, false]);
+  });
+});
