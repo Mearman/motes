@@ -2,7 +2,7 @@ name: CI
 
 # Every check, the GitHub Pages deployment, the release and the publishing of every package, in one workflow: the registries' trusted publishers name this file.
 #
-# A pull request runs the checks and builds and smoke-tests every package at a stand-in version, publishing nothing. A push to main runs the checks and deploys the app to Pages. A scheduled run (every three hours, so releases are bounded by design below crates.io's per-crate daily cap) runs the checks and lets semantic-release cut the next tag and GitHub Release from the conventional commits since the last tag; when it cuts one, the same run builds every package from that tag, smoke-tests the packed artefacts and publishes them: the crate `motes` then the command line `motes-cli` to crates.io, the wheels and sdist of `motes` to PyPI, and `@mearman/motes-wasm` then `@mearman/motes` to npm. A tag pushed with GITHUB_TOKEN starts no workflow, which is why the publishing runs here rather than on the tag.
+# A pull request runs the checks and builds and smoke-tests every package at a stand-in version, publishing nothing. A push to main runs the checks, deploys the app to Pages and, when the eligibility job allows (a releasable conventional commit since the last release and the minimum interval since it, which keeps releases below crates.io's per-crate daily cap), lets semantic-release cut the next tag and GitHub Release from the conventional commits since the last tag. A scheduled run does the same as a best-effort catch-up and never waits; GitHub may delay or drop it, so nothing depends on it. When a run cuts a tag, the same run builds every package from that tag, smoke-tests the packed artefacts and publishes them: the crate `motes` then the command line `motes-cli` to crates.io, the wheels and sdist of `motes` to PyPI, and `@mearman/motes-wasm` then `@mearman/motes` to npm. A tag pushed with GITHUB_TOKEN starts no workflow, which is why the publishing runs here rather than on the tag.
 #
 # A manual run (`gh workflow run ci.yml --ref main -f tag=v1.2.3`) builds and publishes that existing tag again and skips the checks and the release, which already passed for it; each publish skips a version its registry already holds, so the run finishes what an earlier one left unpublished. A manual run with no tag runs the checks and the release as a push to main would, then publishes whatever tag the release cuts. Nothing is committed back: the tag is the version.
 
@@ -10,7 +10,7 @@ on:
   push:
     branches: [main]
   pull_request:
-  # The only trigger that releases: a push to main checks and deploys but never cuts a version, so the release rate is set by this schedule and not by how often changes merge. crates.io refuses a crate's versions past a daily cap (see docs/publishing.md); every three hours is at most eight releases a day, and a run with no releasable commit cuts none.
+  # A best-effort catch-up for commits that arrived inside the release interval with no later push: GitHub documents scheduled runs as delayed or dropped under load, so releases never depend on it. A push to main releases through the eligibility job, whose minimum interval (scripts/release-eligibility.ts) is what keeps releases below crates.io's per-crate daily cap (docs/publishing.md); the schedule goes through the same job, so it cannot release faster than a push can.
   schedule:
     - cron: "17 */3 * * *"
   workflow_dispatch:
@@ -578,13 +578,42 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  # Decides whether this run may release: a releasable conventional commit since the last release and the minimum interval since it was published (scripts/release-eligibility.ts, which derives the interval from the registry's daily cap). A push waits out the rest of the interval here, in a job of its own, so the release needs no cron delivery; it gives way when a newer commit has reached main, whose own run releases instead. A scheduled run only checks. A manual run with no tag is always eligible. The release job decides again from live state before it cuts anything.
+  eligibility:
+    name: Release eligibility
+    if: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && !(github.event_name == 'workflow_dispatch' && inputs.tag != '') }}
+    runs-on: ubuntu-latest
+    # The longest wait is the interval itself, plus time to read the repository either side of it.
+    timeout-minutes: 200
+    permissions:
+      contents: read
+    outputs:
+      eligible: ${{ steps.decide.outputs.eligible }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The commits since the last tag, and the tags.
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODE: ${{ github.event_name == 'push' && 'wait' || github.event_name == 'workflow_dispatch' && 'manual' || 'check' }}
+        run: node scripts/release-eligibility.ts "$MODE"
+
   # Releases only what the check, WebAssembly, Python, smoke, engines and Rust jobs passed, so a red commit is never tagged or published. semantic-release cuts the tag and the GitHub Release and publishes nothing; the tag it cuts, if any, is this job's output, which the packaging jobs below build and publish. A release commits nothing: the tag is the version.
   release:
     name: Release
-    needs: [check, wasm, pyodide, corpus, python, smoke, engines, rust]
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.tag == ''))
+    needs: [eligibility, check, wasm, pyodide, corpus, python, smoke, engines, rust]
+    if: github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.tag == '') || ((github.event_name == 'push' || github.event_name == 'schedule') && needs.eligibility.outputs.eligible == 'true'))
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # One release at a time, queued rather than cancelled, so the decision below is made after any earlier release has published and two runs cannot both pass the interval.
+    concurrency:
+      group: release
+      cancel-in-progress: false
     permissions:
       contents: write
       issues: write
@@ -603,9 +632,17 @@ jobs:
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
+      # The eligibility job decided from the state when its run began, and an earlier release may have published since; decide again from the live state, serialised by the concurrency group. A manual run is always eligible.
+      - id: decide
+        name: Check the release is still eligible
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODE: ${{ github.event_name == 'workflow_dispatch' && 'manual' || 'check' }}
+        run: node scripts/release-eligibility.ts "$MODE"
       # The new tag is the one at HEAD after semantic-release that was not there before it, so re-running this job on a commit already released yields no tag and publishes nothing again.
       - id: release
         name: Cut the release
+        if: ${{ steps.decide.outputs.eligible == 'true' }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -620,7 +657,7 @@ jobs:
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
-  # The version the packaging jobs build and the commit they build it from: on a pull request, the stand-in v9.9.9 from the pull request's own commit, so every package is built and smoke-tested though nothing is published; a push to main has none, since only a scheduled or manual run releases; otherwise the tag a manual run names, else the one the release cut, from that tag's commit, else none, and then every packaging and publish job skips.
+  # The version the packaging jobs build and the commit they build it from: on a pull request, the stand-in v9.9.9 from the pull request's own commit, so every package is built and smoke-tested though nothing is published; the tag a manual run names; otherwise the one the release cut, from that tag's commit; else none (a push or scheduled run that was not eligible, or whose release was skipped or queued out), and then every packaging and publish job skips.
   version:
     name: Release tag
     needs: release
@@ -644,14 +681,13 @@ jobs:
             echo "tag=v9.9.9" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          if [ "$EVENT_NAME" = push ]; then
-            echo "tag=" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
           if [ -n "$INPUT_TAG" ]; then
             tag="$INPUT_TAG"
           elif [ "$RELEASE_RESULT" = success ]; then
             tag="$RELEASED_TAG"
+          elif [ "$EVENT_NAME" = push ] || [ "$EVENT_NAME" = schedule ]; then
+            echo "tag=" >> "$GITHUB_OUTPUT"
+            exit 0
           else
             echo "a manual run with no tag must run on main, where the release can cut one; name a tag to publish an existing one" >&2
             exit 1
