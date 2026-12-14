@@ -202,6 +202,32 @@ export async function offlineReady(page: Page, watch: FaultWatch): Promise<void>
 }
 
 /**
+ * Waits for the page to show a build after the user took an update: the waiting service worker must activate, take the page over and reload it. When the page still shows the old build, the test keeps a description of the service worker's registration (which of its installing, waiting and active workers exist and in which state), whether the page's controller changed and the caches, so a stalled activation, a lost message to the waiting worker and a reload that never followed the takeover can be told apart from the report.
+ * @param page - The app's page.
+ * @param watch - The fault watch of the page's context.
+ * @param build - The build the page must show.
+ * @param timeout - How long the page may take to show it, in milliseconds.
+ */
+export async function updateTaken(
+  page: Page,
+  watch: FaultWatch,
+  build: string,
+  timeout: number,
+): Promise<void> {
+  try {
+    await expect(page.getByTestId("offline-status")).toHaveAttribute("data-build", build, {
+      timeout,
+    });
+  } catch (error) {
+    await test.info().attach("service-worker-update.txt", {
+      body: await watch.describeInstall(),
+      contentType: "text/plain",
+    });
+    throw error;
+  }
+}
+
+/**
  * Cuts the network the way each engine allows. Every engine is set offline. Chromium also aborts every request that reaches the network, which never touches one its service worker answers from the caches. Firefox and WebKit are set offline only: with a route in place, Firefox's navigations failed offline though the service worker controlled the page, and WebKit applies routes before its service worker, so a route refuses even the requests the service worker would answer ("Blocked by Web Inspector").
  * @param context - The browser context.
  * @param browserName - The engine.

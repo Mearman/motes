@@ -3,7 +3,14 @@ import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { VERSION_FILE } from "../app/src/offline/paths.ts";
-import { controlled, cutNetwork, offlineReady, READY_MS, watchFaults } from "./support/offline.ts";
+import {
+  controlled,
+  cutNetwork,
+  offlineReady,
+  READY_MS,
+  updateTaken,
+  watchFaults,
+} from "./support/offline.ts";
 import { NEXT_BUILD, NEXT_BUILD_ID } from "./support/next-build.ts";
 import { serveBuild } from "./support/static-server.ts";
 
@@ -93,7 +100,7 @@ test("a redeployment is offered without interrupting a running simulation, and o
       .getByRole("button", { name: "Pause" })
       .click();
     await prompt.getByRole("button", { name: "Reload" }).click();
-    await expect(status).toHaveAttribute("data-build", second, { timeout: VIEW_MS });
+    await updateTaken(page, watch, second, VIEW_MS);
     await expect(page.locator('meta[name="motes-build"]')).toHaveAttribute("content", second);
     await offlineReady(page, watch);
 
