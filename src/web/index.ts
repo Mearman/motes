@@ -115,6 +115,8 @@ export {
 } from "./globe.ts";
 export type { CellMesh, CellPolygons, SphereCells } from "./globe.ts";
 export { buildOrbitalScene, orbitalScenePoint, pickOrbital } from "./orbital.ts";
+export { sceneStyleOf } from "./scene-scheme.ts";
+export type { SceneScheme } from "./scene-scheme.ts";
 export type { OrbitalPickHit, OrbitalScene } from "./orbital.ts";
 export {
   buildTopopolisMesh,
