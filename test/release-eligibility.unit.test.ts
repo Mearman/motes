@@ -15,6 +15,8 @@ import {
 const HOUR_MS = 3_600_000;
 const HOURS_PER_DAY = 24;
 
+const MANY_INTERVALS = 10;
+
 const NOW = new Date("2026-01-10T12:00:00Z");
 
 /**
@@ -87,7 +89,9 @@ describe("the decision", () => {
   });
 
   it("releases nothing when no commit releases, however long ago the last release was", () => {
-    expect(decide([CHORE], ago(10 * MIN_RELEASE_INTERVAL_MS), NOW).eligible).toBe(false);
+    expect(decide([CHORE], ago(MANY_INTERVALS * MIN_RELEASE_INTERVAL_MS), NOW).eligible).toBe(
+      false,
+    );
     expect(decide([], undefined, NOW).eligible).toBe(false);
   });
 
@@ -152,6 +156,15 @@ describe("running a mode", () => {
     const { env, sleeps } = world([{ commits: [FIX], lastReleaseAt: HOUR_AGO, tip: "b" }], NOW);
     const decision = run("wait", "a", env);
     expect(decision.eligible).toBe(false);
+    expect(sleeps).toEqual([]);
+  });
+
+  it("wait gives way to a newer commit even when this one could release at once", () => {
+    const { env, sleeps } = world(
+      [{ commits: [FIX], lastReleaseAt: ago(MIN_RELEASE_INTERVAL_MS), tip: "b" }],
+      NOW,
+    );
+    expect(run("wait", "a", env).eligible).toBe(false);
     expect(sleeps).toEqual([]);
   });
 

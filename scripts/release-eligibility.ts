@@ -10,7 +10,14 @@ import { commitTypes } from "../release.config.ts";
  * Usage: `node scripts/release-eligibility.ts <mode>`, writing `eligible=true|false` and `reason=...` to `GITHUB_OUTPUT`. `check` decides once. `wait` (a push) sleeps until the interval has passed when only the interval stands in the way, and gives up when a newer commit has reached `main`, since that commit's own run takes over. `manual` (a manual run with no tag) is always eligible: a person chose to release, and semantic-release cuts nothing when there is nothing to release.
  */
 
-const MS_PER_HOUR = 3_600_000;
+const MS_PER_MINUTE = 60_000;
+
+const MINUTES_PER_HOUR = 60;
+
+const MS_PER_HOUR = MS_PER_MINUTE * MINUTES_PER_HOUR;
+
+/** A single 32-bit cell, which `Atomics.wait` needs to sleep on. */
+const SLEEP_CELL_BYTES = 4;
 
 const HOURS_PER_DAY = 24;
 
@@ -53,6 +60,15 @@ export function releases(commit: Commit): boolean {
   return commitTypes.some((t) => t.type === match.groups?.type && t.release !== false);
 }
 
+/**
+ * Rounds a duration up to whole minutes, for messages.
+ * @param ms - The duration in milliseconds.
+ * @returns Whole minutes.
+ */
+function minutes(ms: number): number {
+  return Math.ceil(ms / MS_PER_MINUTE);
+}
+
 /** What the interval and the commits together decide. */
 export interface Decision {
   /** Whether a release may be cut now. */
@@ -85,7 +101,7 @@ export function decide(
     return {
       eligible: false,
       remainingMs,
-      reason: `${Math.ceil(remainingMs / 60_000)} minutes of the ${MIN_RELEASE_INTERVAL_HOURS} hour interval remain`,
+      reason: `${String(minutes(remainingMs))} minutes of the ${String(MIN_RELEASE_INTERVAL_HOURS)} hour interval remain`,
     };
   }
 
@@ -121,13 +137,18 @@ export function run(mode: "check" | "wait" | "manual", sha: string, env: Environ
   for (;;) {
     const state = env.snapshot();
     const decision = decide(state.commits, state.lastReleaseAt, env.now());
-    const onlyTheIntervalWaits =
-      !decision.eligible && decision.remainingMs > 0 && state.commits.some(releases);
-    if (mode === "check" || !onlyTheIntervalWaits) {
+    if (mode === "check" || !state.commits.some(releases)) {
       return decision;
     }
     if (state.tip !== sha) {
-      return { ...decision, reason: "a newer commit on main will release instead" };
+      return {
+        eligible: false,
+        remainingMs: decision.remainingMs,
+        reason: "a newer commit on main will release instead",
+      };
+    }
+    if (decision.eligible) {
+      return decision;
     }
     env.sleep(decision.remainingMs);
   }
@@ -164,12 +185,23 @@ function liveSnapshot(repository: string): Snapshot {
     .filter((entry) => entry !== "")
     .map((entry) => {
       const [subject = "", body = ""] = entry.split("\x00");
+
       return { subject, body };
     });
   const published =
     tag === undefined
       ? undefined
-      : output("gh", ["release", "view", tag, "--repo", repository, "--json", "publishedAt", "--jq", ".publishedAt"]);
+      : output("gh", [
+          "release",
+          "view",
+          tag,
+          "--repo",
+          repository,
+          "--json",
+          "publishedAt",
+          "--jq",
+          ".publishedAt",
+        ]);
 
   return { commits, lastReleaseAt: published === undefined ? undefined : new Date(published), tip };
 }
@@ -177,7 +209,7 @@ function liveSnapshot(repository: string): Snapshot {
 if (import.meta.main) {
   const mode = process.argv[2];
   if (mode !== "check" && mode !== "wait" && mode !== "manual") {
-    throw new Error(`expected a mode of check, wait or manual, received "${mode}"`);
+    throw new Error(`expected a mode of check, wait or manual, received "${String(mode)}"`);
   }
   const sha = process.env.GITHUB_SHA ?? "";
   const repository = process.env.GITHUB_REPOSITORY ?? "";
@@ -185,13 +217,14 @@ if (import.meta.main) {
     snapshot: () => liveSnapshot(repository),
     now: () => new Date(),
     sleep: (ms) => {
-      console.log(`waiting ${Math.ceil(ms / 60_000)} minutes for the release interval`);
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+      console.log(`waiting ${String(minutes(ms))} minutes for the release interval`);
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(SLEEP_CELL_BYTES)), 0, 0, ms);
     },
   });
-  console.log(`eligible=${decision.eligible}: ${decision.reason}`);
+  const eligible = String(decision.eligible);
+  console.log(`eligible=${eligible}: ${decision.reason}`);
   const outputFile = process.env.GITHUB_OUTPUT;
   if (outputFile !== undefined && outputFile !== "") {
-    appendFileSync(outputFile, `eligible=${decision.eligible}\nreason=${decision.reason}\n`);
+    appendFileSync(outputFile, `eligible=${eligible}\nreason=${decision.reason}\n`);
   }
 }
