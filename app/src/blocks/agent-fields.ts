@@ -23,7 +23,8 @@ function memberOf(node: unknown, key: string): unknown {
  */
 function numberRangeFields(key: string, range: unknown): Fields {
   const names = numberRangeNames(key);
-  const [min, max] = Array.isArray(range) ? range : [];
+  const ends: readonly unknown[] = Array.isArray(range) ? range : [];
+  const [min, max] = ends;
 
   return {
     [names.max]: typeof max === "number" ? max : 1,

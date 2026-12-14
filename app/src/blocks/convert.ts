@@ -367,7 +367,9 @@ class StateWriter {
         break;
       }
       case "agentColour": {
-        Object.assign(fields, agentColourFields(key, value));
+        for (const [name, field] of Object.entries(agentColourFields(key, value))) {
+          fields[name] = field;
+        }
         break;
       }
       case "agentHeading": {
@@ -379,7 +381,9 @@ class StateWriter {
         break;
       }
       case "agentSize": {
-        Object.assign(fields, agentSizeFields(key, value));
+        for (const [name, field] of Object.entries(agentSizeFields(key, value))) {
+          fields[name] = field;
+        }
         break;
       }
       case "choiceValue": {
