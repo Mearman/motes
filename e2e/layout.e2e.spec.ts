@@ -9,7 +9,7 @@ import { layoutEntry } from "./support/dock.ts";
 import { settleBox } from "./support/settle.ts";
 import { showView, viewControl } from "./support/views.ts";
 
-/** Models running across multiple coupled Rust Atlas tiers that display an architecture notice rather than a single-tier Blockly workspace. */
+/** Models of several coupled tiers, which the block dialect cannot express yet: their Blocks view says they are code only, and their TypeScript and Python are shown. */
 const MULTI_TIER_IDS: ReadonlySet<string> = new Set(
   listModels()
     .filter((model) => model.multiTier === true)
@@ -589,7 +589,7 @@ for (const size of [SIZES[1], SIZES[2]]) {
       await page.goto(`/${href}`);
       if (MULTI_TIER_IDS.has(id)) {
         await expect(page.getByRole("region", { name: "Model source" })).toContainText(
-          "three-tier coupled Atlas hierarchy",
+          "is code only",
           { timeout: DRAW_MS },
         );
 
