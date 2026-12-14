@@ -2,12 +2,14 @@
   "compilerOptions": {
     "allowImportingTsExtensions": false,
     "declaration": true,
+    "incremental": true,
     "lib": ["ES2023", "ESNext.Disposable"],
     "noEmit": false,
     "outDir": "dist",
     "rewriteRelativeImportExtensions": true,
     "rootDir": "src",
     "sourceMap": true,
+    "tsBuildInfoFile": ".cache/tsc/build.tsbuildinfo",
     "types": []
   },
   "extends": "./tsconfig.json",

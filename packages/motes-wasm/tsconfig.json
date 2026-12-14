@@ -1,4 +1,8 @@
 {
+  "compilerOptions": {
+    "incremental": true,
+    "tsBuildInfoFile": "../../.cache/tsc/wasm.tsbuildinfo"
+  },
   "extends": "../../tsconfig.json",
   "include": ["src", "test"]
 }

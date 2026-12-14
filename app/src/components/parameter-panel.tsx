@@ -13,7 +13,8 @@ import {
   TextInput,
   Tooltip,
 } from "@mantine/core";
-import { IconFilter, IconRotate2 } from "@tabler/icons-react";
+import IconFilter from "@tabler/icons-react/icons/IconFilter";
+import IconRotate2 from "@tabler/icons-react/icons/IconRotate2";
 import { useId, useState } from "react";
 import type { KeyboardEvent, ReactElement } from "react";
 import type { ModelDefinition, ParameterSpec, ParameterValue } from "@mearman/motes-wasm";

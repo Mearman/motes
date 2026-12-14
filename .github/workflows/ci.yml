@@ -75,6 +75,13 @@ jobs:
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
+      - uses: actions/cache@v4
+        with:
+          path: .cache
+          key: ${{ runner.os }}-check-${{ hashFiles('pnpm-lock.yaml', 'eslint.config.ts') }}-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-check-${{ hashFiles('pnpm-lock.yaml', 'eslint.config.ts') }}-
+            ${{ runner.os }}-check-
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
@@ -96,7 +103,12 @@ jobs:
       - uses: actions/checkout@v4
       - run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
+        with:
+          key: pyodide
+          cache-on-failure: true
       - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
       - run: corepack enable
       - uses: actions/setup-node@v4
         with:
@@ -104,6 +116,14 @@ jobs:
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/.pyodide-xbuildenv-0.34.4
+          key: ${{ runner.os }}-pyodide-xbuildenv-${{ hashFiles('scripts/build-pyodide-wheel.ts') }}
+      - uses: actions/cache@v4
+        with:
+          path: .cache/motes-build
+          key: ${{ runner.os }}-pyodide-build-${{ hashFiles('Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', 'crates/motes/**', 'crates/motes-host/**', 'crates/motes-py/**', 'scripts/build-pyodide-wheel.ts', 'scripts/build-cache.ts') }}
       - run: pnpm build:pyodide
       - uses: actions/upload-artifact@v4
         with:
@@ -128,6 +148,12 @@ jobs:
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
+      - uses: actions/cache@v4
+        with:
+          path: .cache/motes-build
+          key: ${{ runner.os }}-wasm-build-${{ hashFiles('Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', 'crates/motes/**', 'crates/motes-host/**', 'crates/motes-wasm/**', 'packages/motes-wasm/package.json', 'packages/motes-wasm/src/**', 'scripts/build-wasm.ts', 'scripts/build-cache.ts') }}
+          restore-keys: |
+            ${{ runner.os }}-wasm-build-
       - run: pnpm build:wasm
       - run: pnpm typecheck:wasm
       - run: pnpm test:wasm
@@ -168,6 +194,12 @@ jobs:
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
+      - uses: actions/cache@v4
+        with:
+          path: .cache/motes-build
+          key: ${{ runner.os }}-engine-build-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-engine-build-
       - uses: actions/cache@v4
         id: browsers
         with:
@@ -302,6 +334,8 @@ jobs:
       - run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
       - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
       - run: uvx maturin@1.16.0 build --release --locked --out dist
       - run: uv venv --python ${{ matrix.python }} .venv
       - run: uv pip install --python .venv --group ${{ matrix.group }}
@@ -339,6 +373,8 @@ jobs:
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
       - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
       - uses: actions/download-artifact@v4
         with:
           name: motes-wasm
@@ -575,6 +611,7 @@ jobs:
         with:
           ref: ${{ needs.version.outputs.ref }}
       - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
       - uses: actions/setup-node@v4
         with:
           node-version: 26
@@ -615,6 +652,10 @@ jobs:
       # The stamp reads the workspace members through cargo.
       - run: rustup toolchain install
         shell: bash
+      - if: matrix.manylinux == ''
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: wheels-${{ matrix.name }}
       - uses: actions/setup-node@v4
         with:
           node-version: 26
@@ -755,10 +796,13 @@ jobs:
         with:
           ref: ${{ needs.version.outputs.ref }}
       - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
       - uses: actions/setup-node@v4
         with:
           node-version: 26
       - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
       - uses: actions/download-artifact@v4
         with:
           name: release-npm
@@ -791,6 +835,7 @@ jobs:
         with:
           ref: ${{ needs.version.outputs.ref }}
       - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
       - uses: actions/setup-node@v4
         with:
           node-version: 26
@@ -825,6 +870,7 @@ jobs:
         with:
           ref: ${{ needs.version.outputs.ref }}
       - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
       - uses: actions/setup-node@v4
         with:
           node-version: 26

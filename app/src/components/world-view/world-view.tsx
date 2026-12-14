@@ -5,7 +5,9 @@ import {
   useComputedColorScheme,
   VisuallyHidden,
 } from "@mantine/core";
-import { IconFocusCentered, IconZoomIn, IconZoomOut } from "@tabler/icons-react";
+import IconFocusCentered from "@tabler/icons-react/icons/IconFocusCentered";
+import IconZoomIn from "@tabler/icons-react/icons/IconZoomIn";
+import IconZoomOut from "@tabler/icons-react/icons/IconZoomOut";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent, PointerEvent, ReactElement } from "react";
 import {

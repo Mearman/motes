@@ -18,13 +18,11 @@ import {
 } from "@mantine/core";
 import type { MantineColorScheme } from "@mantine/core";
 import { modals } from "@mantine/modals";
-import {
-  IconExternalLink,
-  IconFlask,
-  IconKeyboard,
-  IconPlus,
-  IconSearch,
-} from "@tabler/icons-react";
+import IconExternalLink from "@tabler/icons-react/icons/IconExternalLink";
+import IconFlask from "@tabler/icons-react/icons/IconFlask";
+import IconKeyboard from "@tabler/icons-react/icons/IconKeyboard";
+import IconPlus from "@tabler/icons-react/icons/IconPlus";
+import IconSearch from "@tabler/icons-react/icons/IconSearch";
 import { useState } from "react";
 import type { ReactElement } from "react";
 import { CATEGORY_COLOURS, CATEGORY_TITLES } from "../components/categories.ts";

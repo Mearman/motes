@@ -17,14 +17,12 @@ import {
   Tooltip,
   VisuallyHidden,
 } from "@mantine/core";
-import {
-  IconCheck,
-  IconLayoutBottombar,
-  IconLayoutSidebarRight,
-  IconLayoutNavbar,
-  IconPlayerPlay,
-  IconPlayerStop,
-} from "@tabler/icons-react";
+import IconCheck from "@tabler/icons-react/icons/IconCheck";
+import IconLayoutBottombar from "@tabler/icons-react/icons/IconLayoutBottombar";
+import IconLayoutNavbar from "@tabler/icons-react/icons/IconLayoutNavbar";
+import IconLayoutSidebarRight from "@tabler/icons-react/icons/IconLayoutSidebarRight";
+import IconPlayerPlay from "@tabler/icons-react/icons/IconPlayerPlay";
+import IconPlayerStop from "@tabler/icons-react/icons/IconPlayerStop";
 import { useEffect, useState } from "react";
 import type { ReactElement, ReactNode, SyntheticEvent } from "react";
 import { runPythonModel } from "../runtime/python-client.ts";

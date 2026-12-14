@@ -18,13 +18,11 @@ import {
   Tooltip,
   useComputedColorScheme,
 } from "@mantine/core";
-import {
-  IconAlertTriangle,
-  IconCircleCheck,
-  IconCode,
-  IconLayoutColumns,
-  IconPuzzle,
-} from "@tabler/icons-react";
+import IconAlertTriangle from "@tabler/icons-react/icons/IconAlertTriangle";
+import IconCircleCheck from "@tabler/icons-react/icons/IconCircleCheck";
+import IconCode from "@tabler/icons-react/icons/IconCode";
+import IconLayoutColumns from "@tabler/icons-react/icons/IconLayoutColumns";
+import IconPuzzle from "@tabler/icons-react/icons/IconPuzzle";
 import { useEffect, useId, useMemo, useState } from "react";
 import type { ReactElement } from "react";
 import { BlocksView } from "./blocks-view.tsx";

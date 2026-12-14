@@ -1,5 +1,6 @@
 {
   "compilerOptions": {
+    "incremental": true,
     "jsx": "react-jsx",
     "lib": [
       "ES2023",
@@ -16,6 +17,7 @@
         "../src/*/index.ts"
       ]
     },
+    "tsBuildInfoFile": "../.cache/tsc/app.tsbuildinfo",
     "types": [
       "vite/client",
       "vite-plugin-pwa/react",

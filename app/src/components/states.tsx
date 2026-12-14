@@ -1,5 +1,6 @@
 import { Alert, Button, Group, Skeleton, Stack, Text, Title, VisuallyHidden } from "@mantine/core";
-import { IconAlertTriangle, IconArrowLeft } from "@tabler/icons-react";
+import IconAlertTriangle from "@tabler/icons-react/icons/IconAlertTriangle";
+import IconArrowLeft from "@tabler/icons-react/icons/IconArrowLeft";
 import { Component } from "react";
 import type { ReactElement, ReactNode } from "react";
 import { log } from "../workbench/output-log.ts";

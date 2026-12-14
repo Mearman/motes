@@ -6,7 +6,10 @@ import {
   useMantineColorScheme,
 } from "@mantine/core";
 import { spotlight } from "@mantine/spotlight";
-import { IconLink, IconMoon, IconSun, IconTerminal2 } from "@tabler/icons-react";
+import IconLink from "@tabler/icons-react/icons/IconLink";
+import IconMoon from "@tabler/icons-react/icons/IconMoon";
+import IconSun from "@tabler/icons-react/icons/IconSun";
+import IconTerminal2 from "@tabler/icons-react/icons/IconTerminal2";
 import type { ReactElement } from "react";
 import { UpdateStatus } from "../components/update-prompt.tsx";
 import { OfflineStatus } from "../offline/offline-status.tsx";

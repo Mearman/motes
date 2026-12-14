@@ -1,5 +1,6 @@
 import { Alert, Button, Group, Text } from "@mantine/core";
-import { IconAlertTriangle, IconRefresh } from "@tabler/icons-react";
+import IconAlertTriangle from "@tabler/icons-react/icons/IconAlertTriangle";
+import IconRefresh from "@tabler/icons-react/icons/IconRefresh";
 import { Component } from "react";
 import type { ReactNode } from "react";
 

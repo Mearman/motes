@@ -11,7 +11,8 @@ import {
   Text,
   Tooltip,
 } from "@mantine/core";
-import { IconPlayerPauseFilled, IconPlayerPlayFilled } from "@tabler/icons-react";
+import IconPlayerPauseFilled from "@tabler/icons-react/icons/IconPlayerPauseFilled";
+import IconPlayerPlayFilled from "@tabler/icons-react/icons/IconPlayerPlayFilled";
 import { useEffect, useState } from "react";
 import type { ReactElement } from "react";
 import { defaultCamera } from "@mearman/motes/web";

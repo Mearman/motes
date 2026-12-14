@@ -39,3 +39,16 @@ indexing_slicing = "warn"
 float_cmp_const = "warn"
 lossy_float_literal = "warn"
 as_conversions = "warn"
+
+# Optimise dev/test builds just enough for fast simulation tests while keeping debug assertions, overflow checks, incremental compilation, and shared artifacts between `cargo clippy` and `cargo test`.
+[profile.dev]
+opt-level = 1
+debug = "line-tables-only"
+
+# Compile third-party dependencies with full optimisation once and reuse across incremental rebuilds.
+[profile.dev.package."*"]
+opt-level = 2
+
+# Thin LTO improves release codegen while preserving parallel/incremental builds.
+[profile.release]
+lto = "thin"

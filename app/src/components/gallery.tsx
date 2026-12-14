@@ -13,7 +13,9 @@ import {
   TextInput,
   Title,
 } from "@mantine/core";
-import { IconArrowRight, IconFlask, IconSearch } from "@tabler/icons-react";
+import IconArrowRight from "@tabler/icons-react/icons/IconArrowRight";
+import IconFlask from "@tabler/icons-react/icons/IconFlask";
+import IconSearch from "@tabler/icons-react/icons/IconSearch";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactElement } from "react";
 import type { ModelCategory, ModelDefinition } from "@mearman/motes-wasm";

@@ -94,12 +94,12 @@
     "build:pyodide": "node scripts/build-pyodide-wheel.ts",
     "build:wasm": "node scripts/build-wasm.ts",
     "e2e": "playwright test",
-    "format": "eslint . --fix && prettier --write \"**/*.{ts,tsx,js,mjs,md,html,css,yml}\"",
-    "lint": "eslint . && prettier --check \"**/*.{ts,tsx,js,mjs,md,html,css,yml}\"",
+    "format": "eslint . --fix && prettier --cache --cache-location .cache/prettier/cache --cache-strategy content --write \"**/*.{ts,tsx,js,mjs,md,html,css,yml}\"",
+    "lint": "eslint . && prettier --cache --cache-location .cache/prettier/cache --cache-strategy content --check \"**/*.{ts,tsx,js,mjs,md,html,css,yml}\"",
     "prepare": "husky",
     "test": "vitest run --project library",
     "test:wasm": "vitest run --project wasm",
-    "typecheck": "tsc --noEmit -p tsconfig.build.json && tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.build.json --tsBuildInfoFile .cache/tsc/build-typecheck.tsbuildinfo && tsc -p tsconfig.json",
     "typecheck:wasm": "tsc -p packages/motes-wasm"
   },
   "type": "module"

@@ -10,7 +10,8 @@ import {
   ThemeIcon,
   Title,
 } from "@mantine/core";
-import { IconArrowRight, IconFlask } from "@tabler/icons-react";
+import IconArrowRight from "@tabler/icons-react/icons/IconArrowRight";
+import IconFlask from "@tabler/icons-react/icons/IconFlask";
 import { useState } from "react";
 import type { ReactElement } from "react";
 import { findModel, models } from "../../catalogue.ts";
