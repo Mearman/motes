@@ -361,10 +361,10 @@ function BlockModelSource(props: BlockModelSourceProps): ReactElement {
       mih={0}
       p="xs"
     >
-      <SourceHeader />
       <DocumentEditor
         document={props.document}
         pythonTools={(text) => <PythonRunForm source={text} />}
+        renderBar={(control) => <SourceHeader>{control}</SourceHeader>}
       />
     </Stack>
   );

@@ -584,7 +584,11 @@ test("the widest source pane draws the first screen's blocks above the least sca
 }) => {
   await page.setViewportSize(WIDE_WINDOW);
   await arrange(page, { dock: "right", scheme: "light" });
-  await store(page, { "motes-layout-source-width": JSON.stringify(WIDEST_SOURCE_PX) });
+  // The blocks are the one view chosen, so they take the whole of the widest pane.
+  await store(page, {
+    "motes-layout-panes": "blocks",
+    "motes-layout-source-width": JSON.stringify(WIDEST_SOURCE_PX),
+  });
   await page.goto("/#/model/flocking");
   await expect(page.locator(SOURCE_SHOWN).first()).toBeVisible({ timeout: DRAW_MS });
   const framed = await framing(page);
@@ -655,14 +659,16 @@ for (const size of [SIZES[1], SIZES[2]]) {
     await page.goto("/#/model/flocking");
     const control = viewControl(page);
     await expect(control).toBeVisible({ timeout: DRAW_MS });
-    const views = control.getByRole("button").or(control.getByRole("radio"));
-    await expect(views).not.toHaveCount(0);
-    // A string, as the e2e checks are compiled without the DOM's types: the middle of each view's control, a switcher's radio by its label.
-    const measured: unknown = await views.evaluateAll(
-      "(elements) => elements.map((element) => { const box = (element.closest('label') ?? element).getBoundingClientRect(); return box.top + box.height / 2; })",
+    // A toggle is a button; a switcher's choice is drawn by its label.
+    const views = await control.getByRole("button").or(control.locator("label")).all();
+    expect(views.length).toBeGreaterThan(1);
+    const middles = await Promise.all(
+      views.map(async (view) => {
+        const box = await view.boundingBox();
+
+        return box === null ? Number.NaN : box.y + box.height / 2;
+      }),
     );
-    const middles = Array.isArray(measured) ? measured.map(Number) : [];
-    expect(middles.length).toBeGreaterThan(0);
     expect(Math.max(...middles) - Math.min(...middles)).toBeLessThanOrEqual(ONE_ROW_PX);
   });
 }

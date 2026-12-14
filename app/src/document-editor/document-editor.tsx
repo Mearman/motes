@@ -71,6 +71,8 @@ export interface DocumentEditorProps {
   readonly onDocument?: (document: MotesDocument) => void;
   /** What the Python view shows under its code, given the code: the run in Pyodide. */
   readonly pythonTools?: (text: string) => ReactNode;
+  /** Places the control that picks the views, as the source panel puts it in its header's row; the editor draws it on a bar of its own without this. */
+  readonly renderBar?: (control: ReactNode) => ReactNode;
 }
 
 /**
@@ -79,7 +81,7 @@ export interface DocumentEditorProps {
  * @returns The editor.
  */
 export function DocumentEditor(props: DocumentEditorProps): ReactElement {
-  const { onDocument, pythonTools } = props;
+  const { onDocument, pythonTools, renderBar } = props;
   const [state, setState] = useState<EditorState>(() => editorState(props.document));
   const dark = useComputedColorScheme("light") === "dark";
   const { ref, width } = useElementSize();
@@ -108,9 +110,16 @@ export function DocumentEditor(props: DocumentEditorProps): ReactElement {
   const choose = (next: readonly Pane[]): void => {
     setStoredPanes(next.join(","));
   };
+  // Each view shown takes its least width, and the width left over is shared by the views' weights.
+  const extra = Math.max(0, width - shown.reduce((sum, pane) => sum + PANE_MIN_PX[pane], 0));
+  const widthOf = (pane: Pane): number =>
+    total > 0 ? PANE_MIN_PX[pane] + (extra * weights[pane]) / total : PANE_MIN_PX[pane];
   const resize = (pane: Pane, neighbour: Pane, pixels: number): void => {
+    if (extra <= 0) {
+      return;
+    }
     const pair = weights[pane] + weights[neighbour];
-    const share = (pixels / width) * total;
+    const share = ((pixels - PANE_MIN_PX[pane]) / extra) * total;
     setStoredSizes(JSON.stringify({ ...weights, [neighbour]: pair - share, [pane]: share }));
   };
   const viewOf = (pane: Pane): ReactElement => {
@@ -152,44 +161,49 @@ export function DocumentEditor(props: DocumentEditorProps): ReactElement {
     );
   };
 
+  const control =
+    shown.length < chosen.length && shown.length === 1 ? (
+      <SegmentedControl
+        aria-label="View shown"
+        data={chosen.map((pane) => ({ label: PANE_TITLES[pane], value: pane }))}
+        onChange={(value) => {
+          if (typeof value === "string" && isPane(value)) {
+            choose([...chosen.filter((pane) => pane !== value), value]);
+          }
+        }}
+        size="xs"
+        value={shown[0] ?? chosen[0] ?? "blocks"}
+      />
+    ) : (
+      <Group aria-label="Views" gap={4} role="group" wrap="nowrap">
+        {PANES.map((pane) => (
+          <Button
+            aria-pressed={shown.includes(pane)}
+            color="gray"
+            key={pane}
+            onClick={() => {
+              // A view chosen but left out for want of width comes forward; a view shown is turned off.
+              choose(
+                shown.includes(pane)
+                  ? togglePane(chosen, pane)
+                  : [...chosen.filter((other) => other !== pane), pane],
+              );
+            }}
+            size="compact-sm"
+            variant={shown.includes(pane) ? "filled" : "default"}
+          >
+            {PANE_TITLES[pane]}
+          </Button>
+        ))}
+      </Group>
+    );
+
   return (
     <div aria-label="Model editor" className={documentEditor} role="region">
-      <div className={paneBar}>
-        {shown.length < chosen.length && shown.length === 1 ? (
-          <SegmentedControl
-            aria-label="View shown"
-            data={chosen.map((pane) => ({ label: PANE_TITLES[pane], value: pane }))}
-            onChange={(value) => {
-              if (typeof value === "string" && isPane(value)) {
-                choose([...chosen.filter((pane) => pane !== value), value]);
-              }
-            }}
-            size="xs"
-            value={shown[0] ?? chosen[0] ?? "blocks"}
-          />
-        ) : (
-          <Group aria-label="Views" gap={4} role="group">
-            {PANES.map((pane) => (
-              <Button
-                aria-pressed={chosen.includes(pane)}
-                color="gray"
-                key={pane}
-                onClick={() => {
-                  choose(togglePane(chosen, pane));
-                }}
-                size="compact-sm"
-                variant={chosen.includes(pane) ? "filled" : "default"}
-              >
-                {PANE_TITLES[pane]}
-              </Button>
-            ))}
-          </Group>
-        )}
-      </div>
+      {renderBar === undefined ? <div className={paneBar}>{control}</div> : renderBar(control)}
       <div className={paneRow} ref={ref}>
         {shown.map((pane, index) => {
           const next = shown[index + 1];
-          const pixels = total > 0 ? (weights[pane] / total) * width : 0;
 
           return (
             <Fragment key={pane}>
@@ -197,7 +211,7 @@ export function DocumentEditor(props: DocumentEditorProps): ReactElement {
                 aria-label={PANE_TITLES[pane]}
                 className={paneFrame}
                 id={`${ids}-${pane}`}
-                style={{ flexGrow: weights[pane] }}
+                style={{ flexBasis: PANE_MIN_PX[pane], flexGrow: weights[pane] }}
               >
                 {viewOf(pane)}
               </section>
@@ -211,9 +225,9 @@ export function DocumentEditor(props: DocumentEditorProps): ReactElement {
                   }}
                   orientation="vertical"
                   size={{
-                    max: ((weights[pane] + weights[next]) / total) * width - PANE_MIN_PX[next],
+                    max: widthOf(pane) + widthOf(next) - PANE_MIN_PX[next],
                     min: PANE_MIN_PX[pane],
-                    value: pixels,
+                    value: widthOf(pane),
                   }}
                 />
               )}
