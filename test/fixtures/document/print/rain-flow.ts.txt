@@ -91,7 +91,7 @@ rain_flow.metric("drained", () => {
 });
 rain_flow.metric("lowlandShare", () => {
   let stored = 0;
-  let heights = [];
+  let heights: number[] = [];
   for (const c of cell.all()) {
     if (is_land(cellIndex(c))) {
       stored += c.depth;

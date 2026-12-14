@@ -1026,6 +1026,27 @@ def case_mote_first() -> None:
     expect.equal(seen, [0, None])
 
 
+def case_mote_first_occupant() -> None:
+    """Check that a patch gives the first free mote on it, and refuses a patch with none."""
+    probe = with_walkers([[0, 0], [0, 0]])
+    seen: list[int] = []
+    refused: list[bool] = []
+
+    def look(me: api.ModelMote) -> None:
+        if me.slot == 0:
+            seen.append(me.first_occupant(probe.walker).slot)
+        elif me.slot == 1:
+            try:
+                me.first_occupant(probe.walker)
+            except ValueError:
+                refused.append(True)
+
+    probe.rule("look", probe.cell, "synchronous", look)
+    probe.m.build(SEED).step()
+    expect.equal(seen, [0])
+    expect.equal(refused, [True])
+
+
 def case_mote_move_to() -> None:
     """Check that a free mote moves to a point or a patch."""
     probe = with_walkers([[0, 0], [1, 1]])
@@ -1363,6 +1384,7 @@ CASES: dict[str, Callable[[], None]] = {
     "mote.count": case_mote_count,
     "mote.die": case_mote_die,
     "mote.first": case_mote_first,
+    "mote.firstOccupant": case_mote_first_occupant,
     "mote.moveTo": case_mote_move_to,
     "mote.neighbours": case_mote_neighbours,
     "mote.occupants": case_mote_occupants,

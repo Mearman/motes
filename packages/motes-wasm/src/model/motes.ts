@@ -1,7 +1,15 @@
 import { cellsWithin } from "../space.ts";
 import { current, kindOf, spendWork } from "./frame.ts";
 import type { Declaration, KindDeclaration } from "./frame.ts";
-import type { AgentKind, FieldRef, Fields, KindRef, Mote, MoteList, MoteMembers } from "./types.ts";
+import type {
+  AgentKind,
+  FieldRef,
+  Fields,
+  KindRef,
+  Mote,
+  MoteList,
+  MoteReference,
+} from "./types.ts";
 
 const KIND = Symbol("kind");
 const SLOT = Symbol("slot");
@@ -100,11 +108,20 @@ export class MoteHandle {
     return this.occupants(kind).at(FIRST_INDEX);
   }
 
+  firstOccupant<F extends Fields>(kind: AgentKind<F>): Mote<F> {
+    const found = this.first(kind);
+    if (found === undefined) {
+      throw new RangeError(`there is no ${kind.name} on the patch in slot ${String(this[SLOT])}`);
+    }
+
+    return found;
+  }
+
   die(): void {
     current().access.kill(this[KIND], this[SLOT]);
   }
 
-  moveTo(target: MoteMembers | readonly number[]): void {
+  moveTo(target: MoteReference | readonly number[]): void {
     const { access, space } = current();
     access.moveTo(this[KIND], this[SLOT], isPoint(target) ? target : space.centreOf(target.slot));
   }
@@ -133,7 +150,7 @@ export type HandleClass = new (kind: string, slot: number) => MoteHandle;
  * @param target - A patch or a point.
  * @returns True for a point.
  */
-export function isPoint(target: MoteMembers | readonly number[]): target is readonly number[] {
+export function isPoint(target: MoteReference | readonly number[]): target is readonly number[] {
   return Array.isArray(target);
 }
 

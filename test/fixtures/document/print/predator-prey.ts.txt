@@ -1,4 +1,5 @@
 import {
+  cellIndex,
   chance,
   count,
   f64,
@@ -55,7 +56,7 @@ predator_prey.rule("grow", patch, "synchronous", (me) => {
   }
 });
 predator_prey.rule("graze", sheep, "sequential", (me) => {
-  let target = pick(me.cell.neighbours());
+  let target = pick(patch.at(cellIndex(me)).neighbours());
   me.moveTo(target);
   let energy = me.energy - 1;
   if (target.grass === 1) {
@@ -74,11 +75,11 @@ predator_prey.rule("graze", sheep, "sequential", (me) => {
   }
 });
 predator_prey.rule("hunt", wolf, "sequential", (me) => {
-  let target = pick(me.cell.neighbours());
+  let target = pick(patch.at(cellIndex(me)).neighbours());
   me.moveTo(target);
   let energy = me.energy - 1;
   if (target.count(sheep) > 0) {
-    target.first(sheep).die();
+    target.firstOccupant(sheep).die();
     energy += wolf_gain.value;
   }
   if (energy <= 0) {

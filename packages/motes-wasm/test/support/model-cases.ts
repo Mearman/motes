@@ -24,3 +24,30 @@ export const byCellCase = (): void => {
   expect(patches).toStrictEqual(api.range(CELLS));
   expect(agents).toStrictEqual([1, THREE, 2, 0]);
 };
+
+/** A patch gives the first free mote on it, and refuses a patch with none. */
+export const firstOccupantCase = (): void => {
+  const probe = withWalkers([
+    [0, 0],
+    [0, 0],
+  ]);
+  const seen: number[] = [];
+  let refused = 0;
+  probe.m.rule("look", probe.cell, "synchronous", (me) => {
+    if (me.slot === 0) {
+      seen.push(me.firstOccupant(probe.walker).slot);
+    } else if (me.slot === 1) {
+      try {
+        me.firstOccupant(probe.walker);
+      } catch (error) {
+        expect(error).toBeInstanceOf(RangeError);
+        refused += 1;
+      }
+    }
+  });
+  seen.length = 0;
+  refused = 0;
+  probe.m.build(SEED).step();
+  expect(seen).toStrictEqual([0]);
+  expect(refused).toBe(1);
+};

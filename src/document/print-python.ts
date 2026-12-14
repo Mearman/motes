@@ -1,5 +1,5 @@
 import { declarationNumber } from "./print-literals.ts";
-import { draws } from "./print-context.ts";
+import { EMPTY_LIST_TYPE, draws, isEmptyList } from "./print-context.ts";
 import { argument, callApi, expressionTable, separated } from "./print-expressions.ts";
 import { ANYWHERE, LEVELS, PRECEDENCE, rightOperand } from "./print-precedence.ts";
 import { suite } from "./print-python-suite.ts";
@@ -12,6 +12,10 @@ const MAX_LINE = 100;
 
 const SYNTAX: ExpressionSyntax = {
   and: " and ",
+  cell: (node, p, path) => {
+    p.base(node.mote, [...path, "mote"]);
+    p.writer.write(".cell");
+  },
   comparison: { "!=": "!=", "<": "<", "<=": "<=", "==": "==", ">": ">", ">=": ">=" },
   cond: (node, p, path) => {
     const level = PRECEDENCE.cond.python;
@@ -131,7 +135,8 @@ const STATEMENTS: StatementTable = {
     p.writer.write(")");
   },
   let: (node, p, path) => {
-    p.writer.write(`${p.name(node.name)} = `);
+    const type = isEmptyList(node.value) ? `: ${EMPTY_LIST_TYPE.python}` : "";
+    p.writer.write(`${p.name(node.name)}${type} = `);
     p.expression(node.value, [...path, "value"], ANYWHERE);
     p.bind(node.name, p.moteKind(node.value));
   },

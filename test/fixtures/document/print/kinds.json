@@ -1700,7 +1700,7 @@
       "under = me.cell"
     ],
     "typescript": [
-      "let under = me.cell;"
+      "let under = cell.at(cellIndex(me));"
     ]
   },
   "cellIndex": {
@@ -3864,10 +3864,10 @@
       "v": 1
     },
     "python": [
-      "guest = me.first(sheep)"
+      "guest = me.first_occupant(sheep)"
     ],
     "typescript": [
-      "let guest = me.first(sheep);"
+      "let guest = me.firstOccupant(sheep);"
     ]
   },
   "fractalNoise": {

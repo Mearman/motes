@@ -1,4 +1,5 @@
 import {
+  cellIndex,
   count,
   exp,
   f64,
@@ -43,7 +44,7 @@ evolution.rule("regrow", patch, "synchronous", (me) => {
   me.set(patch.resource, me.resource + recovered);
 });
 evolution.rule("forage", organism, "sequential", (me) => {
-  let target = pick(me.cell.neighbours());
+  let target = pick(patch.at(cellIndex(me)).neighbours());
   me.moveTo(target);
   let inherited = me.trait;
   let distance = inherited - optimum.value;

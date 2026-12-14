@@ -14,6 +14,7 @@ export const API_SPELLINGS: Readonly<Record<string, string>> = {
   centreOf: "centre_of",
   countWhere: "count_where",
   emptyMotes: "empty_motes",
+  firstOccupant: "first_occupant",
   fractalNoise: "fractal_noise",
   groupSizes: "group_sizes",
   includesValue: "includes_value",

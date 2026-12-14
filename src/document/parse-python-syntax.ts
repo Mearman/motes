@@ -114,7 +114,8 @@ class Reader {
           : plain({ expr: this.expression(first), t: "expression" });
       }
       case "AssignStatement": {
-        const [target, operator, value, ...rest] = kids;
+        const annotation = kids.find((kid) => kid.name === "TypeDef");
+        const [target, operator, value, ...rest] = kids.filter((kid) => kid !== annotation);
         if (
           target === undefined ||
           operator?.name !== "AssignOp" ||
@@ -125,6 +126,7 @@ class Reader {
         }
 
         return plain({
+          annotation: annotation === undefined ? undefined : annotationOf(this.#text, annotation),
           operator: "=",
           t: "assignment",
           target: this.expression(target),
@@ -137,6 +139,7 @@ class Reader {
         return target === undefined || operator === undefined || value === undefined
           ? plain({ construct: "an update of this form", t: "unsupported" })
           : plain({
+              annotation: undefined,
               operator: textOf(this.#text, operator),
               t: "assignment",
               target: this.expression(target),

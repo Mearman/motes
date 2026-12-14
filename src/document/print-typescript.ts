@@ -1,4 +1,4 @@
-import { draws } from "./print-context.ts";
+import { EMPTY_LIST_TYPE, draws, isEmptyList } from "./print-context.ts";
 import { declarationNumber, stringLiteral } from "./print-literals.ts";
 import { argument, callApi, expressionTable, infix, separated } from "./print-expressions.ts";
 import {
@@ -17,6 +17,15 @@ const MAX_LINE = 100;
 
 const SYNTAX: ExpressionSyntax = {
   and: " && ",
+  cell: (node, p, path) => {
+    const patch = p.facts.patch;
+    if (patch === undefined) {
+      throw new Error("the document holds a cell where there is no patches kind");
+    }
+    p.writer.write(`${p.name(patch.id)}.at(`);
+    callApi(p, "cellIndex", [argument(p, node.mote, [...path, "mote"])]);
+    p.writer.write(")");
+  },
   comparison: { "!=": "!==", "<": "<", "<=": "<=", "==": "===", ">": ">", ">=": ">=" },
   cond: (node, p, path) => {
     const level = PRECEDENCE.cond.typescript;
@@ -152,7 +161,8 @@ const STATEMENTS: StatementTable = {
     p.writer.write(");");
   },
   let: (node, p, path) => {
-    p.writer.write(`let ${p.name(node.name)} = `);
+    const type = isEmptyList(node.value) ? `: ${EMPTY_LIST_TYPE.typescript}` : "";
+    p.writer.write(`let ${p.name(node.name)}${type} = `);
     p.expression(node.value, [...path, "value"], ANYWHERE);
     p.writer.write(";");
     p.bind(node.name, p.moteKind(node.value));

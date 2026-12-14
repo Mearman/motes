@@ -1,5 +1,6 @@
 import {
   abs,
+  cellIndex,
   cellOf,
   centreOf,
   coordinate,
@@ -78,7 +79,7 @@ ant_foraging.setup(0xa27f, () => {
 });
 // A laden ant delivers at the nest or climbs its scent home, fading its trail; any other takes a unit of food where there is one left on its cell this tick, or climbs the pheromone, or takes a step in any direction.
 ant_foraging.rule("forage", ant, "sequential", (me) => {
-  let here = me.cell;
+  let here = patch.at(cellIndex(me));
   let around = here.neighbours();
   if (me.carrying === 1) {
     if (here.nest === 1) {

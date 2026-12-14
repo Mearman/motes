@@ -68,7 +68,7 @@ droplets.rule("rain", cell, "sequential", (me) => {
 });
 // A droplet rolls to the neighbour with the lowest water surface while that is lower than its own, a splashing droplet to the lowest neighbour whatever its height, and settles when there is none; the ring has a surface of minus infinity, so a droplet that reaches it has drained.
 droplets.rule("fall", drop, "sequential", (me) => {
-  let here = me.cell;
+  let here = cell.at(cellIndex(me));
   if (!is_land(cellIndex(here))) {
     me.set(drop.settled, 1);
     return;
@@ -136,7 +136,7 @@ droplets.metric("drained", () => {
 droplets.metric("droplets", () => count(drop));
 droplets.metric("lowlandShare", () => {
   let stored = 0;
-  let heights = [];
+  let heights: number[] = [];
   for (const c of cell.all()) {
     if (is_land(cellIndex(c))) {
       stored += c.depth;

@@ -50,7 +50,7 @@ def chips_after_actions(site: patch) -> float:
     return chips
 # The piles of chips on the ground, which are maximal sets of cells holding a chip that are joined by neighbour links: the chips on the ground, the number of piles or the mean size of a pile.
 def piles(which: float) -> float:
-    seen = []
+    seen: list[float] = []
     for slot in upto(count(patch)):
         seen = with_appended(seen, 0.0)
     ground = 0.0

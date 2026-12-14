@@ -73,6 +73,7 @@ export type {
   Mote,
   MoteList,
   MoteMembers,
+  MoteReference,
   NumberOrParameter,
   Parameter,
   PatchKind,

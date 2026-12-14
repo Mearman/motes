@@ -5169,8 +5169,8 @@
       "base": "corpus/routines",
       "edits": [
         [
-          "let acc = [];",
-          "let acc = [ ];"
+          "let acc: number[] = [];",
+          "let acc: number[] = [ ];"
         ]
       ],
       "id": "space inside an empty list (typescript)",

@@ -24,7 +24,7 @@ import type {
   KindRef,
   Mote,
   MoteList,
-  MoteMembers,
+  MoteReference,
   PatchKind,
 } from "./types.ts";
 
@@ -414,7 +414,7 @@ export function total(field: Readonly<FieldRef>): number {
 export function spawn<F extends Fields>(
   kind: AgentKind<F>,
   fields: Readonly<Partial<Record<keyof F & string, number>>>,
-  at: readonly number[] | MoteMembers,
+  at: readonly number[] | MoteReference,
 ): void {
   const { access, space } = current();
   const point = isPoint(at) ? at : space.centreOf(at.slot);
@@ -442,8 +442,8 @@ export function position(...coordinates: readonly number[]): number[] {
  */
 export function transfer(
   field: Readonly<FieldRef>,
-  from: MoteMembers,
-  to: MoteMembers,
+  from: MoteReference,
+  to: MoteReference,
   amount: number,
 ): void {
   current().access.transfer(field, from.slot, to.slot, amount);
@@ -677,7 +677,7 @@ export function coordinate(point: readonly number[], axis: number): number {
  * @returns The cell's index, which is the slot of the patch there.
  * @throws RangeError for a mote outside the space.
  */
-export function cellIndex(mote: MoteMembers): number {
+export function cellIndex(mote: MoteReference): number {
   const cell = current().space.cellContaining(mote.position);
   if (cell === undefined) {
     throw new RangeError(`the mote in slot ${String(mote.slot)} is outside the space`);
@@ -692,7 +692,7 @@ export function cellIndex(mote: MoteMembers): number {
  * @param generate - The value in a cell: a pure function of the cell (its position), the parameters and the seed. It may not read a field, draw, read the tick or write.
  * @returns The field.
  */
-export function generated(chunkSize: number, generate: (cell: MoteMembers) => number): FieldSpec {
+export function generated(chunkSize: number, generate: (cell: MoteReference) => number): FieldSpec {
   return {
     generator: {
       chunkSize,
@@ -789,7 +789,7 @@ export function cellsWithin(cell: number, radius: number): number[] {
  * @returns The point.
  * @throws RangeError when the space has fewer than two axes.
  */
-function pointOfMote(mote: MoteMembers): readonly [number, number] {
+function pointOfMote(mote: MoteReference): readonly [number, number] {
   const [x, y] = mote.position;
   if (x === undefined || y === undefined) {
     throw new RangeError("a point of a torus has two coordinates, and the space has fewer axes");
@@ -804,7 +804,10 @@ function pointOfMote(mote: MoteMembers): readonly [number, number] {
  * @param size - The side of the torus, in cells.
  * @returns The mean.
  */
-export function meanNearestNeighbour(motes: Readonly<Iterable<MoteMembers>>, size: number): number {
+export function meanNearestNeighbour(
+  motes: Readonly<Iterable<MoteReference>>,
+  size: number,
+): number {
   return engineMeanNearestNeighbour(Array.from(motes, pointOfMote), size);
 }
 
@@ -816,7 +819,7 @@ export function meanNearestNeighbour(motes: Readonly<Iterable<MoteMembers>>, siz
  * @returns The size of each group, largest first.
  */
 export function groupSizes(
-  motes: Readonly<Iterable<MoteMembers>>,
+  motes: Readonly<Iterable<MoteReference>>,
   size: number,
   link: number,
 ): number[] {

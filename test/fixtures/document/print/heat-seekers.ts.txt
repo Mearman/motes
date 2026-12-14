@@ -1,5 +1,6 @@
 import {
   below,
+  cellIndex,
   cellOf,
   coordinate,
   count,
@@ -55,7 +56,7 @@ function census(which: number): number {
     if (hypot(wrap_delta(middle - x, size.value), wrap_delta(middle - y, size.value)) <= radius.value) {
       near += 1;
     }
-    temperature += b.cell.heat;
+    temperature += patch.at(cellIndex(b)).heat;
   }
   let living = max(count(bug), 1);
   return which === 0 ? near / living : temperature / living;
@@ -71,11 +72,11 @@ heat_seekers.setup(0x4ea7, () => {
   }
 });
 heat_seekers.rule("seek", bug, "sequential", (me) => {
-  let around = me.cell.neighbours();
+  let around = patch.at(cellIndex(me)).neighbours();
   let random_target = pick(around);
   let target = random_target;
   if (random() >= wiggle.value && random() < drive.value) {
-    let here = me.cell.heat;
+    let here = patch.at(cellIndex(me)).heat;
     let warmest = here + tolerance.value;
     let best = emptyMotes(patch);
     for (const n of around) {
@@ -89,7 +90,7 @@ heat_seekers.rule("seek", bug, "sequential", (me) => {
       }
     }
     if (lengthOf(best) === 0) {
-      target = me.cell;
+      target = patch.at(cellIndex(me));
     } else {
       target = pick(best);
     }

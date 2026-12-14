@@ -96,7 +96,7 @@ light_competition.rule("grow", cell, "synchronous", (me) => {
 light_competition.metric("air", () => itemAt(cell.all(), size.value + 1 + (size.value + 1) * (size.value + 2)).depth);
 light_competition.metric("drained", () => itemAt(cell.all(), (size.value + 1) * (size.value + 2)).depth);
 light_competition.metric("inequality", () => {
-  let plants = [];
+  let plants: number[] = [];
   for (const c of cell.all()) {
     if (is_land(cellIndex(c)) && c.mass > 0) {
       plants = withAppended(plants, c.mass);

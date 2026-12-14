@@ -23,7 +23,7 @@ const size = percolation.integer("size", { initial: 48, min: 8, max: 256 });
 percolation.bounded([size, size], "von-neumann");
 const cell = percolation.patches("cell", { occupied: u8(0) });
 function measure(which: number): number {
-  let seen = [];
+  let seen: number[] = [];
   for (const slot of range(count(cell))) {
     seen = withAppended(seen, 0);
   }

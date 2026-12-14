@@ -4,10 +4,10 @@ import {
   fieldReference,
   refuseUnsupportedArguments,
   unsupportedReason,
-  literalNumber,
 } from "./parse-expressions.ts";
+import { literalNumber } from "./parse-literals.ts";
 import { triviaOf } from "./parse-trivia.ts";
-import { draws } from "./print-context.ts";
+import { EMPTY_LIST_TYPE, draws, isEmptyList } from "./print-context.ts";
 import { unspell } from "./print-api.ts";
 import type { DocumentPath } from "./diagnostics.ts";
 import type { ParseContext } from "./parse-context.ts";
@@ -186,6 +186,40 @@ function declare(context: ParseContext, name: string, value: Expression): void {
   context.kinds.bind(name, context.kinds.moteKind(value));
 }
 
+/**
+ * Checks the annotation of a local, which the dialect writes on a local that starts as an empty list and nowhere else, since a list's elements cannot be read from nothing.
+ * @param context - The parse.
+ * @param at - The statement.
+ * @param annotation - The annotation's text, or `undefined` when there is none.
+ * @param value - What the local starts as.
+ * @throws Rejection when the annotation is not the list type, or the local does not start empty.
+ */
+function checkAnnotation(
+  context: ParseContext,
+  at: Range,
+  annotation: string | undefined,
+  value: Expression,
+): void {
+  if (annotation === undefined) {
+    return;
+  }
+  const expected = EMPTY_LIST_TYPE[context.language];
+  if (annotation !== expected) {
+    context.reject(
+      at,
+      `the type ${annotation} of a local`,
+      `a local is annotated only when it starts as an empty list, with ${expected}`,
+    );
+  }
+  if (!isEmptyList(value)) {
+    context.reject(
+      at,
+      "an annotation on a local that does not start as an empty list",
+      `a local is annotated only when it starts as an empty list: its type is read from its value otherwise, so remove ${expected}`,
+    );
+  }
+}
+
 interface Read {
   readonly end: number;
   readonly statement: Statement;
@@ -221,6 +255,13 @@ function assignment(
       `the update ${item.operator} is not part of the motes dialect; only += is, and ${local} = ${local} ${item.operator.slice(0, -1)} value says the rest`,
     );
   }
+  if (item.annotation !== undefined && context.kinds.declared(local)) {
+    return context.reject(
+      item.target,
+      `an annotation on the declared name ${local}`,
+      `${local} is declared already, and a local is annotated only where it is declared`,
+    );
+  }
   if (context.kinds.declared(local)) {
     const listed = listWrite(context, item.value, local, path);
     if (listed !== undefined) {
@@ -239,6 +280,7 @@ function assignment(
     );
   }
   checkNotShadowing(context, item.target, local);
+  checkAnnotation(context, item, item.annotation, value);
   declare(context, local, value);
 
   return done({ k: "let", name: local, value });
@@ -678,6 +720,7 @@ function statement(context: ParseContext, item: Item, path: DocumentPath, next: 
       const local = context.identifier(item.nameRange, item.name);
       checkNotShadowing(context, item.nameRange, local);
       const value = expression(context, item.value, [...path, "value"]);
+      checkAnnotation(context, item, item.annotation, value);
       declare(context, local, value);
 
       return { end: item.to, statement: { k: "let", name: local, value } };

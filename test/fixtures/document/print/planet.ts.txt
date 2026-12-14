@@ -155,7 +155,7 @@ function act(host: ReturnType<typeof cell.at>, who: ReturnType<typeof organism.a
 }
 // The planet is laid out from noise: rock from the continents, the cells tectonics lifts, the cell the wind carries vapour to, soil everywhere and oceans up to the median rock, then organisms are placed at random on distinct cells with random genes.
 planet.setup(0x9a1e, () => {
-  let rocks = [];
+  let rocks: number[] = [];
   for (const c of cell.all()) {
     let centre = centreOf(cellIndex(c));
     let point = [coordinate(centre, 0) * 2.5, coordinate(centre, 1) * 2.5, coordinate(centre, 2) * 2.5];
@@ -233,7 +233,7 @@ planet.rule("weather", cell, { mode: "sequential", period: 4 }, (me) => {
   if (movable > 0) {
     let level = height + present;
     let lower = emptyMotes(cell);
-    let drops = [];
+    let drops: number[] = [];
     for (const n of me.neighbours()) {
       let there = surface(n) + n.water;
       if (there < level) {
@@ -263,7 +263,7 @@ planet.rule("life", cell, { mode: "sequential", period: 1 }, (me) => {
     act(me, who);
   }
   if (me.count(organism) > 0) {
-    me.set(cell.appetite_layer, me.first(organism).appetite);
+    me.set(cell.appetite_layer, me.firstOccupant(organism).appetite);
   } else {
     me.set(cell.appetite_layer, 0);
   }

@@ -63,13 +63,25 @@ export interface KindRef {
   readonly name: string;
 }
 
-/** A mote seen from a rule, the setup or a metric: its fields as read-only properties, and the members below. */
-export interface MoteMembers {
+/** What a function that takes a mote of any kind reads of it: where it is. Every `Mote<F>` is one, whatever its fields. */
+export interface MoteReference {
+  /** The mote's slot in its kind's storage: the cell for a patch. */
+  readonly slot: number;
+  /** The mote's position: the centre of its cell for a patch. */
+  readonly position: readonly number[];
+}
+
+/**
+ * A mote seen from a rule, the setup or a metric: its fields as read-only properties, and the members below. The type parameter is the fields of the mote's own kind, so the patches a patch has are of its own kind, as `PatchKind.at` and `PatchKind.all` give them.
+ */
+export interface MoteMembers<F extends Fields = Fields> {
   /** The mote's slot in its kind's storage: the cell for a patch. */
   readonly slot: number;
   /** The mote's position: the centre of its cell for a patch. Of another free mote only in the setup and in metrics. */
   readonly position: readonly number[];
-  /** The patch under a free mote, or the patch itself. A model with more than one patch kind says which with `PatchKind.at`. */
+  /**
+   * The patch under a free mote, or the patch itself, with the fields of no kind in particular. `PatchKind.at(cellIndex(mote))` is the same patch with its kind's fields, and the only one for a model with more than one patch kind.
+   */
   readonly cell: Mote<Fields>;
   /**
    * Writes a field of the mote. In a synchronous rule it takes effect when the pass ends; a write to another mote needs a sequential rule, and a conserved field is only moved by `transfer`.
@@ -82,19 +94,19 @@ export interface MoteMembers {
    * The patches next to a patch, in the engine's order.
    * @returns The neighbouring patches.
    */
-  neighbours: () => MoteList<Fields>;
+  neighbours: () => MoteList<F>;
   /**
    * The patches within some steps of a patch, itself first.
    * @param radius - A non-negative integer.
    * @returns The patches.
    */
-  within: (radius: number) => MoteList<Fields>;
+  within: (radius: number) => MoteList<F>;
   /**
    * The living free motes of a kind on a patch, in slot order.
    * @param kind - A free kind.
    * @returns The motes.
    */
-  occupants: <F extends Fields>(kind: AgentKind<F>) => MoteList<F>;
+  occupants: <G extends Fields>(kind: AgentKind<G>) => MoteList<G>;
   /**
    * The number of living free motes of a kind on a patch.
    * @param kind - A free kind.
@@ -104,20 +116,27 @@ export interface MoteMembers {
   /**
    * The first living free mote of a kind on a patch.
    * @param kind - A free kind.
-   * @returns The mote, or `undefined` when there is none.
+   * @returns The mote, or `undefined` when there is none; `firstOccupant` is the one that is never `undefined`.
    */
-  first: <F extends Fields>(kind: AgentKind<F>) => Mote<F> | undefined;
+  first: <G extends Fields>(kind: AgentKind<G>) => Mote<G> | undefined;
+  /**
+   * The first living free mote of a kind on a patch, for a caller that has checked there is one with `count`.
+   * @param kind - A free kind.
+   * @returns The mote.
+   * @throws RangeError when there is none.
+   */
+  firstOccupant: <G extends Fields>(kind: AgentKind<G>) => Mote<G>;
   /** Removes the mote. A rule may remove another mote only when it is sequential. */
   die: () => void;
   /**
    * Moves the visited free mote.
    * @param target - A patch, or one coordinate per dimension.
    */
-  moveTo: (target: MoteMembers | readonly number[]) => void;
+  moveTo: (target: MoteReference | readonly number[]) => void;
 }
 
 /** A mote of a kind: its fields (read-only properties; write with `set`) and `MoteMembers`. */
-export type Mote<F extends Fields> = MoteMembers & { readonly [K in keyof F]: number };
+export type Mote<F extends Fields> = MoteMembers<F> & { readonly [K in keyof F]: number };
 
 /** Motes in an order, with the reporters of the dialect. */
 export interface MoteList<F extends Fields> extends Iterable<Mote<F>> {

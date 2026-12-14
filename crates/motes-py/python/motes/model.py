@@ -171,6 +171,7 @@ _RESERVED_MEMBERS = frozenset(
         "count",
         "die",
         "first",
+        "first_occupant",
         "move_to",
         "name",
         "neighbours",
@@ -789,6 +790,21 @@ class ModelMote:
     def first(self, kind: AgentKind) -> ModelMote | None:
         """Return the first living free mote of a kind on a patch, or None when there is none."""
         return next(iter(self.occupants(kind)), None)
+
+    def first_occupant(self, kind: AgentKind) -> ModelMote:
+        """Return the first living free mote of a kind on a patch.
+
+        For a caller that has checked there is one with `count`.
+
+        Raises:
+            ValueError: When there is none.
+
+        """
+        found = self.first(kind)
+        if found is None:
+            message = f"there is no {kind.name} on the patch in slot {self._slot}"
+            raise ValueError(message)
+        return found
 
     def die(self) -> None:
         """Remove the mote; a rule may remove another mote only when it is sequential."""

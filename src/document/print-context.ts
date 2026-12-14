@@ -124,6 +124,25 @@ export function draws(value: unknown): boolean {
   return false;
 }
 
+/** What a local that starts as an empty list is annotated with in each language: its elements cannot be read from the value, so the type is written. */
+export const EMPTY_LIST_TYPE = { python: "list[float]", typescript: "number[]" } as const;
+
+/**
+ * Whether an expression is an empty list of numbers, the one value whose type a language cannot read from the value.
+ * @param node - The expression.
+ * @returns True for a list with no items, or a choice between two such lists.
+ */
+export function isEmptyList(node: Expression): boolean {
+  if (typeof node === "number") {
+    return false;
+  }
+  if (node.k === "numbers") {
+    return node.items.length === 0;
+  }
+
+  return node.k === "cond" && isEmptyList(node.then) && isEmptyList(node.otherwise);
+}
+
 /**
  * The state of one print: the writer, the names, the API members used and the kinds of the locals in scope. The language's tables call its methods to print children, so the tables hold only what differs between languages.
  */

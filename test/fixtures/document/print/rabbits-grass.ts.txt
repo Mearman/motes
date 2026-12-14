@@ -1,4 +1,5 @@
 import {
+  cellIndex,
   chance,
   count,
   f64,
@@ -41,7 +42,7 @@ rabbits_grass.rule("grow", patch, "synchronous", (me) => {
   }
 });
 rabbits_grass.rule("graze", rabbit, "sequential", (me) => {
-  let target = pick(me.cell.neighbours());
+  let target = pick(patch.at(cellIndex(me)).neighbours());
   me.moveTo(target);
   let energy = me.energy - 1;
   if (target.grass === 1) {

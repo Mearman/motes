@@ -83,7 +83,7 @@ def drained_metric():
 @rain_flow.metric("lowlandShare")
 def lowlandShare_metric():
     stored = 0.0
-    heights = []
+    heights: list[float] = []
     for c in cell.all():
         if is_land(cell_index(c)):
             stored += c.depth

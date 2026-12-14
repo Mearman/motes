@@ -139,7 +139,7 @@ def act(host: cell, who: organism) -> None:
 # The planet is laid out from noise: rock from the continents, the cells tectonics lifts, the cell the wind carries vapour to, soil everywhere and oceans up to the median rock, then organisms are placed at random on distinct cells with random genes.
 @planet.setup(0x9a1e)
 def setup():
-    rocks = []
+    rocks: list[float] = []
     for c in cell.all():
         centre = centre_of(cell_index(c))
         point = [coordinate(centre, 0.0) * 2.5, coordinate(centre, 1.0) * 2.5, coordinate(centre, 2.0) * 2.5]
@@ -207,7 +207,7 @@ def weather_rule(me):
     if movable > 0.0:
         level = height + present
         lower = empty_motes(cell)
-        drops = []
+        drops: list[float] = []
         for n in me.neighbours():
             there = surface(n) + n.water
             if there < level:
@@ -230,7 +230,7 @@ def life_rule(me):
     for who in me.occupants(organism):
         act(me, who)
     if me.count(organism) > 0.0:
-        me.set(cell.appetite_layer, me.first(organism).appetite)
+        me.set(cell.appetite_layer, me.first_occupant(organism).appetite)
     else:
         me.set(cell.appetite_layer, 0.0)
 planet.metric("appetite", lambda: divide(total(organism.appetite), count(organism)) if count(organism) > 0.0 else 0.0)
