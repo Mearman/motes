@@ -107,8 +107,11 @@ export function updateDocument(
     for (const [key, hat] of after) {
       const old = before.get(key);
       if (old === undefined || hatContent(old) !== hatContent(hat)) {
+        // A hat drawn again sits where it sat, unless the document now places it.
         const placed =
-          old === undefined || next.ui?.[key] !== undefined ? hat : { ...hat, x: old.x, y: old.y };
+          old?.x === undefined || old.y === undefined || next.ui?.[key] !== undefined
+            ? hat
+            : { ...hat, x: old.x, y: old.y };
         Blockly.serialization.blocks.append(placed, workspace);
         positions.set(key, { x: placed.x ?? 0, y: placed.y ?? 0 });
         drawn.push(key);
