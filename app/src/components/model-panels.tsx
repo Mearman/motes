@@ -1,22 +1,67 @@
-import { Button, Code, NativeSelect, Stack, Table, Text, Title } from "@mantine/core";
-import { IconFlask } from "@tabler/icons-react";
+import {
+  ActionIcon,
+  Button,
+  CloseButton,
+  Code,
+  Group,
+  NativeSelect,
+  Paper,
+  Stack,
+  Table,
+  Text,
+  Title,
+  Tooltip,
+} from "@mantine/core";
+import { IconCopy, IconCrosshair, IconDownload, IconFlask } from "@tabler/icons-react";
 import type { ReactElement, ReactNode } from "react";
 import type { AgentLayerSpec, ModelDefinition, ParameterValue } from "@mearman/motes-wasm";
 import type { FrameResponse, LayerInfo, ViewMode, ViewOptions } from "@mearman/motes/web";
 import { agentSummary } from "../agent-summary.ts";
 import { newExperimentHash } from "../route.ts";
+import { announce } from "../workbench/output-log.ts";
 import { LayerPanel } from "./layer-panel.tsx";
 import { MetricsPlot } from "./metrics-plot.tsx";
 import { ParameterPanel } from "./parameter-panel.tsx";
 import { SliceControls } from "./slice-controls.tsx";
 import { formatMetric } from "./stage.tsx";
-import { modelPanel, searchButton } from "./stage.css.ts";
+import {
+  inspectorCard,
+  inspectorDigest,
+  inspectorPrompt,
+  modelPanel,
+  runTableHeader,
+  searchButton,
+  stickyTableHead,
+} from "./stage.css.ts";
+import type { RenderWork } from "./world-view/renderer.ts";
 import type { Readout } from "./world-view/view-model.ts";
 import { WorldControls } from "./world-view/world-controls.tsx";
 
 const ICON = 16;
+const SMALL_ICON = 14;
 /** The most sampled ticks the run table lists, newest first: enough to read a run's course, few enough to draw at once. */
 export const RUN_TABLE_ROWS = 200;
+
+async function copyDigest(digest: string): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(digest);
+    announce("success", "Digest copied to the clipboard.");
+  } catch (error) {
+    announce(
+      "problem",
+      `The digest could not be copied: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+}
+
+function downloadCsv(name: string, csv: string): void {
+  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = name;
+  anchor.click();
+  URL.revokeObjectURL(url);
+}
 
 /** The properties of {@link ParametersPanel}. */
 interface ParametersPanelProps {
@@ -140,6 +185,8 @@ interface InspectorPanelProps {
   readonly agentLayers: readonly AgentLayerSpec[];
   /** What the last pick on the world found: a cell and every layer's value there, or an agent. */
   readonly readout: Readout | undefined;
+  readonly onClearReadout?: (() => void) | undefined;
+  readonly renderWork?: RenderWork | undefined;
 }
 
 /** The properties of {@link Facts}. */
@@ -147,6 +194,7 @@ interface FactsProps {
   readonly caption: string;
   /** Each fact's name and value. */
   readonly rows: readonly (readonly [string, ReactNode])[];
+  readonly action?: ReactNode | undefined;
 }
 
 /**
@@ -158,17 +206,25 @@ function Facts(props: FactsProps): ReactElement {
   return (
     <Table captionSide="top" fz="xs" layout="fixed" verticalSpacing={4} withRowBorders={false}>
       <Table.Caption>
-        <Text fw={700} size="xs" ta="left" tt="uppercase">
-          {props.caption}
-        </Text>
+        <Group align="center" justify="space-between" wrap="nowrap">
+          <Text c="dimmed" fw={700} size="xs" ta="left" tt="uppercase">
+            {props.caption}
+          </Text>
+          {props.action}
+        </Group>
       </Table.Caption>
       <Table.Tbody>
         {props.rows.map(([name, value]) => (
           <Table.Tr key={name}>
-            <Table.Th fw={500} w="45%">
+            <Table.Th fw={500} w="36%">
               {name}
             </Table.Th>
-            <Table.Td ff="monospace">{value}</Table.Td>
+            <Table.Td
+              ff="monospace"
+              style={{ fontVariantNumeric: "tabular-nums", overflowWrap: "anywhere" }}
+            >
+              {value}
+            </Table.Td>
           </Table.Tr>
         ))}
       </Table.Tbody>
@@ -182,25 +238,44 @@ function Facts(props: FactsProps): ReactElement {
  * @returns The panel.
  */
 export function InspectorPanel(props: InspectorPanelProps): ReactElement {
-  const { agentLayers, frame, model, readout, seed, sizes } = props;
+  const { agentLayers, frame, model, onClearReadout, readout, renderWork, seed, sizes } = props;
+  let spaceRow: readonly [string, string] = ["Lattice", "Building"];
+  if (sizes !== undefined) {
+    spaceRow = sizes.length === 0 ? ["Space", "Geodesic sphere"] : ["Lattice", sizes.join(" × ")];
+  }
 
   return (
     <div className={modelPanel}>
       <Text size="sm">{model.summary}</Text>
       {readout === undefined ? (
-        <Text c="dimmed" size="xs">
-          Click a cell or an agent on the world to read it here.
-        </Text>
-      ) : readout.kind === "cell" ? (
-        <Facts
-          caption={`Cell ${String(readout.cell)} at (${readout.coordinates.map(formatMetric).join(", ")})`}
-          rows={readout.values.map((entry) => [entry.label, formatMetric(entry.value)] as const)}
-        />
+        <Paper className={inspectorPrompt} p="xs" radius="md" withBorder>
+          <Group align="center" gap="xs" wrap="nowrap">
+            <IconCrosshair aria-hidden size={ICON} />
+            <Text c="dimmed" size="xs">
+              Click a cell or an agent on the world to read it here.
+            </Text>
+          </Group>
+        </Paper>
       ) : (
-        <Facts
-          caption={`${readout.layer} ${String(readout.index + 1)}`}
-          rows={[["Position", readout.position.map(formatMetric).join(", ")]]}
-        />
+        <Paper className={inspectorCard} p="xs" radius="md" withBorder>
+          <Facts
+            action={
+              onClearReadout === undefined ? undefined : (
+                <CloseButton aria-label="Clear selection" onClick={onClearReadout} size="sm" />
+              )
+            }
+            caption={
+              readout.kind === "cell"
+                ? `Cell ${String(readout.cell)} at (${readout.coordinates.map(formatMetric).join(", ")})`
+                : `${readout.layer} ${String(readout.index + 1)}`
+            }
+            rows={
+              readout.kind === "cell"
+                ? readout.values.map((entry) => [entry.label, formatMetric(entry.value)] as const)
+                : [["Position", readout.position.map(formatMetric).join(", ")]]
+            }
+          />
+        </Paper>
       )}
       <Facts
         caption="World"
@@ -208,8 +283,30 @@ export function InspectorPanel(props: InspectorPanelProps): ReactElement {
           ["Model", model.title],
           ["Tick", frame === undefined ? "Building" : String(frame.tick)],
           ["Seed", String(seed)],
-          ["Lattice", sizes === undefined ? "Building" : sizes.join(" × ")],
-          ["Digest", frame === undefined ? "Building" : <Code fz="xs">{frame.digest}</Code>],
+          spaceRow,
+          [
+            "Digest",
+            frame === undefined ? (
+              "Building"
+            ) : (
+              <Group align="center" gap={4} wrap="nowrap">
+                <Code className={inspectorDigest}>{frame.digest}</Code>
+                <Tooltip label="Copy digest">
+                  <ActionIcon
+                    aria-label="Copy snapshot digest"
+                    color="gray"
+                    onClick={() => {
+                      void copyDigest(frame.digest);
+                    }}
+                    size="sm"
+                    variant="subtle"
+                  >
+                    <IconCopy aria-hidden size={SMALL_ICON} />
+                  </ActionIcon>
+                </Tooltip>
+              </Group>
+            ),
+          ],
         ]}
       />
       <Facts
@@ -228,13 +325,29 @@ export function InspectorPanel(props: InspectorPanelProps): ReactElement {
           })}
         />
       )}
+      {renderWork === undefined ? undefined : (
+        <Facts
+          caption="Render"
+          rows={[
+            ["Draw calls", renderWork.drawCalls.toLocaleString("en-GB")],
+            ["Cells drawn", renderWork.cells.toLocaleString("en-GB")],
+            ["Agents drawn", renderWork.agents.toLocaleString("en-GB")],
+            ["Uploaded bytes", renderWork.bytesUploaded.toLocaleString("en-GB")],
+          ]}
+        />
+      )}
     </div>
   );
 }
 
-/** The properties of {@link PlotsPanel} and {@link RunTable}. */
+/** The properties of {@link PlotsPanel}. */
 interface HistoryProps {
   readonly frame: FrameResponse | undefined;
+}
+
+/** The properties of {@link RunTable}. */
+interface RunTableProps extends HistoryProps {
+  readonly modelId?: string;
 }
 
 /**
@@ -263,8 +376,8 @@ export function PlotsPanel(props: HistoryProps): ReactElement {
  * @param props - The frame whose history is listed.
  * @returns The panel.
  */
-export function RunTable(props: HistoryProps): ReactElement {
-  const { frame } = props;
+export function RunTable(props: RunTableProps): ReactElement {
+  const { frame, modelId } = props;
   if (frame === undefined || frame.ticks.length === 0) {
     return (
       <div className={modelPanel}>
@@ -278,32 +391,57 @@ export function RunTable(props: HistoryProps): ReactElement {
   const rows = Array.from(frame.ticks, (tick, index) => ({ index, tick }))
     .slice(-RUN_TABLE_ROWS)
     .toReversed();
+  const exportCsv = (): void => {
+    const header = ["tick", ...names].join(",");
+    const lines = rows.map((row) =>
+      [row.tick, ...names.map((name) => frame.series[name]?.[row.index] ?? "")].join(","),
+    );
+    downloadCsv(`${modelId ?? "motes"}-run.csv`, [header, ...lines].join("\n"));
+  };
 
   return (
-    <Table fz="xs" highlightOnHover stickyHeader striped>
-      <Table.Caption>Each metric at the sampled ticks, newest first.</Table.Caption>
-      <Table.Thead>
-        <Table.Tr>
-          <Table.Th>Tick</Table.Th>
-          {names.map((name) => (
-            <Table.Th key={name}>{name}</Table.Th>
-          ))}
-        </Table.Tr>
-      </Table.Thead>
-      <Table.Tbody ff="monospace">
-        {rows.map((row) => (
-          <Table.Tr key={row.tick}>
-            <Table.Td>{row.tick}</Table.Td>
-            {names.map((name) => {
-              const value = frame.series[name]?.[row.index];
-
-              return (
-                <Table.Td key={name}>{value === undefined ? "" : formatMetric(value)}</Table.Td>
-              );
-            })}
+    <Stack gap={0}>
+      <div className={runTableHeader}>
+        <Text c="dimmed" size="xs" style={{ fontVariantNumeric: "tabular-nums" }}>
+          Each metric at sampled ticks, newest first ({rows.length} of {frame.ticks.length})
+        </Text>
+        <Button
+          leftSection={<IconDownload aria-hidden size={SMALL_ICON} />}
+          onClick={exportCsv}
+          size="compact-sm"
+          variant="default"
+        >
+          Export CSV
+        </Button>
+      </div>
+      <Table fz="xs" highlightOnHover stickyHeader striped>
+        <Table.Thead className={stickyTableHead}>
+          <Table.Tr>
+            <Table.Th ta="right">Tick</Table.Th>
+            {names.map((name) => (
+              <Table.Th key={name} ta="right">
+                {name}
+              </Table.Th>
+            ))}
           </Table.Tr>
-        ))}
-      </Table.Tbody>
-    </Table>
+        </Table.Thead>
+        <Table.Tbody ff="monospace" style={{ fontVariantNumeric: "tabular-nums" }}>
+          {rows.map((row) => (
+            <Table.Tr key={row.tick}>
+              <Table.Td ta="right">{row.tick}</Table.Td>
+              {names.map((name) => {
+                const value = frame.series[name]?.[row.index];
+
+                return (
+                  <Table.Td key={name} ta="right">
+                    {value === undefined ? "" : formatMetric(value)}
+                  </Table.Td>
+                );
+              })}
+            </Table.Tr>
+          ))}
+        </Table.Tbody>
+      </Table>
+    </Stack>
   );
 }

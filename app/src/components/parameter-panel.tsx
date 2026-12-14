@@ -1,7 +1,8 @@
 import {
   Accordion,
+  ActionIcon,
+  Button,
   CloseButton,
-  Fieldset,
   Group,
   NumberInput,
   SegmentedControl,
@@ -10,15 +11,24 @@ import {
   Stack,
   Text,
   TextInput,
+  Tooltip,
 } from "@mantine/core";
-import { IconFilter } from "@tabler/icons-react";
+import { IconFilter, IconRotate2 } from "@tabler/icons-react";
 import { useId, useState } from "react";
 import type { KeyboardEvent, ReactElement } from "react";
 import type { ModelDefinition, ParameterSpec, ParameterValue } from "@mearman/motes-wasm";
 import { formatValue, positionOf, SLIDER_STEPS, valueAt } from "../parameter-control.ts";
 import { IdentifierText } from "./identifier-words.tsx";
 import { filterParameters } from "./parameter-filter.ts";
-import { numberField, parameterLabel } from "./parameter-panel.css.ts";
+import {
+  accordionControl,
+  accordionPanel,
+  logTag,
+  modifiedDot,
+  numberField,
+  panelHeader,
+  parameterLabel,
+} from "./parameter-panel.css.ts";
 
 /** The properties of the parameter panel. */
 interface ParameterPanelProps {
@@ -34,6 +44,8 @@ interface ControlProps {
   readonly name: string;
   readonly spec: ParameterSpec;
   readonly value: ParameterValue;
+  readonly modified: boolean;
+  readonly onReset: () => void;
   readonly onChange: (value: ParameterValue) => void;
 }
 
@@ -60,7 +72,7 @@ function keepKey(event: KeyboardEvent): void {
 function ChoiceControl(
   props: ControlProps & { readonly spec: Extract<ParameterSpec, { kind: "choice" }> },
 ): ReactElement {
-  const { name, onChange, spec, value } = props;
+  const { modified, name, onChange, onReset, spec, value } = props;
   const labelId = useId();
   const data = spec.choices.map((choice) => String(choice));
   const choose = (text: string | null): void => {
@@ -72,9 +84,25 @@ function ChoiceControl(
   if (data.length <= MAX_SEGMENTS && data.every((choice) => choice.length <= MAX_SEGMENT_LENGTH)) {
     return (
       <Stack gap={4}>
-        <Text fw={600} id={labelId} size="sm">
-          <IdentifierText name={name} />
-        </Text>
+        <Group align="center" gap="xs" justify="space-between" wrap="nowrap">
+          <Text fw={600} id={labelId} size="sm">
+            {modified ? <span aria-hidden className={modifiedDot} /> : undefined}
+            <IdentifierText name={name} />
+          </Text>
+          {modified ? (
+            <Tooltip label={`Reset ${name} to default`}>
+              <ActionIcon
+                aria-label={`Reset ${name} to default`}
+                color="gray"
+                onClick={onReset}
+                size="sm"
+                variant="subtle"
+              >
+                <IconRotate2 aria-hidden size={ICON} />
+              </ActionIcon>
+            </Tooltip>
+          ) : undefined}
+        </Group>
         <SegmentedControl
           aria-labelledby={labelId}
           data={data}
@@ -88,31 +116,53 @@ function ChoiceControl(
   }
 
   return (
-    <Select
-      allowDeselect={false}
-      data={data}
-      label={<IdentifierText name={name} />}
-      onChange={choose}
-      onKeyDown={keepKey}
-      size="xs"
-      value={String(value)}
-    />
+    <Group align="end" gap={4} wrap="nowrap">
+      <Select
+        allowDeselect={false}
+        data={data}
+        flex={1}
+        label={
+          <span>
+            {modified ? <span aria-hidden className={modifiedDot} /> : undefined}
+            <IdentifierText name={name} />
+          </span>
+        }
+        onChange={choose}
+        onKeyDown={keepKey}
+        size="xs"
+        value={String(value)}
+      />
+      {modified ? (
+        <Tooltip label={`Reset ${name} to default`}>
+          <ActionIcon
+            aria-label={`Reset ${name} to default`}
+            color="gray"
+            onClick={onReset}
+            size="sm"
+            variant="subtle"
+          >
+            <IconRotate2 aria-hidden size={ICON} />
+          </ActionIcon>
+        </Tooltip>
+      ) : undefined}
+    </Group>
   );
 }
 
 function NumberControl(
   props: ControlProps & { readonly spec: Exclude<ParameterSpec, { kind: "choice" }> },
 ): ReactElement {
-  const { name, onChange, spec, value } = props;
+  const { modified, name, onChange, onReset, spec, value } = props;
   const inputId = useId();
   const text = formatValue(spec, value);
   if (typeof value !== "number") {
     throw new RangeError(`the parameter ${name} holds ${value}, not a number`);
   }
+  const logarithmic = spec.kind === "real" && spec.scale === "log";
 
   return (
     <Stack gap={2}>
-      {/* The value drops below the name only where the panel is too narrow for the name's longest word beside it. */}
+      {/* The value drops below the name only where the panel is too narrow for the name's longest word beside it. Keep `<Text data-parameter-label>` directly inside `<Group>` directly inside `<Stack>` so geometry checks remain exact. */}
       <Group align="center" gap="xs" justify="space-between" wrap="wrap">
         <Text
           className={parameterLabel}
@@ -122,6 +172,7 @@ function NumberControl(
           htmlFor={inputId}
           size="sm"
         >
+          {modified ? <span aria-hidden className={modifiedDot} /> : undefined}
           <IdentifierText name={name} />
         </Text>
         <NumberInput
@@ -137,6 +188,7 @@ function NumberControl(
               onChange(next);
             }
           }}
+          onKeyDown={keepKey}
           rightSection={
             spec.unit === undefined ? undefined : (
               <Text c="dimmed" size="xs">
@@ -147,6 +199,19 @@ function NumberControl(
           size="xs"
           value={value}
         />
+        {modified ? (
+          <Tooltip label={`Reset ${name} to default`}>
+            <ActionIcon
+              aria-label={`Reset ${name} to default`}
+              color="gray"
+              onClick={onReset}
+              size="sm"
+              variant="subtle"
+            >
+              <IconRotate2 aria-hidden size={ICON} />
+            </ActionIcon>
+          </Tooltip>
+        ) : undefined}
       </Group>
       <Slider
         label={() => text}
@@ -158,12 +223,15 @@ function NumberControl(
         onKeyDown={keepKey}
         size="sm"
         step={1}
-        thumbLabel={
-          spec.kind === "real" && spec.scale === "log" ? `${name}, on a logarithmic scale` : name
-        }
+        thumbLabel={logarithmic ? `${name}, on a logarithmic scale` : name}
         thumbValueText={() => text}
         value={Math.round(positionOf(spec, value) * SLIDER_STEPS)}
       />
+      {logarithmic ? (
+        <Group justify="flex-end">
+          <span className={logTag}>log scale</span>
+        </Group>
+      ) : undefined}
     </Stack>
   );
 }
@@ -179,27 +247,75 @@ export function ParameterPanel(props: ParameterPanelProps): ReactElement {
   const names = Object.keys(model.parameters);
   const long = names.length > FILTER_THRESHOLD;
   const shown = filterParameters(names, filter);
+  const modifiedCount = names.filter(
+    (name) => model.defaults[name] !== undefined && !Object.is(values[name], model.defaults[name]),
+  ).length;
+  const resetAll = (): void => {
+    onChange({ ...values, ...model.defaults });
+  };
   const control = (name: string): ReactElement => {
     const spec = model.parameters[name];
     const value = values[name];
     if (spec === undefined || value === undefined) {
       throw new RangeError(`the parameter ${name} has no spec or no value`);
     }
+    const fallback = model.defaults[name];
+    const modified = fallback !== undefined && !Object.is(value, fallback);
     const change = (next: ParameterValue): void => {
       onChange({ ...values, [name]: next });
     };
+    const onReset = (): void => {
+      if (fallback !== undefined) {
+        onChange({ ...values, [name]: fallback });
+      }
+    };
 
     return spec.kind === "choice" ? (
-      <ChoiceControl key={name} name={name} onChange={change} spec={spec} value={value} />
+      <ChoiceControl
+        key={name}
+        modified={modified}
+        name={name}
+        onChange={change}
+        onReset={onReset}
+        spec={spec}
+        value={value}
+      />
     ) : (
-      <NumberControl key={name} name={name} onChange={change} spec={spec} value={value} />
+      <NumberControl
+        key={name}
+        modified={modified}
+        name={name}
+        onChange={change}
+        onReset={onReset}
+        spec={spec}
+        value={value}
+      />
     );
   };
+  const resetBar =
+    modifiedCount === 0 ? undefined : (
+      <div className={panelHeader}>
+        <Text c="dimmed" size="xs">
+          {modifiedCount} edited
+        </Text>
+        <Button
+          color="gray"
+          leftSection={<IconRotate2 aria-hidden size={ICON} />}
+          onClick={resetAll}
+          size="compact-sm"
+          variant="subtle"
+        >
+          Reset defaults
+        </Button>
+      </div>
+    );
+
   if (!long) {
     return (
-      <Fieldset legend="Parameters" variant="filled">
-        <Stack gap="md">{names.map(control)}</Stack>
-      </Fieldset>
+      <Stack gap="md">
+        {resetBar}
+        {names.map(control)}
+      </Stack>
     );
   }
   const groups = GROUPS.map((group) => ({
@@ -212,49 +328,58 @@ export function ParameterPanel(props: ParameterPanelProps): ReactElement {
   })).filter((group) => group.names.length > 0);
 
   return (
-    <Fieldset legend="Parameters" variant="filled">
-      <Stack gap="sm">
-        <TextInput
-          aria-label="Filter the parameters"
-          leftSection={<IconFilter aria-hidden size={ICON} />}
-          onChange={(event) => {
-            setFilter(event.currentTarget.value);
-          }}
-          onKeyDown={keepKey}
-          placeholder="Filter by name"
-          rightSection={
-            filter === "" ? undefined : (
-              <CloseButton
-                aria-label="Clear the filter"
-                onClick={() => {
-                  setFilter("");
-                }}
-                size="sm"
-              />
-            )
+    <Stack gap="sm">
+      {resetBar}
+      <TextInput
+        aria-label="Filter the parameters"
+        leftSection={<IconFilter aria-hidden size={ICON} />}
+        onChange={(event) => {
+          setFilter(event.currentTarget.value);
+        }}
+        onKeyDown={(event) => {
+          keepKey(event);
+          if (event.key === "Escape" && filter !== "") {
+            setFilter("");
           }
-          size="xs"
-          value={filter}
-        />
-        {groups.length === 0 ? (
-          <Text c="dimmed" size="sm">
-            No parameter&apos;s name holds &ldquo;{filter}&rdquo;.
-          </Text>
-        ) : (
-          <Accordion defaultValue={GROUPS.map((group) => group.value)} multiple variant="contained">
-            {groups.map((group) => (
-              <Accordion.Item key={group.value} value={group.value}>
-                <Accordion.Control>
-                  {group.label} ({group.names.length})
-                </Accordion.Control>
-                <Accordion.Panel>
-                  <Stack gap="md">{group.names.map(control)}</Stack>
-                </Accordion.Panel>
-              </Accordion.Item>
-            ))}
-          </Accordion>
-        )}
-      </Stack>
-    </Fieldset>
+        }}
+        placeholder="Filter by name"
+        rightSection={
+          filter === "" ? undefined : (
+            <CloseButton
+              aria-label="Clear the filter"
+              onClick={() => {
+                setFilter("");
+              }}
+              size="sm"
+            />
+          )
+        }
+        size="xs"
+        value={filter}
+      />
+      {groups.length === 0 ? (
+        <Text c="dimmed" size="sm">
+          No parameter&apos;s name holds &ldquo;{filter}&rdquo;.
+        </Text>
+      ) : (
+        <Accordion
+          classNames={{ control: accordionControl, content: accordionPanel }}
+          defaultValue={GROUPS.map((group) => group.value)}
+          multiple
+          variant="contained"
+        >
+          {groups.map((group) => (
+            <Accordion.Item key={group.value} value={group.value}>
+              <Accordion.Control>
+                {group.label} ({group.names.length})
+              </Accordion.Control>
+              <Accordion.Panel>
+                <Stack gap="md">{group.names.map(control)}</Stack>
+              </Accordion.Panel>
+            </Accordion.Item>
+          ))}
+        </Accordion>
+      )}
+    </Stack>
   );
 }
