@@ -12,6 +12,8 @@ use motes::{
 use pyo3::exceptions::PyRuntimeError;
 use pyo3::prelude::*;
 use pyo3::types::PyBytes;
+use scoped_tls_hkt::scoped_thread_local;
+use std::cell::Cell;
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, mpsc};
@@ -236,7 +238,6 @@ enum CouplingCmd {
     AllWatermarks {
         reply: mpsc::Sender<Vec<((u32, CellId), u64)>>,
     },
-    Done,
 }
 
 fn tier_ref(tiers: &[EngineWorld], idx: usize) -> Result<&EngineWorld, Error> {
@@ -251,9 +252,8 @@ fn dispatch_coupling_cmd(
     cmd: CouplingCmd,
     tiers: &mut [EngineWorld],
     watermarks: &mut BTreeMap<(u32, CellId), u64>,
-) -> bool {
+) {
     match cmd {
-        CouplingCmd::Done => return false,
         CouplingCmd::Tick { tier, reply } => {
             let _ = reply.send(tier_ref(tiers, tier).map(EngineWorld::tick));
         }
@@ -304,19 +304,72 @@ fn dispatch_coupling_cmd(
             let _ = reply.send(watermarks.iter().map(|(&k, &v)| (k, v)).collect());
         }
     }
-    true
 }
 
-struct FinishGuard {
-    tx: mpsc::Sender<CouplingCmd>,
-    active: Arc<AtomicBool>,
+/// What is done to the tiers and watermarks of the coupling hook that is running.
+type CouplingOperation<'a> =
+    &'a mut dyn FnMut(&mut [EngineWorld], &mut BTreeMap<(u32, CellId), u64>);
+
+/// The tiers and watermarks a coupling hook is running over, which the handles it was given reach while it runs.
+trait CouplingScope {
+    fn visit(&mut self, operation: CouplingOperation<'_>);
 }
 
-impl Drop for FinishGuard {
-    fn drop(&mut self) {
-        self.active.store(false, Ordering::Release);
-        let _ = self.tx.send(CouplingCmd::Done);
+struct ActiveCoupling<'a> {
+    tiers: &'a mut [EngineWorld],
+    watermarks: &'a mut BTreeMap<(u32, CellId), u64>,
+}
+
+impl CouplingScope for ActiveCoupling<'_> {
+    fn visit(&mut self, operation: CouplingOperation<'_>) {
+        operation(self.tiers, self.watermarks);
     }
+}
+
+scoped_thread_local!(
+    static mut COUPLING_FRAME: for<'a> &'a mut (dyn CouplingScope + 'a)
+);
+
+thread_local! {
+    static IN_COUPLING_ACCESS: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Marks a handle's command as running, so that one made from inside it (a generator that reaches back for the tiers) is refused instead of borrowing them twice.
+struct AccessGuard;
+
+impl AccessGuard {
+    fn acquire() -> PyResult<Self> {
+        if IN_COUPLING_ACCESS.with(Cell::get) {
+            return Err(PyRuntimeError::new_err("cannot access the atlas re-entrantly"));
+        }
+        IN_COUPLING_ACCESS.with(|flag| flag.set(true));
+        Ok(Self)
+    }
+}
+
+impl Drop for AccessGuard {
+    fn drop(&mut self) {
+        IN_COUPLING_ACCESS.with(|flag| flag.set(false));
+    }
+}
+
+/// Runs a command on the tiers of the coupling hook that is running on this thread.
+///
+/// The hook runs on the thread that steps the atlas, so a handle reaches the tiers directly, and the interpreter is never waited on by another thread: Pyodide has no threads, and a generated field's Python generator runs under the hook's own hold of the interpreter.
+fn run_command(cmd: CouplingCmd) -> PyResult<()> {
+    if !COUPLING_FRAME.is_set() {
+        return Err(PyRuntimeError::new_err(OUTSIDE_COUPLING));
+    }
+    let _guard = AccessGuard::acquire()?;
+    let mut pending = Some(cmd);
+    COUPLING_FRAME.with(|scope| {
+        scope.visit(&mut |tiers, watermarks| {
+            if let Some(command) = pending.take() {
+                dispatch_coupling_cmd(command, tiers, watermarks);
+            }
+        });
+    });
+    Ok(())
 }
 
 fn invoke_coupling(
@@ -326,31 +379,19 @@ fn invoke_coupling(
     tick: u64,
 ) -> Result<(), Error> {
     let tier_count = tiers.len();
-    let (cmd_tx, cmd_rx) = mpsc::channel::<CouplingCmd>();
-    let outcome: PyResult<()> = std::thread::scope(|scope| {
-        let handle = scope.spawn(move || -> PyResult<()> {
-            let active = Arc::new(AtomicBool::new(true));
-            let _guard = FinishGuard { tx: cmd_tx.clone(), active: Arc::clone(&active) };
-            Python::attach(|py| -> PyResult<()> {
-                let mut py_tiers = Vec::with_capacity(tier_count);
-                for index in 0..tier_count {
-                    py_tiers.push(Py::new(
-                        py,
-                        CouplingTier { index, tx: cmd_tx.clone(), active: Arc::clone(&active) },
-                    )?);
-                }
-                let py_watermarks =
-                    Py::new(py, CouplingWatermarks { tx: cmd_tx, active: Arc::clone(&active) })?;
-                callback.bind(py).call1((py_tiers, py_watermarks, tick)).map(|_| ())
-            })
-        });
-        while let Ok(cmd) = cmd_rx.recv() {
-            if !dispatch_coupling_cmd(cmd, tiers, watermarks) {
-                break;
+    let active = Arc::new(AtomicBool::new(true));
+    let mut frame = ActiveCoupling { tiers, watermarks };
+    let outcome = COUPLING_FRAME.set(&mut frame, || {
+        Python::attach(|py| -> PyResult<()> {
+            let mut py_tiers = Vec::with_capacity(tier_count);
+            for index in 0..tier_count {
+                py_tiers.push(Py::new(py, CouplingTier { index, active: Arc::clone(&active) })?);
             }
-        }
-        handle.join().map_err(|_| PyRuntimeError::new_err("coupling thread panicked"))?
+            let py_watermarks = Py::new(py, CouplingWatermarks { active: Arc::clone(&active) })?;
+            callback.bind(py).call1((py_tiers, py_watermarks, tick)).map(|_| ())
+        })
     });
+    active.store(false, Ordering::Release);
     outcome.map_err(python_raised)
 }
 
@@ -369,12 +410,11 @@ fn build_coupling_hook(py: Python<'_>, callback: Option<&Py<PyAny>>) -> Box<Coup
 #[derive(Debug)]
 pub struct CouplingTier {
     index: usize,
-    tx: mpsc::Sender<CouplingCmd>,
     active: Arc<AtomicBool>,
 }
 
 impl CouplingTier {
-    fn send_and_recv<R: Send>(
+    fn send_and_recv<R>(
         &self,
         make: impl FnOnce(mpsc::Sender<Result<R, Error>>) -> CouplingCmd,
     ) -> PyResult<R> {
@@ -382,11 +422,8 @@ impl CouplingTier {
             return Err(PyRuntimeError::new_err(OUTSIDE_COUPLING));
         }
         let (reply_tx, reply_rx) = mpsc::channel();
-        if self.tx.send(make(reply_tx)).is_err() {
-            return Err(PyRuntimeError::new_err(OUTSIDE_COUPLING));
-        }
-        // The engine thread answers while this thread waits, and answering may call a Python callback (a generated field's generator), which needs the interpreter, so the wait must not hold it.
-        let Ok(result) = Python::attach(|py| py.detach(move || reply_rx.recv())) else {
+        run_command(make(reply_tx))?;
+        let Ok(result) = reply_rx.try_recv() else {
             return Err(PyRuntimeError::new_err(OUTSIDE_COUPLING));
         };
         py_result(result)
@@ -505,7 +542,6 @@ impl CouplingTier {
 #[pyclass(frozen, module = "motes")]
 #[derive(Debug)]
 pub struct CouplingWatermarks {
-    tx: mpsc::Sender<CouplingCmd>,
     active: Arc<AtomicBool>,
 }
 
@@ -515,10 +551,8 @@ impl CouplingWatermarks {
             return Err(PyRuntimeError::new_err(OUTSIDE_COUPLING));
         }
         let (reply_tx, reply_rx) = mpsc::channel();
-        if self.tx.send(make(reply_tx)).is_err() {
-            return Err(PyRuntimeError::new_err(OUTSIDE_COUPLING));
-        }
-        reply_rx.recv().map_err(|_| PyRuntimeError::new_err(OUTSIDE_COUPLING))
+        run_command(make(reply_tx))?;
+        reply_rx.try_recv().map_err(|_| PyRuntimeError::new_err(OUTSIDE_COUPLING))
     }
 }
 
