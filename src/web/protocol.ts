@@ -25,6 +25,8 @@ export interface InitRequest {
   readonly type: "init";
   /** The identifier of a model of the registry. */
   readonly model: string;
+  /** The printed TypeScript of the model's document, whose `build` makes the world in place of the registry's model, or `undefined` (or absent) to run the registry's. */
+  readonly source?: string | undefined;
   /** A value for every parameter. */
   readonly values: Readonly<Record<string, ParameterValue>>;
   /** The seed. */
@@ -291,6 +293,7 @@ export function parseRequest(data: unknown): WorkerRequest {
       case "init":
         if (
           typeof data.model === "string" &&
+          (data.source === undefined || typeof data.source === "string") &&
           isValues(data.values) &&
           typeof data.seed === "number" &&
           typeof data.tick === "number" &&
@@ -298,6 +301,7 @@ export function parseRequest(data: unknown): WorkerRequest {
         ) {
           return {
             model: data.model,
+            ...(typeof data.source === "string" ? { source: data.source } : {}),
             seed: data.seed,
             tick: data.tick,
             type: "init",
