@@ -1,5 +1,6 @@
 import type { Vector3 } from "@mearman/motes/web";
 import { workbench } from "../../theme/theme.ts";
+import { GIZMO_SOURCES } from "./gizmo-sources.ts";
 
 /**
  * The colours of the three-dimensional views that follow the colour scheme, as red, green and blue bytes. The cells keep their palette colours, the same in either scheme, so they match the legend.
@@ -17,12 +18,8 @@ export interface SchemeColours {
 
 /** The theme variables each colour comes from. */
 const SOURCES = {
-  axes: [
-    "var(--mantine-color-red-6)",
-    "var(--mantine-color-green-6)",
-    "var(--mantine-color-blue-6)",
-  ],
-  frame: "var(--mantine-color-dimmed)",
+  axes: GIZMO_SOURCES.axes,
+  frame: GIZMO_SOURCES.frame,
   ink: "var(--mantine-color-text)",
   stage: workbench.stage,
 } as const;
