@@ -89,10 +89,15 @@ test("every activity's name is drawn whole inside its button", async ({ page }) 
   expect(clipped).toEqual([]);
 });
 
+/** The window widths of a tablet held upright and of one held sideways. */
+const TABLET = 768;
+const TABLET_WIDE = 1024;
+/** The width of a large laptop. */
+const LAPTOP = 1440;
 /** The tablet widths at which the side panel is narrowest beside the world. */
-const TABLET_WIDTHS = [768, 1024] as const;
+const TABLET_WIDTHS = [TABLET, TABLET_WIDE] as const;
 /** The widths at which the model's side panel tabs sit beside the world. */
-const SIDE_PANEL_WIDTHS = [768, 1024, 1440] as const;
+const SIDE_PANEL_WIDTHS = [TABLET, TABLET_WIDE, LAPTOP] as const;
 /** The tabs the model's side panel holds. */
 const SIDE_TABS = 3;
 
