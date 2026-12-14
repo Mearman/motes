@@ -5,8 +5,18 @@ import type { Page } from "@playwright/test";
 import { createModelWorld, createSearch, listModels } from "@mearman/motes-wasm";
 import type { EvaluationRecord } from "@mearman/motes-wasm";
 import { NEVER_CACHED } from "../app/offline-assets.ts";
+import { PYODIDE_DIRECTORY, PYTHON_CACHE_PREFIX } from "../app/src/offline/paths.ts";
 import { fnv1a64 } from "../src/web/index.ts";
-import { controlled, cutNetwork, offlineReady, READY_MS, watchFaults } from "./support/offline.ts";
+import {
+  cachedRequests,
+  controlled,
+  cutNetwork,
+  offlineReady,
+  precacheManifest,
+  READY_MS,
+  unloadable,
+  watchFaults,
+} from "./support/offline.ts";
 import { showOnly, typeProblems, viewFrame } from "./support/views.ts";
 import type { FaultWatch } from "./support/offline.ts";
 import { serveBuild } from "./support/static-server.ts";
@@ -44,6 +54,50 @@ const PRESET_SEARCH = {
 /** The whole visit: the one online load, every route offline, a Python start and a search. */
 const TEST_MS = 900_000;
 const VIEW_MS = 60_000;
+/** The files of the Python runtime the cache holds after one visit: Pyodide's, and the motes wheel. */
+const PYTHON_RUNTIME_FILES = [
+  /\/pyodide-lock\.json$/u,
+  /\/pyodide\.asm\.mjs$/u,
+  /\/pyodide\.asm\.wasm$/u,
+  /\/python_stdlib\.zip$/u,
+  /\/motes-[^/]+\.whl$/u,
+];
+/** What the precache holds beside the scripts and styles: the engine's WebAssembly, the editor's parser and palette worker, the shell and its icons, and Blockly's media. */
+const PRECACHED_KINDS: Readonly<Record<string, RegExp>> = {
+  "the engine's WebAssembly": /^assets\/motes_wasm_bg-[\w-]+\.wasm$/u,
+  "the editor's parser": /^assets\/web-tree-sitter-[\w-]+\.wasm$/u,
+  "the palette worker": /^assets\/palette\.worker-[\w-]+\.js$/u,
+  "the shell": /^index\.html$/u,
+  "the web app manifest": /^manifest\.webmanifest$/u,
+  "the favicon": /^favicon\.ico$/u,
+  "the app icon": /^icon\.svg$/u,
+  "Blockly's media": /^blockly-media\/sprites\.svg$/u,
+};
+
+/**
+ * The icons a web app manifest names.
+ * @param manifest - The manifest, parsed.
+ * @returns The icons' paths.
+ * @throws Error when it names none, which would leave the app without an icon to install with.
+ */
+function iconsOf(manifest: unknown): string[] {
+  const icons =
+    typeof manifest === "object" && manifest !== null && "icons" in manifest
+      ? manifest.icons
+      : undefined;
+  const sources = Array.isArray(icons)
+    ? icons.flatMap((icon: unknown) =>
+        typeof icon === "object" && icon !== null && "src" in icon && typeof icon.src === "string"
+          ? [icon.src]
+          : [],
+      )
+    : [];
+  if (sources.length === 0) {
+    throw new Error("the web app manifest names no icons");
+  }
+
+  return sources;
+}
 
 /**
  * The digest of a registered model's snapshot after a run in the engine in Node, which the Python source must reproduce in Pyodide.
@@ -161,6 +215,13 @@ test("after one visit, every route, a model, a Python model and an experiment wo
     await page.goto(base);
     await offlineReady(page, watch);
 
+    // The service worker and the web app manifest are read online: the first is never cached, and the second names the icons.
+    const worker = await page.request.get(new URL("sw.js", base).href);
+    const manifest: unknown = await (
+      await page.request.get(new URL("manifest.webmanifest", base).href)
+    ).json();
+    const precache = precacheManifest(await worker.text());
+
     server?.cut();
     await cutNetwork(context, browserName);
 
@@ -170,6 +231,41 @@ test("after one visit, every route, a model, a Python model and an experiment wo
       await expect(page.getByTestId("offline-status")).toHaveAttribute("data-offline", "ready", {
         timeout: VIEW_MS,
       });
+    });
+
+    await test.step("the caches hold the engine, the Python runtime, the editor's worker and the icons, and serve each", async () => {
+      const held = await cachedRequests(page);
+      const precached = new Set(
+        held.filter(({ cache }) => cache.includes("precache")).map(({ url }) => url),
+      );
+      const addressOf = (path: string): string => new URL(path, base).href;
+      // Every file of the build's manifest is held, and each kind of file the app needs is among them.
+      expect(precache.map(addressOf).filter((address) => !precached.has(address))).toEqual([]);
+      for (const [kind, pattern] of Object.entries(PRECACHED_KINDS)) {
+        expect(
+          precache.filter((path) => pattern.test(path)),
+          kind,
+        ).not.toEqual([]);
+      }
+      // The icons the web app manifest names are precached: the app is installable offline.
+      for (const icon of iconsOf(manifest)) {
+        expect(precache, icon).toContain(icon);
+      }
+      // The Python runtime is in its own cache, a file for each of Pyodide's and the wheel.
+      const runtime = held.filter(
+        ({ cache, url }) =>
+          cache.startsWith(PYTHON_CACHE_PREFIX) && url.includes(`/${PYODIDE_DIRECTORY}`),
+      );
+      for (const file of PYTHON_RUNTIME_FILES) {
+        expect(
+          runtime.filter(({ url }) => file.test(url)),
+          String(file),
+        ).not.toEqual([]);
+      }
+      // Each is served with the network cut, not only stored.
+      expect(
+        await unloadable(page, [...precache.map(addressOf), ...runtime.map(({ url }) => url)]),
+      ).toEqual([]);
     });
 
     await test.step("every model shown and stepped", async () => {
