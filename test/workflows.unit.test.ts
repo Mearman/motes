@@ -141,6 +141,8 @@ afterAll(() => {
 /** The most releases a day the schedule may allow. crates.io refuses a crate's versions past a rolling daily cap (observed as twenty for this crate), so the schedule must leave at least half of it for manual runs and re-runs. */
 const MAX_RELEASES_PER_DAY = 10;
 
+const HOURS_PER_DAY = 24;
+
 /**
  * Reads the `on` mapping of the workflow.
  * @returns The trigger mapping.
@@ -175,7 +177,7 @@ describe("GitHub Actions workflows", () => {
     expect(rest).toEqual(["*", "*", "*"]);
     expect(minute).toMatch(/^\d+$/u);
     const step = /^\*\/(?<step>\d+)$/u.exec(hour ?? "")?.groups?.step;
-    const perDay = step === undefined ? 24 : Math.ceil(24 / Number(step));
+    const perDay = step === undefined ? HOURS_PER_DAY : Math.ceil(HOURS_PER_DAY / Number(step));
     expect(perDay).toBeLessThanOrEqual(MAX_RELEASES_PER_DAY);
   });
 
