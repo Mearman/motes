@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { sceneStyleOf } from "../src/web/index.ts";
 import { CONTRAST_HELPERS } from "./support/page-contrast.ts";
+import { storeLayout } from "./support/dock.ts";
 import { settleColours } from "./support/settle.ts";
 
 const SCHEMES = ["light", "dark"] as const;
@@ -41,11 +42,9 @@ function sceneColours(scheme: (typeof SCHEMES)[number]): Record<string, readonly
   };
 }
 
-// The view mode and the segment controls are in the side panel's Layers tab; these checks open it there.
+// The view mode and the segment controls are in the side panel's Layers tab; these checks open it there, as a returning visitor who left it there would.
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript(
-    `window.localStorage.setItem("motes-layout-model-tab", ${JSON.stringify(JSON.stringify("layers"))});`,
-  );
+  await storeLayout(page, { active: { left: "layers" } });
 });
 
 /**
