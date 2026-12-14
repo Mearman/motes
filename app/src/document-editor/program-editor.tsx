@@ -60,7 +60,8 @@ function CodeOnlyBlocks(props: CodeOnlyBlocksProps): ReactElement {
   return (
     <Stack
       aria-label="Blocks, code only"
-      component="section"
+      role="region"
+      component="div"
       gap="xs"
       h="100%"
       p="sm"
