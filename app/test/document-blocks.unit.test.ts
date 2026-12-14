@@ -254,13 +254,19 @@ describe("the empty sockets of each block kind", () => {
     .filter((type) => type !== "motes_model" && type !== "motes_setup");
 
   it("finds the empty socket of a block with nothing plugged in, so a clean result means something", () => {
+    const probe = new Blockly.Workspace();
+    const withSocket = SPEC_TYPES.find((type) =>
+      probe
+        .newBlock(type)
+        .inputList.some((input) => input.type === Blockly.inputs.inputTypes.VALUE),
+    );
+    if (withSocket === undefined) {
+      throw new Error("no block kind has a value socket");
+    }
     const workspace = new Blockly.Workspace();
-    const [withSocket] = SPEC_TYPES.filter((type) => {
-      const block = workspace.newBlock(type);
-      return block.inputList.some((input) => input.type === Blockly.inputs.inputTypes.VALUE);
-    });
-    expect(withSocket).toBeDefined();
-    expect(emptySockets(workspace).length).toBeGreaterThan(0);
+    workspace.newBlock(withSocket);
+
+    expect(emptySockets(workspace)).not.toEqual([]);
   });
 
   it.each(SPEC_TYPES)("offers %s from the toolbox with every socket filled", (type) => {
