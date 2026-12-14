@@ -203,6 +203,487 @@
     },
     "v": 1
   },
+  "emptyList": {
+    "agentLayers": [],
+    "kinds": [
+      {
+        "fields": [
+          {
+            "id": "alive",
+            "init": 0,
+            "t": "u8"
+          },
+          {
+            "id": "level",
+            "init": 0,
+            "t": "f64"
+          }
+        ],
+        "id": "cell",
+        "patch": true
+      },
+      {
+        "fields": [
+          {
+            "id": "energy",
+            "init": 5,
+            "t": "f64"
+          }
+        ],
+        "id": "sheep",
+        "patch": false
+      }
+    ],
+    "layers": [],
+    "metrics": [],
+    "name": "probe",
+    "params": [
+      {
+        "def": 8,
+        "id": "size",
+        "max": 16,
+        "min": 4,
+        "t": "int"
+      }
+    ],
+    "routines": [],
+    "rules": [
+      {
+        "body": [
+          {
+            "k": "let",
+            "name": "seen",
+            "value": {
+              "items": [],
+              "k": "numbers"
+            }
+          },
+          {
+            "k": "append",
+            "name": "seen",
+            "value": 1
+          },
+          {
+            "field": "alive",
+            "k": "set",
+            "mote": {
+              "k": "me"
+            },
+            "value": {
+              "k": "length",
+              "list": {
+                "k": "local",
+                "name": "seen"
+              }
+            }
+          }
+        ],
+        "mode": "sync",
+        "name": "collect",
+        "on": "cell"
+      }
+    ],
+    "setup": {
+      "body": [],
+      "salt": 1
+    },
+    "space": {
+      "edge": "torus",
+      "nbr": "moore",
+      "sizes": [
+        {
+          "k": "param",
+          "name": "size"
+        },
+        {
+          "k": "param",
+          "name": "size"
+        }
+      ]
+    },
+    "v": 2
+  },
+  "firstOccupant": {
+    "agentLayers": [],
+    "kinds": [
+      {
+        "fields": [
+          {
+            "id": "alive",
+            "init": 0,
+            "t": "u8"
+          },
+          {
+            "id": "level",
+            "init": 0,
+            "t": "f64"
+          }
+        ],
+        "id": "cell",
+        "patch": true
+      },
+      {
+        "fields": [
+          {
+            "id": "energy",
+            "init": 5,
+            "t": "f64"
+          }
+        ],
+        "id": "sheep",
+        "patch": false
+      }
+    ],
+    "layers": [],
+    "metrics": [],
+    "name": "probe",
+    "params": [
+      {
+        "def": 8,
+        "id": "size",
+        "max": 16,
+        "min": 4,
+        "t": "int"
+      }
+    ],
+    "routines": [],
+    "rules": [
+      {
+        "body": [
+          {
+            "clauses": [
+              {
+                "body": [
+                  {
+                    "field": "level",
+                    "k": "set",
+                    "mote": {
+                      "k": "me"
+                    },
+                    "value": {
+                      "field": "energy",
+                      "k": "of",
+                      "mote": {
+                        "at": {
+                          "k": "me"
+                        },
+                        "k": "firstOccupant",
+                        "kind": "sheep"
+                      }
+                    }
+                  }
+                ],
+                "when": {
+                  "a": {
+                    "at": {
+                      "k": "me"
+                    },
+                    "k": "occupantCount",
+                    "kind": "sheep"
+                  },
+                  "b": 0,
+                  "k": "cmp",
+                  "op": ">"
+                }
+              }
+            ],
+            "k": "if",
+            "otherwise": []
+          }
+        ],
+        "mode": "sync",
+        "name": "look",
+        "on": "cell"
+      }
+    ],
+    "setup": {
+      "body": [],
+      "salt": 1
+    },
+    "space": {
+      "edge": "torus",
+      "nbr": "moore",
+      "sizes": [
+        {
+          "k": "param",
+          "name": "size"
+        },
+        {
+          "k": "param",
+          "name": "size"
+        }
+      ]
+    },
+    "v": 2
+  },
+  "patchLists": {
+    "agentLayers": [],
+    "kinds": [
+      {
+        "fields": [
+          {
+            "id": "alive",
+            "init": 0,
+            "t": "u8"
+          },
+          {
+            "id": "level",
+            "init": 0,
+            "t": "f64"
+          }
+        ],
+        "id": "cell",
+        "patch": true
+      },
+      {
+        "fields": [
+          {
+            "id": "energy",
+            "init": 5,
+            "t": "f64"
+          }
+        ],
+        "id": "sheep",
+        "patch": false
+      }
+    ],
+    "layers": [],
+    "metrics": [],
+    "name": "probe",
+    "params": [
+      {
+        "def": 8,
+        "id": "size",
+        "max": 16,
+        "min": 4,
+        "t": "int"
+      }
+    ],
+    "routines": [
+      {
+        "body": [
+          {
+            "field": "level",
+            "k": "set",
+            "mote": {
+              "k": "local",
+              "name": "c"
+            },
+            "value": 1
+          }
+        ],
+        "id": "mark",
+        "params": [
+          {
+            "kind": "cell",
+            "name": "c",
+            "t": "mote"
+          }
+        ],
+        "t": "procedure"
+      }
+    ],
+    "rules": [
+      {
+        "body": [
+          {
+            "k": "let",
+            "name": "found",
+            "value": {
+              "k": "motes",
+              "kind": "cell"
+            }
+          },
+          {
+            "k": "let",
+            "name": "lowest",
+            "value": {
+              "k": "me"
+            }
+          },
+          {
+            "body": [
+              {
+                "clauses": [
+                  {
+                    "body": [
+                      {
+                        "k": "assign",
+                        "name": "lowest",
+                        "value": {
+                          "k": "local",
+                          "name": "n"
+                        }
+                      }
+                    ],
+                    "when": {
+                      "a": {
+                        "field": "level",
+                        "k": "of",
+                        "mote": {
+                          "k": "local",
+                          "name": "n"
+                        }
+                      },
+                      "b": {
+                        "field": "level",
+                        "k": "of",
+                        "mote": {
+                          "k": "local",
+                          "name": "lowest"
+                        }
+                      },
+                      "k": "cmp",
+                      "op": "<"
+                    }
+                  }
+                ],
+                "k": "if",
+                "otherwise": []
+              },
+              {
+                "k": "append",
+                "name": "found",
+                "value": {
+                  "k": "local",
+                  "name": "n"
+                }
+              }
+            ],
+            "k": "each",
+            "list": {
+              "k": "neighbours",
+              "of": {
+                "k": "me"
+              }
+            },
+            "var": "n"
+          },
+          {
+            "body": [
+              {
+                "k": "append",
+                "name": "found",
+                "value": {
+                  "k": "local",
+                  "name": "w"
+                }
+              }
+            ],
+            "k": "each",
+            "list": {
+              "k": "within",
+              "of": {
+                "k": "me"
+              },
+              "radius": 2
+            },
+            "var": "w"
+          },
+          {
+            "field": "level",
+            "k": "set",
+            "mote": {
+              "k": "me"
+            },
+            "value": {
+              "k": "length",
+              "list": {
+                "k": "local",
+                "name": "found"
+              }
+            }
+          }
+        ],
+        "mode": "seq",
+        "name": "scan",
+        "on": "cell"
+      },
+      {
+        "body": [
+          {
+            "k": "let",
+            "name": "under",
+            "value": {
+              "k": "cell",
+              "mote": {
+                "k": "me"
+              }
+            }
+          },
+          {
+            "k": "let",
+            "name": "near",
+            "value": {
+              "k": "motes",
+              "kind": "cell"
+            }
+          },
+          {
+            "k": "append",
+            "name": "near",
+            "value": {
+              "k": "local",
+              "name": "under"
+            }
+          },
+          {
+            "body": [
+              {
+                "k": "assign",
+                "name": "under",
+                "value": {
+                  "k": "local",
+                  "name": "n"
+                }
+              }
+            ],
+            "k": "each",
+            "list": {
+              "k": "neighbours",
+              "of": {
+                "k": "local",
+                "name": "under"
+              }
+            },
+            "var": "n"
+          },
+          {
+            "args": [
+              {
+                "k": "local",
+                "name": "under"
+              }
+            ],
+            "k": "invoke",
+            "name": "mark"
+          }
+        ],
+        "mode": "seq",
+        "name": "walk",
+        "on": "sheep"
+      }
+    ],
+    "setup": {
+      "body": [],
+      "salt": 1
+    },
+    "space": {
+      "edge": "torus",
+      "nbr": "moore",
+      "sizes": [
+        {
+          "k": "param",
+          "name": "size"
+        },
+        {
+          "k": "param",
+          "name": "size"
+        }
+      ]
+    },
+    "v": 2
+  },
   "trivia": {
     "agentLayers": [],
     "kinds": [
