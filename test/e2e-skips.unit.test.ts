@@ -26,4 +26,17 @@ describe("the browser checks", () => {
       .filter((skip) => !ALLOWED.includes(skip));
     expect(skips).toEqual([]);
   });
+
+  it("write only storage keys the app reads", () => {
+    const APP = join(import.meta.dirname, "..", "app", "src");
+    const read = (directory: string): string[] =>
+      readdirSync(directory, { recursive: true, withFileTypes: true })
+        .filter((entry) => entry.isFile() && entry.name.endsWith(".ts"))
+        .map((entry) => readFileSync(join(entry.parentPath, entry.name), "utf8"));
+    const app = read(APP).join("\n");
+    const written = read(E2E).flatMap((text) => [...text.matchAll(/"(motes-layout[\w-]*)"/gu)]);
+    // A key a check writes that the app no longer reads leaves the check on the app's defaults without failing, as a renamed layout key once did.
+    const stale = written.map((match) => match[1] ?? "").filter((key) => !app.includes(`"${key}"`));
+    expect(stale).toEqual([]);
+  });
 });
