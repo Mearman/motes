@@ -60,6 +60,8 @@ interface LayersPanelProps {
   readonly modes: readonly ViewMode[] | undefined;
   /** Whether the browser can draw in three dimensions. */
   readonly drawable: boolean;
+  /** Whether the view controls sit in a strip under the picture instead, as on a phone. */
+  readonly controlsBesidePicture: boolean;
 }
 
 /**
@@ -68,12 +70,13 @@ interface LayersPanelProps {
  * @returns The panel.
  */
 export function LayersPanel(props: LayersPanelProps): ReactElement {
-  const { agentLayers, drawable, frame, layers, modes, onChange, sizes, view } = props;
+  const { agentLayers, controlsBesidePicture, drawable, frame, layers, modes, onChange, sizes, view } =
+    props;
   const layer = layers[view.layer];
 
   return (
     <div className={modelPanel}>
-      {modes === undefined ? undefined : (
+      {modes === undefined || controlsBesidePicture ? undefined : (
         <WorldControls
           drawable={drawable}
           modes={modes}
