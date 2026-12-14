@@ -18,7 +18,9 @@ const DEVICES = {
 };
 
 /** The address the built app is previewed at. The viewer checks run against the production build, since the service worker exists only there. */
-const PREVIEW_ORIGIN = "http://127.0.0.1:4173";
+/** The preview's port: `MOTES_PREVIEW_PORT` moves it on a shared machine where another run holds the default, which a reused server would otherwise answer with someone else's app. */
+const PREVIEW_PORT = process.env.MOTES_PREVIEW_PORT ?? "4173";
+const PREVIEW_ORIGIN = `http://127.0.0.1:${PREVIEW_PORT}`;
 /** Building the app and starting the preview server on a shared machine is slow, so this only guards against a hang. */
 const SERVER_START_MS = 300_000;
 /** The deployed site to check instead of a local build (`e2e/offline.e2e.spec.ts` only): nothing is built or served locally then. */
@@ -51,7 +53,7 @@ export default defineConfig({
         webServer: {
           // The first version is previewed; the second is built for the update check.
           command: `pnpm --filter motes-app build && ${NEXT_BUILD_COMMAND} && pnpm --filter motes-app preview`,
-          reuseExistingServer: process.env.CI === undefined,
+          reuseExistingServer: process.env.CI === undefined && process.env.MOTES_PREVIEW_PORT === undefined,
           timeout: SERVER_START_MS,
           url: PREVIEW_ORIGIN,
         },
