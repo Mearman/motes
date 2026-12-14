@@ -1,4 +1,16 @@
-import { Alert, Anchor, Button, Group, List, Paper, Table, Text, Title } from "@mantine/core";
+import {
+  Alert,
+  Anchor,
+  Badge,
+  Button,
+  Group,
+  Paper,
+  Stack,
+  Table,
+  Text,
+  Title,
+  VisuallyHidden,
+} from "@mantine/core";
 import { IconDownload } from "@tabler/icons-react";
 import { useEffect, useMemo, useState } from "react";
 import type { ReactElement } from "react";
@@ -6,7 +18,16 @@ import type { CandidateSummary, EvaluationRecord, LogSummary } from "@mearman/mo
 import { bestCandidate, formatNumber, metricValue } from "../chart-data.ts";
 import type { Experiment } from "../experiment.ts";
 import { csvText, jsonlText, logRows, runLinker } from "../log-files.ts";
-import { frontRow, numericTable, panel } from "./experiments.css.ts";
+import {
+  frontDiamond,
+  frontRow,
+  numericCell,
+  numericTable,
+  panel,
+  resultChip,
+  tableCard,
+  tableHeader,
+} from "./experiments.css.ts";
 
 const ICON = 16;
 
@@ -169,6 +190,49 @@ interface BestResultProps {
   readonly links: ReadonlyMap<string, string>;
 }
 
+function CandidateRow(props: {
+  readonly candidate: CandidateSummary;
+  readonly experiment: Experiment;
+  readonly links: ReadonlyMap<string, string>;
+}): ReactElement {
+  const { candidate, experiment, links } = props;
+  const link = candidateLink(links, candidate.candidate.id);
+
+  return (
+    <Paper p="xs" radius="sm" withBorder>
+      <Group align="center" gap="xs" justify="space-between" wrap="wrap">
+        <Group align="center" gap={6} wrap="wrap">
+          {Object.entries(candidate.candidate.values).map(([name, value]) => (
+            <span className={resultChip} key={name}>
+              <span>{name}</span>{" "}
+              <strong>{typeof value === "number" ? formatNumber(value) : value}</strong>
+            </span>
+          ))}
+          {experiment.objectives.map((objective, index) => {
+            const oriented = candidate.objectives[index];
+
+            return (
+              <Badge color="moss" key={objective.name} size="sm" variant="light">
+                {objective.name}{" "}
+                {oriented === undefined ? "-" : formatNumber(metricValue(objective, oriented))}
+              </Badge>
+            );
+          })}
+        </Group>
+        {link === undefined ? (
+          <Text c="dimmed" component="span" size="xs">
+            making link
+          </Text>
+        ) : (
+          <Anchor href={link} size="xs">
+            Open candidate {candidate.candidate.id} in the viewer
+          </Anchor>
+        )}
+      </Group>
+    </Paper>
+  );
+}
+
 /**
  * The best feasible candidate of a single-objective search, or the Pareto front of several, each with a link to its run.
  * @param props - The experiment, the summary and the links.
@@ -176,29 +240,6 @@ interface BestResultProps {
  */
 export function BestResult(props: BestResultProps): ReactElement {
   const { experiment, links, summary } = props;
-  const describe = (candidate: CandidateSummary): string =>
-    Object.entries(candidate.candidate.values)
-      .map(([name, value]) => `${name} ${typeof value === "number" ? formatNumber(value) : value}`)
-      .join(", ");
-  const scores = (candidate: CandidateSummary): string =>
-    experiment.objectives
-      .map((objective, index) => {
-        const oriented = candidate.objectives[index];
-
-        return `${objective.name} ${oriented === undefined ? "-" : formatNumber(metricValue(objective, oriented))}`;
-      })
-      .join(", ");
-  const open = (candidate: CandidateSummary): ReactElement => {
-    const link = candidateLink(links, candidate.candidate.id);
-
-    return link === undefined ? (
-      <Text c="dimmed" component="span" size="xs">
-        making link
-      </Text>
-    ) : (
-      <Anchor href={link}>Open candidate {candidate.candidate.id} in the viewer</Anchor>
-    );
-  };
   if (experiment.objectives.length > 1) {
     const front = summary.candidates.filter(
       (candidate) => candidate.rank === 0 && candidate.feasible,
@@ -214,13 +255,16 @@ export function BestResult(props: BestResultProps): ReactElement {
             No candidate meets every bound yet.
           </Text>
         ) : (
-          <List size="sm" spacing={4}>
+          <Stack gap="xs">
             {front.map((candidate) => (
-              <List.Item key={candidate.candidate.id}>
-                {describe(candidate)}: {scores(candidate)}. {open(candidate)}
-              </List.Item>
+              <CandidateRow
+                candidate={candidate}
+                experiment={experiment}
+                key={candidate.candidate.id}
+                links={links}
+              />
             ))}
-          </List>
+          </Stack>
         )}
       </Paper>
     );
@@ -237,9 +281,7 @@ export function BestResult(props: BestResultProps): ReactElement {
           No candidate meets every bound yet.
         </Text>
       ) : (
-        <Text size="sm">
-          {describe(best)}: {scores(best)}. {open(best)}
-        </Text>
+        <CandidateRow candidate={best} experiment={experiment} links={links} />
       )}
     </Paper>
   );
@@ -268,42 +310,56 @@ export function ReplicateTable(props: ReplicateTableProps): ReactElement {
   const names = experiment.objectives.map((objective) => objective.name);
 
   return (
-    <Table.ScrollContainer aria-label="Replicate summaries" minWidth={0} role="region">
-      <Table className={numericTable} highlightOnHover>
-        <Table.Caption>
-          Replicate summaries: the mean over {experiment.replicates} replicates, its standard
-          deviation and 95% confidence interval
-        </Table.Caption>
-        <Table.Thead>
-          <Table.Tr>
-            <Table.Th scope="col">Candidate</Table.Th>
-            {names.map((name) => (
-              <Table.Th key={name} scope="col">
-                {name}: mean, sd, 95% interval
+    <Paper className={tableCard} radius="md" withBorder>
+      <div className={tableHeader}>
+        <Title order={3} size="h6">
+          Replicate summaries ({summary.candidates.length})
+        </Title>
+        <Text c="dimmed" size="xs">
+          Mean over {experiment.replicates} replicates, SD, and 95% confidence interval
+        </Text>
+      </div>
+      <Table.ScrollContainer aria-label="Replicate summaries" minWidth={0} role="region">
+        <Table className={numericTable} highlightOnHover striped>
+          <VisuallyHidden component="caption">
+            Replicate summaries: the mean over {experiment.replicates} replicates, its standard
+            deviation and 95% confidence interval
+          </VisuallyHidden>
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th className={numericCell} scope="col">
+                Candidate
               </Table.Th>
-            ))}
-          </Table.Tr>
-        </Table.Thead>
-        <Table.Tbody>
-          {summary.candidates.map((candidate) => (
-            <Table.Tr key={candidate.candidate.id}>
-              <Table.Th scope="row">{candidate.candidate.id}</Table.Th>
-              {names.map((name) => {
-                const spread = candidate.replicates[name];
-
-                return (
-                  <Table.Td key={name}>
-                    {spread === undefined
-                      ? "-"
-                      : `${formatNumber(spread.mean)}, ${formatNumber(Math.sqrt(spread.variance))}, ${formatNumber(spread.interval[0])} to ${formatNumber(spread.interval[1])}`}
-                  </Table.Td>
-                );
-              })}
+              {names.map((name) => (
+                <Table.Th className={numericCell} key={name} scope="col">
+                  {name}: mean, sd, 95% interval
+                </Table.Th>
+              ))}
             </Table.Tr>
-          ))}
-        </Table.Tbody>
-      </Table>
-    </Table.ScrollContainer>
+          </Table.Thead>
+          <Table.Tbody>
+            {summary.candidates.map((candidate) => (
+              <Table.Tr key={candidate.candidate.id}>
+                <Table.Th className={numericCell} scope="row">
+                  {candidate.candidate.id}
+                </Table.Th>
+                {names.map((name) => {
+                  const spread = candidate.replicates[name];
+
+                  return (
+                    <Table.Td className={numericCell} key={name}>
+                      {spread === undefined
+                        ? "-"
+                        : `${formatNumber(spread.mean)}, ${formatNumber(Math.sqrt(spread.variance))}, ${formatNumber(spread.interval[0])} to ${formatNumber(spread.interval[1])}`}
+                    </Table.Td>
+                  );
+                })}
+              </Table.Tr>
+            ))}
+          </Table.Tbody>
+        </Table>
+      </Table.ScrollContainer>
+    </Paper>
   );
 }
 
@@ -338,88 +394,111 @@ export function RunTable(props: RunTableProps): ReactElement {
   );
 
   return (
-    <Table.ScrollContainer aria-label="Every run" minWidth={0} role="region">
-      <Table className={numericTable} highlightOnHover stickyHeader>
-        <Table.Caption>
-          Every run ({records.length}); objective metrics are marked with a star, Pareto-front
-          candidates with a diamond
-        </Table.Caption>
-        <Table.Thead>
-          <Table.Tr>
-            <Table.Th scope="col">Run</Table.Th>
-            <Table.Th scope="col">Candidate</Table.Th>
-            <Table.Th scope="col">Replicate</Table.Th>
-            <Table.Th scope="col">Seed</Table.Th>
-            {parameters.map((name) => (
-              <Table.Th key={name} scope="col">
-                {name}
+    <Paper className={tableCard} radius="md" withBorder>
+      <div className={tableHeader}>
+        <Title order={3} size="h6">
+          Every run ({records.length})
+        </Title>
+        <Text c="dimmed" size="xs">
+          * objective metric · ◆ Pareto front
+        </Text>
+      </div>
+      <Table.ScrollContainer aria-label="Every run" minWidth={0} role="region">
+        <Table className={numericTable} highlightOnHover stickyHeader striped>
+          <VisuallyHidden component="caption">
+            Every run ({records.length}); objective metrics are marked with a star, Pareto-front
+            candidates with a diamond
+          </VisuallyHidden>
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th className={numericCell} scope="col">
+                Run
               </Table.Th>
-            ))}
-            {objectiveNames.map((name) => (
-              <Table.Th key={name} scope="col">
-                {name} *
+              <Table.Th className={numericCell} scope="col">
+                Candidate
               </Table.Th>
-            ))}
-            {others.map((name) => (
-              <Table.Th key={name} scope="col">
-                {name}
+              <Table.Th className={numericCell} scope="col">
+                Replicate
               </Table.Th>
-            ))}
-            <Table.Th scope="col">Open</Table.Th>
-          </Table.Tr>
-        </Table.Thead>
-        <Table.Tbody>
-          {ordered.map((record) => {
-            const key = runKey(record);
-            const link = links.get(key);
-            const candidate = standing.get(record.candidate.id);
-            const front = candidate?.rank === 0 && candidate.feasible;
+              <Table.Th className={numericCell} scope="col">
+                Seed
+              </Table.Th>
+              {parameters.map((name) => (
+                <Table.Th className={numericCell} key={name} scope="col">
+                  {name}
+                </Table.Th>
+              ))}
+              {objectiveNames.map((name) => (
+                <Table.Th className={numericCell} key={name} scope="col">
+                  {name} *
+                </Table.Th>
+              ))}
+              {others.map((name) => (
+                <Table.Th className={numericCell} key={name} scope="col">
+                  {name}
+                </Table.Th>
+              ))}
+              <Table.Th scope="col">Open</Table.Th>
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            {ordered.map((record) => {
+              const key = runKey(record);
+              const link = links.get(key);
+              const candidate = standing.get(record.candidate.id);
+              const front = candidate?.rank === 0 && candidate.feasible;
 
-            return (
-              <Table.Tr className={front ? frontRow : undefined} key={key}>
-                <Table.Td>
-                  {record.candidate.id * experiment.replicates + record.replicate}
-                </Table.Td>
-                <Table.Td>
-                  {record.candidate.id}
-                  {front ? <span title="on the Pareto front"> ◆</span> : undefined}
-                </Table.Td>
-                <Table.Td>{record.replicate}</Table.Td>
-                <Table.Td>{record.seed}</Table.Td>
-                {parameters.map((name) => {
-                  const value = record.candidate.values[name];
+              return (
+                <Table.Tr className={front ? frontRow : undefined} key={key}>
+                  <Table.Td className={numericCell}>
+                    {record.candidate.id * experiment.replicates + record.replicate}
+                  </Table.Td>
+                  <Table.Td className={numericCell}>
+                    {record.candidate.id}
+                    {front ? (
+                      <span className={frontDiamond} title="on the Pareto front">
+                        {" "}
+                        ◆
+                      </span>
+                    ) : undefined}
+                  </Table.Td>
+                  <Table.Td className={numericCell}>{record.replicate}</Table.Td>
+                  <Table.Td className={numericCell}>{record.seed}</Table.Td>
+                  {parameters.map((name) => {
+                    const value = record.candidate.values[name];
 
-                  return (
-                    <Table.Td key={name}>
-                      {typeof value === "number" ? formatNumber(value) : String(value)}
-                    </Table.Td>
-                  );
-                })}
-                {[...objectiveNames, ...others].map((name) => {
-                  const value = record.metrics[name];
+                    return (
+                      <Table.Td className={numericCell} key={name}>
+                        {typeof value === "number" ? formatNumber(value) : String(value)}
+                      </Table.Td>
+                    );
+                  })}
+                  {[...objectiveNames, ...others].map((name) => {
+                    const value = record.metrics[name];
 
-                  return (
-                    <Table.Td key={name}>
-                      {value === undefined ? "-" : formatNumber(value)}
-                    </Table.Td>
-                  );
-                })}
-                <Table.Td>
-                  {link === undefined ? (
-                    <Text c="dimmed" component="span" size="xs">
-                      making link
-                    </Text>
-                  ) : (
-                    <Anchor aria-label={`Open run ${key} in the viewer`} href={link}>
-                      Open
-                    </Anchor>
-                  )}
-                </Table.Td>
-              </Table.Tr>
-            );
-          })}
-        </Table.Tbody>
-      </Table>
-    </Table.ScrollContainer>
+                    return (
+                      <Table.Td className={numericCell} key={name}>
+                        {value === undefined ? "-" : formatNumber(value)}
+                      </Table.Td>
+                    );
+                  })}
+                  <Table.Td>
+                    {link === undefined ? (
+                      <Text c="dimmed" component="span" size="xs">
+                        making link
+                      </Text>
+                    ) : (
+                      <Anchor aria-label={`Open run ${key} in the viewer`} href={link}>
+                        Open
+                      </Anchor>
+                    )}
+                  </Table.Td>
+                </Table.Tr>
+              );
+            })}
+          </Table.Tbody>
+        </Table>
+      </Table.ScrollContainer>
+    </Paper>
   );
 }

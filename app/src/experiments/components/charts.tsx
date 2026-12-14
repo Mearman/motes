@@ -1,14 +1,19 @@
-import { Accordion, Group, NativeSelect, Table, Text, Title } from "@mantine/core";
+import { Accordion, Group, NativeSelect, Paper, Table, Text, Title } from "@mantine/core";
 import { useId, useState } from "react";
 import type { ReactElement, ReactNode } from "react";
 import {
   axisLine,
   bar as barStyle,
   chart as chartStyle,
+  chartCard,
   chartGrid,
+  chartGridLine,
+  chartLegend,
   chartSvg,
   chartText,
+  convergenceArea,
   dominatedMark,
+  legendItem,
   mark as markStyle,
   parallelLine,
   plotFrame,
@@ -42,8 +47,17 @@ const BOTTOM = 44;
 /** Room a bar chart keeps left for parameter names and right for the value written after a bar. */
 const BAR_LEFT = 160;
 const VALUE_ROOM = 56;
+/** Cap bar thickness so a 1-parameter sensitivity chart never draws an oversized block. */
+const MAX_BAR_HEIGHT = 36;
+const BAR_FILL_RATIO = 0.52;
+const BAR_RADIUS = 3;
 /** The radius of a candidate's mark. */
 const MARK = 5;
+/** Gridline fractions across the plot interior. */
+const QUARTER = 0.25;
+const HALF = 0.5;
+const THREE_QUARTERS = 0.75;
+const GRID_FRACTIONS: readonly number[] = [QUARTER, HALF, THREE_QUARTERS];
 /** The lowest a label sits below the plot, and the gap between a label and its mark. */
 const LABEL_GAP = 6;
 const AXIS_TITLE_GAP = 32;
@@ -51,53 +65,62 @@ const AXIS_TITLE_GAP = 32;
 const TICK_LABEL_DROP = 18;
 /** How far a parallel-coordinates axis label sits above the plot. */
 const AXIS_LABEL_RISE = 4;
+const LEGEND_SVG = 14;
+const LEGEND_HALF = LEGEND_SVG / 2;
+const LEGEND_SWATCH_W = 20;
 
-/** A chart with a heading, a description for assistive technology and a table of the same numbers behind a disclosure. */
+/** A chart wrapped in a crisp bordered card, with optional controls/legend and an accessible data table behind a disclosure. */
 function Figure(props: {
   readonly title: string;
   readonly description: string;
+  readonly controls?: ReactNode;
+  readonly legend?: ReactNode;
   readonly table: ReactNode;
   readonly children: ReactNode;
 }): ReactElement {
-  const { children, description, table, title } = props;
+  const { children, controls, description, legend, table, title } = props;
   const titleId = useId();
   const descriptionId = useId();
 
   return (
-    <figure className={chartStyle}>
-      <figcaption>
-        <Title id={titleId} order={3} size="h6">
-          {title}
-        </Title>
-        <Text c="dimmed" id={descriptionId} size="xs">
-          {description}
-        </Text>
-      </figcaption>
-      <svg
-        aria-describedby={descriptionId}
-        aria-labelledby={titleId}
-        className={chartSvg}
-        role="img"
-        viewBox={`0 0 ${String(WIDTH)} ${String(HEIGHT)}`}
-      >
-        <rect
-          className={plotFrame}
-          height={HEIGHT - TOP - BOTTOM}
-          width={WIDTH - LEFT - RIGHT}
-          x={LEFT}
-          y={TOP}
-        />
-        {children}
-      </svg>
-      <Accordion chevronPosition="left" variant="default">
-        <Accordion.Item value="table">
-          <Accordion.Control>The numbers as a table</Accordion.Control>
-          <Accordion.Panel>
-            <Table.ScrollContainer minWidth={0}>{table}</Table.ScrollContainer>
-          </Accordion.Panel>
-        </Accordion.Item>
-      </Accordion>
-    </figure>
+    <Paper className={chartCard} radius="md" withBorder>
+      <figure className={chartStyle}>
+        <figcaption>
+          <Title id={titleId} order={3} size="h6">
+            {title}
+          </Title>
+          <Text c="dimmed" id={descriptionId} size="xs">
+            {description}
+          </Text>
+        </figcaption>
+        {controls}
+        <svg
+          aria-describedby={descriptionId}
+          aria-labelledby={titleId}
+          className={chartSvg}
+          role="img"
+          viewBox={`0 0 ${String(WIDTH)} ${String(HEIGHT)}`}
+        >
+          <rect
+            className={plotFrame}
+            height={HEIGHT - TOP - BOTTOM}
+            width={WIDTH - LEFT - RIGHT}
+            x={LEFT}
+            y={TOP}
+          />
+          {children}
+        </svg>
+        {legend}
+        <Accordion chevronPosition="left" variant="default">
+          <Accordion.Item value="table">
+            <Accordion.Control>The numbers as a table</Accordion.Control>
+            <Accordion.Panel>
+              <Table.ScrollContainer minWidth={0}>{table}</Table.ScrollContainer>
+            </Accordion.Panel>
+          </Accordion.Item>
+        </Accordion>
+      </figure>
+    </Paper>
   );
 }
 
@@ -158,6 +181,30 @@ function Axes(props: {
   );
 }
 
+/** Subtle dashed horizontal gridlines inside an x/y plot area. */
+function HorizontalGrid(): ReactElement {
+  const span = HEIGHT - TOP - BOTTOM;
+
+  return (
+    <g aria-hidden>
+      {GRID_FRACTIONS.map((fraction) => {
+        const y = TOP + span * fraction;
+
+        return (
+          <line
+            className={chartGridLine}
+            key={fraction}
+            x1={LEFT}
+            x2={WIDTH - RIGHT}
+            y1={y}
+            y2={y}
+          />
+        );
+      })}
+    </g>
+  );
+}
+
 /** The properties every candidate chart shares. */
 interface CandidateChartProps {
   readonly candidates: readonly CandidateSummary[];
@@ -184,7 +231,9 @@ export function ConvergenceChart(
     );
   }
   const points = convergence(candidates, objective, replicates);
-  if (points.length === 0) {
+  const [firstPoint] = points;
+  const lastPoint = points.at(-1);
+  if (firstPoint === undefined || lastPoint === undefined) {
     return (
       <Text c="dimmed" size="sm">
         The convergence chart appears once a feasible candidate has all its runs.
@@ -206,6 +255,8 @@ export function ConvergenceChart(
       return `${index === 0 ? "M" : step + "L"}${String(x.at(point.x))},${String(y.at(point.y))}`;
     })
     .join(" ");
+  const baselineY = HEIGHT - BOTTOM;
+  const areaPath = `${path} L${String(x.at(lastPoint.x))},${String(baselineY)} L${String(x.at(firstPoint.x))},${String(baselineY)} Z`;
 
   return (
     <Figure
@@ -230,10 +281,12 @@ export function ConvergenceChart(
       }
       title="Convergence"
     >
+      <HorizontalGrid />
       <Axes
         x={{ high: x.high, low: x.low, title: "model runs" }}
         y={{ high: y.high, low: y.low, title: `best ${objective.name}` }}
       />
+      <path className={convergenceArea} d={areaPath} />
       <path className={seriesLine} d={path} />
       {points.map((point) => (
         <circle
@@ -271,6 +324,63 @@ export function ParallelChart(
   return (
     <Figure
       description="Each candidate is a line through its value on every axis: the varied parameters over their declared ranges, then the objectives over the values found. Pareto-front candidates are thick solid lines, others thin, and candidates that break a bound are dashed and stop at the parameters."
+      legend={
+        <div className={chartLegend}>
+          <span className={legendItem}>
+            <svg
+              aria-hidden
+              height={LEGEND_SVG}
+              viewBox={`0 0 ${String(LEGEND_SWATCH_W)} ${String(LEGEND_SVG)}`}
+              width={LEGEND_SWATCH_W}
+            >
+              <line
+                className={parallelLine}
+                data-front=""
+                x1={0}
+                x2={LEGEND_SWATCH_W}
+                y1={LEGEND_HALF}
+                y2={LEGEND_HALF}
+              />
+            </svg>
+            Pareto front
+          </span>
+          <span className={legendItem}>
+            <svg
+              aria-hidden
+              height={LEGEND_SVG}
+              viewBox={`0 0 ${String(LEGEND_SWATCH_W)} ${String(LEGEND_SVG)}`}
+              width={LEGEND_SWATCH_W}
+            >
+              <line
+                className={parallelLine}
+                x1={0}
+                x2={LEGEND_SWATCH_W}
+                y1={LEGEND_HALF}
+                y2={LEGEND_HALF}
+              />
+            </svg>
+            Other feasible
+          </span>
+          <span className={legendItem}>
+            <svg
+              aria-hidden
+              height={LEGEND_SVG}
+              viewBox={`0 0 ${String(LEGEND_SWATCH_W)} ${String(LEGEND_SVG)}`}
+              width={LEGEND_SWATCH_W}
+            >
+              <line
+                className={parallelLine}
+                data-infeasible=""
+                x1={0}
+                x2={LEGEND_SWATCH_W}
+                y1={LEGEND_HALF}
+                y2={LEGEND_HALF}
+              />
+            </svg>
+            Breaks a bound
+          </span>
+        </div>
+      }
       table={
         <Table highlightOnHover striped>
           <Table.Thead>
@@ -387,6 +497,7 @@ export function ParetoChart(props: CandidateChartProps): ReactElement {
           onChange={(event) => {
             choose(0, event.target.value);
           }}
+          size="xs"
           value={pair[0]}
         >
           {objectives.map((objective, index) => (
@@ -400,6 +511,7 @@ export function ParetoChart(props: CandidateChartProps): ReactElement {
           onChange={(event) => {
             choose(1, event.target.value);
           }}
+          size="xs"
           value={pair[1]}
         >
           {objectives.map((objective, index) => (
@@ -414,88 +526,115 @@ export function ParetoChart(props: CandidateChartProps): ReactElement {
     `${String(cx)},${String(cy - MARK)} ${String(cx + MARK)},${String(cy)} ${String(cx)},${String(cy + MARK)} ${String(cx - MARK)},${String(cy)}`;
 
   return (
-    <>
-      {picker}
-      <Figure
-        description={`Feasible candidates by ${across.name} (${across.direction}) across and ${up.name} (${up.direction}) up. Pareto-front candidates, which no other candidate beats on every objective, are filled diamonds joined by a line and link to their run; the others are hollow circles.`}
-        table={
-          <Table highlightOnHover striped>
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th scope="col">Candidate</Table.Th>
-                <Table.Th scope="col">{across.name}</Table.Th>
-                <Table.Th scope="col">{up.name}</Table.Th>
-                <Table.Th scope="col">Pareto front</Table.Th>
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {plane.points.map((point) => (
-                <Table.Tr key={point.id}>
-                  <Table.Td>{point.id}</Table.Td>
-                  <Table.Td>{formatNumber(point.x)}</Table.Td>
-                  <Table.Td>{formatNumber(point.y)}</Table.Td>
-                  <Table.Td>{point.rank === 0 ? "yes" : "no"}</Table.Td>
-                </Table.Tr>
-              ))}
-            </Table.Tbody>
-          </Table>
-        }
-        title="Pareto front"
-      >
-        <Axes
-          x={{ high: x.high, low: x.low, title: across.name }}
-          y={{ high: y.high, low: y.low, title: up.name }}
-        />
-        <polyline
-          className={seriesLine}
-          points={plane.front
-            .map((point) => `${String(x.at(point.x))},${String(y.at(point.y))}`)
-            .join(" ")}
-        />
-        {plane.points
-          .filter((point) => point.rank !== 0)
-          .map((point) => (
-            <circle
-              className={dominatedMark}
-              cx={x.at(point.x)}
-              cy={y.at(point.y)}
-              key={point.id}
-              r={MARK}
+    <Figure
+      controls={picker}
+      description={`Feasible candidates by ${across.name} (${across.direction}) across and ${up.name} (${up.direction}) up. Pareto-front candidates, which no other candidate beats on every objective, are filled diamonds joined by a line and link to their run; the others are hollow circles.`}
+      legend={
+        <div className={chartLegend}>
+          <span className={legendItem}>
+            <svg
+              aria-hidden
+              height={LEGEND_SVG}
+              viewBox={`0 0 ${String(LEGEND_SVG)} ${String(LEGEND_SVG)}`}
+              width={LEGEND_SVG}
             >
-              <title>{`candidate ${String(point.id)}: ${formatNumber(point.x)}, ${formatNumber(point.y)}`}</title>
-            </circle>
-          ))}
-        {plane.front.map((point) => {
-          const label = `candidate ${String(point.id)} on the front: ${across.name} ${formatNumber(point.x)}, ${up.name} ${formatNumber(point.y)}`;
-          const mark = (
-            <polygon className={markStyle} points={diamond(x.at(point.x), y.at(point.y))} />
-          );
-          const link = linkOf(point.id);
+              <polygon className={markStyle} points={diamond(LEGEND_HALF, LEGEND_HALF)} />
+            </svg>
+            Pareto front (linked)
+          </span>
+          <span className={legendItem}>
+            <svg
+              aria-hidden
+              height={LEGEND_SVG}
+              viewBox={`0 0 ${String(LEGEND_SVG)} ${String(LEGEND_SVG)}`}
+              width={LEGEND_SVG}
+            >
+              <circle className={dominatedMark} cx={LEGEND_HALF} cy={LEGEND_HALF} r={MARK - 1} />
+            </svg>
+            Dominated candidate
+          </span>
+        </div>
+      }
+      table={
+        <Table highlightOnHover striped>
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th scope="col">Candidate</Table.Th>
+              <Table.Th scope="col">{across.name}</Table.Th>
+              <Table.Th scope="col">{up.name}</Table.Th>
+              <Table.Th scope="col">Pareto front</Table.Th>
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            {plane.points.map((point) => (
+              <Table.Tr key={point.id}>
+                <Table.Td>{point.id}</Table.Td>
+                <Table.Td>{formatNumber(point.x)}</Table.Td>
+                <Table.Td>{formatNumber(point.y)}</Table.Td>
+                <Table.Td>{point.rank === 0 ? "yes" : "no"}</Table.Td>
+              </Table.Tr>
+            ))}
+          </Table.Tbody>
+        </Table>
+      }
+      title="Pareto front"
+    >
+      <HorizontalGrid />
+      <Axes
+        x={{ high: x.high, low: x.low, title: across.name }}
+        y={{ high: y.high, low: y.low, title: up.name }}
+      />
+      <polyline
+        className={seriesLine}
+        points={plane.front
+          .map((point) => `${String(x.at(point.x))},${String(y.at(point.y))}`)
+          .join(" ")}
+      />
+      {plane.points
+        .filter((point) => point.rank !== 0)
+        .map((point) => (
+          <circle
+            className={dominatedMark}
+            cx={x.at(point.x)}
+            cy={y.at(point.y)}
+            key={point.id}
+            r={MARK}
+          >
+            <title>{`candidate ${String(point.id)}: ${formatNumber(point.x)}, ${formatNumber(point.y)}`}</title>
+          </circle>
+        ))}
+      {plane.front.map((point) => {
+        const label = `candidate ${String(point.id)} on the front: ${across.name} ${formatNumber(point.x)}, ${up.name} ${formatNumber(point.y)}`;
+        const mark = (
+          <polygon className={markStyle} points={diamond(x.at(point.x), y.at(point.y))} />
+        );
+        const link = linkOf(point.id);
 
-          return link === undefined ? (
-            <g key={point.id}>
-              <title>{label}</title>
-              {mark}
-            </g>
-          ) : (
-            <a aria-label={`Open ${label}`} href={link} key={point.id}>
-              {mark}
-            </a>
-          );
-        })}
-      </Figure>
-    </>
+        return link === undefined ? (
+          <g key={point.id}>
+            <title>{label}</title>
+            {mark}
+          </g>
+        ) : (
+          <a aria-label={`Open ${label}`} href={link} key={point.id}>
+            {mark}
+          </a>
+        );
+      })}
+    </Figure>
   );
 }
 
 function BarChart(props: { readonly group: BarGroup }): ReactElement {
   const { group } = props;
   const rowHeight = (HEIGHT - TOP - BOTTOM) / Math.max(1, group.bars.length);
+  const barHeight = Math.min(MAX_BAR_HEIGHT, rowHeight * BAR_FILL_RATIO);
   const values = group.bars.flatMap((bar) =>
     bar.interval === undefined ? [0, bar.value] : [0, bar.value, ...bar.interval],
   );
-  const x = linearScale(values, [BAR_LEFT, WIDTH - RIGHT - VALUE_ROOM]);
-  const half = rowHeight / 2;
+  const barRight = WIDTH - RIGHT - VALUE_ROOM;
+  const x = linearScale(values, [BAR_LEFT, barRight]);
+  const mid = rowHeight / 2;
 
   return (
     <Figure
@@ -526,11 +665,23 @@ function BarChart(props: { readonly group: BarGroup }): ReactElement {
       }
       title={group.title}
     >
-      <Axes
-        left={BAR_LEFT}
-        right={WIDTH - RIGHT - VALUE_ROOM}
-        x={{ high: x.high, low: x.low, title: group.title }}
-      />
+      <g aria-hidden>
+        {GRID_FRACTIONS.map((fraction) => {
+          const lineX = BAR_LEFT + (barRight - BAR_LEFT) * fraction;
+
+          return (
+            <line
+              className={chartGridLine}
+              key={fraction}
+              x1={lineX}
+              x2={lineX}
+              y1={TOP}
+              y2={HEIGHT - BOTTOM}
+            />
+          );
+        })}
+      </g>
+      <Axes left={BAR_LEFT} right={barRight} x={{ high: x.high, low: x.low, title: group.title }} />
       {group.bars.map((bar, index) => {
         const top = TOP + index * rowHeight;
         const start = Math.min(x.at(0), x.at(bar.value));
@@ -539,18 +690,19 @@ function BarChart(props: { readonly group: BarGroup }): ReactElement {
           <g key={bar.label}>
             <rect
               className={barStyle}
-              height={half}
+              height={barHeight}
+              rx={BAR_RADIUS}
               width={Math.abs(x.at(bar.value) - x.at(0))}
               x={start}
-              y={top + half / 2}
+              y={top + (rowHeight - barHeight) / 2}
             />
             {bar.interval === undefined ? undefined : (
               <line
                 className={whisker}
                 x1={x.at(bar.interval[0])}
                 x2={x.at(bar.interval[1])}
-                y1={top + half}
-                y2={top + half}
+                y1={top + mid}
+                y2={top + mid}
               />
             )}
             <text
@@ -558,7 +710,7 @@ function BarChart(props: { readonly group: BarGroup }): ReactElement {
               dominantBaseline="middle"
               textAnchor="end"
               x={BAR_LEFT - LABEL_GAP}
-              y={top + half}
+              y={top + mid}
             >
               {bar.label}
             </text>
@@ -566,7 +718,7 @@ function BarChart(props: { readonly group: BarGroup }): ReactElement {
               className={chartText}
               dominantBaseline="middle"
               x={Math.max(x.at(0), x.at(bar.value)) + LABEL_GAP}
-              y={top + half}
+              y={top + mid}
             >
               {formatNumber(bar.value)}
             </text>
