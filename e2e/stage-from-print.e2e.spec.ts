@@ -29,9 +29,8 @@ test("an edit in the blocks rebuilds the stage from the program the document pri
   const digest = page.getByRole("status", { name: "Snapshot digest" });
   await expect(digest).toHaveText(registeredDigest(1), { timeout: OPEN_MS });
   await showOnly(page, "Blocks");
-  const salt = viewFrame(page, "Blocks")
-    .locator('[data-id="b/setup"] .blocklyEditableField')
-    .first();
+  // The setup hat's own field, its salt, apart from the fields of the steps it holds.
+  const salt = viewFrame(page, "Blocks").locator('[id^="b/setup_field"].blocklyEditableField');
   const input = page.locator(".blocklyHtmlInput");
   await expect
     .poll(async () => {
@@ -40,6 +39,7 @@ test("an edit in the blocks rebuilds the stage from the program the document pri
       return input.isVisible();
     })
     .toBe(true);
+  await expect(input).toHaveValue(/^\d+$/u);
   await input.fill(NEW_SALT);
   await input.press("Enter");
   // The world is built again from the printed TypeScript, at tick 0, with the new salt: no longer the registered model's.
