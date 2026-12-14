@@ -1,0 +1,53 @@
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { expect, test } from "@playwright/test";
+import { settleColours } from "./support/settle.ts";
+import { SCREENSHOT_DIRECTORY } from "./support/screenshots.ts";
+
+const SCHEMES = ["light", "dark"] as const;
+/** A phone and a wide desktop: the two ends of the layouts a reviewer reads. */
+const WINDOWS = [
+  { height: 800, width: 375 },
+  { height: 900, width: 1440 },
+] as const;
+/** Every kind of page the address can name, by a route that opens it and the heading that shows it has drawn. */
+const PAGES = [
+  { hash: "#/", heading: "Models", name: "gallery" },
+  { hash: "#/model/life", heading: "Game of Life", name: "model-life" },
+  { hash: "#/model/flocking", heading: "Flocking", name: "model-flocking" },
+  { hash: "#/model/planet", heading: "Planet", name: "model-globe" },
+  { hash: "#/model/life-cubic", heading: "Life in three dimensions", name: "model-cube" },
+  { hash: "#/experiments", heading: "Experiments", name: "experiments" },
+  {
+    hash: "#/experiments/example/predator-prey-coexistence",
+    heading: "Experiment: Predator and prey",
+    name: "worked-example",
+  },
+  { hash: "#/experiments/model/life", heading: "Experiment: Game of Life", name: "new-experiment" },
+  { hash: "#/nowhere", heading: "Page not found", name: "not-found" },
+] as const;
+/** A lazily loaded page on a loaded machine is slow to show its heading; this only guards against a hang. */
+const PAGE_OPEN_MS = 60_000;
+
+for (const window of WINDOWS) {
+  for (const scheme of SCHEMES) {
+    for (const route of PAGES) {
+      test(`${route.name} at ${String(window.width)} wide in the ${scheme} scheme is photographed`, async ({
+        page,
+      }, info) => {
+        await page.emulateMedia({ colorScheme: scheme });
+        await page.setViewportSize(window);
+        await page.goto(`/${route.hash}`);
+        await expect(
+          page.getByRole("heading", { exact: true, level: 1, name: route.heading }),
+        ).toBeVisible({ timeout: PAGE_OPEN_MS });
+        await settleColours(page);
+        const directory = join(SCREENSHOT_DIRECTORY, info.project.name);
+        mkdirSync(directory, { recursive: true });
+        await page.screenshot({
+          path: join(directory, `${route.name}-${String(window.width)}-${scheme}.png`),
+        });
+      });
+    }
+  }
+}

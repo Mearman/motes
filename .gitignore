@@ -15,3 +15,4 @@ __pycache__/
 crates/motes-py/dist/
 crates/motes-py/dist-pyodide/
 crates/motes-py/.pyodide_build/
+ux-screenshots/
