@@ -98,9 +98,12 @@ for (const width of [768, 1024]) {
     const link = page.getByRole("link", { name: "Search them in an experiment" });
     await expect(link).toBeVisible({ timeout: PAGE_OPEN_MS });
     // Page script, as text: the label's text is clipped when it is wider than the box that holds it.
-    const clipped: unknown = await link.evaluate(
-      "(link) => { const label = link.querySelector('[class*=\"label\"]'); return label.scrollWidth - label.clientWidth; }",
-    );
+    const clipped: unknown = await page.evaluate(`(() => {
+      const label = [...document.querySelectorAll("a")]
+        .find((a) => a.textContent.includes("Search them in an experiment"))
+        .querySelector("[class*=label]");
+      return label.scrollWidth - label.clientWidth;
+    })()`);
     expect(clipped).toBeLessThanOrEqual(0);
   });
 }
