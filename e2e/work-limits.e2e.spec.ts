@@ -6,12 +6,10 @@ import { addLineAfter, showOnly, viewFrame } from "./support/views.ts";
 
 /** Opening the model page and rebuilding the world on a loaded machine; this only guards against a hang. */
 const OPEN_MS = 60_000;
-/** How long the page may take to say a model did not finish: the watchdog's own wait, which the work done makes long, plus the room a loaded machine needs. This only guards against a hang. */
-const STOPPED_MS = 300_000;
+/** The jump of the page's clock that takes it past the watchdog's wait, which the page's unit tests hold to its derivation: far beyond it, so the check does not depend on the constant's value. */
+const PAST_THE_WATCHDOG_MS = 3_600_000;
 /** How long one try at running a tick waits for the page to say the model stopped, before the tick is asked for again. */
 const TRY_MS = 5000;
-/** The whole of a check that waits for the watchdog: its wait and the time to open the page and undo the edit, which only guards against a hang. */
-const WATCHDOG_TEST_MS = 360_000;
 /** A window wide enough for the editor beside the world. */
 const WIDE = { height: 1080, width: 1920 };
 /** The most octaves the engine takes, a whole number of 32 bits: the document format bounds loops and nesting but not the octaves of noise, which the engine computes in one native call that no count of steps covers. */
@@ -85,7 +83,7 @@ test("a tick past the work budget stops the model with the budget's message, and
     await expect(stopped).toContainText("a tick ran past its work budget of", {
       timeout: TRY_MS,
     });
-  }).toPass({ timeout: STOPPED_MS });
+  }).toPass({ timeout: OPEN_MS });
   // Undoing the edit builds the registered model's world again.
   await viewFrame(page, "TypeScript").getByRole("textbox", { name: "TypeScript" }).click();
   await page.keyboard.press("ControlOrMeta+z");
@@ -100,7 +98,6 @@ test("a tick past the work budget stops the model with the budget's message, and
 test("a model that does not finish a tick is stopped by the page, which says so and runs the next model", async ({
   page,
 }) => {
-  test.setTimeout(WATCHDOG_TEST_MS);
   const errors: string[] = [];
   page.on("pageerror", (error) => {
     errors.push(error.message);
@@ -110,15 +107,20 @@ test("a model that does not finish a tick is stopped by the page, which says so 
     { length: NOISE_CALLS },
     () => `fractalNoise(seed(), [0, 0], ${String(MOST_OCTAVES)})`,
   ).join(" + ");
+  // The page's clock is the test's, so the watchdog's wait passes by jumping the clock and not by waiting for it.
+  await page.clock.install();
   await editProgram(
     page,
     ", fractalNoise, seed",
     `life.metric("noise", () => ${noise});`,
     'life.metric("density"',
   );
-  await expect(page.getByRole("alert")).toContainText("The model did not finish a tick", {
-    timeout: STOPPED_MS,
-  });
+  // The watchdog is armed when the page sends the build, which the page does not signal, so the clock is jumped until the page says the runner was ended.
+  const stopped = page.getByRole("alert");
+  await expect(async () => {
+    await page.clock.fastForward(PAST_THE_WATCHDOG_MS);
+    await expect(stopped).toContainText("The model did not finish a tick", { timeout: TRY_MS });
+  }).toPass({ timeout: OPEN_MS });
   // The runner was ended and another started: undoing the edits builds the registered model's world again.
   await viewFrame(page, "TypeScript").getByRole("textbox", { name: "TypeScript" }).click();
   await page.keyboard.press("ControlOrMeta+z");
