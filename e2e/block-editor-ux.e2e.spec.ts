@@ -74,8 +74,11 @@ test("a block dragged from the toolbox lands in the workspace and undo takes it 
 }) => {
   await openBlocks(page, "light");
   const blocks = viewFrame(page, "Blocks");
+  // The program's own blocks, not the toolbox's flyout, whose blocks stay in the page while it is open.
   const count = async (): Promise<number> =>
-    blocks.locator(".blocklyBlockCanvas > .blocklyDraggable").count();
+    blocks
+      .locator(".blocklySvg > .blocklyWorkspace > .blocklyBlockCanvas .blocklyDraggable")
+      .count();
   const before = await count();
   await blocks.locator(".blocklyToolboxCategory, .blocklyTreeRow").first().click();
   const flyout = page.locator(".blocklyFlyout .blocklyDraggable").first();
