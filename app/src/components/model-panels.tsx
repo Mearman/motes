@@ -70,8 +70,17 @@ interface LayersPanelProps {
  * @returns The panel.
  */
 export function LayersPanel(props: LayersPanelProps): ReactElement {
-  const { agentLayers, controlsBesidePicture, drawable, frame, layers, modes, onChange, sizes, view } =
-    props;
+  const {
+    agentLayers,
+    controlsBesidePicture,
+    drawable,
+    frame,
+    layers,
+    modes,
+    onChange,
+    sizes,
+    view,
+  } = props;
   const layer = layers[view.layer];
 
   return (

@@ -860,13 +860,13 @@ for (const size of SIZES) {
           ...keyControls(page).filter(([name]) => name !== "world"),
           ["world", world],
           ["view mode", view.getByRole("radiogroup", { name: "View mode" })],
-          ...(strip ? [["Axes and cut", view.getByRole("button", { name: "Axes and cut" })] as const] : []),
-          ...depth.on.map(
-            (name): readonly [string, Locator] => [
-              name,
-              view.getByRole("slider", { name }).or(view.getByRole("button", { name })),
-            ],
-          ),
+          ...(strip
+            ? [["Axes and cut", view.getByRole("button", { name: "Axes and cut" })] as const]
+            : []),
+          ...depth.on.map((name): readonly [string, Locator] => [
+            name,
+            view.getByRole("slider", { name }).or(view.getByRole("button", { name })),
+          ]),
         ];
         mkdirSync(SCREENSHOTS, { recursive: true });
         await page.screenshot({
