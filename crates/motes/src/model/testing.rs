@@ -48,6 +48,29 @@ pub fn resumes_identically(
     Ok(resumed.tick() == straight.tick() && resumed.serialise()? == straight.serialise()?)
 }
 
+/// Whether a multi-tier or single-tier model interrupted at `pause` by [`ModelInstance::serialise`] resumes identically via [`ModelInstance::load`].
+///
+/// # Errors
+///
+/// Whatever building, stepping, serialising, or loading returns.
+pub fn resumes_instance_identically(
+    model: &ModelDefinition,
+    chosen: &Values,
+    seed: u32,
+    ticks: u64,
+    pause: u64,
+) -> Result<bool> {
+    let mut straight = instantiate(model, chosen, seed)?;
+    straight.run(ticks)?;
+    let mut first = instantiate(model, chosen, seed)?;
+    first.run(pause)?;
+    let bytes = first.serialise()?;
+    let mut resumed = instantiate(model, chosen, seed)?;
+    resumed.load(&bytes)?;
+    resumed.run(ticks - pause)?;
+    Ok(resumed.tick() == straight.tick() && resumed.serialise()? == straight.serialise()?)
+}
+
 /// One named metric of an instance now.
 ///
 /// # Errors

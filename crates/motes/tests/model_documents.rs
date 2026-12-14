@@ -1,6 +1,7 @@
-//! Every registered model has a template document in `src/models/documents`, named by the model's id, and every document is a registered model's.
+//! Every single-tier registered model has a template document in `src/models/documents`, named by the model's id, and every document is a single-tier registered model's. Multi-tier Atlas models (`tier_count > 1`) are exempt from single-tier document templates.
 
-use motes::model::models;
+use motes::model::{instantiate, models};
+use motes::search::parameter::Values;
 use serde_json::Value;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -11,8 +12,18 @@ fn models_directory() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..").join("src").join("models")
 }
 
-fn registered() -> Result<BTreeSet<String>, Box<dyn std::error::Error>> {
-    Ok(models()?.into_iter().map(|model| model.id).collect())
+fn partitioned_models() -> Result<(BTreeSet<String>, BTreeSet<String>), Box<dyn std::error::Error>>
+{
+    let mut single_tier = BTreeSet::new();
+    let mut multi_tier = BTreeSet::new();
+    for model in models()? {
+        if instantiate(&model, &Values::new(), 1)?.tier_count() > 1 {
+            multi_tier.insert(model.id);
+        } else {
+            single_tier.insert(model.id);
+        }
+    }
+    Ok((single_tier, multi_tier))
 }
 
 /// The ids that have a document, with the `name` each document declares.
@@ -39,9 +50,11 @@ fn documents() -> Result<Vec<(String, String)>, Box<dyn std::error::Error>> {
 }
 
 #[test]
-fn every_registered_model_has_a_document_and_every_document_a_registered_model() -> TestResult {
+fn every_single_tier_model_has_a_document_and_every_document_matches() -> TestResult {
     let documented: BTreeSet<String> = documents()?.into_iter().map(|(id, _)| id).collect();
-    assert_eq!(documented, registered()?);
+    let (single_tier, multi_tier) = partitioned_models()?;
+    assert_eq!(documented, single_tier);
+    assert_eq!(multi_tier, BTreeSet::from(["heavens-river".to_owned()]));
     Ok(())
 }
 

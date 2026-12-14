@@ -97,13 +97,16 @@ fn observation_invariance_holds_under_heavy_sparse_reads() -> Result<()> {
 #[test]
 fn pause_resume_equality_holds_for_all_shipped_models() -> Result<()> {
     let all = models()?;
-    assert_eq!(all.len(), 32);
+    assert_eq!(all.len(), 33);
     for model in &all {
         let mut straight = instantiate(model, &Values::new(), 1)?;
         straight.run(6)?;
         let expected = straight.serialise()?;
         let _metrics = straight.metrics()?;
         let _orbital = straight.orbital_frame()?;
+        if model.id == "heavens-river" {
+            let _seg = straight.segment_frame(0, "water")?;
+        }
         assert_eq!(
             straight.serialise()?,
             expected,
@@ -232,5 +235,93 @@ fn canonical_scale_1_8m_active_world_bounds_memory_and_honours_light_delay() -> 
         "canonical 1.8M world must stay tightly memory-bounded ({} chunks)",
         world.materialised_chunk_count("seg")?
     );
+    Ok(())
+}
+
+fn metric_of(metrics: &motes::search::run::Metrics, key: &str) -> Result<f64> {
+    metrics
+        .get(key)
+        .copied()
+        .ok_or_else(|| motes::Error::InvalidArgument(format!("missing metric {key}")))
+}
+
+#[test]
+fn heavens_river_canonical_1_8m_invariants() -> Result<()> {
+    let model = motes::model::model_by_id("heavens-river")?;
+    let mut inst = instantiate(&model, &Values::new(), 42)?;
+    let m0 = inst.metrics()?;
+    let init_orbital_heat = metric_of(&m0, "orbital_heat")?;
+    let init_patch_water = metric_of(&m0, "patch_water")?;
+    let init_patch_heat = metric_of(&m0, "patch_heat")?;
+    let init_active = metric_of(&m0, "active_segments")?;
+    assert!(init_active <= 200.0, "expected sparse scoping, got {init_active}");
+
+    inst.run(20)?;
+    let before_view = inst.serialise()?;
+    assert!(before_view.starts_with(&0x4d4f_5441_u32.to_le_bytes()), "expected MAGIC_ATLAS header");
+    let chunks_before = inst.tier(1)?.materialised_chunk_count("segment")?;
+    assert!(chunks_before <= 1024, "sparse macro chunks unbounded: {chunks_before} / 28_125");
+
+    let orbital = inst
+        .orbital_frame()?
+        .ok_or_else(|| motes::Error::InvalidSpec("missing orbital frame".to_owned()))?;
+    let dock_count = usize::try_from(DOCK_COUNT)
+        .map_err(|_| motes::Error::OutOfRange("dock count exceeds usize".to_owned()))?;
+    assert_eq!(orbital.bodies.len(), 1 + 6 + 360 + dock_count);
+    assert_eq!(orbital.knot_centerline.len(), 180);
+    assert_eq!(orbital.dock_segments.len(), dock_count);
+    assert_ne!(orbital.active_segments, Vec::<u64>::new());
+
+    let mut inspected = vec![899_999_u64, 900_000, 900_001, 1_799_999];
+    for i in 0_u64..50 {
+        inspected.push((i * 35_999) % 1_800_000);
+    }
+    for &seg in &inspected {
+        let frame = inst
+            .segment_frame(seg, "water")?
+            .ok_or_else(|| motes::Error::InvalidSpec("missing segment frame".to_owned()))?;
+        assert_eq!(frame.segment, seg);
+        assert_eq!(frame.values.len(), 8 * 16 * 3);
+        assert!(frame.values.iter().all(|v| v.is_finite()));
+        let expected_focus = matches!(seg, 899_999..=900_001);
+        assert_eq!(frame.is_focused, expected_focus);
+        if expected_focus {
+            assert_eq!(frame.agents.len(), 4);
+        }
+        let next_seg = (seg + 1) % 1_800_000;
+        let next_frame = inst
+            .segment_frame(next_seg, "baffle_light")?
+            .ok_or_else(|| motes::Error::InvalidSpec("missing next segment frame".to_owned()))?;
+        assert!(
+            (frame.day_phase - next_frame.day_phase).abs() > 0.5,
+            "adjacent segments {seg} and {next_seg} must have opposite day/night phase"
+        );
+    }
+
+    assert_eq!(
+        inst.tier(1)?.materialised_chunk_count("segment")?,
+        chunks_before,
+        "pure segment inspection must never materialise sparse chunks"
+    );
+    let after_view = inst.serialise()?;
+    assert_eq!(before_view, after_view, "view inspection must never mutate world bytes");
+
+    let m1 = inst.metrics()?;
+    assert_eq!(metric_of(&m1, "orbital_heat")?.to_bits(), init_orbital_heat.to_bits());
+    assert_eq!(metric_of(&m1, "patch_water")?.to_bits(), init_patch_water.to_bits());
+    assert_eq!(metric_of(&m1, "patch_heat")?.to_bits(), init_patch_heat.to_bits());
+    assert_eq!(
+        metric_of(&m1, "active_segments")?.to_bits(),
+        metric_of(&inst.metrics()?, "active_segments")?.to_bits()
+    );
+    assert!(metric_of(&m1, "active_segments")? <= 200.0);
+
+    let mut split = instantiate(&model, &Values::new(), 42)?;
+    split.run(10)?;
+    let mid = split.serialise()?;
+    let mut resumed = instantiate(&model, &Values::new(), 42)?;
+    resumed.load(&mid)?;
+    resumed.run(10)?;
+    assert_eq!(resumed.serialise()?, after_view);
     Ok(())
 }
