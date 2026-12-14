@@ -5,7 +5,7 @@ import { decodeState, deflateCodec, encodeState, fnv1a64 } from "../src/web/inde
 import type { ViewerState } from "../src/web/index.ts";
 import { bitsOf, readBaselines } from "../test/support/baselines.ts";
 import type { Baseline } from "../test/support/baselines.ts";
-import { showOnly, typeProblems, viewFrame } from "./support/views.ts";
+import { CODE_ONLY, showOnly, typeProblems, viewFrame } from "./support/views.ts";
 import type { View } from "./support/views.ts";
 
 const PREFIX = "#/run/";
@@ -19,10 +19,8 @@ const SHOWN: readonly View[] = ["Blocks", "TypeScript", "Python"];
 
 /** The committed Rust baselines, by model: one test is made per registered model, so a model with no baseline fails here rather than going unchecked. */
 const BASELINES = readBaselines();
-/** A multi-tier model is built in Rust and has no document, so it has no source to show: it is left out until it has one. */
-const MODELS = listModels()
-  .filter((model) => model.multiTier !== true)
-  .map((model) => model.id);
+/** Every registered model: one that the block dialect cannot express shows its programs, with its Blocks view saying it is code only, so none is left out. */
+const MODELS = listModels().map((model) => model.id);
 
 /**
  * The state an address holds, read with the library's own decoder.
@@ -84,6 +82,10 @@ async function expectSourceWithoutErrors(page: Page, view: View): Promise<void> 
   await showOnly(page, view);
   const frame = viewFrame(page, view);
   if (view === "Blocks") {
+    // A model with no document says it is code only where its blocks would be.
+    if ((await frame.getByRole("region", { name: CODE_ONLY }).count()) > 0) {
+      return;
+    }
     expect(await frame.locator(".blocklyDraggable").count()).toBeGreaterThan(0);
     await expect(frame.locator(".blocklyWarningIcon")).toHaveCount(0);
 
