@@ -6,6 +6,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import playwrightConfig from "../playwright.config.ts";
 import { commitTypes } from "../release.config.ts";
+import { MIN_RELEASE_INTERVAL_HOURS } from "../scripts/release-eligibility.ts";
 
 const WORKFLOWS = join(import.meta.dirname, "..", ".github", "workflows");
 
@@ -162,11 +163,62 @@ describe("GitHub Actions workflows", () => {
     expect(readdirSync(WORKFLOWS)).toEqual([WORKFLOW_FILE]);
   });
 
-  it("releases only on a schedule or a manual run, never per push", () => {
-    const condition = jobs().get("release")?.if;
-    expect(typeof condition).toBe("string");
-    expect(condition).toContain("github.event_name == 'schedule'");
-    expect(condition).not.toContain("github.event_name == 'push'");
+  describe("the release trigger", () => {
+    const releaseCondition = (): string => {
+      const condition = jobs().get("release")?.if;
+      if (typeof condition !== "string") {
+        throw new Error("the release job has no condition");
+      }
+
+      return condition;
+    };
+
+    it("lets a push release only through the eligibility job's verdict", () => {
+      const condition = releaseCondition();
+      expect(condition).toContain("github.event_name == 'push'");
+      expect(condition).toContain("needs.eligibility.outputs.eligible == 'true'");
+      expect(jobs().get("release")?.needs).toContain("eligibility");
+    });
+
+    it("keeps the schedule as a catch-up and the manual run, both of which release", () => {
+      const condition = releaseCondition();
+      expect(condition).toContain("github.event_name == 'schedule'");
+      expect(condition).toContain("github.event_name == 'workflow_dispatch' && inputs.tag == ''");
+      expect(Array.isArray(triggers().schedule)).toBe(true);
+      expect(isRecord(triggers().workflow_dispatch)).toBe(true);
+    });
+
+    it("lets the schedule release only when eligible, since its interval is the registry bound", () => {
+      const condition = releaseCondition();
+      const scheduled = /\(github\.event_name == 'push' \|\| github\.event_name == 'schedule'\)\s*&&\s*needs\.eligibility\.outputs\.eligible == 'true'/u;
+      expect(condition).toMatch(scheduled);
+    });
+
+    it("never releases from a pull request or a branch other than main", () => {
+      expect(releaseCondition()).toContain("github.ref == 'refs/heads/main'");
+      expect(releaseCondition()).not.toContain("pull_request");
+    });
+
+    it("decides eligibility with the script under scripts/, not inline shell", () => {
+      const runs = stepsOf("eligibility").map((step) => String(step.run));
+      expect(runs.some((command) => command.includes("scripts/release-eligibility.ts"))).toBe(true);
+      expect(jobs().get("eligibility")?.outputs).toHaveProperty("eligible");
+    });
+
+    it("lets the eligibility job wait out the whole interval and no more", () => {
+      const timeout = jobs().get("eligibility")?.["timeout-minutes"];
+      const interval = MIN_RELEASE_INTERVAL_HOURS * 60;
+      expect(typeof timeout).toBe("number");
+      expect(Number(timeout)).toBeGreaterThan(interval);
+      expect(Number(timeout)).toBeLessThanOrEqual(interval + 60);
+    });
+
+    it("rechecks eligibility in the release job, serialised so two releases cannot both pass it", () => {
+      const job = jobs().get("release");
+      expect(job?.concurrency).toEqual({ group: "release", "cancel-in-progress": false });
+      const runs = stepsOf("release").map((step) => String(step.run));
+      expect(runs.some((command) => command.includes("scripts/release-eligibility.ts"))).toBe(true);
+    });
   });
 
   describe("the release tag step", () => {
