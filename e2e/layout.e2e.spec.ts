@@ -805,3 +805,56 @@ for (const [view, address] of [
     expect(Array.isArray(small) ? small : ["the page could not be measured"]).toEqual([]);
   });
 }
+
+/** The depth views: a model that opens in 3D, the controls its view needs and the one that turns it on, by name. */
+const DEPTH_MODELS = [
+  { controls: ["Cut along", "Last position kept"], model: "life-cubic", openCut: true },
+  { controls: ["Position along w", "Play through the fourth axis"], model: "life-hypercubic", openCut: false },
+  { controls: [], model: "planet", openCut: false },
+] as const;
+
+for (const size of SIZES) {
+  for (const scheme of SCHEMES) {
+    for (const depth of DEPTH_MODELS) {
+      test(`the ${depth.model} depth view fits ${size.name} in the ${scheme} scheme, every control in view and uncovered`, async ({
+        page,
+      }, info) => {
+        await page.setViewportSize(size);
+        await arrange(page, { dock: "right", scheme });
+        await page.goto(`/#/model/${depth.model}`);
+        const world = page.getByRole("region", { name: /^(?:Box|Globe) of / });
+        await expect(world).toBeVisible({ timeout: DRAW_MS });
+        await expect(page.getByTestId("world-canvas")).toHaveAttribute("data-frames", /^[1-9]\d*$/u, {
+          timeout: DRAW_MS,
+        });
+        if (depth.openCut) {
+          await page.getByRole("switch", { name: "Cut away part of the box" }).check();
+        }
+        const view = page.getByRole("region", { name: "View" });
+        const controls: readonly (readonly [string, Locator])[] = [
+          ...keyControls(page).filter(([name]) => name !== "world"),
+          ["world", world],
+          ["view mode", view.getByRole("radiogroup", { name: "View mode" })],
+          ...depth.controls.map((name): readonly [string, Locator] => [
+            name,
+            name === "Cut along"
+              ? view.getByRole("radiogroup", { name })
+              : view.getByRole("slider", { name }).or(view.getByRole("button", { name })),
+          ]),
+        ];
+        mkdirSync(SCREENSHOTS, { recursive: true });
+        await page.screenshot({
+          path: join(SCREENSHOTS, `${depth.model}-${info.project.name}-${size.name}-${scheme}.png`),
+        });
+        expect(await documentOverflow(page)).toEqual({ across: 0, down: 0 });
+        const problems = await controls.reduce<Promise<string[]>>(async (previous, [name, control]) => {
+          const found = await previous;
+          const problem = await unreachable(control);
+
+          return problem === "" ? found : [...found, `${name}: ${problem}`];
+        }, Promise.resolve([]));
+        expect(problems).toEqual([]);
+      });
+    }
+  }
+}
