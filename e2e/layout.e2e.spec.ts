@@ -816,7 +816,7 @@ const DEPTH_MODELS = [
     model: "life-hypercubic",
     on: ["Position along w", "Play through the fourth axis"],
   },
-  { cut: false, model: "planet", on: [] },
+  { cut: false, model: "planet", on: ["Reset camera"] },
 ] as const;
 
 /**
@@ -860,7 +860,7 @@ for (const size of SIZES) {
           ...keyControls(page).filter(([name]) => name !== "world"),
           ["world", world],
           ["view mode", view.getByRole("radiogroup", { name: "View mode" })],
-          ...(strip
+          ...(strip && depth.model !== "planet"
             ? [["Axes and cut", view.getByRole("button", { name: "Axes and cut" })] as const]
             : []),
           ...depth.on.map((name): readonly [string, Locator] => [
