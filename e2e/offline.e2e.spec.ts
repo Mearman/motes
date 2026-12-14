@@ -193,7 +193,8 @@ test("after one visit, every route, a model, a Python model and an experiment wo
     });
 
     await test.step("a model run and its source in TypeScript and Python", async () => {
-      await openFresh(page, watch, "#/model/life");
+      // Flocking has no block form yet, so it shows its example source in both languages with the palette.
+      await openFresh(page, watch, "#/model/flocking");
       // A step or a play sent before the runner has drawn its first frame is not taken, so the run waits for the world; the run controls hold still as the frame arrives (the layout check holds them so).
       await expect(page.getByRole("img", { name: / at tick \d+$/u })).toBeVisible({
         timeout: VIEW_MS,
@@ -228,7 +229,7 @@ test("after one visit, every route, a model, a Python model and an experiment wo
       await run.getByLabel("Ticks").fill(String(PYTHON_TICKS));
       await run.getByRole("button", { name: "Run in Python" }).click();
       await expect(run.getByRole("status")).toHaveText(
-        `Tick ${String(PYTHON_TICKS)}, snapshot digest ${registeredDigest("life")}`,
+        `Tick ${String(PYTHON_TICKS)}, snapshot digest ${registeredDigest("flocking")}`,
         { timeout: READY_MS },
       );
     });

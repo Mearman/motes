@@ -9,10 +9,12 @@ const SCREENSHOTS = join(import.meta.dirname, "screenshots");
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 /** A window wide enough for the three views beside the world. */
 const WIDE = { height: 1080, width: 1920 };
-/** A window whose editor fits one view only. */
-const NARROW = { height: 900, width: 700 };
+/** A window whose source, docked on the right of the world, fits one view only. */
+const NARROW = { height: 800, width: 1280 };
 /** Opening the model page loads Blockly, the parsers and the engine on a loaded machine; this only guards against a hang. */
 const EDITOR_OPEN_MS = 60_000;
+/** The dock menu's item for each place the source docks. */
+const DOCKS = { main: "As a tab beside the world", right: "On the right of the world" } as const;
 /** Text outside the dialect, appended to the TypeScript. */
 const OUTSIDE = "\nwhile (true) {}\n";
 
@@ -21,7 +23,7 @@ const OUTSIDE = "\nwhile (true) {}\n";
  * @param page - The page.
  * @returns The errors the page raises.
  */
-async function openLife(page: Page): Promise<string[]> {
+async function openLife(page: Page, dock: "main" | "right" = "main"): Promise<string[]> {
   const errors: string[] = [];
   page.on("pageerror", (error) => {
     errors.push(error.message);
@@ -32,7 +34,7 @@ async function openLife(page: Page): Promise<string[]> {
   });
   // Three views want width, so the source is docked as a tab of the main area, as the design has a block model open.
   await page.getByRole("button", { name: "Dock the source" }).click();
-  await page.getByRole("menuitem", { name: "As a tab beside the world" }).click();
+  await page.getByRole("menuitem", { name: DOCKS[dock] }).click();
 
   return errors;
 }
@@ -97,13 +99,15 @@ test("refuses TypeScript outside the dialect in place, locks the other views unt
 
 test("shows one view at a time with a switcher when only one fits", async ({ page }, info) => {
   await page.setViewportSize(NARROW);
-  const errors = await openLife(page);
+  const errors = await openLife(page, "right");
   const editor = page.getByRole("region", { name: "Model editor" });
   const switcher = editor.getByRole("radiogroup", { name: "View shown" });
   await expect(switcher).toBeVisible();
   await expect(editor.locator("section")).toHaveCount(1);
-  await switcher.getByText("Blocks", { exact: true }).click();
+  // The blocks are chosen last on a first visit, so they are the view kept; the switcher shows another.
   await expect(editor.locator('section[aria-label="Blocks"]')).toBeVisible();
+  await switcher.getByText("Python", { exact: true }).click();
+  await expect(editor.locator('section[aria-label="Python"]')).toBeVisible();
   await settleColours(page);
   await page.screenshot({ path: shot("narrow", info.project.name) });
   expect(errors).toEqual([]);
