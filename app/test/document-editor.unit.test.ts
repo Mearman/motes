@@ -4,6 +4,7 @@ import { checkDocument, documentHash, printPython, printTypeScript } from "@mear
 import type { MotesDocument } from "@mearman/motes/document";
 import { describe, expect, it } from "vitest";
 import { editable, editBlocks, editCode, editorState } from "../src/document-editor/controller.ts";
+import { DEFAULT_CHOSEN, linkPanes } from "../src/document-editor/pane-choice.ts";
 import {
   PANE_MIN_PX,
   paneLetters,
@@ -124,5 +125,14 @@ describe("the views shown", () => {
     expect(paneLetters(["python", "blocks"])).toBe("bp");
     expect(panesOfLetters("btp")).toEqual(["blocks", "typescript", "python"]);
     expect(panesOfLetters(paneLetters(["typescript"]))).toEqual(["typescript"]);
+  });
+});
+
+describe("the views in a link", () => {
+  it("names the views only when they are not the first visit's choice, and reads back what it names", () => {
+    expect(linkPanes(DEFAULT_CHOSEN)).toBeUndefined();
+    expect(linkPanes(["typescript", "blocks", "python"])).toBeUndefined();
+    expect(linkPanes(["python"])).toBe("p");
+    expect(panesOfLetters(linkPanes(["python", "blocks"]) ?? "")).toEqual(["blocks", "python"]);
   });
 });

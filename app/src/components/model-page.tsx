@@ -3,6 +3,8 @@ import { useElementSize, useMediaQuery } from "@mantine/hooks";
 import { lazy, Suspense, useEffect, useEffectEvent, useId, useState } from "react";
 import type { LazyExoticComponent, ReactElement } from "react";
 import type { ModelDefinition } from "@mearman/motes-wasm";
+import { usePaneChoice } from "../document-editor/pane-choice.ts";
+import { panesOfLetters } from "../document-editor/panes.ts";
 import { openRoute } from "../open.ts";
 import type { Opened } from "../open.ts";
 import type { Route } from "../route.ts";
@@ -109,12 +111,21 @@ export function ModelPage(props: ModelPageProps): ReactElement {
   const narrow = useMediaQuery(NARROW_QUERY, false, { getInitialValueInEffect: false });
   const [narrowPane, setNarrowPane] = useState<NarrowPane>("stage");
   const sourceId = useId();
+  const [, choosePanes] = usePaneChoice();
+  const chooseLinkPanes = useEffectEvent((letters: string) => {
+    choosePanes(panesOfLetters(letters));
+  });
   const { ref: panesRef, width: panesWidth } = useElementSize();
 
   useEffect(() => {
     let current = true;
     void openRoute(route).then((result) => {
       if (current) {
+        // A link that names the editor's views opens with them chosen, before the editor is drawn.
+        const panes = result.kind === "open" ? result.state.view.panes : undefined;
+        if (panes !== undefined) {
+          chooseLinkPanes(panes);
+        }
         setOpened(result);
       }
     });

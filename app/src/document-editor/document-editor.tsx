@@ -10,6 +10,7 @@ import type { EditorState, Pane } from "./controller.ts";
 import { DocumentCodeView } from "./document-code-view.tsx";
 import { documentEditor, paneBar, paneFrame, paneRow } from "./document-editor.css.ts";
 import { PANE_MIN_PX, shownPanes, togglePane } from "./panes.ts";
+import { PANE_KEYS, usePaneChoice } from "./pane-choice.ts";
 import { useTypeProblems } from "./type-check.ts";
 
 /** The name each view is shown by. */
@@ -19,25 +20,8 @@ const PANE_TITLES: Readonly<Record<Pane, string>> = {
   typescript: "TypeScript",
 };
 
-/** Where the views chosen and their widths are kept between visits. */
-export const PANE_KEYS = { panes: "motes-layout-panes", sizes: "motes-layout-pane-sizes" } as const;
-
-/** Every view chosen, the least recently turned on first, so the blocks are kept longest: what a first visit shows where it fits. */
-const DEFAULT_CHOSEN = ["python", "typescript", "blocks"].join(",");
-
 function isPane(value: string): value is Pane {
   return PANES.some((pane) => pane === value);
-}
-
-/**
- * The views chosen, read from storage: the stored names that are views, or every view when none is.
- * @param stored - The stored text, names joined by commas.
- * @returns The views.
- */
-function chosenOf(stored: string): readonly Pane[] {
-  const panes = [...new Set(stored.split(",").filter(isPane))];
-
-  return panes.length > 0 ? panes : PANES;
 }
 
 /**
@@ -86,17 +70,12 @@ export function DocumentEditor(props: DocumentEditorProps): ReactElement {
   const dark = useComputedColorScheme("light") === "dark";
   const { ref, width } = useElementSize();
   const ids = useId();
-  const [storedPanes, setStoredPanes] = useLocalStorage({
-    defaultValue: DEFAULT_CHOSEN,
-    getInitialValueInEffect: false,
-    key: PANE_KEYS.panes,
-  });
+  const [chosen, choose] = usePaneChoice();
   const [storedSizes, setStoredSizes] = useLocalStorage({
     defaultValue: "{}",
     getInitialValueInEffect: false,
     key: PANE_KEYS.sizes,
   });
-  const chosen = chosenOf(storedPanes);
   const weights = weightsOf(storedSizes);
   const shown = shownPanes(chosen, width);
   const typeCheck = useTypeProblems(state.code.typescript.text, shown.includes("typescript"));
@@ -106,9 +85,6 @@ export function DocumentEditor(props: DocumentEditorProps): ReactElement {
     if (next.document !== state.document) {
       onDocument?.(next.document);
     }
-  };
-  const choose = (next: readonly Pane[]): void => {
-    setStoredPanes(next.join(","));
   };
   // Each view shown takes its least width, and the width left over is shared by the views' weights.
   const extra = Math.max(0, width - shown.reduce((sum, pane) => sum + PANE_MIN_PX[pane], 0));
