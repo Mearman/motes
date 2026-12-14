@@ -178,7 +178,7 @@ for (const model of NAMED_MODELS) {
       await expect(pane.getByRole("toolbar", { name: "Run controls" })).toBeVisible();
       // Page script, as text: each element that holds text of its own must end inside the pane, a pixel of rounding aside.
       const spill: unknown = await page.evaluate(`(() => {
-        const pane = document.querySelector('[role=region][aria-label="Model pane"]');
+        const pane = document.querySelector('[aria-label="Model pane"]');
         const edge = pane.getBoundingClientRect().right + 1;
         const out = [];
         for (const element of pane.querySelectorAll("*")) {
