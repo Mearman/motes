@@ -192,7 +192,13 @@ export function DocumentEditor(props: DocumentEditorProps): ReactElement {
     );
 
   return (
-    <div aria-label="Model editor" className={documentEditor} role="region">
+    <div
+      aria-label="Model editor"
+      className={documentEditor}
+      // Until the editor has been measured it shows one view and offers a switcher whatever its width, so a check that picks views waits for this.
+      data-measured={width > 0}
+      role="region"
+    >
       {renderBar === undefined ? <div className={paneBar}>{control}</div> : renderBar(control)}
       <div className={paneRow} ref={ref}>
         {shown.map((pane, index) => {

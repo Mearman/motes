@@ -44,6 +44,8 @@ export function viewFrame(page: Page, view: View): Locator {
  */
 export async function showView(page: Page, view: View): Promise<void> {
   const editor = page.getByRole("region", { name: "Model editor" });
+  // The editor offers a switcher and one view until it has been measured, then the toggles and as many views as fit.
+  await expect(editor).toHaveAttribute("data-measured", "true", { timeout: VIEW_MS });
   await expect(viewControl(page)).toBeVisible({ timeout: VIEW_MS });
   const frame = viewFrame(page, view);
   // The editor swaps its toggles for the switcher as its width changes, so the control is read afresh on each try until the view shows.
@@ -69,6 +71,24 @@ export async function showView(page: Page, view: View): Promise<void> {
 }
 
 /**
+ * Turns off the views other than one, until none is shown. Each toggle is waited for until it reads as off, since the editor shows again a view it had chosen but left out for want of width as soon as another is turned off, and the next toggle is read only after that render: a toggle read before it would miss the view that came back.
+ * @param toggles - The editor's view toggles.
+ * @param view - The view kept.
+ */
+async function turnOffOthers(toggles: Readonly<Locator>, view: View): Promise<void> {
+  const shown = toggles.getByRole("button", { pressed: true });
+  const names = (await shown.allTextContents()).filter((name) => name !== view);
+  const [next] = names;
+  if (next === undefined) {
+    return;
+  }
+  const toggle = toggles.getByRole("button", { name: next, exact: true });
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await turnOffOthers(toggles, view);
+}
+
+/**
  * Shows one view alone: turns it on, then every other off.
  * @param page - The model's page.
  * @param view - The view.
@@ -79,13 +99,7 @@ export async function showOnly(page: Page, view: View): Promise<void> {
     .getByRole("region", { name: "Model editor" })
     .getByRole("group", { name: "Views" });
   if (await toggles.isVisible()) {
-    await VIEWS.filter((other) => other !== view).reduce(async (previous, other) => {
-      await previous;
-      const toggle = toggles.getByRole("button", { name: other });
-      if ((await toggle.getAttribute("aria-pressed")) === "true") {
-        await toggle.click();
-      }
-    }, Promise.resolve());
+    await turnOffOthers(toggles, view);
   }
   await expect(page.getByRole("region", { name: "Model editor" }).locator("section")).toHaveCount(
     1,
