@@ -54,6 +54,8 @@ export const theme = createTheme({
         root: UNDERSIZED.has(props.size) ? { "--cb-size": rem(TARGET_MIN_PX) } : {},
       }),
     }),
+    Drawer: { defaultProps: { closeButtonProps: { "aria-label": "Close" } } },
+    Modal: { defaultProps: { closeButtonProps: { "aria-label": "Close" } } },
     Notification: { defaultProps: { closeButtonProps: { "aria-label": "Dismiss" } } },
     Slider: { defaultProps: { thumbSize: SLIDER_THUMB_PX } },
     Tooltip: { defaultProps: { openDelay: TOOLTIP_DELAY_MS, withArrow: true } },
