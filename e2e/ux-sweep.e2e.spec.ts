@@ -162,3 +162,36 @@ for (const window of WINDOWS.slice(1)) {
     expect(controls.y).toBeLessThan(world.y);
   });
 }
+
+/** The models whose readouts, legends and controls carry the longest names. */
+const NAMED_MODELS = ["flocking", "planet", "predator-prey", "ant-foraging"] as const;
+
+for (const model of NAMED_MODELS) {
+  for (const window of WINDOWS.slice(1)) {
+    test(`no text of the ${model} model's world pane runs past the pane at ${String(window.width)} wide`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(window);
+      await page.goto(`/#/model/${model}`);
+      const pane = page.getByRole("region", { name: "Model pane" });
+      await expect(pane).toBeVisible({ timeout: PAGE_OPEN_MS });
+      await expect(pane.getByRole("toolbar", { name: "Run controls" })).toBeVisible();
+      // Page script, as text: each element that holds text of its own must end inside the pane, a pixel of rounding aside.
+      const spill: unknown = await page.evaluate(`(() => {
+        const pane = document.querySelector('[role=region][aria-label="Model pane"]');
+        const edge = pane.getBoundingClientRect().right + 1;
+        const out = [];
+        for (const element of pane.querySelectorAll("*")) {
+          const own = [...element.childNodes].some((node) => node.nodeType === 3 && node.textContent.trim() !== "");
+          if (!own) continue;
+          const range = document.createRange();
+          range.selectNodeContents(element);
+          const box = range.getBoundingClientRect();
+          if (box.width > 0 && box.right > edge) out.push(element.textContent.trim().slice(0, 40) + " ends " + Math.round(box.right - edge) + " px past");
+        }
+        return out;
+      })()`);
+      expect(spill).toEqual([]);
+    });
+  }
+}
