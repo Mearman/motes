@@ -137,7 +137,7 @@ export function Viewer(props: ViewerProps): ReactElement {
   const settledBuild = useDebounced(build, REBUILD_DELAY_MS);
   useEffect(() => {
     // A printed program takes the values of the parameters it declares; one it adds starts at its default.
-    const values =
+    const fitted =
       printed === undefined
         ? settledBuild.values
         : Object.fromEntries(
@@ -151,7 +151,7 @@ export function Viewer(props: ViewerProps): ReactElement {
       ...(printed === undefined ? {} : { source: printed.source }),
       tick: settledBuild === firstBuild && printed === undefined ? initial.tick : 0,
       type: "init",
-      values,
+      values: fitted,
       view: viewNow.current,
     });
   }, [firstBuild, initial.tick, model.id, printed, send, settledBuild]);

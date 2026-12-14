@@ -1,3 +1,4 @@
+import { typescriptLanguage } from "@codemirror/lang-javascript";
 import * as api from "@mearman/motes-wasm/model";
 import type { ModelWorld, Values } from "@mearman/motes-wasm";
 
@@ -10,6 +11,28 @@ const API_GLOBAL = "motesModelApi";
 const IMPORT = /^import \{([^}]*)\} from "@mearman\/motes-wasm\/model";/mu;
 
 const loaded = new Map<string, Promise<BuildWorld>>();
+
+/**
+ * A printed program as the JavaScript it runs as: the type annotations the printer gives a routine's parameters and result taken out, found by the TypeScript grammar, and nothing else changed.
+ * @param source - The printed TypeScript.
+ * @returns The JavaScript.
+ */
+export function withoutTypes(source: string): string {
+  const ranges: (readonly [number, number])[] = [];
+  typescriptLanguage.parser.parse(source).iterate({
+    enter: (node) => {
+      if (node.name === "TypeAnnotation") {
+        ranges.push([node.from, node.to]);
+
+        return false;
+      }
+
+      return undefined;
+    },
+  });
+
+  return ranges.reduceRight((text, [from, to]) => text.slice(0, from) + text.slice(to), source);
+}
 
 function isBuild(value: unknown): value is BuildWorld {
   return typeof value === "function";
@@ -33,7 +56,7 @@ export async function loadPrintedModel(source: string): Promise<BuildWorld> {
     Reflect.set(globalThis, API_GLOBAL, api);
     const module: unknown = await import(
       /* @vite-ignore */ `data:text/javascript;charset=utf-8,${encodeURIComponent(
-        source.replace(IMPORT, `const {$1} = globalThis.${API_GLOBAL};`),
+        withoutTypes(source).replace(IMPORT, `const {$1} = globalThis.${API_GLOBAL};`),
       )}`
     );
     const build: unknown =
