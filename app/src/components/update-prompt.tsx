@@ -11,11 +11,17 @@ interface WaitingUpdate {
   readonly reload: () => void;
 }
 
-let waiting: WaitingUpdate | undefined;
+/** The waiting version, and whether the user has taken it: the browser activates it only once the service worker in use has no request left to answer, so between the click and the reload the notice says it is applying. */
+interface UpdateState {
+  readonly applying: boolean;
+  readonly update: WaitingUpdate;
+}
+
+let state: UpdateState | undefined;
 const listeners = new Set<() => void>();
 
-function setWaiting(next: WaitingUpdate | undefined): void {
-  waiting = next;
+function setState(next: UpdateState | undefined): void {
+  state = next;
   for (const listener of listeners) {
     listener();
   }
@@ -71,16 +77,18 @@ export function useUpdateNotice(): void {
   useEffect(() => {
     if (needRefresh) {
       log("info", "A new version is available. Reload from the status bar to use it.");
-      setWaiting({
+      const update: WaitingUpdate = {
         dismiss: () => {
           setNeedRefresh(false);
         },
         reload: () => {
+          setState({ applying: true, update });
           void updateServiceWorker(true);
         },
-      });
+      };
+      setState({ applying: false, update });
     } else {
-      setWaiting(undefined);
+      setState(undefined);
     }
   }, [needRefresh, setNeedRefresh, updateServiceWorker]);
 }
@@ -90,18 +98,31 @@ export function useUpdateNotice(): void {
  * @returns The notice, or nothing while no version waits.
  */
 export function UpdateStatus(): ReactElement | undefined {
-  const update = useSyncExternalStore(subscribe, () => waiting);
-  if (update === undefined) {
+  const current = useSyncExternalStore(subscribe, () => state);
+  if (current === undefined) {
     return undefined;
   }
+  const { applying, update } = current;
 
   return (
-    <Group data-testid="update-prompt" gap={4} role="status" wrap="nowrap">
-      <span>A new version is available.</span>
-      <Button onClick={update.reload} size="compact-sm" variant="filled">
+    <Group
+      data-testid="update-prompt"
+      data-update={applying ? "applying" : "waiting"}
+      gap={4}
+      role="status"
+      wrap="nowrap"
+    >
+      <span>{applying ? "Updating." : "A new version is available."}</span>
+      <Button disabled={applying} onClick={update.reload} size="compact-sm" variant="filled">
         Reload
       </Button>
-      <Button color="gray" onClick={update.dismiss} size="compact-sm" variant="subtle">
+      <Button
+        color="gray"
+        disabled={applying}
+        onClick={update.dismiss}
+        size="compact-sm"
+        variant="subtle"
+      >
         Dismiss
       </Button>
     </Group>
