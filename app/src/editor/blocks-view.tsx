@@ -14,7 +14,7 @@ import {
 import { useEffect, useRef } from "react";
 import type { ReactElement } from "react";
 import { BLOCKS_THEMES } from "../theme/blockly-theme.ts";
-import { blocksView, tools, workspace as workspaceClass } from "./editor.css.ts";
+import { blocksView, toolDivider, tools, workspace as workspaceClass } from "./editor.css.ts";
 import { loadProgram, programOf } from "./blockly-blocks.ts";
 import { BLOCKLY_MEDIA_DIRECTORY } from "../offline/paths.ts";
 import type { SpanMap } from "./blockly-shape.ts";
@@ -275,21 +275,23 @@ export function BlocksView(props: BlocksViewProps): ReactElement {
   return (
     <div className={blocksView}>
       <div aria-label="Block tools" className={tools} role="toolbar">
-        <Tooltip label="Undo">
+        <Tooltip label="Undo (Ctrl+Z)">
           <ActionIcon aria-label="Undo" color="gray" onClick={undo} size="md">
             <IconArrowBackUp aria-hidden size={ICON} />
           </ActionIcon>
         </Tooltip>
-        <Tooltip label="Redo">
+        <Tooltip label="Redo (Ctrl+Shift+Z)">
           <ActionIcon aria-label="Redo" color="gray" onClick={redo} size="md">
             <IconArrowForwardUp aria-hidden size={ICON} />
           </ActionIcon>
         </Tooltip>
-        <Tooltip label="Find a block">
+        <span aria-hidden className={toolDivider} />
+        <Tooltip label="Find a block (Ctrl+F)">
           <ActionIcon aria-label="Find" color="gray" onClick={find} size="md">
             <IconSearch aria-hidden size={ICON} />
           </ActionIcon>
         </Tooltip>
+        <span aria-hidden className={toolDivider} />
         <Tooltip label="Zoom in">
           <ActionIcon
             aria-label="Zoom in"

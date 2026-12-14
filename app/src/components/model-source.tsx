@@ -32,7 +32,13 @@ import { togglePlaying } from "../workbench/commands.tsx";
 import { SOURCE_DOCKS, useLayout } from "../workbench/layout.tsx";
 import type { SourceDock } from "../workbench/layout.tsx";
 import { useWorkbenchStatus } from "../workbench/status-store.ts";
-import { compactHidden, sourcePanel } from "./model-source.css.ts";
+import {
+  compactHidden,
+  pythonPanel,
+  sourceHeader,
+  sourcePanel,
+  sourceRunButton,
+} from "./model-source.css.ts";
 
 const DEFAULT_SEED = 1;
 const DEFAULT_TICKS = 50;
@@ -102,12 +108,13 @@ function SourceHeader(props: SourceHeaderProps): ReactElement {
   const running = simulation?.playing === true;
 
   return (
-    <Group gap="xs" justify="space-between" wrap="nowrap">
+    <Group className={sourceHeader} gap="xs" justify="space-between" wrap="nowrap">
       <Group gap="xs" wrap="nowrap">
         <Title className={compactHidden} order={2} size="h5">
           Source
         </Title>
         <Button
+          className={sourceRunButton}
           color={running ? "red" : "moss"}
           leftSection={
             running ? (
@@ -217,7 +224,7 @@ function PythonRunForm(props: PythonRunFormProps): ReactElement {
   }
 
   return (
-    <form aria-label="Run in Python" onSubmit={runModel}>
+    <form aria-label="Run in Python" className={pythonPanel} onSubmit={runModel}>
       <Group align="end" gap="xs">
         <NumberInput
           allowDecimal={false}
@@ -250,6 +257,7 @@ function PythonRunForm(props: PythonRunFormProps): ReactElement {
         <Button
           disabled={run.kind === "running" || source === undefined}
           leftSection={<IconPlayerPlay aria-hidden size={ICON} />}
+          loading={run.kind === "running"}
           size="xs"
           type="submit"
         >
