@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { CONTRAST_HELPERS } from "./support/page-contrast.ts";
-import { settleColours } from "./support/settle.ts";
+import { settleColours, settleColoursInPlace } from "./support/settle.ts";
 import { showOnly } from "./support/views.ts";
 import AxeBuilder from "@axe-core/playwright";
 
@@ -81,8 +81,11 @@ for (const scheme of SCHEMES) {
       }, outcome === "accepted");
       await open(page, scheme, "life");
       await page.getByRole("button", { name: "Copy link" }).click();
-      await expect(page.locator(".mantine-Notification-root").first()).toBeVisible();
-      await settleColours(page);
+      const toast = page.locator(".mantine-Notification-root").first();
+      await expect(toast).toBeVisible();
+      // A toast closes itself unless the pointer rests on it, so the pointer is put there and the colours settle with it in place.
+      await toast.hover();
+      await settleColoursInPlace(page);
       const failures: unknown = await page.evaluate(
         textContrast(".mantine-Notification-root, .mantine-Notification-root *", TEXT_MIN),
       );

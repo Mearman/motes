@@ -45,6 +45,14 @@ const WAIT_FOR_SETTLE = `
  */
 export async function settleColours(page: Page): Promise<void> {
   await page.mouse.move(0, 0);
+  await settleColoursInPlace(page);
+}
+
+/**
+ * Waits for the page's colours to settle with the pointer where it is, for a surface that closes itself when the pointer is not on it: a toast closes after a few seconds, and Mantine holds it open while the pointer rests on it.
+ * @param page - The page.
+ */
+export async function settleColoursInPlace(page: Page): Promise<void> {
   await page.evaluate(
     `${WAIT_FOR_SETTLE}(${String(STABLE_FRAMES)}, ${String(SETTLE_HANG_GUARD_MS)})`,
   );
