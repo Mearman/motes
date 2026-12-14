@@ -1,0 +1,89 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { settleColours } from "./support/settle.ts";
+
+/** The window widths the interface is held to, from a phone to a wide desktop; the height is a typical one for each. */
+const WINDOWS = [
+  { height: 800, width: 375 },
+  { height: 1024, width: 768 },
+  { height: 768, width: 1024 },
+  { height: 900, width: 1440 },
+  { height: 1080, width: 1920 },
+] as const;
+const SCHEMES = ["light", "dark"] as const;
+/** The pages a visitor moves between, each with the heading that shows it has drawn. */
+const PAGES = [
+  { hash: "#/", heading: "Models", name: "gallery" },
+  { hash: "#/model/life", heading: "Game of Life", name: "model" },
+  { hash: "#/experiments", heading: "Experiments", name: "experiments" },
+  { hash: "#/experiments/model/life", heading: "Experiment: Game of Life", name: "new experiment" },
+] as const;
+/** The WCAG levels every page is held to. */
+const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+/** How much of an offending element's markup a violation shows. */
+const HTML_SHOWN = 160;
+/** A lazily loaded page on a loaded machine is slow to show its heading; this only guards against a hang. */
+const PAGE_OPEN_MS = 60_000;
+
+/**
+ * The accessibility violations axe finds on the page.
+ * @param page - The page.
+ * @returns One line for each violating element: the rule and the start of its markup.
+ */
+async function violations(page: Page): Promise<string[]> {
+  const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
+
+  return results.violations.flatMap((violation) =>
+    violation.nodes.map((node) => `${violation.id}: ${node.html.slice(0, HTML_SHOWN)}`),
+  );
+}
+
+for (const window of WINDOWS) {
+  for (const scheme of SCHEMES) {
+    for (const route of PAGES) {
+      test(`the ${route.name} page at ${String(window.width)} wide in the ${scheme} scheme passes axe and does not scroll sideways`, async ({
+        page,
+      }) => {
+        await page.emulateMedia({ colorScheme: scheme });
+        await page.setViewportSize(window);
+        await page.goto(`/${route.hash}`);
+        await expect(
+          page.getByRole("heading", { exact: true, level: 1, name: route.heading }),
+        ).toBeVisible({ timeout: PAGE_OPEN_MS });
+        await settleColours(page);
+        expect(await violations(page)).toEqual([]);
+        expect(
+          Number(
+            await page.evaluate(
+              "document.documentElement.scrollWidth - document.documentElement.clientWidth",
+            ),
+          ),
+        ).toBeLessThanOrEqual(0);
+      });
+    }
+  }
+}
+
+test("every activity's name is drawn whole inside the activity bar", async ({ page }) => {
+  await page.setViewportSize({ height: 900, width: 1440 });
+  await page.goto("/#/model/life");
+  const activities = page.getByRole("navigation", { name: "Activities" });
+  await expect(activities.getByRole("button", { name: "Models" })).toBeVisible({
+    timeout: PAGE_OPEN_MS,
+  });
+  // Page script, as text, since the checks are compiled without the DOM's types: each name's text range must lie inside the bar.
+  const clipped: unknown = await page.evaluate(`(() => {
+    const bar = document.querySelector('nav[aria-label="Activities"]');
+    const box = bar.getBoundingClientRect();
+    return [...bar.querySelectorAll("button")].flatMap((button) => {
+      const range = document.createRange();
+      range.selectNodeContents(button);
+      const text = range.getBoundingClientRect();
+      return text.left >= box.left && text.right <= box.right
+        ? []
+        : [button.textContent + ": " + text.width + " wide in a bar " + box.width + " wide"];
+    });
+  })()`);
+  expect(clipped).toEqual([]);
+});
