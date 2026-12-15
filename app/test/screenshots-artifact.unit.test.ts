@@ -44,10 +44,12 @@ describe("the screenshots CI keeps", () => {
   });
 
   it("wait for the world to have drawn on every model page, not only for its heading", () => {
-    const modelPages = SPEC.split("\n").filter((line) => line.includes('hash: "#/model/'));
+    const modelPages = [...SPEC.matchAll(/\{[^{}]*hash: "#\/model\/[^{}]*\}/gu)].map(
+      (match) => match[0],
+    );
     expect(modelPages.length).toBeGreaterThan(0);
-    for (const line of modelPages) {
-      expect(line).toContain("world: true");
+    for (const page of modelPages) {
+      expect(page).toContain("world: true");
     }
     expect(SPEC).toMatch(/getByTestId\("world-canvas"\)[\s\S]*?"data-frames"/u);
   });
