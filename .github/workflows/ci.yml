@@ -615,12 +615,12 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # Decides whether this run may release: a releasable conventional commit since the last release and the minimum interval since it was published (scripts/release-eligibility.ts, which derives the interval from the registry's daily cap). A push waits out the rest of the interval here, in a job of its own, so the release needs no cron delivery; it gives way when a newer commit has reached main, whose own run releases instead. A scheduled run only checks. A manual run with no tag is always eligible. The release job decides again from live state before it cuts anything.
+  # Decides whether this run may release: a releasable conventional commit since the last release and the minimum interval since it was published (scripts/release-eligibility.ts, which derives the interval from the registry's daily cap). A push waits out the rest of the interval here, in a job of its own, so the release needs no cron delivery; it re-reads main after each slice of the wait and gives way within one slice of a newer commit reaching it, whose own run releases instead. A scheduled run only checks. A manual run with no tag is always eligible. The release job decides again from live state before it cuts anything.
   eligibility:
     name: Release eligibility
     if: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && !(github.event_name == 'workflow_dispatch' && inputs.tag != '') }}
     runs-on: ubuntu-latest
-    # The longest wait is the interval itself, plus time to read the repository either side of it.
+    # The longest wait is the interval itself, plus time to read the repository either side of it and after each sleep slice (WAIT_SLICE_MS in scripts/release-eligibility.ts).
     timeout-minutes: 200
     permissions:
       contents: read

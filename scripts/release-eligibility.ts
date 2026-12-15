@@ -7,7 +7,7 @@ import { commitTypes } from "../release.config.ts";
  *
  * A release is eligible when there is a releasable conventional commit since the last release tag (the same types `release.config.ts` releases) and at least `MIN_RELEASE_INTERVAL_MS` has passed since that release was published.
  *
- * Usage: `node scripts/release-eligibility.ts <mode>`, writing `eligible=true|false` and `reason=...` to `GITHUB_OUTPUT`. `check` decides once. `wait` (a push) sleeps until the interval has passed when only the interval stands in the way, and gives up when a newer commit has reached `main`, since that commit's own run takes over. `manual` (a manual run with no tag) is always eligible: a person chose to release, and semantic-release cuts nothing when there is nothing to release.
+ * Usage: `node scripts/release-eligibility.ts <mode>`, writing `eligible=true|false` and `reason=...` to `GITHUB_OUTPUT`. `check` decides once. `wait` (a push) sleeps until the interval has passed when only the interval stands in the way, in slices of `WAIT_SLICE_MS` with `main` read again after each, and gives up when a newer commit has reached `main`, since that commit's own run takes over. `manual` (a manual run with no tag) is always eligible: a person chose to release, and semantic-release cuts nothing when there is nothing to release.
  */
 
 const MS_PER_MINUTE = 60_000;
@@ -33,6 +33,11 @@ export const MIN_RELEASE_INTERVAL_HOURS = Math.ceil(
 );
 
 export const MIN_RELEASE_INTERVAL_MS = MIN_RELEASE_INTERVAL_HOURS * MS_PER_HOUR;
+
+const WAIT_SLICE_MINUTES = 5;
+
+/** The longest a waiting run sleeps before it reads `main` again. A run superseded by a newer push ends within one slice of that push, not after the whole interval, so superseded runs do not sit idle for hours. Each read costs a few GitHub API calls, so a slice is minutes, not seconds: a full interval is `MIN_RELEASE_INTERVAL_HOURS * 60 / WAIT_SLICE_MINUTES` reads. The last sleep is shortened to the exact remainder, so the newest run still releases as soon as the interval ends. */
+export const WAIT_SLICE_MS = WAIT_SLICE_MINUTES * MS_PER_MINUTE;
 
 /** One commit as `git log` reports it. */
 export interface Commit {
@@ -150,7 +155,7 @@ export function run(mode: "check" | "wait" | "manual", sha: string, env: Environ
     if (decision.eligible) {
       return decision;
     }
-    env.sleep(decision.remainingMs);
+    env.sleep(Math.min(decision.remainingMs, WAIT_SLICE_MS));
   }
 }
 
@@ -217,7 +222,7 @@ if (import.meta.main) {
     snapshot: () => liveSnapshot(repository),
     now: () => new Date(),
     sleep: (ms) => {
-      console.log(`waiting ${String(minutes(ms))} minutes for the release interval`);
+      console.log(`waiting ${String(minutes(ms))} minutes before reading main again`);
       Atomics.wait(new Int32Array(new SharedArrayBuffer(SLEEP_CELL_BYTES)), 0, 0, ms);
     },
   });
