@@ -29,6 +29,8 @@ import {
   numberField,
   panelHeader,
   parameterLabel,
+  parameterList,
+  parameterRow,
 } from "./parameter-panel.css.ts";
 
 /** The properties of the parameter panel. */
@@ -163,8 +165,8 @@ function NumberControl(
 
   return (
     <Stack gap={2}>
-      {/* The value drops below the name only where the panel is too narrow for the name's longest word beside it. Keep `<Text data-parameter-label>` directly inside `<Group>` directly inside `<Stack>` so geometry checks remain exact. */}
-      <Group align="center" gap="xs" justify="space-between" wrap="wrap">
+      {/* Every value sits beside its name or every value sits under it, by the width of the list (`parameterRow`), never by its own name. Keep `<Text data-parameter-label>` directly inside the row `<div>` directly inside `<Stack>` so geometry checks remain exact. */}
+      <div className={parameterRow}>
         <Text
           className={parameterLabel}
           component="label"
@@ -213,7 +215,7 @@ function NumberControl(
             </ActionIcon>
           </Tooltip>
         ) : undefined}
-      </Group>
+      </div>
       <Slider
         label={() => text}
         max={SLIDER_STEPS}
@@ -315,7 +317,9 @@ export function ParameterPanel(props: ParameterPanelProps): ReactElement {
     return (
       <Stack gap="md">
         {resetBar}
-        {names.map(control)}
+        <Stack className={parameterList} gap="md">
+          {names.map(control)}
+        </Stack>
       </Stack>
     );
   }
@@ -375,7 +379,9 @@ export function ParameterPanel(props: ParameterPanelProps): ReactElement {
                 {group.label} ({group.names.length})
               </Accordion.Control>
               <Accordion.Panel>
-                <Stack gap="md">{group.names.map(control)}</Stack>
+                <Stack className={parameterList} gap="md">
+                  {group.names.map(control)}
+                </Stack>
               </Accordion.Panel>
             </Accordion.Item>
           ))}

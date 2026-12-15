@@ -13,6 +13,9 @@ import {
 } from "./stage.css.ts";
 import { formatMetric } from "./stage.tsx";
 
+/** What a legend end reads before a picture has been drawn to fit it to. */
+const PENDING = "…";
+
 /** The properties of the panel that says what is drawn and switches each layer on and off. */
 interface LayerPanelProps {
   /** The cell layer shown. */
@@ -21,6 +24,8 @@ interface LayerPanelProps {
   readonly agentLayers: readonly AgentLayerSpec[];
   /** The marks of the drawn agent layers in the latest frame. */
   readonly drawn: readonly AgentLayerMarks[];
+  /** The values the colours stand for when the layer's range is fitted to the picture: the least and the greatest drawn, or none before a picture is drawn. */
+  readonly fitted: readonly [number, number] | undefined;
   /** The view, whose switches the panel reads. */
   readonly view: ViewOptions;
   /** Called with the view after a switch. */
@@ -77,12 +82,11 @@ function LayerCard(props: LayerCardProps): ReactElement {
  * @returns The panel.
  */
 export function LayerPanel(props: LayerPanelProps): ReactElement {
-  const { agentLayers, cells, drawn, onChange, view } = props;
+  const { agentLayers, cells, drawn, fitted, onChange, view } = props;
   const gradient = paletteSwatch(cells.palette);
+  const range = cells.range === "auto" ? fitted : cells.range;
   const [lowLabel, highLabel] =
-    cells.range === "auto"
-      ? ["Auto (low)", "Auto (high)"]
-      : [formatMetric(cells.range[0]), formatMetric(cells.range[1])];
+    range === undefined ? [PENDING, PENDING] : [formatMetric(range[0]), formatMetric(range[1])];
 
   return (
     <Stack aria-label="Layers" gap="xs" role="group">
