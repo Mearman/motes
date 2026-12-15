@@ -54,10 +54,13 @@ describe("the screenshots CI keeps", () => {
     expect(SPEC).toMatch(/getByTestId\("world-canvas"\)[\s\S]*?"data-frames"/u);
   });
 
-  it("wait for the editor's ready marker on every model page, which the editor sets once it has mounted", () => {
-    const editor = readFileSync(join(ROOT, "app", "src", "editor", "editor.tsx"), "utf8");
-    expect(editor).toContain("data-editor-ready=");
-    expect(SPEC).toMatch(/data-editor-ready="true"/u);
-    expect(SPEC).toMatch(/data-editor-ready="false"/u);
+  it("wait for the world's and the source's ready markers on every model page, which the app sets once each has drawn", () => {
+    const source = readFileSync(join(ROOT, "app", "src", "components", "model-source.tsx"), "utf8");
+    const stage = readFileSync(join(ROOT, "app", "src", "components", "stage.tsx"), "utf8");
+    expect(source).toContain("data-source-ready=");
+    expect(stage).toContain("data-world-ready=");
+    expect(SPEC).toContain('[data-world-ready="true"]');
+    expect(SPEC).toContain('[data-source-ready="true"]');
+    expect(SPEC).toContain('[data-source-ready="false"]');
   });
 });
