@@ -101,6 +101,8 @@ for (const scheme of SCHEMES) {
       );
       await page.getByRole("button", { name: "Copy link" }).click();
       await pinned;
+      // The pointer is still on the button that was clicked, whose tooltip opens after its delay and which the colours would then wait on for good.
+      await page.mouse.move(0, 0);
       const toast = page.locator(".mantine-Notification-root").first();
       await expect(toast).toBeVisible();
       await settleColoursInPlace(page);
