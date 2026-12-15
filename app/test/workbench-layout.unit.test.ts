@@ -13,7 +13,7 @@ import { clearLog, useOutputLog } from "../src/workbench/output-log.ts";
 import type { OutputEntry } from "../src/workbench/output-log.ts";
 import type { Layout } from "../src/workbench/dock-layout.ts";
 import type { LayoutActions } from "../src/workbench/layout.tsx";
-import { InSlot, registerSlot, Slot } from "../src/workbench/slots.tsx";
+import { InSlot, Slot } from "../src/workbench/slots.tsx";
 import { stubMatchMedia, themed } from "./themed.ts";
 
 let container: HTMLDivElement;
@@ -88,7 +88,36 @@ describe("the workbench's slots", () => {
     // The portal leaves the slot's element too, not only the document, so nothing is drawn into a slot the workbench no longer shows.
     expect(container.textContent).toBe("");
     expect(slot?.textContent).toBe("");
-    registerSlot("plots", null);
+  });
+
+  it("keeps a slot drawn again elsewhere when the element it replaced unmounts afterwards", () => {
+    // The window crossing the breakpoint mounts the phone's slot before the dock's goes, and the older one's unmount must not remove the newer one.
+    const content = createElement(InSlot, {
+      children: createElement("p", null, "the plot"),
+      name: "plots",
+    });
+    act(() => {
+      root.render(
+        createElement("div", null, createElement(Slot, { key: "dock", name: "plots" }), content),
+      );
+    });
+    act(() => {
+      root.render(
+        createElement(
+          "div",
+          null,
+          createElement(Slot, { key: "dock", name: "plots" }),
+          createElement(Slot, { key: "phone", name: "plots" }),
+          content,
+        ),
+      );
+    });
+    act(() => {
+      root.render(
+        createElement("div", null, createElement(Slot, { key: "phone", name: "plots" }), content),
+      );
+    });
+    expect(container.querySelector('[data-slot="plots"]')?.textContent).toBe("the plot");
   });
 });
 
