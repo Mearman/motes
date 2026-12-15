@@ -64,6 +64,37 @@ function sources(): readonly { readonly path: string; readonly text: string }[] 
     .map((path) => ({ path, text: readFileSync(join(APP, path), "utf8") }));
 }
 
+/** A `globalStyle` call's selector argument: a template or string literal. */
+const GLOBAL_STYLE_SELECTOR = /\bglobalStyle\(\s*(`[^`]*`|"[^"]*"|'[^']*')/gu;
+/** A class the app's own vanilla-extract files make: a name bound to a `style` or `styleVariants` call. */
+const OWN_CLASS_DECLARATION = /\b(?:export\s+)?const\s+(\w+)\s*=\s*(?:style|styleVariants)\(/gu;
+/** A selector that begins from an interpolated class reference. */
+const STARTS_FROM_CLASS = /^\$\{(\w+)\}/u;
+
+/**
+ * Splits a selector list at its top-level commas, so a comma inside a pseudo-class's parentheses stays within its selector.
+ * @param list - A selector list.
+ * @returns Each selector, trimmed.
+ */
+function selectorsOf(list: string): readonly string[] {
+  const selectors: string[] = [];
+  let depth = 0;
+  let start = 0;
+  for (const [index, character] of [...list].entries()) {
+    if (character === "(") {
+      depth += 1;
+    } else if (character === ")") {
+      depth -= 1;
+    } else if (character === "," && depth === 0) {
+      selectors.push(list.slice(start, index).trim());
+      start = index + 1;
+    }
+  }
+  selectors.push(list.slice(start).trim());
+
+  return selectors;
+}
+
 const CODE = /\.(?:ts|tsx)$/u;
 
 describe("styling guard", () => {
@@ -124,6 +155,27 @@ describe("styling guard", () => {
           )
           .map((body) => `${source.path}: style={{${body}}}`),
       );
+    expect(flagged).toEqual([]);
+  });
+
+  it("starts every global style's selector from one of the app's own classes, never from the page", () => {
+    const styleFiles = sources().filter((source) => source.path.endsWith(".css.ts"));
+    const ownClasses = new Set(
+      styleFiles.flatMap((source) =>
+        [...source.text.matchAll(OWN_CLASS_DECLARATION)].map(captured),
+      ),
+    );
+    const flagged = styleFiles.flatMap((source) =>
+      [...source.text.matchAll(GLOBAL_STYLE_SELECTOR)]
+        .map((match) => captured(match).slice(1, -1))
+        .flatMap(selectorsOf)
+        .filter((selector) => {
+          const name = STARTS_FROM_CLASS.exec(selector)?.[1];
+
+          return name === undefined || !ownClasses.has(name);
+        })
+        .map((selector) => `${source.path}: ${selector}`),
+    );
     expect(flagged).toEqual([]);
   });
 });

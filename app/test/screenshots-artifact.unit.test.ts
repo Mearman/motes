@@ -42,4 +42,13 @@ describe("the screenshots CI keeps", () => {
   it("are never committed: the directory is ignored", () => {
     expect(IGNORE.split("\n")).toContain(`${SCREENSHOT_DIRECTORY}/`);
   });
+
+  it("wait for the world to have drawn on every model page, not only for its heading", () => {
+    const modelPages = SPEC.split("\n").filter((line) => line.includes('hash: "#/model/'));
+    expect(modelPages.length).toBeGreaterThan(0);
+    for (const line of modelPages) {
+      expect(line).toContain("world: true");
+    }
+    expect(SPEC).toMatch(/getByTestId\("world-canvas"\)[\s\S]*?"data-frames"/u);
+  });
 });
