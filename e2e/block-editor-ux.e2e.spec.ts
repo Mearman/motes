@@ -85,12 +85,7 @@ test("a block dragged from the toolbox lands in the workspace and undo takes it 
     blocks
       .locator(".blocklySvg > .blocklyWorkspace > .blocklyBlockCanvas .blocklyDraggable")
       .count();
-  const lets = (): Locator =>
-    blocks
-      .locator(".blocklySvg > .blocklyWorkspace > .blocklyBlockCanvas .blocklyText")
-      .filter({ hasText: /^let$/u });
   const before = await count();
-  const letsBefore = await lets().count();
   await blocks.locator(".blocklyToolboxCategory, .blocklyTreeRow").first().click();
   const flyout = page.locator(".blocklyFlyout .blocklyDraggable").first();
   await expect(flyout).toBeVisible({ timeout: OPEN_MS });
@@ -210,7 +205,12 @@ test("a block dragged from the toolbox into a rule joins the program and undo ta
   if (area === null) {
     throw new Error("the workspace is not laid out");
   }
+  const lets = (): Locator =>
+    blocks
+      .locator(".blocklySvg > .blocklyWorkspace > .blocklyBlockCanvas .blocklyText")
+      .filter({ hasText: /^let$/u });
   const before = await count();
+  const letsBefore = await lets().count();
   // The rule opens at the workspace's left, where the flyout opens over it, so the workspace is dragged right first by its empty lower right.
   const background = {
     x: area.x + area.width - BACKGROUND_INSET_PX - SCROLL_RIGHT_PX,
