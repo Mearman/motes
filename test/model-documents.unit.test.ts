@@ -14,36 +14,15 @@ function documentedIds(): readonly string[] {
     .toSorted();
 }
 
-/** The ids of the models that have a program in `src/models/programs`, which end in `.ts.txt` and each have a Python twin. */
-function programIds(): readonly string[] {
-  const ids = readdirSync(PROGRAMS)
-    .filter((file) => file.endsWith(".ts.txt"))
-    .map((file) => file.slice(0, -".ts.txt".length))
-    .toSorted();
-  for (const id of ids) {
-    expect(existsSync(join(PROGRAMS, `${id}.py.txt`)), `${id} has no Python program`).toBe(true);
-  }
-
-  return ids;
-}
-
-/** Every registered model has source to show, with no list that excuses an id: a template document, or, where the document dialect cannot express the model yet (it has no tiers), a TypeScript and a Python program that the tests of each language hold to the model's world. */
+/** Every registered model has source to show, with no list that excuses an id: a template document, whether the model is one world or a multi-tier atlas, since the dialect expresses tiers. */
 describe("the source of the registered models", () => {
-  const allModels = listModels();
-  const singleTier = allModels
-    .filter((model) => model.multiTier !== true)
-    .map((model) => model.id)
-    .toSorted();
-  const multiTier = allModels
-    .filter((model) => model.multiTier === true)
-    .map((model) => model.id)
-    .toSorted();
-
-  it("is a document or a pair of programs for every model, and only a multi-tier model has programs alone", () => {
-    const sourced = new Set([...documentedIds(), ...programIds()]);
-    expect([...sourced].toSorted()).toEqual(allModels.map((model) => model.id).toSorted());
-    expect(documentedIds()).toEqual(singleTier);
-    expect(programIds()).toEqual(multiTier);
+  it("is a template document for every model, and no model has a program in its place", () => {
+    expect(documentedIds()).toEqual(
+      listModels()
+        .map((model) => model.id)
+        .toSorted(),
+    );
+    expect(existsSync(PROGRAMS), "src/models/programs holds programs the dialect cannot express").toBe(false);
   });
 
   it("are each a valid document whose name is the registered id of its file", () => {

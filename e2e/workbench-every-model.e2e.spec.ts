@@ -39,7 +39,7 @@ const test = base.extend<object, { shared: Page }>({
 
 /** The committed Rust baselines, by model: one test is made per registered model, so a model with no baseline fails here rather than going unchecked. */
 const BASELINES = readBaselines();
-/** Every registered model: one that the block dialect cannot express shows its programs, with its Blocks view saying it is code only, so none is left out. */
+/** Every registered model, each of which has a document, so none is left out of the blocks. */
 const REGISTERED = listModels();
 
 /**
@@ -102,10 +102,8 @@ async function expectSourceWithoutErrors(page: Page, view: View): Promise<void> 
   await showOnly(page, view);
   const frame = viewFrame(page, view);
   if (view === "Blocks") {
-    // A model with no document says it is code only where its blocks would be.
-    if ((await frame.getByRole("region", { name: CODE_ONLY }).count()) > 0) {
-      return;
-    }
+    // Every model has a document, so a Blocks view that says it is code only has no blocks and fails here.
+    await expect(frame.getByRole("region", { name: CODE_ONLY })).toHaveCount(0);
     expect(await frame.locator(".blocklyDraggable").count()).toBeGreaterThan(0);
     await expect(frame.locator(".blocklyWarningIcon")).toHaveCount(0);
 
