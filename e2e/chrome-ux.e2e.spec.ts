@@ -18,6 +18,10 @@ const SCRUBBER_GAP_PX = 8;
 const TICKS = 4;
 /** A point of the page no control is at, where the pointer rests once it has chosen. */
 const MIDDLE = { x: 700, y: 600 };
+/** The most empty space in pixels a model page's stage may leave between its lowest drawn content and the bottom of its pane: the gap of the layout, not a band. */
+const STAGE_FLOOR_GAP_PX = 48;
+/** The models whose worlds are drawn as a flat grid, a box, a hypercube slice and a globe. */
+const WORLD_MODELS = ["flocking", "life-cubic", "life-hypercubic", "planet"];
 
 /**
  * Opens a model's page and waits until its world is drawn.
@@ -66,6 +70,19 @@ test("a move menu chosen with the pointer leaves no tooltip over the page", asyn
   await page.getByRole("menuitem", { name: "Move to the left" }).click();
   await expect(page.getByRole("menu")).toBeHidden();
   await page.mouse.move(MIDDLE.x, MIDDLE.y);
+  await page.waitForTimeout(TOOLTIP_SETTLE_MS);
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
+});
+
+test("a move menu's tooltip is not shown over the page while the menu is open", async ({
+  page,
+}) => {
+  await page.setViewportSize({ height: 900, width: 1440 });
+  await openFlocking(page);
+  const move = page.getByRole("button", { name: "Move Source" });
+  await move.hover();
+  await move.click();
+  await expect(page.getByRole("menu")).toBeVisible();
   await page.waitForTimeout(TOOLTIP_SETTLE_MS);
   await expect(page.getByRole("tooltip")).toHaveCount(0);
 });
@@ -164,3 +181,43 @@ test("opening a model from the gallery logs it once", async ({ page }) => {
   await page.waitForTimeout(TOOLTIP_SETTLE_MS);
   expect(await events.getByText("Opened Planet.").count()).toBe(1);
 });
+
+test("forced colours show which activity of the rail is pressed", async ({ page }) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await page.setViewportSize({ height: 900, width: 1440 });
+  await openFlocking(page);
+  const reading: unknown = await page.evaluate(`(() => {
+    const outline = (element) => { const style = getComputedStyle(element); return style.outlineStyle === "none" ? 0 : Number.parseFloat(style.outlineWidth) + Number.parseFloat(style.borderTopWidth); };
+    const rail = [...document.querySelectorAll("nav[aria-label=Activities] [aria-pressed]")];
+    const pressed = rail.filter((element) => element.getAttribute("aria-pressed") === "true");
+    const unpressed = rail.filter((element) => element.getAttribute("aria-pressed") === "false");
+    return {
+      distinct: pressed.length > 0 && unpressed.length > 0 && Math.min(...pressed.map(outline)) > Math.max(...unpressed.map(outline)),
+    };
+  })()`);
+  expect(reading).toEqual({ distinct: true });
+});
+
+for (const id of WORLD_MODELS) {
+  test(`the stage of ${id} leaves no band of empty space under its metrics`, async ({ page }) => {
+    await page.setViewportSize({ height: 900, width: 1440 });
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.goto(`/#/model/${id}`);
+    await expect(page.getByTestId("metrics")).toBeVisible({ timeout: DRAW_MS });
+    const emptyBelow = async (): Promise<number> => {
+      const reading: unknown = await page.evaluate(`(() => {
+        const pane = document.querySelector('section[aria-label="Model pane"]');
+        const floor = pane.getBoundingClientRect().bottom;
+        const bottoms = [...pane.querySelectorAll("*")]
+          .filter((element) => element.children.length === 0 || element instanceof HTMLCanvasElement)
+          .map((element) => element.getBoundingClientRect())
+          .filter((box) => box.width > 0 && box.height > 0)
+          .map((box) => box.bottom);
+        return floor - Math.max(...bottoms);
+      })()`);
+
+      return typeof reading === "number" ? reading : Number.NaN;
+    };
+    await expect.poll(emptyBelow, { timeout: DRAW_MS }).toBeLessThanOrEqual(STAGE_FLOOR_GAP_PX);
+  });
+}
