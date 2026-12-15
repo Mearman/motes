@@ -195,7 +195,7 @@ const TOOL_ACTIONS: Readonly<Record<ToolAction, (session: DocumentSession) => vo
 class DocumentSession {
   public readonly workspace: Blockly.WorkspaceSvg;
 
-  /** The element the workspace is drawn in, which takes no input while a document is drawn in steps and says when one is whole. */
+  /** The element the workspace is drawn in, which is hidden and takes no input while a document is drawn in steps, and says when one is whole. */
   private readonly host: HTMLElement;
 
   /** The next step of a document being drawn in steps, if one is waiting. */
@@ -260,13 +260,14 @@ class DocumentSession {
   }
 
   /**
-   * Draws a document a hat at a time, taking no input until it is whole; a drawing in progress is dropped for it.
+   * Draws a document a hat at a time, hidden and taking no input until it is whole and laid out, so no hat is seen to move; a drawing in progress is dropped for it.
    * @param document - The document.
    */
   private drawInSteps(document: MotesDocument): void {
     this.stop();
     this.loading = true;
     this.host.inert = true;
+    this.host.style.visibility = "hidden";
     const steps = loadSteps(this.workspace, document).values();
     const run = (): void => {
       const step = steps.next();
@@ -276,6 +277,7 @@ class DocumentSession {
         this.finish();
         this.loading = false;
         this.host.inert = false;
+        this.host.style.visibility = "";
         this.shown = document;
         this.gate.drew(document);
         this.mark(this.diagnostics);
