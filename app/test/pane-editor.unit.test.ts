@@ -277,7 +277,9 @@ describe("the pane editor of blocks that need height", () => {
         themed(
           createElement(PaneEditor, {
             blocksNeedHeight: true,
-            onEnlarge: (lacking: number) => enlargements.push(lacking),
+            onEnlarge: (lacking: number) => {
+              enlargements.push(lacking);
+            },
             renderPane: (pane) => createElement("div", { "data-pane": pane }, pane),
           }),
         ),
