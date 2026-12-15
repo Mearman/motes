@@ -1047,11 +1047,16 @@ class _KindMembers:
         self._patch_motes: dict[int, tuple[ModelMote, ...]] = {}
 
     def __getattr__(self, name: str) -> FieldRef:
-        """Return the reference to a field."""
+        """Return the reference to a field, kept as an attribute.
+
+        A rule names the same fields on every visit, and the attribute is found without this call.
+        """
         if name.startswith("_") or name not in self._kind.fields:
             message = f"{self._kind.name} has no field {name}"
             raise AttributeError(message)
-        return FieldRef(self._kind.name, name)
+        reference = FieldRef(self._kind.name, name)
+        setattr(self, name, reference)
+        return reference
 
     @property
     def name(self) -> str:
@@ -1501,20 +1506,28 @@ def absolute(x: float) -> float:
 
 def minimum(a: float, b: float) -> float:
     """Return the lesser of two numbers: NaN if either is NaN, and -0 below 0."""
+    # Two numbers that differ are ordered by `<`, which is false for NaN,
+    # so only equal numbers and NaN reach the checks below.
+    if a < b:
+        return a
+    if b < a:
+        return b
     if math.isnan(a) or math.isnan(b):
         return math.nan
-    if a == b:
-        return a if math.copysign(1.0, a) < 0 else b
-    return min(b, a)
+    return a if math.copysign(1.0, a) < 0 else b
 
 
 def maximum(a: float, b: float) -> float:
     """Return the greater of two numbers: NaN if either is NaN, and 0 above -0."""
+    # Two numbers that differ are ordered by `>`, which is false for NaN,
+    # so only equal numbers and NaN reach the checks below.
+    if a > b:
+        return a
+    if b > a:
+        return b
     if math.isnan(a) or math.isnan(b):
         return math.nan
-    if a == b:
-        return b if math.copysign(1.0, a) < 0 else a
-    return max(b, a)
+    return b if math.copysign(1.0, a) < 0 else a
 
 
 def divide(a: float, b: float) -> float:
@@ -2268,8 +2281,14 @@ class Simulation:
             access.mote = mote
             access.context = context
             access.kind = rule.kind
-            with _in_frame(frame):
+            # What `_in_frame` does, written out: the engine calls this for every mote a rule
+            # visits, and entering a generator-based context manager on every visit costs more
+            # than the push and pop it wraps.
+            _frames.append(frame)
+            try:
                 rule.run(ModelMote(rule.kind, mote.slot))
+            finally:
+                _frames.pop()
 
         if rule.halo is None:
             return _motes.System(rule.name, rule.kind, rule.mode, run, period=rule.period)
