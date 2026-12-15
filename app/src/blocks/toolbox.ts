@@ -22,8 +22,12 @@ function startOf(key: string, member: Member): unknown {
     }
     case "body":
     case "stack":
-    case "fieldValues": {
+    case "fieldValues":
+    case "ledgers": {
       return [];
+    }
+    case "bodies": {
+      return [{ angle: 0, au: 0, kind: "star", name: "Star", speed: 0 }];
     }
     case "clauses": {
       return [{ body: [], when: SOCKET_DEFAULTS.condition }];

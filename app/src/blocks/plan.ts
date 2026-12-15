@@ -537,6 +537,9 @@ function planMember(planner: Planner, key: string, member: Member, extra: BlockE
   }
 }
 
+/** The field of a setup hat that names the tier it sets up: empty for the model's own tier. */
+export const SETUP_TIER_FIELD = "setup_tier";
+
 /**
  * The inputs of a block in order, each with the fields drawn before it, for the extra state it holds: lists draw as many items as it counts and an optional socket draws only when present. The block editor builds a block from this, and on a change of extra state adds and removes only the inputs that differ, so the blocks in the others stay.
  * @param spec - The block's spec.
@@ -590,9 +593,6 @@ export const SETTING_SPECS: readonly BlockSpec[] = Object.entries(SETTING_TYPES)
     type,
   }),
 );
-
-/** The field of a setup hat that names the tier it sets up: empty for the model's own tier. */
-export const SETUP_TIER_FIELD = "setup_tier";
 
 /** The name of the one field of a setting shadow. */
 export const SETTING_FIELD = "value";

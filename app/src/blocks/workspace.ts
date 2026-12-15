@@ -1,6 +1,7 @@
 import * as Blockly from "blockly/core";
 import type { MotesDocument } from "@mearman/motes/document";
-import { documentToState, hatKey, stateToDocument } from "./convert.ts";
+import { hatKey } from "./convert.ts";
+import { documentToState, stateToDocument } from "./document-state.ts";
 import type { BlockState, WorkspaceReading, WorkspaceState } from "./convert.ts";
 import { blockExtra, registerDocumentBlocks, setPlaced } from "./definitions.ts";
 import type { Position } from "./plan.ts";
