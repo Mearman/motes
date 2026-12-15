@@ -51,7 +51,12 @@ test("the events list has no accessibility violation in the light scheme, with e
     .include("[aria-label='Bottom panel']")
     .withTags(WCAG_TAGS)
     .analyze();
-  expect(results.violations.map((violation) => `${violation.id}: ${violation.help}`)).toEqual([]);
+  expect(
+    results.violations.map(
+      (violation) =>
+        `${violation.id}: ${violation.help}: ${violation.nodes.map((node) => `${node.html} ${node.any[0]?.message ?? ""}`).join("; ")}`,
+    ),
+  ).toEqual([]);
 });
 
 test("a move menu's tooltip does not come back over the page once the menu has closed", async ({

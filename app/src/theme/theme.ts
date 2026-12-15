@@ -164,7 +164,7 @@ export const resolver: CSSVariablesResolver = () => ({
     [WORKBENCH.accentTint]: ACCENT_TINT.light,
     [WORKBENCH.borderSubtle]: "var(--mantine-color-gray-2)",
     [WORKBENCH.chrome]: "var(--mantine-color-gray-1)",
-    [WORKBENCH.danger]: "var(--mantine-color-red-7)",
+    [WORKBENCH.danger]: "var(--mantine-color-red-9)",
     [WORKBENCH.divider]: "var(--mantine-color-gray-3)",
     [WORKBENCH.markHalo]: MARK_COLOURS.light.halo,
     [WORKBENCH.markOutline]: MARK_COLOURS.light.outline,

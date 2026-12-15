@@ -59,7 +59,9 @@ import {
   stagePlotFigure,
   stageSide,
   summary as summaryClass,
+  tickGroup,
   tickSlider,
+  tickValue,
   toolbar,
   toolbarDivider,
   worldArea,
@@ -241,17 +243,25 @@ function RunControls(props: Omit<StageProps, "cells">): ReactElement {
         </Tooltip>
       </Group>
       <span aria-hidden className={toolbarDivider} />
-      <Slider
-        className={tickSlider}
-        label={(value) => `Tick ${String(value)}`}
-        max={furthest}
-        min={0}
-        onChange={actions.seek}
-        onKeyDown={keepKey}
-        size="sm"
-        thumbLabel="Tick"
-        value={tick}
-      />
+      <div className={tickGroup}>
+        <Text c="dimmed" component="span" size="xs">
+          Tick
+        </Text>
+        <Text className={tickValue} component="span" size="xs">
+          {tick.toLocaleString("en-GB")}
+        </Text>
+        <Slider
+          className={tickSlider}
+          label={(value) => `Tick ${String(value)}`}
+          max={furthest}
+          min={0}
+          onChange={actions.seek}
+          onKeyDown={keepKey}
+          size="sm"
+          thumbLabel="Tick"
+          value={tick}
+        />
+      </div>
       <Group gap={6} wrap="nowrap">
         <Text c="dimmed" component="span" size="xs">
           Speed

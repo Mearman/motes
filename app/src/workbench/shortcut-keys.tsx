@@ -17,6 +17,17 @@ const KEY_NAMES: Readonly<Record<string, string>> = {
 };
 
 /**
+ * A key with no name of its own, printed in the one style of the others: a single character in capitals, a longer name with a capital and the rest small.
+ * @param key - The key as the notation spells it.
+ * @returns The key as printed.
+ */
+function printedKey(key: string): string {
+  return key.length === 1
+    ? key.toUpperCase()
+    : `${key.charAt(0).toUpperCase()}${key.slice(1).toLowerCase()}`;
+}
+
+/**
  * The keys of a hotkey as the user presses them on this platform.
  * @param hotkey - Mantine's notation, such as `mod+K`; `shift+?` prints as `?`, which already needs Shift.
  * @returns The keys, in order.
@@ -25,7 +36,7 @@ export function hotkeyParts(hotkey: string): readonly string[] {
   const parts = hotkey.split("+");
   const shown = parts.at(-1) === "?" ? ["?"] : parts;
 
-  return shown.map((part) => KEY_NAMES[part.toLowerCase()] ?? part.toUpperCase());
+  return shown.map((part) => KEY_NAMES[part.toLowerCase()] ?? printedKey(part));
 }
 
 /** The properties of {@link ShortcutKeys}. */

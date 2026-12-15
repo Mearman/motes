@@ -25,6 +25,8 @@ export interface Command {
   readonly description?: string;
   /** Mantine's hotkey notation (`mod+K`, `shift+?`) for a shortcut the workbench handles. */
   readonly hotkey?: string;
+  /** A key the viewer answers to itself, shown beside the command in the palette; the workbench binds none, and the shortcuts dialog lists it among the viewer's keys. */
+  readonly keys?: string;
   /** Extra words the palette matches. */
   readonly keywords?: readonly string[];
   readonly run: () => void;
@@ -36,11 +38,15 @@ export interface ViewerKey {
   readonly label: string;
 }
 
+const PLAY_KEY = "Space";
+const FORWARD_KEY = "ArrowRight";
+const BACK_KEY = "ArrowLeft";
+
 /** The keys the running model's viewer answers to anywhere on its page, outside fields. */
 export const VIEWER_KEYS: readonly ViewerKey[] = [
-  { keys: "Space", label: "Play or pause" },
-  { keys: "ArrowRight", label: "Step forward" },
-  { keys: "ArrowLeft", label: "Step back" },
+  { keys: PLAY_KEY, label: "Play or pause" },
+  { keys: FORWARD_KEY, label: "Step forward" },
+  { keys: BACK_KEY, label: "Step back" },
 ];
 
 /** The keys every control of the workbench answers to, listed in the shortcuts dialog so the whole workbench can be worked from the keyboard. */
@@ -184,12 +190,14 @@ export function useCommands(openShortcuts: () => void): readonly Command[] {
         {
           group: "Run",
           id: "run-toggle",
+          keys: PLAY_KEY,
           label: run.playing ? "Pause" : "Play",
           run: togglePlaying,
         },
         {
           group: "Run",
           id: "run-step",
+          keys: FORWARD_KEY,
           label: "Step forward",
           run: () => {
             sendToRunner({ type: "step" });
@@ -198,6 +206,7 @@ export function useCommands(openShortcuts: () => void): readonly Command[] {
         {
           group: "Run",
           id: "run-back",
+          keys: BACK_KEY,
           label: "Step back",
           run: () => {
             sendToRunner({ type: "back" });

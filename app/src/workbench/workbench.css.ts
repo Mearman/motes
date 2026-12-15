@@ -273,6 +273,9 @@ export const outputEntry = style({
   selectors: { "&:hover": { backgroundColor: workbench.surfaceSubtle } },
 });
 
+/** The text of an entry that reports a problem. */
+export const outputProblem = style({ color: workbench.danger });
+
 export const outputDot = style({
   borderRadius: "50%",
   flex: "none",
