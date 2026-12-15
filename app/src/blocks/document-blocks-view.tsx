@@ -10,11 +10,17 @@ import IconFocusCentered from "@tabler/icons-react/icons/IconFocusCentered";
 import IconSearch from "@tabler/icons-react/icons/IconSearch";
 import IconZoomIn from "@tabler/icons-react/icons/IconZoomIn";
 import IconZoomOut from "@tabler/icons-react/icons/IconZoomOut";
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactElement } from "react";
 import { BLOCKLY_MEDIA_DIRECTORY } from "../offline/paths.ts";
 import { BLOCKS_THEMES } from "../theme/blockly-theme.ts";
-import { blocksView, tools, workspace as workspaceClass } from "../editor/editor.css.ts";
+import {
+  blocksView,
+  moreToRight,
+  tools,
+  workspace as workspaceClass,
+  workspaceFrame,
+} from "../editor/editor.css.ts";
 import { FIRST_FRAME, frameFirstScreen } from "../editor/framing.ts";
 import { hatKey } from "./convert.ts";
 import { EditGate } from "./edit-gate.ts";
@@ -66,6 +72,8 @@ const ZOOM_STEP = 1;
 /** The space around and between the hats when the view lays them out, in workspace units. */
 const LAYOUT_GAP = 32;
 const ICON = 16;
+/** How far the blocks may pass the view's right edge before the view cues that there is more to scroll to, in pixels. */
+const CUE_TOLERANCE_PX = 1;
 
 /** The order the view lays hats out in, one column: the scripts (the setup, the rules and the routines) first, where the workspace opens, then the model's declarations and its outputs. One column keeps the first screen to the scripts' width, which the framing fits. */
 const COLUMNS: readonly (readonly ((type: string) => boolean)[])[] = [
@@ -129,6 +137,19 @@ function layOut(workspace: Blockly.WorkspaceSvg): void {
     }
   }
   setPlaced(model, placed);
+}
+
+/**
+ * Whether the workspace holds blocks past its right edge, which a reader scrolls to.
+ * @param workspace - A drawn workspace.
+ * @returns Whether the blocks' right edge is beyond the view's, by more than a pixel for rounding.
+ */
+function blocksPastRight(workspace: Blockly.WorkspaceSvg): boolean {
+  const { contentLeft, contentWidth, viewLeft, viewWidth } = workspace
+    .getMetricsManager()
+    .getMetrics();
+
+  return contentLeft + contentWidth > viewLeft + viewWidth + CUE_TOLERANCE_PX;
 }
 
 /** What a button of the block tools does. */
@@ -273,6 +294,7 @@ export function DocumentBlocksView(props: DocumentBlocksViewProps): ReactElement
   const session = useRef<DocumentSession | null>(null);
   const initial = useRef({ dark, document });
   const edit = useRef(onEdit);
+  const [more, setMore] = useState(false);
   useEffect(() => {
     edit.current = onEdit;
   }, [onEdit]);
@@ -326,11 +348,18 @@ export function DocumentBlocksView(props: DocumentBlocksViewProps): ReactElement
       }, EDIT_SETTLE_MS);
     };
     workspace.addChangeListener(listener);
+    const cue = (): void => {
+      setMore(blocksPastRight(workspace));
+    };
+    // Scrolling, zooming and editing each change what lies past the edge, and so does a new size.
+    workspace.addChangeListener(cue);
+    cue();
     const resize = new ResizeObserver(() => {
       Blockly.svgResize(workspace);
       if (!current.framed) {
         current.framed = frameFirstScreen(workspace);
       }
+      cue();
     });
     resize.observe(parent);
 
@@ -392,7 +421,10 @@ export function DocumentBlocksView(props: DocumentBlocksViewProps): ReactElement
           </Tooltip>
         ))}
       </div>
-      <div aria-label="Blocks" className={workspaceClass} ref={host} role="region" />
+      <div className={workspaceFrame}>
+        <div aria-label="Blocks" className={workspaceClass} ref={host} role="region" />
+        {more ? <div aria-hidden className={moreToRight} data-cue="right" /> : undefined}
+      </div>
     </div>
   );
 }
