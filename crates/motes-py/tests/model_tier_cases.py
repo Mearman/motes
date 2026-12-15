@@ -13,7 +13,7 @@ from . import expect
 
 SEED = 7
 TICKS = 3
-# The segments of the probe's ring, the sectors its star system places along it, and how far its bodies turn each tick.
+# The probe's ring's segments, the sectors its star system places, and its bodies' turn a tick.
 SEGMENTS = 12
 SECTORS = 4
 SPIN = 0.01
@@ -31,6 +31,7 @@ class Tiered:
     """A model of two tiers: a star system around a ring of segments, each with a patches kind."""
 
     def __init__(self) -> None:
+        """Declare the model."""
         self.m = api.model("tiers")
         self.sky = self.m.tier("sky")
         self.ring = self.m.tier("ring")
@@ -94,7 +95,7 @@ def case_model_down() -> None:
     probe.m.metric("seen", lambda: probe.segment.at(0).seen)
     world = probe.m.build(SEED)
     world.run(TICKS)
-    expect.equal(world.metrics()["seen"] > 0, True)  # noqa: FBT003
+    expect.true(world.metrics()["seen"] > 0, "the down hook wrote the segment")
     with pytest.raises(RuntimeError, match="already has its down hook"):
         probe.m.down("flow")(down)
     with pytest.raises(RuntimeError, match="no coupling"):
@@ -137,7 +138,7 @@ def case_model_tier() -> None:
     probe = Tiered()
     world = probe.m.build(SEED)
     expect.equal(world.tier_count, 2)
-    expect.equal(probe.m.definition().get("multiTier"), True)  # noqa: FBT003
+    expect.true(probe.m.definition().get("multiTier"), "the definition is of several tiers")
     with pytest.raises(RuntimeError, match="has tiers"):
         probe.m.patches("stray", mark=api.u8())
     single = api.model("single")
@@ -274,7 +275,10 @@ def case_module_watermark() -> None:
     without = plain.m.build(SEED)
     with_mark.step()
     without.step()
-    expect.equal(with_mark.serialise() == without.serialise(), False)  # noqa: FBT003
+    expect.true(
+        with_mark.serialise() != without.serialise(),
+        "the watermark is in the snapshot",
+    )
     _ = down
 
 

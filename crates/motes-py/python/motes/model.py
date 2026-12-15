@@ -66,6 +66,7 @@ __all__ = [
     "AgentLayerOptions",
     "Body",
     "ChoiceOptions",
+    "Emission",
     "FieldRef",
     "IntegerOptions",
     "Model",
@@ -374,7 +375,7 @@ class Body(TypedDict):
 
 @dataclass
 class _RingSystem:
-    """The star system of another tier's topopolis: its bodies, then the ring's sectors and docks."""
+    """The star system of another tier's topopolis: its bodies, then the ring's sectors, docks."""
 
     star: str
     bodies: list[Body]
@@ -385,7 +386,7 @@ class _RingSystem:
 
 @dataclass
 class _Tier:
-    """A tier as declared: a world of its own in the atlas; one unnamed tier is a model of one world."""
+    """A tier as declared: a world of its own; one unnamed tier is a model of one world."""
 
     name: str | None
     rules: list[_Rule] = field(default_factory=list)
@@ -1734,28 +1735,31 @@ def generated(
     )
 
 
-def emit(
-    *,
-    channel: float,
-    kind: float,
-    source: float,
-    target: float,
-    arrives: float,
-    value: float,
-) -> None:
-    """Queue a signal, which arrives at its target's cell on a later tick. Only in a rule.
+class Emission(TypedDict):
+    """A signal to queue, by keyword.
 
     It travels on `channel`, `kind` is a whole number saying what it means, it leaves the cell
     `source` and arrives at the cell `target` on the tick `arrives`, and it carries `value`.
     """
+
+    channel: float
+    kind: float
+    source: float
+    target: float
+    arrives: float
+    value: float
+
+
+def emit(**signal: Unpack[Emission]) -> None:
+    """Queue a signal, which arrives at its target's cell on a later tick. Only in a rule."""
     _current().access.emit(
         _motes.Signal(
-            int(arrives),
-            int(source),
-            int(target),
-            int(channel),
-            int(kind),
-            [value, 0.0, 0.0, 0.0],
+            int(signal["arrives"]),
+            int(signal["source"]),
+            int(signal["target"]),
+            int(signal["channel"]),
+            int(signal["kind"]),
+            [signal["value"], 0.0, 0.0, 0.0],
         ),
     )
 
@@ -1841,7 +1845,7 @@ def focus(region: float, centre: float, radius: float) -> None:
 
 
 def watermark(kind: _KindMembers, cell: float, at: float) -> None:
-    """Record the tick a coupling last synchronised a cell of a kind's tier at. Only in a coupling."""
+    """Record the tick a coupling last synchronised a cell of a kind's tier. Only in a coupling."""
     _current().access.watermark(kind.name, int(cell), int(at))
 
 
@@ -1978,7 +1982,13 @@ def _tier_spaces(
     )
     for index in order:
         spaces = {tier: space for tier, (space, _) in built.items()}
-        built[index] = _lattice_of(declaration, declaration.tiers[index].space, values, seed, spaces)
+        built[index] = _lattice_of(
+            declaration,
+            declaration.tiers[index].space,
+            values,
+            seed,
+            spaces,
+        )
     return [built[index] for index in range(len(declaration.tiers))]
 
 
@@ -2161,7 +2171,10 @@ class Simulation:
             stores: list[_TierStore] = [self._engine]
         else:
             self._engine = _motes.Atlas(
-                _motes.AtlasSpec(specs, [self._coupling(coupling) for coupling in declaration.couplings]),
+                _motes.AtlasSpec(
+                    specs,
+                    [self._coupling(coupling) for coupling in declaration.couplings],
+                ),
             )
             stores = [self._engine.tier(index) for index in range(len(specs))]
         self._stores = stores
@@ -2692,7 +2705,9 @@ class _TierMembers:
         if index is None:
             message = f"{self._declaration.id} has no tier {ring.name}"
             raise ValueError(message)
-        self._declare_space(_RingSystem(star, [body.copy() for body in bodies], index, sectors, spin))
+        self._declare_space(
+            _RingSystem(star, [body.copy() for body in bodies], index, sectors, spin),
+        )
 
 
 class Tier(_TierMembers):
@@ -2752,7 +2767,12 @@ class Model(_TierMembers):
             raise ValueError(message)
         first = declaration.tiers[0]
         if first.name is None:
-            if first.space is not None or first.setup is not None or first.rules or declaration.kinds:
+            if (
+                first.space is not None
+                or first.setup is not None
+                or first.rules
+                or declaration.kinds
+            ):
                 message = f"{declaration.id} is declared as one world: declare every tier with tier"
                 raise RuntimeError(message)
             first.name = name
@@ -2997,7 +3017,7 @@ class Model(_TierMembers):
     def definition(self) -> ModelDefinition:
         """Return the model as plain data, as a registered model carries it."""
         declaration = self._declaration
-        return {
+        definition: ModelDefinition = {
             "id": declaration.id,
             "title": declaration.title,
             "summary": declaration.summary,
@@ -3007,8 +3027,10 @@ class Model(_TierMembers):
             "baselineTicks": declaration.baseline_ticks,
             "layers": _resolved_layers(declaration.layers, declaration.defaults),
             "agentLayers": [layer.copy() for layer in declaration.agent_layers],
-            **({"multiTier": True} if len(declaration.tiers) > 1 else {}),
         }
+        if len(declaration.tiers) > 1:
+            definition["multiTier"] = True
+        return definition
 
     def build(self, seed: int, values: Mapping[str, ParameterValue] | None = None) -> Simulation:
         """Build the model's world at tick 0.
