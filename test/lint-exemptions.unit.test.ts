@@ -109,6 +109,10 @@ function coveredBy(
 }
 
 describe("lint and type-check exemptions", () => {
+  it("are not listed at all: the allowlist is empty, so every check is satisfied in code or configuration", () => {
+    expect(EXEMPTIONS.allowed).toEqual([]);
+  });
+
   it("are absent from every tracked source, configuration and stub, apart from the listed ones", () => {
     const found = findings();
     const covered = new Set(EXEMPTIONS.allowed.flatMap((entry) => coveredBy(entry, found)));
