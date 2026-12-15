@@ -1,6 +1,7 @@
 import { optionName } from "./print-api.ts";
 import {
   agentLayerOptions,
+  bodiesLiteral,
   fieldCall,
   parameterCall,
   renderValue,
@@ -8,8 +9,9 @@ import {
   writeNetwork,
   writeSphere,
   writeSize,
+  writeTopopolis,
 } from "./print-declarations.ts";
-import { isSmallWorld, isSphere } from "./schema.ts";
+import { isRingSystem, isSmallWorld, isSphere, isTopopolis } from "./schema.ts";
 import { declarationNumber, hexSalt } from "./print-literals.ts";
 import { ANYWHERE } from "./print-precedence.ts";
 import { suite } from "./print-python-suite.ts";
@@ -38,7 +40,7 @@ function writeField(p: Printer, field: Field, kind: string, path: DocumentPath):
     p.visiting(kind, () => {
       p.expression(field.e, [...path, "e"], ANYWHERE);
     });
-    p.writer.write(")");
+    p.writer.write(field.exp === undefined ? ")" : `, ${declarationNumber(field.exp)})`);
 
     return;
   }
@@ -57,6 +59,27 @@ function typeText(p: Printer, param: RoutineParameter): string {
 
 /** The declarations of the document as Python. */
 export const pythonDeclarations: DeclarationTable = {
+  coupling: (node, p, path) => {
+    const w = p.writer;
+    const ledgers = node.ledgers
+      .map(
+        (ledger) =>
+          `(${p.fieldRef(ledger.from.kind, ledger.from.field)}, ${p.fieldRef(ledger.to.kind, ledger.to.field)})`,
+      )
+      .join(", ");
+    w.write(
+      `${p.modelVariable}.coupling(${p.string(node.name)}, parent=${p.name(node.parent)}, child=${p.name(node.child)}, period=${declarationNumber(node.every)}, ledgers=[${ledgers}])`,
+    );
+    for (const hook of ["down", "up"] as const) {
+      if (node[hook].length > 0) {
+        w.newline();
+        w.write(`@${p.modelVariable}.${hook}(${p.string(node.name)})`);
+        w.newline();
+        w.write(`def ${p.functions.get(`${hook}:${node.name}`) ?? ""}()`);
+        suite(p, node[hook], [...path, hook]);
+      }
+    }
+  },
   agentLayer: (node, p) => {
     p.writer.write(
       `${p.modelVariable}.${p.member("agentLayer")}(${p.name(node.kind)}, ${p.string(node.label)}${keywords(p, agentLayerOptions(node))})`,
@@ -68,7 +91,7 @@ export const pythonDeclarations: DeclarationTable = {
   kind: (node, p, path) => {
     const w = p.writer;
     const method = node.patch ? "patches" : "agents";
-    const open = `${p.name(node.id)} = ${p.modelVariable}.${method}(`;
+    const open = `${p.name(node.id)} = ${p.receiver}.${method}(`;
     const head = `${open}${p.string(node.id)}`;
     if (node.fields.every((field) => field.trivia === undefined)) {
       w.write(head);
@@ -169,12 +192,16 @@ export const pythonDeclarations: DeclarationTable = {
     });
     w.dedent();
   },
+  tier: (node, p) => {
+    p.writer.write(`${p.name(node.id)} = ${p.modelVariable}.tier(${p.string(node.id)})`);
+  },
   rule: (node, p, path) => {
     const w = p.writer;
     const period = node.every === undefined ? "" : `, period=${declarationNumber(node.every)}`;
+    const halo = node.halo === undefined ? "" : `, halo=${declarationNumber(node.halo)}`;
     w.node([...path, "name"], () => {
       w.write(
-        `@${p.modelVariable}.rule(${p.string(node.name)}, ${p.name(node.on)}, ${p.string(node.mode === "sync" ? "synchronous" : "sequential")}${period})`,
+        `@${p.receiver}.rule(${p.string(node.name)}, ${p.name(node.on)}, ${p.string(node.mode === "sync" ? "synchronous" : "sequential")}${period}${halo})`,
       );
     });
     w.newline();
@@ -185,13 +212,29 @@ export const pythonDeclarations: DeclarationTable = {
   },
   setup: (node, p, path) => {
     const w = p.writer;
-    w.write(`@${p.modelVariable}.setup(${hexSalt(node.salt)})`);
+    w.write(`@${p.receiver}.setup(${hexSalt(node.salt)})`);
     w.newline();
-    w.write(`def ${p.functions.get("setup") ?? ""}()`);
+    const tier = path.slice(0, -1);
+    w.write(
+      `def ${p.functions.get(tier.length === 0 ? "setup" : `setup:${tier.join(".")}`) ?? ""}()`,
+    );
     suite(p, node.body, [...path, "body"]);
   },
   space: (node, p, path) => {
     const w = p.writer;
+    if (isTopopolis(node)) {
+      writeTopopolis(p, node, path);
+      w.write(")");
+
+      return;
+    }
+    if (isRingSystem(node)) {
+      w.write(
+        `${p.receiver}.${p.member("ringSystem")}(star=${p.string(node.star)}, bodies=${bodiesLiteral(p, node)}, ring=${p.name(node.ring)}, sectors=${declarationNumber(node.sectors)}, spin=${declarationNumber(node.spin)})`,
+      );
+
+      return;
+    }
     if (isSmallWorld(node)) {
       writeNetwork(p, node, path);
       w.write(")");

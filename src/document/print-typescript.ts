@@ -18,7 +18,7 @@ const MAX_LINE = 100;
 const SYNTAX: ExpressionSyntax = {
   and: " && ",
   cell: (node, p, path) => {
-    const patch = p.facts.patch;
+    const { patch } = p;
     if (patch === undefined) {
       throw new Error("the document holds a cell where there is no patches kind");
     }
@@ -55,6 +55,12 @@ const SYNTAX: ExpressionSyntax = {
   },
   true: "true",
 };
+
+/** What ends a statement that is a call. */
+const END = ";";
+
+/** The members of a signal in the order its call names them. */
+const EMISSION = ["channel", "kind", "source", "target", "arrives", "value"] as const;
 
 const STATEMENTS: StatementTable = {
   append: (node, p, path) => {
@@ -117,6 +123,18 @@ const STATEMENTS: StatementTable = {
     p.base(node.mote, [...path, "mote"]);
     p.writer.write(".die();");
   },
+  emit: (node, p, path) => {
+    const w = p.writer;
+    w.write(`${p.api("emit")}({ `);
+    separated(
+      p,
+      EMISSION.map((key) => () => {
+        w.write(`${key}: `);
+        p.expression(node[key], [...path, key], ANYWHERE);
+      }),
+    );
+    w.write(" });");
+  },
   each: (node, p, path) => {
     const w = p.writer;
     w.write(`for (const ${p.name(node.var)} of `);
@@ -130,6 +148,14 @@ const STATEMENTS: StatementTable = {
     });
     w.dedent();
     w.write("}");
+  },
+  focus: (node, p, path) => {
+    callApi(p, "focus", [
+      argument(p, node.id, [...path, "id"]),
+      argument(p, node.at, [...path, "at"]),
+      argument(p, node.radius, [...path, "radius"]),
+    ]);
+    p.writer.write(END);
   },
   if: (node, p, path) => {
     const w = p.writer;
@@ -239,6 +265,16 @@ const STATEMENTS: StatementTable = {
   },
   stop: (_node, p) => {
     p.writer.write("return;");
+  },
+  watermark: (node, p, path) => {
+    callApi(p, "watermark", [
+      () => {
+        p.writer.write(p.name(node.kind));
+      },
+      argument(p, node.cell, [...path, "cell"]),
+      argument(p, node.tick, [...path, "tick"]),
+    ]);
+    p.writer.write(END);
   },
   transfer: (node, p, path) => {
     callApi(p, "transfer", [

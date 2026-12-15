@@ -2,6 +2,7 @@ import * as z from "zod/mini";
 import { MAX_LOOP_COUNT } from "./loop-bounds.ts";
 import { camelName, identifier, singleLine, trivia } from "./schema-primitives.ts";
 import { MATH_FUNCTIONS } from "./schema-types.ts";
+import { TIER_EXPRESSION_NODES, TIER_STATEMENT_NODES } from "./schema-tier-nodes.ts";
 import type { ExpressionMembers, StatementMembers } from "./schema-types.ts";
 import type { Trivia } from "./schema-primitives.ts";
 
@@ -17,109 +18,6 @@ export type Expression =
 export type Statement = {
   [K in keyof StatementMembers]: { k: K; trivia?: Trivia | undefined } & StatementMembers[K];
 }[keyof StatementMembers];
-
-/** Each way a schema and its written type can differ makes this `never`: the type of the schema's output must be assignable to the written type and the written type to it. */
-type Agrees<Schema, Written> = [Schema] extends [Written]
-  ? [Written] extends [Schema]
-    ? true
-    : never
-  : never;
-type ExpressionByKind = {
-  [N in (typeof expressionNodes)[number] as z.infer<N>["k"]]: z.infer<N>;
-};
-type StatementByKind = {
-  [N in (typeof statementNodes)[number] as z.infer<N>["k"]]: z.infer<N>;
-};
-/** Fails to compile when an expression node's schema and its written type differ. */
-export const EXPRESSION_TYPES_AGREE: {
-  [K in keyof ExpressionMembers]: Agrees<ExpressionByKind[K], { k: K } & ExpressionMembers[K]>;
-} = {
-  all: true,
-  and: true,
-  arith: true,
-  ascending: true,
-  at: true,
-  below: true,
-  best: true,
-  byCell: true,
-  call: true,
-  cell: true,
-  cellIndex: true,
-  cellOf: true,
-  cellsWithin: true,
-  centreOf: true,
-  chance: true,
-  choice: true,
-  cmp: true,
-  cond: true,
-  contains: true,
-  coordinate: true,
-  count: true,
-  countWhere: true,
-  false: true,
-  firstOccupant: true,
-  fractalNoise: true,
-  groupSizes: true,
-  infinity: true,
-  item: true,
-  length: true,
-  local: true,
-  math: true,
-  me: true,
-  meanNearestNeighbour: true,
-  minus: true,
-  motes: true,
-  neighbours: true,
-  neighboursOf: true,
-  not: true,
-  numbers: true,
-  occupantCount: true,
-  occupants: true,
-  occupantsAt: true,
-  of: true,
-  or: true,
-  param: true,
-  pick: true,
-  pos: true,
-  random: true,
-  rem: true,
-  seed: true,
-  sum: true,
-  take: true,
-  tick: true,
-  total: true,
-  true: true,
-  valueNoise: true,
-  within: true,
-};
-/** Fails to compile when a statement node's schema and its written type differ. */
-export const STATEMENT_TYPES_AGREE: {
-  [K in keyof StatementMembers]: Agrees<
-    StatementByKind[K],
-    { k: K; trivia?: Trivia | undefined } & StatementMembers[K]
-  >;
-} = {
-  append: true,
-  assign: true,
-  break: true,
-  bump: true,
-  change: true,
-  comment: true,
-  continue: true,
-  die: true,
-  each: true,
-  if: true,
-  invoke: true,
-  let: true,
-  move: true,
-  repeat: true,
-  repeatUntil: true,
-  set: true,
-  setItem: true,
-  spawn: true,
-  stop: true,
-  transfer: true,
-};
 
 type ExpressionSchema = z.ZodMiniType<Expression>;
 type StatementSchema = z.ZodMiniType<Statement>;
@@ -601,6 +499,7 @@ const expressionNodes = [
   tickNode,
   countNode,
   totalNode,
+  ...TIER_EXPRESSION_NODES,
 ] as const;
 
 export const expression: z.ZodMiniType<Expression> = z.union([
@@ -840,9 +739,16 @@ const statementNodes = [
   spawnNode,
   moveNode,
   transferNode,
+  ...TIER_STATEMENT_NODES,
 ] as const;
 
 export const statement: z.ZodMiniType<Statement> = z.discriminatedUnion("k", statementNodes);
+
+/** The schemas of the expression nodes and of the statement nodes, whose outputs `schema-agreement.ts` holds to the written types. */
+export interface NodeSchemas {
+  readonly expressions: (typeof expressionNodes)[number];
+  readonly statements: (typeof statementNodes)[number];
+}
 
 function statementSchema(): z.ZodMiniType<Statement> {
   return statement;

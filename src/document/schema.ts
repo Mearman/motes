@@ -1,5 +1,5 @@
 import * as z from "zod/mini";
-import type { PaletteName } from "@mearman/motes-wasm";
+import type { OrbitalBodyKind, PaletteName } from "@mearman/motes-wasm";
 import { SLUG_PATTERN } from "./identifiers.ts";
 import { choiceNode, expression, paramNode, statement } from "./schema-nodes.ts";
 import { camelName, count, identifier, singleLine, trivia } from "./schema-primitives.ts";
@@ -87,11 +87,58 @@ const sphereSchema = z.strictObject({
   shape: z.literal("sphere"),
   trivia,
 });
-const spaceSchema = z.union([latticeSchema, smallWorldSchema, sphereSchema]);
+const topopolisSchema = z.strictObject({
+  axial: expression,
+  circ: expression,
+  segments: expression,
+  shape: z.literal("topopolis"),
+  shells: expression,
+  trivia,
+});
+/** The kinds of body of a star system, as the engine names them. */
+export const BODY_KINDS = [
+  "star",
+  "rocky",
+  "rockyDead",
+  "rockyMined",
+  "gasGiant",
+  "topopolisSector",
+  "spaceDock",
+] as const satisfies readonly OrbitalBodyKind[];
+
+type BodyKindCoverage =
+  Exclude<OrbitalBodyKind, (typeof BODY_KINDS)[number]> extends never ? true : never;
+/** Fails to compile when the engine gains a kind of body this list lacks. */
+export const BODY_KINDS_COVER_THE_ENGINE: BodyKindCoverage = true;
+
+const bodySchema = z.strictObject({
+  angle: z.number(),
+  au: z.number().check(z.gte(0)),
+  kind: z.enum(BODY_KINDS),
+  name: singleLine,
+  speed: z.number(),
+});
+const ringSystemSchema = z.strictObject({
+  bodies: z.array(bodySchema).check(z.minLength(1)),
+  ring: identifier,
+  sectors: z.int().check(z.gte(1)),
+  shape: z.literal("ringSystem"),
+  spin: z.number(),
+  star: singleLine,
+  trivia,
+});
+const spaceSchema = z.union([
+  latticeSchema,
+  smallWorldSchema,
+  sphereSchema,
+  topopolisSchema,
+  ringSystemSchema,
+]);
 const fieldSchema = z.discriminatedUnion("t", [
   z.strictObject({
     chunk: z.int().check(z.gte(1)),
     e: expression,
+    exp: z.optional(z.int()),
     id: identifier,
     t: z.literal("generated"),
     trivia,
@@ -124,6 +171,7 @@ const setupSchema = z.strictObject({
 const ruleSchema = z.strictObject({
   body: z.array(statement),
   every: z.optional(z.int().check(z.gte(1))),
+  halo: z.optional(z.int().check(z.gte(0))),
   mode: z.enum(["sync", "seq"]),
   name: slug,
   on: identifier,
@@ -178,9 +226,30 @@ const agentLayerSchema = z.strictObject({
   trivia,
 });
 
+const tierSchema = z.strictObject({
+  id: identifier,
+  kinds: z.array(kindSchema),
+  rules: z.array(ruleSchema),
+  setup: z.optional(setupSchema),
+  space: spaceSchema,
+  trivia,
+});
+const fieldRefSchema = z.strictObject({ field: identifier, kind: identifier });
+const couplingSchema = z.strictObject({
+  child: identifier,
+  down: z.array(statement),
+  every: z.int().check(z.gte(1)),
+  ledgers: z.array(z.strictObject({ from: fieldRefSchema, to: fieldRefSchema })),
+  name: slug,
+  parent: identifier,
+  trivia,
+  up: z.array(statement),
+});
+
 /** The schema of each declaration of a document, by the kind of block that declares it. */
 export const declarationSchemas = {
   agentLayer: agentLayerSchema,
+  coupling: couplingSchema,
   field: fieldSchema,
   kind: kindSchema,
   layer: layerSchema,
@@ -191,6 +260,7 @@ export const declarationSchemas = {
   rule: ruleSchema,
   setup: setupSchema,
   space: spaceSchema,
+  tier: tierSchema,
 } as const;
 
 /** Where a hat block sits on the workspace; the printers and the hash ignore it. */
@@ -201,6 +271,8 @@ const positionSchema = z.strictObject({ x: z.number(), y: z.number() });
  */
 export const documentSchema = z.strictObject({
   agentLayers: z.array(agentLayerSchema),
+  /** The couplings between the tiers of a document of tiers. */
+  couplings: z.optional(z.array(couplingSchema)),
   kinds: z.array(kindSchema),
   layers: z.array(layerSchema),
   metrics: z.array(metricSchema),
@@ -210,6 +282,10 @@ export const documentSchema = z.strictObject({
   rules: z.array(ruleSchema),
   setup: setupSchema,
   space: spaceSchema,
+  /** The name of the first tier, whose space, kinds, setup and rules are the document's own, in a document of tiers. */
+  tier: z.optional(identifier),
+  /** The tiers after the first, each a world of its own in one atlas, in a document of tiers. */
+  tiers: z.optional(z.array(tierSchema)),
   title: modelSchema.shape.title,
   ui: z.optional(z.record(z.string(), positionSchema)),
   v: z.literal(DOCUMENT_VERSION),
@@ -225,6 +301,16 @@ export type Space = z.infer<typeof spaceSchema>;
 export type Lattice = z.infer<typeof latticeSchema>;
 /** A small-world network space: a ring of nodes, each linked to its nearest neighbours, with some links rewired from a stream seeded `seed ^ salt`. */
 export type SmallWorldSpace = z.infer<typeof smallWorldSchema>;
+/** A topopolis space: a ring of segments around a star, each a cylinder of axial, circumferential and radial cells, in the engine's canonical geometry. */
+export type TopopolisSpace = z.infer<typeof topopolisSchema>;
+/** The star system of a topopolis ring: its bodies, then the sectors and docks the engine places along another tier's topopolis. */
+export type RingSystemSpace = z.infer<typeof ringSystemSchema>;
+/** A body of a ring system that comes before the ring's: the star or a planet. */
+export type Body = z.infer<typeof bodySchema>;
+/** A tier after the first: a world of its own with its space, kinds, rules and setup. */
+export type Tier = z.infer<typeof tierSchema>;
+/** A coupling between two tiers. */
+export type Coupling = z.infer<typeof couplingSchema>;
 /** A geodesic sphere space: the vertices of an icosahedron with each edge divided into `frequency` segments and projected onto the unit sphere. */
 export type SphereSpace = z.infer<typeof sphereSchema>;
 /** A kind declaration: patches (anchored) or agents (free). */
@@ -276,3 +362,59 @@ function isDeclarationKind(key: string): key is DeclarationKind {
 /** The kinds of declaration, read from the schema: the keys of `declarationSchemas`. */
 export const DECLARATION_KINDS: readonly DeclarationKind[] =
   Object.keys(declarationSchemas).filter(isDeclarationKind);
+
+/**
+ * Whether a space is a topopolis.
+ * @param space - The space declaration.
+ * @returns True for a topopolis.
+ */
+export function isTopopolis(space: Space): space is TopopolisSpace {
+  return "shape" in space && space.shape === "topopolis";
+}
+
+/**
+ * Whether a space is the star system of a ring.
+ * @param space - The space declaration.
+ * @returns True for a ring system.
+ */
+export function isRingSystem(space: Space): space is RingSystemSpace {
+  return "shape" in space && space.shape === "ringSystem";
+}
+
+/** A tier of a document as the printers and the validator walk it: the first tier is the document's own space, kinds, setup and rules. */
+export interface TierView {
+  /** The tier's name: absent for the one tier of a document of one world. */
+  readonly id: string | undefined;
+  /** Where the tier's members are in the document: the root for the first tier, `["tiers", i]` for the others. */
+  readonly path: readonly (string | number)[];
+  readonly space: Space;
+  readonly kinds: readonly Kind[];
+  readonly rules: readonly Rule[];
+  readonly setup: Setup | undefined;
+}
+
+/**
+ * The tiers of a document in order: one unnamed tier for a document of one world.
+ * @param document - The document.
+ * @returns The tiers.
+ */
+export function tiersOf(document: MotesDocument): readonly TierView[] {
+  return [
+    {
+      id: document.tier,
+      kinds: document.kinds,
+      path: [],
+      rules: document.rules,
+      setup: document.setup,
+      space: document.space,
+    },
+    ...(document.tiers ?? []).map((tier, index) => ({
+      id: tier.id,
+      kinds: tier.kinds,
+      path: ["tiers", index],
+      rules: tier.rules,
+      setup: tier.setup,
+      space: tier.space,
+    })),
+  ];
+}

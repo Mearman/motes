@@ -5,6 +5,7 @@ import type { ParseContext } from "./parse-context.ts";
 import type { Argument, Block, Expr, Range, Stmt } from "./parse-syntax.ts";
 import type {
   AgentLayer,
+  Coupling,
   Kind,
   Layer,
   Metric,
@@ -47,12 +48,33 @@ export interface Site extends Range {
 }
 
 /** What the declarations of a program read so far make of the document. */
+/** What a program declares of one tier: its space, kinds, setup and rules. A program of one world has one tier, the model itself. */
+export class TierProgram {
+  /** The kinds, in order. */
+  public readonly kinds: Kind[] = [];
+
+  /** The rules, in order. */
+  public readonly rules: Rule[] = [];
+
+  /** The setup, once read. */
+  public setup: Setup | undefined;
+
+  /** The space, once read. */
+  public space: Space | undefined;
+}
+
 export class Program {
   /** The agent layers, in order. */
   public readonly agentLayers: AgentLayer[] = [];
 
-  /** The kinds, in order. */
-  public readonly kinds: Kind[] = [];
+  /** The tiers, in order: the first is the model's own, and a program of tiers names each. */
+  public readonly tiers: TierProgram[] = [new TierProgram()];
+
+  /** The name of each tier a program of tiers declares, in order, with the trivia beside each after the first. */
+  public readonly tierNames: { readonly id: string; readonly trivia: Trivia | undefined }[] = [];
+
+  /** The couplings, in order. */
+  public readonly couplings: Coupling[] = [];
 
   /** The layers, in order. */
   public readonly layers: Layer[] = [];
@@ -68,15 +90,6 @@ export class Program {
 
   /** The reporters and procedures, in order. */
   public readonly routines: Routine[] = [];
-
-  /** The rules, in order. */
-  public readonly rules: Rule[] = [];
-
-  /** The setup, once read. */
-  public setup: Setup | undefined;
-
-  /** The space, once read. */
-  public space: Space | undefined;
 
   /** The comment above the model. */
   public title: string | undefined;
@@ -96,6 +109,8 @@ export function withTrivia<T extends object>(node: T, trivia: Trivia | undefined
 export interface Request {
   /** The parse. */
   readonly context: ParseContext;
+  /** The tier a space, a kind, a setup or a rule is declared on: the model's own unless the call is on a tier's variable. */
+  readonly tier: TierProgram;
   /** Where the next top-level statement starts, or the end of the text. */
   readonly next: number;
   /** The path of the declaration in the document, without its index when it is a member of a list. */
@@ -149,6 +164,27 @@ export function modelCall(context: ParseContext, site: Site, name: string): void
       site,
       `a call of ${name} on something other than the model`,
       `${name} is called on the model, ${context.modelVariable ?? "the variable the model is declared into"}`,
+    );
+  }
+}
+
+/**
+ * Checks that a declaration of a tier's member is a call on the model in a program of one world, or on a tier's variable in a program of tiers.
+ * @param context - The parse.
+ * @param site - The declaration.
+ * @param name - What it declares, for the message.
+ * @throws Rejection when it is called on anything else.
+ */
+export function tierCall(context: ParseContext, site: Site, name: string): void {
+  const { object } = site.callee;
+  const onTier = object !== undefined && context.tierVariables.has(object);
+  if (context.tierVariables.size === 0 ? object !== context.modelVariable : !onTier) {
+    context.reject(
+      site,
+      `a call of ${name} on something other than ${context.tierVariables.size === 0 ? "the model" : "a tier"}`,
+      context.tierVariables.size === 0
+        ? `${name} is called on the model, ${context.modelVariable ?? "the variable the model is declared into"}`
+        : `${name} is called on the tier it belongs to, one of ${[...context.tierVariables.keys()].join(", ")}`,
     );
   }
 }

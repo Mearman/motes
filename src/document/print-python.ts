@@ -41,6 +41,12 @@ const SYNTAX: ExpressionSyntax = {
   true: "True",
 };
 
+/** What ends a statement that is a call. */
+const END = "";
+
+/** The members of a signal in the order its call names them. */
+const EMISSION = ["channel", "kind", "source", "target", "arrives", "value"] as const;
+
 const STATEMENTS: StatementTable = {
   append: (node, p, path) => {
     p.writer.write(`${p.name(node.name)} = `);
@@ -98,6 +104,18 @@ const STATEMENTS: StatementTable = {
     p.base(node.mote, [...path, "mote"]);
     p.writer.write(".die()");
   },
+  emit: (node, p, path) => {
+    const w = p.writer;
+    w.write(`${p.api("emit")}(`);
+    separated(
+      p,
+      EMISSION.map((key) => () => {
+        w.write(`${key}=`);
+        p.expression(node[key], [...path, key], ANYWHERE);
+      }),
+    );
+    w.write(")");
+  },
   each: (node, p, path) => {
     p.writer.write(`for ${p.name(node.var)} in `);
     p.expression(node.list, [...path, "list"], ANYWHERE);
@@ -105,6 +123,14 @@ const STATEMENTS: StatementTable = {
       p.bind(node.var, p.moteKind(node.list));
       suite(p, node.body, [...path, "body"]);
     });
+  },
+  focus: (node, p, path) => {
+    callApi(p, "focus", [
+      argument(p, node.id, [...path, "id"]),
+      argument(p, node.at, [...path, "at"]),
+      argument(p, node.radius, [...path, "radius"]),
+    ]);
+    p.writer.write(END);
   },
   if: (node, p, path) => {
     const w = p.writer;
@@ -196,6 +222,16 @@ const STATEMENTS: StatementTable = {
   },
   stop: (_node, p) => {
     p.writer.write("return");
+  },
+  watermark: (node, p, path) => {
+    callApi(p, "watermark", [
+      () => {
+        p.writer.write(p.name(node.kind));
+      },
+      argument(p, node.cell, [...path, "cell"]),
+      argument(p, node.tick, [...path, "tick"]),
+    ]);
+    p.writer.write(END);
   },
   transfer: (node, p, path) => {
     callApi(p, "transfer", [

@@ -8,6 +8,7 @@ import type { Facts } from "./mote-kinds.ts";
 import type { Language, Slot } from "./print-precedence.ts";
 import type {
   AgentLayer,
+  Coupling,
   DeclarationKind,
   Field,
   Kind,
@@ -19,6 +20,7 @@ import type {
   Rule,
   Setup,
   Space,
+  TierView,
 } from "./schema.ts";
 import type {
   Expression,
@@ -33,6 +35,7 @@ import type { Trivia } from "./schema-primitives.ts";
 /** What each kind of declaration is printed from: the document for the model, and the node of the kind otherwise. */
 export interface DeclarationNodes {
   readonly agentLayer: AgentLayer;
+  readonly coupling: Coupling;
   readonly field: Field;
   readonly kind: Kind;
   readonly layer: Layer;
@@ -43,6 +46,7 @@ export interface DeclarationNodes {
   readonly rule: Rule;
   readonly setup: Setup;
   readonly space: Space;
+  readonly tier: TierView & { readonly id: string };
 }
 
 /** How one language prints each kind of expression: one entry per kind the schema defines. */
@@ -169,6 +173,8 @@ export class Printer {
 
   readonly #kinds: MoteKinds;
 
+  #receiver: string;
+
   #temporaries = 0;
 
   public constructor(dialect: Dialect, facts: Facts, names: ProgramNames) {
@@ -178,7 +184,31 @@ export class Printer {
     this.language = dialect.language;
     this.facts = facts;
     this.#kinds = new MoteKinds(facts);
+    this.#receiver = names.model;
     this.writer = new Writer(dialect.indent, dialect.comment, dialect.gap);
+  }
+
+  /** The variable a space, a kind, a setup and a rule are declared on: the model's, or a tier's within `onTier`. */
+  public get receiver(): string {
+    return this.#receiver;
+  }
+
+  /** The patches kind of the tier being printed: the patch under a mote is of it. */
+  public get patch(): Kind | undefined {
+    return this.#kinds.patch;
+  }
+
+  /**
+   * Prints the members of a tier, declared on the tier's variable.
+   * @param variable - The tier's variable.
+   * @param patch - The tier's patches kind.
+   * @param run - What to print.
+   */
+  public onTier(variable: string, patch: Kind | undefined, run: () => void): void {
+    const outer = this.#receiver;
+    this.#receiver = variable;
+    this.#kinds.inTier(patch, run);
+    this.#receiver = outer;
   }
 
   /**

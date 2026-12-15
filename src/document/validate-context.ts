@@ -57,13 +57,26 @@ export interface RoutineInfo {
   readonly writes: boolean;
 }
 
+/** What the validator knows of one tier: the coordinates of a position in its space, its patches kind and what its space is. */
+export interface TierModel {
+  readonly axes: number;
+  /** Whether the tier can have more cells than an engine system visits at once, so its patches are visited only through a halo. */
+  readonly dense: boolean;
+  readonly patch: Kind | undefined;
+  readonly shape: "lattice" | "ringSystem" | "smallWorld" | "sphere" | "topopolis";
+}
+
 /** The document's own names, read once so every block checks against the same tables. */
 export interface Model {
-  readonly axes: number;
   readonly kinds: ReadonlyMap<string, Kind>;
+  /** The tier of each kind, by name. */
+  readonly kindTiers: ReadonlyMap<string, number>;
   readonly params: ReadonlyMap<string, Parameter>;
-  readonly patch: Kind | undefined;
   readonly routines: ReadonlyMap<string, RoutineInfo>;
+  /** Each tier, by index: one for a document of one world. */
+  readonly tiers: readonly TierModel[];
+  /** The index of each named tier, by name. */
+  readonly tierIds: ReadonlyMap<string, number>;
 }
 
 /** The loops around a block in its own body, as far as their counts are known. */
@@ -90,6 +103,27 @@ export interface Context {
   readonly scope: Scope;
   /** The kind of the visited mote: set in a rule only. */
   readonly visited: Kind | undefined;
+  /** The tier the block acts in, whose space and patches its blocks mean: a rule's and a setup's own, the first in a metric, a routine and a layer, the child's in a coupling. */
+  readonly tier: number;
+  /** The tiers whose kinds the block may name: its own in a rule and a setup, the parent and the child in a coupling, every tier in a metric. */
+  readonly reach: ReadonlySet<number> | "all";
+  /** Whether the block is part of a coupling, which reads and writes the motes of its two tiers and records watermarks, and never draws or spawns. */
+  readonly coupling: boolean;
+}
+
+/**
+ * The tier a block acts in.
+ * @param c - The context.
+ * @returns The tier.
+ * @throws Error for a tier the document does not have, which the validator never makes.
+ */
+export function tierOf(c: Context): TierModel {
+  const tier = c.model.tiers[c.tier];
+  if (tier === undefined) {
+    throw new Error(`the document has no tier ${String(c.tier)}`);
+  }
+
+  return tier;
 }
 
 export function describe(type: Ty): string {
@@ -116,6 +150,16 @@ export function kindNamed(name: string, path: DocumentPath, c: Context): Kind | 
   const kind = c.model.kinds.get(name);
   if (kind === undefined) {
     c.report(path, "unknown-kind", `The kind ${name} is not declared.`);
+
+    return undefined;
+  }
+  const tier = c.model.kindTiers.get(name);
+  if (c.reach !== "all" && tier !== undefined && !c.reach.has(tier)) {
+    c.report(
+      path,
+      "tier-kind",
+      `${name} is a kind of another tier, which this block cannot reach.`,
+    );
   }
 
   return kind;
@@ -136,11 +180,12 @@ export function fieldNamed(
 }
 
 export function patchKind(path: DocumentPath, c: Context): Kind | undefined {
-  if (c.model.patch === undefined) {
+  const { patch } = tierOf(c);
+  if (patch === undefined) {
     c.report(path, "no-patches", "This block needs the patches, and no kind is a patches kind.");
   }
 
-  return c.model.patch;
+  return patch;
 }
 
 /** Where a check points and what it is checking, for the message. */

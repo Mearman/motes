@@ -2,7 +2,8 @@ import { API_NAMES, importedNames, renameIdentifier } from "./print-api.ts";
 import { Printer } from "./print-context.ts";
 import type { Dialect, ProgramNames } from "./print-context.ts";
 import type { DocumentPath } from "./diagnostics.ts";
-import type { MotesDocument } from "./schema.ts";
+import { tiersOf } from "./schema.ts";
+import type { MotesDocument, TierView } from "./schema.ts";
 import type { Span } from "./print-writer.ts";
 
 /** What a printer produces: the program's text and, for each range of it, the node of the document it prints. */
@@ -34,7 +35,10 @@ class Names {
       "build",
       "me",
       ...document.params.map((parameter) => renameIdentifier(parameter.id)),
-      ...document.kinds.map((kind) => renameIdentifier(kind.id)),
+      ...tiersOf(document).flatMap((tier) => [
+        ...(tier.id === undefined ? [] : [renameIdentifier(tier.id)]),
+        ...tier.kinds.map((kind) => renameIdentifier(kind.id)),
+      ]),
       ...document.routines.map((routine) => renameIdentifier(routine.id)),
     ]);
   }
@@ -59,8 +63,18 @@ function programNames(document: MotesDocument): ProgramNames {
   const names = new Names(document);
   const model = names.fresh(document.name.replaceAll("-", "_"));
   const functions = new Map([["setup", names.fresh("setup")]]);
-  for (const rule of document.rules) {
+  for (const tier of tiersOf(document).slice(1)) {
+    if (tier.id !== undefined) {
+      functions.set(`setup:${tier.path.join(".")}`, names.fresh(`${tier.id}_setup`));
+    }
+  }
+  for (const rule of tiersOf(document).flatMap((tier) => tier.rules)) {
     functions.set(`rule:${rule.name}`, names.fresh(`${rule.name.replaceAll("-", "_")}_rule`));
+  }
+  for (const coupling of document.couplings ?? []) {
+    const base = coupling.name.replaceAll("-", "_");
+    functions.set(`down:${coupling.name}`, names.fresh(`${base}_down`));
+    functions.set(`up:${coupling.name}`, names.fresh(`${base}_up`));
   }
   for (const metric of document.metrics) {
     functions.set(`metric:${metric.id}`, names.fresh(`${metric.id}_metric`));
@@ -80,13 +94,39 @@ function printBody(p: Printer, document: MotesDocument, dialect: Dialect): void 
       table.parameter(parameter, p, path);
     });
   });
-  p.trivia(document.space.trivia, ["space"], () => {
-    table.space(document.space, p, ["space"]);
+  const tiers = tiersOf(document);
+  /** Prints each tier's member of one kind on the tier's variable; a document of one world declares its members on the model. */
+  const eachTier = (print: (tier: TierView) => void): void => {
+    for (const tier of tiers) {
+      p.onTier(
+        tier.id === undefined ? p.modelVariable : p.name(tier.id),
+        tier.kinds.find((kind) => kind.patch),
+        () => {
+          print(tier);
+        },
+      );
+    }
+  };
+  tiers.forEach((tier, index) => {
+    const { id } = tier;
+    if (id !== undefined) {
+      const path = index === 0 ? ["tier"] : [...tier.path, "id"];
+      p.trivia(index === 0 ? undefined : document.tiers?.[index - 1]?.trivia, path, () => {
+        table.tier({ ...tier, id }, p, path);
+      });
+    }
   });
-  document.kinds.forEach((kind, index) => {
-    const path = ["kinds", index];
-    p.trivia(kind.trivia, path, () => {
-      table.kind(kind, p, path);
+  eachTier((tier) => {
+    p.trivia(tier.space.trivia, [...tier.path, "space"], () => {
+      table.space(tier.space, p, [...tier.path, "space"]);
+    });
+  });
+  eachTier((tier) => {
+    tier.kinds.forEach((kind, index) => {
+      const path = [...tier.path, "kinds", index];
+      p.trivia(kind.trivia, path, () => {
+        table.kind(kind, p, path);
+      });
     });
   });
   document.routines.forEach((routine, index) => {
@@ -95,13 +135,26 @@ function printBody(p: Printer, document: MotesDocument, dialect: Dialect): void 
       table.routine(routine, p, path);
     });
   });
-  p.trivia(document.setup.trivia, ["setup"], () => {
-    table.setup(document.setup, p, ["setup"]);
+  eachTier((tier) => {
+    const { setup } = tier;
+    if (setup !== undefined) {
+      p.trivia(setup.trivia, [...tier.path, "setup"], () => {
+        table.setup(setup, p, [...tier.path, "setup"]);
+      });
+    }
   });
-  document.rules.forEach((rule, index) => {
-    const path = ["rules", index];
-    p.trivia(rule.trivia, path, () => {
-      table.rule(rule, p, path);
+  eachTier((tier) => {
+    tier.rules.forEach((rule, index) => {
+      const path = [...tier.path, "rules", index];
+      p.trivia(rule.trivia, path, () => {
+        table.rule(rule, p, path);
+      });
+    });
+  });
+  (document.couplings ?? []).forEach((coupling, index) => {
+    const path = ["couplings", index];
+    p.trivia(coupling.trivia, path, () => {
+      table.coupling(coupling, p, path);
     });
   });
   document.metrics.forEach((metric, index) => {
@@ -131,7 +184,9 @@ function newPrinter(dialect: Dialect, document: MotesDocument): Printer {
   return new Printer(
     dialect,
     {
-      kinds: new Map(document.kinds.map((kind) => [kind.id, kind])),
+      kinds: new Map(
+        tiersOf(document).flatMap((tier) => tier.kinds.map((kind) => [kind.id, kind])),
+      ),
       patch: document.kinds.find((kind) => kind.patch),
     },
     programNames(document),

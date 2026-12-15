@@ -1,6 +1,6 @@
 import { kindNamed, expression } from "./parse-expressions.ts";
 import { literalNumber } from "./parse-literals.ts";
-import { modelCall, stringOf, unbound, withTrivia } from "./parse-site.ts";
+import { modelCall, stringOf, tierCall, unbound, withTrivia } from "./parse-site.ts";
 import { readReturning } from "./parse-routines.ts";
 import { readBody } from "./parse-statements.ts";
 import type { ParseContext } from "./parse-context.ts";
@@ -24,19 +24,27 @@ export function saltOf(context: ParseContext, node: Expr): number {
     : literalNumber(context, node);
 }
 
-/** What a function-valued declaration is read as: its name for messages, the parameters its function takes and the kind it visits. */
+/** What a function-valued declaration is read as: its name for messages, the parameters its function takes, the kind it visits and the member of the declaration its body is, `body` when absent. */
 interface Shape {
   readonly params: readonly string[];
   readonly visiting: string | undefined;
   readonly what: string;
+  readonly member?: string;
 }
 
-function callbackBody(
+/**
+ * Reads the body of a declaration's function.
+ * @param request - The declaration.
+ * @param shape - What the function takes and visits, and where its body goes.
+ * @returns The body, where the declaration ends and where its first line's own text ends.
+ * @throws Rejection when the declaration has no function of that shape.
+ */
+export function callbackBody(
   request: Request,
   shape: Shape,
 ): { body: Rule["body"]; end: number; head: number } {
   const { context, next, path, site } = request;
-  const { params, visiting, what } = shape;
+  const { member = "body", params, visiting, what } = shape;
   const { callback } = site;
   const block = callback?.block;
   if (callback === undefined || block === undefined) {
@@ -55,7 +63,7 @@ function callbackBody(
   }
   let read: ReturnType<typeof readBody> = { body: [], end: block.open };
   const run = (): void => {
-    read = readBody(context, block, [...path, "body"], next);
+    read = readBody(context, block, [...path, member], next);
   };
   if (visiting === undefined) {
     context.kinds.scoped(run);
@@ -77,8 +85,8 @@ function callbackBody(
  * @throws Rejection when it is not the dialect's.
  */
 export function setup(request: Request): Reading {
-  const { context, program, site } = request;
-  modelCall(context, site, "the setup");
+  const { context, site, tier } = request;
+  tierCall(context, site, "the setup");
   unbound(context, site);
   const [salt, ...rest] = site.args.map((argument) => argument.value);
   if (salt === undefined || rest.length > 0) {
@@ -94,16 +102,17 @@ export function setup(request: Request): Reading {
 
   return {
     commit: (trivia) => {
-      program.setup = withTrivia(node, trivia);
+      tier.setup = withTrivia(node, trivia);
     },
     end: read.end,
     head: read.head,
   };
 }
 
-/** How often a rule runs, as a program states it: its mode and the whole number of ticks it names, which is absent when the program names none. */
+/** How often and where a rule runs, as a program states it: its mode, the whole number of ticks it names and the halo of an active rule, each absent when the program names none. */
 interface Schedule {
   readonly every: number | undefined;
+  readonly halo: number | undefined;
   readonly mode: "sequential" | "synchronous";
 }
 
@@ -121,8 +130,8 @@ function schedule(context: ParseContext, modeNode: Expr, keywords: readonly Argu
       at,
       what,
       context.language === "python"
-        ? "a rule's schedule is its mode, synchronous or sequential, and optionally period= a whole number of ticks of at least 1"
-        : "a rule's schedule is its mode, synchronous or sequential, or { mode, period } with period a whole number of ticks of at least 1",
+        ? "a rule's schedule is its mode, synchronous or sequential, and optionally period= a whole number of ticks of at least 1 and halo= a whole number of steps"
+        : "a rule's schedule is its mode, synchronous or sequential, or { mode, period, halo } with period a whole number of ticks of at least 1 and halo a whole number of steps, each optional",
     );
   const entries =
     modeNode.t === "object"
@@ -130,10 +139,11 @@ function schedule(context: ParseContext, modeNode: Expr, keywords: readonly Argu
       : keywords.map((keyword) => ({ key: keyword.name, value: keyword.value }));
   const modeValue =
     modeNode.t === "object" ? entries.find((entry) => entry.key === "mode")?.value : modeNode;
-  const allowed = modeNode.t === "object" ? ["mode", "period"] : ["period"];
+  const allowed = modeNode.t === "object" ? ["mode", "period", "halo"] : ["period", "halo"];
   const extra = entries.find((entry) => entry.key === undefined || !allowed.includes(entry.key));
   const given = entries.filter((entry) => entry.key === "period");
-  if (modeValue === undefined || extra !== undefined || given.length > 1) {
+  const halos = entries.filter((entry) => entry.key === "halo");
+  if (modeValue === undefined || extra !== undefined || given.length > 1 || halos.length > 1) {
     return wrongForm(extra?.value ?? modeNode, "a schedule of this form");
   }
   const mode = stringOf(context, modeValue, "a rule's mode");
@@ -149,8 +159,13 @@ function schedule(context: ParseContext, modeNode: Expr, keywords: readonly Argu
   if (every !== undefined && (!Number.isInteger(every) || every < 1)) {
     return wrongForm(period?.value ?? modeNode, `the period ${String(every)}`);
   }
+  const [halo] = halos;
+  const steps = halo === undefined ? undefined : literalNumber(context, halo.value);
+  if (steps !== undefined && (!Number.isInteger(steps) || steps < 0)) {
+    return wrongForm(halo?.value ?? modeNode, `the halo ${String(steps)}`);
+  }
 
-  return { every, mode };
+  return { every, halo: steps, mode };
 }
 
 /**
@@ -160,8 +175,8 @@ function schedule(context: ParseContext, modeNode: Expr, keywords: readonly Argu
  * @throws Rejection when it is not the dialect's.
  */
 export function rule(request: Request): Reading {
-  const { context, path, program, site } = request;
-  modelCall(context, site, "a rule");
+  const { context, path, site, tier } = request;
+  tierCall(context, site, "a rule");
   unbound(context, site);
   const keywords = site.args.filter((argument) => argument.name !== undefined);
   const [nameNode, kindNode, modeNode, ...rest] = site.args
@@ -181,11 +196,12 @@ export function rule(request: Request): Reading {
   }
   const name = stringOf(context, nameNode, "a rule's name");
   const on = kindNamed(context, kindNode);
-  const { every, mode } = schedule(context, modeNode, keywords);
+  const { every, halo, mode } = schedule(context, modeNode, keywords);
   const read = callbackBody(request, { params: ["me"], visiting: on, what: "a rule" });
   const node: Rule = {
     body: read.body,
     ...(every === undefined ? {} : { every }),
+    ...(halo === undefined ? {} : { halo }),
     mode: mode === "synchronous" ? "sync" : "seq",
     name,
     on,
@@ -200,7 +216,7 @@ export function rule(request: Request): Reading {
 
   return {
     commit: (trivia) => {
-      program.rules.push(withTrivia(node, trivia));
+      tier.rules.push(withTrivia(node, trivia));
     },
     end: read.end,
     head: read.head,

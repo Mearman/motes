@@ -12,9 +12,10 @@ import {
   kindNamed,
   patchKind,
   same,
+  tierOf,
 } from "./validate-context.ts";
 import type { DocumentPath } from "./diagnostics.ts";
-import type { RoutineParameter } from "./schema.ts";
+import type { Kind, RoutineParameter } from "./schema.ts";
 import type { Expression, ExpressionKind, ExpressionNode } from "./schema-nodes.ts";
 import type { Context, ListTy, MoteTy, Ty } from "./validate-context.ts";
 
@@ -25,6 +26,57 @@ const METRIC_FORBIDDEN: ReadonlySet<ExpressionKind> = new Set<ExpressionKind>([
   "pick",
   "random",
 ]);
+
+/** The blocks a coupling may not use: it runs between the tiers' steps with no stream of its own, so it never draws. */
+const COUPLING_FORBIDDEN: ReadonlySet<ExpressionKind> = new Set<ExpressionKind>([
+  "below",
+  "chance",
+  "pick",
+  "random",
+]);
+
+/** The blocks that read the signals and links of the visited mote's cell, which exist only while a rule visits it. */
+const RULE_ONLY: ReadonlySet<ExpressionKind> = new Set<ExpressionKind>([
+  "linkDelays",
+  "linkTargets",
+  "received",
+]);
+
+/**
+ * Checks that the block is in a rule, which the signals and links of a cell are read in.
+ * @param kind - The block's kind.
+ * @param path - Its path.
+ * @param c - The context.
+ */
+function inRule(kind: string, path: DocumentPath, c: Context): void {
+  if (c.visited === undefined || c.mode === "setup") {
+    c.report(
+      path,
+      "signal-place",
+      `${kind} reads the visited mote's cell, so it is used only in a rule.`,
+    );
+  }
+}
+
+/**
+ * Refuses a list of every patch of a tier that can have more cells than a tick may visit.
+ * @param kind - The kind listed, or `undefined` once an error was reported.
+ * @param path - The path of the block that lists it.
+ * @param c - The context.
+ */
+function denseList(kind: Kind | undefined, path: DocumentPath, c: Context): void {
+  if (kind?.patch !== true) {
+    return;
+  }
+  const tier = c.model.kindTiers.get(kind.id);
+  if (tier !== undefined && c.model.tiers[tier]?.dense === true) {
+    c.report(
+      path,
+      "dense-visit",
+      `The tier of ${kind.id} can have more cells than a tick may visit, so its patches are never listed all at once.`,
+    );
+  }
+}
 
 /** The number of octaves of fractal noise is at least 1, and a constant one is a whole number. */
 const FIRST_OCTAVE = 1;
@@ -174,6 +226,7 @@ const expressionHandlers: {
 } = {
   all: (node, path, c) => {
     const kind = kindNamed(node.kind, [...path, "kind"], c);
+    denseList(kind, path, c);
 
     return kind === undefined ? undefined : { kind: kind.id, t: "list" };
   },
@@ -207,6 +260,7 @@ const expressionHandlers: {
   best: (node, path, c) => listWithField(node, path, c),
   byCell: (node, path, c) => {
     const kind = kindNamed(node.kind, [...path, "kind"], c);
+    denseList(kind, path, c);
 
     return kind === undefined ? undefined : { kind: kind.id, t: "list" };
   },
@@ -322,12 +376,12 @@ const expressionHandlers: {
     asNumber(node.axis, [...path, "axis"], c, "The axis");
     if (
       typeof node.axis === "number" &&
-      !(Number.isInteger(node.axis) && node.axis >= 0 && node.axis < c.model.axes)
+      !(Number.isInteger(node.axis) && node.axis >= 0 && node.axis < tierOf(c).axes)
     ) {
       c.report(
         [...path, "axis"],
         "axis-range",
-        `The axis ${String(node.axis)} is not a whole number from 0 below the ${String(c.model.axes)} axes of the space.`,
+        `The axis ${String(node.axis)} is not a whole number from 0 below the ${String(tierOf(c).axes)} axes of the space.`,
       );
     }
 
@@ -523,17 +577,86 @@ const expressionHandlers: {
     node.coords.forEach((coordinate, index) => {
       asNumber(coordinate, [...path, "coords", index], c, "A coordinate");
     });
-    if (node.coords.length !== c.model.axes) {
+    if (node.coords.length !== tierOf(c).axes) {
       c.report(
         [...path, "coords"],
         "position-arity",
-        `A position has ${String(c.model.axes)} coordinates, one per axis of the space, not ${String(node.coords.length)}.`,
+        `A position has ${String(tierOf(c).axes)} coordinates, one per axis of the space, not ${String(node.coords.length)}.`,
       );
     }
 
     return POSITION;
   },
+  lightDelay: (node, path, c) => {
+    asNumber(node.from, [...path, "from"], c, "The cell it leaves");
+    asNumber(node.to, [...path, "to"], c, "The cell it reaches");
+    const { shape } = tierOf(c);
+    if (shape !== "topopolis" && shape !== "ringSystem") {
+      c.report(
+        path,
+        "space-block",
+        "A light delay is between cells of a topopolis or bodies of a star system.",
+      );
+    }
+
+    return NUMBER;
+  },
+  linkDelays: (node, path, c) => {
+    asNumber(node.channel, [...path, "channel"], c, "The channel");
+
+    return NUMBERS;
+  },
+  linkTargets: (node, path, c) => {
+    asNumber(node.channel, [...path, "channel"], c, "The channel");
+
+    return NUMBERS;
+  },
+  orbitPosition: (node, path, c) => {
+    asNumber(node.cell, [...path, "cell"], c, "The body");
+    if (tierOf(c).shape !== "ringSystem") {
+      c.report(path, "space-block", "An orbit position is of a body of a star system.");
+    }
+
+    return POSITION;
+  },
   random: () => NUMBER,
+  received: (node, path, c) => {
+    asNumber(node.channel, [...path, "channel"], c, "The channel");
+
+    return NUMBERS;
+  },
+  moteAt: (node, path, c) => {
+    const kind = kindNamed(node.kind, [...path, "kind"], c);
+    asNumber(node.slot, [...path, "slot"], c, "The slot");
+    const slot = node.slot;
+    if (
+      kind?.patch === true &&
+      typeof slot === "object" &&
+      slot.k === "cellIndex" &&
+      kind.id === c.model.tiers[c.model.kindTiers.get(kind.id) ?? c.tier]?.patch?.id
+    ) {
+      c.report(
+        path,
+        "kind-mismatch",
+        "The patch at a mote's cell index is the cell block, which the programs write the same way.",
+      );
+    }
+
+    return kind === undefined ? undefined : { kind: kind.id, t: "mote" };
+  },
+  slot: (node, path, c) => {
+    asMote(node.mote, [...path, "mote"], c, "The mote");
+
+    return NUMBER;
+  },
+  woken: (node, path, c) => {
+    kindNamed(node.kind, [...path, "kind"], c);
+    if (!c.metric) {
+      c.report(path, "woken-place", "The woken cells of a tier are read only in a metric.");
+    }
+
+    return NUMBERS;
+  },
   rem: (node, path, c) => {
     asNumber(node.a, [...path, "a"], c, "An operand");
     asNumber(node.b, [...path, "b"], c, "An operand");
@@ -719,11 +842,11 @@ function freeMoteList(node: Expression, path: DocumentPath, c: Context): void {
       `${type.kind} is a patches kind, which has no points on a torus.`,
     );
   }
-  if (c.model.axes < TORUS_AXES) {
+  if (tierOf(c).axes < TORUS_AXES) {
     c.report(
       path,
       "position-arity",
-      `A point of a torus has ${String(TORUS_AXES)} coordinates, and the space has ${String(c.model.axes)} axes.`,
+      `A point of a torus has ${String(TORUS_AXES)} coordinates, and the space has ${String(tierOf(c).axes)} axes.`,
     );
   }
 }
@@ -768,6 +891,12 @@ function evaluate<K extends Exclude<ExpressionKind, "number">>(
 ): Ty | undefined {
   if (c.metric && METRIC_FORBIDDEN.has(kind)) {
     c.report(path, "metric-reporter", `A metric may not draw, and ${kind} does.`);
+  }
+  if (c.coupling && COUPLING_FORBIDDEN.has(kind)) {
+    c.report(path, "coupling-effect", `A coupling never draws, and ${kind} does.`);
+  }
+  if (RULE_ONLY.has(kind)) {
+    inRule(kind, path, c);
   }
   if (c.generator && !PURE_EXPRESSIONS.has(kind)) {
     c.report(

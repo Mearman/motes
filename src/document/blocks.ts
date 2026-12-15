@@ -126,6 +126,19 @@ export const BLOCK_CATALOGUE: Readonly<Record<BlockKind, BlockInfo>> = {
   true: { category: "Operators", row: 42 },
   valueNoise: { category: "Operators", row: 47 },
   within: { category: "Neighbours", row: 29 },
+  tier: { category: "Model", row: 48 },
+  coupling: { category: "Model", row: 49 },
+  watermark: { category: "Model", row: 49 },
+  focus: { category: "Model", row: 50 },
+  emit: { category: "Neighbours", row: 51 },
+  received: { category: "Neighbours", row: 51 },
+  linkTargets: { category: "Neighbours", row: 52 },
+  linkDelays: { category: "Neighbours", row: 52 },
+  lightDelay: { category: "Neighbours", row: 53 },
+  orbitPosition: { category: "Neighbours", row: 53 },
+  woken: { category: "Metrics", row: 50 },
+  moteAt: { category: "Agents and patches", row: 22 },
+  slot: { category: "Agents and patches", row: 22 },
 };
 
 /** Every kind of block with its form, read from the schema: declarations, then statements, then expressions. This is the list per-kind tests are generated from. */

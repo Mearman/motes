@@ -1,4 +1,4 @@
-import { RESERVED_FIELD_NAMES } from "./identifiers.ts";
+import { memberRead } from "./parse-members.ts";
 import { BINARY_MATH, MATH_FUNCTIONS } from "./schema-types.ts";
 import { describe, numberValue } from "./parse-literals.ts";
 import { nearest } from "./parse-suggestions.ts";
@@ -282,6 +282,30 @@ export const EXPRESSION_RECOGNISERS: { readonly [K in RecognisedKind]: Recognise
   call: { form: { t: "routine" } },
   cell: { form: { t: "member" } },
   cellIndex: apiCall(["cellIndex"], 1, (a) => ({ k: "cellIndex", mote: a.expression(0, "mote") })),
+  lightDelay: apiCall(["lightDelay"], 2, (a) => ({
+    from: a.expression(0, "from"),
+    k: "lightDelay",
+    to: a.expression(1, "to"),
+  })),
+  linkDelays: apiCall(["linkDelays"], 1, (a) => ({
+    channel: a.expression(0, "channel"),
+    k: "linkDelays",
+  })),
+  linkTargets: apiCall(["linkTargets"], 1, (a) => ({
+    channel: a.expression(0, "channel"),
+    k: "linkTargets",
+  })),
+  moteAt: { form: { t: "member" } },
+  orbitPosition: apiCall(["orbitPosition"], 1, (a) => ({
+    cell: a.expression(0, "cell"),
+    k: "orbitPosition",
+  })),
+  received: apiCall(["received"], 1, (a) => ({
+    channel: a.expression(0, "channel"),
+    k: "received",
+  })),
+  slot: { form: { t: "member" } },
+  woken: apiCall(["woken"], 1, (a) => ({ k: "woken", kind: a.kind(0) })),
   cellOf: apiCall(["cellOf"], 1, (a) => ({ k: "cellOf", point: a.expression(0, "point") })),
   cellsWithin: apiCall(["cellsWithin"], 2, (a) => ({
     cell: a.expression(0, "cell"),
@@ -659,25 +683,26 @@ function freeCall(
  * @returns The `cell` node.
  * @throws Rejection when it is not of that form.
  */
-function patchOfMote(call: Call, receiver: Expr, operands: readonly Expr[]): Expression {
+function moteOfKind(call: Call, receiver: Expr, operands: readonly Expr[]): Expression {
   const { context } = call;
   checkArity(call, "at", 1, operands.length);
   const [index] = operands;
+  const kind = kindNamed(context, receiver);
   const [argument] = index?.t === "call" ? index.args : [];
   if (
-    context.kindsById.get(kindNamed(context, receiver))?.patch !== true ||
-    index?.t !== "call" ||
-    context.member(index.callee.t === "name" ? index.callee.name : "") !== "cellIndex" ||
-    argument === undefined
+    context.language === "typescript" &&
+    context.kinds.patch?.id === kind &&
+    index?.t === "call" &&
+    context.member(index.callee.t === "name" ? index.callee.name : "") === "cellIndex" &&
+    argument !== undefined
   ) {
-    return context.reject(
-      call.node,
-      "an at of this form",
-      "the patch under a mote is written patches.at(cellIndex(mote)), with the patches kind and the mote",
-    );
+    return { k: "cell", mote: expression(context, argument.value, [...call.path, "mote"]) };
+  }
+  if (index === undefined) {
+    throw new Error("at has its argument once its arity is checked");
   }
 
-  return { k: "cell", mote: expression(context, argument.value, [...call.path, "mote"]) };
+  return { k: "moteAt", kind, slot: expression(context, index, [...call.path, "slot"]) };
 }
 
 function methodCall(
@@ -696,8 +721,8 @@ function methodCall(
       kind: kindNamed(context, target.receiver),
     };
   }
-  if (typescript === "at" && context.language === "typescript" && target.receiver.t === "name") {
-    return patchOfMote(call, target.receiver, operands);
+  if (typescript === "at" && target.receiver.t === "name") {
+    return moteOfKind(call, target.receiver, operands);
   }
   if ((typescript === "all" || typescript === "byCell") && target.receiver.t === "name") {
     checkArity(call, target.name, 0, operands.length);
@@ -780,42 +805,6 @@ function bareName(context: ParseContext, node: Expr & { readonly t: "name" }): E
     `the name ${node.name}`,
     `${node.name} is not declared; a local is declared with ${context.language === "python" ? "its first assignment" : "let"}, and a parameter or a kind is declared at the top`,
   );
-}
-
-function memberRead(
-  context: ParseContext,
-  node: Expr & { readonly t: "member" },
-  path: DocumentPath,
-): Expression {
-  const { object, property } = node;
-  if (object.t === "name" && property === "value") {
-    const parameter = context.parameterVariables.get(object.name);
-    if (parameter !== undefined) {
-      return { k: "param", name: parameter };
-    }
-  }
-  if (property !== "cell" && RESERVED_FIELD_NAMES.includes(property)) {
-    return context.reject(
-      node,
-      `the member ${property} read without a call`,
-      `${property} is a method of the model API; call it, as in ${property}()`,
-    );
-  }
-  const mote = expression(context, object, [...path, "mote"]);
-  if (property === "position") {
-    return { k: "at", mote };
-  }
-  if (property === "cell") {
-    return context.language === "typescript"
-      ? context.reject(
-          node,
-          "the member cell",
-          "the patch under a mote is written patches.at(cellIndex(mote)) in TypeScript, so that it has the patches kind's fields in its type",
-        )
-      : { k: "cell", mote };
-  }
-
-  return { field: property, k: "of", mote };
 }
 
 /**

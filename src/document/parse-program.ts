@@ -1,12 +1,12 @@
-import { DECLARATION_RECOGNISERS, MODEL_SECTION } from "./parse-declarations.ts";
+import { DECLARATION_RECOGNISERS, MODEL_SECTION } from "./parse-recognisers.ts";
 import { unsupportedReason } from "./parse-expressions.ts";
-import { Program, siteOf } from "./parse-site.ts";
+import { Program, siteOf, withTrivia } from "./parse-site.ts";
 import { triviaOf } from "./parse-trivia.ts";
 import { API_MEMBER_NAMES, spell, unspell } from "./print-api.ts";
 import type { DocumentPath } from "./diagnostics.ts";
 import type { ParseContext } from "./parse-context.ts";
 import type { Recogniser } from "./parse-declarations.ts";
-import type { Site } from "./parse-site.ts";
+import type { Reading, Site } from "./parse-site.ts";
 import type { Stmt } from "./parse-syntax.ts";
 import type { MotesDocument } from "./schema.ts";
 
@@ -143,6 +143,7 @@ interface Placed {
 
 const KEYS: Readonly<Record<string, string>> = {
   agentLayer: "agentLayers",
+  coupling: "couplings",
   kind: "kinds",
   layer: "layers",
   metric: "metrics",
@@ -151,20 +152,43 @@ const KEYS: Readonly<Record<string, string>> = {
   rule: "rules",
 };
 
-/** Where the next declaration of a kind goes in the document. */
-function pathOf(program: Program, kind: string): DocumentPath {
-  const lists: Readonly<Record<string, readonly unknown[]>> = {
+/** The declarations that belong to a tier rather than to the model. */
+const TIER_MEMBERS: ReadonlySet<string> = new Set(["kind", "rule", "setup", "space"]);
+
+/**
+ * The tier a declaration is made on: the one whose variable it is called on, or the model's own.
+ * @param context - The parse.
+ * @param site - The declaration.
+ * @returns The tier's index.
+ */
+function tierIndex(context: ParseContext, site: Site): number {
+  const { object } = site.callee;
+
+  return object === undefined ? 0 : (context.tierVariables.get(object) ?? 0);
+}
+
+/** Where the next declaration of a kind goes in the document, in the tier it is made on. */
+function pathOf(program: Program, kind: string, tier: number): DocumentPath {
+  const own = program.tiers[tier];
+  const lists: Readonly<Record<string, readonly unknown[] | undefined>> = {
     agentLayer: program.agentLayers,
-    kind: program.kinds,
+    coupling: program.couplings,
+    kind: own?.kinds,
     layer: program.layers,
     metric: program.metrics,
     parameter: program.params,
     routine: program.routines,
-    rule: program.rules,
+    rule: own?.rules,
   };
+  const prefix = TIER_MEMBERS.has(kind) && tier > 0 ? ["tiers", tier - 1] : [];
+  if (kind === "tier") {
+    return program.tierNames.length === 0
+      ? ["tier"]
+      : ["tiers", program.tierNames.length - 1, "id"];
+  }
   const key = KEYS[kind];
 
-  return key === undefined ? [kind] : [key, lists[kind]?.length ?? 0];
+  return key === undefined ? [...prefix, kind] : [...prefix, key, lists[kind]?.length ?? 0];
 }
 
 function recogniserOf(
@@ -201,19 +225,25 @@ class Sequence {
 
   readonly #counts = new Map<string, number>();
 
-  public admit(context: ParseContext, item: Stmt, kind: string, section: number): void {
+  public admit(
+    context: ParseContext,
+    item: Stmt,
+    placed: Readonly<{ kind: string; section: number; tier: number }>,
+  ): void {
+    const { kind, section, tier } = placed;
     if (section < this.#placed.section) {
       context.reject(
         item,
         `${kind} after ${this.#placed.what}`,
-        `a program declares in this order: parameters, the space, kinds, routines, the setup, rules, metrics, layers and agent layers; the ${kind} comes before ${this.#placed.what}`,
+        `a program declares in this order: parameters, the tiers, the spaces, kinds, routines, the setups, rules, couplings, metrics, layers and agent layers; the ${kind} comes before ${this.#placed.what}`,
       );
     }
-    const seen = this.#counts.get(kind) ?? 0;
+    const key = `${kind}:${String(tier)}`;
+    const seen = this.#counts.get(key) ?? 0;
     if (["setup", "space"].includes(kind) && seen > 0) {
-      context.reject(item, `a second ${kind}`, `a program has one ${kind}`);
+      context.reject(item, `a second ${kind}`, `a program has one ${kind} for each tier`);
     }
-    this.#counts.set(kind, seen + 1);
+    this.#counts.set(key, seen + 1);
     this.#placed = { section, what: `a ${kind}` };
   }
 }
@@ -244,9 +274,23 @@ function readDeclaration(
   }
   const { kind, recogniser, site } = recogniserOf(context, item);
   const lead = context.layout.leading(cursor, item, "merged", false);
-  const path = pathOf(program, kind);
+  const index = tierIndex(context, site);
+  const path = pathOf(program, kind, index);
   const next = slot.body[slot.index + 1]?.from ?? slot.last?.from ?? context.text.length;
-  const reading = recogniser.read({ context, next, path, program, site });
+  const tier = program.tiers[index];
+  if (tier === undefined) {
+    throw new Error("a tier's variable holds a tier the program has");
+  }
+  let reading: Reading | undefined;
+  context.kinds.inTier(
+    tier.kinds.find((found) => found.patch),
+    () => {
+      reading = recogniser.read({ context, next, path, program, site, tier });
+    },
+  );
+  if (reading === undefined) {
+    throw new Error("a declaration is read");
+  }
   const trailing = context.layout.trailing(reading.head);
   reading.commit(triviaOf(context, path, { above: lead.above, blank: lead.blank, trailing }));
   context.span({ from: item.from, to: reading.end }, path);
@@ -293,30 +337,58 @@ export function readProgram(
   }
   let cursor = model.end;
   body.forEach((item, index) => {
-    const { kind, recogniser } = recogniserOf(context, item);
-    sequence.admit(context, item, kind, recogniser.section);
+    const { kind, recogniser, site } = recogniserOf(context, item);
+    sequence.admit(context, item, {
+      kind,
+      section: recogniser.section,
+      tier: tierIndex(context, site),
+    });
     cursor = readDeclaration(context, program, { body, index, last }, cursor);
   });
   readFooter(context, last);
-  if (program.space === undefined || program.setup === undefined) {
-    return context.reject(
+  const [root, ...others] = program.tiers;
+  const incomplete = (): never =>
+    context.reject(
       { from: context.text.length, to: context.text.length },
       "an incomplete program",
-      "a program declares a space and a setup",
+      "a program declares a space and a setup, and a space for each tier",
     );
+  if (root?.space === undefined || root.setup === undefined) {
+    return incomplete();
   }
+  const [rootName, ...named] = program.tierNames;
+  const tiers = others.map((tier, index) => {
+    const declared = named[index];
+    if (tier.space === undefined || declared === undefined) {
+      return incomplete();
+    }
+
+    return withTrivia(
+      {
+        id: declared.id,
+        kinds: tier.kinds,
+        rules: tier.rules,
+        ...(tier.setup === undefined ? {} : { setup: tier.setup }),
+        space: tier.space,
+      },
+      declared.trivia,
+    );
+  });
 
   return {
     agentLayers: program.agentLayers,
-    kinds: program.kinds,
+    ...(program.couplings.length === 0 ? {} : { couplings: program.couplings }),
+    kinds: root.kinds,
     layers: program.layers,
     metrics: program.metrics,
     name: model.name,
     params: program.params,
     routines: program.routines,
-    rules: program.rules,
-    setup: program.setup,
-    space: program.space,
+    rules: root.rules,
+    setup: root.setup,
+    space: root.space,
+    ...(rootName === undefined ? {} : { tier: rootName.id }),
+    ...(tiers.length === 0 ? {} : { tiers }),
     ...(model.title === undefined ? {} : { title: model.title }),
   };
 }

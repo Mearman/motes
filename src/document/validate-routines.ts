@@ -2,7 +2,17 @@ import type { RoutineInfo } from "./validate-context.ts";
 import type { Routine } from "./schema.ts";
 
 /** The tags of the blocks that change the world. */
-const WRITING: ReadonlySet<string> = new Set(["change", "die", "move", "set", "spawn", "transfer"]);
+const WRITING: ReadonlySet<string> = new Set([
+  "change",
+  "die",
+  "emit",
+  "focus",
+  "move",
+  "set",
+  "spawn",
+  "transfer",
+  "watermark",
+]);
 
 /** The tags of the blocks that draw from the random stream. */
 const DRAWING: ReadonlySet<string> = new Set(["below", "chance", "pick", "random"]);
@@ -41,6 +51,7 @@ export const PURE_EXPRESSIONS: ReadonlySet<string> = new Set([
   "pos",
   "rem",
   "seed",
+  "slot",
   "take",
   "true",
   "valueNoise",

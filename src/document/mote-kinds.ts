@@ -42,12 +42,32 @@ export class MoteKinds {
 
   #visited: string | undefined;
 
+  /** The tier being printed or parsed, within `inTier`, whose patches kind replaces the document's. */
+  #tier: { readonly patch: Kind | undefined } | undefined;
+
   /**
    * Starts with no locals and no visited mote.
    * @param facts - The kinds of the document.
    */
   public constructor(facts: Facts) {
     this.#facts = facts;
+  }
+
+  /** The patches kind of the tier being printed or parsed: the document's, or a tier's within `inTier`. */
+  public get patch(): Kind | undefined {
+    return this.#tier === undefined ? this.#facts.patch : this.#tier.patch;
+  }
+
+  /**
+   * Runs a callback in a tier, whose patches kind the patch under a mote is of.
+   * @param patch - The tier's patches kind.
+   * @param run - What to do.
+   */
+  public inTier(patch: Kind | undefined, run: () => void): void {
+    const outer = this.#tier;
+    this.#tier = { patch };
+    run();
+    this.#tier = outer;
   }
 
   /**
@@ -122,12 +142,13 @@ export class MoteKinds {
       node.k === "occupants" ||
       node.k === "all" ||
       node.k === "byCell" ||
-      node.k === "motes"
+      node.k === "motes" ||
+      node.k === "moteAt"
     ) {
       return node.kind;
     }
     if (node.k === "cell") {
-      return this.#facts.patch?.id;
+      return this.patch?.id;
     }
 
     return node.k === "cond" ? this.moteKind(node.then) : undefined;
