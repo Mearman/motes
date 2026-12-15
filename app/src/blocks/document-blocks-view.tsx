@@ -28,7 +28,7 @@ import { markedBlock } from "./marks.ts";
 import { blockExtra, setPlaced } from "./definitions.ts";
 import type { Position } from "./plan.ts";
 import { documentToolbox } from "./toolbox.ts";
-import { loadDocument, readWorkspace, updateDocument } from "./workspace.ts";
+import { loadSteps, readWorkspace, updateDocument } from "./workspace.ts";
 
 /** An edit made in the blocks: what the workspace now holds, the path of each block in it, and what checking it found. */
 export interface BlocksEdit {
@@ -195,6 +195,15 @@ const TOOL_ACTIONS: Readonly<Record<ToolAction, (session: DocumentSession) => vo
 class DocumentSession {
   public readonly workspace: Blockly.WorkspaceSvg;
 
+  /** The element the workspace is drawn in, which takes no input while a document is drawn in steps and says when one is whole. */
+  private readonly host: HTMLElement;
+
+  /** The next step of a document being drawn in steps, if one is waiting. */
+  private nextStep: ReturnType<typeof setTimeout> | undefined;
+
+  /** The findings last given, marked again once a document drawn in steps is whole. */
+  private diagnostics: readonly Diagnostic[] = [];
+
   public readonly search: WorkspaceSearch;
 
   public paths: ReadonlyMap<string, DocumentPath> = new Map();
@@ -215,35 +224,84 @@ class DocumentSession {
     workspace: Blockly.WorkspaceSvg,
     search: WorkspaceSearch,
     document: MotesDocument,
+    host: HTMLElement,
   ) {
     this.workspace = workspace;
     this.search = search;
     this.gate = new EditGate(document);
+    this.host = host;
   }
 
   /**
-   * Draws a document, laying out its hats.
+   * Draws a document, laying out its hats. The first document, or one that arrives while another is drawn in steps, is drawn a hat at a time with a pause between, so a large one does not hold the page; a later one changes only the hats that differ, at once.
    * @param document - The document.
    */
   public draw(document: MotesDocument): void {
+    if (this.shown === undefined) {
+      this.drawInSteps(document);
+
+      return;
+    }
     this.loading = true;
-    const recording = Blockly.Events.getRecordUndo();
     try {
-      if (this.shown === undefined) {
-        loadDocument(this.workspace, document);
-      } else {
-        updateDocument(this.workspace, this.shown, document);
-      }
-      // Laying the hats out is part of drawing, not an edit to undo.
-      Blockly.Events.setRecordUndo(false);
-      layOut(this.workspace);
-      this.paths = readWorkspace(this.workspace).paths;
+      updateDocument(this.workspace, this.shown, document);
+      this.finish();
     } finally {
-      Blockly.Events.setRecordUndo(recording);
       this.loading = false;
     }
     this.shown = document;
     this.gate.drew(document);
+  }
+
+  /** Stops a document being drawn in steps, as the view goes away. */
+  public stop(): void {
+    clearTimeout(this.nextStep);
+    this.nextStep = undefined;
+  }
+
+  /**
+   * Draws a document a hat at a time, taking no input until it is whole; a drawing in progress is dropped for it.
+   * @param document - The document.
+   */
+  private drawInSteps(document: MotesDocument): void {
+    this.stop();
+    this.loading = true;
+    this.host.inert = true;
+    const steps = loadSteps(this.workspace, document).values();
+    const run = (): void => {
+      const step = steps.next();
+      if (step.done === true) {
+        this.nextStep = undefined;
+        this.workspace.clearUndo();
+        this.finish();
+        this.loading = false;
+        this.host.inert = false;
+        this.shown = document;
+        this.gate.drew(document);
+        this.mark(this.diagnostics);
+        this.framed = frameFirstScreen(this.workspace);
+        // Names the document the workspace has drawn, so a check that opens another model waits for this one's blocks and not the previous model's, which stay on the page until the route changes.
+        this.host.dataset.document = document.name;
+        this.host.dataset.ready = "true";
+
+        return;
+      }
+      step.value();
+      this.nextStep = setTimeout(run);
+    };
+    run();
+  }
+
+  /** Lays out the hats of a drawn document and reads the path of each block, none of which is an edit to undo. */
+  private finish(): void {
+    const recording = Blockly.Events.getRecordUndo();
+    Blockly.Events.setRecordUndo(false);
+    try {
+      layOut(this.workspace);
+      this.paths = readWorkspace(this.workspace).paths;
+    } finally {
+      Blockly.Events.setRecordUndo(recording);
+    }
   }
 
   /**
@@ -266,6 +324,7 @@ class DocumentSession {
    * @param diagnostics - The findings.
    */
   public mark(diagnostics: readonly Diagnostic[]): void {
+    this.diagnostics = diagnostics;
     for (const id of this.marked) {
       this.workspace.getBlockById(id)?.setWarningText(null);
     }
@@ -327,13 +386,9 @@ export function DocumentBlocksView(props: DocumentBlocksViewProps): ReactElement
     });
     const search = new WorkspaceSearch(workspace);
     search.init();
-    const current = new DocumentSession(workspace, search, first.document);
+    const current = new DocumentSession(workspace, search, first.document, parent);
     session.current = current;
     current.draw(first.document);
-    current.framed = frameFirstScreen(workspace);
-    // Names the document the workspace has drawn, so a check that opens another model waits for this one's blocks and not the previous model's, which stay on the page until the route changes.
-    parent.dataset.document = first.document.name;
-    parent.dataset.ready = "true";
     let timer: ReturnType<typeof setTimeout> | undefined;
     const listener = (event: Blockly.Events.Abstract): void => {
       if (event.isUiEvent || current.loading) {
@@ -341,6 +396,10 @@ export function DocumentBlocksView(props: DocumentBlocksViewProps): ReactElement
       }
       clearTimeout(timer);
       timer = setTimeout(() => {
+        // A document drawn in steps since the edit replaced what it changed.
+        if (current.loading) {
+          return;
+        }
         const made = current.edited();
         if (made !== undefined) {
           edit.current(made);
@@ -367,6 +426,7 @@ export function DocumentBlocksView(props: DocumentBlocksViewProps): ReactElement
       delete parent.dataset.document;
       delete parent.dataset.ready;
       clearTimeout(timer);
+      current.stop();
       resize.disconnect();
       workspace.dispose();
       session.current = null;

@@ -7,18 +7,61 @@ import { blockExtra, registerDocumentBlocks, setPlaced } from "./definitions.ts"
 import type { Position } from "./plan.ts";
 
 /**
- * Draws a document in a workspace, replacing what it showed. Nothing drawn is recorded for undo and the history is cleared, so an undo never steps into a half-drawn document.
+ * Runs one step of drawing with nothing recorded for undo, measuring text through Blockly's cache, which must not outlive the step.
+ * @param workspace - The workspace drawn in.
+ * @param draw - What the step draws.
+ */
+function unrecorded(workspace: Blockly.Workspace, draw: () => void): void {
+  const recording = Blockly.Events.getRecordUndo();
+  Blockly.Events.setRecordUndo(false);
+  const svg = workspace instanceof Blockly.WorkspaceSvg;
+  if (svg) {
+    Blockly.utils.dom.startTextWidthCache();
+  }
+  try {
+    draw();
+  } finally {
+    if (svg) {
+      Blockly.utils.dom.stopTextWidthCache();
+    }
+    Blockly.Events.setRecordUndo(recording);
+  }
+}
+
+/**
+ * The steps that draw a document in a workspace, replacing what it showed: the first clears the workspace and each later one draws one hat, so a view can pause between them and a large document does not hold the page for the whole drawing. Nothing a step draws is recorded for undo; the caller clears the history once the last step has run, as {@link loadDocument} does.
+ * @param workspace - The workspace.
+ * @param document - A document the schema accepts, whether or not the validator does.
+ * @returns The steps, in the order they must run.
+ */
+export function loadSteps(
+  workspace: Blockly.Workspace,
+  document: MotesDocument,
+): readonly (() => void)[] {
+  registerDocumentBlocks();
+
+  return [
+    () => {
+      unrecorded(workspace, () => {
+        workspace.clear();
+      });
+    },
+    ...documentToState(document).blocks.blocks.map((hat) => () => {
+      unrecorded(workspace, () => {
+        Blockly.serialization.blocks.append(hat, workspace, { recordUndo: false });
+      });
+    }),
+  ];
+}
+
+/**
+ * Draws a document in a workspace at once, replacing what it showed. Nothing drawn is recorded for undo and the history is cleared, so an undo never steps into a half-drawn document.
  * @param workspace - The workspace.
  * @param document - A document the schema accepts, whether or not the validator does.
  */
 export function loadDocument(workspace: Blockly.Workspace, document: MotesDocument): void {
-  registerDocumentBlocks();
-  const recording = Blockly.Events.getRecordUndo();
-  Blockly.Events.setRecordUndo(false);
-  try {
-    Blockly.serialization.workspaces.load(documentToState(document), workspace);
-  } finally {
-    Blockly.Events.setRecordUndo(recording);
+  for (const step of loadSteps(workspace, document)) {
+    step();
   }
   workspace.clearUndo();
 }

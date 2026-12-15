@@ -439,25 +439,28 @@ describe("the look of the blocks", () => {
 });
 
 describe("drawing a document in steps", () => {
-  it.each(TEMPLATE_DOCUMENTS)("draws %s one hat a step, ending as a whole load does", (_, document) => {
-    const workspace = new Blockly.Workspace();
-    Blockly.serialization.blocks.append({ type: "motes_true" }, workspace);
-    const steps = loadSteps(workspace, document);
-    const [clear, ...hats] = steps;
-    if (clear === undefined) {
-      throw new Error("no step clears the workspace");
-    }
-    clear();
-    expect(workspace.getTopBlocks(false)).toHaveLength(0);
-    hats.forEach((step, index) => {
-      step();
-      expect(workspace.getTopBlocks(false)).toHaveLength(index + 1);
-    });
-    expect(Blockly.serialization.workspaces.save(workspace)).toEqual(
-      Blockly.serialization.workspaces.save(drawn(document)),
-    );
-    expect(workspace.getUndoStack()).toEqual([]);
-  });
+  it.each(TEMPLATE_DOCUMENTS)(
+    "draws %s one hat a step, ending as a whole load does",
+    (_, document) => {
+      const workspace = new Blockly.Workspace();
+      Blockly.serialization.blocks.append({ type: "motes_true" }, workspace);
+      const steps = loadSteps(workspace, document);
+      const [clear, ...hats] = steps;
+      if (clear === undefined) {
+        throw new Error("no step clears the workspace");
+      }
+      clear();
+      expect(workspace.getTopBlocks(false)).toHaveLength(0);
+      hats.forEach((step, index) => {
+        step();
+        expect(workspace.getTopBlocks(false)).toHaveLength(index + 1);
+      });
+      expect(Blockly.serialization.workspaces.save(workspace)).toEqual(
+        Blockly.serialization.workspaces.save(drawn(document)),
+      );
+      expect(workspace.getUndoStack()).toEqual([]);
+    },
+  );
 });
 
 describe("the layout of the hats", () => {
