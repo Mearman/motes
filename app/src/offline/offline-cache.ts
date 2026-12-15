@@ -87,7 +87,9 @@ async function restoreShell(preparation: OfflinePreparation): Promise<string | u
   }
   const cache = await preparation.caches.open(precache.cache);
   const entries = await precache.entries();
-  const held = await Promise.all(entries.map(async (entry) => (await cache.match(entry.key)) !== undefined));
+  const held = await Promise.all(
+    entries.map(async (entry) => (await cache.match(entry.key)) !== undefined),
+  );
   const lost = entries.filter((_, index) => held[index] !== true);
   await Promise.all(lost.map(precache.restore));
   const restored = await Promise.all(
