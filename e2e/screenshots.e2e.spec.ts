@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
+import { waitForBlocksWhole } from "./support/blocks-whole.ts";
 import { settleColours } from "./support/settle.ts";
 import { SCREENSHOT_DIRECTORY } from "./support/screenshots.ts";
 
@@ -57,6 +58,8 @@ for (const window of WINDOWS) {
           await expect(page.locator('[data-source-ready="false"]')).toHaveCount(0, {
             timeout: PAGE_OPEN_MS,
           });
+          // The source is ready once its document has loaded, but its blocks are drawn a hat at a time and hidden until whole; a capture taken before then is a blank workspace, so the wait fails the page rather than photographing it.
+          await waitForBlocksWhole(page, PAGE_OPEN_MS);
           const canvas = page.getByTestId("world-canvas");
           if ((await canvas.count()) > 0) {
             await expect(canvas).toHaveAttribute("data-frames", /^[1-9]\d*$/u, {

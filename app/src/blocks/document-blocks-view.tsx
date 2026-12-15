@@ -195,7 +195,7 @@ const TOOL_ACTIONS: Readonly<Record<ToolAction, (session: DocumentSession) => vo
 class DocumentSession {
   public readonly workspace: Blockly.WorkspaceSvg;
 
-  /** The element the workspace is drawn in, which is hidden and takes no input while a document is drawn in steps, and says when one is whole. */
+  /** The element the workspace is drawn in, which is hidden and takes no input while a document is drawn in steps, and says when one is whole: `data-drawing` is "true" for exactly as long as it is hidden and "false" once the workspace is whole and shown, so a check that reads the blocks waits for "false" and does not take the page's load for the blocks being drawn. */
   private readonly host: HTMLElement;
 
   /** The next step of a document being drawn in steps, if one is waiting. */
@@ -268,6 +268,7 @@ class DocumentSession {
     this.loading = true;
     this.host.inert = true;
     this.host.style.visibility = "hidden";
+    this.host.dataset.drawing = "true";
     const steps = loadSteps(this.workspace, document).values();
     const run = (): void => {
       const step = steps.next();
@@ -278,6 +279,7 @@ class DocumentSession {
         this.loading = false;
         this.host.inert = false;
         this.host.style.visibility = "";
+        this.host.dataset.drawing = "false";
         this.shown = document;
         this.gate.drew(document);
         this.mark(this.diagnostics);
@@ -427,6 +429,7 @@ export function DocumentBlocksView(props: DocumentBlocksViewProps): ReactElement
     return () => {
       delete parent.dataset.document;
       delete parent.dataset.ready;
+      delete parent.dataset.drawing;
       clearTimeout(timer);
       current.stop();
       resize.disconnect();
