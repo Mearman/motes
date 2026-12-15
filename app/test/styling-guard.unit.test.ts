@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
+import { unrootedGlobalStyles } from "./support/global-styles.ts";
 
 /** The app's root, which the allowlist's paths are relative to. */
 const APP = join(import.meta.dirname, "..");
@@ -62,56 +63,6 @@ function sources(): readonly { readonly path: string; readonly text: string }[] 
   return files(SOURCES)
     .filter((path) => !allowed.has(path))
     .map((path) => ({ path, text: readFileSync(join(APP, path), "utf8") }));
-}
-
-/** A `globalStyle` call's selector argument: a template or string literal. */
-const GLOBAL_STYLE_SELECTOR = /\bglobalStyle\(\s*(`[^`]*`|"[^"]*"|'[^']*')/gu;
-/** A class the app's own vanilla-extract files make: a name bound to a `style` or `styleVariants` call. */
-const OWN_CLASS_DECLARATION = /\b(?:export\s+)?const\s+(\w+)\s*=\s*(?:style|styleVariants)\(/gu;
-/** A selector that begins from an interpolated class reference. */
-const STARTS_FROM_CLASS = /^\$\{(\w+)\}/u;
-
-/**
- * Splits a selector list at its top-level commas, so a comma inside a pseudo-class's parentheses stays within its selector.
- * @param list - A selector list.
- * @returns Each selector, trimmed.
- */
-function selectorsOf(list: string): readonly string[] {
-  const selectors: string[] = [];
-  let depth = 0;
-  let start = 0;
-  for (let index = 0; index < list.length; index += 1) {
-    const character = list.charAt(index);
-    if (character === "(") {
-      depth += 1;
-    } else if (character === ")") {
-      depth -= 1;
-    } else if (character === "," && depth === 0) {
-      selectors.push(list.slice(start, index).trim());
-      start = index + 1;
-    }
-  }
-  selectors.push(list.slice(start).trim());
-
-  return selectors;
-}
-
-/**
- * The lines of a style file whose global style does not start from an app class.
- * @param text - The style file's source.
- * @param ownClasses - The names of the app's own classes.
- * @returns The one-based line of each call whose selector literal does not start from one of them.
- */
-function unrootedGlobalStyleLines(text: string, ownClasses: ReadonlySet<string>): number[] {
-  return [...text.matchAll(GLOBAL_STYLE_SELECTOR)]
-    .filter((match) =>
-      selectorsOf(captured(match).slice(1, -1)).some((selector) => {
-        const name = STARTS_FROM_CLASS.exec(selector)?.[1];
-
-        return name === undefined || !ownClasses.has(name);
-      }),
-    )
-    .map((match) => text.slice(0, match.index).split("\n").length);
 }
 
 const CODE = /\.(?:ts|tsx)$/u;
@@ -177,15 +128,11 @@ describe("styling guard", () => {
     expect(flagged).toEqual([]);
   });
 
-  it("starts every global style's selector from one of the app's own classes", () => {
+  it("proves every global style's selector starts from one of the app's own classes", () => {
     const styleFiles = sources().filter((source) => source.path.endsWith(".css.ts"));
-    const ownClasses = new Set(
-      styleFiles.flatMap((source) =>
-        [...source.text.matchAll(OWN_CLASS_DECLARATION)].map(captured),
-      ),
-    );
-    const flagged = styleFiles.flatMap((source) =>
-      unrootedGlobalStyleLines(source.text, ownClasses).map((line) => `${source.path}:${line}`),
+    expect(styleFiles.length).toBeGreaterThan(0);
+    const flagged = unrootedGlobalStyles(styleFiles).map(
+      (style) => `${style.path}:${String(style.line)}: ${style.selector}`,
     );
     expect(flagged).toEqual([]);
   });
@@ -195,11 +142,25 @@ describe("styling guard", () => {
       join(import.meta.dirname, "fixtures", "global-style", "forms.css.ts.txt"),
       "utf8",
     );
-    const ownClasses = new Set(
-      [...text.matchAll(OWN_CLASS_DECLARATION)].map(captured),
-    );
     const marked = (marker: string): number[] =>
       text.split("\n").flatMap((line, index) => (line.endsWith(`// ${marker}`) ? [index + 1] : []));
-    expect(unrootedGlobalStyleLines(text, ownClasses)).toEqual(marked("flagged"));
+    const lines = unrootedGlobalStyles([{ path: "src/forms.css.ts", text }]).map(
+      (style) => style.line,
+    );
+    expect([...new Set(lines)]).toEqual(marked("flagged"));
+  });
+
+  it("follows a class imported from another style file", () => {
+    const styleFiles = [
+      {
+        path: "src/page.css.ts",
+        text: 'import { style } from "@vanilla-extract/css";\nexport const page = style({});\n',
+      },
+      {
+        path: "src/other/view.css.ts",
+        text: 'import { globalStyle } from "@vanilla-extract/css";\nimport { page } from "../page.css.ts";\nglobalStyle(page, {});\nglobalStyle(`${page} p`, {});\n',
+      },
+    ];
+    expect(unrootedGlobalStyles(styleFiles)).toEqual([]);
   });
 });
