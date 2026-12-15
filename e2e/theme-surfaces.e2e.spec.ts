@@ -17,11 +17,10 @@ const NON_TEXT_MIN = 3;
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 /** How much of an offending element's markup a violation shows. */
 const HTML_SHOWN = 160;
-/** The dashed reference lines a plot draws before its crosshair. */
-/** The gridlines each series' plot draws, before the hover crosshair. */
-const GRID_LINES = 1;
 /** Opening the model page on a loaded machine; this only guards against a hang. */
 const OPEN_MS = 60_000;
+/** Where along a plot the pointer first rests, in pixels from its left edge. */
+const FIRST_X_PX = 10;
 /** How long one try at seeing the crosshair after the pointer is put on the plot waits, before the pointer is put there again. */
 const HOVER_TRY_MS = 2000;
 
@@ -83,22 +82,16 @@ for (const scheme of SCHEMES) {
       }, outcome === "accepted");
       await open(page, scheme, "life");
       // A toast closes itself unless the pointer rests on it, and under load a test can be slower than its countdown. So the pointer is put on it by the page itself, in the same task the toast mounts in and before any timer can run, as the browser reports a pointer entering it; a hover from the test would first wait for the toast to stop sliding in.
-      const pinned = page.evaluate(
-        () =>
-          new Promise<void>((resolve) => {
-            const observer = new MutationObserver(() => {
-              const toast = document.querySelector(".mantine-Notification-root");
-              if (toast !== null) {
-                toast.dispatchEvent(
-                  new MouseEvent("mouseover", { bubbles: true, relatedTarget: document.body }),
-                );
-                observer.disconnect();
-                resolve();
-              }
-            });
-            observer.observe(document.body, { childList: true, subtree: true });
-          }),
-      );
+      const pinned = page.evaluate(`new Promise((resolve) => {
+        const observer = new MutationObserver(() => {
+          const toast = document.querySelector(".mantine-Notification-root");
+          if (toast === null) return;
+          toast.dispatchEvent(new MouseEvent("mouseover", { bubbles: true, relatedTarget: document.body }));
+          observer.disconnect();
+          resolve(undefined);
+        });
+        observer.observe(document.body, { childList: true, subtree: true });
+      })`);
       await page.getByRole("button", { name: "Copy link" }).click();
       await pinned;
       // The pointer is still on the button that was clicked, whose tooltip opens after its delay and which the colours would then wait on for good.
@@ -337,7 +330,7 @@ for (const scheme of SCHEMES) {
       let failures: unknown = [];
       await expect(async () => {
         attempt += 1;
-        await plot.hover({ position: { x: 10 + attempt, y: 5 } });
+        await plot.hover({ position: { x: FIRST_X_PX + attempt, y: 5 } });
         await expect(plot.locator("line[data-crosshair]")).toBeAttached({ timeout: HOVER_TRY_MS });
         if (disturbed && attempt === 1) {
           await page.mouse.move(0, 0);

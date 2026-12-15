@@ -14,7 +14,11 @@ const AWAY = { x: 0, y: 0 };
  * @param target - The control to hover.
  * @param opened - What hovering it opens, which is waited for.
  */
-export async function hoverUntilShown(page: Page, target: Locator, opened: Locator): Promise<void> {
+export async function hoverUntilShown(
+  page: Page,
+  target: Readonly<Locator>,
+  opened: Readonly<Locator>,
+): Promise<void> {
   await expect(async () => {
     await page.mouse.move(AWAY.x, AWAY.y);
     await target.hover();
