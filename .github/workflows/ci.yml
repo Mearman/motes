@@ -164,6 +164,32 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  # The package the wasm job built, tested under Node on the other operating systems: its golden worlds, every model's baseline and the search goldens must come out identical on macOS and Windows too, so a link opens to the same world wherever its reader's Node runs. The package is the one artifact, never a second build, so a difference can only come from the platform.
+  wasm-os:
+    name: WebAssembly package (${{ matrix.os }})
+    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.tag != '') }}
+    needs: [wasm]
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: motes-wasm
+          path: packages/motes-wasm/pkg
+      - run: corepack enable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test:wasm
+
   # The same sources are bundled for the browser and run in three engines; every digest of the elementary functions, noise, random stream and simulated worlds must equal Node's, so a shared link opens to the same system everywhere. The WebAssembly package's browser build must reproduce the Rust engine's golden worlds, every model's baseline and the search goldens there too, on a page and in a worker.
   # Each engine runs as shards in jobs of their own, in parallel, so no job's share of the suite approaches its timeout: a single job per engine ran the whole suite on two workers and finished within a minute of the limit. The browser jobs run in the Playwright image of the exact `@playwright/test` version the lockfile pins (the image's browsers are that version's, so nothing is installed or downloaded in a job, and no package mirror can stall one; `test/workflows.unit.test.ts` fails when the tag differs from the lockfile or a job installs anything). The checks that open a link made in one engine in the others run in the cross-engine job. `--init` reaps the browsers' child processes and `--ipc=host` gives Chromium the host's shared memory.
   engine:
@@ -650,10 +676,10 @@ jobs:
           MODE: ${{ github.event_name == 'push' && 'wait' || github.event_name == 'workflow_dispatch' && 'manual' || 'check' }}
         run: node scripts/release-eligibility.ts "$MODE"
 
-  # Releases only what the check, WebAssembly, Python, smoke, engines and Rust jobs passed, so a red commit is never tagged or published. semantic-release cuts the tag and the GitHub Release and publishes nothing; the tag it cuts, if any, is this job's output, which the packaging jobs below build and publish. A release commits nothing: the tag is the version.
+  # Releases only what the check, WebAssembly (on every operating system), Python, smoke, engines and Rust jobs passed, so a red commit is never tagged or published. semantic-release cuts the tag and the GitHub Release and publishes nothing; the tag it cuts, if any, is this job's output, which the packaging jobs below build and publish. A release commits nothing: the tag is the version.
   release:
     name: Release
-    needs: [eligibility, check, wasm, pyodide, corpus, python, smoke, engines, rust]
+    needs: [eligibility, check, wasm, wasm-os, pyodide, corpus, python, smoke, engines, rust]
     if: github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.tag == '') || ((github.event_name == 'push' || github.event_name == 'schedule') && needs.eligibility.outputs.eligible == 'true'))
     runs-on: ubuntu-latest
     timeout-minutes: 20
