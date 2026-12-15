@@ -844,23 +844,21 @@ export function emit(signal: Readonly<Emission>): void {
     deliverTick: signal.arrives,
     kind: signal.kind,
     payload: [signal.value, NONE, NONE, NONE],
-    source: signal.from,
-    target: signal.to,
+    source: signal.source,
+    target: signal.target,
   });
 }
 
 /**
- * The values of the signals delivered to the visited mote's cell this tick, in the engine's order. Only in a rule.
- * @param channel - Only the signals on this channel; every signal when absent.
+ * The values of the signals on a channel delivered to the visited mote's cell this tick, in the engine's order. Only in a rule.
+ * @param channel - The channel.
  * @returns Their values.
  */
-export function received(channel?: number): number[] {
+export function received(channel: number): number[] {
   const signals = current().access.signals();
   spendWork(signals.length);
 
-  return signals
-    .filter((signal) => channel === undefined || signal.channel === channel)
-    .map((signal) => signal.payload[0]);
+  return signals.filter((signal) => signal.channel === channel).map((signal) => signal.payload[0]);
 }
 
 /**
@@ -868,7 +866,7 @@ export function received(channel?: number): number[] {
  * @param channel - The channel.
  * @returns The cells.
  */
-export function links(channel: number): number[] {
+export function linkTargets(channel: number): number[] {
   const found = current().access.links(channel);
   spendWork(found.length);
 
@@ -876,7 +874,7 @@ export function links(channel: number): number[] {
 }
 
 /**
- * The delays, in ticks, of the links of a channel from the visited mote's cell, in the order `links` gives their cells. Only in a rule.
+ * The delays, in ticks, of the links of a channel from the visited mote's cell, in the order `linkTargets` gives their cells. Only in a rule.
  * @param channel - The channel.
  * @returns The delays.
  */

@@ -78,7 +78,7 @@ export interface TopopolisDeclaration {
 /** A body of a star system as declared: everything but where the engine puts a ring's sectors and docks. */
 export interface BodyDeclaration {
   readonly name: string;
-  readonly bodyKind: OrbitalBodyKind;
+  readonly kind: OrbitalBodyKind;
   readonly au: number;
   readonly angle: number;
   readonly speed: number;
@@ -119,8 +119,10 @@ export interface CouplingDeclaration {
   readonly child: number;
   readonly period: number;
   readonly ledgers: readonly (readonly [FieldRef, FieldRef])[];
-  readonly down: () => void;
-  readonly up: () => void;
+  /** Runs before the child steps, once declared. */
+  down: (() => void) | undefined;
+  /** Runs after the child steps, once declared. */
+  up: (() => void) | undefined;
 }
 
 /** Everything `build` needs, collected by the declaring members. */

@@ -1,5 +1,5 @@
 import { createAtlas } from "../atlas.ts";
-import type { AtlasAccess, TierCouplingSpec } from "../atlas.ts";
+import type { TierCouplingSpec } from "../atlas.ts";
 import { createRng } from "../functions.ts";
 import type {
   AgentData,
@@ -213,6 +213,7 @@ interface TierParts {
  */
 function tierSpec(declaration: Readonly<Declaration>, parts: Readonly<TierParts>): WorldSpec {
   const { frame, generating, index, tier, visiting } = parts;
+
   return {
     kinds: [...declaration.kinds.values()]
       .filter((kind) => kind.tier === index)
@@ -228,21 +229,19 @@ function tierSpec(declaration: Readonly<Declaration>, parts: Readonly<TierParts>
       }),
     seed: frame.seed,
     space: frame.space,
-    systems: tier.rules.map(
-      (rule): SystemSpec => ({
-        kind: rule.kind,
-        mode: rule.mode,
-        name: rule.name,
-        period: rule.period,
-        ...(rule.halo === undefined ? {} : { scope: { halo: rule.halo, mode: "active" } }),
-        run: (mote, context) => {
-          visiting({ context, kind: rule.kind, mote });
-          inFrame(frame, () => {
-            rule.run(handleOf(declaration, rule.kind, mote.slot));
-          });
-        },
-      }),
-    ),
+    systems: tier.rules.map((rule): SystemSpec => ({
+      kind: rule.kind,
+      mode: rule.mode,
+      name: rule.name,
+      period: rule.period,
+      ...(rule.halo === undefined ? {} : { scope: { halo: rule.halo, mode: "active" } }),
+      run: (mote, context) => {
+        visiting({ context, kind: rule.kind, mote });
+        inFrame(frame, () => {
+          rule.run(handleOf(declaration, rule.kind, mote.slot));
+        });
+      },
+    })),
   };
 }
 
@@ -403,7 +402,9 @@ export function buildWorld(
       return declaration.id;
     },
     inspectSegmentCell: () => {
-      throw new RangeError("segment cell inspection is only available for registered multi-tier models");
+      throw new RangeError(
+        "segment cell inspection is only available for registered multi-tier models",
+      );
     },
     layerBytes: (kind, field) => Uint8Array.from(layerData(kind, field).values),
     layerData,
@@ -471,15 +472,21 @@ function engineOf(
       tiers: [worldStore(world)],
     };
   }
-  const hook =
-    (coupling: Readonly<CouplingDeclaration>, run: () => void) =>
-    (access: Readonly<AtlasAccess>, tick: number): void => {
-      const frame = frameOf(coupling.child);
-      frame.work.reset();
-      inFrame({ ...frame, access: couplingAccess(declaration, access, tick) }, run);
-    };
-  const couplings = declaration.couplings.map(
-    (coupling): TierCouplingSpec => ({
+  const hook = (
+    coupling: Readonly<CouplingDeclaration>,
+    run: (() => void) | undefined,
+  ): TierCouplingSpec["syncDown"] =>
+    run === undefined
+      ? undefined
+      : (access, tick) => {
+          const frame = frameOf(coupling.child);
+          frame.work.reset();
+          inFrame({ ...frame, access: couplingAccess(declaration, access, tick) }, run);
+        };
+  const couplings = declaration.couplings.map((coupling): TierCouplingSpec => {
+    const [down, up] = [hook(coupling, coupling.down), hook(coupling, coupling.up)];
+
+    return {
       childTier: coupling.child,
       ledgers: coupling.ledgers.map(([parent, child]) => ({
         childField: child.field,
@@ -491,10 +498,10 @@ function engineOf(
       name: coupling.name,
       parentTier: coupling.parent,
       periodRatio: coupling.period,
-      syncDown: hook(coupling, coupling.down),
-      syncUp: hook(coupling, coupling.up),
-    }),
-  );
+      ...(down === undefined ? {} : { syncDown: down }),
+      ...(up === undefined ? {} : { syncUp: up }),
+    };
+  });
   const atlas = createAtlas({ couplings, tiers: specs });
 
   return {

@@ -16,8 +16,8 @@ export type RuleMode = "sequential" | "synchronous";
 export interface Schedule {
   /** How the motes are visited. */
   readonly mode: RuleMode;
-  /** At least 1. */
-  readonly period: number;
+  /** At least 1; 1 when absent. */
+  readonly period?: number;
   /** Visits only the cells woken for the tick and those within this many steps of them, instead of every mote: a non-negative whole number. A rule over a tier of more cells than one tick may visit needs it. */
   readonly halo?: number;
 }
@@ -269,7 +269,7 @@ export interface Body {
   /** Its name in an interface. */
   readonly name: string;
   /** What it is. */
-  readonly bodyKind: OrbitalBodyKind;
+  readonly kind: OrbitalBodyKind;
   /** Its distance from the star, in astronomical units: 0 for the star. */
   readonly au: number;
   /** Its angle about the star at tick 0, in radians. */
@@ -302,18 +302,14 @@ export interface Coupling {
   readonly period: number;
   /** Pairs of a conserved field of the parent and one of the child, of one quantum. */
   readonly ledgers: readonly (readonly [FieldRef, FieldRef])[];
-  /** Runs before the child steps. */
-  readonly down: () => void;
-  /** Runs after the child steps. */
-  readonly up: () => void;
 }
 
-/** A signal to queue: the channel it travels on, a whole number saying what it means, the cells it leaves and arrives at, the tick it arrives on and the number it carries. */
+/** A signal to queue: the channel it travels on, a whole number saying what it means, the cell it leaves (`source`) and the cell it arrives at (`target`), the tick it arrives on and the number it carries. */
 export interface Emission {
   readonly channel: number;
   readonly kind: number;
-  readonly from: number;
-  readonly to: number;
+  readonly source: number;
+  readonly target: number;
   readonly arrives: number;
   readonly value: number;
 }
@@ -400,7 +396,12 @@ export interface TierMembers {
    * @param shells - The radial shells, a whole number of at least 1.
    * @throws Error when the tier already has a space.
    */
-  topopolis: (segments: SpaceSize, axial: SpaceSize, circumferential: SpaceSize, shells: SpaceSize) => void;
+  topopolis: (
+    segments: SpaceSize,
+    axial: SpaceSize,
+    circumferential: SpaceSize,
+    shells: SpaceSize,
+  ) => void;
   /**
    * Declares the space: the star system of another tier's topopolis, its cells the given bodies in order, then the ring's sectors along its centreline, then a body at each of the ring's docks, every one of the ring's bodies turning about the star by `spin` each tick. A position is a point in astronomical units.
    * @param system - The star's name, the star and the planets in cell order, the tier whose space is the topopolis, how many sectors (a whole number of at least 1) and the angle in radians the ring's bodies turn each tick.
@@ -451,12 +452,26 @@ export interface Model extends TierMembers {
    */
   tier: (name: string) => Tier;
   /**
-   * Declares a coupling between two tiers: each tick, `down` runs before the child steps and `up` after it, and the ledgers keep each pair of conserved fields' total across the two tiers. A coupling reads and writes any kind of either tier, and `watermark` records when it synchronised a cell.
+   * Declares a coupling between two tiers: each run of it, its `down` hook runs before the child steps and its `up` hook after, and the ledgers keep each pair of conserved fields' total across the two tiers. A hook reads and writes any kind of either tier, and `watermark` records when it synchronised a cell.
    * @param name - Lower-case words joined by hyphens or underscores.
-   * @param coupling - The parent and the child, the period, the ledgers and the hooks.
-   * @throws RangeError for a tier of another model, or a ledger whose fields are not of the parent and the child.
+   * @param coupling - The parent and the child, the period and the ledgers.
+   * @throws RangeError for a tier of another model, a name already used, or a ledger whose fields are not of the parent and the child.
    */
   coupling: (name: string, coupling: Readonly<Coupling>) => void;
+  /**
+   * Declares what a coupling does before the child steps.
+   * @param name - The coupling's name.
+   * @param run - The hook.
+   * @throws Error for a coupling not declared, or one that already has the hook.
+   */
+  down: (name: string, run: () => void) => void;
+  /**
+   * Declares what a coupling does after the child steps.
+   * @param name - The coupling's name.
+   * @param run - The hook.
+   * @throws Error for a coupling not declared, or one that already has the hook.
+   */
+  up: (name: string, run: () => void) => void;
   /**
    * Declares a named number summarising the state. It may use `count`, `total`, `tick`, a list's reporters and arithmetic.
    * @param name - The metric's name.
