@@ -7,6 +7,7 @@ import { Notifications } from "@mantine/notifications";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App.tsx";
+import { page } from "./page.css.ts";
 import { notifications } from "./workbench/workbench.css.ts";
 import { colorSchemeManager, defaultColorScheme, resolver, theme } from "./theme/theme.ts";
 
@@ -14,6 +15,8 @@ const root = document.getElementById("root");
 if (root === null) {
   throw new Error("index.html has no #root element");
 }
+document.documentElement.classList.add(page);
+document.body.classList.add(page);
 createRoot(root).render(
   <StrictMode>
     <MantineProvider

@@ -95,7 +95,7 @@
     "build:wasm": "node scripts/build-wasm.ts",
     "e2e": "playwright test",
     "format": "eslint . --fix && prettier --cache --cache-location .cache/prettier/cache --cache-strategy content --write \"**/*.{ts,tsx,js,mjs,md,html,css,yml}\"",
-    "lint": "eslint . && prettier --cache --cache-location .cache/prettier/cache --cache-strategy content --check \"**/*.{ts,tsx,js,mjs,md,html,css,yml}\"",
+    "lint": "eslint . --max-warnings 0 && prettier --cache --cache-location .cache/prettier/cache --cache-strategy content --check \"**/*.{ts,tsx,js,mjs,md,html,css,yml}\"",
     "prepare": "husky",
     "test": "vitest run --project library",
     "test:wasm": "vitest run --project wasm",

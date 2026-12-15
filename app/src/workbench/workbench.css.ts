@@ -399,9 +399,6 @@ export const notifications = style({
   },
 });
 
-// The workbench is a fixed-viewport application, as an editor is: the document never scrolls, and each pane scrolls inside itself when its content overflows.
-globalStyle("html, body", { height: "100%", overflow: "hidden" });
-
 /** A place a page draws into from its own tree: fills the pane it sits in and lays its content out as a column. */
 export const slot = style({
   display: "flex",
