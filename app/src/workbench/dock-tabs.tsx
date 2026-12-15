@@ -6,7 +6,6 @@ import IconLayoutNavbar from "@tabler/icons-react/icons/IconLayoutNavbar";
 import IconLayoutSidebar from "@tabler/icons-react/icons/IconLayoutSidebar";
 import IconLayoutSidebarRight from "@tabler/icons-react/icons/IconLayoutSidebarRight";
 import IconX from "@tabler/icons-react/icons/IconX";
-import { useEffect, useRef, useState } from "react";
 import type { KeyboardEvent, ReactElement, ReactNode } from "react";
 import { DOCKS, EVENTS_TAB, PANELS } from "./dock-layout.ts";
 import type { Dock, Panel } from "./dock-layout.ts";
@@ -19,6 +18,8 @@ import { useWorkbenchStatus } from "./status-store.ts";
 import { bottomHeader, bottomTabList, compactTab, panelTabs, tabPanel } from "./workbench.css.ts";
 
 const ICON = 16;
+/** The padding after the buttons of the side panel's header, in pixels: little, so its three tabs and the move button share the narrowest side panel's row. */
+const COMPACT_ACTIONS_PAD_PX = 2;
 
 /** The icon of each dock, drawn on the side of the window the dock is on. */
 const DOCK_ICONS: Readonly<Record<Dock, typeof IconCheck>> = {
@@ -150,30 +151,6 @@ export function DockTabs(props: DockTabsProps): ReactElement {
   const active = panels.find((panel) => panel === chosen) ?? EVENTS_TAB;
   const onKeyDownCapture = useMoveKeys(panelOfTab);
   const activePanel = asPanel(active);
-  const list = useRef<HTMLDivElement>(null);
-  const [tabsBeyond, setTabsBeyond] = useState(false);
-  useEffect(() => {
-    const element = list.current;
-    if (element === null) {
-      return undefined;
-    }
-    // Tabs past the right edge of a dock too narrow for them all are shown by fading that edge, since a scrolled tab list has no other cue.
-    const measure = (): void => {
-      setTabsBeyond(element.scrollLeft + element.clientWidth < element.scrollWidth - 1);
-    };
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    for (const child of element.children) {
-      observer.observe(child);
-    }
-    element.addEventListener("scroll", measure);
-    measure();
-
-    return () => {
-      observer.disconnect();
-      element.removeEventListener("scroll", measure);
-    };
-  }, [panels.length, events]);
 
   return (
     <Tabs
@@ -192,12 +169,7 @@ export function DockTabs(props: DockTabsProps): ReactElement {
       variant="default"
     >
       <div className={bottomHeader}>
-        <Tabs.List
-          className={bottomTabList}
-          data-tabs-beyond={tabsBeyond ? "" : undefined}
-          onKeyDownCapture={onKeyDownCapture}
-          ref={list}
-        >
+        <Tabs.List className={bottomTabList} onKeyDownCapture={onKeyDownCapture}>
           {panels.map((panel) => (
             <Tabs.Tab
               {...(dock === "left" ? { className: compactTab } : {})}
@@ -220,7 +192,13 @@ export function DockTabs(props: DockTabsProps): ReactElement {
             </Tabs.Tab>
           )}
         </Tabs.List>
-        <Group flex="none" gap={2} ml="auto" pr="xs" wrap="nowrap">
+        <Group
+          flex="none"
+          gap={2}
+          ml="auto"
+          pr={dock === "left" ? COMPACT_ACTIONS_PAD_PX : "xs"}
+          wrap="nowrap"
+        >
           {props.actions?.(active)}
           {activePanel === undefined ? undefined : <MoveMenu panel={activePanel} />}
           {onHide === undefined ? undefined : (
