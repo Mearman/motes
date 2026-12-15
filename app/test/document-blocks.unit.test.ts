@@ -23,7 +23,7 @@ import { EditGate } from "../src/blocks/edit-gate.ts";
 import { markedBlock } from "../src/blocks/marks.ts";
 import { NameField } from "../src/blocks/names.ts";
 import { toolboxBlocks } from "../src/blocks/toolbox.ts";
-import { loadDocument, readWorkspace, updateDocument } from "../src/blocks/workspace.ts";
+import { loadDocument, loadSteps, readWorkspace, updateDocument } from "../src/blocks/workspace.ts";
 
 const ROOT = join(import.meta.dirname, "..", "..");
 const TEMPLATES = join(ROOT, "src", "models", "documents");
@@ -435,6 +435,28 @@ describe("the look of the blocks", () => {
     const [number] = drawn(LIFE).getBlocksByType("motes_number", false);
     const fields = number?.inputList.flatMap((input) => input.fieldRow) ?? [];
     expect(fields.map((field) => field.name)).toEqual(["value"]);
+  });
+});
+
+describe("drawing a document in steps", () => {
+  it.each(TEMPLATE_DOCUMENTS)("draws %s one hat a step, ending as a whole load does", (_, document) => {
+    const workspace = new Blockly.Workspace();
+    Blockly.serialization.blocks.append({ type: "motes_true" }, workspace);
+    const steps = loadSteps(workspace, document);
+    const [clear, ...hats] = steps;
+    if (clear === undefined) {
+      throw new Error("no step clears the workspace");
+    }
+    clear();
+    expect(workspace.getTopBlocks(false)).toHaveLength(0);
+    hats.forEach((step, index) => {
+      step();
+      expect(workspace.getTopBlocks(false)).toHaveLength(index + 1);
+    });
+    expect(Blockly.serialization.workspaces.save(workspace)).toEqual(
+      Blockly.serialization.workspaces.save(drawn(document)),
+    );
+    expect(workspace.getUndoStack()).toEqual([]);
   });
 });
 
