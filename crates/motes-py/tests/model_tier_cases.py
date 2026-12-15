@@ -1,0 +1,304 @@
+# Copyright 2026 Joseph Mearman
+"""The cases of the model API's members that declare tiers, couplings and signals."""
+
+from __future__ import annotations
+
+from typing import Callable
+
+import motes
+import pytest
+from motes import model as api
+
+from . import expect
+
+SEED = 7
+TICKS = 3
+# The segments of the probe's ring, the sectors its star system places along it, and how far its bodies turn each tick.
+SEGMENTS = 12
+SECTORS = 4
+SPIN = 0.01
+QUANTUM_EXPONENT = -4
+STAR: api.Body = {"name": "Sun", "kind": "star", "au": 0.0, "angle": 0.0, "speed": 0.0}
+# The channel the probe's signals travel on, and the channel of a topopolis's monorail links.
+CHANNEL = 5
+MONORAIL = 3
+# The focus region's centre segment and radius, which keep three segments woken.
+FOCUS_CENTRE = 3
+FOCUS_RADIUS = 1
+
+
+class Tiered:
+    """A model of two tiers: a star system around a ring of segments, each with a patches kind."""
+
+    def __init__(self) -> None:
+        self.m = api.model("tiers")
+        self.sky = self.m.tier("sky")
+        self.ring = self.m.tier("ring")
+        self.sky.ring_system(star="Sun", bodies=[STAR], ring=self.ring, sectors=SECTORS, spin=SPIN)
+        self.ring.topopolis(SEGMENTS, 1, 1, 1)
+        self.body = self.sky.patches(
+            "body",
+            heat=api.conserved(1, QUANTUM_EXPONENT),
+            seen=api.f64(0),
+        )
+        self.segment = self.ring.patches(
+            "segment",
+            heat=api.conserved(1, QUANTUM_EXPONENT),
+            seen=api.f64(0),
+        )
+
+    def flow(self) -> None:
+        """Couple the star system to the ring with no ledger."""
+        self.m.coupling("flow", parent=self.sky, child=self.ring, period=1, ledgers=[])
+
+
+def engine_ring() -> motes.TopopolisSpace:
+    """Return the probe's ring as the engine builds it."""
+    return motes.TopopolisSpace(motes.TopopolisSpec(segments=SEGMENTS))
+
+
+def engine_sky() -> motes.OrbitalSystemSpace:
+    """Return the probe's star system as the engine builds it."""
+    star = motes.OrbitalBodySpec("Sun", motes.OrbitalBodyKind.Star)
+    return motes.OrbitalSystemSpace.around_ring("Sun", [star], engine_ring(), SECTORS, SPIN)
+
+
+def case_model_coupling() -> None:
+    """Check that a ledger keeps the total of its fields across the two tiers."""
+    probe = Tiered()
+    probe.m.coupling(
+        "flow",
+        parent=probe.sky,
+        child=probe.ring,
+        period=1,
+        ledgers=[(probe.body.heat, probe.segment.heat)],
+    )
+    probe.m.metric("heat", lambda: api.total(probe.body.heat) + api.total(probe.segment.heat))
+    world = probe.m.build(SEED)
+    before = world.metrics()["heat"]
+    world.run(TICKS)
+    expect.equal(world.metrics()["heat"], before)
+    with pytest.raises(ValueError, match="already has a coupling"):
+        probe.flow()
+
+
+def case_model_down() -> None:
+    """Check that a down hook runs before the child steps, once declared."""
+    probe = Tiered()
+    probe.flow()
+
+    @probe.m.down("flow")
+    def down() -> None:
+        probe.segment.at(0).set(probe.segment.seen, api.tick() + 1)
+
+    probe.m.metric("seen", lambda: probe.segment.at(0).seen)
+    world = probe.m.build(SEED)
+    world.run(TICKS)
+    expect.equal(world.metrics()["seen"] > 0, True)  # noqa: FBT003
+    with pytest.raises(RuntimeError, match="already has its down hook"):
+        probe.m.down("flow")(down)
+    with pytest.raises(RuntimeError, match="no coupling"):
+        probe.m.down("none")(down)
+
+
+def case_model_up() -> None:
+    """Check that an up hook runs after the child steps."""
+    probe = Tiered()
+    probe.flow()
+
+    @probe.m.down("flow")
+    def down() -> None:
+        probe.segment.at(0).set(probe.segment.seen, api.tick() + 1)
+
+    @probe.m.up("flow")
+    def up() -> None:
+        probe.body.at(0).set(probe.body.seen, probe.segment.at(0).seen)
+
+    probe.m.metric("same", lambda: 1.0 if probe.body.at(0).seen == probe.segment.at(0).seen else 0)
+    world = probe.m.build(SEED)
+    world.run(TICKS)
+    expect.equal(world.metrics()["same"], 1.0)
+    _ = (down, up)
+
+
+def case_model_ring_system() -> None:
+    """Check that a ring system is the engine's star system of the ring."""
+    world = Tiered().m.build(SEED)
+    expected = engine_sky()
+    expect.equal(world.tier_space(0)["cellCount"], expected.cell_count)
+    expect.equal(
+        world.tier_space(0)["centres"],
+        [value for cell in range(expected.cell_count) for value in expected.centre_of(cell)],
+    )
+
+
+def case_model_tier() -> None:
+    """Check that tiers build an atlas, and that a model is one world or tiers, never both."""
+    probe = Tiered()
+    world = probe.m.build(SEED)
+    expect.equal(world.tier_count, 2)
+    expect.equal(probe.m.definition().get("multiTier"), True)  # noqa: FBT003
+    with pytest.raises(RuntimeError, match="has tiers"):
+        probe.m.patches("stray", mark=api.u8())
+    single = api.model("single")
+    single.torus([3, 3])
+    with pytest.raises(RuntimeError, match="one world"):
+        single.tier("late")
+
+
+def case_model_topopolis() -> None:
+    """Check that a topopolis is the engine's ring of the declared counts."""
+    world = Tiered().m.build(SEED)
+    expect.equal(world.tier_space(1)["cellCount"], engine_ring().cell_count)
+    expect.equal(world.tier_space(1)["dimensions"], 3)
+
+
+def case_module_emit() -> None:
+    """Check that an emitted signal arrives at its target on the tick it names."""
+    probe = Tiered()
+
+    @probe.sky.rule("signal", probe.body, "synchronous")
+    def signal(me: api.ModelMote) -> None:
+        cell = api.cell_index(me)
+        api.emit(channel=CHANNEL, kind=1, source=cell, target=cell, arrives=api.tick() + 1, value=1)
+        me.set(probe.body.seen, len(api.received(CHANNEL)))
+
+    probe.m.metric("seen", lambda: api.total(probe.body.seen))
+    world = probe.m.build(SEED)
+    world.run(2)
+    expect.equal(world.metrics()["seen"], float(world.tier_space(0)["cellCount"]))
+    _ = signal
+
+
+def case_module_received() -> None:
+    """Check that only the signals of the channel asked for are received."""
+    probe = Tiered()
+
+    @probe.sky.rule("signal", probe.body, "synchronous")
+    def signal(me: api.ModelMote) -> None:
+        cell = api.cell_index(me)
+        api.emit(channel=CHANNEL, kind=1, source=cell, target=cell, arrives=api.tick() + 1, value=2)
+        api.emit(channel=1, kind=1, source=cell, target=cell, arrives=api.tick() + 1, value=1)
+        me.set(probe.body.seen, sum(api.received(CHANNEL)))
+
+    probe.m.metric("first", lambda: probe.body.at(0).seen)
+    world = probe.m.build(SEED)
+    world.run(2)
+    expect.equal(world.metrics()["first"], 2.0)
+    _ = signal
+
+
+def case_module_focus() -> None:
+    """Check that an active rule visits exactly the segments a focus region keeps woken."""
+    probe = Tiered()
+
+    @probe.ring.setup(1)
+    def setup() -> None:
+        api.focus(0, FOCUS_CENTRE, FOCUS_RADIUS)
+
+    @probe.ring.rule("visit", probe.segment, "synchronous", halo=0)
+    def visit(me: api.ModelMote) -> None:
+        me.set(probe.segment.seen, 1)
+
+    probe.m.metric("visited", lambda: api.total(probe.segment.seen))
+    world = probe.m.build(SEED)
+    world.step()
+    expect.equal(world.metrics()["visited"], float(FOCUS_RADIUS * 2 + 1))
+    _ = (setup, visit)
+
+
+def _at_cell_zero(probe: Tiered, read: Callable[[], object]) -> list[object]:
+    """Run a rule of the ring that records what `read` gives at segment 0, and return it."""
+    seen: list[object] = []
+
+    @probe.ring.rule("read", probe.segment, "synchronous")
+    def record(me: api.ModelMote) -> None:
+        if api.cell_index(me) == 0:
+            seen.append(read())
+
+    probe.m.build(SEED).step()
+    _ = record
+    return seen
+
+
+def case_module_light_delay() -> None:
+    """Check that the light delay is the engine's between two segments."""
+    probe = Tiered()
+    seen = _at_cell_zero(probe, lambda: api.light_delay(0, SEGMENTS // 2))
+    expect.equal(seen, [float(engine_ring().light_delay_ticks(0, SEGMENTS // 2))])
+
+
+def case_module_link_delays() -> None:
+    """Check that the delays of a channel's links are the engine's."""
+    probe = Tiered()
+    seen = _at_cell_zero(probe, lambda: api.link_delays(MONORAIL))
+    links = engine_ring().links(0, MONORAIL)
+    expect.equal(seen, [[float(link.delay) for link in links]])
+
+
+def case_module_link_targets() -> None:
+    """Check that the cells a channel's links lead to are the engine's."""
+    probe = Tiered()
+    seen = _at_cell_zero(probe, lambda: api.link_targets(MONORAIL))
+    links = engine_ring().links(0, MONORAIL)
+    expect.equal(seen, [[float(link.target) for link in links]])
+
+
+def case_module_orbit_position() -> None:
+    """Check that a body's orbit position is the engine's on the running tick."""
+    probe = Tiered()
+    seen: list[list[float]] = []
+
+    @probe.sky.rule("orbit", probe.body, "synchronous")
+    def orbit(me: api.ModelMote) -> None:
+        if api.cell_index(me) == 1:
+            seen.append(api.orbit_position(1))
+
+    probe.m.build(SEED).run(TICKS)
+    expect.equal(seen[-1], engine_sky().position_at_tick(1, TICKS - 1))
+    _ = orbit
+
+
+def case_module_watermark() -> None:
+    """Check that a watermark is part of the atlas's state."""
+    marked = Tiered()
+    marked.flow()
+
+    @marked.m.down("flow")
+    def down() -> None:
+        api.watermark(marked.segment, 0, api.tick())
+
+    plain = Tiered()
+    plain.flow()
+    with_mark = marked.m.build(SEED)
+    without = plain.m.build(SEED)
+    with_mark.step()
+    without.step()
+    expect.equal(with_mark.serialise() == without.serialise(), False)  # noqa: FBT003
+    _ = down
+
+
+def case_module_woken() -> None:
+    """Check that a tier with nothing woken reads no woken cells."""
+    probe = Tiered()
+    probe.m.metric("woken", lambda: float(len(api.woken(probe.segment))))
+    expect.equal(probe.m.build(SEED).metrics()["woken"], 0.0)
+
+
+TIER_CASES: dict[str, Callable[[], None]] = {
+    "model.coupling": case_model_coupling,
+    "model.down": case_model_down,
+    "model.ringSystem": case_model_ring_system,
+    "model.tier": case_model_tier,
+    "model.topopolis": case_model_topopolis,
+    "model.up": case_model_up,
+    "module.emit": case_module_emit,
+    "module.focus": case_module_focus,
+    "module.lightDelay": case_module_light_delay,
+    "module.linkDelays": case_module_link_delays,
+    "module.linkTargets": case_module_link_targets,
+    "module.orbitPosition": case_module_orbit_position,
+    "module.received": case_module_received,
+    "module.watermark": case_module_watermark,
+    "module.woken": case_module_woken,
+}
