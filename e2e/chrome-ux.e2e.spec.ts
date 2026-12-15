@@ -95,29 +95,16 @@ test("a move menu's tooltip shows once the pointer has entered its button again 
   page,
 }) => {
   // A pointer that arrives while the page is still laying out can be reported to a control that is then no longer under it, so the control never sees it enter. The page here is made to miss the first entry, up to the pointer leaving once.
-  await page.addInitScript(() => {
+  await page.addInitScript(`(() => {
     let missing = true;
-    const onButton = (event: Event): boolean =>
-      event.target instanceof Element && event.target.closest('[aria-label="Move Source"]') !== null;
+    const onButton = (event) => event.target instanceof Element && event.target.closest('[aria-label="Move Source"]') !== null;
     for (const type of ["pointerover", "pointerenter", "pointermove", "mouseover", "mouseenter", "mousemove"]) {
-      window.addEventListener(
-        type,
-        (event) => {
-          if (missing && onButton(event)) event.stopImmediatePropagation();
-        },
-        true,
-      );
+      window.addEventListener(type, (event) => { if (missing && onButton(event)) event.stopImmediatePropagation(); }, true);
     }
     for (const type of ["pointerout", "pointerleave", "mouseout", "mouseleave"]) {
-      window.addEventListener(
-        type,
-        (event) => {
-          if (onButton(event)) missing = false;
-        },
-        true,
-      );
+      window.addEventListener(type, (event) => { if (onButton(event)) missing = false; }, true);
     }
-  });
+  })()`);
   await page.setViewportSize({ height: 900, width: 1440 });
   await openFlocking(page);
   await hoverUntilShown(

@@ -32,11 +32,7 @@ test("a toast stays open however long its dismiss button holds the focus, and cl
   await page.clock.fastForward(PAST_THE_COUNTDOWN_MS);
   await page.clock.fastForward(PAST_THE_COUNTDOWN_MS);
   await expect(toast).toBeVisible();
-  await page.evaluate(() => {
-    if (document.activeElement instanceof HTMLElement) {
-      document.activeElement.blur();
-    }
-  });
+  await page.evaluate("document.activeElement.blur()");
   await expect(async () => {
     await page.clock.fastForward(PAST_THE_COUNTDOWN_MS);
     await expect(toast).toHaveCount(0, { timeout: TRY_MS });
