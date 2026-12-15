@@ -281,4 +281,3 @@ export function generatorAccess(): Access {
     write: () => refused("a write"),
   };
 }
-

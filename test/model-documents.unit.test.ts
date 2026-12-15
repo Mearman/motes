@@ -22,7 +22,10 @@ describe("the source of the registered models", () => {
         .map((model) => model.id)
         .toSorted(),
     );
-    expect(existsSync(PROGRAMS), "src/models/programs holds programs the dialect cannot express").toBe(false);
+    expect(
+      existsSync(PROGRAMS),
+      "src/models/programs holds programs the dialect cannot express",
+    ).toBe(false);
   });
 
   it("are each a valid document whose name is the registered id of its file", () => {
