@@ -360,6 +360,34 @@ describe("GitHub Actions workflows", () => {
     });
   });
 
+  describe("the WebAssembly package on other operating systems", () => {
+    /** The systems the package built on Linux must also reproduce every golden digest under Node, since a digest that differs on one platform breaks a shared link there. */
+    const OTHER_SYSTEMS = ["macos-latest", "windows-latest"];
+
+    it("runs the package's own tests under Node on each other system through one matrix", () => {
+      const job = jobs().get("wasm-os");
+      const matrix = isRecord(job?.strategy) ? job.strategy.matrix : undefined;
+      expect(isRecord(matrix) ? matrix.os : undefined).toEqual(OTHER_SYSTEMS);
+      expect(job?.["runs-on"]).toBe("${{ matrix.os }}");
+      expect(job?.needs).toContain("wasm");
+      expect(stepsOf("wasm-os").map((step) => String(step.run))).toContain("pnpm test:wasm");
+    });
+
+    it("tests the package the wasm job built, never a second build", () => {
+      const downloads = stepsOf("wasm-os").filter(
+        (step) => typeof step.uses === "string" && step.uses.startsWith("actions/download-artifact@"),
+      );
+      expect(downloads).toHaveLength(1);
+      expect(isRecord(downloads[0]?.with) ? downloads[0].with.name : undefined).toBe("motes-wasm");
+    });
+
+    it("gates a release on it and lets one system's failure show beside the other", () => {
+      expect(jobs().get("release")?.needs).toContain("wasm-os");
+      const strategy = jobs().get("wasm-os")?.strategy;
+      expect(isRecord(strategy) ? strategy["fail-fast"] : undefined).toBe(false);
+    });
+  });
+
   describe("the browser engine jobs", () => {
     /** How many times shorter than its job's timeout a single test's limit must be, so one hung test fails that test, with its trace, long before the job is cancelled. */
     const TEST_LIMITS_PER_JOB = 5;
