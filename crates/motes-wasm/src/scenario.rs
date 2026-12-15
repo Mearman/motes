@@ -149,6 +149,9 @@ impl EngineAgents {
 #[derive(Debug)]
 pub struct EngineModelWorld {
     inner: ModelWorld,
+    /// The number of tiers in this model world (`1` for single-tier models, `> 1` for hierarchical atlases).
+    #[wasm_bindgen(readonly, js_name = tierCount)]
+    pub tier_count: usize,
 }
 
 #[wasm_bindgen]
@@ -160,7 +163,8 @@ impl EngineModelWorld {
     /// A `RangeError` for an unknown model or a value it refuses.
     pub fn create(id: &str, values: &str, seed: f64) -> Result<Self, JsValue> {
         let chosen: Values = engine(parse(values))?;
-        Ok(Self { inner: engine(ModelWorld::new(id, &chosen, js::to_uint32(seed)))? })
+        let inner = engine(ModelWorld::new(id, &chosen, js::to_uint32(seed)))?;
+        Ok(Self { tier_count: inner.tier_count(), inner })
     }
 
     /// The model's id.
@@ -312,14 +316,6 @@ impl EngineModelWorld {
             .collect()
     }
 
-    /// The number of tiers in this model world (`1` for single-tier models, `> 1` for hierarchical atlases).
-    #[wasm_bindgen(js_name = tierCount)]
-    #[must_use]
-    #[allow(clippy::missing_const_for_fn)]
-    pub fn tier_count(&self) -> usize {
-        self.inner.tier_count()
-    }
-
     /// Snapshot description of tier `tier`'s space.
     ///
     /// # Errors
@@ -327,7 +323,8 @@ impl EngineModelWorld {
     /// A `RangeError` when `tier` is out of range or fails.
     #[wasm_bindgen(js_name = tierSpace)]
     pub fn tier_space(&self, tier: usize) -> Result<EngineSpaceDescription, JsValue> {
-        Ok(EngineSpaceDescription { inner: engine(self.inner.tier_space(tier))? })
+        let inner = engine(self.inner.tier_space(tier))?;
+        Ok(EngineSpaceDescription { dimensions: inner.dimensions, inner })
     }
 
     /// The current orbital telemetry frame as parsed JSON data, or `null` when unavailable.
@@ -393,18 +390,13 @@ impl EngineModelWorld {
 #[derive(Debug)]
 pub struct EngineSpaceDescription {
     inner: SpaceDescription,
+    /// Coordinates per point.
+    #[wasm_bindgen(readonly)]
+    pub dimensions: usize,
 }
 
 #[wasm_bindgen]
 impl EngineSpaceDescription {
-    /// Coordinates per point.
-    #[wasm_bindgen(getter)]
-    #[must_use]
-    #[allow(clippy::missing_const_for_fn)]
-    pub fn dimensions(&self) -> usize {
-        self.inner.dimensions
-    }
-
     /// Total cell count.
     ///
     /// # Errors
