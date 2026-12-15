@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { GIZMO_SOURCES } from "../app/src/components/world-view/gizmo-sources.ts";
+import { storeLayout } from "./support/dock.ts";
 import { settleColours } from "./support/settle.ts";
 
 const SCHEMES = ["light", "dark"] as const;
@@ -9,7 +10,7 @@ const NON_TEXT_MIN = 3;
 const TICKS = 6;
 /** Opening the model page on a loaded machine; this only guards against a hang. */
 const OPEN_MS = 60_000;
-/** The window the plots are read in: wide enough for the stage's plot to show. */
+/** The window the plots are read in. */
 const WINDOW = { height: 1080, width: 1920 };
 
 /**
@@ -55,6 +56,8 @@ for (const scheme of SCHEMES) {
   }) => {
     await page.emulateMedia({ colorScheme: scheme });
     await page.setViewportSize(WINDOW);
+    // The plot is drawn in the Plots panel, which is open: the stage draws its own only where the panel is not.
+    await storeLayout(page, { active: { bottom: "plots" }, bottomOpen: true });
     await page.goto("/#/model/predator-prey");
     const step = page.getByRole("button", { name: "Step" });
     await expect(step).toBeVisible({ timeout: OPEN_MS });
