@@ -41,6 +41,8 @@ export interface Body {
 const TEMPORARY = /^_target\d+$/u;
 const SPAWN_ARGUMENTS = 3;
 const TRANSFER_ARGUMENTS = 4;
+const FOCUS_ARGUMENTS = 3;
+const WATERMARK_ARGUMENTS = 3;
 
 /** How a program writes each kind of statement, one entry per kind the schema defines: a method of a mote or a function of the model API, or the language's own syntax. A change is a set whose value adds to the field being set. */
 export const STATEMENT_FORMS: Readonly<Record<StatementKind, "call" | "method" | "syntax">> = {
@@ -53,6 +55,8 @@ export const STATEMENT_FORMS: Readonly<Record<StatementKind, "call" | "method" |
   continue: "syntax",
   die: "method",
   each: "syntax",
+  emit: "call",
+  focus: "call",
   if: "syntax",
   invoke: "call",
   let: "syntax",
@@ -64,7 +68,11 @@ export const STATEMENT_FORMS: Readonly<Record<StatementKind, "call" | "method" |
   spawn: "call",
   stop: "syntax",
   transfer: "call",
+  watermark: "call",
 };
+
+/** The members of a signal in the order its call names them. */
+const EMISSION = ["channel", "kind", "source", "target", "arrives", "value"] as const;
 
 function squash(context: ParseContext, node: Range): string {
   return context.text.slice(node.from, node.to).replaceAll(/\s+/gu, "");
@@ -464,6 +472,9 @@ function call(context: ParseContext, node: Expr, path: DocumentPath): Read {
       };
     }
     const member = context.member(callee.name);
+    if (member === "emit" || member === "focus" || member === "watermark") {
+      return signalCall(context, { member, node, path });
+    }
     if (member === "spawn" || member === "transfer") {
       if (!context.imported.has(member)) {
         return context.reject(
@@ -514,6 +525,105 @@ function call(context: ParseContext, node: Expr, path: DocumentPath): Read {
     node,
     "a call of a function outside the dialect",
     `${context.text.slice(callee.from, callee.to)}(...) is not a statement of the motes dialect; a statement is an assignment, a call that writes (set, die, ${context.language === "python" ? "move_to" : "moveTo"}, spawn, transfer), an if or a loop`,
+  );
+}
+
+/**
+ * Reads a call of `emit`, `focus` or `watermark`: a signal's members as one object in TypeScript and as keyword arguments in Python, a focus region's number, centre and radius, and a watermark's kind, cell and tick.
+ * @param context - The parse.
+ * @param request - The member called, the call and its path.
+ * @returns The statement.
+ * @throws Rejection when the member is not imported or the arguments are not of its form.
+ */
+function signalCall(
+  context: ParseContext,
+  request: Readonly<{
+    member: "emit" | "focus" | "watermark";
+    node: Expr & { readonly t: "call" };
+    path: DocumentPath;
+  }>,
+): Read {
+  const { member, node, path } = request;
+  const end = node.to;
+  if (!context.imported.has(member)) {
+    return context.reject(
+      node.callee,
+      `${member} without an import`,
+      `${member} is a function of the model API; import it before using it`,
+    );
+  }
+  const args = node.args.map((argument) => argument.value);
+  const a = new Args({ context, node, path }, args);
+  if (member === "focus" && args.length === FOCUS_ARGUMENTS) {
+    return {
+      end,
+      statement: {
+        at: a.expression(1, "at"),
+        id: a.expression(0, "id"),
+        k: "focus",
+        radius: a.expression(2, "radius"),
+      },
+    };
+  }
+  if (member === "watermark" && args.length === WATERMARK_ARGUMENTS) {
+    return {
+      end,
+      statement: {
+        cell: a.expression(1, "cell"),
+        k: "watermark",
+        kind: a.kind(0),
+        tick: a.expression(2, "tick"),
+      },
+    };
+  }
+  if (member === "emit") {
+    const [object] = args;
+    const entries =
+      context.language === "python"
+        ? node.args.map((argument) => ({
+            key: argument.name,
+            range: argument,
+            value: argument.value,
+          }))
+        : object?.t === "object" && args.length === 1
+          ? object.entries.map((entry) => ({ key: entry.key, range: entry, value: entry.value }))
+          : [];
+    if (
+      entries.length === EMISSION.length &&
+      entries.every((entry, index) => entry.key === EMISSION[index])
+    ) {
+      const read = (key: (typeof EMISSION)[number]): Expression => {
+        const entry = entries[EMISSION.indexOf(key)];
+        if (entry === undefined) {
+          throw new Error("a signal has each of its members once they are checked");
+        }
+
+        return expression(context, entry.value, [...path, key]);
+      };
+
+      return {
+        end,
+        statement: {
+          arrives: read("arrives"),
+          channel: read("channel"),
+          k: "emit",
+          kind: read("kind"),
+          source: read("source"),
+          target: read("target"),
+          value: read("value"),
+        },
+      };
+    }
+  }
+
+  return context.reject(
+    node,
+    `a call of ${member} of this form`,
+    member === "emit"
+      ? `emit takes a signal's ${EMISSION.join(", ")}, in that order, ${context.language === "python" ? "as keyword arguments" : "as one object"}`
+      : member === "focus"
+        ? "focus takes a region's number, its centre cell and its radius"
+        : "watermark takes a kind of the tier, a cell and a tick",
   );
 }
 

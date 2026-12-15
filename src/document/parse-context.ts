@@ -32,6 +32,12 @@ export class ParseContext {
   /** The ids of the reporters and procedures the program defines, which a call may name. */
   public readonly routines = new Set<string>();
 
+  /** The index of each tier declared, by the variable that holds it. */
+  public readonly tierVariables = new Map<string, number>();
+
+  /** The name of each tier declared, by the variable that holds it. */
+  public readonly tierIds = new Map<string, string>();
+
   /** The parameters declared, by the variable that holds each. */
   public readonly parameterVariables = new Map<string, string>();
 
@@ -114,6 +120,15 @@ export class ParseContext {
     }
 
     return restored;
+  }
+
+  /**
+   * The tier a name written in the program refers to.
+   * @param name - The name as written.
+   * @returns The tier's name, or `undefined` when no tier is held by that variable.
+   */
+  public tierNamed(name: string): string | undefined {
+    return this.tierIds.get(name);
   }
 
   /**

@@ -1,5 +1,6 @@
 import { categoricalClassCount } from "../web/palettes.ts";
-import { isSmallWorld, isSphere } from "./schema.ts";
+import { isRingSystem, isSmallWorld, isSphere, isTopopolis, tiersOf } from "./schema.ts";
+import { MAX_DENSE_VISIT } from "./loop-bounds.ts";
 import { RESERVED_FIELD_NAMES, RESERVED_IDENTIFIERS } from "./identifiers.ts";
 import { asNumber, expression } from "./validate-expressions.ts";
 import { body, declareLocal } from "./validate-statements.ts";
@@ -8,6 +9,7 @@ import { Scope, expect, fieldNamed, kindNamed } from "./validate-context.ts";
 import type { Diagnostic, DocumentPath } from "./diagnostics.ts";
 import type {
   AgentLayer,
+  Coupling,
   DeclarationKind,
   Field,
   Kind,
@@ -18,12 +20,19 @@ import type {
   Routine,
   Rule,
   SmallWorldSpace,
+  Space,
+  TierView,
 } from "./schema.ts";
-import type { Context } from "./validate-context.ts";
+import type { Context, TierModel } from "./validate-context.ts";
 import type { Expression, ExpressionKind } from "./schema-nodes.ts";
 
-/** The coordinates of a point of the unit sphere. */
+/** The coordinates of a point of the unit sphere, a topopolis or a star system. */
 const SPHERE_AXES = 3;
+/** A geodesic sphere of frequency f has ten f squared faces' worth of vertices plus the two poles. */
+const SPHERE_FACES = 10;
+const SPHERE_POLES = 2;
+/** The docks a topopolis ring has, which its star system places one body at each of: the engine's `DOCK_COUNT`. */
+const RING_DOCKS = 9;
 const U8_MAX = 255;
 const I32_BITS = 31;
 const I32_MIN = -(2 ** I32_BITS);
@@ -109,6 +118,7 @@ function checkGenerated(
     generator: true,
     mode: "seq",
     scope: new Scope(undefined),
+    tier: c.model.kindTiers.get(kind.id) ?? c.tier,
     visited: kind,
   };
   expect(expression(field.e, path, inside), "number", c, {
@@ -215,11 +225,12 @@ function checkAgentLayer(layer: AgentLayer, path: DocumentPath, c: Context): voi
         fieldNamed(kind, name, [...path, "heading", index], c);
       }
     });
-    if (layer.heading.length !== c.model.axes) {
+    const axes = c.model.tiers[c.model.kindTiers.get(layer.kind) ?? c.tier]?.axes;
+    if (axes !== undefined && layer.heading.length !== axes) {
       c.report(
         [...path, "heading"],
         "position-arity",
-        `A heading has ${String(c.model.axes)} fields, one per axis of the space, not ${String(layer.heading.length)}.`,
+        `A heading has ${String(axes)} fields, one per axis of the space, not ${String(layer.heading.length)}.`,
       );
     }
   }
@@ -237,6 +248,13 @@ function checkRule(rule: Rule, path: DocumentPath, c: Context): void {
   const kind = kindNamed(rule.on, [...path, "on"], c);
   if (kind === undefined) {
     return;
+  }
+  if (kind.patch && rule.halo === undefined && c.model.tiers[c.tier]?.dense === true) {
+    c.report(
+      [...path, "on"],
+      "dense-visit",
+      `The tier of ${kind.id} can have more than ${String(MAX_DENSE_VISIT)} cells, so a rule visits its patches with a halo around the woken cells.`,
+    );
   }
   body(
     rule.body,
@@ -287,6 +305,16 @@ interface Namespace {
 
 function namespace(reserved: readonly string[]): Namespace {
   return { reserved, seen: new Set() };
+}
+
+/**
+ * Where a tier's own members are, which a diagnostic of its name points into.
+ * @param tier - The tier.
+ * @param index - Its index.
+ * @returns The path of the tier: the root for the first.
+ */
+function tierPath(tier: TierView, index: number): DocumentPath {
+  return index === 0 ? [] : tier.path;
 }
 
 /**
@@ -448,11 +476,11 @@ function boundsOf(node: Expression, c: Context): readonly [number, number] | und
     : [parameter.min, parameter.max];
 }
 
-function checkNetwork(space: SmallWorldSpace, c: Context): void {
-  checkSize(space.nodes, ["space", "nodes"], c);
-  checkSize(space.reach, ["space", "reach"], c);
+function checkNetwork(space: SmallWorldSpace, path: DocumentPath, c: Context): void {
+  checkSize(space.nodes, [...path, "nodes"], c);
+  checkSize(space.reach, [...path, "reach"], c);
   if (typeof space.rewiring !== "number" && space.rewiring.k !== "param") {
-    const outsiders = sizeOutsiders(space.rewiring, ["space", "rewiring"]);
+    const outsiders = sizeOutsiders(space.rewiring, [...path, "rewiring"]);
     for (const outsider of outsiders) {
       c.report(
         outsider.path,
@@ -461,11 +489,11 @@ function checkNetwork(space: SmallWorldSpace, c: Context): void {
       );
     }
     if (outsiders.length === 0) {
-      asNumber(space.rewiring, ["space", "rewiring"], c, "The rewiring");
+      asNumber(space.rewiring, [...path, "rewiring"], c, "The rewiring");
     }
   } else if (typeof space.rewiring !== "number" && !c.model.params.has(space.rewiring.name)) {
     c.report(
-      ["space", "rewiring"],
+      [...path, "rewiring"],
       "unknown-parameter",
       `The parameter ${space.rewiring.name} is not declared.`,
     );
@@ -475,14 +503,14 @@ function checkNetwork(space: SmallWorldSpace, c: Context): void {
   const rewiring = boundsOf(space.rewiring, c);
   if (nodes !== undefined && nodes[1] < MIN_NODES) {
     c.report(
-      ["space", "nodes"],
+      [...path, "nodes"],
       "network-space",
       `A network has at least ${String(MIN_NODES)} nodes, and ${String(nodes[1])} is the most it can have.`,
     );
   }
   if (nodes !== undefined && reach !== undefined && nodes[1] < RING_SLACK * reach[0] + RING_SLACK) {
     c.report(
-      ["space", "nodes"],
+      [...path, "nodes"],
       "network-space",
       `A ring of at most ${String(nodes[1])} nodes cannot hold even ${String(reach[0])} links on each side, which needs at least ${String(RING_SLACK * reach[0] + RING_SLACK)} nodes.`,
     );
@@ -492,57 +520,196 @@ function checkNetwork(space: SmallWorldSpace, c: Context): void {
     (rewiring[1] < REWIRING_RANGE[0] || rewiring[0] > REWIRING_RANGE[1])
   ) {
     c.report(
-      ["space", "rewiring"],
+      [...path, "rewiring"],
       "network-space",
       `The rewiring is a probability from ${String(REWIRING_RANGE[0])} to ${String(REWIRING_RANGE[1])}, and it can be from ${String(rewiring[0])} to ${String(rewiring[1])}.`,
     );
   }
 }
 
-/** The coordinates of a position in a space: one for each axis of a lattice, one for a network's node and three for the point of a sphere. */
-function spaceAxes(space: MotesDocument["space"]): number {
+/** The coordinates of a position in a space: one for each axis of a lattice, one for a network's node and three for the point of a sphere, a topopolis or a star system. */
+function spaceAxes(space: Space): number {
   if (isSmallWorld(space)) {
     return 1;
   }
 
-  return isSphere(space) ? SPHERE_AXES : space.sizes.length;
+  return isSphere(space) || isTopopolis(space) || isRingSystem(space)
+    ? SPHERE_AXES
+    : space.sizes.length;
 }
 
-function checkSpace(document: MotesDocument, c: Context): void {
-  if (isSmallWorld(document.space)) {
-    checkNetwork(document.space, c);
+/** What a space is, for the blocks that read a topopolis or a star system. */
+function spaceShape(space: Space): TierModel["shape"] {
+  if (isSmallWorld(space)) {
+    return "smallWorld";
+  }
+  if (isSphere(space)) {
+    return "sphere";
+  }
+  if (isTopopolis(space)) {
+    return "topopolis";
+  }
+
+  return isRingSystem(space) ? "ringSystem" : "lattice";
+}
+
+/**
+ * The most cells a space can have over every value of its parameters, as far as its sizes are numbers and numeric parameters; a computed size counts as its least, 1, since nothing bounds it here.
+ * @param space - The space.
+ * @param c - The context.
+ * @returns The most cells.
+ */
+function mostCells(space: Space, c: Context): number {
+  const most = (size: Expression): number => boundsOf(size, c)?.[1] ?? 1;
+  if (isTopopolis(space)) {
+    return most(space.segments) * most(space.axial) * most(space.circ) * most(space.shells);
+  }
+  if (isSmallWorld(space)) {
+    return most(space.nodes);
+  }
+  if (isSphere(space)) {
+    const frequency = most(space.frequency);
+
+    return SPHERE_FACES * frequency * frequency + SPHERE_POLES;
+  }
+  if (isRingSystem(space)) {
+    return space.bodies.length + space.sectors + RING_DOCKS;
+  }
+
+  return space.sizes.reduce<number>((product, size) => product * most(size), 1);
+}
+
+function checkSpace(space: Space, path: DocumentPath, c: Context): void {
+  if (isSmallWorld(space)) {
+    checkNetwork(space, path, c);
 
     return;
   }
-  if (isSphere(document.space)) {
-    checkSize(document.space.frequency, ["space", "frequency"], c);
+  if (isSphere(space)) {
+    checkSize(space.frequency, [...path, "frequency"], c);
 
     return;
   }
-  const { edge } = document.space;
+  if (isTopopolis(space)) {
+    for (const axis of ["segments", "axial", "circ", "shells"] as const) {
+      checkSize(space[axis], [...path, axis], c);
+    }
+
+    return;
+  }
+  if (isRingSystem(space)) {
+    const ring = c.model.tierIds.get(space.ring);
+    if (ring === undefined || c.model.tiers[ring]?.shape !== "topopolis") {
+      c.report(
+        [...path, "ring"],
+        "tier-structure",
+        `The ring of ${space.star} is ${space.ring}, which is not a tier whose space is a topopolis.`,
+      );
+    }
+
+    return;
+  }
+  const { edge } = space;
   if (typeof edge !== "string") {
-    expression(edge, ["space", "edge"], c);
+    expression(edge, [...path, "edge"], c);
   }
-  document.space.sizes.forEach((size, index) => {
-    checkSize(size, ["space", "sizes", index], c);
+  space.sizes.forEach((size, index) => {
+    checkSize(size, [...path, "sizes", index], c);
   });
-  const { nbr } = document.space;
+  const { nbr } = space;
   if (typeof nbr === "string") {
     return;
   }
   const parameter = c.model.params.get(nbr.name);
   if (parameter === undefined) {
-    c.report(["space", "nbr"], "unknown-parameter", `The parameter ${nbr.name} is not declared.`);
+    c.report([...path, "nbr"], "unknown-parameter", `The parameter ${nbr.name} is not declared.`);
   } else if (
     parameter.t !== "choice" ||
     !parameter.choices.every((choice) => choice === "moore" || choice === "von-neumann")
   ) {
     c.report(
-      ["space", "nbr"],
+      [...path, "nbr"],
       "space-neighbourhood",
       `${nbr.name} is not a choice parameter whose choices are all "moore" or "von-neumann".`,
     );
   }
+}
+
+/**
+ * The context of a tier's own blocks: its space and patches, and only its own kinds.
+ * @param c - The document's context.
+ * @param tier - The tier's index.
+ * @returns The context.
+ */
+function inTier(c: Context, tier: number): Context {
+  return { ...c, reach: new Set([tier]), tier };
+}
+
+/**
+ * Checks a ledger of a coupling: a conserved field of the parent's tier and one of the child's, with one quantum.
+ * @param ledger - The ledger.
+ * @param path - Its path.
+ * @param c - The coupling's context.
+ * @param tiers - The parent's and the child's tier.
+ */
+function checkLedger(
+  ledger: Coupling["ledgers"][number],
+  path: DocumentPath,
+  c: Context,
+  tiers: readonly [number | undefined, number | undefined],
+): void {
+  const exponents = (["from", "to"] as const).map((end, index) => {
+    const at = [...path, end];
+    const kind = kindNamed(ledger[end].kind, [...at, "kind"], c);
+    const field =
+      kind === undefined ? undefined : fieldNamed(kind, ledger[end].field, [...at, "field"], c);
+    if (kind !== undefined && c.model.kindTiers.get(kind.id) !== tiers[index]) {
+      c.report(
+        [...at, "kind"],
+        "ledger-field",
+        `${kind.id} is not a kind of the coupling's ${index === 0 ? "parent" : "child"}.`,
+      );
+    }
+
+    return field?.t === "conserved" || (field?.t === "generated" && field.exp !== undefined)
+      ? field.exp
+      : undefined;
+  });
+  const [high, low] = exponents;
+  if (high === undefined || high !== low) {
+    c.report(
+      path,
+      "ledger-field",
+      `A ledger joins two conserved fields of one quantum, not ${ledger.from.kind}.${ledger.from.field} and ${ledger.to.kind}.${ledger.to.field}.`,
+    );
+  }
+}
+
+function checkCoupling(coupling: Coupling, path: DocumentPath, c: Context): void {
+  const parent = c.model.tierIds.get(coupling.parent);
+  const child = c.model.tierIds.get(coupling.child);
+  for (const [end, tier] of [
+    ["parent", parent],
+    ["child", child],
+  ] as const) {
+    if (tier === undefined) {
+      c.report([...path, end], "tier-structure", `${coupling[end]} is not a tier.`);
+    }
+  }
+  if (parent !== undefined && parent === child) {
+    c.report([...path, "child"], "tier-structure", "A coupling joins two different tiers.");
+  }
+  const inside: Context = {
+    ...c,
+    coupling: true,
+    reach: new Set([parent, child].filter((tier) => tier !== undefined)),
+    tier: child ?? 0,
+  };
+  coupling.ledgers.forEach((ledger, index) => {
+    checkLedger(ledger, [...path, "ledgers", index], inside, [parent, child]);
+  });
+  body(coupling.down, [...path, "down"], inside, new Scope(undefined));
+  body(coupling.up, [...path, "up"], inside, new Scope(undefined));
 }
 
 /** One check per kind of declaration; the mapped type makes this table exactly the kinds the schema defines, and the checks run in this order. */
@@ -554,37 +721,73 @@ const declarationChecks: Record<DeclarationKind, DeclarationCheck> = {
       checkParameter(parameter, ["params", index], c.report);
     });
   },
-  space: checkSpace,
-  kind: (document, c, names) => {
-    document.kinds.forEach((kind, index) => {
-      declareName(names, kind.id, ["kinds", index, "id"], c.report);
-    });
-    document.kinds
-      .filter((kind) => kind.patch)
-      .slice(1)
-      .forEach((kind) => {
-        c.report(
-          ["kinds", document.kinds.indexOf(kind), "patch"],
-          "patch-kind-count",
-          `${kind.id} is a second patches kind; a model has at most one.`,
+  tier: (document, c, names) => {
+    const tiers = tiersOf(document);
+    if (tiers.length > 1 && document.tier === undefined) {
+      c.report(["tiers"], "tier-structure", "A document of tiers names its first tier.");
+    }
+    if (tiers.length === 1 && document.tier !== undefined) {
+      c.report(["tier"], "tier-structure", "A document of one world has no tier names.");
+    }
+    tiers.forEach((tier, index) => {
+      if (tier.id !== undefined) {
+        declareName(
+          names,
+          tier.id,
+          [...tierPath(tier, index), index === 0 ? "tier" : "id"],
+          c.report,
         );
+      }
+    });
+  },
+  space: (document, c) => {
+    tiersOf(document).forEach((tier, index) => {
+      checkSpace(tier.space, [...tier.path, "space"], inTier(c, index));
+    });
+  },
+  kind: (document, c, names) => {
+    tiersOf(document).forEach((tier) => {
+      tier.kinds.forEach((kind, index) => {
+        declareName(names, kind.id, [...tier.path, "kinds", index, "id"], c.report);
       });
+      tier.kinds
+        .filter((kind) => kind.patch)
+        .slice(1)
+        .forEach((kind) => {
+          c.report(
+            [...tier.path, "kinds", tier.kinds.indexOf(kind), "patch"],
+            "patch-kind-count",
+            `${kind.id} is a second patches kind; a tier has at most one.`,
+          );
+        });
+    });
   },
   field: (document, c) => {
-    document.kinds.forEach((kind, index) => {
-      const fieldNames = namespace([...RESERVED_IDENTIFIERS, ...RESERVED_FIELD_NAMES]);
-      kind.fields.forEach((field, at) => {
-        const path = ["kinds", index, "fields", at];
-        declareName(fieldNames, field.id, [...path, "id"], c.report);
-        checkField(field, path, c.report);
-        if (field.t === "generated") {
-          checkGenerated(field, kind, [...path, "e"], c);
-        }
+    tiersOf(document).forEach((tier, tierIndex) => {
+      tier.kinds.forEach((kind, index) => {
+        const fieldNames = namespace([...RESERVED_IDENTIFIERS, ...RESERVED_FIELD_NAMES]);
+        kind.fields.forEach((field, at) => {
+          const path = [...tier.path, "kinds", index, "fields", at];
+          declareName(fieldNames, field.id, [...path, "id"], c.report);
+          checkField(field, path, c.report);
+          if (field.t === "generated") {
+            checkGenerated(field, kind, [...path, "e"], inTier(c, tierIndex));
+          }
+        });
       });
     });
   },
   setup: (document, c) => {
-    body(document.setup.body, ["setup", "body"], c, new Scope(undefined));
+    tiersOf(document).forEach((tier, index) => {
+      if (tier.setup !== undefined) {
+        body(
+          tier.setup.body,
+          [...tier.path, "setup", "body"],
+          inTier(c, index),
+          new Scope(undefined),
+        );
+      }
+    });
   },
   routine: (document, c, names) => {
     const recursive = recursiveRoutines(document.routines);
@@ -602,9 +805,19 @@ const declarationChecks: Record<DeclarationKind, DeclarationCheck> = {
   },
   rule: (document, c) => {
     const ruleNames = namespace([]);
-    document.rules.forEach((rule, index) => {
-      declareName(ruleNames, rule.name, ["rules", index, "name"], c.report);
-      checkRule(rule, ["rules", index], c);
+    tiersOf(document).forEach((tier, tierIndex) => {
+      tier.rules.forEach((rule, index) => {
+        const path = [...tier.path, "rules", index];
+        declareName(ruleNames, rule.name, [...path, "name"], c.report);
+        checkRule(rule, path, inTier(c, tierIndex));
+      });
+    });
+  },
+  coupling: (document, c) => {
+    const couplingNames = namespace([]);
+    (document.couplings ?? []).forEach((coupling, index) => {
+      declareName(couplingNames, coupling.name, ["couplings", index, "name"], c.report);
+      checkCoupling(coupling, ["couplings", index], c);
     });
   },
   metric: (document, c) => {
@@ -641,24 +854,46 @@ export const VALIDATED_DECLARATION_KINDS: readonly DeclarationKind[] =
  */
 export function validateDocument(document: MotesDocument): readonly Diagnostic[] {
   const diagnostics: Diagnostic[] = [];
-  const context: Context = {
+  const report: Context["report"] = (path, rule, message) => {
+    diagnostics.push({ message, path, rule });
+  };
+  const tiers = tiersOf(document);
+  const kinds = tiers.flatMap((tier, index) => tier.kinds.map((kind) => ({ index, kind })));
+  const params = new Map(document.params.map((parameter) => [parameter.id, parameter]));
+  const base: Context = {
+    coupling: false,
     generator: false,
     metric: false,
     mode: "setup",
     model: {
-      axes: spaceAxes(document.space),
-      kinds: new Map(document.kinds.map((kind) => [kind.id, kind])),
-      params: new Map(document.params.map((parameter) => [parameter.id, parameter])),
-      patch: document.kinds.find((kind) => kind.patch),
+      kindTiers: new Map(kinds.map(({ index, kind }) => [kind.id, index])),
+      kinds: new Map(kinds.map(({ kind }) => [kind.id, kind])),
+      params,
       routines: routineInfos(document.routines),
+      tierIds: new Map(
+        tiers.flatMap((tier, index) => (tier.id === undefined ? [] : [[tier.id, index] as const])),
+      ),
+      tiers: [],
     },
     nest: { depth: 0, product: 1 },
-    report: (path, rule, message) => {
-      diagnostics.push({ message, path, rule });
-    },
+    reach: "all",
+    report,
     returns: false,
     scope: new Scope(undefined),
+    tier: 0,
     visited: undefined,
+  };
+  const context: Context = {
+    ...base,
+    model: {
+      ...base.model,
+      tiers: tiers.map((tier) => ({
+        axes: spaceAxes(tier.space),
+        dense: mostCells(tier.space, base) > MAX_DENSE_VISIT,
+        patch: tier.kinds.find((kind) => kind.patch),
+        shape: spaceShape(tier.space),
+      })),
+    },
   };
   const names = namespace(RESERVED_IDENTIFIERS);
   for (const check of Object.values(declarationChecks)) {

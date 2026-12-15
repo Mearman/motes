@@ -1,9 +1,8 @@
 import { RESERVED_FIELD_NAMES } from "./identifiers.ts";
 import { expression, kindNamed } from "./parse-expressions.ts";
 import { describe, literalNumber } from "./parse-literals.ts";
-import { metric, rule, saltOf, setup } from "./parse-callbacks.ts";
-import { routine } from "./parse-routines.ts";
-import { bound, modelCall, stringOf, unbound, withTrivia } from "./parse-site.ts";
+import { saltOf } from "./parse-callbacks.ts";
+import { bound, modelCall, stringOf, tierCall, unbound, withTrivia } from "./parse-site.ts";
 import { triviaOf } from "./parse-trivia.ts";
 import { optionName, spell, unspell } from "./print-api.ts";
 import { PALETTES } from "./schema.ts";
@@ -13,7 +12,6 @@ import type { Reading, Request, Site } from "./parse-site.ts";
 import type { Expr, Range } from "./parse-syntax.ts";
 import type { Expression } from "./schema-nodes.ts";
 import type {
-  DeclarationKind,
   Field,
   Kind,
   Lattice,
@@ -52,7 +50,7 @@ const OPTION_NAMES = [
   "unit",
 ];
 
-function positional(context: ParseContext, site: Site, count: number, what: string): Expr[] {
+export function positional(context: ParseContext, site: Site, count: number, what: string): Expr[] {
   const found = site.args
     .filter((argument) => argument.name === undefined)
     .map((argument) => argument.value);
@@ -160,7 +158,7 @@ function textOf(context: ParseContext, candidate: Option): string {
   );
 }
 
-function sequence(context: ParseContext, node: Expr, what: string): readonly Expr[] {
+export function sequence(context: ParseContext, node: Expr, what: string): readonly Expr[] {
   if (node.t !== "list" && node.t !== "tuple") {
     return context.reject(
       node,
@@ -185,20 +183,7 @@ function choiceValue(context: ParseContext, node: Expr): number | string {
   return node.t === "string" ? node.value : literalNumber(context, node);
 }
 
-const SECTIONS = {
-  agentLayer: 9,
-  kind: 3,
-  layer: 8,
-  metric: 7,
-  model: 0,
-  parameter: 1,
-  routine: 4,
-  rule: 6,
-  setup: 5,
-  space: 2,
-} as const;
-
-function parameter(request: Request): Reading {
+export function parameter(request: Request): Reading {
   const { context, program, site } = request;
   modelCall(context, site, "a parameter");
   const [id] = positional(context, site, 1, "a parameter");
@@ -287,7 +272,7 @@ const RANGE_END_WORDING: SizeWording = {
  * @returns The size.
  * @throws Rejection when it is none of those.
  */
-function sizeOf(
+export function sizeOf(
   context: ParseContext,
   node: Expr,
   at: readonly (number | string)[],
@@ -323,14 +308,15 @@ function sizeOf(
   return literalNumber(context, node);
 }
 
-function space(request: Request): Reading {
-  const { context, path, program, site } = request;
-  modelCall(context, site, "the space");
+export function space(request: Request): Reading {
+  const { context, path, site, tier } = request;
+  tierCall(context, site, "the space");
   unbound(context, site);
   const method = unspell(site.callee.method, context.language);
   if (method === "smallWorld") {
     return smallWorld(request);
   }
+
   if (method === "sphere") {
     return sphere(request);
   }
@@ -407,7 +393,7 @@ function space(request: Request): Reading {
 
   return {
     commit: (trivia) => {
-      program.space = withTrivia(node, trivia);
+      tier.space = withTrivia(node, trivia);
     },
     end: site.to,
     head: site.to,
@@ -421,7 +407,7 @@ function space(request: Request): Reading {
  * @throws Rejection when it is not of that form.
  */
 function sphere(request: Request): Reading {
-  const { context, path, program, site } = request;
+  const { context, path, site, tier } = request;
   const [given, ...rest] = site.args.map((argument) => argument.value);
   const { callback } = site;
   // A computed frequency is the one function argument, which the site reads as the call's callback.
@@ -444,7 +430,7 @@ function sphere(request: Request): Reading {
 
   return {
     commit: (trivia) => {
-      program.space = withTrivia(node, trivia);
+      tier.space = withTrivia(node, trivia);
     },
     end: site.to,
     head: site.to,
@@ -458,7 +444,7 @@ function sphere(request: Request): Reading {
  * @throws Rejection when it is not of that form.
  */
 function smallWorld(request: Request): Reading {
-  const { context, path, program, site } = request;
+  const { context, path, site, tier } = request;
   const [nodes, reach, rewiring, salt, ...rest] = site.args.map((argument) => argument.value);
   if (
     nodes === undefined ||
@@ -483,7 +469,7 @@ function smallWorld(request: Request): Reading {
 
   return {
     commit: (trivia) => {
-      program.space = withTrivia(node, trivia);
+      tier.space = withTrivia(node, trivia);
     },
     end: site.to,
     head: site.to,
@@ -511,13 +497,14 @@ function generatedField(
   value: Expr & { readonly t: "call" },
   site: FieldSite,
 ): Field {
-  const [chunk, callback, ...rest] = value.args;
+  const [chunk, callback, exponent, ...rest] = value.args;
   const function_ = callback?.value;
   if (
     chunk === undefined ||
     chunk.name !== undefined ||
     callback === undefined ||
     callback.name !== undefined ||
+    exponent?.name !== undefined ||
     rest.length > 0 ||
     function_?.t !== "function" ||
     function_.result === undefined ||
@@ -528,8 +515,8 @@ function generatedField(
       value,
       `the generated field ${id}`,
       context.language === "python"
-        ? "a generated field is generated(chunk, lambda me: value), a lambda of one expression of the patch me"
-        : "a generated field is generated(chunk, (me) => value), an arrow function of one expression of the patch me",
+        ? "a generated field is generated(chunk, lambda me: value), a lambda of one expression of the patch me, with the exponent of a conserved field's quantum after it"
+        : "a generated field is generated(chunk, (me) => value), an arrow function of one expression of the patch me, with the exponent of a conserved field's quantum after it",
     );
   }
   const { result } = function_;
@@ -538,7 +525,13 @@ function generatedField(
     e = expression(context, result, [...site.path, "e"]);
   });
 
-  return { chunk: literalNumber(context, chunk.value), e, id, t: "generated" };
+  return {
+    chunk: literalNumber(context, chunk.value),
+    e,
+    ...(exponent === undefined ? {} : { exp: literalNumber(context, exponent.value) }),
+    id,
+    t: "generated",
+  };
 }
 
 function fieldOf(context: ParseContext, id: string, value: Expr, site: FieldSite): Field {
@@ -582,9 +575,9 @@ function fieldOf(context: ParseContext, id: string, value: Expr, site: FieldSite
   return reject();
 }
 
-function kind(request: Request): Reading {
-  const { context, path, program, site } = request;
-  modelCall(context, site, "a kind");
+export function kind(request: Request): Reading {
+  const { context, path, site, tier } = request;
+  tierCall(context, site, "a kind");
   const [idNode] = positional(context, site, 1, "a kind");
   const id = stringOf(context, idNode ?? site.call, "a kind's name");
   const variable = bound(context, site, id);
@@ -651,7 +644,7 @@ function kind(request: Request): Reading {
 
   return {
     commit: (trivia) => {
-      program.kinds.push(withTrivia(node, trivia));
+      tier.kinds.push(withTrivia(node, trivia));
     },
     end: site.to,
     head: multiline ? (context.language === "python" ? opener : brace) : site.to,
@@ -678,7 +671,7 @@ function layerBounds(
   ];
 }
 
-function layer(request: Request): Reading {
+export function layer(request: Request): Reading {
   const { context, path, program, site } = request;
   modelCall(context, site, "a layer");
   unbound(context, site);
@@ -726,7 +719,7 @@ function layer(request: Request): Reading {
   };
 }
 
-function agentLayer(request: Request): Reading {
+export function agentLayer(request: Request): Reading {
   const { context, program, site } = request;
   modelCall(context, site, "an agent layer");
   unbound(context, site);
@@ -820,35 +813,3 @@ function agentLayer(request: Request): Reading {
     head: site.to,
   };
 }
-
-/**
- * How a program writes each kind of declaration, one entry per kind the schema defines besides the field, which is written inside its kind: the methods of the model API that declare it and its place in the program.
- */
-export const DECLARATION_RECOGNISERS: Readonly<
-  Record<Exclude<DeclarationKind, "field" | "model">, Recogniser>
-> = {
-  agentLayer: {
-    methods: ["agentLayer"],
-    read: agentLayer,
-    section: SECTIONS.agentLayer,
-  },
-  kind: { methods: ["agents", "patches"], read: kind, section: SECTIONS.kind },
-  layer: { methods: ["layer"], read: layer, section: SECTIONS.layer },
-  metric: { methods: ["metric"], read: metric, section: SECTIONS.metric },
-  parameter: {
-    methods: ["choice", "integer", "real"],
-    read: parameter,
-    section: SECTIONS.parameter,
-  },
-  routine: { methods: [], read: routine, section: SECTIONS.routine },
-  rule: { methods: ["rule"], read: rule, section: SECTIONS.rule },
-  setup: { methods: ["setup"], read: setup, section: SECTIONS.setup },
-  space: {
-    methods: ["bounded", "smallWorld", "space", "sphere", "torus"],
-    read: space,
-    section: SECTIONS.space,
-  },
-};
-
-/** The place of the model declaration, which opens the program. */
-export const MODEL_SECTION = SECTIONS.model;

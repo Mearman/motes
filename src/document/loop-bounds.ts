@@ -18,3 +18,6 @@ export const MAX_LOOP_DEPTH = 4;
 
 /** The most passes the innermost of nested loops runs for one pass of the outermost, counting only constant counts and guards: 256 passes for each cell of the largest registered world. A count that is not a constant (the cells of a kind, the length of a list) is bounded by the world and counts as 1 here. */
 export const MAX_LOOP_PRODUCT = PASSES_PER_CELL * LARGEST_WORLD_CELLS;
+
+/** The most cells an engine system may visit at once over a patches kind with no halo, and the most a list of a kind's motes may hold: the engine's `MAX_DENSE_VISIT`. A tier that can have more cells is visited through a halo around its woken cells. */
+export const MAX_DENSE_VISIT = 1_000_000;

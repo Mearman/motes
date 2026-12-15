@@ -7,8 +7,10 @@ import type {
   Field,
   Lattice,
   Parameter,
+  RingSystemSpace,
   SmallWorldSpace,
   SphereSpace,
+  TopopolisSpace,
 } from "./schema.ts";
 import type { Expression } from "./schema-nodes.ts";
 
@@ -178,11 +180,11 @@ export function writeEdge(
   head: string,
 ): void {
   if (typeof edge === "string") {
-    p.writer.write(`${p.modelVariable}.${edge}(`);
+    p.writer.write(`${p.receiver}.${edge}(`);
 
     return;
   }
-  p.writer.write(`${p.modelVariable}.space(${head}`);
+  p.writer.write(`${p.receiver}.space(${head}`);
   p.expression(edge, [...path, "edge"], ANYWHERE);
   p.writer.write(", ");
 }
@@ -195,7 +197,7 @@ export function writeEdge(
  */
 export function writeSphere(p: Printer, space: SphereSpace, path: DocumentPath): void {
   const python = p.language === "python";
-  p.writer.write(`${p.modelVariable}.sphere(`);
+  p.writer.write(`${p.receiver}.sphere(`);
   writeSize(p, space.frequency, [...path, "frequency"], python ? "lambda: " : "() => ");
 }
 
@@ -210,11 +212,46 @@ export function writeNetwork(p: Printer, space: SmallWorldSpace, path: DocumentP
   const python = p.language === "python";
   const method = python ? "small_world" : "smallWorld";
   const head = python ? "lambda: " : "() => ";
-  w.write(`${p.modelVariable}.${method}(`);
+  w.write(`${p.receiver}.${method}(`);
   writeSize(p, space.nodes, [...path, "nodes"], head);
   w.write(", ");
   writeSize(p, space.reach, [...path, "reach"], head);
   w.write(", ");
   writeSize(p, space.rewiring, [...path, "rewiring"], head);
   w.write(`, ${hexSalt(space.salt)}`);
+}
+
+/**
+ * Writes a topopolis space: the segments, axial, circumferential and radial cells as sizes are, as functions of no arguments in the language.
+ * @param p - The printer.
+ * @param space - The space.
+ * @param path - Its path.
+ */
+export function writeTopopolis(p: Printer, space: TopopolisSpace, path: DocumentPath): void {
+  const head = p.language === "python" ? "lambda: " : "() => ";
+  p.writer.write(`${p.receiver}.topopolis(`);
+  (["segments", "axial", "circ", "shells"] as const).forEach((axis, index) => {
+    if (index > 0) {
+      p.writer.write(", ");
+    }
+    writeSize(p, space[axis], [...path, axis], head);
+  });
+}
+
+/**
+ * The bodies of a ring system as a list literal of records: an object per body in TypeScript, a dictionary per body in Python.
+ * @param p - The printer.
+ * @param space - The space.
+ * @returns The literal.
+ */
+export function bodiesLiteral(p: Printer, space: RingSystemSpace): string {
+  const python = p.language === "python";
+  const key = (name: string): string => (python ? p.string(name) : name);
+  const [open, close] = python ? ["{", "}"] : ["{ ", " }"];
+  const bodies = space.bodies.map(
+    (body) =>
+      `${open}${key("name")}: ${p.string(body.name)}, ${key("kind")}: ${p.string(body.kind)}, ${key("au")}: ${declarationNumber(body.au)}, ${key("angle")}: ${declarationNumber(body.angle)}, ${key("speed")}: ${declarationNumber(body.speed)}${close}`,
+  );
+
+  return `[${bodies.join(", ")}]`;
 }

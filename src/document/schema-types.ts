@@ -59,27 +59,34 @@ export interface ExpressionMembers {
   infinity: { negative?: true | undefined };
   item: { index: Expression; list: Expression };
   length: { list: Expression };
+  lightDelay: { from: Expression; to: Expression };
+  linkDelays: { channel: Expression };
+  linkTargets: { channel: Expression };
   local: { name: string };
   math: { fn: MathFunction; x: Expression; y?: Expression | undefined };
   me: unknown;
   meanNearestNeighbour: { list: Expression; size: Expression };
   minus: { list: Expression; removed: Expression };
+  moteAt: { kind: string; slot: Expression };
   motes: { kind: string };
   neighbours: { of: Expression };
   neighboursOf: { cell: Expression };
   not: { a: Expression };
   numbers: { items: Expression[] };
   occupantCount: { at: Expression; kind: string };
-  occupantsAt: { cell: Expression; kind: string };
   occupants: { at: Expression; kind: string };
+  occupantsAt: { cell: Expression; kind: string };
   of: { field: string; mote: Expression };
   or: { a: Expression; b: Expression };
+  orbitPosition: { cell: Expression };
   param: { name: string };
   pick: { list: Expression };
   pos: { coords: [Expression, ...Expression[]] };
   random: unknown;
+  received: { channel: Expression };
   rem: { a: Expression; b: Expression };
   seed: unknown;
+  slot: { mote: Expression };
   sum: { field: string; kind: string; list: Expression };
   take: { count: Expression; list: Expression };
   tick: unknown;
@@ -87,6 +94,7 @@ export interface ExpressionMembers {
   true: unknown;
   valueNoise: { point: Expression; seed: Expression };
   within: { of: Expression; radius: Expression };
+  woken: { kind: string };
 }
 
 /** A value: a number, or a node that reads, computes or draws one. */
@@ -113,6 +121,15 @@ export interface StatementMembers {
   continue: unknown;
   die: { mote: Expression };
   each: { body: Statement[]; list: Expression; var: string };
+  emit: {
+    arrives: Expression;
+    channel: Expression;
+    kind: Expression;
+    source: Expression;
+    target: Expression;
+    value: Expression;
+  };
+  focus: { at: Expression; id: Expression; radius: Expression };
   if: { clauses: Clause[]; otherwise: Statement[] };
   invoke: { args: Expression[]; name: string };
   let: { name: string; value: Expression };
@@ -124,4 +141,5 @@ export interface StatementMembers {
   spawn: { at: Expression; fields: FieldValue[]; kind: string };
   stop: unknown;
   transfer: { amount: Expression; field: string; from: Expression; kind: string; to: Expression };
+  watermark: { cell: Expression; kind: string; tick: Expression };
 }

@@ -8,40 +8,47 @@ export const VALIDATION_RULES = {
   "axis-range": "A constant axis of a coordinate is a whole number from 0 below the space's axes.",
   "call-arity":
     "A call gives a routine the number of arguments it takes, each of the type of its parameter.",
+  "change-form":
+    "A write of a field to the same field of the same mote plus an amount is a change block, never a set block, since both print as the same text and a program is read back as a change.",
   "choice-literal":
     "A test of a choice parameter names a choice parameter with text choices and one of its choices.",
   "colour-class": "An agent layer's colour class is one of the categorical palette's classes.",
-  "change-form":
-    "A write of a field to the same field of the same mote plus an amount is a change block, never a set block, since both print as the same text and a program is read back as a change.",
   "comment-form":
     "A comment block carries blank lines before it and nothing else, and is not directly followed (no blank line between) by a block that is not a comment, since the comment would read back as that block's own comment line.",
   "conserved-write":
     "A conserved field changes only through a transfer in a rule; only the setup writes it, to establish the total.",
+  "coupling-effect":
+    "A coupling reads and writes the motes of its two tiers and records watermarks; it never draws, spawns, removes, moves or transfers.",
+  "dense-visit":
+    "A tier that can have more cells than a tick may visit has its patches visited only by a rule with a halo, and no block lists them all.",
   "duplicate-name":
     "A name is declared once in its namespace: parameters and kinds share one, fields are per kind, rules and metrics are one each, and a spawn names a field once.",
+  "field-init":
+    "A field's initial value fits its type (u8 in 0 to 255, i32 in the 32-bit range) and a conserved field's lies on its quantum.",
+  "focus-place": "A focus region is added only in a setup, to its own tier.",
   "free-position":
     "A rule reads the position (`at`, `cellIndex`) of a free mote only for the mote it visits, as the model API does, so another agent's cell is found through the cell it stands in.",
   "generated-field": "A generated field belongs to a patches kind.",
   "generator-purity":
     "A generated field is computed from its cell's position, the parameters and the seed alone, so it never reads a field or the world, draws, or calls a routine that does.",
-  "field-init":
-    "A field's initial value fits its type (u8 in 0 to 255, i32 in the 32-bit range) and a conserved field's lies on its quantum.",
   "immutable-local": "A loop variable is never assigned.",
   "kind-mismatch": "A list or mote has the kind the block names.",
   "layer-range":
     "A layer's fixed range has its low end below its high end, and an end that is not a number reads numbers, numeric parameters, arithmetic and maths only.",
-  "math-arity": "A maths function gets the number of arguments it takes.",
-  "loop-nesting":
-    "Loops nest at most four deep in one body, and the constant counts and guards of nested loops multiply to at most 256 passes for each cell of the largest registered world, so a tick has a computable ceiling.",
+  "ledger-field":
+    "A ledger joins a conserved field of the parent tier to a conserved field of the child tier with the same quantum.",
   "loop-control":
     "A break or a continue is inside a loop of the same rule, setup, procedure or metric, never in a routine called from a loop.",
+  "loop-nesting":
+    "Loops nest at most four deep in one body, and the constant counts and guards of nested loops multiply to at most 256 passes for each cell of the largest registered world, so a tick has a computable ceiling.",
+  "math-arity": "A maths function gets the number of arguments it takes.",
   "metric-reporter":
     "A metric reads the world and computes, so it never writes and never draws, and a fold in it runs in the order of the list it loops over.",
-  "noise-octaves": "A constant number of octaves of fractal noise is a whole number of at least 1.",
   "network-space":
     "A small-world network has at least four nodes, a ring that holds its reach (at least twice the reach plus two nodes) and a rewiring from 0 to 1, refused only when no value in the constants and parameter ranges can satisfy it; a combination of values the ranges allow but the network cannot hold is refused when the world is built.",
   "no-patches": "A block that needs the patches is used only when a patches kind is declared.",
   "no-visited-mote": "The visited mote exists only inside a rule.",
+  "noise-octaves": "A constant number of octaves of fractal noise is a whole number of at least 1.",
   "parameter-range":
     "A parameter's default lies within its range (or among its choices), an integer parameter is integral and a range has its low end below its high end.",
   "patch-kind-count": "At most one kind is a patches kind.",
@@ -55,17 +62,25 @@ export const VALIDATION_RULES = {
     "A reporter reads and computes: it never writes, so the order its caller evaluates it in is not part of the meaning.",
   "reserved-identifier":
     "A name the user writes is not a keyword or a name of the model API in either language, nor, for a field, a member of a mote.",
-  schema: "The document has the shape its version defines.",
   "routine-recursion":
     "A routine never calls itself, directly or through others, so every program terminates.",
+  schema: "The document has the shape its version defines.",
   "sequential-only":
     "A rule that runs all motes at once writes only the visited mote, so a write to another mote or the death of another mote needs a sequential rule.",
-  "stop-position":
-    "A stop ends a rule, the setup or a procedure, never a metric or a reporter, which must give a value.",
+  "signal-place":
+    "The signals and links of a cell are read, and a signal is emitted, only in a rule, at the cell it visits.",
+  "space-block":
+    "A block that reads a topopolis or a star system is used in a tier whose space is one.",
   "space-neighbourhood":
     "A neighbourhood given by a parameter names a choice parameter whose choices are all moore or von-neumann.",
   "space-size":
     "A size is a whole number of at least 1, an integer parameter whose smallest value is at least 1, or arithmetic and maths over numbers and parameters, which is computed when a world is built.",
+  "stop-position":
+    "A stop ends a rule, the setup or a procedure, never a metric or a reporter, which must give a value.",
+  "tier-kind":
+    "A rule and a setup name kinds of their own tier, a coupling those of its parent and child, and a metric any kind.",
+  "tier-structure":
+    "A document of tiers names its first tier and every other uniquely, a ring system's ring is a tier whose space is a topopolis, and a coupling joins two different tiers.",
   "transfer-field": "A transfer moves a conserved field.",
   "type-mismatch":
     "Every input has the type its block takes: number, condition, mote, list or position.",
@@ -75,6 +90,8 @@ export const VALIDATION_RULES = {
   "unknown-parameter": "A parameter named is declared.",
   "unknown-routine": "A reporter or procedure called is declared.",
   version: "The document's version is one this library reads.",
+  "watermark-place": "A watermark is recorded only in a coupling.",
+  "woken-place": "The woken cells of a tier are read only in a metric.",
   "wrong-kind-class": "A block that needs patches or agents gets the one it needs.",
 } as const;
 

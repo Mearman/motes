@@ -22,10 +22,20 @@ import {
   same,
 } from "./validate-context.ts";
 import type { DocumentPath } from "./diagnostics.ts";
+import type { Field } from "./schema.ts";
 import type { Expression, Statement, StatementKind, StatementNode } from "./schema-nodes.ts";
 import type { Binding, Context, LoopNest, Ty } from "./validate-context.ts";
 
 // Statements.
+
+/**
+ * Whether a field is conserved: declared so, or generated with the exponent of a quantum.
+ * @param field - The field.
+ * @returns True when only a transfer, a coupling's ledger and the setup change it.
+ */
+function isConserved(field: Field): boolean {
+  return field.t === "conserved" || (field.t === "generated" && field.exp !== undefined);
+}
 
 /**
  * The nest of a loop's body, reporting the loop when it is the first of its nest to go past a bound.
@@ -167,7 +177,7 @@ function writeTarget(
   const kind = mote === undefined ? undefined : c.model.kinds.get(mote.kind);
   if (kind !== undefined) {
     const field = fieldNamed(kind, node.field, [...path, "field"], c);
-    if (field?.t === "conserved" && c.mode !== "setup") {
+    if (field !== undefined && isConserved(field) && c.mode !== "setup") {
       c.report(
         [...path, "field"],
         "conserved-write",
@@ -319,6 +329,21 @@ const statementHandlers: { readonly [K in StatementKind]: StatementHandler<K> } 
       );
     }
   },
+  emit: (node, path, c) => {
+    if (c.visited === undefined || c.mode === "setup") {
+      c.report(
+        path,
+        "signal-place",
+        "A signal is emitted only in a rule, from the cell it visits.",
+      );
+    }
+    asNumber(node.channel, [...path, "channel"], c, "The channel");
+    asNumber(node.kind, [...path, "kind"], c, "The signal's kind");
+    asNumber(node.source, [...path, "source"], c, "The cell it leaves");
+    asNumber(node.target, [...path, "target"], c, "The cell it reaches");
+    asNumber(node.arrives, [...path, "arrives"], c, "The tick it arrives");
+    asNumber(node.value, [...path, "value"], c, "The value it carries");
+  },
   each: (node, path, c) => {
     const list = expression(node.list, [...path, "list"], c);
     const scope = new Scope(c.scope);
@@ -333,6 +358,14 @@ const statementHandlers: { readonly [K in StatementKind]: StatementHandler<K> } 
       expect(list, "list", c, { path: [...path, "list"], what: "The list" });
     }
     body(node.body, [...path, "body"], { ...c, nest: enter(c, path, 1) }, scope);
+  },
+  focus: (node, path, c) => {
+    if (c.mode !== "setup" || c.coupling || c.metric || c.visited !== undefined) {
+      c.report(path, "focus-place", "A focus region is added only in a setup, to its own tier.");
+    }
+    asNumber(node.id, [...path, "id"], c, "The region's number");
+    asNumber(node.at, [...path, "at"], c, "Its centre");
+    asNumber(node.radius, [...path, "radius"], c, "Its radius");
   },
   if: (node, path, c) => {
     node.clauses.forEach((clause, index) => {
@@ -406,6 +439,13 @@ const statementHandlers: { readonly [K in StatementKind]: StatementHandler<K> } 
     asNumber(node.value, [...path, "value"], c, "The element");
   },
   spawn: (node, path, c) => {
+    if (c.coupling) {
+      c.report(
+        path,
+        "coupling-effect",
+        "A coupling never spawns: it moves values between its tiers.",
+      );
+    }
     const kind = kindNamed(node.kind, [...path, "kind"], c);
     if (kind?.patch === true) {
       c.report(
@@ -437,11 +477,19 @@ const statementHandlers: { readonly [K in StatementKind]: StatementHandler<K> } 
       );
     }
   },
+  watermark: (node, path, c) => {
+    if (!c.coupling) {
+      c.report(path, "watermark-place", "A watermark is recorded only in a coupling.");
+    }
+    kindNamed(node.kind, [...path, "kind"], c);
+    asNumber(node.cell, [...path, "cell"], c, "The cell");
+    asNumber(node.tick, [...path, "tick"], c, "The tick");
+  },
   transfer: (node, path, c) => {
     const kind = kindNamed(node.kind, [...path, "kind"], c);
     if (kind !== undefined) {
       const field = fieldNamed(kind, node.field, [...path, "field"], c);
-      if (field !== undefined && field.t !== "conserved") {
+      if (field !== undefined && !isConserved(field)) {
         c.report(
           [...path, "field"],
           "transfer-field",

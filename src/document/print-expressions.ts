@@ -377,8 +377,42 @@ export function expressionTable(syntax: ExpressionSyntax): ExpressionTable {
         node.coords.map((coordinate, index) => argument(p, coordinate, [...path, "coords", index])),
       );
     },
+    lightDelay: (node, p, path) => {
+      callApi(p, "lightDelay", [
+        argument(p, node.from, [...path, "from"]),
+        argument(p, node.to, [...path, "to"]),
+      ]);
+    },
+    linkDelays: (node, p, path) => {
+      callApi(p, "linkDelays", [argument(p, node.channel, [...path, "channel"])]);
+    },
+    linkTargets: (node, p, path) => {
+      callApi(p, "linkTargets", [argument(p, node.channel, [...path, "channel"])]);
+    },
+    orbitPosition: (node, p, path) => {
+      callApi(p, "orbitPosition", [argument(p, node.cell, [...path, "cell"])]);
+    },
     random: (_node, p) => {
       callApi(p, "random", []);
+    },
+    received: (node, p, path) => {
+      callApi(p, "received", [argument(p, node.channel, [...path, "channel"])]);
+    },
+    moteAt: (node, p, path) => {
+      p.writer.write(`${p.name(node.kind)}.at(`);
+      p.expression(node.slot, [...path, "slot"], ANYWHERE);
+      p.writer.write(")");
+    },
+    slot: (node, p, path) => {
+      p.base(node.mote, [...path, "mote"]);
+      p.writer.write(".slot");
+    },
+    woken: (node, p) => {
+      callApi(p, "woken", [
+        () => {
+          p.writer.write(p.name(node.kind));
+        },
+      ]);
     },
     rem: syntax.rem,
     seed: (_node, p) => {
