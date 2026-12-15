@@ -19,6 +19,11 @@ export interface DocumentEditorProps {
   readonly pythonTools?: (text: string) => ReactNode;
   /** Places the control that picks the views, as the source panel puts it in its header's row; the editor draws it on a bar of its own without this. */
   readonly renderBar?: (control: ReactNode) => ReactNode;
+  /**
+   * Gives the editor more height, called with the pixels it lacks for the blocks when it is too short for them and shows the code in their place. Without it the editor says nothing of the height; a page that cannot grow the editor leaves it out.
+   * @param lacking - How many pixels the views' area must grow by.
+   */
+  readonly onEnlarge?: (lacking: number) => void;
 }
 
 /** The props of a code view of the document that is type checked while it is shown. */
@@ -57,7 +62,7 @@ function CheckedTypeScript(props: CheckedTypeScriptProps): ReactElement {
  * @returns The editor.
  */
 export function DocumentEditor(props: DocumentEditorProps): ReactElement {
-  const { onDocument, pythonTools, renderBar } = props;
+  const { onDocument, onEnlarge, pythonTools, renderBar } = props;
   const [state, setState] = useState<EditorState>(() => editorState(props.document));
   const dark = useComputedColorScheme("light") === "dark";
   const update = (next: EditorState): void => {
@@ -109,5 +114,12 @@ export function DocumentEditor(props: DocumentEditorProps): ReactElement {
       codeOf(pane)
     );
 
-  return <PaneEditor renderPane={renderPane} {...(renderBar === undefined ? {} : { renderBar })} />;
+  return (
+    <PaneEditor
+      blocksNeedHeight
+      renderPane={renderPane}
+      {...(onEnlarge === undefined ? {} : { onEnlarge })}
+      {...(renderBar === undefined ? {} : { renderBar })}
+    />
+  );
 }

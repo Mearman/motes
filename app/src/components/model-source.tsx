@@ -12,6 +12,8 @@ import { useEffect, useState } from "react";
 import type { ReactElement, ReactNode, SyntheticEvent } from "react";
 import { runPythonModel } from "../runtime/python-client.ts";
 import { togglePlaying } from "../workbench/commands.tsx";
+import { useLayout } from "../workbench/layout.tsx";
+import { BOTTOM_BLOCKS_HEIGHT } from "../workbench/sizes.ts";
 import { useWorkbenchStatus } from "../workbench/status-store.ts";
 import {
   compactHidden,
@@ -244,6 +246,16 @@ interface BlockModelSourceProps {
  * @returns The section.
  */
 function BlockModelSource(props: BlockModelSourceProps): ReactElement {
+  const layout = useLayout();
+  // Only the bottom panel is short of height for the blocks: the other docks run the window's height.
+  const enlarge =
+    layout.placement.source === "bottom"
+      ? (lacking: number): void => {
+          // A panel dragged to its least is measured as having no height, so what it lacks is a lower bound: the height the source needs there is the one docking it opens at.
+          layout.setBottomHeight(Math.max(BOTTOM_BLOCKS_HEIGHT, layout.bottomHeight + lacking));
+        }
+      : undefined;
+
   return (
     <Stack
       aria-label="Model source"
@@ -258,6 +270,7 @@ function BlockModelSource(props: BlockModelSourceProps): ReactElement {
       <DocumentEditor
         document={props.document}
         {...(props.onDocument === undefined ? {} : { onDocument: props.onDocument })}
+        {...(enlarge === undefined ? {} : { onEnlarge: enlarge })}
         pythonTools={(text) => <PythonRunForm source={text} />}
         renderBar={(control) => <SourceHeader>{control}</SourceHeader>}
       />

@@ -6,8 +6,6 @@ export const ACTIVITY_WIDTH = 76;
 export const SIDE_WIDTH = { initial: 288, max: 560, min: 208 } as const;
 /** The bottom panel's height in pixels. */
 export const BOTTOM_HEIGHT = { initial: 220, max: 640, min: 96 } as const;
-/** The least height of the bottom panel with the source docked in it, in pixels: the editor's bar and a workable view of the program. */
-export const BOTTOM_SOURCE_HEIGHT = 360;
 /** The least width of the source's blocks area for the first statements of a program to show whole at the blocks' starting scale, in pixels: the gallery's programs need from about 420 to 520. */
 export const BLOCKS_MIN_PX = 420;
 /** The width of the block view's toolbox of categories, in pixels. */
@@ -42,3 +40,13 @@ export const SOURCE_BELOW_SHARE = 0.33;
 export const WORLD_STAGE_SHARE = 0.6;
 /** The least height of the blocks' workspace, in pixels, for the blocks to be usable: the toolbox's categories and a few statements show without a scrollbar across them. A shorter workspace shows the code instead, with a way to give the blocks the height. */
 export const BLOCKS_WORKSPACE_MIN_PX = 240;
+/** The height the blocks view's tools and the view's frame take above and around the workspace, in pixels: a tool button, its padding and the borders. */
+const BLOCKS_CHROME_PX = 36;
+/** The least height of the area the editor's views are drawn in for the blocks to have {@link BLOCKS_WORKSPACE_MIN_PX}, in pixels. */
+export const BLOCKS_PANE_MIN_PX = BLOCKS_WORKSPACE_MIN_PX + BLOCKS_CHROME_PX;
+/** The height the bottom panel takes above the editor's views with the source docked in it, in pixels: the panel's tabs, the source header and the source panel's padding. */
+const BOTTOM_SOURCE_CHROME_PX = 108;
+/** The height at which a first visit opens the bottom panel with the source docked in it when the window has the room: the blocks have their least workspace. */
+export const BOTTOM_BLOCKS_HEIGHT = BLOCKS_PANE_MIN_PX + BOTTOM_SOURCE_CHROME_PX;
+/** The least height the stage keeps above a bottom panel opened for the blocks, in pixels: the model's name, its run controls and a world to read. A window too short for both opens the bottom panel at its share of the height, with the code in place of the blocks. */
+export const STAGE_MIN_HEIGHT_PX = 300;

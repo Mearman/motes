@@ -30,7 +30,7 @@ import type {
 } from "./dock-layout.ts";
 import { log } from "./output-log.ts";
 import { useWorkbenchStatus } from "./status-store.ts";
-import { BOTTOM_SOURCE_HEIGHT, PANES_PX, THREE_COLUMNS_PX, TWO_VIEWS_PX } from "./sizes.ts";
+import { BOTTOM_BLOCKS_HEIGHT, PANES_PX, THREE_COLUMNS_PX, TWO_VIEWS_PX } from "./sizes.ts";
 
 /** The width below which the workbench shows one pane at a time: Mantine's `sm` breakpoint. */
 export const NARROW_QUERY = "(max-width: 47.99em)";
@@ -149,8 +149,8 @@ export function LayoutProvider(props: LayoutProviderProps): ReactElement {
     const place = (panel: Panel, dock: Dock): void => {
       dispatch({ dock, panel, type: "place" });
       // The source needs more room than the events; docking it below grows a short panel to the least height the editor works in.
-      if (panel === "source" && dock === "bottom" && resolved.bottomHeight < BOTTOM_SOURCE_HEIGHT) {
-        dispatch({ dock: "bottom", size: BOTTOM_SOURCE_HEIGHT, type: "size" });
+      if (panel === "source" && dock === "bottom" && resolved.bottomHeight < BOTTOM_BLOCKS_HEIGHT) {
+        dispatch({ dock: "bottom", size: BOTTOM_BLOCKS_HEIGHT, type: "size" });
       }
     };
     const show = (panel: Panel): void => {
