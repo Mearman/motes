@@ -9,6 +9,8 @@ const WINDOW = { height: 900, width: 1440 } as const;
 const SHOWN_WITHIN_MS = 1000;
 /** A lazily loaded page on a loaded machine is slow to open; this only guards against a hang. */
 const PAGE_OPEN_MS = 60_000;
+/** How often the status is read while the hats are drawn, in milliseconds: often enough to see the count move between hats. */
+const POLL_MS = 50;
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 /** What the status says while the hats are drawn: how many are drawn of how many there are. */
 const PROGRESS = /^Drawing the blocks, \d+ of \d+ hats$/u;
@@ -44,7 +46,7 @@ test("a status naming the blocks shows within a second of the blocks view openin
 
         return host.getAttribute("data-drawing");
       },
-      { intervals: [50], timeout: PAGE_OPEN_MS },
+      { intervals: [POLL_MS], timeout: PAGE_OPEN_MS },
     )
     .toBe("false");
   // Hats are drawn one at a time, so the count moves: a status that only said "drawing" would leave a long draw looking stuck.

@@ -3,7 +3,7 @@ import { checkDocument } from "@mearman/motes/document";
 import type { CheckResult, Diagnostic, DocumentPath, MotesDocument } from "@mearman/motes/document";
 import * as Blockly from "blockly/core";
 import * as English from "blockly/msg/en";
-import { ActionIcon, Tooltip } from "@mantine/core";
+import { ActionIcon, Loader, Text, Tooltip } from "@mantine/core";
 import IconArrowBackUp from "@tabler/icons-react/icons/IconArrowBackUp";
 import IconArrowForwardUp from "@tabler/icons-react/icons/IconArrowForwardUp";
 import IconFocusCentered from "@tabler/icons-react/icons/IconFocusCentered";
@@ -16,6 +16,7 @@ import { BLOCKLY_MEDIA_DIRECTORY } from "../offline/paths.ts";
 import { BLOCKS_THEMES } from "../theme/blockly-theme.ts";
 import {
   blocksView,
+  drawing as drawingClass,
   moreToRight,
   tools,
   workspace as workspaceClass,
@@ -191,6 +192,45 @@ const TOOL_ACTIONS: Readonly<Record<ToolAction, (session: DocumentSession) => vo
   },
 };
 
+/** How far a document drawn in steps has got: the hats drawn of all its hats. */
+interface DrawProgress {
+  readonly done: number;
+  readonly total: number;
+}
+
+/** The longest the draw waits for the browser to paint between two hats, in milliseconds: a hidden tab never paints, and the draw must go on there. */
+const PAINT_WAIT_MS = 100;
+
+/**
+ * Calls a function after the browser has had the chance to paint, so what the last step changed (the progress shown) is on screen before the next, long, step blocks the page.
+ * @param next - What to call.
+ * @returns A function that cancels the call.
+ */
+function afterPaint(next: () => void): () => void {
+  const pending: {
+    frame?: number;
+    inner?: ReturnType<typeof setTimeout>;
+    limit?: ReturnType<typeof setTimeout>;
+  } = {};
+  const cancel = (): void => {
+    if (pending.frame !== undefined) {
+      cancelAnimationFrame(pending.frame);
+    }
+    clearTimeout(pending.inner);
+    clearTimeout(pending.limit);
+  };
+  const run = (): void => {
+    cancel();
+    next();
+  };
+  pending.limit = setTimeout(run, PAINT_WAIT_MS);
+  pending.frame = requestAnimationFrame(() => {
+    pending.inner = setTimeout(run);
+  });
+
+  return cancel;
+}
+
 /** A drawn workspace and what it stands for: the document it last drew or reported, the path of each block, and the blocks it marked. */
 class DocumentSession {
   public readonly workspace: Blockly.WorkspaceSvg;
@@ -198,8 +238,11 @@ class DocumentSession {
   /** The element the workspace is drawn in, which is hidden and takes no input while a document is drawn in steps, and says when one is whole: `data-drawing` is "true" for exactly as long as it is hidden and "false" once the workspace is whole and shown, so a check that reads the blocks waits for "false" and does not take the page's load for the blocks being drawn. */
   private readonly host: HTMLElement;
 
-  /** The next step of a document being drawn in steps, if one is waiting. */
-  private nextStep: ReturnType<typeof setTimeout> | undefined;
+  /** Cancels the next step of a document being drawn in steps, if one is waiting. */
+  private cancelStep: (() => void) | undefined;
+
+  /** Called with how far a document drawn in steps has got after each hat, and with `undefined` once it is whole or dropped. */
+  public onProgress: ((progress: DrawProgress | undefined) => void) | undefined;
 
   /** The findings last given, marked again once a document drawn in steps is whole. */
   private diagnostics: readonly Diagnostic[] = [];
@@ -255,8 +298,9 @@ class DocumentSession {
 
   /** Stops a document being drawn in steps, as the view goes away. */
   public stop(): void {
-    clearTimeout(this.nextStep);
-    this.nextStep = undefined;
+    this.cancelStep?.();
+    this.cancelStep = undefined;
+    this.onProgress?.(undefined);
   }
 
   /**
@@ -269,11 +313,16 @@ class DocumentSession {
     this.host.inert = true;
     this.host.style.visibility = "hidden";
     this.host.dataset.drawing = "true";
-    const steps = loadSteps(this.workspace, document).values();
+    const all = loadSteps(this.workspace, document);
+    // The first step clears the workspace; each of the others draws a hat.
+    const total = all.length - 1;
+    const steps = all.entries();
+    this.onProgress?.({ done: 0, total });
     const run = (): void => {
       const step = steps.next();
       if (step.done === true) {
-        this.nextStep = undefined;
+        this.cancelStep = undefined;
+        this.onProgress?.(undefined);
         this.workspace.clearUndo();
         this.finish();
         this.loading = false;
@@ -290,10 +339,13 @@ class DocumentSession {
 
         return;
       }
-      step.value();
-      this.nextStep = setTimeout(run);
+      const [index, draw] = step.value;
+      draw();
+      this.onProgress?.({ done: index, total });
+      this.cancelStep = afterPaint(run);
     };
-    run();
+    // The first step waits too: the progress is on screen before the first hat, which can take seconds, blocks the page.
+    this.cancelStep = afterPaint(run);
   }
 
   /** Lays out the hats of a drawn document and reads the path of each block, none of which is an edit to undo. */
@@ -358,6 +410,7 @@ export function DocumentBlocksView(props: DocumentBlocksViewProps): ReactElement
   const initial = useRef({ dark, document });
   const edit = useRef(onEdit);
   const [more, setMore] = useState(false);
+  const [progress, setProgress] = useState<DrawProgress | undefined>(undefined);
   useEffect(() => {
     edit.current = onEdit;
   }, [onEdit]);
@@ -392,6 +445,7 @@ export function DocumentBlocksView(props: DocumentBlocksViewProps): ReactElement
     search.init();
     const current = new DocumentSession(workspace, search, first.document, parent);
     session.current = current;
+    current.onProgress = setProgress;
     current.draw(first.document);
     let timer: ReturnType<typeof setTimeout> | undefined;
     const listener = (event: Blockly.Events.Abstract): void => {
@@ -488,6 +542,12 @@ export function DocumentBlocksView(props: DocumentBlocksViewProps): ReactElement
       </div>
       <div className={workspaceFrame}>
         <div aria-label="Blocks" className={workspaceClass} ref={host} role="region" />
+        {progress === undefined ? undefined : (
+          <div className={drawingClass} role="status">
+            <Loader size="sm" />
+            <Text size="sm">{`Drawing the blocks, ${String(progress.done)} of ${String(progress.total)} hats`}</Text>
+          </div>
+        )}
         {more ? <div aria-hidden className={moreToRight} data-cue="right" /> : undefined}
       </div>
     </div>

@@ -152,6 +152,21 @@ export const workspaceFrame = style({
   position: "relative",
 });
 
+/** The notice over the workspace while its blocks are drawn, centred on the panel's colour: the workspace under it is hidden until whole. */
+export const drawing = style({
+  alignItems: "center",
+  backgroundColor: workbench.panel,
+  bottom: 0,
+  display: "flex",
+  flexDirection: "column",
+  gap: vars.spacing.sm,
+  justifyContent: "center",
+  left: 0,
+  position: "absolute",
+  right: 0,
+  top: 0,
+});
+
 /** The width of the cue's fade, in pixels. */
 const CUE_WIDTH_PX = 24;
 
