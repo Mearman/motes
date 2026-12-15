@@ -13,6 +13,8 @@ const NON_TEXT_MIN = 3;
 const MIN_VARIATION = 0.02;
 /** The smallest side a thumbnail is drawn at on screen, in pixels, so a hairline strip does not pass as a picture. */
 const MIN_SIDE_PX = 40;
+/** The widest strip of the card's background that may show beside or above a thumbnail, in pixels: none, with a pixel's allowance for rounding. */
+const BAND_MAX_PX = 1;
 /** Opening the gallery on a loaded machine; this only guards against a hang. */
 const OPEN_MS = 60_000;
 
@@ -48,6 +50,9 @@ const measure = `(() => {
     const box = canvas.getBoundingClientRect();
     if (Math.min(box.width, box.height) < side) problems.push(name + ": drawn only " + Math.round(Math.min(box.width, box.height)) + " px across");
     if (Math.abs(box.width / box.height - canvas.width / canvas.height) > 0.02) problems.push(name + ": drawn " + Math.round(box.width) + " by " + Math.round(box.height) + " for a picture " + canvas.width + " by " + canvas.height);
+    const frameBox = canvas.parentElement.getBoundingClientRect();
+    const band = Math.max(Math.abs(frameBox.width - box.width), Math.abs(frameBox.height - box.height));
+    if (band > ${String(BAND_MAX_PX)}) problems.push(name + ": a band of " + Math.round(band) + " px between the picture and the card's edge");
     const style = getComputedStyle(canvas);
     const edge = parseFloat(style.outlineWidth) > 0 && style.outlineStyle !== "none" ? ratio(rgb(style.outlineColor), frame) : 0;
     if (edge < least) problems.push(name + ": its edge is only " + edge.toFixed(2) + " against the card");

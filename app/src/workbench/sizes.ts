@@ -40,3 +40,5 @@ export const PANES_PX = 768;
 export const SOURCE_BELOW_SHARE = 0.33;
 /** The least share of the stage's height the world's drawn side takes when the source is below the stage: the rest is the model's name, its run controls and the stage's padding. */
 export const WORLD_STAGE_SHARE = 0.6;
+/** The least height of the blocks' workspace, in pixels, for the blocks to be usable: the toolbox's categories and a few statements show without a scrollbar across them. A shorter workspace shows the code instead, with a way to give the blocks the height. */
+export const BLOCKS_WORKSPACE_MIN_PX = 240;
