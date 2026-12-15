@@ -10,6 +10,8 @@ export const VIEWS: readonly View[] = ["Blocks", "TypeScript", "Python"];
 /** The name of the region that stands for the blocks of a model that has none. */
 export const CODE_ONLY = "Blocks, code only";
 
+/** The name of the button that gives a panel too short for the blocks the height they need. */
+const ENLARGE = "Enlarge the panel for the blocks";
 /** How long one try at picking a view waits for its control and its frame before the control is read again. */
 const TRY_MS = 5000;
 /** Drawing the blocks, parsing the code or starting the type check's worker on a loaded machine; this only guards against a hang. */
@@ -53,6 +55,11 @@ export async function showView(page: Page, view: View): Promise<void> {
   const frame = viewFrame(page, view);
   // The editor swaps its toggles for the switcher as its width changes, so the control is read afresh on each try until the view shows.
   await expect(async () => {
+    // A panel too short for the blocks shows the code in their place until it is enlarged.
+    const enlarge = editor.getByRole("button", { name: ENLARGE });
+    if (view === "Blocks" && (await enlarge.isVisible())) {
+      await enlarge.click({ timeout: TRY_MS });
+    }
     const toggle = editor.getByRole("group", { name: "Views" }).getByRole("button", { name: view });
     if (await toggle.isVisible()) {
       if ((await toggle.getAttribute("aria-pressed")) !== "true") {

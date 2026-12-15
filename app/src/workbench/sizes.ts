@@ -46,7 +46,5 @@ const BLOCKS_CHROME_PX = 36;
 export const BLOCKS_PANE_MIN_PX = BLOCKS_WORKSPACE_MIN_PX + BLOCKS_CHROME_PX;
 /** The height the bottom panel takes above the editor's views with the source docked in it, in pixels: the panel's tabs, the source header and the source panel's padding, and a margin so that a late font or a wrapped header does not take the blocks below their least height. */
 const BOTTOM_SOURCE_CHROME_PX = 120;
-/** The height at which a first visit opens the bottom panel with the source docked in it when the window has the room: the blocks have their least workspace. */
+/** The height the bottom panel is given for the source's blocks, in pixels: when the source is docked there and when the panel is enlarged for them, which a first visit leaves to the user so that the world keeps its share of the stage. */
 export const BOTTOM_BLOCKS_HEIGHT = BLOCKS_PANE_MIN_PX + BOTTOM_SOURCE_CHROME_PX;
-/** The least height the stage keeps above a bottom panel opened for the blocks, in pixels: the model's name, its run controls and a world to read. A window too short for both opens the bottom panel at its share of the height, with the code in place of the blocks. */
-export const STAGE_MIN_HEIGHT_PX = 300;

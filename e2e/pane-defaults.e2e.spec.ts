@@ -7,10 +7,24 @@ import { settleColours } from "./support/settle.ts";
 
 const SCREENSHOTS = join(import.meta.dirname, "screenshots");
 const SCHEMES = ["light", "dark"] as const;
-/** The windows a first visit's pane defaults were chosen from, with the views the editor shows at its first width and where the source docks. */
+/** The windows a first visit's pane defaults were chosen from, with the views the editor shows at its first width, where the source docks and whether the panel is too short for the blocks, which show the code in their place until it is enlarged. */
 const FIRST_VISITS = [
-  { dock: "right", height: 1080, name: "1920x1080", views: ["Blocks", "TypeScript"], width: 1920 },
-  { dock: "bottom", height: 800, name: "1280x800", views: ["Blocks", "TypeScript"], width: 1280 },
+  {
+    dock: "right",
+    height: 1080,
+    held: false,
+    name: "1920x1080",
+    views: ["Blocks", "TypeScript"],
+    width: 1920,
+  },
+  {
+    dock: "bottom",
+    height: 800,
+    held: true,
+    name: "1280x800",
+    views: ["TypeScript"],
+    width: 1280,
+  },
 ] as const;
 /** Opening the model page loads Blockly, the parsers and the engine on a loaded machine; this only guards against a hang. */
 const OPEN_MS = 60_000;
@@ -48,7 +62,9 @@ for (const visit of FIRST_VISITS) {
         ),
       );
       await expect(
-        editor.locator('section[aria-label="Blocks"] .blocklyDraggable').first(),
+        visit.held
+          ? editor.getByRole("button", { name: "Enlarge the panel for the blocks" })
+          : editor.locator('section[aria-label="Blocks"] .blocklyDraggable').first(),
       ).toBeVisible({ timeout: OPEN_MS });
       const world = await page.getByRole("region", { name: "Model pane" }).boundingBox();
       expect(world?.width ?? 0).toBeGreaterThanOrEqual(STAGE_COMFORT_PX);

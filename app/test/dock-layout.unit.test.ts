@@ -10,16 +10,7 @@ import {
   serialise,
 } from "../src/workbench/dock-layout.ts";
 import type { Action, Env, Stored } from "../src/workbench/dock-layout.ts";
-import {
-  BOTTOM_BLOCKS_HEIGHT,
-  BOTTOM_HEIGHT,
-  HEADER_HEIGHT,
-  SIDE_WIDTH,
-  SOURCE_BELOW_SHARE,
-  SOURCE_WIDTH,
-  STAGE_MIN_HEIGHT_PX,
-  STATUS_HEIGHT,
-} from "../src/workbench/sizes.ts";
+import { BOTTOM_HEIGHT, SIDE_WIDTH, SOURCE_WIDTH } from "../src/workbench/sizes.ts";
 
 /** A window wide enough for three columns, with a model open. */
 const WIDE: Env = {
@@ -78,18 +69,6 @@ describe("the dock layout's defaults", () => {
     );
     expect(chosen.placement.source).toBe("right");
     expect(chosen.bottomOpen).toBe(false);
-  });
-
-  it("opens the bottom panel for the source tall enough for the blocks when the stage keeps its least height above it, and at its share of the height otherwise", () => {
-    const chrome = HEADER_HEIGHT + STATUS_HEIGHT;
-    const enough = BOTTOM_BLOCKS_HEIGHT + STAGE_MIN_HEIGHT_PX + chrome;
-    expect(resolveLayout(EMPTY, { ...MIDDLE, windowHeight: enough }).bottomHeight).toBe(
-      BOTTOM_BLOCKS_HEIGHT,
-    );
-    const short = enough - 1;
-    expect(resolveLayout(EMPTY, { ...MIDDLE, windowHeight: short }).bottomHeight).toBe(
-      Math.round((short - chrome) * SOURCE_BELOW_SHARE),
-    );
   });
 
   it("keeps every size within its bounds, whatever is stored", () => {
