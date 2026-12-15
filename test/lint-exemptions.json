@@ -1,1 +1,32 @@
-{ "allowed": [] }
+{
+  "allowed": [
+    {
+      "count": 2,
+      "evidence": "Removing the allow and declaring the method `pub const fn` fails to compile with `error: can only #[wasm_bindgen] non-const functions` (wasm-bindgen 0.2.130, checked with `cargo clippy --workspace --all-targets --all-features -- -D warnings`).",
+      "fragment": "missing_const_for_fn",
+      "path": "crates/motes-wasm/src/scenario.rs",
+      "reason": "A `#[wasm_bindgen]` export cannot be a `const fn`, so clippy's `missing_const_for_fn` asks for a signature the binding generator rejects; the body only reads a field of the wrapped value."
+    },
+    {
+      "count": 1,
+      "evidence": "Removing the allow and declaring the method `pub const fn` fails to compile with `error: can only #[wasm_bindgen] non-const functions` (wasm-bindgen 0.2.130, checked with `cargo clippy --workspace --all-targets --all-features -- -D warnings`).",
+      "fragment": "missing_const_for_fn",
+      "path": "crates/motes-wasm/src/atlas.rs",
+      "reason": "A `#[wasm_bindgen]` export cannot be a `const fn`, so clippy's `missing_const_for_fn` asks for a signature the binding generator rejects; the body only reads a field of the wrapped value."
+    },
+    {
+      "count": 1,
+      "evidence": "crates/motes-py/src/spaces.rs, TopopolisSpec::new, whose pyo3 signature lists the ten parameters, and crates/motes-py/python/motes/_motes.pyi, whose TopopolisSpec.__new__ declares the same ten.",
+      "fragment": "too_many_arguments",
+      "path": "crates/motes-py/src/spaces.rs",
+      "reason": "The topopolis specification is built by one Python constructor whose ten keyword arguments, each with a default, are its public signature; a PyO3 constructor takes its arguments as Rust parameters, so the arity cannot be lowered without changing the Python API."
+    },
+    {
+      "count": 1,
+      "evidence": "crates/motes-py/src/world.rs and atlas.rs declare the parameter as id in add_focus, remove_focus and FocusRegion, and the Python package job runs mypy.stubtest against the compiled module.",
+      "fragment": "ignorelist",
+      "path": "crates/motes-py/pyproject.toml",
+      "reason": "Ruff reports a parameter named id as shadowing a builtin, but id is the published keyword name of add_focus, remove_focus and FocusRegion, which the compiled module fixes; renaming it in the stub would make the stub disagree with the module and renaming it in the module would break keyword callers."
+    }
+  ]
+}

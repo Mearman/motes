@@ -57,3 +57,7 @@ line-length = 100
 
 [tool.ruff.lint]
 select = ["ALL"]
+
+[tool.ruff.lint.flake8-builtins]
+# `id` is the public keyword name of the focus methods, which the extension module fixes (`crates/motes-py/src`); listed with its reason in `test/lint-exemptions.json`.
+ignorelist = ["id"]
