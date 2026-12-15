@@ -1,7 +1,13 @@
 import type { AgentLayerSpec, LayerSpec, ParameterSpec, ParameterValue } from "../models.ts";
 import { checkValue, buildWorld, layersOf } from "./build.ts";
 import { current, currentValues, kindOf, spendWork } from "./frame.ts";
-import type { Declaration, KindDeclaration, SpaceDeclaration, TierDeclaration } from "./frame.ts";
+import type {
+  CouplingDeclaration,
+  Declaration,
+  KindDeclaration,
+  SpaceDeclaration,
+  TierDeclaration,
+} from "./frame.ts";
 import { DEFAULT_BASELINE_TICKS, checkedCell } from "./functions.ts";
 import { handleOf, listOf, moteOf } from "./motes.ts";
 import { indicesBelow } from "./work.ts";
@@ -358,10 +364,11 @@ function tierMembers(
       if (declared.tier !== tier) {
         throw new RangeError(`${kind.name} is not a kind of ${found.name ?? declaration.id}`);
       }
-      const { halo, mode, period } =
-        typeof schedule === "string"
-          ? { halo: undefined, mode: schedule, period: FIRST_PERIOD }
-          : schedule;
+      const {
+        halo,
+        mode,
+        period = FIRST_PERIOD,
+      } = typeof schedule === "string" ? { halo: undefined, mode: schedule } : schedule;
       found.rules.push({
         kind: kind.name,
         mode,
@@ -432,6 +439,30 @@ function tierIndex(declaration: Readonly<Declaration>, tier: Readonly<Tier>): nu
 }
 
 /**
+ * A coupling a hook is declared for.
+ * @param declaration - The model's declaration.
+ * @param name - The coupling's name.
+ * @param hook - The hook being declared.
+ * @returns The coupling.
+ * @throws Error for a coupling not declared, or one that already has the hook.
+ */
+function couplingNamed(
+  declaration: Readonly<Declaration>,
+  name: string,
+  hook: "down" | "up",
+): CouplingDeclaration {
+  const coupling = declaration.couplings.find((found) => found.name === name);
+  if (coupling === undefined) {
+    throw new Error(`${declaration.id} has no coupling ${name}`);
+  }
+  if (coupling[hook] !== undefined) {
+    throw new Error(`the coupling ${name} already has its ${hook} hook`);
+  }
+
+  return coupling;
+}
+
+/**
  * Declares a model.
  * @param id - Lower-case words joined by hyphens or underscores, used in links.
  * @param options - Title, summary, category and baseline length.
@@ -482,20 +513,34 @@ export function model(id: string, options: Readonly<ModelOptions> = {}): Model {
 
       return new ChoiceParameter(name);
     },
-    coupling: (name, { child, down, ledgers, parent, period, up }) => {
+    coupling: (name, { child, ledgers, parent, period }) => {
       checkName("a coupling", name, MODEL_ID);
+      if (declaration.couplings.some((found) => found.name === name)) {
+        throw new RangeError(`${id} already has a coupling ${name}`);
+      }
       const [from, to] = [tierIndex(declaration, parent), tierIndex(declaration, child)];
       if (from === to) {
         throw new RangeError(`the coupling ${name} joins a tier to itself`);
       }
       for (const [high, low] of ledgers) {
-        if (kindOf(declaration, high.kind).tier !== from || kindOf(declaration, low.kind).tier !== to) {
+        if (
+          kindOf(declaration, high.kind).tier !== from ||
+          kindOf(declaration, low.kind).tier !== to
+        ) {
           throw new RangeError(
             `a ledger of ${name} joins ${high.kind}.${high.field} of the parent to ${low.kind}.${low.field} of the child`,
           );
         }
       }
-      declaration.couplings.push({ child: to, down, ledgers: [...ledgers], name, parent: from, period, up });
+      declaration.couplings.push({
+        child: to,
+        down: undefined,
+        ledgers: [...ledgers],
+        name,
+        parent: from,
+        period,
+        up: undefined,
+      });
     },
     definition: () => ({
       agentLayers: declaration.agentLayers.map((layer) => ({ ...layer })),
@@ -509,6 +554,9 @@ export function model(id: string, options: Readonly<ModelOptions> = {}): Model {
       summary: options.summary ?? "",
       title: options.title ?? id,
     }),
+    down: (name, run) => {
+      couplingNamed(declaration, name, "down").down = run;
+    },
     id,
     integer: (name, integerOptions) =>
       numberParameter(
@@ -549,6 +597,9 @@ export function model(id: string, options: Readonly<ModelOptions> = {}): Model {
         },
         realOptions.initial,
       ),
+    up: (name, run) => {
+      couplingNamed(declaration, name, "up").up = run;
+    },
     tier: (name) => {
       checkName("a tier", name, IDENTIFIER);
       const [first] = declaration.tiers;

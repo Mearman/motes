@@ -34,7 +34,7 @@ export {
   lengthOf,
   lightDelay,
   linkDelays,
-  links,
+  linkTargets,
   log,
   max,
   meanNearestNeighbour,

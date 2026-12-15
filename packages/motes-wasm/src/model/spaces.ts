@@ -91,7 +91,12 @@ function spaceOf(
     throw new Error(`${id} has no space: declare one with torus, bounded or space`);
   }
   if (given.shape === "sphere") {
-    return { sizes: [], space: createGeodesicSphere({ frequency: wholeCount("frequency of the sphere", given.frequency, values) }) };
+    return {
+      sizes: [],
+      space: createGeodesicSphere({
+        frequency: wholeCount("frequency of the sphere", given.frequency, values),
+      }),
+    };
   }
   if (given.shape === "topopolis") {
     return {
@@ -99,7 +104,11 @@ function spaceOf(
       space: createTopopolisSpace({
         ...CANONICAL_RING,
         axialCells: wholeCount("axial cells of the topopolis", given.axial, values),
-        circumferentialCells: wholeCount("circumferential cells of the topopolis", given.circumferential, values),
+        circumferentialCells: wholeCount(
+          "circumferential cells of the topopolis",
+          given.circumferential,
+          values,
+        ),
         radialShells: wholeCount("shells of the topopolis", given.shells, values),
         segments: wholeCount("segments of the topopolis", given.segments, values),
       }),
@@ -116,7 +125,7 @@ function spaceOf(
       space: createRingSystemSpace({
         planets: given.bodies.map((body) => ({
           angularVelocityRadPerTick: body.speed,
-          bodyKind: body.bodyKind,
+          bodyKind: body.kind,
           initialAngleRad: body.angle,
           name: body.name,
           semiMajorAu: body.au,
@@ -196,7 +205,10 @@ export function tierSpacesOf(
   const described = new Map<number, { readonly space: Space; readonly sizes: readonly number[] }>();
   const order = declaration.tiers
     .map((tier, index) => ({ index, tier }))
-    .toSorted((a, b) => Number(a.tier.space?.shape === "ringSystem") - Number(b.tier.space?.shape === "ringSystem"));
+    .toSorted(
+      (a, b) =>
+        Number(a.tier.space?.shape === "ringSystem") - Number(b.tier.space?.shape === "ringSystem"),
+    );
   for (const { index, tier } of order) {
     const space = spaceOf(tier.space, { built, id: declaration.id, seed, values });
     built.set(index, space.space);
@@ -212,4 +224,3 @@ export function tierSpacesOf(
     return space;
   });
 }
-
