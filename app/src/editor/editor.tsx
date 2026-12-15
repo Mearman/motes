@@ -428,7 +428,7 @@ export function ModelEditor(props: ModelEditorProps): ReactElement {
           </Popover>
         )}
       </div>
-      <div className={panes} data-editor-ready={ready !== undefined} data-view={shownView}>
+      <div className={panes} data-view={shownView}>
         <div className={pane} hidden={shownView === "code"}>
           {ready === undefined ? undefined : (
             <BlocksView

@@ -247,6 +247,7 @@ function BlockModelSource(props: BlockModelSourceProps): ReactElement {
   return (
     <Stack
       aria-label="Model source"
+      data-source-ready={true}
       className={sourcePanel}
       component="section"
       flex={1}
@@ -282,6 +283,7 @@ function ProgramModelSource(props: ProgramModelSourceProps): ReactElement {
   return (
     <Stack
       aria-label="Model source"
+      data-source-ready={true}
       className={sourcePanel}
       component="section"
       flex={1}
@@ -352,6 +354,7 @@ function ProgramSource(props: ProgramSourceProps): ReactElement {
     return (
       <Stack
         aria-label="Model source"
+        data-source-ready={false}
         className={sourcePanel}
         component="section"
         flex={1}
@@ -412,6 +415,7 @@ export function ModelSource(props: ModelSourceProps): ReactElement {
     return (
       <Stack
         aria-label="Model source"
+        data-source-ready={false}
         className={sourcePanel}
         component="section"
         flex={1}
