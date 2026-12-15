@@ -223,9 +223,9 @@ test("after one visit, every route, a model, a Python model and an experiment wo
     const precache = precacheManifest(await worker.text());
 
     // Before the network is cut, so a file the install lost fails here, named, and not as a page that will not draw.
-    const held = new Set((await cachedRequests(page)).map(({ url }) => url));
+    const stored = new Set((await cachedRequests(page)).map(({ url }) => url));
     expect(
-      precache.map((path) => new URL(path, base).href).filter((address) => !held.has(address)),
+      precache.map((path) => new URL(path, base).href).filter((address) => !stored.has(address)),
       "files the service worker precaches that its caches lack once the app says it is ready",
     ).toEqual([]);
 
