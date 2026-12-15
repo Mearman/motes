@@ -9,6 +9,8 @@ const ARROW_TURN = "rotate(45deg)";
 
 /** The widest the tick scrubber's least width is, in pixels, before the bar wraps it onto a row of its own. */
 const SCRUBBER_MIN_PX = 184;
+/** The least width of the scrubber on a phone, in pixels, where it shares a row with the speed. */
+const NARROW_SCRUBBER_MIN_PX = 132;
 /** How far a slider's thumb reaches past the end of its track, in pixels: half the thumb's width. */
 const THUMB_OVERHANG_PX = 12;
 /** The gap kept between the end of the scrubber's thumb and the control after it, in pixels. */
@@ -95,7 +97,18 @@ export const tickGroup = style({
   gap: rem(GAP_SM_PX),
   minWidth: rem(SCRUBBER_MIN_PX),
   paddingInlineEnd: rem(THUMB_OVERHANG_PX + SCRUBBER_GAP_PX),
+  // On a phone the scrubber shares a row with the speed, so it takes the width it did before it had a label, with nothing after it on its row; the tick it is at is the first pill of the metrics, under the world.
+  "@media": {
+    [NARROW]: {
+      flexBasis: rem(NARROW_SCRUBBER_MIN_PX),
+      minWidth: rem(NARROW_SCRUBBER_MIN_PX),
+      paddingInlineEnd: 0,
+    },
+  },
 });
+
+/** The scrubber's label, hidden on a phone where the scrubber shares its row with the speed and the tick it is at is the first of the metrics under the world. */
+export const tickLabel = style({ "@media": { [NARROW]: { display: "none" } } });
 
 /** The tick the scrubber is at, in a width that holds still as the digits change. */
 export const tickValue = style({
@@ -105,6 +118,7 @@ export const tickValue = style({
   fontVariantNumeric: "tabular-nums",
   minWidth: "5ch",
   textAlign: "right",
+  "@media": { [NARROW]: { display: "none" } },
 });
 
 /** The tick scrubber's track, which takes what its label and value leave. */

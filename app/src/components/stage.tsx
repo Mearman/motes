@@ -60,6 +60,7 @@ import {
   stageSide,
   summary as summaryClass,
   tickGroup,
+  tickLabel,
   tickSlider,
   tickValue,
   toolbar,
@@ -244,7 +245,7 @@ function RunControls(props: Omit<StageProps, "cells">): ReactElement {
       </Group>
       <span aria-hidden className={toolbarDivider} />
       <div className={tickGroup}>
-        <Text c="dimmed" component="span" size="xs">
+        <Text c="dimmed" className={tickLabel} component="span" size="xs">
           Tick
         </Text>
         <Text className={tickValue} component="span" size="xs">
