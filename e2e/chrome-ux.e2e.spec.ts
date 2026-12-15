@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { storeLayout } from "./support/dock.ts";
+import { hoverUntilShown } from "./support/hover.ts";
 import { settleColours } from "./support/settle.ts";
 
 /** Opening a model page draws its first frame on a loaded machine; this only guards against a hang. */
@@ -82,8 +83,7 @@ test("a move menu's tooltip is not shown over the page while the menu is open", 
   await page.setViewportSize({ height: 900, width: 1440 });
   await openFlocking(page);
   const move = page.getByRole("button", { name: "Move Source" });
-  await move.hover();
-  await expect(page.getByRole("tooltip")).toBeVisible();
+  await hoverUntilShown(page, move, page.getByRole("tooltip"));
   await move.click();
   await expect(page.getByRole("menu")).toBeVisible();
   await expect(page.getByRole("tooltip")).toHaveCount(0);
@@ -120,8 +120,11 @@ test("a move menu's tooltip shows once the pointer has entered its button again 
   });
   await page.setViewportSize({ height: 900, width: 1440 });
   await openFlocking(page);
-  await page.getByRole("button", { name: "Move Source" }).hover();
-  await expect(page.getByRole("tooltip")).toBeVisible();
+  await hoverUntilShown(
+    page,
+    page.getByRole("button", { name: "Move Source" }),
+    page.getByRole("tooltip"),
+  );
 });
 
 test("the experiments page presses the experiments activity, and the models page no longer does", async ({
