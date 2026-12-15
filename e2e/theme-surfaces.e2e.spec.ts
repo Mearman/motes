@@ -316,9 +316,7 @@ for (const scheme of SCHEMES) {
       // The crosshair is drawn while the pointer is on the plot, and the settle helper moves the pointer away, so it is read as it stands.
       await expect(plot.locator("line").nth(GRID_LINES)).toBeAttached();
       if (disturbed) {
-        await plot.evaluate((svg) => {
-          svg.dispatchEvent(new PointerEvent("pointerleave"));
-        });
+        await page.mouse.move(0, 0);
       }
       const failures: unknown = await page.evaluate(`(() => {
         ${CONTRAST_HELPERS}
