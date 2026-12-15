@@ -15,9 +15,28 @@ const LEAST_READABLE_SCALE = 0.9;
 /** The least height of the type in a block, in CSS pixels, at the first frame: below it the type is too small to read comfortably (the earlier least scale of 0.6 drew the blocks' type at 6.6 pixels). */
 const LEAST_TEXT_PX = 9.5;
 /** The widths of the blocks' view the first frame is tried at, in CSS pixels, from a phone's to a wide monitor's. */
-const VIEW_WIDTHS_PX = [280, 360, 480, 640, 800, 1200, 1920] as const;
+const PHONE_PX = 280;
+const LARGE_PHONE_PX = 360;
+const SMALL_TABLET_PX = 480;
+const TABLET_PX = 640;
+const LAPTOP_PX = 800;
+const DESKTOP_PX = 1200;
+const WIDE_PX = 1920;
+const VIEW_WIDTHS_PX = [
+  PHONE_PX,
+  LARGE_PHONE_PX,
+  SMALL_TABLET_PX,
+  TABLET_PX,
+  LAPTOP_PX,
+  DESKTOP_PX,
+  WIDE_PX,
+] as const;
 /** How wide the blocks of the first screen are, in workspace units, in each case: narrower than every view, about as wide as the middle ones and wider than all. */
-const PROGRAM_WIDTHS = [200, 700, 1500, 6000] as const;
+const NARROW_PROGRAM = 200;
+const MIDDLE_PROGRAM = 700;
+const WIDE_PROGRAM = 1500;
+const WIDEST_PROGRAM = 6000;
+const PROGRAM_WIDTHS = [NARROW_PROGRAM, MIDDLE_PROGRAM, WIDE_PROGRAM, WIDEST_PROGRAM] as const;
 const VIEW_HEIGHT_PX = 800;
 const BLOCK_HEIGHT = 20;
 
@@ -26,7 +45,7 @@ const BLOCK_HEIGHT = 20;
  * @returns The font size of the theme the blocks are drawn in.
  */
 function blockTypeSize(): number {
-  const size = BLOCKS_THEMES.light.fontStyle?.size;
+  const size = BLOCKS_THEMES.light.fontStyle.size;
   if (size === undefined) {
     throw new Error("the blocks' theme sets no font size");
   }
@@ -82,10 +101,10 @@ describe("the first frame of the blocks", () => {
   });
 
   it("fits a first screen narrower than the view at the largest scale, and holds the least scale where it cannot fit", () => {
-    const fits = workspaceOf(1920, 200);
+    const fits = workspaceOf(WIDE_PX, NARROW_PROGRAM);
     frameFirstScreen(fits);
     expect(fits.getScale()).toBe(FIRST_FRAME.maxScale);
-    const wide = workspaceOf(280, 6000);
+    const wide = workspaceOf(PHONE_PX, WIDEST_PROGRAM);
     frameFirstScreen(wide);
     expect(wide.getScale()).toBe(FIRST_FRAME.minScale);
   });

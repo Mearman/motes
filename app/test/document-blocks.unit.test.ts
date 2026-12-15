@@ -303,7 +303,9 @@ describe("no socket is left empty where a block does not fit", () => {
       ],
     });
     const workspace = drawn(document);
-    const block = workspace.getAllBlocks(false).find((candidate) => candidate.type === "motes_layer");
+    const block = workspace
+      .getAllBlocks(false)
+      .find((candidate) => candidate.type === "motes_layer");
     if (block === undefined) {
       throw new Error("no layer block is drawn");
     }
