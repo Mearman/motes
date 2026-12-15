@@ -47,16 +47,22 @@ for (const window of WINDOWS) {
           page.getByRole("heading", { exact: true, level: 1, name: route.heading }),
         ).toBeVisible({ timeout: PAGE_OPEN_MS });
         if ("world" in route) {
-          // The heading shows before the world is built and the editor's code has loaded; each marks itself when it has, and a page whose marker never appears fails here rather than being photographed as a skeleton.
-          await expect(page.getByTestId("world-canvas")).toHaveAttribute(
-            "data-frames",
-            /^[1-9]\d*$/u,
-            { timeout: PAGE_OPEN_MS },
-          );
-          await expect(page.locator('[data-editor-ready="true"]').first()).toBeAttached({
+          // The heading shows before the world is built and the source's code has loaded; each marks itself when it has, and a page whose marker never appears fails here rather than being photographed as a skeleton.
+          await expect(page.locator('[data-world-ready="true"]')).toBeAttached({
             timeout: PAGE_OPEN_MS,
           });
-          await expect(page.locator('[data-editor-ready="false"]')).toHaveCount(0);
+          await expect(page.locator('[data-source-ready="true"]').first()).toBeAttached({
+            timeout: PAGE_OPEN_MS,
+          });
+          await expect(page.locator('[data-source-ready="false"]')).toHaveCount(0, {
+            timeout: PAGE_OPEN_MS,
+          });
+          const canvas = page.getByTestId("world-canvas");
+          if ((await canvas.count()) > 0) {
+            await expect(canvas).toHaveAttribute("data-frames", /^[1-9]\d*$/u, {
+              timeout: PAGE_OPEN_MS,
+            });
+          }
         }
         await settleColours(page);
         const directory = join(SCREENSHOT_DIRECTORY, info.project.name);

@@ -330,7 +330,7 @@ export function Stage(props: StageProps): ReactElement {
       )}
       <div className={stageBody}>
         <div className={stageBodyLayout}>
-          <div className={canvasArea}>
+          <div className={canvasArea} data-world-ready={frame !== undefined}>
             {state.worldView === undefined ? undefined : (
               <div className={worldFrame}>{state.worldView}</div>
             )}
