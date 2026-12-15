@@ -2,7 +2,6 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
-import { listModels } from "@mearman/motes-wasm";
 import { FIRST_FRAME } from "../app/src/editor/framing.ts";
 import {
   BLOCKS_MIN_PX,
@@ -12,13 +11,6 @@ import {
 import { layoutEntry } from "./support/dock.ts";
 import { settleBox } from "./support/settle.ts";
 import { showView, viewControl } from "./support/views.ts";
-
-/** Models of several coupled tiers, which the block dialect cannot express yet: their Blocks view says they are code only, and their TypeScript and Python are shown. */
-const MULTI_TIER_IDS: ReadonlySet<string> = new Set(
-  listModels()
-    .filter((model) => model.multiTier === true)
-    .map((model) => model.id),
-);
 
 /** The window sizes the workbench must fit without the document scrolling: a large and a small laptop, a tablet held sideways, and a phone. */
 const SIZES = [
@@ -596,14 +588,6 @@ for (const size of [SIZES[1], SIZES[2]]) {
       const found = await previous;
       const id = href.slice(href.lastIndexOf("/") + 1);
       await page.goto(`/${href}`);
-      if (MULTI_TIER_IDS.has(id)) {
-        await expect(page.getByRole("region", { name: "Model source" })).toContainText(
-          "is code only",
-          { timeout: DRAW_MS },
-        );
-
-        return found;
-      }
       // The route changes without a page load, so the previous model's blocks are still drawn until this model's replace them: wait for the workspace that has drawn this model's document.
       await expect(page.locator(`[data-document="${id}"][data-ready="true"]`)).toBeAttached({
         timeout: DRAW_MS,
