@@ -416,6 +416,9 @@ pub struct EngineAtlas {
     hosts: BTreeMap<u64, Host>,
     hooks: Vec<CouplingHooks>,
     tier_tokens: Vec<WorldToken>,
+    /// Number of tiers in this atlas.
+    #[wasm_bindgen(readonly, js_name = tierCount)]
+    pub tier_count: usize,
 }
 
 impl EngineAtlas {
@@ -472,7 +475,7 @@ impl EngineAtlas {
         })
         .map_err(|error| to_js(&error))?;
 
-        Ok(Self { atlas, hosts, hooks, tier_tokens })
+        Ok(Self { tier_count: atlas.tier_count(), atlas, hosts, hooks, tier_tokens })
     }
 }
 
@@ -518,14 +521,6 @@ impl EngineAtlas {
     #[wasm_bindgen(getter)]
     pub fn tick(&self) -> Result<f64, JsValue> {
         js_result(u64_to_js(self.atlas.tick(), "tick"))
-    }
-
-    /// Number of tiers in this atlas.
-    #[wasm_bindgen(getter, js_name = tierCount)]
-    #[must_use]
-    #[allow(clippy::missing_const_for_fn)]
-    pub fn tier_count(&self) -> usize {
-        self.atlas.tier_count()
     }
 
     /// Steps the atlas by one root tick.
