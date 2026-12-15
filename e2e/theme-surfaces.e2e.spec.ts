@@ -299,31 +299,39 @@ for (const scheme of SCHEMES) {
     expect(failures).toEqual([]);
   });
 
-  test(`the plot's hover crosshair contrasts with the plot in the ${scheme} scheme`, async ({
-    page,
-  }) => {
-    // The plots are in the Plots panel, which is open: the stage draws its own only where the panel is not.
-    await storeLayout(page, { active: { bottom: "plots" }, bottomOpen: true });
-    await open(page, scheme, "predator-prey");
-    const step = page.getByRole("button", { name: "Step" });
-    await step.click();
-    await step.click();
-    const plot = page.getByRole("img", { name: / over time, from /u }).first();
-    await expect(plot).toBeVisible();
-    await plot.hover();
-    // The crosshair is drawn while the pointer is on the plot, and the settle helper moves the pointer away, so it is read as it stands.
-    await expect(plot.locator("line").nth(GRID_LINES)).toBeAttached();
-    const failures: unknown = await page.evaluate(`(() => {
-      ${CONTRAST_HELPERS}
-      const svg = document.querySelector('svg[aria-label*=" over time, from "]');
-      const frame = rgba(getComputedStyle(svg.querySelector("rect")).fill);
-      const lines = [...svg.querySelectorAll("line")];
-      const crosshair = lines[lines.length - 1];
-      const found = ratio(rgba(getComputedStyle(crosshair).stroke), frame);
-      return found < ${String(NON_TEXT_MIN)} ? ["the crosshair is " + found.toFixed(2)] : [];
-    })()`);
-    expect(failures).toEqual([]);
-  });
+  // Whether the pointer leaves the plot once, as it does when the panel moves under it, between the crosshair being drawn and being read.
+  for (const disturbed of [false, true]) {
+    test(`the plot's hover crosshair contrasts with the plot in the ${scheme} scheme${disturbed ? " when the pointer leaves it once" : ""}`, async ({
+      page,
+    }) => {
+      // The plots are in the Plots panel, which is open: the stage draws its own only where the panel is not.
+      await storeLayout(page, { active: { bottom: "plots" }, bottomOpen: true });
+      await open(page, scheme, "predator-prey");
+      const step = page.getByRole("button", { name: "Step" });
+      await step.click();
+      await step.click();
+      const plot = page.getByRole("img", { name: / over time, from /u }).first();
+      await expect(plot).toBeVisible();
+      await plot.hover();
+      // The crosshair is drawn while the pointer is on the plot, and the settle helper moves the pointer away, so it is read as it stands.
+      await expect(plot.locator("line").nth(GRID_LINES)).toBeAttached();
+      if (disturbed) {
+        await plot.evaluate((svg) => {
+          svg.dispatchEvent(new PointerEvent("pointerleave"));
+        });
+      }
+      const failures: unknown = await page.evaluate(`(() => {
+        ${CONTRAST_HELPERS}
+        const svg = document.querySelector('svg[aria-label*=" over time, from "]');
+        const frame = rgba(getComputedStyle(svg.querySelector("rect")).fill);
+        const lines = [...svg.querySelectorAll("line")];
+        const crosshair = lines[lines.length - 1];
+        const found = ratio(rgba(getComputedStyle(crosshair).stroke), frame);
+        return found < ${String(NON_TEXT_MIN)} ? ["the crosshair is " + found.toFixed(2)] : [];
+      })()`);
+      expect(failures).toEqual([]);
+    });
+  }
 
   test(`every panel tab passes axe in the ${scheme} scheme`, async ({ page }) => {
     await open(page, scheme, "predator-prey");
