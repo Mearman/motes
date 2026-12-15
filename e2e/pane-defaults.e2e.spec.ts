@@ -80,3 +80,27 @@ for (const visit of FIRST_VISITS) {
     });
   }
 }
+
+/** The windows a first visit docks the source on the right in, with the views it shows. */
+const RIGHT_DOCKED = [
+  { height: 768, name: "1366x768", width: 1366 },
+  { height: 1080, name: "1920x1080", width: 1920 },
+] as const;
+/** The width in pixels the blocks' workspace keeps on a first visit for the first statements of the library's programs to show whole at the blocks' starting scale: the programs need from about 420 to 520. It is written out here, not read from `BLOCKS_MIN_PX`, so that a change to that constant is a change to this check. */
+const FIRST_STATEMENTS_PX = 420;
+
+for (const visit of RIGHT_DOCKED) {
+  test(`a first visit at ${visit.name} gives the blocks' workspace room for the first statements of a program`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(visit);
+    await page.goto("/#/model/flocking");
+    const editor = page.getByRole("region", { name: "Model editor" });
+    const blocks = editor.locator('section[aria-label="Blocks"]');
+    await expect(blocks.locator(".blocklyDraggable").first()).toBeVisible({ timeout: OPEN_MS });
+    const workspace = await blocks
+      .getByRole("region", { exact: true, name: "Blocks" })
+      .boundingBox();
+    expect(workspace?.width ?? 0).toBeGreaterThanOrEqual(FIRST_STATEMENTS_PX);
+  });
+}
