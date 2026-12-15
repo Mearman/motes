@@ -2,17 +2,17 @@
   "allowed": [
     {
       "count": 1,
-      "evidence": "crates/motes-py/src/spaces.rs, TopopolisSpec::new, whose pyo3 signature lists the ten parameters, and crates/motes-py/python/motes/_motes.pyi, whose TopopolisSpec.__new__ declares the same ten.",
+      "evidence": "crates/motes-py/src/spaces.rs, TopopolisSpec::new, whose pyo3 signature lists the ten parameters, and crates/motes-py/python/motes/_motes.pyi, whose TopopolisSpec.__new__ declares the same ten. PyO3 0.30.1 offers no way to group them: `#[pyclass(new = \"from_fields\")]` takes no per-field defaults and `constructor` is accepted only on complex-enum variants (pyo3 guide pyclass-parameters.md), and hand-parsing `*args, **kwargs` under a text_signature would replace PyO3's argument errors with ones written by hand.",
       "fragment": "too_many_arguments",
       "path": "crates/motes-py/src/spaces.rs",
       "reason": "The topopolis specification is built by one Python constructor whose ten keyword arguments, each with a default, are its public signature; a PyO3 constructor takes its arguments as Rust parameters, so the arity cannot be lowered without changing the Python API."
     },
     {
       "count": 1,
-      "evidence": "crates/motes-py/src/world.rs and atlas.rs declare the parameter as id in add_focus, remove_focus and FocusRegion, and the Python package job runs mypy.stubtest against the compiled module.",
+      "evidence": "crates/motes-py/src/world.rs and atlas.rs declare the parameter as id in add_focus, remove_focus and FocusRegion. With the ignore list removed, ruff reports A002 on exactly the seven stub parameters named id. mypy.stubtest does not enforce the name (it passed with the stub renamed to focus_id), so the constraint is the runtime keyword, not the checker; positional-only in the module is an API change.",
       "fragment": "ignorelist",
       "path": "crates/motes-py/pyproject.toml",
-      "reason": "Ruff reports a parameter named id as shadowing a builtin, but id is the published keyword name of add_focus, remove_focus and FocusRegion, which the compiled module fixes; renaming it in the stub would make the stub disagree with the module and renaming it in the module would break keyword callers."
+      "reason": "Ruff reports a parameter named id as shadowing a builtin, but id is the keyword name the compiled module accepts for add_focus, remove_focus and FocusRegion (FocusRegion(id=3, center=1, radius=2) works, and inspect.signature shows it); a stub that renamed it would describe a module that rejects the keyword it documents, and making the module's parameter positional-only or renamed would break keyword callers, which the unchanged Python API forbids."
     }
   ]
 }
