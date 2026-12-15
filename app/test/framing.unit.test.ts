@@ -2,10 +2,13 @@
 import * as Blockly from "blockly/core";
 import * as English from "blockly/msg/en";
 import { describe, expect, it, vi } from "vitest";
+import { registerDocumentBlocks } from "../src/blocks/definitions.ts";
 import { FIRST_FRAME, frameFirstScreen } from "../src/editor/framing.ts";
 import { BLOCKS_THEMES } from "../src/theme/blockly-theme.ts";
 
 Blockly.setLocale(English);
+
+registerDocumentBlocks();
 
 /** The least scale at which a block's text still reads comfortably. */
 const LEAST_READABLE_SCALE = 0.9;
@@ -50,7 +53,7 @@ function workspaceOf(viewWidth: number, programWidth: number): Blockly.Workspace
   vi.spyOn(workspace, "getBlocksBoundingBox").mockReturnValue(
     new Blockly.utils.Rect(0, VIEW_HEIGHT_PX, 0, programWidth),
   );
-  const block = workspace.newBlock("text");
+  const block = workspace.newBlock("motes_model");
   vi.spyOn(block, "getBoundingRectangleWithoutChildren").mockReturnValue(
     new Blockly.utils.Rect(0, BLOCK_HEIGHT, 0, programWidth),
   );
