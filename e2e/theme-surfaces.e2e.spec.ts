@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { storeLayout } from "./support/dock.ts";
 import { CONTRAST_HELPERS } from "./support/page-contrast.ts";
 import { settleColours, settleColoursInPlace } from "./support/settle.ts";
 import { showOnly } from "./support/views.ts";
@@ -17,7 +18,8 @@ const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 /** How much of an offending element's markup a violation shows. */
 const HTML_SHOWN = 160;
 /** The dashed reference lines a plot draws before its crosshair. */
-const GRID_LINES = 3;
+/** The gridlines each series' plot draws, before the hover crosshair. */
+const GRID_LINES = 1;
 /** Opening the model page on a loaded machine; this only guards against a hang. */
 const OPEN_MS = 60_000;
 
@@ -300,18 +302,20 @@ for (const scheme of SCHEMES) {
   test(`the plot's hover crosshair contrasts with the plot in the ${scheme} scheme`, async ({
     page,
   }) => {
+    // The plots are in the Plots panel, which is open: the stage draws its own only where the panel is not.
+    await storeLayout(page, { active: { bottom: "plots" }, bottomOpen: true });
     await open(page, scheme, "predator-prey");
     const step = page.getByRole("button", { name: "Step" });
     await step.click();
     await step.click();
-    const plot = page.getByRole("img", { name: /^Metrics over time/u }).first();
+    const plot = page.getByRole("img", { name: / over time, from /u }).first();
     await expect(plot).toBeVisible();
     await plot.hover();
     // The crosshair is drawn while the pointer is on the plot, and the settle helper moves the pointer away, so it is read as it stands.
     await expect(plot.locator("line").nth(GRID_LINES)).toBeAttached();
     const failures: unknown = await page.evaluate(`(() => {
       ${CONTRAST_HELPERS}
-      const svg = document.querySelector('svg[aria-label^="Metrics over time"]');
+      const svg = document.querySelector('svg[aria-label*=" over time, from "]');
       const frame = rgba(getComputedStyle(svg.querySelector("rect")).fill);
       const lines = [...svg.querySelectorAll("line")];
       const crosshair = lines[lines.length - 1];
