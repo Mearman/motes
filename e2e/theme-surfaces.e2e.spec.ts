@@ -22,6 +22,8 @@ const HTML_SHOWN = 160;
 const GRID_LINES = 1;
 /** Opening the model page on a loaded machine; this only guards against a hang. */
 const OPEN_MS = 60_000;
+/** How long one try at seeing the crosshair after the pointer is put on the plot waits, before the pointer is put there again. */
+const HOVER_TRY_MS = 2000;
 
 /**
  * Opens a model's page in a scheme.
@@ -80,11 +82,27 @@ for (const scheme of SCHEMES) {
         });
       }, outcome === "accepted");
       await open(page, scheme, "life");
+      // A toast closes itself unless the pointer rests on it, and under load a test can be slower than its countdown. So the pointer is put on it by the page itself, in the same task the toast mounts in and before any timer can run, as the browser reports a pointer entering it; a hover from the test would first wait for the toast to stop sliding in.
+      const pinned = page.evaluate(
+        () =>
+          new Promise<void>((resolve) => {
+            const observer = new MutationObserver(() => {
+              const toast = document.querySelector(".mantine-Notification-root");
+              if (toast !== null) {
+                toast.dispatchEvent(
+                  new MouseEvent("mouseover", { bubbles: true, relatedTarget: document.body }),
+                );
+                observer.disconnect();
+                resolve();
+              }
+            });
+            observer.observe(document.body, { childList: true, subtree: true });
+          }),
+      );
       await page.getByRole("button", { name: "Copy link" }).click();
+      await pinned;
       const toast = page.locator(".mantine-Notification-root").first();
       await expect(toast).toBeVisible();
-      // A toast closes itself unless the pointer or the focus is on it. The focus is put on its dismiss button, which needs no wait for the toast to stop sliding in, so the colours settle with it in place however long that takes.
-      await toast.getByRole("button", { name: "Dismiss" }).focus();
       await settleColoursInPlace(page);
       const failures: unknown = await page.evaluate(
         textContrast(".mantine-Notification-root, .mantine-Notification-root *", TEXT_MIN),
@@ -312,21 +330,26 @@ for (const scheme of SCHEMES) {
       await step.click();
       const plot = page.getByRole("img", { name: / over time, from /u }).first();
       await expect(plot).toBeVisible();
-      await plot.hover();
-      // The crosshair is drawn while the pointer is on the plot, and the settle helper moves the pointer away, so it is read as it stands.
-      await expect(plot.locator("line").nth(GRID_LINES)).toBeAttached();
-      if (disturbed) {
-        await page.mouse.move(0, 0);
-      }
-      const failures: unknown = await page.evaluate(`(() => {
-        ${CONTRAST_HELPERS}
-        const svg = document.querySelector('svg[aria-label*=" over time, from "]');
-        const frame = rgba(getComputedStyle(svg.querySelector("rect")).fill);
-        const lines = [...svg.querySelectorAll("line")];
-        const crosshair = lines[lines.length - 1];
-        const found = ratio(rgba(getComputedStyle(crosshair).stroke), frame);
-        return found < ${String(NON_TEXT_MIN)} ? ["the crosshair is " + found.toFixed(2)] : [];
-      })()`);
+      // The crosshair is drawn only while the pointer is on the plot, and the pointer can leave it between the drawing and the reading (the panel moving under it, a re-layout), so the reading is of the crosshair itself, found by what the app marks it with, and the pointer is put back until it is there. The settle helper moves the pointer away, so it is not used here.
+      let attempt = 0;
+      let failures: unknown = [];
+      await expect(async () => {
+        attempt += 1;
+        await plot.hover({ position: { x: 10 + attempt, y: 5 } });
+        await expect(plot.locator("line[data-crosshair]")).toBeAttached({ timeout: HOVER_TRY_MS });
+        if (disturbed && attempt === 1) {
+          await page.mouse.move(0, 0);
+        }
+        failures = await page.evaluate(`(() => {
+          ${CONTRAST_HELPERS}
+          const svg = document.querySelector('svg[aria-label*=" over time, from "]');
+          const frame = rgba(getComputedStyle(svg.querySelector("rect")).fill);
+          const crosshair = svg.querySelector("line[data-crosshair]");
+          if (crosshair === null) throw new Error("the pointer left the plot before the crosshair was read");
+          const found = ratio(rgba(getComputedStyle(crosshair).stroke), frame);
+          return found < ${String(NON_TEXT_MIN)} ? ["the crosshair is " + found.toFixed(2)] : [];
+        })()`);
+      }).toPass({ timeout: OPEN_MS });
       expect(failures).toEqual([]);
     });
   }

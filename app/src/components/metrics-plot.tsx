@@ -227,6 +227,8 @@ export function MetricsPlot(props: MetricsPlotProps): ReactElement {
                 {crosshairX === undefined ? undefined : (
                   <line
                     className={plotCrosshair}
+                    data-crosshair=""
+
                     x1={crosshairX}
                     x2={crosshairX}
                     y1={0}
