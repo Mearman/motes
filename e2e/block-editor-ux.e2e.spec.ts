@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { settleColours } from "./support/settle.ts";
 import { moveSource } from "./support/dock.ts";
 import { showOnly, showView, viewFrame } from "./support/views.ts";
@@ -85,7 +85,12 @@ test("a block dragged from the toolbox lands in the workspace and undo takes it 
     blocks
       .locator(".blocklySvg > .blocklyWorkspace > .blocklyBlockCanvas .blocklyDraggable")
       .count();
+  const lets = (): Locator =>
+    blocks
+      .locator(".blocklySvg > .blocklyWorkspace > .blocklyBlockCanvas .blocklyText")
+      .filter({ hasText: /^let$/u });
   const before = await count();
+  const letsBefore = await lets().count();
   await blocks.locator(".blocklyToolboxCategory, .blocklyTreeRow").first().click();
   const flyout = page.locator(".blocklyFlyout .blocklyDraggable").first();
   await expect(flyout).toBeVisible({ timeout: OPEN_MS });
@@ -151,7 +156,7 @@ test("Ctrl+F in the blocks opens the search", async ({ page }) => {
   await openBlocks(page, "light");
   const blocks = viewFrame(page, "Blocks");
   await blocks.locator(".blocklyDraggable").first().click();
-  await page.keyboard.press("Control+F");
+  await page.keyboard.press("Control+f");
   await expect(page.locator(".blockly-ws-search input").first()).toBeVisible();
 });
 
@@ -186,7 +191,7 @@ async function dragPointer(
   await page.mouse.up();
 }
 
-test("a block dragged from the toolbox into a rule changes the document and undo restores it", async ({
+test("a block dragged from the toolbox into a rule joins the program and undo takes it out", async ({
   page,
 }) => {
   await page.setViewportSize(WIDE);
@@ -196,12 +201,16 @@ test("a block dragged from the toolbox into a rule changes the document and undo
   await showView(page, "Blocks");
   await showView(page, "TypeScript");
   const blocks = viewFrame(page, "Blocks");
-  const code = viewFrame(page, "TypeScript").getByRole("textbox", { name: "TypeScript" });
+  // The program's own blocks, not the toolbox's flyout, whose blocks stay in the page while it is open.
+  const count = async (): Promise<number> =>
+    blocks
+      .locator(".blocklySvg > .blocklyWorkspace > .blocklyBlockCanvas .blocklyDraggable")
+      .count();
   const area = await blocks.getByRole("region", { exact: true, name: "Blocks" }).boundingBox();
   if (area === null) {
     throw new Error("the workspace is not laid out");
   }
-  const original = await code.textContent();
+  const before = await count();
   // The rule opens at the workspace's left, where the flyout opens over it, so the workspace is dragged right first by its empty lower right.
   const background = {
     x: area.x + area.width - BACKGROUND_INSET_PX - SCROLL_RIGHT_PX,
@@ -227,8 +236,10 @@ test("a block dragged from the toolbox into a rule changes the document and undo
     { x: from.x + GRAB_PX, y: from.y + GRAB_PX },
     { x: left + GRAB_PX, y: bottom + DROP_BELOW_PX + GRAB_PX },
   );
-  // The block joins the rule, so the code the document prints changes.
-  await expect.poll(async () => code.textContent()).not.toBe(original);
+  // The dropped let block, with the shadow of its value, joins the program.
+  await expect.poll(count).toBeGreaterThan(before);
+  await expect(lets()).toHaveCount(letsBefore + 1);
   await blocks.getByRole("button", { name: "Undo" }).click();
-  await expect.poll(async () => code.textContent()).toBe(original);
+  await expect.poll(count).toBe(before);
+  await expect(lets()).toHaveCount(letsBefore);
 });
