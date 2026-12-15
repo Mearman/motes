@@ -42,10 +42,7 @@ for (const window of WINDOWS) {
       await expect(editor).toHaveAttribute("data-measured", "true", { timeout: OPEN_MS });
       const enlarge = editor.getByRole("button", { name: "Enlarge the panel for the blocks" });
       await expect(
-        editor
-          .locator('section[aria-label="Blocks"] .blocklyDraggable')
-          .first()
-          .or(enlarge),
+        editor.locator('section[aria-label="Blocks"] .blocklyDraggable').first().or(enlarge),
       ).toBeVisible({ timeout: OPEN_MS });
       await settleColours(page);
       if (await enlarge.isVisible()) {
@@ -64,9 +61,9 @@ test("a bottom panel dragged below the blocks' least height shows the code and a
   await page.setViewportSize({ height: 900, width: 1280 });
   await page.goto(`/#/model/${MODEL}`);
   const editor = page.getByRole("region", { name: "Model editor" });
-  await expect(editor.locator('section[aria-label="Blocks"] .blocklyDraggable').first()).toBeVisible(
-    { timeout: OPEN_MS },
-  );
+  await expect(
+    editor.locator('section[aria-label="Blocks"] .blocklyDraggable').first(),
+  ).toBeVisible({ timeout: OPEN_MS });
   const bottom = page.getByRole("slider", { name: "Resize the bottom panel" });
   await bottom.focus();
   await page.keyboard.press("Home");
@@ -75,6 +72,8 @@ test("a bottom panel dragged below the blocks' least height shows the code and a
   await expect(editor.locator('section[aria-label="Blocks"]')).toHaveCount(0);
   await expect(editor.getByRole("textbox", { name: "TypeScript" })).toBeVisible();
   await enlarge.click();
-  await expect(editor.locator('section[aria-label="Blocks"] .blocklyDraggable').first()).toBeVisible();
+  await expect(
+    editor.locator('section[aria-label="Blocks"] .blocklyDraggable').first(),
+  ).toBeVisible();
   expect(await workspaceHeight(page)).toBeGreaterThanOrEqual(BLOCKS_WORKSPACE_MIN_PX);
 });

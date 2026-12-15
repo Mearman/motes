@@ -15,6 +15,7 @@ import {
   replacedByToggle,
   shownPanes,
   togglePane,
+  withoutBlocks,
   toggleShownPane,
 } from "../src/document-editor/panes.ts";
 
@@ -125,6 +126,19 @@ describe("the views shown", () => {
     expect(shownPanes(chosen, PANE_MIN_PX.blocks / 2)).toEqual(["blocks"]);
     expect(shownPanes(["blocks", "python"], PANE_MIN_PX.python)).toEqual(["python"]);
     expect(shownPanes(["python", "blocks", "typescript"], MIN_TWO_PANES_PX)).toEqual([
+      "typescript",
+      "python",
+    ]);
+  });
+
+  it("shows the code in place of blocks there is no height for: the other views shown, else the code chosen most recently, else the TypeScript", () => {
+    expect(withoutBlocks(["blocks", "typescript"], ["blocks", "typescript"])).toEqual([
+      "typescript",
+    ]);
+    expect(withoutBlocks(["blocks"], ["python", "blocks"])).toEqual(["python"]);
+    expect(withoutBlocks(["blocks"], ["python", "typescript", "blocks"])).toEqual(["typescript"]);
+    expect(withoutBlocks(["blocks"], ["blocks"])).toEqual(["typescript"]);
+    expect(withoutBlocks(["typescript", "python"], ["blocks", "typescript", "python"])).toEqual([
       "typescript",
       "python",
     ]);

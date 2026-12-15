@@ -1,7 +1,9 @@
 import { Button, Group, SegmentedControl, Tooltip } from "@mantine/core";
+import IconArrowsVertical from "@tabler/icons-react/icons/IconArrowsVertical";
 import { useElementSize, useLocalStorage } from "@mantine/hooks";
 import { Fragment, useEffect, useId } from "react";
 import type { ReactElement, ReactNode } from "react";
+import { BLOCKS_PANE_MIN_PX } from "../workbench/sizes.ts";
 import { Splitter } from "../workbench/splitter.tsx";
 import { PANES } from "./controller.ts";
 import type { Pane } from "./controller.ts";
@@ -15,6 +17,7 @@ import {
   replacedByToggle,
   shownPanes,
   toggleShownPane,
+  withoutBlocks,
 } from "./panes.ts";
 import { DEFAULT_CHOSEN, PANE_KEYS, publishShownPanes, usePaneChoice } from "./pane-choice.ts";
 
@@ -24,6 +27,9 @@ const PANE_TITLES: Readonly<Record<Pane, string>> = {
   python: "Python",
   typescript: "TypeScript",
 };
+
+/** The size of the enlarge button's icon, in pixels. */
+const ENLARGE_ICON = 14;
 
 function isPane(value: string): value is Pane {
   return PANES.some((pane) => pane === value);
@@ -58,6 +64,13 @@ export interface PaneEditorProps {
   readonly renderPane: (pane: Pane) => ReactElement;
   /** Places the control that picks the views, as the source panel puts it in its header's row; the editor draws it on a bar of its own without this. */
   readonly renderBar?: (control: ReactNode) => ReactNode;
+  /** Whether the blocks are a workspace that needs {@link BLOCKS_PANE_MIN_PX} of height: an editor shorter than that shows the code in their place and says so, with a button that calls `onEnlarge`. A program that has no blocks draws a notice in their place and needs no height. */
+  readonly blocksNeedHeight?: boolean;
+  /**
+   * Gives the editor more height, called with the pixels it lacks for the blocks; the button that offers it is drawn only where the editor's place can grow.
+   * @param lacking - How many pixels the views' area must grow by.
+   */
+  readonly onEnlarge?: (lacking: number) => void;
 }
 
 /**
@@ -66,8 +79,8 @@ export interface PaneEditorProps {
  * @returns The editor.
  */
 export function PaneEditor(props: PaneEditorProps): ReactElement {
-  const { renderBar, renderPane } = props;
-  const { ref, width } = useElementSize();
+  const { blocksNeedHeight = false, onEnlarge, renderBar, renderPane } = props;
+  const { height, ref, width } = useElementSize();
   const ids = useId();
   const [chosen, choose] = usePaneChoice();
   const [storedSizes, setStoredSizes] = useLocalStorage({
@@ -76,7 +89,11 @@ export function PaneEditor(props: PaneEditorProps): ReactElement {
     key: PANE_KEYS.sizes,
   });
   const weights = weightsOf(storedSizes);
-  const shown = shownPanes(chosen, width);
+  const fitted = shownPanes(chosen, width);
+  // An editor that has not been measured has no width, and the blocks are drawn until it has; a measured editor may have no height, in a panel dragged to its least.
+  const short = blocksNeedHeight && width > 0 && height < BLOCKS_PANE_MIN_PX;
+  const blocksHeld = short && fitted.includes("blocks");
+  const shown = blocksHeld ? withoutBlocks(fitted, chosen) : fitted;
   const byDefault = shownPanes(DEFAULT_CHOSEN, width);
   const shownLetters = paneLetters(shown);
   const defaultLetters = paneLetters(byDefault);
@@ -147,6 +164,26 @@ export function PaneEditor(props: PaneEditorProps): ReactElement {
     />
   );
 
+  const enlarge =
+    blocksHeld && chosen.includes("blocks") && onEnlarge !== undefined ? (
+      <Button
+        leftSection={<IconArrowsVertical aria-hidden size={ENLARGE_ICON} />}
+        onClick={() => {
+          onEnlarge(BLOCKS_PANE_MIN_PX - height);
+        }}
+        size="compact-sm"
+        variant="light"
+      >
+        Enlarge the panel for the blocks
+      </Button>
+    ) : undefined;
+  const bar = (
+    <>
+      {control}
+      {enlarge}
+    </>
+  );
+
   return (
     <div
       aria-label="Model editor"
@@ -155,7 +192,7 @@ export function PaneEditor(props: PaneEditorProps): ReactElement {
       data-measured={width > 0}
       role="region"
     >
-      {renderBar === undefined ? <div className={paneBar}>{control}</div> : renderBar(control)}
+      {renderBar === undefined ? <div className={paneBar}>{bar}</div> : renderBar(bar)}
       <div className={paneRow} ref={ref}>
         {shown.map((pane, index) => {
           const next = shown[index + 1];

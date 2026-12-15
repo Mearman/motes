@@ -1,11 +1,13 @@
 import { z } from "zod";
 import {
+  BOTTOM_BLOCKS_HEIGHT,
   BOTTOM_HEIGHT,
   HEADER_HEIGHT,
   SIDE_WIDTH,
   SOURCE_BELOW_SHARE,
   SOURCE_TWO_VIEWS_PX,
   SOURCE_WIDTH,
+  STAGE_MIN_HEIGHT_PX,
   STATUS_HEIGHT,
 } from "./sizes.ts";
 
@@ -301,6 +303,19 @@ function firstRightWidth(source: Dock, env: Env): number {
 }
 
 /**
+ * The height a first visit opens the bottom panel at with the source docked in it: what gives the blocks their least workspace when the stage keeps its least height above it, otherwise the panel's share of the main area, where the editor shows the code in place of the blocks.
+ * @param windowHeight - The window's height in pixels.
+ * @returns The height in pixels.
+ */
+function firstBottomHeight(windowHeight: number): number {
+  const main = windowHeight - HEADER_HEIGHT - STATUS_HEIGHT;
+
+  return main - BOTTOM_BLOCKS_HEIGHT >= STAGE_MIN_HEIGHT_PX
+    ? BOTTOM_BLOCKS_HEIGHT
+    : Math.round(main * SOURCE_BELOW_SHARE);
+}
+
+/**
  * Resolves the stored layout against the window: placements, tabs and sizes the user did not choose take their first-visit defaults, and a stored size, tab or dock that no longer fits is brought back within bounds or to the dock's first tab.
  * @param stored - The layout as the user left it.
  * @param env - What the window says about defaults.
@@ -359,9 +374,7 @@ export function resolveLayout(stored: Stored, env: Env): Layout {
     active,
     bottomHeight: clamp(
       sizes.bottom ??
-        (openedBelowFirst
-          ? Math.round((env.windowHeight - HEADER_HEIGHT - STATUS_HEIGHT) * SOURCE_BELOW_SHARE)
-          : BOTTOM_HEIGHT.initial),
+        (openedBelowFirst ? firstBottomHeight(env.windowHeight) : BOTTOM_HEIGHT.initial),
       BOTTOM_HEIGHT,
     ),
     bottomOpen,

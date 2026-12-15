@@ -17,6 +17,21 @@ const [narrowest = 0, nextNarrowest = 0] = PANES.map((pane) => PANE_MIN_PX[pane]
 export const MIN_TWO_PANES_PX = narrowest + nextNarrowest;
 
 /**
+ * The views shown when there is not the height for the blocks: the views that fit without the blocks, or, when the blocks were the only view, the code view chosen most recently, the TypeScript before any was chosen.
+ * @param shown - The views shown at the editor's width, in their fixed order.
+ * @param chosen - The views chosen, the least recently turned on first.
+ * @returns The views shown, in their fixed order.
+ */
+export function withoutBlocks(shown: readonly Pane[], chosen: readonly Pane[]): readonly Pane[] {
+  const code = shown.filter((pane) => pane !== "blocks");
+  if (code.length > 0) {
+    return code;
+  }
+
+  return [chosen.toReversed().find((pane) => pane !== "blocks") ?? "typescript"];
+}
+
+/**
  * Whether an editor of a width can show more than one view side by side.
  * @param width - The editor's width in CSS pixels.
  * @returns Whether at least the two narrowest views fit together.
