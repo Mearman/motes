@@ -694,6 +694,13 @@
       }
     },
     {
+      "id": "heavens-river",
+      "registered": "heavens-river",
+      "seed": 1,
+      "template": "heavens-river",
+      "ticks": 40
+    },
+    {
       "id": "planet",
       "registered": "planet",
       "seed": 1,

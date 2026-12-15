@@ -1,5 +1,5 @@
 # Copyright 2026 Joseph Mearman
-"""Every registered model has source to show: a document, or programs the dialect cannot express."""
+"""Every registered model has source to show: a template document, multi-tier or not."""
 
 from __future__ import annotations
 
@@ -20,29 +20,10 @@ def documented() -> list[str]:
     return sorted(path.stem for path in DOCUMENTS.glob("*.json"))
 
 
-def programmed() -> list[str]:
-    """Return the ids that have a program, from the files' names, each with its Python twin."""
-    ids = sorted(path.name.removesuffix(".ts.txt") for path in PROGRAMS.glob("*.ts.txt"))
-    missing = [model_id for model_id in ids if not (PROGRAMS / f"{model_id}.py.txt").is_file()]
-    expect.equal(missing, [])
-    return ids
-
-
-def test_every_model_has_source_and_only_a_multi_tier_model_has_programs_alone() -> None:
-    """A model has a document or a pair of programs; only a multi-tier model lacks a document."""
-    all_models = motes.models.list()
-    expect.equal(
-        sorted({*documented(), *programmed()}),
-        sorted(model["id"] for model in all_models),
-    )
-    expect.equal(
-        documented(),
-        sorted(model["id"] for model in all_models if not model.get("multiTier", False)),
-    )
-    expect.equal(
-        programmed(),
-        sorted(model["id"] for model in all_models if model.get("multiTier", False)),
-    )
+def test_every_model_has_a_document_and_none_has_a_program_in_its_place() -> None:
+    """Every registered model, multi-tier or not, has a template document and no program."""
+    expect.equal(documented(), sorted(model["id"] for model in motes.models.list()))
+    expect.equal(PROGRAMS.exists(), False)
 
 
 def test_a_document_is_named_by_its_registered_id() -> None:
