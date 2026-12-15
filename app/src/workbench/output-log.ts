@@ -49,14 +49,28 @@ const TOAST_COLOURS: Readonly<Record<OutputLevel, string>> = {
   success: "moss",
 };
 
+/** How long a toast stays once neither the pointer nor keyboard focus is on it, in milliseconds. */
+const TOAST_MS = 4000;
+
 /**
  * Tells the user something in a toast that closes itself, and keeps it in the output log.
+ * The toast stays while the pointer is on it, which Mantine holds open, and while it holds keyboard focus, which Mantine does not (WCAG 2.2 SC 2.2.1 Timing Adjustable): focus ends the countdown and leaving it starts the countdown again.
  * @param level - How serious it is.
  * @param message - What happened.
  */
 export function announce(level: OutputLevel, message: string): void {
   log(level, message);
-  notifications.show({ color: TOAST_COLOURS[level], message });
+  const id = notifications.show({
+    autoClose: TOAST_MS,
+    color: TOAST_COLOURS[level],
+    message,
+    onBlurCapture: () => {
+      notifications.update({ autoClose: TOAST_MS, id, message });
+    },
+    onFocusCapture: () => {
+      notifications.update({ autoClose: false, id, message });
+    },
+  });
 }
 
 /**
