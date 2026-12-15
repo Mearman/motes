@@ -19,8 +19,16 @@ export interface BlocksHost {
 export interface BlocksSnapshot {
   /** The blocks workspaces on the page. */
   readonly hosts: readonly BlocksHost[];
-  /** Whether the source editor has measured itself, before which it draws no view. */
+  /** The source editors on the page. */
+  readonly editors: readonly BlocksEditor[];
+}
+
+/** What the page shows of one source editor. */
+export interface BlocksEditor {
+  /** Whether it has measured itself, before which it draws no view. */
   readonly measured: boolean;
+  /** Whether it is on screen: on a phone the model pane covers it, it is never measured and no view is drawn. */
+  readonly shown: boolean;
 }
 
 /** Whether the blocks are whole, or the first thing that says they are not. */
@@ -33,7 +41,7 @@ export type BlocksVerdict =
  * @returns Whether the blocks are whole, and when not, why.
  */
 export function blocksVerdict(snapshot: BlocksSnapshot): BlocksVerdict {
-  if (!snapshot.measured) {
+  if (snapshot.editors.some((editor) => editor.shown && !editor.measured)) {
     return {
       reason: "the source editor has not been measured, so it has drawn no view",
       whole: false,
@@ -69,7 +77,10 @@ const READ_BLOCKS = `(() => ({
     toolbox: host.querySelector(".blocklyToolbox") !== null,
     visibility: getComputedStyle(host).visibility,
   })),
-  measured: document.querySelector('[data-measured="true"]') !== null,
+  editors: [...document.querySelectorAll('div[role="region"][aria-label="Model editor"]')].map((editor) => ({
+    measured: editor.getAttribute("data-measured") === "true",
+    shown: editor.checkVisibility(),
+  })),
 }))()`;
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
@@ -87,10 +98,15 @@ function isHost(value: unknown): value is BlocksHost {
   );
 }
 
+function isEditor(value: unknown): value is BlocksEditor {
+  return isRecord(value) && typeof value.measured === "boolean" && typeof value.shown === "boolean";
+}
+
 function isSnapshot(value: unknown): value is BlocksSnapshot {
   return (
     isRecord(value) &&
-    typeof value.measured === "boolean" &&
+    Array.isArray(value.editors) &&
+    value.editors.every(isEditor) &&
     Array.isArray(value.hosts) &&
     value.hosts.every(isHost)
   );
