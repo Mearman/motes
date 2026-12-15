@@ -5,8 +5,11 @@ import type { ReactNode } from "react";
 import type { Panel } from "./dock-layout.ts";
 import { slot as slotClass } from "./workbench.css.ts";
 
-/** The places in the workbench a page draws into from its own tree: one for each panel of the model, drawn wherever the panel is docked. */
-export type SlotName = Panel;
+/** The slot above the main area that holds the model's run controls, whatever the main area shows below it. */
+export const RUN_SLOT = "run";
+
+/** The places in the workbench a page draws into from its own tree: one for each panel of the model, drawn wherever the panel is docked, and the run controls above the main area. */
+export type SlotName = Panel | typeof RUN_SLOT;
 
 const elements = new Map<SlotName, HTMLElement>();
 const listeners = new Set<() => void>();
@@ -29,20 +32,25 @@ function subscribe(listener: () => void): () => void {
 }
 
 /**
- * Records where a slot is drawn, or that it went.
+ * Records where a slot is drawn; a slot drawn again elsewhere replaces its place.
  * @param name - The slot.
- * @param element - Its element, or null when it unmounts.
+ * @param element - Its element.
  */
-export function registerSlot(name: SlotName, element: HTMLElement | null): void {
-  if (element === null) {
-    if (elements.delete(name)) {
-      changed();
-    }
-
-    return;
-  }
+export function registerSlot(name: SlotName, element: HTMLElement): void {
   if (elements.get(name) !== element) {
     elements.set(name, element);
+    changed();
+  }
+}
+
+/**
+ * Records that a slot's element went. A slot already drawn again elsewhere keeps its new place: the old element can unmount after the new one mounts, as when the window crosses the breakpoint between the docks and the phone's tabs.
+ * @param name - The slot.
+ * @param element - The element that went.
+ */
+export function unregisterSlot(name: SlotName, element: HTMLElement): void {
+  if (elements.get(name) === element) {
+    elements.delete(name);
     changed();
   }
 }
@@ -61,23 +69,29 @@ export function useSlot(name: SlotName): HTMLElement | undefined {
 /** The properties of {@link Slot}. */
 interface SlotProps {
   readonly name: SlotName;
+  /** The element's class in place of the one that fills a pane, for a slot that sizes itself. */
+  readonly className?: string;
 }
 
 /**
  * A place in the workbench that a page fills from its own tree, as a portal: the page keeps its state while the workbench shows, hides and moves the place.
- * @param props - The slot's name.
+ * @param props - The slot's name and, for a slot that sizes itself, its class.
  * @returns The empty element the page draws into.
  */
 export function Slot(props: SlotProps): ReactElement {
   const { name } = props;
   const ref = useCallback(
-    (element: HTMLDivElement | null) => {
+    (element: HTMLDivElement) => {
       registerSlot(name, element);
+
+      return () => {
+        unregisterSlot(name, element);
+      };
     },
     [name],
   );
 
-  return <div className={slotClass} data-slot={name} ref={ref} />;
+  return <div className={props.className ?? slotClass} data-slot={name} ref={ref} />;
 }
 
 /** The properties of {@link InSlot}. */

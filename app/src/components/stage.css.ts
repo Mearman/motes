@@ -13,16 +13,16 @@ const SPEED_WIDTH_PX = 84;
 const NARROW_SPEED_WIDTH_PX = 76;
 const SEED_WIDTH_PX = 150;
 const NARROW_SEED_WIDTH_PX = 96;
-/** The least height in pixels the stage's spare space must have for the plot to be drawn there. */
-const STAGE_PLOT_MIN_PX = 124;
-const STAGE_PLOT_CHROME_PX = 68;
+/** The least height in pixels the stage's spare space must have for the plot to be drawn there: the chart at a readable height, its tick labels and its legend. */
+const STAGE_PLOT_MIN_PX = 96;
+/** The tallest the plot is drawn in the Plots panel, in pixels. */
 const PLOT_MAX_HEIGHT_PX = 108;
 const INSPECTOR_DIGEST_PX = 11;
 const PLAY_WIDTH_PX = 96;
 /** The side of a transport button beside Play, in pixels: Mantine's large action icon. */
 const TRANSPORT_PX = 34;
-/** The most of a phone's window height the world takes, in hundredths: with the run controls above and the model's first parameter below it, all in view. */
-const NARROW_WORLD_VH = 38;
+/** The most of a phone's window height the world takes, in hundredths: with the run controls above it, its view strip and metrics under it and the model's first parameters below, all in view. */
+const NARROW_WORLD_VH = 21;
 /** A phone's width: Mantine's `sm` breakpoint, as the workbench's. */
 const NARROW = "screen and (max-width: 47.99em)";
 /** Smallest phone width below which the numeric speed readout hides to keep the speed row single-line. */
@@ -39,7 +39,7 @@ const LEGEND_TARGET_PX = 24;
 /** The least width of the readouts beside the world where the stage is wider than tall, in pixels: room for a metric's name and value on a line. */
 const SIDE_READOUT_MIN_PX = 160;
 
-/** The stage fills the main area as a column: the model's name, the run controls, the world taking what is left, and the metrics. It never scrolls: the world shrinks to fit. */
+/** The stage fills the main area as a column: the world taking what is left, and the metrics and plot under it. The model's name and run controls are above the main area's tabs. It never scrolls: the world shrinks to fit. */
 export const stage = style({
   display: "flex",
   flex: 1,
@@ -199,7 +199,7 @@ export const canvasArea = style({
   },
 });
 
-/** The plot under the metrics, in the stage's spare height: shown only where there is room for it, as the bottom panel's Plots tab always shows it. */
+/** The plot under the metrics, in the stage's spare height: it takes all of it where there is room for the chart and its legend, as the bottom panel's Plots tab always shows it. */
 export const stagePlot = style({
   containerType: "size",
   flex: 1,
@@ -211,13 +211,43 @@ export const stagePlot = style({
 /** The plot itself, hidden in a stage too short to read it. */
 export const stagePlotFigure = style({
   borderTop: `${rem(1)} solid ${workbench.borderSubtle}`,
+  boxSizing: "border-box",
+  height: "100%",
   paddingTop: vars.spacing.xs,
   "@container": { [`(max-height: ${String(STAGE_PLOT_MIN_PX)}px)`]: { display: "none" } },
 });
 
-globalStyle(`${stagePlotFigure} svg`, {
-  maxHeight: `min(${rem(PLOT_MAX_HEIGHT_PX)}, calc(100cqh - ${rem(STAGE_PLOT_CHROME_PX)}))`,
+// The figure and its chart share the plot's height: the chart takes what its tick labels and legend leave, since its lines are drawn to fit whatever shape it has.
+globalStyle(`${stagePlotFigure} > figure`, {
+  display: "flex",
+  flexDirection: "column",
+  height: "100%",
 });
+
+globalStyle(`${stagePlotFigure} svg`, {
+  flex: "1 1 0",
+  height: "auto",
+  maxHeight: "none",
+  minHeight: 0,
+});
+
+/** The area a box or a globe is drawn in: unlike a picture it has no shape of its own, so it takes the height the stage leaves, or the width its readouts leave beside it, and the view fills it. */
+export const worldArea = style([
+  canvasArea,
+  {
+    aspectRatio: "auto",
+    flex: "1 1 0",
+    "@media": { [NARROW]: { flex: "none" } },
+  },
+]);
+
+/** The world's portrait stage orientation: where the stage is taller than wide, the readouts of a box or a globe sit under it. */
+const PORTRAIT = "stage-body (orientation: portrait)";
+
+/** The readouts of a box or a globe: under it, the metrics only, so the world has all the rest of a stage taller than wide; beside it, as the readouts of a picture. */
+export const worldSide = style([stageSide, { "@container": { [PORTRAIT]: { flex: "none" } } }]);
+
+globalStyle(`${worldSide} ${stagePlot}`, { "@container": { [PORTRAIT]: { display: "none" } } });
 
 /** The positioned box that holds the cell canvas with the agent canvas laid exactly over it, sized by the stage to the largest box of the picture's shape the area holds. */
 export const pictureFrame = style({
@@ -227,16 +257,10 @@ export const pictureFrame = style({
   position: "relative",
 });
 
-/** The 3D view's width and height in the proportion the world view lays itself out in, so a box or a globe has room to turn. */
-const WORLD_SHAPE = { height: 3, width: 4 } as const;
-const WORLD_ASPECT = WORLD_SHAPE.width / WORLD_SHAPE.height;
-
-/** The box the 3D view fills: the largest of its shape the area holds, so it is never cut off. */
+/** The box the 3D view fills: the whole area, which the view fits its drawing to. */
 export const worldFrame = style({
-  aspectRatio: String(WORLD_ASPECT),
-  maxHeight: "100%",
-  maxWidth: "100%",
-  width: `min(100cqw, calc(100cqh * ${String(WORLD_ASPECT)}))`,
+  height: "100%",
+  width: "100%",
 });
 
 globalStyle(`${worldFrame} > *`, { maxHeight: "100%" });

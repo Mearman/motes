@@ -19,7 +19,7 @@ import { NARROW_QUERY, useLayout } from "../workbench/layout.tsx";
 import { SOURCE_WIDTH, STAGE_MIN_PX } from "../workbench/sizes.ts";
 import { log } from "../workbench/output-log.ts";
 import { Splitter } from "../workbench/splitter.tsx";
-import { Docked, Slot } from "../workbench/slots.tsx";
+import { Docked, RUN_SLOT, Slot } from "../workbench/slots.tsx";
 import { setOpenModel } from "../workbench/status-store.ts";
 import { tabPanel } from "../workbench/workbench.css.ts";
 import { Contained } from "./error-boundary.tsx";
@@ -36,6 +36,7 @@ import {
   panes,
   paneSwitch,
   rightDock,
+  runHost,
   stagePane,
 } from "./pages.css.ts";
 import { Viewer } from "./viewer.tsx";
@@ -234,6 +235,7 @@ export function ModelPage(props: ModelPageProps): ReactElement {
 
   return (
     <div className={page}>
+      <Slot className={runHost} name={RUN_SLOT} />
       {narrow ? (
         <SegmentedControl
           aria-label="Show"

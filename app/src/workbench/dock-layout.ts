@@ -334,7 +334,9 @@ export function resolveLayout(stored: Stored, env: Env): Layout {
     main: shownTab(stored.active?.main, [WORLD_TAB, ...panels.main]) ?? WORLD_TAB,
     right: shownTab(stored.active?.right, panels.right),
   };
-  const side = stored.side === COLLAPSED ? undefined : (stored.side ?? "models");
+  // With nothing chosen, an open model shows its own panels, which is also where a reset of the layout returns.
+  const firstSide: SideView = env.modelOpen ? "model" : "models";
+  const side = stored.side === COLLAPSED ? undefined : (stored.side ?? firstSide);
   const shown = new Set(
     PANELS.filter((panel) => {
       const dock = placement[panel];
@@ -364,7 +366,7 @@ export function resolveLayout(stored: Stored, env: Env): Layout {
     ),
     bottomOpen,
     editorView: stored.editorView ?? "blocks",
-    lastSide: stored.lastSide ?? "models",
+    lastSide: stored.lastSide ?? firstSide,
     panels,
     placement,
     rightOpen,
