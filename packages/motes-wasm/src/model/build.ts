@@ -10,13 +10,37 @@ import type {
   SpaceDescription,
   Values,
 } from "../models.ts";
-import { createCubicLattice, createGeodesicSphere, createSmallWorld } from "../space.ts";
-import type { Neighbourhood, Space } from "../space.ts";
+import { createAtlas } from "../atlas.ts";
+import type { Atlas, AtlasAccess, TierCouplingSpec } from "../atlas.ts";
+import {
+  createCubicLattice,
+  createGeodesicSphere,
+  createRingSystemSpace,
+  createSmallWorld,
+  createTopopolisSpace,
+} from "../space.ts";
+import type { Neighbourhood, Space, TopopolisSpace } from "../space.ts";
 import { createWorld } from "../world.ts";
-import type { Context, FieldSpec, Mote as EngineMote, World } from "../world.ts";
-import type { Fields, SpaceSize } from "./types.ts";
+import type {
+  Context,
+  FieldSpec,
+  Mote as EngineMote,
+  SpawnInit,
+  SystemSpec,
+  World,
+  WorldSpec,
+} from "../world.ts";
+import type { FieldRef, Fields, SpaceSize } from "./types.ts";
 import { inFrame, kindOf, refuse, withValues } from "./frame.ts";
-import type { Access, Declaration, Frame, KindDeclaration } from "./frame.ts";
+import type {
+  Access,
+  CouplingDeclaration,
+  Declaration,
+  Frame,
+  KindDeclaration,
+  SpaceDeclaration,
+  TierDeclaration,
+} from "./frame.ts";
 import { handleOf } from "./motes.ts";
 import { Work, indicesBelow } from "./work.ts";
 
@@ -136,32 +160,102 @@ export function layersOf(declaration: Readonly<Declaration>, values: Values): La
   });
 }
 
+/** The canonical geometry of a topopolis, which a declared topopolis takes with its own counts. */
+const CANONICAL_RING = {
+  braidRadiusAu: 0.08,
+  orbitRadiusAu: 1,
+  segmentLengthMiles: 560,
+  strands: 3,
+  tubeRadiusMiles: 56,
+  twists: 2,
+} as const;
+
 /**
- * The space a declaration describes, for some values.
- * @param declaration - The declaration.
+ * A count a space declares, for some values.
+ * @param what - What it counts, for an error.
+ * @param size - A number, a parameter or a function of the parameters.
+ * @param values - The values of the world being built.
+ * @returns The count.
+ * @throws RangeError when it is not a whole number of at least 1.
+ */
+function wholeCount(what: string, size: SpaceSize, values: Values): number {
+  const value = withValues(values, () => sizeOf(size, values));
+  if (typeof value !== "number" || !Number.isInteger(value) || value < MIN_SIZE) {
+    throw new RangeError(
+      `the ${what} is a whole number of at least ${String(MIN_SIZE)}, not ${String(value)}`,
+    );
+  }
+
+  return value;
+}
+
+/**
+ * Whether a space is a topopolis.
+ * @param space - A space.
+ * @returns True for a topopolis.
+ */
+function isTopopolis(space: Space | undefined): space is TopopolisSpace {
+  return space !== undefined && "decode" in space && "dockSegment" in space;
+}
+
+/**
+ * The space a tier declares, for some values.
+ * @param id - The model's id, for an error.
+ * @param given - The tier's space as declared.
  * @param values - The values of the world being built.
  * @param seed - The world's seed, which a network's stream is derived from.
- * @returns The space and its axis sizes, which are empty for a network.
- * @throws Error when the model has no space.
+ * @param built - The spaces of the tiers built so far, by index, which a ring system's ring is.
+ * @returns The space and its axis sizes, which are empty for anything but a lattice.
+ * @throws Error when the tier has no space.
  */
 function spaceOf(
-  declaration: Readonly<Declaration>,
+  id: string,
+  given: SpaceDeclaration | undefined,
   values: Values,
   seed: number,
+  built: ReadonlyMap<number, Space>,
 ): { readonly space: Space; readonly sizes: readonly number[] } {
-  const given = declaration.space;
   if (given === undefined) {
-    throw new Error(`${declaration.id} has no space: declare one with torus, bounded or space`);
+    throw new Error(`${id} has no space: declare one with torus, bounded or space`);
   }
   if (given.shape === "sphere") {
-    const frequency = withValues(values, () => sizeOf(given.frequency, values));
-    if (typeof frequency !== "number" || !Number.isInteger(frequency) || frequency < MIN_SIZE) {
-      throw new RangeError(
-        `the frequency of the sphere is a whole number of at least ${String(MIN_SIZE)}, not ${String(frequency)}`,
-      );
+    return { sizes: [], space: createGeodesicSphere({ frequency: wholeCount("frequency of the sphere", given.frequency, values) }) };
+  }
+  if (given.shape === "topopolis") {
+    return {
+      sizes: [],
+      space: createTopopolisSpace({
+        ...CANONICAL_RING,
+        axialCells: wholeCount("axial cells of the topopolis", given.axial, values),
+        circumferentialCells: wholeCount("circumferential cells of the topopolis", given.circumferential, values),
+        radialShells: wholeCount("shells of the topopolis", given.shells, values),
+        segments: wholeCount("segments of the topopolis", given.segments, values),
+      }),
+    };
+  }
+  if (given.shape === "ringSystem") {
+    const ring = built.get(given.ring);
+    if (!isTopopolis(ring)) {
+      throw new RangeError(`the ring of ${given.star} is not a topopolis`);
     }
 
-    return { sizes: [], space: createGeodesicSphere({ frequency }) };
+    return {
+      sizes: [],
+      space: createRingSystemSpace({
+        planets: given.bodies.map((body) => ({
+          angularVelocityRadPerTick: body.speed,
+          bodyKind: body.bodyKind,
+          initialAngleRad: body.angle,
+          name: body.name,
+          semiMajorAu: body.au,
+          zAu: 0,
+        })),
+        ring,
+        sectors: given.sectors,
+        spin: given.spin,
+        starName: given.star,
+      }),
+    };
   }
   if (given.shape === "smallWorld") {
     const count = (what: string, size: SpaceSize): number => {
@@ -214,6 +308,39 @@ function spaceOf(
   };
 }
 
+/**
+ * The space of every tier, a ring system's after the ring it is built around.
+ * @param declaration - The declaration.
+ * @param values - The values of the world being built.
+ * @param seed - The world's seed.
+ * @returns Each tier's space and axis sizes, by index.
+ */
+function tierSpacesOf(
+  declaration: Readonly<Declaration>,
+  values: Values,
+  seed: number,
+): readonly { readonly space: Space; readonly sizes: readonly number[] }[] {
+  const built = new Map<number, Space>();
+  const described = new Map<number, { readonly space: Space; readonly sizes: readonly number[] }>();
+  const order = declaration.tiers
+    .map((tier, index) => ({ index, tier }))
+    .toSorted((a, b) => Number(a.tier.space?.shape === "ringSystem") - Number(b.tier.space?.shape === "ringSystem"));
+  for (const { index, tier } of order) {
+    const space = spaceOf(declaration.id, tier.space, values, seed, built);
+    built.set(index, space.space);
+    described.set(index, space);
+  }
+
+  return declaration.tiers.map((_tier, index) => {
+    const space = described.get(index);
+    if (space === undefined) {
+      throw new Error(`tier ${String(index)} has no space`);
+    }
+
+    return space;
+  });
+}
+
 /** The mote and context of the rule being computed, which the rule frame's access reads. */
 interface Visit {
   readonly mote: EngineMote;
@@ -257,8 +384,16 @@ function ruleAccess(visit: () => Readonly<Visit>): Access {
     spawn: (kind, init) => {
       visit().context.spawn(kind, init);
     },
+    emit: (signal) => {
+      visit().context.emit(signal);
+    },
+    focus: () => refuse("focus", "in the setup"),
+    links: (channel) => visit().context.links(channel),
+    signals: () => visit().context.signalsHere(),
     tick: () => visit().context.tick,
     total: () => refuse("total", "in the setup and in metrics"),
+    watermark: () => refuse("watermark", "in a coupling"),
+    woken: () => refuse("the woken cells", "in the setup and in metrics"),
     transfer: (field, from, to, amount) => {
       const here = visit();
       if (field.kind !== here.kind) {
@@ -279,39 +414,177 @@ function ruleAccess(visit: () => Readonly<Visit>): Access {
   };
 }
 
-/**
- * What the setup and the metrics may do: act on the world from outside any system.
- * @param world - The world.
- * @param stream - The setup's stream, or `undefined` where no draw is allowed.
- * @param writable - Whether the callback may change the world.
- * @returns The access.
- */
-function worldAccess(world: Readonly<World>, stream: Rng | undefined, writable: boolean): Access {
-  const where = "in the setup";
+/** What the setup, the metrics and the reading of layers do to one tier of a built world, whether it is a world of its own or a tier of an atlas. */
+interface TierStore {
+  readonly read: (kind: string, slot: number, field: string) => number;
+  readonly write: (kind: string, slot: number, field: string, value: number) => void;
+  readonly count: (kind: string) => number;
+  readonly total: (kind: string, field: string) => number;
+  readonly slots: (kind: string) => readonly number[];
+  readonly positionOf: (kind: string, slot: number) => readonly number[];
+  readonly occupants: (kind: string, cell: number) => readonly number[];
+  readonly spawn: (kind: string, init: SpawnInit) => void;
+  readonly woken: () => readonly number[];
+  readonly addFocus: (id: number, centre: number, radius: number) => void;
+}
 
+/**
+ * The one tier of a world of its own.
+ * @param world - The world.
+ * @returns The tier.
+ */
+function worldStore(world: Readonly<World>): TierStore {
   return {
+    addFocus: (id, centre, radius) => {
+      world.addFocus(id, centre, radius);
+    },
     count: (kind) => world.count(kind),
-    kill: () => refuse("die", "in a rule"),
-    moveTo: () => refuse("moveTo", "in a rule"),
     occupants: (kind, cell) => world.occupants(kind, cell),
-    position: (kind, slot) => world.positionOf(kind, slot),
+    positionOf: (kind, slot) => world.positionOf(kind, slot),
     read: (kind, slot, field) => world.read(kind, slot, field),
-    rng: () => stream ?? refuse("a random draw", "in a rule or the setup"),
     slots: (kind) => world.slots(kind),
     spawn: (kind, init) => {
-      if (!writable) {
-        refuse("spawn", where);
-      }
       world.spawn(kind, init);
     },
-    tick: () => world.tick,
     total: (kind, field) => world.total(kind, field),
-    transfer: () => refuse("transfer", "in a rule"),
+    woken: () => world.wokenCells(),
     write: (kind, slot, field, value) => {
-      if (!writable) {
-        refuse("a write", where);
-      }
       world.write(kind, slot, field, value);
+    },
+  };
+}
+
+/**
+ * One tier of an atlas.
+ * @param atlas - The atlas.
+ * @param tier - The tier's index.
+ * @returns The tier.
+ */
+function atlasStore(atlas: Readonly<Atlas>, tier: number): TierStore {
+  return {
+    addFocus: (id, centre, radius) => {
+      atlas.tierAddFocus(tier, id, centre, radius);
+    },
+    count: (kind) => atlas.tierCountOf(tier, kind),
+    occupants: (kind, cell) => atlas.tierOccupants(tier, kind, cell),
+    positionOf: (kind, slot) => atlas.tierPositionOf(tier, kind, slot),
+    read: (kind, slot, field) => atlas.tierRead(tier, kind, slot, field),
+    slots: (kind) => atlas.tierSlots(tier, kind),
+    spawn: (kind, init) => {
+      atlas.tierSpawn(tier, kind, init);
+    },
+    total: (kind, field) => atlas.tierTotal(tier, kind, field),
+    woken: () => atlas.tierWokenCells(tier),
+    write: (kind, slot, field, value) => {
+      atlas.tierWrite({ field, kind, slot, tier }, value);
+    },
+  };
+}
+
+/**
+ * What the setup and the metrics may do: act on the world from outside any system, each kind in its own tier.
+ * @param declaration - The declaration, whose kinds name their tiers.
+ * @param tiers - Each tier of the built world, by index.
+ * @param tick - The world's tick.
+ * @param stream - The setup's stream, or `undefined` where no draw is allowed.
+ * @param setupTier - The tier whose setup is running, or `undefined` in metrics, where nothing may change.
+ * @returns The access.
+ */
+function worldAccess(
+  declaration: Readonly<Declaration>,
+  tiers: readonly TierStore[],
+  tick: () => number,
+  stream: Rng | undefined,
+  setupTier: number | undefined,
+): Access {
+  const where = "in the setup";
+  const storeOf = (tier: number): TierStore => {
+    const store = tiers[tier];
+    if (store === undefined) {
+      throw new RangeError(`the world has no tier ${String(tier)}`);
+    }
+
+    return store;
+  };
+  const of = (kind: string): TierStore => storeOf(kindOf(declaration, kind).tier);
+  const writable = (what: string): void => {
+    if (setupTier === undefined) {
+      refuse(what, where);
+    }
+  };
+
+  return {
+    count: (kind) => of(kind).count(kind),
+    emit: () => refuse("emit", "in a rule"),
+    focus: (id, centre, radius) => {
+      if (setupTier === undefined) {
+        refuse("focus", where);
+      }
+      storeOf(setupTier).addFocus(id, centre, radius);
+    },
+    kill: () => refuse("die", "in a rule"),
+    links: () => refuse("the links of a cell", "in a rule"),
+    moveTo: () => refuse("moveTo", "in a rule"),
+    occupants: (kind, cell) => of(kind).occupants(kind, cell),
+    position: (kind, slot) => of(kind).positionOf(kind, slot),
+    read: (kind, slot, field) => of(kind).read(kind, slot, field),
+    rng: () => stream ?? refuse("a random draw", "in a rule or the setup"),
+    signals: () => refuse("the signals of a cell", "in a rule"),
+    slots: (kind) => of(kind).slots(kind),
+    spawn: (kind, init) => {
+      writable("spawn");
+      of(kind).spawn(kind, init);
+    },
+    tick,
+    total: (kind, field) => of(kind).total(kind, field),
+    transfer: () => refuse("transfer", "in a rule"),
+    watermark: () => refuse("watermark", "in a coupling"),
+    woken: (kind) => of(kind).woken(),
+    write: (kind, slot, field, value) => {
+      writable("a write");
+      of(kind).write(kind, slot, field, value);
+    },
+  };
+}
+
+/**
+ * What a coupling may do: read and write any kind of the atlas, sum a kind's field, and record watermarks, each kind in its own tier.
+ * @param declaration - The declaration, whose kinds name their tiers.
+ * @param access - The engine's access for the running hook.
+ * @param tick - The tick the hook runs at.
+ * @returns The access.
+ */
+function couplingAccess(
+  declaration: Readonly<Declaration>,
+  access: Readonly<AtlasAccess>,
+  tick: number,
+): Access {
+  const where = "in a rule, the setup or a metric";
+  const tierOf = (kind: string): number => kindOf(declaration, kind).tier;
+
+  return {
+    count: () => refuse("count", where),
+    emit: () => refuse("emit", "in a rule"),
+    focus: () => refuse("focus", "in the setup"),
+    kill: () => refuse("die", "in a rule"),
+    links: () => refuse("the links of a cell", "in a rule"),
+    moveTo: () => refuse("moveTo", "in a rule"),
+    occupants: () => refuse("occupants", where),
+    position: () => refuse("the position of a free mote", where),
+    read: (kind, slot, field) => access.read(tierOf(kind), kind, slot, field),
+    rng: () => refuse("a random draw", "in a rule or the setup"),
+    signals: () => refuse("the signals of a cell", "in a rule"),
+    slots: () => refuse("the list of a kind", where),
+    spawn: () => refuse("spawn", "in a rule or the setup"),
+    tick: () => tick,
+    total: (kind, field) => access.total(tierOf(kind), kind, field),
+    transfer: () => refuse("transfer", "in a rule"),
+    watermark: (kind, cell, at) => {
+      access.setWatermark(tierOf(kind), cell, at);
+    },
+    woken: () => refuse("the woken cells", where),
+    write: (kind, slot, field, value) => {
+      access.write({ field, kind, slot, tier: tierOf(kind) }, value);
     },
   };
 }
@@ -326,7 +599,13 @@ function generatorAccess(): Access {
 
   return {
     count: () => refused("count"),
+    emit: () => refused("emit"),
+    focus: () => refused("focus"),
     kill: () => refused("die"),
+    links: () => refused("the links of a cell"),
+    signals: () => refused("the signals of a cell"),
+    watermark: () => refused("watermark"),
+    woken: () => refused("the woken cells"),
     moveTo: () => refused("moveTo"),
     occupants: () => refused("occupants"),
     position: () => refused("the position of a free mote"),
@@ -402,8 +681,68 @@ function sparseChunkSize(kind: Readonly<KindDeclaration>): number | undefined {
   return specs.every((spec) => spec.generator?.chunkSize === first) ? first : undefined;
 }
 
+/** What a built world runs on: one world, or an atlas of tiers. */
+interface Engine {
+  readonly tiers: readonly TierStore[];
+  readonly tick: () => number;
+  readonly step: () => void;
+  readonly serialise: () => Uint8Array;
+  readonly load: (bytes: Uint8Array) => void;
+}
+
 /**
- * Builds a world from a declaration.
+ * The engine's specification of a tier's world.
+ * @param declaration - The declaration.
+ * @param tier - The tier's index.
+ * @param frame - The frame the tier's rules run in.
+ * @param generating - The frame the tier's generators run in.
+ * @param seed - The world's seed.
+ * @param visiting - Records the visit a rule makes before it runs.
+ * @returns The specification.
+ */
+function tierSpec(
+  declaration: Readonly<Declaration>,
+  tier: Readonly<TierDeclaration>,
+  index: number,
+  frame: Readonly<Frame>,
+  generating: Readonly<Frame>,
+  visiting: (visit: Visit) => void,
+): WorldSpec {
+  return {
+    kinds: [...declaration.kinds.values()]
+      .filter((kind) => kind.tier === index)
+      .map((kind) => {
+        const chunkSize = sparseChunkSize(kind);
+
+        return {
+          anchored: kind.anchored,
+          ...(chunkSize === undefined ? {} : { chunkSize }),
+          fields: generatedFields(kind, generating, frame.seed),
+          name: kind.name,
+        };
+      }),
+    seed: frame.seed,
+    space: frame.space,
+    systems: tier.rules.map(
+      (rule): SystemSpec => ({
+        kind: rule.kind,
+        mode: rule.mode,
+        name: rule.name,
+        period: rule.period,
+        ...(rule.halo === undefined ? {} : { scope: { halo: rule.halo, mode: "active" } }),
+        run: (mote, context) => {
+          visiting({ context, kind: rule.kind, mote });
+          inFrame(frame, () => {
+            rule.run(handleOf(declaration, rule.kind, mote.slot));
+          });
+        },
+      }),
+    ),
+  };
+}
+
+/**
+ * Builds a world from a declaration: one world, or an atlas of its tiers coupled as declared.
  * @param declaration - The declaration.
  * @param seed - The seed.
  * @param chosen - Values over the defaults.
@@ -416,63 +755,60 @@ export function buildWorld(
 ): ModelWorld {
   const values = resolveValues(declaration, chosen);
   const seed32 = seed >>> 0;
-  const { space, sizes } = spaceOf(declaration, values, seed32);
+  const described = tierSpacesOf(declaration, values, seed32);
+  const tierSpaces = described.map((tier) => tier.space);
   let visit: Visit | undefined;
   const work = new Work();
-  const ruleFrame: Frame = {
-    access: ruleAccess(() => {
-      if (visit === undefined) {
-        throw new Error("no rule is running");
-      }
+  const access = ruleAccess(() => {
+    if (visit === undefined) {
+      throw new Error("no rule is running");
+    }
 
-      return visit;
-    }),
-    declaration,
-    seed: seed32,
-    space,
-    values,
-    work,
-  };
-  const world = createWorld({
-    kinds: [...declaration.kinds.values()].map((kind) => {
-      const chunkSize = sparseChunkSize(kind);
-
-      return {
-        anchored: kind.anchored,
-        ...(chunkSize === undefined ? {} : { chunkSize }),
-        fields: generatedFields(kind, { ...ruleFrame, access: generatorAccess() }, seed32),
-        name: kind.name,
-      };
-    }),
-    seed: seed32,
-    space,
-    systems: declaration.rules.map((rule) => ({
-      kind: rule.kind,
-      mode: rule.mode,
-      name: rule.name,
-      period: rule.period,
-      run: (mote, context) => {
-        visit = { context, kind: rule.kind, mote };
-        inFrame(ruleFrame, () => {
-          rule.run(handleOf(declaration, rule.kind, mote.slot));
-        });
-      },
-    })),
+    return visit;
   });
-  const { setup } = declaration;
-  if (setup !== undefined) {
-    const stream = createRng((seed32 ^ setup.salt) >>> 0);
-    work.reset();
-    inFrame({ ...ruleFrame, access: worldAccess(world, stream, true) }, setup.run);
+  const frameOf = (tier: number): Frame => {
+    const space = tierSpaces[tier];
+    if (space === undefined) {
+      throw new RangeError(`the world has no tier ${String(tier)}`);
+    }
+
+    return { access, declaration, seed: seed32, space, tierSpaces, values, work };
+  };
+  const specs = declaration.tiers.map((tier, index) =>
+    tierSpec(
+      declaration,
+      tier,
+      index,
+      frameOf(index),
+      { ...frameOf(index), access: generatorAccess() },
+      (next) => {
+        visit = next;
+      },
+    ),
+  );
+  const engine = engineOf(declaration, specs, frameOf);
+  for (const [index, tier] of declaration.tiers.entries()) {
+    const { setup } = tier;
+    if (setup !== undefined) {
+      const stream = createRng((seed32 ^ setup.salt) >>> 0);
+      work.reset();
+      inFrame(
+        { ...frameOf(index), access: worldAccess(declaration, engine.tiers, engine.tick, stream, index) },
+        setup.run,
+      );
+    }
   }
-  const readFrame: Frame = { ...ruleFrame, access: worldAccess(world, undefined, false) };
+  const readFrame: Frame = {
+    ...frameOf(0),
+    access: worldAccess(declaration, engine.tiers, engine.tick, undefined, undefined),
+  };
   let disposed = false;
-  const live = (): World => {
+  const live = (): Engine => {
     if (disposed) {
       throw new Error("the world is disposed");
     }
 
-    return world;
+    return engine;
   };
   // Each tick has a work budget of its own, so the count starts again before each one.
   const advance = (ticks: number): void => {
@@ -484,18 +820,27 @@ export function buildWorld(
       live().step();
     }
   };
+  const storeOf = (kind: string): TierStore => {
+    const store = live().tiers[kindOf(declaration, kind).tier];
+    if (store === undefined) {
+      throw new RangeError(`the world has no tier of ${kind}`);
+    }
+
+    return store;
+  };
   const layers = layersOf(declaration, values);
   const agentLayers = declaration.agentLayers.map((layer) => ({ ...layer }));
   const layerData = (kind: string, field: string): LayerData => {
     const { anchored } = kindOf(declaration, kind);
-    const slots = [...live().slots(kind)];
+    const store = storeOf(kind);
+    const slots = [...store.slots(kind)];
     const positions: number[] = [];
     const column = Float64Array.from(slots, (slot) => {
       if (!anchored) {
-        positions.push(...world.positionOf(kind, slot));
+        positions.push(...store.positionOf(kind, slot));
       }
 
-      return world.read(kind, slot, field);
+      return store.read(kind, slot, field);
     });
 
     return { anchored, positions: Float64Array.from(positions), slots, values: column };
@@ -505,43 +850,56 @@ export function buildWorld(
     if (layer === undefined) {
       throw new RangeError(`no agent layer ${String(index)} of ${String(agentLayers.length)}`);
     }
-    const slots = Uint32Array.from(live().slots(layer.kind));
+    const store = storeOf(layer.kind);
+    const slots = Uint32Array.from(store.slots(layer.kind));
     const read = (field: string): number[] =>
-      Array.from(slots, (slot) => world.read(layer.kind, slot, field));
+      Array.from(slots, (slot) => store.read(layer.kind, slot, field));
 
     return {
       colour: Float64Array.from(layer.colour.by === "field" ? read(layer.colour.field) : []),
       heading: Float64Array.from(
         Array.from(slots, (slot) =>
-          (layer.heading ?? []).map((field) => world.read(layer.kind, slot, field)),
+          (layer.heading ?? []).map((field) => store.read(layer.kind, slot, field)),
         ).flat(),
       ),
       positions: Float64Array.from(
-        Array.from(slots, (slot) => world.positionOf(layer.kind, slot)).flat(),
+        Array.from(slots, (slot) => store.positionOf(layer.kind, slot)).flat(),
       ),
       size: Float64Array.from(layer.size === undefined ? [] : read(layer.size.field)),
       slots,
     };
   };
-  const describeSpace = (): SpaceDescription => ({
-    axisSizes: [...sizes],
-    cellCount: space.cellCount,
-    centres: Float64Array.from(
-      indicesBelow(space.cellCount).flatMap((cell) => space.centreOf(cell)),
-    ),
-    dimensions: space.dimensions,
-    spaceKind: space.kind(),
-  });
+  const describeSpace = (tier: number): SpaceDescription => {
+    const found = described[tier];
+    if (found === undefined) {
+      throw new RangeError(`tier ${String(tier)} is out of range`);
+    }
+    const { sizes, space } = found;
+
+    return {
+      axisSizes: [...sizes],
+      cellCount: space.cellCount,
+      centres: Float64Array.from(
+        indicesBelow(space.cellCount).flatMap((cell) => space.centreOf(cell)),
+      ),
+      dimensions: space.dimensions,
+      spaceKind: space.kind(),
+    };
+  };
+  const [shown] = tierSpaces;
+  if (shown === undefined) {
+    throw new Error(`${declaration.id} has no tiers`);
+  }
 
   return {
     agentData,
     agentLayers,
-    cellContaining: (point) => space.cellContaining(point),
+    cellContaining: (point) => shown.cellContaining(point),
     get id() {
       return declaration.id;
     },
     inspectSegmentCell: () => {
-      throw new RangeError("segment cell inspection is only available for multi-tier models");
+      throw new RangeError("segment cell inspection is only available for registered multi-tier models");
     },
     layerBytes: (kind, field) => Uint8Array.from(layerData(kind, field).values),
     layerData,
@@ -565,7 +923,7 @@ export function buildWorld(
     },
     segmentFrame: () => undefined,
     serialise: () => live().serialise(),
-    space: describeSpace,
+    space: () => describeSpace(0),
     step: (ticks = ONE_TICK) => {
       advance(ticks);
     },
@@ -573,16 +931,102 @@ export function buildWorld(
       disposed = true;
     },
     get tick() {
-      return live().tick;
+      return live().tick();
     },
-    tierCount: () => 1,
-    tierSpace: (tier) => {
-      if (tier !== 0) {
-        throw new RangeError(`tier ${String(tier)} is out of range`);
-      }
-
-      return describeSpace();
-    },
+    tierCount: () => declaration.tiers.length,
+    tierSpace: describeSpace,
     values,
   };
+}
+
+/**
+ * The engine a declaration runs on: one world for a model of one world, an atlas with the declared couplings for a model of tiers.
+ * @param declaration - The declaration.
+ * @param specs - Each tier's world, by index.
+ * @param frameOf - The frame of a tier, which a coupling's hooks run in as the child's.
+ * @returns The engine.
+ */
+function engineOf(
+  declaration: Readonly<Declaration>,
+  specs: readonly WorldSpec[],
+  frameOf: (tier: number) => Frame,
+): Engine {
+  const [only] = specs;
+  if (specs.length === 1 && declaration.couplings.length === 0 && only !== undefined) {
+    const world = createWorld(only);
+
+    return {
+      load: (bytes) => {
+        world.load(bytes);
+      },
+      serialise: () => world.serialise(),
+      step: () => {
+        world.step();
+      },
+      tick: () => world.tick,
+      tiers: [worldStore(world)],
+    };
+  }
+  const hook =
+    (coupling: Readonly<CouplingDeclaration>, run: () => void) =>
+    (access: Readonly<AtlasAccess>, tick: number): void => {
+      const frame = frameOf(coupling.child);
+      frame.work.reset();
+      inFrame({ ...frame, access: couplingAccess(declaration, access, tick) }, run);
+    };
+  const couplings = declaration.couplings.map(
+    (coupling): TierCouplingSpec => ({
+      childTier: coupling.child,
+      ledgers: coupling.ledgers.map(([parent, child]) => ({
+        childField: child.field,
+        childKind: child.kind,
+        parentField: parent.field,
+        parentKind: parent.kind,
+        quantum: ledgerQuantum(declaration, parent, child),
+      })),
+      name: coupling.name,
+      parentTier: coupling.parent,
+      periodRatio: coupling.period,
+      syncDown: hook(coupling, coupling.down),
+      syncUp: hook(coupling, coupling.up),
+    }),
+  );
+  const atlas = createAtlas({ couplings, tiers: specs });
+
+  return {
+    load: (bytes) => {
+      atlas.load(bytes);
+    },
+    serialise: () => atlas.serialise(),
+    step: () => {
+      atlas.step();
+    },
+    tick: () => atlas.tick,
+    tiers: specs.map((_spec, index) => atlasStore(atlas, index)),
+  };
+}
+
+/**
+ * The quantum a ledger keeps: the one both of its conserved fields have.
+ * @param declaration - The declaration.
+ * @param parent - The parent's field.
+ * @param child - The child's field.
+ * @returns The quantum.
+ * @throws RangeError unless both fields are conserved with one quantum.
+ */
+function ledgerQuantum(
+  declaration: Readonly<Declaration>,
+  parent: Readonly<FieldRef>,
+  child: Readonly<FieldRef>,
+): number {
+  const quantumOf = (field: Readonly<FieldRef>): number | undefined =>
+    kindOf(declaration, field.kind).fields[field.field]?.quantum;
+  const [high, low] = [quantumOf(parent), quantumOf(child)];
+  if (high === undefined || high !== low) {
+    throw new RangeError(
+      `a ledger joins conserved fields of one quantum, not ${parent.kind}.${parent.field} and ${child.kind}.${child.field}`,
+    );
+  }
+
+  return high;
 }

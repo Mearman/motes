@@ -50,10 +50,12 @@ export class MoteHandle {
     if (cell === undefined) {
       throw new RangeError(`the ${this[KIND]} in slot ${String(this[SLOT])} is outside the space`);
     }
-    const patches = [...declaration.kinds.values()].filter((kind) => kind.anchored);
+    const patches = [...declaration.kinds.values()].filter(
+      (kind) => kind.anchored && kind.tier === own.tier,
+    );
     const [only] = patches;
     if (only === undefined || patches.length !== UNIT) {
-      throw new Error("cell needs a model with exactly one patch kind: use PatchKind.at(slot)");
+      throw new Error("cell needs a tier with exactly one patch kind: use PatchKind.at(slot)");
     }
 
     return moteOf(handleOf(declaration, only.name, cell), only.fields);

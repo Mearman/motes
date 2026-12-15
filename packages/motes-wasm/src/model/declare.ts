@@ -1,8 +1,7 @@
 import type { AgentLayerSpec, LayerSpec, ParameterSpec, ParameterValue } from "../models.ts";
-import type { Neighbourhood } from "../space.ts";
 import { checkValue, buildWorld, layersOf } from "./build.ts";
 import { current, currentValues, kindOf, spendWork } from "./frame.ts";
-import type { Declaration, KindDeclaration } from "./frame.ts";
+import type { Declaration, KindDeclaration, SpaceDeclaration, TierDeclaration } from "./frame.ts";
 import { DEFAULT_BASELINE_TICKS, checkedCell } from "./functions.ts";
 import { handleOf, listOf, moteOf } from "./motes.ts";
 import { indicesBelow } from "./work.ts";
@@ -16,6 +15,8 @@ import type {
   SpaceSize,
   Parameter,
   PatchKind,
+  Tier,
+  TierMembers,
 } from "./types.ts";
 
 /** What a field may not be named: the members of a mote and of a kind. */
@@ -143,7 +144,11 @@ function declareKind<F extends Fields>(
   declaration.kinds.set(name, kind);
   const allPatches = anchored ? new WeakMap<object, MoteList<F>>() : undefined;
   const anchoredAll = (): MoteList<F> => {
-    const { declaration: own, space } = current();
+    const { declaration: own, tierSpaces } = current();
+    const space = tierSpaces[kind.tier];
+    if (space === undefined) {
+      throw new RangeError(`the world has no tier ${String(kind.tier)}`);
+    }
     spendWork(space.cellCount);
     let cached = allPatches?.get(space);
     if (cached === undefined) {
@@ -171,7 +176,11 @@ function declareKind<F extends Fields>(
       if (anchored) {
         return anchoredAll();
       }
-      const { access, declaration: own, space } = current();
+      const { access, declaration: own, tierSpaces } = current();
+      const space = tierSpaces[kind.tier];
+      if (space === undefined) {
+        throw new RangeError(`the world has no tier ${String(kind.tier)}`);
+      }
       spendWork(space.cellCount);
       const slots = indicesBelow(space.cellCount).flatMap((cell) => access.occupants(name, cell));
 
@@ -288,16 +297,153 @@ function agentLayerOf(
 }
 
 /**
+ * The declaring members of one tier: its space, kinds, setup and rules.
+ * @param declaration - The model's declaration.
+ * @param tier - The tier's index.
+ * @param usable - Checks, before each declaration, that the tier may still be declared to.
+ * @returns The members.
+ */
+function tierMembers(
+  declaration: Readonly<Declaration>,
+  tier: number,
+  usable: () => void,
+): TierMembers {
+  const own = (): TierDeclaration => {
+    usable();
+    const found = declaration.tiers[tier];
+    if (found === undefined) {
+      throw new RangeError(`${declaration.id} has no tier ${String(tier)}`);
+    }
+
+    return found;
+  };
+  const declareSpace = (space: SpaceDeclaration): void => {
+    const found = own();
+    if (found.space !== undefined) {
+      throw new Error(`${found.name ?? declaration.id} already has a space`);
+    }
+    found.space = space;
+  };
+
+  return {
+    agents: (name, fields) => {
+      own();
+
+      return declareKind(declaration, { anchored: false, fields, name, tier });
+    },
+    bounded: (sizes, neighbourhood = "moore") => {
+      declareSpace({ neighbourhood, shape: "lattice", sizes, wrap: false });
+    },
+    patches: (name, fields) => {
+      own();
+
+      return declareKind(declaration, { anchored: true, fields, name, tier });
+    },
+    ringSystem: (star, bodies, ring, sectors, spin) => {
+      const index = declaration.tiers.findIndex((found) => found.name === ring.name);
+      if (index < 0) {
+        throw new RangeError(`${declaration.id} has no tier ${ring.name}`);
+      }
+      declareSpace({
+        bodies: bodies.map((body) => ({ ...body })),
+        ring: index,
+        sectors,
+        shape: "ringSystem",
+        spin,
+        star,
+      });
+    },
+    rule: (name, kind, schedule, run) => {
+      const found = own();
+      const declared = kindOf(declaration, kind.name);
+      if (declared.tier !== tier) {
+        throw new RangeError(`${kind.name} is not a kind of ${found.name ?? declaration.id}`);
+      }
+      const { halo, mode, period } =
+        typeof schedule === "string"
+          ? { halo: undefined, mode: schedule, period: FIRST_PERIOD }
+          : schedule;
+      found.rules.push({
+        kind: kind.name,
+        mode,
+        name,
+        period,
+        ...(halo === undefined ? {} : { halo }),
+        run: (handle) => {
+          run(moteOf(handle, declared.fields));
+        },
+      });
+    },
+    setup: (salt, run) => {
+      const found = own();
+      if (found.setup !== undefined) {
+        throw new Error(`${found.name ?? declaration.id} already has a setup`);
+      }
+      found.setup = { run, salt };
+    },
+    smallWorld: (nodes, reach, rewiring, salt) => {
+      declareSpace({ nodes, reach, rewiring, salt, shape: "smallWorld" });
+    },
+    space: (wrapped, sizes, neighbourhood = "moore") => {
+      declareSpace({ neighbourhood, shape: "lattice", sizes, wrap: wrapped });
+    },
+    sphere: (frequency) => {
+      declareSpace({ frequency, shape: "sphere" });
+    },
+    topopolis: (segments, axial, circumferential, shells) => {
+      declareSpace({ axial, circumferential, segments, shape: "topopolis", shells });
+    },
+    torus: (sizes, neighbourhood = "moore") => {
+      declareSpace({ neighbourhood, shape: "lattice", sizes, wrap: true });
+    },
+  };
+}
+
+/**
+ * Whether a tier has had anything declared to it.
+ * @param declaration - The model's declaration.
+ * @param tier - The tier.
+ * @returns True when it has a space, a setup, a rule or a kind.
+ */
+function declaredTo(declaration: Readonly<Declaration>, tier: Readonly<TierDeclaration>): boolean {
+  const index = declaration.tiers.indexOf(tier);
+
+  return (
+    tier.space !== undefined ||
+    tier.setup !== undefined ||
+    tier.rules.length > 0 ||
+    [...declaration.kinds.values()].some((kind) => kind.tier === index)
+  );
+}
+
+/**
+ * The index of a tier a coupling names.
+ * @param declaration - The model's declaration.
+ * @param tier - The tier.
+ * @returns Its index.
+ * @throws RangeError for a tier of another model.
+ */
+function tierIndex(declaration: Readonly<Declaration>, tier: Readonly<Tier>): number {
+  const index = declaration.tiers.findIndex((found) => found.name === tier.name);
+  if (index < 0) {
+    throw new RangeError(`${declaration.id} has no tier ${tier.name}`);
+  }
+
+  return index;
+}
+
+/**
  * Declares a model.
  * @param id - Lower-case words joined by hyphens or underscores, used in links.
  * @param options - Title, summary, category and baseline length.
- * @returns The model, to which parameters, a space, kinds, a setup, rules, metrics and layers are declared.
+ * @returns The model, to which parameters, a space, kinds, a setup, rules, metrics and layers are declared, or tiers with couplings between them.
  * @throws RangeError for an id that is not a name.
  */
 export function model(id: string, options: Readonly<ModelOptions> = {}): Model {
   checkName("the model id", id, MODEL_ID);
   const declaration: Declaration = {
     agentLayers: [],
+    couplings: [],
     defaults: new Map(),
     handles: new Map(),
     id,
@@ -306,35 +452,25 @@ export function model(id: string, options: Readonly<ModelOptions> = {}): Model {
     metrics: new Map(),
     options,
     parameters: new Map(),
-    rules: [],
-    setup: undefined,
-    space: undefined,
-  };
-  const declareSpace = (
-    wrap: boolean | (() => boolean),
-    sizes: readonly SpaceSize[],
-    neighbourhood: Neighbourhood | Parameter,
-  ): void => {
-    if (declaration.space !== undefined) {
-      throw new Error(`${id} already has a space`);
-    }
-    declaration.space = { neighbourhood, shape: "lattice", sizes, wrap };
+    tiers: [{ name: undefined, rules: [], setup: undefined, space: undefined }],
   };
   const numberParameter = (name: string, spec: Readonly<ParameterSpec>, initial: number) => {
     declareParameter(declaration, name, spec, initial);
 
     return new NumberParameter(name);
   };
+  const single = tierMembers(declaration, 0, () => {
+    if (declaration.tiers[0]?.name !== undefined) {
+      throw new Error(`${id} has tiers: declare to one of them`);
+    }
+  });
 
   return {
+    ...single,
     agentLayer: (kind, label, layerOptions) => {
       declaration.agentLayers.push(
         agentLayerOf(kindOf(declaration, kind.name), label, layerOptions),
       );
-    },
-    agents: (name, fields) => declareKind(declaration, { anchored: false, fields, name }),
-    bounded: (sizes, neighbourhood = "moore") => {
-      declareSpace(false, sizes, neighbourhood);
     },
     build: (seed, values = {}) => buildWorld(declaration, seed, values),
     choice: (name, choiceOptions) => {
@@ -347,6 +483,21 @@ export function model(id: string, options: Readonly<ModelOptions> = {}): Model {
 
       return new ChoiceParameter(name);
     },
+    coupling: (name, parent, child, period, ledgers, down, up) => {
+      checkName("a coupling", name, MODEL_ID);
+      const [from, to] = [tierIndex(declaration, parent), tierIndex(declaration, child)];
+      if (from === to) {
+        throw new RangeError(`the coupling ${name} joins a tier to itself`);
+      }
+      for (const [high, low] of ledgers) {
+        if (kindOf(declaration, high.kind).tier !== from || kindOf(declaration, low.kind).tier !== to) {
+          throw new RangeError(
+            `a ledger of ${name} joins ${high.kind}.${high.field} of the parent to ${low.kind}.${low.field} of the child`,
+          );
+        }
+      }
+      declaration.couplings.push({ child: to, down, ledgers: [...ledgers], name, parent: from, period, up });
+    },
     definition: () => ({
       agentLayers: declaration.agentLayers.map((layer) => ({ ...layer })),
       baselineTicks: options.baselineTicks ?? DEFAULT_BASELINE_TICKS,
@@ -354,6 +505,7 @@ export function model(id: string, options: Readonly<ModelOptions> = {}): Model {
       defaults: Object.fromEntries(declaration.defaults),
       id,
       layers: layersOf(declaration, Object.fromEntries(declaration.defaults)),
+      ...(declaration.tiers.length > 1 ? { multiTier: true } : {}),
       parameters: Object.fromEntries(declaration.parameters),
       summary: options.summary ?? "",
       title: options.title ?? id,
@@ -386,7 +538,6 @@ export function model(id: string, options: Readonly<ModelOptions> = {}): Model {
       }
       declaration.metrics.set(name, run);
     },
-    patches: (name, fields) => declareKind(declaration, { anchored: true, fields, name }),
     real: (name, realOptions) =>
       numberParameter(
         name,
@@ -399,43 +550,27 @@ export function model(id: string, options: Readonly<ModelOptions> = {}): Model {
         },
         realOptions.initial,
       ),
-    rule: (name, kind, schedule, run) => {
-      const { fields } = kindOf(declaration, kind.name);
-      const { mode, period } =
-        typeof schedule === "string" ? { mode: schedule, period: FIRST_PERIOD } : schedule;
-      declaration.rules.push({
-        kind: kind.name,
-        mode,
-        name,
-        period,
-        run: (handle) => {
-          run(moteOf(handle, fields));
-        },
-      });
-    },
-    setup: (salt, run) => {
-      if (declaration.setup !== undefined) {
-        throw new Error(`${id} already has a setup`);
+    tier: (name) => {
+      checkName("a tier", name, IDENTIFIER);
+      const [first] = declaration.tiers;
+      if (first === undefined) {
+        throw new Error(`${id} has no tiers`);
       }
-      declaration.setup = { run, salt };
-    },
-    sphere: (frequency) => {
-      if (declaration.space !== undefined) {
-        throw new Error(`${id} already has a space`);
+      if (declaration.tiers.some((found) => found.name === name)) {
+        throw new RangeError(`${id} already has a tier ${name}`);
       }
-      declaration.space = { frequency, shape: "sphere" };
-    },
-    smallWorld: (nodes, reach, rewiring, salt) => {
-      if (declaration.space !== undefined) {
-        throw new Error(`${id} already has a space`);
+      if (first.name === undefined && declaredTo(declaration, first)) {
+        throw new Error(`${id} is declared as one world: declare every tier with tier`);
       }
-      declaration.space = { nodes, reach, rewiring, salt, shape: "smallWorld" };
-    },
-    space: (wrapped, sizes, neighbourhood = "moore") => {
-      declareSpace(wrapped, sizes, neighbourhood);
-    },
-    torus: (sizes, neighbourhood = "moore") => {
-      declareSpace(true, sizes, neighbourhood);
+      let index = declaration.tiers.length;
+      if (first.name === undefined) {
+        declaration.tiers[0] = { ...first, name };
+        index = 0;
+      } else {
+        declaration.tiers.push({ name, rules: [], setup: undefined, space: undefined });
+      }
+
+      return { ...tierMembers(declaration, index, () => undefined), name };
     },
   };
 }

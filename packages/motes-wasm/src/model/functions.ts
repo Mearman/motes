@@ -12,6 +12,7 @@ import {
   valueNoise as engineValueNoise,
 } from "../functions.ts";
 import { cellsWithin as engineCellsWithin } from "../space.ts";
+import type { OrbitalSystemSpace, Space, TopopolisSpace } from "../space.ts";
 import type { FieldSpec } from "../world.ts";
 import { current, kindOf, spendWork } from "./frame.ts";
 import { handleOf, isPoint, listOf, moteOf } from "./motes.ts";
@@ -687,13 +688,19 @@ export function cellIndex(mote: MoteReference): number {
 }
 
 /**
- * Declares a generated field of a patch kind: its value in each cell is computed from the cell when something first looks at the cell's chunk, instead of being stored from the start. A write to a generated field is kept as an edit that replaces the generated value for that cell, in snapshots as well.
+ * Declares a generated field of a patch kind: its value in each cell is computed from the cell when something first looks at the cell's chunk, instead of being stored from the start. A write to a generated field is kept as an edit that replaces the generated value for that cell, in snapshots as well. With an exponent the field is conserved, as `conserved` declares one: only `transfer` and a coupling's ledger move it, in multiples of two to that power.
  * @param chunkSize - How many consecutive cells are computed together, a whole number of at least 1.
  * @param generate - The value in a cell: a pure function of the cell (its position), the parameters and the seed. It may not read a field, draw, read the tick or write.
+ * @param exponent - Makes the field conserved, its quantum two to this power.
  * @returns The field.
  */
-export function generated(chunkSize: number, generate: (cell: MoteReference) => number): FieldSpec {
+export function generated(
+  chunkSize: number,
+  generate: (cell: MoteReference) => number,
+  exponent?: number,
+): FieldSpec {
   return {
+    ...(exponent === undefined ? {} : { quantum: exactPowerOfTwo(exponent) }),
     generator: {
       chunkSize,
       generate: (cell) => {
@@ -824,4 +831,153 @@ export function groupSizes(
   link: number,
 ): number[] {
   return engineGroupSizes(Array.from(motes, pointOfMote), size, link);
+}
+
+/**
+ * Queues a signal, which arrives at its target's cell on a later tick. Only in a rule.
+ * @param channel - The channel it travels on.
+ * @param kind - What it means, a whole number the rules of the receiving cell read nothing of but its value.
+ * @param from - The cell it leaves.
+ * @param to - The cell it arrives at.
+ * @param arrives - The tick it arrives on, after the running one.
+ * @param value - The number it carries.
+ */
+export function emit(
+  channel: number,
+  kind: number,
+  from: number,
+  to: number,
+  arrives: number,
+  value: number,
+): void {
+  current().access.emit({
+    channel,
+    deliverTick: arrives,
+    kind,
+    payload: [value, NONE, NONE, NONE],
+    source: from,
+    target: to,
+  });
+}
+
+/**
+ * The values of the signals delivered to the visited mote's cell this tick, in the engine's order. Only in a rule.
+ * @param channel - Only the signals on this channel; every signal when absent.
+ * @returns Their values.
+ */
+export function received(channel?: number): number[] {
+  const signals = current().access.signals();
+  spendWork(signals.length);
+
+  return signals
+    .filter((signal) => channel === undefined || signal.channel === channel)
+    .map((signal) => signal.payload[0]);
+}
+
+/**
+ * The cells the links of a channel lead to from the visited mote's cell, in the engine's order. Only in a rule.
+ * @param channel - The channel.
+ * @returns The cells.
+ */
+export function links(channel: number): number[] {
+  const found = current().access.links(channel);
+  spendWork(found.length);
+
+  return found.map((link) => link.target);
+}
+
+/**
+ * The delays, in ticks, of the links of a channel from the visited mote's cell, in the order `links` gives their cells. Only in a rule.
+ * @param channel - The channel.
+ * @returns The delays.
+ */
+export function linkDelays(channel: number): number[] {
+  const found = current().access.links(channel);
+  spendWork(found.length);
+
+  return found.map((link) => link.delay);
+}
+
+/**
+ * Whether a space is a star system.
+ * @param space - A space.
+ * @returns True for a star system.
+ */
+function isOrbital(space: Space): space is OrbitalSystemSpace {
+  return "positionAtTick" in space;
+}
+
+/**
+ * Whether a space is a topopolis.
+ * @param space - A space.
+ * @returns True for a topopolis.
+ */
+function isTopopolis(space: Space): space is TopopolisSpace {
+  return "decode" in space && "dockSegment" in space;
+}
+
+/**
+ * The ticks light takes between two cells of the running tier's space: between the middles of two segments of a topopolis, or between two bodies of a star system where they are on the running tick. At least 1 between two cells, 0 from a cell to itself.
+ * @param from - A cell.
+ * @param to - A cell.
+ * @returns The delay in ticks.
+ * @throws RangeError in a space that is neither a topopolis nor a star system.
+ */
+export function lightDelay(from: number, to: number): number {
+  const { access, space } = current();
+  if (isOrbital(space)) {
+    return space.lightDelayTicks(checkedCell(from), checkedCell(to), access.tick());
+  }
+  if (isTopopolis(space)) {
+    return space.lightDelayTicks(checkedCell(from), checkedCell(to));
+  }
+
+  throw new RangeError("light delay is of a topopolis or a star system");
+}
+
+/**
+ * Where a body of the running tier's star system is on the running tick.
+ * @param cell - A body.
+ * @returns Its position, in astronomical units.
+ * @throws RangeError in a space that is not a star system.
+ */
+export function orbitPosition(cell: number): number[] {
+  const { access, space } = current();
+  if (!isOrbital(space)) {
+    throw new RangeError("a body's orbit is of a star system");
+  }
+
+  return [...space.positionAtTick(checkedCell(cell), access.tick())];
+}
+
+/**
+ * The cells of a kind's tier that are woken for the next tick, in ascending order: those an `active` rule visits besides their halo. Only in metrics.
+ * @param kind - A kind of the tier.
+ * @returns The cells.
+ */
+export function woken(kind: KindRef): number[] {
+  const cells = current().access.woken(kind.name);
+  spendWork(cells.length);
+
+  return [...cells];
+}
+
+/**
+ * Adds a focus region to the setup's tier: its cells within `radius` steps of `centre` stay woken. Only in the setup.
+ * @param id - The region's number, unique in the tier.
+ * @param centre - Its centre cell.
+ * @param radius - Its radius in steps, a non-negative whole number.
+ */
+export function focus(id: number, centre: number, radius: number): void {
+  current().access.focus(id, centre, radius);
+}
+
+/**
+ * Records the tick a coupling last synchronised a cell of a kind's tier at. Only in a coupling.
+ * @param kind - A kind of the tier.
+ * @param cell - The cell, or any number the coupling keys its record by.
+ * @param at - The tick.
+ */
+export function watermark(kind: KindRef, cell: number, at: number): void {
+  current().access.watermark(kind.name, cell, at);
 }
