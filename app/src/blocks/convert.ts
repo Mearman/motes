@@ -15,7 +15,6 @@ import {
   SETTING_FIELD,
   SETTING_TYPES,
   settingOptions,
-  SETUP_TIER_FIELD,
 } from "./plan.ts";
 import {
   agentColourFields,
@@ -63,14 +62,13 @@ export const SOCKET_DEFAULTS: Readonly<Record<Socket, unknown>> = {
 export function hatKey(
   type: string,
   fields: Readonly<Record<string, unknown>>,
+  tier?: string,
 ): string | undefined {
   if (type === "motes_model") {
     return "model";
   }
   if (type === "motes_setup") {
-    const tier = fields[SETUP_TIER_FIELD];
-
-    return typeof tier === "string" && tier !== "" ? `setup:${tier}` : "setup";
+    return tier === undefined ? "setup" : `setup:${tier}`;
   }
   if (type === "motes_tier" && typeof fields.id === "string") {
     return `tier:${fields.id}`;

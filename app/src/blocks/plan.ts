@@ -9,6 +9,8 @@ export interface BlockExtra {
   readonly layout?: HatLayout;
   readonly order?: number;
   readonly present?: readonly string[];
+  /** On the setup hat of a tier after the first, the tier's name: the document holds a setup in its tier, and its node does not name it. */
+  readonly tier?: string;
   readonly trivia?: unknown;
 }
 
@@ -537,9 +539,6 @@ function planMember(planner: Planner, key: string, member: Member, extra: BlockE
   }
 }
 
-/** The field of a setup hat that names the tier it sets up: empty for the model's own tier. */
-export const SETUP_TIER_FIELD = "setup_tier";
-
 /**
  * The inputs of a block in order, each with the fields drawn before it, for the extra state it holds: lists draw as many items as it counts and an optional socket draws only when present. The block editor builds a block from this, and on a change of extra state adds and removes only the inputs that differ, so the blocks in the others stay.
  * @param spec - The block's spec.
@@ -551,10 +550,9 @@ export function planBlock(spec: BlockSpec, extra: BlockExtra): readonly InputPla
   if (spec.type === "motes_number") {
     planner.field({ field: "number", name: "value" });
   }
-  // A setup is of one tier, which its node does not name: the document holds it in the tier. The hat shows the tier to choose, empty for the model's own.
-  if (spec.type === "motes_setup") {
-    planner.field({ field: "label", text: "for tier" });
-    planner.field({ field: "names", name: SETUP_TIER_FIELD, of: "tier" });
+  // The setup of a tier after the first says which tier it sets up; the model's own says nothing.
+  if (spec.type === "motes_setup" && extra.tier !== undefined) {
+    planner.field({ field: "label", text: `for tier ${extra.tier}` });
   }
   for (const part of messageParts(spec.message)) {
     if ("text" in part) {

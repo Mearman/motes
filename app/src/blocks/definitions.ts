@@ -44,7 +44,7 @@ function extraOf(state: unknown): BlockExtra {
   if (!isRecord(state)) {
     return {};
   }
-  const { counts, layout, order, present, trivia } = state;
+  const { counts, layout, order, present, tier, trivia } = state;
   const placed = isRecord(layout) ? layout.placed : undefined;
 
   return {
@@ -52,6 +52,7 @@ function extraOf(state: unknown): BlockExtra {
     ...(isRecord(layout) && isRecord(placed) ? { layout: positionsLayout(layout, placed) } : {}),
     ...(typeof order === "number" ? { order } : {}),
     ...(isWords(present) ? { present } : {}),
+    ...(typeof tier === "string" ? { tier } : {}),
     ...(trivia === undefined ? {} : { trivia }),
   };
 }

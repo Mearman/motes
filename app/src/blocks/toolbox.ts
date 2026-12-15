@@ -8,8 +8,7 @@ import { BLOCK_SPECS, SETTING_OPTIONS } from "./specs.ts";
 import type { BlockSpec, Member } from "./spec-types.ts";
 
 /** The kinds that a document has exactly one of, whose hats every workspace already holds. */
-/** The kinds whose one hat is always there: the model. A setup is offered, since each tier after the first may have one of its own. */
-const SINGLETONS: ReadonlySet<BlockKind> = new Set(["model"]);
+const SINGLETONS: ReadonlySet<BlockKind> = new Set(["model", "setup"]);
 
 /** The value one member of a new block starts with. */
 function startOf(key: string, member: Member): unknown {
@@ -109,7 +108,7 @@ export function templateNode(kind: BlockKind, spec: BlockSpec): unknown {
 export type ToolboxBlock = BlockState & { readonly kind: "block" };
 
 /**
- * The blocks of each category, every form of every kind but the model, whose hat is always there.
+ * The blocks of each category, every form of every kind but the model and the setup, whose hats are always there.
  * @returns The blocks by category, in the order of `BLOCK_KINDS`.
  */
 export function toolboxBlocks(): ReadonlyMap<BlockCategory, readonly ToolboxBlock[]> {
