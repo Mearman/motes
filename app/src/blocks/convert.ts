@@ -1,18 +1,21 @@
-import { BLOCK_KINDS, DOCUMENT_VERSION } from "@mearman/motes/document";
+import { BLOCK_KINDS, DOCUMENT_VERSION, tiersOf } from "@mearman/motes/document";
 import type { BlockForm, BlockKind, DocumentPath, MotesDocument } from "@mearman/motes/document";
 import {
   ABSENT,
+  bodyNames,
   choiceValueNames,
   clauseNames,
-  FLAG,
   fieldValueNames,
+  FLAG,
   itemName,
+  ledgerNames,
   OUTPUTS_TYPE,
   rangeNames,
   routineParamNames,
   SETTING_FIELD,
   SETTING_TYPES,
   settingOptions,
+  SETUP_TIER_FIELD,
 } from "./plan.ts";
 import {
   agentColourFields,
@@ -65,7 +68,15 @@ export function hatKey(
     return "model";
   }
   if (type === "motes_setup") {
-    return "setup";
+    const tier = fields[SETUP_TIER_FIELD];
+
+    return typeof tier === "string" && tier !== "" ? `setup:${tier}` : "setup";
+  }
+  if (type === "motes_tier" && typeof fields.id === "string") {
+    return `tier:${fields.id}`;
+  }
+  if (type === "motes_coupling" && typeof fields.name === "string") {
+    return `coupling:${fields.name}`;
   }
   if (type === OUTPUTS_TYPE) {
     return "outputs";
@@ -331,6 +342,32 @@ class StateWriter {
         });
         break;
       }
+      case "bodies": {
+        const bodies = listOf(value);
+        counts[key] = bodies.length;
+        bodies.forEach((body, index) => {
+          const names = bodyNames(key, index);
+          fields[names.name] = String(memberOf(body, "name"));
+          fields[names.kind] = String(memberOf(body, "kind"));
+          for (const member of ["au", "angle", "speed"] as const) {
+            const number = memberOf(body, member);
+            fields[names[member]] = typeof number === "number" ? number : 0;
+          }
+        });
+        break;
+      }
+      case "ledgers": {
+        const ledgers = listOf(value);
+        counts[key] = ledgers.length;
+        ledgers.forEach((ledger, index) => {
+          const names = ledgerNames(key, index);
+          fields[names.fromKind] = String(memberOf(memberOf(ledger, "from"), "kind"));
+          fields[names.fromField] = String(memberOf(memberOf(ledger, "from"), "field"));
+          fields[names.toKind] = String(memberOf(memberOf(ledger, "to"), "kind"));
+          fields[names.toField] = String(memberOf(memberOf(ledger, "to"), "field"));
+        });
+        break;
+      }
       case "fieldValues": {
         const pairs = listOf(value);
         counts[key] = pairs.length;
@@ -465,7 +502,11 @@ function countBlocks(state: BlockState | undefined): number {
 export function documentToState(document: MotesDocument): WorkspaceState {
   const writer = new StateWriter();
   const hats: BlockState[] = [];
-  const model = writer.node("model", { name: document.name, title: document.title }, []);
+  const model = writer.node(
+    "model",
+    { name: document.name, tier: document.tier, title: document.title },
+    [],
+  );
   const space = writer.node("space", document.space, ["space"]);
   const sections = (key: "kinds" | "params", kind: BlockKind): Record<string, InputState> => {
     const stack = writer.stack(document[key], [key], () => kind);
@@ -482,13 +523,46 @@ export function documentToState(document: MotesDocument): WorkspaceState {
       space: { block: space },
     },
   });
+  (document.tiers ?? []).forEach((tier, index) => {
+    const path = ["tiers", index];
+    const hat = writer.node("tier", { id: tier.id, trivia: tier.trivia }, path);
+    const kinds = writer.stack(tier.kinds, [...path, "kinds"], () => "kind");
+    hats.push({
+      ...hat,
+      extraState: { ...hat.extraState, order: index },
+      inputs: {
+        ...hat.inputs,
+        ...(kinds === undefined ? {} : { kinds }),
+        space: { block: writer.node("space", tier.space, [...path, "space"]) },
+      },
+    });
+  });
   document.routines.forEach((routine, index) => {
     const hat = writer.node("routine", routine, ["routines", index]);
     hats.push({ ...hat, extraState: { ...hat.extraState, order: index } });
   });
-  hats.push(writer.node("setup", document.setup, ["setup"]));
-  document.rules.forEach((rule, index) => {
-    const hat = writer.node("rule", rule, ["rules", index]);
+  // Each tier's setup and rules: the rules of all tiers are numbered in one order, the tiers' in turn, and a rule reads back into the tier of the kind it visits.
+  let rules = 0;
+  for (const tier of tiersOf(document)) {
+    const { setup } = tier;
+    if (setup !== undefined) {
+      const hat = writer.node("setup", setup, [...tier.path, "setup"]);
+      hats.push({
+        ...hat,
+        fields: {
+          ...hat.fields,
+          [SETUP_TIER_FIELD]: tier.path.length === 0 ? "" : (tier.id ?? ""),
+        },
+      });
+    }
+    tier.rules.forEach((rule, index) => {
+      const hat = writer.node("rule", rule, [...tier.path, "rules", index]);
+      hats.push({ ...hat, extraState: { ...hat.extraState, order: rules } });
+      rules += 1;
+    });
+  }
+  (document.couplings ?? []).forEach((coupling, index) => {
+    const hat = writer.node("coupling", coupling, ["couplings", index]);
     hats.push({ ...hat, extraState: { ...hat.extraState, order: index } });
   });
   const outputs: Record<string, InputState> = {};
@@ -663,6 +737,29 @@ class StateReader {
           return {
             body: this.stack(inputs[names.body], [...branch, "body"]),
             when: this.input(inputs[names.when], [...branch, "when"]),
+          };
+        });
+      }
+      case "bodies": {
+        return Array.from({ length: counted(0) }, (_, index) => {
+          const names = bodyNames(key, index);
+
+          return {
+            angle: fields[names.angle],
+            au: fields[names.au],
+            kind: fields[names.kind],
+            name: fields[names.name],
+            speed: fields[names.speed],
+          };
+        });
+      }
+      case "ledgers": {
+        return Array.from({ length: counted(0) }, (_, index) => {
+          const names = ledgerNames(key, index);
+
+          return {
+            from: { field: fields[names.fromField], kind: fields[names.fromKind] },
+            to: { field: fields[names.toField], kind: fields[names.toKind] },
           };
         });
       }
@@ -861,17 +958,19 @@ export function stateToDocument(state: unknown): WorkspaceReading {
   const ofType = (test: (type: string) => boolean): Readonly<Record<string, unknown>>[] =>
     tops.filter((top) => typeof top.type === "string" && test(top.type));
   const [model] = ofType((type) => type === "motes_model");
-  const [setup] = ofType((type) => type === "motes_setup");
+  const setups = ofType((type) => type === "motes_setup");
   const [outputs] = ofType((type) => type === OUTPUTS_TYPE);
   const routines = ofType((type) => type.startsWith("motes_routine_")).toSorted(byOrder);
   const rules = ofType((type) => type === "motes_rule").toSorted(byOrder);
+  const tierHats = ofType((type) => type === "motes_tier").toSorted(byOrder);
+  const couplings = ofType((type) => type === "motes_coupling").toSorted(byOrder);
   const head = reader.block(model, []);
   const modelInputs = isRecord(model?.inputs) ? model.inputs : {};
   const outputInputs = isRecord(outputs?.inputs) ? outputs.inputs : {};
   const layout = readLayout(model);
   const ui: Record<string, Position> = { ...layout.ui };
   let moved = false;
-  for (const top of [model, ...routines, setup, ...rules, outputs]) {
+  for (const top of [model, ...tierHats, ...routines, ...setups, ...rules, ...couplings, outputs]) {
     const key =
       typeof top?.type === "string"
         ? hatKey(top.type, isRecord(top.fields) ? top.fields : {})
@@ -886,17 +985,66 @@ export function stateToDocument(state: unknown): WorkspaceReading {
       moved = true;
     }
   }
+  const tierIds = tierHats.map((hat) => memberOf(hat.fields, "id"));
+  const tierOfSetup = (setup: Readonly<Record<string, unknown>>): number => {
+    const named = memberOf(setup.fields, SETUP_TIER_FIELD);
+
+    return typeof named === "string" && named !== "" ? tierIds.indexOf(named) + 1 : 0;
+  };
+  const tierKinds = tierHats.map((hat, index) =>
+    reader.stack(memberOf(hat.inputs, "kinds"), ["tiers", index, "kinds"]),
+  );
+  const rootKinds = reader.stack(modelInputs.kinds, ["kinds"]);
+  const kindTier = new Map<unknown, number>([
+    ...rootKinds.map((kind) => [memberOf(kind, "id"), 0] as const),
+    ...tierKinds.flatMap((kinds, index) =>
+      kinds.map((kind) => [memberOf(kind, "id"), index + 1] as const),
+    ),
+  ]);
+  // A rule reads back into the tier of the kind it visits, keeping the order the rules run in; a rule of a kind no tier declares stays the model's own, as a document of one world holds it.
+  const byTier = rules.map((rule) => kindTier.get(memberOf(rule.fields, "on")) ?? 0);
+  const rulesOf = (tier: number, prefix: DocumentPath): unknown[] => {
+    const own = rules.filter((_rule, index) => byTier[index] === tier);
+
+    return own.map((rule, index) => reader.block(rule, [...prefix, "rules", index]));
+  };
+  const setupOf = (tier: number, prefix: DocumentPath): unknown => {
+    const found = setups.find((setup) => tierOfSetup(setup) === tier);
+
+    return found === undefined ? undefined : reader.block(found, [...prefix, "setup"]);
+  };
+  const tiers = tierHats.map((hat, index) => {
+    const path = ["tiers", index];
+    const node = reader.block(hat, path);
+    const setup = setupOf(index + 1, path);
+
+    return {
+      ...(isRecord(node) ? node : {}),
+      kinds: tierKinds[index],
+      rules: rulesOf(index + 1, path),
+      ...(setup === undefined ? {} : { setup }),
+      space: reader.block(memberOf(memberOf(hat.inputs, "space"), "block"), [...path, "space"]),
+    };
+  });
   const draft = {
     ...(isRecord(head) ? head : {}),
     agentLayers: reader.stack(outputInputs.agentLayers, ["agentLayers"]),
-    kinds: reader.stack(modelInputs.kinds, ["kinds"]),
+    ...(couplings.length === 0
+      ? {}
+      : {
+          couplings: couplings.map((coupling, index) =>
+            reader.block(coupling, ["couplings", index]),
+          ),
+        }),
+    kinds: rootKinds,
     layers: reader.stack(outputInputs.layers, ["layers"]),
     metrics: reader.stack(outputInputs.metrics, ["metrics"]),
     params: reader.stack(modelInputs.params, ["params"]),
     routines: routines.map((routine, index) => reader.block(routine, ["routines", index])),
-    rules: rules.map((rule, index) => reader.block(rule, ["rules", index])),
-    setup: reader.block(setup, ["setup"]),
+    rules: rulesOf(0, []),
+    setup: setupOf(0, []),
     space: reader.block(memberOf(modelInputs.space, "block"), ["space"]),
+    ...(tiers.length === 0 ? {} : { tiers }),
     v: DOCUMENT_VERSION,
     ...(layout.ui !== undefined || moved ? { ui } : {}),
   };

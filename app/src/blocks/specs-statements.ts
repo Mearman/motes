@@ -70,6 +70,26 @@ export const STATEMENT_SPECS: Readonly<Record<StatementKind, readonly BlockSpec[
     shape: STATEMENT,
     tooltip: "Runs the steps once for each item of a list, in order.",
   }),
+  emit: single("emit", {
+    members: {
+      arrives: NUMBER,
+      channel: NUMBER,
+      kind: NUMBER,
+      source: NUMBER,
+      target: NUMBER,
+      value: NUMBER,
+    },
+    message:
+      "send %value on channel %channel as kind %kind from cell %source to cell %target arriving at tick %arrives",
+    shape: STATEMENT,
+    tooltip: "Sends a signal that arrives at a cell on a later tick.",
+  }),
+  focus: single("focus", {
+    members: { at: NUMBER, id: NUMBER, radius: NUMBER },
+    message: "keep cells within %radius of cell %at woken as region %id",
+    shape: STATEMENT,
+    tooltip: "Adds a focus region to the setup's tier, whose cells an active rule visits.",
+  }),
   if: single("if", {
     members: { clauses: { m: "clauses" }, otherwise: BODY },
     message: "%clauses else %otherwise",
@@ -129,6 +149,12 @@ export const STATEMENT_SPECS: Readonly<Record<StatementKind, readonly BlockSpec[
     message: "stop",
     shape: STATEMENT,
     tooltip: "Ends the rule, the setup or the procedure that holds it.",
+  }),
+  watermark: single("watermark", {
+    members: { cell: NUMBER, kind: KIND, tick: NUMBER },
+    message: "mark cell %cell of the tier of %kind synchronised at tick %tick",
+    shape: STATEMENT,
+    tooltip: "Records when a coupling last synchronised a cell.",
   }),
   transfer: single("transfer", {
     members: { amount: NUMBER, field: FIELD, from: MOTE, kind: KIND, to: MOTE },

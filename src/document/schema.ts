@@ -38,6 +38,8 @@ const layerRange = z.union([z.tuple([expression, expression]), z.literal("auto")
 
 const modelSchema = z.strictObject({
   name: slug,
+  /** The name of the first tier, whose space, kinds, setup and rules are the document's own, in a document of tiers. */
+  tier: z.optional(identifier),
   title: z.optional(singleLine),
 });
 const parameterSchema = z.discriminatedUnion("t", [
@@ -234,6 +236,8 @@ const tierSchema = z.strictObject({
   space: spaceSchema,
   trivia,
 });
+/** A tier after the first as its block declares it: its name, with its space and kinds in the block's sections and its setup and rules in hats of their own. */
+const tierDeclarationSchema = z.strictObject({ id: identifier, trivia });
 const fieldRefSchema = z.strictObject({ field: identifier, kind: identifier });
 const couplingSchema = z.strictObject({
   child: identifier,
@@ -260,7 +264,7 @@ export const declarationSchemas = {
   rule: ruleSchema,
   setup: setupSchema,
   space: spaceSchema,
-  tier: tierSchema,
+  tier: tierDeclarationSchema,
 } as const;
 
 /** Where a hat block sits on the workspace; the printers and the hash ignore it. */
@@ -282,8 +286,7 @@ export const documentSchema = z.strictObject({
   rules: z.array(ruleSchema),
   setup: setupSchema,
   space: spaceSchema,
-  /** The name of the first tier, whose space, kinds, setup and rules are the document's own, in a document of tiers. */
-  tier: z.optional(identifier),
+  tier: modelSchema.shape.tier,
   /** The tiers after the first, each a world of its own in one atlas, in a document of tiers. */
   tiers: z.optional(z.array(tierSchema)),
   title: modelSchema.shape.title,

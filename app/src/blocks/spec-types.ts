@@ -27,16 +27,20 @@ export type Options = readonly (readonly [label: string, value: string])[];
  * - `range`: a palette range, a pair of numbers or `"auto"`.
  * - `clauses`: the condition and body of each branch of an `if`.
  * - `fieldValues`: the field and starting value of each field a spawn sets.
+ * - `bodies`: the bodies of a ring system before its ring's, each a name, a kind, a distance, an angle and a speed.
+ * - `ledgers`: the ledgers of a coupling, each a field of the parent's kind and one of the child's.
  * - `const`: a tag the block's type stands for, shown by nothing.
  *
  * An `optional` member may be absent from the node; the block keeps whether it was present, so a document reads back exactly as it was.
  */
 export type Member =
+  | { readonly m: "bodies" }
   | { readonly m: "body" }
   | { readonly m: "clauses" }
   | { readonly m: "const"; readonly value: string }
   | { readonly m: "fieldValues" }
   | { readonly m: "flag"; readonly labels: readonly [whenFalse: string, whenTrue: string] }
+  | { readonly m: "ledgers" }
   | { readonly m: "agentColour" }
   | { readonly m: "agentHeading" }
   | { readonly m: "agentSize" }
@@ -59,8 +63,8 @@ export type Member =
       readonly start: number;
     };
 
-/** The declarations whose names a name dropdown offers: the kinds, the fields of every kind, the parameters or the routines. */
-export type NameSource = "field" | "kind" | "param" | "routine";
+/** The declarations whose names a name dropdown offers: the kinds, the fields of every kind, the parameters, the routines or the tiers. */
+export type NameSource = "field" | "kind" | "param" | "routine" | "tier";
 
 /** The shadow block of a setting slot, by the setting it offers. */
 export type SettingShadow = "edge" | "neighbourhood";
@@ -102,6 +106,8 @@ export const KIND: Member = { m: "name", of: "kind" };
 export const FIELD: Member = { m: "name", of: "field" };
 /** A parameter, chosen from the declared parameters. */
 export const PARAMETER: Member = { m: "name", of: "param" };
+/** A tier, chosen from the declared tiers. */
+export const TIER: Member = { m: "name", of: "tier" };
 /** A routine, chosen from the declared routines. */
 export const ROUTINE: Member = { m: "name", of: "routine" };
 export const BODY: Member = { m: "body" };
