@@ -39,6 +39,7 @@ import type { Readout } from "./world-view/view-model.ts";
 import {
   canvasArea,
   digest,
+  digestPending,
   metricKey,
   metricPill,
   metricsStrip,
@@ -72,6 +73,10 @@ import {
 
 /** Ticks per second the speed slider offers. */
 export const SPEED = { default: 20, max: 240, min: 1 } as const;
+/** The length of a digest, in hexadecimal digits. */
+const DIGEST_LENGTH = 16;
+/** What the hidden digest row holds before the first frame, as long as a digest so the row is as wide as it will be. */
+const PENDING_DIGEST = "0".repeat(DIGEST_LENGTH);
 /** The largest seed, the largest unsigned 32-bit integer. */
 export const SEED_MAX = 4_294_967_295;
 const ICON = 18;
@@ -465,24 +470,30 @@ export function Stage(props: StageProps): ReactElement {
                   </span>
                 ))}
               </Text>
-              {frame === undefined ? undefined : (
-                <Text c="dimmed" className={digest} component="p" size="xs">
-                  <span>Digest</span>
-                  <output aria-label="Snapshot digest">{frame.digest}</output>
-                  <Tooltip label="Copy digest">
-                    <ActionIcon
-                      aria-label="Copy digest"
-                      color="gray"
-                      onClick={() => {
+              {/* The row is laid out before the first frame, hidden, so the controls under the stage do not move down when the frame arrives. */}
+              <Text
+                c="dimmed"
+                className={frame === undefined ? digestPending : digest}
+                component="p"
+                size="xs"
+              >
+                <span>Digest</span>
+                <output aria-label="Snapshot digest">{frame?.digest ?? PENDING_DIGEST}</output>
+                <Tooltip label="Copy digest">
+                  <ActionIcon
+                    aria-label="Copy digest"
+                    color="gray"
+                    onClick={() => {
+                      if (frame !== undefined) {
                         void copyDigest(frame.digest);
-                      }}
-                      size="sm"
-                    >
-                      <IconCopy aria-hidden size={SMALL_ICON} />
-                    </ActionIcon>
-                  </Tooltip>
-                </Text>
-              )}
+                      }
+                    }}
+                    size="sm"
+                  >
+                    <IconCopy aria-hidden size={SMALL_ICON} />
+                  </ActionIcon>
+                </Tooltip>
+              </Text>
             </div>
             <StagePlot frame={frame} />
           </div>

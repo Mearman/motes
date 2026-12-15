@@ -314,14 +314,13 @@ export const readoutLine = style({
   overflowWrap: "anywhere",
 });
 
-/** The metrics of the tick shown and the world's digest, on one line that wraps. */
+/** The metrics of the tick shown with the world's digest under them. The digest has its own line whatever the metrics are, so the strip is as tall before the first frame, when only the tick is listed, as after it, when every metric is, and nothing below it moves as the frame arrives. */
 export const metricsStrip = style({
-  alignItems: "center",
-  gap: `${rem(TOOLBAR_PAD_PX)} ${vars.spacing.md}`,
+  alignItems: "flex-start",
   display: "flex",
-  flexWrap: "wrap",
+  flexDirection: "column",
   fontVariantNumeric: "tabular-nums",
-  justifyContent: "space-between",
+  gap: rem(TOOLBAR_PAD_PX),
 });
 
 globalStyle(`${metricsStrip} > p`, {
@@ -359,6 +358,9 @@ export const digest = style({
   display: "inline-flex",
   gap: rem(TOOLBAR_PAD_PX),
 });
+
+/** The digest's row before the first frame: it takes its space and shows nothing. */
+export const digestPending = style([digest, { visibility: "hidden" }]);
 
 globalStyle(`${digest} output`, { fontFamily: vars.fontFamilyMonospace });
 
