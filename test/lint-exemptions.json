@@ -1,20 +1,6 @@
 {
   "allowed": [
     {
-      "count": 2,
-      "evidence": "Removing the allow and declaring the method `pub const fn` fails to compile with `error: can only #[wasm_bindgen] non-const functions` (wasm-bindgen 0.2.130, checked with `cargo clippy --workspace --all-targets --all-features -- -D warnings`).",
-      "fragment": "missing_const_for_fn",
-      "path": "crates/motes-wasm/src/scenario.rs",
-      "reason": "A `#[wasm_bindgen]` export cannot be a `const fn`, so clippy's `missing_const_for_fn` asks for a signature the binding generator rejects; the body only reads a field of the wrapped value."
-    },
-    {
-      "count": 1,
-      "evidence": "Removing the allow and declaring the method `pub const fn` fails to compile with `error: can only #[wasm_bindgen] non-const functions` (wasm-bindgen 0.2.130, checked with `cargo clippy --workspace --all-targets --all-features -- -D warnings`).",
-      "fragment": "missing_const_for_fn",
-      "path": "crates/motes-wasm/src/atlas.rs",
-      "reason": "A `#[wasm_bindgen]` export cannot be a `const fn`, so clippy's `missing_const_for_fn` asks for a signature the binding generator rejects; the body only reads a field of the wrapped value."
-    },
-    {
       "count": 1,
       "evidence": "crates/motes-py/src/spaces.rs, TopopolisSpec::new, whose pyo3 signature lists the ten parameters, and crates/motes-py/python/motes/_motes.pyi, whose TopopolisSpec.__new__ declares the same ten.",
       "fragment": "too_many_arguments",
