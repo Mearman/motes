@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import * as Blockly from "blockly/core";
 import {
+  BLOCK_CATALOGUE,
   BLOCK_KINDS,
   canonicalJson,
   checkDocument,
@@ -231,6 +232,26 @@ describe("the block language", () => {
       emptySockets(drawn(document)).map((socket) => `${name}: ${socket}`),
     );
     expect(empty).toEqual([]);
+  });
+
+  it("offers each category's declarations in the order of the design's block table", () => {
+    const kindOf = new Map(
+      BLOCK_KINDS.flatMap(({ form, kind }) =>
+        form === "declaration" ? BLOCK_SPECS[kind].map((spec) => [spec.type, kind] as const) : [],
+      ),
+    );
+    const disordered = [...toolboxBlocks()].flatMap(([category, blocks]) => {
+      const rows = blocks.flatMap((block) => {
+        const kind = kindOf.get(block.type);
+
+        return kind === undefined ? [] : [BLOCK_CATALOGUE[kind].row];
+      });
+
+      return rows.some((row, index) => rows.slice(0, index).some((earlier) => earlier > row))
+        ? [`${category}: ${rows.join(" ")}`]
+        : [];
+    });
+    expect(disordered).toEqual([]);
   });
 
   it("offers every block in the toolbox with no empty socket", () => {
