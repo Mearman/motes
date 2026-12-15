@@ -143,6 +143,18 @@ describe("the runner", () => {
     expect(received).toHaveLength(before);
   });
 
+  it("takes a view before the system is built without reporting an error, and draws it once built", () => {
+    const received: WorkerResponse[] = [];
+    const handle = createRunner((response) => {
+      received.push(response);
+    });
+    handle({ type: "view", view: view() });
+    expect(received).toEqual([]);
+    handle({ model: "life", seed: SEED, tick: 0, type: "init", values: {}, view: view() });
+    expect(received.some((response) => response.type === "error")).toBe(false);
+    expect(frames(received)).toHaveLength(1);
+  });
+
   it("reports an unknown model, a bad parameter and a missing layer as errors", () => {
     const received: WorkerResponse[] = [];
     const handle = createRunner((response) => {

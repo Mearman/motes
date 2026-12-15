@@ -240,3 +240,39 @@ for (const id of WORLD_MODELS) {
       .toBeLessThanOrEqual(STAGE_FLOOR_GAP_PX);
   });
 }
+
+/** One frame's reading of a loading page: the text of its alert, and where its first panel tab is. */
+interface Reading {
+  readonly alert: string;
+  readonly top: number | null;
+}
+
+function isReading(value: unknown): value is Reading {
+  return typeof value === "object" && value !== null && "alert" in value && "top" in value;
+}
+
+test("a model page opens on a phone with no error shown and its panel tabs where they stay", async ({
+  page,
+}) => {
+  await page.setViewportSize({ height: 800, width: 375 });
+  // Every frame from the first paint on, the page's alerts and where the first panel tab sits.
+  await page.addInitScript(`window.__readings = [];
+    const watch = () => {
+      const tab = document.querySelector("[role=tab]");
+      const alert = document.querySelector("[role=alert]");
+      window.__readings.push({ alert: alert === null ? "" : alert.textContent, top: tab === null ? null : Math.round(tab.getBoundingClientRect().top) });
+      requestAnimationFrame(watch);
+    };
+    requestAnimationFrame(watch);`);
+  await page.goto("/#/model/life");
+  await expect(page.getByTestId("metrics")).toBeVisible({ timeout: DRAW_MS });
+  await page.waitForTimeout(TOOLTIP_SETTLE_MS);
+  const readings: unknown = await page.evaluate("window.__readings");
+  const seen = Array.isArray(readings) ? readings : [];
+  const alerts = new Set(seen.flatMap((reading) => (isReading(reading) ? [reading.alert] : [])));
+  alerts.delete("");
+  const tops = new Set(seen.flatMap((reading) => (isReading(reading) ? [reading.top] : [])));
+  tops.delete(null);
+  expect([...alerts]).toEqual([]);
+  expect([...tops]).toHaveLength(1);
+});
