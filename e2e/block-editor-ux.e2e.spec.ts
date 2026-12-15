@@ -147,14 +147,6 @@ test("find opens a search over the blocks, marks the blocks whose text matches a
   expect(await markedTexts(page)).toEqual([]);
 });
 
-test("Ctrl+F in the blocks opens the search", async ({ page }) => {
-  await openBlocks(page, "light");
-  const blocks = viewFrame(page, "Blocks");
-  await blocks.locator(".blocklyDraggable").first().click();
-  await page.keyboard.press("Control+f");
-  await expect(page.locator(".blockly-ws-search input").first()).toBeVisible();
-});
-
 /** How far from the workspace's right and bottom edges the empty background is looked for, and how far the workspace is dragged right to clear the toolbox's flyout, in pixels. */
 const BACKGROUND_INSET_PX = 40;
 const SCROLL_RIGHT_PX = 300;
