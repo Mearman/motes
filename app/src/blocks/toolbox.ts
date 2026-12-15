@@ -108,12 +108,22 @@ export function templateNode(kind: BlockKind, spec: BlockSpec): unknown {
 export type ToolboxBlock = BlockState & { readonly kind: "block" };
 
 /**
+ * The kinds in the order the toolbox offers them: the declarations in the order of the design's block table, since the schema's declarations are keyed in alphabetical order, which would lead a category with whichever kind sorts first (the coupling of tiers before a single-tier model's field), then the statements and expressions in the schema's own order.
+ */
+const OFFERED_KINDS = [
+  ...BLOCK_KINDS.filter(({ form }) => form === "declaration").toSorted(
+    (left, right) => BLOCK_CATALOGUE[left.kind].row - BLOCK_CATALOGUE[right.kind].row,
+  ),
+  ...BLOCK_KINDS.filter(({ form }) => form !== "declaration"),
+];
+
+/**
  * The blocks of each category, every form of every kind but the model and the setup, whose hats are always there.
- * @returns The blocks by category, in the order of `BLOCK_KINDS`.
+ * @returns The blocks by category: the declarations in the order of the design's block table, then the statements and expressions in the order of `BLOCK_KINDS`.
  */
 export function toolboxBlocks(): ReadonlyMap<BlockCategory, readonly ToolboxBlock[]> {
   const byCategory = new Map<BlockCategory, ToolboxBlock[]>();
-  for (const { kind } of BLOCK_KINDS) {
+  for (const { kind } of OFFERED_KINDS) {
     if (!SINGLETONS.has(kind)) {
       const { category } = BLOCK_CATALOGUE[kind];
       const blocks = byCategory.get(category) ?? [];
