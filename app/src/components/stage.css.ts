@@ -212,7 +212,16 @@ export const stagePlot = style({
 /** The plot in the stage, above the line the stage's spare height is measured against. */
 export const stagePlotFigure = style({
   borderTop: `${rem(1)} solid ${workbench.borderSubtle}`,
+  boxSizing: "border-box",
+  height: "100%",
   paddingTop: vars.spacing.xs,
+});
+
+// The figure and its plots share the stage's height: each series' plot takes an equal share of what the tick labels and legend leave, so the plot fills the stage and no band is left under it.
+globalStyle(`${stagePlotFigure} > figure`, {
+  display: "flex",
+  flexDirection: "column",
+  height: "100%",
 });
 
 /** The area a box or a globe is drawn in: unlike a picture it has no shape of its own, so it takes the height the stage leaves, or the width its readouts leave beside it, and the view fills it. */
@@ -343,7 +352,10 @@ export const agentCanvas = style({
 /** One series' plot: its name and latest value above, its scale at the left and its line to the right of the scale. */
 export const plotRow = style({
   display: "grid",
+  flex: `1 1 ${rem(PLOT_ROW_PX)}`,
   gridTemplateAreas: '"header header" "scale line"',
+  gridTemplateRows: "auto minmax(0, 1fr)",
+  minHeight: 0,
   gridTemplateColumns: `${String(SCALE_WIDTH_CH)}ch minmax(0, 1fr)`,
   marginBottom: rem(PLOT_ROW_GAP_PX),
 });
@@ -376,7 +388,7 @@ export const plotScale = style({
 export const plotSvg = style({
   display: "block",
   gridArea: "line",
-  height: rem(PLOT_ROW_PX),
+  height: "100%",
   touchAction: "none",
   width: "100%",
 });
