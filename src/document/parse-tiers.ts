@@ -4,7 +4,6 @@ import { literalNumber } from "./parse-literals.ts";
 import { TierProgram, bound, modelCall, stringOf, unbound, withTrivia } from "./parse-site.ts";
 import { unspell } from "./print-api.ts";
 import { BODY_KINDS } from "./schema.ts";
-import type { DocumentPath } from "./diagnostics.ts";
 import type { ParseContext } from "./parse-context.ts";
 import type { Reading, Request } from "./parse-site.ts";
 import type { Expr } from "./parse-syntax.ts";
@@ -212,7 +211,7 @@ export function tierDeclaration(request: Request): Reading {
  * @throws Rejection when it is not of that form.
  */
 export function coupling(request: Request): Reading {
-  const { context, path, program, site } = request;
+  const { context, program, site } = request;
   modelCall(context, site, "a coupling");
   unbound(context, site);
   const method = unspell(site.callee.method, context.language);
@@ -284,7 +283,7 @@ export function coupling(request: Request): Reading {
 
     return found;
   };
-  const ledgers = sequence(context, value("ledgers"), "the ledgers").map((pair, index) => {
+  const ledgers = sequence(context, value("ledgers"), "the ledgers").map((pair) => {
     const [from, to, ...more] = sequence(context, pair, "a ledger");
     if (from === undefined || to === undefined || more.length > 0) {
       return context.reject(
@@ -293,11 +292,10 @@ export function coupling(request: Request): Reading {
         "a ledger is a pair of fields, the parent's and the child's",
       );
     }
-    const at = [...path, "ledgers", index];
 
     return {
-      from: fieldReference(context, from, [...at, "from"]),
-      to: fieldReference(context, to, [...at, "to"]),
+      from: fieldReference(context, from),
+      to: fieldReference(context, to),
     };
   });
   const node: Coupling = {
@@ -323,14 +321,12 @@ export function coupling(request: Request): Reading {
  * Reads a reference to a field, `kind.field`.
  * @param context - The parse.
  * @param node - The reference.
- * @param path - Its path.
  * @returns The kind and the field.
  * @throws Rejection when it is not a declared kind's member.
  */
 function fieldReference(
   context: ParseContext,
   node: Expr,
-  path: DocumentPath,
 ): { readonly field: string; readonly kind: string } {
   if (node.t !== "member" || node.object.t !== "name") {
     return context.reject(node, "a field of this form", "a field is written as kind.field");
@@ -343,7 +339,6 @@ function fieldReference(
       `${node.object.name} is not a declared kind`,
     );
   }
-  context.span(node, path);
 
   return { field: node.property, kind: named };
 }

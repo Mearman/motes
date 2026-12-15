@@ -92,6 +92,22 @@ export class ParseContext {
   }
 
   /**
+   * Extends the range of a node already recorded to end later: a coupling's span runs on over the hooks declared after it.
+   * @param path - The node's path.
+   * @param to - Where it now ends.
+   * @throws Error when no range of the node is recorded.
+   */
+  public extendSpan(path: DocumentPath, to: number): void {
+    const key = JSON.stringify(path);
+    const index = this.#spans.findIndex((span) => JSON.stringify(span.path) === key);
+    const found = this.#spans[index];
+    if (found === undefined) {
+      throw new Error(`no range of ${key} is recorded`);
+    }
+    this.#spans[index] = { ...found, end: Math.max(found.end, to) };
+  }
+
+  /**
    * Refuses the program.
    * @param range - Where.
    * @param construct - What is there.

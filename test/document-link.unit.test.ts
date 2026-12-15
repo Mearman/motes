@@ -79,24 +79,38 @@ describe("the limits of a link", () => {
   });
 });
 
+/**
+ * How many characters a document needs in a link: its canonical form compressed and written in base64url, as `encodeDocumentPayload` writes it before checking the length.
+ * @param document - The document.
+ * @returns The characters.
+ */
+async function linkCharacters(document: MotesDocument): Promise<number> {
+  return base64urlEncode(await deflateCodec.compress(utf8Encode(canonicalJson(document)))).length;
+}
+
 describe("the payload of a document", () => {
   for (const { name, raw } of documentFixtures()) {
-    it(`round trips ${name} to the same document`, async () => {
+    // A document that needs more characters than a link holds, as the three tiers of heavens-river do, is refused with the length it needs; every other is linked and read back as it was.
+    it(`round trips ${name} to the same document, or refuses it for the length it needs`, async () => {
       const document = documentOf(raw);
+      const needed = await linkCharacters(document);
+      if (needed > MAX_LINK_PAYLOAD_CHARACTERS) {
+        await expect(encodeDocumentPayload(document, deflateCodec)).rejects.toThrow(
+          new LinkPayloadError(
+            `The document needs ${String(needed)} characters in a link, and a link holds at most ${String(MAX_LINK_PAYLOAD_CHARACTERS)}.`,
+          ),
+        );
+
+        return;
+      }
       const payload = await encodeDocumentPayload(document, deflateCodec);
       const result = await decodeDocumentPayload(payload, deflateCodec);
       expect(result.ok ? documentHash(result.document) : result.diagnostics).toBe(
         documentHash(document),
       );
       expect(result.ok ? canonicalJson(result.document) : "").toBe(canonicalJson(document));
-    });
-
-    it(`keeps ${name} within the bound its own size gives`, async () => {
-      const document = documentOf(raw);
-      const payload = await encodeDocumentPayload(document, deflateCodec);
       const canonicalBytes = utf8Encode(canonicalJson(document)).length;
       expect(payload.length).toBeLessThanOrEqual(payloadCharactersBound(canonicalBytes));
-      expect(payload.length).toBeLessThanOrEqual(MAX_LINK_PAYLOAD_CHARACTERS);
     });
   }
 

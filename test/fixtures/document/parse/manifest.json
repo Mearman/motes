@@ -172,7 +172,7 @@
       "language": "python",
       "line": 21,
       "origin": "dialect",
-      "reason": "a program declares in this order: parameters, the space, kinds, routines, the setup, rules, metrics, layers and agent layers; the routine comes before a rule"
+      "reason": "a program declares in this order: parameters, the tiers, the spaces, kinds, routines, the setups, rules, couplings, metrics, layers and agent layers; the routine comes before a rule"
     },
     {
       "base": "life",
@@ -396,7 +396,7 @@
       "language": "typescript",
       "line": 22,
       "origin": "dialect",
-      "reason": "frobnicate is not a function of the motes dialect, which calls only the model API's functions (ascending, below, cellIndex, cellOf, cellsWithin, centreOf, chance, includesValue, coordinate, count, fractalNoise, groupSizes, itemAt, lengthOf, abs, ceil, cos, exp, floor, hypot, log, max, min, nearest, pow, sin, sqrt, xor, meanNearestNeighbour, without, emptyMotes, neighboursOf, pick, position, random, seed, takeFirst, tick, total, valueNoise)"
+      "reason": "frobnicate is not a function of the motes dialect, which calls only the model API's functions (ascending, below, cellIndex, lightDelay, linkDelays, linkTargets, orbitPosition, received, woken, cellOf, cellsWithin, centreOf, chance, includesValue, coordinate, count, fractalNoise, groupSizes, itemAt, lengthOf, abs, ceil, cos, exp, floor, hypot, log, max, min, nearest, pow, sin, sqrt, xor, meanNearestNeighbour, without, emptyMotes, neighboursOf, pick, position, random, seed, takeFirst, tick, total, valueNoise)"
     },
     {
       "base": "life",
@@ -412,7 +412,7 @@
       "language": "python",
       "line": 21,
       "origin": "dialect",
-      "reason": "frobnicate is not a function of the motes dialect, which calls only the model API's functions (ascending, below, cell_index, cell_of, cells_within, centre_of, chance, includes_value, coordinate, count, fractal_noise, group_sizes, item_at, length_of, absolute, ceil, cos, exp, floor, hypot, log, maximum, minimum, nearest, power, sin, sqrt, xor, mean_nearest_neighbour, without, empty_motes, neighbours_of, pick, position, random, seed, take_first, tick, total, value_noise)"
+      "reason": "frobnicate is not a function of the motes dialect, which calls only the model API's functions (ascending, below, cell_index, light_delay, link_delays, link_targets, orbit_position, received, woken, cell_of, cells_within, centre_of, chance, includes_value, coordinate, count, fractal_noise, group_sizes, item_at, length_of, absolute, ceil, cos, exp, floor, hypot, log, maximum, minimum, nearest, power, sin, sqrt, xor, mean_nearest_neighbour, without, empty_motes, neighbours_of, pick, position, random, seed, take_first, tick, total, value_noise)"
     },
     {
       "base": "life",
@@ -1020,7 +1020,7 @@
       "language": "python",
       "line": 18,
       "origin": "dialect",
-      "reason": "__import__ is not a function of the motes dialect, which calls only the model API's functions (ascending, below, cell_index, cell_of, cells_within, centre_of, chance, includes_value, coordinate, count, fractal_noise, group_sizes, item_at, length_of, absolute, ceil, cos, exp, floor, hypot, log, maximum, minimum, nearest, power, sin, sqrt, xor, mean_nearest_neighbour, without, empty_motes, neighbours_of, pick, position, random, seed, take_first, tick, total, value_noise)"
+      "reason": "__import__ is not a function of the motes dialect, which calls only the model API's functions (ascending, below, cell_index, light_delay, link_delays, link_targets, orbit_position, received, woken, cell_of, cells_within, centre_of, chance, includes_value, coordinate, count, fractal_noise, group_sizes, item_at, length_of, absolute, ceil, cos, exp, floor, hypot, log, maximum, minimum, nearest, power, sin, sqrt, xor, mean_nearest_neighbour, without, empty_motes, neighbours_of, pick, position, random, seed, take_first, tick, total, value_noise)"
     },
     {
       "base": "life",
@@ -2092,7 +2092,7 @@
       "language": "typescript",
       "line": 22,
       "origin": "dialect",
-      "reason": "a program declares in this order: parameters, the space, kinds, routines, the setup, rules, metrics, layers and agent layers; the setup comes before a rule"
+      "reason": "a program declares in this order: parameters, the tiers, the spaces, kinds, routines, the setups, rules, couplings, metrics, layers and agent layers; the setup comes before a rule"
     },
     {
       "base": "life",
@@ -2108,7 +2108,7 @@
       "language": "typescript",
       "line": 9,
       "origin": "dialect",
-      "reason": "a program has one space"
+      "reason": "a program has one space for each tier"
     },
     {
       "base": "life",
@@ -2124,7 +2124,7 @@
       "language": "python",
       "line": 9,
       "origin": "dialect",
-      "reason": "a program has one space"
+      "reason": "a program has one space for each tier"
     },
     {
       "base": "life",
@@ -2140,7 +2140,7 @@
       "language": "typescript",
       "line": 9,
       "origin": "dialect",
-      "reason": "a program declares in this order: parameters, the space, kinds, routines, the setup, rules, metrics, layers and agent layers; the parameter comes before a space"
+      "reason": "a program declares in this order: parameters, the tiers, the spaces, kinds, routines, the setups, rules, couplings, metrics, layers and agent layers; the parameter comes before a space"
     },
     {
       "base": "life",
@@ -2156,7 +2156,7 @@
       "language": "python",
       "line": 9,
       "origin": "dialect",
-      "reason": "a program declares in this order: parameters, the space, kinds, routines, the setup, rules, metrics, layers and agent layers; the parameter comes before a space"
+      "reason": "a program declares in this order: parameters, the tiers, the spaces, kinds, routines, the setups, rules, couplings, metrics, layers and agent layers; the parameter comes before a space"
     },
     {
       "base": "life",
@@ -3160,7 +3160,7 @@
       "language": "typescript",
       "line": 9,
       "origin": "dialect",
-      "reason": "a generated field is generated(chunk, (me) => value), an arrow function of one expression of the patch me"
+      "reason": "a generated field is generated(chunk, (me) => value), an arrow function of one expression of the patch me, with the exponent of a conserved field's quantum after it"
     },
     {
       "base": "life",
@@ -3180,7 +3180,7 @@
       "language": "python",
       "line": 9,
       "origin": "dialect",
-      "reason": "a generated field is generated(chunk, lambda me: value), a lambda of one expression of the patch me"
+      "reason": "a generated field is generated(chunk, lambda me: value), a lambda of one expression of the patch me, with the exponent of a conserved field's quantum after it"
     },
     {
       "base": "life",
@@ -3200,7 +3200,7 @@
       "language": "typescript",
       "line": 9,
       "origin": "dialect",
-      "reason": "a generated field is generated(chunk, (me) => value), an arrow function of one expression of the patch me"
+      "reason": "a generated field is generated(chunk, (me) => value), an arrow function of one expression of the patch me, with the exponent of a conserved field's quantum after it"
     },
     {
       "base": "life",
@@ -3728,7 +3728,7 @@
       "language": "typescript",
       "line": 8,
       "origin": "dialect",
-      "reason": "a rule's schedule is its mode, synchronous or sequential, or { mode, period } with period a whole number of ticks of at least 1"
+      "reason": "a rule's schedule is its mode, synchronous or sequential, or { mode, period, halo } with period a whole number of ticks of at least 1 and halo a whole number of steps, each optional"
     },
     {
       "base": "corpus/period",
@@ -3744,7 +3744,7 @@
       "language": "python",
       "line": 9,
       "origin": "dialect",
-      "reason": "a rule's schedule is its mode, synchronous or sequential, and optionally period= a whole number of ticks of at least 1"
+      "reason": "a rule's schedule is its mode, synchronous or sequential, and optionally period= a whole number of ticks of at least 1 and halo= a whole number of steps"
     },
     {
       "base": "corpus/period",
@@ -3760,7 +3760,7 @@
       "language": "typescript",
       "line": 11,
       "origin": "dialect",
-      "reason": "a rule's schedule is its mode, synchronous or sequential, or { mode, period } with period a whole number of ticks of at least 1"
+      "reason": "a rule's schedule is its mode, synchronous or sequential, or { mode, period, halo } with period a whole number of ticks of at least 1 and halo a whole number of steps, each optional"
     },
     {
       "base": "corpus/period",
@@ -3776,7 +3776,7 @@
       "language": "python",
       "line": 12,
       "origin": "dialect",
-      "reason": "a rule's schedule is its mode, synchronous or sequential, and optionally period= a whole number of ticks of at least 1"
+      "reason": "a rule's schedule is its mode, synchronous or sequential, and optionally period= a whole number of ticks of at least 1 and halo= a whole number of steps"
     },
     {
       "base": "corpus/period",
@@ -3824,7 +3824,7 @@
       "language": "typescript",
       "line": 8,
       "origin": "dialect",
-      "reason": "a rule's schedule is its mode, synchronous or sequential, or { mode, period } with period a whole number of ticks of at least 1"
+      "reason": "a rule's schedule is its mode, synchronous or sequential, or { mode, period, halo } with period a whole number of ticks of at least 1 and halo a whole number of steps, each optional"
     },
     {
       "base": "corpus/period",
@@ -3840,7 +3840,7 @@
       "language": "typescript",
       "line": 8,
       "origin": "dialect",
-      "reason": "a rule's schedule is its mode, synchronous or sequential, or { mode, period } with period a whole number of ticks of at least 1"
+      "reason": "a rule's schedule is its mode, synchronous or sequential, or { mode, period, halo } with period a whole number of ticks of at least 1 and halo a whole number of steps, each optional"
     },
     {
       "base": "corpus/period",
@@ -3856,7 +3856,7 @@
       "language": "python",
       "line": 9,
       "origin": "dialect",
-      "reason": "a rule's schedule is its mode, synchronous or sequential, and optionally period= a whole number of ticks of at least 1"
+      "reason": "a rule's schedule is its mode, synchronous or sequential, and optionally period= a whole number of ticks of at least 1 and halo= a whole number of steps"
     },
     {
       "base": "corpus/period",
@@ -3872,7 +3872,7 @@
       "language": "typescript",
       "line": 8,
       "origin": "dialect",
-      "reason": "a rule's schedule is its mode, synchronous or sequential, or { mode, period } with period a whole number of ticks of at least 1"
+      "reason": "a rule's schedule is its mode, synchronous or sequential, or { mode, period, halo } with period a whole number of ticks of at least 1 and halo a whole number of steps, each optional"
     },
     {
       "base": "corpus/period",
@@ -3888,7 +3888,7 @@
       "language": "python",
       "line": 9,
       "origin": "dialect",
-      "reason": "a rule's schedule is its mode, synchronous or sequential, and optionally period= a whole number of ticks of at least 1"
+      "reason": "a rule's schedule is its mode, synchronous or sequential, and optionally period= a whole number of ticks of at least 1 and halo= a whole number of steps"
     },
     {
       "base": "corpus/period",

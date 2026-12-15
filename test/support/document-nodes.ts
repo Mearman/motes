@@ -6,7 +6,13 @@ import type {
   Statement,
   Trivia,
 } from "../../src/document/index.ts";
-import { isSmallWorld, isSphere } from "../../src/document/index.ts";
+import {
+  isRingSystem,
+  isSmallWorld,
+  isSphere,
+  isTopopolis,
+  tiersOf,
+} from "../../src/document/index.ts";
 import { isRecord } from "./records.ts";
 
 /** The members of each kind of expression that hold expressions, by the kind. Written apart from the printers, so a test of their source maps does not use their own traversal. */
@@ -43,10 +49,14 @@ const EXPRESSION_MEMBERS: Readonly<Record<Exclude<ExpressionKind, "number">, rea
   infinity: [],
   item: ["list", "index"],
   length: ["list"],
+  lightDelay: ["from", "to"],
+  linkDelays: ["channel"],
+  linkTargets: ["channel"],
   local: [],
   math: ["x", "y"],
   me: [],
   minus: ["list", "removed"],
+  moteAt: ["slot"],
   motes: [],
   neighbours: ["of"],
   not: ["a"],
@@ -55,12 +65,15 @@ const EXPRESSION_MEMBERS: Readonly<Record<Exclude<ExpressionKind, "number">, rea
   occupants: ["at"],
   of: ["mote"],
   or: ["a", "b"],
+  orbitPosition: ["cell"],
   param: [],
   pick: ["list"],
   pos: ["coords"],
   random: [],
+  received: ["channel"],
   rem: ["a", "b"],
   seed: [],
+  slot: ["mote"],
   sum: ["list"],
   take: ["list", "count"],
   tick: [],
@@ -68,6 +81,7 @@ const EXPRESSION_MEMBERS: Readonly<Record<Exclude<ExpressionKind, "number">, rea
   true: [],
   valueNoise: ["seed", "point"],
   within: ["of", "radius"],
+  woken: [],
 };
 
 /** The members of each kind of statement that hold expressions, and the ones that hold bodies. */
@@ -86,6 +100,8 @@ const STATEMENT_MEMBERS: Readonly<
   continue: { bodies: [], expressions: [] },
   die: { bodies: [], expressions: ["mote"] },
   each: { bodies: ["body"], expressions: ["list"] },
+  emit: { bodies: [], expressions: ["channel", "kind", "source", "target", "arrives", "value"] },
+  focus: { bodies: [], expressions: ["id", "at", "radius"] },
   if: { bodies: ["otherwise"], expressions: [] },
   invoke: { bodies: [], expressions: ["args"] },
   let: { bodies: [], expressions: ["value"] },
@@ -97,6 +113,7 @@ const STATEMENT_MEMBERS: Readonly<
   spawn: { bodies: [], expressions: ["at"] },
   stop: { bodies: [], expressions: [] },
   transfer: { bodies: [], expressions: ["from", "to", "amount"] },
+  watermark: { bodies: [], expressions: ["cell", "tick"] },
 };
 
 function isExpression(value: unknown): value is Expression {
@@ -173,8 +190,13 @@ function statementPaths(steps: readonly Statement[], path: DocumentPath): Docume
   });
 }
 
-function listed(key: string, values: readonly Triviate[]): DocumentPath[] {
-  return values.flatMap((value, index) => [[key, index], ...triviaPaths([key, index], value)]);
+function listed(key: string | DocumentPath, values: readonly Triviate[]): DocumentPath[] {
+  const path = typeof key === "string" ? [key] : key;
+
+  return values.flatMap((value, index) => [
+    [...path, index],
+    ...triviaPaths([...path, index], value),
+  ]);
 }
 
 /**
@@ -182,20 +204,28 @@ function listed(key: string, values: readonly Triviate[]): DocumentPath[] {
  * @param space - The space declaration.
  * @returns The paths.
  */
-function spaceExpressions(space: MotesDocument["space"]): DocumentPath[] {
+function spaceExpressions(space: MotesDocument["space"], path: DocumentPath): DocumentPath[] {
   if (isSmallWorld(space)) {
     return (["nodes", "reach", "rewiring"] as const).flatMap((key) =>
-      expressionPaths(space[key], ["space", key]),
+      expressionPaths(space[key], [...path, key]),
     );
   }
 
   if (isSphere(space)) {
-    return expressionPaths(space.frequency, ["space", "frequency"]);
+    return expressionPaths(space.frequency, [...path, "frequency"]);
+  }
+  if (isTopopolis(space)) {
+    return (["segments", "axial", "circ", "shells"] as const).flatMap((key) =>
+      expressionPaths(space[key], [...path, key]),
+    );
+  }
+  if (isRingSystem(space)) {
+    return [];
   }
 
   return [
-    ...(typeof space.edge === "string" ? [] : expressionPaths(space.edge, ["space", "edge"])),
-    ...space.sizes.flatMap((size, index) => expressionPaths(size, ["space", "sizes", index])),
+    ...(typeof space.edge === "string" ? [] : expressionPaths(space.edge, [...path, "edge"])),
+    ...space.sizes.flatMap((size, index) => expressionPaths(size, [...path, "sizes", index])),
   ];
 }
 
@@ -205,37 +235,62 @@ function spaceExpressions(space: MotesDocument["space"]): DocumentPath[] {
  * @returns The paths, each once.
  */
 export function printedPaths(document: MotesDocument): DocumentPath[] {
+  const tiers = tiersOf(document);
+
   return [
     ["name"],
     ...(document.title === undefined ? [] : [["title"]]),
     ...listed("params", document.params),
-    ["space"],
-    ...spaceExpressions(document.space),
-    ...triviaPaths(["space"], document.space),
-    ...listed("kinds", document.kinds),
-    ...document.kinds.flatMap((kind, index) =>
-      kind.fields.flatMap((field, at) => [
-        ["kinds", index, "fields", at],
-        ...triviaPaths(["kinds", index, "fields", at], field),
-        ...(field.t === "generated"
-          ? expressionPaths(field.e, ["kinds", index, "fields", at, "e"])
-          : []),
-      ]),
-    ),
-    ["setup"],
-    ...triviaPaths(["setup"], document.setup),
-    ...statementPaths(document.setup.body, ["setup", "body"]),
-    ...document.rules.flatMap((rule, index) => [
-      ["rules", index],
-      ["rules", index, "name"],
-      ...triviaPaths(["rules", index], rule),
-      ...statementPaths(rule.body, ["rules", index, "body"]),
+    ...(document.tier === undefined ? [] : [["tier"]]),
+    ...(document.tiers ?? []).flatMap((tier, index) => [
+      ["tiers", index],
+      ...triviaPaths(["tiers", index], tier),
+    ]),
+    ...tiers.flatMap((tier) => [
+      [...tier.path, "space"],
+      ...spaceExpressions(tier.space, [...tier.path, "space"]),
+      ...triviaPaths([...tier.path, "space"], tier.space),
+      ...listed([...tier.path, "kinds"], tier.kinds),
+      ...tier.kinds.flatMap((kind, index) =>
+        kind.fields.flatMap((field, at) => {
+          const path = [...tier.path, "kinds", index, "fields", at];
+
+          return [
+            path,
+            ...triviaPaths(path, field),
+            ...(field.t === "generated" ? expressionPaths(field.e, [...path, "e"]) : []),
+          ];
+        }),
+      ),
+      ...(tier.setup === undefined
+        ? []
+        : [
+            [...tier.path, "setup"],
+            ...triviaPaths([...tier.path, "setup"], tier.setup),
+            ...statementPaths(tier.setup.body, [...tier.path, "setup", "body"]),
+          ]),
+      ...tier.rules.flatMap((rule, index) => {
+        const path = [...tier.path, "rules", index];
+
+        return [
+          path,
+          [...path, "name"],
+          ...triviaPaths(path, rule),
+          ...statementPaths(rule.body, [...path, "body"]),
+        ];
+      }),
     ]),
     ...document.routines.flatMap((routine, index) => [
       ["routines", index],
       ...triviaPaths(["routines", index], routine),
       ...statementPaths(routine.body, ["routines", index, "body"]),
       ...(routine.t === "reporter" ? expressionPaths(routine.e, ["routines", index, "e"]) : []),
+    ]),
+    ...(document.couplings ?? []).flatMap((coupling, index) => [
+      ["couplings", index],
+      ...triviaPaths(["couplings", index], coupling),
+      ...statementPaths(coupling.down, ["couplings", index, "down"]),
+      ...statementPaths(coupling.up, ["couplings", index, "up"]),
     ]),
     ...document.metrics.flatMap((metric, index) => [
       ["metrics", index],

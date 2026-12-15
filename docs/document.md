@@ -258,7 +258,7 @@ A snapshot records which chunks of a generated field have been realised, and rea
 
 `encodeDocumentPayload` writes the canonical JSON deflated and as base64url, the segment of a link that carries a document. `decodeDocumentPayload` reads it back through `checkDocument`. A link carries data, never code: the reader validates the document and prints the code itself.
 
-The payload is bounded. `MAX_LINK_PAYLOAD_CHARACTERS` is 8000, the length RFC 9110 section 4.1 recommends every sender and recipient support for a URI, and encoding refuses a document that needs more. Decoding refuses a longer payload before reading it, and that cap on the compressed bytes also bounds what inflates, since deflate cannot expand a byte past 1032 bytes. `payloadCharactersBound` gives, for a canonical size, the most characters any document of that size can take, from zlib's own `deflateBound`.
+The payload is bounded. `MAX_LINK_PAYLOAD_CHARACTERS` is 8000, the length RFC 9110 section 4.1 recommends every sender and recipient support for a URI, and encoding refuses a document that needs more. The three tiers of `heavens-river` need more, so its document is refused rather than linked; a template is linked by its model's id, which is what the app's address holds for it. Decoding refuses a longer payload before reading it, and that cap on the compressed bytes also bounds what inflates, since deflate cannot expand a byte past 1032 bytes. `payloadCharactersBound` gives, for a canonical size, the most characters any document of that size can take, from zlib's own `deflateBound`.
 
 ## Versions and migrations
 
@@ -397,7 +397,7 @@ The JavaScript grammar does not read `0X` (an upper-case prefix) as a number, so
 ## What the package exports
 
 - Reading and checking: `checkDocument` and `CheckResult`, `validateDocument`, `Diagnostic`, `DocumentPath`, `RuleId` and `VALIDATION_RULES`.
-- The schema: `documentSchema`, `declarationSchemas`, `triviaSchema`, `documentJsonSchema`, `DOCUMENT_VERSION`, `MAX_SALT`, `PALETTES`, `isSmallWorld`, `isSphere`, `MATH_FUNCTIONS`, `BINARY_MATH` and the types `MotesDocument`, `Expression`, `Statement`, `Parameter`, `Space`, `Lattice`, `SmallWorldSpace`, `SphereSpace`, `Kind`, `Field`, `Setup`, `Rule`, `Metric`, `Layer`, `AgentLayer` and `Trivia`.
+- The schema: `documentSchema`, `declarationSchemas`, `triviaSchema`, `documentJsonSchema`, `DOCUMENT_VERSION`, `MAX_SALT`, `PALETTES`, `isSmallWorld`, `isSphere`, `isTopopolis`, `isRingSystem`, `tiersOf`, `MATH_FUNCTIONS`, `BINARY_MATH` and the types `MotesDocument`, `Expression`, `Statement`, `Parameter`, `Space`, `Lattice`, `SmallWorldSpace`, `SphereSpace`, `Kind`, `Field`, `Setup`, `Rule`, `Metric`, `Layer`, `AgentLayer` and `Trivia`.
 - The kinds: `BLOCK_KINDS`, `BLOCK_CATALOGUE`, `DECLARATION_KINDS`, `STATEMENT_KINDS`, `EXPRESSION_KINDS`, `VALIDATED_DECLARATION_KINDS`, `VALIDATED_STATEMENT_KINDS` and `VALIDATED_EXPRESSION_KINDS`, with their types.
 - Equality: `canonicalJson`, `identityJson` and `documentHash`.
 - Links: `encodeDocumentPayload`, `decodeDocumentPayload`, `LinkPayloadError`, `MAX_LINK_PAYLOAD_CHARACTERS`, `MAX_COMPRESSED_BYTES`, `deflateBound` and `payloadCharactersBound`.
