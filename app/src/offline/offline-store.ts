@@ -6,6 +6,7 @@ import type { OfflineState, ShellPrecache } from "./offline-cache.ts";
 import { PYTHON_CACHE_PREFIX, SERVICE_WORKER_FILE } from "./paths.ts";
 import { precacheEntries } from "./precache-manifest.ts";
 import type { PrecacheEntry } from "./precache-manifest.ts";
+import { storePrecached } from "./precache-store.ts";
 import { installFailure, onInstallFailure, registerAgain } from "./service-worker.ts";
 
 /** The pause between reads of a file the service worker is still storing, and how many reads it gets: about ten seconds in all, far longer than a cache write takes. */
@@ -135,7 +136,7 @@ function shellPrecache(): ShellPrecache {
       if (!response.ok) {
         throw new Error(`${entry.url} answered ${String(response.status)}`);
       }
-      await (await caches.open(cache)).put(entry.key, response);
+      await storePrecached(await caches.open(cache), entry.key, response);
     },
   };
 }
