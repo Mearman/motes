@@ -56,10 +56,13 @@ target-version = "py39"
 line-length = 100
 
 [tool.ruff.lint]
-select = ["ALL"]
-# Each pair below is contradictory: ALL selects both rules of the pair and ruff drops one with a warning. The docstrings put a multi-line summary on the first line (D212) and no blank line before a class docstring (D211), so the other of each pair is named here.
-ignore = ["D203", "D213"]
-
-[tool.ruff.lint.flake8-builtins]
-# `id` is the public keyword name of the focus methods, which the extension module fixes (`crates/motes-py/src`); listed with its reason in `test/lint-exemptions.json`.
-ignorelist = ["id"]
+# Every rule family ruff ships, selected by name rather than by `ALL`: D203 and D211, and D212 and D213, are contradictory docstring layouts, and `ALL` would select both of each pair and make ruff drop one with a warning. The docstrings put a multi-line summary on the first line (D212) and no blank line before a class docstring (D211), so the D rules are listed without D203 and D213. COM812 is the formatter's own job and ruff warns when it is selected beside `ruff format`, so the comma rules are listed without it. DOC is left out because it exists only in preview. A family ruff adds later is added here.
+select = [
+  "AIR", "ERA", "FAST", "YTT", "ANN", "ASYNC", "S", "BLE", "FBT", "B", "A", "COM818", "COM819", "C4", "CPY",
+  "DTZ", "T10", "DJ", "EM", "EXE", "FIX", "FA", "INT", "ISC", "ICN", "LOG", "G", "INP", "PIE",
+  "T20", "PYI", "PT", "Q", "RSE", "RET", "SLF", "SIM", "SLOT", "TID", "TD", "TC", "ARG", "PTH",
+  "FLY", "I", "C90", "NPY", "PD", "N", "PERF", "E", "W", "F", "PGH", "PL", "UP", "FURB",
+  "RUF", "TRY",
+  "D1", "D200", "D201", "D202", "D204", "D205", "D206", "D207", "D208", "D209", "D210", "D211",
+  "D212", "D214", "D215", "D3", "D4",
+]
