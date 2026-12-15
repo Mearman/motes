@@ -12,7 +12,7 @@ const WHOLE: BlocksHost = {
 };
 
 function snapshot(hosts: readonly BlocksHost[], measured = true): BlocksSnapshot {
-  return { hosts, measured };
+  return { editors: [{ measured, shown: true }], hosts };
 }
 
 describe("the verdict on whether the blocks are whole enough to photograph", () => {
@@ -22,6 +22,12 @@ describe("the verdict on whether the blocks are whole enough to photograph", () 
 
   it("waits while the source editor has not been measured, as no view is drawn until it has", () => {
     expect(blocksVerdict(snapshot([], false)).whole).toBe(false);
+  });
+
+  it("ignores an editor that is not shown, as on a phone where the model pane covers it and no view is drawn", () => {
+    expect(blocksVerdict({ editors: [{ measured: false, shown: false }], hosts: [] })).toEqual({
+      whole: true,
+    });
   });
 
   it("accepts an editor that shows no blocks, as the code drawn in their place is the whole view", () => {
