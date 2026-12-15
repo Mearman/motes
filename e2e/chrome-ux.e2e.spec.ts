@@ -18,8 +18,10 @@ const SCRUBBER_GAP_PX = 8;
 const TICKS = 4;
 /** A point of the page no control is at, where the pointer rests once it has chosen. */
 const MIDDLE = { x: 700, y: 600 };
-/** The most empty space in pixels a model page's stage may leave between its lowest drawn content and the bottom of its pane: the gap of the layout, not a band. */
+/** The most empty space in pixels a model page's stage may leave between its lowest drawn content and the bottom of the workbench, where the side panel ends: the gap of the layout, not a band. */
 const STAGE_FLOOR_GAP_PX = 48;
+/** How long a stage may take to stop moving once it is drawn, in milliseconds, bounded so a layout that never settles fails. */
+const SETTLE_MS = 15_000;
 /** The models whose worlds are drawn as a flat grid, a box, a hypercube slice and a globe. */
 const WORLD_MODELS = ["flocking", "life-cubic", "life-hypercubic", "planet"];
 
@@ -81,8 +83,10 @@ test("a move menu's tooltip is not shown over the page while the menu is open", 
   await openFlocking(page);
   const move = page.getByRole("button", { name: "Move Source" });
   await move.hover();
+  await expect(page.getByRole("tooltip")).toBeVisible();
   await move.click();
   await expect(page.getByRole("menu")).toBeVisible();
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
   await page.waitForTimeout(TOOLTIP_SETTLE_MS);
   await expect(page.getByRole("tooltip")).toHaveCount(0);
 });
@@ -199,16 +203,18 @@ test("forced colours show which activity of the rail is pressed", async ({ page 
 });
 
 for (const id of WORLD_MODELS) {
-  test(`the stage of ${id} leaves no band of empty space under its metrics`, async ({ page }) => {
+  test(`the stage of ${id} leaves no band of empty space under its world and metrics`, async ({
+    page,
+  }) => {
     await page.setViewportSize({ height: 900, width: 1440 });
     await page.emulateMedia({ colorScheme: "light" });
     await page.goto(`/#/model/${id}`);
     await expect(page.getByTestId("metrics")).toBeVisible({ timeout: DRAW_MS });
+    await expect(page.getByLabel("Snapshot digest")).toBeVisible({ timeout: DRAW_MS });
     const emptyBelow = async (): Promise<number> => {
       const reading: unknown = await page.evaluate(`(() => {
-        const pane = document.querySelector('section[aria-label="Model pane"]');
-        const floor = pane.getBoundingClientRect().bottom;
-        const bottoms = [...pane.querySelectorAll("*")]
+        const floor = document.querySelector('[aria-label="Side panel"]').getBoundingClientRect().bottom;
+        const bottoms = [...document.querySelector('section[aria-label="Model pane"]').querySelectorAll("*")]
           .filter((element) => element.children.length === 0 || element instanceof HTMLCanvasElement)
           .map((element) => element.getBoundingClientRect())
           .filter((box) => box.width > 0 && box.height > 0)
@@ -218,6 +224,19 @@ for (const id of WORLD_MODELS) {
 
       return typeof reading === "number" ? reading : Number.NaN;
     };
-    await expect.poll(emptyBelow, { timeout: DRAW_MS }).toBeLessThanOrEqual(STAGE_FLOOR_GAP_PX);
+    // A reading counts once the layout has stopped moving: the first paint of a page is a skeleton that fills the pane.
+    let previous = Number.NaN;
+    await expect
+      .poll(
+        async () => {
+          const reading = await emptyBelow();
+          const settled = Math.abs(reading - previous) < 1;
+          previous = reading;
+
+          return settled ? reading : Number.POSITIVE_INFINITY;
+        },
+        { timeout: SETTLE_MS },
+      )
+      .toBeLessThanOrEqual(STAGE_FLOOR_GAP_PX);
   });
 }
