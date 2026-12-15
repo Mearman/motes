@@ -59,6 +59,8 @@ export async function showView(page: Page, view: View): Promise<void> {
     const enlarge = editor.getByRole("button", { name: ENLARGE });
     if (view === "Blocks" && (await enlarge.isVisible())) {
       await enlarge.click({ timeout: TRY_MS });
+      // The view toggles are read once the panel has its height: before, they still show the blocks as held back.
+      await expect(enlarge).toBeHidden({ timeout: TRY_MS });
     }
     const toggle = editor.getByRole("group", { name: "Views" }).getByRole("button", { name: view });
     if (await toggle.isVisible()) {
