@@ -25,8 +25,7 @@ export interface BlocksSnapshot {
 
 /** Whether the blocks are whole, or the first thing that says they are not. */
 export type BlocksVerdict =
-  | { readonly whole: true }
-  | { readonly whole: false; readonly reason: string };
+  { readonly whole: true } | { readonly whole: false; readonly reason: string };
 
 /**
  * Judges whether the blocks on a page are whole enough to be photographed or read: every workspace has finished its stepped draw, is shown and takes input, and holds a drawn block and its toolbox. An editor that shows no blocks workspace, with the code in its place, is whole once it has been measured.
@@ -80,20 +79,20 @@ function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
 function isHost(value: unknown): value is BlocksHost {
   return (
     isRecord(value) &&
-    typeof value["blocks"] === "number" &&
-    (typeof value["drawing"] === "string" || value["drawing"] === null) &&
-    typeof value["inert"] === "boolean" &&
-    typeof value["toolbox"] === "boolean" &&
-    typeof value["visibility"] === "string"
+    typeof value.blocks === "number" &&
+    (typeof value.drawing === "string" || value.drawing === null) &&
+    typeof value.inert === "boolean" &&
+    typeof value.toolbox === "boolean" &&
+    typeof value.visibility === "string"
   );
 }
 
 function isSnapshot(value: unknown): value is BlocksSnapshot {
   return (
     isRecord(value) &&
-    typeof value["measured"] === "boolean" &&
-    Array.isArray(value["hosts"]) &&
-    value["hosts"].every(isHost)
+    typeof value.measured === "boolean" &&
+    Array.isArray(value.hosts) &&
+    value.hosts.every(isHost)
   );
 }
 

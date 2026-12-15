@@ -66,15 +66,22 @@ describe("the screenshots CI keeps", () => {
 
   it("wait for the blocks to be whole on every model page, which the source's ready marker does not say", () => {
     expect(SPEC).toContain("waitForBlocksWhole");
-    const view = readFileSync(join(ROOT, "app", "src", "blocks", "document-blocks-view.tsx"), "utf8");
+    const view = readFileSync(
+      join(ROOT, "app", "src", "blocks", "document-blocks-view.tsx"),
+      "utf8",
+    );
     expect(view).toContain("data-drawing");
   });
 
   it("are the only e2e files that read the source's ready marker, and then only before the blocks check", () => {
     const readers = readdirSync(join(ROOT, "e2e"))
       .filter((name) => name.endsWith(".ts"))
-      .filter((name) => readFileSync(join(ROOT, "e2e", name), "utf8").includes("data-source-ready"));
+      .filter((name) =>
+        readFileSync(join(ROOT, "e2e", name), "utf8").includes("data-source-ready"),
+      );
     expect(readers).toEqual(["screenshots.e2e.spec.ts"]);
-    expect(SPEC.indexOf("waitForBlocksWhole")).toBeGreaterThan(SPEC.indexOf("data-source-ready"));
+    expect(SPEC.indexOf("await waitForBlocksWhole(")).toBeGreaterThan(
+      SPEC.indexOf("data-source-ready"),
+    );
   });
 });
