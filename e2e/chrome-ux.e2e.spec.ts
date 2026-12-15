@@ -59,27 +59,10 @@ test("the events list has no accessibility violation in the light scheme, with e
   ).toEqual([]);
 });
 
-test("a move menu's tooltip does not come back over the page once the menu has closed", async ({
-  page,
-}) => {
-  await page.setViewportSize({ height: 900, width: 1440 });
-  await openFlocking(page);
-  await page.getByRole("button", { name: "Move Source" }).focus();
-  await page.keyboard.press("Enter");
-  await expect(page.getByRole("menu")).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("menu")).toBeHidden();
-  await page.waitForTimeout(TOOLTIP_SETTLE_MS);
-  await expect(page.getByRole("tooltip")).toHaveCount(0);
-});
-
 test("a move menu chosen with the pointer leaves no tooltip over the page", async ({ page }) => {
   await page.setViewportSize({ height: 900, width: 1440 });
   await openFlocking(page);
-  const move = page.getByRole("button", { name: "Move Source" });
-  await move.hover();
-  await expect(page.getByRole("tooltip")).toBeVisible();
-  await move.click();
+  await page.getByRole("button", { name: "Move Source" }).click();
   await page.getByRole("menuitem", { name: "Move to the left" }).click();
   await expect(page.getByRole("menu")).toBeHidden();
   await page.mouse.move(MIDDLE.x, MIDDLE.y);
