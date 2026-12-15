@@ -160,6 +160,8 @@ const BACKGROUND_INSET_PX = 40;
 const SCROLL_RIGHT_PX = 300;
 /** How far below the lowest step of a rule a dropped block's top edge lands: well inside Blockly's snapping radius. */
 const DROP_BELOW_PX = 6;
+/** How long the drop is left before undo is pressed: several times the view's own settle period (120 ms), in milliseconds. */
+const EDIT_SETTLE_WAIT_MS = 600;
 /** Run in the page: the left edge and the bottom of the lowest step of the first rule. */
 const LAST_STEP = `(() => {
   const steps = [...document.querySelectorAll('section[aria-label="Blocks"] [data-id^="b/rules/0/body/"]')].filter((element) => /^b\\/rules\\/0\\/body\\/\\d+$/u.test(element.getAttribute("data-id")));
@@ -236,6 +238,8 @@ test("a block dragged from the toolbox into a rule joins the program and undo ta
     { x: from.x + GRAB_PX, y: from.y + GRAB_PX },
     { x: left + GRAB_PX, y: bottom + DROP_BELOW_PX + GRAB_PX },
   );
+  // The view reads the workspace back once its edits have been still for a moment, so an undo pressed inside that moment is read back with the drop already taken out.
+  await page.waitForTimeout(EDIT_SETTLE_WAIT_MS);
   // The dropped let block, with the shadow of its value, joins the program.
   await expect.poll(count).toBeGreaterThan(before);
   await expect(lets()).toHaveCount(letsBefore + 1);
