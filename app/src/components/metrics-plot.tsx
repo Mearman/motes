@@ -1,14 +1,25 @@
-import { Box, Group, Text, UnstyledButton, useComputedColorScheme } from "@mantine/core";
+import {
+  Box,
+  Group,
+  Text,
+  UnstyledButton,
+  useComputedColorScheme,
+  VisuallyHidden,
+} from "@mantine/core";
 import { useState } from "react";
 import type { PointerEvent, ReactElement } from "react";
 import { categoricalClassCount, paletteColour } from "@mearman/motes/web";
 import { plotLines } from "../plot.ts";
+import { IdentifierText } from "./identifier-words.tsx";
 import {
   legendEntry,
   plotCrosshair,
   plotFrame,
   plotGridLine,
   plotLegendChip,
+  plotRow,
+  plotRowHeader,
+  plotScale,
   plotSvg,
   swatch,
 } from "./stage.css.ts";
@@ -22,19 +33,31 @@ interface MetricsPlotProps {
 }
 
 const PLOT_WIDTH = 640;
-const PLOT_HEIGHT = 160;
+/** The height of one series' own plot, in the plot's own units: each series is drawn on its own scale, so a count in thousands and a ratio below one are each readable. */
+const ROW_HEIGHT = 56;
 const PLOT_PADDING = 6;
 const HALF = 0.5;
-const QUARTER = 0.25;
-const THREE_QUARTERS = 0.75;
-const GRID_FRACTIONS = [QUARTER, HALF, THREE_QUARTERS] as const;
+const GRID_FRACTIONS = [HALF] as const;
 const PRECISION = 4;
 const SINGLE_POINT_RADIUS = 3;
+/** The height of a series' header line and the gap under its plot, in pixels. */
+const ROW_CHROME_PX = 24;
+/** The height of the tick labels and the legend under the plots, in pixels. */
+const LEGEND_PX = 56;
 /** How much of a series' colour stays when it is darkened for the light scheme: the palette's orange and sky blue are below the 3:1 contrast of graphical objects (WCAG 2.2 SC 1.4.11) on the light panel as they are, and this share of each clears it. */
 const LIGHT_SHARE = 0.7;
 
 function formatValue(value: number): string {
   return Number.isInteger(value) ? value.toLocaleString("en-GB") : value.toPrecision(PRECISION);
+}
+
+/**
+ * The least height in pixels the plot needs for a number of series, so a place with a limited height can tell whether the whole plot fits before it draws any.
+ * @param series - How many series are plotted.
+ * @returns The height, in pixels.
+ */
+export function plotHeight(series: number): number {
+  return series * (ROW_HEIGHT + ROW_CHROME_PX) + LEGEND_PX;
 }
 
 /**
@@ -54,16 +77,16 @@ export function lineColour(index: number, scheme: "dark" | "light"): string {
 }
 
 /**
- * A time series of the metrics, each scaled to its own range, with subtle gridlines, pointer hover crosshair, and clickable legend chips.
+ * A time series of the metrics, one plot for each metric on its own scale with its least and greatest value beside it, so metrics of different units are each readable; with subtle gridlines, a hover crosshair shared by the plots, and clickable legend chips that hide a metric.
  * @param props - The ticks and series.
- * @returns The plot with its legend.
+ * @returns The plots with their legend.
  */
 export function MetricsPlot(props: MetricsPlotProps): ReactElement {
   const scheme = useComputedColorScheme("light");
   const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set());
   const [hovered, setHovered] = useState<number>();
   const innerWidth = PLOT_WIDTH - PLOT_PADDING * 2;
-  const innerHeight = PLOT_HEIGHT - PLOT_PADDING * 2;
+  const innerHeight = ROW_HEIGHT - PLOT_PADDING * 2;
   const lines = plotLines(props.ticks, props.series, {
     height: innerHeight,
     width: innerWidth,
@@ -129,69 +152,88 @@ export function MetricsPlot(props: MetricsPlotProps): ReactElement {
 
   return (
     <Box component="figure" m={0}>
-      <svg
-        aria-label={`Metrics over time. ${summary.join("; ")}.`}
-        className={plotSvg}
-        onPointerLeave={() => {
-          setHovered(undefined);
-        }}
-        onPointerMove={onPointerMove}
-        preserveAspectRatio="none"
-        role="img"
-        viewBox={`0 0 ${String(PLOT_WIDTH)} ${String(PLOT_HEIGHT)}`}
-      >
-        <rect className={plotFrame} height={PLOT_HEIGHT} width={PLOT_WIDTH} />
-        <g transform={`translate(${String(PLOT_PADDING)} ${String(PLOT_PADDING)})`}>
-          {GRID_FRACTIONS.map((fraction) => (
-            <line
-              className={plotGridLine}
-              key={fraction}
-              x1={0}
-              x2={innerWidth}
-              y1={innerHeight * fraction}
-              y2={innerHeight * fraction}
-            />
-          ))}
-          {lines.map((line, index) => {
-            if (hidden.has(line.name)) {
-              return undefined;
-            }
-            const colour = lineColour(index, scheme);
-            if (props.ticks.length === 1) {
-              return (
-                <circle
-                  cx={SINGLE_POINT_RADIUS}
-                  cy={innerHeight * HALF}
-                  fill={colour}
-                  key={line.name}
-                  r={SINGLE_POINT_RADIUS}
-                />
-              );
-            }
+      {lines.map((line, index) => {
+        if (hidden.has(line.name)) {
+          return undefined;
+        }
+        const colour = lineColour(index, scheme);
+        const value = props.series[line.name]?.[sampleIndex];
+        const scaled = Number.isFinite(line.low) && Number.isFinite(line.high);
 
-            return (
-              <polyline
-                fill="none"
-                key={line.name}
-                points={line.points}
-                stroke={colour}
-                strokeLinejoin="round"
-                strokeWidth="2"
-                vectorEffect="non-scaling-stroke"
-              />
-            );
-          })}
-          {crosshairX === undefined ? undefined : (
-            <line
-              className={plotCrosshair}
-              x1={crosshairX}
-              x2={crosshairX}
-              y1={0}
-              y2={innerHeight}
-            />
-          )}
-        </g>
-      </svg>
+        return (
+          <div className={plotRow} data-series={line.name} key={line.name}>
+            <div className={plotRowHeader}>
+              <Text c="dimmed" component="span" size="xs">
+                <IdentifierText name={line.name} />
+              </Text>
+              {value !== undefined && Number.isFinite(value) ? (
+                <Text component="span" ff="monospace" size="xs">
+                  {formatValue(value)}
+                </Text>
+              ) : undefined}
+            </div>
+            <div className={plotScale} data-scale>
+              {scaled ? (
+                <>
+                  <span>{formatValue(line.high)}</span>
+                  {line.high === line.low ? undefined : <span>{formatValue(line.low)}</span>}
+                </>
+              ) : undefined}
+            </div>
+            <svg
+              aria-label={`${line.name} over time, from ${String(line.low)} to ${String(line.high)}.`}
+              className={plotSvg}
+              onPointerLeave={() => {
+                setHovered(undefined);
+              }}
+              onPointerMove={onPointerMove}
+              preserveAspectRatio="none"
+              role="img"
+              viewBox={`0 0 ${String(PLOT_WIDTH)} ${String(ROW_HEIGHT)}`}
+            >
+              <rect className={plotFrame} height={ROW_HEIGHT} width={PLOT_WIDTH} />
+              <g transform={`translate(${String(PLOT_PADDING)} ${String(PLOT_PADDING)})`}>
+                {GRID_FRACTIONS.map((fraction) => (
+                  <line
+                    className={plotGridLine}
+                    key={fraction}
+                    x1={0}
+                    x2={innerWidth}
+                    y1={innerHeight * fraction}
+                    y2={innerHeight * fraction}
+                  />
+                ))}
+                {props.ticks.length === 1 ? (
+                  <circle
+                    cx={SINGLE_POINT_RADIUS}
+                    cy={innerHeight * HALF}
+                    fill={colour}
+                    r={SINGLE_POINT_RADIUS}
+                  />
+                ) : (
+                  <polyline
+                    fill="none"
+                    points={line.points}
+                    stroke={colour}
+                    strokeLinejoin="round"
+                    strokeWidth="2"
+                    vectorEffect="non-scaling-stroke"
+                  />
+                )}
+                {crosshairX === undefined ? undefined : (
+                  <line
+                    className={plotCrosshair}
+                    x1={crosshairX}
+                    x2={crosshairX}
+                    y1={0}
+                    y2={innerHeight}
+                  />
+                )}
+              </g>
+            </svg>
+          </div>
+        );
+      })}
       <Group gap="xs" justify="space-between" mt={4}>
         <Text c="dimmed" ff="monospace" size="xs">
           Tick {firstTick.toLocaleString("en-GB")}
@@ -201,9 +243,9 @@ export function MetricsPlot(props: MetricsPlotProps): ReactElement {
         </Text>
       </Group>
       <Group component="figcaption" gap={6} mt={4} wrap="wrap">
+        <VisuallyHidden>{summary.join("; ")}</VisuallyHidden>
         {lines.map((line, index) => {
           const isHidden = hidden.has(line.name);
-          const value = props.series[line.name]?.[sampleIndex];
           const colour = lineColour(index, scheme);
 
           return (
@@ -221,11 +263,6 @@ export function MetricsPlot(props: MetricsPlotProps): ReactElement {
                 <Text component="span" size="xs">
                   {line.name}
                 </Text>
-                {value !== undefined && Number.isFinite(value) ? (
-                  <Text c="dimmed" component="span" ff="monospace" size="xs">
-                    {formatValue(value)}
-                  </Text>
-                ) : undefined}
               </Group>
             </UnstyledButton>
           );

@@ -6,6 +6,7 @@ import {
   Group,
   NativeSelect,
   Paper,
+  ScrollArea,
   Stack,
   Table,
   Text,
@@ -17,6 +18,7 @@ import IconCrosshair from "@tabler/icons-react/icons/IconCrosshair";
 import IconDownload from "@tabler/icons-react/icons/IconDownload";
 import IconFlask from "@tabler/icons-react/icons/IconFlask";
 import type { ReactElement, ReactNode } from "react";
+import { extent } from "@mearman/motes/web";
 import type { AgentLayerSpec, ModelDefinition, ParameterValue } from "@mearman/motes-wasm";
 import type {
   FrameResponse,
@@ -39,6 +41,7 @@ import {
   inspectorDigest,
   inspectorPrompt,
   modelPanel,
+  runTable,
   runTableHeader,
   searchButton,
   stickyTableHead,
@@ -187,6 +190,7 @@ export function LayersPanel(props: LayersPanelProps): ReactElement {
           agentLayers={agentLayers}
           cells={layer}
           drawn={frame?.agents ?? []}
+          fitted={frame === undefined ? undefined : extent(frame.values)}
           onChange={onChange}
           view={view}
         />
@@ -457,48 +461,60 @@ export function RunTable(props: RunTableProps): ReactElement {
   };
 
   return (
-    <Stack gap={0}>
+    <div className={runTable}>
       <div className={runTableHeader}>
         <Text c="dimmed" size="xs" style={{ fontVariantNumeric: "tabular-nums" }}>
           Each metric at sampled ticks, newest first ({rows.length} of {frame.ticks.length})
         </Text>
-        <Button
-          leftSection={<IconDownload aria-hidden size={SMALL_ICON} />}
-          onClick={exportCsv}
-          size="compact-sm"
-          variant="default"
-        >
-          Export CSV
-        </Button>
+        <Tooltip label="Export CSV">
+          <ActionIcon
+            aria-label="Export CSV"
+            color="gray"
+            flex="none"
+            onClick={exportCsv}
+            size="md"
+            variant="default"
+          >
+            <IconDownload aria-hidden size={ICON} />
+          </ActionIcon>
+        </Tooltip>
       </div>
-      <Table fz="xs" highlightOnHover stickyHeader striped>
-        <Table.Thead className={stickyTableHead}>
-          <Table.Tr>
-            <Table.Th ta="right">Tick</Table.Th>
-            {names.map((name) => (
-              <Table.Th key={name} ta="right">
-                {name}
-              </Table.Th>
-            ))}
-          </Table.Tr>
-        </Table.Thead>
-        <Table.Tbody ff="monospace" style={{ fontVariantNumeric: "tabular-nums" }}>
-          {rows.map((row) => (
-            <Table.Tr key={row.tick}>
-              <Table.Td ta="right">{row.tick}</Table.Td>
-              {names.map((name) => {
-                const value = frame.series[name]?.[row.index];
-
-                return (
-                  <Table.Td key={name} ta="right">
-                    {value === undefined ? "" : formatMetric(value)}
-                  </Table.Td>
-                );
-              })}
+      {/* The table scrolls inside its own region, in both directions, so a panel narrower than its columns reaches every one by the keyboard and keeps the header row in view. */}
+      <ScrollArea
+        flex={1}
+        mih={0}
+        type="auto"
+        viewportProps={{ "aria-label": "Run table values", role: "region", tabIndex: 0 }}
+      >
+        <Table fz="xs" highlightOnHover stickyHeader striped>
+          <Table.Thead className={stickyTableHead}>
+            <Table.Tr>
+              <Table.Th ta="right">Tick</Table.Th>
+              {names.map((name) => (
+                <Table.Th key={name} ta="right">
+                  <IdentifierText name={name} />
+                </Table.Th>
+              ))}
             </Table.Tr>
-          ))}
-        </Table.Tbody>
-      </Table>
-    </Stack>
+          </Table.Thead>
+          <Table.Tbody ff="monospace" style={{ fontVariantNumeric: "tabular-nums" }}>
+            {rows.map((row) => (
+              <Table.Tr key={row.tick}>
+                <Table.Td ta="right">{row.tick}</Table.Td>
+                {names.map((name) => {
+                  const value = frame.series[name]?.[row.index];
+
+                  return (
+                    <Table.Td key={name} ta="right">
+                      {value === undefined ? "" : formatMetric(value)}
+                    </Table.Td>
+                  );
+                })}
+              </Table.Tr>
+            ))}
+          </Table.Tbody>
+        </Table>
+      </ScrollArea>
+    </div>
   );
 }

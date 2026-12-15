@@ -13,10 +13,11 @@ const SPEED_WIDTH_PX = 84;
 const NARROW_SPEED_WIDTH_PX = 76;
 const SEED_WIDTH_PX = 150;
 const NARROW_SEED_WIDTH_PX = 96;
-/** The least height in pixels the stage's spare space must have for the plot to be drawn there: the chart at a readable height, its tick labels and its legend. */
-const STAGE_PLOT_MIN_PX = 96;
-/** The tallest the plot is drawn in the Plots panel, in pixels. */
-const PLOT_MAX_HEIGHT_PX = 108;
+/** The height of one series' line in a plot, in pixels. */
+const PLOT_ROW_PX = 56;
+const PLOT_ROW_GAP_PX = 4;
+/** The width of the scale beside a line, in characters: room for four significant digits and a sign. */
+const SCALE_WIDTH_CH = 8;
 const INSPECTOR_DIGEST_PX = 11;
 const PLAY_WIDTH_PX = 96;
 /** The side of a transport button beside Play, in pixels: Mantine's large action icon. */
@@ -199,7 +200,7 @@ export const canvasArea = style({
   },
 });
 
-/** The plot under the metrics, in the stage's spare height: it takes all of it where there is room for the chart and its legend, as the bottom panel's Plots tab always shows it. */
+/** The plot under the metrics, in the stage's spare height: drawn there only while the Plots panel is not open and the whole plot fits, as the Plots panel always shows it. */
 export const stagePlot = style({
   containerType: "size",
   flex: 1,
@@ -208,27 +209,10 @@ export const stagePlot = style({
   "@media": { [NARROW]: { display: "none" } },
 });
 
-/** The plot itself, hidden in a stage too short to read it. */
+/** The plot in the stage, above the line the stage's spare height is measured against. */
 export const stagePlotFigure = style({
   borderTop: `${rem(1)} solid ${workbench.borderSubtle}`,
-  boxSizing: "border-box",
-  height: "100%",
   paddingTop: vars.spacing.xs,
-  "@container": { [`(max-height: ${String(STAGE_PLOT_MIN_PX)}px)`]: { display: "none" } },
-});
-
-// The figure and its chart share the plot's height: the chart takes what its tick labels and legend leave, since its lines are drawn to fit whatever shape it has.
-globalStyle(`${stagePlotFigure} > figure`, {
-  display: "flex",
-  flexDirection: "column",
-  height: "100%",
-});
-
-globalStyle(`${stagePlotFigure} svg`, {
-  flex: "1 1 0",
-  height: "auto",
-  maxHeight: "none",
-  minHeight: 0,
 });
 
 /** The area a box or a globe is drawn in: unlike a picture it has no shape of its own, so it takes the height the stage leaves, or the width its readouts leave beside it, and the view fills it. */
@@ -356,11 +340,43 @@ export const agentCanvas = style({
   width: "100%",
 });
 
-/** The plot's drawing, as wide as its panel. */
+/** One series' plot: its name and latest value above, its scale at the left and its line to the right of the scale. */
+export const plotRow = style({
+  display: "grid",
+  gridTemplateAreas: '"header header" "scale line"',
+  gridTemplateColumns: `${String(SCALE_WIDTH_CH)}ch minmax(0, 1fr)`,
+  marginBottom: rem(PLOT_ROW_GAP_PX),
+});
+
+/** A series' name and its value at the hovered tick, or the latest. */
+export const plotRowHeader = style({
+  alignItems: "baseline",
+  display: "flex",
+  gridArea: "header",
+  justifyContent: "space-between",
+  minWidth: 0,
+  overflowWrap: "anywhere",
+});
+
+/** A series' greatest value above its least, at the height of its own line, since each series is drawn between its own extremes. */
+export const plotScale = style({
+  color: workbench.quiet,
+  display: "flex",
+  flexDirection: "column",
+  fontFamily: vars.fontFamilyMonospace,
+  fontSize: vars.fontSizes.xs,
+  fontVariantNumeric: "tabular-nums",
+  gridArea: "scale",
+  justifyContent: "space-between",
+  paddingInlineEnd: vars.spacing.xs,
+  textAlign: "right",
+});
+
+/** A series' line, as wide as its panel and one row high. */
 export const plotSvg = style({
   display: "block",
-  height: "auto",
-  maxHeight: rem(PLOT_MAX_HEIGHT_PX),
+  gridArea: "line",
+  height: rem(PLOT_ROW_PX),
   touchAction: "none",
   width: "100%",
 });
@@ -477,8 +493,18 @@ export const runTableHeader = style({
   alignItems: "center",
   borderBottom: `${rem(1)} solid ${workbench.borderSubtle}`,
   display: "flex",
+  gap: vars.spacing.xs,
   justifyContent: "space-between",
   padding: `${rem(GAP_SM_PX)} ${vars.spacing.sm}`,
+});
+
+/** The run table's panel: its header over a table that takes what is left. */
+export const runTable = style({
+  display: "flex",
+  flex: 1,
+  flexDirection: "column",
+  minHeight: 0,
+  minWidth: 0,
 });
 
 /** Opaque sticky table header so scrolled rows do not show through in the run table. */

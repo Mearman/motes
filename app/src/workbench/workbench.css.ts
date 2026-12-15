@@ -225,18 +225,21 @@ export const bottomHeader = style({
   alignItems: "center",
   borderBottom: `${rem(1)} solid ${workbench.divider}`,
   display: "flex",
-  // A dock too narrow for its tabs and its buttons on one row puts the buttons on a second, so no tab is ever pushed out of view.
-  flexWrap: "wrap",
+  // The tabs and the dock's buttons share one row: a dock too narrow for all its tabs scrolls the tab list sideways (`bottomTabList`) while the buttons keep their place.
+  flexWrap: "nowrap",
   justifyContent: "space-between",
 });
+
+/** The width, in pixels, of the fade at the edge of a tab list with more tabs beyond it. */
+const TABS_FADE_PX = 20;
 
 /** The padding of a compact dock's tab, in pixels, so the three tabs of the side panel fit its least width on one row. */
 const COMPACT_TAB_PAD_PX = 4;
 
-/** A tab of a compact dock: its label plus an equal share of the row's free space with little padding of its own. */
+/** A tab of a compact dock: its label plus an equal share of the row's free space with little padding of its own; it never shrinks below its label, so a dock too narrow for every tab scrolls the tab list. */
 export const compactTab = style({
   selectors: {
-    "&&": { flex: "1 1 auto", minWidth: 0, paddingInline: rem(COMPACT_TAB_PAD_PX) },
+    "&&": { flex: "1 0 auto", paddingInline: rem(COMPACT_TAB_PAD_PX) },
   },
 });
 
@@ -247,6 +250,10 @@ export const bottomTabList = style({
   selectors: {
     "&&": { flexWrap: "nowrap", overflowX: "auto", scrollbarWidth: "none" },
     "&&::before": { borderBottom: "none" },
+    // Tabs beyond the right edge: the edge fades out, so a tab cut by it reads as continuing and not as the whole label.
+    "&&[data-tabs-beyond]": {
+      maskImage: `linear-gradient(to right, black calc(100% - ${rem(TABS_FADE_PX)}), transparent)`,
+    },
   },
 });
 

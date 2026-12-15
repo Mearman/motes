@@ -22,15 +22,17 @@ import IconPlayerPlay from "@tabler/icons-react/icons/IconPlayerPlay";
 import IconPlayerSkipBack from "@tabler/icons-react/icons/IconPlayerSkipBack";
 import IconPlayerTrackNext from "@tabler/icons-react/icons/IconPlayerTrackNext";
 import IconPlayerTrackPrev from "@tabler/icons-react/icons/IconPlayerTrackPrev";
+import { useElementSize } from "@mantine/hooks";
 import type { KeyboardEvent, PointerEvent, ReactElement, ReactNode, RefObject } from "react";
 import type { AgentLayerSpec, ModelDefinition } from "@mearman/motes-wasm";
 import type { FrameResponse, LayerInfo, ViewOptions } from "@mearman/motes/web";
 import { overlayLabel } from "../agent-summary.ts";
 import { cellAt, placementOf } from "../model/stage-geometry.ts";
+import { useLayout } from "../workbench/layout.tsx";
 import { announce } from "../workbench/output-log.ts";
 import { InSlot, RUN_SLOT } from "../workbench/slots.tsx";
 import { AgentCanvas } from "./agent-canvas.tsx";
-import { MetricsPlot } from "./metrics-plot.tsx";
+import { MetricsPlot, plotHeight } from "./metrics-plot.tsx";
 import { PixelCanvas } from "./pixel-canvas.tsx";
 import { readoutText } from "./world-view/view-model.ts";
 import type { Readout } from "./world-view/view-model.ts";
@@ -74,6 +76,8 @@ const SMALL_ICON = 14;
 /** The lines the model's summary takes under its name; the whole of it is also the inspector's first line, so nothing is reachable only by hovering. */
 const SUMMARY_LINES = 2;
 const PRECISION = 4;
+/** The padding above the stage's plot, in pixels, that the plot's own height does not count. */
+const STAGE_PLOT_PAD_PX = 8;
 
 /**
  * A metric's value as the strip shows it: a whole number with separators, otherwise four significant digits.
@@ -272,6 +276,37 @@ function RunControls(props: Omit<StageProps, "cells">): ReactElement {
   );
 }
 
+/** The properties of {@link StagePlot}. */
+interface StagePlotProps {
+  readonly frame: FrameResponse | undefined;
+}
+
+/**
+ * The plot in the stage's spare height: drawn only while no Plots panel shows the same plot and the whole of it fits the height left, never cut short.
+ * @param props - The frame whose history is drawn.
+ * @returns The stage's plot area.
+ */
+function StagePlot(props: StagePlotProps): ReactElement {
+  const { frame } = props;
+  const layout = useLayout();
+  const { height, ref } = useElementSize();
+  const drawn =
+    frame !== undefined &&
+    frame.ticks.length > 0 &&
+    !layout.shown.has("plots") &&
+    height >= plotHeight(Object.keys(frame.series).length) + STAGE_PLOT_PAD_PX;
+
+  return (
+    <div className={stagePlot} ref={ref}>
+      {drawn ? (
+        <div className={stagePlotFigure}>
+          <MetricsPlot series={frame.series} ticks={frame.ticks} />
+        </div>
+      ) : undefined}
+    </div>
+  );
+}
+
 /**
  * The stage: the world drawn as large as the area allows keeping its shape (as a slice, or as a box or a globe in three dimensions), and the metrics of the tick shown. Clicking a cell of the slice reads it out under the picture and in the inspector.
  * @param props - The stage's state, its actions and the cell canvas's ref.
@@ -438,13 +473,7 @@ export function Stage(props: StageProps): ReactElement {
                 </Text>
               )}
             </div>
-            <div className={stagePlot}>
-              {frame === undefined || frame.ticks.length === 0 ? undefined : (
-                <div className={stagePlotFigure}>
-                  <MetricsPlot series={frame.series} ticks={frame.ticks} />
-                </div>
-              )}
-            </div>
+            <StagePlot frame={frame} />
           </div>
         </div>
       </div>

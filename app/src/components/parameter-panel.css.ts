@@ -55,10 +55,32 @@ export const accordionPanel = style({
   padding: vars.spacing.xs,
 });
 
-/** A parameter's name beside its value: the rest of the row, and never narrower than its longest word, so a word wraps whole rather than breaking inside. */
+/** The width of the parameter list, in pixels, below which every value sits under its name instead of beside it: room for the longest word of a name, the value field and the reset button on one row. One width decides the whole list, so no row differs from its neighbours. */
+const STACKED_BELOW_PX = 232;
+const NAME_GAP_PX = 8;
+
+/** The list of a panel's parameters: the container whose width decides how each row is laid out. */
+export const parameterList = style({ containerName: "parameters", containerType: "inline-size" });
+
+/** A parameter's name, its value field and its reset button: one row where the list is wide, the name above the rest where it is narrow. */
+export const parameterRow = style({
+  alignItems: "center",
+  display: "flex",
+  flexWrap: "nowrap",
+  gap: rem(NAME_GAP_PX),
+  "@container": {
+    [`parameters (max-width: ${String(STACKED_BELOW_PX)}px)`]: { flexWrap: "wrap" },
+  },
+});
+
+/** A parameter's name beside its value, taking the rest of the row and breaking between its words, and inside a word only where one is wider than the room; the whole row under the narrow list's width, which puts the value on the line below. */
 export const parameterLabel = style({
   flex: "1 1 0",
-  minWidth: "min-content",
+  minWidth: 0,
+  overflowWrap: "anywhere",
+  "@container": {
+    [`parameters (max-width: ${String(STACKED_BELOW_PX)}px)`]: { flexBasis: "100%" },
+  },
 });
 
 /** A parameter's exact value beside its name: narrow, with digits that line up, narrowing further when the name's longest word needs the room. */
