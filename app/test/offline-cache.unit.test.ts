@@ -139,6 +139,7 @@ describe("preparing for offline use", () => {
       fetchFile: async () => Promise.reject(new Error("nothing is fetched")),
       files: FILES,
       pause: async () => Promise.resolve(),
+      precache: undefined,
       reads: READS,
       report: (state) => {
         states.push(state);
