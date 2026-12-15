@@ -375,7 +375,8 @@ describe("GitHub Actions workflows", () => {
 
     it("tests the package the wasm job built, never a second build", () => {
       const downloads = stepsOf("wasm-os").filter(
-        (step) => typeof step.uses === "string" && step.uses.startsWith("actions/download-artifact@"),
+        (step) =>
+          typeof step.uses === "string" && step.uses.startsWith("actions/download-artifact@"),
       );
       expect(downloads).toHaveLength(1);
       expect(isRecord(downloads[0]?.with) ? downloads[0].with.name : undefined).toBe("motes-wasm");
