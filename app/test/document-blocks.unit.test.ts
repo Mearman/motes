@@ -13,7 +13,9 @@ import type { MotesDocument } from "@mearman/motes/document";
 import { describe, expect, it } from "vitest";
 import { kindCases } from "../../test/support/print-cases.ts";
 import { randomDocument } from "../../test/support/random-documents.ts";
+import { models } from "../src/catalogue.ts";
 import { blockMenu, registerDocumentBlocks } from "../src/blocks/definitions.ts";
+import { rangeNames } from "../src/blocks/plan.ts";
 import { BLOCKS_THEMES } from "../src/theme/blockly-theme.ts";
 import { BLOCK_SPECS, messageParts } from "../src/blocks/specs.ts";
 import { EditGate } from "../src/blocks/edit-gate.ts";
@@ -244,6 +246,82 @@ describe("the block language", () => {
       .map((spec) => spec.type)
       .filter((type) => !offered.has(type) && type !== "motes_model" && type !== "motes_setup");
     expect(missing).toEqual([]);
+  });
+});
+
+describe("no socket is left empty where a block does not fit", () => {
+  /** The model ids that have a document, from the document files the app offers a block form for. */
+  const DOCUMENT_IDS = readdirSync(TEMPLATES)
+    .filter((file) => file.endsWith(".json"))
+    .map((file) => file.slice(0, -".json".length));
+
+  it("has a document for no model the engine does not register, so no model is left out of the checks below", () => {
+    const registered = new Set(models.map((model) => model.id));
+    expect(DOCUMENT_IDS.filter((id) => !registered.has(id))).toEqual([]);
+    expect(DOCUMENT_IDS.length).toBeGreaterThan(0);
+  });
+
+  it.each(DOCUMENT_IDS)("draws the registered model %s with every socket filled", (id) => {
+    const document = TEMPLATE_DOCUMENTS.find(([file]) => file === `${id}.json`)?.[1];
+    if (document === undefined) {
+      throw new Error(`no document for ${id}`);
+    }
+    const workspace = drawn(document);
+    // A drawing with no blocks has no empty socket either, so the drawing must hold sockets for the check to mean anything.
+    expect(
+      workspace
+        .getAllBlocks(false)
+        .some((block) =>
+          block.inputList.some((input) => input.type === Blockly.inputs.inputTypes.VALUE),
+        ),
+    ).toBe(true);
+    expect(emptySockets(workspace)).toEqual([]);
+  });
+
+  it.each(Object.entries(kindCases()))(
+    "draws the document that holds a block of the kind %s with every socket filled",
+    (_, { document }) => {
+      expect(emptySockets(drawn(document))).toEqual([]);
+    },
+  );
+
+  it("shows a layer's range ends as sockets that hold what the document gives, a parameter or arithmetic, and reads them back", () => {
+    const [layer] = LIFE.layers;
+    if (layer === undefined) {
+      throw new Error("the Game of Life has no layer");
+    }
+    const document = schemaDocument({
+      ...LIFE,
+      layers: [
+        {
+          ...layer,
+          range: [
+            { k: "param", name: "density" },
+            { a: { k: "param", name: "size" }, b: 2, k: "arith", op: "*" },
+          ],
+        },
+      ],
+    });
+    const workspace = drawn(document);
+    const block = workspace.getAllBlocks(false).find((candidate) => candidate.type === "motes_layer");
+    if (block === undefined) {
+      throw new Error("no layer block is drawn");
+    }
+    const ends = rangeNames("range");
+    const held = [ends.min, ends.max].map((name) => {
+      const input = block.getInput(name);
+
+      return {
+        name,
+        socket: input?.type === Blockly.inputs.inputTypes.VALUE,
+        type: input?.connection?.targetBlock()?.type,
+      };
+    });
+    expect(held).toEqual([
+      { name: ends.min, socket: true, type: "motes_param" },
+      { name: ends.max, socket: true, type: "motes_arith" },
+    ]);
+    expectLossless(document);
   });
 });
 
