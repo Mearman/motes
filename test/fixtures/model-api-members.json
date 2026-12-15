@@ -613,6 +613,81 @@
       "python": "generated",
       "scope": "module",
       "typescript": "generated"
+    },
+    {
+      "python": "emit",
+      "scope": "module",
+      "typescript": "emit"
+    },
+    {
+      "python": "received",
+      "scope": "module",
+      "typescript": "received"
+    },
+    {
+      "python": "link_targets",
+      "scope": "module",
+      "typescript": "linkTargets"
+    },
+    {
+      "python": "link_delays",
+      "scope": "module",
+      "typescript": "linkDelays"
+    },
+    {
+      "python": "light_delay",
+      "scope": "module",
+      "typescript": "lightDelay"
+    },
+    {
+      "python": "orbit_position",
+      "scope": "module",
+      "typescript": "orbitPosition"
+    },
+    {
+      "python": "woken",
+      "scope": "module",
+      "typescript": "woken"
+    },
+    {
+      "python": "focus",
+      "scope": "module",
+      "typescript": "focus"
+    },
+    {
+      "python": "watermark",
+      "scope": "module",
+      "typescript": "watermark"
+    },
+    {
+      "python": "topopolis",
+      "scope": "model",
+      "typescript": "topopolis"
+    },
+    {
+      "python": "ring_system",
+      "scope": "model",
+      "typescript": "ringSystem"
+    },
+    {
+      "python": "tier",
+      "scope": "model",
+      "typescript": "tier"
+    },
+    {
+      "python": "coupling",
+      "scope": "model",
+      "typescript": "coupling"
+    },
+    {
+      "python": "down",
+      "scope": "model",
+      "typescript": "down"
+    },
+    {
+      "python": "up",
+      "scope": "model",
+      "typescript": "up"
     }
   ],
   "pure": {

@@ -64,6 +64,7 @@ __all__ = [
     "TICK_WORK_BUDGET",
     "AgentKind",
     "AgentLayerOptions",
+    "Body",
     "ChoiceOptions",
     "FieldRef",
     "IntegerOptions",
@@ -75,6 +76,7 @@ __all__ = [
     "PatchKind",
     "RealOptions",
     "Simulation",
+    "Tier",
     "absolute",
     "ascending",
     "attempts",
@@ -90,11 +92,13 @@ __all__ = [
     "cos",
     "count",
     "divide",
+    "emit",
     "empty_motes",
     "exp",
     "f64",
     "floor",
     "fmod",
+    "focus",
     "fractal_noise",
     "generated",
     "group_sizes",
@@ -103,6 +107,9 @@ __all__ = [
     "includes_value",
     "item_at",
     "length_of",
+    "light_delay",
+    "link_delays",
+    "link_targets",
     "log",
     "maximum",
     "mean_nearest_neighbour",
@@ -110,10 +117,12 @@ __all__ = [
     "model",
     "nearest",
     "neighbours_of",
+    "orbit_position",
     "pick",
     "position",
     "power",
     "random",
+    "received",
     "seed",
     "sin",
     "spawn",
@@ -125,9 +134,11 @@ __all__ = [
     "u8",
     "upto",
     "value_noise",
+    "watermark",
     "with_appended",
     "with_item_at",
     "without",
+    "woken",
     "xor",
 ]
 
@@ -301,6 +312,8 @@ class _Kind:
     name: str
     anchored: bool
     fields: dict[str, _motes.Field]
+    # The index of the tier the kind lives in: 0 for a model of one world.
+    tier: int = 0
 
 
 @dataclass
@@ -310,6 +323,8 @@ class _Rule:
     mode: str
     period: int
     run: Callable[[ModelMote], object]
+    # Present for a rule that visits only the woken cells and their halo, as active scope does.
+    halo: int | None = None
 
 
 @dataclass
@@ -333,6 +348,65 @@ class _SmallWorld:
 
 
 @dataclass
+class _Topopolis:
+    """A torus-knot topopolis in the engine's canonical geometry, its counts not yet resolved."""
+
+    segments: SpaceSize
+    axial: SpaceSize
+    circumferential: SpaceSize
+    shells: SpaceSize
+
+
+class Body(TypedDict):
+    """A body of a star system that comes before a ring's sectors and docks: the star or a planet.
+
+    `kind` is the body's kind as the engine names it in TypeScript (`star`, `rocky`, `rockyDead`,
+    `rockyMined`, `gasGiant`), `au` its distance from the star, `angle` its angle at tick 0 and
+    `speed` the angle it turns each tick, in radians.
+    """
+
+    name: str
+    kind: str
+    au: float
+    angle: float
+    speed: float
+
+
+@dataclass
+class _RingSystem:
+    """The star system of another tier's topopolis: its bodies, then the ring's sectors and docks."""
+
+    star: str
+    bodies: list[Body]
+    ring: int
+    sectors: int
+    spin: float
+
+
+@dataclass
+class _Tier:
+    """A tier as declared: a world of its own in the atlas; one unnamed tier is a model of one world."""
+
+    name: str | None
+    rules: list[_Rule] = field(default_factory=list)
+    space: _Space | _SmallWorld | _Sphere | _Topopolis | _RingSystem | None = None
+    setup: tuple[int, Callable[[], object]] | None = None
+
+
+@dataclass
+class _Coupling:
+    """A coupling between two tiers as declared: its ledgers and its hooks, once declared."""
+
+    name: str
+    parent: int
+    child: int
+    period: int
+    ledgers: list[tuple[FieldRef, FieldRef]]
+    down: Callable[[], object] | None = None
+    up: Callable[[], object] | None = None
+
+
+@dataclass
 class _DeclaredLayer:
     """A layer as declared, its range's ends not yet evaluated as they may read parameters."""
 
@@ -353,12 +427,11 @@ class _Declaration:
     parameters: dict[str, ParameterSpec] = field(default_factory=dict)
     defaults: dict[str, ParameterValue] = field(default_factory=dict)
     kinds: dict[str, _Kind] = field(default_factory=dict)
-    rules: list[_Rule] = field(default_factory=list)
     metrics: dict[str, Callable[[], float]] = field(default_factory=dict)
     layers: list[_DeclaredLayer] = field(default_factory=list)
     agent_layers: list[AgentLayerSpec] = field(default_factory=list)
-    space: _Space | _SmallWorld | _Sphere | None = None
-    setup: tuple[int, Callable[[], object]] | None = None
+    tiers: list[_Tier] = field(default_factory=lambda: [_Tier(None)])
+    couplings: list[_Coupling] = field(default_factory=list)
 
 
 def _kind_of(declaration: _Declaration, name: str) -> _Kind:
@@ -427,6 +500,24 @@ class _Access(ABC):
     def total(self, _kind: str, _name: str) -> float:
         _refuse("total", "in the setup and in metrics")
 
+    def signals(self) -> list[_motes.Signal]:
+        _refuse("the signals of a cell", "in a rule")
+
+    def emit(self, _signal: _motes.Signal) -> None:
+        _refuse("emit", "in a rule")
+
+    def links(self, _channel: int) -> list[_motes.Link]:
+        _refuse("the links of a cell", "in a rule")
+
+    def woken(self, _kind: str) -> list[int]:
+        _refuse("the woken cells", "in metrics")
+
+    def focus(self, _region: int, _centre: int, _radius: int) -> None:
+        _refuse("focus", "in the setup")
+
+    def watermark(self, _kind: str, _cell: int, _tick: int) -> None:
+        _refuse("watermark", "in a coupling")
+
 
 class _RuleAccess(_Access):
     """A rule acts through the engine's context, on the visited mote or on others."""
@@ -490,23 +581,39 @@ class _RuleAccess(_Access):
             raise ValueError(message)
         self._visit()[1].transfer(field_ref.field, source, target, amount)
 
+    def signals(self) -> list[_motes.Signal]:
+        return self._visit()[1].signals_here()
+
+    def emit(self, signal: _motes.Signal) -> None:
+        self._visit()[1].emit(signal)
+
+    def links(self, channel: int) -> list[_motes.Link]:
+        return self._visit()[1].links(channel)
+
+
+_TierStore = Union[_motes.World, _motes.AtlasTier]
+
 
 class _WorldAccess(_Access):
-    """The setup and the metrics act on the world from outside any system."""
+    """The setup and the metrics act on the world from outside any system, each kind in its tier."""
 
     def __init__(
         self,
-        world: _motes.World,
+        declaration: _Declaration,
+        tiers: Sequence[_TierStore],
         stream: _motes.Rng | None,
-        *,
-        writable: bool,
+        setup_tier: int | None,
     ) -> None:
-        self.world = world
+        self.declaration = declaration
+        self.tiers = tiers
         self.stream = stream
-        self.writable = writable
+        self.setup_tier = setup_tier
+
+    def _of(self, kind: str) -> _TierStore:
+        return self.tiers[_kind_of(self.declaration, kind).tier]
 
     def tick(self) -> int:
-        return self.world.tick
+        return self.tiers[0].tick
 
     def rng(self) -> _motes.Rng | _motes.WorldRng:
         if self.stream is None:
@@ -514,32 +621,85 @@ class _WorldAccess(_Access):
         return self.stream
 
     def read(self, kind: str, slot: int, name: str) -> float:
-        return self.world.read(kind, slot, name)
+        return self._of(kind).read(kind, slot, name)
 
     def write(self, kind: str, slot: int, name: str, value: float) -> None:
-        if not self.writable:
+        if self.setup_tier is None:
             _refuse("a write", "in the setup")
-        self.world.write(kind, slot, name, value)
+        self._of(kind).write(kind, slot, name, value)
 
     def occupants(self, kind: str, cell: int) -> list[int]:
-        return self.world.occupants(kind, cell)
+        return self._of(kind).occupants(kind, cell)
 
     def position(self, kind: str, slot: int) -> list[float]:
-        return self.world.position_of(kind, slot)
+        return self._of(kind).position_of(kind, slot)
 
     def spawn(self, kind: str, at: Sequence[float], fields: Mapping[str, float]) -> None:
-        if not self.writable:
+        if self.setup_tier is None:
             _refuse("spawn", "in the setup")
-        self.world.spawn(kind, at, fields)
+        self._of(kind).spawn(kind, at, fields)
 
     def slots(self, kind: str) -> list[int]:
-        return self.world.slots(kind)
+        return self._of(kind).slots(kind)
 
     def count(self, kind: str) -> int:
-        return self.world.count(kind)
+        return self._of(kind).count(kind)
 
     def total(self, kind: str, name: str) -> float:
-        return self.world.total(kind, name)
+        return self._of(kind).total(kind, name)
+
+    def woken(self, kind: str) -> list[int]:
+        return self._of(kind).woken_cells()
+
+    def focus(self, region: int, centre: int, radius: int) -> None:
+        if self.setup_tier is None:
+            _refuse("focus", "in the setup")
+        self.tiers[self.setup_tier].add_focus(region, centre, radius)
+
+
+class _CouplingAccess(_Access):
+    """A coupling's hook reads and writes the kinds of its tiers and records watermarks."""
+
+    _WHERE = "in a rule, the setup or a metric"
+
+    def __init__(
+        self,
+        declaration: _Declaration,
+        tiers: Sequence[_motes.CouplingTier],
+        watermarks: _motes.CouplingWatermarks,
+        at: int,
+    ) -> None:
+        self.declaration = declaration
+        self.tiers = tiers
+        self.watermarks = watermarks
+        self.at = at
+
+    def _tier(self, kind: str) -> int:
+        return _kind_of(self.declaration, kind).tier
+
+    def tick(self) -> int:
+        return self.at
+
+    def read(self, kind: str, slot: int, name: str) -> float:
+        return self.tiers[self._tier(kind)].read(kind, slot, name)
+
+    def write(self, kind: str, slot: int, name: str, value: float) -> None:
+        self.tiers[self._tier(kind)].write(kind, slot, name, value)
+
+    def occupants(self, _kind: str, _cell: int) -> list[int]:
+        _refuse("occupants", self._WHERE)
+
+    def position(self, _kind: str, _slot: int) -> list[float]:
+        _refuse("the position of a free mote", self._WHERE)
+
+    def spawn(self, _kind: str, _at: Sequence[float], _fields: Mapping[str, float]) -> None:
+        _refuse("spawn", "in a rule or the setup")
+
+    def total(self, kind: str, name: str) -> float:
+        return self.tiers[self._tier(kind)].total(kind, name)
+
+    def watermark(self, kind: str, cell: int, tick: int) -> None:
+        self.watermarks[(self._tier(kind), cell)] = tick
 
 
 class _GeneratorAccess(_Access):
@@ -595,10 +755,14 @@ class _Frame:
 
     declaration: _Declaration
     values: Values
+    # The space of the tier the callback acts in: a rule's or a setup's own, tier 0's in a metric,
+    # the child's in a coupling.
     space: _Lattice
     access: _Access
     seed: int
     work: _Work
+    # The space of each tier, by index: one for a model of one world.
+    tier_spaces: Sequence[_Lattice]
     generating: str | None = None
 
 
@@ -646,6 +810,11 @@ def _with_values(values: Values) -> Iterator[None]:
         yield
     finally:
         _value_frames.pop()
+
+
+def _space_of(frame: _Frame, kind: _Kind) -> _Lattice:
+    """Return the space of a kind's tier in a running callback's world."""
+    return frame.tier_spaces[kind.tier]
 
 
 def _chosen(name: str) -> ParameterValue:
@@ -747,9 +916,13 @@ class ModelMote:
         if cell is None:
             message = f"the {self._kind} in slot {self._slot} is outside the space"
             raise ValueError(message)
-        patches = [kind for kind in frame.declaration.kinds.values() if kind.anchored]
+        patches = [
+            kind
+            for kind in frame.declaration.kinds.values()
+            if kind.anchored and kind.tier == own.tier
+        ]
         if len(patches) != 1:
-            message = "cell needs a model with exactly one patch kind: use PatchKind.at(slot)"
+            message = "cell needs a tier with exactly one patch kind: use PatchKind.at(slot)"
             raise RuntimeError(message)
         return ModelMote(patches[0].name, cell)
 
@@ -896,7 +1069,7 @@ class _KindMembers:
         """
         frame = _current()
         if self._kind.anchored:
-            count = frame.space.cell_count
+            count = _space_of(frame, self._kind).cell_count
             _spend_work(count)
             cached = self._patch_motes.get(count)
             if cached is None:
@@ -917,10 +1090,11 @@ class _KindMembers:
         frame = _current()
         if self._kind.anchored:
             return self.all()
-        _spend_work(frame.space.cell_count)
+        space = _space_of(frame, self._kind)
+        _spend_work(space.cell_count)
         slots = [
             slot
-            for cell in range(frame.space.cell_count)
+            for cell in range(space.cell_count)
             for slot in frame.access.occupants(self._kind.name, cell)
         ]
         return MoteList(ModelMote(self._kind.name, slot) for slot in slots)
@@ -938,9 +1112,14 @@ class _KindMembers:
         _spend_work(len(slots))
         return MoteList(ModelMote(self._kind.name, slot) for slot in slots)
 
-    def at(self, slot: int) -> ModelMote:
-        """Return the mote in a slot."""
-        return ModelMote(self._kind.name, slot)
+    def at(self, slot: float) -> ModelMote:
+        """Return the mote in a slot, a whole number.
+
+        Raises:
+            ValueError: For a slot that is not a whole number.
+
+        """
+        return ModelMote(self._kind.name, _whole("a slot", slot))
 
 
 class PatchKind(_KindMembers):
@@ -1520,7 +1699,11 @@ def cell_index(mote: ModelMote) -> float:
     return float(cell)
 
 
-def generated(chunk_size: int, generate: Callable[[ModelMote], float]) -> _motes.Field:
+def generated(
+    chunk_size: int,
+    generate: Callable[[ModelMote], float],
+    exponent: int | None = None,
+) -> _motes.Field:
     """Declare a generated field of a patch kind, computed from its cell when first needed.
 
     Its value in a cell is a pure function of the cell's position, the parameters and the seed.
@@ -1530,6 +1713,9 @@ def generated(chunk_size: int, generate: Callable[[ModelMote], float]) -> _motes
     A write to a generated field is kept as an edit that replaces the generated value for that cell.
 
     The edit is part of a snapshot, and the generated values are not.
+
+    With an `exponent` the field is conserved, as `conserved` declares one: only `transfer` and a
+    coupling's ledger move it, in multiples of two to that power.
     """
 
     def compute(cell: int, _space: _Lattice, _seed: int) -> float:
@@ -1540,7 +1726,123 @@ def generated(chunk_size: int, generate: Callable[[ModelMote], float]) -> _motes
         return generate(ModelMote(frame.generating, cell))
 
     # The world's seed replaces this when the world is built: the declaration does not know it.
-    return _motes.Field("f64", 0.0, generator=_motes.Generator(0, chunk_size, compute))
+    return _motes.Field(
+        "f64",
+        0.0,
+        quantum=None if exponent is None else _motes.exact_power_of_two(exponent),
+        generator=_motes.Generator(0, chunk_size, compute),
+    )
+
+
+def emit(
+    *,
+    channel: float,
+    kind: float,
+    source: float,
+    target: float,
+    arrives: float,
+    value: float,
+) -> None:
+    """Queue a signal, which arrives at its target's cell on a later tick. Only in a rule.
+
+    It travels on `channel`, `kind` is a whole number saying what it means, it leaves the cell
+    `source` and arrives at the cell `target` on the tick `arrives`, and it carries `value`.
+    """
+    _current().access.emit(
+        _motes.Signal(
+            int(arrives),
+            int(source),
+            int(target),
+            int(channel),
+            int(kind),
+            [value, 0.0, 0.0, 0.0],
+        ),
+    )
+
+
+def received(channel: float) -> list[float]:
+    """Return the values of the signals on a channel delivered to the visited mote's cell."""
+    signals = _current().access.signals()
+    _spend_work(len(signals))
+    return [signal.payload[0] for signal in signals if signal.channel == channel]
+
+
+def link_targets(channel: float) -> list[float]:
+    """Return the cells the links of a channel lead to from the visited mote's cell."""
+    found = _current().access.links(int(channel))
+    _spend_work(len(found))
+    return [float(link.target) for link in found]
+
+
+def link_delays(channel: float) -> list[float]:
+    """Return the delays in ticks of a channel's links from the visited mote's cell.
+
+    They are in the order `link_targets` gives the cells.
+    """
+    found = _current().access.links(int(channel))
+    _spend_work(len(found))
+    return [float(link.delay) for link in found]
+
+
+def light_delay(source: float, target: float) -> float:
+    """Return the ticks light takes between two cells of the running tier's space.
+
+    Between the middles of two segments of a topopolis, or between two bodies of a star system
+    where they are on the running tick: at least 1 between two cells, 0 from a cell to itself.
+
+    Raises:
+        TypeError: In a space that is neither a topopolis nor a star system.
+
+    """
+    frame = _current()
+    space = frame.space
+    if isinstance(space, _motes.OrbitalSystemSpace):
+        return float(
+            space.light_delay_ticks(
+                _checked_cell(source),
+                _checked_cell(target),
+                frame.access.tick(),
+            ),
+        )
+    if isinstance(space, _motes.TopopolisSpace):
+        return float(space.light_delay_ticks(_checked_cell(source), _checked_cell(target)))
+    message = "light delay is of a topopolis or a star system"
+    raise TypeError(message)
+
+
+def orbit_position(cell: float) -> list[float]:
+    """Return where a body of the running tier's star system is on the running tick.
+
+    Raises:
+        TypeError: In a space that is not a star system.
+
+    """
+    frame = _current()
+    space = frame.space
+    if not isinstance(space, _motes.OrbitalSystemSpace):
+        message = "a body's orbit is of a star system"
+        raise TypeError(message)
+    return space.position_at_tick(_checked_cell(cell), frame.access.tick())
+
+
+def woken(kind: _KindMembers) -> list[float]:
+    """Return the cells of a kind's tier woken for the next tick, in ascending order.
+
+    They are the cells an active rule visits besides their halo. Only in metrics.
+    """
+    cells = _current().access.woken(kind.name)
+    _spend_work(len(cells))
+    return [float(cell) for cell in cells]
+
+
+def focus(region: float, centre: float, radius: float) -> None:
+    """Add a focus region to the setup's tier: its cells within `radius` of `centre` stay woken."""
+    _current().access.focus(int(region), int(centre), int(radius))
+
+
+def watermark(kind: _KindMembers, cell: float, at: float) -> None:
+    """Record the tick a coupling last synchronised a cell of a kind's tier at. Only in a coupling."""
+    _current().access.watermark(kind.name, int(cell), int(at))
 
 
 # ----------------------------------------------------------------------------------------------
@@ -1651,15 +1953,88 @@ def _resolve_values(declaration: _Declaration, chosen: Mapping[str, ParameterVal
     return values
 
 
-def _lattice_of(
+# The engine's kind of each body of a star system, by the name the document gives it.
+_BODY_KINDS = {
+    "star": _motes.OrbitalBodyKind.Star,
+    "rocky": _motes.OrbitalBodyKind.Rocky,
+    "rockyDead": _motes.OrbitalBodyKind.RockyDead,
+    "rockyMined": _motes.OrbitalBodyKind.RockyMined,
+    "gasGiant": _motes.OrbitalBodyKind.GasGiant,
+    "topopolisSector": _motes.OrbitalBodyKind.TopopolisSector,
+    "spaceDock": _motes.OrbitalBodyKind.SpaceDock,
+}
+
+
+def _tier_spaces(
     declaration: _Declaration,
     values: Values,
     seed: int,
+) -> list[tuple[_Lattice, list[int]]]:
+    """Return the space and axis sizes of every tier, a ring system's after its ring's."""
+    built: dict[int, tuple[_Lattice, list[int]]] = {}
+    order = sorted(
+        range(len(declaration.tiers)),
+        key=lambda index: isinstance(declaration.tiers[index].space, _RingSystem),
+    )
+    for index in order:
+        spaces = {tier: space for tier, (space, _) in built.items()}
+        built[index] = _lattice_of(declaration, declaration.tiers[index].space, values, seed, spaces)
+    return [built[index] for index in range(len(declaration.tiers))]
+
+
+def _lattice_of(
+    declaration: _Declaration,
+    given: _Space | _SmallWorld | _Sphere | _Topopolis | _RingSystem | None,
+    values: Values,
+    seed: int,
+    built: Mapping[int, _Lattice],
 ) -> tuple[_Lattice, list[int]]:
-    given = declaration.space
     if given is None:
         message = f"{declaration.id} has no space: declare one with torus, bounded or space"
         raise RuntimeError(message)
+    if isinstance(given, _Topopolis):
+        counts = {
+            what: _whole_size(_number_for(f"the {what} of the topopolis", size, values))
+            for what, size in (
+                ("segments", given.segments),
+                ("axial cells", given.axial),
+                ("circumferential cells", given.circumferential),
+                ("shells", given.shells),
+            )
+        }
+        # The spec's other members default to the engine's canonical geometry.
+        spec = _motes.TopopolisSpec(
+            segments=counts["segments"],
+            axial_cells=counts["axial cells"],
+            circumferential_cells=counts["circumferential cells"],
+            radial_shells=counts["shells"],
+        )
+        return _motes.TopopolisSpace(spec), []
+    if isinstance(given, _RingSystem):
+        ring = built.get(given.ring)
+        if not isinstance(ring, _motes.TopopolisSpace):
+            message = f"the ring of {given.star} is not a topopolis"
+            raise TypeError(message)
+        planets = [
+            _motes.OrbitalBodySpec(
+                body["name"],
+                _BODY_KINDS[body["kind"]],
+                body["au"],
+                body["angle"],
+                body["speed"],
+            )
+            for body in given.bodies
+        ]
+        return (
+            _motes.OrbitalSystemSpace.around_ring(
+                given.star,
+                planets,
+                ring,
+                given.sectors,
+                given.spin,
+            ),
+            [],
+        )
     if isinstance(given, _Sphere):
         frequency = _whole_size(_number_for("the frequency of the sphere", given.frequency, values))
         return _motes.GeodesicSphere(frequency), []
@@ -1721,6 +2096,24 @@ def _generated_fields(kind: _Kind, frame: _Frame, seed: int) -> dict[str, _motes
     return {name: given(field) for name, field in kind.fields.items()}
 
 
+def _ledger_quantum(declaration: _Declaration, parent: FieldRef, child: FieldRef) -> float:
+    """Return the quantum a ledger keeps: the one both of its conserved fields have.
+
+    Raises:
+        ValueError: Unless both fields are conserved with one quantum.
+
+    """
+    high = _kind_of(declaration, parent.kind).fields[parent.field].quantum
+    low = _kind_of(declaration, child.kind).fields[child.field].quantum
+    if high is None or high != low:
+        message = (
+            "a ledger joins conserved fields of one quantum, not "
+            f"{parent.kind}.{parent.field} and {child.kind}.{child.field}"
+        )
+        raise ValueError(message)
+    return high
+
+
 def _sparse_chunk_size(kind: _Kind) -> int | None:
     if not kind.anchored or not kind.fields:
         return None
@@ -1748,30 +2141,55 @@ class Simulation:
         seed: int,
         chosen: Mapping[str, ParameterValue],
     ) -> None:
-        """Build the world of a declaration at tick 0."""
+        """Build the world of a declaration at tick 0: one world, or an atlas of its tiers."""
         self._declaration = declaration
         self._values = _resolve_values(declaration, chosen)
         self._layers = _resolved_layers(declaration.layers, self._values)
         self._seed = seed & _UINT32_MASK
-        self._lattice, self._sizes = _lattice_of(declaration, self._values, self._seed)
+        described = _tier_spaces(declaration, self._values, self._seed)
+        self._spaces = [space for space, _ in described]
+        self._sizes = [sizes for _, sizes in described]
         rules = _RuleAccess()
         self._work = _Work()
-        self._frame = _Frame(
-            declaration,
+        specs = [
+            self._tier_spec(index, tier, rules) for index, tier in enumerate(declaration.tiers)
+        ]
+        self._closed = False
+        self._engine: _motes.World | _motes.Atlas
+        if len(specs) == 1 and not declaration.couplings:
+            self._engine = _motes.World(specs[0])
+            stores: list[_TierStore] = [self._engine]
+        else:
+            self._engine = _motes.Atlas(
+                _motes.AtlasSpec(specs, [self._coupling(coupling) for coupling in declaration.couplings]),
+            )
+            stores = [self._engine.tier(index) for index in range(len(specs))]
+        self._stores = stores
+        for index, tier in enumerate(declaration.tiers):
+            if tier.setup is None:
+                continue
+            salt, run = tier.setup
+            stream = _motes.Rng((self._seed ^ salt) & _UINT32_MASK)
+            self._work.reset()
+            with _in_frame(
+                self._frame_of(index, _WorldAccess(declaration, stores, stream, index)),
+            ):
+                run()
+        self._read = self._frame_of(0, _WorldAccess(declaration, stores, None, None))
+
+    def _frame_of(self, tier: int, access: _Access) -> _Frame:
+        return _Frame(
+            self._declaration,
             self._values,
-            self._lattice,
-            rules,
+            self._spaces[tier],
+            access,
             self._seed,
             self._work,
+            self._spaces,
         )
-        generating = _Frame(
-            declaration,
-            self._values,
-            self._lattice,
-            _GeneratorAccess(),
-            self._seed,
-            _Work(),
-        )
+
+    def _tier_spec(self, index: int, tier: _Tier, rules: _RuleAccess) -> _motes.WorldSpec:
+        generating = replace(self._frame_of(index, _GeneratorAccess()), work=_Work())
         kinds = [
             _motes.Kind(
                 kind.name,
@@ -1779,51 +2197,78 @@ class Simulation:
                 chunk_size=_sparse_chunk_size(kind),
                 fields=_generated_fields(kind, generating, self._seed),
             )
-            for kind in declaration.kinds.values()
+            for kind in self._declaration.kinds.values()
+            if kind.tier == index
         ]
-        systems = [self._system(rule, rules) for rule in declaration.rules]
-        self._closed = False
-        self._world = _motes.World(_motes.WorldSpec(self._lattice, self._seed, kinds, systems))
-        if declaration.setup is not None:
-            salt, run = declaration.setup
-            stream = _motes.Rng((self._seed ^ salt) & _UINT32_MASK)
-            setup_access = _WorldAccess(self._world, stream, writable=True)
-            self._work.reset()
-            with _in_frame(
-                _Frame(
-                    declaration,
-                    self._values,
-                    self._lattice,
-                    setup_access,
-                    self._seed,
-                    self._work,
-                ),
-            ):
-                run()
-        self._read = _Frame(
-            declaration,
-            self._values,
-            self._lattice,
-            _WorldAccess(self._world, None, writable=False),
-            self._seed,
-            self._work,
+        frame = self._frame_of(index, rules)
+        systems = [self._system(rule, rules, frame) for rule in tier.rules]
+        return _motes.WorldSpec(self._spaces[index], self._seed, kinds, systems)
+
+    def _coupling(self, coupling: _Coupling) -> _motes.TierCoupling:
+        def hook(run: Callable[[], object] | None) -> _motes._CouplingHook | None:
+            if run is None:
+                return None
+
+            def call(
+                tiers: list[_motes.CouplingTier],
+                watermarks: _motes.CouplingWatermarks,
+                tick: int,
+            ) -> None:
+                self._work.reset()
+                access = _CouplingAccess(self._declaration, tiers, watermarks, tick)
+                with _in_frame(self._frame_of(coupling.child, access)):
+                    run()
+
+            return call
+
+        return _motes.TierCoupling(
+            coupling.name,
+            coupling.parent,
+            coupling.child,
+            coupling.period,
+            [
+                _motes.LedgerBinding(
+                    parent.kind,
+                    parent.field,
+                    child.kind,
+                    child.field,
+                    _ledger_quantum(self._declaration, parent, child),
+                )
+                for parent, child in coupling.ledgers
+            ],
+            hook(coupling.down),
+            hook(coupling.up),
         )
 
-    def _live(self) -> _motes.World:
+    def _store_of(self, kind: str) -> _TierStore:
+        self._live()
+        return self._stores[_kind_of(self._declaration, kind).tier]
+
+    def _live(self) -> _motes.World | _motes.Atlas:
         if self._closed:
             message = "the world is closed"
             raise RuntimeError(message)
-        return self._world
+        return self._engine
 
-    def _system(self, rule: _Rule, access: _RuleAccess) -> _motes.System:
+    def _system(self, rule: _Rule, access: _RuleAccess, frame: _Frame) -> _motes.System:
         def run(mote: _motes.Mote, context: _motes.Context) -> None:
             access.mote = mote
             access.context = context
             access.kind = rule.kind
-            with _in_frame(self._frame):
+            with _in_frame(frame):
                 rule.run(ModelMote(rule.kind, mote.slot))
 
-        return _motes.System(rule.name, rule.kind, rule.mode, run, period=rule.period)
+        if rule.halo is None:
+            return _motes.System(rule.name, rule.kind, rule.mode, run, period=rule.period)
+        return _motes.System(
+            rule.name,
+            rule.kind,
+            rule.mode,
+            run,
+            period=rule.period,
+            halo=rule.halo,
+            scope="active",
+        )
 
     @property
     def id(self) -> str:
@@ -1885,29 +2330,30 @@ class Simulation:
 
     @property
     def tier_count(self) -> int:
-        """Number of coupled simulation tiers (1 for single-tier models)."""
-        return 1
+        """Number of coupled simulation tiers (1 for a model of one world)."""
+        return len(self._spaces)
 
     def space(self) -> SpaceDescription:
-        """Describe the space: dimensions, cell count, every cell's centre, axis sizes and kind."""
-        return {
-            "dimensions": self._lattice.dimensions,
-            "cellCount": self._lattice.cell_count,
-            "centres": [
-                coordinate
-                for cell in range(self._lattice.cell_count)
-                for coordinate in self._lattice.centre_of(cell)
-            ],
-            "axisSizes": list(self._sizes),
-            "spaceKind": self._lattice.kind.to_dict(),
-        }
+        """Describe the first tier's space: dimensions, cell count, every cell's centre and more."""
+        return self.tier_space(0)
 
     def tier_space(self, tier: int) -> SpaceDescription:
         """Describe tier `tier`'s space."""
-        if tier != 0:
+        if not 0 <= tier < len(self._spaces):
             message = f"tier {tier} is out of range"
             raise ValueError(message)
-        return self.space()
+        space = self._spaces[tier]
+        return {
+            "dimensions": space.dimensions,
+            "cellCount": space.cell_count,
+            "centres": [
+                coordinate
+                for cell in range(space.cell_count)
+                for coordinate in space.centre_of(cell)
+            ],
+            "axisSizes": list(self._sizes[tier]),
+            "spaceKind": space.kind.to_dict(),
+        }
 
     def orbital_frame(self) -> OrbitalFrame | None:
         """Return None; single-tier models have no orbital megastructure frame."""
@@ -1926,20 +2372,21 @@ class Simulation:
 
     def cell_containing(self, point: Sequence[float]) -> int | None:
         """Return the cell of the space containing a point, or None outside a bounded space."""
-        return self._lattice.cell_containing(point)
+        return self._spaces[0].cell_containing(point)
 
     def layer(self, kind: str, field_name: str) -> LayerData:
         """Read one field of every living mote of a kind."""
         anchored = _kind_of(self._declaration, kind).anchored
-        slots = self._live().slots(kind)
+        store = self._store_of(kind)
+        slots = store.slots(kind)
         positions: list[float] = []
         if not anchored:
             for slot in slots:
-                positions.extend(self._live().position_of(kind, slot))
+                positions.extend(store.position_of(kind, slot))
         return {
             "anchored": anchored,
             "slots": slots,
-            "values": [self._live().read(kind, slot, field_name) for slot in slots],
+            "values": [store.read(kind, slot, field_name) for slot in slots],
             "positions": positions,
         }
 
@@ -1955,24 +2402,23 @@ class Simulation:
             raise ValueError(message)
         layer = layers[index]
         kind = layer["kind"]
-        slots = self._live().slots(kind)
+        store = self._store_of(kind)
+        slots = store.slots(kind)
 
         def read(name: str) -> list[float]:
-            return [self._live().read(kind, slot, name) for slot in slots]
+            return [store.read(kind, slot, name) for slot in slots]
 
         colour = layer["colour"]
         size = layer.get("size")
         return {
             "slots": slots,
             "positions": [
-                coordinate for slot in slots for coordinate in self._live().position_of(kind, slot)
+                coordinate for slot in slots for coordinate in store.position_of(kind, slot)
             ],
             "colour": read(colour["field"]) if colour["by"] == "field" else [],
             "size": read(size["field"]) if size is not None else [],
             "heading": [
-                self._live().read(kind, slot, name)
-                for slot in slots
-                for name in layer.get("heading", [])
+                store.read(kind, slot, name) for slot in slots for name in layer.get("heading", [])
             ],
         }
 
@@ -2011,8 +2457,262 @@ def _range_of(
     return (low, high)
 
 
-class Model:
+class _TierMembers:
+    """The members that declare a world: its space, kinds, setup and rules."""
+
+    def __init__(self, declaration: _Declaration, index: int) -> None:
+        self._declaration = declaration
+        self._index = index
+
+    def _own(self) -> _Tier:
+        """Return the tier declared to, refusing a model of tiers declared to as one world."""
+        return self._declaration.tiers[self._index]
+
+    def _declare_space(
+        self,
+        space: _Space | _SmallWorld | _Sphere | _Topopolis | _RingSystem,
+    ) -> None:
+        tier = self._own()
+        if tier.space is not None:
+            message = f"{tier.name or self._declaration.id} already has a space"
+            raise RuntimeError(message)
+        tier.space = space
+
+    def _space(
+        self,
+        sizes: Sequence[SpaceSize],
+        neighbourhood: _Neighbourhood | Parameter,
+        *,
+        wrap: bool | Callable[[], bool],
+    ) -> None:
+        self._declare_space(_Space(wrap, list(sizes), neighbourhood))
+
+    def space(
+        self,
+        wrapped: Callable[[], bool],
+        sizes: Sequence[SpaceSize],
+        neighbourhood: _Neighbourhood | Parameter = "moore",
+    ) -> None:
+        """Declare the space: a cubic lattice whose axes all wrap or none does, as a function says.
+
+        `wrapped` reads the parameters and is called once for each world that is built, so a choice
+        parameter can select between a torus (true) and open edges (false).
+        The other arguments are those of `torus`.
+        """
+        self._space(sizes, neighbourhood, wrap=wrapped)
+
+    def sphere(self, frequency: SpaceSize) -> None:
+        """Declare the space: a geodesic sphere.
+
+        Its cells are the vertices of an icosahedron with each edge divided into `frequency`
+        segments and projected onto the unit sphere, so there are ten times the square of the
+        frequency plus two of them. A position is a point of the unit sphere with three
+        coordinates, and the neighbours of a cell are those the subdivision gives it.
+
+        `frequency` is a number, a parameter or a function of no arguments, a whole number of at
+        least 1. A function gives a number and is called when a world is built.
+
+        Raises:
+            RuntimeError: When the model already has a space.
+
+        """
+        self._declare_space(_Sphere(frequency))
+
+    def small_world(
+        self,
+        nodes: SpaceSize,
+        reach: SpaceSize,
+        rewiring: SpaceSize,
+        salt: int,
+    ) -> None:
+        """Declare the space: a small-world network, a ring of nodes with some links rewired.
+
+        Each node is linked to the `reach` nodes either side.
+        Then each link to a farther node is rewired to a random node with probability `rewiring`.
+        A node is a cell, and a position is one coordinate, the node's index.
+
+        `nodes`, `reach` and `rewiring` are numbers, parameters or functions of no arguments.
+        A function gives a number and is called when a world is built.
+
+        `salt` is combined with the world's seed as `seed ^ salt`.
+        That seeds the stream that wires the network, which is never the world's own.
+
+        Raises:
+            RuntimeError: When the model already has a space.
+
+        """
+        self._declare_space(_SmallWorld(nodes, reach, rewiring, salt))
+
+    def torus(
+        self,
+        sizes: Sequence[SpaceSize],
+        neighbourhood: _Neighbourhood | Parameter = "moore",
+    ) -> None:
+        """Declare the space: a cubic lattice whose axes all wrap.
+
+        A size is a number, a parameter or a function of no arguments that gives a number.
+        A function reads the parameters and is called when a world is built.
+        Each size is a whole number of at least 1.
+
+        The neighbourhood is `"moore"`, `"von-neumann"` or a choice parameter giving one.
+        """
+        self._space(sizes, neighbourhood, wrap=True)
+
+    def bounded(
+        self,
+        sizes: Sequence[SpaceSize],
+        neighbourhood: _Neighbourhood | Parameter = "moore",
+    ) -> None:
+        """Declare the space: a cubic lattice with open edges; arguments as `torus`."""
+        self._space(sizes, neighbourhood, wrap=False)
+
+    def _kind(self, name: str, fields: Mapping[str, _motes.Field], *, anchored: bool) -> _Kind:
+        declaration = self._declaration
+        _check_name("a kind", name, _IDENTIFIER)
+        if name in declaration.kinds:
+            message = f"{declaration.id} already has a kind {name}"
+            raise ValueError(message)
+        for field_name in fields:
+            _check_name("a field", field_name, _IDENTIFIER)
+            if field_name in _RESERVED_MEMBERS:
+                message = f"{field_name} is a member of a mote or a kind and cannot name a field"
+                raise ValueError(message)
+        kind = _Kind(name, anchored, dict(fields), self._index)
+        self._own()
+        declaration.kinds[name] = kind
+        return kind
+
+    def patches(self, name: str, **fields: _motes.Field) -> PatchKind:
+        """Declare a kind with one mote per cell; its fields are the keywords, in storage order."""
+        return PatchKind(self._declaration, self._kind(name, fields, anchored=True))
+
+    def agents(self, name: str, **fields: _motes.Field) -> AgentKind:
+        """Declare a kind of motes that move through the space; its fields are the keywords."""
+        return AgentKind(self._declaration, self._kind(name, fields, anchored=False))
+
+    def setup(self, salt: int) -> Callable[[SetupT], SetupT]:
+        """Declare what happens once when a world is built; use it as a decorator.
+
+        Its random draws come from the stream seeded `seed ^ salt`, never the world's own.
+
+        Raises:
+            RuntimeError: When the model already has a setup.
+
+        """
+
+        def decorate(function: SetupT) -> SetupT:
+            tier = self._own()
+            if tier.setup is not None:
+                message = f"{tier.name or self._declaration.id} already has a setup"
+                raise RuntimeError(message)
+            tier.setup = (salt, function)
+            return function
+
+        return decorate
+
+    def rule(
+        self,
+        name: str,
+        kind: _KindMembers,
+        mode: _RuleMode,
+        *,
+        period: int = 1,
+        halo: int | None = None,
+    ) -> Callable[[RuleT], RuleT]:
+        """Declare a rule applied to every mote of a kind each tick; use it as a decorator.
+
+        A sequential rule has each mote see the writes before it.
+
+        A synchronous rule has every mote see the state from the start of the pass.
+
+        It runs on ticks that are a multiple of `period`.
+
+        With a `halo` it visits only the cells woken for the tick and those within `halo` steps of
+        them, as active scope does; a tier of more cells than one tick may visit needs it.
+
+        Raises:
+            ValueError: For a kind of another tier.
+
+        """
+        declared = _kind_of(self._declaration, kind.name)
+        if declared.tier != self._index:
+            message = f"{kind.name} is not a kind of this tier"
+            raise ValueError(message)
+
+        def decorate(function: RuleT) -> RuleT:
+            self._own().rules.append(_Rule(name, kind.name, mode, period, function, halo))
+            return function
+
+        return decorate
+
+    def topopolis(
+        self,
+        segments: SpaceSize,
+        axial: SpaceSize,
+        circumferential: SpaceSize,
+        shells: SpaceSize,
+    ) -> None:
+        """Declare the space: a torus-knot topopolis in the engine's canonical geometry.
+
+        It is a ring of `segments` segments around the star, each a cylinder of `axial`,
+        `circumferential` and `shells` cells, each count a number, a parameter or a function of no
+        arguments giving a whole number of at least 1. A cell is numbered segment by segment, then
+        axial, circumferential and radial within a segment, the last fastest.
+
+        Raises:
+            RuntimeError: When the tier already has a space.
+
+        """
+        self._declare_space(_Topopolis(segments, axial, circumferential, shells))
+
+    def ring_system(
+        self,
+        *,
+        star: str,
+        bodies: Sequence[Body],
+        ring: Tier,
+        sectors: int,
+        spin: float,
+    ) -> None:
+        """Declare the space: the star system of another tier's topopolis.
+
+        Its cells are `bodies` in order (the star first), then `sectors` sectors along the ring's
+        centreline, then a body at each of the ring's docks, every one of the ring's bodies turning
+        about the star by `spin` radians each tick. A position is a point in astronomical units.
+
+        Raises:
+            RuntimeError: When the tier already has a space.
+            ValueError: For a ring of another model.
+
+        """
+        index = next(
+            (found for found, tier in enumerate(self._declaration.tiers) if tier.name == ring.name),
+            None,
+        )
+        if index is None:
+            message = f"{self._declaration.id} has no tier {ring.name}"
+            raise ValueError(message)
+        self._declare_space(_RingSystem(star, [body.copy() for body in bodies], index, sectors, spin))
+
+
+class Tier(_TierMembers):
+    """A tier of a model: a world of its own in the model's atlas."""
+
+    @property
+    def name(self) -> str:
+        """The tier's name."""
+        name = self._own().name
+        if name is None:
+            message = "a declared tier has a name"
+            raise RuntimeError(message)
+        return name
+
+
+class Model(_TierMembers):
     """A model's declaration: parameters, a space, kinds, a setup, rules, metrics and layers.
+
+    A model is one world, declared on the model itself, or tiers of one atlas, each declared with
+    `tier` before anything is declared to it, with couplings between them.
 
     Declare with the members below, then `build(seed, values)` as often as wanted.
     """
@@ -2028,6 +2728,101 @@ class Model:
             category=str(options.get("category", "showcase")),
             baseline_ticks=int(baseline) if isinstance(baseline, int) else DEFAULT_BASELINE_TICKS,
         )
+        super().__init__(self._declaration, 0)
+
+    def _own(self) -> _Tier:
+        tier = self._declaration.tiers[0]
+        if tier.name is not None:
+            message = f"{self._declaration.id} has tiers: declare to one of them"
+            raise RuntimeError(message)
+        return tier
+
+    def tier(self, name: str) -> Tier:
+        """Declare a tier: a world of its own, stepped in declaration order in one atlas.
+
+        Raises:
+            RuntimeError: When the model is already declared as one world.
+            ValueError: For a name already used.
+
+        """
+        declaration = self._declaration
+        _check_name("a tier", name, _IDENTIFIER)
+        if any(tier.name == name for tier in declaration.tiers):
+            message = f"{declaration.id} already has a tier {name}"
+            raise ValueError(message)
+        first = declaration.tiers[0]
+        if first.name is None:
+            if first.space is not None or first.setup is not None or first.rules or declaration.kinds:
+                message = f"{declaration.id} is declared as one world: declare every tier with tier"
+                raise RuntimeError(message)
+            first.name = name
+            return Tier(declaration, 0)
+        declaration.tiers.append(_Tier(name))
+        return Tier(declaration, len(declaration.tiers) - 1)
+
+    def coupling(
+        self,
+        name: str,
+        *,
+        parent: Tier,
+        child: Tier,
+        period: int,
+        ledgers: Sequence[tuple[FieldRef, FieldRef]],
+    ) -> None:
+        """Declare a coupling between two tiers.
+
+        Each run of it, its `down` hook runs before the child steps and its `up` hook after, and the
+        ledgers keep each pair of conserved fields' total across the two tiers.
+
+        Raises:
+            ValueError: For a tier of another model, a name already used, or a ledger whose fields
+                are not of the parent and the child.
+
+        """
+        declaration = self._declaration
+        _check_name("a coupling", name, _MODEL_ID)
+        if any(found.name == name for found in declaration.couplings):
+            message = f"{declaration.id} already has a coupling {name}"
+            raise ValueError(message)
+        indices = {tier.name: index for index, tier in enumerate(declaration.tiers)}
+        high = indices.get(parent.name)
+        low = indices.get(child.name)
+        if high is None or low is None or high == low:
+            message = f"the coupling {name} joins two different tiers of {declaration.id}"
+            raise ValueError(message)
+        for upper, lower in ledgers:
+            if (
+                _kind_of(declaration, upper.kind).tier != high
+                or _kind_of(declaration, lower.kind).tier != low
+            ):
+                message = (
+                    f"a ledger of {name} joins {upper.kind}.{upper.field} of the parent "
+                    f"to {lower.kind}.{lower.field} of the child"
+                )
+                raise ValueError(message)
+        declaration.couplings.append(_Coupling(name, high, low, period, list(ledgers)))
+
+    def _hook(self, name: str, hook: Literal["down", "up"]) -> Callable[[SetupT], SetupT]:
+        def decorate(function: SetupT) -> SetupT:
+            found = next((c for c in self._declaration.couplings if c.name == name), None)
+            if found is None:
+                message = f"{self._declaration.id} has no coupling {name}"
+                raise RuntimeError(message)
+            if getattr(found, hook) is not None:
+                message = f"the coupling {name} already has its {hook} hook"
+                raise RuntimeError(message)
+            setattr(found, hook, function)
+            return function
+
+        return decorate
+
+    def down(self, name: str) -> Callable[[SetupT], SetupT]:
+        """Declare what a coupling does before the child steps; use it as a decorator."""
+        return self._hook(name, "down")
+
+    def up(self, name: str) -> Callable[[SetupT], SetupT]:
+        """Declare what a coupling does after the child steps; use it as a decorator."""
+        return self._hook(name, "up")
 
     @property
     def id(self) -> str:
@@ -2089,169 +2884,6 @@ class Model:
             options["initial"],
         )
         return Parameter(name)
-
-    def _space(
-        self,
-        sizes: Sequence[SpaceSize],
-        neighbourhood: _Neighbourhood | Parameter,
-        *,
-        wrap: bool | Callable[[], bool],
-    ) -> None:
-        if self._declaration.space is not None:
-            message = f"{self._declaration.id} already has a space"
-            raise RuntimeError(message)
-        self._declaration.space = _Space(wrap, list(sizes), neighbourhood)
-
-    def space(
-        self,
-        wrapped: Callable[[], bool],
-        sizes: Sequence[SpaceSize],
-        neighbourhood: _Neighbourhood | Parameter = "moore",
-    ) -> None:
-        """Declare the space: a cubic lattice whose axes all wrap or none does, as a function says.
-
-        `wrapped` reads the parameters and is called once for each world that is built, so a choice
-        parameter can select between a torus (true) and open edges (false).
-        The other arguments are those of `torus`.
-        """
-        self._space(sizes, neighbourhood, wrap=wrapped)
-
-    def sphere(self, frequency: SpaceSize) -> None:
-        """Declare the space: a geodesic sphere.
-
-        Its cells are the vertices of an icosahedron with each edge divided into `frequency`
-        segments and projected onto the unit sphere, so there are ten times the square of the
-        frequency plus two of them. A position is a point of the unit sphere with three
-        coordinates, and the neighbours of a cell are those the subdivision gives it.
-
-        `frequency` is a number, a parameter or a function of no arguments, a whole number of at
-        least 1. A function gives a number and is called when a world is built.
-
-        Raises:
-            RuntimeError: When the model already has a space.
-
-        """
-        if self._declaration.space is not None:
-            message = f"{self._declaration.id} already has a space"
-            raise RuntimeError(message)
-        self._declaration.space = _Sphere(frequency)
-
-    def small_world(
-        self,
-        nodes: SpaceSize,
-        reach: SpaceSize,
-        rewiring: SpaceSize,
-        salt: int,
-    ) -> None:
-        """Declare the space: a small-world network, a ring of nodes with some links rewired.
-
-        Each node is linked to the `reach` nodes either side.
-        Then each link to a farther node is rewired to a random node with probability `rewiring`.
-        A node is a cell, and a position is one coordinate, the node's index.
-
-        `nodes`, `reach` and `rewiring` are numbers, parameters or functions of no arguments.
-        A function gives a number and is called when a world is built.
-
-        `salt` is combined with the world's seed as `seed ^ salt`.
-        That seeds the stream that wires the network, which is never the world's own.
-
-        Raises:
-            RuntimeError: When the model already has a space.
-
-        """
-        if self._declaration.space is not None:
-            message = f"{self._declaration.id} already has a space"
-            raise RuntimeError(message)
-        self._declaration.space = _SmallWorld(nodes, reach, rewiring, salt)
-
-    def torus(
-        self,
-        sizes: Sequence[SpaceSize],
-        neighbourhood: _Neighbourhood | Parameter = "moore",
-    ) -> None:
-        """Declare the space: a cubic lattice whose axes all wrap.
-
-        A size is a number, a parameter or a function of no arguments that gives a number.
-        A function reads the parameters and is called when a world is built.
-        Each size is a whole number of at least 1.
-
-        The neighbourhood is `"moore"`, `"von-neumann"` or a choice parameter giving one.
-        """
-        self._space(sizes, neighbourhood, wrap=True)
-
-    def bounded(
-        self,
-        sizes: Sequence[SpaceSize],
-        neighbourhood: _Neighbourhood | Parameter = "moore",
-    ) -> None:
-        """Declare the space: a cubic lattice with open edges; arguments as `torus`."""
-        self._space(sizes, neighbourhood, wrap=False)
-
-    def _kind(self, name: str, fields: Mapping[str, _motes.Field], *, anchored: bool) -> _Kind:
-        declaration = self._declaration
-        _check_name("a kind", name, _IDENTIFIER)
-        if name in declaration.kinds:
-            message = f"{declaration.id} already has a kind {name}"
-            raise ValueError(message)
-        for field_name in fields:
-            _check_name("a field", field_name, _IDENTIFIER)
-            if field_name in _RESERVED_MEMBERS:
-                message = f"{field_name} is a member of a mote or a kind and cannot name a field"
-                raise ValueError(message)
-        kind = _Kind(name, anchored, dict(fields))
-        declaration.kinds[name] = kind
-        return kind
-
-    def patches(self, name: str, **fields: _motes.Field) -> PatchKind:
-        """Declare a kind with one mote per cell; its fields are the keywords, in storage order."""
-        return PatchKind(self._declaration, self._kind(name, fields, anchored=True))
-
-    def agents(self, name: str, **fields: _motes.Field) -> AgentKind:
-        """Declare a kind of motes that move through the space; its fields are the keywords."""
-        return AgentKind(self._declaration, self._kind(name, fields, anchored=False))
-
-    def setup(self, salt: int) -> Callable[[SetupT], SetupT]:
-        """Declare what happens once when a world is built; use it as a decorator.
-
-        Its random draws come from the stream seeded `seed ^ salt`, never the world's own.
-
-        Raises:
-            RuntimeError: When the model already has a setup.
-
-        """
-
-        def decorate(function: SetupT) -> SetupT:
-            if self._declaration.setup is not None:
-                message = f"{self._declaration.id} already has a setup"
-                raise RuntimeError(message)
-            self._declaration.setup = (salt, function)
-            return function
-
-        return decorate
-
-    def rule(
-        self,
-        name: str,
-        kind: _KindMembers,
-        mode: _RuleMode,
-        *,
-        period: int = 1,
-    ) -> Callable[[RuleT], RuleT]:
-        """Declare a rule applied to every mote of a kind each tick; use it as a decorator.
-
-        A sequential rule has each mote see the writes before it.
-
-        A synchronous rule has every mote see the state from the start of the pass.
-
-        It runs on ticks that are a multiple of `period`.
-        """
-        _kind_of(self._declaration, kind.name)
-
-        def decorate(function: RuleT) -> RuleT:
-            self._declaration.rules.append(_Rule(name, kind.name, mode, period, function))
-            return function
-
-        return decorate
 
     @overload
     def metric(self, name: str, run: Callable[[], float]) -> None: ...
@@ -2375,6 +3007,7 @@ class Model:
             "baselineTicks": declaration.baseline_ticks,
             "layers": _resolved_layers(declaration.layers, declaration.defaults),
             "agentLayers": [layer.copy() for layer in declaration.agent_layers],
+            **({"multiTier": True} if len(declaration.tiers) > 1 else {}),
         }
 
     def build(self, seed: int, values: Mapping[str, ParameterValue] | None = None) -> Simulation:
