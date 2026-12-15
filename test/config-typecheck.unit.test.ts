@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { dirname, join, relative } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
+import { uncheckedProjects } from "./support/typecheck-projects.ts";
 
 const ROOT = join(import.meta.dirname, "..");
 const PROJECTS = ["tsconfig.json", "app/tsconfig.json"];
@@ -50,5 +51,34 @@ describe("typechecked configuration files", () => {
       expect(options.composite, project).toBeUndefined();
       expect(options.declaration, project).toBeUndefined();
     }
+  });
+
+  describe("every tracked tsconfig", () => {
+    const packages = [
+      { directory: "", name: "root", scripts: { typecheck: "tsc --noEmit -p tsconfig.json" } },
+      { directory: "app", name: "app", scripts: { typecheck: "tsc --noEmit" } },
+    ];
+    const tracked = ["tsconfig.json", "app/tsconfig.json", "tsconfig.stray.json"];
+
+    it("is named by a typecheck the CI runs, so a new one left out is found", () => {
+      expect(
+        uncheckedProjects(tracked, packages, ["pnpm typecheck", "pnpm --filter app typecheck"]),
+      ).toEqual(["tsconfig.stray.json"]);
+    });
+
+    it("is not covered by a typecheck script the CI never runs", () => {
+      expect(uncheckedProjects(["app/tsconfig.json"], packages, ["pnpm typecheck"])).toEqual([
+        "app/tsconfig.json",
+      ]);
+    });
+
+    it("is covered when a script names it with --project, in any package", () => {
+      const named = [
+        { directory: "", name: "root", scripts: { check: "tsc --noEmit --project packages/x" } },
+      ];
+      expect(uncheckedProjects(["packages/x/tsconfig.json"], named, ["pnpm run check"])).toEqual(
+        [],
+      );
+    });
   });
 });
