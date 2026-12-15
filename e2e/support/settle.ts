@@ -49,7 +49,7 @@ export async function settleColours(page: Page): Promise<void> {
 }
 
 /**
- * Waits for the page's colours to settle with the pointer where it is, for a surface that closes itself when the pointer is not on it: a toast closes after a few seconds, and Mantine holds it open while the pointer rests on it.
+ * Waits for the page's colours to settle with the pointer where it is, for a surface that closes itself when neither the pointer nor the focus is on it: a toast closes after a few seconds, and the app holds it open while its dismiss button has the focus.
  * @param page - The page.
  */
 export async function settleColoursInPlace(page: Page): Promise<void> {

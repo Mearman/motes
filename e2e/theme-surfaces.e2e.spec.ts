@@ -83,8 +83,8 @@ for (const scheme of SCHEMES) {
       await page.getByRole("button", { name: "Copy link" }).click();
       const toast = page.locator(".mantine-Notification-root").first();
       await expect(toast).toBeVisible();
-      // A toast closes itself unless the pointer rests on it, so the pointer is put there and the colours settle with it in place.
-      await toast.hover();
+      // A toast closes itself unless the pointer or the focus is on it. The focus is put on its dismiss button, which needs no wait for the toast to stop sliding in, so the colours settle with it in place however long that takes.
+      await toast.getByRole("button", { name: "Dismiss" }).focus();
       await settleColoursInPlace(page);
       const failures: unknown = await page.evaluate(
         textContrast(".mantine-Notification-root, .mantine-Notification-root *", TEXT_MIN),
