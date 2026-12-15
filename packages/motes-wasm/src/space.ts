@@ -726,6 +726,7 @@ export function createOrbitalSystemSpace(
     ...(options.secondsPerTick === undefined ? {} : { secondsPerTick: options.secondsPerTick }),
     starName: options.starName,
   };
+
   return wrapOrbital(engine().EngineSpace.orbitalSystem(toEngineJson(payload)));
 }
 
@@ -770,7 +771,7 @@ export function createRingSystemSpace(options: Readonly<RingSystemOptions>): Orb
  * @param handle - The engine's space.
  * @returns The space.
  */
-function wrapOrbital(handle: EngineSpaceHandle): OrbitalSystemSpace {
+function wrapOrbital(handle: Readonly<EngineSpaceHandle>): OrbitalSystemSpace {
   const base = spaceOf(handle);
   const orbital: OrbitalSystemSpace = {
     ...base,

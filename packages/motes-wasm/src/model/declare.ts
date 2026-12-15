@@ -12,7 +12,6 @@ import type {
   Model,
   ModelOptions,
   MoteList,
-  SpaceSize,
   Parameter,
   PatchKind,
   Tier,
@@ -339,7 +338,7 @@ function tierMembers(
 
       return declareKind(declaration, { anchored: true, fields, name, tier });
     },
-    ringSystem: (star, bodies, ring, sectors, spin) => {
+    ringSystem: ({ bodies, ring, sectors, spin, star }) => {
       const index = declaration.tiers.findIndex((found) => found.name === ring.name);
       if (index < 0) {
         throw new RangeError(`${declaration.id} has no tier ${ring.name}`);
@@ -483,7 +482,7 @@ export function model(id: string, options: Readonly<ModelOptions> = {}): Model {
 
       return new ChoiceParameter(name);
     },
-    coupling: (name, parent, child, period, ledgers, down, up) => {
+    coupling: (name, { child, down, ledgers, parent, period, up }) => {
       checkName("a coupling", name, MODEL_ID);
       const [from, to] = [tierIndex(declaration, parent), tierIndex(declaration, child)];
       if (from === to) {

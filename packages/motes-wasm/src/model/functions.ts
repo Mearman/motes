@@ -19,6 +19,7 @@ import { handleOf, isPoint, listOf, moteOf } from "./motes.ts";
 import { indicesBelow } from "./work.ts";
 import type {
   AgentKind,
+  Emission,
   FieldRef,
   Fields,
   Indexed,
@@ -835,28 +836,16 @@ export function groupSizes(
 
 /**
  * Queues a signal, which arrives at its target's cell on a later tick. Only in a rule.
- * @param channel - The channel it travels on.
- * @param kind - What it means, a whole number the rules of the receiving cell read nothing of but its value.
- * @param from - The cell it leaves.
- * @param to - The cell it arrives at.
- * @param arrives - The tick it arrives on, after the running one.
- * @param value - The number it carries.
+ * @param signal - The channel it travels on, a whole number saying what it means, the cell it leaves and the cell it arrives at, the tick it arrives on and the number it carries.
  */
-export function emit(
-  channel: number,
-  kind: number,
-  from: number,
-  to: number,
-  arrives: number,
-  value: number,
-): void {
+export function emit(signal: Readonly<Emission>): void {
   current().access.emit({
-    channel,
-    deliverTick: arrives,
-    kind,
-    payload: [value, NONE, NONE, NONE],
-    source: from,
-    target: to,
+    channel: signal.channel,
+    deliverTick: signal.arrives,
+    kind: signal.kind,
+    payload: [signal.value, NONE, NONE, NONE],
+    source: signal.from,
+    target: signal.to,
   });
 }
 

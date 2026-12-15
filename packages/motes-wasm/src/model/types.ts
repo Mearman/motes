@@ -278,6 +278,46 @@ export interface Body {
   readonly speed: number;
 }
 
+/** The star system of a topopolis ring: the star and the planets, then the ring's sectors and docks. */
+export interface RingSystem {
+  /** The star's name. */
+  readonly star: string;
+  /** The star and the planets, in cell order. */
+  readonly bodies: readonly Body[];
+  /** The tier whose space is the topopolis. */
+  readonly ring: Tier;
+  /** How many sectors, a whole number of at least 1. */
+  readonly sectors: number;
+  /** The angle, in radians, that the ring's bodies turn about the star each tick. */
+  readonly spin: number;
+}
+
+/** A coupling between two tiers: the tiers, how often it runs, the conserved fields it keeps a ledger of and its hooks. */
+export interface Coupling {
+  /** The tier above. */
+  readonly parent: Tier;
+  /** The tier below. */
+  readonly child: Tier;
+  /** The parent's ticks per run of the coupling, at least 1. */
+  readonly period: number;
+  /** Pairs of a conserved field of the parent and one of the child, of one quantum. */
+  readonly ledgers: readonly (readonly [FieldRef, FieldRef])[];
+  /** Runs before the child steps. */
+  readonly down: () => void;
+  /** Runs after the child steps. */
+  readonly up: () => void;
+}
+
+/** A signal to queue: the channel it travels on, a whole number saying what it means, the cells it leaves and arrives at, the tick it arrives on and the number it carries. */
+export interface Emission {
+  readonly channel: number;
+  readonly kind: number;
+  readonly from: number;
+  readonly to: number;
+  readonly arrives: number;
+  readonly value: number;
+}
+
 /** The members that declare a world: its space, its kinds, its setup and its rules. A model of one world has them itself; a model of tiers has them on each tier. */
 export interface TierMembers {
   /**
@@ -362,15 +402,11 @@ export interface TierMembers {
    */
   topopolis: (segments: SpaceSize, axial: SpaceSize, circumferential: SpaceSize, shells: SpaceSize) => void;
   /**
-   * Declares the space: the star system of another tier's topopolis, its cells the given bodies in order, then `sectors` sectors along the ring's centreline, then a body at each of the ring's docks, every one of the ring's bodies turning about the star by `spin` each tick. A position is a point in astronomical units.
-   * @param star - The star's name.
-   * @param bodies - The star and the planets, in cell order.
-   * @param ring - The tier whose space is the topopolis.
-   * @param sectors - How many sectors, a whole number of at least 1.
-   * @param spin - The angle the ring's bodies turn each tick, in radians.
+   * Declares the space: the star system of another tier's topopolis, its cells the given bodies in order, then the ring's sectors along its centreline, then a body at each of the ring's docks, every one of the ring's bodies turning about the star by `spin` each tick. A position is a point in astronomical units.
+   * @param system - The star's name, the star and the planets in cell order, the tier whose space is the topopolis, how many sectors (a whole number of at least 1) and the angle in radians the ring's bodies turn each tick.
    * @throws Error when the tier already has a space.
    */
-  ringSystem: (star: string, bodies: readonly Body[], ring: Tier, sectors: number, spin: number) => void;
+  ringSystem: (system: Readonly<RingSystem>) => void;
 }
 
 /** A tier of a model: a world of its own in the model's atlas, declared with the members of a world. */
@@ -417,23 +453,10 @@ export interface Model extends TierMembers {
   /**
    * Declares a coupling between two tiers: each tick, `down` runs before the child steps and `up` after it, and the ledgers keep each pair of conserved fields' total across the two tiers. A coupling reads and writes any kind of either tier, and `watermark` records when it synchronised a cell.
    * @param name - Lower-case words joined by hyphens or underscores.
-   * @param parent - The tier above.
-   * @param child - The tier below.
-   * @param period - The parent's ticks per run of the coupling, at least 1.
-   * @param ledgers - Pairs of a conserved field of the parent and one of the child.
-   * @param down - Runs before the child steps.
-   * @param up - Runs after the child steps.
+   * @param coupling - The parent and the child, the period, the ledgers and the hooks.
    * @throws RangeError for a tier of another model, or a ledger whose fields are not of the parent and the child.
    */
-  coupling: (
-    name: string,
-    parent: Tier,
-    child: Tier,
-    period: number,
-    ledgers: readonly (readonly [FieldRef, FieldRef])[],
-    down: () => void,
-    up: () => void,
-  ) => void;
+  coupling: (name: string, coupling: Readonly<Coupling>) => void;
   /**
    * Declares a named number summarising the state. It may use `count`, `total`, `tick`, a list's reporters and arithmetic.
    * @param name - The metric's name.
