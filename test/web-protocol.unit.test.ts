@@ -118,7 +118,7 @@ function responses(): readonly WorkerResponse[] {
       centre: [HALF, 1, 2],
       entry: INSPECTED,
       type: "inspection",
-      values: [{ label: "Alive", value: 1 }],
+      values: [{ kind: "cell", label: "Alive", value: 1 }],
     },
     { message: "boom", type: "error" },
   ];

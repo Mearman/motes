@@ -141,9 +141,17 @@ describe("the world view's model", () => {
       centre: [1, 2, FRACTION],
       entry: 0,
       type: "inspection",
-      values: [{ label: "Alive", value: 1 }],
+      values: [{ kind: "cell", label: "Alive", value: 1 }],
     });
     expect(readoutText(cell)).toBe("Cell 12 at (1, 2, 0.250): Alive 1");
+    const empty = cellReadout({
+      cell: INSPECTED_CELL,
+      centre: [1, 2, FRACTION],
+      entry: 0,
+      type: "inspection",
+      values: [{ kind: "boid", label: "Horizontal velocity", value: undefined }],
+    });
+    expect(readoutText(empty)).toBe("Cell 12 at (1, 2, 0.250): Horizontal velocity No boid here");
     expect(
       readoutText({ index: 0, kind: "agent", layer: "Boids", position: [FRACTION, 0, 1] }),
     ).toBe("Boids 1 at (0.250, 0, 1)");
