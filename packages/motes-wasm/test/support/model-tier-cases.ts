@@ -24,14 +24,22 @@ const MONORAIL = 3;
 const FOCUS = { centre: 3, radius: 1 };
 
 /**
+ * The fields of the probe's patches: a conserved heat and a number seen.
+ * @returns The fields.
+ */
+function probeFields(): { readonly heat: api.FieldSpec; readonly seen: api.FieldSpec } {
+  return { heat: api.conserved(1, QUANTUM_EXPONENT), seen: api.f64(0) };
+}
+
+/**
  * A model of two tiers: a star system around a ring of segments, each with a patches kind holding a conserved heat and a number seen.
  * @returns The model and its tiers and kinds.
  */
 function tiered(): {
-  readonly body: ReturnType<api.Tier["patches"]>;
+  readonly body: api.PatchKind<ReturnType<typeof probeFields>>;
   readonly m: api.Model;
   readonly ring: api.Tier;
-  readonly segment: ReturnType<api.Tier["patches"]>;
+  readonly segment: api.PatchKind<ReturnType<typeof probeFields>>;
   readonly sky: api.Tier;
 } {
   const m = api.model("tiers");
@@ -39,14 +47,8 @@ function tiered(): {
   const ring = m.tier("ring");
   sky.ringSystem({ bodies: [STAR], ring, sectors: SECTORS, spin: SPIN, star: "Sun" });
   ring.topopolis(SEGMENTS, 1, 1, 1);
-  const body = sky.patches("body", {
-    heat: api.conserved(1, QUANTUM_EXPONENT),
-    seen: api.f64(0),
-  });
-  const segment = ring.patches("segment", {
-    heat: api.conserved(1, QUANTUM_EXPONENT),
-    seen: api.f64(0),
-  });
+  const body = sky.patches("body", probeFields());
+  const segment = ring.patches("segment", probeFields());
 
   return { body, m, ring, segment, sky };
 }
