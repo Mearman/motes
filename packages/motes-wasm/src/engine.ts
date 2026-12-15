@@ -258,7 +258,7 @@ export interface EngineModelWorldHandle {
   spaceKind: () => SpaceKind;
   centres: () => Float64Array;
   axisSizes: () => Float64Array;
-  tierCount: () => number;
+  readonly tierCount: number;
   tierSpace: (tier: number) => EngineSpaceDescriptionHandle;
   orbitalFrame: () => OrbitalFrame | null;
   segmentFrame: (segment: number, layer: string) => SegmentFrame | null;
