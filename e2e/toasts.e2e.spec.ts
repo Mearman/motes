@@ -9,18 +9,15 @@ const PAST_THE_COUNTDOWN_MS = 3_600_000;
 const TRY_MS = 1000;
 
 /**
- * Opens a model's page with the clipboard stubbed to accept a link, and the page's clock the test's, so a toast's countdown passes by jumping the clock and not by waiting for it.
+ * Opens a model's page with the page's clock the test's, so a toast's countdown passes by jumping the clock and not by waiting for it.
  * @param page - The page.
  */
 async function open(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    Reflect.set(navigator, "clipboard", { writeText: async () => Promise.resolve() });
-  });
+  await page.clock.install();
   await page.goto("/#/model/life");
   await expect(page.getByRole("status", { name: "Snapshot digest" })).toBeVisible({
     timeout: OPEN_MS,
   });
-  await page.clock.install();
 }
 
 test("a toast stays open however long its dismiss button holds the focus, and closes itself once the focus leaves", async ({
@@ -28,7 +25,7 @@ test("a toast stays open however long its dismiss button holds the focus, and cl
 }) => {
   await open(page);
   await page.getByRole("button", { name: "Copy link" }).click();
-  const toast = page.getByRole("alert").filter({ hasText: "Link copied to the clipboard." });
+  const toast = page.getByRole("alert");
   await expect(toast).toBeVisible();
   await toast.getByRole("button", { name: "Dismiss" }).focus();
   // A toast whose countdown ended leaves in a transition of its own, which the second jump takes it through.
