@@ -198,10 +198,10 @@ test("a block dragged from the toolbox into a rule joins the program and undo ta
   await showView(page, "Blocks");
   await showView(page, "TypeScript");
   const blocks = viewFrame(page, "Blocks");
-  // The program's own blocks, not the toolbox's flyout, whose blocks stay in the page while it is open.
+  // The program's own blocks, not the toolbox's flyout, whose blocks stay in the page while it is open, and not the shadows under its sockets, which Blockly draws again as a socket changes.
   const count = async (): Promise<number> =>
     blocks
-      .locator(".blocklySvg > .blocklyWorkspace > .blocklyBlockCanvas .blocklyDraggable")
+      .locator(".blocklySvg > .blocklyWorkspace > .blocklyBlockCanvas .blocklyDraggable:not(.blocklyShadow)")
       .count();
   const area = await blocks.getByRole("region", { exact: true, name: "Blocks" }).boundingBox();
   if (area === null) {
