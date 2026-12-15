@@ -214,8 +214,11 @@ globalStyle(`${workspace} .blocklyToolboxCategoryLabel, ${workspace} .blocklyTre
   fontSize: vars.fontSizes.sm,
 });
 
-globalStyle(`${page} .blocklyTreeRow:focus-visible, ${page} .blocklyToolboxCategory:focus-visible`, {
-  outline: `${rem(2)} solid ${vars.colors.primaryColors.filled}`,
-});
+globalStyle(
+  `${page} .blocklyTreeRow:focus-visible, ${page} .blocklyToolboxCategory:focus-visible`,
+  {
+    outline: `${rem(2)} solid ${vars.colors.primaryColors.filled}`,
+  },
+);
 
 globalStyle(`${workspace} .blocklyMainBackground`, { stroke: "none" });
