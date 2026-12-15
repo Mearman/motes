@@ -300,7 +300,7 @@ function StagePlot(props: StagePlotProps): ReactElement {
     <div className={stagePlot} ref={ref}>
       {drawn ? (
         <div className={stagePlotFigure}>
-          <MetricsPlot series={frame.series} ticks={frame.ticks} />
+          <MetricsPlot compact series={frame.series} ticks={frame.ticks} />
         </div>
       ) : undefined}
     </div>

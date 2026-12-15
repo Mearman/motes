@@ -26,6 +26,8 @@ import {
 
 /** The properties of the metrics plot. */
 interface MetricsPlotProps {
+  /** Leaves out the legend chips that hide a series: each series' plot is named above its line, and the Plots panel keeps the chips. */
+  readonly compact?: boolean;
   /** The sampled ticks. */
   readonly ticks: ArrayLike<number>;
   /** Each metric at the sampled ticks. */
@@ -41,9 +43,11 @@ const GRID_FRACTIONS = [HALF] as const;
 const PRECISION = 4;
 const SINGLE_POINT_RADIUS = 3;
 /** The height of a series' header line and the gap under its plot, in pixels. */
-const ROW_CHROME_PX = 24;
-/** The height of the tick labels and the legend under the plots, in pixels. */
-const LEGEND_PX = 56;
+const ROW_CHROME_PX = 20;
+/** The least height of one series' line, in pixels, below which the stage draws no plot. */
+const MIN_ROW_PX = 16;
+/** The height of the tick labels under the plots, in pixels. */
+const TICKS_PX = 24;
 /** How much of a series' colour stays when it is darkened for the light scheme: the palette's orange and sky blue are below the 3:1 contrast of graphical objects (WCAG 2.2 SC 1.4.11) on the light panel as they are, and this share of each clears it. */
 const LIGHT_SHARE = 0.7;
 
@@ -57,7 +61,7 @@ function formatValue(value: number): string {
  * @returns The height, in pixels.
  */
 export function plotHeight(series: number): number {
-  return series * (ROW_HEIGHT + ROW_CHROME_PX) + LEGEND_PX;
+  return series * (MIN_ROW_PX + ROW_CHROME_PX) + TICKS_PX;
 }
 
 /**
@@ -244,7 +248,7 @@ export function MetricsPlot(props: MetricsPlotProps): ReactElement {
       </Group>
       <Group component="figcaption" gap={6} mt={4} wrap="wrap">
         <VisuallyHidden>{summary.join("; ")}</VisuallyHidden>
-        {lines.map((line, index) => {
+        {(props.compact === true ? [] : lines).map((line, index) => {
           const isHidden = hidden.has(line.name);
           const colour = lineColour(index, scheme);
 
