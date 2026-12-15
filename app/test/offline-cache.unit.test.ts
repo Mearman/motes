@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { prepareOffline } from "../src/offline/offline-cache.ts";
+import type { PrecacheEntry } from "../src/offline/precache-manifest.ts";
 import type { CacheStore, OfflinePreparation, OfflineState } from "../src/offline/offline-cache.ts";
 
 const CACHE = "motes-python-runtime-new";
@@ -222,7 +223,7 @@ describe("preparing for offline use", () => {
   });
   describe("the shell the service worker precaches", () => {
     /** The memory caches with the precache holding the given entries of the shell. */
-    function withPrecache(held: readonly (typeof SHELL)[number][]): MemoryCaches {
+    function withPrecache(held: readonly PrecacheEntry[]): MemoryCaches {
       const caches = new MemoryCaches();
       caches.stores.set(PRECACHE, new Set(held.map((entry) => entry.key)));
 
@@ -254,7 +255,7 @@ describe("preparing for offline use", () => {
         precache: {
           cache: PRECACHE,
           entries: async () => Promise.resolve(SHELL),
-          restore: async (entry) => {
+          restore: async (entry: PrecacheEntry) => {
             restored.push(entry.url);
             caches.stores.get(PRECACHE)?.add(entry.key);
 
