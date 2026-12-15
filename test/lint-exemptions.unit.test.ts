@@ -23,10 +23,21 @@ const SWITCH_OFFS: ReadonlyMap<RegExp, RegExp> = new Map([
       "u",
     ),
   ],
-  [/\.rs$/u, new RegExp(String.raw`#!?\[(?:${["al", "low"].join("")}|${["ex", "pect"].join("")})\s*\(`, "u")],
+  [
+    /\.rs$/u,
+    new RegExp(String.raw`#!?\[(?:${["al", "low"].join("")}|${["ex", "pect"].join("")})\s*\(`, "u"),
+  ],
   [
     /\.pyi?$/u,
-    new RegExp([["#", "noqa"].join(" "), ["#", "type:", "ignore"].join(" "), ["#", "ruff:", "noqa"].join(" "), ["#", "pyright:", "ignore"].join(" ")].join("|"), "u"),
+    new RegExp(
+      [
+        ["#", "noqa"].join(" "),
+        ["#", "type:", "ignore"].join(" "),
+        ["#", "ruff:", "noqa"].join(" "),
+        ["#", "pyright:", "ignore"].join(" "),
+      ].join("|"),
+      "u",
+    ),
   ],
   [
     /(?:pyproject|Cargo)\.toml$/u,
@@ -44,15 +55,16 @@ const SWITCH_OFFS: ReadonlyMap<RegExp, RegExp> = new Map([
   ],
 ]);
 
-/** The one place an exemption is listed: each entry names the file, a fragment of the line, why the check cannot be satisfied in code and the evidence for that. */
+/** The one place an exemption is listed: each entry names the file, a fragment of the line, how many such lines the file may hold, why the check cannot be satisfied in code and the evidence for that. */
 const EXEMPTIONS = z
   .object({
     allowed: z.array(
       z.object({
-        path: z.string().min(1),
-        fragment: z.string().min(1),
-        reason: z.string().min(1),
+        count: z.number().int().positive(),
         evidence: z.string().min(1),
+        fragment: z.string().min(1),
+        path: z.string().min(1),
+        reason: z.string().min(1),
       }),
     ),
   })
@@ -82,30 +94,35 @@ function findings(): string[] {
 }
 
 /**
- * Whether a finding is one of the listed exemptions.
- * @param finding - A `path:line: text` finding.
- * @returns Whether an entry names its file and a fragment of its line.
+ * The findings an exemption covers.
+ * @param entry - A listed exemption.
+ * @param found - Every finding.
+ * @returns The findings in the entry's file that contain its fragment.
  */
-function isListed(finding: string): boolean {
-  return EXEMPTIONS.allowed.some(
-    (entry) => finding.startsWith(`${entry.path}:`) && finding.includes(entry.fragment),
+function coveredBy(
+  entry: (typeof EXEMPTIONS.allowed)[number],
+  found: readonly string[],
+): readonly string[] {
+  return found.filter(
+    (finding) => finding.startsWith(`${entry.path}:`) && finding.includes(entry.fragment),
   );
 }
 
 describe("lint and type-check exemptions", () => {
   it("are absent from every tracked source, configuration and stub, apart from the listed ones", () => {
-    expect(findings().filter((finding) => !isListed(finding))).toEqual([]);
+    const found = findings();
+    const covered = new Set(EXEMPTIONS.allowed.flatMap((entry) => coveredBy(entry, found)));
+    expect(found.filter((finding) => !covered.has(finding))).toEqual([]);
   });
 
-  it("list only what still exists, so a fixed one leaves the list", () => {
+  it("number exactly what each listed exemption allows, so a fixed one leaves the list and a new one is refused", () => {
     const found = findings();
-    const stale = EXEMPTIONS.allowed.filter(
-      (entry) =>
-        !found.some(
-          (finding) => finding.startsWith(`${entry.path}:`) && finding.includes(entry.fragment),
-        ),
-    );
-    expect(stale).toEqual([]);
+    const counts = EXEMPTIONS.allowed.map((entry) => ({
+      allowed: entry.count,
+      found: coveredBy(entry, found).length,
+      path: entry.path,
+    }));
+    expect(counts.filter((count) => count.allowed !== count.found)).toEqual([]);
   });
 
   it("recognise each switch-off in the form it takes in its language", () => {
