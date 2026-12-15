@@ -1,4 +1,4 @@
-import type { Neighbourhood } from "../space.ts";
+import type { Neighbourhood, OrbitalBodyKind } from "../space.ts";
 import type { FieldSpec } from "../world.ts";
 import type {
   ModelCategory,
@@ -18,6 +18,8 @@ export interface Schedule {
   readonly mode: RuleMode;
   /** At least 1. */
   readonly period: number;
+  /** Visits only the cells woken for the tick and those within this many steps of them, instead of every mote: a non-negative whole number. A rule over a tier of more cells than one tick may visit needs it. */
+  readonly halo?: number;
 }
 
 /** The fields of a kind by name, each declared with `u8`, `i32`, `f64` or `conserved`. */
@@ -262,34 +264,22 @@ export interface ChoiceOptions {
   readonly choices: readonly ParameterValue[];
 }
 
-/** The members of a model. */
-export interface Model {
-  /** The model's id. */
-  readonly id: string;
-  /**
-   * Declares an integer parameter.
-   * @param name - A lower-case name with underscores.
-   * @param options - The default, the range and the unit.
-   * @returns The parameter.
-   * @throws RangeError for a default outside the range or a name already used.
-   */
-  integer: (name: string, options: Readonly<IntegerOptions>) => Parameter<number>;
-  /**
-   * Declares a real parameter.
-   * @param name - A lower-case name with underscores.
-   * @param options - The default, the range, the scale and the unit.
-   * @returns The parameter.
-   * @throws RangeError for a default outside the range or a name already used.
-   */
-  real: (name: string, options: Readonly<RealOptions>) => Parameter<number>;
-  /**
-   * Declares a parameter that is one of a list.
-   * @param name - A lower-case name with underscores.
-   * @param options - The default and the choices.
-   * @returns The parameter.
-   * @throws RangeError for a default that is not a choice or a name already used.
-   */
-  choice: (name: string, options: Readonly<ChoiceOptions>) => Parameter;
+/** A body of a star system that comes before a ring's sectors and docks: the star or a planet. */
+export interface Body {
+  /** Its name in an interface. */
+  readonly name: string;
+  /** What it is. */
+  readonly bodyKind: OrbitalBodyKind;
+  /** Its distance from the star, in astronomical units: 0 for the star. */
+  readonly au: number;
+  /** Its angle about the star at tick 0, in radians. */
+  readonly angle: number;
+  /** The angle it turns about the star each tick, in radians. */
+  readonly speed: number;
+}
+
+/** The members that declare a world: its space, its kinds, its setup and its rules. A model of one world has them itself; a model of tiers has them on each tier. */
+export interface TierMembers {
   /**
    * Declares the space: a cubic lattice whose axes all wrap.
    * @param sizes - The cells along each axis: numbers, parameters or functions of the parameters.
@@ -361,6 +351,88 @@ export interface Model {
     kind: PatchKind<F> | AgentKind<F>,
     schedule: RuleMode | Readonly<Schedule>,
     run: (me: Mote<F>) => void,
+  ) => void;
+  /**
+   * Declares the space: a torus-knot topopolis in the engine's canonical geometry, a ring of segments around the star, each a cylinder of axial, circumferential and radial cells. A cell is numbered segment by segment, then axial, circumferential and radial within a segment, the last fastest.
+   * @param segments - The segments of the ring: a number, a parameter or a function of the parameters, a whole number of at least 3.
+   * @param axial - The cells along a segment, a whole number of at least 1.
+   * @param circumferential - The cells around a segment, a whole number of at least 1.
+   * @param shells - The radial shells, a whole number of at least 1.
+   * @throws Error when the tier already has a space.
+   */
+  topopolis: (segments: SpaceSize, axial: SpaceSize, circumferential: SpaceSize, shells: SpaceSize) => void;
+  /**
+   * Declares the space: the star system of another tier's topopolis, its cells the given bodies in order, then `sectors` sectors along the ring's centreline, then a body at each of the ring's docks, every one of the ring's bodies turning about the star by `spin` each tick. A position is a point in astronomical units.
+   * @param star - The star's name.
+   * @param bodies - The star and the planets, in cell order.
+   * @param ring - The tier whose space is the topopolis.
+   * @param sectors - How many sectors, a whole number of at least 1.
+   * @param spin - The angle the ring's bodies turn each tick, in radians.
+   * @throws Error when the tier already has a space.
+   */
+  ringSystem: (star: string, bodies: readonly Body[], ring: Tier, sectors: number, spin: number) => void;
+}
+
+/** A tier of a model: a world of its own in the model's atlas, declared with the members of a world. */
+export interface Tier extends TierMembers {
+  /** The tier's name. */
+  readonly name: string;
+}
+
+/** The members of a model. */
+export interface Model extends TierMembers {
+  /** The model's id. */
+  readonly id: string;
+  /**
+   * Declares an integer parameter.
+   * @param name - A lower-case name with underscores.
+   * @param options - The default, the range and the unit.
+   * @returns The parameter.
+   * @throws RangeError for a default outside the range or a name already used.
+   */
+  integer: (name: string, options: Readonly<IntegerOptions>) => Parameter<number>;
+  /**
+   * Declares a real parameter.
+   * @param name - A lower-case name with underscores.
+   * @param options - The default, the range, the scale and the unit.
+   * @returns The parameter.
+   * @throws RangeError for a default outside the range or a name already used.
+   */
+  real: (name: string, options: Readonly<RealOptions>) => Parameter<number>;
+  /**
+   * Declares a parameter that is one of a list.
+   * @param name - A lower-case name with underscores.
+   * @param options - The default and the choices.
+   * @returns The parameter.
+   * @throws RangeError for a default that is not a choice or a name already used.
+   */
+  choice: (name: string, options: Readonly<ChoiceOptions>) => Parameter;
+  /**
+   * Declares a tier: a world of its own, stepped in declaration order with the others in one atlas. A model is either one world, declared on the model itself, or tiers, each declared with `tier` before anything is declared to it.
+   * @param name - A lower-case name with underscores.
+   * @returns The tier.
+   * @throws Error when the model is already declared as one world; RangeError for a name already used.
+   */
+  tier: (name: string) => Tier;
+  /**
+   * Declares a coupling between two tiers: each tick, `down` runs before the child steps and `up` after it, and the ledgers keep each pair of conserved fields' total across the two tiers. A coupling reads and writes any kind of either tier, and `watermark` records when it synchronised a cell.
+   * @param name - Lower-case words joined by hyphens or underscores.
+   * @param parent - The tier above.
+   * @param child - The tier below.
+   * @param period - The parent's ticks per run of the coupling, at least 1.
+   * @param ledgers - Pairs of a conserved field of the parent and one of the child.
+   * @param down - Runs before the child steps.
+   * @param up - Runs after the child steps.
+   * @throws RangeError for a tier of another model, or a ledger whose fields are not of the parent and the child.
+   */
+  coupling: (
+    name: string,
+    parent: Tier,
+    child: Tier,
+    period: number,
+    ledgers: readonly (readonly [FieldRef, FieldRef])[],
+    down: () => void,
+    up: () => void,
   ) => void;
   /**
    * Declares a named number summarising the state. It may use `count`, `total`, `tick`, a list's reporters and arithmetic.

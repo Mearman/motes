@@ -1,5 +1,5 @@
 import type { Rng } from "../functions.ts";
-import type { Space } from "../space.ts";
+import type { Link, OrbitalBodyKind, Space } from "../space.ts";
 import type {
   AgentLayerSpec,
   LayerSpec,
@@ -7,7 +7,7 @@ import type {
   ParameterValue,
   Values,
 } from "../models.ts";
-import type { SpawnInit } from "../world.ts";
+import type { Signal, SpawnInit } from "../world.ts";
 import type { HandleClass, MoteHandle } from "./motes.ts";
 import type {
   Fields,
@@ -26,6 +26,8 @@ export interface KindDeclaration {
   readonly name: string;
   readonly anchored: boolean;
   readonly fields: Fields;
+  /** The index of the tier the kind lives in: 0 for a model of one world. */
+  readonly tier: number;
 }
 
 /** A rule as declared: `run` takes the handle of the visited mote. */
@@ -34,6 +36,8 @@ export interface RuleDeclaration {
   readonly kind: string;
   readonly mode: RuleMode;
   readonly period: number;
+  /** Present for a rule that visits only the woken cells and the cells within this many steps of them, as `active` scope does; absent for a rule that visits every mote. */
+  readonly halo?: number;
   readonly run: (handle: MoteHandle) => void;
 }
 
@@ -62,8 +66,62 @@ export interface SphereDeclaration {
   readonly frequency: SpaceSize;
 }
 
+/** A torus-knot topopolis as declared, in the engine's canonical geometry: each count may be a parameter or a function of the parameters, resolved when a world is built. */
+export interface TopopolisDeclaration {
+  readonly shape: "topopolis";
+  readonly segments: SpaceSize;
+  readonly axial: SpaceSize;
+  readonly circumferential: SpaceSize;
+  readonly shells: SpaceSize;
+}
+
+/** A body of a star system as declared: everything but where the engine puts a ring's sectors and docks. */
+export interface BodyDeclaration {
+  readonly name: string;
+  readonly bodyKind: OrbitalBodyKind;
+  readonly au: number;
+  readonly angle: number;
+  readonly speed: number;
+}
+
+/** The star system of a topopolis ring as declared: its bodies before the ring's, the tier whose topopolis is the ring, and how its sectors are placed and turn. */
+export interface RingSystemDeclaration {
+  readonly shape: "ringSystem";
+  readonly star: string;
+  readonly bodies: readonly BodyDeclaration[];
+  /** The index of the tier whose space is the ring. */
+  readonly ring: number;
+  readonly sectors: number;
+  readonly spin: number;
+}
+
 /** The space as declared. */
-export type SpaceDeclaration = LatticeDeclaration | SmallWorldDeclaration | SphereDeclaration;
+export type SpaceDeclaration =
+  | LatticeDeclaration
+  | SmallWorldDeclaration
+  | SphereDeclaration
+  | TopopolisDeclaration
+  | RingSystemDeclaration;
+
+/** A tier of a model as declared: a world of its own, with its space, rules and setup. A model of one world has one tier with no name. */
+export interface TierDeclaration {
+  /** The tier's name; absent for the one tier of a model of one world. */
+  readonly name: string | undefined;
+  readonly rules: RuleDeclaration[];
+  space: SpaceDeclaration | undefined;
+  setup: { readonly salt: number; readonly run: () => void } | undefined;
+}
+
+/** A coupling between two tiers as declared: its ledgers of conserved fields, and the hooks run before the child's step (`down`) and after it (`up`). */
+export interface CouplingDeclaration {
+  readonly name: string;
+  readonly parent: number;
+  readonly child: number;
+  readonly period: number;
+  readonly ledgers: readonly (readonly [FieldRef, FieldRef])[];
+  readonly down: () => void;
+  readonly up: () => void;
+}
 
 /** Everything `build` needs, collected by the declaring members. */
 export interface Declaration {
@@ -71,15 +129,16 @@ export interface Declaration {
   readonly options: ModelOptions;
   readonly parameters: Map<string, ParameterSpec>;
   readonly defaults: Map<string, ParameterValue>;
+  /** Every kind of every tier: a kind's name is unique across the tiers, so it names its tier. */
   readonly kinds: Map<string, KindDeclaration>;
-  readonly rules: RuleDeclaration[];
+  /** The tiers, in order: one unnamed tier for a model of one world. */
+  readonly tiers: TierDeclaration[];
+  readonly couplings: CouplingDeclaration[];
   readonly metrics: Map<string, () => number>;
   readonly layers: DeclaredLayer[];
   readonly agentLayers: AgentLayerSpec[];
   /** The handle class of each kind, made on first use. */
   readonly handles: Map<string, HandleClass>;
-  space: SpaceDeclaration | undefined;
-  setup: { readonly salt: number; readonly run: () => void } | undefined;
 }
 
 /** A layer as declared: its range's ends are not yet evaluated, since they may read parameters. */
@@ -102,6 +161,18 @@ export interface Access {
   readonly slots: (kind: string) => readonly number[];
   readonly count: (kind: string) => number;
   readonly total: (kind: string, field: string) => number;
+  /** The signals delivered to the visited mote's cell this tick. */
+  readonly signals: () => readonly Signal[];
+  /** Queues a signal. */
+  readonly emit: (signal: Readonly<Signal>) => void;
+  /** The links leaving the visited mote's cell on a channel. */
+  readonly links: (channel: number) => readonly Link[];
+  /** The cells of a kind's tier that are woken for the next tick. */
+  readonly woken: (kind: string) => readonly number[];
+  /** Adds a focus region to the setup's tier. */
+  readonly focus: (id: number, centre: number, radius: number) => void;
+  /** Records the tick a cell of a kind's tier was last synchronised at. */
+  readonly watermark: (kind: string, cell: number, tick: number) => void;
 }
 
 /** A running callback's surroundings: the declaration, the values and space of its world, and what it may do. */
@@ -110,7 +181,10 @@ export interface Frame {
   /** The world's seed, as an unsigned 32-bit integer. */
   readonly seed: number;
   readonly values: Values;
+  /** The space of the tier the callback acts in: a rule's or a setup's own, tier 0's in a metric, the child's in a coupling. */
   readonly space: Space;
+  /** The space of each tier, by index: one for a model of one world. */
+  readonly tierSpaces: readonly Space[];
   readonly access: Access;
   /** The steps the world's callbacks have done in the setup, tick or metrics reading in progress. */
   readonly work: Work;
