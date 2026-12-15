@@ -170,17 +170,19 @@ const LAST_STEP = `(() => {
   return { bottom: lowest.bottom, left: lowest.left };
 })()`;
 
+/** A point on the page, in pixels. */
+interface Point {
+  readonly x: number;
+  readonly y: number;
+}
+
 /**
  * Drags with the pointer from one point to another in steps, as a hand does.
  * @param page - The page.
  * @param from - Where the pointer grabs.
  * @param to - Where it lets go.
  */
-async function dragPointer(
-  page: Page,
-  from: { readonly x: number; readonly y: number },
-  to: { readonly x: number; readonly y: number },
-): Promise<void> {
+async function dragPointer(page: Page, from: Point, to: Point): Promise<void> {
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
   await page.mouse.move(from.x + GRAB_PX, from.y + GRAB_PX, { steps: 4 });
@@ -201,7 +203,9 @@ test("a block dragged from the toolbox into a rule joins the program and undo ta
   // The program's own blocks, not the toolbox's flyout, whose blocks stay in the page while it is open, and not the shadows under its sockets, which Blockly draws again as a socket changes.
   const count = async (): Promise<number> =>
     blocks
-      .locator(".blocklySvg > .blocklyWorkspace > .blocklyBlockCanvas .blocklyDraggable:not(.blocklyShadow)")
+      .locator(
+        ".blocklySvg > .blocklyWorkspace > .blocklyBlockCanvas .blocklyDraggable:not(.blocklyShadow)",
+      )
       .count();
   const area = await blocks.getByRole("region", { exact: true, name: "Blocks" }).boundingBox();
   if (area === null) {
@@ -227,7 +231,8 @@ test("a block dragged from the toolbox into a rule joins the program and undo ta
   await expect(letBlock).toBeInViewport();
   const from = await letBlock.boundingBox();
   const last: unknown = await page.evaluate(LAST_STEP);
-  const left = typeof last === "object" && last !== null && "left" in last ? Number(last.left) : NaN;
+  const left =
+    typeof last === "object" && last !== null && "left" in last ? Number(last.left) : NaN;
   const bottom =
     typeof last === "object" && last !== null && "bottom" in last ? Number(last.bottom) : NaN;
   if (from === null || Number.isNaN(left) || Number.isNaN(bottom)) {
