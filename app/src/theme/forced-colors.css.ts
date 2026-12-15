@@ -41,3 +41,17 @@ export const forcedTab = style({
     },
   },
 });
+
+/** A button that is a toggle, outlined in the highlight while it is pressed, since its tint is gone. */
+export const forcedPressed = style({
+  selectors: {
+    '&[aria-pressed="true"]': {
+      "@media": {
+        [FORCED]: {
+          outline: `${String(TAB_UNDERLINE_PX)}px solid Highlight`,
+          outlineOffset: "-3px",
+        },
+      },
+    },
+  },
+});
