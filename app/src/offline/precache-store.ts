@@ -11,7 +11,7 @@ export interface PrecacheWriter {
  * @param response - The file's response.
  */
 export async function storePrecached(
-  cache: PrecacheWriter,
+  cache: Readonly<PrecacheWriter>,
   key: string,
   response: Response,
 ): Promise<void> {
