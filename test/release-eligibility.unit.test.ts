@@ -5,6 +5,7 @@ import {
   CRATES_IO_DAILY_VERSION_CAP,
   MIN_RELEASE_INTERVAL_HOURS,
   MIN_RELEASE_INTERVAL_MS,
+  WAIT_SLICE_MS,
   decide,
   releases,
   run,
@@ -132,6 +133,15 @@ function world(states: readonly Snapshot[], start: Date) {
   };
 }
 
+/**
+ * The sum of the sleeps.
+ * @param sleeps - The durations slept, in milliseconds.
+ * @returns Their total.
+ */
+function total(sleeps: readonly number[]): number {
+  return sleeps.reduce((sum, ms) => sum + ms, 0);
+}
+
 describe("running a mode", () => {
   const HOUR_AGO = ago(HOUR_MS);
 
@@ -146,10 +156,31 @@ describe("running a mode", () => {
     expect(run("manual", "a", env).eligible).toBe(true);
   });
 
-  it("wait sleeps exactly the remaining interval and then releases the tip", () => {
+  it("wait sleeps the whole remaining interval in total and then releases the tip", () => {
     const { env, sleeps } = world([{ commits: [FIX], lastReleaseAt: HOUR_AGO, tip: "a" }], NOW);
     expect(run("wait", "a", env).eligible).toBe(true);
-    expect(sleeps).toEqual([MIN_RELEASE_INTERVAL_MS - HOUR_MS]);
+    expect(total(sleeps)).toBe(MIN_RELEASE_INTERVAL_MS - HOUR_MS);
+  });
+
+  it("wait never sleeps for more than one slice at a time", () => {
+    const { env, sleeps } = world([{ commits: [FIX], lastReleaseAt: HOUR_AGO, tip: "a" }], NOW);
+    run("wait", "a", env);
+    expect(sleeps.length).toBeGreaterThan(1);
+    expect(Math.max(...sleeps)).toBeLessThanOrEqual(WAIT_SLICE_MS);
+  });
+
+  it("wait gives way within one slice of a newer commit appearing, not after the whole interval", () => {
+    const { env, sleeps } = world(
+      [
+        { commits: [FIX], lastReleaseAt: HOUR_AGO, tip: "a" },
+        { commits: [FIX], lastReleaseAt: HOUR_AGO, tip: "b" },
+      ],
+      NOW,
+    );
+    const decision = run("wait", "a", env);
+    expect(decision.eligible).toBe(false);
+    expect(decision.reason).toBe("a newer commit on main will release instead");
+    expect(total(sleeps)).toBeLessThanOrEqual(WAIT_SLICE_MS);
   });
 
   it("wait gives way when a newer commit has reached main, without sleeping", () => {
@@ -178,6 +209,7 @@ describe("running a mode", () => {
     );
     expect(run("wait", "a", env).eligible).toBe(false);
     expect(sleeps).toHaveLength(1);
+    expect(total(sleeps)).toBeLessThanOrEqual(WAIT_SLICE_MS);
   });
 
   it("wait does not release if another release was cut during the sleep, and waits again for the new interval", () => {
@@ -190,7 +222,7 @@ describe("running a mode", () => {
       NOW,
     );
     expect(run("wait", "a", env).eligible).toBe(true);
-    expect(sleeps).toHaveLength(2);
+    expect(total(sleeps)).toBe(2 * HOUR_MS + MIN_RELEASE_INTERVAL_MS);
   });
 
   it("wait does not sleep when nothing would release", () => {
