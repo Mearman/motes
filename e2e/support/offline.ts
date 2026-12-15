@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { BrowserContext, Page } from "@playwright/test";
+import { precacheEntries } from "../../app/src/offline/precache-manifest.ts";
 
 /** One visit's download of the whole app, the Python runtime included, about thirty megabytes, on a shared machine or across the internet; this only guards against a hang. */
 export const READY_MS = 300_000;
@@ -248,14 +249,17 @@ export async function controlled(page: Page): Promise<boolean> {
   return page.evaluate<boolean>("navigator.serviceWorker.controller !== null");
 }
 
+/** An origin to resolve the manifest's paths against, so they come back as they are written. */
+const MANIFEST_ORIGIN = "https://motes.invalid/";
+
 /**
  * The files a generated service worker precaches, read from its precache manifest.
  * @param source - The service worker's source.
  * @returns The paths below the app's base, as the manifest lists them.
  */
 export function precacheManifest(source: string): string[] {
-  return [...source.matchAll(/\{url:"(?<url>[^"]+)",revision:/gu)].map(
-    (match) => match.groups?.url ?? "",
+  return precacheEntries(source, `${MANIFEST_ORIGIN}sw.js`).map((entry) =>
+    entry.url.slice(MANIFEST_ORIGIN.length),
   );
 }
 

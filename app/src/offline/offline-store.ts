@@ -2,8 +2,10 @@ import { useSyncExternalStore } from "react";
 import { pythonRuntimeAddresses } from "../runtime/python-files.ts";
 import { installWithRetries } from "./install-retry.ts";
 import { prepareOffline } from "./offline-cache.ts";
-import type { OfflineState } from "./offline-cache.ts";
-import { PYTHON_CACHE_PREFIX } from "./paths.ts";
+import type { OfflineState, ShellPrecache } from "./offline-cache.ts";
+import { PYTHON_CACHE_PREFIX, SERVICE_WORKER_FILE } from "./paths.ts";
+import { precacheEntries } from "./precache-manifest.ts";
+import type { PrecacheEntry } from "./precache-manifest.ts";
 import { installFailure, onInstallFailure, registerAgain } from "./service-worker.ts";
 
 /** The pause between reads of a file the service worker is still storing, and how many reads it gets: about ten seconds in all, far longer than a cache write takes. */
@@ -102,6 +104,42 @@ async function fetchFile(url: string): Promise<void> {
   await response.arrayBuffer();
 }
 
+/** The address of the service worker's script, whose precache manifest names the files of the shell. */
+function serviceWorkerAddress(): string {
+  return new URL(`${import.meta.env.BASE_URL}${SERVICE_WORKER_FILE}`, location.href).href;
+}
+
+/**
+ * The service worker's precache of the shell: the files its build lists, in the cache Workbox names after the scope.
+ * @returns The precache to check.
+ */
+function shellPrecache(): ShellPrecache {
+  const script = serviceWorkerAddress();
+  // Workbox names its precache after the service worker's scope, which is the base.
+  const cache = `workbox-precache-v2-${new URL(import.meta.env.BASE_URL, location.href).href}`;
+
+  return {
+    cache,
+    entries: async () => {
+      // The script is never cached, so the build it names is the deployed one; read past the HTTP cache all the same, so an earlier visit's copy is not the manifest.
+      const response = await fetch(script, { cache: "no-store" });
+      if (!response.ok) {
+        throw new Error(`${script} answered ${String(response.status)}`);
+      }
+
+      return precacheEntries(await response.text(), script);
+    },
+    restore: async (entry: PrecacheEntry) => {
+      // Past the HTTP cache, which may hold the partial or failed response that cost the install this file.
+      const response = await fetch(entry.url, { cache: "reload" });
+      if (!response.ok) {
+        throw new Error(`${entry.url} answered ${String(response.status)}`);
+      }
+      await (await caches.open(cache)).put(entry.key, response);
+    },
+  };
+}
+
 async function storedBytes(): Promise<number | undefined> {
   // Browsers without the Storage API's estimate still work offline; the status then leaves the size out.
   if (!("storage" in navigator) || !("estimate" in navigator.storage)) {
@@ -124,6 +162,8 @@ export function startOffline(anyway: boolean): void {
 
     return;
   }
+  // A page that no service worker controlled when it loaded is on a first install, whose precache is checked; a later visit may be offline, when the precache cannot be compared with the build.
+  const firstInstall = navigator.serviceWorker.controller === null;
   const reinstallFirst = state.kind === "failed" && !installed;
   running = installWithRetries(
     {
@@ -134,6 +174,7 @@ export function startOffline(anyway: boolean): void {
           controlled: controlled(),
           fetchFile,
           files: pythonRuntimeAddresses(),
+          precache: firstInstall ? shellPrecache() : undefined,
           pause: async () => wait(READ_PAUSE_MS),
           reads: READS,
           report,

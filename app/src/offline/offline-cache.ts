@@ -1,4 +1,5 @@
 import type { PythonRuntimeAddress } from "../runtime/python-files.ts";
+import type { PrecacheEntry } from "./precache-manifest.ts";
 
 /** How far the app is from working offline. */
 export type OfflineState =
@@ -38,6 +39,16 @@ export interface CacheStore {
   open: (name: string) => Promise<{ match: (url: string) => Promise<Response | undefined> }>;
 }
 
+/** The service worker's precache of the app's shell, which a first install can leave short of files. */
+export interface ShellPrecache {
+  /** The name of the cache Workbox precaches the shell into. */
+  readonly cache: string;
+  /** Reads the files the build's service worker precaches. */
+  readonly entries: () => Promise<readonly PrecacheEntry[]>;
+  /** Fetches a file from the network and stores it in the precache under its key, as the install would have. */
+  readonly restore: (entry: PrecacheEntry) => Promise<void>;
+}
+
 /** What preparing for offline use reads and where it reports. */
 export interface OfflinePreparation {
   /** Settles once a service worker controls the page, and rejects with the reason when the service worker fails to install or register. It is active only after caching every file of the shell, and it claims the page as it activates. */
@@ -48,6 +59,8 @@ export interface OfflinePreparation {
   /** The prefix every Python runtime cache's name starts with; the others with it hold an earlier runtime and are deleted. */
   readonly stalePrefix: string;
   readonly files: readonly PythonRuntimeAddress[];
+  /** The shell's precache to check once the service worker controls the page, or nothing when the page was already controlled when it loaded, which is a later visit that may be offline. A failed install is retried and can leave a cache with files missing, which would be found only when the network is gone. */
+  readonly precache: ShellPrecache | undefined;
   /** Fetches a file through the service worker, settling once its whole body has arrived. */
   readonly fetchFile: (url: string) => Promise<void>;
   /** Settles after a pause, between reads of a cache the service worker is still writing. */
@@ -62,7 +75,30 @@ export interface OfflinePreparation {
 }
 
 /**
- * Makes the app work offline after one visit: waits for the service worker to cache the shell and control the page, deletes the caches of an earlier Python runtime, then fetches every Python runtime file its cache lacks, one after another, through the service worker, which stores each in that cache as the Python worker's own request would, reporting progress in bytes. Reports `ready` only once every file reads back from the cache.
+ * Checks that every file the service worker precaches is in its cache, and stores the ones the install lost.
+ * @param preparation - What it reads and writes through.
+ * @returns The address of the first file that still is not stored, or nothing when the whole shell is.
+ * @throws Error when a missing file cannot be fetched.
+ */
+async function restoreShell(preparation: OfflinePreparation): Promise<string | undefined> {
+  const { precache } = preparation;
+  if (precache === undefined) {
+    return undefined;
+  }
+  const cache = await preparation.caches.open(precache.cache);
+  const entries = await precache.entries();
+  const held = await Promise.all(entries.map(async (entry) => (await cache.match(entry.key)) !== undefined));
+  const lost = entries.filter((_, index) => held[index] !== true);
+  await Promise.all(lost.map(precache.restore));
+  const restored = await Promise.all(
+    lost.map(async (entry) => (await cache.match(entry.key)) !== undefined),
+  );
+
+  return lost.find((_, index) => restored[index] !== true)?.url;
+}
+
+/**
+ * Makes the app work offline after one visit: waits for the service worker to cache the shell and control the page, deletes the caches of an earlier Python runtime, then fetches every Python runtime file its cache lacks, one after another, through the service worker, which stores each in that cache as the Python worker's own request would, reporting progress in bytes. Reports `ready` only once every file of the shell's precache and of the Python runtime reads back from its cache, storing any file of the shell the install lost.
  * @param preparation - What it reads and where it reports.
  * @returns Settles when it has reported its last state, or with the reason the service worker failed to install, which it leaves to the caller to report.
  */
@@ -81,6 +117,18 @@ export async function prepareOffline(preparation: OfflinePreparation): Promise<P
     (key) => key.startsWith(preparation.stalePrefix) && key !== name,
   );
   await Promise.all(stale.map(async (key) => caches.delete(key)));
+  try {
+    const lost = await restoreShell(preparation);
+    if (lost !== undefined) {
+      report({ kind: "failed", message: `${lost} was not stored in the app's cache` });
+
+      return { kind: "finished" };
+    }
+  } catch (error) {
+    report({ kind: "failed", message: error instanceof Error ? error.message : String(error) });
+
+    return { kind: "finished" };
+  }
   const stored = async (file: PythonRuntimeAddress): Promise<boolean> =>
     (await (await caches.open(name)).match(file.url)) !== undefined;
   const present = await Promise.all(files.map(stored));

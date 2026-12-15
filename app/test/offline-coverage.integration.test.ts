@@ -5,6 +5,7 @@ import { basePathFrom } from "../base-path.ts";
 import { NEVER_CACHED } from "../offline-assets.ts";
 import { pythonRuntime } from "../python-runtime.ts";
 import { PYODIDE_DIRECTORY, VERSION_FILE } from "../src/offline/paths.ts";
+import { precacheEntries } from "../src/offline/precache-manifest.ts";
 
 /** The app's build, which this check reads: `pnpm --filter motes-app build` writes it. */
 const DIST = join(import.meta.dirname, "..", "dist");
@@ -58,8 +59,8 @@ function serviceWorker(): string {
  * @returns The precached paths.
  */
 function precached(source: string): string[] {
-  return [...source.matchAll(/\{url:"(?<url>[^"]+)",revision:/gu)].map(
-    (match) => match.groups?.url ?? "",
+  return precacheEntries(source, SERVED_AT.href).map((entry) =>
+    entry.url.slice(SERVED_AT.href.length),
   );
 }
 
