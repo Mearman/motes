@@ -18,7 +18,7 @@ export type BlockCategory =
 export interface BlockInfo {
   /** The toolbox category. */
   readonly category: BlockCategory;
-  /** The number of the block's row in the design's block table (issue 110, section A); a row may hold several kinds (the three occupant blocks share row 28), and row 18 has none of its own because writing to another mote is the `set` or `change` block of row 16. */
+  /** The number of the block's row in the design's block table (issue 110, section A), with rows 48 to 53 the blocks of tiers and signals that `docs/document.md` adds to it; a row may hold several kinds (the three occupant blocks share row 28), and row 18 has none of its own because writing to another mote is the `set` or `change` block of row 16. */
   readonly row: number;
 }
 

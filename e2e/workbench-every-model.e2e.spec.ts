@@ -5,7 +5,7 @@ import { decodeState, deflateCodec, encodeState, fnv1a64 } from "../src/web/inde
 import type { ViewerState } from "../src/web/index.ts";
 import { bitsOf, readBaselines } from "../test/support/baselines.ts";
 import type { Baseline } from "../test/support/baselines.ts";
-import { CODE_ONLY, showOnly, typeProblems, viewFrame } from "./support/views.ts";
+import { showOnly, typeProblems, viewFrame } from "./support/views.ts";
 import type { View } from "./support/views.ts";
 
 /** The tag that keeps this check out of the engine shards of the rest of the suite, which run it in jobs of their own (`.github/workflows/ci.yml`). */
@@ -102,8 +102,7 @@ async function expectSourceWithoutErrors(page: Page, view: View): Promise<void> 
   await showOnly(page, view);
   const frame = viewFrame(page, view);
   if (view === "Blocks") {
-    // Every model has a document, so a Blocks view that says it is code only has no blocks and fails here.
-    await expect(frame.getByRole("region", { name: CODE_ONLY })).toHaveCount(0);
+    // Every model has a document, so a model whose Blocks view draws no blocks fails here.
     expect(await frame.locator(".blocklyDraggable").count()).toBeGreaterThan(0);
     await expect(frame.locator(".blocklyWarningIcon")).toHaveCount(0);
 
