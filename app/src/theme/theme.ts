@@ -11,6 +11,7 @@ import { COLOR_SCHEME_KEY, DEFAULT_COLOR_SCHEME } from "./color-scheme.ts";
 import {
   forcedBar,
   forcedIndicator,
+  forcedPressed,
   forcedTab,
   forcedThumb,
   forcedTrack,
@@ -47,6 +48,7 @@ export const theme = createTheme({
   components: {
     // The two smallest sizes keep their look but take the least target size, so no icon button is too small to hit.
     ActionIcon: ActionIcon.extend({
+      classNames: { root: forcedPressed },
       defaultProps: { variant: "subtle" },
       vars: (_theme, props) => ({
         group: {},
@@ -56,6 +58,7 @@ export const theme = createTheme({
     }),
     // A link inside text is told apart by more than its colour, which axe's link-in-text-block rule requires.
     Anchor: { defaultProps: { underline: "always" } },
+    Button: { classNames: { root: forcedPressed } },
     CloseButton: CloseButton.extend({
       vars: (_theme, props) => ({
         root: UNDERSIZED.has(props.size) ? { "--cb-size": rem(TARGET_MIN_PX) } : {},

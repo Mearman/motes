@@ -6,6 +6,7 @@ import IconLayoutNavbar from "@tabler/icons-react/icons/IconLayoutNavbar";
 import IconLayoutSidebar from "@tabler/icons-react/icons/IconLayoutSidebar";
 import IconLayoutSidebarRight from "@tabler/icons-react/icons/IconLayoutSidebarRight";
 import IconX from "@tabler/icons-react/icons/IconX";
+import { useDisclosure } from "@mantine/hooks";
 import type { KeyboardEvent, ReactElement, ReactNode } from "react";
 import { DOCKS, EVENTS_TAB, PANELS } from "./dock-layout.ts";
 import type { Dock, Panel } from "./dock-layout.ts";
@@ -65,11 +66,13 @@ export function MoveMenu(props: MoveMenuProps): ReactElement {
   const { panel } = props;
   const layout = useLayout();
   const label = `Move ${PANEL_LABELS[panel]}`;
+  const [opened, { close, open }] = useDisclosure(false);
 
   return (
-    <Menu position="bottom-end" shadow="md" withinPortal>
+    <Menu onClose={close} onOpen={open} position="bottom-end" shadow="md" withinPortal>
       <Menu.Target>
-        <Tooltip label={label}>
+        {/* The menu is the control's own answer while it is open, so its tooltip, which would sit over the page above the button, waits for it to close. */}
+        <Tooltip disabled={opened} label={label}>
           <ActionIcon aria-label={label} color="gray" flex="none" size="sm" variant="subtle">
             <IconArrowsMove aria-hidden size={ICON} />
           </ActionIcon>
