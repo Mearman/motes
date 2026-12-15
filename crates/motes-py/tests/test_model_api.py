@@ -14,6 +14,7 @@ import pytest
 from motes import model as api
 
 from . import expect
+from .model_tier_cases import TIER_CASES
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -1329,6 +1330,7 @@ def case_world_values() -> None:
 
 
 CASES: dict[str, Callable[[], None]] = {
+    **TIER_CASES,
     "kind.all": case_kind_all,
     "kind.byCell": case_kind_by_cell,
     "kind.anchored": case_kind_anchored,
