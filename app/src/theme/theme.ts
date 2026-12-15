@@ -8,6 +8,13 @@ import {
 import type { CSSVariablesResolver, MantineColorScheme } from "@mantine/core";
 import { themeToVars } from "@mantine/vanilla-extract";
 import { COLOR_SCHEME_KEY, DEFAULT_COLOR_SCHEME } from "./color-scheme.ts";
+import {
+  forcedBar,
+  forcedIndicator,
+  forcedTab,
+  forcedThumb,
+  forcedTrack,
+} from "./forced-colors.css.ts";
 import { ACCENT_TINT, charcoal, MARK_COLOURS, moss, PURE_WHITE } from "./palette.ts";
 
 /** The shade of the primary colour used for fills in each scheme: white text on it passes AA, and it stands out from the white and the charcoal bodies alike. */
@@ -57,7 +64,12 @@ export const theme = createTheme({
     Drawer: { defaultProps: { closeButtonProps: { "aria-label": "Close" } } },
     Modal: { defaultProps: { closeButtonProps: { "aria-label": "Close" } } },
     Notification: { defaultProps: { closeButtonProps: { "aria-label": "Dismiss" } } },
-    Slider: { defaultProps: { thumbSize: SLIDER_THUMB_PX } },
+    SegmentedControl: { classNames: { indicator: forcedIndicator } },
+    Slider: {
+      classNames: { bar: forcedBar, thumb: forcedThumb, track: forcedTrack },
+      defaultProps: { thumbSize: SLIDER_THUMB_PX },
+    },
+    Tabs: { classNames: { tab: forcedTab } },
     Tooltip: { defaultProps: { openDelay: TOOLTIP_DELAY_MS, withArrow: true } },
   },
   cursorType: "pointer",
