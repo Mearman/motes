@@ -41,9 +41,21 @@ describe("the dock layout's defaults", () => {
       active: { bottom: "plots", left: "parameters", main: "world", right: "source" },
       bottomOpen: false,
       rightOpen: true,
+      side: "model",
+    });
+    expect([...layout.shown]).toEqual(["parameters", "source"]);
+  });
+
+  it("opens the side panel at the models until a model is open, and at its parameters once one is, as a reset of the layout leaves it", () => {
+    expect(resolveLayout(EMPTY, { ...WIDE, modelOpen: false })).toMatchObject({
+      lastSide: "models",
       side: "models",
     });
-    expect([...layout.shown]).toEqual(["source"]);
+    expect(resolveLayout(apply([{ type: "reset" }]), WIDE)).toMatchObject({
+      lastSide: "model",
+      side: "model",
+    });
+    expect(resolveLayout(apply([{ side: "models", type: "side" }]), WIDE).side).toBe("models");
   });
 
   it("docks the source below the stage, open, in a window too narrow for three columns, until the user chooses a dock", () => {

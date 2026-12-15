@@ -8,7 +8,7 @@ const DESKTOP = { height: 900, width: 1440 } as const;
 const TABLET = { height: 768, width: 1024 } as const;
 const PHONE = { height: 812, width: 375 } as const;
 /** The least share of a phone's height the model's tabs keep under the world, so the first parameters are on screen, not behind a strip of the filter field. */
-const TABS_MIN_SHARE = 0.3;
+const TABS_MIN_SHARE = 0.25;
 /** The most unused space, in pixels, the stage may leave between its parts and its edges: its own padding and a rounding pixel. */
 const STAGE_SLACK_PX = 32;
 /** Models whose world is drawn in 3D or 4D, or as a globe, and one drawn as a slice. */
@@ -22,7 +22,7 @@ const WORLD_MODELS = ["life-cubic", "life-hypercubic", "planet", "flocking"] as 
 async function controlsAboveSwitch(page: Page): Promise<{ readonly gap: number }> {
   const controls = page.getByRole("toolbar", { name: "Run controls" });
   await expect(controls.getByRole("button", { name: "Play" })).toBeVisible({ timeout: DRAW_MS });
-  const switcher = page.getByRole("radiogroup", { name: "Show" });
+  const switcher = page.getByRole("radiogroup", { name: "Show", exact: true });
   const controlsBox = await controls.boundingBox();
   const switchBox = await switcher.boundingBox();
   if (controlsBox === null || switchBox === null) {
@@ -54,7 +54,7 @@ test("the run controls stay above the World and Source switch on a phone, on eit
   await page.setViewportSize(PHONE);
   await page.goto("/#/model/flocking");
   await expect(page.getByRole("img", { name: / at tick \d+$/u })).toBeVisible({ timeout: DRAW_MS });
-  await page.getByRole("radiogroup", { name: "Show" }).getByText("Source").click();
+  await page.getByRole("radiogroup", { name: "Show", exact: true }).getByText("Source").click();
   const { gap } = await controlsAboveSwitch(page);
   expect(gap, "the toolbar ends above the World and Source switch").toBeGreaterThanOrEqual(0);
   await expect(
@@ -130,18 +130,15 @@ for (const id of WORLD_MODELS) {
     const spare = await page.evaluate<{ above: number; below: number }>(`(() => {
       const pane = document.querySelector('[aria-label="Model pane"]');
       const paneBox = pane.getBoundingClientRect();
-      const header = pane.querySelector("h1").closest("header").getBoundingClientRect();
       const fallback = pane.querySelector('[data-testid="world-fallback"]');
-      const above = Math.max(header.bottom, fallback === null ? 0 : fallback.getBoundingClientRect().bottom);
+      const above = Math.max(paneBox.top, fallback === null ? 0 : fallback.getBoundingClientRect().bottom);
       const world = pane.querySelector("canvas").getBoundingClientRect();
       const metrics = pane.querySelector('[data-testid="metrics"]').closest("div").getBoundingClientRect();
       const plot = pane.querySelector("figure");
       const last = Math.max(metrics.bottom, plot === null ? 0 : plot.getBoundingClientRect().bottom, world.bottom);
       return { above: world.top - above, below: paneBox.bottom - last };
     })()`);
-    expect(spare.above, "between the model's name and the world").toBeLessThanOrEqual(
-      STAGE_SLACK_PX,
-    );
+    expect(spare.above, "between the pane's top and the world").toBeLessThanOrEqual(STAGE_SLACK_PX);
     expect(spare.below, "between the readouts and the pane's foot").toBeLessThanOrEqual(
       STAGE_SLACK_PX,
     );

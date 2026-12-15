@@ -28,6 +28,7 @@ import type { FrameResponse, LayerInfo, ViewOptions } from "@mearman/motes/web";
 import { overlayLabel } from "../agent-summary.ts";
 import { cellAt, placementOf } from "../model/stage-geometry.ts";
 import { announce } from "../workbench/output-log.ts";
+import { InSlot, RUN_SLOT } from "../workbench/slots.tsx";
 import { AgentCanvas } from "./agent-canvas.tsx";
 import { MetricsPlot } from "./metrics-plot.tsx";
 import { PixelCanvas } from "./pixel-canvas.tsx";
@@ -59,7 +60,9 @@ import {
   tickSlider,
   toolbar,
   toolbarDivider,
+  worldArea,
   worldFrame,
+  worldSide,
 } from "./stage.css.ts";
 
 /** Ticks per second the speed slider offers. */
@@ -270,9 +273,9 @@ function RunControls(props: Omit<StageProps, "cells">): ReactElement {
 }
 
 /**
- * The stage: the model's name, its run controls, the world drawn as large as the area allows keeping its shape (as a slice, or as a box or a globe in three dimensions), and the metrics of the tick shown. Clicking a cell of the slice reads it out under the picture and in the inspector.
+ * The stage: the world drawn as large as the area allows keeping its shape (as a slice, or as a box or a globe in three dimensions), and the metrics of the tick shown. Clicking a cell of the slice reads it out under the picture and in the inspector.
  * @param props - The stage's state, its actions and the cell canvas's ref.
- * @returns The stage.
+ * @returns The stage. The model's name and run controls are drawn into the page's head slot, above the main area's tabs, so they stay in view whichever pane the main area shows.
  */
 export function Stage(props: StageProps): ReactElement {
   const { actions, cells, state } = props;
@@ -297,21 +300,23 @@ export function Stage(props: StageProps): ReactElement {
 
   return (
     <div className={stage}>
-      <header className={stageHeader}>
-        <Title order={1} size="h4">
-          {model.title}
-        </Title>
-        <Text
-          c="dimmed"
-          className={summaryClass}
-          lineClamp={SUMMARY_LINES}
-          size="sm"
-          title={model.summary}
-        >
-          {model.summary}
-        </Text>
-      </header>
-      <RunControls actions={actions} state={state} />
+      <InSlot name={RUN_SLOT}>
+        <header className={stageHeader}>
+          <Title order={1} size="h4">
+            {model.title}
+          </Title>
+          <Text
+            c="dimmed"
+            className={summaryClass}
+            lineClamp={SUMMARY_LINES}
+            size="sm"
+            title={model.summary}
+          >
+            {model.summary}
+          </Text>
+        </header>
+        <RunControls actions={actions} state={state} />
+      </InSlot>
       {state.error === undefined ? undefined : (
         <Alert
           color="red"
@@ -330,7 +335,10 @@ export function Stage(props: StageProps): ReactElement {
       )}
       <div className={stageBody}>
         <div className={stageBodyLayout}>
-          <div className={canvasArea} data-world-ready={frame !== undefined}>
+          <div
+            className={state.worldView === undefined ? canvasArea : worldArea}
+            data-world-ready={frame !== undefined}
+          >
             {state.worldView === undefined ? undefined : (
               <div className={worldFrame}>{state.worldView}</div>
             )}
@@ -377,7 +385,7 @@ export function Stage(props: StageProps): ReactElement {
             )}
           </div>
           {state.worldControls}
-          <div className={stageSide}>
+          <div className={state.worldView === undefined ? stageSide : worldSide}>
             {state.worldView !== undefined || state.readout === undefined ? undefined : (
               <div className={readoutBar}>
                 <Text

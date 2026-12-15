@@ -332,8 +332,8 @@ test("the model's tabs keep to one row on a phone", async ({ page }) => {
   expect([...tops]).toHaveLength(1);
 });
 
-/** The least share of a phone's window height the world is drawn at, as the stage reserves it (a square of the width, up to 38% of the height), less a margin for the frame's border. */
-const PHONE_WORLD_SHARE = 0.36;
+/** The least share of a phone's window height the world is drawn at, as the stage reserves it (a square of the width, up to 21% of the height), less a margin for the frame's border. */
+const PHONE_WORLD_SHARE = 0.19;
 /** The hang guard of the check that visits every model, in multiples of one model's: the gallery's models open one after another on one page. */
 const MODEL_VISITS_BUDGET = 4;
 /** The least share of the stage's smaller side a wide screen draws the world at. */

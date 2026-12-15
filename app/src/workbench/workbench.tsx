@@ -67,6 +67,8 @@ const ICON = 22;
 const ACTIVITY_BUTTON_W = 72;
 const ACTIVITY_BUTTON_H = 54;
 const SMALL_ICON = 16;
+/** The height of the events drawer on a narrow screen, as a share of the window: the list and no more, so the page stays in view behind it. */
+const DRAWER_HEIGHT_PERCENT = 40;
 
 /** Each activity of the bar: the side view it opens, its icon and its label. */
 const ACTIVITIES: readonly {
@@ -172,6 +174,18 @@ export function Workbench(props: WorkbenchProps): ReactElement {
   useEffect(() => {
     syncNavbar();
   }, [sideOpen, layout.sideWidth]);
+
+  // The bottom panel is a drawer on a narrow screen, where it shows only the events: one left open on a wider window is closed on arriving there, not carried over as a drawer covering the page.
+  const closeBottom = useEffectEvent(() => {
+    if (layout.bottomOpen) {
+      layout.hide("bottom");
+    }
+  });
+  useEffect(() => {
+    if (narrow) {
+      closeBottom();
+    }
+  }, [narrow]);
 
   // A page opened from the drawer closes it, so the page is what the user sees.
   useEffect(() => {
@@ -383,8 +397,8 @@ export function Workbench(props: WorkbenchProps): ReactElement {
         onClose={layout.toggleBottom}
         opened={layout.bottomOpen && narrow}
         position="bottom"
-        size="50%"
-        title="Panel"
+        size={`${String(DRAWER_HEIGHT_PERCENT)}%`}
+        title="Events"
         withCloseButton
       >
         <BottomPanel id={bottomId} narrow={narrow} />

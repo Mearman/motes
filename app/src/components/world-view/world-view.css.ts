@@ -2,22 +2,16 @@ import { rem } from "@mantine/core";
 import { style } from "@vanilla-extract/css";
 import { vars, workbench } from "../../theme/theme.ts";
 
-/** The share of the picture's width its height takes, so a box or a globe has room to turn. */
-const ASPECT_PERCENT = 75;
-/** The tallest the picture grows, as a share of the window's height. */
-const MAX_HEIGHT_VH = 70;
-
-/** The picture and everything drawn over it. */
+/** The picture and everything drawn over it: it fills the area the stage gives it, whatever its shape. */
 export const stage = style({
-  aspectRatio: `100 / ${String(ASPECT_PERCENT)}`,
   background: workbench.stage,
   border: `${rem(1)} solid ${workbench.divider}`,
   borderRadius: vars.radius.md,
-  maxHeight: `${String(MAX_HEIGHT_VH)}vh`,
   overflow: "hidden",
   position: "relative",
   touchAction: "none",
   width: "100%",
+  height: "100%",
 });
 
 /** The WebGL canvas, filling the stage. */

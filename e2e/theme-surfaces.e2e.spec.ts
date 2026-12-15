@@ -12,8 +12,6 @@ const WINDOW = { height: 1080, width: 1920 };
 const TEXT_MIN = 4.5;
 /** The least contrast of a graphical object against what it is drawn on: WCAG 2.2 SC 1.4.11 Non-text Contrast. */
 const NON_TEXT_MIN = 3;
-/** How far from the workspace's corner a click lands, in pixels, clear of its scrollbars. */
-const EDGE_PX = 40;
 /** The WCAG levels the axe sweeps hold each surface to. */
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 /** How much of an offending element's markup a violation shows. */
@@ -231,16 +229,30 @@ for (const scheme of SCHEMES) {
   }) => {
     await open(page, scheme, "life");
     await showOnly(page, "Blocks");
-    // Away from the blocks, which cover the middle of the workspace.
-    const workspace = page.locator(".blocklyMainBackground").first();
-    const box = await workspace.boundingBox();
-    if (box === null) {
-      throw new Error("the workspace is not laid out");
+    // Away from the blocks, which cover the middle of the workspace and, in a short pane, its corners: the first point of a grid that is the workspace's own background. A string, as the checks are compiled without the DOM's types.
+    const point: unknown = await page.evaluate(`(() => {
+      const background = document.querySelector(".blocklyMainBackground");
+      const box = background.getBoundingClientRect();
+      const steps = 12;
+      for (let row = steps - 1; row >= 0; row -= 1) {
+        for (let column = steps - 1; column >= 0; column -= 1) {
+          const x = box.left + ((column + 0.5) / steps) * box.width;
+          const y = box.top + ((row + 0.5) / steps) * box.height;
+          if (document.elementFromPoint(x, y) === background) return { x: x - box.left, y: y - box.top };
+        }
+      }
+      return null;
+    })()`);
+    if (typeof point !== "object" || point === null || !("x" in point) || !("y" in point)) {
+      throw new Error("no point of the workspace is free of blocks");
     }
-    await workspace.click({
-      button: "right",
-      position: { x: box.width - EDGE_PX, y: box.height - EDGE_PX },
-    });
+    await page
+      .locator(".blocklyMainBackground")
+      .first()
+      .click({
+        button: "right",
+        position: { x: Number(point.x), y: Number(point.y) },
+      });
     await expect(page.locator(".blocklyContextMenu").first()).toBeVisible();
     await settleColours(page);
     const failures: unknown = await page.evaluate(textContrast(".blocklyContextMenu *", TEXT_MIN));

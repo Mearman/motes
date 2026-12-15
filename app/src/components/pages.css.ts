@@ -148,6 +148,16 @@ export const page = style({
   overflow: "hidden",
 });
 
+/** Where the model's name and run controls are drawn, above the switch between the panes and whatever they show: it takes their height and nothing while they are not drawn. */
+export const runHost = style({
+  display: "flex",
+  flex: "none",
+  flexDirection: "column",
+  gap: vars.spacing.xs,
+  padding: `${vars.spacing.sm} ${vars.spacing.sm} 0`,
+  selectors: { "&:empty": { display: "none" } },
+});
+
 /** The switch between the model page's panes, on a narrow screen or with the source docked as a tab. */
 export const paneSwitch = style({
   alignSelf: "flex-start",
@@ -196,8 +206,10 @@ export const narrowPanes = style({
   minHeight: 0,
 });
 
-/** The least height, in pixels, of the model's tabs on a narrow screen: the tab row, so a tall world never squeezes it out of the window. */
+/** The least height, in pixels, of the model's tabs on a narrow screen: the tab row. */
 const NARROW_TABS_MIN_PX = 36;
+/** The least share of a narrow screen's height, in hundredths, that the model's tabs keep under the world: room for the first parameters, whatever the world and the run controls take, since the world scrolls inside its own pane to give way. */
+const NARROW_TABS_MIN_DVH = 30;
 
 /** The world on a narrow screen, above the model's tabs: its own height when it fits, else less than that, scrolling inside itself so the tabs below keep their room. */
 export const narrowStage = style([pane, { flex: "0 1 auto", minHeight: 0, overflowY: "auto" }]);
@@ -206,7 +218,7 @@ export const narrowStage = style([pane, { flex: "0 1 auto", minHeight: 0, overfl
 export const narrowTabs = style({
   borderTop: `${rem(1)} solid ${workbench.divider}`,
   flex: 1,
-  minHeight: rem(NARROW_TABS_MIN_PX),
+  minHeight: `max(${rem(NARROW_TABS_MIN_PX)}, ${String(NARROW_TABS_MIN_DVH)}dvh)`,
   // The doubled class outranks the block display Mantine gives the root, which would let a tall panel push past the window instead of scrolling inside the tabs.
   selectors: {
     "&&": { display: "flex", flexDirection: "column" },
