@@ -313,7 +313,7 @@ export interface Engine {
       secondsPerTick?: number | null,
     ) => EngineSpaceHandle;
     orbitalSystem: (specJson: string) => EngineSpaceHandle;
-    orbitalAroundRing: (specJson: string, ring: EngineSpaceHandle) => EngineSpaceHandle;
+    orbitalAroundRing: (specJson: string, ring: Readonly<EngineSpaceHandle>) => EngineSpaceHandle;
     smallWorld: (nodes: number, reach: number, rewiring: number, seed: number) => EngineSpaceHandle;
   };
   readonly EngineSpec: new (space: EngineSpaceHandle, seed: number) => EngineSpecHandle;
