@@ -1,0 +1,34 @@
+{
+  "config": {},
+  "suites": [
+    {
+      "title": "address.e2e.spec.ts",
+      "file": "address.e2e.spec.ts",
+      "specs": [],
+      "suites": [
+        {
+          "title": "an address",
+          "file": "address.e2e.spec.ts",
+          "specs": [
+            {
+              "title": "reproduces a world",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "expectedStatus": "skipped",
+                  "projectName": "webkit",
+                  "results": [{ "status": "skipped" }],
+                  "status": "skipped"
+                }
+              ],
+              "file": "address.e2e.spec.ts"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": { "expected": 0, "skipped": 1, "unexpected": 0, "flaky": 0 }
+}

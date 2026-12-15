@@ -1,0 +1,37 @@
+import { expect, test } from "@playwright/test";
+
+test.skip("unconditionally", async () => {}); // flagged
+test.fixme("to be fixed", async () => {}); // flagged
+test.fail("expected to fail", async () => {}); // flagged
+test.only("alone", async () => {}); // flagged
+test.describe.skip("a skipped group", () => {}); // flagged
+test.describe.fixme("a group to be fixed", () => {}); // flagged
+test.describe.only("a group alone", () => {}); // flagged
+
+test("in the body", async ({ browserName }, testInfo) => {
+  test.skip(browserName === "webkit", "not here"); // flagged
+  test.slow(); // flagged
+  test.fail(true, "known"); // flagged
+  test.fixme(); // flagged
+  testInfo.skip(); // flagged
+  testInfo.skip(true, "not here"); // flagged
+  testInfo.fixme(); // flagged
+  testInfo.fail(); // flagged
+  testInfo.slow(); // flagged
+  test.info().skip(); // flagged
+  const info = test.info();
+  info.skip(); // flagged
+  expect(1).toBe(1); // allowed
+  test.setTimeout(1); // allowed
+  testInfo.setTimeout(1); // allowed
+});
+
+const alias = test;
+alias.skip("through an alias", async () => {}); // flagged
+const { skip } = test;
+skip("through a destructured name", async () => {}); // flagged
+
+test.describe.configure({ mode: "serial" }); // allowed
+test.describe("an ordinary group", () => {}); // allowed
+// A comment naming test.skip( is not a call. // allowed
+const text = "test.skip( in a string is not a call"; // allowed
