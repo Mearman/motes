@@ -6,7 +6,14 @@ import { registerDocumentBlocks } from "../src/blocks/definitions.ts";
 import { FIRST_FRAME, frameFirstScreen } from "../src/editor/framing.ts";
 import { BLOCKS_THEMES } from "../src/theme/blockly-theme.ts";
 
-Blockly.setLocale(English);
+// Blockly's core carries no messages; the accessible names of a workspace read them from the locale.
+Blockly.setLocale(
+  Object.fromEntries(
+    Object.entries(English).flatMap(([key, value]) =>
+      typeof value === "string" ? [[key, value] as const] : [],
+    ),
+  ),
+);
 
 registerDocumentBlocks();
 
