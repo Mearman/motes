@@ -496,10 +496,10 @@ impl CouplingTier {
     }
 
     /// Adds or updates a `FocusRegion` in this tier.
-    fn add_focus(&self, id: u32, center: ValidCellId, radius: u32) -> PyResult<()> {
+    fn add_focus(&self, region_id: u32, center: ValidCellId, radius: u32) -> PyResult<()> {
         self.send_and_recv(|reply| CouplingCmd::AddFocus {
             tier: self.index,
-            id,
+            id: region_id,
             center: center.0,
             radius,
             reply,
@@ -507,8 +507,12 @@ impl CouplingTier {
     }
 
     /// Removes a `FocusRegion` from this tier.
-    fn remove_focus(&self, id: u32) -> PyResult<bool> {
-        self.send_and_recv(|reply| CouplingCmd::RemoveFocus { tier: self.index, id, reply })
+    fn remove_focus(&self, region_id: u32) -> PyResult<bool> {
+        self.send_and_recv(|reply| CouplingCmd::RemoveFocus {
+            tier: self.index,
+            id: region_id,
+            reply,
+        })
     }
 
     /// Queues a delayed `Signal` in this tier.
@@ -683,13 +687,13 @@ impl AtlasTier {
     }
 
     /// Registers or updates a `FocusRegion`.
-    fn add_focus(&self, id: u32, center: ValidCellId, radius: u32) -> PyResult<()> {
-        self.with(|w| w.add_focus(id, center.0, radius))
+    fn add_focus(&self, region_id: u32, center: ValidCellId, radius: u32) -> PyResult<()> {
+        self.with(|w| w.add_focus(region_id, center.0, radius))
     }
 
     /// Removes a `FocusRegion`.
-    fn remove_focus(&self, id: u32) -> PyResult<bool> {
-        self.with(|w| Ok(w.remove_focus(id)))
+    fn remove_focus(&self, region_id: u32) -> PyResult<bool> {
+        self.with(|w| Ok(w.remove_focus(region_id)))
     }
 
     /// Registered focus regions.

@@ -21,7 +21,7 @@ use motes::topopolis::{
 use motes::{Error, cells_within};
 use pyo3::exceptions::PyTypeError;
 use pyo3::prelude::*;
-use pyo3::types::{PyDict, PyList};
+use pyo3::types::{PyDict, PyList, PyTuple};
 use std::sync::Arc;
 
 const MAX_EAGER_EDGES_CELLS: u64 = 65_536;
@@ -590,48 +590,137 @@ pub struct TopopolisSpec {
     spec: EngineTopoSpec,
 }
 
+/// The parameters of `TopopolisSpec(...)` in positional order; the defaults are in `TopopolisSpec::new`, and `text_signature` there advertises both.
+const TOPOPOLIS_PARAMETERS: [&str; 10] = [
+    "strands",
+    "twists",
+    "segments",
+    "segment_length_miles",
+    "tube_radius_miles",
+    "orbit_radius_au",
+    "braid_radius_au",
+    "axial_cells",
+    "circumferential_cells",
+    "radial_shells",
+];
+
+/// Binds the positional and keyword arguments of `TopopolisSpec(...)` to its ten parameters, as Python binds them.
+///
+/// A constructor of this arity cannot be a Rust function with one parameter per argument without tripping `clippy::too_many_arguments`, so PyO3 hands over the raw arguments and this does the binding. It raises `TypeError` for too many positional arguments, an unknown keyword and a parameter given twice, the same errors Python raises for a function with this signature.
+fn bind_topopolis<'py>(
+    args: &Bound<'py, PyTuple>,
+    kwargs: Option<&Bound<'py, PyDict>>,
+) -> PyResult<[Option<Bound<'py, PyAny>>; 10]> {
+    if args.len() > TOPOPOLIS_PARAMETERS.len() {
+        return Err(PyTypeError::new_err(format!(
+            "TopopolisSpec() takes at most {} arguments ({} given)",
+            TOPOPOLIS_PARAMETERS.len(),
+            args.len()
+        )));
+    }
+    let mut slots: [Option<Bound<'py, PyAny>>; 10] = std::array::from_fn(|_| None);
+    for (slot, value) in slots.iter_mut().zip(args.iter()) {
+        *slot = Some(value);
+    }
+    if let Some(kwargs) = kwargs {
+        for (key, value) in kwargs {
+            let name = key.extract::<String>()?;
+            let Some((_, slot)) =
+                TOPOPOLIS_PARAMETERS.iter().zip(slots.iter_mut()).find(|(known, _)| **known == name)
+            else {
+                return Err(PyTypeError::new_err(format!(
+                    "TopopolisSpec() got an unexpected keyword argument '{name}'"
+                )));
+            };
+            if slot.is_some() {
+                return Err(PyTypeError::new_err(format!(
+                    "TopopolisSpec() got multiple values for argument '{name}'"
+                )));
+            }
+            *slot = Some(value);
+        }
+    }
+    Ok(slots)
+}
+
+/// The value bound to one parameter converted to `T`, or `default` when the caller gave none; a conversion error keeps its type and names the parameter, as PyO3's own argument errors do.
+fn topopolis_argument<'py, T>(
+    slot: Option<&Bound<'py, PyAny>>,
+    name: &str,
+    default: T,
+) -> PyResult<T>
+where
+    T: for<'a> FromPyObject<'a, 'py>,
+    for<'a> <T as FromPyObject<'a, 'py>>::Error: Into<PyErr>,
+{
+    slot.map_or(Ok(default), |value| {
+        value.extract::<T>().map_err(|error| {
+            let error: PyErr = error.into();
+            PyErr::from_type(error.get_type(value.py()), format!("argument '{name}': {error}"))
+        })
+    })
+}
+
 #[pymethods]
 impl TopopolisSpec {
     #[new]
-    #[allow(clippy::too_many_arguments)]
-    #[pyo3(signature = (
-        strands = 3,
-        twists = 2,
-        segments = ValidCellId(1_800_000),
-        segment_length_miles = 560.0,
-        tube_radius_miles = 56.0,
-        orbit_radius_au = 1.0,
-        braid_radius_au = 0.08,
-        axial_cells = 1,
-        circumferential_cells = 1,
-        radial_shells = 1,
-    ))]
-    const fn new(
-        strands: u32,
-        twists: u32,
-        segments: ValidCellId,
-        segment_length_miles: f64,
-        tube_radius_miles: f64,
-        orbit_radius_au: f64,
-        braid_radius_au: f64,
-        axial_cells: u32,
-        circumferential_cells: u32,
-        radial_shells: u32,
-    ) -> Self {
-        Self {
+    #[pyo3(
+        signature = (*args, **kwargs),
+        text_signature = "(strands=3, twists=2, segments=1800000, segment_length_miles=560.0, tube_radius_miles=56.0, orbit_radius_au=1.0, braid_radius_au=0.08, axial_cells=1, circumferential_cells=1, radial_shells=1)"
+    )]
+    fn new(args: &Bound<'_, PyTuple>, kwargs: Option<&Bound<'_, PyDict>>) -> PyResult<Self> {
+        let slots = bind_topopolis(args, kwargs)?;
+        let [
+            strands,
+            twists,
+            segments,
+            segment_length_miles,
+            tube_radius_miles,
+            orbit_radius_au,
+            braid_radius_au,
+            axial_cells,
+            circumferential_cells,
+            radial_shells,
+        ] = &slots;
+        Ok(Self {
             spec: EngineTopoSpec {
-                strands,
-                twists,
-                segments: segments.0,
-                segment_length_miles,
-                tube_radius_miles,
-                orbit_radius_au,
-                braid_radius_au,
-                axial_cells,
-                circumferential_cells,
-                radial_shells,
+                strands: topopolis_argument(strands.as_ref(), "strands", 3)?,
+                twists: topopolis_argument(twists.as_ref(), "twists", 2)?,
+                segments: topopolis_argument(
+                    segments.as_ref(),
+                    "segments",
+                    ValidCellId(1_800_000),
+                )?
+                .0,
+                segment_length_miles: topopolis_argument(
+                    segment_length_miles.as_ref(),
+                    "segment_length_miles",
+                    560.0,
+                )?,
+                tube_radius_miles: topopolis_argument(
+                    tube_radius_miles.as_ref(),
+                    "tube_radius_miles",
+                    56.0,
+                )?,
+                orbit_radius_au: topopolis_argument(
+                    orbit_radius_au.as_ref(),
+                    "orbit_radius_au",
+                    1.0,
+                )?,
+                braid_radius_au: topopolis_argument(
+                    braid_radius_au.as_ref(),
+                    "braid_radius_au",
+                    0.08,
+                )?,
+                axial_cells: topopolis_argument(axial_cells.as_ref(), "axial_cells", 1)?,
+                circumferential_cells: topopolis_argument(
+                    circumferential_cells.as_ref(),
+                    "circumferential_cells",
+                    1,
+                )?,
+                radial_shells: topopolis_argument(radial_shells.as_ref(), "radial_shells", 1)?,
             },
-        }
+        })
     }
 
     /// Canonical macro Heaven's River specification (1,800,000 segments, 1 cell per segment).

@@ -127,7 +127,7 @@ impl Kind {
 pub struct FocusRegion {
     /// Stable caller-assigned region identifier.
     #[pyo3(get)]
-    id: u32,
+    region_id: u32,
     /// Center cell of the focus region.
     #[pyo3(get)]
     center: CellId,
@@ -138,19 +138,19 @@ pub struct FocusRegion {
 
 impl From<EngineFocusRegion> for FocusRegion {
     fn from(region: EngineFocusRegion) -> Self {
-        Self { id: region.id, center: region.center, radius: region.radius }
+        Self { region_id: region.id, center: region.center, radius: region.radius }
     }
 }
 
 #[pymethods]
 impl FocusRegion {
     #[new]
-    const fn new(id: u32, center: ValidCellId, radius: u32) -> Self {
-        Self { id, center: center.0, radius }
+    const fn new(region_id: u32, center: ValidCellId, radius: u32) -> Self {
+        Self { region_id, center: center.0, radius }
     }
 
     fn __repr__(&self) -> String {
-        format!("FocusRegion(id={}, center={}, radius={})", self.id, self.center, self.radius)
+        format!("FocusRegion(region_id={}, center={}, radius={})", self.region_id, self.center, self.radius)
     }
 }
 
@@ -531,16 +531,16 @@ impl World {
     }
 
     /// Registers or updates a deterministic `FocusRegion`.
-    fn add_focus(&self, id: u32, center: ValidCellId, radius: u32) -> PyResult<()> {
-        self.with(|world| world.add_focus(id, center.0, radius))
+    fn add_focus(&self, region_id: u32, center: ValidCellId, radius: u32) -> PyResult<()> {
+        self.with(|world| world.add_focus(region_id, center.0, radius))
     }
 
     /// Removes a `FocusRegion`, returning whether it existed.
-    fn remove_focus(&self, id: u32) -> PyResult<bool> {
-        self.with(|world| Ok(world.remove_focus(id)))
+    fn remove_focus(&self, region_id: u32) -> PyResult<bool> {
+        self.with(|world| Ok(world.remove_focus(region_id)))
     }
 
-    /// Current registered focus regions in deterministic `id` order.
+    /// Current registered focus regions in deterministic `region_id` order.
     fn focus_regions(&self) -> PyResult<Vec<FocusRegion>> {
         self.with(|world| Ok(world.focus_regions().into_iter().map(FocusRegion::from).collect()))
     }

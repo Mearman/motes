@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import importlib
 import threading
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path
 from typing import cast
 
@@ -31,6 +31,10 @@ DELAY_TICKS = 4
 CANONICAL_SEGMENTS = 1_800_000
 SPARSE_CHUNK = 256
 PROBE_CELL = 1_234_567
+FOCUS_REGION_ID = 7
+TOPOPOLIS_STRANDS = 5
+TOPOPOLIS_SEGMENTS = 12
+TOPOPOLIS_PARAMETER_COUNT = 10
 REMOTE_CELL = 900_000
 SIGNAL_PAYLOAD = 3.25
 TRANSFER_AMOUNT = 0.25
@@ -286,6 +290,55 @@ def test_the_functions_round_as_the_engine() -> None:
     expect.equal(motes.Rng.from_state(state).next_u32(), first)
     expect.equal(motes.seed_state(1), state)
     expect.equal(motes.settle_transfers([1.0, 0.0], [(0, 1, 1.0)], 1.0), [-1.0, 1.0])
+
+
+def test_focus_region_identifier_keyword_is_region_id() -> None:
+    """FocusRegion, add_focus and remove_focus take and expose the identifier as region_id."""
+    region = motes.FocusRegion(region_id=FOCUS_REGION_ID, center=PROBE_CELL, radius=1)
+    expect.equal(region.region_id, FOCUS_REGION_ID)
+    expect.equal(
+        repr(region), f"FocusRegion(region_id={FOCUS_REGION_ID}, center={PROBE_CELL}, radius=1)"
+    )
+    world = motes.World(
+        motes.WorldSpec(
+            motes.TopopolisSpace.canonical_macro(),
+            1,
+            [
+                motes.Kind(
+                    "seg",
+                    anchored=True,
+                    chunk_size=SPARSE_CHUNK,
+                    fields={"energy": motes.Field("f64")},
+                )
+            ],
+            [],
+        )
+    )
+    world.add_focus(region_id=FOCUS_REGION_ID, center=PROBE_CELL, radius=1)
+    expect.equal(world.focus_regions(), [motes.FocusRegion(FOCUS_REGION_ID, PROBE_CELL, 1)])
+    expect.true(world.remove_focus(region_id=FOCUS_REGION_ID), "remove_focus accepts region_id")
+
+
+def test_topopolis_spec_binds_arguments_as_python_does() -> None:
+    """TopopolisSpec binds ten defaulted parameters by position or keyword and refuses misuse."""
+    build: Callable[..., object] = motes.TopopolisSpec
+    default = motes.TopopolisSpec()
+    expect.equal(default.segments, CANONICAL_SEGMENTS)
+    expect.equal(motes.TopopolisSpec(TOPOPOLIS_STRANDS).strands, TOPOPOLIS_STRANDS)
+    expect.equal(
+        motes.TopopolisSpec(TOPOPOLIS_STRANDS, segments=TOPOPOLIS_SEGMENTS),
+        motes.TopopolisSpec(strands=TOPOPOLIS_STRANDS, segments=TOPOPOLIS_SEGMENTS),
+    )
+    with pytest.raises(TypeError, match="multiple values for argument 'strands'"):
+        build(TOPOPOLIS_STRANDS, strands=TOPOPOLIS_STRANDS)
+    with pytest.raises(TypeError, match="unexpected keyword argument 'sides'"):
+        build(sides=1)
+    with pytest.raises(TypeError, match="takes at most"):
+        build(*range(TOPOPOLIS_PARAMETER_COUNT + 1))
+    with pytest.raises(TypeError, match="argument 'twists'"):
+        build(twists="two")
+    with pytest.raises(motes.OutOfRangeError, match="argument 'segments'"):
+        build(segments=-1)
 
 
 def test_cell_id_validation_rejects_bools_negatives_and_values_above_max_cell_id() -> None:
