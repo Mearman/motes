@@ -10,7 +10,7 @@ import {
   StateWriter,
 } from "./convert.ts";
 import type { BlockState, InputState, WorkspaceReading, WorkspaceState } from "./convert.ts";
-import { OUTPUTS_TYPE, SETUP_TIER_FIELD } from "./plan.ts";
+import { OUTPUTS_TYPE } from "./plan.ts";
 import type { HatLayout, Position } from "./plan.ts";
 
 // A document as a whole workspace of hats, and a workspace read back as a document.
@@ -80,13 +80,11 @@ export function documentToState(document: MotesDocument): WorkspaceState {
     const { setup } = tier;
     if (setup !== undefined) {
       const hat = writer.node("setup", setup, [...tier.path, "setup"]);
-      hats.push({
-        ...hat,
-        fields: {
-          ...hat.fields,
-          [SETUP_TIER_FIELD]: tier.path.length === 0 ? "" : (tier.id ?? ""),
-        },
-      });
+      hats.push(
+        tier.path.length === 0 || tier.id === undefined
+          ? hat
+          : { ...hat, extraState: { ...hat.extraState, tier: tier.id } },
+      );
     }
     tier.rules.forEach((rule, index) => {
       const hat = writer.node("rule", rule, [...tier.path, "rules", index]);
@@ -114,7 +112,7 @@ export function documentToState(document: MotesDocument): WorkspaceState {
   const placed: Record<string, Position> = {};
   let y = 0;
   const positioned = hats.map((hat) => {
-    const key = hatKey(hat.type, hat.fields ?? {}) ?? hat.type;
+    const key = hatKey(hat.type, hat.fields ?? {}, hat.extraState?.tier) ?? hat.type;
     const position = document.ui?.[key] ?? { x: 0, y };
     y = Math.max(y, position.y) + countBlocks(hat) * AUTO_LAYOUT.blockHeight + AUTO_LAYOUT.gap;
     placed[key] = position;
@@ -214,7 +212,7 @@ export function stateToDocument(state: unknown): WorkspaceReading {
   for (const top of [model, ...tierHats, ...routines, ...setups, ...rules, ...couplings, outputs]) {
     const key =
       typeof top?.type === "string"
-        ? hatKey(top.type, isRecord(top.fields) ? top.fields : {})
+        ? hatKey(top.type, isRecord(top.fields) ? top.fields : {}, tierOf(top))
         : undefined;
     const position = top === undefined ? undefined : positionOf(top);
     if (
@@ -228,9 +226,9 @@ export function stateToDocument(state: unknown): WorkspaceReading {
   }
   const tierIds = tierHats.map((hat) => memberOf(hat.fields, "id"));
   const tierOfSetup = (setup: Readonly<Record<string, unknown>>): number => {
-    const named = memberOf(setup.fields, SETUP_TIER_FIELD);
+    const named = tierOf(setup);
 
-    return typeof named === "string" && named !== "" ? tierIds.indexOf(named) + 1 : 0;
+    return named === undefined ? 0 : tierIds.indexOf(named) + 1;
   };
   const tierKinds = tierHats.map((hat, index) =>
     reader.stack(memberOf(hat.inputs, "kinds"), ["tiers", index, "kinds"]),
@@ -291,4 +289,15 @@ export function stateToDocument(state: unknown): WorkspaceReading {
   };
 
   return { draft, paths: reader.paths };
+}
+
+/**
+ * The tier a hat's extra state names: a setup's of a tier after the first.
+ * @param top - The hat's JSON.
+ * @returns The tier's name, or `undefined` for the model's own.
+ */
+function tierOf(top: Readonly<Record<string, unknown>>): string | undefined {
+  const tier = memberOf(top.extraState, "tier");
+
+  return typeof tier === "string" ? tier : undefined;
 }

@@ -95,7 +95,7 @@ function keyOf(block: Blockly.Block): string | undefined {
     ),
   );
 
-  return hatKey(block.type, fields);
+  return hatKey(block.type, fields, blockExtra(block).tier);
 }
 
 /**

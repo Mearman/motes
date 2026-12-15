@@ -53,7 +53,7 @@ function hatContent(state: BlockState): string {
 function hatsByKey(state: WorkspaceState): ReadonlyMap<string, BlockState> {
   return new Map(
     state.blocks.blocks.flatMap((hat) => {
-      const key = hatKey(hat.type, hat.fields ?? {});
+      const key = hatKey(hat.type, hat.fields ?? {}, hat.extraState?.tier);
 
       return key === undefined ? [] : [[key, hat] as const];
     }),
@@ -71,7 +71,7 @@ function hatOf(workspace: Blockly.Workspace, key: string): Blockly.Block | undef
       ),
     );
 
-    return hatKey(block.type, fields) === key;
+    return hatKey(block.type, fields, blockExtra(block).tier) === key;
   });
 }
 
