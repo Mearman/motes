@@ -57,6 +57,8 @@ line-length = 100
 
 [tool.ruff.lint]
 select = ["ALL"]
+# Each pair below is contradictory: ALL selects both rules of the pair and ruff drops one with a warning. The docstrings put a multi-line summary on the first line (D212) and no blank line before a class docstring (D211), so the other of each pair is named here.
+ignore = ["D203", "D213"]
 
 [tool.ruff.lint.flake8-builtins]
 # `id` is the public keyword name of the focus methods, which the extension module fixes (`crates/motes-py/src`); listed with its reason in `test/lint-exemptions.json`.

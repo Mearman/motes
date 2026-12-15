@@ -445,7 +445,9 @@ jobs:
       - run: uv pip install --python .venv --no-index --find-links dist motes
       - if: matrix.group == 'dev' && runner.os == 'Linux'
         run: |
-          .venv/bin/python -m ruff check .
+          .venv/bin/python -m ruff check . 2>"$RUNNER_TEMP/ruff-stderr.txt" || { cat "$RUNNER_TEMP/ruff-stderr.txt" >&2; exit 1; }
+          cat "$RUNNER_TEMP/ruff-stderr.txt" >&2
+          if grep -q '^warning:' "$RUNNER_TEMP/ruff-stderr.txt"; then echo "ruff warned: fix the configuration it names" >&2; exit 1; fi
           .venv/bin/python -m ruff format --check .
           .venv/bin/python -m mypy
           .venv/bin/python -m mypy.stubtest motes
