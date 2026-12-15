@@ -36,14 +36,14 @@ def test_the_template_reaches_the_registered_snapshot_and_the_baseline_metrics()
 
 def test_the_template_builds_the_registered_world_from_chosen_values_and_refuses_bad_ones() -> None:
     """Chosen values reach the registered model's world, and a value out of range is refused."""
-    values: dict[str, object] = {
+    values: dict[str, float] = {
         "focusSegment": 1234,
         "riverFlow": 1.5,
         "segments": 3600,
         "surveillance": 0.4,
     }
     build = build_of(corpus_directory() / "heavens-river.py")
-    world = build(3, values)
+    world = build(3, {**values})
     registered = motes.models.create("heavens-river", values, seed=3)
     world.run(4)
     registered.run(4)

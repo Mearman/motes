@@ -23,7 +23,7 @@ def documented() -> list[str]:
 def test_every_model_has_a_document_and_none_has_a_program_in_its_place() -> None:
     """Every registered model, multi-tier or not, has a template document and no program."""
     expect.equal(documented(), sorted(model["id"] for model in motes.models.list()))
-    expect.equal(PROGRAMS.exists(), False)
+    expect.true(not PROGRAMS.exists(), "src/models/programs holds no program")
 
 
 def test_a_document_is_named_by_its_registered_id() -> None:
