@@ -418,7 +418,7 @@ function modelWorld(handle: Readonly<EngineModelWorldHandle>): ModelWorld {
     get tick() {
       return handle.tick;
     },
-    tierCount: () => handle.tierCount(),
+    tierCount: () => handle.tierCount,
     tierSpace: (tier) => readSpaceDescription(handle.tierSpace(tier)),
     values,
   };
