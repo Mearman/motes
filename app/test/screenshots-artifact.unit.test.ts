@@ -84,4 +84,18 @@ describe("the screenshots CI keeps", () => {
       SPEC.indexOf("data-source-ready"),
     );
   });
+
+  it("photograph the source panel in its code views and its split view, and the hypercube with its fourth axis control, as pages of their own", () => {
+    for (const name of ["model-typescript", "model-python", "model-split", "model-hypercube"]) {
+      expect(SPEC, name).toContain(`name: "${name}"`);
+    }
+    expect(SPEC).toContain("#/model/life-hypercubic");
+    expect(SPEC).toMatch(/getByRole\("slider", \{ name: \/Position along w\/u \}\)/u);
+  });
+
+  it("choose the source panel's views through the shared helpers, so a capture shows the views it is named for and waits for them to draw", () => {
+    expect(SPEC).toContain('from "./support/views.ts"');
+    expect(SPEC).toContain("showOnly(");
+    expect(SPEC).toContain("showView(");
+  });
 });
