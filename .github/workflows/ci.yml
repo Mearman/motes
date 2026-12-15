@@ -208,6 +208,8 @@ jobs:
             ${{ runner.os }}-engine-build-
       # A display, so Firefox runs headed and draws WebGL2 with Mesa's software rasteriser (`e2e/engine-launch.ts`); the Playwright image includes Xvfb.
       - run: xvfb-run --auto-servernum pnpm e2e --project=${{ matrix.engine }} --grep-invert "@cross-engine|@every-model" --shard=${{ matrix.shard }}/3
+      # A run in which any check was skipped fails here, whatever the checks reported: a skip is never a pass (`scripts/assert-no-skipped-tests.ts`).
+      - run: node scripts/assert-no-skipped-tests.ts test-results/playwright.json
       # A failing check leaves its trace and the report, so a flake that cannot be reproduced still leaves evidence; a job cancelled by its timeout leaves them too, naming the test it was in.
       - if: ${{ !success() }}
         uses: actions/upload-artifact@v4
@@ -266,6 +268,8 @@ jobs:
             ${{ runner.os }}-engine-build-
       # A display, so Firefox runs headed and draws WebGL2 with Mesa's software rasteriser (`e2e/engine-launch.ts`); the Playwright image includes Xvfb.
       - run: xvfb-run --auto-servernum pnpm e2e --project=chromium --grep @cross-engine
+      # A run in which any check was skipped fails here, whatever the checks reported: a skip is never a pass (`scripts/assert-no-skipped-tests.ts`).
+      - run: node scripts/assert-no-skipped-tests.ts test-results/playwright.json
       # A failing check leaves its trace and the report, so a flake that cannot be reproduced still leaves evidence; a job cancelled by its timeout leaves them too, naming the test it was in.
       - if: ${{ !success() }}
         uses: actions/upload-artifact@v4
@@ -320,6 +324,8 @@ jobs:
             ${{ runner.os }}-engine-build-
       # A display, so Firefox runs headed and draws WebGL2 with Mesa's software rasteriser (`e2e/engine-launch.ts`); the Playwright image includes Xvfb.
       - run: xvfb-run --auto-servernum pnpm e2e --project=${{ matrix.engine }} --grep @every-model --workers=1 --shard=${{ matrix.shard }}/4
+      # A run in which any check was skipped fails here, whatever the checks reported: a skip is never a pass (`scripts/assert-no-skipped-tests.ts`).
+      - run: node scripts/assert-no-skipped-tests.ts test-results/playwright.json
       # A failing check leaves its trace and the report, so a flake that cannot be reproduced still leaves evidence; a job cancelled by its timeout leaves them too, naming the test it was in.
       - if: ${{ !success() }}
         uses: actions/upload-artifact@v4
@@ -604,6 +610,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # Under a display, as the pull request's browser jobs run, so Firefox draws as it does there.
       - run: xvfb-run --auto-servernum pnpm exec playwright test e2e/offline.e2e.spec.ts --project=${{ matrix.engine }}
+      # A run in which any check was skipped fails here, whatever the checks reported: a skip is never a pass (`scripts/assert-no-skipped-tests.ts`).
+      - run: node scripts/assert-no-skipped-tests.ts test-results/playwright.json
       # A failing check leaves its trace, the report and the service worker's install state, so a first visit that never became ready leaves evidence.
       - if: failure()
         uses: actions/upload-artifact@v4
