@@ -1,0 +1,22 @@
+import { globalStyle, style, styleVariants } from "@vanilla-extract/css";
+
+const own = style({});
+const variants = styleVariants({ a: {} });
+const helper = `${own} > p`;
+const rogue = "body";
+const bare = ".blocklyMenu";
+
+globalStyle(own, {}); // allowed
+globalStyle(`${own} p`, {}); // allowed
+globalStyle(helper, {}); // allowed
+globalStyle(`${variants.a} p`, {}); // allowed
+globalStyle(`${own} a, ${own} b`, {}); // allowed
+globalStyle(`${own} :is(a, b)`, {}); // allowed
+globalStyle(rogue, {}); // flagged
+globalStyle(bare, {}); // flagged
+globalStyle("html", {}); // flagged
+globalStyle(`${own} a, body`, {}); // flagged
+globalStyle(`body ${own}`, {}); // flagged
+globalStyle(`${rogue} p`, {}); // flagged
+globalStyle(computed(), {}); // flagged
+globalStyle(unknownName, {}); // flagged

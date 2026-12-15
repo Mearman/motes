@@ -96,6 +96,24 @@ function selectorsOf(list: string): readonly string[] {
   return selectors;
 }
 
+/**
+ * The lines of a style file whose global style does not start from an app class.
+ * @param text - The style file's source.
+ * @param ownClasses - The names of the app's own classes.
+ * @returns The one-based line of each call whose selector literal does not start from one of them.
+ */
+function unrootedGlobalStyleLines(text: string, ownClasses: ReadonlySet<string>): number[] {
+  return [...text.matchAll(GLOBAL_STYLE_SELECTOR)]
+    .filter((match) =>
+      selectorsOf(captured(match).slice(1, -1)).some((selector) => {
+        const name = STARTS_FROM_CLASS.exec(selector)?.[1];
+
+        return name === undefined || !ownClasses.has(name);
+      }),
+    )
+    .map((match) => text.slice(0, match.index).split("\n").length);
+}
+
 const CODE = /\.(?:ts|tsx)$/u;
 
 describe("styling guard", () => {
@@ -159,7 +177,7 @@ describe("styling guard", () => {
     expect(flagged).toEqual([]);
   });
 
-  it("starts every global style's selector from one of the app's own classes, never from the page", () => {
+  it("starts every global style's selector from one of the app's own classes", () => {
     const styleFiles = sources().filter((source) => source.path.endsWith(".css.ts"));
     const ownClasses = new Set(
       styleFiles.flatMap((source) =>
@@ -167,16 +185,21 @@ describe("styling guard", () => {
       ),
     );
     const flagged = styleFiles.flatMap((source) =>
-      [...source.text.matchAll(GLOBAL_STYLE_SELECTOR)]
-        .map((match) => captured(match).slice(1, -1))
-        .flatMap(selectorsOf)
-        .filter((selector) => {
-          const name = STARTS_FROM_CLASS.exec(selector)?.[1];
-
-          return name === undefined || !ownClasses.has(name);
-        })
-        .map((selector) => `${source.path}: ${selector}`),
+      unrootedGlobalStyleLines(source.text, ownClasses).map((line) => `${source.path}:${line}`),
     );
     expect(flagged).toEqual([]);
+  });
+
+  it("recognises every way a global style can reach beyond the app's own classes", () => {
+    const text = readFileSync(
+      join(import.meta.dirname, "fixtures", "global-style", "forms.css.ts.txt"),
+      "utf8",
+    );
+    const ownClasses = new Set(
+      [...text.matchAll(OWN_CLASS_DECLARATION)].map(captured),
+    );
+    const marked = (marker: string): number[] =>
+      text.split("\n").flatMap((line, index) => (line.endsWith(`// ${marker}`) ? [index + 1] : []));
+    expect(unrootedGlobalStyleLines(text, ownClasses)).toEqual(marked("flagged"));
   });
 });
