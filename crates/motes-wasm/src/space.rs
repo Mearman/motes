@@ -84,6 +84,29 @@ struct OrbitalSystemRequest {
     seconds_per_tick: Option<f64>,
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct RingSystemRequest {
+    star_name: String,
+    planets: Vec<OrbitalBodyRequest>,
+    sectors: f64,
+    spin: f64,
+    seconds_per_tick: Option<f64>,
+}
+
+impl From<OrbitalBodyRequest> for OrbitalBodySpec {
+    fn from(body: OrbitalBodyRequest) -> Self {
+        Self {
+            name: body.name,
+            body_kind: body.body_kind,
+            semi_major_au: body.semi_major_au,
+            initial_angle_rad: body.initial_angle_rad,
+            angular_velocity_rad_per_tick: body.angular_velocity_rad_per_tick,
+            z_au: body.z_au,
+        }
+    }
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct OrbitalBodyResponse<'a> {
@@ -487,20 +510,32 @@ impl EngineSpace {
     pub fn orbital_system(spec_json: &str) -> Result<Self, JsValue> {
         let space = js_result((|| {
             let req: OrbitalSystemRequest = parse(spec_json)?;
-            let bodies = req
-                .bodies
-                .into_iter()
-                .map(|b| OrbitalBodySpec {
-                    name: b.name,
-                    body_kind: b.body_kind,
-                    semi_major_au: b.semi_major_au,
-                    initial_angle_rad: b.initial_angle_rad,
-                    angular_velocity_rad_per_tick: b.angular_velocity_rad_per_tick,
-                    z_au: b.z_au,
-                })
-                .collect();
+            let bodies = req.bodies.into_iter().map(OrbitalBodySpec::from).collect();
             let seconds = req.seconds_per_tick.unwrap_or(DEFAULT_SECONDS_PER_TICK);
             OrbitalSystemSpace::new(req.star_name, bodies, seconds)
+        })())?;
+        Ok(Self { shape: Shape::Orbital(Arc::new(space)) })
+    }
+
+    /// Builds the star system of a topopolis ring from a JSON specification: its star and planets, then its sectors and docks placed along `ring` ([`OrbitalSystemSpace::around_ring`]).
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` for invalid JSON, a `ring` that is not a topopolis, no sectors, or invalid orbital coordinates.
+    #[wasm_bindgen(js_name = orbitalAroundRing)]
+    pub fn orbital_around_ring(spec_json: &str, ring: &Self) -> Result<Self, JsValue> {
+        let space = js_result((|| {
+            let req: RingSystemRequest = parse(spec_json)?;
+            let planets = req.planets.into_iter().map(OrbitalBodySpec::from).collect();
+            let seconds = req.seconds_per_tick.unwrap_or(DEFAULT_SECONDS_PER_TICK);
+            OrbitalSystemSpace::around_ring(
+                req.star_name,
+                planets,
+                ring.as_topopolis()?,
+                parse_safe_usize(req.sectors, "sectors")?,
+                req.spin,
+                seconds,
+            )
         })())?;
         Ok(Self { shape: Shape::Orbital(Arc::new(space)) })
     }

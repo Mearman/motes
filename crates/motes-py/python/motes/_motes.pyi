@@ -576,6 +576,15 @@ class OrbitalSystemSpace:
         bodies: Sequence[OrbitalBodySpec],
         seconds_per_tick: float = ...,
     ) -> Self: ...
+    @staticmethod
+    def around_ring(
+        star_name: str,
+        planets: Sequence[OrbitalBodySpec],
+        ring: TopopolisSpace,
+        sectors: int,
+        spin: float,
+        seconds_per_tick: float = ...,
+    ) -> OrbitalSystemSpace: ...
     @property
     def dimensions(self) -> int: ...
     @property

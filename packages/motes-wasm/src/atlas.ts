@@ -87,6 +87,12 @@ export interface Atlas extends Disposable {
   tierSpawn: (tier: number, kind: string, init: Readonly<SpawnInit>) => number;
   /** The cells woken for the next tick in a tier, in ascending order. */
   tierWokenCells: (tier: number) => readonly Cell[];
+  /** The slots of the living motes of a kind in a tier, in ascending order: every cell for a patch kind. */
+  tierSlots: (tier: number, kind: string) => readonly Cell[];
+  /** The position of a mote of a kind in a tier: the centre of its cell for a patch. */
+  tierPositionOf: (tier: number, kind: string, slot: Cell) => readonly number[];
+  /** The slots of the living motes of a free kind in a cell of a tier, in slot order. */
+  tierOccupants: (tier: number, kind: string, cell: Cell) => readonly Cell[];
   watermarks: () => readonly WatermarkEntry[];
   serialise: () => Uint8Array;
   load: (bytes: Uint8Array) => void;
@@ -169,6 +175,13 @@ function wrapAtlas(handle: Readonly<EngineAtlasHandle>): Atlas {
         toEngineJson(init.fields ?? {}),
       ),
     tierWokenCells: (tier) => [...handle.tierWokenCells(tier)],
+    tierOccupants: (tier, kind, cell) => [
+      ...handle.tierOccupants(tier, kind, assertCellId(cell, "cell")),
+    ],
+    tierPositionOf: (tier, kind, slot) => [
+      ...handle.tierPositionOf(tier, kind, assertCellId(slot, "slot")),
+    ],
+    tierSlots: (tier, kind) => [...handle.tierSlots(tier, kind)],
     get tierCount(): number {
       return handle.tierCount;
     },

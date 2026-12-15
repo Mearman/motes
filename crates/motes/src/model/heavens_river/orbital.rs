@@ -3,7 +3,7 @@
 use crate::error::Result;
 use crate::js;
 use crate::kind::{FieldSpec, KindSpec};
-use crate::math::{atan2, cos, hypot, sin};
+use crate::math::{cos, sin};
 use crate::model::heavens_river::constants::{
     ALERT, BODY, BOOJUM, DOCK_START, HEAT, INITIAL_SALT, IR_SIGNATURE, MACRO_SECTORS, POPULATION,
     QUANTUM, QUIN_CELL, RESISTANCE, SCALE_FIELD, SECTOR_START, STAR_CELL, STATE_FIELD,
@@ -40,9 +40,14 @@ pub fn build_orbital_tier(
     seed: u32,
     surveillance: f64,
 ) -> Result<(Arc<OrbitalSystemSpace>, World)> {
-    let bodies = build_orbital_bodies(macro_topo)?;
-    let orbital_space =
-        Arc::new(OrbitalSystemSpace::new("Eta Leporis", bodies, DEFAULT_SECONDS_PER_TICK)?);
+    let orbital_space = Arc::new(OrbitalSystemSpace::around_ring(
+        "Eta Leporis",
+        planets(),
+        macro_topo,
+        MACRO_SECTORS,
+        RING_OMEGA,
+        DEFAULT_SECONDS_PER_TICK,
+    )?);
     let cell_count = orbital_space.cell_count();
 
     let body_kind = KindSpec::anchored(BODY)
@@ -91,8 +96,9 @@ pub fn build_orbital_tier(
     Ok((orbital_space, world))
 }
 
-fn build_orbital_bodies(macro_topo: &TopopolisSpace) -> Result<Vec<OrbitalBodySpec>> {
-    let mut bodies = vec![
+/// The star and the planets of Eta Leporis, which come before the ring's sectors and docks.
+fn planets() -> Vec<OrbitalBodySpec> {
+    vec![
         OrbitalBodySpec {
             name: "Eta Leporis".to_owned(),
             body_kind: OrbitalBodyKind::Star,
@@ -149,40 +155,7 @@ fn build_orbital_bodies(macro_topo: &TopopolisSpace) -> Result<Vec<OrbitalBodySp
             angular_velocity_rad_per_tick: 0.0004,
             z_au: 0.0,
         },
-    ];
-
-    let total_segments = macro_topo.spec().segments;
-    for sec in 0..MACRO_SECTORS {
-        let s_pos = (js::usize_to_f64(sec) + 0.5) * js::u64_to_f64(total_segments)
-            / js::usize_to_f64(MACRO_SECTORS);
-        let [x, y, z] = macro_topo.centerline_au(s_pos)?;
-        let r = hypot(x, y);
-        let angle = atan2(y, x);
-        bodies.push(OrbitalBodySpec {
-            name: format!("Sector {sec}"),
-            body_kind: OrbitalBodyKind::TopopolisSector,
-            semi_major_au: r,
-            initial_angle_rad: angle,
-            angular_velocity_rad_per_tick: RING_OMEGA,
-            z_au: z,
-        });
-    }
-
-    for dock in 0..DOCK_COUNT {
-        let dock_seg = macro_topo.dock_segment(dock);
-        let [x, y, z] = macro_topo.centerline_au(js::u64_to_f64(dock_seg) + 0.5)?;
-        let r = hypot(x, y);
-        let angle = atan2(y, x);
-        bodies.push(OrbitalBodySpec {
-            name: format!("Space Dock {}", dock + 1),
-            body_kind: OrbitalBodyKind::SpaceDock,
-            semi_major_au: r,
-            initial_angle_rad: angle,
-            angular_velocity_rad_per_tick: RING_OMEGA,
-            z_au: z,
-        });
-    }
-    Ok(bodies)
+    ]
 }
 
 fn orbital_thermal_system(orbital_space: Arc<OrbitalSystemSpace>) -> SystemSpec {
