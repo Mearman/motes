@@ -1,5 +1,5 @@
 import type { DeclarationKind } from "@mearman/motes/document";
-import { BODY, FIELD, KIND, NAME, NUMBER, options, PALETTE, single } from "./spec-types.ts";
+import { BODY, FIELD, KIND, NAME, NUMBER, options, PALETTE, single, TIER } from "./spec-types.ts";
 import type { BlockSpec } from "./spec-types.ts";
 
 /** The blocks of every kind of declaration, a block per form of a kind with several, typed over the schema's declaration kinds so a kind without a block fails to compile. */
@@ -21,10 +21,11 @@ export const DECLARATION_SPECS: Readonly<Record<DeclarationKind, readonly BlockS
       members: {
         chunk: { m: "number" },
         e: NUMBER,
+        exp: { m: "number", optional: true },
         id: NAME,
         t: { m: "const", value: "generated" },
       },
-      message: "field %id made in chunks of %chunk from %e",
+      message: "field %id made in chunks of %chunk from %e, conserved in steps of 2 to the %exp",
       shape: { as: "declaration", check: "Field" },
       tooltip: "A field computed from its patch's coordinates.",
       type: "motes_field_generated",
@@ -88,9 +89,29 @@ export const DECLARATION_SPECS: Readonly<Record<DeclarationKind, readonly BlockS
     shape: { as: "declaration", check: "Metric" },
     tooltip: "A number plotted every tick.",
   }),
+  coupling: single("coupling", {
+    members: {
+      child: TIER,
+      down: BODY,
+      every: { m: "number" },
+      ledgers: { m: "ledgers" },
+      name: NAME,
+      parent: TIER,
+      up: BODY,
+    },
+    message:
+      "coupling %name of %parent to %child every %every ticks, keeping %ledgers; before the child steps %down after it steps %up",
+    shape: { as: "hat" },
+    tooltip:
+      "Joins two tiers: steps run before and after the child tier steps, and ledgers keep each pair of conserved fields' total across them.",
+  }),
   model: single("model", {
-    members: { name: NAME, title: { m: "text", optional: true } },
-    message: "model %name titled %title",
+    members: {
+      name: NAME,
+      tier: { m: "name", optional: true },
+      title: { m: "text", optional: true },
+    },
+    message: "model %name titled %title, its first tier %tier",
     shape: { as: "hat" },
     tooltip: "The model: its name, title, parameters, space and kinds.",
   }),
@@ -176,6 +197,7 @@ export const DECLARATION_SPECS: Readonly<Record<DeclarationKind, readonly BlockS
     members: {
       body: BODY,
       every: { absent: 1, m: "number", optional: true },
+      halo: { m: "number", optional: true },
       mode: {
         m: "option",
         options: [
@@ -186,7 +208,8 @@ export const DECLARATION_SPECS: Readonly<Record<DeclarationKind, readonly BlockS
       name: NAME,
       on: KIND,
     },
-    message: "rule %name: every %every ticks ask each %on %mode %body",
+    message:
+      "rule %name: every %every ticks ask each %on %mode, near the woken cells by %halo %body",
     shape: { as: "hat" },
     tooltip: "Steps each mote of a kind runs, every tick or every few ticks.",
   }),
@@ -196,7 +219,44 @@ export const DECLARATION_SPECS: Readonly<Record<DeclarationKind, readonly BlockS
     shape: { as: "hat" },
     tooltip: "Steps run once when the world is made.",
   }),
+  tier: single("tier", {
+    members: { id: NAME },
+    message: "tier %id",
+    shape: { as: "hat" },
+    tooltip:
+      "A world of its own, stepped with the others: its space and kinds, with its setup and rules in their own hats.",
+  }),
   space: [
+    {
+      members: {
+        axial: NUMBER,
+        circ: NUMBER,
+        segments: NUMBER,
+        shape: { m: "const", value: "topopolis" },
+        shells: NUMBER,
+      },
+      message:
+        "a topopolis of %segments segments, each %axial cells along, %circ around and %shells deep",
+      shape: { as: "declaration", check: "Space", last: true },
+      tooltip: "A ring of cylindrical segments around a star, in the engine's canonical geometry.",
+      type: "motes_space_topopolis",
+    },
+    {
+      members: {
+        bodies: { m: "bodies" },
+        ring: TIER,
+        sectors: { m: "number" },
+        shape: { m: "const", value: "ringSystem" },
+        spin: { m: "number" },
+        star: { m: "text" },
+      },
+      message:
+        "the star system of %star with %bodies around the ring of %ring in %sectors sectors turning %spin a tick",
+      shape: { as: "declaration", check: "Space", last: true },
+      tooltip:
+        "The star and its planets, then the sectors and docks of another tier's topopolis, each body on its orbit.",
+      type: "motes_space_ring",
+    },
     {
       members: {
         nodes: NUMBER,

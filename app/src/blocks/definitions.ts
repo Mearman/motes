@@ -248,6 +248,12 @@ function resizable(key: string, member: Member): Resize | undefined {
     case "fieldValues": {
       return { add: "Add a field to set", least: 0, remove: "Remove the last field", start: 0 };
     }
+    case "bodies": {
+      return { add: "Add a body", least: 1, remove: "Remove the last body", start: 0 };
+    }
+    case "ledgers": {
+      return { add: "Add a ledger", least: 0, remove: "Remove the last ledger", start: 0 };
+    }
     case "choiceValues": {
       return { add: "Add a choice", least: 1, remove: "Remove the last choice", start: 0 };
     }

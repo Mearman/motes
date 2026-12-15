@@ -167,6 +167,67 @@ export function agentSizeNames(key: string): { readonly by: string; readonly fie
   return { by: `${key}_by`, field: `${key}_field` };
 }
 
+/**
+ * The names of the fields of one body of a ring system: its name, kind, distance, angle and speed.
+ * @param key - The member's name.
+ * @param index - The body's index.
+ * @returns The field names.
+ */
+export function bodyNames(
+  key: string,
+  index: number,
+): {
+  readonly angle: string;
+  readonly au: string;
+  readonly kind: string;
+  readonly name: string;
+  readonly speed: string;
+} {
+  const item = itemName(key, index);
+
+  return {
+    angle: `${item}_angle`,
+    au: `${item}_au`,
+    kind: `${item}_kind`,
+    name: `${item}_name`,
+    speed: `${item}_speed`,
+  };
+}
+
+/**
+ * The names of the fields of one ledger of a coupling: the parent's kind and field, and the child's.
+ * @param key - The member's name.
+ * @param index - The ledger's index.
+ * @returns The field names.
+ */
+export function ledgerNames(
+  key: string,
+  index: number,
+): {
+  readonly fromField: string;
+  readonly fromKind: string;
+  readonly toField: string;
+  readonly toKind: string;
+} {
+  const item = itemName(key, index);
+
+  return {
+    fromField: `${item}_from_field`,
+    fromKind: `${item}_from_kind`,
+    toField: `${item}_to_field`,
+    toKind: `${item}_to_kind`,
+  };
+}
+
+/** The kinds of body a ring system's bodies are chosen from: the star and the planets. */
+const BODY_KIND_OPTIONS: Options = options([
+  "star",
+  "rocky",
+  "rockyDead",
+  "rockyMined",
+  "gasGiant",
+]);
+
 /** The name of the dummy input that starts a list member, holding the words before its items. */
 export function headName(key: string): string {
   return `${key}_head`;
@@ -197,6 +258,10 @@ export const SECTIONS: Readonly<Record<string, readonly Section[]>> = {
   ],
   motes_model: [
     { check: "Parameter", key: "params", label: "parameters" },
+    { check: "Space", key: "space", label: "space" },
+    { check: "Kind", key: "kinds", label: "kinds" },
+  ],
+  motes_tier: [
     { check: "Space", key: "space", label: "space" },
     { check: "Kind", key: "kinds", label: "kinds" },
   ],
@@ -320,6 +385,36 @@ function planMember(planner: Planner, key: string, member: Member, extra: BlockE
         planner.field({ field: "label", text: "=" });
         planner.input(names.value, "value");
         planner.input(endName(names.value), "endRow");
+      }
+      break;
+    }
+    case "bodies": {
+      planner.input(headName(key), "endRow");
+      for (let index = 0; index < count(extra, key, 0); index++) {
+        const names = bodyNames(key, index);
+        planner.field({ field: "text", name: names.name });
+        planner.field({ field: "label", text: "a" });
+        planner.field({ field: "dropdown", name: names.kind, options: BODY_KIND_OPTIONS });
+        planner.field({ field: "label", text: "at" });
+        planner.field({ field: "number", name: names.au });
+        planner.field({ field: "label", text: "au, angle" });
+        planner.field({ field: "number", name: names.angle });
+        planner.field({ field: "label", text: "turning" });
+        planner.field({ field: "number", name: names.speed });
+        planner.input(endName(itemName(key, index)), "endRow");
+      }
+      break;
+    }
+    case "ledgers": {
+      planner.input(headName(key), "endRow");
+      for (let index = 0; index < count(extra, key, 0); index++) {
+        const names = ledgerNames(key, index);
+        planner.field({ field: "names", name: names.fromKind, of: "kind" });
+        planner.field({ field: "names", name: names.fromField, of: "field" });
+        planner.field({ field: "label", text: "with" });
+        planner.field({ field: "names", name: names.toKind, of: "kind" });
+        planner.field({ field: "names", name: names.toField, of: "field" });
+        planner.input(endName(itemName(key, index)), "endRow");
       }
       break;
     }
@@ -453,6 +548,11 @@ export function planBlock(spec: BlockSpec, extra: BlockExtra): readonly InputPla
   if (spec.type === "motes_number") {
     planner.field({ field: "number", name: "value" });
   }
+  // A setup is of one tier, which its node does not name: the document holds it in the tier. The hat shows the tier to choose, empty for the model's own.
+  if (spec.type === "motes_setup") {
+    planner.field({ field: "label", text: "for tier" });
+    planner.field({ field: "names", name: SETUP_TIER_FIELD, of: "tier" });
+  }
   for (const part of messageParts(spec.message)) {
     if ("text" in part) {
       planner.field({ field: "label", text: part.text });
@@ -490,6 +590,9 @@ export const SETTING_SPECS: readonly BlockSpec[] = Object.entries(SETTING_TYPES)
     type,
   }),
 );
+
+/** The field of a setup hat that names the tier it sets up: empty for the model's own tier. */
+export const SETUP_TIER_FIELD = "setup_tier";
 
 /** The name of the one field of a setting shadow. */
 export const SETTING_FIELD = "value";

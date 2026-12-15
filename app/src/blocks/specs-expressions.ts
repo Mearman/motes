@@ -165,6 +165,55 @@ export const EXPRESSION_SPECS: Readonly<Record<ExpressionKind, readonly BlockSpe
     shape: VALUE,
     tooltip: "One coordinate of a patch or a position.",
   }),
+  lightDelay: single("lightDelay", {
+    members: { from: NUMBER, to: NUMBER },
+    message: "light delay from cell %from to cell %to",
+    shape: VALUE,
+    tooltip:
+      "The ticks light takes between two segments of a topopolis, or two bodies of a star system now.",
+  }),
+  linkDelays: single("linkDelays", {
+    members: { channel: NUMBER },
+    message: "delays of the links on channel %channel",
+    shape: VALUE,
+    tooltip: "The delay of each link on a channel from the visited cell, in ticks.",
+  }),
+  linkTargets: single("linkTargets", {
+    members: { channel: NUMBER },
+    message: "cells the links on channel %channel reach",
+    shape: VALUE,
+    tooltip: "The cell each link on a channel from the visited cell leads to.",
+  }),
+  moteAt: single("moteAt", {
+    members: { kind: KIND, slot: NUMBER },
+    message: "the %kind in slot %slot",
+    shape: VALUE,
+    tooltip: "The mote of a kind in a slot: the patch of a cell for a patches kind.",
+  }),
+  orbitPosition: single("orbitPosition", {
+    members: { cell: NUMBER },
+    message: "where body %cell is now",
+    shape: VALUE,
+    tooltip: "The position of a body of a star system on its orbit this tick.",
+  }),
+  received: single("received", {
+    members: { channel: NUMBER },
+    message: "values received on channel %channel",
+    shape: VALUE,
+    tooltip: "The value of each signal on a channel that arrived at the visited cell this tick.",
+  }),
+  slot: single("slot", {
+    members: { mote: MOTE },
+    message: "the slot of %mote",
+    shape: VALUE,
+    tooltip: "The slot a mote is stored in: its cell for a patch.",
+  }),
+  woken: single("woken", {
+    members: { kind: KIND },
+    message: "woken cells of the tier of %kind",
+    shape: VALUE,
+    tooltip: "The cells of a tier woken for the next tick.",
+  }),
   count: single("count", {
     members: { kind: KIND },
     message: "count of %kind",
