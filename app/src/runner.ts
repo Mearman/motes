@@ -2,6 +2,7 @@ import { createGeodesicSphere, createModelWorld } from "@mearman/motes-wasm";
 import { loadPrintedModel } from "./runtime/printed-model.ts";
 import type {
   AgentLayerSpec,
+  LayerSpec,
   ModelWorld,
   SegmentFrame,
   SpaceDescription,
@@ -34,6 +35,7 @@ import type {
   AgentMarks,
   AgentProjection,
   GlobeMesh,
+  InspectedValue,
   SliceLayout,
   TimeTravel,
   TopopolisInfo,
@@ -59,6 +61,8 @@ const XYZ = 3;
 const BITS_PER_BYTE = 8;
 const RED_SHIFT = BITS_PER_BYTE * 2;
 const INSPECT_COORD_PARTS = 4;
+/** The kind of a layer that reads the cells themselves. */
+const CELL_KIND = "cell";
 
 interface Running {
   readonly world: ModelWorld;
@@ -102,6 +106,24 @@ function topopolisInfoOf(world: ModelWorld, space: SpaceDescription): TopopolisI
   const focusSegment = Math.min(segments - 1, Math.max(0, Math.trunc(rawFocus)));
 
   return { dockSegments, focusSegment, segments };
+}
+
+/**
+ * A layer's value at an inspected cell. A free kind has a value only where a mote of it stands, so the engine's NaN for an empty cell is the absence of a value; a layer of the cells themselves has a value at every cell, so a non-finite one there is a defect of the model and stops the run instead of reaching a panel.
+ * @param layer - The layer.
+ * @param value - What the engine read at the cell.
+ * @returns The layer's label and kind with the value, or none for an empty cell.
+ * @throws RangeError for a non-finite value of a layer of the cells.
+ */
+function inspectedValue(layer: LayerSpec, value: number): InspectedValue {
+  if (Number.isFinite(value)) {
+    return { kind: layer.kind, label: layer.label, value };
+  }
+  if (layer.kind === CELL_KIND) {
+    throw new RangeError(`the ${layer.label} layer reads ${String(value)} at an inspected cell`);
+  }
+
+  return { kind: layer.kind, label: layer.label, value: undefined };
 }
 
 function clampSegment(segment: number, segments: number): number {
@@ -480,10 +502,9 @@ export function createRunner(
         centre,
         entry,
         type: "inspection",
-        values: world.layers.map((layer) => ({
-          label: layer.label,
-          value: world.inspectSegmentCell(lastSegment, layer.field, cell),
-        })),
+        values: world.layers.map((layer) =>
+          inspectedValue(layer, world.inspectSegmentCell(lastSegment, layer.field, cell)),
+        ),
       });
 
       return;
@@ -500,10 +521,9 @@ export function createRunner(
       ),
       entry,
       type: "inspection",
-      values: world.layers.map((layer) => ({
-        label: layer.label,
-        value: readSlice(world, one, layer).values[0] ?? Number.NaN,
-      })),
+      values: world.layers.map((layer) =>
+        inspectedValue(layer, readSlice(world, one, layer).values[0] ?? Number.NaN),
+      ),
     });
   }
 

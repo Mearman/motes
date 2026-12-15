@@ -2,6 +2,7 @@ import { describeCamera, normaliseWorldView, project, ZOOM_STEP } from "@mearman
 import type { AgentLayerSpec } from "@mearman/motes-wasm";
 import type {
   AgentMarks,
+  InspectedValue,
   InspectionResponse,
   Matrix4,
   OrbitCamera,
@@ -101,7 +102,7 @@ export type Readout =
       /** Its centre: lattice coordinates, or a point of the unit sphere. */
       readonly coordinates: readonly number[];
       /** Each layer's label and value there. */
-      readonly values: readonly { readonly label: string; readonly value: number }[];
+      readonly values: readonly InspectedValue[];
     }
   | {
       readonly kind: "agent";
@@ -138,6 +139,15 @@ export function cellReadout(inspection: InspectionResponse): Readout {
 
 const DECIMALS = 3;
 
+/**
+ * What a layer's entry of a cell readout says when the cell holds no mote of the layer's kind, which has no value to show.
+ * @param kind - The kind the layer reads.
+ * @returns The words, as `No boid here`.
+ */
+export function absentValueText(kind: string): string {
+  return `No ${kind} here`;
+}
+
 function formatNumber(value: number): string {
   return Number.isInteger(value) ? String(value) : value.toFixed(DECIMALS);
 }
@@ -154,7 +164,10 @@ export function readoutText(readout: Readout): string {
   if (readout.kind === "body") {
     return `${readout.name} (${readout.bodyKind}) at (${readout.position.map(formatNumber).join(", ")}): ${formatNumber(readout.tempK)} K, pop ${formatNumber(readout.population)}, alert ${formatNumber(readout.alert)}`;
   }
-  const values = readout.values.map((entry) => `${entry.label} ${formatNumber(entry.value)}`);
+  const values = readout.values.map(
+    (entry) =>
+      `${entry.label} ${entry.value === undefined ? absentValueText(entry.kind) : formatNumber(entry.value)}`,
+  );
 
   return `Cell ${String(readout.cell)} at (${readout.coordinates.map(formatNumber).join(", ")}): ${values.join(", ")}`;
 }

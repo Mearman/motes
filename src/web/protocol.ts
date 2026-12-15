@@ -185,6 +185,16 @@ export interface FrameResponse {
   readonly segmentFrame?: SegmentFrame | undefined;
 }
 
+/** One layer's value at an inspected cell. */
+export interface InspectedValue {
+  /** The layer's label. */
+  readonly label: string;
+  /** The kind the layer reads: `cell` for the cells themselves, else a free kind whose motes the cell may hold none of. */
+  readonly kind: string;
+  /** The value there, or `undefined` for a cell that holds no mote of a free kind, which has nothing to read. */
+  readonly value: number | undefined;
+}
+
 /** What is at an entry of the frame's layout. */
 export interface InspectionResponse {
   readonly type: "inspection";
@@ -195,7 +205,7 @@ export interface InspectionResponse {
   /** The cell's centre in the space's embedding: its lattice coordinates, or its point of the unit sphere. */
   readonly centre: readonly number[];
   /** Every cell layer's value at the cell, in the model's layer order. */
-  readonly values: readonly { readonly label: string; readonly value: number }[];
+  readonly values: readonly InspectedValue[];
 }
 
 /** Something failed; the worker has stopped running the system. */
@@ -585,7 +595,10 @@ export function parseResponse(data: unknown): WorkerResponse {
           Array.isArray(data.values) &&
           data.values.every(
             (item) =>
-              isRecord(item) && typeof item.label === "string" && typeof item.value === "number",
+              isRecord(item) &&
+              typeof item.label === "string" &&
+              typeof item.kind === "string" &&
+              (item.value === undefined || typeof item.value === "number"),
           )
         ) {
           return {

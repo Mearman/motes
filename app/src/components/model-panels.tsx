@@ -28,6 +28,7 @@ import type {
 import { agentSummary } from "../agent-summary.ts";
 import { newExperimentHash } from "../route.ts";
 import { announce } from "../workbench/output-log.ts";
+import { IdentifierText } from "./identifier-words.tsx";
 import { LayerPanel } from "./layer-panel.tsx";
 import { MetricsPlot } from "./metrics-plot.tsx";
 import { ParameterPanel } from "./parameter-panel.tsx";
@@ -44,6 +45,7 @@ import {
 } from "./stage.css.ts";
 import type { RenderWork } from "./world-view/renderer.ts";
 import { SegmentNavigator } from "./world-view/segment-navigator.tsx";
+import { absentValueText } from "./world-view/view-model.ts";
 import type { Readout } from "./world-view/view-model.ts";
 import { WorldControls } from "./world-view/world-controls.tsx";
 
@@ -246,8 +248,9 @@ function Facts(props: FactsProps): ReactElement {
       <Table.Tbody>
         {props.rows.map(([name, value]) => (
           <Table.Tr key={name}>
-            <Table.Th fw={500} w="36%">
-              {name}
+            {/* A name breaks between its words, and inside a word only where one is wider than the column, so it never reaches into its value. */}
+            <Table.Th fw={500} style={{ overflowWrap: "anywhere" }} w="36%">
+              <IdentifierText name={name} />
             </Table.Th>
             <Table.Td
               ff="monospace"
@@ -320,7 +323,13 @@ export function InspectorPanel(props: InspectorPanelProps): ReactElement {
     readout === undefined
       ? []
       : readout.kind === "cell"
-        ? readout.values.map((entry) => [entry.label, formatMetric(entry.value)] as const)
+        ? readout.values.map(
+            (entry) =>
+              [
+                entry.label,
+                entry.value === undefined ? absentValueText(entry.kind) : formatMetric(entry.value),
+              ] as const,
+          )
         : readout.kind === "body"
           ? [
               ["Kind", readout.bodyKind],

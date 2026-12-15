@@ -42,6 +42,7 @@ export type {
   FrameResponse,
   GlobeMesh,
   InitRequest,
+  InspectedValue,
   InspectionResponse,
   InspectRequest,
   LayerInfo,

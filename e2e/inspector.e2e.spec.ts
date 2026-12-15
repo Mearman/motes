@@ -9,10 +9,29 @@ const WIDTHS = [
   { height: 720, width: 1280 },
   { height: 768, width: 1024 },
 ] as const;
-/** How far a name's text may reach into the value beside it, in pixels, for the rounding of edges. */
-const EDGE_PX = 1;
-/** The cells clicked on the world, as fractions of its width and height: spread over the picture so cells with and without a boid are both read. */
-const CLICKS = [0.1, 0.3, 0.5, 0.7, 0.9] as const;
+/** How many points along each side of the world are clicked: spread over the picture so cells with and without a boid are both read. */
+const CLICKS_PER_SIDE = 5;
+const HALF = 0.5;
+/** The clicks along a side, as fractions of its length. */
+const CLICKS = Array.from({ length: CLICKS_PER_SIDE }, (_, index) => (index + HALF) / CLICKS_PER_SIDE);
+
+/**
+ * Run in the page: describes each row of the side panel's tables whose name's text reaches into the value beside it, or none when no row did. It is page script, so it is written as text, outside this file's types.
+ */
+const OVERLAPS = `(() => {
+  const edge = 1;
+  const panel = document.querySelector("[aria-label='Left panel']");
+  return [...panel.querySelectorAll("tbody tr")].flatMap((row) => {
+    const name = row.querySelector("th");
+    const value = row.querySelector("td");
+    if (name === null || value === null) return [];
+    const range = document.createRange();
+    range.selectNodeContents(name);
+    const reach = Math.max(...[...range.getClientRects()].map((rect) => rect.right));
+    const start = value.getBoundingClientRect().left;
+    return reach > start + edge ? [name.textContent + " ends at " + reach + ", its value starts at " + start] : [];
+  });
+})()`;
 
 /**
  * Opens the flocking model with its inspector shown in the side panel.
@@ -34,30 +53,7 @@ for (const size of WIDTHS) {
   }) => {
     await page.setViewportSize(size);
     await openInspector(page);
-    const overlaps = await page
-      .getByRole("region", { name: "Left panel" })
-      .locator("tbody tr")
-      .evaluateAll(
-        (rows, edge) =>
-          rows.flatMap((row) => {
-            const name = row.querySelector("th");
-            const value = row.querySelector("td");
-            if (name === null || value === null) {
-              return [];
-            }
-            const range = document.createRange();
-            range.selectNodeContents(name);
-            const reach = Math.max(...Array.from(range.getClientRects(), (rect) => rect.right));
-            const start = value.getBoundingClientRect().left;
-
-            return reach > start + edge
-              ? [
-                  `${name.textContent ?? ""} ends at ${String(reach)}, its value starts at ${String(start)}`,
-                ]
-              : [];
-          }),
-        EDGE_PX,
-      );
+    const overlaps: unknown = await page.evaluate(OVERLAPS);
     expect(overlaps).toEqual([]);
   });
 }
@@ -67,18 +63,19 @@ test("a cell with no boid reads as empty, never as NaN, in the inspector and und
 }) => {
   await openInspector(page);
   const world = page.getByRole("img", { name: / at tick \d+$/u });
-  const box = await world.boundingBox();
-  if (box === null) {
-    throw new Error("the world has no box");
-  }
   const sides = page.getByRole("region", { name: "Left panel" });
-  const readings: string[] = [];
-  for (const down of CLICKS) {
-    for (const across of CLICKS) {
-      await page.mouse.click(box.x + box.width * across, box.y + box.height * down);
-      readings.push(await sides.innerText());
+  const readings = await CLICKS.flatMap((down) =>
+    CLICKS.map((across) => ({ across, down })),
+  ).reduce<Promise<string[]>>(async (previous, { across, down }) => {
+    const read = await previous;
+    const box = await world.boundingBox();
+    if (box === null) {
+      throw new Error("the world has no box");
     }
-  }
+    await page.mouse.click(box.x + box.width * across, box.y + box.height * down);
+
+    return [...read, await sides.innerText()];
+  }, Promise.resolve([]));
   for (const reading of readings) {
     expect(reading).not.toMatch(/NaN|Infinity/u);
   }
