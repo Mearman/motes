@@ -51,4 +51,11 @@ describe("the screenshots CI keeps", () => {
     }
     expect(SPEC).toMatch(/getByTestId\("world-canvas"\)[\s\S]*?"data-frames"/u);
   });
+
+  it("wait for the editor's ready marker on every model page, which the editor sets once it has mounted", () => {
+    const editor = readFileSync(join(ROOT, "app", "src", "editor", "editor.tsx"), "utf8");
+    expect(editor).toContain("data-editor-ready=");
+    expect(SPEC).toMatch(/data-editor-ready="true"/u);
+    expect(SPEC).toMatch(/data-editor-ready="false"/u);
+  });
 });
