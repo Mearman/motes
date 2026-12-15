@@ -1,11 +1,73 @@
 import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { uncheckedProjects } from "./support/typecheck-projects.ts";
+import { parse } from "yaml";
+import { z } from "zod";
+import {
+  ciTypechecks,
+  uncheckedProjects,
+  type PackageScripts,
+} from "./support/typecheck-projects.ts";
 
 const ROOT = join(import.meta.dirname, "..");
-const PROJECTS = ["tsconfig.json", "app/tsconfig.json"];
+
+/**
+ * Every tracked file matching a pathspec.
+ * @param pathspecs - Git pathspecs.
+ * @returns The paths relative to the repository root.
+ */
+function trackedFiles(...pathspecs: readonly string[]): string[] {
+  return execFileSync("git", ["ls-files", "--", ...pathspecs], { cwd: ROOT, encoding: "utf8" })
+    .split("\n")
+    .filter((path) => path !== "");
+}
+
+const PACKAGE = z.object({
+  name: z.string().optional(),
+  scripts: z.record(z.string(), z.string()).optional(),
+});
+
+/** Every tracked package, with its scripts. */
+function repositoryPackages(): readonly PackageScripts[] {
+  return trackedFiles("package.json", "*/package.json").map((path) => {
+    const parsed = PACKAGE.parse(JSON.parse(readFileSync(join(ROOT, path), "utf8")));
+
+    return {
+      directory: dirname(path) === "." ? "" : dirname(path),
+      name: parsed.name,
+      scripts: parsed.scripts ?? {},
+    };
+  });
+}
+
+const WORKFLOW = z.object({
+  jobs: z.record(
+    z.string(),
+    z
+      .object({ steps: z.array(z.object({ run: z.string().optional() }).loose()).optional() })
+      .loose(),
+  ),
+});
+
+/** Every command the CI workflow runs, one per line of a `run` step. */
+function ciCommands(): readonly string[] {
+  const workflow = WORKFLOW.parse(
+    parse(readFileSync(join(ROOT, ".github", "workflows", "ci.yml"), "utf8")),
+  );
+
+  return Object.values(workflow.jobs)
+    .flatMap((job) => job.steps ?? [])
+    .flatMap((step) => (step.run ?? "").split("\n"))
+    .map((line) => line.trim())
+    .filter((line) => line !== "");
+}
+
+/** The typechecks the CI runs, each tsconfig once. */
+function checks(): ReturnType<typeof ciTypechecks> {
+  return ciTypechecks(repositoryPackages(), ciCommands());
+}
 
 /**
  * Every tracked TypeScript configuration file, relative to the repository root.
@@ -22,7 +84,7 @@ function configFiles(): string[] {
  * @param project - The tsconfig path relative to the repository root.
  * @returns The parsed options and the files its program would check.
  */
-function parse(project: string): ts.ParsedCommandLine {
+function parseProject(project: string): ts.ParsedCommandLine {
   const path = join(ROOT, project);
   const read = ts.readConfigFile(path, (file) => ts.sys.readFile(file));
 
@@ -38,19 +100,31 @@ describe("typechecked configuration files", () => {
 
   it("covers every tracked .config.ts file in a type-checking project", () => {
     const covered = new Set(
-      PROJECTS.flatMap((project) => parse(project).fileNames.map((name) => relative(ROOT, name))),
+      checks().flatMap((check) =>
+        parseProject(check.project).fileNames.map((name) => relative(ROOT, name)),
+      ),
     );
     const missing = configFiles().filter((file) => !covered.has(file));
     expect(missing).toEqual([]);
   });
 
   it("checks those projects without producing any output", () => {
-    for (const project of PROJECTS) {
-      const options = parse(project).options;
-      expect(options.noEmit, project).toBe(true);
-      expect(options.composite, project).toBeUndefined();
-      expect(options.declaration, project).toBeUndefined();
+    expect(checks().length).toBeGreaterThan(0);
+    for (const check of checks()) {
+      const options = parseProject(check.project).options;
+      if (!check.noEmitFlag) {
+        expect(options.noEmit, check.project).toBe(true);
+        expect(options.composite, check.project).toBeUndefined();
+        expect(options.declaration, check.project).toBeUndefined();
+      }
     }
+  });
+
+  it("names every tracked tsconfig in a typecheck the CI runs", () => {
+    expect(trackedFiles("*tsconfig*.json").length).toBeGreaterThan(1);
+    expect(
+      uncheckedProjects(trackedFiles("*tsconfig*.json"), repositoryPackages(), ciCommands()),
+    ).toEqual([]);
   });
 
   describe("every tracked tsconfig", () => {
@@ -74,11 +148,15 @@ describe("typechecked configuration files", () => {
 
     it("is covered when a script names it with --project, in any package", () => {
       const named = [
-        { directory: "", name: "root", scripts: { check: "tsc --noEmit --project packages/x" } },
+        {
+          directory: "",
+          name: "root",
+          scripts: { "typecheck:x": "tsc --noEmit --project packages/x" },
+        },
       ];
-      expect(uncheckedProjects(["packages/x/tsconfig.json"], named, ["pnpm run check"])).toEqual(
-        [],
-      );
+      expect(
+        uncheckedProjects(["packages/x/tsconfig.json"], named, ["pnpm run typecheck:x"]),
+      ).toEqual([]);
     });
   });
 });
