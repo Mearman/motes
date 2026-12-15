@@ -1,7 +1,8 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { settleColours } from "./support/settle.ts";
-import { showOnly, viewFrame } from "./support/views.ts";
+import { moveSource } from "./support/dock.ts";
+import { showOnly, showView, viewFrame } from "./support/views.ts";
 
 /** A window wide enough for the blocks beside the world. */
 const WIDE = { height: 1080, width: 1920 };
@@ -105,18 +106,129 @@ test("a block dragged from the toolbox lands in the workspace and undo takes it 
   await expect.poll(count).toBe(before);
 });
 
-test("find opens a search over the blocks, marks a match and closes with Escape", async ({
+/**
+ * The text each block the search marked holds of its own, not counting the blocks inside it.
+ * @param page - The page.
+ * @returns One text for each marked block.
+ */
+async function markedTexts(page: Page): Promise<readonly string[]> {
+  const texts: unknown = await page.evaluate(`(() => {
+    const marked = [...document.querySelectorAll('section[aria-label="Blocks"] path.blockly-ws-search-highlight')];
+    return marked.map((path) => {
+      const block = path.closest(".blocklyDraggable");
+      return [...block.querySelectorAll(".blocklyText")]
+        .filter((text) => text.closest(".blocklyDraggable") === block)
+        .map((text) => text.textContent)
+        .join(" ");
+    });
+  })()`);
+
+  return Array.isArray(texts) ? texts.map(String) : [];
+}
+
+test("find opens a search over the blocks, marks the blocks whose text matches and no others, and closes with Escape", async ({
   page,
 }) => {
   await openBlocks(page, "light");
   const blocks = viewFrame(page, "Blocks");
   await blocks.getByRole("button", { name: "Find" }).click();
-  const search = page.locator(".blockly-ws-search input[type=text], .blockly-ws-search input");
-  await expect(search.first()).toBeVisible();
-  await search.first().fill("salt");
-  await expect(
-    blocks.locator(".blockly-ws-search-current, .blockly-ws-search-highlight").first(),
-  ).toBeAttached();
+  const search = page.locator(".blockly-ws-search input").first();
+  await expect(search).toBeVisible();
+  await search.fill("salt");
+  await expect.poll(async () => (await markedTexts(page)).length).toBeGreaterThan(0);
+  const matched = await markedTexts(page);
+  expect(matched.filter((text) => !/salt/iu.test(text))).toEqual([]);
+  await expect(blocks.locator(".blockly-ws-search-current").first()).toBeAttached();
+  // A query nothing holds marks nothing, so the marks above come from the query and not from the search being open.
+  await search.fill("zzqqxx");
+  await expect.poll(async () => (await markedTexts(page)).length).toBe(0);
   await page.keyboard.press("Escape");
-  await expect(search.first()).toBeHidden();
+  await expect(search).toBeHidden();
+  expect(await markedTexts(page)).toEqual([]);
+});
+
+test("Ctrl+F in the blocks opens the search", async ({ page }) => {
+  await openBlocks(page, "light");
+  const blocks = viewFrame(page, "Blocks");
+  await blocks.locator(".blocklyDraggable").first().click();
+  await page.keyboard.press("Control+F");
+  await expect(page.locator(".blockly-ws-search input").first()).toBeVisible();
+});
+
+/** How far from the workspace's right and bottom edges the empty background is looked for, and how far the workspace is dragged right to clear the toolbox's flyout, in pixels. */
+const BACKGROUND_INSET_PX = 40;
+const SCROLL_RIGHT_PX = 300;
+/** How far below the lowest step of a rule a dropped block's top edge lands: well inside Blockly's snapping radius. */
+const DROP_BELOW_PX = 6;
+/** Run in the page: the left edge and the bottom of the lowest step of the first rule. */
+const LAST_STEP = `(() => {
+  const steps = [...document.querySelectorAll('section[aria-label="Blocks"] [data-id^="b/rules/0/body/"]')].filter((element) => /^b\\/rules\\/0\\/body\\/\\d+$/u.test(element.getAttribute("data-id")));
+  const boxes = steps.map((element) => element.getBoundingClientRect());
+  const lowest = boxes.reduce((low, box) => (box.bottom > low.bottom ? box : low));
+  return { bottom: lowest.bottom, left: lowest.left };
+})()`;
+
+/**
+ * Drags with the pointer from one point to another in steps, as a hand does.
+ * @param page - The page.
+ * @param from - Where the pointer grabs.
+ * @param to - Where it lets go.
+ */
+async function dragPointer(
+  page: Page,
+  from: { readonly x: number; readonly y: number },
+  to: { readonly x: number; readonly y: number },
+): Promise<void> {
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + GRAB_PX, from.y + GRAB_PX, { steps: 4 });
+  await page.mouse.move(to.x, to.y, { steps: 12 });
+  await page.mouse.up();
+}
+
+test("a block dragged from the toolbox into a rule changes the document and undo restores it", async ({
+  page,
+}) => {
+  await page.setViewportSize(WIDE);
+  await page.goto("/#/model/life");
+  await expect(page.getByRole("button", { name: "Move Source" })).toBeVisible({ timeout: OPEN_MS });
+  await moveSource(page, "main");
+  await showView(page, "Blocks");
+  await showView(page, "TypeScript");
+  const blocks = viewFrame(page, "Blocks");
+  const code = viewFrame(page, "TypeScript").getByRole("textbox", { name: "TypeScript" });
+  const area = await blocks.getByRole("region", { exact: true, name: "Blocks" }).boundingBox();
+  if (area === null) {
+    throw new Error("the workspace is not laid out");
+  }
+  const original = await code.textContent();
+  // The rule opens at the workspace's left, where the flyout opens over it, so the workspace is dragged right first by its empty lower right.
+  const background = {
+    x: area.x + area.width - BACKGROUND_INSET_PX - SCROLL_RIGHT_PX,
+    y: area.y + area.height - BACKGROUND_INSET_PX,
+  };
+  await dragPointer(page, background, { x: background.x + SCROLL_RIGHT_PX, y: background.y });
+  await blocks.getByRole("treeitem", { name: "Control" }).click();
+  const letBlock = page
+    .locator(".blocklyFlyout .blocklyBlockCanvas > .blocklyDraggable")
+    .filter({ has: page.locator(".blocklyText", { hasText: /^let$/u }) })
+    .first();
+  await expect(letBlock).toBeInViewport();
+  const from = await letBlock.boundingBox();
+  const last: unknown = await page.evaluate(LAST_STEP);
+  const left = typeof last === "object" && last !== null && "left" in last ? Number(last.left) : NaN;
+  const bottom =
+    typeof last === "object" && last !== null && "bottom" in last ? Number(last.bottom) : NaN;
+  if (from === null || Number.isNaN(left) || Number.isNaN(bottom)) {
+    throw new Error("the let block or the rule's last step has no box");
+  }
+  await dragPointer(
+    page,
+    { x: from.x + GRAB_PX, y: from.y + GRAB_PX },
+    { x: left + GRAB_PX, y: bottom + DROP_BELOW_PX + GRAB_PX },
+  );
+  // The block joins the rule, so the code the document prints changes.
+  await expect.poll(async () => code.textContent()).not.toBe(original);
+  await blocks.getByRole("button", { name: "Undo" }).click();
+  await expect.poll(async () => code.textContent()).toBe(original);
 });
