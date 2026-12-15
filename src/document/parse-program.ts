@@ -167,6 +167,25 @@ function tierIndex(context: ParseContext, site: Site): number {
   return object === undefined ? 0 : (context.tierVariables.get(object) ?? 0);
 }
 
+/**
+ * The path of the coupling a hook is declared for, which the hook's text extends: a coupling and its hooks print as one node.
+ * @param context - The parse.
+ * @param program - What has been read.
+ * @param site - The declaration.
+ * @returns The coupling's path for a `down` or `up` hook of a declared coupling; `undefined` for anything else.
+ */
+function hookOf(context: ParseContext, program: Program, site: Site): DocumentPath | undefined {
+  const method = unspell(site.callee.method, context.language);
+  const [nameNode] = site.args;
+  if ((method !== "down" && method !== "up") || nameNode?.value.t !== "string") {
+    return undefined;
+  }
+  const name = nameNode.value.value;
+  const found = program.couplings.findIndex((coupling) => coupling.name === name);
+
+  return found < 0 ? undefined : ["couplings", found];
+}
+
 /** Where the next declaration of a kind goes in the document, in the tier it is made on. */
 function pathOf(program: Program, kind: string, tier: number): DocumentPath {
   const own = program.tiers[tier];
@@ -182,9 +201,7 @@ function pathOf(program: Program, kind: string, tier: number): DocumentPath {
   };
   const prefix = TIER_MEMBERS.has(kind) && tier > 0 ? ["tiers", tier - 1] : [];
   if (kind === "tier") {
-    return program.tierNames.length === 0
-      ? ["tier"]
-      : ["tiers", program.tierNames.length - 1, "id"];
+    return program.tierNames.length === 0 ? ["tier"] : ["tiers", program.tierNames.length - 1];
   }
   const key = KEYS[kind];
 
@@ -275,7 +292,8 @@ function readDeclaration(
   const { kind, recogniser, site } = recogniserOf(context, item);
   const lead = context.layout.leading(cursor, item, "merged", false);
   const index = tierIndex(context, site);
-  const path = pathOf(program, kind, index);
+  const hook = hookOf(context, program, site);
+  const path = hook ?? pathOf(program, kind, index);
   const next = slot.body[slot.index + 1]?.from ?? slot.last?.from ?? context.text.length;
   const tier = program.tiers[index];
   if (tier === undefined) {
@@ -293,7 +311,11 @@ function readDeclaration(
   }
   const trailing = context.layout.trailing(reading.head);
   reading.commit(triviaOf(context, path, { above: lead.above, blank: lead.blank, trailing }));
-  context.span({ from: item.from, to: reading.end }, path);
+  if (hook === undefined) {
+    context.span({ from: item.from, to: reading.end }, path);
+  } else {
+    context.extendSpan(path, reading.end);
+  }
 
   return Math.max(item.to, reading.end);
 }

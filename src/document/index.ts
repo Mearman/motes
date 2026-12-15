@@ -41,8 +41,11 @@ export {
   declarationSchemas,
   DOCUMENT_VERSION,
   documentSchema,
+  isRingSystem,
   isSmallWorld,
   isSphere,
+  isTopopolis,
+  tiersOf,
   MAX_SALT,
   PALETTES,
 } from "./schema.ts";

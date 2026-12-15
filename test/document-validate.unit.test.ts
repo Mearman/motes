@@ -10,6 +10,7 @@ import {
 import type { Diagnostic, RuleId } from "../src/document/index.ts";
 import { fixture, withValue } from "./support/documents.ts";
 import type { Step } from "./support/documents.ts";
+import { TIER_REJECTIONS } from "./support/tier-rejections.ts";
 
 /** One edit to the Game of Life fixture. */
 interface Edit {
@@ -104,6 +105,7 @@ const guarded =
 
 /** One rejection per rule of the validator, keyed by the rule so a rule without one fails the coverage test below. */
 const REJECTIONS: Readonly<Record<RuleId, Rejection>> = {
+  ...TIER_REJECTIONS,
   "axis-range": {
     edits: [
       {

@@ -285,6 +285,12 @@
       ],
       "name": "orbital-macro",
       "parent": "orbital",
+      "trivia": {
+        "b": 1,
+        "c": [
+          "The star system passes its alert down to the focus and the docks, and takes back their population, resistance and alert."
+        ]
+      },
       "up": [
         {
           "k": "let",
@@ -469,13 +475,7 @@
           "k": "repeat",
           "var": "dock"
         }
-      ],
-      "trivia": {
-        "b": 1,
-        "c": [
-          "The star system passes its alert down to the focus and the docks, and takes back their population, resistance and alert."
-        ]
-      }
+      ]
     },
     {
       "child": "interior",
@@ -653,6 +653,11 @@
       ],
       "name": "macro-interior",
       "parent": "macro",
+      "trivia": {
+        "c": [
+          "The ring passes its iris and alert down to the edges of the cylinder, and takes back the cylinder's mean technology, surveillance and erosion."
+        ]
+      },
       "up": [
         {
           "body": [
@@ -838,12 +843,7 @@
           "k": "repeat",
           "var": "local"
         }
-      ],
-      "trivia": {
-        "c": [
-          "The ring passes its iris and alert down to the edges of the cylinder, and takes back the cylinder's mean technology, surveillance and erosion."
-        ]
-      }
+      ]
     }
   ],
   "kinds": [

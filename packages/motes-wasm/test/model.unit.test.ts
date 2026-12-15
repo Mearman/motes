@@ -5,6 +5,7 @@ import { byCellCase, firstOccupantCase } from "./support/model-cases.ts";
 import { LAYER_CASES } from "./support/model-layer-cases.ts";
 import { GENERATION_CASES } from "./support/model-generation-cases.ts";
 import { SPACE_CASES } from "./support/model-space-cases.ts";
+import { TIER_CASES } from "./support/model-tier-cases.ts";
 import { decoded, readTable } from "./support/model-table.ts";
 import {
   CELLS,
@@ -42,6 +43,7 @@ const CASES: Readonly<Record<string, () => void>> = {
   ...GENERATION_CASES,
   ...LAYER_CASES,
   ...SPACE_CASES,
+  ...TIER_CASES,
   "kind.all": () => {
     const probe = withWalkers([
       [0, 0],

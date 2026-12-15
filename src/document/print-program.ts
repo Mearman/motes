@@ -110,7 +110,7 @@ function printBody(p: Printer, document: MotesDocument, dialect: Dialect): void 
   tiers.forEach((tier, index) => {
     const { id } = tier;
     if (id !== undefined) {
-      const path = index === 0 ? ["tier"] : [...tier.path, "id"];
+      const path = index === 0 ? ["tier"] : tier.path;
       p.trivia(index === 0 ? undefined : document.tiers?.[index - 1]?.trivia, path, () => {
         table.tier({ ...tier, id }, p, path);
       });

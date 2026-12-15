@@ -1,0 +1,305 @@
+import { expect } from "vitest";
+import { createRingSystemSpace, createTopopolisSpace } from "@mearman/motes-wasm";
+import * as api from "@mearman/motes-wasm/model";
+import { QUANTUM_EXPONENT, SEED, THREE, TICKS } from "./model-probe.ts";
+
+/** The segments of the probe's ring, the sectors its star system places along it, and how far its bodies turn each tick. */
+const SEGMENTS = 12;
+const SECTORS = 4;
+const SPIN = 0.01;
+/** The engine's canonical topopolis, which a declared topopolis takes with its own counts. */
+const CANONICAL = {
+  braidRadiusAu: 0.08,
+  orbitRadiusAu: 1,
+  segmentLengthMiles: 560,
+  strands: 3,
+  tubeRadiusMiles: 56,
+  twists: 2,
+};
+const STAR = { angle: 0, au: 0, kind: "star", name: "Sun", speed: 0 } as const;
+/** The channel the probe's signals travel on, and the channel of a topopolis's monorail links. */
+const CHANNEL = 5;
+const MONORAIL = 3;
+/** The focus region's centre segment and radius, which keep three segments woken. */
+const FOCUS = { centre: 3, radius: 1 };
+
+/**
+ * A model of two tiers: a star system around a ring of segments, each with a patches kind holding a conserved heat and a number seen.
+ * @returns The model and its tiers and kinds.
+ */
+function tiered(): {
+  readonly body: ReturnType<api.Tier["patches"]>;
+  readonly m: api.Model;
+  readonly ring: api.Tier;
+  readonly segment: ReturnType<api.Tier["patches"]>;
+  readonly sky: api.Tier;
+} {
+  const m = api.model("tiers");
+  const sky = m.tier("sky");
+  const ring = m.tier("ring");
+  sky.ringSystem({ bodies: [STAR], ring, sectors: SECTORS, spin: SPIN, star: "Sun" });
+  ring.topopolis(SEGMENTS, 1, 1, 1);
+  const body = sky.patches("body", {
+    heat: api.conserved(1, QUANTUM_EXPONENT),
+    seen: api.f64(0),
+  });
+  const segment = ring.patches("segment", {
+    heat: api.conserved(1, QUANTUM_EXPONENT),
+    seen: api.f64(0),
+  });
+
+  return { body, m, ring, segment, sky };
+}
+
+/** The ring of the probe as the engine builds it. */
+function engineRing(): ReturnType<typeof createTopopolisSpace> {
+  return createTopopolisSpace({
+    ...CANONICAL,
+    axialCells: 1,
+    circumferentialCells: 1,
+    radialShells: 1,
+    segments: SEGMENTS,
+  });
+}
+
+/** The hand-written cases of the members that declare tiers, couplings and signals, keyed by `scope.typescript`. */
+export const TIER_CASES: Readonly<Record<string, () => void>> = {
+  "model.coupling": () => {
+    const probe = tiered();
+    probe.m.coupling("flow", {
+      child: probe.ring,
+      ledgers: [[probe.body.heat, probe.segment.heat]],
+      parent: probe.sky,
+      period: 1,
+    });
+    probe.m.metric("heat", () => api.total(probe.body.heat) + api.total(probe.segment.heat));
+    const world = probe.m.build(SEED);
+    const before = world.metrics().heat;
+    world.run(TICKS);
+    expect(world.metrics().heat).toBe(before);
+    expect(() => {
+      probe.m.coupling("flow", { child: probe.ring, ledgers: [], parent: probe.sky, period: 1 });
+    }).toThrow(RangeError);
+  },
+  "model.down": () => {
+    const probe = tiered();
+    probe.m.coupling("flow", { child: probe.ring, ledgers: [], parent: probe.sky, period: 1 });
+    probe.m.down("flow", () => {
+      probe.segment.at(0).set(probe.segment.seen, api.tick() + 1);
+    });
+    probe.m.metric("seen", () => probe.segment.at(0).seen);
+    const world = probe.m.build(SEED);
+    world.run(TICKS);
+    expect(world.metrics().seen).toBeGreaterThan(0);
+    expect(() => {
+      probe.m.down("flow", () => undefined);
+    }).toThrow(Error);
+    expect(() => {
+      probe.m.down("none", () => undefined);
+    }).toThrow(Error);
+  },
+  "model.ringSystem": () => {
+    const probe = tiered();
+    const world = probe.m.build(SEED);
+    const expected = createRingSystemSpace({
+      planets: [
+        {
+          angularVelocityRadPerTick: 0,
+          bodyKind: "star",
+          initialAngleRad: 0,
+          name: "Sun",
+          semiMajorAu: 0,
+          zAu: 0,
+        },
+      ],
+      ring: engineRing(),
+      sectors: SECTORS,
+      spin: SPIN,
+      starName: "Sun",
+    });
+    expect(world.tierSpace(0).cellCount).toBe(expected.cellCount);
+    expect(Array.from(world.tierSpace(0).centres)).toStrictEqual(
+      Array.from({ length: expected.cellCount }, (_unused, cell) => expected.centreOf(cell)).flat(),
+    );
+  },
+  "model.tier": () => {
+    const probe = tiered();
+    const world = probe.m.build(SEED);
+    expect(world.tierCount()).toBe(2);
+    expect(probe.m.definition().multiTier).toBe(true);
+    expect(() => probe.m.patches("stray", { mark: api.u8() })).toThrow(Error);
+    const single = api.model("single");
+    single.torus([THREE, THREE]);
+    expect(() => single.tier("late")).toThrow(Error);
+  },
+  "model.topopolis": () => {
+    const probe = tiered();
+    const world = probe.m.build(SEED);
+    expect(world.tierSpace(1).cellCount).toBe(engineRing().cellCount);
+    expect(world.tierSpace(1).dimensions).toBe(THREE);
+  },
+  "model.up": () => {
+    const probe = tiered();
+    probe.m.coupling("flow", { child: probe.ring, ledgers: [], parent: probe.sky, period: 1 });
+    probe.m.down("flow", () => {
+      probe.segment.at(0).set(probe.segment.seen, api.tick() + 1);
+    });
+    probe.m.up("flow", () => {
+      probe.body.at(0).set(probe.body.seen, probe.segment.at(0).seen);
+    });
+    probe.m.metric("same", () => (probe.body.at(0).seen === probe.segment.at(0).seen ? 1 : 0));
+    const world = probe.m.build(SEED);
+    world.run(TICKS);
+    expect(world.metrics().same).toBe(1);
+  },
+  "module.emit": () => {
+    const probe = tiered();
+    probe.sky.rule("signal", probe.body, "synchronous", (me) => {
+      const cell = api.cellIndex(me);
+      api.emit({
+        arrives: api.tick() + 1,
+        channel: CHANNEL,
+        kind: 1,
+        source: cell,
+        target: cell,
+        value: 1,
+      });
+      me.set(probe.body.seen, api.received(CHANNEL).length);
+    });
+    probe.m.metric("seen", () => api.total(probe.body.seen));
+    const world = probe.m.build(SEED);
+    world.run(2);
+    expect(world.metrics().seen).toBe(world.tierSpace(0).cellCount);
+  },
+  "module.focus": () => {
+    const probe = tiered();
+    probe.ring.setup(1, () => {
+      api.focus(0, FOCUS.centre, FOCUS.radius);
+    });
+    // A rule with no halo beyond its focus visits exactly the segments the region keeps woken.
+    probe.ring.rule("visit", probe.segment, { halo: 0, mode: "synchronous" }, (me) => {
+      me.set(probe.segment.seen, 1);
+    });
+    probe.m.metric("visited", () => api.total(probe.segment.seen));
+    const world = probe.m.build(SEED);
+    world.step();
+    expect(world.metrics().visited).toBe(FOCUS.radius * 2 + 1);
+  },
+  "module.lightDelay": () => {
+    const probe = tiered();
+    let delay = 0;
+    probe.ring.rule("delay", probe.segment, "synchronous", (me) => {
+      if (api.cellIndex(me) === 0) {
+        delay = api.lightDelay(0, SEGMENTS / 2);
+      }
+    });
+    probe.m.build(SEED).step();
+    expect(delay).toBe(engineRing().lightDelayTicks(0, SEGMENTS / 2));
+  },
+  "module.linkDelays": () => {
+    const probe = tiered();
+    let delays: number[] = [];
+    probe.ring.rule("links", probe.segment, "synchronous", (me) => {
+      if (api.cellIndex(me) === 0) {
+        delays = api.linkDelays(MONORAIL);
+      }
+    });
+    probe.m.build(SEED).step();
+    expect(delays).toStrictEqual(
+      engineRing()
+        .links(0, MONORAIL)
+        .map((link) => link.delay),
+    );
+  },
+  "module.linkTargets": () => {
+    const probe = tiered();
+    let targets: number[] = [];
+    probe.ring.rule("links", probe.segment, "synchronous", (me) => {
+      if (api.cellIndex(me) === 0) {
+        targets = api.linkTargets(MONORAIL);
+      }
+    });
+    probe.m.build(SEED).step();
+    expect(targets).toStrictEqual(
+      engineRing()
+        .links(0, MONORAIL)
+        .map((link) => link.target),
+    );
+  },
+  "module.orbitPosition": () => {
+    const probe = tiered();
+    let seen: number[] = [];
+    probe.sky.rule("orbit", probe.body, "synchronous", (me) => {
+      if (api.cellIndex(me) === 1) {
+        seen = api.orbitPosition(1);
+      }
+    });
+    const world = probe.m.build(SEED);
+    world.run(TICKS);
+    const expected = createRingSystemSpace({
+      planets: [
+        {
+          angularVelocityRadPerTick: 0,
+          bodyKind: "star",
+          initialAngleRad: 0,
+          name: "Sun",
+          semiMajorAu: 0,
+          zAu: 0,
+        },
+      ],
+      ring: engineRing(),
+      sectors: SECTORS,
+      spin: SPIN,
+      starName: "Sun",
+    });
+    expect(seen).toStrictEqual(Array.from(expected.positionAtTick(1, TICKS - 1)));
+  },
+  "module.received": () => {
+    const probe = tiered();
+    probe.sky.rule("signal", probe.body, "synchronous", (me) => {
+      const cell = api.cellIndex(me);
+      api.emit({
+        arrives: api.tick() + 1,
+        channel: CHANNEL,
+        kind: 1,
+        source: cell,
+        target: cell,
+        value: 2,
+      });
+      api.emit({
+        arrives: api.tick() + 1,
+        channel: 1,
+        kind: 1,
+        source: cell,
+        target: cell,
+        value: 1,
+      });
+      me.set(
+        probe.body.seen,
+        api.received(CHANNEL).reduce((sum, value) => sum + value, 0),
+      );
+    });
+    probe.m.metric("first", () => probe.body.at(0).seen);
+    const world = probe.m.build(SEED);
+    world.run(2);
+    expect(world.metrics().first).toBe(2);
+  },
+  "module.watermark": () => {
+    const marked = tiered();
+    marked.m.coupling("flow", { child: marked.ring, ledgers: [], parent: marked.sky, period: 1 });
+    marked.m.down("flow", () => {
+      api.watermark(marked.segment, 0, api.tick());
+    });
+    const plain = tiered();
+    plain.m.coupling("flow", { child: plain.ring, ledgers: [], parent: plain.sky, period: 1 });
+    const [withMark, without] = [marked.m.build(SEED), plain.m.build(SEED)];
+    withMark.step();
+    without.step();
+    expect(withMark.serialise()).not.toStrictEqual(without.serialise());
+  },
+  "module.woken": () => {
+    const probe = tiered();
+    probe.m.metric("woken", () => api.woken(probe.segment).length);
+    expect(probe.m.build(SEED).metrics().woken).toBe(0);
+  },
+};

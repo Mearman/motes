@@ -1,0 +1,438 @@
+from motes.model import (
+    absolute,
+    below,
+    cell_index,
+    centre_of,
+    conserved,
+    coordinate,
+    cos,
+    count,
+    divide,
+    emit,
+    f64,
+    floor,
+    fmod,
+    focus,
+    generated,
+    item_at,
+    length_of,
+    light_delay,
+    link_delays,
+    link_targets,
+    maximum,
+    minimum,
+    model,
+    nearest,
+    orbit_position,
+    position,
+    random,
+    received,
+    sin,
+    spawn,
+    tick,
+    total,
+    transfer,
+    u8,
+    upto,
+    watermark,
+    woken,
+)
+
+# Heaven's River: a three-tier topopolis in Eta Leporis, with a star system, a ring of segments and an interior cylinder coupled by ledgers of heat and water.
+heavens_river = model("heavens-river")
+focusSegment = heavens_river.integer("focusSegment", initial=900000, minimum=0, maximum=1799999)
+riverFlow = heavens_river.real("riverFlow", initial=1, minimum=0.1, maximum=2)
+segments = heavens_river.integer("segments", initial=1800000, minimum=360, maximum=1800000)
+stormIntensity = heavens_river.real("stormIntensity", initial=0.7, minimum=0, maximum=2)
+surveillance = heavens_river.real("surveillance", initial=0.65, minimum=0, maximum=1)
+techDrift = heavens_river.real("techDrift", initial=0.35, minimum=0, maximum=1)
+orbital = heavens_river.tier("orbital")
+macro = heavens_river.tier("macro")
+interior = heavens_river.tier("interior")
+# The star and its planets, then a sector for each 1/360 of the ring and a body at each of its nine docks.
+orbital.ring_system(star="Eta Leporis", bodies=[{"name": "Eta Leporis", "kind": "star", "au": 0, "angle": 0, "speed": 0}, {"name": "Scorched Inner", "kind": "rocky", "au": 0.42, "angle": 0.35, "speed": 0.021}, {"name": "Quin", "kind": "rockyDead", "au": 0.74, "angle": 1.45, "speed": 0.0095}, {"name": "Mined Gap", "kind": "rockyMined", "au": 1.28, "angle": 3.1, "speed": 0.0042}, {"name": "Outer Giant I", "kind": "gasGiant", "au": 3.1, "angle": 0.85, "speed": 0.0018}, {"name": "Outer Giant II", "kind": "gasGiant", "au": 5.8, "angle": 2.6, "speed": 0.0009}, {"name": "Outer Giant III", "kind": "gasGiant", "au": 9.4, "angle": 4.9, "speed": 0.0004}], ring=macro, sectors=360, spin=0.0005)
+macro.topopolis(segments, 1, 1, 1)
+# The segment before the focus, the focus and the one after it, each 8 cells along, 16 around and 3 shells deep.
+interior.topopolis(3, 8, 16, 3)
+
+# A body of the star system: its heat is a ledger shared with the ring, and the sectors carry the alert and population of their segments.
+body = orbital.patches("body", heat=conserved(64, -4), ir_signature=f64(0.125), station_keeping=f64(1), alert=f64(0), population=f64(0), resistance=f64(0.05))
+boojum = orbital.agents("boojum", state=u8(0), scale=f64(1), vx=f64(0), vy=f64(0), vz=f64(0))
+# A segment of the ring: every field is generated from the segment's template and climate zone until something writes it, so an untouched segment takes no memory.
+segment = macro.patches("segment", template_id=generated(64, lambda me: template_of(cell_index(me))), climate_zone=generated(64, lambda me: climate_of(cell_index(me))), heat=generated(64, lambda me: snap(288.0 + (climate_of(cell_index(me)) * 2.0 + template_of(cell_index(me)) * 0.25)), -4), water=generated(64, lambda me: snap(4.0 + ((12.0 - template_of(cell_index(me))) * 0.125 + climate_of(cell_index(me)) * 0.0625)), -4), population=generated(64, lambda me: 1.0 + template_of(cell_index(me)) * 0.125), tech=generated(64, lambda me: 0.15 + divide(template_of(cell_index(me)), 11.0) * 0.2), alert=generated(64, lambda me: surveillance.value * (0.1 + divide(template_of(cell_index(me)), 11.0) * 0.15)), resistance=generated(64, lambda me: 0.08 + divide(11.0 - template_of(cell_index(me)), 11.0) * 0.12), erosion=generated(64, lambda me: 0.05 + climate_of(cell_index(me)) * 0.02), diaphragm=generated(64, lambda me: 1.0))
+# A cell of the interior: water, heat and elevation are generated from where the cell is, and heat and water are ledgers shared with the ring.
+patch = interior.patches("patch", water=generated(64, lambda me: water_at(axial_of(cell_index(me)), circ_of(cell_index(me)), shell_of(cell_index(me))), -4), heat=generated(64, lambda me: heat_at(shell_of(cell_index(me)), global_segment(segment_of(cell_index(me))), 0.0), -4), elevation=generated(64, lambda me: elevation_at(axial_of(cell_index(me)), circ_of(cell_index(me)), shell_of(cell_index(me)))), baffle_light=u8(0), wind=f64(0), surveillance=f64(0), tech=f64(0), diaphragm=f64(1), erosion=f64(0.05))
+# The motes of the interior: Quinlan vessels, wildlife, monorail pods and ANEC-23 Crew drones.
+quinlan = interior.agents("quinlan", role=u8(0), state=u8(0), scale=f64(1), vx=f64(0), vy=f64(0), vz=f64(0))
+wildlife = interior.agents("wildlife", role=u8(0), state=u8(0), scale=f64(0.8), vx=f64(0), vy=f64(0), vz=f64(0))
+monorail = interior.agents("monorail", role=u8(0), state=u8(0), scale=f64(1.3), vx=f64(0), vy=f64(0), vz=f64(0))
+crew = interior.agents("crew", role=u8(0), state=u8(0), scale=f64(1.1), vx=f64(0), vy=f64(0), vz=f64(0))
+
+def global_segment(local: float) -> float:
+    f = focus_segment()
+    return (segments.value - 1.0 if f == 0.0 else f - 1.0) if local == 0.0 else f if local == 1.0 else fmod(f + 1.0, segments.value)
+def sector_of(seg: float) -> float:
+    return minimum(floor(divide(seg * 360.0, segments.value)), 359.0)
+def snap(value: float) -> float:
+    return nearest(divide(value, 0.0625)) * 0.0625
+def climate_of(cell: float) -> float:
+    span = maximum(floor(divide(segments.value, 3.0)), 1.0)
+    return floor(divide(fmod(cell, span) * 6.0, span))
+def patch_cell(seg: float, axial: float, circ: float, shell: float) -> float:
+    return seg * 384.0 + (axial * 16.0 + circ) * 3.0 + shell
+def circ_of(cell: float) -> float:
+    return fmod(floor(divide(cell, 3.0)), 16.0)
+def segment_of(cell: float) -> float:
+    return floor(divide(cell, 384.0))
+def elevation_at(axial: float, circ: float, shell: float) -> float:
+    quadrant = fmod(circ, 4.0)
+    return (1.5 if quadrant == 1.0 else 8.5 if shell == 1.0 else 10.5) if axial == 0.0 or axial == 7.0 else 0.5 if shell == 2.0 else 6.0 if quadrant == 0.0 else 2.0 if quadrant == 1.0 or quadrant == 2.0 else 4.5
+def heat_at(shell: float, seg: float, at: float) -> float:
+    day = day_phase(seg, at)
+    return 288.0 + day * 8.0 if shell == 0.0 else 284.0 if shell == 1.0 else 296.0 - (1.0 - day) * 12.0
+def focus_segment() -> float:
+    return fmod(focusSegment.value, segments.value)
+def day_phase(seg: float, at: float) -> float:
+    return 1.0 if fmod(seg + floor(divide(at, 12.0)), 2.0) == 0.0 else 0.0
+def dock_segment(dock: float) -> float:
+    return floor(divide(dock * segments.value, 9.0))
+def template_of(cell: float) -> float:
+    return fmod(cell, 12.0)
+def clamp(value: float) -> float:
+    return minimum(1.0, maximum(0.0, value))
+def shell_of(cell: float) -> float:
+    return fmod(cell, 3.0)
+def axial_of(cell: float) -> float:
+    return fmod(floor(divide(cell, 48.0)), 8.0)
+def downstream(circ: float) -> bool:
+    return fmod(floor(divide(circ * 4.0, 16.0)), 2.0) == 0.0
+def water_at(axial: float, circ: float, shell: float) -> float:
+    quadrant = fmod(circ, 4.0)
+    return 0.0 if shell != 0.0 else 0.5 if (axial == 0.0 or axial == 7.0) and quadrant != 1.0 else 8.0 if quadrant == 1.0 or quadrant == 2.0 else 1.5
+def focus_sector() -> float:
+    return 7.0 + sector_of(focus_segment())
+def mix(value: float, keep: float, take: float, incoming: float) -> float:
+    return minimum(1.0, value * keep + incoming * take)
+# The star holds the system's heat, the sectors and docks are populated, and a Boojum patrols from each dock.
+@orbital.setup(0x48520001)
+def setup():
+    for b in body.all():
+        b.set(body.alert, surveillance.value * 0.25)
+    body.at(0.0).set(body.heat, 16384.0)
+    for b in body.all():
+        if cell_index(b) >= 1.0:
+            b.set(body.population, 1.0 if cell_index(b) >= 7.0 else 0.0)
+    for dock in upto(9.0):
+        at = orbit_position(367.0 + dock)
+        jitter = (random() - 0.5) * 0.02
+        spawn(boojum, {"scale": 1.0}, position(coordinate(at, 0.0) + jitter, coordinate(at, 1.0) - jitter, coordinate(at, 2.0)))
+# The focus and the docks stay woken, so the ring's rule visits them and their neighbours.
+@macro.setup(0x0)
+def macro_setup():
+    focus(0.0, focus_segment(), 4.0)
+    for dock in upto(9.0):
+        focus(dock + 1.0, dock_segment(dock), 0.0)
+@interior.setup(0x48525150)
+def interior_setup():
+    for p in patch.all():
+        p.set(patch.surveillance, surveillance.value * 0.5)
+        p.set(patch.tech, techDrift.value * 0.5)
+    for index in upto(24.0):
+        axial = below(8.0)
+        circ = below(16.0)
+        spawn(quinlan, {"role": fmod(index, 3.0)}, centre_of(patch_cell(fmod(index, 3.0), axial, circ, 0.0)))
+    for index in upto(16.0):
+        axial = below(8.0)
+        circ = below(16.0)
+        spawn(wildlife, {"role": fmod(index, 3.0)}, centre_of(patch_cell(fmod(index, 3.0), axial, circ, 0.0)))
+    for index in upto(8.0):
+        axial = below(8.0)
+        circ = below(16.0)
+        spawn(monorail, {"role": fmod(index, 3.0)}, centre_of(patch_cell(fmod(index, 3.0), axial, circ, 1.0)))
+    for index in upto(8.0):
+        axial = below(8.0)
+        circ = below(16.0)
+        spawn(crew, {"role": fmod(index, 3.0)}, centre_of(patch_cell(fmod(index, 3.0), axial, circ, 0.0)))
+
+# The star radiates heat to a sector and to Quin, a body hotter than it began returns heat, alerts arrive and decay, and each dock relays its alert to the next dock across the light delay.
+@orbital.rule("orbital-thermal", body, "synchronous")
+def orbital_thermal_rule(me):
+    slot = cell_index(me)
+    if slot == 0.0:
+        transfer(body.heat, me, body.at(7.0 + fmod(tick(), 360.0)), 0.25)
+        transfer(body.heat, me, body.at(2.0), 0.25)
+        return
+    heat = me.heat
+    if heat > 64.0:
+        transfer(body.heat, me, body.at(0.0), 0.25)
+    arrived = 0.0
+    for value in received(5.0):
+        arrived += value
+    alert = clamp(me.alert * 0.95 + arrived * 0.15)
+    me.set(body.alert, alert)
+    me.set(body.ir_signature, minimum(1.0, 0.1 + absolute(heat - 64.0) * 0.05 + alert * 0.2))
+    me.set(body.station_keeping, maximum(0.5, 1.0 - alert * 0.125))
+    if slot >= 367.0 and fmod(tick(), 12.0) == 0.0:
+        relay = 367.0 + fmod(slot - 367.0 + 1.0, 9.0)
+        emit(channel=5.0, kind=1.0, source=slot, target=relay, arrives=tick() + light_delay(slot, relay), value=alert)
+
+# A Boojum flies toward a dock, weaving a little, and reports a high alert to Quin across the light delay.
+@orbital.rule("boojum-patrol", boojum, "sequential")
+def boojum_patrol_rule(me):
+    dock = 367.0 + fmod(me.slot + tick(), 9.0)
+    target = orbit_position(dock)
+    start = me.position
+    theta = fmod(tick(), 60.0) * 0.1
+    x = coordinate(start, 0.0) + (coordinate(target, 0.0) - coordinate(start, 0.0)) * 0.0625 + cos(theta) * 0.015
+    y = coordinate(start, 1.0) + (coordinate(target, 1.0) - coordinate(start, 1.0)) * 0.0625 + sin(theta) * 0.015
+    z = coordinate(start, 2.0) + (coordinate(target, 2.0) - coordinate(start, 2.0)) * 0.0625 + 0.0
+    me.move_to(position(x, y, z))
+    me.set(boojum.vx, x - coordinate(start, 0.0))
+    me.set(boojum.vy, y - coordinate(start, 1.0))
+    me.set(boojum.vz, z - coordinate(start, 2.0))
+    alert = body.at(dock).alert
+    me.set(boojum.state, 1.0 if alert > 0.45 else 0.0)
+    if alert > 0.5 and fmod(tick(), 8.0) == 0.0:
+        emit(channel=5.0, kind=2.0, source=2.0, target=dock, arrives=tick() + light_delay(2.0, dock), value=alert)
+
+# Water flows downstream and heat upstream, technology drifts under surveillance, the iris closes under alert, and alerts and monorail loads travel as signals.
+@macro.rule("segment-dynamics", segment, "synchronous", halo=1)
+def segment_dynamics_rule(me):
+    slot = cell_index(me)
+    phase = day_phase(slot, tick())
+    comms = 0.0
+    for value in received(5.0):
+        comms += value
+    transit = 0.0
+    for value in received(3.0):
+        transit += value
+    flux = nearest(divide(0.125 * riverFlow.value * me.diaphragm, 0.0625)) * 0.0625
+    if flux > 0.0:
+        transfer(segment.water, me, segment.at(fmod(slot + 1.0, segments.value)), flux)
+        transfer(segment.heat, me, segment.at(segments.value - 1.0 if slot == 0.0 else slot - 1.0), 0.0625)
+    tech = me.tech
+    alert = me.alert
+    resistance = me.resistance
+    crackdown = surveillance.value * 0.015 * alert
+    drift = techDrift.value * 0.02 * (0.5 + 0.5 * resistance)
+    next_tech = clamp(tech + drift - crackdown + transit * 0.05)
+    me.set(segment.tech, next_tech)
+    maintenance = 0.012 * (1.0 - alert * 0.25)
+    rain = 0.01 * riverFlow.value * (1.0 + 0.2 * phase)
+    erosion = clamp(me.erosion + rain - maintenance)
+    me.set(segment.erosion, erosion)
+    excess = maximum(0.0, next_tech - 0.5)
+    signal = surveillance.value * 0.04 * excess
+    next_alert = clamp(alert * 0.96 + signal + comms * 0.1)
+    me.set(segment.alert, next_alert)
+    me.set(segment.resistance, clamp(resistance + 0.008 * excess - crackdown * 0.5))
+    me.set(segment.diaphragm, 0.25 if next_alert > 0.72 else 1.0)
+    me.set(segment.population, maximum(0.25, me.population + 0.005 * phase - erosion * 0.004))
+    comm = link_targets(5.0)
+    if fmod(tick(), 10.0) == 0.0 and next_alert > 0.2 and length_of(comm) > 0.0 and item_at(comm, 0.0) != slot:
+        emit(channel=5.0, kind=1.0, source=slot, target=item_at(comm, 0.0), arrives=tick() + maximum(light_delay(slot, item_at(comm, 0.0)), 1.0), value=next_alert * 0.5)
+    rail = link_targets(3.0)
+    if fmod(tick(), 12.0) == 0.0 and length_of(rail) > 0.0 and item_at(rail, 0.0) != slot:
+        emit(channel=3.0, kind=2.0, source=slot, target=item_at(rail, 0.0), arrives=tick() + maximum(item_at(link_delays(3.0), 0.0), 1.0), value=next_tech * 0.25)
+
+# The baffle follows the day, the rivers carry water along their quadrants and across the straits, heat climbs the shells, and storms, erosion, technology and surveillance follow.
+@interior.rule("interior-physics", patch, "synchronous")
+def interior_physics_rule(me):
+    slot = cell_index(me)
+    axial = axial_of(slot)
+    circ = circ_of(slot)
+    shell = shell_of(slot)
+    local = segment_of(slot)
+    phase = day_phase(global_segment(local), tick())
+    me.set(patch.baffle_light, phase)
+    water = me.water
+    if shell == 0.0 and water >= 0.0625:
+        next_axial = fmod(axial + 1.0, 8.0) if downstream(circ) else axial - 1.0
+        next_segment = local
+        if not downstream(circ) and axial == 0.0:
+            next_axial = 7.0
+            next_segment = 2.0 if local == 0.0 else local - 1.0
+        elif downstream(circ) and axial == 7.0:
+            next_segment = fmod(local + 1.0, 3.0)
+        throttle = me.diaphragm if axial == 0.0 or axial == 7.0 else 1.0
+        advected = minimum(nearest(divide(0.5 * riverFlow.value * throttle, 0.0625)) * 0.0625, water - 0.0625)
+        if advected >= 0.0625:
+            transfer(patch.water, me, patch.at(patch_cell(next_segment, next_axial, circ, 0.0)), advected)
+        if (axial == 3.0 or axial == 4.0) and water >= 0.125:
+            transfer(patch.water, me, patch.at(patch_cell(local, axial, fmod(circ + 4.0, 16.0), 0.0)), 0.0625)
+    next = 1.0 if shell == 0.0 else 0.0 if shell == 2.0 and phase > 0.5 else 2.0
+    if me.heat > 64.0 and next != shell:
+        transfer(patch.heat, me, patch.at(patch_cell(local, axial, circ, next)), 0.25)
+    gradient = me.heat - patch.at(patch_cell(fmod(local + 1.0, 3.0), axial, circ, shell)).heat
+    me.set(patch.wind, (1.0 if phase > 0.5 else -1.0) * stormIntensity.value * (0.5 + absolute(gradient) * 0.125))
+    relief = 1.0 - surveillance.value * 0.2
+    gain = me.erosion + riverFlow.value * 0.005
+    erosion = clamp(gain - 0.004 * relief)
+    me.set(patch.erosion, erosion)
+    elevation = me.elevation
+    sculpted = (elevation_at(axial, circ, shell) - elevation) * 0.125
+    me.set(patch.elevation, maximum(0.25, elevation + sculpted - erosion * 0.01))
+    tech = me.tech
+    watch = me.surveillance
+    suppress = watch * surveillance.value * 0.012
+    me.set(patch.tech, clamp(tech + (techDrift.value * 0.015 - suppress)))
+    kept = watch * 0.94 + surveillance.value * 0.06
+    me.set(patch.surveillance, clamp(kept + tech * 0.03))
+
+@interior.rule("quinlan-move", quinlan, "sequential")
+def quinlan_move_rule(me):
+    cell = cell_index(me)
+    axial = axial_of(cell)
+    circ = circ_of(cell)
+    local = segment_of(cell)
+    next_axial = fmod(axial + 1.0, 8.0) if downstream(circ) else fmod(axial + 7.0, 8.0)
+    left = random()
+    right = random()
+    sideways = 1.0 if left < 0.25 else -1.0 if right < 0.25 else 0.0
+    start = me.position
+    scale = 0.25 * minimum(riverFlow.value, 1.5)
+    to = centre_of(patch_cell(local, next_axial, fmod(circ + sideways + 16.0, 16.0), 0.0))
+    x = coordinate(start, 0.0) + (coordinate(to, 0.0) - coordinate(start, 0.0)) * scale
+    y = coordinate(start, 1.0) + (coordinate(to, 1.0) - coordinate(start, 1.0)) * scale
+    z = coordinate(start, 2.0) + (coordinate(to, 2.0) - coordinate(start, 2.0)) * scale
+    me.move_to(position(x, y, z))
+    me.set(quinlan.vx, x - coordinate(start, 0.0))
+    me.set(quinlan.vy, y - coordinate(start, 1.0))
+    me.set(quinlan.vz, z - coordinate(start, 2.0))
+    here = patch.at(cell)
+    me.set(quinlan.state, 1.0 if here.tech > 0.45 and here.surveillance < 0.7 else 0.0)
+@interior.rule("wildlife-move", wildlife, "sequential")
+def wildlife_move_rule(me):
+    cell = cell_index(me)
+    axial = axial_of(cell)
+    circ = circ_of(cell)
+    local = segment_of(cell)
+    next_axial = fmod(axial + 1.0, 8.0) if downstream(circ) else fmod(axial + 7.0, 8.0)
+    left = random()
+    right = random()
+    sideways = 1.0 if left < 0.25 else -1.0 if right < 0.25 else 0.0
+    start = me.position
+    scale = 0.25 * minimum(riverFlow.value, 1.5)
+    to = centre_of(patch_cell(local, next_axial, fmod(circ + sideways + 16.0, 16.0), 0.0))
+    x = coordinate(start, 0.0) + (coordinate(to, 0.0) - coordinate(start, 0.0)) * scale
+    y = coordinate(start, 1.0) + (coordinate(to, 1.0) - coordinate(start, 1.0)) * scale
+    z = coordinate(start, 2.0) + (coordinate(to, 2.0) - coordinate(start, 2.0)) * scale
+    me.move_to(position(x, y, z))
+    me.set(wildlife.vx, x - coordinate(start, 0.0))
+    me.set(wildlife.vy, y - coordinate(start, 1.0))
+    me.set(wildlife.vz, z - coordinate(start, 2.0))
+@interior.rule("monorail-transit", monorail, "sequential")
+def monorail_transit_rule(me):
+    cell = cell_index(me)
+    start = me.position
+    to = centre_of(patch_cell(fmod(segment_of(cell) + 1.0, 3.0), fmod(axial_of(cell) + 2.0, 8.0), floor(divide(circ_of(cell), 4.0)) * 4.0, 1.0))
+    me.move_to(to)
+    me.set(monorail.vx, coordinate(to, 0.0) - coordinate(start, 0.0))
+    me.set(monorail.vy, coordinate(to, 1.0) - coordinate(start, 1.0))
+    me.set(monorail.vz, coordinate(to, 2.0) - coordinate(start, 2.0))
+    me.set(monorail.state, 1.0)
+@interior.rule("crew-patrol", crew, "sequential")
+def crew_patrol_rule(me):
+    cell = cell_index(me)
+    theta = divide(2.0 * 3.141592653589793 * (tick() + me.slot), 16.0)
+    sweep = 1.0 if absolute(cos(theta)) >= 0.5 else 0.0
+    target = patch_cell(segment_of(cell), fmod(axial_of(cell) + 1.0, 8.0), fmod(circ_of(cell) + sweep, 16.0), 0.0)
+    start = me.position
+    speed = 0.35 + surveillance.value * 0.25
+    to = centre_of(target)
+    x = coordinate(start, 0.0) + (coordinate(to, 0.0) - coordinate(start, 0.0)) * speed
+    y = coordinate(start, 1.0) + (coordinate(to, 1.0) - coordinate(start, 1.0)) * speed
+    z = coordinate(start, 2.0) + (coordinate(to, 2.0) - coordinate(start, 2.0)) * speed
+    nudge = sin(theta) * 0.01
+    me.move_to(position(x + nudge, y - nudge, z))
+    me.set(crew.vx, x - coordinate(start, 0.0))
+    me.set(crew.vy, y - coordinate(start, 1.0))
+    me.set(crew.vz, z - coordinate(start, 2.0))
+    me.set(crew.state, 1.0 if patch.at(target).tech > 0.4 else 0.0)
+
+# The star system passes its alert down to the focus and the docks, and takes back their population, resistance and alert.
+heavens_river.coupling("orbital-macro", parent=orbital, child=macro, period=1, ledgers=[(body.heat, segment.heat)])
+@heavens_river.down("orbital-macro")
+def orbital_macro_down():
+    orbital_alert = body.at(focus_sector()).alert
+    for local in upto(3.0):
+        seg = segment.at(global_segment(local))
+        seg.set(segment.alert, mix(seg.alert, 0.75, 0.25, orbital_alert))
+        watermark(segment, global_segment(local), tick())
+    for dock in upto(9.0):
+        seg = segment.at(dock_segment(dock))
+        sector = body.at(7.0 + sector_of(dock_segment(dock)))
+        seg.set(segment.alert, mix(seg.alert, 0.8, 0.2, sector.alert))
+        watermark(segment, dock_segment(dock), tick())
+@heavens_river.up("orbital-macro")
+def orbital_macro_up():
+    here = segment.at(focus_segment())
+    sector = body.at(focus_sector())
+    sector.set(body.population, here.population)
+    sector.set(body.resistance, here.resistance)
+    sector.set(body.alert, mix(sector.alert, 0.6, 0.4, here.alert))
+    watermark(segment, focus_segment(), tick() + 1.0)
+    for dock in upto(9.0):
+        body.at(7.0 + sector_of(dock_segment(dock))).set(body.resistance, segment.at(dock_segment(dock)).resistance)
+        watermark(segment, dock_segment(dock), tick() + 1.0)
+# The ring passes its iris and alert down to the edges of the cylinder, and takes back the cylinder's mean technology, surveillance and erosion.
+heavens_river.coupling("macro-interior", parent=macro, child=interior, period=1, ledgers=[(segment.water, patch.water), (segment.heat, patch.heat)])
+@heavens_river.down("macro-interior")
+def macro_interior_down():
+    for local in upto(3.0):
+        seg = segment.at(global_segment(local))
+        diaphragm = seg.diaphragm
+        alert = seg.alert
+        for circ in upto(16.0):
+            for axial in [0.0, 7.0]:
+                cell = patch.at(patch_cell(local, axial, circ, 0.0))
+                cell.set(patch.diaphragm, diaphragm)
+                cell.set(patch.surveillance, mix(cell.surveillance, 0.7, 0.3, alert))
+        watermark(patch, local, tick())
+@heavens_river.up("macro-interior")
+def macro_interior_up():
+    for local in upto(3.0):
+        tech = 0.0
+        watch = 0.0
+        erosion = 0.0
+        for axial in upto(8.0):
+            for circ in upto(16.0):
+                cell = patch.at(patch_cell(local, axial, circ, 0.0))
+                tech += cell.tech
+                watch += cell.surveillance
+                erosion += cell.erosion
+        seg = segment.at(global_segment(local))
+        seg.set(segment.tech, divide(tech, 128.0))
+        seg.set(segment.alert, divide(watch, 128.0))
+        seg.set(segment.erosion, divide(erosion, 128.0))
+        watermark(patch, local, tick() + 1.0)
+
+heavens_river.metric("active_segments", lambda: length_of(woken(segment)))
+heavens_river.metric("boojums", lambda: count(boojum))
+heavens_river.metric("crew", lambda: count(crew))
+heavens_river.metric("focus_alert", lambda: segment.at(focus_segment()).alert)
+heavens_river.metric("focus_resistance", lambda: segment.at(focus_segment()).resistance)
+heavens_river.metric("focus_tech", lambda: segment.at(focus_segment()).tech)
+heavens_river.metric("interior_mean_surv", lambda: divide(total(patch.surveillance), count(patch)) if count(patch) > 0.0 else 0.0)
+heavens_river.metric("interior_mean_tech", lambda: divide(total(patch.tech), count(patch)) if count(patch) > 0.0 else 0.0)
+heavens_river.metric("interior_mean_wind", lambda: divide(total(patch.wind), count(patch)) if count(patch) > 0.0 else 0.0)
+heavens_river.metric("monorail_pods", lambda: count(monorail))
+heavens_river.metric("orbital_heat", lambda: total(body.heat))
+heavens_river.metric("patch_heat", lambda: total(patch.heat))
+heavens_river.metric("patch_water", lambda: total(patch.water))
+heavens_river.metric("quin_ir", lambda: body.at(2.0).ir_signature)
+heavens_river.metric("quinlans", lambda: count(quinlan))
+heavens_river.metric("wildlife", lambda: count(wildlife))
+heavens_river.layer(patch.water, "Rivers & Straits", "water")
+heavens_river.layer(patch.elevation, "Topopolis Terrain", "terrain")
+heavens_river.layer(patch.heat, "Thermal Ledger", "diverging")
+heavens_river.layer(patch.baffle_light, "Day / Night Baffle", "binary", (0, 1))
+heavens_river.layer(patch.wind, "Axial Cyclonic Storms", "diverging")
+heavens_river.layer(patch.tech, "Quinlan Tech Drift", "sequential", (0, 1))
+heavens_river.layer(patch.surveillance, "ANEC-23 Surveillance", "sequential", (0, 1))
+heavens_river.agent_layer(boojum, "Boojum Patrols", colour_by="state", palette="binary", colour_range=(0, 1))
+heavens_river.agent_layer(quinlan, "Quinlan Vessels & Cells", colour_by="role", palette="categorical", colour_range=(0, 2), size_by="scale", size_range=(0.5, 2))
+heavens_river.agent_layer(wildlife, "Riverine Wildlife", class_=3, size_by="scale", size_range=(0.5, 2))
+heavens_river.agent_layer(monorail, "Vacuum Monorail", colour_by="state", palette="categorical", colour_range=(0, 1))
+heavens_river.agent_layer(crew, "ANEC-23 Crew", colour_by="state", palette="binary", colour_range=(0, 1))
+build = heavens_river.build

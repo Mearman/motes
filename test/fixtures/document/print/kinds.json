@@ -3347,6 +3347,337 @@
       "me.neighbours().countWhere(cell.alive, 1)"
     ]
   },
+  "coupling": {
+    "document": {
+      "agentLayers": [],
+      "couplings": [
+        {
+          "child": "ring",
+          "down": [
+            {
+              "field": "alert",
+              "k": "set",
+              "mote": {
+                "k": "moteAt",
+                "kind": "body",
+                "slot": 0
+              },
+              "value": {
+                "field": "alert",
+                "k": "of",
+                "mote": {
+                  "k": "moteAt",
+                  "kind": "segment",
+                  "slot": 0
+                }
+              }
+            },
+            {
+              "cell": 0,
+              "k": "watermark",
+              "kind": "segment",
+              "tick": {
+                "k": "tick"
+              }
+            }
+          ],
+          "every": 1,
+          "ledgers": [
+            {
+              "from": {
+                "field": "heat",
+                "kind": "body"
+              },
+              "to": {
+                "field": "heat",
+                "kind": "segment"
+              }
+            }
+          ],
+          "name": "sky-ring",
+          "parent": "sky",
+          "up": []
+        }
+      ],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "alert",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "body",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "state",
+              "init": 0,
+              "t": "u8"
+            }
+          ],
+          "id": "craft",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [
+        {
+          "body": [],
+          "e": {
+            "k": "length",
+            "list": {
+              "k": "woken",
+              "kind": "segment"
+            }
+          },
+          "id": "awake"
+        }
+      ],
+      "name": "probe",
+      "params": [
+        {
+          "def": 360,
+          "id": "size",
+          "max": 720,
+          "min": 360,
+          "t": "int"
+        }
+      ],
+      "routines": [],
+      "rules": [
+        {
+          "body": [
+            {
+              "k": "let",
+              "name": "total_received",
+              "value": 0
+            },
+            {
+              "body": [
+                {
+                  "k": "bump",
+                  "name": "total_received",
+                  "value": {
+                    "k": "local",
+                    "name": "value"
+                  }
+                }
+              ],
+              "k": "each",
+              "list": {
+                "channel": 5,
+                "k": "received"
+              },
+              "var": "value"
+            },
+            {
+              "field": "alert",
+              "k": "set",
+              "mote": {
+                "k": "me"
+              },
+              "value": {
+                "a": {
+                  "k": "local",
+                  "name": "total_received"
+                },
+                "b": {
+                  "k": "length",
+                  "list": {
+                    "channel": 5,
+                    "k": "linkTargets"
+                  }
+                },
+                "k": "arith",
+                "op": "+"
+              }
+            },
+            {
+              "arrives": {
+                "a": {
+                  "k": "tick"
+                },
+                "b": {
+                  "from": {
+                    "k": "cellIndex",
+                    "mote": {
+                      "k": "me"
+                    }
+                  },
+                  "k": "lightDelay",
+                  "to": 0
+                },
+                "k": "arith",
+                "op": "+"
+              },
+              "channel": 5,
+              "k": "emit",
+              "kind": 1,
+              "source": {
+                "k": "cellIndex",
+                "mote": {
+                  "k": "me"
+                }
+              },
+              "target": 0,
+              "value": {
+                "k": "local",
+                "name": "total_received"
+              }
+            }
+          ],
+          "mode": "sync",
+          "name": "glow",
+          "on": "body"
+        },
+        {
+          "body": [
+            {
+              "field": "state",
+              "k": "set",
+              "mote": {
+                "k": "me"
+              },
+              "value": {
+                "a": {
+                  "k": "slot",
+                  "mote": {
+                    "k": "me"
+                  }
+                },
+                "b": 2,
+                "k": "rem"
+              }
+            }
+          ],
+          "mode": "seq",
+          "name": "fly",
+          "on": "craft"
+        }
+      ],
+      "setup": {
+        "body": [
+          {
+            "at": {
+              "cell": 1,
+              "k": "orbitPosition"
+            },
+            "fields": [],
+            "k": "spawn",
+            "kind": "craft"
+          }
+        ],
+        "salt": 1
+      },
+      "space": {
+        "bodies": [
+          {
+            "angle": 0,
+            "au": 0,
+            "kind": "star",
+            "name": "Sun",
+            "speed": 0
+          }
+        ],
+        "ring": "ring",
+        "sectors": 4,
+        "shape": "ringSystem",
+        "spin": 0.001,
+        "star": "Sun"
+      },
+      "tier": "sky",
+      "tiers": [
+        {
+          "id": "ring",
+          "kinds": [
+            {
+              "fields": [
+                {
+                  "chunk": 64,
+                  "e": 8,
+                  "exp": -4,
+                  "id": "heat",
+                  "t": "generated"
+                },
+                {
+                  "chunk": 64,
+                  "e": 0,
+                  "id": "alert",
+                  "t": "generated"
+                }
+              ],
+              "id": "segment",
+              "patch": true
+            }
+          ],
+          "rules": [
+            {
+              "body": [
+                {
+                  "field": "alert",
+                  "k": "set",
+                  "mote": {
+                    "k": "me"
+                  },
+                  "value": {
+                    "k": "length",
+                    "list": {
+                      "channel": 3,
+                      "k": "linkDelays"
+                    }
+                  }
+                }
+              ],
+              "halo": 1,
+              "mode": "sync",
+              "name": "spread",
+              "on": "segment"
+            }
+          ],
+          "setup": {
+            "body": [
+              {
+                "at": 0,
+                "id": 0,
+                "k": "focus",
+                "radius": 1
+              }
+            ],
+            "salt": 2
+          },
+          "space": {
+            "axial": 1,
+            "circ": 1,
+            "segments": {
+              "k": "param",
+              "name": "size"
+            },
+            "shape": "topopolis",
+            "shells": 1
+          }
+        }
+      ],
+      "v": 2
+    },
+    "python": [
+      "probe.coupling(\"sky-ring\", parent=sky, child=ring, period=1, ledgers=[(body.heat, segment.heat)])",
+      "@probe.down(\"sky-ring\")"
+    ],
+    "typescript": [
+      "probe.coupling(\"sky-ring\", { parent: sky, child: ring, period: 1, ledgers: [[body.heat, segment.heat]] });",
+      "probe.down(\"sky-ring\", () => {"
+    ]
+  },
   "die": {
     "document": {
       "agentLayers": [],
@@ -3556,6 +3887,335 @@
       "for (const t of me.neighbours()) {",
       "    me.set(cell.level, 1);",
       "  }"
+    ]
+  },
+  "emit": {
+    "document": {
+      "agentLayers": [],
+      "couplings": [
+        {
+          "child": "ring",
+          "down": [
+            {
+              "field": "alert",
+              "k": "set",
+              "mote": {
+                "k": "moteAt",
+                "kind": "body",
+                "slot": 0
+              },
+              "value": {
+                "field": "alert",
+                "k": "of",
+                "mote": {
+                  "k": "moteAt",
+                  "kind": "segment",
+                  "slot": 0
+                }
+              }
+            },
+            {
+              "cell": 0,
+              "k": "watermark",
+              "kind": "segment",
+              "tick": {
+                "k": "tick"
+              }
+            }
+          ],
+          "every": 1,
+          "ledgers": [
+            {
+              "from": {
+                "field": "heat",
+                "kind": "body"
+              },
+              "to": {
+                "field": "heat",
+                "kind": "segment"
+              }
+            }
+          ],
+          "name": "sky-ring",
+          "parent": "sky",
+          "up": []
+        }
+      ],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "alert",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "body",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "state",
+              "init": 0,
+              "t": "u8"
+            }
+          ],
+          "id": "craft",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [
+        {
+          "body": [],
+          "e": {
+            "k": "length",
+            "list": {
+              "k": "woken",
+              "kind": "segment"
+            }
+          },
+          "id": "awake"
+        }
+      ],
+      "name": "probe",
+      "params": [
+        {
+          "def": 360,
+          "id": "size",
+          "max": 720,
+          "min": 360,
+          "t": "int"
+        }
+      ],
+      "routines": [],
+      "rules": [
+        {
+          "body": [
+            {
+              "k": "let",
+              "name": "total_received",
+              "value": 0
+            },
+            {
+              "body": [
+                {
+                  "k": "bump",
+                  "name": "total_received",
+                  "value": {
+                    "k": "local",
+                    "name": "value"
+                  }
+                }
+              ],
+              "k": "each",
+              "list": {
+                "channel": 5,
+                "k": "received"
+              },
+              "var": "value"
+            },
+            {
+              "field": "alert",
+              "k": "set",
+              "mote": {
+                "k": "me"
+              },
+              "value": {
+                "a": {
+                  "k": "local",
+                  "name": "total_received"
+                },
+                "b": {
+                  "k": "length",
+                  "list": {
+                    "channel": 5,
+                    "k": "linkTargets"
+                  }
+                },
+                "k": "arith",
+                "op": "+"
+              }
+            },
+            {
+              "arrives": {
+                "a": {
+                  "k": "tick"
+                },
+                "b": {
+                  "from": {
+                    "k": "cellIndex",
+                    "mote": {
+                      "k": "me"
+                    }
+                  },
+                  "k": "lightDelay",
+                  "to": 0
+                },
+                "k": "arith",
+                "op": "+"
+              },
+              "channel": 5,
+              "k": "emit",
+              "kind": 1,
+              "source": {
+                "k": "cellIndex",
+                "mote": {
+                  "k": "me"
+                }
+              },
+              "target": 0,
+              "value": {
+                "k": "local",
+                "name": "total_received"
+              }
+            }
+          ],
+          "mode": "sync",
+          "name": "glow",
+          "on": "body"
+        },
+        {
+          "body": [
+            {
+              "field": "state",
+              "k": "set",
+              "mote": {
+                "k": "me"
+              },
+              "value": {
+                "a": {
+                  "k": "slot",
+                  "mote": {
+                    "k": "me"
+                  }
+                },
+                "b": 2,
+                "k": "rem"
+              }
+            }
+          ],
+          "mode": "seq",
+          "name": "fly",
+          "on": "craft"
+        }
+      ],
+      "setup": {
+        "body": [
+          {
+            "at": {
+              "cell": 1,
+              "k": "orbitPosition"
+            },
+            "fields": [],
+            "k": "spawn",
+            "kind": "craft"
+          }
+        ],
+        "salt": 1
+      },
+      "space": {
+        "bodies": [
+          {
+            "angle": 0,
+            "au": 0,
+            "kind": "star",
+            "name": "Sun",
+            "speed": 0
+          }
+        ],
+        "ring": "ring",
+        "sectors": 4,
+        "shape": "ringSystem",
+        "spin": 0.001,
+        "star": "Sun"
+      },
+      "tier": "sky",
+      "tiers": [
+        {
+          "id": "ring",
+          "kinds": [
+            {
+              "fields": [
+                {
+                  "chunk": 64,
+                  "e": 8,
+                  "exp": -4,
+                  "id": "heat",
+                  "t": "generated"
+                },
+                {
+                  "chunk": 64,
+                  "e": 0,
+                  "id": "alert",
+                  "t": "generated"
+                }
+              ],
+              "id": "segment",
+              "patch": true
+            }
+          ],
+          "rules": [
+            {
+              "body": [
+                {
+                  "field": "alert",
+                  "k": "set",
+                  "mote": {
+                    "k": "me"
+                  },
+                  "value": {
+                    "k": "length",
+                    "list": {
+                      "channel": 3,
+                      "k": "linkDelays"
+                    }
+                  }
+                }
+              ],
+              "halo": 1,
+              "mode": "sync",
+              "name": "spread",
+              "on": "segment"
+            }
+          ],
+          "setup": {
+            "body": [
+              {
+                "at": 0,
+                "id": 0,
+                "k": "focus",
+                "radius": 1
+              }
+            ],
+            "salt": 2
+          },
+          "space": {
+            "axial": 1,
+            "circ": 1,
+            "segments": {
+              "k": "param",
+              "name": "size"
+            },
+            "shape": "topopolis",
+            "shells": 1
+          }
+        }
+      ],
+      "v": 2
+    },
+    "python": [
+      "emit(channel=5.0, kind=1.0, source=cell_index(me), target=0.0, arrives=tick() + light_delay(cell_index(me), 0.0), value=total_received)"
+    ],
+    "typescript": [
+      "emit({ channel: 5, kind: 1, source: cellIndex(me), target: 0, arrives: tick() + lightDelay(cellIndex(me), 0), value: total_received });"
     ]
   },
   "false": {
@@ -3868,6 +4528,335 @@
     ],
     "typescript": [
       "let guest = me.firstOccupant(sheep);"
+    ]
+  },
+  "focus": {
+    "document": {
+      "agentLayers": [],
+      "couplings": [
+        {
+          "child": "ring",
+          "down": [
+            {
+              "field": "alert",
+              "k": "set",
+              "mote": {
+                "k": "moteAt",
+                "kind": "body",
+                "slot": 0
+              },
+              "value": {
+                "field": "alert",
+                "k": "of",
+                "mote": {
+                  "k": "moteAt",
+                  "kind": "segment",
+                  "slot": 0
+                }
+              }
+            },
+            {
+              "cell": 0,
+              "k": "watermark",
+              "kind": "segment",
+              "tick": {
+                "k": "tick"
+              }
+            }
+          ],
+          "every": 1,
+          "ledgers": [
+            {
+              "from": {
+                "field": "heat",
+                "kind": "body"
+              },
+              "to": {
+                "field": "heat",
+                "kind": "segment"
+              }
+            }
+          ],
+          "name": "sky-ring",
+          "parent": "sky",
+          "up": []
+        }
+      ],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "alert",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "body",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "state",
+              "init": 0,
+              "t": "u8"
+            }
+          ],
+          "id": "craft",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [
+        {
+          "body": [],
+          "e": {
+            "k": "length",
+            "list": {
+              "k": "woken",
+              "kind": "segment"
+            }
+          },
+          "id": "awake"
+        }
+      ],
+      "name": "probe",
+      "params": [
+        {
+          "def": 360,
+          "id": "size",
+          "max": 720,
+          "min": 360,
+          "t": "int"
+        }
+      ],
+      "routines": [],
+      "rules": [
+        {
+          "body": [
+            {
+              "k": "let",
+              "name": "total_received",
+              "value": 0
+            },
+            {
+              "body": [
+                {
+                  "k": "bump",
+                  "name": "total_received",
+                  "value": {
+                    "k": "local",
+                    "name": "value"
+                  }
+                }
+              ],
+              "k": "each",
+              "list": {
+                "channel": 5,
+                "k": "received"
+              },
+              "var": "value"
+            },
+            {
+              "field": "alert",
+              "k": "set",
+              "mote": {
+                "k": "me"
+              },
+              "value": {
+                "a": {
+                  "k": "local",
+                  "name": "total_received"
+                },
+                "b": {
+                  "k": "length",
+                  "list": {
+                    "channel": 5,
+                    "k": "linkTargets"
+                  }
+                },
+                "k": "arith",
+                "op": "+"
+              }
+            },
+            {
+              "arrives": {
+                "a": {
+                  "k": "tick"
+                },
+                "b": {
+                  "from": {
+                    "k": "cellIndex",
+                    "mote": {
+                      "k": "me"
+                    }
+                  },
+                  "k": "lightDelay",
+                  "to": 0
+                },
+                "k": "arith",
+                "op": "+"
+              },
+              "channel": 5,
+              "k": "emit",
+              "kind": 1,
+              "source": {
+                "k": "cellIndex",
+                "mote": {
+                  "k": "me"
+                }
+              },
+              "target": 0,
+              "value": {
+                "k": "local",
+                "name": "total_received"
+              }
+            }
+          ],
+          "mode": "sync",
+          "name": "glow",
+          "on": "body"
+        },
+        {
+          "body": [
+            {
+              "field": "state",
+              "k": "set",
+              "mote": {
+                "k": "me"
+              },
+              "value": {
+                "a": {
+                  "k": "slot",
+                  "mote": {
+                    "k": "me"
+                  }
+                },
+                "b": 2,
+                "k": "rem"
+              }
+            }
+          ],
+          "mode": "seq",
+          "name": "fly",
+          "on": "craft"
+        }
+      ],
+      "setup": {
+        "body": [
+          {
+            "at": {
+              "cell": 1,
+              "k": "orbitPosition"
+            },
+            "fields": [],
+            "k": "spawn",
+            "kind": "craft"
+          }
+        ],
+        "salt": 1
+      },
+      "space": {
+        "bodies": [
+          {
+            "angle": 0,
+            "au": 0,
+            "kind": "star",
+            "name": "Sun",
+            "speed": 0
+          }
+        ],
+        "ring": "ring",
+        "sectors": 4,
+        "shape": "ringSystem",
+        "spin": 0.001,
+        "star": "Sun"
+      },
+      "tier": "sky",
+      "tiers": [
+        {
+          "id": "ring",
+          "kinds": [
+            {
+              "fields": [
+                {
+                  "chunk": 64,
+                  "e": 8,
+                  "exp": -4,
+                  "id": "heat",
+                  "t": "generated"
+                },
+                {
+                  "chunk": 64,
+                  "e": 0,
+                  "id": "alert",
+                  "t": "generated"
+                }
+              ],
+              "id": "segment",
+              "patch": true
+            }
+          ],
+          "rules": [
+            {
+              "body": [
+                {
+                  "field": "alert",
+                  "k": "set",
+                  "mote": {
+                    "k": "me"
+                  },
+                  "value": {
+                    "k": "length",
+                    "list": {
+                      "channel": 3,
+                      "k": "linkDelays"
+                    }
+                  }
+                }
+              ],
+              "halo": 1,
+              "mode": "sync",
+              "name": "spread",
+              "on": "segment"
+            }
+          ],
+          "setup": {
+            "body": [
+              {
+                "at": 0,
+                "id": 0,
+                "k": "focus",
+                "radius": 1
+              }
+            ],
+            "salt": 2
+          },
+          "space": {
+            "axial": 1,
+            "circ": 1,
+            "segments": {
+              "k": "param",
+              "name": "size"
+            },
+            "shape": "topopolis",
+            "shells": 1
+          }
+        }
+      ],
+      "v": 2
+    },
+    "python": [
+      "focus(0.0, 0.0, 1.0)"
+    ],
+    "typescript": [
+      "focus(0, 0, 1);"
     ]
   },
   "fractalNoise": {
@@ -4985,6 +5974,993 @@
       "  let x = 1;"
     ]
   },
+  "lightDelay": {
+    "document": {
+      "agentLayers": [],
+      "couplings": [
+        {
+          "child": "ring",
+          "down": [
+            {
+              "field": "alert",
+              "k": "set",
+              "mote": {
+                "k": "moteAt",
+                "kind": "body",
+                "slot": 0
+              },
+              "value": {
+                "field": "alert",
+                "k": "of",
+                "mote": {
+                  "k": "moteAt",
+                  "kind": "segment",
+                  "slot": 0
+                }
+              }
+            },
+            {
+              "cell": 0,
+              "k": "watermark",
+              "kind": "segment",
+              "tick": {
+                "k": "tick"
+              }
+            }
+          ],
+          "every": 1,
+          "ledgers": [
+            {
+              "from": {
+                "field": "heat",
+                "kind": "body"
+              },
+              "to": {
+                "field": "heat",
+                "kind": "segment"
+              }
+            }
+          ],
+          "name": "sky-ring",
+          "parent": "sky",
+          "up": []
+        }
+      ],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "alert",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "body",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "state",
+              "init": 0,
+              "t": "u8"
+            }
+          ],
+          "id": "craft",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [
+        {
+          "body": [],
+          "e": {
+            "k": "length",
+            "list": {
+              "k": "woken",
+              "kind": "segment"
+            }
+          },
+          "id": "awake"
+        }
+      ],
+      "name": "probe",
+      "params": [
+        {
+          "def": 360,
+          "id": "size",
+          "max": 720,
+          "min": 360,
+          "t": "int"
+        }
+      ],
+      "routines": [],
+      "rules": [
+        {
+          "body": [
+            {
+              "k": "let",
+              "name": "total_received",
+              "value": 0
+            },
+            {
+              "body": [
+                {
+                  "k": "bump",
+                  "name": "total_received",
+                  "value": {
+                    "k": "local",
+                    "name": "value"
+                  }
+                }
+              ],
+              "k": "each",
+              "list": {
+                "channel": 5,
+                "k": "received"
+              },
+              "var": "value"
+            },
+            {
+              "field": "alert",
+              "k": "set",
+              "mote": {
+                "k": "me"
+              },
+              "value": {
+                "a": {
+                  "k": "local",
+                  "name": "total_received"
+                },
+                "b": {
+                  "k": "length",
+                  "list": {
+                    "channel": 5,
+                    "k": "linkTargets"
+                  }
+                },
+                "k": "arith",
+                "op": "+"
+              }
+            },
+            {
+              "arrives": {
+                "a": {
+                  "k": "tick"
+                },
+                "b": {
+                  "from": {
+                    "k": "cellIndex",
+                    "mote": {
+                      "k": "me"
+                    }
+                  },
+                  "k": "lightDelay",
+                  "to": 0
+                },
+                "k": "arith",
+                "op": "+"
+              },
+              "channel": 5,
+              "k": "emit",
+              "kind": 1,
+              "source": {
+                "k": "cellIndex",
+                "mote": {
+                  "k": "me"
+                }
+              },
+              "target": 0,
+              "value": {
+                "k": "local",
+                "name": "total_received"
+              }
+            }
+          ],
+          "mode": "sync",
+          "name": "glow",
+          "on": "body"
+        },
+        {
+          "body": [
+            {
+              "field": "state",
+              "k": "set",
+              "mote": {
+                "k": "me"
+              },
+              "value": {
+                "a": {
+                  "k": "slot",
+                  "mote": {
+                    "k": "me"
+                  }
+                },
+                "b": 2,
+                "k": "rem"
+              }
+            }
+          ],
+          "mode": "seq",
+          "name": "fly",
+          "on": "craft"
+        }
+      ],
+      "setup": {
+        "body": [
+          {
+            "at": {
+              "cell": 1,
+              "k": "orbitPosition"
+            },
+            "fields": [],
+            "k": "spawn",
+            "kind": "craft"
+          }
+        ],
+        "salt": 1
+      },
+      "space": {
+        "bodies": [
+          {
+            "angle": 0,
+            "au": 0,
+            "kind": "star",
+            "name": "Sun",
+            "speed": 0
+          }
+        ],
+        "ring": "ring",
+        "sectors": 4,
+        "shape": "ringSystem",
+        "spin": 0.001,
+        "star": "Sun"
+      },
+      "tier": "sky",
+      "tiers": [
+        {
+          "id": "ring",
+          "kinds": [
+            {
+              "fields": [
+                {
+                  "chunk": 64,
+                  "e": 8,
+                  "exp": -4,
+                  "id": "heat",
+                  "t": "generated"
+                },
+                {
+                  "chunk": 64,
+                  "e": 0,
+                  "id": "alert",
+                  "t": "generated"
+                }
+              ],
+              "id": "segment",
+              "patch": true
+            }
+          ],
+          "rules": [
+            {
+              "body": [
+                {
+                  "field": "alert",
+                  "k": "set",
+                  "mote": {
+                    "k": "me"
+                  },
+                  "value": {
+                    "k": "length",
+                    "list": {
+                      "channel": 3,
+                      "k": "linkDelays"
+                    }
+                  }
+                }
+              ],
+              "halo": 1,
+              "mode": "sync",
+              "name": "spread",
+              "on": "segment"
+            }
+          ],
+          "setup": {
+            "body": [
+              {
+                "at": 0,
+                "id": 0,
+                "k": "focus",
+                "radius": 1
+              }
+            ],
+            "salt": 2
+          },
+          "space": {
+            "axial": 1,
+            "circ": 1,
+            "segments": {
+              "k": "param",
+              "name": "size"
+            },
+            "shape": "topopolis",
+            "shells": 1
+          }
+        }
+      ],
+      "v": 2
+    },
+    "python": [
+      "light_delay(cell_index(me), 0.0)"
+    ],
+    "typescript": [
+      "lightDelay(cellIndex(me), 0)"
+    ]
+  },
+  "linkDelays": {
+    "document": {
+      "agentLayers": [],
+      "couplings": [
+        {
+          "child": "ring",
+          "down": [
+            {
+              "field": "alert",
+              "k": "set",
+              "mote": {
+                "k": "moteAt",
+                "kind": "body",
+                "slot": 0
+              },
+              "value": {
+                "field": "alert",
+                "k": "of",
+                "mote": {
+                  "k": "moteAt",
+                  "kind": "segment",
+                  "slot": 0
+                }
+              }
+            },
+            {
+              "cell": 0,
+              "k": "watermark",
+              "kind": "segment",
+              "tick": {
+                "k": "tick"
+              }
+            }
+          ],
+          "every": 1,
+          "ledgers": [
+            {
+              "from": {
+                "field": "heat",
+                "kind": "body"
+              },
+              "to": {
+                "field": "heat",
+                "kind": "segment"
+              }
+            }
+          ],
+          "name": "sky-ring",
+          "parent": "sky",
+          "up": []
+        }
+      ],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "alert",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "body",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "state",
+              "init": 0,
+              "t": "u8"
+            }
+          ],
+          "id": "craft",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [
+        {
+          "body": [],
+          "e": {
+            "k": "length",
+            "list": {
+              "k": "woken",
+              "kind": "segment"
+            }
+          },
+          "id": "awake"
+        }
+      ],
+      "name": "probe",
+      "params": [
+        {
+          "def": 360,
+          "id": "size",
+          "max": 720,
+          "min": 360,
+          "t": "int"
+        }
+      ],
+      "routines": [],
+      "rules": [
+        {
+          "body": [
+            {
+              "k": "let",
+              "name": "total_received",
+              "value": 0
+            },
+            {
+              "body": [
+                {
+                  "k": "bump",
+                  "name": "total_received",
+                  "value": {
+                    "k": "local",
+                    "name": "value"
+                  }
+                }
+              ],
+              "k": "each",
+              "list": {
+                "channel": 5,
+                "k": "received"
+              },
+              "var": "value"
+            },
+            {
+              "field": "alert",
+              "k": "set",
+              "mote": {
+                "k": "me"
+              },
+              "value": {
+                "a": {
+                  "k": "local",
+                  "name": "total_received"
+                },
+                "b": {
+                  "k": "length",
+                  "list": {
+                    "channel": 5,
+                    "k": "linkTargets"
+                  }
+                },
+                "k": "arith",
+                "op": "+"
+              }
+            },
+            {
+              "arrives": {
+                "a": {
+                  "k": "tick"
+                },
+                "b": {
+                  "from": {
+                    "k": "cellIndex",
+                    "mote": {
+                      "k": "me"
+                    }
+                  },
+                  "k": "lightDelay",
+                  "to": 0
+                },
+                "k": "arith",
+                "op": "+"
+              },
+              "channel": 5,
+              "k": "emit",
+              "kind": 1,
+              "source": {
+                "k": "cellIndex",
+                "mote": {
+                  "k": "me"
+                }
+              },
+              "target": 0,
+              "value": {
+                "k": "local",
+                "name": "total_received"
+              }
+            }
+          ],
+          "mode": "sync",
+          "name": "glow",
+          "on": "body"
+        },
+        {
+          "body": [
+            {
+              "field": "state",
+              "k": "set",
+              "mote": {
+                "k": "me"
+              },
+              "value": {
+                "a": {
+                  "k": "slot",
+                  "mote": {
+                    "k": "me"
+                  }
+                },
+                "b": 2,
+                "k": "rem"
+              }
+            }
+          ],
+          "mode": "seq",
+          "name": "fly",
+          "on": "craft"
+        }
+      ],
+      "setup": {
+        "body": [
+          {
+            "at": {
+              "cell": 1,
+              "k": "orbitPosition"
+            },
+            "fields": [],
+            "k": "spawn",
+            "kind": "craft"
+          }
+        ],
+        "salt": 1
+      },
+      "space": {
+        "bodies": [
+          {
+            "angle": 0,
+            "au": 0,
+            "kind": "star",
+            "name": "Sun",
+            "speed": 0
+          }
+        ],
+        "ring": "ring",
+        "sectors": 4,
+        "shape": "ringSystem",
+        "spin": 0.001,
+        "star": "Sun"
+      },
+      "tier": "sky",
+      "tiers": [
+        {
+          "id": "ring",
+          "kinds": [
+            {
+              "fields": [
+                {
+                  "chunk": 64,
+                  "e": 8,
+                  "exp": -4,
+                  "id": "heat",
+                  "t": "generated"
+                },
+                {
+                  "chunk": 64,
+                  "e": 0,
+                  "id": "alert",
+                  "t": "generated"
+                }
+              ],
+              "id": "segment",
+              "patch": true
+            }
+          ],
+          "rules": [
+            {
+              "body": [
+                {
+                  "field": "alert",
+                  "k": "set",
+                  "mote": {
+                    "k": "me"
+                  },
+                  "value": {
+                    "k": "length",
+                    "list": {
+                      "channel": 3,
+                      "k": "linkDelays"
+                    }
+                  }
+                }
+              ],
+              "halo": 1,
+              "mode": "sync",
+              "name": "spread",
+              "on": "segment"
+            }
+          ],
+          "setup": {
+            "body": [
+              {
+                "at": 0,
+                "id": 0,
+                "k": "focus",
+                "radius": 1
+              }
+            ],
+            "salt": 2
+          },
+          "space": {
+            "axial": 1,
+            "circ": 1,
+            "segments": {
+              "k": "param",
+              "name": "size"
+            },
+            "shape": "topopolis",
+            "shells": 1
+          }
+        }
+      ],
+      "v": 2
+    },
+    "python": [
+      "link_delays(3.0)"
+    ],
+    "typescript": [
+      "linkDelays(3)"
+    ]
+  },
+  "linkTargets": {
+    "document": {
+      "agentLayers": [],
+      "couplings": [
+        {
+          "child": "ring",
+          "down": [
+            {
+              "field": "alert",
+              "k": "set",
+              "mote": {
+                "k": "moteAt",
+                "kind": "body",
+                "slot": 0
+              },
+              "value": {
+                "field": "alert",
+                "k": "of",
+                "mote": {
+                  "k": "moteAt",
+                  "kind": "segment",
+                  "slot": 0
+                }
+              }
+            },
+            {
+              "cell": 0,
+              "k": "watermark",
+              "kind": "segment",
+              "tick": {
+                "k": "tick"
+              }
+            }
+          ],
+          "every": 1,
+          "ledgers": [
+            {
+              "from": {
+                "field": "heat",
+                "kind": "body"
+              },
+              "to": {
+                "field": "heat",
+                "kind": "segment"
+              }
+            }
+          ],
+          "name": "sky-ring",
+          "parent": "sky",
+          "up": []
+        }
+      ],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "alert",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "body",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "state",
+              "init": 0,
+              "t": "u8"
+            }
+          ],
+          "id": "craft",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [
+        {
+          "body": [],
+          "e": {
+            "k": "length",
+            "list": {
+              "k": "woken",
+              "kind": "segment"
+            }
+          },
+          "id": "awake"
+        }
+      ],
+      "name": "probe",
+      "params": [
+        {
+          "def": 360,
+          "id": "size",
+          "max": 720,
+          "min": 360,
+          "t": "int"
+        }
+      ],
+      "routines": [],
+      "rules": [
+        {
+          "body": [
+            {
+              "k": "let",
+              "name": "total_received",
+              "value": 0
+            },
+            {
+              "body": [
+                {
+                  "k": "bump",
+                  "name": "total_received",
+                  "value": {
+                    "k": "local",
+                    "name": "value"
+                  }
+                }
+              ],
+              "k": "each",
+              "list": {
+                "channel": 5,
+                "k": "received"
+              },
+              "var": "value"
+            },
+            {
+              "field": "alert",
+              "k": "set",
+              "mote": {
+                "k": "me"
+              },
+              "value": {
+                "a": {
+                  "k": "local",
+                  "name": "total_received"
+                },
+                "b": {
+                  "k": "length",
+                  "list": {
+                    "channel": 5,
+                    "k": "linkTargets"
+                  }
+                },
+                "k": "arith",
+                "op": "+"
+              }
+            },
+            {
+              "arrives": {
+                "a": {
+                  "k": "tick"
+                },
+                "b": {
+                  "from": {
+                    "k": "cellIndex",
+                    "mote": {
+                      "k": "me"
+                    }
+                  },
+                  "k": "lightDelay",
+                  "to": 0
+                },
+                "k": "arith",
+                "op": "+"
+              },
+              "channel": 5,
+              "k": "emit",
+              "kind": 1,
+              "source": {
+                "k": "cellIndex",
+                "mote": {
+                  "k": "me"
+                }
+              },
+              "target": 0,
+              "value": {
+                "k": "local",
+                "name": "total_received"
+              }
+            }
+          ],
+          "mode": "sync",
+          "name": "glow",
+          "on": "body"
+        },
+        {
+          "body": [
+            {
+              "field": "state",
+              "k": "set",
+              "mote": {
+                "k": "me"
+              },
+              "value": {
+                "a": {
+                  "k": "slot",
+                  "mote": {
+                    "k": "me"
+                  }
+                },
+                "b": 2,
+                "k": "rem"
+              }
+            }
+          ],
+          "mode": "seq",
+          "name": "fly",
+          "on": "craft"
+        }
+      ],
+      "setup": {
+        "body": [
+          {
+            "at": {
+              "cell": 1,
+              "k": "orbitPosition"
+            },
+            "fields": [],
+            "k": "spawn",
+            "kind": "craft"
+          }
+        ],
+        "salt": 1
+      },
+      "space": {
+        "bodies": [
+          {
+            "angle": 0,
+            "au": 0,
+            "kind": "star",
+            "name": "Sun",
+            "speed": 0
+          }
+        ],
+        "ring": "ring",
+        "sectors": 4,
+        "shape": "ringSystem",
+        "spin": 0.001,
+        "star": "Sun"
+      },
+      "tier": "sky",
+      "tiers": [
+        {
+          "id": "ring",
+          "kinds": [
+            {
+              "fields": [
+                {
+                  "chunk": 64,
+                  "e": 8,
+                  "exp": -4,
+                  "id": "heat",
+                  "t": "generated"
+                },
+                {
+                  "chunk": 64,
+                  "e": 0,
+                  "id": "alert",
+                  "t": "generated"
+                }
+              ],
+              "id": "segment",
+              "patch": true
+            }
+          ],
+          "rules": [
+            {
+              "body": [
+                {
+                  "field": "alert",
+                  "k": "set",
+                  "mote": {
+                    "k": "me"
+                  },
+                  "value": {
+                    "k": "length",
+                    "list": {
+                      "channel": 3,
+                      "k": "linkDelays"
+                    }
+                  }
+                }
+              ],
+              "halo": 1,
+              "mode": "sync",
+              "name": "spread",
+              "on": "segment"
+            }
+          ],
+          "setup": {
+            "body": [
+              {
+                "at": 0,
+                "id": 0,
+                "k": "focus",
+                "radius": 1
+              }
+            ],
+            "salt": 2
+          },
+          "space": {
+            "axial": 1,
+            "circ": 1,
+            "segments": {
+              "k": "param",
+              "name": "size"
+            },
+            "shape": "topopolis",
+            "shells": 1
+          }
+        }
+      ],
+      "v": 2
+    },
+    "python": [
+      "link_targets(5.0)"
+    ],
+    "typescript": [
+      "linkTargets(5)"
+    ]
+  },
   "local": {
     "document": {
       "agentLayers": [],
@@ -5743,6 +7719,337 @@
     ],
     "typescript": [
       "const probe = model(\"probe\");"
+    ]
+  },
+  "moteAt": {
+    "document": {
+      "agentLayers": [],
+      "couplings": [
+        {
+          "child": "ring",
+          "down": [
+            {
+              "field": "alert",
+              "k": "set",
+              "mote": {
+                "k": "moteAt",
+                "kind": "body",
+                "slot": 0
+              },
+              "value": {
+                "field": "alert",
+                "k": "of",
+                "mote": {
+                  "k": "moteAt",
+                  "kind": "segment",
+                  "slot": 0
+                }
+              }
+            },
+            {
+              "cell": 0,
+              "k": "watermark",
+              "kind": "segment",
+              "tick": {
+                "k": "tick"
+              }
+            }
+          ],
+          "every": 1,
+          "ledgers": [
+            {
+              "from": {
+                "field": "heat",
+                "kind": "body"
+              },
+              "to": {
+                "field": "heat",
+                "kind": "segment"
+              }
+            }
+          ],
+          "name": "sky-ring",
+          "parent": "sky",
+          "up": []
+        }
+      ],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "alert",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "body",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "state",
+              "init": 0,
+              "t": "u8"
+            }
+          ],
+          "id": "craft",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [
+        {
+          "body": [],
+          "e": {
+            "k": "length",
+            "list": {
+              "k": "woken",
+              "kind": "segment"
+            }
+          },
+          "id": "awake"
+        }
+      ],
+      "name": "probe",
+      "params": [
+        {
+          "def": 360,
+          "id": "size",
+          "max": 720,
+          "min": 360,
+          "t": "int"
+        }
+      ],
+      "routines": [],
+      "rules": [
+        {
+          "body": [
+            {
+              "k": "let",
+              "name": "total_received",
+              "value": 0
+            },
+            {
+              "body": [
+                {
+                  "k": "bump",
+                  "name": "total_received",
+                  "value": {
+                    "k": "local",
+                    "name": "value"
+                  }
+                }
+              ],
+              "k": "each",
+              "list": {
+                "channel": 5,
+                "k": "received"
+              },
+              "var": "value"
+            },
+            {
+              "field": "alert",
+              "k": "set",
+              "mote": {
+                "k": "me"
+              },
+              "value": {
+                "a": {
+                  "k": "local",
+                  "name": "total_received"
+                },
+                "b": {
+                  "k": "length",
+                  "list": {
+                    "channel": 5,
+                    "k": "linkTargets"
+                  }
+                },
+                "k": "arith",
+                "op": "+"
+              }
+            },
+            {
+              "arrives": {
+                "a": {
+                  "k": "tick"
+                },
+                "b": {
+                  "from": {
+                    "k": "cellIndex",
+                    "mote": {
+                      "k": "me"
+                    }
+                  },
+                  "k": "lightDelay",
+                  "to": 0
+                },
+                "k": "arith",
+                "op": "+"
+              },
+              "channel": 5,
+              "k": "emit",
+              "kind": 1,
+              "source": {
+                "k": "cellIndex",
+                "mote": {
+                  "k": "me"
+                }
+              },
+              "target": 0,
+              "value": {
+                "k": "local",
+                "name": "total_received"
+              }
+            }
+          ],
+          "mode": "sync",
+          "name": "glow",
+          "on": "body"
+        },
+        {
+          "body": [
+            {
+              "field": "state",
+              "k": "set",
+              "mote": {
+                "k": "me"
+              },
+              "value": {
+                "a": {
+                  "k": "slot",
+                  "mote": {
+                    "k": "me"
+                  }
+                },
+                "b": 2,
+                "k": "rem"
+              }
+            }
+          ],
+          "mode": "seq",
+          "name": "fly",
+          "on": "craft"
+        }
+      ],
+      "setup": {
+        "body": [
+          {
+            "at": {
+              "cell": 1,
+              "k": "orbitPosition"
+            },
+            "fields": [],
+            "k": "spawn",
+            "kind": "craft"
+          }
+        ],
+        "salt": 1
+      },
+      "space": {
+        "bodies": [
+          {
+            "angle": 0,
+            "au": 0,
+            "kind": "star",
+            "name": "Sun",
+            "speed": 0
+          }
+        ],
+        "ring": "ring",
+        "sectors": 4,
+        "shape": "ringSystem",
+        "spin": 0.001,
+        "star": "Sun"
+      },
+      "tier": "sky",
+      "tiers": [
+        {
+          "id": "ring",
+          "kinds": [
+            {
+              "fields": [
+                {
+                  "chunk": 64,
+                  "e": 8,
+                  "exp": -4,
+                  "id": "heat",
+                  "t": "generated"
+                },
+                {
+                  "chunk": 64,
+                  "e": 0,
+                  "id": "alert",
+                  "t": "generated"
+                }
+              ],
+              "id": "segment",
+              "patch": true
+            }
+          ],
+          "rules": [
+            {
+              "body": [
+                {
+                  "field": "alert",
+                  "k": "set",
+                  "mote": {
+                    "k": "me"
+                  },
+                  "value": {
+                    "k": "length",
+                    "list": {
+                      "channel": 3,
+                      "k": "linkDelays"
+                    }
+                  }
+                }
+              ],
+              "halo": 1,
+              "mode": "sync",
+              "name": "spread",
+              "on": "segment"
+            }
+          ],
+          "setup": {
+            "body": [
+              {
+                "at": 0,
+                "id": 0,
+                "k": "focus",
+                "radius": 1
+              }
+            ],
+            "salt": 2
+          },
+          "space": {
+            "axial": 1,
+            "circ": 1,
+            "segments": {
+              "k": "param",
+              "name": "size"
+            },
+            "shape": "topopolis",
+            "shells": 1
+          }
+        }
+      ],
+      "v": 2
+    },
+    "python": [
+      "body.at(0.0)",
+      "segment.at(0.0).alert"
+    ],
+    "typescript": [
+      "body.at(0)",
+      "segment.at(0).alert"
     ]
   },
   "motes": {
@@ -7132,6 +9439,335 @@
       "chance(0.5) || (chance(0.25) && chance(0.75))"
     ]
   },
+  "orbitPosition": {
+    "document": {
+      "agentLayers": [],
+      "couplings": [
+        {
+          "child": "ring",
+          "down": [
+            {
+              "field": "alert",
+              "k": "set",
+              "mote": {
+                "k": "moteAt",
+                "kind": "body",
+                "slot": 0
+              },
+              "value": {
+                "field": "alert",
+                "k": "of",
+                "mote": {
+                  "k": "moteAt",
+                  "kind": "segment",
+                  "slot": 0
+                }
+              }
+            },
+            {
+              "cell": 0,
+              "k": "watermark",
+              "kind": "segment",
+              "tick": {
+                "k": "tick"
+              }
+            }
+          ],
+          "every": 1,
+          "ledgers": [
+            {
+              "from": {
+                "field": "heat",
+                "kind": "body"
+              },
+              "to": {
+                "field": "heat",
+                "kind": "segment"
+              }
+            }
+          ],
+          "name": "sky-ring",
+          "parent": "sky",
+          "up": []
+        }
+      ],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "alert",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "body",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "state",
+              "init": 0,
+              "t": "u8"
+            }
+          ],
+          "id": "craft",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [
+        {
+          "body": [],
+          "e": {
+            "k": "length",
+            "list": {
+              "k": "woken",
+              "kind": "segment"
+            }
+          },
+          "id": "awake"
+        }
+      ],
+      "name": "probe",
+      "params": [
+        {
+          "def": 360,
+          "id": "size",
+          "max": 720,
+          "min": 360,
+          "t": "int"
+        }
+      ],
+      "routines": [],
+      "rules": [
+        {
+          "body": [
+            {
+              "k": "let",
+              "name": "total_received",
+              "value": 0
+            },
+            {
+              "body": [
+                {
+                  "k": "bump",
+                  "name": "total_received",
+                  "value": {
+                    "k": "local",
+                    "name": "value"
+                  }
+                }
+              ],
+              "k": "each",
+              "list": {
+                "channel": 5,
+                "k": "received"
+              },
+              "var": "value"
+            },
+            {
+              "field": "alert",
+              "k": "set",
+              "mote": {
+                "k": "me"
+              },
+              "value": {
+                "a": {
+                  "k": "local",
+                  "name": "total_received"
+                },
+                "b": {
+                  "k": "length",
+                  "list": {
+                    "channel": 5,
+                    "k": "linkTargets"
+                  }
+                },
+                "k": "arith",
+                "op": "+"
+              }
+            },
+            {
+              "arrives": {
+                "a": {
+                  "k": "tick"
+                },
+                "b": {
+                  "from": {
+                    "k": "cellIndex",
+                    "mote": {
+                      "k": "me"
+                    }
+                  },
+                  "k": "lightDelay",
+                  "to": 0
+                },
+                "k": "arith",
+                "op": "+"
+              },
+              "channel": 5,
+              "k": "emit",
+              "kind": 1,
+              "source": {
+                "k": "cellIndex",
+                "mote": {
+                  "k": "me"
+                }
+              },
+              "target": 0,
+              "value": {
+                "k": "local",
+                "name": "total_received"
+              }
+            }
+          ],
+          "mode": "sync",
+          "name": "glow",
+          "on": "body"
+        },
+        {
+          "body": [
+            {
+              "field": "state",
+              "k": "set",
+              "mote": {
+                "k": "me"
+              },
+              "value": {
+                "a": {
+                  "k": "slot",
+                  "mote": {
+                    "k": "me"
+                  }
+                },
+                "b": 2,
+                "k": "rem"
+              }
+            }
+          ],
+          "mode": "seq",
+          "name": "fly",
+          "on": "craft"
+        }
+      ],
+      "setup": {
+        "body": [
+          {
+            "at": {
+              "cell": 1,
+              "k": "orbitPosition"
+            },
+            "fields": [],
+            "k": "spawn",
+            "kind": "craft"
+          }
+        ],
+        "salt": 1
+      },
+      "space": {
+        "bodies": [
+          {
+            "angle": 0,
+            "au": 0,
+            "kind": "star",
+            "name": "Sun",
+            "speed": 0
+          }
+        ],
+        "ring": "ring",
+        "sectors": 4,
+        "shape": "ringSystem",
+        "spin": 0.001,
+        "star": "Sun"
+      },
+      "tier": "sky",
+      "tiers": [
+        {
+          "id": "ring",
+          "kinds": [
+            {
+              "fields": [
+                {
+                  "chunk": 64,
+                  "e": 8,
+                  "exp": -4,
+                  "id": "heat",
+                  "t": "generated"
+                },
+                {
+                  "chunk": 64,
+                  "e": 0,
+                  "id": "alert",
+                  "t": "generated"
+                }
+              ],
+              "id": "segment",
+              "patch": true
+            }
+          ],
+          "rules": [
+            {
+              "body": [
+                {
+                  "field": "alert",
+                  "k": "set",
+                  "mote": {
+                    "k": "me"
+                  },
+                  "value": {
+                    "k": "length",
+                    "list": {
+                      "channel": 3,
+                      "k": "linkDelays"
+                    }
+                  }
+                }
+              ],
+              "halo": 1,
+              "mode": "sync",
+              "name": "spread",
+              "on": "segment"
+            }
+          ],
+          "setup": {
+            "body": [
+              {
+                "at": 0,
+                "id": 0,
+                "k": "focus",
+                "radius": 1
+              }
+            ],
+            "salt": 2
+          },
+          "space": {
+            "axial": 1,
+            "circ": 1,
+            "segments": {
+              "k": "param",
+              "name": "size"
+            },
+            "shape": "topopolis",
+            "shells": 1
+          }
+        }
+      ],
+      "v": 2
+    },
+    "python": [
+      "orbit_position(1.0)"
+    ],
+    "typescript": [
+      "orbitPosition(1)"
+    ]
+  },
   "param": {
     "document": {
       "agentLayers": [],
@@ -7640,6 +10276,335 @@
     ],
     "typescript": [
       "me.set(cell.level, random());"
+    ]
+  },
+  "received": {
+    "document": {
+      "agentLayers": [],
+      "couplings": [
+        {
+          "child": "ring",
+          "down": [
+            {
+              "field": "alert",
+              "k": "set",
+              "mote": {
+                "k": "moteAt",
+                "kind": "body",
+                "slot": 0
+              },
+              "value": {
+                "field": "alert",
+                "k": "of",
+                "mote": {
+                  "k": "moteAt",
+                  "kind": "segment",
+                  "slot": 0
+                }
+              }
+            },
+            {
+              "cell": 0,
+              "k": "watermark",
+              "kind": "segment",
+              "tick": {
+                "k": "tick"
+              }
+            }
+          ],
+          "every": 1,
+          "ledgers": [
+            {
+              "from": {
+                "field": "heat",
+                "kind": "body"
+              },
+              "to": {
+                "field": "heat",
+                "kind": "segment"
+              }
+            }
+          ],
+          "name": "sky-ring",
+          "parent": "sky",
+          "up": []
+        }
+      ],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "alert",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "body",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "state",
+              "init": 0,
+              "t": "u8"
+            }
+          ],
+          "id": "craft",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [
+        {
+          "body": [],
+          "e": {
+            "k": "length",
+            "list": {
+              "k": "woken",
+              "kind": "segment"
+            }
+          },
+          "id": "awake"
+        }
+      ],
+      "name": "probe",
+      "params": [
+        {
+          "def": 360,
+          "id": "size",
+          "max": 720,
+          "min": 360,
+          "t": "int"
+        }
+      ],
+      "routines": [],
+      "rules": [
+        {
+          "body": [
+            {
+              "k": "let",
+              "name": "total_received",
+              "value": 0
+            },
+            {
+              "body": [
+                {
+                  "k": "bump",
+                  "name": "total_received",
+                  "value": {
+                    "k": "local",
+                    "name": "value"
+                  }
+                }
+              ],
+              "k": "each",
+              "list": {
+                "channel": 5,
+                "k": "received"
+              },
+              "var": "value"
+            },
+            {
+              "field": "alert",
+              "k": "set",
+              "mote": {
+                "k": "me"
+              },
+              "value": {
+                "a": {
+                  "k": "local",
+                  "name": "total_received"
+                },
+                "b": {
+                  "k": "length",
+                  "list": {
+                    "channel": 5,
+                    "k": "linkTargets"
+                  }
+                },
+                "k": "arith",
+                "op": "+"
+              }
+            },
+            {
+              "arrives": {
+                "a": {
+                  "k": "tick"
+                },
+                "b": {
+                  "from": {
+                    "k": "cellIndex",
+                    "mote": {
+                      "k": "me"
+                    }
+                  },
+                  "k": "lightDelay",
+                  "to": 0
+                },
+                "k": "arith",
+                "op": "+"
+              },
+              "channel": 5,
+              "k": "emit",
+              "kind": 1,
+              "source": {
+                "k": "cellIndex",
+                "mote": {
+                  "k": "me"
+                }
+              },
+              "target": 0,
+              "value": {
+                "k": "local",
+                "name": "total_received"
+              }
+            }
+          ],
+          "mode": "sync",
+          "name": "glow",
+          "on": "body"
+        },
+        {
+          "body": [
+            {
+              "field": "state",
+              "k": "set",
+              "mote": {
+                "k": "me"
+              },
+              "value": {
+                "a": {
+                  "k": "slot",
+                  "mote": {
+                    "k": "me"
+                  }
+                },
+                "b": 2,
+                "k": "rem"
+              }
+            }
+          ],
+          "mode": "seq",
+          "name": "fly",
+          "on": "craft"
+        }
+      ],
+      "setup": {
+        "body": [
+          {
+            "at": {
+              "cell": 1,
+              "k": "orbitPosition"
+            },
+            "fields": [],
+            "k": "spawn",
+            "kind": "craft"
+          }
+        ],
+        "salt": 1
+      },
+      "space": {
+        "bodies": [
+          {
+            "angle": 0,
+            "au": 0,
+            "kind": "star",
+            "name": "Sun",
+            "speed": 0
+          }
+        ],
+        "ring": "ring",
+        "sectors": 4,
+        "shape": "ringSystem",
+        "spin": 0.001,
+        "star": "Sun"
+      },
+      "tier": "sky",
+      "tiers": [
+        {
+          "id": "ring",
+          "kinds": [
+            {
+              "fields": [
+                {
+                  "chunk": 64,
+                  "e": 8,
+                  "exp": -4,
+                  "id": "heat",
+                  "t": "generated"
+                },
+                {
+                  "chunk": 64,
+                  "e": 0,
+                  "id": "alert",
+                  "t": "generated"
+                }
+              ],
+              "id": "segment",
+              "patch": true
+            }
+          ],
+          "rules": [
+            {
+              "body": [
+                {
+                  "field": "alert",
+                  "k": "set",
+                  "mote": {
+                    "k": "me"
+                  },
+                  "value": {
+                    "k": "length",
+                    "list": {
+                      "channel": 3,
+                      "k": "linkDelays"
+                    }
+                  }
+                }
+              ],
+              "halo": 1,
+              "mode": "sync",
+              "name": "spread",
+              "on": "segment"
+            }
+          ],
+          "setup": {
+            "body": [
+              {
+                "at": 0,
+                "id": 0,
+                "k": "focus",
+                "radius": 1
+              }
+            ],
+            "salt": 2
+          },
+          "space": {
+            "axial": 1,
+            "circ": 1,
+            "segments": {
+              "k": "param",
+              "name": "size"
+            },
+            "shape": "topopolis",
+            "shells": 1
+          }
+        }
+      ],
+      "v": 2
+    },
+    "python": [
+      "received(5.0)"
+    ],
+    "typescript": [
+      "received(5)"
     ]
   },
   "rem": {
@@ -8615,6 +11580,335 @@
       "});"
     ]
   },
+  "slot": {
+    "document": {
+      "agentLayers": [],
+      "couplings": [
+        {
+          "child": "ring",
+          "down": [
+            {
+              "field": "alert",
+              "k": "set",
+              "mote": {
+                "k": "moteAt",
+                "kind": "body",
+                "slot": 0
+              },
+              "value": {
+                "field": "alert",
+                "k": "of",
+                "mote": {
+                  "k": "moteAt",
+                  "kind": "segment",
+                  "slot": 0
+                }
+              }
+            },
+            {
+              "cell": 0,
+              "k": "watermark",
+              "kind": "segment",
+              "tick": {
+                "k": "tick"
+              }
+            }
+          ],
+          "every": 1,
+          "ledgers": [
+            {
+              "from": {
+                "field": "heat",
+                "kind": "body"
+              },
+              "to": {
+                "field": "heat",
+                "kind": "segment"
+              }
+            }
+          ],
+          "name": "sky-ring",
+          "parent": "sky",
+          "up": []
+        }
+      ],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "alert",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "body",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "state",
+              "init": 0,
+              "t": "u8"
+            }
+          ],
+          "id": "craft",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [
+        {
+          "body": [],
+          "e": {
+            "k": "length",
+            "list": {
+              "k": "woken",
+              "kind": "segment"
+            }
+          },
+          "id": "awake"
+        }
+      ],
+      "name": "probe",
+      "params": [
+        {
+          "def": 360,
+          "id": "size",
+          "max": 720,
+          "min": 360,
+          "t": "int"
+        }
+      ],
+      "routines": [],
+      "rules": [
+        {
+          "body": [
+            {
+              "k": "let",
+              "name": "total_received",
+              "value": 0
+            },
+            {
+              "body": [
+                {
+                  "k": "bump",
+                  "name": "total_received",
+                  "value": {
+                    "k": "local",
+                    "name": "value"
+                  }
+                }
+              ],
+              "k": "each",
+              "list": {
+                "channel": 5,
+                "k": "received"
+              },
+              "var": "value"
+            },
+            {
+              "field": "alert",
+              "k": "set",
+              "mote": {
+                "k": "me"
+              },
+              "value": {
+                "a": {
+                  "k": "local",
+                  "name": "total_received"
+                },
+                "b": {
+                  "k": "length",
+                  "list": {
+                    "channel": 5,
+                    "k": "linkTargets"
+                  }
+                },
+                "k": "arith",
+                "op": "+"
+              }
+            },
+            {
+              "arrives": {
+                "a": {
+                  "k": "tick"
+                },
+                "b": {
+                  "from": {
+                    "k": "cellIndex",
+                    "mote": {
+                      "k": "me"
+                    }
+                  },
+                  "k": "lightDelay",
+                  "to": 0
+                },
+                "k": "arith",
+                "op": "+"
+              },
+              "channel": 5,
+              "k": "emit",
+              "kind": 1,
+              "source": {
+                "k": "cellIndex",
+                "mote": {
+                  "k": "me"
+                }
+              },
+              "target": 0,
+              "value": {
+                "k": "local",
+                "name": "total_received"
+              }
+            }
+          ],
+          "mode": "sync",
+          "name": "glow",
+          "on": "body"
+        },
+        {
+          "body": [
+            {
+              "field": "state",
+              "k": "set",
+              "mote": {
+                "k": "me"
+              },
+              "value": {
+                "a": {
+                  "k": "slot",
+                  "mote": {
+                    "k": "me"
+                  }
+                },
+                "b": 2,
+                "k": "rem"
+              }
+            }
+          ],
+          "mode": "seq",
+          "name": "fly",
+          "on": "craft"
+        }
+      ],
+      "setup": {
+        "body": [
+          {
+            "at": {
+              "cell": 1,
+              "k": "orbitPosition"
+            },
+            "fields": [],
+            "k": "spawn",
+            "kind": "craft"
+          }
+        ],
+        "salt": 1
+      },
+      "space": {
+        "bodies": [
+          {
+            "angle": 0,
+            "au": 0,
+            "kind": "star",
+            "name": "Sun",
+            "speed": 0
+          }
+        ],
+        "ring": "ring",
+        "sectors": 4,
+        "shape": "ringSystem",
+        "spin": 0.001,
+        "star": "Sun"
+      },
+      "tier": "sky",
+      "tiers": [
+        {
+          "id": "ring",
+          "kinds": [
+            {
+              "fields": [
+                {
+                  "chunk": 64,
+                  "e": 8,
+                  "exp": -4,
+                  "id": "heat",
+                  "t": "generated"
+                },
+                {
+                  "chunk": 64,
+                  "e": 0,
+                  "id": "alert",
+                  "t": "generated"
+                }
+              ],
+              "id": "segment",
+              "patch": true
+            }
+          ],
+          "rules": [
+            {
+              "body": [
+                {
+                  "field": "alert",
+                  "k": "set",
+                  "mote": {
+                    "k": "me"
+                  },
+                  "value": {
+                    "k": "length",
+                    "list": {
+                      "channel": 3,
+                      "k": "linkDelays"
+                    }
+                  }
+                }
+              ],
+              "halo": 1,
+              "mode": "sync",
+              "name": "spread",
+              "on": "segment"
+            }
+          ],
+          "setup": {
+            "body": [
+              {
+                "at": 0,
+                "id": 0,
+                "k": "focus",
+                "radius": 1
+              }
+            ],
+            "salt": 2
+          },
+          "space": {
+            "axial": 1,
+            "circ": 1,
+            "segments": {
+              "k": "param",
+              "name": "size"
+            },
+            "shape": "topopolis",
+            "shells": 1
+          }
+        }
+      ],
+      "v": 2
+    },
+    "python": [
+      "fmod(me.slot, 2.0)"
+    ],
+    "typescript": [
+      "me.slot % 2"
+    ]
+  },
   "space": {
     "document": {
       "agentLayers": [],
@@ -9249,6 +12543,335 @@
       "() => tick()"
     ]
   },
+  "tier": {
+    "document": {
+      "agentLayers": [],
+      "couplings": [
+        {
+          "child": "ring",
+          "down": [
+            {
+              "field": "alert",
+              "k": "set",
+              "mote": {
+                "k": "moteAt",
+                "kind": "body",
+                "slot": 0
+              },
+              "value": {
+                "field": "alert",
+                "k": "of",
+                "mote": {
+                  "k": "moteAt",
+                  "kind": "segment",
+                  "slot": 0
+                }
+              }
+            },
+            {
+              "cell": 0,
+              "k": "watermark",
+              "kind": "segment",
+              "tick": {
+                "k": "tick"
+              }
+            }
+          ],
+          "every": 1,
+          "ledgers": [
+            {
+              "from": {
+                "field": "heat",
+                "kind": "body"
+              },
+              "to": {
+                "field": "heat",
+                "kind": "segment"
+              }
+            }
+          ],
+          "name": "sky-ring",
+          "parent": "sky",
+          "up": []
+        }
+      ],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "alert",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "body",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "state",
+              "init": 0,
+              "t": "u8"
+            }
+          ],
+          "id": "craft",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [
+        {
+          "body": [],
+          "e": {
+            "k": "length",
+            "list": {
+              "k": "woken",
+              "kind": "segment"
+            }
+          },
+          "id": "awake"
+        }
+      ],
+      "name": "probe",
+      "params": [
+        {
+          "def": 360,
+          "id": "size",
+          "max": 720,
+          "min": 360,
+          "t": "int"
+        }
+      ],
+      "routines": [],
+      "rules": [
+        {
+          "body": [
+            {
+              "k": "let",
+              "name": "total_received",
+              "value": 0
+            },
+            {
+              "body": [
+                {
+                  "k": "bump",
+                  "name": "total_received",
+                  "value": {
+                    "k": "local",
+                    "name": "value"
+                  }
+                }
+              ],
+              "k": "each",
+              "list": {
+                "channel": 5,
+                "k": "received"
+              },
+              "var": "value"
+            },
+            {
+              "field": "alert",
+              "k": "set",
+              "mote": {
+                "k": "me"
+              },
+              "value": {
+                "a": {
+                  "k": "local",
+                  "name": "total_received"
+                },
+                "b": {
+                  "k": "length",
+                  "list": {
+                    "channel": 5,
+                    "k": "linkTargets"
+                  }
+                },
+                "k": "arith",
+                "op": "+"
+              }
+            },
+            {
+              "arrives": {
+                "a": {
+                  "k": "tick"
+                },
+                "b": {
+                  "from": {
+                    "k": "cellIndex",
+                    "mote": {
+                      "k": "me"
+                    }
+                  },
+                  "k": "lightDelay",
+                  "to": 0
+                },
+                "k": "arith",
+                "op": "+"
+              },
+              "channel": 5,
+              "k": "emit",
+              "kind": 1,
+              "source": {
+                "k": "cellIndex",
+                "mote": {
+                  "k": "me"
+                }
+              },
+              "target": 0,
+              "value": {
+                "k": "local",
+                "name": "total_received"
+              }
+            }
+          ],
+          "mode": "sync",
+          "name": "glow",
+          "on": "body"
+        },
+        {
+          "body": [
+            {
+              "field": "state",
+              "k": "set",
+              "mote": {
+                "k": "me"
+              },
+              "value": {
+                "a": {
+                  "k": "slot",
+                  "mote": {
+                    "k": "me"
+                  }
+                },
+                "b": 2,
+                "k": "rem"
+              }
+            }
+          ],
+          "mode": "seq",
+          "name": "fly",
+          "on": "craft"
+        }
+      ],
+      "setup": {
+        "body": [
+          {
+            "at": {
+              "cell": 1,
+              "k": "orbitPosition"
+            },
+            "fields": [],
+            "k": "spawn",
+            "kind": "craft"
+          }
+        ],
+        "salt": 1
+      },
+      "space": {
+        "bodies": [
+          {
+            "angle": 0,
+            "au": 0,
+            "kind": "star",
+            "name": "Sun",
+            "speed": 0
+          }
+        ],
+        "ring": "ring",
+        "sectors": 4,
+        "shape": "ringSystem",
+        "spin": 0.001,
+        "star": "Sun"
+      },
+      "tier": "sky",
+      "tiers": [
+        {
+          "id": "ring",
+          "kinds": [
+            {
+              "fields": [
+                {
+                  "chunk": 64,
+                  "e": 8,
+                  "exp": -4,
+                  "id": "heat",
+                  "t": "generated"
+                },
+                {
+                  "chunk": 64,
+                  "e": 0,
+                  "id": "alert",
+                  "t": "generated"
+                }
+              ],
+              "id": "segment",
+              "patch": true
+            }
+          ],
+          "rules": [
+            {
+              "body": [
+                {
+                  "field": "alert",
+                  "k": "set",
+                  "mote": {
+                    "k": "me"
+                  },
+                  "value": {
+                    "k": "length",
+                    "list": {
+                      "channel": 3,
+                      "k": "linkDelays"
+                    }
+                  }
+                }
+              ],
+              "halo": 1,
+              "mode": "sync",
+              "name": "spread",
+              "on": "segment"
+            }
+          ],
+          "setup": {
+            "body": [
+              {
+                "at": 0,
+                "id": 0,
+                "k": "focus",
+                "radius": 1
+              }
+            ],
+            "salt": 2
+          },
+          "space": {
+            "axial": 1,
+            "circ": 1,
+            "segments": {
+              "k": "param",
+              "name": "size"
+            },
+            "shape": "topopolis",
+            "shells": 1
+          }
+        }
+      ],
+      "v": 2
+    },
+    "python": [
+      "sky = probe.tier(\"sky\")"
+    ],
+    "typescript": [
+      "const sky = probe.tier(\"sky\");"
+    ]
+  },
   "total": {
     "document": {
       "agentLayers": [],
@@ -9665,6 +13288,335 @@
       "valueNoise(seed(), [1.5, 2.5])"
     ]
   },
+  "watermark": {
+    "document": {
+      "agentLayers": [],
+      "couplings": [
+        {
+          "child": "ring",
+          "down": [
+            {
+              "field": "alert",
+              "k": "set",
+              "mote": {
+                "k": "moteAt",
+                "kind": "body",
+                "slot": 0
+              },
+              "value": {
+                "field": "alert",
+                "k": "of",
+                "mote": {
+                  "k": "moteAt",
+                  "kind": "segment",
+                  "slot": 0
+                }
+              }
+            },
+            {
+              "cell": 0,
+              "k": "watermark",
+              "kind": "segment",
+              "tick": {
+                "k": "tick"
+              }
+            }
+          ],
+          "every": 1,
+          "ledgers": [
+            {
+              "from": {
+                "field": "heat",
+                "kind": "body"
+              },
+              "to": {
+                "field": "heat",
+                "kind": "segment"
+              }
+            }
+          ],
+          "name": "sky-ring",
+          "parent": "sky",
+          "up": []
+        }
+      ],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "alert",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "body",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "state",
+              "init": 0,
+              "t": "u8"
+            }
+          ],
+          "id": "craft",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [
+        {
+          "body": [],
+          "e": {
+            "k": "length",
+            "list": {
+              "k": "woken",
+              "kind": "segment"
+            }
+          },
+          "id": "awake"
+        }
+      ],
+      "name": "probe",
+      "params": [
+        {
+          "def": 360,
+          "id": "size",
+          "max": 720,
+          "min": 360,
+          "t": "int"
+        }
+      ],
+      "routines": [],
+      "rules": [
+        {
+          "body": [
+            {
+              "k": "let",
+              "name": "total_received",
+              "value": 0
+            },
+            {
+              "body": [
+                {
+                  "k": "bump",
+                  "name": "total_received",
+                  "value": {
+                    "k": "local",
+                    "name": "value"
+                  }
+                }
+              ],
+              "k": "each",
+              "list": {
+                "channel": 5,
+                "k": "received"
+              },
+              "var": "value"
+            },
+            {
+              "field": "alert",
+              "k": "set",
+              "mote": {
+                "k": "me"
+              },
+              "value": {
+                "a": {
+                  "k": "local",
+                  "name": "total_received"
+                },
+                "b": {
+                  "k": "length",
+                  "list": {
+                    "channel": 5,
+                    "k": "linkTargets"
+                  }
+                },
+                "k": "arith",
+                "op": "+"
+              }
+            },
+            {
+              "arrives": {
+                "a": {
+                  "k": "tick"
+                },
+                "b": {
+                  "from": {
+                    "k": "cellIndex",
+                    "mote": {
+                      "k": "me"
+                    }
+                  },
+                  "k": "lightDelay",
+                  "to": 0
+                },
+                "k": "arith",
+                "op": "+"
+              },
+              "channel": 5,
+              "k": "emit",
+              "kind": 1,
+              "source": {
+                "k": "cellIndex",
+                "mote": {
+                  "k": "me"
+                }
+              },
+              "target": 0,
+              "value": {
+                "k": "local",
+                "name": "total_received"
+              }
+            }
+          ],
+          "mode": "sync",
+          "name": "glow",
+          "on": "body"
+        },
+        {
+          "body": [
+            {
+              "field": "state",
+              "k": "set",
+              "mote": {
+                "k": "me"
+              },
+              "value": {
+                "a": {
+                  "k": "slot",
+                  "mote": {
+                    "k": "me"
+                  }
+                },
+                "b": 2,
+                "k": "rem"
+              }
+            }
+          ],
+          "mode": "seq",
+          "name": "fly",
+          "on": "craft"
+        }
+      ],
+      "setup": {
+        "body": [
+          {
+            "at": {
+              "cell": 1,
+              "k": "orbitPosition"
+            },
+            "fields": [],
+            "k": "spawn",
+            "kind": "craft"
+          }
+        ],
+        "salt": 1
+      },
+      "space": {
+        "bodies": [
+          {
+            "angle": 0,
+            "au": 0,
+            "kind": "star",
+            "name": "Sun",
+            "speed": 0
+          }
+        ],
+        "ring": "ring",
+        "sectors": 4,
+        "shape": "ringSystem",
+        "spin": 0.001,
+        "star": "Sun"
+      },
+      "tier": "sky",
+      "tiers": [
+        {
+          "id": "ring",
+          "kinds": [
+            {
+              "fields": [
+                {
+                  "chunk": 64,
+                  "e": 8,
+                  "exp": -4,
+                  "id": "heat",
+                  "t": "generated"
+                },
+                {
+                  "chunk": 64,
+                  "e": 0,
+                  "id": "alert",
+                  "t": "generated"
+                }
+              ],
+              "id": "segment",
+              "patch": true
+            }
+          ],
+          "rules": [
+            {
+              "body": [
+                {
+                  "field": "alert",
+                  "k": "set",
+                  "mote": {
+                    "k": "me"
+                  },
+                  "value": {
+                    "k": "length",
+                    "list": {
+                      "channel": 3,
+                      "k": "linkDelays"
+                    }
+                  }
+                }
+              ],
+              "halo": 1,
+              "mode": "sync",
+              "name": "spread",
+              "on": "segment"
+            }
+          ],
+          "setup": {
+            "body": [
+              {
+                "at": 0,
+                "id": 0,
+                "k": "focus",
+                "radius": 1
+              }
+            ],
+            "salt": 2
+          },
+          "space": {
+            "axial": 1,
+            "circ": 1,
+            "segments": {
+              "k": "param",
+              "name": "size"
+            },
+            "shape": "topopolis",
+            "shells": 1
+          }
+        }
+      ],
+      "v": 2
+    },
+    "python": [
+      "watermark(segment, 0.0, tick())"
+    ],
+    "typescript": [
+      "watermark(segment, 0, tick());"
+    ]
+  },
   "within": {
     "document": {
       "agentLayers": [],
@@ -9766,6 +13718,335 @@
     ],
     "typescript": [
       "for (const t of me.within(2)) {"
+    ]
+  },
+  "woken": {
+    "document": {
+      "agentLayers": [],
+      "couplings": [
+        {
+          "child": "ring",
+          "down": [
+            {
+              "field": "alert",
+              "k": "set",
+              "mote": {
+                "k": "moteAt",
+                "kind": "body",
+                "slot": 0
+              },
+              "value": {
+                "field": "alert",
+                "k": "of",
+                "mote": {
+                  "k": "moteAt",
+                  "kind": "segment",
+                  "slot": 0
+                }
+              }
+            },
+            {
+              "cell": 0,
+              "k": "watermark",
+              "kind": "segment",
+              "tick": {
+                "k": "tick"
+              }
+            }
+          ],
+          "every": 1,
+          "ledgers": [
+            {
+              "from": {
+                "field": "heat",
+                "kind": "body"
+              },
+              "to": {
+                "field": "heat",
+                "kind": "segment"
+              }
+            }
+          ],
+          "name": "sky-ring",
+          "parent": "sky",
+          "up": []
+        }
+      ],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "alert",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "body",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "state",
+              "init": 0,
+              "t": "u8"
+            }
+          ],
+          "id": "craft",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [
+        {
+          "body": [],
+          "e": {
+            "k": "length",
+            "list": {
+              "k": "woken",
+              "kind": "segment"
+            }
+          },
+          "id": "awake"
+        }
+      ],
+      "name": "probe",
+      "params": [
+        {
+          "def": 360,
+          "id": "size",
+          "max": 720,
+          "min": 360,
+          "t": "int"
+        }
+      ],
+      "routines": [],
+      "rules": [
+        {
+          "body": [
+            {
+              "k": "let",
+              "name": "total_received",
+              "value": 0
+            },
+            {
+              "body": [
+                {
+                  "k": "bump",
+                  "name": "total_received",
+                  "value": {
+                    "k": "local",
+                    "name": "value"
+                  }
+                }
+              ],
+              "k": "each",
+              "list": {
+                "channel": 5,
+                "k": "received"
+              },
+              "var": "value"
+            },
+            {
+              "field": "alert",
+              "k": "set",
+              "mote": {
+                "k": "me"
+              },
+              "value": {
+                "a": {
+                  "k": "local",
+                  "name": "total_received"
+                },
+                "b": {
+                  "k": "length",
+                  "list": {
+                    "channel": 5,
+                    "k": "linkTargets"
+                  }
+                },
+                "k": "arith",
+                "op": "+"
+              }
+            },
+            {
+              "arrives": {
+                "a": {
+                  "k": "tick"
+                },
+                "b": {
+                  "from": {
+                    "k": "cellIndex",
+                    "mote": {
+                      "k": "me"
+                    }
+                  },
+                  "k": "lightDelay",
+                  "to": 0
+                },
+                "k": "arith",
+                "op": "+"
+              },
+              "channel": 5,
+              "k": "emit",
+              "kind": 1,
+              "source": {
+                "k": "cellIndex",
+                "mote": {
+                  "k": "me"
+                }
+              },
+              "target": 0,
+              "value": {
+                "k": "local",
+                "name": "total_received"
+              }
+            }
+          ],
+          "mode": "sync",
+          "name": "glow",
+          "on": "body"
+        },
+        {
+          "body": [
+            {
+              "field": "state",
+              "k": "set",
+              "mote": {
+                "k": "me"
+              },
+              "value": {
+                "a": {
+                  "k": "slot",
+                  "mote": {
+                    "k": "me"
+                  }
+                },
+                "b": 2,
+                "k": "rem"
+              }
+            }
+          ],
+          "mode": "seq",
+          "name": "fly",
+          "on": "craft"
+        }
+      ],
+      "setup": {
+        "body": [
+          {
+            "at": {
+              "cell": 1,
+              "k": "orbitPosition"
+            },
+            "fields": [],
+            "k": "spawn",
+            "kind": "craft"
+          }
+        ],
+        "salt": 1
+      },
+      "space": {
+        "bodies": [
+          {
+            "angle": 0,
+            "au": 0,
+            "kind": "star",
+            "name": "Sun",
+            "speed": 0
+          }
+        ],
+        "ring": "ring",
+        "sectors": 4,
+        "shape": "ringSystem",
+        "spin": 0.001,
+        "star": "Sun"
+      },
+      "tier": "sky",
+      "tiers": [
+        {
+          "id": "ring",
+          "kinds": [
+            {
+              "fields": [
+                {
+                  "chunk": 64,
+                  "e": 8,
+                  "exp": -4,
+                  "id": "heat",
+                  "t": "generated"
+                },
+                {
+                  "chunk": 64,
+                  "e": 0,
+                  "id": "alert",
+                  "t": "generated"
+                }
+              ],
+              "id": "segment",
+              "patch": true
+            }
+          ],
+          "rules": [
+            {
+              "body": [
+                {
+                  "field": "alert",
+                  "k": "set",
+                  "mote": {
+                    "k": "me"
+                  },
+                  "value": {
+                    "k": "length",
+                    "list": {
+                      "channel": 3,
+                      "k": "linkDelays"
+                    }
+                  }
+                }
+              ],
+              "halo": 1,
+              "mode": "sync",
+              "name": "spread",
+              "on": "segment"
+            }
+          ],
+          "setup": {
+            "body": [
+              {
+                "at": 0,
+                "id": 0,
+                "k": "focus",
+                "radius": 1
+              }
+            ],
+            "salt": 2
+          },
+          "space": {
+            "axial": 1,
+            "circ": 1,
+            "segments": {
+              "k": "param",
+              "name": "size"
+            },
+            "shape": "topopolis",
+            "shells": 1
+          }
+        }
+      ],
+      "v": 2
+    },
+    "python": [
+      "woken(segment)"
+    ],
+    "typescript": [
+      "woken(segment)"
     ]
   }
 }
