@@ -94,6 +94,8 @@ export function PaneEditor(props: PaneEditorProps): ReactElement {
   const short = blocksNeedHeight && width > 0 && height < BLOCKS_PANE_MIN_PX;
   const blocksHeld = short && fitted.includes("blocks");
   const shown = blocksHeld ? withoutBlocks(fitted, chosen) : fitted;
+  // An editor whose blocks need height draws no view until it has been measured: the blocks drawn first would be taken down again at once where the height is short, and Blockly would have been started for nothing.
+  const drawn = blocksNeedHeight && width === 0 ? [] : shown;
   const byDefault = shownPanes(DEFAULT_CHOSEN, width);
   const shownLetters = paneLetters(shown);
   const defaultLetters = paneLetters(byDefault);
@@ -188,14 +190,14 @@ export function PaneEditor(props: PaneEditorProps): ReactElement {
     <div
       aria-label="Model editor"
       className={documentEditor}
-      // Until the editor has been measured it shows one view and offers a switcher whatever its width, so a check that picks views waits for this.
+      // Until the editor has been measured it offers a switcher whatever its width, and where the blocks need height it draws no view, so a check that picks views waits for this.
       data-measured={width > 0}
       role="region"
     >
       {renderBar === undefined ? <div className={paneBar}>{bar}</div> : renderBar(bar)}
       <div className={paneRow} ref={ref}>
-        {shown.map((pane, index) => {
-          const next = shown[index + 1];
+        {drawn.map((pane, index) => {
+          const next = drawn[index + 1];
 
           return (
             <Fragment key={pane}>
