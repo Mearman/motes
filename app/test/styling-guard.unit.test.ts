@@ -80,7 +80,8 @@ function selectorsOf(list: string): readonly string[] {
   const selectors: string[] = [];
   let depth = 0;
   let start = 0;
-  for (const [index, character] of [...list].entries()) {
+  for (let index = 0; index < list.length; index += 1) {
+    const character = list.charAt(index);
     if (character === "(") {
       depth += 1;
     } else if (character === ")") {
