@@ -606,7 +606,7 @@ const TOPOPOLIS_PARAMETERS: [&str; 10] = [
 
 /// Binds the positional and keyword arguments of `TopopolisSpec(...)` to its ten parameters, as Python binds them.
 ///
-/// A constructor of this arity cannot be a Rust function with one parameter per argument without tripping `clippy::too_many_arguments`, so PyO3 hands over the raw arguments and this does the binding. It raises `TypeError` for too many positional arguments, an unknown keyword and a parameter given twice, the same errors Python raises for a function with this signature.
+/// A constructor of this arity cannot be a Rust function with one parameter per argument without tripping `clippy::too_many_arguments`, so `PyO3` hands over the raw arguments and this does the binding. It raises `TypeError` for too many positional arguments, an unknown keyword and a parameter given twice, the same errors Python raises for a function with this signature.
 fn bind_topopolis<'py>(
     args: &Bound<'py, PyTuple>,
     kwargs: Option<&Bound<'py, PyDict>>,
@@ -625,8 +625,10 @@ fn bind_topopolis<'py>(
     if let Some(kwargs) = kwargs {
         for (key, value) in kwargs {
             let name = key.extract::<String>()?;
-            let Some((_, slot)) =
-                TOPOPOLIS_PARAMETERS.iter().zip(slots.iter_mut()).find(|(known, _)| **known == name)
+            let Some((_, slot)) = TOPOPOLIS_PARAMETERS
+                .iter()
+                .zip(slots.iter_mut())
+                .find(|(known, _)| **known == name)
             else {
                 return Err(PyTypeError::new_err(format!(
                     "TopopolisSpec() got an unexpected keyword argument '{name}'"
@@ -643,7 +645,7 @@ fn bind_topopolis<'py>(
     Ok(slots)
 }
 
-/// The value bound to one parameter converted to `T`, or `default` when the caller gave none; a conversion error keeps its type and names the parameter, as PyO3's own argument errors do.
+/// The value bound to one parameter converted to `T`, or `default` when the caller gave none; a conversion error keeps its type and names the parameter, as `PyO3`'s own argument errors do.
 fn topopolis_argument<'py, T>(
     slot: Option<&Bound<'py, PyAny>>,
     name: &str,
