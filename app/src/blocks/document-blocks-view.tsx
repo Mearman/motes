@@ -3,7 +3,7 @@ import { checkDocument } from "@mearman/motes/document";
 import type { CheckResult, Diagnostic, DocumentPath, MotesDocument } from "@mearman/motes/document";
 import * as Blockly from "blockly/core";
 import * as English from "blockly/msg/en";
-import { ActionIcon, Loader, Text, Tooltip } from "@mantine/core";
+import { ActionIcon, Progress, Text, Tooltip } from "@mantine/core";
 import IconArrowBackUp from "@tabler/icons-react/icons/IconArrowBackUp";
 import IconArrowForwardUp from "@tabler/icons-react/icons/IconArrowForwardUp";
 import IconFocusCentered from "@tabler/icons-react/icons/IconFocusCentered";
@@ -192,6 +192,10 @@ const TOOL_ACTIONS: Readonly<Record<ToolAction, (session: DocumentSession) => vo
   },
 };
 
+/** The width of the bar that shows the share of the hats drawn above the progress text, in pixels. A bar that only fills, never animates, costs the draw nothing: a spinner or a pulsing skeleton repaints every frame of a draw that blocks the page. */
+const BAR_WIDTH_PX = 160;
+const PERCENT = 100;
+
 /** How far a document drawn in steps has got: the hats drawn of all its hats. */
 interface DrawProgress {
   readonly done: number;
@@ -200,6 +204,8 @@ interface DrawProgress {
 
 /** The longest the draw waits for the browser to paint between two hats, in milliseconds: a hidden tab never paints, and the draw must go on there. */
 const PAINT_WAIT_MS = 100;
+/** How long a step must have run, in milliseconds, for the draw to let the browser paint before the next: a shorter step leaves the progress shown too briefly to read, and the wait would only slow the draw. */
+const PAINT_AFTER_STEP_MS = 50;
 
 /**
  * Calls a function after the browser has had the chance to paint, so what the last step changed (the progress shown) is on screen before the next, long, step blocks the page.
@@ -340,9 +346,19 @@ class DocumentSession {
         return;
       }
       const [index, draw] = step.value;
+      const started = performance.now();
       draw();
       this.onProgress?.({ done: index, total });
-      this.cancelStep = afterPaint(run);
+      this.cancelStep =
+        performance.now() - started > PAINT_AFTER_STEP_MS
+          ? afterPaint(run)
+          : (() => {
+              const timer = setTimeout(run);
+
+              return () => {
+                clearTimeout(timer);
+              };
+            })();
     };
     // The first step waits too: the progress is on screen before the first hat, which can take seconds, blocks the page.
     this.cancelStep = afterPaint(run);
@@ -544,7 +560,12 @@ export function DocumentBlocksView(props: DocumentBlocksViewProps): ReactElement
         <div aria-label="Blocks" className={workspaceClass} ref={host} role="region" />
         {progress === undefined ? undefined : (
           <div className={drawingClass} role="status">
-            <Loader size="sm" />
+            <Progress
+              aria-hidden
+              size="sm"
+              value={(progress.done / progress.total) * PERCENT}
+              w={BAR_WIDTH_PX}
+            />
             <Text size="sm">{`Drawing the blocks, ${String(progress.done)} of ${String(progress.total)} hats`}</Text>
           </div>
         )}
