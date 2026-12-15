@@ -112,7 +112,7 @@ export function CodeView(props: CodeViewProps): ReactElement {
       editor.destroy();
       view.current = null;
     };
-    // The editor is made once; later sources, themes and diagnostics are dispatched to it below. eslint-disable-next-line react-hooks/exhaustive-deps
+    // The editor is made once; later sources, themes and diagnostics are dispatched to it below.
   }, []);
 
   useEffect(() => {

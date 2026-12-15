@@ -1,5 +1,6 @@
 import { rem } from "@mantine/core";
 import { globalStyle, style } from "@vanilla-extract/css";
+import { page } from "../page.css.ts";
 import { vars, workbench } from "../theme/theme.ts";
 
 /** The least height of a view of the program, in pixels: enough for the toolbox's categories and a few blocks. */
@@ -165,45 +166,45 @@ export const codeView = style({
 
 globalStyle(`${codeView} .cm-editor`, { height: "100%" });
 
-// Blockly draws its fields, comments, menus and tooltips as HTML and SVG outside its theme's reach; these rules give them the workbench's colours, through variables that follow the scheme. `body` raises them above the rules Blockly injects when a workspace is made.
-globalStyle("body .blocklyHtmlInput", {
+// Blockly draws its fields, comments, menus and tooltips as HTML and SVG outside its theme's reach; these rules give them the workbench's colours, through variables that follow the scheme. The page class, which the app puts on `html` and `body`, scopes them and raises them above the rules Blockly injects when a workspace is made; its menus, tooltips and comment editors are appended to `body`, outside the workspace's own element.
+globalStyle(`${page} .blocklyHtmlInput`, {
   backgroundColor: vars.colors.body,
   // Blockly sets the editor's text colour inline, from the block's, which is a dark blue-grey that is unreadable on the dark scheme's body.
   color: `${vars.colors.text} !important`,
   fontFamily: vars.fontFamilyMonospace,
 });
 
-globalStyle("body .blocklyWidgetDiv .blocklyMenu, body .blocklyDropDownDiv", {
+globalStyle(`${page} .blocklyWidgetDiv .blocklyMenu, ${page} .blocklyDropDownDiv`, {
   backgroundColor: vars.colors.body,
   borderColor: workbench.divider,
   boxShadow: vars.shadows.md,
   color: vars.colors.text,
 });
 
-globalStyle("body .blocklyMenuItem", { color: vars.colors.text });
+globalStyle(`${page} .blocklyMenuItem`, { color: vars.colors.text });
 
 // The keyboard shortcut a menu item names is Blockly's pale grey otherwise, which is below AA on the menu in the light scheme.
-globalStyle("body .blocklyMenuItemContent .blocklyShortcutContainer .blocklyShortcut", {
+globalStyle(`${page} .blocklyMenuItemContent .blocklyShortcutContainer .blocklyShortcut`, {
   color: workbench.quiet,
 });
 
-globalStyle("body .blocklyMenuItemHighlight, body .blocklyMenuItem:hover", {
+globalStyle(`${page} .blocklyMenuItemHighlight, ${page} .blocklyMenuItem:hover`, {
   backgroundColor: vars.colors.defaultHover,
 });
 
-globalStyle("body .blocklyTooltipDiv", {
+globalStyle(`${page} .blocklyTooltipDiv`, {
   backgroundColor: vars.colors.body,
   border: `${rem(1)} solid ${workbench.divider}`,
   boxShadow: vars.shadows.sm,
   color: vars.colors.text,
 });
 
-globalStyle("body .blocklyComment .blocklyCommentTextarea, body .blocklyCommentTextarea", {
+globalStyle(`${page} .blocklyComment .blocklyCommentTextarea, ${page} .blocklyCommentTextarea`, {
   backgroundColor: vars.colors.yellow[0],
   color: vars.colors.dark[9],
 });
 
-globalStyle("body .blocklyComment .blocklyCommentTopbarBackground", {
+globalStyle(`${page} .blocklyComment .blocklyCommentTopbarBackground`, {
   fill: vars.colors.yellow[2],
 });
 
@@ -213,7 +214,7 @@ globalStyle(`${workspace} .blocklyToolboxCategoryLabel, ${workspace} .blocklyTre
   fontSize: vars.fontSizes.sm,
 });
 
-globalStyle("body .blocklyTreeRow:focus-visible, body .blocklyToolboxCategory:focus-visible", {
+globalStyle(`${page} .blocklyTreeRow:focus-visible, ${page} .blocklyToolboxCategory:focus-visible`, {
   outline: `${rem(2)} solid ${vars.colors.primaryColors.filled}`,
 });
 
