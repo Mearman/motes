@@ -399,3 +399,52 @@ fn transfers_scale_round_and_reject() -> Result<()> {
     assert!(js::equal(DEFAULT_QUANTUM * 1_048_576.0, 1.0));
     Ok(())
 }
+
+#[test]
+fn a_ring_system_places_its_sectors_and_docks_along_the_ring_after_its_planets() -> Result<()> {
+    let ring =
+        TopopolisSpace::new(TopopolisSpec { segments: 720, ..TopopolisSpec::canonical_macro() })?;
+    let star = OrbitalBodySpec {
+        name: "Star".to_owned(),
+        body_kind: OrbitalBodyKind::Star,
+        semi_major_au: 0.0,
+        initial_angle_rad: 0.0,
+        angular_velocity_rad_per_tick: 0.0,
+        z_au: 0.0,
+    };
+    let sectors = 8;
+    let spin = 0.25;
+    let system = OrbitalSystemSpace::around_ring("Star", vec![star], &ring, sectors, spin, 600.0)?;
+    let bodies = system.bodies();
+    let docks = usize::try_from(DOCK_COUNT).map_err(|_| Error::OutOfRange("docks".to_owned()))?;
+    assert_eq!(bodies.len(), 1 + sectors + docks);
+    assert_eq!((system.sector_start(), system.sector_count()), (1, sectors));
+    assert_eq!((system.dock_start(), system.dock_count()), (1 + sectors, docks));
+    for (index, body) in bodies.iter().enumerate().skip(1) {
+        let (expected_name, kind, position) = if index <= sectors {
+            let sector = index - 1;
+            (
+                format!("Sector {sector}"),
+                OrbitalBodyKind::TopopolisSector,
+                (js::usize_to_f64(sector) + 0.5) * 720.0 / 8.0,
+            )
+        } else {
+            let dock = u32::try_from(index - 1 - sectors)
+                .map_err(|_| Error::OutOfRange("dock".to_owned()))?;
+            (
+                format!("Space Dock {}", dock + 1),
+                OrbitalBodyKind::SpaceDock,
+                js::u64_to_f64(ring.dock_segment(dock)) + 0.5,
+            )
+        };
+        let [x, y, z] = ring.centerline_au(position)?;
+        assert_eq!(body.name, expected_name);
+        assert_eq!(body.body_kind, kind);
+        assert_eq!(body.semi_major_au.to_bits(), motes::math::hypot(x, y).to_bits());
+        assert_eq!(body.initial_angle_rad.to_bits(), motes::math::atan2(y, x).to_bits());
+        assert_eq!(body.z_au.to_bits(), z.to_bits());
+        assert_eq!(body.angular_velocity_rad_per_tick.to_bits(), spin.to_bits());
+    }
+    assert!(OrbitalSystemSpace::around_ring("Star", Vec::new(), &ring, 0, spin, 600.0).is_err());
+    Ok(())
+}

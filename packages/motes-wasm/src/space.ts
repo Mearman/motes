@@ -276,6 +276,20 @@ export interface OrbitalSystemOptions {
   readonly secondsPerTick?: number;
 }
 
+/** Configuration for {@link createRingSystemSpace}: the star and planets before the ring's bodies, and how the ring's sectors are placed and turn. */
+export interface RingSystemOptions {
+  readonly starName: string;
+  /** The star, then the planets, in cell order; the ring's sectors and docks follow them. */
+  readonly planets: readonly OrbitalBodySpec[];
+  /** The topopolis whose centreline places the sectors and the docks. */
+  readonly ring: TopopolisSpace;
+  /** How many sectors, each at the middle of its equal share of the ring's segments. */
+  readonly sectors: number;
+  /** The angle, in radians, that every sector and dock turns about the star each tick. */
+  readonly spin: number;
+  readonly secondsPerTick?: number;
+}
+
 /** Keplerian orbital star-system space with deterministic positions and light-speed delays. */
 export interface OrbitalSystemSpace extends Space {
   readonly bodies: readonly OrbitalBodySpec[];
@@ -708,18 +722,55 @@ export function createOrbitalSystemSpace(
   options: Readonly<OrbitalSystemOptions>,
 ): OrbitalSystemSpace {
   const payload = {
-    bodies: options.bodies.map((body) => ({
-      angularVelocityRadPerTick: body.angularVelocityRadPerTick,
-      bodyKind: body.bodyKind,
-      initialAngleRad: body.initialAngleRad,
-      name: body.name,
-      semiMajorAu: body.semiMajorAu,
-      zAu: body.zAu,
-    })),
+    bodies: bodyPayload(options.bodies),
     ...(options.secondsPerTick === undefined ? {} : { secondsPerTick: options.secondsPerTick }),
     starName: options.starName,
   };
-  const handle = engine().EngineSpace.orbitalSystem(toEngineJson(payload));
+  return wrapOrbital(engine().EngineSpace.orbitalSystem(toEngineJson(payload)));
+}
+
+/**
+ * The bodies of a star system as the engine takes them.
+ * @param bodies - The bodies.
+ * @returns Their specifications in the engine's field order.
+ */
+function bodyPayload(bodies: readonly OrbitalBodySpec[]): readonly OrbitalBodySpec[] {
+  return bodies.map((body) => ({
+    angularVelocityRadPerTick: body.angularVelocityRadPerTick,
+    bodyKind: body.bodyKind,
+    initialAngleRad: body.initialAngleRad,
+    name: body.name,
+    semiMajorAu: body.semiMajorAu,
+    zAu: body.zAu,
+  }));
+}
+
+/**
+ * Creates the star system of a topopolis ring: the star and planets, then `sectors` sectors along the ring's centreline named `Sector 0` onwards, then a body at each of the ring's docks named `Space Dock 1` onwards, the ring's bodies turning at `spin`.
+ * @param options - The star, the planets, the ring and how its sectors are placed.
+ * @returns The space.
+ * @throws RangeError for no sectors, a non-finite spin or invalid orbital coordinates.
+ */
+export function createRingSystemSpace(options: Readonly<RingSystemOptions>): OrbitalSystemSpace {
+  const payload = {
+    planets: bodyPayload(options.planets),
+    ...(options.secondsPerTick === undefined ? {} : { secondsPerTick: options.secondsPerTick }),
+    sectors: options.sectors,
+    spin: options.spin,
+    starName: options.starName,
+  };
+
+  return wrapOrbital(
+    engine().EngineSpace.orbitalAroundRing(toEngineJson(payload), spaceHandle(options.ring)),
+  );
+}
+
+/**
+ * Wraps the engine's star system.
+ * @param handle - The engine's space.
+ * @returns The space.
+ */
+function wrapOrbital(handle: EngineSpaceHandle): OrbitalSystemSpace {
   const base = spaceOf(handle);
   const orbital: OrbitalSystemSpace = {
     ...base,

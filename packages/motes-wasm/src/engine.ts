@@ -202,6 +202,9 @@ export interface EngineAtlasHandle {
   tierAddFocus: (tier: number, id: number, center: number, radius: number) => void;
   tierSpawn: (tier: number, kind: string, position: Float64Array, fields: string) => number;
   tierWokenCells: (tier: number) => Float64Array;
+  tierSlots: (tier: number, kind: string) => Float64Array;
+  tierPositionOf: (tier: number, kind: string, slot: number) => Float64Array;
+  tierOccupants: (tier: number, kind: string, cell: number) => Float64Array;
   watermarks: () => Float64Array;
   serialise: () => Uint8Array;
   load: (bytes: Uint8Array) => void;
@@ -310,6 +313,7 @@ export interface Engine {
       secondsPerTick?: number | null,
     ) => EngineSpaceHandle;
     orbitalSystem: (specJson: string) => EngineSpaceHandle;
+    orbitalAroundRing: (specJson: string, ring: EngineSpaceHandle) => EngineSpaceHandle;
     smallWorld: (nodes: number, reach: number, rewiring: number, seed: number) => EngineSpaceHandle;
   };
   readonly EngineSpec: new (space: EngineSpaceHandle, seed: number) => EngineSpecHandle;

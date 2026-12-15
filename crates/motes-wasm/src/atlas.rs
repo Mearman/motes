@@ -683,6 +683,48 @@ impl EngineAtlas {
         self.enter(|atlas| atlas.tier_mut(tier)?.spawn(kind, &init).map(js::u64_to_f64))
     }
 
+    /// The slots of the living motes of a kind in `tier` in ascending order: every cell for an anchored kind.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` for an unknown tier or kind, or a slot beyond 53 bits.
+    #[wasm_bindgen(js_name = tierSlots)]
+    pub fn tier_slots(&mut self, tier: usize, kind: &str) -> Result<Vec<f64>, JsValue> {
+        self.enter(|atlas| atlas.tier(tier)?.living_slots(kind).and_then(cells_to_js))
+    }
+
+    /// The position of a mote of a kind in `tier`.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` for an unknown tier or kind, or an invalid or out-of-range slot.
+    #[wasm_bindgen(js_name = tierPositionOf)]
+    pub fn tier_position_of(
+        &mut self,
+        tier: usize,
+        kind: &str,
+        slot: f64,
+    ) -> Result<Vec<f64>, JsValue> {
+        let slot = js_result(parse_cell_id(slot, "slot"))?;
+        self.enter(|atlas| atlas.tier(tier)?.position_of(kind, slot))
+    }
+
+    /// The living motes of a free kind in a cell of `tier`.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` for an unknown tier or kind, or an invalid cell id.
+    #[wasm_bindgen(js_name = tierOccupants)]
+    pub fn tier_occupants(
+        &mut self,
+        tier: usize,
+        kind: &str,
+        cell: f64,
+    ) -> Result<Vec<f64>, JsValue> {
+        let cell = js_result(parse_cell_id(cell, "cell"))?;
+        self.enter(|atlas| atlas.tier(tier)?.occupants(kind, cell).and_then(cells_to_js))
+    }
+
     /// The cells woken for the next tick in `tier`, in ascending order.
     ///
     /// # Errors

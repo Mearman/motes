@@ -2,11 +2,11 @@
 
 use crate::error::{Error, Result};
 use crate::js;
-use crate::math::{cos, hypot, sin};
+use crate::math::{atan2, cos, hypot, sin};
 use crate::topology::{
     CellId, Link, OrbitalSystemMeta, Space, SpaceKind, check_cell_limit, coordinates, no_cell,
 };
-use crate::topopolis::{CH_COMMS, CH_SPIN_TRANSFER, SECONDS_PER_AU};
+use crate::topopolis::{CH_COMMS, CH_SPIN_TRANSFER, DOCK_COUNT, SECONDS_PER_AU, TopopolisSpace};
 use std::collections::BTreeSet;
 
 const DIMENSIONS: usize = 3;
@@ -125,6 +125,56 @@ impl OrbitalSystemSpace {
             seconds_per_tick,
             cell_count,
         })
+    }
+
+    /// Builds the star system of a topopolis ring: the given star and planets, then `sectors` bodies along the ring's centreline, each at the middle of its equal share of the segments, then a body at each of the ring's docks, every one of the ring's bodies turning about the star at `spin` radians a tick. A sector is named `Sector <i>` counting from 0 and a dock `Space Dock <i>` counting from 1.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::new`], and [`Error::InvalidSpec`] when `sectors` is 0 or `spin` is not finite.
+    pub fn around_ring(
+        star_name: impl Into<String>,
+        planets: Vec<OrbitalBodySpec>,
+        ring: &TopopolisSpace,
+        sectors: usize,
+        spin: f64,
+        seconds_per_tick: f64,
+    ) -> Result<Self> {
+        if sectors == 0 || !spin.is_finite() {
+            return Err(Error::InvalidSpec(
+                "a ring has at least one sector and a finite spin".to_owned(),
+            ));
+        }
+        let mut bodies = planets;
+        let placed = |name: String, body_kind: OrbitalBodyKind, position: f64| {
+            let [x, y, z] = ring.centerline_au(position)?;
+            Ok::<_, Error>(OrbitalBodySpec {
+                name,
+                body_kind,
+                semi_major_au: hypot(x, y),
+                initial_angle_rad: atan2(y, x),
+                angular_velocity_rad_per_tick: spin,
+                z_au: z,
+            })
+        };
+        let segments = js::u64_to_f64(ring.spec().segments);
+        for sector in 0..sectors {
+            let position = (js::usize_to_f64(sector) + 0.5) * segments / js::usize_to_f64(sectors);
+            bodies.push(placed(
+                format!("Sector {sector}"),
+                OrbitalBodyKind::TopopolisSector,
+                position,
+            )?);
+        }
+        for dock in 0..DOCK_COUNT {
+            let position = js::u64_to_f64(ring.dock_segment(dock)) + 0.5;
+            bodies.push(placed(
+                format!("Space Dock {}", dock + 1),
+                OrbitalBodyKind::SpaceDock,
+                position,
+            )?);
+        }
+        Self::new(star_name, bodies, seconds_per_tick)
     }
 
     /// All bodies in cell order.

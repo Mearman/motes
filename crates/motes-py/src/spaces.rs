@@ -1211,6 +1211,31 @@ space_methods!(OrbitalSystemSpace, orbital, {
         })
     }
 
+    /// The star system of a topopolis ring: `planets` (the star first), then `sectors` sectors along the ring's centreline named `Sector 0` onwards, then a body at each of the ring's docks named `Space Dock 1` onwards, the ring's bodies turning `spin` radians a tick.
+    #[staticmethod]
+    #[pyo3(signature = (star_name, planets, ring, sectors, spin, seconds_per_tick = DEFAULT_SECONDS_PER_TICK))]
+    fn around_ring(
+        star_name: &str,
+        planets: Vec<OrbitalBodySpec>,
+        ring: &TopopolisSpace,
+        sectors: usize,
+        spin: f64,
+        seconds_per_tick: f64,
+    ) -> PyResult<Self> {
+        let converted: Vec<EngineBodySpec> =
+            planets.into_iter().map(|body| body.to_engine()).collect();
+        Ok(Self {
+            orbital: Arc::new(py_result(EngineOrbital::around_ring(
+                star_name,
+                converted,
+                &ring.topo,
+                sectors,
+                spin,
+                seconds_per_tick,
+            ))?),
+        })
+    }
+
     /// Central star name.
     #[getter]
     fn star_name(&self) -> Option<String> {
