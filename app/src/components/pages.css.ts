@@ -51,23 +51,23 @@ export const card = style({
   },
 });
 
-/** The strip a card's thumbnail sits on, in the stage's colour with a crisp bottom seam so every picture separates cleanly from its card body. */
+/** The strip a card's thumbnail fills, edge to edge, with a crisp bottom seam so every picture separates cleanly from its card body. */
 export const thumbnailFrame = style({
   aspectRatio: "16 / 10",
   backgroundColor: workbench.stage,
   borderBottom: `${rem(1)} solid ${workbench.divider}`,
-  // The picture is sized against the strip's own box (its inline width), so it keeps its shape and the outline below hugs it.
-  containerType: "size",
   overflow: "hidden",
   // Mantine's card section sets its own display, which a plain rule of this size loses to.
-  selectors: { "&&": { alignItems: "center", display: "flex", justifyContent: "center" } },
+  selectors: { "&&": { display: "flex" } },
 });
 
-/** A picture drawn a cell to a pixel, scaled up without smoothing so cells stay crisp, and edged in the quiet text colour so that whatever its palette (a pale one on the light strip, a dark one on the dark) it reads as a picture and never as a blank patch. The component gives each its aspect ratio and the width that fits the strip. */
+/** A picture drawn a cell to a pixel, scaled up without smoothing so cells stay crisp, and cropped to the strip's shape from its centre so no band of the card shows beside or above it: the world's middle is what a model is known by, and its edges say little. */
 export const thumbnail = style({
+  height: "100%",
   imageRendering: "pixelated",
-  outline: `${rem(1)} solid ${workbench.quiet}`,
+  objectFit: "cover",
   transition: "transform 180ms ease-out",
+  width: "100%",
   selectors: {
     [`${card}:hover &, ${card}:focus-visible &`]: {
       transform: "scale(1.03)",
