@@ -150,7 +150,10 @@ impl FocusRegion {
     }
 
     fn __repr__(&self) -> String {
-        format!("FocusRegion(region_id={}, center={}, radius={})", self.region_id, self.center, self.radius)
+        format!(
+            "FocusRegion(region_id={}, center={}, radius={})",
+            self.region_id, self.center, self.radius
+        )
     }
 }
 
