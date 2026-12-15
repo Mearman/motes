@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { BLOCKS_WORKSPACE_MIN_PX } from "../app/src/workbench/sizes.ts";
+import { BLOCKS_WORKSPACE_MIN_PX, BOTTOM_BLOCKS_HEIGHT } from "../app/src/workbench/sizes.ts";
+import { storeLayout } from "./support/dock.ts";
 import { settleColours } from "./support/settle.ts";
 
 const SCHEMES = ["light", "dark"] as const;
@@ -59,6 +60,13 @@ test("a bottom panel dragged below the blocks' least height shows the code and a
   page,
 }) => {
   await page.setViewportSize({ height: 900, width: 1280 });
+  // A returning visitor whose bottom panel holds the source at the height the blocks need.
+  await storeLayout(page, {
+    active: { bottom: "source" },
+    bottomOpen: true,
+    placement: { source: "bottom" },
+    sizes: { bottom: BOTTOM_BLOCKS_HEIGHT },
+  });
   await page.goto(`/#/model/${MODEL}`);
   const editor = page.getByRole("region", { name: "Model editor" });
   await expect(
