@@ -36,8 +36,6 @@ import {
 } from "./pages.css.ts";
 
 const ICON = 15;
-/** The container's whole height or width in the units a container query counts in. */
-const PERCENT = 100;
 
 /** The picture of a model, or why it could not be made. */
 function attempt(model: ModelDefinition): ReturnType<typeof renderThumbnail> | string {
@@ -81,10 +79,6 @@ function Thumbnail(props: { readonly model: ModelDefinition }): ReactElement {
           className={thumbnail}
           height={picture.height}
           ref={canvas}
-          style={{
-            aspectRatio: `${String(picture.width)} / ${String(picture.height)}`,
-            width: `min(100cqw, ${String((PERCENT * picture.width) / picture.height)}cqh)`,
-          }}
           width={picture.width}
         />
       )}
