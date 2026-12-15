@@ -35,7 +35,8 @@ fn documents() -> Result<Vec<(String, String)>, Box<dyn std::error::Error>> {
 }
 
 #[test]
-fn every_registered_model_has_a_template_document_and_none_has_a_program_in_its_place() -> TestResult {
+fn every_registered_model_has_a_template_document_and_none_has_a_program_in_its_place() -> TestResult
+{
     let documented: BTreeSet<String> = documents()?.into_iter().map(|(id, _)| id).collect();
     let registered: BTreeSet<String> = models()?.into_iter().map(|model| model.id).collect();
     assert_eq!(documented, registered, "models with no document, or a document for no model");
