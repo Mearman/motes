@@ -147,6 +147,31 @@ test("find opens a search over the blocks, marks the blocks whose text matches a
   expect(await markedTexts(page)).toEqual([]);
 });
 
+test("Ctrl+F with the focus in the block editor opens the search", async ({ page }) => {
+  await openBlocks(page, "light");
+  const blocks = viewFrame(page, "Blocks");
+  await expect(blocks.locator(".blocklyDraggable").first()).toBeVisible({ timeout: OPEN_MS });
+  // The toolbox's first category takes the focus inside the editor without touching a block: a click on a block's field opens that field's menu or editor, which takes the chord, and the workspace's background may be covered by blocks.
+  await blocks.locator(".blocklyToolboxCategory, .blocklyTreeRow").first().click();
+  await page.keyboard.press("Control+f");
+  await expect(page.locator(".blockly-ws-search input").first()).toBeVisible();
+});
+
+test("the Find tool is reached with Tab alone and opens the search with Enter", async ({
+  page,
+}) => {
+  await openBlocks(page, "light");
+  const blocks = viewFrame(page, "Blocks");
+  await expect(blocks.locator(".blocklyDraggable").first()).toBeVisible({ timeout: OPEN_MS });
+  const find = blocks.getByRole("button", { name: "Find" });
+  // Redo is the tool before Find in the toolbar, so one press of Tab from it lands on Find.
+  await blocks.getByRole("button", { name: "Redo" }).focus();
+  await page.keyboard.press("Tab");
+  await expect(find).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".blockly-ws-search input").first()).toBeVisible();
+});
+
 /** How far from the workspace's right and bottom edges the empty background is looked for, and how far the workspace is dragged right to clear the toolbox's flyout, in pixels. */
 const BACKGROUND_INSET_PX = 40;
 const SCROLL_RIGHT_PX = 300;
