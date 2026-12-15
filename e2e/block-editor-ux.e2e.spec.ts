@@ -8,7 +8,7 @@ const WIDE = { height: 1080, width: 1920 };
 const SCHEMES = ["light", "dark"] as const;
 /** Opening the model page and drawing the blocks on a loaded machine; this only guards against a hang. */
 const OPEN_MS = 60_000;
-/** The least height of a block's text as drawn, in pixels: below it the type is too small to read comfortably (the first frame scales the blocks to between 0.9 and 1). */
+/** The least height of a block's text as drawn, in pixels: below it the type is too small to read comfortably (the first frame scales the blocks to between 0.7 and 1). */
 const TEXT_MIN_PX = 11;
 /** How far one press of a zoom button may move the text's size, as a ratio: it must change, and not by a jump that loses the reader's place. */
 const ZOOM_RATIO_MAX = 1.5;

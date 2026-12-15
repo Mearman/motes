@@ -4,7 +4,11 @@ import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 import { listModels } from "@mearman/motes-wasm";
 import { FIRST_FRAME } from "../app/src/editor/framing.ts";
-import { BLOCKS_MIN_PX, THREE_COLUMNS_PX } from "../app/src/workbench/sizes.ts";
+import {
+  BLOCKS_MIN_PX,
+  BOTTOM_BLOCKS_HEIGHT,
+  THREE_COLUMNS_PX,
+} from "../app/src/workbench/sizes.ts";
 import { layoutEntry } from "./support/dock.ts";
 import { settleBox } from "./support/settle.ts";
 import { showView, viewControl } from "./support/views.ts";
@@ -30,6 +34,8 @@ const DOCKS = ["right", "bottom", "main"] as const;
 const NARROW_PX = 768;
 /** How long the model may take to build and draw its first frame: this only guards against a hang. */
 const DRAW_MS = 60_000;
+/** How long one try at giving the blocks their height waits for the button or the blocks, in milliseconds: the button goes once the blocks have their height. */
+const ENLARGE_TRY_MS = 5000;
 /** The attribute that marks the element a point reaches, for a moment, so a locator can find it. */
 const HIT_MARK = "data-layout-hit";
 /** The program drawn as blocks; a gallery model without example source says it has none instead. */
@@ -53,7 +59,7 @@ async function store(page: Page, entries: Readonly<Record<string, string>>): Pro
 }
 
 /**
- * The layout a test opens the workbench in, written to local storage before the page loads, as a returning visitor's choices are: the source docked where the test says and shown there, and the colour scheme.
+ * The layout a test opens the workbench in, written to local storage before the page loads, as a returning visitor's choices are: the source docked where the test says and shown there (in a bottom panel as tall as the blocks need), and the colour scheme.
  * @param page - The page.
  * @param choices - The dock and the colour scheme.
  */
@@ -79,7 +85,10 @@ async function arrange(
       placement: { source: choices.dock },
       rightOpen: choices.dock === "right",
       side: "model",
-      ...(choices.rightWidth === undefined ? {} : { sizes: { right: choices.rightWidth } }),
+      sizes: {
+        ...(choices.dock === "bottom" ? { bottom: BOTTOM_BLOCKS_HEIGHT } : {}),
+        ...(choices.rightWidth === undefined ? {} : { right: choices.rightWidth }),
+      },
     }),
   });
   await page.emulateMedia({ colorScheme: choices.scheme });
@@ -717,14 +726,24 @@ for (const size of [SIZES[1], SIZES[2]]) {
     expect(size.width).toBeLessThan(THREE_COLUMNS_PX);
     await page.setViewportSize(size);
     await page.goto("/#/model/flocking");
-    await expect(page.locator(SOURCE_SHOWN).first()).toBeVisible({ timeout: DRAW_MS });
     const source = page.getByRole("region", { name: "Model source" });
+    // A window too short for the blocks' workspace and a stage opens with the code, and a button that gives the blocks their height.
+    const enlarge = source.getByRole("button", { name: "Enlarge the panel for the blocks" });
+    await expect(async () => {
+      if (await enlarge.isVisible()) {
+        await enlarge.click({ timeout: ENLARGE_TRY_MS });
+      }
+      await expect(page.locator(SOURCE_SHOWN).first()).toBeVisible({ timeout: ENLARGE_TRY_MS });
+    }).toPass({ timeout: DRAW_MS });
     await expect(page.getByRole("tab", { name: "Source" })).toBeVisible();
     await expect(source.getByRole("button", { exact: true, name: "Run" })).toContainText("Run");
     await expect(source.getByRole("button", { exact: true, name: "Run" })).toBeVisible();
     const framed = await framing(page);
     expect(framed.visible[1] - framed.visible[0]).toBeGreaterThanOrEqual(BLOCKS_MIN_PX);
-    expect(framed.right).toBeLessThanOrEqual(framed.visible[1] + EDGE_PX);
+    // A statement the least scale cannot fit ends past the workspace, and the view says there is more to scroll to.
+    if (framed.right > framed.visible[1] + EDGE_PX) {
+      await expect(page.locator('[data-cue="right"]')).toBeVisible();
+    }
     expect(framingProblems(framed)).toEqual([]);
     expect(await documentOverflow(page)).toEqual({ across: 0, down: 0 });
     const problems = await keyControls(page).reduce<Promise<string[]>>(

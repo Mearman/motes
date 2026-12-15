@@ -144,6 +144,28 @@ export const diagnosticItem = style({
   padding: `${rem(ITEM_PAD_Y_PX)} ${vars.spacing.xs}`,
 });
 
+/** The workspace's frame, which the cue that there are blocks past the right edge is laid over. */
+export const workspaceFrame = style({
+  display: "flex",
+  flex: "1 1 0",
+  minHeight: 0,
+  position: "relative",
+});
+
+/** The width of the cue's fade, in pixels. */
+const CUE_WIDTH_PX = 24;
+
+/** A fade along the workspace's right edge while blocks lie past it: a block cut by the edge reads as continuing, and the scrollbar shows how far. It is drawn from the quiet text colour, so it shows on the light and the dark workspace. */
+export const moreToRight = style({
+  background: `linear-gradient(to left, color-mix(in srgb, ${workbench.quiet} 45%, transparent), transparent)`,
+  bottom: 0,
+  pointerEvents: "none",
+  position: "absolute",
+  right: 0,
+  top: 0,
+  width: rem(CUE_WIDTH_PX),
+});
+
 /** Blockly sizes its workspace from this box, so it has a definite size of its own rather than one resolved from a percentage, which some engines leave at zero. */
 export const workspace = style({
   flex: "1 1 0",

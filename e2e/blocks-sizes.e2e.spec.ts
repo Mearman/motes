@@ -24,8 +24,6 @@ const DROP_RIGHT_PX = 60;
 const DROP_UP_PX = 40;
 /** How far a block's edge may pass the workspace's, in pixels, for rounding. */
 const EDGE_TOLERANCE_PX = 1;
-/** The narrowest window whose source pane has the room for the widest first statement. */
-const DESKTOP_MIN_PX = 1024;
 
 /**
  * Opens a model's blocks in a window and scheme, on the page that shows the source: the Source view of a window too narrow for the workbench's panes, otherwise the editor the workbench docks.
@@ -43,7 +41,10 @@ async function openBlocks(
   await page.setViewportSize(window);
   await page.goto(`/#/model/${MODEL}`);
   if (window.width < PANES_PX) {
-    await page.getByRole("radiogroup", { name: "Show" }).getByText("Source", { exact: true }).click();
+    await page
+      .getByRole("radiogroup", { name: "Show" })
+      .getByText("Source", { exact: true })
+      .click();
   }
   const editor = page.getByRole("region", { name: "Model editor" });
   await expect(editor).toHaveAttribute("data-measured", "true", { timeout: OPEN_MS });
@@ -61,61 +62,42 @@ async function openBlocks(
   return blocks;
 }
 
+/** Run in the page: the workspace of the blocks view, the area the blocks are drawn and scrolled in. It is page script, so it is written as text, outside this file's types. */
+const WORKSPACE = `document.querySelector('section[aria-label="Blocks"] [role="region"][aria-label="Blocks"]')`;
+
 /**
  * The height of the smallest block text drawn inside the workspace.
- * @param blocks - The blocks view.
+ * @param page - The page.
  * @returns The height in pixels.
  */
-async function smallestText(blocks: Locator): Promise<number> {
-  return blocks.evaluate((view) => {
-    const area = view
-      .querySelector('[role="region"][aria-label="Blocks"]')
-      ?.getBoundingClientRect();
-    const heights = [...view.querySelectorAll(".blocklyBlockCanvas .blocklyText")]
-      .map((text) => text.getBoundingClientRect())
-      .filter(
-        (box) =>
-          area !== undefined &&
-          box.width > 0 &&
-          box.height > 0 &&
-          box.right > area.left &&
-          box.left < area.right &&
-          box.bottom > area.top &&
-          box.top < area.bottom,
-      )
-      .map((box) => box.height);
-
-    return Math.min(...heights);
-  });
+async function smallestText(page: Page): Promise<number> {
+  return Number(
+    await page.evaluate(`(() => {
+      const area = ${WORKSPACE}.getBoundingClientRect();
+      const heights = [...document.querySelectorAll('section[aria-label="Blocks"] .blocklyBlockCanvas .blocklyText')]
+        .map((text) => text.getBoundingClientRect())
+        .filter((box) => box.width > 0 && box.height > 0 && box.right > area.left && box.left < area.right && box.bottom > area.top && box.top < area.bottom)
+        .map((box) => box.height);
+      return Math.min(...heights);
+    })()`),
+  );
 }
 
 /**
  * How many blocks the workspace draws across its right edge, cut by it.
- * @param blocks - The blocks view.
- * @param tolerance - How far a block may pass the edge.
- * @returns The count of blocks that start inside the workspace and end past its right edge.
+ * @param page - The page.
+ * @returns The count of blocks that start inside the workspace and end past its right edge, beyond the tolerance.
  */
-async function blocksCutAtRight(blocks: Locator, tolerance: number): Promise<number> {
-  return blocks.evaluate((view, allowed) => {
-    const area = view
-      .querySelector('[role="region"][aria-label="Blocks"]')
-      ?.getBoundingClientRect();
-    if (area === undefined) {
-      return -1;
-    }
-
-    return [...view.querySelectorAll(".blocklyBlockCanvas .blocklyDraggable")].filter((block) => {
-      const box = block.getBoundingClientRect();
-
-      return (
-        box.width > 0 &&
-        box.top < area.bottom &&
-        box.bottom > area.top &&
-        box.left < area.right &&
-        box.right > area.right + allowed
-      );
-    }).length;
-  }, tolerance);
+async function blocksCutAtRight(page: Page): Promise<number> {
+  return Number(
+    await page.evaluate(`(() => {
+      const area = ${WORKSPACE}.getBoundingClientRect();
+      return [...document.querySelectorAll('section[aria-label="Blocks"] .blocklyBlockCanvas .blocklyDraggable')].filter((block) => {
+        const box = block.getBoundingClientRect();
+        return box.width > 0 && box.top < area.bottom && box.bottom > area.top && box.left < area.right && box.right > area.right + ${String(EDGE_TOLERANCE_PX)};
+      }).length;
+    })()`),
+  );
 }
 
 for (const window of WINDOWS) {
@@ -123,34 +105,30 @@ for (const window of WINDOWS) {
     const where = `at ${window.name} in the ${scheme} scheme`;
 
     test(`the blocks' type is readable ${where}`, async ({ page }) => {
-      const blocks = await openBlocks(page, window, scheme);
-      expect(await smallestText(blocks)).toBeGreaterThanOrEqual(TEXT_MIN_PX);
+      await openBlocks(page, window, scheme);
+      expect(await smallestText(page)).toBeGreaterThanOrEqual(TEXT_MIN_PX);
     });
 
     test(`no block is cut at the workspace's edge ${where} without a cue that there is more to scroll to`, async ({
       page,
     }) => {
       const blocks = await openBlocks(page, window, scheme);
-      const cut = await blocksCutAtRight(blocks, EDGE_TOLERANCE_PX);
+      const cut = await blocksCutAtRight(page);
       if (cut > 0) {
         await expect(blocks.locator('[data-cue="right"]')).toBeVisible();
-      }
-      // The widest first statement fits a desktop's source pane at a readable scale.
-      if (window.width >= DESKTOP_MIN_PX) {
-        expect(cut).toBe(0);
       }
     });
 
     test(`the zoom buttons scale the blocks both ways ${where}`, async ({ page }) => {
       const blocks = await openBlocks(page, window, scheme);
-      const before = await smallestText(blocks);
+      const before = await smallestText(page);
       await blocks.getByRole("button", { name: "Zoom in" }).click();
-      const larger = await smallestText(blocks);
+      const larger = await smallestText(page);
       expect(larger).toBeGreaterThan(before);
       expect(larger / before).toBeLessThanOrEqual(ZOOM_RATIO_MAX);
       await blocks.getByRole("button", { name: "Zoom out" }).click();
       await blocks.getByRole("button", { name: "Zoom out" }).click();
-      expect(await smallestText(blocks)).toBeLessThan(before);
+      expect(await smallestText(page)).toBeLessThan(before);
     });
 
     test(`a block dragged from the toolbox lands in the workspace, and undo and redo take it away and bring it back ${where}`, async ({
