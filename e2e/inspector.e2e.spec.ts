@@ -13,7 +13,10 @@ const WIDTHS = [
 const CLICKS_PER_SIDE = 5;
 const HALF = 0.5;
 /** The clicks along a side, as fractions of its length. */
-const CLICKS = Array.from({ length: CLICKS_PER_SIDE }, (_, index) => (index + HALF) / CLICKS_PER_SIDE);
+const CLICKS = Array.from(
+  { length: CLICKS_PER_SIDE },
+  (_, index) => (index + HALF) / CLICKS_PER_SIDE,
+);
 
 /**
  * Run in the page: describes each row of the side panel's tables whose name's text reaches into the value beside it, or none when no row did. It is page script, so it is written as text, outside this file's types.
