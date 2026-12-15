@@ -641,7 +641,10 @@ export function createRunner(
           break;
         case "view":
           view = request.view;
-          frame();
+          // The page sends its view as it mounts, before it sends the system to build; the build draws it.
+          if (current !== undefined) {
+            frame();
+          }
           break;
         case "inspect":
           inspect(request.entry);
