@@ -16,7 +16,12 @@ const PAGES = [
   { hash: "#/model/life", heading: "Game of Life", name: "model-life", world: true },
   { hash: "#/model/flocking", heading: "Flocking", name: "model-flocking", world: true },
   { hash: "#/model/planet", heading: "Planet", name: "model-globe", world: true },
-  { hash: "#/model/life-cubic", heading: "Life in three dimensions", name: "model-cube", world: true },
+  {
+    hash: "#/model/life-cubic",
+    heading: "Life in three dimensions",
+    name: "model-cube",
+    world: true,
+  },
   { hash: "#/experiments", heading: "Experiments", name: "experiments" },
   {
     hash: "#/experiments/example/predator-prey-coexistence",
