@@ -9,6 +9,15 @@ const FILES = [
   { bytes: 30, url: "https://motes.invalid/pyodide/b" },
 ];
 const READS = 3;
+const PRECACHE = "workbox-precache-v2-https://motes.invalid/";
+const SHELL = [
+  { key: "https://motes.invalid/assets/a.js", url: "https://motes.invalid/assets/a.js" },
+  { key: "https://motes.invalid/assets/b.css", url: "https://motes.invalid/assets/b.css" },
+  {
+    key: "https://motes.invalid/index.html?__WB_REVISION__=r1",
+    url: "https://motes.invalid/index.html",
+  },
+];
 
 /** Cache storage held in memory, which the fake service worker writes when a file is fetched. */
 class MemoryCaches implements CacheStore {
@@ -64,6 +73,7 @@ async function run(
     report: (state) => {
       states.push(state);
     },
+    precache: undefined,
     stalePrefix: PREFIX,
     stored: async () => Promise.resolve(undefined),
     wait: false,
@@ -209,5 +219,70 @@ describe("preparing for offline use", () => {
     caches.stores.set("workbox-precache-v2", new Set());
     await run({ caches });
     expect([...caches.stores.keys()].sort()).toEqual([CACHE, "workbox-precache-v2"]);
+  });
+  describe("the shell the service worker precaches", () => {
+    /** The memory caches with the precache holding the given entries of the shell. */
+    function withPrecache(held: readonly (typeof SHELL)[number][]): MemoryCaches {
+      const caches = new MemoryCaches();
+      caches.stores.set(PRECACHE, new Set(held.map((entry) => entry.key)));
+
+      return caches;
+    }
+
+    it("is not ready, and says which file is missing, while an entry of the shell was never stored", async () => {
+      const caches = withPrecache(SHELL.slice(0, 2));
+      const { states } = await run({
+        caches,
+        precache: {
+          cache: PRECACHE,
+          entries: async () => Promise.resolve(SHELL),
+          restore: async () => Promise.resolve(),
+        },
+      });
+      expect(states.some((state) => state.kind === "ready")).toBe(false);
+      expect(states.at(-1)).toEqual({
+        kind: "failed",
+        message: `${SHELL[2]?.url ?? ""} was not stored in the app's cache`,
+      });
+    });
+
+    it("stores the entries the install lost, under the keys the service worker reads, and is then ready", async () => {
+      const caches = withPrecache([SHELL[0] ?? { key: "", url: "" }]);
+      const restored: string[] = [];
+      const { states } = await run({
+        caches,
+        precache: {
+          cache: PRECACHE,
+          entries: async () => Promise.resolve(SHELL),
+          restore: async (entry) => {
+            restored.push(entry.url);
+            caches.stores.get(PRECACHE)?.add(entry.key);
+
+            return Promise.resolve();
+          },
+        },
+      });
+      expect(restored).toEqual([SHELL[1]?.url, SHELL[2]?.url]);
+      expect(states.at(-1)?.kind).toBe("ready");
+    });
+
+    it("restores nothing and reaches the Python runtime when every entry is stored", async () => {
+      const caches = withPrecache(SHELL);
+      let restored = 0;
+      const { states } = await run({
+        caches,
+        precache: {
+          cache: PRECACHE,
+          entries: async () => Promise.resolve(SHELL),
+          restore: async () => {
+            restored += 1;
+
+            return Promise.resolve();
+          },
+        },
+      });
+      expect(restored).toBe(0);
+      expect(states.at(-1)?.kind).toBe("ready");
+    });
   });
 });
