@@ -34,12 +34,19 @@ const ACTION_HANG_GUARD_MS = 60_000;
 export default defineConfig({
   // Every test builds its own context and shares nothing, so tests run in parallel and a shard (`--shard`) takes whole tests, not whole files: one file holds most of the suite's work.
   fullyParallel: true,
+  // A check left focused with `only` makes every other check not run, which a green run would hide.
+  forbidOnly: true,
   projects: ALL.filter((name) => requested.includes(name)).map((name) => ({
     name,
     use: DEVICES[name],
   })),
   expect: { timeout: ASSERTION_HANG_GUARD_MS },
-  reporter: [["list"], ["html", { open: "never" }]],
+  // The JSON report is what `scripts/assert-no-skipped-tests.ts` reads, so a run in which any check was skipped fails.
+  reporter: [
+    ["list"],
+    ["html", { open: "never" }],
+    ["json", { outputFile: "test-results/playwright.json" }],
+  ],
   testDir: "e2e",
   testMatch: "*.e2e.spec.ts",
   timeout: TEST_HANG_GUARD_MS,
