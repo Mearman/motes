@@ -7,7 +7,7 @@ import type { BlockState } from "./convert.ts";
 import { BLOCK_SPECS, SETTING_OPTIONS } from "./specs.ts";
 import type { BlockSpec, Member } from "./spec-types.ts";
 
-/** The kinds that a document has exactly one of, whose hats every workspace already holds. */
+/** The kinds the toolbox does not offer, since the document draws their hats: the model, and the setup of each tier that has one, which a code view adds. */
 const SINGLETONS: ReadonlySet<BlockKind> = new Set(["model", "setup"]);
 
 /** The value one member of a new block starts with. */
