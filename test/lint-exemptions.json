@@ -13,6 +13,13 @@
       "fragment": "ignorelist",
       "path": "crates/motes-py/pyproject.toml",
       "reason": "Ruff reports a parameter named id as shadowing a builtin, but id is the keyword name the compiled module accepts for add_focus, remove_focus and FocusRegion (FocusRegion(id=3, center=1, radius=2) works, and inspect.signature shows it); a stub that renamed it would describe a module that rejects the keyword it documents, and making the module's parameter positional-only or renamed would break keyword callers, which the unchanged Python API forbids."
+    },
+    {
+      "count": 1,
+      "evidence": "`ruff check python tests` with select ALL and no ignore prints two warnings that D203 and D211, and D212 and D213, are incompatible and that D203 and D213 are being ignored; with `ignore = [\"D203\", \"D213\"]` the enabled rule set is the same and ruff prints no warning. No pydocstyle convention preserves the set: pep257 and numpy also drop D212, and google drops D204, D215, D400, D401, D404, D406 to D409 and D413.",
+      "fragment": "ignore = [\"D203\", \"D213\"]",
+      "path": "crates/motes-py/pyproject.toml",
+      "reason": "D203 and D211, and D212 and D213, are mutually exclusive docstring layouts, so selecting every rule cannot be satisfied in code: one of each pair must be switched off, and naming it states the choice ruff would otherwise make silently."
     }
   ]
 }
