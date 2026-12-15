@@ -82,6 +82,7 @@ interface CommandPaletteProps {
 export function CommandPalette(props: CommandPaletteProps): ReactElement {
   const groups = new Map<string, SpotlightActionGroupData>();
   for (const command of props.commands) {
+    const shown = command.hotkey ?? command.keys;
     const group = groups.get(command.group) ?? { actions: [], group: command.group };
     group.actions.push({
       id: command.id,
@@ -90,9 +91,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement {
       onClick: command.run,
       ...(command.description === undefined ? {} : { description: command.description }),
       ...(command.keywords === undefined ? {} : { keywords: [...command.keywords] }),
-      ...(command.hotkey === undefined
-        ? {}
-        : { rightSection: <ShortcutKeys hotkey={command.hotkey} /> }),
+      ...(shown === undefined ? {} : { rightSection: <ShortcutKeys hotkey={shown} /> }),
     });
     groups.set(command.group, group);
   }

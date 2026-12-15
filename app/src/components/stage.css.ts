@@ -8,7 +8,11 @@ const SWATCH_PX = 12;
 const ARROW_TURN = "rotate(45deg)";
 
 /** The widest the tick scrubber's least width is, in pixels, before the bar wraps it onto a row of its own. */
-const SCRUBBER_MIN_PX = 132;
+const SCRUBBER_MIN_PX = 184;
+/** How far a slider's thumb reaches past the end of its track, in pixels: half the thumb's width. */
+const THUMB_OVERHANG_PX = 12;
+/** The gap kept between the end of the scrubber's thumb and the control after it, in pixels. */
+const SCRUBBER_GAP_PX = 8;
 const SPEED_WIDTH_PX = 84;
 const NARROW_SPEED_WIDTH_PX = 76;
 const SEED_WIDTH_PX = 150;
@@ -83,11 +87,28 @@ export const toolbarDivider = style({
   "@media": { [NARROW]: { display: "none" } },
 });
 
-/** The tick scrubber, which takes the bar's spare width. */
-export const tickSlider = style({
+/** The tick scrubber with its label and the tick it is at, taking the bar's spare width; it keeps the room its thumb overhangs the track's end by, so the thumb never touches the control after it. */
+export const tickGroup = style({
+  alignItems: "center",
+  display: "flex",
   flex: `1 1 ${rem(SCRUBBER_MIN_PX)}`,
+  gap: rem(GAP_SM_PX),
   minWidth: rem(SCRUBBER_MIN_PX),
+  paddingInlineEnd: rem(THUMB_OVERHANG_PX + SCRUBBER_GAP_PX),
 });
+
+/** The tick the scrubber is at, in a width that holds still as the digits change. */
+export const tickValue = style({
+  color: workbench.quiet,
+  flex: "none",
+  fontFamily: vars.fontFamilyMonospace,
+  fontVariantNumeric: "tabular-nums",
+  minWidth: "5ch",
+  textAlign: "right",
+});
+
+/** The tick scrubber's track, which takes what its label and value leave. */
+export const tickSlider = style({ flex: 1, minWidth: 0 });
 
 /** The speed slider. */
 export const speedSlider = style({

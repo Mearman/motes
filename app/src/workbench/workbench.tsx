@@ -187,6 +187,23 @@ export function Workbench(props: WorkbenchProps): ReactElement {
     }
   }, [narrow]);
 
+  // Arriving at the experiments pages turns the side panel to the experiments view, as arriving at a model turns it to the model's own (`ModelPage`), so the activity pressed is the page's own; leaving them for another page drops that view, and a view the user chose is otherwise left alone.
+  const onExperimentsRoute =
+    route.kind === "experiments" ||
+    route.kind === "experiment" ||
+    route.kind === "new-experiment" ||
+    route.kind === "preset";
+  const followRoute = useEffectEvent(() => {
+    if (onExperimentsRoute && (layout.side === "models" || layout.side === "model")) {
+      layout.showSide("experiments");
+    } else if (!onExperimentsRoute && layout.side === "experiments") {
+      layout.showSide("models");
+    }
+  });
+  useEffect(() => {
+    followRoute();
+  }, [onExperimentsRoute]);
+
   // A page opened from the drawer closes it, so the page is what the user sees.
   useEffect(() => {
     nav.close();

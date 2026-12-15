@@ -8,14 +8,13 @@ import { EVENTS_TAB } from "./dock-layout.ts";
 import { useLayout } from "./layout.tsx";
 import { announce, clearLog, useOutputLog } from "./output-log.ts";
 import type { OutputLevel } from "./output-log.ts";
-import { outputDot, outputEntry, outputList } from "./workbench.css.ts";
+import { outputDot, outputEntry, outputList, outputProblem } from "./workbench.css.ts";
 
 const ICON = 16;
 
-/** The colour of an entry's level, from the theme. */
-const LEVEL_COLOURS: Readonly<Record<OutputLevel, string>> = {
+/** The colour of an entry's level, from the theme; a problem is drawn in the theme's danger colour, which meets the contrast of text on the panel in both schemes. */
+const LEVEL_COLOURS: Readonly<Record<Exclude<OutputLevel, "problem">, string>> = {
   info: "dimmed",
-  problem: "red",
   success: "moss",
 };
 
@@ -50,9 +49,13 @@ function Events(): ReactElement {
             <Text c="dimmed" component="time" dateTime={entry.at.toISOString()} inherit span>
               {entry.at.toLocaleTimeString("en-GB")}
             </Text>
-            <Text c={LEVEL_COLOURS[entry.level]} component="span" inherit>
-              {entry.message}
-            </Text>
+            {entry.level === "problem" ? (
+              <span className={outputProblem}>{entry.message}</span>
+            ) : (
+              <Text c={LEVEL_COLOURS[entry.level]} component="span" inherit>
+                {entry.message}
+              </Text>
+            )}
           </li>
         ))}
       </ol>
@@ -125,7 +128,11 @@ export function BottomPanel(props: BottomPanelProps): ReactElement {
       }
       dock="bottom"
       events={
-        <ScrollArea h="100%" type="auto">
+        <ScrollArea
+          h="100%"
+          type="auto"
+          viewportProps={{ "aria-label": "Event log", role: "region", tabIndex: 0 }}
+        >
           <Events />
         </ScrollArea>
       }
