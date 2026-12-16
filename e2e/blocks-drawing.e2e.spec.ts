@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./support/stall-diagnostics.ts";
 
 /** Run before the page's own scripts: records, at every change of the blocks workspace's host, whether it says it is being drawn and whether it is hidden or inert, so a check reads every state the draw passed through and not only the last. */
 const RECORD_HOST_STATES = `
