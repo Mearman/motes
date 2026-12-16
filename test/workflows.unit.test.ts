@@ -707,11 +707,19 @@ describe("GitHub Actions workflows", () => {
     const publish = steps.findIndex(publishes);
     expect(wait).toBeGreaterThanOrEqual(0);
     expect(publish).toBeGreaterThan(wait);
-    expect(steps.findIndex((step) => String(step.uses).startsWith("actions/checkout@"))).toBeLessThan(
-      wait,
+    expect(
+      steps.findIndex((step) => String(step.uses).startsWith("actions/checkout@")),
+    ).toBeLessThan(wait);
+    expect(
+      steps.filter(
+        (step) =>
+          /\bnpm view\b/u.test(String(step.run)) && !String(step.run).includes("npm publish"),
+      ),
+    ).toEqual([]);
+    const script = readFileSync(
+      join(import.meta.dirname, "..", "scripts", "wait-for-npm-version.sh"),
+      "utf8",
     );
-    expect(steps.filter((step) => /\bnpm view\b/u.test(String(step.run)) && !String(step.run).includes("npm publish"))).toEqual([]);
-    const script = readFileSync(join(import.meta.dirname, "..", "scripts", "wait-for-npm-version.sh"), "utf8");
     const limit = /MOTES_WAIT_SECONDS:-(\d+)/u.exec(script)?.[1];
     expect(Number(limit)).toBeGreaterThan(0);
     expect(Number(facade?.["timeout-minutes"]) * SECONDS_PER_MINUTE).toBeGreaterThan(Number(limit));

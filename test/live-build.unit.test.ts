@@ -214,7 +214,9 @@ describe("scripts/live-build.sh", () => {
         "assets/index-AAAA1111.js": NOT_FOUND_PAGE,
       });
       expect(result.code).toBe(1);
-      expect(result.stderr).toContain("assets/index-AAAA1111.js: answered 200 with content type text/html");
+      expect(result.stderr).toContain(
+        "assets/index-AAAA1111.js: answered 200 with content type text/html",
+      );
     });
 
     it("fails for a file the page references that the precache manifest does not list", () => {
@@ -243,7 +245,10 @@ describe("scripts/live-build.sh", () => {
     });
 
     it("fails loudly when the service worker holds no precache manifest", () => {
-      const result = liveBuild("wait", "identical", { ...build(), "sw.js": "self.skipWaiting();\n" });
+      const result = liveBuild("wait", "identical", {
+        ...build(),
+        "sw.js": "self.skipWaiting();\n",
+      });
       expect(result.code).toBe(1);
       expect(result.stderr).toContain("holds no precache manifest");
     });
