@@ -63,3 +63,36 @@ for (const window of WINDOWS) {
     });
   }
 }
+
+for (const window of WINDOWS) {
+  test(`every gallery card's thumbnail meets the card's top and sides at ${String(window.width)} wide`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(window);
+    await page.goto("/#/");
+    await expect(page.getByRole("heading", { exact: true, level: 1, name: "Models" })).toBeVisible({
+      timeout: OPEN_MS,
+    });
+    await expect(page.locator("main canvas").first()).toBeVisible({ timeout: OPEN_MS });
+    /* Each card against the frame of its thumbnail: the frame bleeds to the card's border, so nothing of the card shows above or beside it. Page script, as text: the checks are compiled without the DOM's types. */
+    const bands = await page.evaluate<
+      readonly string[]
+    >(`[...document.querySelectorAll("main a.mantine-Card-root")].flatMap((card) => {
+      const name = card.textContent.slice(0, 24);
+      const canvas = card.querySelector("canvas");
+      if (canvas === null) {
+        return [name + ": no thumbnail"];
+      }
+      const outer = card.getBoundingClientRect();
+      const inner = canvas.parentElement.getBoundingClientRect();
+      const border = Number.parseFloat(getComputedStyle(card).borderTopWidth);
+      const above = inner.top - outer.top - border;
+      const left = inner.left - outer.left - border;
+      const right = outer.right - inner.right - border;
+      return Math.max(above, left, right) > ${String(BAND_MAX_PX)}
+        ? [name + ": " + Math.round(above) + " px above, " + Math.round(left) + " px left, " + Math.round(right) + " px right"]
+        : [];
+    })`);
+    expect(bands).toEqual([]);
+  });
+}
