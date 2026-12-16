@@ -35,10 +35,11 @@ function usageOf(file: string, text: string): Usage {
   const visit = (node: ts.Node): void => {
     if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
       const bindings = node.importClause?.namedBindings;
+      const typeOnlyImport = node.importClause?.phaseModifier === ts.SyntaxKind.TypeKeyword;
       const names =
-        bindings !== undefined && ts.isNamedImports(bindings)
+        bindings !== undefined && ts.isNamedImports(bindings) && !typeOnlyImport
           ? bindings.elements
-              .filter((element) => !element.isTypeOnly && !node.importClause?.isTypeOnly)
+              .filter((element) => !element.isTypeOnly)
               .map((element) => (element.propertyName ?? element.name).text)
           : [];
       if (node.moduleSpecifier.text === PLAYWRIGHT && names.includes("test")) {

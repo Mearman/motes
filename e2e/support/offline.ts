@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { test } from "./stall-diagnostics.ts";
 import type { BrowserContext, Page } from "@playwright/test";
 import { precacheEntries } from "../../app/src/offline/precache-manifest.ts";
 
