@@ -6,6 +6,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { listModels } from "@mearman/motes-wasm";
 import { parse, parseAllDocuments } from "yaml";
 import playwrightConfig from "../playwright.config.ts";
+import wasmConfig from "../playwright.wasm.config.ts";
 import { commitTypes } from "../release.config.ts";
 import { MIN_RELEASE_INTERVAL_HOURS } from "../scripts/release-eligibility.ts";
 
@@ -363,6 +364,85 @@ describe("GitHub Actions workflows", () => {
     });
   });
 
+  describe("the browser build's digests on other operating systems", () => {
+    /** The job that runs the WebAssembly package's browser digest checks on the runners' own operating systems, outside the Playwright image. */
+    const JOB = "wasm-browsers";
+    const SYSTEMS = ["macos-latest", "windows-latest"];
+    const ENGINES = ["chromium", "firefox", "webkit"];
+    /** The longest the job may take, so a hang is cancelled well inside the runner's own limit. */
+    const MAX_MINUTES = 30;
+
+    const matrixOf = (): Record<string, unknown> => {
+      const strategy = jobs().get(JOB)?.strategy;
+      const matrix = isRecord(strategy) ? strategy.matrix : undefined;
+      if (!isRecord(matrix)) {
+        throw new Error(`job ${JOB} has no matrix`);
+      }
+
+      return matrix;
+    };
+    const runs = (): string[] => stepsOf(JOB).map((step) => String(step.run));
+
+    it("runs every engine on every other system through one matrix whose legs fail alone", () => {
+      const matrix = matrixOf();
+      expect(matrix.os).toEqual(SYSTEMS);
+      expect(matrix.engine).toEqual(ENGINES);
+      expect(jobs().get(JOB)?.["runs-on"]).toBe("${{ matrix.os }}");
+      const strategy = jobs().get(JOB)?.strategy;
+      expect(isRecord(strategy) ? strategy["fail-fast"] : undefined).toBe(false);
+    });
+
+    it("bounds the job, and retries nothing", () => {
+      const minutes = jobs().get(JOB)?.["timeout-minutes"];
+      expect(typeof minutes === "number" && minutes > 0 && minutes <= MAX_MINUTES).toBe(true);
+      expect(wasmConfig.retries ?? 0).toBe(0);
+    });
+
+    it("tests the package the wasm job built, never a second build", () => {
+      expect(jobs().get(JOB)?.needs).toContain("wasm");
+      const downloads = stepsOf(JOB).filter(
+        (step) =>
+          typeof step.uses === "string" && step.uses.startsWith("actions/download-artifact@"),
+      );
+      expect(downloads).toHaveLength(1);
+      expect(isRecord(downloads[0]?.with) ? downloads[0].with.name : undefined).toBe("motes-wasm");
+      for (const step of stepsOf(JOB)) {
+        expect(String(step.uses)).not.toContain("wasm-toolchain");
+      }
+      for (const command of runs()) {
+        expect(command).not.toMatch(/build:wasm|cargo|wasm-pack|wasm-bindgen/u);
+      }
+    });
+
+    it("installs the matrix's engine through the locked Playwright, with no system packages", () => {
+      const installs = runs().filter((command) => command.includes("playwright install"));
+      expect(installs).toEqual(["pnpm exec playwright install ${{ matrix.engine }}"]);
+      expect(runs().indexOf("pnpm install --frozen-lockfile")).toBeGreaterThanOrEqual(0);
+      expect(runs().indexOf("pnpm install --frozen-lockfile")).toBeLessThan(
+        runs().indexOf(installs[0] ?? ""),
+      );
+      for (const command of runs()) {
+        expect(command).not.toMatch(/\bapt(?:-get)?\b|--with-deps|\bnpx\b|\bdlx\b/u);
+      }
+    });
+
+    it("runs the standalone digest specs in the matrix's engine, then fails on any skipped check", () => {
+      const test = runs().find((command) => command.includes("pnpm e2e"));
+      expect(test).toBe("pnpm e2e --config playwright.wasm.config.ts --project=${{ matrix.engine }}");
+      expect(runs()).toContain("node scripts/assert-no-skipped-tests.ts test-results/playwright.json");
+      expect(wasmConfig.webServer).toBeUndefined();
+      expect(wasmConfig.testMatch).toBe("wasm.e2e.spec.ts");
+      expect(wasmConfig.projects?.map((project) => project.name)).toEqual(ENGINES);
+    });
+
+    it("gates a release on it, and the release's comment says so", () => {
+      expect(jobs().get("release")?.needs).toContain(JOB);
+      const workflow = readFileSync(join(WORKFLOWS, WORKFLOW_FILE), "utf8");
+      const comment = /# Releases only what[^\n]*\n\s+release:/u.exec(workflow)?.[0] ?? "";
+      expect(comment).toContain("browser");
+    });
+  });
+
   describe("the browser engine jobs", () => {
     /** How many times shorter than its job's timeout a single test's limit must be, so one hung test fails that test, with its trace, long before the job is cancelled. */
     const TEST_LIMITS_PER_JOB = 5;
@@ -551,8 +631,12 @@ describe("GitHub Actions workflows", () => {
       }
     });
 
-    it("installs no system package and downloads no browser in any job: the image holds them", () => {
+    it("installs no system package and downloads no browser in any job that runs in the image: the image holds them", () => {
+      // The one job outside the image installs its engine on the runner's own system, which holds no browser (`the browser build's digests on other operating systems`).
       for (const id of jobs().keys()) {
+        if (id === "wasm-browsers") {
+          continue;
+        }
         for (const step of stepsOf(id)) {
           const run = String(step.run);
           expect(run, `${id}: ${String(step.name)}`).not.toMatch(/\bapt(?:-get)?\b/u);
