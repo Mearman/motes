@@ -46,6 +46,8 @@ const WIDEST_PROGRAM = 6000;
 const PROGRAM_WIDTHS = [NARROW_PROGRAM, MIDDLE_PROGRAM, WIDE_PROGRAM, WIDEST_PROGRAM] as const;
 const VIEW_HEIGHT_PX = 800;
 const BLOCK_HEIGHT = 20;
+/** Where a block below the first screen starts, in workspace units: further down than the first screen reaches at the least scale, with room to spare. */
+const BELOW_FIRST_SCREEN_TOP = 5 * VIEW_HEIGHT_PX;
 
 /**
  * The height of the blocks' type in workspace units.
@@ -63,13 +65,19 @@ function blockTypeSize(): number {
 /**
  * A workspace in a page that has no layout, told the size of its view and of the blocks it holds.
  * @param viewWidth - The view's width in pixels.
- * @param programWidth - The width of the blocks in workspace units.
+ * @param programWidth - The width of the blocks of the first screen in workspace units.
+ * @param belowWidth - The width of a block that starts below the first screen, in workspace units; none when absent.
  * @returns The workspace.
  */
-function workspaceOf(viewWidth: number, programWidth: number): Blockly.WorkspaceSvg {
+function workspaceOf(
+  viewWidth: number,
+  programWidth: number,
+  belowWidth?: number,
+): Blockly.WorkspaceSvg {
   const host = document.createElement("div");
   document.body.append(host);
   const workspace = Blockly.inject(host, { theme: BLOCKS_THEMES.light });
+  const wholeWidth = belowWidth === undefined ? programWidth : Math.max(programWidth, belowWidth);
   vi.spyOn(workspace.getMetricsManager(), "getViewMetrics").mockReturnValue({
     height: VIEW_HEIGHT_PX,
     left: 0,
@@ -77,12 +85,24 @@ function workspaceOf(viewWidth: number, programWidth: number): Blockly.Workspace
     width: viewWidth,
   });
   vi.spyOn(workspace, "getBlocksBoundingBox").mockReturnValue(
-    new Blockly.utils.Rect(0, VIEW_HEIGHT_PX, 0, programWidth),
+    new Blockly.utils.Rect(0, VIEW_HEIGHT_PX, 0, wholeWidth),
   );
   const block = workspace.newBlock("motes_model");
   vi.spyOn(block, "getBoundingRectangleWithoutChildren").mockReturnValue(
     new Blockly.utils.Rect(0, BLOCK_HEIGHT, 0, programWidth),
   );
+
+  if (belowWidth !== undefined) {
+    const below = workspace.newBlock("motes_model");
+    vi.spyOn(below, "getBoundingRectangleWithoutChildren").mockReturnValue(
+      new Blockly.utils.Rect(
+        BELOW_FIRST_SCREEN_TOP,
+        BELOW_FIRST_SCREEN_TOP + BLOCK_HEIGHT,
+        0,
+        belowWidth,
+      ),
+    );
+  }
 
   return workspace;
 }
@@ -114,5 +134,18 @@ describe("the first frame of the blocks", () => {
     const wide = workspaceOf(PHONE_PX, WIDEST_PROGRAM);
     frameFirstScreen(wide);
     expect(wide.getScale()).toBe(FIRST_FRAME.minScale);
+  });
+
+  it("frames the blocks the first screen shows, not a wider block below it", () => {
+    // The first screen fits the view at the largest scale, and the block below it is wide enough to bring the whole program down to the least scale.
+    const workspace = workspaceOf(DESKTOP_PX, MIDDLE_PROGRAM, WIDEST_PROGRAM);
+    frameFirstScreen(workspace);
+    const fitted = (DESKTOP_PX - FIRST_FRAME.margin * 2) / MIDDLE_PROGRAM;
+    expect(fitted).toBeGreaterThan(FIRST_FRAME.maxScale);
+    expect(workspace.getScale()).toBe(FIRST_FRAME.maxScale);
+    // Alone, the first screen's blocks are framed at the same scale.
+    const alone = workspaceOf(DESKTOP_PX, MIDDLE_PROGRAM);
+    frameFirstScreen(alone);
+    expect(workspace.getScale()).toBe(alone.getScale());
   });
 });
