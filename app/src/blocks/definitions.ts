@@ -3,6 +3,7 @@ import { BLOCK_CATALOGUE } from "@mearman/motes/document";
 import { categoryHatStyle, categoryStyle } from "../theme/block-categories.ts";
 import { shadowOf } from "./convert.ts";
 import { NameField } from "./names.ts";
+import { WrappingTextField } from "./wrapping-text-field.ts";
 import {
   OUTPUTS_SPEC,
   planBlock,
@@ -101,11 +102,7 @@ export function setPlaced(
 function makeField(plan: Exclude<FieldPlan, { field: "label" }>): Blockly.Field {
   switch (plan.field) {
     case "text": {
-      const field = new Blockly.FieldTextInput("", null, { spellcheck: false });
-      // A field shows its whole text, as the code views do: Blockly cuts a long one short with an ellipsis.
-      field.maxDisplayLength = Number.MAX_SAFE_INTEGER;
-
-      return field;
+      return new WrappingTextField();
     }
     case "number": {
       return new Blockly.FieldNumber(0);
