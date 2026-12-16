@@ -80,8 +80,8 @@ async function openIn(name: string, baseURL: string, link: string): Promise<stri
     const diagnostics = await observe(page);
 
     return await diagnosedIn(diagnostics, async () => {
-    await page.goto(link);
-    await expect(page.getByTestId("metrics")).toContainText(`Tick ${String(STEPS)}`);
+      await page.goto(link);
+      await expect(page.getByTestId("metrics")).toContainText(`Tick ${String(STEPS)}`);
 
       return await shownDigest(page);
     });
@@ -175,18 +175,18 @@ async function openSceneIn(
     const diagnostics = await observe(page);
 
     return await diagnosedIn(diagnostics, async () => {
-    await page.goto(link);
-    await expect(page.getByTestId("metrics")).toContainText(`Tick ${String(STEPS)}`);
-    await expect(page.getByTestId("world-canvas")).toBeVisible({ timeout: FRAME_MS });
-    const digest = await shownDigest(page);
-    // The address is rewritten once the scene has been drawn, so the view read after it is the one the engine settled on.
-    await expect
-      .poll(async () => (await stateOf(page.url()))?.view.world?.mode, { timeout: ADDRESS_MS })
-      .toBeDefined();
-    const state = await stateOf(page.url());
-    if (state === undefined) {
-      throw new Error("the address holds no state");
-    }
+      await page.goto(link);
+      await expect(page.getByTestId("metrics")).toContainText(`Tick ${String(STEPS)}`);
+      await expect(page.getByTestId("world-canvas")).toBeVisible({ timeout: FRAME_MS });
+      const digest = await shownDigest(page);
+      // The address is rewritten once the scene has been drawn, so the view read after it is the one the engine settled on.
+      await expect
+        .poll(async () => (await stateOf(page.url()))?.view.world?.mode, { timeout: ADDRESS_MS })
+        .toBeDefined();
+      const state = await stateOf(page.url());
+      if (state === undefined) {
+        throw new Error("the address holds no state");
+      }
 
       return { digest, view: sceneOf(state) };
     });

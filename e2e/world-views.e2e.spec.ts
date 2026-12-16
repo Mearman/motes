@@ -284,10 +284,10 @@ async function openIn(name: string, baseURL: string, link: string): Promise<Worl
     const diagnostics = await observe(page);
 
     return await diagnosedIn(diagnostics, async () => {
-    await page.goto(link);
-    await expect(page.getByTestId("metrics")).toContainText("Tick 0");
-    await expectWebGL2(page);
-    await expect(page.getByTestId("world-canvas")).toBeVisible({ timeout: FRAME_MS });
+      await page.goto(link);
+      await expect(page.getByTestId("metrics")).toContainText("Tick 0");
+      await expectWebGL2(page);
+      await expect(page.getByTestId("world-canvas")).toBeVisible({ timeout: FRAME_MS });
 
       return (await addressState(page)).view.world;
     });
