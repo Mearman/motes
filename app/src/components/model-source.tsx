@@ -14,14 +14,7 @@ import { togglePlaying } from "../workbench/commands.tsx";
 import { useLayout } from "../workbench/layout.tsx";
 import { BOTTOM_BLOCKS_HEIGHT } from "../workbench/sizes.ts";
 import { useWorkbenchStatus } from "../workbench/status-store.ts";
-import {
-  compactHidden,
-  pythonField,
-  pythonPanel,
-  sourceHeader,
-  sourcePanel,
-  sourceRunButton,
-} from "./model-source.css.ts";
+import { pythonField, pythonPanel, sourceHeader, sourcePanel } from "./model-source.css.ts";
 
 const DEFAULT_SEED = 1;
 const DEFAULT_TICKS = 50;
@@ -86,7 +79,6 @@ function SourceHeader(props: SourceHeaderProps): ReactElement {
   return (
     <Group className={sourceHeader} gap="xs" justify="space-between" wrap="nowrap">
       <Button
-        className={sourceRunButton}
         color={running ? "red" : "moss"}
         leftSection={
           running ? (
@@ -95,12 +87,11 @@ function SourceHeader(props: SourceHeaderProps): ReactElement {
             <IconPlayerPlay aria-hidden size={ICON} />
           )
         }
-        aria-label={running ? "Stop" : "Run"}
         onClick={togglePlaying}
         size="compact-sm"
         variant={running ? "light" : "filled"}
       >
-        <span className={compactHidden}>{running ? "Stop" : "Run"}</span>
+        {running ? "Stop" : "Run"}
       </Button>
       {children}
     </Group>
@@ -203,6 +194,8 @@ function PythonRunForm(props: PythonRunFormProps): ReactElement {
           loading={run.kind === "running"}
           size="xs"
           type="submit"
+          // Drawn lighter than the header's Run, which plays the model here, so the two runs are told apart at a glance.
+          variant="light"
         >
           Run in Python
         </Button>
