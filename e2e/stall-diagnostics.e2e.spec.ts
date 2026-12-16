@@ -107,7 +107,8 @@ test("a worker held in one task is reported as not answering and an idle one as 
 
   const collected = await collector.collect();
 
-  expect(collected.workers.map((worker) => worker.answered).sort()).toEqual([false, true]);
+  expect(collected.workers.filter((worker) => worker.answered)).toHaveLength(1);
+  expect(collected.workers.filter((worker) => !worker.answered)).toHaveLength(1);
   expect(collected.workers.find((worker) => !worker.answered)?.detail).toContain(
     `did not answer within ${String(ANSWER_MS)} ms`,
   );
@@ -131,8 +132,6 @@ test("work that throws in a page of a check's own attaches that page's diagnosti
     expect(testInfo.attachments.map((attachment) => attachment.name)).toEqual([
       DIAGNOSTICS_ATTACHMENT,
     ]);
-    // The attachment is this check's own evidence of that, so it is removed from what the report holds: a passing check carries none.
-    testInfo.attachments.length = 0;
   } finally {
     await context.close();
   }
