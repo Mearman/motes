@@ -639,6 +639,50 @@ describe("GitHub Actions workflows", () => {
     expect(unguarded).toEqual([]);
   });
 
+  it("retries the crates.io token exchange a bounded number of times in every job that uses it", () => {
+    const AUTH_ACTION = "rust-lang/crates-io-auth-action@";
+    /** Attempts of the token exchange per job: enough to outlast a transient 429, few enough to fail a real outage promptly. */
+    const ATTEMPTS = 3;
+    const using = [...jobs()].filter(([id]) =>
+      stepsOf(id).some((step) => String(step.uses).startsWith(AUTH_ACTION)),
+    );
+    expect(using.map(([id]) => id).sort()).toEqual(["publish-cli", "publish-crate"]);
+    for (const [id] of using) {
+      const steps = stepsOf(id);
+      const attempts = steps.filter((step) => String(step.uses).startsWith(AUTH_ACTION));
+      expect(attempts, id).toHaveLength(ATTEMPTS);
+      // Every attempt but the last may fail without failing the job; the last one fails it, so exhausting the attempts is loud.
+      expect(
+        attempts.map((step) => step["continue-on-error"] === true),
+        id,
+      ).toEqual([true, true, false]);
+      // Each retry runs only after the attempt before it failed, so a success is never repeated.
+      attempts.forEach((step, index) => {
+        const previous = attempts[index - 1];
+        if (previous === undefined) {
+          expect(step.if, `${id} first attempt`).toBeUndefined();
+        } else {
+          expect(String(step.if), `${id} attempt ${String(index + 1)}`).toContain(
+            `steps.${String(previous.id)}.outcome == 'failure'`,
+          );
+        }
+      });
+      // Spacing: a wait precedes each retry, so a rate limit has time to clear.
+      for (const retry of attempts.slice(1)) {
+        const at = steps.indexOf(retry);
+        expect(String(steps[at - 1]?.run), `${id} wait before ${String(retry.id)}`).toMatch(
+          /\bsleep \d+/u,
+        );
+      }
+      // The publish step takes the token of whichever attempt produced one.
+      const publish = steps.find(publishes);
+      const token = String(isRecord(publish?.env) ? publish.env.CARGO_REGISTRY_TOKEN : "");
+      for (const attempt of attempts) {
+        expect(token, id).toContain(`steps.${String(attempt.id)}.outputs.token`);
+      }
+    }
+  });
+
   it("deploys Pages only when no newer build is live, in the serialised group", () => {
     const deploy = jobs().get("pages-deploy");
     expect(isRecord(deploy?.concurrency) ? deploy.concurrency.group : undefined).toBe("pages");
