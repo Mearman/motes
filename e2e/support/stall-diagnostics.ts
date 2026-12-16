@@ -1,5 +1,5 @@
 import { test as base } from "@playwright/test";
-import type { Page, Request, TestInfo } from "@playwright/test";
+import type { Page, Request, TestInfo, Worker } from "@playwright/test";
 
 /** The name of the attachment a failed test carries. */
 export const DIAGNOSTICS_ATTACHMENT = "stall-diagnostics";
@@ -9,6 +9,10 @@ const TICK_MS = 50;
 const STALL_MS = 50;
 /** The most stalls kept per kind, so a page that stalls constantly cannot grow the record without bound. */
 const KEPT = 200;
+/** The most console messages and page errors kept, for the same reason. */
+const KEPT_MESSAGES = 50;
+/** The most of a console message kept, in characters. */
+const MESSAGE_CHARS = 300;
 /** How long reading the page may take, in milliseconds. A page whose main thread is stuck answers nothing, and that silence is itself the finding, so this only guards against waiting on it. */
 const READ_HANG_GUARD_MS = 5000;
 
@@ -96,8 +100,28 @@ export interface PageReport {
       };
 }
 
+/** A worker the page started and had not ended: whether it answered a request to run a line of script, which an idle worker does at once and a worker held in one task never does. */
+export interface WorkerReport {
+  readonly url: string;
+  readonly answered: boolean;
+  /** Why it gave no answer, when it gave none. */
+  readonly detail?: string;
+}
+
+/** A message the page wrote to its console. */
+export interface ConsoleEntry {
+  readonly type: string;
+  readonly text: string;
+}
+
 /** What a failed test carries about the page it drove. */
 export interface Diagnostics {
+  /** The page's workers, read from the test's side: the runner's and the Python engine's are among them, and one that does not answer is held in a task. */
+  readonly workers: readonly WorkerReport[];
+  /** The last messages of the page's console, oldest first. */
+  readonly console: readonly ConsoleEntry[];
+  /** The uncaught errors of the page. */
+  readonly pageErrors: readonly string[];
   /** The requests still in flight, read from the test's side so they are known even when the page answers nothing. */
   readonly pendingRequests: readonly PendingRequest[];
   /** The page's own account of itself, or why it gave none: a page that did not answer within the guard has a main thread that was stuck. */
@@ -112,13 +136,61 @@ export interface Collector {
   readonly collect: () => Promise<Diagnostics>;
 }
 
+/** How the diagnostics read a page. */
+export interface CollectorOptions {
+  /** How long the page, or a worker, may take to answer, in milliseconds. */
+  readonly answerMs?: number;
+}
+
 /**
- * Tracks the requests a page makes until each finishes or fails.
+ * Waits for a read, or says it was not answered in time.
+ * @param read - The read.
+ * @param answerMs - How long to wait for it.
+ * @returns What it returned, or why it gave nothing.
+ */
+async function answeredWithin<T>(
+  read: Promise<T>,
+  answerMs: number,
+): Promise<{ readonly answer: T } | { readonly unanswered: string }> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const silent = new Promise<{ readonly unanswered: string }>((resolve) => {
+    timer = setTimeout(() => {
+      resolve({ unanswered: `did not answer within ${String(answerMs)} ms` });
+    }, answerMs);
+  });
+  const answered = read.then(
+    (answer) => ({ answer }),
+    (error: unknown) => ({ unanswered: error instanceof Error ? error.message : String(error) }),
+  );
+  try {
+    return await Promise.race([answered, silent]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Tracks what a page does from the test's side, where a stuck page cannot hide it: the requests it makes until each finishes or fails, the workers it starts until each ends, its console and its uncaught errors. Also gives the page the recorder of main-thread stalls, which must run before the page's own script, so call this before the first navigation.
  * @param page - The page.
+ * @param options - How the page is read.
  * @returns A collector of the page's diagnostics, which keeps counting from now.
  */
-export function collectorFor(page: Page): Collector {
+export async function observe(
+  page: Page,
+  options: Readonly<CollectorOptions> = {},
+): Promise<Collector> {
+  const answerMs = options.answerMs ?? READ_HANG_GUARD_MS;
+  await page.addInitScript(RECORDER);
   const started = new Map<Request, number>();
+  const workers = new Set<Worker>();
+  const messages: ConsoleEntry[] = [];
+  const errors: string[] = [];
+  const keep = <T>(list: T[], entry: T): void => {
+    list.push(entry);
+    if (list.length > KEPT_MESSAGES) {
+      list.shift();
+    }
+  };
   page.on("request", (request) => {
     started.set(request, Date.now());
   });
@@ -127,6 +199,18 @@ export function collectorFor(page: Page): Collector {
   });
   page.on("requestfailed", (request) => {
     started.delete(request);
+  });
+  page.on("worker", (worker) => {
+    workers.add(worker);
+    worker.on("close", () => {
+      workers.delete(worker);
+    });
+  });
+  page.on("console", (message) => {
+    keep(messages, { text: message.text().slice(0, MESSAGE_CHARS), type: message.type() });
+  });
+  page.on("pageerror", (error) => {
+    keep(errors, error.message.slice(0, MESSAGE_CHARS));
   });
 
   return {
@@ -138,18 +222,25 @@ export function collectorFor(page: Page): Collector {
         resourceType: request.resourceType(),
         url: request.url(),
       }));
-      const read = page.evaluate<PageReport>(READ_PAGE).catch((error: unknown) => ({
-        unreadable: error instanceof Error ? error.message : String(error),
-      }));
-      const silent = new Promise<{ unreadable: string }>((resolve) => {
-        setTimeout(() => {
-          resolve({
-            unreadable: `the page did not answer within ${String(READ_HANG_GUARD_MS)} ms`,
-          });
-        }, READ_HANG_GUARD_MS);
-      });
+      // Asked together, so a page and its workers that are all stuck cost one wait.
+      const [read, ...reports] = await Promise.all([
+        answeredWithin(page.evaluate<PageReport>(READ_PAGE), answerMs),
+        ...[...workers].map(async (worker): Promise<WorkerReport> => {
+          const reply = await answeredWithin(worker.evaluate("1"), answerMs);
 
-      return { page: await Promise.race([read, silent]), pendingRequests };
+          return "answer" in reply
+            ? { answered: true, url: worker.url() }
+            : { answered: false, detail: reply.unanswered, url: worker.url() };
+        }),
+      ]);
+
+      return {
+        console: [...messages],
+        page: "answer" in read ? read.answer : { unreadable: read.unanswered },
+        pageErrors: [...errors],
+        pendingRequests,
+        workers: reports,
+      };
     },
   };
 }
@@ -158,16 +249,18 @@ export function collectorFor(page: Page): Collector {
  * Attaches the diagnostics to a test that did not end as expected.
  * @param info - The test's information.
  * @param collector - What reads the page.
+ * @param name - The attachment's name, which tells the pages of one test apart.
  * @returns Whether anything was attached.
  */
 export async function attachIfFailed(
   info: Readonly<Attaching>,
   collector: Readonly<Collector>,
+  name: string = DIAGNOSTICS_ATTACHMENT,
 ): Promise<boolean> {
   if (info.status === info.expectedStatus) {
     return false;
   }
-  await info.attach(DIAGNOSTICS_ATTACHMENT, {
+  await info.attach(name, {
     body: JSON.stringify(await collector.collect(), undefined, 2),
     contentType: "application/json",
   });
@@ -175,17 +268,48 @@ export async function attachIfFailed(
   return true;
 }
 
+/** The collector of each page a fixture made, so the test that holds the page can reach it. */
+const collectors = new WeakMap<Page, Collector>();
+
 /**
- * Playwright's `test`, with every page recording its main-thread stalls, its service worker and its requests in flight, and a failed test carrying them as the {@link DIAGNOSTICS_ATTACHMENT} attachment: the next stall that no trace can place then names what was stuck.
+ * Runs the work a check does in a page it made for itself, and attaches the page's diagnostics if the work throws: the page is closed once the check ends, so a fixture cannot read it then.
+ * @param collector - The page's collector, from {@link observe}.
+ * @param work - What the check does in the page.
+ * @returns What the work returns.
+ * @throws What the work throws, after the diagnostics are attached.
+ */
+export async function diagnosedIn<T>(
+  collector: Readonly<Collector>,
+  work: () => Promise<T>,
+): Promise<T> {
+  try {
+    return await work();
+  } catch (error) {
+    // The test has not ended, so its status says nothing yet: a throw is the failure.
+    await base.info().attach(DIAGNOSTICS_ATTACHMENT, {
+      body: JSON.stringify(await collector.collect(), undefined, 2),
+      contentType: "application/json",
+    });
+    throw error;
+  }
+}
+
+/**
+ * Playwright's `test`, with every page of a test recording its main-thread stalls, its service worker, its workers, its console and its requests in flight, and a failed test carrying them as the {@link DIAGNOSTICS_ATTACHMENT} attachment: the next stall that no trace can place then names what was stuck. A page a check makes for itself (its own browser or context) is given the same by {@link observe}.
  */
 export const test = base.extend<{ diagnostics: Collector }>({
-  diagnostics: [
-    async ({ page }, use, testInfo) => {
-      await page.addInitScript(RECORDER);
-      const collector = collectorFor(page);
-      await use(collector);
-      await attachIfFailed(testInfo, collector);
-    },
-    { auto: true },
-  ],
+  diagnostics: async ({ page }, use) => {
+    const collector = collectors.get(page);
+    if (collector === undefined) {
+      throw new Error("the page was not observed");
+    }
+    await use(collector);
+  },
+  // Instruments the `page` every test is given. It is torn down before the page it wraps, which is still open to be read.
+  page: async ({ page }, use, testInfo) => {
+    const collector = await observe(page);
+    collectors.set(page, collector);
+    await use(page);
+    await attachIfFailed(testInfo, collector);
+  },
 });

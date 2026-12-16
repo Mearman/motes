@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { build } from "esbuild";
-import { chromium, expect, firefox, test, webkit } from "@playwright/test";
+import { chromium, expect, firefox, webkit } from "@playwright/test";
+import { diagnosedIn, observe, test } from "./support/stall-diagnostics.ts";
 import type { BrowserType, Page } from "@playwright/test";
 import { createModelWorld } from "@mearman/motes-wasm";
 import { checkDocument, documentHash, encodeDocumentPayload } from "../src/document/index.ts";
@@ -76,10 +77,14 @@ async function openIn(name: string, baseURL: string, link: string): Promise<stri
   const browser = await engine.launch(launchOptionsFor(name));
   try {
     const page = await browser.newPage({ baseURL });
+    const diagnostics = await observe(page);
+
+    return await diagnosedIn(diagnostics, async () => {
     await page.goto(link);
     await expect(page.getByTestId("metrics")).toContainText(`Tick ${String(STEPS)}`);
 
-    return await shownDigest(page);
+      return await shownDigest(page);
+    });
   } finally {
     await browser.close();
   }
@@ -167,6 +172,9 @@ async function openSceneIn(
   const browser = await engine.launch(launchOptionsFor(name));
   try {
     const page = await browser.newPage({ baseURL });
+    const diagnostics = await observe(page);
+
+    return await diagnosedIn(diagnostics, async () => {
     await page.goto(link);
     await expect(page.getByTestId("metrics")).toContainText(`Tick ${String(STEPS)}`);
     await expect(page.getByTestId("world-canvas")).toBeVisible({ timeout: FRAME_MS });
@@ -180,7 +188,8 @@ async function openSceneIn(
       throw new Error("the address holds no state");
     }
 
-    return { digest, view: sceneOf(state) };
+      return { digest, view: sceneOf(state) };
+    });
   } finally {
     await browser.close();
   }

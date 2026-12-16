@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { test } from "./support/stall-diagnostics.ts";
 import type { Page } from "@playwright/test";
 import { createModelWorld, createSearch, listModels } from "@mearman/motes-wasm";
 import type { EvaluationRecord } from "@mearman/motes-wasm";

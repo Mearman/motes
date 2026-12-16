@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { test } from "./support/stall-diagnostics.ts";
 import { createModelWorld } from "@mearman/motes-wasm";
 import { fnv1a64 } from "../src/web/index.ts";
 import { addLineAfter, showOnly, viewFrame } from "./support/views.ts";

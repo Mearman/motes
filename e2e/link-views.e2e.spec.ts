@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { diagnosedIn, observe, test } from "./support/stall-diagnostics.ts";
 import { showOnly, viewFrame } from "./support/views.ts";
 
 /** Opening the model page loads Blockly, the parsers and the engine on a loaded machine; this only guards against a hang. */
@@ -27,11 +28,14 @@ test("a link reproduces the editor's views: the address names them, and a fresh 
     const fresh = await browser.newContext({ viewport: WIDE });
     try {
       const visit = await fresh.newPage();
-      await visit.goto(`/${link}`);
-      await expect(viewFrame(visit, "TypeScript")).toBeVisible({ timeout: TRY_MS });
-      await expect(
-        visit.getByRole("region", { name: "Model editor" }).locator("section"),
-      ).toHaveCount(1, { timeout: TRY_MS });
+      const diagnostics = await observe(visit);
+      await diagnosedIn(diagnostics, async () => {
+        await visit.goto(`/${link}`);
+        await expect(viewFrame(visit, "TypeScript")).toBeVisible({ timeout: TRY_MS });
+        await expect(
+          visit.getByRole("region", { name: "Model editor" }).locator("section"),
+        ).toHaveCount(1, { timeout: TRY_MS });
+      });
     } finally {
       await fresh.close();
     }

@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { test } from "./support/stall-diagnostics.ts";
 import { GIZMO_SOURCES } from "../app/src/components/world-view/gizmo-sources.ts";
 import { storeLayout } from "./support/dock.ts";
 import { settleColours } from "./support/settle.ts";

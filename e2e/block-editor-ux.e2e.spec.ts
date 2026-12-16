@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { test } from "./support/stall-diagnostics.ts";
 import type { Locator, Page } from "@playwright/test";
 import { settleColours } from "./support/settle.ts";
 import { moveSource } from "./support/dock.ts";

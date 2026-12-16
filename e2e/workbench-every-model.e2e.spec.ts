@@ -1,4 +1,6 @@
-import { expect, test as base } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { attachIfFailed, observe, test as base } from "./support/stall-diagnostics.ts";
+import type { Collector } from "./support/stall-diagnostics.ts";
 import type { Page } from "@playwright/test";
 import { createModelWorld, listModels } from "@mearman/motes-wasm";
 import { decodeState, deflateCodec, encodeState, fnv1a64 } from "../src/web/index.ts";
@@ -18,10 +20,16 @@ const PYTHON_START_MS = 150_000;
 /** The views of a model's document, in the editor's order. */
 const SHOWN: readonly View[] = ["Blocks", "TypeScript", "Python"];
 
+/** The page every check of a worker shares, with what reads it when a check stalls. */
+interface Shared {
+  readonly page: Page;
+  readonly diagnostics: Collector;
+}
+
 /**
- * One page for every model a worker checks. Starting Pyodide and installing the engine in a fresh page costs far more than the rest of a model's check, and the page keeps its Python worker for as long as it lives, so a page per model paid that start thirty-odd times a shard. A model's page is reached by its route, as a person moves between models, and each check starts from that route's own state.
+ * One page for every model a worker checks. Starting Pyodide and installing the engine in a fresh page costs far more than the rest of a model's check, and the page keeps its Python worker for as long as it lives, so a page per model paid that start thirty-odd times a shard. A model's page is reached by its route, as a person moves between models, and each check starts from that route's own state. The page is not the fixture `page`, so it is observed here, and a check that does not end as expected carries what the page and its workers were doing.
  */
-const test = base.extend<object, { shared: Page }>({
+const test = base.extend<{ stalls: undefined }, { shared: Shared }>({
   shared: [
     async ({ browser }, use, workerInfo) => {
       const { baseURL, userAgent, viewport } = workerInfo.project.use;
@@ -30,10 +38,19 @@ const test = base.extend<object, { shared: Page }>({
         ...(userAgent === undefined ? {} : { userAgent }),
         ...(viewport === undefined ? {} : { viewport }),
       });
-      await use(await context.newPage());
+      const page = await context.newPage();
+      await use({ diagnostics: await observe(page), page });
       await context.close();
     },
     { scope: "worker" },
+  ],
+  // Attaches at the end of each check, while the shared page is still open to be read.
+  stalls: [
+    async ({ shared }, use, testInfo) => {
+      await use(undefined);
+      await attachIfFailed(testInfo, shared.diagnostics);
+    },
+    { auto: true },
   ],
 });
 
@@ -123,7 +140,7 @@ for (const { id, title } of REGISTERED) {
   test(
     `opens the ${id} model with its source in the blocks, TypeScript and Python, and its stage and its Python run in Pyodide reach the Rust model's digest`,
     { tag: EVERY_MODEL },
-    async ({ shared: page }) => {
+    async ({ shared: { page } }) => {
       test.setTimeout(PYTHON_START_MS + ADDRESS_MS);
       const baseline = BASELINES[id];
       if (baseline === undefined) {
