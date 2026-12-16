@@ -35,7 +35,7 @@ import { DockTabs } from "./dock-tabs.tsx";
 import { DOCKS, PANELS } from "./dock-layout.ts";
 import type { Dock, SideView } from "./dock-layout.ts";
 import { useLayout } from "./layout.tsx";
-import { sideCategoryDot } from "./workbench.css.ts";
+import { exampleLabel, sideCategoryDot } from "./workbench.css.ts";
 
 /** The repository, where the documentation lives. */
 const REPOSITORY = "https://github.com/Mearman/motes";
@@ -164,6 +164,7 @@ function ExperimentsView(props: ExperimentsViewProps): ReactElement {
             <NavLink
               active={active}
               aria-current={active ? "page" : undefined}
+              classNames={{ label: exampleLabel }}
               description={
                 <Text c="dimmed" lineClamp={2} size="xs">
                   {preset.question}

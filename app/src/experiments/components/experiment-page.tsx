@@ -4,6 +4,7 @@ import {
   Anchor,
   Button,
   Code,
+  FileInput,
   Group,
   List,
   NumberInput,
@@ -50,8 +51,8 @@ import {
   container,
   dropzone,
   emptyResultsCard,
-  fileInput,
   layout,
+  logPlaceholder,
   panel,
   results,
 } from "./experiments.css.ts";
@@ -268,7 +269,8 @@ function Workbench(props: {
   const [merged, setMerged] = useState<string>();
   const [dragging, setDragging] = useState(false);
   const filesId = useId();
-  const filesInput = useRef<HTMLInputElement>(null);
+  // Clears the picker's own input after a choice, so choosing the same file again starts it again.
+  const resetFiles = useRef<() => void>(null);
   const run = useExperimentRun();
   const sensitivity = useSensitivity();
   const metrics = useMemo(() => metricNames(model, experiment), [model, experiment]);
@@ -348,7 +350,7 @@ function Workbench(props: {
         <Title order={1} size="h2">
           Experiment: {model.title}
         </Title>
-        {question === undefined ? undefined : <Text size="lg">{question}</Text>}
+        {question === undefined ? undefined : <Text>{question}</Text>}
         <Group align="center" gap="sm" wrap="wrap">
           <Text c="dimmed" size="sm">
             The address is a link to this experiment: open it anywhere to rerun the same search to
@@ -488,21 +490,20 @@ function Workbench(props: {
                   Resume from a log, or merge shard logs (choose or drop files)
                 </Text>
               </Group>
-              <input
+              <FileInput
                 accept=".jsonl,.json,application/jsonl,text/plain"
-                className={fileInput}
+                classNames={{ placeholder: logPlaceholder }}
                 disabled={busy}
                 id={filesId}
                 multiple
-                onChange={(event) => {
-                  onFiles(Array.from(event.target.files ?? []));
-                  // Cleared so choosing the same file again starts it again.
-                  if (filesInput.current !== null) {
-                    filesInput.current.value = "";
-                  }
+                onChange={(files) => {
+                  onFiles(files);
+                  resetFiles.current?.();
                 }}
-                ref={filesInput}
-                type="file"
+                placeholder="No log chosen"
+                resetRef={resetFiles}
+                size="sm"
+                value={[]}
               />
               <Text c="dimmed" size="xs">
                 One log (from this app or motes search --out) resumes the search where it stopped

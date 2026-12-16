@@ -185,6 +185,12 @@ export const sideTitle = style({
   textTransform: "uppercase",
 });
 
+/** How far apart a worked example's title in the side bar sets its lines, as a multiple of its size: a title that wraps reads as one, not as two lines with a gap. */
+const EXAMPLE_LEADING = 1.3;
+
+/** A worked example's title in the side bar. */
+export const exampleLabel = style({ lineHeight: EXAMPLE_LEADING });
+
 /** Coloured category dot inside the side model explorer. */
 export const sideCategoryDot = style({
   borderRadius: "50%",

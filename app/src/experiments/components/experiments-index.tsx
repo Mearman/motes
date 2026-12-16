@@ -15,7 +15,7 @@ import IconFlask from "@tabler/icons-react/icons/IconFlask";
 import { useState } from "react";
 import type { ReactElement } from "react";
 import { findModel, models } from "../../catalogue.ts";
-import { card, cardGrid, documentPage } from "../../components/pages.css.ts";
+import { card, documentPage, rowGrid } from "../../components/pages.css.ts";
 import { newExperimentHash, presetHash } from "../../route.ts";
 import { SEARCHERS } from "../experiment.ts";
 import { PRESETS } from "../presets.ts";
@@ -48,7 +48,7 @@ export function ExperimentsIndex(): ReactElement {
           <Title id="worked-examples" mb="sm" order={2} size="h4">
             Worked examples
           </Title>
-          <ul className={cardGrid}>
+          <ul className={rowGrid}>
             {PRESETS.map((preset) => {
               const target = findModel(preset.experiment.model);
               const searcherLabel =
