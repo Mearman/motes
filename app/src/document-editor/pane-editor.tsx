@@ -144,7 +144,7 @@ export function PaneEditor(props: PaneEditorProps): ReactElement {
                 choose(toggleShownPane(chosen, shown, pane));
               }}
               size="compact-sm"
-              variant={shown.includes(pane) ? "filled" : "default"}
+              variant={shown.includes(pane) ? "light" : "default"}
             >
               {PANE_TITLES[pane]}
             </Button>

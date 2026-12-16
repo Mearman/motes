@@ -4,8 +4,10 @@ import type { CheckResult, Diagnostic, DocumentPath, MotesDocument } from "@mear
 import * as Blockly from "blockly/core";
 import * as English from "blockly/msg/en";
 import { ActionIcon, Progress, Text, Tooltip } from "@mantine/core";
+import { useMediaQuery } from "@mantine/hooks";
 import IconArrowBackUp from "@tabler/icons-react/icons/IconArrowBackUp";
 import IconArrowForwardUp from "@tabler/icons-react/icons/IconArrowForwardUp";
+import IconCategory from "@tabler/icons-react/icons/IconCategory";
 import IconFocusCentered from "@tabler/icons-react/icons/IconFocusCentered";
 import IconSearch from "@tabler/icons-react/icons/IconSearch";
 import IconZoomIn from "@tabler/icons-react/icons/IconZoomIn";
@@ -23,6 +25,7 @@ import {
   workspaceFrame,
 } from "../editor/editor.css.ts";
 import { FIRST_FRAME, frameFirstScreen } from "../editor/framing.ts";
+import { NARROW_QUERY } from "../workbench/layout.tsx";
 import { hatKey } from "./convert.ts";
 import { EditGate } from "./edit-gate.ts";
 import { markedBlock } from "./marks.ts";
@@ -427,6 +430,9 @@ export function DocumentBlocksView(props: DocumentBlocksViewProps): ReactElement
   const edit = useRef(onEdit);
   const [more, setMore] = useState(false);
   const [progress, setProgress] = useState<DrawProgress | undefined>(undefined);
+  // The toolbox of categories takes a third of a phone's width, so a phone starts with the workspace alone and a button brings the categories in; a wider window starts with them shown.
+  const narrow = useMediaQuery(NARROW_QUERY, false, { getInitialValueInEffect: false });
+  const [categories, setCategories] = useState(!narrow);
   useEffect(() => {
     edit.current = onEdit;
   }, [onEdit]);
@@ -524,6 +530,10 @@ export function DocumentBlocksView(props: DocumentBlocksViewProps): ReactElement
   }, [dark]);
 
   useEffect(() => {
+    session.current?.workspace.getToolbox()?.setVisible(categories);
+  }, [categories]);
+
+  useEffect(() => {
     const current = session.current;
     if (visible && current !== null) {
       Blockly.svgResize(current.workspace);
@@ -540,6 +550,20 @@ export function DocumentBlocksView(props: DocumentBlocksViewProps): ReactElement
   return (
     <div className={blocksView}>
       <div aria-label="Block tools" className={tools} role="toolbar">
+        <Tooltip label="Block categories">
+          <ActionIcon
+            aria-label="Show the block categories"
+            aria-pressed={categories}
+            color="gray"
+            onClick={() => {
+              setCategories(!categories);
+            }}
+            size="md"
+            variant={categories ? "light" : "subtle"}
+          >
+            <IconCategory aria-hidden size={ICON} />
+          </ActionIcon>
+        </Tooltip>
         {TOOLS.map(({ Icon, action, label }) => (
           <Tooltip key={action} label={label}>
             <ActionIcon

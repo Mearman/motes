@@ -16,6 +16,7 @@ import { BOTTOM_BLOCKS_HEIGHT } from "../workbench/sizes.ts";
 import { useWorkbenchStatus } from "../workbench/status-store.ts";
 import {
   compactHidden,
+  pythonField,
   pythonPanel,
   sourceHeader,
   sourcePanel,
@@ -25,6 +26,9 @@ import {
 const DEFAULT_SEED = 1;
 const DEFAULT_TICKS = 50;
 const ICON = 14;
+/** The width of the labels inside the Python run form's fields, in pixels. */
+const SEED_LABEL_PX = 40;
+const TICKS_LABEL_PX = 44;
 /** The height the editor is drawn at while its source loads, in pixels, so the panel does not jump when it arrives. */
 const EDITOR_PLACEHOLDER_PX = 420;
 /**
@@ -150,10 +154,18 @@ function PythonRunForm(props: PythonRunFormProps): ReactElement {
 
   return (
     <form aria-label="Run in Python" className={pythonPanel} onSubmit={runModel}>
-      <Group align="end" gap="xs">
+      <Group gap="xs" wrap="nowrap">
         <NumberInput
           allowDecimal={false}
-          label="Seed"
+          aria-label="Seed"
+          className={pythonField}
+          hideControls
+          leftSection={
+            <Text c="dimmed" component="span" size="xs">
+              Seed
+            </Text>
+          }
+          leftSectionWidth={SEED_LABEL_PX}
           min={0}
           onChange={(value) => {
             const next = wholeNumber(value);
@@ -163,11 +175,18 @@ function PythonRunForm(props: PythonRunFormProps): ReactElement {
           }}
           size="xs"
           value={seed}
-          w={110}
         />
         <NumberInput
           allowDecimal={false}
-          label="Ticks"
+          aria-label="Ticks"
+          className={pythonField}
+          hideControls
+          leftSection={
+            <Text c="dimmed" component="span" size="xs">
+              Ticks
+            </Text>
+          }
+          leftSectionWidth={TICKS_LABEL_PX}
           min={0}
           onChange={(value) => {
             const next = wholeNumber(value);
@@ -177,7 +196,6 @@ function PythonRunForm(props: PythonRunFormProps): ReactElement {
           }}
           size="xs"
           value={ticks}
-          w={90}
         />
         <Button
           disabled={run.kind === "running" || source === undefined}

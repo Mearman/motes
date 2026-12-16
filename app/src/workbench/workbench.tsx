@@ -70,6 +70,9 @@ const SMALL_ICON = 16;
 /** The height of the events drawer on a narrow screen, as a share of the window: the list and no more, so the page stays in view behind it. */
 const DRAWER_HEIGHT_PERCENT = 40;
 
+/** Why the rail's Source item does nothing while no model is open: shown in its tooltip and given to assistive technology as its description. */
+const SOURCE_UNAVAILABLE = "Open a model to see its source";
+
 /** Each activity of the bar: the side view it opens, its icon and its label. */
 const ACTIVITIES: readonly {
   readonly view: SideView;
@@ -132,6 +135,7 @@ export function Workbench(props: WorkbenchProps): ReactElement {
   const commands = useCommands(shortcuts.open);
   const sideId = useId();
   const bottomId = useId();
+  const sourceReasonId = useId();
   const modelOpen = status.model !== undefined;
   /* The model view belongs to an open model; without one the panel shows the models instead, keeping the choice for the next model. On a narrow screen the model's panels are tabs of its page, so the drawer never shows the model view. */
   const leftHasPanels = layout.panels.left.length > 0;
@@ -335,11 +339,12 @@ export function Workbench(props: WorkbenchProps): ReactElement {
             label={
               modelOpen
                 ? withKeys(sourceShown ? "Hide the source" : "Show the source", HOTKEYS.source)
-                : "Open a model to see its source"
+                : SOURCE_UNAVAILABLE
             }
             position="right"
           >
             <ActionIcon
+              aria-describedby={modelOpen ? undefined : sourceReasonId}
               aria-disabled={!modelOpen}
               aria-label="Source"
               aria-pressed={modelOpen && sourceShown}
@@ -363,6 +368,9 @@ export function Workbench(props: WorkbenchProps): ReactElement {
               <span className={activityLabel}>Source</span>
             </ActionIcon>
           </Tooltip>
+          {modelOpen ? undefined : (
+            <VisuallyHidden id={sourceReasonId}>{SOURCE_UNAVAILABLE}</VisuallyHidden>
+          )}
           <span className={activitySpacer} />
           {LOWER_ACTIVITIES.map(activityButton)}
         </nav>
