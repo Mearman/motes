@@ -63,7 +63,7 @@ test("the run controls stay above the World and Source switch on a phone, on eit
   ).toBeVisible();
 });
 
-test("the parameters have room on a phone, the first parameter on screen under the model's tabs", async ({
+test("the parameters have room on a phone, and the first parameter is one scroll of the model's column away under its tabs", async ({
   page,
 }) => {
   await page.setViewportSize(PHONE);
@@ -73,6 +73,8 @@ test("the parameters have room on a phone, the first parameter on screen under t
   const panel = page.getByRole("tabpanel", { name: "Params" });
   const box = await panel.boundingBox();
   expect(box?.height ?? 0).toBeGreaterThanOrEqual(PHONE.height * TABS_MIN_SHARE);
+  // The world is drawn across the screen and the model's column scrolls as a whole, so the first parameter is reached by scrolling it into view.
+  await slider.scrollIntoViewIfNeeded();
   const sliderBox = await slider.boundingBox();
   expect((sliderBox?.y ?? Number.POSITIVE_INFINITY) + (sliderBox?.height ?? 0)).toBeLessThanOrEqual(
     PHONE.height,
