@@ -144,12 +144,12 @@ export interface CollectorOptions {
 
 /**
  * Waits for a read, or says it was not answered in time.
- * @param read - The read.
+ * @param read - Starts the read.
  * @param answerMs - How long to wait for it.
  * @returns What it returned, or why it gave nothing.
  */
 async function answeredWithin<T>(
-  read: Promise<T>,
+  read: () => Promise<T>,
   answerMs: number,
 ): Promise<{ readonly answer: T } | { readonly unanswered: string }> {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -158,7 +158,7 @@ async function answeredWithin<T>(
       resolve({ unanswered: `did not answer within ${String(answerMs)} ms` });
     }, answerMs);
   });
-  const answered = read.then(
+  const answered = read().then(
     (answer) => ({ answer }),
     (error: unknown) => ({ unanswered: error instanceof Error ? error.message : String(error) }),
   );
@@ -183,14 +183,8 @@ export async function observe(
   await page.addInitScript(RECORDER);
   const started = new Map<Request, number>();
   const workers = new Set<Worker>();
-  const messages: ConsoleEntry[] = [];
-  const errors: string[] = [];
-  const keep = <T>(list: T[], entry: T): void => {
-    list.push(entry);
-    if (list.length > KEPT_MESSAGES) {
-      list.shift();
-    }
-  };
+  let messages: readonly ConsoleEntry[] = [];
+  let errors: readonly string[] = [];
   page.on("request", (request) => {
     started.set(request, Date.now());
   });
@@ -207,10 +201,13 @@ export async function observe(
     });
   });
   page.on("console", (message) => {
-    keep(messages, { text: message.text().slice(0, MESSAGE_CHARS), type: message.type() });
+    messages = [
+      ...messages,
+      { text: message.text().slice(0, MESSAGE_CHARS), type: message.type() },
+    ].slice(-KEPT_MESSAGES);
   });
   page.on("pageerror", (error) => {
-    keep(errors, error.message.slice(0, MESSAGE_CHARS));
+    errors = [...errors, error.message.slice(0, MESSAGE_CHARS)].slice(-KEPT_MESSAGES);
   });
 
   return {
@@ -224,9 +221,9 @@ export async function observe(
       }));
       // Asked together, so a page and its workers that are all stuck cost one wait.
       const [read, ...reports] = await Promise.all([
-        answeredWithin(page.evaluate<PageReport>(READ_PAGE), answerMs),
+        answeredWithin(async () => page.evaluate<PageReport>(READ_PAGE), answerMs),
         ...[...workers].map(async (worker): Promise<WorkerReport> => {
-          const reply = await answeredWithin(worker.evaluate("1"), answerMs);
+          const reply = await answeredWithin(async () => worker.evaluate("1"), answerMs);
 
           return "answer" in reply
             ? { answered: true, url: worker.url() }
@@ -235,9 +232,9 @@ export async function observe(
       ]);
 
       return {
-        console: [...messages],
+        console: messages,
         page: "answer" in read ? read.answer : { unreadable: read.unanswered },
-        pageErrors: [...errors],
+        pageErrors: errors,
         pendingRequests,
         workers: reports,
       };
