@@ -1,6 +1,7 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect } from "@playwright/test";
+import { PYODIDE_DIRECTORY } from "../app/src/offline/paths.ts";
 import { test } from "./support/stall-diagnostics.ts";
 import { controlled, offlineReady, READY_MS, watchFaults } from "./support/offline.ts";
 import { serveBuild } from "./support/static-server.ts";
@@ -35,6 +36,22 @@ function precachedIcon(): string {
   return `/${icon.src.replace(/^\//u, "")}`;
 }
 
+/**
+ * The motes wheel the build serves for Pyodide, which the page fetches last of the Python runtime's files.
+ * @returns Its path on the server, from the root.
+ */
+function servedWheel(): string {
+  const wheels = readdirSync(join(DIST, PYODIDE_DIRECTORY)).filter((name) =>
+    name.endsWith(".whl"),
+  );
+  const [wheel] = wheels;
+  if (wheel === undefined || wheels.length > 1) {
+    throw new Error(`expected one wheel in the build, found ${JSON.stringify(wheels)}`);
+  }
+
+  return `/${PYODIDE_DIRECTORY}${wheel}`;
+}
+
 test("a service worker that fails to install once is registered again and the app still becomes ready for offline use", async ({
   context,
   page,
@@ -53,6 +70,27 @@ test("a service worker that fails to install once is registered again and the ap
     await watch.leave();
     await page.goto(server.origin);
     expect(await controlled(page)).toBe(true);
+  } finally {
+    await server.close();
+  }
+});
+
+test("a Python runtime file the server refuses once is fetched again and the app still becomes ready for offline use", async ({
+  context,
+  page,
+}) => {
+  const server = await serveBuild(DIST);
+  try {
+    // The server refuses the wheel once, as a deployment still settling can, after the service worker has installed and the rest of the runtime is cached.
+    const wheel = servedWheel();
+    server.failOnce(wheel);
+    const watch = await watchFaults(context, page, new URL(server.origin).origin);
+    await page.goto(server.origin);
+    const status = page.getByTestId("offline-status");
+    await expect(status).toHaveAttribute("data-offline", "retrying", { timeout: READY_MS });
+    await expect(status).toContainText(`${wheel} answered`);
+    await expect(status).toContainText("Trying again (attempt 2 of");
+    await offlineReady(page, watch);
   } finally {
     await server.close();
   }
