@@ -33,9 +33,12 @@ test("a page's diagnostics name a stalled main thread, a request that never answ
   });
   await page.goto(`${ORIGIN}/`);
   await page.evaluate("void fetch('/hang')");
-  await page.evaluate(`(() => { const end = performance.now() + ${String(BUSY_MS)}; while (performance.now() < end); })()`);
-  // The page's timer and observer report after the stalled task ends.
-  await page.evaluate("new Promise((resolve) => setTimeout(resolve, 200))");
+  // A task of the page's own, as the app's work is: a script the harness evaluates is not counted as a long task.
+  await page.evaluate(
+    `setTimeout(() => { const end = performance.now() + ${String(BUSY_MS)}; while (performance.now() < end); }, 0)`,
+  );
+  // Waits in the page, whose timers and observer report only once the stalled task has ended.
+  await page.evaluate(`new Promise((resolve) => setTimeout(resolve, ${String(BUSY_MS * 2)}))`);
 
   const collected = await diagnostics.collect();
 
