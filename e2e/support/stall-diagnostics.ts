@@ -21,13 +21,12 @@ const RECORDER = `
   const record = { longTaskApi: false, longTasks: [], lateTicks: [] };
   Object.defineProperty(globalThis, "__motesStalls", { value: record });
   const keep = (list, entry) => { if (list.length < ${String(KEPT)}) list.push(entry); };
-  try {
+  // An engine without the entry type accepts the call and records nothing, so support is read from the list, not from the call failing.
+  if (PerformanceObserver.supportedEntryTypes.includes("longtask")) {
     new PerformanceObserver((list) => {
       for (const entry of list.getEntries()) keep(record.longTasks, { startMs: Math.round(entry.startTime), durationMs: Math.round(entry.duration) });
     }).observe({ type: "longtask", buffered: true });
     record.longTaskApi = true;
-  } catch {
-    record.longTaskApi = false;
   }
   let last = performance.now();
   setInterval(() => {
