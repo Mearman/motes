@@ -27,6 +27,12 @@ export const cardGrid = style({
   padding: 0,
 });
 
+/** The grid of a few cards that share a row: the cards take the row's whole width, where the gallery's grid would keep its empty columns. */
+export const rowGrid = style([
+  cardGrid,
+  { gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, ${rem(CARD_MIN_PX)}), 1fr))` },
+]);
+
 /** A model card of the gallery: lifts and takes the primary colour on its edge when pointed at or focused. */
 export const card = style({
   backgroundColor: workbench.surface,
