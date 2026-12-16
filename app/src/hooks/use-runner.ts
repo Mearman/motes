@@ -6,7 +6,7 @@ import type {
   ReadyResponse,
   WorkerRequest,
 } from "@mearman/motes/web";
-import { TICK_STALLED_MESSAGE, createRunnerWatchdog } from "../runtime/runner-watchdog.ts";
+import { RUNNER_FAILED_MESSAGE, TICK_STALLED_MESSAGE, createRunnerWatchdog } from "../runtime/runner-watchdog.ts";
 import type { RunnerWatchdog } from "../runtime/runner-watchdog.ts";
 import { setRunState } from "../workbench/status-store.ts";
 
@@ -71,6 +71,12 @@ export function useRunner(): {
             setSnapshot((previous) => ({ ...previous, error: response.message }));
             break;
         }
+      });
+
+      // A worker whose script fails to load or throws as it starts answers nothing, and without this the page would show a build in progress until the watchdog's wait for a tick passed.
+      next.addEventListener("error", () => {
+        watchdog.current?.dispose();
+        setSnapshot((previous) => ({ ...previous, error: RUNNER_FAILED_MESSAGE }));
       });
 
       return next;

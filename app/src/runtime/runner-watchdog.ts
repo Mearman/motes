@@ -39,6 +39,10 @@ function ticksOf(request: WorkerRequest): number {
 export const TICK_STALLED_MESSAGE =
   "The model did not finish a tick, so the page stopped it. A loop, a list or a size in the model is probably too large: edit the model to run it again.";
 
+/** What the page tells the user when the runner's worker cannot start or dies: its script failed to load or threw, so no request will ever be answered and the watchdog's wait would only delay saying so. */
+export const RUNNER_FAILED_MESSAGE =
+  "The model runner failed to start, so the page cannot run the model. Reload the page to try again.";
+
 /** The page's watch over a runner: it tells when a request has gone unanswered for too long. */
 export interface RunnerWatchdog {
   /**
