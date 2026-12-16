@@ -1,5 +1,6 @@
 import type { Attaching, Diagnostics, PageReport } from "./support/stall-diagnostics.ts";
-import { DIAGNOSTICS_ATTACHMENT, attachIfFailed, expect, test } from "./support/stall-diagnostics.ts";
+import { expect } from "@playwright/test";
+import { DIAGNOSTICS_ATTACHMENT, attachIfFailed, test } from "./support/stall-diagnostics.ts";
 
 const ORIGIN = "http://stall.test";
 /** How long the page's main thread is held in the test, in milliseconds: well past the stall threshold in every engine. */
@@ -54,8 +55,10 @@ test("a test that failed carries the diagnostics as an attachment, and one that 
   diagnostics,
 }) => {
   const attached: { name: string; body: string }[] = [];
-  const attach: Attaching["attach"] = async (name, options) => {
+  const attach: Attaching["attach"] = (name, options) => {
     attached.push({ body: String(options?.body), name });
+
+    return Promise.resolve();
   };
 
   expect(await attachIfFailed({ attach, expectedStatus: "passed", status: "passed" }, diagnostics)).toBe(false);
