@@ -9,14 +9,13 @@ import { bitsOf, readBaselines } from "../test/support/baselines.ts";
 import type { Baseline } from "../test/support/baselines.ts";
 import { showOnly, typeProblems, viewFrame } from "./support/views.ts";
 import type { View } from "./support/views.ts";
+import { pythonBudgetMs, pythonWork } from "./support/python-budget.ts";
 
 /** The tag that keeps this check out of the engine shards of the rest of the suite, which run it in jobs of their own (`.github/workflows/ci.yml`). */
 const EVERY_MODEL = "@every-model";
 const PREFIX = "#/run/";
 /** How long the address may take to follow the system: it is rewritten after a short pause in changes. */
 const ADDRESS_MS = 10_000;
-/** Starting Pyodide and installing the engine in a fresh browser downloads and compiles about fourteen megabytes. */
-const PYTHON_START_MS = 150_000;
 /** The views of a model's document, in the editor's order. */
 const SHOWN: readonly View[] = ["Blocks", "TypeScript", "Python"];
 
@@ -141,11 +140,13 @@ for (const { id, title } of REGISTERED) {
     `opens the ${id} model with its source in the blocks, TypeScript and Python, and its stage and its Python run in Pyodide reach the Rust model's digest`,
     { tag: EVERY_MODEL },
     async ({ shared: { page } }) => {
-      test.setTimeout(PYTHON_START_MS + ADDRESS_MS);
       const baseline = BASELINES[id];
       if (baseline === undefined) {
         throw new Error(`models.json has no baseline of ${id}`);
       }
+      // The whole check is bounded by the Python run's budget, which follows the model's work, and the address's wait.
+      const pythonMs = pythonBudgetMs(pythonWork(id, baseline));
+      test.setTimeout(pythonMs + ADDRESS_MS);
       expectReferenceIsBaseline(id, baseline);
       const errors: string[] = [];
       const collect = (error: Error): void => {
@@ -198,7 +199,7 @@ for (const { id, title } of REGISTERED) {
       await run.getByRole("button", { name: "Run in Python" }).click();
       await expect(run.getByRole("status")).toHaveText(
         `Tick ${String(baseline.ticks)}, snapshot digest ${registeredDigest({ id, readMetrics: false, seed: baseline.seed, ticks: baseline.ticks, values: {} })}`,
-        { timeout: PYTHON_START_MS },
+        { timeout: pythonMs },
       );
       page.off("pageerror", collect);
       expect(errors).toEqual([]);
