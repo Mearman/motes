@@ -28,8 +28,8 @@ const INSPECTOR_DIGEST_PX = 11;
 const PLAY_WIDTH_PX = 96;
 /** The side of a transport button beside Play, in pixels: Mantine's large action icon. */
 const TRANSPORT_PX = 34;
-/** The most of a phone's window height the world takes, in hundredths: with the run controls above it, its view strip and metrics under it and the model's first parameters below, all in view. */
-const NARROW_WORLD_VH = 21;
+/** The most of a phone's window height the world takes, in hundredths: a square of the window's width where the window is tall enough for that, so the world is drawn across the screen and the readouts under it and the model's tabs are reached by scrolling the model's page. */
+const NARROW_WORLD_VH = 40;
 /** A phone's width: Mantine's `sm` breakpoint, as the workbench's. */
 const NARROW = "screen and (max-width: 47.99em)";
 /** Smallest phone width below which the numeric speed readout hides to keep the speed row single-line. */
@@ -97,7 +97,7 @@ export const tickGroup = style({
   gap: rem(GAP_SM_PX),
   minWidth: rem(SCRUBBER_MIN_PX),
   paddingInlineEnd: rem(THUMB_OVERHANG_PX + SCRUBBER_GAP_PX),
-  // On a phone the scrubber shares a row with the speed, so it takes the width it did before it had a label, with nothing after it on its row; the tick it is at is the first pill of the metrics, under the world.
+  // On a phone the scrubber's label and track share a row with the seed, with nothing after them on it; the tick it is at is the first pill of the metrics, under the world.
   "@media": {
     [NARROW]: {
       flexBasis: rem(NARROW_SCRUBBER_MIN_PX),
@@ -107,15 +107,19 @@ export const tickGroup = style({
   },
 });
 
-/** The scrubber's label, hidden on a phone where the scrubber shares its row with the speed and the tick it is at is the first of the metrics under the world. */
-export const tickLabel = style({ "@media": { [NARROW]: { display: "none" } } });
+/** The scrubber's label, which keeps its width so the track takes what it leaves, and on a phone, where nothing else sits between it and the track, the room the thumb at the start of the track overhangs it by. */
+export const tickLabel = style({
+  flex: "none",
+  "@media": { [NARROW]: { marginInlineEnd: rem(THUMB_OVERHANG_PX) } },
+});
 
-/** The tick the scrubber is at, in a width that holds still as the digits change. */
+/** The tick the scrubber is at, in a width that holds still as the digits change; it keeps the room the thumb at the start of the track overhangs it by, so the value is never under the thumb. */
 export const tickValue = style({
   color: workbench.quiet,
   flex: "none",
   fontFamily: vars.fontFamilyMonospace,
   fontVariantNumeric: "tabular-nums",
+  marginInlineEnd: rem(THUMB_OVERHANG_PX),
   minWidth: "5ch",
   textAlign: "right",
   "@media": { [NARROW]: { display: "none" } },

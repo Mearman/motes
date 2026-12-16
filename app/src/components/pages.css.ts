@@ -198,28 +198,29 @@ export const skeletonPage = style({ flex: 1, minHeight: 0 });
 /** The part of a skeleton that takes the space left, as the world or the workspace will. */
 export const skeletonFill = style({ flex: 1, minHeight: rem(SKELETON_FILL_MIN_PX) });
 
-/** A narrow screen's panes: the world above the model's tabs, or the source alone. */
+/** A narrow screen's panes: the world above the model's tabs, or the source alone. The world, its readouts and the tabs are one column that scrolls as a whole, so nothing of the world is cut off by the tabs under it. */
 export const narrowPanes = style({
   display: "flex",
   flex: 1,
   flexDirection: "column",
   minHeight: 0,
+  overflowY: "auto",
 });
 
 /** The least height, in pixels, of the model's tabs on a narrow screen: the tab row. */
 const NARROW_TABS_MIN_PX = 36;
-/** The least share of a narrow screen's height, in hundredths, that the model's tabs keep under the world: room for the first parameters, whatever the world and the run controls take, since the world scrolls inside its own pane to give way. */
+/** The least share of a narrow screen's height, in hundredths, that the model's tabs keep: room for the first parameters once the column is scrolled to them. */
 const NARROW_TABS_MIN_DVH = 30;
 
-/** The world on a narrow screen, above the model's tabs: its own height when it fits, else less than that, scrolling inside itself so the tabs below keep their room. */
-export const narrowStage = style([pane, { flex: "0 1 auto", minHeight: 0, overflowY: "auto" }]);
+/** The world on a narrow screen, above the model's tabs, at its whole height: the column it is in scrolls. */
+export const narrowStage = style([pane, { flex: "none", overflow: "visible" }]);
 
-/** The model's tabs under the world on a narrow screen, scrolling inside themselves. */
+/** The model's tabs under the world on a narrow screen, at their content's height and no less than their least. */
 export const narrowTabs = style({
   borderTop: `${rem(1)} solid ${workbench.divider}`,
-  flex: 1,
+  flex: "1 0 auto",
   minHeight: `max(${rem(NARROW_TABS_MIN_PX)}, ${String(NARROW_TABS_MIN_DVH)}dvh)`,
-  // The doubled class outranks the block display Mantine gives the root, which would let a tall panel push past the window instead of scrolling inside the tabs.
+  // The doubled class outranks the block display Mantine gives the root, which sizes the panels as a column the tab list sits above.
   selectors: {
     "&&": { display: "flex", flexDirection: "column" },
     "&&[hidden]": { display: "none" },
