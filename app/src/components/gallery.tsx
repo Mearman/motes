@@ -67,22 +67,18 @@ function Thumbnail(props: { readonly model: ModelDefinition }): ReactElement {
     context.putImageData(image, 0, 0);
   }, [picture]);
 
-  return (
-    <Card.Section className={thumbnailFrame}>
-      {typeof picture === "string" ? (
-        <Text c="red" p="sm" size="xs">
-          {picture}
-        </Text>
-      ) : (
-        <canvas
-          aria-hidden="true"
-          className={thumbnail}
-          height={picture.height}
-          ref={canvas}
-          width={picture.width}
-        />
-      )}
-    </Card.Section>
+  return typeof picture === "string" ? (
+    <Text c="red" p="sm" size="xs">
+      {picture}
+    </Text>
+  ) : (
+    <canvas
+      aria-hidden="true"
+      className={thumbnail}
+      height={picture.height}
+      ref={canvas}
+      width={picture.width}
+    />
   );
 }
 
@@ -253,7 +249,10 @@ export function Gallery(): ReactElement {
                         padding="md"
                         withBorder
                       >
-                        <Thumbnail model={model} />
+                        {/* The section is the card's own child, which is how Mantine finds its first section and draws it to the card's top edge. */}
+                        <Card.Section className={thumbnailFrame}>
+                          <Thumbnail model={model} />
+                        </Card.Section>
                         <Text fw={650} mt="sm">
                           {model.title}
                         </Text>
