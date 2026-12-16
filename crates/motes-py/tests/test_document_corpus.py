@@ -146,7 +146,7 @@ def test_the_printed_python_declares_the_registered_model(case: dict[str, object
 
 @pytest.mark.parametrize(
     "case",
-    [case for case in registered_cases() if "values" in case],
+    [case for case in cases() if "registered" in case and "values" in case],
     ids=lambda case: str(case["id"]),
 )
 def test_the_printed_python_lays_out_the_registered_model_at_its_values(
