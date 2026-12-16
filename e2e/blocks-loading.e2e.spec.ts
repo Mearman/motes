@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "./support/stall-diagnostics.ts";
+import { expect } from "@playwright/test";
+import { test } from "./support/stall-diagnostics.ts";
 import type { Locator, Page } from "@playwright/test";
 
 /** The largest model's document, drawn hat by hat over seconds, so the loading state is on screen long enough to read. */

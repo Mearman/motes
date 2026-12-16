@@ -187,5 +187,3 @@ export const test = base.extend<{ diagnostics: Collector }>({
     { auto: true },
   ],
 });
-
-export { expect } from "@playwright/test";

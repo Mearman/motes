@@ -1,4 +1,5 @@
-import { expect, test } from "./support/stall-diagnostics.ts";
+import { expect } from "@playwright/test";
+import { test } from "./support/stall-diagnostics.ts";
 import type { Page } from "@playwright/test";
 import { BLOCKS_WORKSPACE_MIN_PX, BOTTOM_BLOCKS_HEIGHT } from "../app/src/workbench/sizes.ts";
 import { storeLayout } from "./support/dock.ts";
