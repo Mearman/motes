@@ -39,8 +39,8 @@ relation() {
 }
 
 # The path of the site below its host, with both slashes: the prefix of every same-origin reference the shell makes.
-site_path="/${site#*//}"
-site_path="/${site_path#*/}"
+site_rest="${site#*//}"
+site_path="/${site_rest#*/}"
 
 # The pattern a served file's content type must match: a script, style, module or page must be what its extension says; any other file must at least not be HTML (checked apart from this), which is what the CDN answers with for a file it does not hold.
 type_pattern() {
