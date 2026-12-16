@@ -1,6 +1,7 @@
 import { expect } from "@playwright/test";
 import { test } from "./support/stall-diagnostics.ts";
 import type { Locator, Page } from "@playwright/test";
+import { BLOCK_TEXT_MIN_PX } from "./support/blocks-type.ts";
 import { showOnly, showView, viewControl, viewFrame } from "./support/views.ts";
 
 /** Where an element is drawn in the window, in pixels. */
@@ -151,8 +152,6 @@ test("keeps the offline status clear of the editor's controls wherever the page 
   expect(overlaps).toEqual([]);
 });
 
-/** The least height in pixels of a block's text as the workspace first frames the program: as large as the app's small print. */
-const BLOCK_TEXT_MIN_PX = 11;
 /** The largest a toolbox category's label is set, in pixels: the app's small text, Mantine's `sm` at the default scale. */
 const TOOLBOX_LABEL_MAX_PX = 14;
 

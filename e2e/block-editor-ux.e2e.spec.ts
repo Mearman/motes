@@ -2,6 +2,8 @@ import { expect } from "@playwright/test";
 import { test } from "./support/stall-diagnostics.ts";
 import type { Locator, Page } from "@playwright/test";
 import { settleColours } from "./support/settle.ts";
+import { FIRST_FRAME } from "../app/src/editor/framing.ts";
+import { BLOCK_TEXT_MIN_PX, drawnScale } from "./support/blocks-type.ts";
 import { moveSource } from "./support/dock.ts";
 import { showOnly, showView, viewFrame } from "./support/views.ts";
 
@@ -10,8 +12,6 @@ const WIDE = { height: 1080, width: 1920 };
 const SCHEMES = ["light", "dark"] as const;
 /** Opening the model page and drawing the blocks on a loaded machine; this only guards against a hang. */
 const OPEN_MS = 60_000;
-/** The least height of a block's text as drawn, in pixels: below it the type is too small to read comfortably (the first frame scales the blocks to between 0.9 and 1). */
-const TEXT_MIN_PX = 11;
 /** How far one press of a zoom button may move the text's size, as a ratio: it must change, and not by a jump that loses the reader's place. */
 const ZOOM_RATIO_MAX = 1.5;
 
@@ -55,8 +55,92 @@ for (const scheme of SCHEMES) {
   }) => {
     await openBlocks(page, scheme);
     await settleColours(page);
-    expect(await smallestText(page)).toBeGreaterThanOrEqual(TEXT_MIN_PX);
+    // The first visit's own scale is measured: at this window the first screen is wider than the view, so the least scale holds, and the type drawn at it is as large as the least size a block's text reads at.
+    const scale = await drawnScale(page);
+    expect(scale).toBeGreaterThanOrEqual(FIRST_FRAME.minScale);
+    expect(scale).toBeLessThanOrEqual(FIRST_FRAME.maxScale);
+    expect(await smallestText(page)).toBeGreaterThanOrEqual(BLOCK_TEXT_MIN_PX);
   });
+}
+
+/** How far from the workspace's right and bottom edges the empty background is looked for, and how far the workspace is dragged right to clear the toolbox's flyout, in pixels. */
+const BACKGROUND_INSET_PX = 40;
+const SCROLL_RIGHT_PX = 300;
+/** How far below the lowest step of a rule a dropped block's top edge lands: well inside Blockly's snapping radius. */
+const DROP_BELOW_PX = 6;
+/** How long the drop is left before undo is pressed: several times the view's own settle period (120 ms), in milliseconds. */
+const EDIT_SETTLE_WAIT_MS = 600;
+/** A point on the page, in pixels. */
+interface Point {
+  readonly x: number;
+  readonly y: number;
+}
+
+/** Where a box is in the window, in pixels. */
+interface Box extends Point {
+  readonly height: number;
+  readonly width: number;
+}
+
+/**
+ * Drags with the pointer from one point to another in steps, as a hand does.
+ * @param page - The page.
+ * @param from - Where the pointer grabs.
+ * @param to - Where it lets go.
+ */
+async function dragPointer(page: Page, from: Point, to: Point): Promise<void> {
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + GRAB_PX, from.y + GRAB_PX, { steps: 4 });
+  await page.mouse.move(to.x, to.y, { steps: 12 });
+  await page.mouse.up();
+}
+
+/** How far apart the points are tried in looking for the workspace's empty background, in pixels. */
+const BACKGROUND_STEP_PX = 10;
+
+/**
+ * Finds a point of the workspace's empty background in a column, looking up from near its foot, so a drag from it moves the workspace and not a block or the shadow of a socket.
+ * @param page - A page with the blocks drawn.
+ * @param area - The workspace's box.
+ * @param x - The column, in window pixels.
+ * @returns The point.
+ */
+async function emptyBackground(page: Page, area: Box, x: number): Promise<Point> {
+  const y: unknown = await page.evaluate(`(() => {
+    for (let y = ${String(area.y + area.height - BACKGROUND_INSET_PX)}; y > ${String(area.y)}; y -= ${String(BACKGROUND_STEP_PX)}) {
+      const hit = document.elementFromPoint(${String(x)}, y);
+      if (hit !== null && hit.classList.contains("blocklyMainBackground")) return y;
+    }
+    return null;
+  })()`);
+  if (typeof y !== "number") {
+    throw new TypeError("the workspace has no empty background in the column");
+  }
+
+  return { x, y };
+}
+
+/** How far the middle of the blocks may be from the middle of the workspace's visible area once centred, in pixels, for rounding and the scrollbars' share of the area. */
+const CENTRED_WITHIN_PX = 40;
+
+/**
+ * How far the middle of the drawn blocks is from the middle of the area they are drawn in beside the toolbox.
+ * @param page - A page with the blocks drawn.
+ * @returns The distance in pixels.
+ */
+async function centreOffset(page: Page): Promise<number> {
+  return Number(
+    await page.evaluate(`(() => {
+      const svg = document.querySelector('section[aria-label="Blocks"] .blocklySvg').getBoundingClientRect();
+      const toolbox = document.querySelector('section[aria-label="Blocks"] .blocklyToolbox');
+      const left = toolbox === null ? svg.left : toolbox.getBoundingClientRect().right;
+      const boxes = [...document.querySelectorAll('section[aria-label="Blocks"] .blocklySvg > .blocklyWorkspace > .blocklyBlockCanvas > .blocklyDraggable')].map((block) => block.getBoundingClientRect());
+      const blocksX = (Math.min(...boxes.map((box) => box.left)) + Math.max(...boxes.map((box) => box.right))) / 2;
+      const blocksY = (Math.min(...boxes.map((box) => box.top)) + Math.max(...boxes.map((box) => box.bottom))) / 2;
+      return Math.hypot(blocksX - (left + svg.right) / 2, blocksY - (svg.top + svg.bottom) / 2);
+    })()`),
+  );
 }
 
 test("the zoom buttons scale the blocks both ways and the centre button keeps them in view", async ({
@@ -72,7 +156,20 @@ test("the zoom buttons scale the blocks both ways and the centre button keeps th
   await blocks.getByRole("button", { name: "Zoom out" }).click();
   await blocks.getByRole("button", { name: "Zoom out" }).click();
   expect(await smallestText(page)).toBeLessThan(before);
+  // The blocks are scrolled away from the middle of the workspace first, so a centre button that does nothing leaves them where they were.
+  const area = await blocks.getByRole("region", { exact: true, name: "Blocks" }).boundingBox();
+  if (area === null) {
+    throw new Error("the workspace is not laid out");
+  }
+  const background = await emptyBackground(page, area, area.x + area.width - BACKGROUND_INSET_PX);
+  await dragPointer(page, background, {
+    x: background.x - area.width / 2,
+    y: background.y - area.height / 2,
+  });
+  const away = await centreOffset(page);
+  expect(away).toBeGreaterThan(CENTRED_WITHIN_PX);
   await blocks.getByRole("button", { name: "Centre the blocks" }).click();
+  await expect.poll(async () => centreOffset(page)).toBeLessThanOrEqual(CENTRED_WITHIN_PX);
   await expect(blocks.locator(".blocklyDraggable").first()).toBeInViewport();
 });
 
@@ -173,13 +270,6 @@ test("the Find tool is reached with Tab alone and opens the search with Enter", 
   await expect(page.locator(".blockly-ws-search input").first()).toBeVisible();
 });
 
-/** How far from the workspace's right and bottom edges the empty background is looked for, and how far the workspace is dragged right to clear the toolbox's flyout, in pixels. */
-const BACKGROUND_INSET_PX = 40;
-const SCROLL_RIGHT_PX = 300;
-/** How far below the lowest step of a rule a dropped block's top edge lands: well inside Blockly's snapping radius. */
-const DROP_BELOW_PX = 6;
-/** How long the drop is left before undo is pressed: several times the view's own settle period (120 ms), in milliseconds. */
-const EDIT_SETTLE_WAIT_MS = 600;
 /** Run in the page: the left edge and the bottom of the lowest step of the first rule. */
 const LAST_STEP = `(() => {
   const steps = [...document.querySelectorAll('section[aria-label="Blocks"] [data-id^="b/rules/0/body/"]')].filter((element) => /^b\\/rules\\/0\\/body\\/\\d+$/u.test(element.getAttribute("data-id")));
@@ -187,26 +277,6 @@ const LAST_STEP = `(() => {
   const lowest = boxes.reduce((low, box) => (box.bottom > low.bottom ? box : low));
   return { bottom: lowest.bottom, left: lowest.left };
 })()`;
-
-/** A point on the page, in pixels. */
-interface Point {
-  readonly x: number;
-  readonly y: number;
-}
-
-/**
- * Drags with the pointer from one point to another in steps, as a hand does.
- * @param page - The page.
- * @param from - Where the pointer grabs.
- * @param to - Where it lets go.
- */
-async function dragPointer(page: Page, from: Point, to: Point): Promise<void> {
-  await page.mouse.move(from.x, from.y);
-  await page.mouse.down();
-  await page.mouse.move(from.x + GRAB_PX, from.y + GRAB_PX, { steps: 4 });
-  await page.mouse.move(to.x, to.y, { steps: 12 });
-  await page.mouse.up();
-}
 
 test("a block dragged from the toolbox into a rule joins the program and undo takes it out", async ({
   page,
@@ -233,13 +303,19 @@ test("a block dragged from the toolbox into a rule joins the program and undo ta
     blocks
       .locator(".blocklySvg > .blocklyWorkspace > .blocklyBlockCanvas .blocklyText")
       .filter({ hasText: /^let$/u });
+  // The document the blocks edit, as the TypeScript view shows it: a block dropped into the program is reported to the document and printed in the code, and undo takes it out of both.
+  const source = page
+    .getByRole("region", { name: "Model editor" })
+    .getByRole("textbox", { name: "TypeScript" });
+  const sourceBefore = await source.innerText();
   const before = await count();
   const letsBefore = await lets().count();
   // The rule opens at the workspace's left, where the flyout opens over it, so the workspace is dragged right first by its empty lower right.
-  const background = {
-    x: area.x + area.width - BACKGROUND_INSET_PX - SCROLL_RIGHT_PX,
-    y: area.y + area.height - BACKGROUND_INSET_PX,
-  };
+  const background = await emptyBackground(
+    page,
+    area,
+    area.x + area.width - BACKGROUND_INSET_PX - SCROLL_RIGHT_PX,
+  );
   await dragPointer(page, background, { x: background.x + SCROLL_RIGHT_PX, y: background.y });
   await blocks.getByRole("treeitem", { name: "Control" }).click();
   const letBlock = page
@@ -266,7 +342,9 @@ test("a block dragged from the toolbox into a rule joins the program and undo ta
   // The dropped let block, with the shadow of its value, joins the program.
   await expect.poll(count).toBeGreaterThan(before);
   await expect(lets()).toHaveCount(letsBefore + 1);
+  await expect(source).not.toHaveText(sourceBefore, { useInnerText: true });
   await blocks.getByRole("button", { name: "Undo" }).click();
   await expect.poll(count).toBe(before);
   await expect(lets()).toHaveCount(letsBefore);
+  await expect(source).toHaveText(sourceBefore, { useInnerText: true });
 });

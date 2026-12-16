@@ -2,6 +2,7 @@ import { expect } from "@playwright/test";
 import { test } from "./support/stall-diagnostics.ts";
 import type { Locator, Page } from "@playwright/test";
 import { PANES_PX } from "../app/src/workbench/sizes.ts";
+import { BLOCK_TEXT_MIN_PX } from "./support/blocks-type.ts";
 import { settleColours } from "./support/settle.ts";
 
 const SCHEMES = ["light", "dark"] as const;
@@ -15,8 +16,6 @@ type Window = (typeof WINDOWS)[number];
 const MODEL = "flocking";
 /** Opening the model page and drawing the blocks on a loaded machine; this only guards against a hang. */
 const OPEN_MS = 60_000;
-/** The least height of a block's text as drawn, in pixels: below it the type is too small to read comfortably. */
-const TEXT_MIN_PX = 11;
 /** How far one press of a zoom button may move the text's size, as a ratio: it must change, and not by a jump that loses the reader's place. */
 const ZOOM_RATIO_MAX = 1.5;
 /** How far inside a toolbox block's corner it is grabbed, and how far from the workspace's right and bottom edges it is dropped, in pixels. */
@@ -107,7 +106,7 @@ for (const window of WINDOWS) {
 
     test(`the blocks' type is readable ${where}`, async ({ page }) => {
       await openBlocks(page, window, scheme);
-      expect(await smallestText(page)).toBeGreaterThanOrEqual(TEXT_MIN_PX);
+      expect(await smallestText(page)).toBeGreaterThanOrEqual(BLOCK_TEXT_MIN_PX);
     });
 
     test(`no block is cut at the workspace's edge ${where} without a cue that there is more to scroll to`, async ({
