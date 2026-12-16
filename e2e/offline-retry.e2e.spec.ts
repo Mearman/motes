@@ -41,9 +41,7 @@ function precachedIcon(): string {
  * @returns Its path on the server, from the root.
  */
 function servedWheel(): string {
-  const wheels = readdirSync(join(DIST, PYODIDE_DIRECTORY)).filter((name) =>
-    name.endsWith(".whl"),
-  );
+  const wheels = readdirSync(join(DIST, PYODIDE_DIRECTORY)).filter((name) => name.endsWith(".whl"));
   const [wheel] = wheels;
   if (wheel === undefined || wheels.length > 1) {
     throw new Error(`expected one wheel in the build, found ${JSON.stringify(wheels)}`);

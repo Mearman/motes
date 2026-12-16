@@ -8,7 +8,10 @@ describe("a failed wait that carries its evidence", () => {
   const status = "Not ready to work offline: https://motes.invalid/pyodide/motes.whl answered 503";
   const description = [
     `page state: ${JSON.stringify({ status })}`,
-    ...Array.from({ length: LONG_LOG_LINES }, (_, index) => `${String(index)} ms: worker installing`),
+    ...Array.from(
+      { length: LONG_LOG_LINES },
+      (_, index) => `${String(index)} ms: worker installing`,
+    ),
   ].join("\n");
 
   it("keeps the failure's own message and adds the whole description to it, however long", () => {

@@ -13,7 +13,7 @@ export type OfflineState =
   | { readonly kind: "ready"; readonly stored: number | undefined }
   /** The shell is cached, but the Python runtime is not fetched while the browser asks to save data. */
   | { readonly kind: "deferred" }
-  /** The service worker did not install, so nothing is cached; the app tries again by itself, after a pause that grows with each failure. */
+  /** An attempt stopped short: the service worker did not install, or a file of the shell or of the Python runtime could not be cached. The app tries again by itself, after a pause that grows with each failure, keeping every file already cached. */
   | {
       readonly kind: "retrying";
       readonly message: string;
@@ -22,13 +22,15 @@ export type OfflineState =
       /** How many attempts the app makes before it stops and leaves the retry to the user. */
       readonly attempts: number;
     }
-  /** Installing the service worker or fetching the Python runtime failed and the app has stopped trying, so the app would not work offline. */
+  /** Installing the service worker or caching a file of the shell or of the Python runtime failed on every attempt and the app has stopped trying, so the app would not work offline. */
   | { readonly kind: "failed"; readonly message: string };
 
 /** How a preparation ended when it did not report its own final state. */
 export type PreparationOutcome =
-  /** It reported `ready`, `deferred` or `failed` itself. */
+  /** It reported `ready` or `deferred` itself. */
   | { readonly kind: "finished" }
+  /** The service worker controls the page, but a file of the shell or of the Python runtime could not be fetched or stored, as when the server answers an error while a deployment settles. The files it stored stay cached, so another attempt fetches only the rest. */
+  | { readonly kind: "not-cached"; readonly message: string }
   /** The service worker never took control of the page because it failed to install or to register, so nothing was cached and nothing was reported. */
   | { readonly kind: "not-installed"; readonly message: string };
 
@@ -102,7 +104,7 @@ async function restoreShell(preparation: OfflinePreparation): Promise<string | u
 /**
  * Makes the app work offline after one visit: waits for the service worker to cache the shell and control the page, deletes the caches of an earlier Python runtime, then fetches every Python runtime file its cache lacks, one after another, through the service worker, which stores each in that cache as the Python worker's own request would, reporting progress in bytes. Reports `ready` only once every file of the shell's precache and of the Python runtime reads back from its cache, storing any file of the shell the install lost.
  * @param preparation - What it reads and where it reports.
- * @returns Settles when it has reported its last state, or with the reason the service worker failed to install, which it leaves to the caller to report.
+ * @returns Settles when it has reported its last state, or with the reason the service worker failed to install or a file could not be cached, which it leaves to the caller to report or retry.
  */
 export async function prepareOffline(preparation: OfflinePreparation): Promise<PreparationOutcome> {
   const { cache: name, caches, files, report } = preparation;
@@ -122,14 +124,10 @@ export async function prepareOffline(preparation: OfflinePreparation): Promise<P
   try {
     const lost = await restoreShell(preparation);
     if (lost !== undefined) {
-      report({ kind: "failed", message: `${lost} was not stored in the app's cache` });
-
-      return { kind: "finished" };
+      return { kind: "not-cached", message: `${lost} was not stored in the app's cache` };
     }
   } catch (error) {
-    report({ kind: "failed", message: error instanceof Error ? error.message : String(error) });
-
-    return { kind: "finished" };
+    return { kind: "not-cached", message: error instanceof Error ? error.message : String(error) };
   }
   const stored = async (file: PythonRuntimeAddress): Promise<boolean> =>
     (await (await caches.open(name)).match(file.url)) !== undefined;
@@ -166,9 +164,7 @@ export async function prepareOffline(preparation: OfflinePreparation): Promise<P
       done += file.bytes;
     }, Promise.resolve());
   } catch (error) {
-    report({ kind: "failed", message: error instanceof Error ? error.message : String(error) });
-
-    return { kind: "finished" };
+    return { kind: "not-cached", message: error instanceof Error ? error.message : String(error) };
   }
   report({ kind: "ready", stored: await preparation.stored() });
 

@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 import { INSTALL_ATTEMPTS, installWithRetries } from "../src/offline/install-retry.ts";
 import { prepareOffline } from "../src/offline/offline-cache.ts";
 import type { PrecacheEntry } from "../src/offline/precache-manifest.ts";
-import type { CacheStore, OfflinePreparation, OfflineState } from "../src/offline/offline-cache.ts";
+import type {
+  CacheStore,
+  OfflinePreparation,
+  OfflineState,
+  PreparationOutcome,
+} from "../src/offline/offline-cache.ts";
 
 const CACHE = "motes-python-runtime-new";
 const PREFIX = "motes-python-runtime-";
@@ -54,29 +59,33 @@ class MemoryCaches implements CacheStore {
 /**
  * Runs a preparation against memory caches and records every state it reports.
  * @param overrides - What differs from a visit whose service worker stores every fetched file.
- * @returns The states reported, in order, and the caches.
+ * @returns The states reported, in order, how the preparation ended and the caches.
  */
 async function run(
   overrides: Partial<OfflinePreparation> & { readonly caches?: MemoryCaches },
-): Promise<{ states: OfflineState[]; caches: MemoryCaches }> {
+): Promise<{ states: OfflineState[]; outcome: PreparationOutcome; caches: MemoryCaches }> {
   const caches = overrides.caches ?? new MemoryCaches();
   const states: OfflineState[] = [];
-  await prepareOffline(preparation(overrides, caches, states));
+  const outcome = await prepareOffline(
+    preparation(overrides, caches, (state) => {
+      states.push(state);
+    }),
+  );
 
-  return { caches, states };
+  return { caches, outcome, states };
 }
 
 /**
  * A preparation against memory caches whose service worker stores every fetched file, with the given differences.
  * @param overrides - What differs from that visit.
  * @param caches - The caches it reads and the fake service worker writes.
- * @param states - Receives every state it reports.
+ * @param report - Receives every state it reports.
  * @returns The preparation.
  */
 function preparation(
   overrides: Partial<OfflinePreparation>,
   caches: MemoryCaches,
-  states: OfflineState[],
+  report: (state: OfflineState) => void,
 ): OfflinePreparation {
   return {
     cache: CACHE,
@@ -89,9 +98,7 @@ function preparation(
     files: FILES,
     pause: async () => Promise.resolve(),
     reads: READS,
-    report: (state) => {
-      states.push(state);
-    },
+    report,
     precache: undefined,
     stalePrefix: PREFIX,
     stored: async () => Promise.resolve(undefined),
@@ -133,19 +140,20 @@ async function retried(
 ): Promise<Retried> {
   const caches = overrides.caches ?? new MemoryCaches();
   const states: OfflineState[] = [];
+  const report = (state: OfflineState): void => {
+    states.push(state);
+  };
   let reinstalls = 0;
   const installed = await installWithRetries(
     {
-      attempt: async () => prepareOffline(preparation(overrides, caches, states)),
+      attempt: async () => prepareOffline(preparation(overrides, caches, report)),
       pause: async () => Promise.resolve(),
       reinstall: async () => {
         reinstalls += 1;
 
         return Promise.resolve();
       },
-      report: (state) => {
-        states.push(state);
-      },
+      report,
     },
     false,
   );
@@ -234,23 +242,9 @@ describe("preparing for offline use", () => {
   });
 
   it("hands back the reason, and caches nothing, when the service worker fails to install", async () => {
-    const caches = new MemoryCaches();
-    const states: OfflineState[] = [];
-    const outcome = await prepareOffline({
-      cache: CACHE,
-      caches,
+    const { caches, outcome, states } = await run({
       controlled: Promise.reject(new Error("the service worker failed to install")),
       fetchFile: async () => Promise.reject(new Error("nothing is fetched")),
-      files: FILES,
-      pause: async () => Promise.resolve(),
-      precache: undefined,
-      reads: READS,
-      report: (state) => {
-        states.push(state);
-      },
-      stalePrefix: PREFIX,
-      stored: async () => Promise.resolve(undefined),
-      wait: false,
     });
     expect(outcome).toEqual({
       kind: "not-installed",
@@ -260,10 +254,11 @@ describe("preparing for offline use", () => {
     expect(caches.stores.size).toBe(0);
   });
 
-  it("fails rather than reporting ready when the service worker never stores a fetched file", async () => {
-    const { states } = await run({ fetchFile: async () => Promise.resolve() });
-    expect(states.at(-1)).toEqual({
-      kind: "failed",
+  it("hands back the file rather than reporting ready when the service worker never stores a fetched file", async () => {
+    const { outcome, states } = await run({ fetchFile: async () => Promise.resolve() });
+    expect(states.some((state) => state.kind === "ready")).toBe(false);
+    expect(outcome).toEqual({
+      kind: "not-cached",
       message: `${FILES[0]?.url ?? ""} was fetched but not stored`,
     });
   });
@@ -289,11 +284,12 @@ describe("preparing for offline use", () => {
     expect(states.at(-1)?.kind).toBe("ready");
   });
 
-  it("reports a failed fetch with its reason", async () => {
-    const { states } = await run({
+  it("hands back a failed fetch with its reason, for the caller to retry or report", async () => {
+    const { outcome, states } = await run({
       fetchFile: async () => Promise.reject(new Error("offline")),
     });
-    expect(states.at(-1)).toEqual({ kind: "failed", message: "offline" });
+    expect(states.some((state) => state.kind === "ready" || state.kind === "failed")).toBe(false);
+    expect(outcome).toEqual({ kind: "not-cached", message: "offline" });
   });
 
   it("waits for the user while the browser asks to save data, and fetches nothing", async () => {
@@ -327,10 +323,9 @@ describe("preparing for offline use", () => {
     expect([...caches.stores.keys()].sort()).toEqual([CACHE, "workbox-precache-v2"]);
   });
   describe("the shell the service worker precaches", () => {
-
     it("is not ready, and says which file is missing, while an entry of the shell was never stored", async () => {
       const caches = withPrecache(SHELL.slice(0, 2));
-      const { states } = await run({
+      const { outcome, states } = await run({
         caches,
         precache: {
           cache: PRECACHE,
@@ -339,8 +334,8 @@ describe("preparing for offline use", () => {
         },
       });
       expect(states.some((state) => state.kind === "ready")).toBe(false);
-      expect(states.at(-1)).toEqual({
-        kind: "failed",
+      expect(outcome).toEqual({
+        kind: "not-cached",
         message: `${SHELL[2]?.url ?? ""} was not stored in the app's cache`,
       });
     });
