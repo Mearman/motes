@@ -29,6 +29,7 @@ import {
   statusDivider,
   statusItem,
   statusSpacer,
+  touchTarget,
   wideOnly,
 } from "./workbench.css.ts";
 
@@ -105,7 +106,7 @@ export function StatusBar(): ReactElement {
         <ActionIcon
           aria-label={layout.bottomOpen ? "Hide the bottom panel" : "Show the bottom panel"}
           aria-pressed={layout.bottomOpen}
-          className={problemBadge}
+          className={`${problemBadge} ${touchTarget}`}
           color={layout.bottomOpen ? "moss" : "gray"}
           onClick={layout.toggleBottom}
           size="sm"
@@ -118,6 +119,7 @@ export function StatusBar(): ReactElement {
       <Tooltip label={`Use the ${other} colour scheme`}>
         <ActionIcon
           aria-label={`Use the ${other} colour scheme`}
+          className={touchTarget}
           color="gray"
           onClick={() => {
             setColorScheme(other);
@@ -134,6 +136,7 @@ export function StatusBar(): ReactElement {
       <Tooltip label="Copy a link to this page">
         <ActionIcon
           aria-label="Copy a link to this page"
+          className={touchTarget}
           color="gray"
           onClick={() => {
             void copyLink();

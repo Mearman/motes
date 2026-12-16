@@ -1,9 +1,11 @@
 import { em, rem } from "@mantine/core";
 import { globalStyle, keyframes, style } from "@vanilla-extract/css";
 import { vars, workbench } from "../theme/theme.ts";
-import { ACTIVITY_WIDTH, STATUS_HEIGHT } from "./sizes.ts";
+import { ACTIVITY_WIDTH, TOUCH_TARGET_PX } from "./sizes.ts";
 
 const ACCENT_WIDTH_PX = 3;
+/** How opaque an activity that is unavailable is drawn. */
+const UNAVAILABLE_OPACITY = 0.65;
 const ACCENT_BAR = rem(ACCENT_WIDTH_PX);
 /** How far the open activity's accent bar stops short of its button's top and bottom, in pixels. */
 const ACCENT_INSET_PX = 8;
@@ -127,9 +129,10 @@ export const activity = style({
       position: "absolute",
       width: ACCENT_BAR,
     },
+    // Dimmed to read as unavailable, yet legible: pressing it says why.
     "&[data-disabled]": {
       cursor: "not-allowed",
-      opacity: 0.42,
+      opacity: UNAVAILABLE_OPACITY,
     },
   },
   "@media": { "(prefers-reduced-motion: reduce)": { transition: "none" } },
@@ -402,7 +405,8 @@ export const problemDot = style({
 export const notifications = style({
   selectors: {
     '&&[data-position="bottom-right"]': {
-      bottom: `calc(${rem(STATUS_HEIGHT)} + ${vars.spacing.sm})`,
+      // The status bar's height, which the app shell sets for each window width.
+      bottom: `calc(var(--app-shell-footer-height) + ${vars.spacing.sm})`,
     },
   },
 });
@@ -435,4 +439,12 @@ export const tabPanel = style({
   overflow: "auto",
   scrollbarColor: `${workbench.scrollbarThumb} transparent`,
   scrollbarWidth: "thin",
+});
+
+/** A phone's width: Mantine's `sm` breakpoint, as the workbench's. */
+const PHONE = "screen and (max-width: 47.99em)";
+
+/** An icon button that a finger presses on a phone, where it grows to a touch target; a wider window keeps it compact for a pointer. */
+export const touchTarget = style({
+  "@media": { [PHONE]: { minHeight: rem(TOUCH_TARGET_PX), minWidth: rem(TOUCH_TARGET_PX) } },
 });

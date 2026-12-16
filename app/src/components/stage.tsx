@@ -31,6 +31,7 @@ import { cellAt, placementOf } from "../model/stage-geometry.ts";
 import { useLayout } from "../workbench/layout.tsx";
 import { announce } from "../workbench/output-log.ts";
 import { InSlot, RUN_SLOT } from "../workbench/slots.tsx";
+import { touchTarget } from "../workbench/workbench.css.ts";
 import { AgentCanvas } from "./agent-canvas.tsx";
 import { MetricsPlot, plotHeight } from "./metrics-plot.tsx";
 import { PixelCanvas } from "./pixel-canvas.tsx";
@@ -482,6 +483,7 @@ export function Stage(props: StageProps): ReactElement {
                 <Tooltip label="Copy digest">
                   <ActionIcon
                     aria-label="Copy digest"
+                    className={touchTarget}
                     color="gray"
                     onClick={() => {
                       if (frame !== undefined) {
