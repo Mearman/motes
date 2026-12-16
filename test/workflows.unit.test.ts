@@ -427,7 +427,6 @@ describe("GitHub Actions workflows", () => {
     const MODEL_SECONDS = 60;
     /** Models the registry may gain before the shard count must be revisited, so a new model does not by itself fail the budget in the change that adds it. */
     const HEADROOM_MODELS = 1;
-    const SECONDS_PER_MINUTE = 60;
 
     /**
      * The shard count the job's matrix and its Playwright step agree on.
