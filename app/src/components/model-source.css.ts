@@ -16,6 +16,12 @@ export const sourceHeader = style({
   paddingBottom: vars.spacing.xs,
 });
 
+/** The width of a field of the Python run form in pixels: its label and the digits of the largest seed or count of ticks, so the form is one row on a phone. */
+const PYTHON_FIELD_PX = 92;
+
+/** A field of the Python run form. */
+export const pythonField = style({ flex: "none", width: rem(PYTHON_FIELD_PX) });
+
 /** Framed footer container holding Python seed/ticks controls and output. */
 export const pythonPanel = style({
   backgroundColor: workbench.surfaceSubtle,

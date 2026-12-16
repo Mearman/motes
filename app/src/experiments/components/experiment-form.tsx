@@ -11,7 +11,6 @@ import {
   Stack,
   Text,
   Title,
-  VisuallyHidden,
 } from "@mantine/core";
 import IconPlus from "@tabler/icons-react/icons/IconPlus";
 import { useId } from "react";
@@ -391,9 +390,9 @@ export function ExperimentForm(props: ExperimentFormProps): ReactElement {
 
   return (
     <Fieldset
+      aria-label="Experiment settings"
       className={form}
       disabled={locked}
-      legend={<VisuallyHidden>Experiment settings</VisuallyHidden>}
       variant="unstyled"
     >
       <Paper

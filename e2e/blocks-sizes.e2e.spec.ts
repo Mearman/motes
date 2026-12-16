@@ -141,6 +141,11 @@ for (const window of WINDOWS) {
           .locator(".blocklySvg > .blocklyWorkspace > .blocklyBlockCanvas .blocklyDraggable")
           .count();
       const before = await count();
+      // A phone starts with the workspace alone, and its categories a button away.
+      const categories = blocks.getByRole("button", { name: "Show the block categories" });
+      if ((await categories.getAttribute("aria-pressed")) !== "true") {
+        await categories.click();
+      }
       await blocks.locator(".blocklyToolboxCategory, .blocklyTreeRow").first().click();
       const flyout = page.locator(".blocklyFlyout .blocklyDraggable").first();
       await expect(flyout).toBeVisible({ timeout: OPEN_MS });
