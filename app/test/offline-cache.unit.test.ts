@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { INSTALL_ATTEMPTS, installWithRetries } from "../src/offline/install-retry.ts";
 import { prepareOffline } from "../src/offline/offline-cache.ts";
 import type { PrecacheEntry } from "../src/offline/precache-manifest.ts";
 import type { CacheStore, OfflinePreparation, OfflineState } from "../src/offline/offline-cache.ts";
@@ -60,7 +61,24 @@ async function run(
 ): Promise<{ states: OfflineState[]; caches: MemoryCaches }> {
   const caches = overrides.caches ?? new MemoryCaches();
   const states: OfflineState[] = [];
-  await prepareOffline({
+  await prepareOffline(preparation(overrides, caches, states));
+
+  return { caches, states };
+}
+
+/**
+ * A preparation against memory caches whose service worker stores every fetched file, with the given differences.
+ * @param overrides - What differs from that visit.
+ * @param caches - The caches it reads and the fake service worker writes.
+ * @param states - Receives every state it reports.
+ * @returns The preparation.
+ */
+function preparation(
+  overrides: Partial<OfflinePreparation>,
+  caches: MemoryCaches,
+  states: OfflineState[],
+): OfflinePreparation {
+  return {
     cache: CACHE,
     controlled: Promise.resolve(),
     fetchFile: async (url) => {
@@ -80,9 +98,95 @@ async function run(
     wait: false,
     ...overrides,
     caches,
-  });
+  };
+}
 
-  return { caches, states };
+/**
+ * The memory caches with the precache holding the given entries of the shell.
+ * @param held - The entries the precache holds.
+ * @returns The caches.
+ */
+function withPrecache(held: readonly PrecacheEntry[]): MemoryCaches {
+  const caches = new MemoryCaches();
+  caches.stores.set(PRECACHE, new Set(held.map((entry) => entry.key)));
+
+  return caches;
+}
+
+/** What retrying a preparation did. */
+interface Retried {
+  readonly states: OfflineState[];
+  readonly caches: MemoryCaches;
+  /** How many times the service worker was registered again. */
+  readonly reinstalls: number;
+  /** Whether the retry ended with the service worker installed. */
+  readonly installed: boolean;
+}
+
+/**
+ * Runs preparations against memory caches through the install retry, as the page does, with no real pauses.
+ * @param overrides - What differs from a visit whose service worker stores every fetched file.
+ * @returns What the retry did.
+ */
+async function retried(
+  overrides: Partial<OfflinePreparation> & { readonly caches?: MemoryCaches },
+): Promise<Retried> {
+  const caches = overrides.caches ?? new MemoryCaches();
+  const states: OfflineState[] = [];
+  let reinstalls = 0;
+  const installed = await installWithRetries(
+    {
+      attempt: async () => prepareOffline(preparation(overrides, caches, states)),
+      pause: async () => Promise.resolve(),
+      reinstall: async () => {
+        reinstalls += 1;
+
+        return Promise.resolve();
+      },
+      report: (state) => {
+        states.push(state);
+      },
+    },
+    false,
+  );
+
+  return { caches, installed, reinstalls, states };
+}
+
+/**
+ * The message a fetch of a file that the server refused gives.
+ * @param url - The file.
+ * @returns The message.
+ */
+function refusal(url: string): string {
+  return `${url} answered 503`;
+}
+
+/**
+ * A fetch that answers a server error the first time it is asked for one file, as a server still settling after a deployment can, and otherwise stores what it fetches as the service worker does.
+ * @param caches - Where the fake service worker stores fetched files.
+ * @param refused - The file refused once.
+ * @returns The fetch, and how many times each file was asked for.
+ */
+function refusingOnce(
+  caches: MemoryCaches,
+  refused: string,
+): { readonly fetchFile: (url: string) => Promise<void>; readonly asked: Map<string, number> } {
+  const asked = new Map<string, number>();
+
+  return {
+    asked,
+    fetchFile: async (url) => {
+      const count = (asked.get(url) ?? 0) + 1;
+      asked.set(url, count);
+      if (url === refused && count === 1) {
+        return Promise.reject(new Error(refusal(url)));
+      }
+      caches.put(url);
+
+      return Promise.resolve();
+    },
+  };
 }
 
 describe("preparing for offline use", () => {
@@ -223,13 +327,6 @@ describe("preparing for offline use", () => {
     expect([...caches.stores.keys()].sort()).toEqual([CACHE, "workbox-precache-v2"]);
   });
   describe("the shell the service worker precaches", () => {
-    /** The memory caches with the precache holding the given entries of the shell. */
-    function withPrecache(held: readonly PrecacheEntry[]): MemoryCaches {
-      const caches = new MemoryCaches();
-      caches.stores.set(PRECACHE, new Set(held.map((entry) => entry.key)));
-
-      return caches;
-    }
 
     it("is not ready, and says which file is missing, while an entry of the shell was never stored", async () => {
       const caches = withPrecache(SHELL.slice(0, 2));
@@ -286,5 +383,97 @@ describe("preparing for offline use", () => {
       expect(restored).toBe(0);
       expect(states.at(-1)?.kind).toBe("ready");
     });
+  });
+});
+
+describe("retrying a preparation that a server error cut short", () => {
+  const second = FILES[1]?.url ?? "";
+
+  it("fetches a Python runtime file again after the server refused it once, without registering the service worker again, and is then ready", async () => {
+    const caches = new MemoryCaches();
+    const { asked, fetchFile } = refusingOnce(caches, second);
+    const { installed, reinstalls, states } = await retried({ caches, fetchFile });
+    expect(states).toContainEqual({
+      attempt: 1,
+      attempts: INSTALL_ATTEMPTS,
+      kind: "retrying",
+      message: refusal(second),
+    });
+    expect(states.at(-1)?.kind).toBe("ready");
+    expect(reinstalls).toBe(0);
+    expect(installed).toBe(true);
+    // The file the first attempt stored is not fetched again.
+    expect(asked.get(FILES[0]?.url ?? "")).toBe(1);
+    expect([...(caches.stores.get(CACHE) ?? [])].sort()).toEqual(FILES.map((file) => file.url));
+  });
+
+  it("stops with the server's refusal once every attempt has failed, and leaves the installed service worker registered", async () => {
+    let fetches = 0;
+    const { installed, reinstalls, states } = await retried({
+      fetchFile: async (url) => {
+        fetches += 1;
+
+        return Promise.reject(new Error(refusal(url)));
+      },
+    });
+    expect(fetches).toBe(INSTALL_ATTEMPTS);
+    expect(states.at(-1)).toEqual({ kind: "failed", message: refusal(FILES[0]?.url ?? "") });
+    expect(reinstalls).toBe(0);
+    expect(installed).toBe(true);
+  });
+
+  it("restores a file of the shell again after the server refused it once, and is then ready", async () => {
+    const caches = withPrecache(SHELL.slice(0, 2));
+    const lost = SHELL[2] ?? { key: "", url: "" };
+    let refused = false;
+    const { reinstalls, states } = await retried({
+      caches,
+      precache: {
+        cache: PRECACHE,
+        entries: async () => Promise.resolve(SHELL),
+        restore: async (entry: PrecacheEntry) => {
+          if (!refused) {
+            refused = true;
+
+            return Promise.reject(new Error(refusal(entry.url)));
+          }
+          caches.stores.get(PRECACHE)?.add(entry.key);
+
+          return Promise.resolve();
+        },
+      },
+    });
+    expect(states).toContainEqual(
+      expect.objectContaining({ kind: "retrying", message: refusal(lost.url) }),
+    );
+    expect(states.at(-1)?.kind).toBe("ready");
+    expect(reinstalls).toBe(0);
+  });
+
+  it("reads the shell's manifest again after the server refused it once, and is then ready", async () => {
+    const caches = withPrecache(SHELL);
+    const script = "https://motes.invalid/sw.js";
+    let refused = false;
+    const { reinstalls, states } = await retried({
+      caches,
+      precache: {
+        cache: PRECACHE,
+        entries: async () => {
+          if (!refused) {
+            refused = true;
+
+            return Promise.reject(new Error(refusal(script)));
+          }
+
+          return Promise.resolve(SHELL);
+        },
+        restore: async () => Promise.resolve(),
+      },
+    });
+    expect(states).toContainEqual(
+      expect.objectContaining({ kind: "retrying", message: refusal(script) }),
+    );
+    expect(states.at(-1)?.kind).toBe("ready");
+    expect(reinstalls).toBe(0);
   });
 });
