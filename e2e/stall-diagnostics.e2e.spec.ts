@@ -44,7 +44,8 @@ test("a page's diagnostics name a stalled main thread, a request that never answ
 
   expect(collected.pendingRequests.map((request) => request.url)).toEqual([`${ORIGIN}/hang`]);
   const stalls = stallsOf(collected);
-  const seen = stalls.longTaskApi ? stalls.longTasks : stalls.lateTicks;
+  // Late ticks are kept in every engine, long tasks only where the engine has them.
+  const seen = stalls.longTaskApi ? [...stalls.longTasks, ...stalls.lateTicks] : stalls.lateTicks;
   expect(Math.max(0, ...seen.map((entry) => entry.durationMs))).toBeGreaterThan(STALL_FLOOR_MS);
   expect(collected.page).toMatchObject({ serviceWorker: { supported: expect.any(Boolean) } });
 });
