@@ -55,15 +55,18 @@ test("a test that failed carries the diagnostics as an attachment, and one that 
   diagnostics,
 }) => {
   const attached: { name: string; body: string }[] = [];
-  const attach: Attaching["attach"] = (name, options) => {
+  const attach: Attaching["attach"] = async (name, options) => {
     attached.push({ body: String(options?.body), name });
-
-    return Promise.resolve();
+    await Promise.resolve();
   };
 
-  expect(await attachIfFailed({ attach, expectedStatus: "passed", status: "passed" }, diagnostics)).toBe(false);
+  expect(
+    await attachIfFailed({ attach, expectedStatus: "passed", status: "passed" }, diagnostics),
+  ).toBe(false);
   expect(attached).toEqual([]);
-  expect(await attachIfFailed({ attach, expectedStatus: "passed", status: "timedOut" }, diagnostics)).toBe(true);
+  expect(
+    await attachIfFailed({ attach, expectedStatus: "passed", status: "timedOut" }, diagnostics),
+  ).toBe(true);
   expect(attached.map((attachment) => attachment.name)).toEqual([DIAGNOSTICS_ATTACHMENT]);
   expect(JSON.parse(attached[0]?.body ?? "")).toHaveProperty("pendingRequests");
   expect(JSON.parse(attached[0]?.body ?? "")).toHaveProperty("page");
