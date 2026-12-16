@@ -24,7 +24,7 @@ import IconPlayerSkipBack from "@tabler/icons-react/icons/IconPlayerSkipBack";
 import IconPlayerTrackNext from "@tabler/icons-react/icons/IconPlayerTrackNext";
 import IconPlayerTrackPrev from "@tabler/icons-react/icons/IconPlayerTrackPrev";
 import { useElementSize } from "@mantine/hooks";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { KeyboardEvent, PointerEvent, ReactElement, ReactNode, RefObject } from "react";
 import type { AgentLayerSpec, ModelDefinition } from "@mearman/motes-wasm";
 import type { FrameResponse, LayerInfo, ViewOptions } from "@mearman/motes/web";
@@ -313,32 +313,39 @@ function ModelSummary(props: ModelSummaryProps): ReactElement {
   const { text } = props;
   const [whole, setWhole] = useState(false);
   const [cut, setCut] = useState(false);
-  const [element, setElement] = useState<HTMLParagraphElement | null>(null);
-  // Whether the lines cut the text short depends on the width it is laid out in, so it is read again whenever its box changes size; while it shows whole it is not cut, so the button stays to cut it again.
+  const [row, setRow] = useState<HTMLDivElement | null>(null);
+  const textRef = useRef<HTMLParagraphElement>(null);
+  // Whether the lines cut the text short depends on the width it is laid out in, so it is read again whenever the row's box changes size; while it shows whole it is not cut, so the button stays to cut it again. The row is watched rather than the text because the button's appearing narrows the text, and the text is measured in the next frame rather than in the observer's callback: reading its heights there forces a layout while the observer delivers, which WebKit reports as a ResizeObserver loop when the page is still settling.
   useEffect(() => {
-    if (element === null) {
+    if (row === null) {
       return undefined;
     }
+    let frame = 0;
     const observer = new ResizeObserver(() => {
-      if (element.dataset.whole === undefined) {
-        setCut(element.scrollHeight > element.clientHeight);
-      }
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const element = textRef.current;
+        if (element !== null && element.dataset.whole === undefined) {
+          setCut(element.scrollHeight > element.clientHeight);
+        }
+      });
     });
-    observer.observe(element);
+    observer.observe(row);
 
     return () => {
+      cancelAnimationFrame(frame);
       observer.disconnect();
     };
-  }, [element]);
+  }, [row]);
 
   return (
     // The button shares the summary's line, so its appearing once the summary is measured moves nothing below.
-    <div className={summaryRow}>
+    <div className={summaryRow} ref={setRow}>
       <Text
         c="dimmed"
         data-whole={whole ? "" : undefined}
         {...(whole ? {} : { className: summaryClass, lineClamp: SUMMARY_LINES })}
-        ref={setElement}
+        ref={textRef}
         size="sm"
         title={text}
       >
