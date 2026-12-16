@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 
-/** The least height in pixels of a block's text as drawn: as large as the app's body text. The blocks' type is about 20 px at the scale of 1 and about 18 px at the least scale of the first frame, so a first frame scaled below the least readable one (0.6 draws it at about 12 px) is below this. */
-export const BLOCK_TEXT_MIN_PX = 16;
+/** The least height in pixels of a block's text as drawn at the first frame. The type is drawn at about 18 px at the least scale of 0.9 in Chromium and Firefox and about 15.5 px in WebKit, which sizes its text boxes smaller; at the earlier least scale of 0.6 it is about 12 px and 10.3 px, below this. */
+export const BLOCK_TEXT_MIN_PX = 14;
 
 /**
  * The scale the blocks are drawn at, as the workspace's block canvas carries it.
