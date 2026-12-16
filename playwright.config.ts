@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import type { PlaywrightTestConfig } from "@playwright/test";
 import { FIREFOX_HEADLESS, launchOptionsFor } from "./e2e/engine-launch.ts";
 import { NEXT_BUILD_COMMAND } from "./e2e/support/next-build.ts";
 
@@ -31,7 +32,8 @@ const TEST_HANG_GUARD_MS = 180_000;
 /** A click, fill, navigation or awaited event that never settles fails at that call, naming it, instead of holding the test until a spec's own longer limit: Playwright leaves both unbounded by default. */
 const ACTION_HANG_GUARD_MS = 60_000;
 
-export default defineConfig({
+/** Everything of the configuration but the server it checks the app against, which the checks that need no app (`playwright.wasm.config.ts`) share. */
+export const commonConfig = {
   // Every test builds its own context and shares nothing, so tests run in parallel and a shard (`--shard`) takes whole tests, not whole files: one file holds most of the suite's work.
   fullyParallel: true,
   // A check left focused with `only` makes every other check not run, which a green run would hide.
@@ -57,6 +59,10 @@ export default defineConfig({
     // A failure leaves a trace (actions, DOM snapshots, network, console) to read afterwards; a passing test keeps nothing.
     trace: "retain-on-failure",
   },
+} satisfies PlaywrightTestConfig;
+
+export default defineConfig({
+  ...commonConfig,
   ...(DEPLOYED === undefined
     ? {
         webServer: {
