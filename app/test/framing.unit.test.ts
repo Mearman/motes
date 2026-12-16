@@ -46,8 +46,8 @@ const WIDEST_PROGRAM = 6000;
 const PROGRAM_WIDTHS = [NARROW_PROGRAM, MIDDLE_PROGRAM, WIDE_PROGRAM, WIDEST_PROGRAM] as const;
 const VIEW_HEIGHT_PX = 800;
 const BLOCK_HEIGHT = 20;
-/** Where a block below the first screen starts, in workspace units: further down than the first screen reaches at the least scale, with room to spare. */
-const BELOW_FIRST_SCREEN_TOP = 5 * VIEW_HEIGHT_PX;
+/** Where a block below the first screen starts, in workspace units: a view's height further down than the first screen reaches at the least scale. */
+const BELOW_FIRST_SCREEN_TOP = VIEW_HEIGHT_PX / FIRST_FRAME.minScale + VIEW_HEIGHT_PX;
 
 /**
  * The height of the blocks' type in workspace units.
