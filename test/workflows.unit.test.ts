@@ -87,41 +87,17 @@ function namesEnvironment(job: Readonly<Record<string, unknown>>): boolean {
   );
 }
 
-const LIVE_BUILD = join(import.meta.dirname, "..", "scripts", "live-build.sh");
-
 /** The permissions of a stub the script runs: read and execute for everyone, write for the owner. */
 const EXECUTABLE = 0o755;
 
-/** Stand-ins for the two network tools `scripts/live-build.sh` calls: `curl` serves `version.json` naming `STUB_SERVED`, and `gh` answers the comparison API with `STUB_STATUS`. */
-const STUBS = mkdtempSync(join(tmpdir(), "live-build-stubs-"));
-writeFileSync(join(STUBS, "curl"), '#!/bin/sh\nprintf \'{"build":"%s"}\' "$STUB_SERVED"\n');
-writeFileSync(join(STUBS, "gh"), "#!/bin/sh\nprintf '%s\\n' \"$STUB_STATUS\"\n");
-chmodSync(join(STUBS, "curl"), EXECUTABLE);
+/** A stand-in for the GitHub CLI, which the tag step calls: it succeeds and prints nothing. */
+const STUBS = mkdtempSync(join(tmpdir(), "workflow-stubs-"));
+writeFileSync(join(STUBS, "gh"), "#!/bin/sh\nexit 0\n");
 chmodSync(join(STUBS, "gh"), EXECUTABLE);
 
-/**
- * Runs the live-build script against a site serving a build whose comparison with the commit is the given status.
- * @param command - The script's subcommand.
- * @param status - What the comparison API reports for the commit relative to the served build.
- * @returns The exit status and both output streams.
- */
-function liveBuild(command: "relation" | "wait", status: string) {
-  const result = spawnSync(LIVE_BUILD, [command, "https://example.com/site/", "commit-sha"], {
-    encoding: "utf8",
-    env: {
-      ...process.env,
-      PATH: `${STUBS}:${process.env.PATH ?? ""}`,
-      GITHUB_REPOSITORY: "owner/repo",
-      GITHUB_STEP_SUMMARY: "",
-      MOTES_WAIT_SECONDS: "0",
-      MOTES_POLL_SECONDS: "0",
-      STUB_SERVED: "served-sha",
-      STUB_STATUS: status,
-    },
-  });
-
-  return { code: result.status, stdout: result.stdout, stderr: result.stderr };
-}
+afterAll(() => {
+  rmSync(STUBS, { recursive: true, force: true });
+});
 
 /**
  * The steps of a job.
@@ -137,16 +113,14 @@ function stepsOf(id: string): Record<string, unknown>[] {
   return steps;
 }
 
-afterAll(() => {
-  rmSync(STUBS, { recursive: true, force: true });
-});
-
 /** The most releases a day the schedule may allow. crates.io refuses a crate's versions past a rolling daily cap (observed as twenty for this crate), so the schedule must leave at least half of it for manual runs and re-runs. */
 const MAX_RELEASES_PER_DAY = 10;
 
 const HOURS_PER_DAY = 24;
 
 const MINUTES_PER_HOUR = 60;
+
+const SECONDS_PER_MINUTE = 60;
 
 /**
  * Reads the `on` mapping of the workflow.
@@ -723,22 +697,24 @@ describe("GitHub Actions workflows", () => {
     }
   });
 
-  it("accepts a live build that is the commit or newer and rejects an older one", () => {
-    const identical = liveBuild("wait", "identical");
-    expect(identical.code).toBe(0);
-    expect(identical.stdout).toContain("the commit itself");
-    const newer = liveBuild("wait", "behind");
-    expect(newer.code).toBe(0);
-    expect(newer.stdout).toContain("a descendant of commit-sha");
-    const older = liveBuild("wait", "ahead");
-    expect(older.code).toBe(1);
-    expect(older.stderr).toContain("commit-sha was not live");
-    expect(older.stderr).toContain("served-sha");
-    expect(liveBuild("wait", "diverged").code).toBe(1);
-  });
-
-  it("names the relation of the live build to the commit", () => {
-    expect(liveBuild("relation", "behind").stdout).toBe("served=served-sha\nlive=newer\n");
-    expect(liveBuild("relation", "ahead").stdout).toBe("served=served-sha\nlive=older\n");
+  it("publishes the facade only after the engine it depends on is listed by the registry, through a bounded wait", () => {
+    const facade = jobs().get("publish-facade");
+    const steps = stepsOf("publish-facade");
+    const wait = steps.findIndex((step) =>
+      /scripts\/wait-for-npm-version\.sh\s+"?@mearman\/motes-wasm"?\s+"\$\{TAG#v\}"/u.test(
+        String(step.run),
+      ),
+    );
+    const publish = steps.findIndex(publishes);
+    expect(wait).toBeGreaterThanOrEqual(0);
+    expect(publish).toBeGreaterThan(wait);
+    expect(steps.findIndex((step) => String(step.uses).startsWith("actions/checkout@"))).toBeLessThan(
+      wait,
+    );
+    expect(steps.filter((step) => /\bnpm view\b/u.test(String(step.run)) && !String(step.run).includes("npm publish"))).toEqual([]);
+    const script = readFileSync(join(import.meta.dirname, "..", "scripts", "wait-for-npm-version.sh"), "utf8");
+    const limit = /MOTES_WAIT_SECONDS:-(\d+)/u.exec(script)?.[1];
+    expect(Number(limit)).toBeGreaterThan(0);
+    expect(Number(facade?.["timeout-minutes"]) * SECONDS_PER_MINUTE).toBeGreaterThan(Number(limit));
   });
 });
