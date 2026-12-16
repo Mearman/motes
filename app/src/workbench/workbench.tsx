@@ -34,6 +34,7 @@ import {
   BOTTOM_HEIGHT,
   HEADER_HEIGHT,
   SIDE_WIDTH,
+  PHONE_STATUS_HEIGHT,
   STATUS_HEIGHT,
 } from "./sizes.ts";
 import type { SideView } from "./dock-layout.ts";
@@ -60,6 +61,7 @@ import {
   paletteButton,
   sidePanel,
   sideTitle,
+  touchTarget,
 } from "./workbench.css.ts";
 
 const ICON = 22;
@@ -132,6 +134,8 @@ export function Workbench(props: WorkbenchProps): ReactElement {
   const narrow = useMediaQuery(NARROW_QUERY, false, { getInitialValueInEffect: false });
   const [navOpen, nav] = useDisclosure(false);
   const [shortcutsOpen, shortcuts] = useDisclosure(false);
+  // Pressing the unavailable Source item says why, since a tap or a click without hovering shows no tooltip; it closes when the pointer or focus leaves.
+  const [sourceReasonShown, sourceReason] = useDisclosure(false);
   const commands = useCommands(shortcuts.open);
   const sideId = useId();
   const bottomId = useId();
@@ -258,7 +262,7 @@ export function Workbench(props: WorkbenchProps): ReactElement {
 
   return (
     <AppShell
-      footer={{ height: STATUS_HEIGHT }}
+      footer={{ height: { base: PHONE_STATUS_HEIGHT, sm: STATUS_HEIGHT } }}
       header={{ height: HEADER_HEIGHT }}
       navbar={{
         breakpoint: "sm",
@@ -271,6 +275,7 @@ export function Workbench(props: WorkbenchProps): ReactElement {
       <AppShell.Header className={header}>
         <Burger
           aria-label={navOpen ? "Close the side panel" : "Open the side panel"}
+          className={touchTarget}
           hiddenFrom="sm"
           onClick={nav.toggle}
           opened={navOpen}
@@ -323,6 +328,7 @@ export function Workbench(props: WorkbenchProps): ReactElement {
         <Tooltip label={withKeys("Keyboard shortcuts", HOTKEYS.shortcuts)}>
           <ActionIcon
             aria-label="Keyboard shortcuts"
+            className={touchTarget}
             color="gray"
             onClick={shortcuts.open}
             size="lg"
@@ -342,6 +348,8 @@ export function Workbench(props: WorkbenchProps): ReactElement {
                 ? withKeys(sourceShown ? "Hide the source" : "Show the source", HOTKEYS.source)
                 : SOURCE_UNAVAILABLE
             }
+            // Controlled only while pressed, so hovering still opens and closes it as usual.
+            {...(!modelOpen && sourceReasonShown ? { opened: true } : {})}
             position="right"
           >
             <ActionIcon
@@ -352,9 +360,12 @@ export function Workbench(props: WorkbenchProps): ReactElement {
               className={activity}
               color={modelOpen && sourceShown ? "moss" : "gray"}
               {...(modelOpen ? {} : { "data-disabled": true })}
+              onBlur={sourceReason.close}
+              onMouseLeave={sourceReason.close}
               onClick={(event) => {
                 if (!modelOpen) {
                   event.preventDefault();
+                  sourceReason.open();
 
                   return;
                 }
@@ -382,6 +393,7 @@ export function Workbench(props: WorkbenchProps): ReactElement {
               <Tooltip label={withKeys("Hide the side panel", HOTKEYS.side)}>
                 <ActionIcon
                   aria-label="Hide the side panel"
+                  className={touchTarget}
                   color="gray"
                   onClick={narrow ? nav.close : layout.toggleSidePanel}
                   size="sm"
