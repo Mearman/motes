@@ -2,6 +2,7 @@ import { expect } from "@playwright/test";
 import { test } from "./stall-diagnostics.ts";
 import type { BrowserContext, Page } from "@playwright/test";
 import { precacheEntries } from "../../app/src/offline/precache-manifest.ts";
+import { withEvidence } from "./failure-report.ts";
 
 /** One visit's download of the whole app, the Python runtime included, about thirty megabytes, on a shared machine or across the internet; this only guards against a hang. */
 export const READY_MS = 300_000;
@@ -85,6 +86,7 @@ const READ_OFFLINE_STATE = `(async () => {
     log: [...(globalThis.motesServiceWorkerLog ?? [])],
     registrations: registrations.map((registration) => registration.scope + " " + worker(registration)),
     status: document.querySelector('[data-testid="offline-status"]')?.outerHTML ?? "no status element",
+    statusText: document.querySelector('[data-testid="offline-status"]')?.textContent ?? "no status element",
   };
 })()`;
 
@@ -185,7 +187,7 @@ export async function watchFaults(
 }
 
 /**
- * Waits for the app to say it works offline: the service worker has cached the shell and the page has cached the Python runtime. When it never does, the test keeps a description of the service worker's install as an attachment, so a first visit that stalls leaves evidence in the report.
+ * Waits for the app to say it works offline: the service worker has cached the shell and the page has cached the Python runtime. When it never does, the test keeps a description of the service worker's install, including the status's own reason, as an attachment and in the failure's message, so a first visit that stalls leaves its evidence in the report and in the log.
  * @param page - The app's page.
  * @param watch - The fault watch of the page's context.
  */
@@ -194,17 +196,18 @@ export async function offlineReady(page: Page, watch: FaultWatch): Promise<void>
   try {
     await expect(status).toHaveAttribute("data-offline", "ready", { timeout: READY_MS });
   } catch (error) {
+    const description = await watch.describeInstall();
     await test.info().attach("service-worker-install.txt", {
-      body: await watch.describeInstall(),
+      body: description,
       contentType: "text/plain",
     });
-    throw error;
+    throw withEvidence(error, "service worker install", description);
   }
   await expect(status).toContainText("Ready to work offline.");
 }
 
 /**
- * Waits for the page to show a build after the user took an update: the waiting service worker must activate, take the page over and reload it. When the page still shows the old build, the test keeps a description of the service worker's registration (which of its installing, waiting and active workers exist and in which state), whether the page's controller changed and the caches, so a stalled activation, a lost message to the waiting worker and a reload that never followed the takeover can be told apart from the report.
+ * Waits for the page to show a build after the user took an update: the waiting service worker must activate, take the page over and reload it. When the page still shows the old build, the test keeps a description of the service worker's registration (which of its installing, waiting and active workers exist and in which state), whether the page's controller changed and the caches, as an attachment and in the failure's message, so a stalled activation, a lost message to the waiting worker and a reload that never followed the takeover can be told apart from the report or the log.
  * @param page - The app's page.
  * @param watch - The fault watch of the page's context.
  * @param build - The build the page must show.
@@ -221,11 +224,12 @@ export async function updateTaken(
       timeout,
     });
   } catch (error) {
+    const description = await watch.describeInstall();
     await test.info().attach("service-worker-update.txt", {
-      body: await watch.describeInstall(),
+      body: description,
       contentType: "text/plain",
     });
-    throw error;
+    throw withEvidence(error, "service worker update", description);
   }
 }
 

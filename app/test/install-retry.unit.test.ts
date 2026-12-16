@@ -9,6 +9,7 @@ const THIRD_FAILURE = 3;
 const DOUBLE = 2;
 const FINISHED: PreparationOutcome = { kind: "finished" };
 const REFUSED: PreparationOutcome = { kind: "not-installed", message: "a file answered 503" };
+const NOT_CACHED: PreparationOutcome = { kind: "not-cached", message: "the wheel answered 503" };
 
 /** What registering again does when a test says nothing else. */
 const ACCEPTED = async (): Promise<void> => Promise.resolve();
@@ -123,5 +124,27 @@ describe("retrying the service worker's install", () => {
       "reinstall",
       "attempt",
     ]);
+  });
+
+  it("tries again after a file could not be cached, keeping the installed service worker", async () => {
+    const { events, installed } = await run([NOT_CACHED, FINISHED], ACCEPTED, false);
+    expect(installed).toBe(true);
+    expect(events).toEqual([
+      "attempt",
+      { attempt: 1, attempts: INSTALL_ATTEMPTS, kind: "retrying", message: NOT_CACHED.message },
+      `pause ${String(retryPause(1))}`,
+      "attempt",
+    ]);
+  });
+
+  it("stops with the last failure and says the service worker installed when only caching failed", async () => {
+    const { events, installed } = await run(
+      Array.from({ length: INSTALL_ATTEMPTS }, () => NOT_CACHED),
+      ACCEPTED,
+      false,
+    );
+    expect(installed).toBe(true);
+    expect(events).not.toContain("reinstall");
+    expect(events.at(-1)).toEqual({ kind: "failed", message: NOT_CACHED.message });
   });
 });
