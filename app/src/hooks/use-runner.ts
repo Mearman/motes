@@ -6,7 +6,11 @@ import type {
   ReadyResponse,
   WorkerRequest,
 } from "@mearman/motes/web";
-import { RUNNER_FAILED_MESSAGE, TICK_STALLED_MESSAGE, createRunnerWatchdog } from "../runtime/runner-watchdog.ts";
+import {
+  RUNNER_FAILED_MESSAGE,
+  TICK_STALLED_MESSAGE,
+  createRunnerWatchdog,
+} from "../runtime/runner-watchdog.ts";
 import type { RunnerWatchdog } from "../runtime/runner-watchdog.ts";
 import { setRunState } from "../workbench/status-store.ts";
 
