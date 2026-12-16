@@ -10,6 +10,9 @@ import { readBaselines } from "./support/baselines.ts";
 
 /** The slowest observed Python run of the heaviest model, in milliseconds (`e2e/support/python-budget.ts`). */
 const SLOWEST_OBSERVED_MS = 156_000;
+/** Two amounts of work, the second larger, for the budget's growth. */
+const LIGHT_WORK = 1_000_000;
+const HEAVY_WORK = 2_000_000;
 const BASELINES = readBaselines();
 
 describe("the in-browser Python budget of the every-model check", () => {
@@ -45,6 +48,6 @@ describe("the in-browser Python budget of the every-model check", () => {
   });
 
   it("grows with the work, so a larger model is given more", () => {
-    expect(pythonBudgetMs(2_000_000)).toBeGreaterThan(pythonBudgetMs(1_000_000));
+    expect(pythonBudgetMs(HEAVY_WORK)).toBeGreaterThan(pythonBudgetMs(LIGHT_WORK));
   });
 });
