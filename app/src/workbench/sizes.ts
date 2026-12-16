@@ -12,6 +12,12 @@ export const SIDE_WIDTH = { initial: 288, max: 560, min: 208 } as const;
 export const BOTTOM_HEIGHT = { initial: 220, max: 640, min: 96 } as const;
 /** The least width of the source's blocks area for the first statements of a program to show whole at the blocks' starting scale, in pixels: the gallery's programs need from about 420 to 520. */
 export const BLOCKS_MIN_PX = 420;
+/** The width of the phone window the Source view's blocks must fit, in pixels: the common narrow phone's, at which the view shows one pane at a time and the blocks start without their toolbox. */
+export const PHONE_PX = 375;
+/** The Source view's frame either side of the blocks' workspace on a phone, in pixels: the pane's padding (Mantine's `xs` spacing) and its border. */
+const PHONE_SOURCE_FRAME_PX = 11;
+/** The width of the blocks' workspace on a {@link PHONE_PX} phone, in pixels: the narrowest a first frame fits, which the blocks' rows break to fit. */
+export const PHONE_BLOCKS_PX = PHONE_PX - PHONE_SOURCE_FRAME_PX * 2;
 /** The width of the block view's toolbox of categories, in pixels. */
 export const TOOLBOX_PX = 112;
 /** The least width of a view of the program as blocks: the toolbox and the least blocks area, in pixels. */
