@@ -208,10 +208,11 @@ export function Workbench(props: WorkbenchProps): ReactElement {
     followRoute();
   }, [onExperimentsRoute]);
 
-  // A page opened from the drawer closes it, so the page is what the user sees.
+  // A page opened from the drawer closes it, so the page is what the user sees. The effect follows the route and the stable close callback only: the handlers object around it is new on every render, so depending on it closed the drawer straight after the header's button opened it.
+  const closeNav = nav.close;
   useEffect(() => {
-    nav.close();
-  }, [route, nav]);
+    closeNav();
+  }, [route, closeNav]);
 
   const activityButton = (entry: (typeof ACTIVITIES)[number]): ReactElement => {
     const pressed = narrow ? shownSide === entry.view : chosenSide === entry.view;
