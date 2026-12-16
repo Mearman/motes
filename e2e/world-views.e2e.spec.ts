@@ -1,4 +1,5 @@
-import { chromium, expect, firefox, test, webkit } from "@playwright/test";
+import { chromium, expect, firefox, webkit } from "@playwright/test";
+import { diagnosedIn, observe, test } from "./support/stall-diagnostics.ts";
 import type { BrowserType, Locator, Page } from "@playwright/test";
 import { BYTES_PER_INSTANCE, decodeState, defaultCamera, deflateCodec } from "../src/web/index.ts";
 import type { ViewerState, WorldView } from "../src/web/index.ts";
@@ -280,12 +281,16 @@ async function openIn(name: string, baseURL: string, link: string): Promise<Worl
   const browser = await engine.launch(launchOptionsFor(name));
   try {
     const page = await browser.newPage({ baseURL });
+    const diagnostics = await observe(page);
+
+    return await diagnosedIn(diagnostics, async () => {
     await page.goto(link);
     await expect(page.getByTestId("metrics")).toContainText("Tick 0");
     await expectWebGL2(page);
     await expect(page.getByTestId("world-canvas")).toBeVisible({ timeout: FRAME_MS });
 
-    return (await addressState(page)).view.world;
+      return (await addressState(page)).view.world;
+    });
   } finally {
     await browser.close();
   }

@@ -1,5 +1,6 @@
 import { join } from "node:path";
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { test } from "./support/stall-diagnostics.ts";
 import { NEXT_BUILD, NEXT_BUILD_ID } from "./support/next-build.ts";
 import { controlled, offlineReady, READY_MS, updateTaken, watchFaults } from "./support/offline.ts";
 import { serveBuild } from "./support/static-server.ts";

@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { test } from "./support/stall-diagnostics.ts";
 import { showOnly, typeProblems, viewFrame } from "./support/views.ts";
 
 /** The model whose printed TypeScript is checked against the whole TypeScript library and the model API. */

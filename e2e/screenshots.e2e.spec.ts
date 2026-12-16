@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { test } from "./support/stall-diagnostics.ts";
 import type { Page } from "@playwright/test";
 import { waitForBlocksWhole } from "./support/blocks-whole.ts";
 import { moveSource } from "./support/dock.ts";

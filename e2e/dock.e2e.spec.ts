@@ -1,7 +1,8 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { test } from "./support/stall-diagnostics.ts";
 import type { Locator, Page } from "@playwright/test";
 import { STORAGE_KEY } from "../app/src/workbench/dock-layout.ts";
 import { storeLayout } from "./support/dock.ts";

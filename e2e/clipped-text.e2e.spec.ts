@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { test } from "./support/stall-diagnostics.ts";
 import { settleColours } from "./support/settle.ts";
 
 const SCHEMES = ["light", "dark"] as const;

@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { test } from "./support/stall-diagnostics.ts";
 import { controlled, offlineReady, READY_MS, watchFaults } from "./support/offline.ts";
 import { serveBuild } from "./support/static-server.ts";
 

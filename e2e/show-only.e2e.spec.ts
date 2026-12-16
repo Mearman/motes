@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { test } from "./support/stall-diagnostics.ts";
 import { showOnly } from "./support/views.ts";
 
 /** Opening the model page on a loaded machine; this only guards against a hang. */
