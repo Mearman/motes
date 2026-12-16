@@ -15,6 +15,7 @@ import {
   legendEntry,
   plotCrosshair,
   plotFrame,
+  plotWaiting,
   plotGridLine,
   plotLegendChip,
   plotRow,
@@ -41,7 +42,6 @@ const PLOT_PADDING = 6;
 const HALF = 0.5;
 const GRID_FRACTIONS = [HALF] as const;
 const PRECISION = 4;
-const SINGLE_POINT_RADIUS = 3;
 /** The height of a series' header line and the gap under its plot, in pixels. */
 const ROW_CHROME_PX = 20;
 /** The least height of one series' line, in pixels, below which the stage draws no plot. */
@@ -146,6 +146,8 @@ export function MetricsPlot(props: MetricsPlotProps): ReactElement {
   const hoveredTick = shownTickIndex === undefined ? undefined : props.ticks[shownTickIndex];
   const crosshairX =
     hoveredTick === undefined ? undefined : ((hoveredTick - firstTick) / span) * innerWidth;
+  // One sample is no line: the plot says it waits for the next instead of drawing a lone dot.
+  const waiting = props.ticks.length === 1;
   const sampleIndex = shownTickIndex ?? Math.max(0, props.ticks.length - 1);
   let rightLabel = `Tick ${lastTick.toLocaleString("en-GB")}`;
   if (hoveredTick !== undefined) {
@@ -207,14 +209,7 @@ export function MetricsPlot(props: MetricsPlotProps): ReactElement {
                     y2={innerHeight * fraction}
                   />
                 ))}
-                {props.ticks.length === 1 ? (
-                  <circle
-                    cx={SINGLE_POINT_RADIUS}
-                    cy={innerHeight * HALF}
-                    fill={colour}
-                    r={SINGLE_POINT_RADIUS}
-                  />
-                ) : (
+                {waiting ? undefined : (
                   <polyline
                     fill="none"
                     points={line.points}
@@ -237,6 +232,11 @@ export function MetricsPlot(props: MetricsPlotProps): ReactElement {
                 )}
               </g>
             </svg>
+            {waiting ? (
+              <Text c="dimmed" className={plotWaiting} component="span" size="xs">
+                Waiting for the first tick
+              </Text>
+            ) : undefined}
           </div>
         );
       })}
