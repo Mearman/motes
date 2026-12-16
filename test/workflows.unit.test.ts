@@ -428,8 +428,12 @@ describe("GitHub Actions workflows", () => {
 
     it("runs the standalone digest specs in the matrix's engine, then fails on any skipped check", () => {
       const test = runs().find((command) => command.includes("pnpm e2e"));
-      expect(test).toBe("pnpm e2e --config playwright.wasm.config.ts --project=${{ matrix.engine }}");
-      expect(runs()).toContain("node scripts/assert-no-skipped-tests.ts test-results/playwright.json");
+      expect(test).toBe(
+        "pnpm e2e --config playwright.wasm.config.ts --project=${{ matrix.engine }}",
+      );
+      expect(runs()).toContain(
+        "node scripts/assert-no-skipped-tests.ts test-results/playwright.json",
+      );
       expect(wasmConfig.webServer).toBeUndefined();
       expect(wasmConfig.testMatch).toBe("wasm.e2e.spec.ts");
       expect(wasmConfig.projects?.map((project) => project.name)).toEqual(ENGINES);

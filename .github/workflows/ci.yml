@@ -718,7 +718,20 @@ jobs:
   # Releases only what the check, WebAssembly (on every operating system, and in the browser engines on each), Python, smoke, engines and Rust jobs passed, so a red commit is never tagged or published. semantic-release cuts the tag and the GitHub Release and publishes nothing; the tag it cuts, if any, is this job's output, which the packaging jobs below build and publish. A release commits nothing: the tag is the version.
   release:
     name: Release
-    needs: [eligibility, check, wasm, wasm-os, wasm-browsers, pyodide, corpus, python, smoke, engines, rust]
+    needs:
+      [
+        eligibility,
+        check,
+        wasm,
+        wasm-os,
+        wasm-browsers,
+        pyodide,
+        corpus,
+        python,
+        smoke,
+        engines,
+        rust,
+      ]
     if: github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.tag == '') || ((github.event_name == 'push' || github.event_name == 'schedule') && needs.eligibility.outputs.eligible == 'true'))
     runs-on: ubuntu-latest
     timeout-minutes: 20
