@@ -152,6 +152,19 @@ export const workspaceFrame = style({
   position: "relative",
 });
 
+/** How long the workspace's scrollbars take to fade in or out, in milliseconds. */
+const SCROLLBAR_FADE_MS = 120;
+
+// The workspace's scrollbars are drawn over its blocks, so at rest they would cross the words of the blocks along its foot and its right edge; as a system's overlay scrollbars do, they show while the pointer is over the workspace or it has focus, and the cue along the right edge says there is more at rest.
+globalStyle(`${workspaceFrame}:not(:hover):not(:focus-within) .blocklyScrollbarHandle`, {
+  opacity: 0,
+});
+
+globalStyle(`${workspaceFrame} .blocklyScrollbarHandle`, {
+  transition: `opacity ${String(SCROLLBAR_FADE_MS)}ms ease-out`,
+  "@media": { "(prefers-reduced-motion: reduce)": { transition: "none" } },
+});
+
 /** The notice over the workspace while its blocks are drawn, centred on the panel's colour: the workspace under it is hidden until whole. */
 export const drawing = style({
   alignItems: "center",
@@ -170,7 +183,7 @@ export const drawing = style({
 /** The width of the cue's fade, in pixels. */
 const CUE_WIDTH_PX = 24;
 
-/** A fade along the workspace's right edge while blocks lie past it: a block cut by the edge reads as continuing, and the scrollbar shows how far. It is drawn from the quiet text colour, so it shows on the light and the dark workspace. */
+/** A fade along the workspace's right edge while blocks lie past it: a block cut by the edge reads as continuing, and the scrollbar, shown while the pointer is over the workspace, shows how far. It is drawn from the quiet text colour, so it shows on the light and the dark workspace. */
 export const moreToRight = style({
   background: `linear-gradient(to left, color-mix(in srgb, ${workbench.quiet} 45%, transparent), transparent)`,
   bottom: 0,

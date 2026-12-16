@@ -170,8 +170,9 @@ for (const scheme of SCHEMES) {
   }) => {
     await open(page, scheme, "life");
     await settleColours(page);
-    const failures: unknown = await page.evaluate(SCROLLBARS);
-    expect(failures).toEqual([]);
+    // The blocks' scrollbars show while the pointer is over their workspace, which is when their thumb is read; settling the colours moves the pointer away, so the hover comes after it, and the poll waits out the fade in.
+    await page.locator(".injectionDiv").first().hover();
+    await expect.poll(async () => page.evaluate(SCROLLBARS)).toEqual([]);
   });
 }
 
