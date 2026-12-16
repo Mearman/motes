@@ -9,16 +9,14 @@ const ARROW_TURN = "rotate(45deg)";
 
 /** The widest the tick scrubber's least width is, in pixels, before the bar wraps it onto a row of its own. */
 const SCRUBBER_MIN_PX = 184;
-/** The least width of the scrubber on a phone, in pixels, where it shares a row with the speed. */
-const NARROW_SCRUBBER_MIN_PX = 132;
 /** How far a slider's thumb reaches past the end of its track, in pixels: half the thumb's width. */
 const THUMB_OVERHANG_PX = 12;
 /** The gap kept between the end of the scrubber's thumb and the control after it, in pixels. */
 const SCRUBBER_GAP_PX = 8;
 const SPEED_WIDTH_PX = 84;
-const NARROW_SPEED_WIDTH_PX = 76;
 const SEED_WIDTH_PX = 150;
-const NARROW_SEED_WIDTH_PX = 96;
+/** The seed field's width on a phone, in pixels: room for a seed of seven digits, and narrow enough that the transport and the seed share the first row. */
+const NARROW_SEED_WIDTH_PX = 88;
 /** The height of one series' line in a plot, in pixels. */
 const PLOT_ROW_PX = 56;
 const PLOT_ROW_GAP_PX = 4;
@@ -97,21 +95,12 @@ export const tickGroup = style({
   gap: rem(GAP_SM_PX),
   minWidth: rem(SCRUBBER_MIN_PX),
   paddingInlineEnd: rem(THUMB_OVERHANG_PX + SCRUBBER_GAP_PX),
-  // On a phone the scrubber's label and track share a row with the seed, with nothing after them on it; the tick it is at is the first pill of the metrics, under the world.
-  "@media": {
-    [NARROW]: {
-      flexBasis: rem(NARROW_SCRUBBER_MIN_PX),
-      minWidth: rem(NARROW_SCRUBBER_MIN_PX),
-      paddingInlineEnd: 0,
-    },
-  },
+  // On a phone the scrubber shares the second row with the speed, half each, under the transport and the seed.
+  "@media": { [NARROW]: { flex: "1 1 0", minWidth: 0 } },
 });
 
-/** The scrubber's label, which keeps its width so the track takes what it leaves, and on a phone, where nothing else sits between it and the track, the room the thumb at the start of the track overhangs it by. */
-export const tickLabel = style({
-  flex: "none",
-  "@media": { [NARROW]: { marginInlineEnd: rem(THUMB_OVERHANG_PX) } },
-});
+/** The scrubber's label, which keeps its width so the track takes what it leaves. */
+export const tickLabel = style({ flex: "none" });
 
 /** The tick the scrubber is at, in a width that holds still as the digits change; it keeps the room the thumb at the start of the track overhangs it by, so the value is never under the thumb. */
 export const tickValue = style({
@@ -122,16 +111,18 @@ export const tickValue = style({
   marginInlineEnd: rem(THUMB_OVERHANG_PX),
   minWidth: "5ch",
   textAlign: "right",
-  "@media": { [NARROW]: { display: "none" } },
 });
 
 /** The tick scrubber's track, which takes what its label and value leave. */
 export const tickSlider = style({ flex: 1, minWidth: 0 });
 
-/** The speed slider. */
+/** The speed with its label and value, which on a phone takes half of the second row beside the scrubber. */
+export const speedGroup = style({ "@media": { [NARROW]: { flex: "1 1 0", minWidth: 0 } } });
+
+/** The speed slider, which on a phone takes what its label and value leave of its half of the row. */
 export const speedSlider = style({
   width: rem(SPEED_WIDTH_PX),
-  "@media": { [NARROW]: { width: rem(NARROW_SPEED_WIDTH_PX) } },
+  "@media": { [NARROW]: { flex: 1, minWidth: 0, width: "auto" } },
 });
 
 /** Fixed-width live speed readout beside the speed slider so controls never shift as digits change. */
@@ -165,11 +156,23 @@ globalStyle(`${playButton} .mantine-Button-section`, {
   "@media": { [NARROW]: { marginInline: 0 } },
 });
 
-/** The model's summary under its name: two lines, and one on a phone, where the inspector holds it whole. */
+/** The model's summary under its name while cut short: two lines, and one on a phone; its button shows it whole. */
 export const summary = style({
   // The doubled class outranks the clamp Mantine sets from the line count.
   "@media": { [NARROW]: { selectors: { "&&": { WebkitLineClamp: "1" } } } },
 });
+
+/** The summary and the button that shows it whole, on one line, so the button's appearing changes no height. */
+export const summaryRow = style({
+  alignItems: "baseline",
+  display: "flex",
+  gap: vars.spacing.xs,
+  maxWidth: "100%",
+  minWidth: 0,
+});
+
+/** The button that shows the summary whole or cuts it again, which keeps its words on one line beside it. */
+export const summaryToggle = style({ flex: "none", whiteSpace: "nowrap" });
 
 /** The play button's word, hidden on a phone. */
 export const playLabel = style({ "@media": { [NARROW]: { display: "none" } } });
@@ -434,6 +437,14 @@ export const plotSvg = style({
   width: "100%",
 });
 
+/** What a plot with a single sample says in place of its line, over the plot's frame. */
+export const plotWaiting = style({
+  alignSelf: "center",
+  gridArea: "line",
+  justifySelf: "center",
+  pointerEvents: "none",
+});
+
 /** The plot's background and border, in the panel's colours. */
 export const plotFrame = style({
   fill: workbench.panel,
@@ -514,6 +525,9 @@ export const colourBar = style({
   height: rem(COLOUR_BAR_HEIGHT_PX),
   width: "100%",
 });
+
+/** The list of a two-valued layer's colours, drawn as a row without a list's markers. */
+export const valueList = style({ listStyle: "none", margin: 0, padding: 0 });
 
 /** Card wrapper for each layer switch, dimmed when unchecked. */
 export const layerCard = style({

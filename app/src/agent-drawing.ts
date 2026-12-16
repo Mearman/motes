@@ -320,6 +320,15 @@ export function paletteSwatch(palette: PaletteName): string {
 }
 
 /**
+ * The colours a palette gives the least and the greatest values, as CSS colours: the two colours of a layer of two values.
+ * @param palette - The palette.
+ * @returns The colour of the least value and of the greatest.
+ */
+export function paletteEnds(palette: PaletteName): readonly [string, string] {
+  return [rgbText(paletteColour(palette, 0)), rgbText(paletteColour(palette, 1))];
+}
+
+/**
  * The red, green and blue bytes of a packed colour.
  * @param colour - `0xRRGGBB`.
  * @returns The channels.

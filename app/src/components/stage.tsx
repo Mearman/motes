@@ -1,6 +1,7 @@
 import {
   ActionIcon,
   Alert,
+  Anchor,
   Button,
   CloseButton,
   Group,
@@ -23,6 +24,7 @@ import IconPlayerSkipBack from "@tabler/icons-react/icons/IconPlayerSkipBack";
 import IconPlayerTrackNext from "@tabler/icons-react/icons/IconPlayerTrackNext";
 import IconPlayerTrackPrev from "@tabler/icons-react/icons/IconPlayerTrackPrev";
 import { useElementSize } from "@mantine/hooks";
+import { useEffect, useState } from "react";
 import type { KeyboardEvent, PointerEvent, ReactElement, ReactNode, RefObject } from "react";
 import type { AgentLayerSpec, ModelDefinition } from "@mearman/motes-wasm";
 import type { FrameResponse, LayerInfo, ViewOptions } from "@mearman/motes/web";
@@ -51,6 +53,7 @@ import {
   readoutBar,
   readoutLine,
   seedField,
+  speedGroup,
   speedSlider,
   speedValue,
   stage,
@@ -61,6 +64,8 @@ import {
   stagePlotFigure,
   stageSide,
   summary as summaryClass,
+  summaryRow,
+  summaryToggle,
   tickGroup,
   tickLabel,
   tickSlider,
@@ -82,7 +87,7 @@ const PENDING_DIGEST = "0".repeat(DIGEST_LENGTH);
 export const SEED_MAX = 4_294_967_295;
 const ICON = 18;
 const SMALL_ICON = 14;
-/** The lines the model's summary takes under its name; the whole of it is also the inspector's first line, so nothing is reachable only by hovering. */
+/** The lines the model's summary takes under its name, with a button that shows it whole when they cut it short; the whole of it is also the inspector's first line. */
 const SUMMARY_LINES = 2;
 const PRECISION = 4;
 /** The padding above the stage's plot, in pixels, that the plot's own height does not count. */
@@ -269,7 +274,7 @@ function RunControls(props: Omit<StageProps, "cells">): ReactElement {
           value={tick}
         />
       </div>
-      <Group gap={6} wrap="nowrap">
+      <Group className={speedGroup} gap={6} wrap="nowrap">
         <Text c="dimmed" component="span" size="xs">
           Speed
         </Text>
@@ -289,6 +294,71 @@ function RunControls(props: Omit<StageProps, "cells">): ReactElement {
           value={state.speed}
         />
       </Group>
+    </div>
+  );
+}
+
+/** The properties of {@link ModelSummary}. */
+interface ModelSummaryProps {
+  /** The summary's text. */
+  readonly text: string;
+}
+
+/**
+ * The model's summary under its name, cut to its lines; where that cuts it short, a button shows it whole and cuts it again.
+ * @param props - The summary.
+ * @returns The summary and, when it is cut short, its button.
+ */
+function ModelSummary(props: ModelSummaryProps): ReactElement {
+  const { text } = props;
+  const [whole, setWhole] = useState(false);
+  const [cut, setCut] = useState(false);
+  const [element, setElement] = useState<HTMLParagraphElement | null>(null);
+  // Whether the lines cut the text short depends on the width it is laid out in, so it is read again whenever its box changes size; while it shows whole it is not cut, so the button stays to cut it again.
+  useEffect(() => {
+    if (element === null) {
+      return undefined;
+    }
+    const observer = new ResizeObserver(() => {
+      if (element.dataset.whole === undefined) {
+        setCut(element.scrollHeight > element.clientHeight);
+      }
+    });
+    observer.observe(element);
+
+    return () => {
+      observer.disconnect();
+    };
+  }, [element]);
+
+  return (
+    // The button shares the summary's line, so its appearing once the summary is measured moves nothing below.
+    <div className={summaryRow}>
+      <Text
+        c="dimmed"
+        data-whole={whole ? "" : undefined}
+        {...(whole ? {} : { className: summaryClass, lineClamp: SUMMARY_LINES })}
+        ref={setElement}
+        size="sm"
+        title={text}
+      >
+        {text}
+      </Text>
+      {cut ? (
+        <Anchor
+          aria-expanded={whole}
+          aria-label={whole ? "Show less of the summary" : "Show more of the summary"}
+          className={summaryToggle}
+          component="button"
+          onClick={() => {
+            setWhole(!whole);
+          }}
+          size="sm"
+          type="button"
+        >
+          {whole ? "Show less" : "Show more"}
+        </Anchor>
+      ) : undefined}
     </div>
   );
 }
@@ -357,15 +427,8 @@ export function Stage(props: StageProps): ReactElement {
           <Title order={1} size="h4">
             {model.title}
           </Title>
-          <Text
-            c="dimmed"
-            className={summaryClass}
-            lineClamp={SUMMARY_LINES}
-            size="sm"
-            title={model.summary}
-          >
-            {model.summary}
-          </Text>
+          {/* Keyed by the model, so another model's summary is measured and cut afresh. */}
+          <ModelSummary key={model.id} text={model.summary} />
         </header>
         <RunControls actions={actions} state={state} />
       </InSlot>

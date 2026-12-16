@@ -2,7 +2,7 @@ import { Card, Checkbox, Group, Stack, Text } from "@mantine/core";
 import type { ReactElement, ReactNode } from "react";
 import type { AgentLayerMarks, LayerInfo, ViewOptions } from "@mearman/motes/web";
 import type { AgentLayerSpec } from "@mearman/motes-wasm";
-import { agentSwatch, paletteSwatch } from "../agent-drawing.ts";
+import { agentSwatch, paletteEnds, paletteSwatch } from "../agent-drawing.ts";
 import { agentSummary } from "../agent-summary.ts";
 import {
   agentSwatch as agentSwatchClass,
@@ -10,6 +10,7 @@ import {
   colourBar,
   headedSwatch,
   layerCard,
+  valueList,
 } from "./stage.css.ts";
 import { formatMetric } from "./stage.tsx";
 
@@ -76,6 +77,42 @@ function LayerCard(props: LayerCardProps): ReactElement {
   );
 }
 
+/** The properties of {@link ValueSwatches}. */
+interface ValueSwatchesProps {
+  /** The colours of the least and the greatest value. */
+  readonly colours: readonly [string, string];
+  /** What the least and the greatest value read. */
+  readonly labels: readonly [string, string];
+  /** The layer's name, which names the list. */
+  readonly layer: string;
+}
+
+/**
+ * The legend of a layer of two values: a swatch of each value's colour beside the value, since a bar between two colours reads as a scale, or as a half-filled progress bar.
+ * @param props - The colours, the values and the layer's name.
+ * @returns The list of the two values.
+ */
+function ValueSwatches(props: ValueSwatchesProps): ReactElement {
+  const { colours, labels, layer } = props;
+  const ends = [
+    { colour: colours[0], end: "least", label: labels[0] },
+    { colour: colours[1], end: "greatest", label: labels[1] },
+  ] as const;
+
+  return (
+    <Group aria-label={`${layer} colours`} className={valueList} component="ul" gap="md" mt="xs">
+      {ends.map(({ colour, end, label }) => (
+        <Group component="li" gap={6} key={end} wrap="nowrap">
+          <span className={cellsSwatch} data-swatch="" style={{ background: colour }} />
+          <Text c="dimmed" ff="monospace" size="xs" style={{ fontVariantNumeric: "tabular-nums" }}>
+            {label}
+          </Text>
+        </Group>
+      ))}
+    </Group>
+  );
+}
+
 /**
  * The legend of the picture and the switch of each layer: the cells (patches) and each layer of free motes (agents) as a card with its swatch and how many of its motes the slice shows. Each switch is a checkbox, so the keyboard and a screen reader reach it, and the counts are plain text.
  * @param props - The layers, the latest marks, the view and the change handler.
@@ -97,27 +134,35 @@ export function LayerPanel(props: LayerPanelProps): ReactElement {
         checked={view.cells}
         detail={undefined}
         extra={
-          <Stack gap={4} mt="xs">
-            <div className={colourBar} style={{ background: gradient }} />
-            <Group justify="space-between" wrap="nowrap">
-              <Text
-                c="dimmed"
-                ff="monospace"
-                size="xs"
-                style={{ fontVariantNumeric: "tabular-nums" }}
-              >
-                {lowLabel}
-              </Text>
-              <Text
-                c="dimmed"
-                ff="monospace"
-                size="xs"
-                style={{ fontVariantNumeric: "tabular-nums" }}
-              >
-                {highLabel}
-              </Text>
-            </Group>
-          </Stack>
+          cells.palette === "binary" ? (
+            <ValueSwatches
+              colours={paletteEnds(cells.palette)}
+              labels={[lowLabel, highLabel]}
+              layer={cells.label}
+            />
+          ) : (
+            <Stack gap={4} mt="xs">
+              <div className={colourBar} style={{ background: gradient }} />
+              <Group justify="space-between" wrap="nowrap">
+                <Text
+                  c="dimmed"
+                  ff="monospace"
+                  size="xs"
+                  style={{ fontVariantNumeric: "tabular-nums" }}
+                >
+                  {lowLabel}
+                </Text>
+                <Text
+                  c="dimmed"
+                  ff="monospace"
+                  size="xs"
+                  style={{ fontVariantNumeric: "tabular-nums" }}
+                >
+                  {highLabel}
+                </Text>
+              </Group>
+            </Stack>
+          )
         }
         label={cells.label}
         onChange={(checked) => {
