@@ -5,6 +5,7 @@ import { test } from "./support/stall-diagnostics.ts";
 import type { Page } from "@playwright/test";
 import { waitForBlocksWhole } from "./support/blocks-whole.ts";
 import { moveSource } from "./support/dock.ts";
+import { READY_MS } from "./support/offline.ts";
 import { settleColours } from "./support/settle.ts";
 import { SCREENSHOT_DIRECTORY } from "./support/screenshots.ts";
 import { VIEWS, showOnly, showView, viewControl } from "./support/views.ts";
@@ -75,6 +76,8 @@ const PAGES: readonly Capture[] = [
   { hash: "#/experiments/model/life", heading: "Experiment: Game of Life", name: "new-experiment" },
   { hash: "#/nowhere", heading: "Page not found", name: "not-found" },
 ];
+/** The offline states the status bar stays in: saved, saved but for Python under data saver, unable to save, or an engine without service workers. */
+const OFFLINE_SETTLED = /^(?:deferred|failed|ready|unsupported)$/u;
 /** A lazily loaded page on a loaded machine is slow to show its heading; this only guards against a hang. */
 const PAGE_OPEN_MS = 60_000;
 /** The width below which the workbench collapses its docks to tabs, as `e2e/dock.e2e.spec.ts` reads it. */
@@ -124,6 +127,12 @@ for (const window of WINDOWS) {
         if (route.source !== undefined) {
           await openSource(page, route.source, window.width);
         }
+        // The status bar tells how far the app is from working offline, which passes through "Preparing offline" and "Saving" while it saves itself; the capture waits for that to settle, so a photograph never records a passing state, and a failure to save fails the capture.
+        const offline = page.getByTestId("offline-status");
+        await expect(offline).toHaveAttribute("data-offline", OFFLINE_SETTLED, {
+          timeout: READY_MS,
+        });
+        await expect(offline).not.toHaveAttribute("data-offline", "failed");
         await settleColours(page);
         const directory = join(SCREENSHOT_DIRECTORY, info.project.name);
         mkdirSync(directory, { recursive: true });
