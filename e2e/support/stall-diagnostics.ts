@@ -143,7 +143,9 @@ export function collectorFor(page: Page): Collector {
       }));
       const silent = new Promise<{ unreadable: string }>((resolve) => {
         setTimeout(() => {
-          resolve({ unreadable: `the page did not answer within ${String(READ_HANG_GUARD_MS)} ms` });
+          resolve({
+            unreadable: `the page did not answer within ${String(READ_HANG_GUARD_MS)} ms`,
+          });
         }, READ_HANG_GUARD_MS);
       });
 
