@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./support/stall-diagnostics.ts";
 import type { Locator, Page } from "@playwright/test";
 import { PANES_PX } from "../app/src/workbench/sizes.ts";
 import { settleColours } from "./support/settle.ts";
