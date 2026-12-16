@@ -588,13 +588,13 @@ jobs:
         if: steps.order.outputs.live != 'newer'
         uses: actions/deploy-pages@v5
 
-  # Waits until the build Pages serves is this commit's or a descendant of it on main, apart from the container the browsers run in: the wait script needs the GitHub CLI and jq, which the runner has and the Playwright image does not. Pages serves a deployment some time after it is made and caches responses for minutes, and a later push may replace this commit's deployment (or deploy first) before the check starts; the build the spec runs against is logged.
+  # Waits until the build Pages serves is this commit's or a descendant of it on main and the site serves every file of that build's precache manifest and page as the build made it (the CDN can answer a file of a live build with a cached 404 for as long as its max-age), apart from the container the browsers run in: the wait script needs the GitHub CLI and jq, which the runner has and the Playwright image does not. Pages serves a deployment some time after it is made and caches responses for minutes, and a later push may replace this commit's deployment (or deploy first) before the check starts; the build the spec runs against is logged.
   pages-live:
     name: Deployed site live
     needs: pages-deploy
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.repository.private == false
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     env:
       MOTES_DEPLOYED_URL: ${{ needs.pages-deploy.outputs.page_url }}
     steps:
@@ -1148,7 +1148,7 @@ jobs:
     needs: [version, publish-npm]
     if: ${{ !cancelled() && !failure() && needs.version.outputs.tag != '' && github.event_name != 'pull_request' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     environment: npm
     permissions:
       contents: read
@@ -1160,19 +1160,12 @@ jobs:
         with:
           node-version: 26
           registry-url: https://registry.npmjs.org
-      # The registry can answer for a version a moment after accepting it, so the facade waits until the engine it depends on can be installed.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.version.outputs.ref }}
+      # The registry can accept a version and answer "not found" for it for minutes, from a cached copy of the package's document, so the facade waits, up to a limit that fails the job, until the registry itself lists the engine it depends on.
       - name: Wait for the engine on the registry
-        run: |
-          version="${TAG#v}"
-          for attempt in $(seq 1 30); do
-            if [ "$(npm view "@mearman/motes-wasm@${version}" version)" = "$version" ]; then
-              exit 0
-            fi
-            echo "attempt ${attempt}: @mearman/motes-wasm@${version} is not on the registry yet" >&2
-            sleep 10
-          done
-          echo "@mearman/motes-wasm@${version} never appeared on the registry" >&2
-          exit 1
+        run: scripts/wait-for-npm-version.sh @mearman/motes-wasm "${TAG#v}"
       - uses: actions/download-artifact@v4
         with:
           name: release-facade
