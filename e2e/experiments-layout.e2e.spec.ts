@@ -1,0 +1,78 @@
+import { expect } from "@playwright/test";
+import { test } from "./support/stall-diagnostics.ts";
+
+const DESKTOP = { height: 900, width: 1440 } as const;
+const PHONE = { height: 812, width: 375 } as const;
+/** Opening a page on a loaded machine; this only guards against a hang. */
+const OPEN_MS = 60_000;
+/** The widest strip, in pixels, the worked examples' row may leave between its last card and the page's content edge: the gap between two cards. */
+const ROW_SLACK_PX = 24;
+/** The most a worked example's title in the side bar may space its lines, as a multiple of its font size. */
+const TITLE_LEADING_MAX = 1.4;
+/** The most the lead paragraph of an experiment may be, as a share of its page heading's size: body text under a heading, not a second heading. */
+const LEAD_SHARE_MAX = 0.75;
+
+test("the worked examples fill the experiments page's width at 1440", async ({ page }) => {
+  await page.setViewportSize(DESKTOP);
+  await page.goto("/#/experiments");
+  const heading = page.getByRole("heading", { level: 2, name: "Worked examples" });
+  await expect(heading).toBeVisible({ timeout: OPEN_MS });
+  // Page script, as text: the checks are compiled without the DOM's types. The heading is followed by the grid of the examples, and both sit in the section whose width the row should fill.
+  const gap = await page.evaluate<number>(`(() => {
+    const element = [...document.querySelectorAll("h2")].find((title) => title.textContent === "Worked examples");
+    const cards = [...element.nextElementSibling.children].map((card) => card.getBoundingClientRect());
+    return element.parentElement.getBoundingClientRect().right - Math.max(...cards.map((card) => card.right));
+  })()`);
+  expect(gap, "blank strip right of the last worked example").toBeLessThanOrEqual(ROW_SLACK_PX);
+});
+
+test("the side bar's worked example titles are set close, not double spaced", async ({ page }) => {
+  await page.setViewportSize(DESKTOP);
+  await page.goto("/#/experiments");
+  const examples = page.getByRole("navigation", { name: "Worked examples" });
+  await expect(examples).toBeVisible({ timeout: OPEN_MS });
+  const leading = await page.evaluate<readonly number[]>(`
+    [...document.querySelectorAll('nav[aria-label="Worked examples"] .mantine-NavLink-label')].map((label) => {
+      const style = getComputedStyle(label);
+      return Number.parseFloat(style.lineHeight) / Number.parseFloat(style.fontSize);
+    })`);
+  expect(leading.length).toBeGreaterThan(0);
+  expect(leading.filter((share) => share > TITLE_LEADING_MAX)).toEqual([]);
+});
+
+for (const window of [PHONE, DESKTOP]) {
+  test(`an experiment's lead paragraph is body text under its heading at ${String(window.width)} wide`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(window);
+    await page.goto("/#/experiments/example/predator-prey-coexistence");
+    const heading = page.getByRole("heading", { level: 1, name: "Experiment: Predator and prey" });
+    await expect(heading).toBeVisible({ timeout: OPEN_MS });
+    // The lead paragraph is the heading's next sibling.
+    const sizes = await page.evaluate<{ readonly heading: number; readonly lead: number }>(`(() => {
+      const element = document.querySelector("h1");
+      return {
+        heading: Number.parseFloat(getComputedStyle(element).fontSize),
+        lead: Number.parseFloat(getComputedStyle(element.nextElementSibling).fontSize),
+      };
+    })()`);
+    expect(sizes.lead / sizes.heading).toBeLessThanOrEqual(LEAD_SHARE_MAX);
+  });
+}
+
+test("the log picker of an experiment is a themed control, not the engine's own file input", async ({
+  page,
+}) => {
+  await page.setViewportSize(DESKTOP);
+  await page.goto("/#/experiments/model/life");
+  const picker = page.getByLabel(/Resume from a log/u);
+  await expect(picker).toBeAttached({ timeout: OPEN_MS });
+  // The engine's file input draws its own button and words ("Choose Files", "No file chosen", "no files selected"), which differ by engine and ignore the theme.
+  const native =
+    await page.evaluate<number>(`[...document.querySelectorAll("input[type=file]")].filter((input) => {
+    const box = input.getBoundingClientRect();
+    return box.width > 1 && box.height > 1 && getComputedStyle(input).visibility !== "hidden";
+  }).length`);
+  expect(native, "file inputs drawn by the engine").toBe(0);
+  await expect(page.getByText("No log chosen")).toBeVisible();
+});

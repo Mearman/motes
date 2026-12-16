@@ -198,7 +198,12 @@ test("shard logs that leave a run out are refused with a plain reason", async ({
     '{"index":0,"candidate":0,"replicate":0,"seed":1,"parameters":{"density":0.5},"metrics":{"alive":1.0,"density":0.1},"link":""}\n';
   const three =
     '{"index":2,"candidate":2,"replicate":0,"seed":1,"parameters":{"density":0.5},"metrics":{"alive":1.0,"density":0.1},"link":""}\n';
-  await page.getByLabel(/Resume from a log/u).setInputFiles([
+  // The picker is a button that opens the system's file chooser, as a person picks the logs.
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByLabel(/Resume from a log/u).click();
+  await (
+    await chooser
+  ).setFiles([
     { buffer: Buffer.from(one), mimeType: "text/plain", name: "shard-1.jsonl" },
     { buffer: Buffer.from(three), mimeType: "text/plain", name: "shard-3.jsonl" },
   ]);
