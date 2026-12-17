@@ -34,9 +34,7 @@ export function ExperimentsIndex(): ReactElement {
   return (
     <div className={documentPage}>
       <Stack gap="xs" mb="lg">
-        <Title order={1} size="h2">
-          Experiments
-        </Title>
+        <Title order={1}>Experiments</Title>
         <Text c="dimmed" maw="44rem">
           An experiment searches a model&apos;s parameters for the values that best meet your
           objectives, running the model many times in parallel workers on this device. Every

@@ -347,9 +347,7 @@ function Workbench(props: {
           </span>
           <span>{model.title}</span>
         </nav>
-        <Title order={1} size="h2">
-          Experiment: {model.title}
-        </Title>
+        <Title order={1}>Experiment: {model.title}</Title>
         {question === undefined ? undefined : <Text>{question}</Text>}
         <Group align="center" gap="sm" wrap="wrap">
           <Text c="dimmed" size="sm">
