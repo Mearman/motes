@@ -158,6 +158,6 @@ describe("cutting a release", () => {
       releases: {},
     });
     cut(env);
-    expect(calls.slice(0, 3)).toEqual(["tags", "semantic-release", "tags"]);
+    expect(calls).toEqual(["tags", "semantic-release", "tags"]);
   });
 });
