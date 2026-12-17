@@ -19,6 +19,18 @@ const MODEL_VISITS_BUDGET = 8;
 const EDGE_PX = 1;
 /** How far the measured scale may sit below the least first-frame scale, for rounding in the transform. */
 const SCALE_TOLERANCE = 0.01;
+/** The most times opening a model may draw one block's outline: once, from the layout it ends with, however many widths fitting it tried. */
+const DRAWS_PER_OPEN = 1;
+/** Run before the page's own scripts: counts each time a block's outline is drawn, by the path it sets, against that outline. Strings, as the e2e checks are compiled without the DOM's types. */
+const COUNT_DRAWS = `(() => {
+  const draws = new WeakMap();
+  window.motesOutlineDraws = draws;
+  const setAttribute = Element.prototype.setAttribute;
+  Element.prototype.setAttribute = function (name, value) {
+    if (name === "d" && this.classList.contains("blocklyPath")) draws.set(this, (draws.get(this) ?? 0) + 1);
+    return setAttribute.call(this, name, value);
+  };
+})()`;
 
 /**
  * The gallery's models, by their address in the app.
@@ -106,12 +118,34 @@ async function pastRight(page: Page): Promise<readonly string[]> {
   return found.map(String);
 }
 
+/**
+ * The blocks of the program whose outline was drawn more often than opening a model needs.
+ * @param page - A page showing a model's framed blocks, its draws counted by {@link COUNT_DRAWS}.
+ * @returns Each such block's type and how many times its outline was drawn.
+ */
+async function drawnOften(page: Page): Promise<readonly string[]> {
+  const found: unknown = await page.evaluate(`(() => {
+    const canvas = document.querySelector('[data-ready="true"] .blocklySvg > .blocklyWorkspace > .blocklyBlockCanvas');
+    return [...canvas.querySelectorAll(".blocklyBlock")].flatMap((block) => {
+      const draws = window.motesOutlineDraws.get(block.querySelector(":scope > .blocklyPath")) ?? 0;
+      const type = [...block.classList].find((name) => name.startsWith("motes_")) ?? "block";
+      return draws > ${String(DRAWS_PER_OPEN)} ? [type + " drawn " + String(draws) + " times"] : [];
+    });
+  })()`);
+  if (!Array.isArray(found)) {
+    throw new TypeError("the block view did not draw a program to count");
+  }
+
+  return found.map(String);
+}
+
 for (const window of WINDOWS) {
-  test(`every model's first screen of blocks fits the Source panel's width at ${window.name} at the readable first-frame scale`, async ({
+  test(`every model's first screen of blocks fits the Source panel's width at ${window.name} at the readable first-frame scale, each block drawn no more than its fitting needs`, async ({
     page,
   }) => {
     test.setTimeout(DRAW_MS * MODEL_VISITS_BUDGET);
     await page.setViewportSize(window);
+    await page.addInitScript(COUNT_DRAWS);
     const narrow = window.width < PANES_PX;
     if (!narrow) {
       // The source docked beside the stage, at the width a first visit gives it.
@@ -130,7 +164,12 @@ for (const window of WINDOWS) {
       const found = await previous;
       await openBlocks(page, href, narrow);
 
-      return [...found, ...(await pastRight(page)).map((problem) => `${href}: ${problem}`)];
+      return [
+        ...found,
+        ...[...(await pastRight(page)), ...(await drawnOften(page))].map(
+          (problem) => `${href}: ${problem}`,
+        ),
+      ];
     }, Promise.resolve([]));
     expect(problems).toEqual([]);
   });
