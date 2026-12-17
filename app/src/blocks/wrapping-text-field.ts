@@ -49,6 +49,9 @@ export class WrappingTextField extends Blockly.FieldTextInput {
   /** The widest the text is drawn before it breaks onto another line, in workspace units, the field's padding included; unbounded until the renderer sets it. */
   private wrapWidth = Number.POSITIVE_INFINITY;
 
+  /** Whether the text was last drawn over more than one line. */
+  private broken = false;
+
   /** Makes an empty text field that shows its whole text and is not spellchecked. */
   public constructor() {
     super("", null, { spellcheck: false });
@@ -68,6 +71,14 @@ export class WrappingTextField extends Blockly.FieldTextInput {
   }
 
   /**
+   * Whether the field's text, as it was last sized, breaks onto more than one line for want of width.
+   * @returns True where it does.
+   */
+  public get wraps(): boolean {
+    return this.broken;
+  }
+
+  /**
    * Sizes the field to its text, drawn over as many lines as its wrap width needs.
    * @param margin - The padding either side, the border's when undefined.
    */
@@ -76,6 +87,7 @@ export class WrappingTextField extends Blockly.FieldTextInput {
     const content = this.textContent_;
     const constants = this.getConstants();
     if (text === null || content === null || constants === null) {
+      this.broken = false;
       super.updateSize_(margin);
 
       return;
@@ -91,6 +103,7 @@ export class WrappingTextField extends Blockly.FieldTextInput {
       return Blockly.utils.dom.getTextSize(text).width;
     });
     content.nodeValue = display;
+    this.broken = lines.length > 1;
     if (lines.length < 2) {
       super.updateSize_(margin);
 
