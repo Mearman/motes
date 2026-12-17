@@ -199,8 +199,8 @@ export const sideTitle = style({
 /** How far apart a worked example's title in the side bar sets its lines, as a multiple of its size: a title that wraps reads as one, not as two lines with a gap. */
 const EXAMPLE_LEADING = 1.3;
 
-/** A worked example's title in the side bar. */
-export const exampleLabel = style({ lineHeight: EXAMPLE_LEADING });
+/** A worked example's title in the side bar: a block, so its own leading spaces its lines; an inline title's lines take the taller leading of the block around it. */
+export const exampleLabel = style({ display: "block", lineHeight: EXAMPLE_LEADING });
 
 /** Coloured category dot inside the side model explorer. */
 export const sideCategoryDot = style({
