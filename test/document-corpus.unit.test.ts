@@ -130,6 +130,36 @@ describe("the printed TypeScript on the engine", () => {
       });
     }
 
+    const LOWER_BOUND = 0;
+    const DAM_RANGE_LOW = 0;
+    const DAM_RANGE_FLOOR = 1;
+    const DAM_RANGE_DEFAULT = 3;
+    const DAM_RANGE_HIGH = 6;
+    const RESERVOIR_DAM_RANGE_CASES = [
+      { damHeight: DAM_RANGE_LOW, upper: DAM_RANGE_FLOOR },
+      { damHeight: DAM_RANGE_DEFAULT, upper: DAM_RANGE_DEFAULT },
+      { damHeight: DAM_RANGE_HIGH, upper: DAM_RANGE_HIGH },
+    ] as const;
+
+    it("reservoir-valley: scales its Water depth layer range with damHeight as the registered model does", async () => {
+      const entry = registeredCases.find((found) => found.registered === "reservoir-valley");
+      if (entry === undefined) {
+        throw new Error("reservoir-valley is missing from registeredCases");
+      }
+      const { build } = await loadTypeScript(entry, directory);
+      for (const { damHeight, upper } of RESERVOIR_DAM_RANGE_CASES) {
+        const chosen = { damHeight };
+        const built = build(entry.seed, chosen);
+        if (!isModelWorld(built)) {
+          throw new TypeError("reservoir-valley's build did not give a world");
+        }
+        using world = built;
+        using registered = createModelWorld("reservoir-valley", chosen, entry.seed);
+        expect(world.layers).toEqual(registered.layers);
+        expect(world.layers.at(LOWER_BOUND)?.range).toEqual([LOWER_BOUND, upper]);
+      }
+    });
+
     // The stored baseline and the declaration are of the registered model's defaults, so a case run with other values has neither.
     for (const entry of registeredCases.filter((found) => found.values === undefined)) {
       const id = entry.registered ?? "";
