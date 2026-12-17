@@ -1,6 +1,8 @@
 import { em, rem } from "@mantine/core";
 import { globalStyle, style } from "@vanilla-extract/css";
 import { vars, workbench } from "../../theme/theme.ts";
+import { PHONE_QUERY } from "../../theme/touch-targets.css.ts";
+import { TOUCH_TARGET_PX } from "../../workbench/sizes.ts";
 
 /** The least width of the settings column and of a chart, in pixels. */
 const SETTINGS_MIN_PX = 288;
@@ -38,6 +40,17 @@ export const breadcrumb = style({
   flexWrap: "wrap",
   fontSize: vars.fontSizes.xs,
   gap: rem(COMPACT_GAP_PX),
+});
+
+/** The link back up the breadcrumb, a touch target high on a phone. */
+export const breadcrumbLink = style({
+  "@media": {
+    [PHONE_QUERY]: {
+      alignItems: "center",
+      display: "inline-flex",
+      minHeight: rem(TOUCH_TARGET_PX),
+    },
+  },
 });
 
 export const breadcrumbSep = style({

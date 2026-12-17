@@ -17,6 +17,7 @@ import {
   forcedTrack,
 } from "./forced-colors.css.ts";
 import { ACCENT_TINT, charcoal, MARK_COLOURS, moss, PURE_WHITE } from "./palette.ts";
+import { touchHeight, touchRow, touchSlider } from "./touch-targets.css.ts";
 
 /** The shade of the primary colour used for fills in each scheme: white text on it passes AA, and it stands out from the white and the charcoal bodies alike. */
 const PRIMARY_SHADE = { dark: 7, light: 7 } as const;
@@ -48,7 +49,7 @@ export const theme = createTheme({
   components: {
     // The two smallest sizes keep their look but take the least target size, so no icon button is too small to hit.
     ActionIcon: ActionIcon.extend({
-      classNames: { root: forcedPressed },
+      classNames: { root: `${forcedPressed} ${touchHeight}` },
       defaultProps: { variant: "subtle" },
       vars: (_theme, props) => ({
         group: {},
@@ -58,7 +59,7 @@ export const theme = createTheme({
     }),
     // A link inside text is told apart by more than its colour, which axe's link-in-text-block rule requires.
     Anchor: { defaultProps: { underline: "always" } },
-    Button: { classNames: { root: forcedPressed } },
+    Button: { classNames: { root: `${forcedPressed} ${touchHeight}` } },
     CloseButton: CloseButton.extend({
       vars: (_theme, props) => ({
         root: UNDERSIZED.has(props.size) ? { "--cb-size": rem(TARGET_MIN_PX) } : {},
@@ -67,12 +68,19 @@ export const theme = createTheme({
     Drawer: { defaultProps: { closeButtonProps: { "aria-label": "Close" } } },
     Modal: { defaultProps: { closeButtonProps: { "aria-label": "Close" } } },
     Notification: { defaultProps: { closeButtonProps: { "aria-label": "Dismiss" } } },
-    SegmentedControl: { classNames: { indicator: forcedIndicator } },
+    Input: { classNames: { input: touchHeight } },
+    NavLink: { classNames: { root: touchHeight } },
+    SegmentedControl: { classNames: { indicator: forcedIndicator, label: touchRow } },
     Slider: {
-      classNames: { bar: forcedBar, thumb: forcedThumb, track: forcedTrack },
+      classNames: {
+        bar: forcedBar,
+        thumb: forcedThumb,
+        track: forcedTrack,
+        trackContainer: touchSlider,
+      },
       defaultProps: { thumbSize: SLIDER_THUMB_PX },
     },
-    Tabs: { classNames: { tab: forcedTab } },
+    Tabs: { classNames: { tab: `${forcedTab} ${touchHeight}` } },
     Tooltip: { defaultProps: { openDelay: TOOLTIP_DELAY_MS, withArrow: true } },
   },
   cursorType: "pointer",
