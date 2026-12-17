@@ -36,5 +36,7 @@ export const paneFrame = style({
   flexDirection: "column",
   minHeight: 0,
   minWidth: 0,
+  // Its own stacking context, so what a view draws in layers of its own (the blocks' toolbox and flyout) stays inside the frame and never covers the strip of the separator beside it that takes the pointer.
+  isolation: "isolate",
   overflow: "clip",
 });
