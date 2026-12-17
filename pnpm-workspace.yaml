@@ -7,3 +7,9 @@ packages:
 allowBuilds:
   esbuild: false
   tree-sitter-python: false
+
+# Playwright 1.66.0 is taken before it clears the install age gate, by the owner's decision, for the Firefox crash under axe; each entry names that exact version so no other release of these packages skips the gate.
+minimumReleaseAgeExclude:
+  - "@playwright/test@1.66.0"
+  - "playwright@1.66.0"
+  - "playwright-core@1.66.0"
