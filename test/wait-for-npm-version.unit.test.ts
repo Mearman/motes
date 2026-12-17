@@ -12,6 +12,9 @@ const EXECUTABLE = 0o755;
 /** The attempts the registry stub answers "not found" or without the version before it lists it. */
 const ATTEMPTS_BEFORE_LISTED = 3;
 
+/** The wait limit of a run that must reach the listing attempt: success ends the loop on that attempt whatever time it took, so the limit only has to exceed any plausible spawn time and is never reached, as the script's own default is not by a version that is listed. */
+const LISTED_WAIT_SECONDS = 600;
+
 /** How long each stub request takes, in seconds: a loaded runner spawns slowly, and two of these before the listing attempt put more than a whole second on the script's clock. */
 const REQUEST_SECONDS = 0.6;
 
@@ -78,7 +81,7 @@ function waitFor(listedFrom: number, waitSeconds: number) {
 
 describe("wait-for-npm-version.sh", () => {
   it("keeps asking until the origin lists the version, through a cached answer that does not", () => {
-    const result = waitFor(ATTEMPTS_BEFORE_LISTED, 1);
+    const result = waitFor(ATTEMPTS_BEFORE_LISTED, LISTED_WAIT_SECONDS);
     expect(result.code).toBe(0);
     expect(result.stdout).toContain("@scope/pkg@2.0.0 is listed");
     expect(result.requests).toBe(ATTEMPTS_BEFORE_LISTED);
