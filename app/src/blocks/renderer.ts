@@ -12,33 +12,75 @@ export const ROW_WIDTH = (PHONE_BLOCKS_PX - FIRST_FRAME.margin * 2) / FIRST_FRAM
 /** How many times a block is measured again, each time with its rows broken narrower by what the last measure overran, before it is taken not to fit: the estimate of what a block draws around its rows is close, so one more measure usually fits it. */
 const FIT_TRIES = 3;
 
-/** The width each block was last given to fit and the block it was given for, as its parent decides it: a block moved under another is given its width afresh. */
-const GIVEN = new WeakMap<
-  Blockly.BlockSvg,
-  { readonly parent: Blockly.BlockSvg | null; readonly width: number }
->();
+/** The layouts each block has been given since Blockly last rendered it, as it does after any change to the block or to a block inside it: any width a layout fits and comes out the same at is laid out from it rather than measured again. */
+const LAYOUTS = new WeakMap<Blockly.BlockSvg, Layout[]>();
+
+/** The measure each block was last measured with, which its text fields are wrapped to. */
+const MEASURED = new WeakMap<Blockly.BlockSvg, WrappingInfo>();
+
+/** The layout each block's outline was last drawn from. */
+const DRAWN = new WeakMap<Blockly.BlockSvg, Layout>();
 
 /**
- * The width a block's parent gives one of its inputs' children, or the block it is stacked on gives the next: the width the parent's rows break at less what the parent draws either side of a row, or less the indent of a slot of steps and the padding after it.
- * @param constants - The renderer's constants.
- * @param parent - The parent block.
- * @param child - A child of it.
- * @param wrapWidth - The width the parent's rows break at.
- * @returns The width the child fits in.
+ * A block's layout at a width: the measure that fits it, and the layouts of the blocks in it and under it that the measure was taken around.
  */
-function childWidth(
-  constants: Blockly.zelos.ConstantProvider,
-  parent: Blockly.BlockSvg,
-  child: Blockly.BlockSvg,
-  wrapWidth: number,
-): number {
-  if (parent.getNextBlock() === child) {
-    return wrapWidth;
+class Layout {
+  /** Whether a row broke, or a text field or a block inside wrapped, for want of width: a layout with nothing broken comes out the same at any width it fits. */
+  public readonly constrained: boolean;
+
+  private measure: WrappingInfo;
+
+  private inside: ReadonlyMap<Blockly.BlockSvg, Layout>;
+
+  /**
+   * @param width - The width the block was laid out to fit, in workspace units.
+   * @param wrapWidth - The width its rows broke at, at most `width`.
+   * @param info - The measure.
+   * @param below - The layout of the block stacked under it, if any.
+   */
+  public constructor(
+    public readonly width: number,
+    public readonly wrapWidth: number,
+    info: WrappingInfo,
+    private readonly below: readonly (readonly [Blockly.BlockSvg, Layout])[],
+  ) {
+    this.constrained = info.constrained;
+    this.measure = info;
+    this.inside = new Map([...below, ...info.laid]);
   }
 
-  return parent.getInputWithBlock(child) instanceof Blockly.inputs.StatementInput
-    ? statementWidth(constants, wrapWidth)
-    : wrapWidth - rowInset(constants, parent);
+  /** @returns The measure. */
+  public get info(): WrappingInfo {
+    return this.measure;
+  }
+
+  /** @returns The layouts of the blocks in the block and under it, by block. */
+  public get children(): ReadonlyMap<Blockly.BlockSvg, Layout> {
+    return this.inside;
+  }
+
+  /**
+   * Whether the layout serves a width: the width it was laid out for; or one it fits that is no wider, or any it fits where nothing in it broke for want of width, as laying it out there would come out the same; or one it overruns that is no narrower than the width it was laid out for, where a part that cannot break (a word wider than the row) overruns it either way.
+   * @param width - The width, in workspace units.
+   * @returns True where the layout is the block's layout at that width.
+   */
+  public serves(width: number): boolean {
+    const drawn = this.measure.widthWithChildren;
+
+    return (
+      width === this.width ||
+      (drawn <= width ? width <= this.width || !this.constrained : this.width <= width)
+    );
+  }
+
+  /**
+   * Takes a fresh measure of the same layout, measured at its wrap width, so the block's text fields are wrapped to it again.
+   * @param info - The measure.
+   */
+  public remeasured(info: WrappingInfo): void {
+    this.measure = info;
+    this.inside = new Map([...this.below, ...info.laid]);
+  }
 }
 
 /**
@@ -70,28 +112,20 @@ function rowInset(constants: Blockly.zelos.ConstantProvider, block: Blockly.Bloc
 }
 
 /**
- * The width a block fits in: what its parent last gave it, or, before its parent has, its parent's width less what the parent draws around it, up to {@link ROW_WIDTH} for a block on its own.
- * @param constants - The renderer's constants.
- * @param block - The block.
- * @returns The width in workspace units.
- */
-function widthOf(constants: Blockly.zelos.ConstantProvider, block: Blockly.BlockSvg): number {
-  const parent = block.getParent();
-  const given = GIVEN.get(block);
-  if (given?.parent === parent) {
-    return given.width;
-  }
-
-  return parent === null
-    ? ROW_WIDTH
-    : childWidth(constants, parent, block, widthOf(constants, parent));
-}
-
-/**
- * Lays a block's fields and inputs out in rows as Blockly's renderer does, and also breaks a row before a field or an input that would take it past the width the block fits in, so a block of many fields or sockets reads down over several lines rather than across one. Each child is drawn again first where the width its row leaves it has changed, and a text field wraps its text to the row. The breaks are drawing only: the block, and so the document, is the same.
+ * Lays a block's fields and inputs out in rows as Blockly's renderer does, and also breaks a row before a field or an input that would take it past the width the block fits in, so a block of many fields or sockets reads down over several lines rather than across one. Each child is laid out first to the width its row leaves it, and a text field wraps its text to the row. The breaks are drawing only: the block, and so the document, is the same.
  */
 class WrappingInfo extends Blockly.zelos.RenderInfo {
-  private readonly wrapWidth: number;
+  /** Whether a row broke, or a text field or a block inside wrapped, for want of width: a block laid out with nothing broken lays out the same at any width it fits. */
+  public constrained = false;
+
+  /** Whether a part of the block is wider than the row it is in on its own (a word longer than the row, or a block inside that overruns the width it was given), so breaking the rows narrower cannot fit the block. */
+  public unbreakable = false;
+
+  /** The layout each block in an input was given as this measure was taken. */
+  public readonly laid = new Map<Blockly.BlockSvg, Layout>();
+
+  /** The width the block's rows break at, in workspace units. */
+  public readonly wrapWidth: number;
 
   private readonly wrapping: WrappingRenderer;
 
@@ -124,6 +158,11 @@ class WrappingInfo extends Blockly.zelos.RenderInfo {
       row = this.newRow();
       used = 0;
     };
+    // A row broken because the next part would overrun it.
+    const breakForWidth = (): void => {
+      this.constrained = true;
+      breakRow();
+    };
     const gap = (): number => (row.elements.length > 0 ? MEDIUM_PADDING : 0);
     let last: Blockly.Input | undefined;
     for (const input of this.block_.inputList) {
@@ -150,8 +189,12 @@ class WrappingInfo extends Blockly.zelos.RenderInfo {
         if (field instanceof WrappingTextField) {
           field.wrapTo(room);
         }
+        const measured = new Blockly.blockRendering.Field(this.constants_, field, input);
+        if (field instanceof WrappingTextField && field.wraps) {
+          this.constrained = true;
+        }
 
-        return new Blockly.blockRendering.Field(this.constants_, field, input);
+        return measured;
       });
       const socket = this.socketWidth(input);
       const together = [...fields.map((field) => field.width), ...(socket === 0 ? [] : [socket])];
@@ -161,17 +204,20 @@ class WrappingInfo extends Blockly.zelos.RenderInfo {
       );
       // An input's words and its socket start a new row together where they fit one, so a socket keeps the words that name it.
       if (row.elements.length > 0 && used + gap() + whole > room) {
-        breakRow();
+        breakForWidth();
       }
       for (const field of fields) {
         if (row.elements.length > 0 && used + gap() + field.width > room) {
-          breakRow();
+          breakForWidth();
+        }
+        if (field.width > room) {
+          this.unbreakable = true;
         }
         used += gap() + field.width;
         row.elements.push(field);
       }
       if (socket > 0 && row.elements.length > 0 && used + gap() + socket > room) {
-        breakRow();
+        breakForWidth();
       }
       // A socket outside the block holds its block past the row's end, so that block fits what the row leaves.
       if (!this.isInline && input.connection !== null) {
@@ -219,14 +265,21 @@ class WrappingInfo extends Blockly.zelos.RenderInfo {
   }
 
   /**
-   * Draws an input's child again where the width it may take has changed, so the block that holds it fits its row.
+   * Lays an input's child out to the width it may take, so the block that holds it is measured around the child as it will be drawn.
    * @param input - The input.
    * @param width - The width the child may take.
    */
   private fitChild(input: Blockly.Input, width: number): void {
     const child = input.connection?.targetBlock();
     if (child instanceof Blockly.BlockSvg) {
-      this.wrapping.fit(child, this.block_, width);
+      const layout = this.wrapping.lay(child, width);
+      this.laid.set(child, layout);
+      if (layout.constrained) {
+        this.constrained = true;
+      }
+      if (layout.info.widthWithChildren > width) {
+        this.unbreakable = true;
+      }
     }
   }
 }
@@ -241,56 +294,115 @@ class WrappingConstants extends Blockly.zelos.ConstantProvider {
   }
 }
 
+/** Zelos's drawer, which can also record a measure's size on its block without drawing it. */
+class WrappingDrawer extends Blockly.zelos.Drawer {
+  /** Records the measure's size on the block, as drawing it does. */
+  public recordSize(): void {
+    this.recordSizeOnBlock_();
+  }
+}
+
 /**
- * Blockly's Scratch-like renderer, with rows that break past the width a block fits in: a hat or a loose block fits {@link ROW_WIDTH}, and each block inside fits what its parent leaves it.
+ * Blockly's Scratch-like renderer, with rows that break past the width a block fits in: a hat or a loose block fits {@link ROW_WIDTH}, and each block inside fits what its parent leaves it. Fitting lays blocks out without drawing them, so a block is measured as often as the blocks around it try widths but drawn once from the layout it ends with.
  */
 class WrappingRenderer extends Blockly.zelos.Renderer {
   /**
-   * Draws a block to fit its width: measures it with its rows broken at that width, and while it still overruns, breaks them narrower by the overrun, drawing the first that fits; where none does, it is drawn as broken at its width, so a part that cannot break (a word wider than the row) costs no more breaks elsewhere. The block stacked under it is fitted to the same width first.
+   * Draws a block to fit its width, as Blockly renders a block after a change to it or to a block inside it: the block's layouts are measured afresh. A block in another is left to the block at the top of its stack, which Blockly renders after it in the same pass (it queues a block's parents up to the top with it), and which lays out every block in it from the top, at the widths they end with, then draws each whose layout it was not last drawn from, once.
    * @param block - The block.
    */
   public override render(block: Blockly.BlockSvg): void {
-    const constants = this.getConstants();
-    const width = widthOf(constants, block);
-    const next = block.getNextBlock();
-    if (next instanceof Blockly.BlockSvg) {
-      this.fit(next, block, width);
+    LAYOUTS.delete(block);
+    if (block.getParent() !== null) {
+      return;
     }
-    let info = this.measured(block, width);
-    let wrapWidth = width;
-    for (let tries = 0; tries < FIT_TRIES && info.widthWithChildren > width; tries++) {
-      wrapWidth -= info.widthWithChildren - width;
-      info = this.measured(block, wrapWidth);
-    }
-    // Each measure fits the children and wraps the text fields to its own rows, so a block that fits at no narrower width is measured again at its own.
-    const drawn =
-      info.widthWithChildren > width && wrapWidth !== width ? this.measured(block, width) : info;
-    this.makeDrawer_(block, drawn).draw();
+    this.drawLaidOut(block, this.layOut(block, ROW_WIDTH));
   }
 
   /**
-   * Draws a child again where the width its parent gives it differs from the one it was drawn for: narrower where it overruns that width and could still break, wider where an earlier, narrower measure of the parent broke it more than its final one needs.
-   * @param child - The child.
-   * @param parent - The block it is in or stacked under.
+   * Lays a block in another, or stacked under another, out to the width that one gives it, from a layout it has been given that serves the width where it has one, and gives the block that layout's size.
+   * @param child - The block.
    * @param width - The width it may take, in workspace units.
+   * @returns Its layout.
    */
-  public fit(child: Blockly.BlockSvg, parent: Blockly.BlockSvg, width: number): void {
-    const drawnFor = widthOf(this.getConstants(), child);
-    const overruns = child.getHeightWidth().width > width;
-    if (overruns ? drawnFor <= width : drawnFor >= width) {
-      return;
+  public lay(child: Blockly.BlockSvg, width: number): Layout {
+    const served = LAYOUTS.get(child)?.find((layout) => layout.serves(width));
+    if (served === undefined) {
+      return this.layOut(child, width);
     }
-    GIVEN.set(child, { parent, width });
-    // As Blockly draws a block: the blocks in its inputs and under it are moved to where the new drawing puts their connections.
-    child.renderEfficiently();
+    this.takeSize(child, served);
+
+    return served;
   }
 
   protected override makeConstants_(): Blockly.zelos.ConstantProvider {
     return new WrappingConstants();
   }
 
-  protected override makeRenderInfo_(block: Blockly.BlockSvg): Blockly.zelos.RenderInfo {
-    return new WrappingInfo(this, block, widthOf(this.getConstants(), block));
+  /**
+   * Lays a block out to fit a width without drawing it: measures it with its rows broken at that width, and while it still overruns, breaks them narrower by the overrun, keeping the first that fits; where none does, or a part of it cannot break to fit (a word wider than the row, or a block inside that overruns its own width), it is laid out as broken at its width, so that part costs no more breaks elsewhere. The block stacked under it is laid out to the same width first. The block takes the layout's size, as drawing it would give it, so the block it is in is measured around it.
+   * @param block - The block.
+   * @param width - The width, in workspace units.
+   * @returns Its layout.
+   */
+  private layOut(block: Blockly.BlockSvg, width: number): Layout {
+    const next = block.getNextBlock();
+    const below = next instanceof Blockly.BlockSvg ? [[next, this.lay(next, width)] as const] : [];
+    let info = this.measured(block, width);
+    for (
+      let tries = 0;
+      tries < FIT_TRIES && info.widthWithChildren > width && !info.unbreakable;
+      tries++
+    ) {
+      info = this.measured(block, info.wrapWidth - (info.widthWithChildren - width));
+    }
+    // Each measure lays out the children and wraps the text fields to its own rows, so a block that fits at no narrower width is measured again at its own.
+    const kept =
+      info.widthWithChildren > width && info.wrapWidth !== width
+        ? this.measured(block, width)
+        : info;
+    const layout = new Layout(width, kept.wrapWidth, kept, below);
+    LAYOUTS.set(block, [...(LAYOUTS.get(block) ?? []), layout]);
+    this.takeSize(block, layout);
+
+    return layout;
+  }
+
+  /**
+   * Gives a block, and the blocks stacked under it, the size of a layout, as drawing it records its size, so a block measured around them reads the size they will be drawn at.
+   * @param block - The block.
+   * @param layout - Its layout.
+   */
+  private takeSize(block: Blockly.BlockSvg, layout: Layout): void {
+    new WrappingDrawer(block, layout.info).recordSize();
+    const next = block.getNextBlock();
+    const below = next === null ? undefined : layout.children.get(next);
+    if (next !== null && below !== undefined) {
+      this.takeSize(next, below);
+    }
+  }
+
+  /**
+   * Draws a block's outline from a layout where it was last drawn from another, first measuring the block again where its text fields were last wrapped to another, then each block in it and under it from the layout this one was measured around, moving the blocks in any it draws to their new connections as Blockly does after drawing a block.
+   * @param block - The block.
+   * @param layout - Its layout.
+   * @returns Whether the block's outline was drawn.
+   */
+  private drawLaidOut(block: Blockly.BlockSvg, layout: Layout): boolean {
+    if (MEASURED.get(block) !== layout.info) {
+      layout.remeasured(this.measured(block, layout.wrapWidth));
+    }
+    const draws = DRAWN.get(block) !== layout;
+    if (draws) {
+      new WrappingDrawer(block, layout.info).draw();
+      DRAWN.set(block, layout);
+    }
+    for (const [child, laid] of layout.children) {
+      if (this.drawLaidOut(child, laid)) {
+        child.tightenChildrenEfficiently();
+      }
+    }
+
+    return draws;
   }
 
   /**
@@ -302,6 +414,7 @@ class WrappingRenderer extends Blockly.zelos.Renderer {
   private measured(block: Blockly.BlockSvg, wrapWidth: number): WrappingInfo {
     const info = new WrappingInfo(this, block, wrapWidth);
     info.measure();
+    MEASURED.set(block, info);
 
     return info;
   }
