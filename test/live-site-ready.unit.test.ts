@@ -44,11 +44,14 @@ async function poll(
       const round = Math.floor((requests.length - 1) / files.length) + 1;
       const { build, status } = answer(url, round);
 
+      await Promise.resolve();
+
       return { build, status };
     },
     files,
     site: SITE,
     sleep: async (ms) => {
+      await Promise.resolve();
       sleeps.push(ms);
     },
   });
@@ -143,11 +146,14 @@ describe("waiting for the live site", () => {
     const outcome = await awaitLiveSite({
       expectedBuild: BUILD,
       fetchFile: async () => {
+        await Promise.resolve();
         throw new Error("connect ECONNREFUSED");
       },
       files: liveSiteFiles(RUNTIME),
       site: SITE,
-      sleep: async () => {},
+      sleep: async () => {
+        await Promise.resolve();
+      },
     });
     expect(outcome.ok).toBe(false);
     if (!outcome.ok) {
