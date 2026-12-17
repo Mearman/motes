@@ -30,6 +30,13 @@ if (baseline === undefined) {
   throw new Error("the manifest holds no baseline of heavens-river");
 }
 
+/** The cost of one baseline tick of this comparison on an idle host, in milliseconds: stepping both worlds plus the snapshot hashes amortised over the ticks, taken as the slowest of repeated runs on an idle fleet host (Apple silicon, release wasm build). Stepping is about four fifths of it, so hashing fewer ticks would not change the budget's shape. */
+const MS_PER_TICK = 1_300;
+/** How many times the idle cost the test may take, to cover a host shared with other test runs. */
+const LOAD_MARGIN = 4;
+/** The time the comparison of every baseline tick may take, derived from its work count rather than a bare figure. */
+const COMPARISON_BUDGET_MS = baseline.ticks * MS_PER_TICK * LOAD_MARGIN;
+
 /**
  * Builds the printed template's world.
  * @param seed - The seed.
@@ -48,26 +55,30 @@ function built(seed: number, values?: Readonly<Record<string, number>>): ModelWo
 
 /** The template document of Heaven's River, printed as TypeScript and run on the model API: its three tiers step with the registered model's atlas tick by tick. */
 describe("the template of Heaven's River printed as TypeScript", () => {
-  it("reaches the registered model's snapshot at every compared tick, and the baseline's metrics to the bit", () => {
-    using world = built(baseline.seed);
-    using registered = createModelWorld("heavens-river", {}, baseline.seed);
-    expect(fnv1a64(world.serialise())).toBe(fnv1a64(registered.serialise()));
-    for (let tick = 1; tick <= baseline.ticks; tick += 1) {
-      world.step();
-      registered.step();
-      // The snapshot is hashed on the first few ticks, where the couplings first act, and every tenth after.
-      if (tick <= FIRST_TICKS || tick % CHECK_EVERY === 0) {
-        expect(fnv1a64(world.serialise()), `tick ${String(tick)}`).toBe(
-          fnv1a64(registered.serialise()),
-        );
+  it(
+    "reaches the registered model's snapshot at every compared tick, and the baseline's metrics to the bit",
+    () => {
+      using world = built(baseline.seed);
+      using registered = createModelWorld("heavens-river", {}, baseline.seed);
+      expect(fnv1a64(world.serialise())).toBe(fnv1a64(registered.serialise()));
+      for (let tick = 1; tick <= baseline.ticks; tick += 1) {
+        world.step();
+        registered.step();
+        // The snapshot is hashed on the first few ticks, where the couplings first act, and every tenth after.
+        if (tick <= FIRST_TICKS || tick % CHECK_EVERY === 0) {
+          expect(fnv1a64(world.serialise()), `tick ${String(tick)}`).toBe(
+            fnv1a64(registered.serialise()),
+          );
+        }
       }
-    }
-    const reached = world.metrics();
-    expect(Object.keys(reached).toSorted()).toEqual(Object.keys(baseline.metrics).toSorted());
-    for (const [name, bits] of Object.entries(baseline.metrics)) {
-      expect(bitsOf(reached[name] ?? Number.NaN), name).toBe(bits);
-    }
-  });
+      const reached = world.metrics();
+      expect(Object.keys(reached).toSorted()).toEqual(Object.keys(baseline.metrics).toSorted());
+      for (const [name, bits] of Object.entries(baseline.metrics)) {
+        expect(bitsOf(reached[name] ?? Number.NaN), name).toBe(bits);
+      }
+    },
+    COMPARISON_BUDGET_MS,
+  );
 
   it("builds the registered model's world from chosen values, and refuses a value outside its range", () => {
     const values = { focusSegment: 1234, riverFlow: 1.5, segments: 3600, surveillance: 0.4 };
