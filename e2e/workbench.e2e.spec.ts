@@ -227,14 +227,46 @@ test("the command palette opens with Ctrl+K and runs a command", async ({ page }
   expect(await drawnScheme(page)).toBe("dark");
 });
 
-test("the keyboard shortcuts dialog opens with ? and lists the palette", async ({ page }) => {
+/** The ways a keyboard gives the question mark: the character a layout gives without Shift, and Shift with the key that bears it on a US or UK layout. */
+const QUESTION_MARKS = [
+  { name: "typed as a character", press: async (page: Page) => page.keyboard.type("?") },
+  {
+    name: "pressed as Shift and Slash",
+    press: async (page: Page) => page.keyboard.press("Shift+Slash"),
+  },
+] as const;
+
+for (const mark of QUESTION_MARKS) {
+  test(`the keyboard shortcuts dialog opens with ? ${mark.name} and lists the palette`, async ({
+    page,
+  }) => {
+    await open(page, ROUTES[0]);
+    await mark.press(page);
+    const dialog = page.getByRole("dialog", { name: "Keyboard shortcuts" });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole("cell", { name: "Open the command palette" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+  });
+}
+
+test("a ? typed into a field or the code is text, and opens no dialog", async ({ page }) => {
+  await page.setViewportSize(WIDE);
   await open(page, ROUTES[0]);
-  await page.keyboard.press("Shift+?");
-  const dialog = page.getByRole("dialog", { name: "Keyboard shortcuts" });
-  await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole("cell", { name: "Open the command palette" })).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(dialog).toBeHidden();
+  const filter = page.getByRole("textbox", { name: "Filter the models" });
+  await filter.pressSequentially("life?");
+  await expect(filter).toHaveValue("life?");
+  await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toHaveCount(0);
+  await open(page, ROUTES[1]);
+  await showOnly(page, "TypeScript");
+  const code = page.getByRole("region", { name: "Model editor" }).getByRole("textbox", {
+    name: "TypeScript",
+  });
+  await code.click();
+  await page.keyboard.press("End");
+  await page.keyboard.type("?");
+  await expect(code).toContainText("?");
+  await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toHaveCount(0);
 });
 
 test("the source pane's separator resizes by keyboard without stepping the model, and the size is kept", async ({
