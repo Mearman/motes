@@ -31,12 +31,16 @@ test("the side bar's worked example titles are set close, not double spaced", as
   await page.goto("/#/experiments");
   const examples = page.getByRole("navigation", { name: "Worked examples" });
   await expect(examples).toBeVisible({ timeout: OPEN_MS });
+  // The distance between the tops of a title's drawn lines, as a multiple of its type size: the line boxes the engine draws, which a surrounding block's taller line can space wider than the title's own line height. Page script, as text: the checks are compiled without the DOM's types.
   const leading = await page.evaluate<readonly number[]>(`
-    [...document.querySelectorAll('nav[aria-label="Worked examples"] .mantine-NavLink-label')].map((label) => {
-      const style = getComputedStyle(label);
-      return Number.parseFloat(style.lineHeight) / Number.parseFloat(style.fontSize);
+    [...document.querySelectorAll('nav[aria-label="Worked examples"] .mantine-NavLink-label')].flatMap((label) => {
+      const range = document.createRange();
+      range.selectNodeContents(label);
+      const tops = [...new Set([...range.getClientRects()].map((rect) => Math.round(rect.top)))].sort((a, b) => a - b);
+      const size = Number.parseFloat(getComputedStyle(label).fontSize);
+      return tops.slice(1).map((top, index) => (top - tops[index]) / size);
     })`);
-  expect(leading.length).toBeGreaterThan(0);
+  expect(leading.length, "titles that wrap to a second line").toBeGreaterThan(0);
   expect(leading.filter((share) => share > TITLE_LEADING_MAX)).toEqual([]);
 });
 
