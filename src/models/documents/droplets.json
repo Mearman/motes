@@ -87,7 +87,13 @@
       "kind": "cell",
       "label": "Settled water",
       "palette": "water",
-      "range": "auto"
+      "range": [
+        0,
+        {
+          "k": "param",
+          "name": "capacity"
+        }
+      ]
     },
     {
       "field": "height",

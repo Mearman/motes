@@ -148,7 +148,7 @@ def wetShare_metric():
         if is_land(cell_index(c)) and c.depth >= 0.05:
             wet += 1.0
     return divide(wet, size.value * size.value)
-droplets.layer(cell.depth, "Settled water", "water")
+droplets.layer(cell.depth, "Settled water", "water", (0, capacity))
 droplets.layer(cell.height, "Terrain", "terrain")
 droplets.agent_layer(drop, "Droplets", colour_by="settled", palette="categorical", colour_range=(0, 1))
 build = droplets.build

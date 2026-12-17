@@ -172,7 +172,7 @@ droplets.metric("wetShare", () => {
   }
   return wet / (size.value * size.value);
 });
-droplets.layer(cell.depth, "Settled water", "water");
+droplets.layer(cell.depth, "Settled water", "water", [0, capacity]);
 droplets.layer(cell.height, "Terrain", "terrain");
 droplets.agentLayer(drop, "Droplets", { colourBy: "settled", palette: "categorical", colourRange: [0, 1] });
 export const build = droplets.build;
