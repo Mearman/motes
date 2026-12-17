@@ -124,7 +124,7 @@ def storedVolume_metric():
         if is_land(cell_index(c)) and column < dam_column():
             stored_volume += c.depth
     return stored_volume
-reservoir_valley.layer(cell.depth, "Water depth", "water")
+reservoir_valley.layer(cell.depth, "Water depth", "water", (0, lambda: maximum(damHeight.value, 1.0)))
 reservoir_valley.layer(cell.height, "Terrain", "terrain")
 reservoir_valley.layer(cell.flooded, "Ever flooded", "binary", (0, 1))
 build = reservoir_valley.build

@@ -72,7 +72,18 @@
       "kind": "cell",
       "label": "Water depth",
       "palette": "water",
-      "range": "auto"
+      "range": [
+        0,
+        {
+          "fn": "max",
+          "k": "math",
+          "x": {
+            "k": "param",
+            "name": "damHeight"
+          },
+          "y": 1
+        }
+      ]
     },
     {
       "field": "height",
