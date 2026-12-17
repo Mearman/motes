@@ -69,14 +69,46 @@
       "kind": "cell",
       "label": "Sediment",
       "palette": "sequential",
-      "range": "auto"
+      "range": [
+        0,
+        {
+          "fn": "max",
+          "k": "math",
+          "x": {
+            "a": {
+              "k": "param",
+              "name": "relief"
+            },
+            "b": 0.0625,
+            "k": "arith",
+            "op": "*"
+          },
+          "y": 0.25
+        }
+      ]
     },
     {
       "field": "depth",
       "kind": "cell",
       "label": "Water depth",
       "palette": "water",
-      "range": "auto"
+      "range": [
+        0,
+        {
+          "fn": "max",
+          "k": "math",
+          "x": {
+            "a": {
+              "k": "param",
+              "name": "relief"
+            },
+            "b": 0.5,
+            "k": "arith",
+            "op": "*"
+          },
+          "y": 1
+        }
+      ]
     }
   ],
   "metrics": [
