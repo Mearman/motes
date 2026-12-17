@@ -2,11 +2,18 @@ import { PYODIDE_DIRECTORY, SERVICE_WORKER_FILE, VERSION_FILE } from "../app/src
 
 const MS_PER_SECOND = 1000;
 
+/** The status of a file that is served. */
+const HTTP_OK = 200;
+
+const INTERVAL_SECONDS = 5;
+
 /** The pause between two rounds of requests. */
-export const INTERVAL_MS = 5 * MS_PER_SECOND;
+export const INTERVAL_MS = INTERVAL_SECONDS * MS_PER_SECOND;
+
+const SETTLE_ALLOWANCE_SECONDS = 120;
 
 /** How long a deployment the host has already announced may keep answering a request with a 503 before it is called broken. Pages serves a deployment some time after it is made, and the 503s observed after one lasted well inside this. */
-export const SETTLE_ALLOWANCE_MS = 120 * MS_PER_SECOND;
+export const SETTLE_ALLOWANCE_MS = SETTLE_ALLOWANCE_SECONDS * MS_PER_SECOND;
 
 /** The rounds in a row in which every file must answer correctly: more than one, so a host that answers 200 once between two 503s is not taken for settled. */
 export const CONSECUTIVE_ROUNDS = 3;
@@ -14,8 +21,10 @@ export const CONSECUTIVE_ROUNDS = 3;
 /** The most rounds made: the settling allowance spent in full, then the run of correct rounds that ends the wait. A site that has not settled by then fails the job, and so bounds the wait at `MAX_ROUNDS * INTERVAL_MS` plus the requests themselves. */
 export const MAX_ROUNDS = Math.ceil(SETTLE_ALLOWANCE_MS / INTERVAL_MS) + CONSECUTIVE_ROUNDS;
 
+const REQUEST_TIMEOUT_SECONDS = 15;
+
 /** The longest one request may take before it counts as failed. */
-export const REQUEST_TIMEOUT_MS = 15 * MS_PER_SECOND;
+export const REQUEST_TIMEOUT_MS = REQUEST_TIMEOUT_SECONDS * MS_PER_SECOND;
 
 /** What one request to the site came back with: its status and, for the version file, the build it names. */
 export interface Fetched {
@@ -72,7 +81,7 @@ function fault(
   expectedBuild: string,
   isVersion: boolean,
 ): string | undefined {
-  if (fetched.status !== 200) {
+  if (fetched.status !== HTTP_OK) {
     return `${url}: answered ${String(fetched.status)}`;
   }
   if (isVersion && fetched.build !== expectedBuild) {
@@ -91,45 +100,36 @@ export async function awaitLiveSite(options: AwaitOptions): Promise<Outcome> {
   const required = options.consecutiveRounds ?? CONSECUTIVE_ROUNDS;
   const maxRounds = options.maxRounds ?? MAX_ROUNDS;
   const intervalMs = options.intervalMs ?? INTERVAL_MS;
-  let streak = 0;
-  let last = "no request was made";
-  for (let round = 1; round <= maxRounds; round += 1) {
-    let faults: string[] = [];
-    for (const file of options.files) {
-      const url = `${options.site}${file}`;
-      try {
-        const found = fault(
-          url,
-          await options.fetchFile(url),
-          options.expectedBuild,
-          file === VERSION_FILE,
-        );
-        if (found !== undefined) {
-          faults = [...faults, found];
-        }
-      } catch (error) {
-        faults = [
-          ...faults,
-          `${url}: unreachable (${error instanceof Error ? error.message : String(error)})`,
-        ];
-      }
-    }
-    if (faults.length === 0) {
-      streak += 1;
-      if (streak >= required) {
-        return { ok: true, rounds: round };
-      }
-    } else {
-      streak = 0;
-      last = faults.join("; ");
-    }
-    if (round < maxRounds) {
-      await options.sleep(intervalMs);
-    }
-  }
 
-  return {
-    ok: false,
-    reason: `the site did not answer correctly for ${String(required)} rounds in a row within ${String(maxRounds)} rounds: ${last}`,
+  /** One file's fault, or undefined when it is served as expected; a host that cannot be reached is a fault. */
+  const check = async (file: string): Promise<string | undefined> => {
+    const url = `${options.site}${file}`;
+    try {
+      return fault(url, await options.fetchFile(url), options.expectedBuild, file === VERSION_FILE);
+    } catch (error) {
+      return `${url}: unreachable (${error instanceof Error ? error.message : String(error)})`;
+    }
   };
+
+  const round = async (number: number, streak: number, last: string): Promise<Outcome> => {
+    const found = (await Promise.all(options.files.map(check))).filter(
+      (fileFault) => fileFault !== undefined,
+    );
+    const steady = found.length === 0 ? streak + 1 : 0;
+    if (steady >= required) {
+      return { ok: true, rounds: number };
+    }
+    const latest = found.length === 0 ? last : found.join("; ");
+    if (number >= maxRounds) {
+      return {
+        ok: false,
+        reason: `the site did not answer correctly for ${String(required)} rounds in a row within ${String(maxRounds)} rounds: ${latest}`,
+      };
+    }
+    await options.sleep(intervalMs);
+
+    return round(number + 1, steady, latest);
+  };
+
+  return round(1, 0, "no request was made");
 }
