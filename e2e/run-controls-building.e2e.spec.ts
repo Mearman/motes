@@ -29,7 +29,8 @@ test("the run controls that act on the model are disabled, with the reason, unti
       "The run controls are unavailable until the model is built.",
     );
   }
-  const tick = toolbar.getByRole("slider", { name: "Tick" });
+  // By attribute: the browsers leave a disabled slider's thumb out of the role query, though it keeps its role and its aria-disabled.
+  const tick = toolbar.locator('[role="slider"][aria-label="Tick"]');
   await expect(tick).toBeDisabled();
   await expect(tick).toHaveAccessibleDescription(
     "The run controls are unavailable until the model is built.",
