@@ -37,7 +37,23 @@
       "kind": "cell",
       "label": "Soil water",
       "palette": "water",
-      "range": "auto"
+      "range": [
+        0,
+        {
+          "fn": "max",
+          "k": "math",
+          "x": {
+            "a": {
+              "k": "param",
+              "name": "rain"
+            },
+            "b": 50,
+            "k": "arith",
+            "op": "*"
+          },
+          "y": 1
+        }
+      ]
     }
   ],
   "metrics": [
