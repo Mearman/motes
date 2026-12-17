@@ -154,6 +154,8 @@ const SCROLLBARS = `(() => {
     // The workspace's svg paints its own background, under the scrollbars.
     const background = rgba(getComputedStyle(holder.querySelector("svg.blocklySvg")).backgroundColor);
     const style = getComputedStyle(handle);
+    // A thumb shows at its own opacity only while the pointer is over its workspace or it has focus, once its fade has run: read at any other moment it is part or wholly transparent, which says nothing of its colour, so the read is refused and the caller puts the pointer back.
+    if (!holder.matches(":hover, :focus-within") || handle.getAnimations().length > 0) throw new Error("a Blockly scrollbar was read before it had faded in");
     const fill = rgba(style.fill);
     fill[3] *= parseFloat(style.fillOpacity) * parseFloat(style.opacity);
     count += 1;
@@ -165,15 +167,28 @@ const SCROLLBARS = `(() => {
 })()`;
 
 for (const scheme of SCHEMES) {
-  test(`every scrollbar thumb contrasts with what it sits on in the ${scheme} scheme`, async ({
-    page,
-  }) => {
-    await open(page, scheme, "life");
-    await settleColours(page);
-    // The blocks' scrollbars show while the pointer is over their workspace, which is when their thumb is read; settling the colours moves the pointer away, so the hover comes after it, and the poll waits out the fade in.
-    await page.locator(".injectionDiv").first().hover();
-    await expect.poll(async () => page.evaluate(SCROLLBARS)).toEqual([]);
-  });
+  // Whether the pointer leaves the blocks' workspace once, as it does when the panel moves under it, between the scrollbars fading in and being read.
+  for (const disturbed of [false, true]) {
+    test(`every scrollbar thumb contrasts with what it sits on in the ${scheme} scheme${disturbed ? " when the pointer leaves the blocks once" : ""}`, async ({
+      page,
+    }) => {
+      await open(page, scheme, "life");
+      await settleColours(page);
+      const workspace = page.locator(".injectionDiv").first();
+      // The blocks' scrollbars show while the pointer is over their workspace, after a fade; settling the colours moves the pointer away, so the hover comes after it. The read refuses a thumb not yet faded in or whose workspace the pointer has left, and the pointer is put back until a read is of shown thumbs.
+      let attempt = 0;
+      let failures: unknown = [];
+      await expect(async () => {
+        attempt += 1;
+        await workspace.hover();
+        if (disturbed && attempt === 1) {
+          await page.mouse.move(0, 0);
+        }
+        failures = await page.evaluate(SCROLLBARS);
+      }).toPass({ timeout: OPEN_MS });
+      expect(failures).toEqual([]);
+    });
+  }
 }
 
 /**
