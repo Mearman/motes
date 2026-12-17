@@ -66,7 +66,12 @@ export function cut(env: Environment): Outcome {
     };
   }
   if (exitCode === 0) {
-    return { ok: true, tag: only ?? "", exitCode, message: only === undefined ? "no release cut" : `cut ${only}` };
+    return {
+      ok: true,
+      tag: only ?? "",
+      exitCode,
+      message: only === undefined ? "no release cut" : `cut ${only}`,
+    };
   }
   if (only === undefined) {
     return {
