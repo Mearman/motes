@@ -13,8 +13,6 @@ const WINDOWS = [
 ] as const;
 /** How long the model may take to build and draw its blocks: this only guards against a hang. */
 const DRAW_MS = 60_000;
-/** The model visits one test makes, each bounded by {@link DRAW_MS}, as a multiple of it: the gallery's models, with room to spare. */
-const MODEL_VISITS_BUDGET = 8;
 /** How far in pixels a block may sit past the edge of the workspace for rounding. */
 const EDGE_PX = 1;
 /** How far the measured scale may sit below the least first-frame scale, for rounding in the transform. */
@@ -33,22 +31,24 @@ const COUNT_DRAWS = `(() => {
 })()`;
 
 /**
- * The gallery's models, by their address in the app.
+ * The gallery's models, by their address in the app, for a check that opens each in turn on one page, with the check's time limit set to one {@link DRAW_MS} for each model and one for the gallery: each wait in a visit is bounded by its own, so the limit only stops a check that keeps making progress short of the last model on a slow machine from running on without end.
  * @param page - A page.
  * @returns Each model's address.
  */
-async function galleryModels(page: Page): Promise<string[]> {
+async function everyModel(page: Page): Promise<string[]> {
   await page.goto("/");
   await expect(page.getByRole("main").getByRole("link").first()).toBeVisible({ timeout: DRAW_MS });
   // Strings, as the e2e checks are compiled without the DOM's types.
-  const models: unknown = await page.evaluate(
+  const found: unknown = await page.evaluate(
     "[...new Set([...document.querySelectorAll('main a[href^=\"#/model/\"]')].map((link) => link.getAttribute('href')))]",
   );
-  if (!Array.isArray(models) || models.length === 0) {
+  if (!Array.isArray(found) || found.length === 0) {
     throw new Error("the gallery lists no models");
   }
+  const models = found.map(String);
+  test.setTimeout(DRAW_MS * (models.length + 1));
 
-  return models.map(String);
+  return models;
 }
 
 /**
@@ -143,7 +143,6 @@ for (const window of WINDOWS) {
   test(`every model's first screen of blocks fits the Source panel's width at ${window.name} at the readable first-frame scale, each block drawn no more than its fitting needs`, async ({
     page,
   }) => {
-    test.setTimeout(DRAW_MS * MODEL_VISITS_BUDGET);
     await page.setViewportSize(window);
     await page.addInitScript(COUNT_DRAWS);
     const narrow = window.width < PANES_PX;
@@ -159,7 +158,7 @@ for (const window of WINDOWS) {
       });
     }
     const problems = await (
-      await galleryModels(page)
+      await everyModel(page)
     ).reduce<Promise<string[]>>(async (previous, href) => {
       const found = await previous;
       await openBlocks(page, href, narrow);
