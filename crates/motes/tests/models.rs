@@ -11,7 +11,7 @@ use motes::search::run::Metrics;
 use motes::{CellId, FieldSpec, KindSpec, SystemSpec, World, WorldSpec, js};
 use motes_fixtures::{baselines, golden};
 use serde_json::Value;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::sync::Arc;
 
@@ -424,6 +424,123 @@ fn the_kinds_of_one_model_drawn_in_fixed_classes_are_drawn_in_different_classes(
             .collect();
         let distinct: BTreeSet<u32> = classes.iter().copied().collect();
         assert_eq!(distinct.len(), classes.len(), "{}: two kinds share a class", model.id);
+    }
+    Ok(())
+}
+
+const LAYER_MIN_VARIATION: f64 = 0.02;
+const LAYER_VARIATION_DELTA: f64 = 1e-6;
+const PALETTE_BUCKET_STEPS: f64 = 255.0;
+
+fn layer_values(tier: &World, layer: &LayerSpec) -> Result<Vec<f64>, Box<dyn std::error::Error>> {
+    let count = tier.count(&layer.kind)?;
+    let mut values = Vec::with_capacity(js::cell_to_usize(count)?);
+    for cell in 0..count {
+        values.push(tier.read(&layer.kind, cell, &layer.field)?);
+    }
+    Ok(values)
+}
+
+/// Share of finite cells differing from the bit-exact mode by more than `LAYER_VARIATION_DELTA`.
+fn significant_value_variation(values: &[f64]) -> Result<f64, Box<dyn std::error::Error>> {
+    if values.is_empty() {
+        return Ok(0.0);
+    }
+    let mut counts: BTreeMap<u64, usize> = BTreeMap::new();
+    for &value in values {
+        if value.is_finite() {
+            let bits = (value + 0.0).to_bits();
+            *counts.entry(bits).or_insert(0) += 1;
+        }
+    }
+    let (&mode_bits, _) =
+        counts.iter().max_by_key(|(_, count)| *count).ok_or("layer has no finite values")?;
+    let mode = f64::from_bits(mode_bits);
+    let varying = values
+        .iter()
+        .filter(|&&value| value.is_finite() && (value - mode).abs() > LAYER_VARIATION_DELTA)
+        .count();
+    Ok(js::usize_to_f64(varying) / js::usize_to_f64(values.len()))
+}
+
+/// Share of finite cells outside the dominant 8-bit palette bucket when mapped through `range`.
+fn rendered_bucket_variation(values: &[f64], range: LayerRange) -> f64 {
+    if values.is_empty() {
+        return 0.0;
+    }
+    let [low, high] = match range {
+        LayerRange::Fixed(bounds) => bounds,
+        LayerRange::Auto => {
+            let mut min_value = f64::INFINITY;
+            let mut max_value = f64::NEG_INFINITY;
+            for &value in values {
+                if value.is_finite() {
+                    min_value = js::min(min_value, value);
+                    max_value = js::max(max_value, value);
+                }
+            }
+            [min_value, max_value]
+        }
+    };
+    let span = high - low;
+    let mut buckets: BTreeMap<u64, usize> = BTreeMap::new();
+    let mut finite: usize = 0;
+    for &value in values {
+        if !value.is_finite() {
+            continue;
+        }
+        finite += 1;
+        let unit = if !span.is_finite() || span <= 0.0 {
+            0.0
+        } else {
+            js::min(js::max((value - low) / span, 0.0), 1.0)
+        };
+        let bucket = (js::round(unit * PALETTE_BUCKET_STEPS) + 0.0).to_bits();
+        *buckets.entry(bucket).or_insert(0) += 1;
+    }
+    if finite == 0 {
+        return 0.0;
+    }
+    let mut dominant: usize = 0;
+    for &count in buckets.values() {
+        dominant = dominant.max(count);
+    }
+    js::usize_to_f64(finite - dominant) / js::usize_to_f64(finite)
+}
+
+#[test]
+fn active_cell_layers_keep_their_visible_variation_through_their_palette_range() -> TestResult {
+    for model in models()? {
+        let mut instance = instantiate(&model, &Values::new(), baselines::BASELINE_SEED)?;
+        if instance.tier_count() != 1 {
+            continue;
+        }
+        instance.run(model.baseline_ticks)?;
+        let tier = instance.tier(0)?;
+        for layer in &instance.layers {
+            if !tier.is_anchored(&layer.kind)? || layer.palette == PaletteName::Categorical {
+                continue;
+            }
+            let values = layer_values(tier, layer)?;
+            let raw_variation = significant_value_variation(&values)?;
+            if raw_variation < LAYER_MIN_VARIATION {
+                continue;
+            }
+            let rendered_variation = rendered_bucket_variation(&values, layer.range);
+            assert!(
+                rendered_variation >= LAYER_MIN_VARIATION,
+                "{}.{}: raw variation {raw_variation:.4} collapsed to {rendered_variation:.4} under {:?}",
+                model.id,
+                layer.label,
+                layer.range
+            );
+            if model.id == "reservoir-valley" && layer.field == "depth" {
+                assert!(
+                    rendered_bucket_variation(&values, LayerRange::Auto) < LAYER_MIN_VARIATION,
+                    "Auto range unexpectedly preserved Reservoir valley water variation"
+                );
+            }
+        }
     }
     Ok(())
 }
