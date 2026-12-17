@@ -11,8 +11,12 @@ import {
 } from "../scripts/live-site-ready.ts";
 
 const SITE = "https://example.com/motes/";
-const BUILD = "a".repeat(40);
-const OTHER_BUILD = "b".repeat(40);
+const COMMIT_DIGITS = 40;
+const BUILD = "a".repeat(COMMIT_DIGITS);
+const OTHER_BUILD = "b".repeat(COMMIT_DIGITS);
+/** The rounds a host answers 503 in before it settles in the tests that wait it out. */
+const SETTLING_ROUNDS = 2;
+const WRONG_BUILD_ROUNDS = 3;
 const RUNTIME = [
   { name: "pyodide.asm.wasm" },
   { name: "motes-0.1.0-pyemscripten_2025_0_wasm32.whl" },
@@ -35,22 +39,17 @@ async function poll(
   const sleeps: number[] = [];
   const outcome = await awaitLiveSite({
     expectedBuild: BUILD,
-    fetchFile: (url): Promise<Fetched> => {
+    fetchFile: async (url): Promise<Fetched> => {
       requests.push(url);
       const round = Math.floor((requests.length - 1) / files.length) + 1;
       const { build, status } = answer(url, round);
 
-      return Promise.resolve({
-        build,
-        status,
-      });
+      return { build, status };
     },
     files,
     site: SITE,
-    sleep: (ms) => {
+    sleep: async (ms) => {
       sleeps.push(ms);
-
-      return Promise.resolve();
     },
   });
 
@@ -91,15 +90,15 @@ describe("waiting for the live site", () => {
 
   it("waits through a 503 and passes once the files answer 200 for the consecutive rounds", async () => {
     const { outcome, sleeps } = await poll((url, round) =>
-      round <= 2 && url === WHEEL_URL ? { status: 503 } : served(url, round),
+      round <= SETTLING_ROUNDS && url === WHEEL_URL ? { status: 503 } : served(url, round),
     );
     expect(outcome.ok).toBe(true);
-    expect(sleeps).toHaveLength(2 + CONSECUTIVE_ROUNDS - 1);
+    expect(sleeps).toHaveLength(SETTLING_ROUNDS + CONSECUTIVE_ROUNDS - 1);
   });
 
   it("starts the run of consecutive rounds again after a 503 in the middle of it", async () => {
     const { outcome, sleeps } = await poll((url, round) =>
-      round === 2 && url === SITE ? { status: 503 } : served(url, round),
+      round === SETTLING_ROUNDS && url === SITE ? { status: 503 } : served(url, round),
     );
     expect(outcome.ok).toBe(true);
     expect(sleeps).toHaveLength(1 + CONSECUTIVE_ROUNDS);
@@ -134,7 +133,7 @@ describe("waiting for the live site", () => {
   it("passes when the expected build arrives after another has been served", async () => {
     const { outcome } = await poll((url, round) =>
       url.endsWith("version.json")
-        ? { build: round <= 3 ? OTHER_BUILD : BUILD, status: 200 }
+        ? { build: round <= WRONG_BUILD_ROUNDS ? OTHER_BUILD : BUILD, status: 200 }
         : served(url, round),
     );
     expect(outcome.ok).toBe(true);
@@ -143,10 +142,12 @@ describe("waiting for the live site", () => {
   it("counts an unreachable host as a failing round and reports it", async () => {
     const outcome = await awaitLiveSite({
       expectedBuild: BUILD,
-      fetchFile: () => Promise.reject(new Error("connect ECONNREFUSED")),
+      fetchFile: async () => {
+        throw new Error("connect ECONNREFUSED");
+      },
       files: liveSiteFiles(RUNTIME),
       site: SITE,
-      sleep: () => Promise.resolve(),
+      sleep: async () => {},
     });
     expect(outcome.ok).toBe(false);
     if (!outcome.ok) {

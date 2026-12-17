@@ -13,6 +13,7 @@ import {
  *
  * Usage: `node scripts/await-live-site.ts <site-url> <expected-build>`, where the site's address ends in `/` and the build is the commit the deployed `version.json` must name. The files are the document, the version file, the service worker and every file of the Python runtime the build lists (`pythonRuntime()`), so the wheel the app fetches is the build's own and the motes-pyodide artifact must have been downloaded to where `pnpm build:pyodide` puts it. Exits 1 with the last fault seen when the site has not answered correctly within the bounded rounds.
  */
+const HTTP_OK = 200;
 const [site, expectedBuild] = process.argv.slice(2);
 if (site === undefined || expectedBuild === undefined || !site.endsWith("/")) {
   throw new Error("usage: node scripts/await-live-site.ts <site-url ending in /> <expected-build>");
@@ -28,7 +29,7 @@ async function fetchFile(url: string): Promise<Fetched> {
     cache: "no-store",
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });
-  if (response.status !== 200 || !url.endsWith(VERSION_FILE)) {
+  if (response.status !== HTTP_OK || !url.endsWith(VERSION_FILE)) {
     await response.body?.cancel();
 
     return { status: response.status };
@@ -47,7 +48,9 @@ const outcome = await awaitLiveSite({
   fetchFile,
   files: liveSiteFiles(pythonRuntime().files),
   site,
-  sleep: (ms) => sleep(ms),
+  sleep: async (ms) => {
+    await sleep(ms);
+  },
 });
 if (outcome.ok) {
   console.log(
