@@ -1,9 +1,7 @@
 import { useRef, useState } from "react";
 import type { PointerEvent, ReactElement } from "react";
 import { splitter, splitterInput } from "./splitter.css.ts";
-
-/** How far one arrow key press moves a separator, in pixels. */
-const KEY_STEP = 16;
+import { sizeAfterKey } from "./splitter-keys.ts";
 
 /** A pane's size in pixels and its limits. */
 export interface PaneSize {
@@ -29,7 +27,7 @@ export interface SplitterProps {
 }
 
 /**
- * A separator between two panes that a pointer drags and the keyboard moves. The keyboard works through a native range input over the bar, focusable and announced as the pane's size in pixels: the arrow keys step, Page Up and Page Down step further, Home and End go to the limits. Being a field, it also keeps the viewer from playing or stepping on those keys.
+ * A separator between two panes that a pointer drags and the keyboard moves. The keyboard works through a native range input over the bar, focusable and announced as the pane's size in pixels: the arrow keys step, Page Up and Page Down step further, Home and End go to the limits. The input has no step of its own (`step="any"`), so its value is the pane's size and not that size rounded to a grid from the least size; the steps are applied here from the size. Being a field, it also keeps the viewer from playing or stepping on those keys.
  * @param props - The orientation, the pane it controls, its size and the change handler.
  * @returns The separator.
  */
@@ -76,7 +74,14 @@ export function Splitter(props: SplitterProps): ReactElement {
         onChange={(event) => {
           onResize(Number(event.currentTarget.value));
         }}
-        step={KEY_STEP}
+        onKeyDown={(event) => {
+          const next = sizeAfterKey(event.key, size.value, size);
+          if (next !== undefined) {
+            event.preventDefault();
+            onResize(next);
+          }
+        }}
+        step="any"
         type="range"
         value={Math.round(size.value)}
       />
