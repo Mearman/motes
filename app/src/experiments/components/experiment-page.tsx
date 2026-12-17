@@ -45,6 +45,7 @@ import { ConvergenceChart, ParallelChart, ParetoChart, SensitivityCharts } from 
 import { ExperimentForm } from "./experiment-form.tsx";
 import {
   breadcrumb,
+  breadcrumbLink,
   breadcrumbSep,
   chartGrid,
   command as commandStyle,
@@ -339,7 +340,7 @@ function Workbench(props: {
     <div className={`${documentPage} ${container}`}>
       <Stack component="header" gap={6} mb="md">
         <nav aria-label="Breadcrumb" className={breadcrumb}>
-          <Anchor href={experimentsHash()} size="xs">
+          <Anchor className={breadcrumbLink} href={experimentsHash()} size="xs">
             Experiments
           </Anchor>
           <span aria-hidden className={breadcrumbSep}>

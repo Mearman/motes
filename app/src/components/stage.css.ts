@@ -1,6 +1,8 @@
 import { rem } from "@mantine/core";
 import { globalStyle, style } from "@vanilla-extract/css";
 import { vars, workbench } from "../theme/theme.ts";
+import { PHONE_QUERY } from "../theme/touch-targets.css.ts";
+import { TOUCH_TARGET_PX } from "../workbench/sizes.ts";
 
 /** The side of a legend swatch, in pixels. */
 const SWATCH_PX = 12;
@@ -24,10 +26,10 @@ const PLOT_ROW_GAP_PX = 4;
 const SCALE_WIDTH_CH = 8;
 const INSPECTOR_DIGEST_PX = 11;
 const PLAY_WIDTH_PX = 96;
-/** The side of a transport button beside Play, in pixels: Mantine's large action icon. */
+/** The width of a transport button beside Play, in pixels: Mantine's large action icon. */
 const TRANSPORT_PX = 34;
-/** The most of a phone's window height the world takes, in hundredths: a square of the window's width where the window is tall enough for that, so the world is drawn across the screen and the readouts under it and the model's tabs are reached by scrolling the model's page. */
-const NARROW_WORLD_VH = 40;
+/** The most of a phone's window height the world takes, in hundredths: a square of the window's width where the window is tall enough for that, so the world is drawn across the screen and the readouts under it and the model's tabs are reached by scrolling the model's page; small enough that a tall phone shows the first parameter above the status bar with every control a touch target high. */
+const NARROW_WORLD_VH = 35;
 /** A phone's width: Mantine's `sm` breakpoint, as the workbench's. */
 const NARROW = "screen and (max-width: 47.99em)";
 /** Smallest phone width below which the numeric speed readout hides to keep the speed row single-line. */
@@ -146,9 +148,9 @@ export const seedField = style({
 export const playButton = style({
   // A fixed width, so Play and Pause take the same room and the controls beside it hold still.
   width: rem(PLAY_WIDTH_PX),
-  // On a phone, where its word is hidden, a square the size of the transport buttons beside it.
+  // On a phone, where its word is hidden, the size of the transport buttons beside it: their width, and a touch target high.
   "@media": {
-    [NARROW]: { height: rem(TRANSPORT_PX), paddingInline: 0, width: rem(TRANSPORT_PX) },
+    [NARROW]: { height: rem(TOUCH_TARGET_PX), paddingInline: 0, width: rem(TRANSPORT_PX) },
   },
 });
 
@@ -171,8 +173,20 @@ export const summaryRow = style({
   minWidth: 0,
 });
 
+/** How far the summary's button reaches past its line above and below on a phone, so it is a touch target high and the line keeps its height. */
+const SUMMARY_TOGGLE_REACH = `calc((${rem(TOUCH_TARGET_PX)} - 1lh) / 2)`;
+
 /** The button that shows the summary whole or cuts it again, which keeps its words on one line beside it. */
-export const summaryToggle = style({ flex: "none", whiteSpace: "nowrap" });
+export const summaryToggle = style({
+  flex: "none",
+  whiteSpace: "nowrap",
+  "@media": {
+    [PHONE_QUERY]: {
+      marginBlock: `calc(-1 * ${SUMMARY_TOGGLE_REACH})`,
+      paddingBlock: SUMMARY_TOGGLE_REACH,
+    },
+  },
+});
 
 /** The play button's word, hidden on a phone. */
 export const playLabel = style({ "@media": { [NARROW]: { display: "none" } } });

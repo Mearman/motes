@@ -1,6 +1,7 @@
 import { em, rem } from "@mantine/core";
 import { globalStyle, keyframes, style } from "@vanilla-extract/css";
 import { vars, workbench } from "../theme/theme.ts";
+import { PHONE_QUERY } from "../theme/touch-targets.css.ts";
 import { ACTIVITY_WIDTH, TOUCH_TARGET_PX } from "./sizes.ts";
 
 const ACCENT_WIDTH_PX = 3;
@@ -61,6 +62,7 @@ export const brand = style({
   letterSpacing: "-0.02em",
   paddingInline: rem(2),
   textDecoration: "none",
+  "@media": { [PHONE_QUERY]: { minHeight: rem(TOUCH_TARGET_PX) } },
   selectors: {
     "&:focus-visible": {
       outline: `${rem(2)} solid ${vars.colors.primaryColors.filled}`,
@@ -458,10 +460,7 @@ export const tabPanel = style({
   scrollbarWidth: "thin",
 });
 
-/** A phone's width: Mantine's `sm` breakpoint, as the workbench's. */
-const PHONE = "screen and (max-width: 47.99em)";
-
 /** An icon button that a finger presses on a phone, where it grows to a touch target; a wider window keeps it compact for a pointer. */
 export const touchTarget = style({
-  "@media": { [PHONE]: { minHeight: rem(TOUCH_TARGET_PX), minWidth: rem(TOUCH_TARGET_PX) } },
+  "@media": { [PHONE_QUERY]: { minHeight: rem(TOUCH_TARGET_PX), minWidth: rem(TOUCH_TARGET_PX) } },
 });

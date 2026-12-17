@@ -336,7 +336,7 @@ test("the model's tabs keep to one row on a phone", async ({ page }) => {
   expect([...tops]).toHaveLength(1);
 });
 
-/** The least share of a phone's window height the world is drawn at, as the stage reserves it (a square of the width, up to 21% of the height), less a margin for the frame's border. */
+/** The least share of a phone's window height the world is drawn at, as the stage reserves it (a square of the width, up to a share of the height), less a margin for the frame's border. */
 const PHONE_WORLD_SHARE = 0.19;
 /** The least share of the stage's smaller side a wide screen draws the world at. */
 const WIDE_WORLD_SHARE = 0.6;
@@ -758,10 +758,10 @@ test("the activity bar names its activities at 1024x768", async ({ page }) => {
   );
 });
 
-/** How far in pixels the Play button's sides and height may differ from a square the transport buttons' height, for rounding. */
-const SQUARE_PX = 1;
+/** How far in pixels the Play button's width and height may differ from the transport buttons', for rounding. */
+const SAME_SIZE_PX = 1;
 
-test("on a phone the Play button is a square the height of the transport buttons beside it", async ({
+test("on a phone the Play button is the size of the transport buttons beside it", async ({
   page,
 }) => {
   await page.setViewportSize(SIZES[3]);
@@ -776,8 +776,8 @@ test("on a phone the Play button is a square the height of the transport buttons
   if (played === null || stepped === null) {
     throw new Error("the run controls are not laid out");
   }
-  expect(Math.abs(played.width - played.height)).toBeLessThanOrEqual(SQUARE_PX);
-  expect(Math.abs(played.height - stepped.height)).toBeLessThanOrEqual(SQUARE_PX);
+  expect(Math.abs(played.width - stepped.width)).toBeLessThanOrEqual(SAME_SIZE_PX);
+  expect(Math.abs(played.height - stepped.height)).toBeLessThanOrEqual(SAME_SIZE_PX);
 });
 
 /** The least side of a pointer target, in CSS pixels: WCAG 2.2 SC 2.5.8 Target Size (Minimum). */
