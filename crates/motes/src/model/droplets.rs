@@ -142,6 +142,7 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
     let spec = droplets_spec(values, seed)?;
     let space = Arc::clone(&spec.space);
     let size = count(values, "droplets", "size")?;
+    let capacity = values.number("capacity")?;
     let mut world = World::new(spec)?;
     world.write(CELL, 0, DEPTH, reservoir_water())?;
     let layers = vec![
@@ -150,7 +151,7 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
             field: DEPTH.to_owned(),
             label: "Settled water".to_owned(),
             palette: PaletteName::Water,
-            range: LayerRange::Auto,
+            range: LayerRange::Fixed([0.0, capacity]),
         },
         LayerSpec {
             kind: CELL.to_owned(),
