@@ -131,17 +131,30 @@ for (const scheme of SCHEMES) {
 }
 
 /**
- * Run in the page: one line for each scrolling element that sets a scrollbar colour, or whose scrollbars Blockly draws, whose thumb contrasts with what it sits on by less than the least.
+ * Run in the page: one line for each scrolling element that sets a scrollbar colour, or whose scrollbars Blockly draws, whose thumb contrasts with what it sits on by less than the least. An engine without `scrollbar-color` draws every other scrollbar natively, in the page's colour scheme, so there the root's `color-scheme` is read instead: it must be the scheme the page was opened in.
+ * @param scheme - The colour scheme the page was opened in.
  * @returns The page script.
  */
-const SCROLLBARS = `(() => {
+function scrollbars(scheme: (typeof SCHEMES)[number]): string {
+  return `(() => {
   ${CONTRAST_HELPERS}
   const problems = [];
   let count = 0;
+  const themed = CSS.supports("scrollbar-color", "auto");
+  let nativeRead = false;
   for (const element of document.querySelectorAll("*")) {
     const style = getComputedStyle(element);
     // The colour is inherited, so only a box that scrolls draws a thumb with it.
-    if (style.scrollbarColor === "auto" || !["auto", "scroll"].includes(style.overflowX) && !["auto", "scroll"].includes(style.overflowY)) continue;
+    if (!["auto", "scroll"].includes(style.overflowX) && !["auto", "scroll"].includes(style.overflowY)) continue;
+    if (!themed) {
+      if (nativeRead) continue;
+      nativeRead = true;
+      count += 1;
+      const native = getComputedStyle(document.documentElement).colorScheme;
+      if (!native.split(" ").includes(${JSON.stringify(scheme)})) problems.push("native scrollbars are drawn in the colour scheme " + JSON.stringify(native) + ", not " + ${JSON.stringify(scheme)});
+      continue;
+    }
+    if (style.scrollbarColor === "auto") continue;
     // The thumb is the first of the two colours: the second is the track, which the app leaves clear.
     const thumb = rgba(style.scrollbarColor.slice(0, style.scrollbarColor.indexOf(")") + 1));
     const background = behind(element);
@@ -165,6 +178,7 @@ const SCROLLBARS = `(() => {
   if (count === 0) problems.push("no scrollbar was found to measure");
   return problems;
 })()`;
+}
 
 for (const scheme of SCHEMES) {
   // Whether the pointer leaves the blocks' workspace once, as it does when the panel moves under it, between the scrollbars fading in and being read.
@@ -184,7 +198,7 @@ for (const scheme of SCHEMES) {
         if (disturbed && attempt === 1) {
           await page.mouse.move(0, 0);
         }
-        failures = await page.evaluate(SCROLLBARS);
+        failures = await page.evaluate(scrollbars(scheme));
       }).toPass({ timeout: OPEN_MS });
       expect(failures).toEqual([]);
     });
