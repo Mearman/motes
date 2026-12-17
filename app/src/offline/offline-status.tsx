@@ -1,12 +1,19 @@
-import { Button, Group, Progress, Tooltip, VisuallyHidden } from "@mantine/core";
+import { ActionIcon, Button, Group, Progress, Tooltip, VisuallyHidden } from "@mantine/core";
 import IconCloud from "@tabler/icons-react/icons/IconCloud";
 import IconCloudCheck from "@tabler/icons-react/icons/IconCloudCheck";
 import IconCloudDownload from "@tabler/icons-react/icons/IconCloudDownload";
 import IconCloudOff from "@tabler/icons-react/icons/IconCloudOff";
+import IconDownload from "@tabler/icons-react/icons/IconDownload";
+import IconRefresh from "@tabler/icons-react/icons/IconRefresh";
 import { useEffect } from "react";
 import type { ReactElement } from "react";
 import { log } from "../workbench/output-log.ts";
-import { compactStatusLabel, statusItem } from "../workbench/workbench.css.ts";
+import {
+  compactStatusLabel,
+  phoneOnly,
+  statusItem,
+  widerThanPhone,
+} from "../workbench/workbench.css.ts";
 import type { OfflineState } from "./offline-cache.ts";
 import { startOffline, useOfflineState } from "./offline-store.ts";
 
@@ -55,6 +62,12 @@ export function offlineText(state: OfflineState): string {
   return FIXED_TEXT[state.kind];
 }
 
+/** What the button of a state that offers an action says it does. */
+const ACTION_LABELS = {
+  deferred: "Save Python for offline use",
+  failed: "Try again",
+} as const;
+
 const COMPACT_LABELS: Readonly<
   Record<Exclude<OfflineState["kind"], "caching" | "retrying">, string>
 > = {
@@ -74,6 +87,25 @@ function compactOfflineLabel(state: OfflineState): string {
   }
 
   return COMPACT_LABELS[state.kind];
+}
+
+/** The words of each state on a phone's status bar, short enough to show whole beside the bar's buttons; a state with a button of its own shows the button instead, whose words say what it does. */
+const PHONE_LABELS: Readonly<
+  Record<Exclude<OfflineState["kind"], "caching" | "retrying">, string | undefined>
+> = {
+  deferred: undefined,
+  failed: undefined,
+  installing: "Preparing",
+  ready: "Offline ready",
+  unsupported: "Online only",
+};
+
+function phoneOfflineLabel(state: OfflineState): string | undefined {
+  if (state.kind === "caching" || state.kind === "retrying") {
+    return compactOfflineLabel(state);
+  }
+
+  return PHONE_LABELS[state.kind];
 }
 
 function OfflineIcon(props: { readonly kind: OfflineState["kind"] }): ReactElement {
@@ -108,6 +140,9 @@ export function OfflineStatus(): ReactElement {
   }, [state.kind]);
 
   const fullText = offlineText(state);
+  const retry = (): void => {
+    startOffline(true);
+  };
 
   return (
     <Group
@@ -123,7 +158,8 @@ export function OfflineStatus(): ReactElement {
         <Group component="span" gap={4} wrap="nowrap">
           <OfflineIcon kind={state.kind} />
           <span aria-hidden className={compactStatusLabel}>
-            {compactOfflineLabel(state)}
+            <span className={widerThanPhone}>{compactOfflineLabel(state)}</span>
+            <span className={phoneOnly}>{phoneOfflineLabel(state)}</span>
           </span>
           <VisuallyHidden>{fullText}</VisuallyHidden>
         </Group>
@@ -137,16 +173,25 @@ export function OfflineStatus(): ReactElement {
         </Progress.Root>
       ) : undefined}
       {state.kind === "deferred" || state.kind === "failed" ? (
-        <Button
-          onClick={() => {
-            startOffline(true);
-          }}
-          color="gray"
-          size="compact-sm"
-          variant="subtle"
-        >
-          {state.kind === "deferred" ? "Save Python for offline use" : "Try again"}
-        </Button>
+        <>
+          <span className={widerThanPhone}>
+            <Button color="gray" onClick={retry} size="compact-sm" variant="subtle">
+              {ACTION_LABELS[state.kind]}
+            </Button>
+          </span>
+          {/* A phone's bar has room for the action's icon, not its words, which its name, its tooltip and the full status carry. */}
+          <span className={phoneOnly}>
+            <Tooltip label={ACTION_LABELS[state.kind]}>
+              <ActionIcon aria-label={ACTION_LABELS[state.kind]} color="gray" onClick={retry}>
+                {state.kind === "deferred" ? (
+                  <IconDownload aria-hidden size={ICON} />
+                ) : (
+                  <IconRefresh aria-hidden size={ICON} />
+                )}
+              </ActionIcon>
+            </Tooltip>
+          </span>
+        </>
       ) : undefined}
     </Group>
   );

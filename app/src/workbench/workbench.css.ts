@@ -318,10 +318,9 @@ export const statusBar = style({
   paddingInline: vars.spacing.xs,
   whiteSpace: "nowrap",
   "@media": {
-    [`(max-width: ${em(TINY_STATUS_PX)})`]: {
-      gap: rem(TINY_STATUS_GAP_PX),
-      paddingInline: rem(STATUS_GAP_PX),
-    },
+    // A phone's bar keeps its width for its items' words rather than its ends.
+    [PHONE_QUERY]: { paddingInline: rem(STATUS_GAP_PX) },
+    [`(max-width: ${em(TINY_STATUS_PX)})`]: { gap: rem(TINY_STATUS_GAP_PX) },
   },
 });
 
@@ -377,6 +376,16 @@ export const statusSpacer = style({ flex: 1 });
 /** An item of the status bar that only fits on a wide screen. */
 export const wideOnly = style({
   "@media": { [`(max-width: ${em(WIDE_STATUS_PX)})`]: { display: "none" } },
+});
+
+/** Words shown only on a phone, in place of longer ones a wider window shows ({@link widerThanPhone}). */
+export const phoneOnly = style({
+  "@media": { [`not ${PHONE_QUERY}`]: { display: "none" } },
+});
+
+/** Words shown only in a window wider than a phone, which a phone replaces with shorter ones ({@link phoneOnly}). */
+export const widerThanPhone = style({
+  "@media": { [PHONE_QUERY]: { display: "none" } },
 });
 
 /** Secondary text inside a status badge hidden on tiny phones (icon + VisuallyHidden text remain). */
