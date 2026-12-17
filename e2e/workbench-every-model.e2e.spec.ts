@@ -154,6 +154,77 @@ for (const { id, title } of REGISTERED) {
       };
       page.on("pageerror", collect);
 
+      const STAGE_CANVAS_MIN_COLOURS = 1;
+      const STAGE_CANVAS_MIN_VARIATION = 0.02;
+      type CanvasProbeResult =
+        | { readonly status: "pending" }
+        | { readonly status: "webgl" }
+        | { readonly status: "2d"; readonly colours: number; readonly variation: number };
+      const parseCanvasProbe = (value: unknown): CanvasProbeResult => {
+        if (typeof value !== "object" || value === null || Array.isArray(value)) {
+          return { status: "pending" };
+        }
+        const status = "status" in value ? value.status : undefined;
+        if (status === "webgl") {
+          return { status: "webgl" };
+        }
+        if (
+          status === "2d" &&
+          "colours" in value &&
+          typeof value.colours === "number" &&
+          "variation" in value &&
+          typeof value.variation === "number"
+        ) {
+          return { colours: value.colours, status: "2d", variation: value.variation };
+        }
+
+        return { status: "pending" };
+      };
+      const measureStageCanvas = async (
+        tick: number,
+      ): Promise<{ readonly colours: number; readonly variation: number } | null> => {
+        const script = `(async () => {
+          const pane = document.querySelector('[aria-label="Model pane"]');
+          if (!pane) return { status: "pending" };
+          const imgCanvas = pane.querySelector('canvas[role="img"]');
+          const canvas = imgCanvas ?? pane.querySelector('canvas');
+          if (!(canvas instanceof HTMLCanvasElement) || canvas.width === 0 || canvas.height === 0) {
+            return { status: "pending" };
+          }
+          if (canvas.getAttribute("role") === "img") {
+            const label = canvas.getAttribute("aria-label") ?? "";
+            if (!label.endsWith("at tick " + ${JSON.stringify(String(tick))})) {
+              return { status: "pending" };
+            }
+          }
+          await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+          const ctx = canvas.getContext("2d");
+          if (!ctx) return { status: "webgl" };
+          const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+          const counts = new Map();
+          const total = canvas.width * canvas.height;
+          for (let i = 0; i < data.length; i += 4) {
+            const key = data[i] + "," + data[i + 1] + "," + data[i + 2] + "," + data[i + 3];
+            counts.set(key, (counts.get(key) ?? 0) + 1);
+          }
+          let dominant = 0;
+          for (const count of counts.values()) {
+            if (count > dominant) dominant = count;
+          }
+          return { status: "2d", colours: counts.size, variation: total > 0 ? 1 - dominant / total : 0 };
+        })()`;
+        const probe = async (): Promise<CanvasProbeResult> =>
+          parseCanvasProbe(await page.evaluate(script));
+        await expect
+          .poll(async () => (await probe()).status, { timeout: ADDRESS_MS })
+          .not.toBe("pending");
+        const settled = await probe();
+
+        return settled.status === "2d"
+          ? { colours: settled.colours, variation: settled.variation }
+          : null;
+      };
+
       await page.goto(`./#/model/${id}`);
       // The route changes without a page load, so the previous model stays drawn until this one's stage replaces it.
       await expect(page.getByRole("heading", { level: 1, name: title, exact: true })).toBeVisible();
@@ -170,6 +241,7 @@ for (const { id, title } of REGISTERED) {
           { timeout: ADDRESS_MS },
         )
         .toBe(1);
+      const tickOneCanvas = await measureStageCanvas(1);
       const state = await stateOf(page.url());
       if (state === undefined) {
         throw new Error("the address holds no state");
@@ -186,6 +258,22 @@ for (const { id, title } of REGISTERED) {
           values: state.values,
         }),
       );
+      const baselineCanvas = await measureStageCanvas(baseline.ticks);
+      const stageCanvases = [tickOneCanvas, baselineCanvas].filter(
+        (spread): spread is { readonly colours: number; readonly variation: number } =>
+          spread !== null,
+      );
+      if (stageCanvases.length > 0) {
+        const bestCanvas = stageCanvases.reduce((strongest, candidate) =>
+          candidate.variation > strongest.variation ? candidate : strongest,
+        );
+        expect(bestCanvas.colours, `${id} stage canvas colours`).toBeGreaterThan(
+          STAGE_CANVAS_MIN_COLOURS,
+        );
+        expect(bestCanvas.variation, `${id} stage canvas variation`).toBeGreaterThanOrEqual(
+          STAGE_CANVAS_MIN_VARIATION,
+        );
+      }
 
       // Each view is shown alone, one after another.
       await SHOWN.reduce(async (previous, view) => {
