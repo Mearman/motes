@@ -500,7 +500,7 @@ export const swatch = style({
 });
 
 /** The swatch of the patches, outlined so a palette that starts at the panel's colour still shows its edge. */
-export const cellsSwatch = style([swatch, { border: `${rem(1)} solid ${workbench.divider}` }]);
+export const cellsSwatch = style([swatch, { border: `${rem(1)} solid ${workbench.markEdge}` }]);
 
 /** An agent's swatch, drawn as the world draws its mark: a dot with an outline over a halo. */
 export const agentSwatch = style([
