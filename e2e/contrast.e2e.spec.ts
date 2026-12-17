@@ -2,6 +2,7 @@ import { expect } from "@playwright/test";
 import { test } from "./support/stall-diagnostics.ts";
 import { GIZMO_SOURCES } from "../app/src/components/world-view/gizmo-sources.ts";
 import { storeLayout } from "./support/dock.ts";
+import { CONTRAST_HELPERS } from "./support/page-contrast.ts";
 import { settleColours } from "./support/settle.ts";
 
 const SCHEMES = ["light", "dark"] as const;
@@ -110,4 +111,51 @@ for (const scheme of SCHEMES) {
     })()`);
     expect(failures).toEqual([]);
   });
+}
+
+/** The models whose Layers panel draws a swatch for each value of a layer of two values, with the layer's name. */
+const VALUE_LEGENDS = [
+  { id: "life-hypercubic", layer: "Alive" },
+  { id: "life", layer: "Alive" },
+] as const;
+
+/**
+ * Run in the page: each swatch of the Layers panel that neither its fill nor its edge sets apart from the card it is drawn on, or one line saying nothing was measured. A swatch the colour of the card is still seen by its edge, so the better of the two counts. Page script, as text: the checks are compiled without the DOM's types.
+ * @param least - The least contrast.
+ * @returns The script.
+ */
+const swatchContrast = (least: number): string => `(() => {
+  ${CONTRAST_HELPERS}
+  const problems = [];
+  const swatches = document.querySelectorAll('[role="group"][aria-label="Layers"] [data-swatch]');
+  for (const swatch of swatches) {
+    const style = getComputedStyle(swatch);
+    const surface = behind(swatch.parentElement);
+    const fill = ratio(drawn(rgba(style.backgroundColor), surface), surface);
+    const edge = Number.parseFloat(style.borderTopWidth) > 0 ? ratio(drawn(rgba(style.borderTopColor), surface), surface) : 0;
+    const best = Math.max(fill, edge);
+    if (best < ${String(least)}) problems.push("a swatch " + style.backgroundColor + " edged " + style.borderTopColor + " on rgb(" + surface.slice(0, 3).map(Math.round) + "): fill " + fill.toFixed(2) + ", edge " + edge.toFixed(2));
+  }
+  if (swatches.length === 0) problems.push("no swatch was found to measure");
+  return problems;
+})()`;
+
+for (const scheme of SCHEMES) {
+  for (const legend of VALUE_LEGENDS) {
+    test(`every swatch of the ${legend.id} model's Layers panel stands apart from its card in the ${scheme} scheme`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.setViewportSize(WINDOW);
+      await storeLayout(page, { active: { left: "layers" } });
+      await page.goto(`/#/model/${legend.id}`);
+      await expect(
+        page
+          .getByRole("group", { name: "Layers" })
+          .getByRole("list", { name: `${legend.layer} colours` }),
+      ).toBeVisible({ timeout: OPEN_MS });
+      await settleColours(page);
+      expect(await page.evaluate<readonly string[]>(swatchContrast(NON_TEXT_MIN))).toEqual([]);
+    });
+  }
 }
