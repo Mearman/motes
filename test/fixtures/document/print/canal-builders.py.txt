@@ -177,7 +177,7 @@ def stored_metric():
         if is_land(cell_index(c)):
             stored += c.depth
     return stored
-canal_builders.layer(cell.depth, "Water depth", "water")
+canal_builders.layer(cell.depth, "Water depth", "water", (0, lambda: maximum(relief.value * 0.5, 1.0)))
 canal_builders.layer(cell.height, "Terrain", "terrain")
 canal_builders.agent_layer(digger, "Diggers", class_=0)
 build = canal_builders.build

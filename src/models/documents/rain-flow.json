@@ -57,7 +57,23 @@
       "kind": "cell",
       "label": "Water depth",
       "palette": "water",
-      "range": "auto"
+      "range": [
+        0,
+        {
+          "fn": "max",
+          "k": "math",
+          "x": {
+            "a": {
+              "k": "param",
+              "name": "relief"
+            },
+            "b": 0.5,
+            "k": "arith",
+            "op": "*"
+          },
+          "y": 1
+        }
+      ]
     },
     {
       "field": "height",

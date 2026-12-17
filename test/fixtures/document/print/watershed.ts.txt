@@ -196,5 +196,5 @@ watershed.metric("stored", () => census(5));
 watershed.metric("unsettled", () => census(6));
 watershed.layer(cell.outlet, "Basin", "categorical");
 watershed.layer(cell.height, "Terrain", "terrain");
-watershed.layer(cell.depth, "Water depth", "water");
+watershed.layer(cell.depth, "Water depth", "water", [0, () => max(relief.value * 0.5, 1)]);
 export const build = watershed.build;

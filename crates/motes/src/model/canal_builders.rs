@@ -10,7 +10,7 @@ use crate::kind::KindSpec;
 use crate::model::shared::count;
 use crate::model::terrain::{
     CELL, DEPTH, HEIGHT, depth_field, flow_system, height_field, is_land, land_cell, land_values,
-    ledger, reservoir_water, ring_space,
+    ledger, reservoir_water, ring_space, water_depth_range,
 };
 use crate::model::{
     AgentLayerSpec, LayerRange, LayerSpec, ModelCategory, ModelDefinition, ModelInstance,
@@ -206,6 +206,7 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
     let space = Arc::clone(&spec.space);
     let size = count(values, "canal-builders", "size")?;
     let diggers = count(values, "canal-builders", "diggers")?;
+    let relief = values.number("relief")?;
     let mut world = World::new(spec)?;
     world.write(CELL, 0, DEPTH, reservoir_water())?;
     for cell in 0..space.cell_count() {
@@ -233,7 +234,7 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
             field: DEPTH.to_owned(),
             label: "Water depth".to_owned(),
             palette: PaletteName::Water,
-            range: LayerRange::Auto,
+            range: water_depth_range(relief),
         },
         LayerSpec {
             kind: CELL.to_owned(),

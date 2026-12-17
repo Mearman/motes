@@ -127,6 +127,6 @@ rain_flow.metric("wetShare", () => {
   }
   return wet / (size.value * size.value);
 });
-rain_flow.layer(cell.depth, "Water depth", "water");
+rain_flow.layer(cell.depth, "Water depth", "water", [0, () => max(relief.value * 0.5, 1)]);
 rain_flow.layer(cell.height, "Terrain", "terrain");
 export const build = rain_flow.build;

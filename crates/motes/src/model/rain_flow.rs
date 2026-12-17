@@ -8,7 +8,7 @@ use crate::kind::KindSpec;
 use crate::model::shared::count;
 use crate::model::terrain::{
     CELL, DEPTH, HEIGHT, WET_DEPTH, depth_field, flow_system, height_field, land_values, ledger,
-    rain_system, reservoir_water, ring_space,
+    rain_system, reservoir_water, ring_space, water_depth_range,
 };
 use crate::model::{
     LayerRange, LayerSpec, ModelCategory, ModelDefinition, ModelInstance, PaletteName, define_model,
@@ -57,6 +57,7 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
     let spec = rain_flow_spec(values, seed)?;
     let space = Arc::clone(&spec.space);
     let size = count(values, "rain-flow", "size")?;
+    let relief = values.number("relief")?;
     let mut world = World::new(spec)?;
     world.write(CELL, 0, DEPTH, reservoir_water())?;
     let layers = vec![
@@ -65,7 +66,7 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
             field: DEPTH.to_owned(),
             label: "Water depth".to_owned(),
             palette: PaletteName::Water,
-            range: LayerRange::Auto,
+            range: water_depth_range(relief),
         },
         LayerSpec {
             kind: CELL.to_owned(),
