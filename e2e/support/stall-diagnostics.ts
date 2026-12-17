@@ -14,7 +14,9 @@ const KEPT_MESSAGES = 50;
 /** The most of a console message kept, in characters. */
 const MESSAGE_CHARS = 300;
 /** How long reading the page may take, in milliseconds. A page whose main thread is stuck answers nothing, and that silence is itself the finding, so this only guards against waiting on it. */
-const READ_HANG_GUARD_MS = 5000;
+export const READ_HANG_GUARD_MS = 5000;
+/** Run in a worker: settles once the worker's event loop runs a task queued now. Merely running a script is no sign the worker is free, since Firefox runs a debugger's script in a worker busy in a task, by interrupting it; a queued task runs only once the current one ends, in every engine. */
+const WORKER_TURN = "new Promise((resolve) => { setTimeout(() => { resolve(1); }, 0); })";
 
 /**
  * Run in every document before the app does: records the main thread's stalls twice over, as `longtask` entries where the engine has the Long Tasks API and as late ticks of a timer where it has not (WebKit). It is page script, so it is written as text, outside this file's types.
@@ -100,7 +102,7 @@ export interface PageReport {
       };
 }
 
-/** A worker the page started and had not ended: whether it answered a request to run a line of script, which an idle worker does at once and a worker held in one task never does. */
+/** A worker the page started and had not ended: whether its event loop came round to run a task the check queued, which an idle worker does at once and a worker held in one task never does. */
 export interface WorkerReport {
   readonly url: string;
   readonly answered: boolean;
@@ -136,12 +138,6 @@ export interface Collector {
   readonly collect: () => Promise<Diagnostics>;
 }
 
-/** How the diagnostics read a page. */
-export interface CollectorOptions {
-  /** How long the page, or a worker, may take to answer, in milliseconds. */
-  readonly answerMs?: number;
-}
-
 /**
  * Waits for a read, or says it was not answered in time.
  * @param read - Starts the read.
@@ -172,14 +168,9 @@ async function answeredWithin<T>(
 /**
  * Tracks what a page does from the test's side, where a stuck page cannot hide it: the requests it makes until each finishes or fails, the workers it starts until each ends, its console and its uncaught errors. Also gives the page the recorder of main-thread stalls, which must run before the page's own script, so call this before the first navigation.
  * @param page - The page.
- * @param options - How the page is read.
  * @returns A collector of the page's diagnostics, which keeps counting from now.
  */
-export async function observe(
-  page: Page,
-  options: Readonly<CollectorOptions> = {},
-): Promise<Collector> {
-  const answerMs = options.answerMs ?? READ_HANG_GUARD_MS;
+export async function observe(page: Page): Promise<Collector> {
   await page.addInitScript(RECORDER);
   const started = new Map<Request, number>();
   const workers = new Set<Worker>();
@@ -221,9 +212,12 @@ export async function observe(
       }));
       // Asked together, so a page and its workers that are all stuck cost one wait.
       const [read, ...reports] = await Promise.all([
-        answeredWithin(async () => page.evaluate<PageReport>(READ_PAGE), answerMs),
+        answeredWithin(async () => page.evaluate<PageReport>(READ_PAGE), READ_HANG_GUARD_MS),
         ...[...workers].map(async (worker): Promise<WorkerReport> => {
-          const reply = await answeredWithin(async () => worker.evaluate("1"), answerMs);
+          const reply = await answeredWithin(
+            async () => worker.evaluate(WORKER_TURN),
+            READ_HANG_GUARD_MS,
+          );
 
           return "answer" in reply
             ? { answered: true, url: worker.url() }
