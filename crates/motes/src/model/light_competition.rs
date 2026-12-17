@@ -43,6 +43,10 @@ const SHADE_REACH: usize = 2;
 const SEEDLING_MASS: f64 = 0.25;
 /// Separates the stream that places and sizes the plants from the world's own stream.
 const INITIAL_STATE_SALT: u32 = 0x11_9d_71;
+/// Steady-state soil water per unit rain rate on bare soil (`1 / LEAK`), used to scale the soil water palette.
+const SOIL_WATER_SCALE: f64 = 50.0;
+/// Floor on the soil water palette's upper bound so dry runs (`rain == 0`) keep a valid non-empty range.
+const SOIL_WATER_RANGE_MIN: f64 = 1.0;
 
 /// The mass of the plant on a cell: 0 where there is none. Mass is how the plant's size and height are measured.
 pub const MASS: &str = "mass";
@@ -145,6 +149,7 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
     let space = Arc::clone(&spec.space);
     let size = count(values, "light-competition", "size")?;
     let density = values.number("density")?;
+    let rain = values.number("rain")?;
     let mut world = World::new(spec)?;
     world.write(CELL, 0, DEPTH, reservoir_water())?;
     let mut scatter = Rng::new(seed ^ INITIAL_STATE_SALT);
@@ -171,7 +176,7 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
             field: DEPTH.to_owned(),
             label: "Soil water".to_owned(),
             palette: PaletteName::Water,
-            range: LayerRange::Auto,
+            range: LayerRange::Fixed([0.0, js::max(rain * SOIL_WATER_SCALE, SOIL_WATER_RANGE_MIN)]),
         },
     ];
     Ok(ModelInstance::new(world, space, layers, Vec::new(), move |world| measure(world, size)))

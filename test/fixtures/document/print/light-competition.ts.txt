@@ -6,6 +6,7 @@ import {
   floor,
   itemAt,
   lengthOf,
+  max,
   model,
   random,
   transfer,
@@ -159,5 +160,5 @@ light_competition.metric("totalMass", () => {
   return mass_sum;
 });
 light_competition.layer(cell.mass, "Plant mass", "sequential");
-light_competition.layer(cell.depth, "Soil water", "water");
+light_competition.layer(cell.depth, "Soil water", "water", [0, () => max(rain.value * 50, 1)]);
 export const build = light_competition.build;

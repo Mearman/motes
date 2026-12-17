@@ -8,6 +8,7 @@ from motes.model import (
     fmod,
     item_at,
     length_of,
+    maximum,
     model,
     random,
     transfer,
@@ -137,5 +138,5 @@ def totalMass_metric():
             mass_sum += c.mass
     return mass_sum
 light_competition.layer(cell.mass, "Plant mass", "sequential")
-light_competition.layer(cell.depth, "Soil water", "water")
+light_competition.layer(cell.depth, "Soil water", "water", (0, lambda: maximum(rain.value * 50.0, 1.0)))
 build = light_competition.build
