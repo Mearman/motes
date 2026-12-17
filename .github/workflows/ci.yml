@@ -238,7 +238,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     container:
-      image: mcr.microsoft.com/playwright:v1.64.1-noble
+      image: mcr.microsoft.com/playwright:v1.66.0-noble
       options: --init --ipc=host
     # Firefox starts only when $HOME is owned by the user running it, and a container job's default HOME belongs to another user, so the job runs with the image's own.
     env:
@@ -303,7 +303,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     container:
-      image: mcr.microsoft.com/playwright:v1.64.1-noble
+      image: mcr.microsoft.com/playwright:v1.66.0-noble
       options: --init --ipc=host
     # Firefox starts only when $HOME is owned by the user running it, and a container job's default HOME belongs to another user, so the job runs with the image's own.
     env:
@@ -354,7 +354,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     container:
-      image: mcr.microsoft.com/playwright:v1.64.1-noble
+      image: mcr.microsoft.com/playwright:v1.66.0-noble
       options: --init --ipc=host
     # Firefox starts only when $HOME is owned by the user running it, and a container job's default HOME belongs to another user, so the job runs with the image's own.
     env:
@@ -651,7 +651,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     container:
-      image: mcr.microsoft.com/playwright:v1.64.1-noble
+      image: mcr.microsoft.com/playwright:v1.66.0-noble
       options: --init --ipc=host
     strategy:
       fail-fast: false
