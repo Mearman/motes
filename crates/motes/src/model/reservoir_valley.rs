@@ -46,6 +46,8 @@ const RIPPLE_WAVELENGTH: f64 = 3.0;
 const CATCHMENT_MARGIN_DIVISOR: u64 = 4;
 /// The dam is this many cells thick.
 const DAM_THICKNESS: usize = 2;
+/// Floor on the water depth palette's upper bound so a zero-height dam keeps a valid non-empty range.
+const DEPTH_RANGE_MIN: f64 = 1.0;
 
 /// The kind of cell mark: 1 when the cell has ever been wet.
 pub const FLOODED: &str = "flooded";
@@ -141,6 +143,7 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
     let spec = reservoir_valley_spec(values, seed)?;
     let space = Arc::clone(&spec.space);
     let size = count(values, "reservoir-valley", "size")?;
+    let dam = values.number("damHeight")?;
     let mut world = World::new(spec)?;
     world.write(CELL, 0, DEPTH, reservoir_water())?;
     let layers = vec![
@@ -149,7 +152,7 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
             field: DEPTH.to_owned(),
             label: "Water depth".to_owned(),
             palette: PaletteName::Water,
-            range: LayerRange::Auto,
+            range: LayerRange::Fixed([0.0, js::max(dam, DEPTH_RANGE_MIN)]),
         },
         LayerSpec {
             kind: CELL.to_owned(),
@@ -427,6 +430,26 @@ mod tests {
                 )?,
                 "seed {seed}"
             );
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn scales_the_water_depth_layer_with_the_dam_height() -> TestResult {
+        let model = reservoir_valley()?;
+        let expected = [
+            (Values::new(), DAM_DEFAULT),
+            (Values::new().with("damHeight", 0.0), DEPTH_RANGE_MIN),
+            (Values::new().with("damHeight", DAM_MAX), DAM_MAX),
+        ];
+        for (values, upper) in expected {
+            let instance = instantiate(&model, &values, 1)?;
+            let water = instance
+                .layers
+                .first()
+                .ok_or_else(|| Error::Range("no water depth layer".to_owned()))?;
+            assert_eq!(water.label, "Water depth");
+            assert_eq!(water.range, LayerRange::Fixed([0.0, upper]));
         }
         Ok(())
     }

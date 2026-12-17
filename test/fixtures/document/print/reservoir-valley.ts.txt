@@ -143,7 +143,7 @@ reservoir_valley.metric("storedVolume", () => {
   }
   return stored_volume;
 });
-reservoir_valley.layer(cell.depth, "Water depth", "water");
+reservoir_valley.layer(cell.depth, "Water depth", "water", [0, () => max(damHeight.value, 1)]);
 reservoir_valley.layer(cell.height, "Terrain", "terrain");
 reservoir_valley.layer(cell.flooded, "Ever flooded", "binary", [0, 1]);
 export const build = reservoir_valley.build;
