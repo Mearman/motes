@@ -9,8 +9,17 @@ const OPEN_MS = 60_000;
 const ROW_SLACK_PX = 24;
 /** The most a worked example's title in the side bar may space its lines, as a multiple of its font size. */
 const TITLE_LEADING_MAX = 1.4;
-/** The most the lead paragraph of an experiment may be, as a share of its page heading's size: body text under a heading, not a second heading. */
-const LEAD_SHARE_MAX = 0.75;
+/** The least a page's heading may be, as a multiple of its lead paragraph's size: half as large again, so the heading reads as the page's title and the lead as body text under it. */
+const HEADING_OVER_LEAD_MIN = 1.5;
+/** The pages that open with a heading and a lead paragraph, each with its heading. */
+const TITLED_PAGES = [
+  { hash: "#/", heading: "Models" },
+  { hash: "#/experiments", heading: "Experiments" },
+  {
+    hash: "#/experiments/example/predator-prey-coexistence",
+    heading: "Experiment: Predator and prey",
+  },
+] as const;
 
 test("the worked examples fill the experiments page's width at 1440", async ({ page }) => {
   await page.setViewportSize(DESKTOP);
@@ -45,23 +54,31 @@ test("the side bar's worked example titles are set close, not double spaced", as
 });
 
 for (const window of [PHONE, DESKTOP]) {
-  test(`an experiment's lead paragraph is body text under its heading at ${String(window.width)} wide`, async ({
-    page,
-  }) => {
-    await page.setViewportSize(window);
-    await page.goto("/#/experiments/example/predator-prey-coexistence");
-    const heading = page.getByRole("heading", { level: 1, name: "Experiment: Predator and prey" });
-    await expect(heading).toBeVisible({ timeout: OPEN_MS });
-    // The lead paragraph is the heading's next sibling.
-    const sizes = await page.evaluate<{ readonly heading: number; readonly lead: number }>(`(() => {
-      const element = document.querySelector("h1");
-      return {
-        heading: Number.parseFloat(getComputedStyle(element).fontSize),
-        lead: Number.parseFloat(getComputedStyle(element.nextElementSibling).fontSize),
-      };
-    })()`);
-    expect(sizes.lead / sizes.heading).toBeLessThanOrEqual(LEAD_SHARE_MAX);
-  });
+  for (const titled of TITLED_PAGES) {
+    test(`the lead paragraph of ${titled.hash} is body text, and its heading clearly larger, at ${String(window.width)} wide`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(window);
+      await page.goto(`/${titled.hash}`);
+      const heading = page.getByRole("heading", { exact: true, level: 1, name: titled.heading });
+      await expect(heading).toBeVisible({ timeout: OPEN_MS });
+      // The lead paragraph is the first paragraph after the heading in the page's order. Page script, as text: the checks are compiled without the DOM's types.
+      const sizes = await page.evaluate<{
+        readonly body: number;
+        readonly heading: number;
+        readonly lead: number;
+      }>(`(() => {
+        const heading = document.querySelector("h1");
+        const lead = [...document.querySelectorAll("p")].find((paragraph) => heading.compareDocumentPosition(paragraph) & Node.DOCUMENT_POSITION_FOLLOWING);
+        const size = (element) => Number.parseFloat(getComputedStyle(element).fontSize);
+        return { body: size(document.body), heading: size(heading), lead: size(lead) };
+      })()`);
+      expect(sizes.lead, "the lead is body text").toBeLessThanOrEqual(sizes.body);
+      expect(sizes.heading / sizes.lead, "the heading over the lead").toBeGreaterThanOrEqual(
+        HEADING_OVER_LEAD_MIN,
+      );
+    });
+  }
 }
 
 test("the log picker of an experiment is a themed control, not the engine's own file input", async ({
