@@ -68,6 +68,8 @@ const BACKGROUND_INSET_PX = 40;
 const SCROLL_RIGHT_PX = 300;
 /** How far below the lowest step of a rule a dropped block's top edge lands: well inside Blockly's snapping radius. */
 const DROP_BELOW_PX = 6;
+/** The room the dropped block needs below the rule's last step, in CSS pixels: a let block's height and the drop's offset, with a margin. */
+const DROP_ROOM_PX = 120;
 /** How long the drop is left before undo is pressed: several times the view's own settle period (120 ms), in milliseconds. */
 const EDIT_SETTLE_WAIT_MS = 600;
 /** A point on the page, in pixels. */
@@ -316,7 +318,20 @@ test("a block dragged from the toolbox into a rule joins the program and undo ta
     area,
     area.x + area.width - BACKGROUND_INSET_PX - SCROLL_RIGHT_PX,
   );
-  await dragPointer(page, background, { x: background.x + SCROLL_RIGHT_PX, y: background.y });
+  // The workspace is also dragged up as far as brings the rule's last step, and the room a block dropped under it needs, into view.
+  const lowest: unknown = await page.evaluate(LAST_STEP);
+  const lowestBottom =
+    typeof lowest === "object" && lowest !== null && "bottom" in lowest
+      ? Number(lowest.bottom)
+      : NaN;
+  if (Number.isNaN(lowestBottom)) {
+    throw new Error("the rule's last step has no box");
+  }
+  const lift = Math.max(0, lowestBottom + DROP_ROOM_PX - (area.y + area.height));
+  await dragPointer(page, background, {
+    x: background.x + SCROLL_RIGHT_PX,
+    y: background.y - lift,
+  });
   await blocks.getByRole("treeitem", { name: "Control" }).click();
   const letBlock = page
     .locator(".blocklyFlyout .blocklyBlockCanvas > .blocklyDraggable")
