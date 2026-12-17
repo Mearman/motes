@@ -22,13 +22,15 @@ test("the run controls that act on the model are disabled, with the reason, unti
 
   const toolbar = page.getByRole("toolbar", { name: "Run controls" });
   await expect(toolbar).toBeVisible({ timeout: OPEN_MS });
-  for (const name of BUTTONS) {
-    const button = toolbar.getByRole("button", { name });
-    await expect(button).toBeDisabled();
-    await expect(button).toHaveAccessibleDescription(
-      "The run controls are unavailable until the model is built.",
-    );
-  }
+  await Promise.all(
+    BUTTONS.map(async (name) => {
+      const button = toolbar.getByRole("button", { name });
+      await expect(button).toBeDisabled();
+      await expect(button).toHaveAccessibleDescription(
+        "The run controls are unavailable until the model is built.",
+      );
+    }),
+  );
   // By attribute: the browsers leave a disabled slider's thumb out of the role query, though it keeps its role and its aria-disabled.
   const tick = toolbar.locator('[role="slider"][aria-label="Tick"]');
   await expect(tick).toBeDisabled();
@@ -40,11 +42,13 @@ test("the run controls that act on the model are disabled, with the reason, unti
 
   const step = toolbar.getByRole("button", { name: "Step" });
   await expect(step).toBeEnabled({ timeout: OPEN_MS });
-  for (const name of BUTTONS) {
-    const button = toolbar.getByRole("button", { name });
-    await expect(button).toBeEnabled();
-    await expect(button).toHaveAccessibleDescription("");
-  }
+  await Promise.all(
+    BUTTONS.map(async (name) => {
+      const button = toolbar.getByRole("button", { name });
+      await expect(button).toBeEnabled();
+      await expect(button).toHaveAccessibleDescription("");
+    }),
+  );
   await expect(tick).toBeEnabled();
   await step.click();
   await expect(toolbar.getByText("1", { exact: true })).toBeVisible();
