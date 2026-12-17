@@ -3,7 +3,7 @@
 #
 # Usage:
 #   scripts/live-build.sh relation <site-url> <commit>   Prints `served=<build>` and `live=<relation>` once.
-#   scripts/live-build.sh wait <site-url> <commit>       Waits until the served build is the commit or a descendant of it and every file of that build's precache manifest is served.
+#   scripts/live-build.sh wait <site-url> <commit>       Waits until the served build is the commit or a descendant of it and every file of that build's precache manifest is served, then writes `build=<build>` to GITHUB_OUTPUT when it is set.
 #
 # The relation is that of the served build to the commit: `identical`, `older` (an ancestor of the commit), `newer` (a descendant of it) or `diverged`.
 # Needs bash, curl, jq and the GitHub CLI; GH_TOKEN and GITHUB_REPOSITORY name the repository whose history relates the two builds. <site-url> ends in a slash.
@@ -140,6 +140,9 @@ case "$command" in
             fi
             message="The deployed site serves build ${served}, ${meaning}, with all $(wc -l < "$verified" | tr -d ' ') files of its precache manifest and page; the checks run against it."
             echo "$message"
+            if [ -n "${GITHUB_OUTPUT:-}" ]; then
+              echo "build=${served}" >> "$GITHUB_OUTPUT"
+            fi
             if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
               echo "$message" >> "$GITHUB_STEP_SUMMARY"
             fi
