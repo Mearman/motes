@@ -111,6 +111,8 @@ const WORKBENCH = {
   danger: "--motes-danger",
   /** Dividers between panes. */
   divider: "--motes-divider",
+  /** The edge of a small mark whose fill may match what it is drawn on, such as a legend swatch: it meets the non-text contrast (3:1) against every panel and card. */
+  markEdge: "--motes-mark-edge",
   /** The halo drawn under every agent's mark on the world, so a mark stands apart from any patch colour. */
   markHalo: "--motes-mark-halo",
   /** The outline drawn over every agent's mark. */
@@ -144,6 +146,7 @@ export const workbench = {
   chrome: `var(${WORKBENCH.chrome})`,
   danger: `var(${WORKBENCH.danger})`,
   divider: `var(${WORKBENCH.divider})`,
+  markEdge: `var(${WORKBENCH.markEdge})`,
   markHalo: `var(${WORKBENCH.markHalo})`,
   markOutline: `var(${WORKBENCH.markOutline})`,
   panel: `var(${WORKBENCH.panel})`,
@@ -165,6 +168,7 @@ export const resolver: CSSVariablesResolver = () => ({
     [WORKBENCH.chrome]: "var(--mantine-color-dark-9)",
     [WORKBENCH.danger]: "var(--mantine-color-red-5)",
     [WORKBENCH.divider]: "var(--mantine-color-dark-5)",
+    [WORKBENCH.markEdge]: "var(--mantine-color-dark-3)",
     [WORKBENCH.markHalo]: MARK_COLOURS.dark.halo,
     [WORKBENCH.markOutline]: MARK_COLOURS.dark.outline,
     [WORKBENCH.panel]: "var(--mantine-color-dark-8)",
@@ -181,6 +185,7 @@ export const resolver: CSSVariablesResolver = () => ({
     [WORKBENCH.chrome]: "var(--mantine-color-gray-1)",
     [WORKBENCH.danger]: "var(--mantine-color-red-9)",
     [WORKBENCH.divider]: "var(--mantine-color-gray-3)",
+    [WORKBENCH.markEdge]: "var(--mantine-color-gray-6)",
     [WORKBENCH.markHalo]: MARK_COLOURS.light.halo,
     [WORKBENCH.markOutline]: MARK_COLOURS.light.outline,
     [WORKBENCH.panel]: "var(--mantine-color-gray-0)",
