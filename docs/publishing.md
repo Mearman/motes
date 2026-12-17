@@ -23,7 +23,7 @@ How a release is reached without depending on cron delivery:
 - If the waiting run's checks fail, or it is cancelled, and nothing else fires, the commits wait for the next push to `main` after the interval, a scheduled run that is delivered, or a manual run: `gh workflow run ci.yml --repo Mearman/motes --ref main`. A manual run with no tag ignores the interval, so it is the operator's decision to spend the headroom.
 - The `release` job checks eligibility again from the live state before it cuts a tag, and runs one at a time (queued, never cancelled), so two runs cannot both pass the interval for the same last release.
 
-Once the checks pass, semantic-release runs in the `release` job. It reads the conventional commits since the last tag, creates the tag and the GitHub Release, and publishes nothing. The tag it creates is that job's output.
+Once the checks pass, semantic-release runs in the `release` job. It reads the conventional commits since the last tag, creates the tag and the GitHub Release, and publishes nothing. The tag it creates is that job's output. `scripts/cut-release.ts` runs it. When semantic-release exits non-zero after creating exactly one new tag at `HEAD` and a published (not draft) GitHub release for it, which happens when its GitHub plugin resends a create request that had already succeeded and is answered with 422 `already_exists`, the step succeeds and hands that tag on. Any other failure fails the step.
 
 When there is a tag, the same run checks out the tag's commit. It builds, smoke-tests and publishes every package. A tag pushed with `GITHUB_TOKEN` starts no workflow of its own, so nothing waits for the tag to start another run. When the commits warrant no release, the packaging and publish jobs skip.
 

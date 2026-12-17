@@ -777,23 +777,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           MODE: ${{ github.event_name == 'workflow_dispatch' && 'manual' || 'check' }}
         run: node scripts/release-eligibility.ts "$MODE"
-      # The new tag is the one at HEAD after semantic-release that was not there before it, so re-running this job on a commit already released yields no tag and publishes nothing again.
+      # The new tag is the one at HEAD after semantic-release that was not there before it, so re-running this job on a commit already released yields no tag and publishes nothing again. scripts/cut-release.ts runs semantic-release and, when it exits non-zero after creating the tag and a published GitHub release (its GitHub plugin can resend a create that had succeeded and be answered with 422 already_exists), still hands the tag on; any other failure fails the step.
       - id: release
         name: Cut the release
         if: ${{ steps.decide.outputs.eligible == 'true' }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          git tag --points-at HEAD --list 'v*' | sort > "$RUNNER_TEMP/tags-before"
-          pnpm exec semantic-release
-          git tag --points-at HEAD --list 'v*' | sort > "$RUNNER_TEMP/tags-after"
-          tag="$(comm -13 "$RUNNER_TEMP/tags-before" "$RUNNER_TEMP/tags-after")"
-          if [ "$(printf '%s' "$tag" | grep -c .)" -gt 1 ]; then
-            echo "semantic-release created more than one tag: $tag" >&2
-            exit 1
-          fi
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+        run: node scripts/cut-release.ts
 
   # The version the packaging jobs build and the commit they build it from: on a pull request, the stand-in v9.9.9 from the pull request's own commit, so every package is built and smoke-tested though nothing is published; the tag a manual run names; otherwise the one the release cut, from that tag's commit; else none (a push or scheduled run that was not eligible, or whose release was skipped or queued out), and then every packaging and publish job skips.
   version:
