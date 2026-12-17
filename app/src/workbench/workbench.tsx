@@ -48,6 +48,7 @@ import { useWorkbenchStatus } from "./status-store.ts";
 import {
   activity,
   activityBar,
+  activityHint,
   activityLabel,
   activitySpacer,
   bottomPanel,
@@ -74,6 +75,8 @@ const DRAWER_HEIGHT_PERCENT = 40;
 
 /** Why the rail's Source item does nothing while no model is open: shown in its tooltip and given to assistive technology as its description. */
 const SOURCE_UNAVAILABLE = "Open a model to see its source";
+/** The start of the reason, which fits the rail's width: drawn under the item, so it shows without a pointer over it. */
+const SOURCE_UNAVAILABLE_SHORT = "Open a model";
 
 /** Each activity of the bar: the side view it opens, its icon and its label. */
 const ACTIVITIES: readonly {
@@ -359,7 +362,8 @@ export function Workbench(props: WorkbenchProps): ReactElement {
               aria-pressed={modelOpen && sourceShown}
               className={activity}
               color={modelOpen && sourceShown ? "moss" : "gray"}
-              {...(modelOpen ? {} : { "data-disabled": true })}
+              // Its own attribute rather than Mantine's `data-disabled`, whose disabled colours fall below the contrast the item's words need; it stays pressable, so pressing it can say why.
+              {...(modelOpen ? {} : { "data-unavailable": true })}
               onBlur={sourceReason.close}
               onMouseLeave={sourceReason.close}
               onClick={(event) => {
@@ -380,8 +384,14 @@ export function Workbench(props: WorkbenchProps): ReactElement {
               <span className={activityLabel}>Source</span>
             </ActionIcon>
           </Tooltip>
+          {/* Under the item and outside it, so the item's visible name stays its accessible name; the note is its description, the shown words and the rest of the reason read together. */}
           {modelOpen ? undefined : (
-            <VisuallyHidden id={sourceReasonId}>{SOURCE_UNAVAILABLE}</VisuallyHidden>
+            <span className={activityHint} id={sourceReasonId}>
+              {SOURCE_UNAVAILABLE_SHORT}
+              <VisuallyHidden>
+                {SOURCE_UNAVAILABLE.slice(SOURCE_UNAVAILABLE_SHORT.length)}
+              </VisuallyHidden>
+            </span>
           )}
           <span className={activitySpacer} />
           {LOWER_ACTIVITIES.map(activityButton)}
