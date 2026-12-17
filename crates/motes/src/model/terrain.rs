@@ -9,6 +9,7 @@ use crate::error::Result;
 use crate::js;
 use crate::kind::{FieldSpec, GeneratorSpec};
 use crate::math::exact_power_of_two;
+use crate::model::LayerRange;
 use crate::model::shared::plane;
 use crate::noise::{FractalOptions, fractal_noise};
 use crate::topology::CellId;
@@ -36,6 +37,10 @@ const NOISE_SHARE: f64 = 0.7;
 const CHUNK_CELLS: u64 = 64;
 /// Water at least this deep makes a cell wet.
 pub const WET_DEPTH: f64 = 0.05;
+/// Share of terrain relief used as the upper bound of the water depth palette.
+const DEPTH_RELIEF_SCALE: f64 = 0.5;
+/// Floor on the water depth palette's upper bound so flat terrain (`relief == 0`) keeps a valid non-empty range.
+const DEPTH_RANGE_MIN: f64 = 1.0;
 
 /// The smallest amount of water a transfer moves.
 #[must_use]
@@ -60,6 +65,12 @@ pub fn reservoir_water() -> f64 {
 pub fn quantise_height(height: f64) -> f64 {
     let step = height_quantum();
     js::round(height / step) * step
+}
+
+/// The palette range for a `terrain` water-depth layer: `[0, max(relief * 0.5, 1)]`, clamping the `2^30` reservoir ledger and accumulated drain ring while fitting land pools across the relief parameter range.
+#[must_use]
+pub fn water_depth_range(relief: f64) -> LayerRange {
+    LayerRange::Fixed([0.0, js::max(relief * DEPTH_RELIEF_SCALE, DEPTH_RANGE_MIN)])
 }
 
 /// The lattice of a land of `size` cells a side inside its ring.

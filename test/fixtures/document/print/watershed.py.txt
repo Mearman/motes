@@ -163,5 +163,5 @@ watershed.metric("stored", lambda: census(5.0))
 watershed.metric("unsettled", lambda: census(6.0))
 watershed.layer(cell.outlet, "Basin", "categorical")
 watershed.layer(cell.height, "Terrain", "terrain")
-watershed.layer(cell.depth, "Water depth", "water")
+watershed.layer(cell.depth, "Water depth", "water", (0, lambda: maximum(relief.value * 0.5, 1.0)))
 build = watershed.build

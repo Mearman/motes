@@ -210,7 +210,7 @@ canal_builders.metric("stored", () => {
   }
   return stored;
 });
-canal_builders.layer(cell.depth, "Water depth", "water");
+canal_builders.layer(cell.depth, "Water depth", "water", [0, () => max(relief.value * 0.5, 1)]);
 canal_builders.layer(cell.height, "Terrain", "terrain");
 canal_builders.agentLayer(digger, "Diggers", { class: 0 });
 export const build = canal_builders.build;

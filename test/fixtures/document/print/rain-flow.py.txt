@@ -110,6 +110,6 @@ def wetShare_metric():
         if is_land(cell_index(c)) and c.depth >= 0.05:
             wet += 1.0
     return divide(wet, size.value * size.value)
-rain_flow.layer(cell.depth, "Water depth", "water")
+rain_flow.layer(cell.depth, "Water depth", "water", (0, lambda: maximum(relief.value * 0.5, 1.0)))
 rain_flow.layer(cell.height, "Terrain", "terrain")
 build = rain_flow.build
