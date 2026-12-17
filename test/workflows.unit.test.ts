@@ -771,6 +771,35 @@ describe("GitHub Actions workflows", () => {
     expect(steps.filter((step) => String(step.run).includes("version.json"))).toEqual([]);
   });
 
+  it("holds each deployed-site browser job back until the live site serves steadily with the build the wait found", () => {
+    const steps = stepsOf("pages-offline");
+    const spec = steps.findIndex((step) => String(step.run).includes("e2e/offline.e2e.spec.ts"));
+    const precondition = steps.findIndex((step) =>
+      /node scripts\/await-live-site\.ts\s+"\$MOTES_DEPLOYED_URL"\s+"\$MOTES_LIVE_BUILD"/u.test(
+        String(step.run),
+      ),
+    );
+    expect(precondition).toBeGreaterThanOrEqual(0);
+    expect(precondition).toBeLessThan(spec);
+    const download = steps.findIndex(
+      (step) => isRecord(step.with) && step.with.name === "motes-pyodide",
+    );
+    expect(download).toBeGreaterThanOrEqual(0);
+    expect(download).toBeLessThan(precondition);
+    const job = jobs().get("pages-offline");
+    expect(isRecord(job?.env) ? job.env.MOTES_LIVE_BUILD : undefined).toBe(
+      "${{ needs.pages-live.outputs.build }}",
+    );
+    const wait = stepsOf("pages-live").filter((step) =>
+      String(step.run).includes("scripts/live-build.sh wait"),
+    );
+    expect(wait.map((step) => step.id)).toEqual(["wait"]);
+    const live = jobs().get("pages-live");
+    expect(isRecord(live?.outputs) ? live.outputs.build : undefined).toBe(
+      "${{ steps.wait.outputs.build }}",
+    );
+  });
+
   it("runs no script that needs the GitHub CLI or jq inside a browser container, whose image lacks both", () => {
     for (const [id, job] of jobs()) {
       if (job.container === undefined) {

@@ -636,9 +636,13 @@ jobs:
     timeout-minutes: 20
     env:
       MOTES_DEPLOYED_URL: ${{ needs.pages-deploy.outputs.page_url }}
+    # The build the wait found live, which each browser job then waits to see served steadily before it starts.
+    outputs:
+      build: ${{ steps.wait.outputs.build }}
     steps:
       - uses: actions/checkout@v4
       - name: Wait for this commit's build, or a later one, to be live
+        id: wait
         env:
           GH_TOKEN: ${{ github.token }}
         run: scripts/live-build.sh wait "$MOTES_DEPLOYED_URL" "$GITHUB_SHA"
@@ -661,6 +665,7 @@ jobs:
     env:
       HOME: /root
       MOTES_DEPLOYED_URL: ${{ needs.pages-deploy.outputs.page_url }}
+      MOTES_LIVE_BUILD: ${{ needs.pages-live.outputs.build }}
     steps:
       - uses: actions/checkout@v4
       # The spec computes the expected digests and logs with the engine in Node.
@@ -668,6 +673,11 @@ jobs:
         with:
           name: motes-wasm
           path: packages/motes-wasm/pkg
+      # The wheel the build made, whose name the precondition below requests from the live site.
+      - uses: actions/download-artifact@v4
+        with:
+          name: motes-pyodide
+          path: crates/motes-py/dist-pyodide
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v4
         with:
@@ -675,6 +685,9 @@ jobs:
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
+      # The host can still answer a request with a 503 for a short time after a deployment, which the spec's strict fault check rightly counts as a fault. The site is served steadily, with the build the previous job found live, before the browser starts (`scripts/live-site-ready.ts` holds the bounds).
+      - name: Wait for the live site to serve every file steadily
+        run: node scripts/await-live-site.ts "$MOTES_DEPLOYED_URL" "$MOTES_LIVE_BUILD"
       # Under a display, as the pull request's browser jobs run, so Firefox draws as it does there.
       - run: xvfb-run --auto-servernum pnpm exec playwright test e2e/offline.e2e.spec.ts --project=${{ matrix.engine }}
       # A run in which any check was skipped fails here, whatever the checks reported: a skip is never a pass (`scripts/assert-no-skipped-tests.ts`).
