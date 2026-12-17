@@ -102,22 +102,24 @@ async function documentOverflow(page: Page): Promise<{ down: number; across: num
 }
 
 /**
- * The gallery's models, by their address in the app.
+ * The gallery's models, by their address in the app, for a check that opens each in turn on one page, with the check's time limit set to one {@link DRAW_MS} for each model and one for the gallery: each wait in a visit is bounded by its own, so the limit only stops a check that keeps making progress short of the last model on a slow machine from running on without end.
  * @param page - A page.
  * @returns Each model's address.
  */
-async function galleryModels(page: Page): Promise<string[]> {
+async function everyModel(page: Page): Promise<string[]> {
   await page.goto("/");
   await expect(page.getByRole("main").getByRole("link").first()).toBeVisible({ timeout: DRAW_MS });
   // Strings, as the e2e checks are compiled without the DOM's types.
-  const models: unknown = await page.evaluate(
+  const found: unknown = await page.evaluate(
     "[...new Set([...document.querySelectorAll('main a[href^=\"#/model/\"]')].map((link) => link.getAttribute('href')))]",
   );
-  if (!Array.isArray(models) || models.length === 0) {
+  if (!Array.isArray(found) || found.length === 0) {
     throw new Error("the gallery lists no models");
   }
+  const models = found.map(String);
+  test.setTimeout(DRAW_MS * (models.length + 1));
 
-  return models.map(String);
+  return models;
 }
 
 /**
@@ -336,8 +338,6 @@ test("the model's tabs keep to one row on a phone", async ({ page }) => {
 
 /** The least share of a phone's window height the world is drawn at, as the stage reserves it (a square of the width, up to 21% of the height), less a margin for the frame's border. */
 const PHONE_WORLD_SHARE = 0.19;
-/** The hang guard of the check that visits every model, in multiples of one model's: the gallery's models open one after another on one page. */
-const MODEL_VISITS_BUDGET = 4;
 /** The least share of the stage's smaller side a wide screen draws the world at. */
 const WIDE_WORLD_SHARE = 0.6;
 
@@ -371,10 +371,9 @@ test("the world takes its share of a phone and of a wide stage", async ({ page }
 test("no model's parameter name is cut short in the side panel at its first width", async ({
   page,
 }) => {
-  test.setTimeout(DRAW_MS * MODEL_VISITS_BUDGET);
   await page.setViewportSize(SIZES[0]);
   const cut = await (
-    await galleryModels(page)
+    await everyModel(page)
   ).reduce<Promise<string[]>>(async (previous, href) => {
     const found = await previous;
     await page.goto(`/${href}`);
@@ -580,11 +579,10 @@ for (const size of [SIZES[1], SIZES[2]]) {
   test(`every model's blocks start in view at ${size.name} with the source docked right, fitted where the least scale allows`, async ({
     page,
   }) => {
-    test.setTimeout(DRAW_MS * MODEL_VISITS_BUDGET);
     await page.setViewportSize(size);
     await arrange(page, { dock: "right", scheme: "light" });
     const problems = await (
-      await galleryModels(page)
+      await everyModel(page)
     ).reduce<Promise<string[]>>(async (previous, href) => {
       const found = await previous;
       const id = href.slice(href.lastIndexOf("/") + 1);
@@ -659,13 +657,12 @@ for (const side of [undefined, NARROWEST_SIDE_PX]) {
   test(`no model's parameter name wraps inside a word or is cut short in the ${side === undefined ? "first" : "narrowest"} side panel`, async ({
     page,
   }) => {
-    test.setTimeout(DRAW_MS * MODEL_VISITS_BUDGET);
     await page.setViewportSize(SIZES[1]);
     if (side !== undefined) {
       await store(page, layoutEntry({ sizes: { left: side } }));
     }
     const broken = await (
-      await galleryModels(page)
+      await everyModel(page)
     ).reduce<Promise<string[]>>(async (previous, href) => {
       const found = await previous;
       await page.goto(`/${href}`);
