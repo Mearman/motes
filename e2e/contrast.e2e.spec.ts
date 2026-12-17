@@ -62,11 +62,14 @@ for (const scheme of SCHEMES) {
     await storeLayout(page, { active: { bottom: "plots" }, bottomOpen: true });
     await page.goto("/#/model/predator-prey");
     const step = page.getByRole("button", { name: "Step" });
-    await expect(step).toBeVisible({ timeout: OPEN_MS });
+    // Step is enabled only once the model is built, so a click before then cannot be dropped.
+    await expect(step).toBeEnabled({ timeout: OPEN_MS });
     await Array.from({ length: TICKS }).reduce<Promise<void>>(async (previous) => {
       await previous;
       await step.click();
     }, Promise.resolve());
+    // The lines are drawn from the ticks the run has made, so they are measured once it has made all it was asked for.
+    await expect(page.getByTestId("metrics")).toContainText(`Tick ${String(TICKS)}`);
     await settleColours(page);
     const failures: unknown = await page.evaluate(measure(NON_TEXT_MIN));
     expect(failures).toEqual([]);
