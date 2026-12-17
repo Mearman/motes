@@ -27,7 +27,7 @@ import { useEffect, useEffectEvent, useId } from "react";
 import type { ReactElement, ReactNode } from "react";
 import type { Route } from "../route.ts";
 import { CommandPalette } from "./command-palette.tsx";
-import { HOTKEYS, useCommands } from "./commands.tsx";
+import { hotkeyBindings, HOTKEYS, useCommands } from "./commands.tsx";
 import { NARROW_QUERY, useLayout } from "./layout.tsx";
 import {
   ACTIVITY_WIDTH,
@@ -153,7 +153,9 @@ export function Workbench(props: WorkbenchProps): ReactElement {
   const navWidth = ACTIVITY_WIDTH + (sideOpen ? layout.sideWidth : 0);
 
   const hotkeys: HotkeyItem[] = commands.flatMap((command): HotkeyItem[] =>
-    command.hotkey === undefined ? [] : [[command.hotkey, command.run]],
+    command.hotkey === undefined
+      ? []
+      : hotkeyBindings(command.hotkey).map((binding): HotkeyItem => [binding, command.run]),
   );
   useHotkeys(hotkeys);
 
