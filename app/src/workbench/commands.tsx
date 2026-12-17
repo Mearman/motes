@@ -77,6 +77,23 @@ export const HOTKEYS = {
   source: "mod+shift+E",
 } as const;
 
+/** A key that is one character other than a letter or a digit: a symbol, such as `?`, that layouts place differently. */
+const SYMBOL_KEY = /^[^\p{L}\p{N}]$/u;
+
+/**
+ * The key combinations a hotkey is listened for under. A hotkey of Shift and a symbol, such as `shift+?`, names the symbol the user types: a layout gives some symbols with Shift and others without, and text typed by a script or an input method arrives without it, so it is also listened for without Shift. Every other hotkey is listened for as written.
+ * @param hotkey - Mantine's notation, such as `mod+K` or `shift+?`.
+ * @returns The combinations to bind it to, in Mantine's notation.
+ */
+export function hotkeyBindings(hotkey: string): readonly string[] {
+  const parts = hotkey.split("+");
+  const [modifier, key] = parts;
+
+  return parts.length === 2 && modifier === "shift" && key !== undefined && SYMBOL_KEY.test(key)
+    ? [hotkey, key]
+    : [hotkey];
+}
+
 /**
  * Opens a page by its fragment.
  * @param hash - The fragment, with its leading `#`.
