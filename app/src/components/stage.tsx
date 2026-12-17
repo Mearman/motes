@@ -24,7 +24,7 @@ import IconPlayerSkipBack from "@tabler/icons-react/icons/IconPlayerSkipBack";
 import IconPlayerTrackNext from "@tabler/icons-react/icons/IconPlayerTrackNext";
 import IconPlayerTrackPrev from "@tabler/icons-react/icons/IconPlayerTrackPrev";
 import { useElementSize } from "@mantine/hooks";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { KeyboardEvent, PointerEvent, ReactElement, ReactNode, RefObject } from "react";
 import type { AgentLayerSpec, ModelDefinition } from "@mearman/motes-wasm";
 import type { FrameResponse, LayerInfo, ViewOptions } from "@mearman/motes/web";
@@ -174,9 +174,20 @@ function RunControls(props: Omit<StageProps, "cells">): ReactElement {
   const { actions, state } = props;
   const tick = state.frame?.tick ?? 0;
   const furthest = Math.max(state.frame?.ticks.at(-1) ?? 0, tick, 1);
+  // Until the worker has sent the first frame there is no model to play, step or seek, and a click goes to a worker that drops it: the controls that act on the model are disabled and say why, rather than looking usable.
+  const idle = state.frame === undefined;
+  const reasonId = useId();
+  const describedBy = idle ? reasonId : undefined;
 
   return (
     <div aria-label="Run controls" className={toolbar} role="toolbar">
+      {idle ? (
+        <VisuallyHidden id={reasonId}>
+          {state.error === undefined
+            ? "The run controls are unavailable until the model is built."
+            : "The run controls are unavailable because the model did not start."}
+        </VisuallyHidden>
+      ) : undefined}
       <Group gap={4} wrap="nowrap">
         <Button
           leftSection={
@@ -186,8 +197,10 @@ function RunControls(props: Omit<StageProps, "cells">): ReactElement {
               <IconPlayerPlay aria-hidden size={ICON} />
             )
           }
+          aria-describedby={describedBy}
           aria-label={state.playing ? "Pause" : "Play"}
           className={playButton}
+          disabled={idle}
           onClick={actions.togglePlay}
           size="sm"
           variant={state.playing ? "light" : "filled"}
@@ -196,8 +209,10 @@ function RunControls(props: Omit<StageProps, "cells">): ReactElement {
         </Button>
         <Tooltip label="Back to tick 0">
           <ActionIcon
+            aria-describedby={describedBy}
             aria-label="Back to tick 0"
             color="gray"
+            disabled={idle}
             onClick={() => {
               actions.seek(0);
             }}
@@ -207,12 +222,26 @@ function RunControls(props: Omit<StageProps, "cells">): ReactElement {
           </ActionIcon>
         </Tooltip>
         <Tooltip label="Back one tick (left arrow)">
-          <ActionIcon aria-label="Back one tick" color="gray" onClick={actions.back} size="lg">
+          <ActionIcon
+            aria-describedby={describedBy}
+            aria-label="Back one tick"
+            color="gray"
+            disabled={idle}
+            onClick={actions.back}
+            size="lg"
+          >
             <IconPlayerTrackPrev aria-hidden size={ICON} />
           </ActionIcon>
         </Tooltip>
         <Tooltip label="Step forward one tick (right arrow)">
-          <ActionIcon aria-label="Step" color="gray" onClick={actions.step} size="lg">
+          <ActionIcon
+            aria-describedby={describedBy}
+            aria-label="Step"
+            color="gray"
+            disabled={idle}
+            onClick={actions.step}
+            size="lg"
+          >
             <IconPlayerTrackNext aria-hidden size={ICON} />
           </ActionIcon>
         </Tooltip>
@@ -264,6 +293,7 @@ function RunControls(props: Omit<StageProps, "cells">): ReactElement {
         </Text>
         <Slider
           className={tickSlider}
+          disabled={idle}
           label={(value) => `Tick ${String(value)}`}
           max={furthest}
           min={0}
@@ -271,6 +301,7 @@ function RunControls(props: Omit<StageProps, "cells">): ReactElement {
           onKeyDown={keepKey}
           size="sm"
           thumbLabel="Tick"
+          {...(idle ? { thumbProps: { "aria-describedby": reasonId } } : {})}
           value={tick}
         />
       </div>
