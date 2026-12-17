@@ -2,6 +2,7 @@ import type { Attaching, Diagnostics, PageReport } from "./support/stall-diagnos
 import { expect } from "@playwright/test";
 import {
   DIAGNOSTICS_ATTACHMENT,
+  READ_HANG_GUARD_MS,
   attachIfFailed,
   diagnosedIn,
   observe,
@@ -78,42 +79,41 @@ test("a test that failed carries the diagnostics as an attachment, and one that 
   expect(JSON.parse(attached[0]?.body ?? "")).toHaveProperty("page");
 });
 
-/** How long a worker is held in one task, in milliseconds: well past the time the check gives a worker to answer. */
-const HELD_MS = 4000;
-/** How long the check gives a page or a worker to answer, in milliseconds. */
-const ANSWER_MS = 300;
-
 test("a worker held in one task is reported as not answering and an idle one as answering, beside the page's console and errors", async ({
   context,
 }) => {
   const watched = await context.newPage();
-  const collector = await observe(watched, { answerMs: ANSWER_MS });
+  // The collector's own hang guard is the time each worker is given: the held one never answers however long it is, so it only bounds how long the idle one may take on a loaded machine.
+  const collector = await observe(watched);
   await watched.route(`${ORIGIN}/**`, async (route) => {
     await route.fulfill({ body: "<!doctype html><title>stall</title>", contentType: "text/html" });
   });
   await watched.goto(`${ORIGIN}/`);
-  // Two workers of one origin, one idle and one held in a task, told apart in the report only by whether they answer.
+  // Two workers of one origin, one idle and one held in a task until the page ends it, told apart in the report only by whether they answer. The held one never leaves its task by itself, so however long the runner takes between starting it and reading it, it cannot have finished and answered.
   const up = await watched.evaluate(`(() => {
     const start = (body) => new Worker(URL.createObjectURL(new Blob([body], { type: "text/javascript" })));
-    const workers = [
-      start("postMessage('up')"),
-      start("postMessage('up'); const end = performance.now() + ${String(HELD_MS)}; while (performance.now() < end);"),
-    ];
+    const workers = [start("postMessage('up')"), start("postMessage('up'); for (;;);")];
+    globalThis.held = workers[1];
     console.warn("the check's own message");
     setTimeout(() => { throw new Error("the check's own error"); }, 0);
     return Promise.all(workers.map((worker) => new Promise((resolve) => { worker.onmessage = () => { resolve(true); }; })));
   })()`);
   expect(up).toEqual([true, true]);
 
-  const collected = await collector.collect();
+  try {
+    const collected = await collector.collect();
 
-  expect(collected.workers.filter((worker) => worker.answered)).toHaveLength(1);
-  expect(collected.workers.filter((worker) => !worker.answered)).toHaveLength(1);
-  expect(collected.workers.find((worker) => !worker.answered)?.detail).toContain(
-    `did not answer within ${String(ANSWER_MS)} ms`,
-  );
-  expect(collected.console).toContainEqual({ text: "the check's own message", type: "warning" });
-  expect(collected.pageErrors).toContain("the check's own error");
+    expect(collected.workers.filter((worker) => worker.answered)).toHaveLength(1);
+    expect(collected.workers.filter((worker) => !worker.answered)).toHaveLength(1);
+    expect(collected.workers.find((worker) => !worker.answered)?.detail).toBe(
+      `did not answer within ${String(READ_HANG_GUARD_MS)} ms`,
+    );
+    expect(collected.console).toContainEqual({ text: "the check's own message", type: "warning" });
+    expect(collected.pageErrors).toContain("the check's own error");
+  } finally {
+    // Ended by the page that started it, so the check does not rely on closing the page to stop a worker that never yields.
+    await watched.evaluate("globalThis.held.terminate()");
+  }
 });
 
 test("work that throws in a page of a check's own attaches that page's diagnostics", async ({
