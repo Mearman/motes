@@ -63,6 +63,8 @@ export const thumbnailFrame = style({
   backgroundColor: workbench.stage,
   borderBottom: `${rem(1)} solid ${workbench.divider}`,
   overflow: "hidden",
+  // The section bleeds past the card's padding on both sides, so its width is stated rather than left to the cross-axis stretch: WebKit works the aspect ratio's height out from the width before the stretch and the negative margins, which left the frame about a fifth too short.
+  width: `calc(100% + 2 * var(--card-padding))`,
   // Mantine's card section sets its own display, which a plain rule of this size loses to.
   selectors: { "&&": { display: "flex" } },
 });
