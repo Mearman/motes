@@ -98,6 +98,27 @@ async function emptyBackground(page: Page): Promise<Point> {
   return found;
 }
 
+/** The room the dropped block needs below the rule's last step, in CSS pixels: a let block's height and the drop's offset, with a margin. */
+const DROP_ROOM_PX = 120;
+
+/**
+ * How far the workspace must be dragged up for the bottom of the rule's last step, and the room a block dropped under it needs, to lie inside the workspace: none when they already do.
+ * @param page - The page.
+ * @returns The distance in CSS pixels.
+ */
+async function liftToLastStep(page: Page): Promise<number> {
+  const last: unknown = await page.evaluate(LAST_STEP);
+  const bottom = memberOf(last, "bottom");
+  const viewBottom: unknown = await page.evaluate(
+    'document.querySelector(".blocklySvg").getBoundingClientRect().bottom',
+  );
+  if (typeof bottom !== "number" || typeof viewBottom !== "number") {
+    throw new Error("the rule's last step or the workspace has no box");
+  }
+
+  return Math.max(0, bottom + DROP_ROOM_PX - viewBottom);
+}
+
 function memberOf(value: unknown, key: string): unknown {
   return typeof value === "object" && value !== null ? Reflect.get(value, key) : undefined;
 }
@@ -207,9 +228,10 @@ test("drops a block from the toolbox into a rule, updating the document, and und
 }, info) => {
   const errors = await open(page, "light");
   const before = await probe(page, "document.rules[0].body.length");
-  // The rule opens at the workspace's left, where the toolbox's flyout opens over it, so the workspace is dragged right first, by its empty background below the rule.
+  // The rule opens at the workspace's left, where the toolbox's flyout opens over it, so the workspace is dragged right first, by its empty background below the rule, and up as far as brings the rule's last step and the room below it into view.
   const background = await emptyBackground(page);
-  await drag(page, background, { x: background.x + SCROLL_RIGHT_PX, y: background.y });
+  const lift = await liftToLastStep(page);
+  await drag(page, background, { x: background.x + SCROLL_RIGHT_PX, y: background.y - lift });
   await page.getByRole("treeitem", { name: "Control" }).click();
   // The let block is near the top of the Control flyout, in view without scrolling it.
   const letBlock = page
