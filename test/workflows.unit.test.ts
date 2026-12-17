@@ -200,6 +200,22 @@ describe("GitHub Actions workflows", () => {
     });
   });
 
+  describe("the release cut step", () => {
+    const cutStep = (): Record<string, unknown> => {
+      const step = stepsOf("release").find((candidate) => candidate.id === "release");
+      if (step === undefined) {
+        throw new Error("the release job has no step with the id release");
+      }
+
+      return step;
+    };
+
+    it("cuts through the recovery script under scripts/, not semantic-release called inline", () => {
+      expect(String(cutStep().run)).toContain("scripts/cut-release.ts");
+      expect(String(cutStep().run)).not.toContain("pnpm exec semantic-release");
+    });
+  });
+
   describe("the release tag step", () => {
     /**
      * Runs the version job's tag step as the runner would, with `gh` stubbed to succeed.
