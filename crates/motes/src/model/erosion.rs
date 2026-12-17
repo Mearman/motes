@@ -11,7 +11,7 @@ use crate::math::exact_power_of_two;
 use crate::model::shared::count;
 use crate::model::terrain::{
     CELL, DEPTH, HEIGHT, depth_field, flow_system, height_field, is_land, land_values, ledger,
-    rain_system, reservoir_water, ring_space,
+    rain_system, reservoir_water, ring_space, water_depth_range,
 };
 use crate::model::{
     LayerRange, LayerSpec, ModelCategory, ModelDefinition, ModelInstance, PaletteName, define_model,
@@ -40,6 +40,10 @@ const WET_REFERENCE: f64 = 0.05;
 const DEPOSIT_RATE: f64 = 0.5;
 /// The share of its load a cell passes to the cell it drains to each tick.
 const CARRY_SHARE: f64 = 0.5;
+/// Share of terrain relief used as the upper bound of the sediment palette.
+const SEDIMENT_RELIEF_SCALE: f64 = 0.0625;
+/// Floor on the sediment palette's upper bound so flat terrain (`relief == 0`) keeps a valid non-empty range.
+const SEDIMENT_RANGE_MIN: f64 = 0.25;
 
 /// The sediment a cell carries.
 pub const SEDIMENT: &str = "sediment";
@@ -131,6 +135,7 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
     let spec = erosion_spec(values, seed)?;
     let space = Arc::clone(&spec.space);
     let size = count(values, "erosion", "size")?;
+    let relief = values.number("relief")?;
     let mut world = World::new(spec)?;
     world.write(CELL, 0, DEPTH, reservoir_water())?;
     let layers = vec![
@@ -146,14 +151,17 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
             field: SEDIMENT.to_owned(),
             label: "Sediment".to_owned(),
             palette: PaletteName::Sequential,
-            range: LayerRange::Auto,
+            range: LayerRange::Fixed([
+                0.0,
+                js::max(relief * SEDIMENT_RELIEF_SCALE, SEDIMENT_RANGE_MIN),
+            ]),
         },
         LayerSpec {
             kind: CELL.to_owned(),
             field: DEPTH.to_owned(),
             label: "Water depth".to_owned(),
             palette: PaletteName::Water,
-            range: LayerRange::Auto,
+            range: water_depth_range(relief),
         },
     ];
     Ok(ModelInstance::new(world, space, layers, Vec::new(), move |world| measure(world, size)))

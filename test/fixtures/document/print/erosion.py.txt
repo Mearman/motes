@@ -179,6 +179,6 @@ def suspended_metric():
             suspended += c.sediment
     return suspended
 erosion.layer(cell.height, "Terrain", "terrain")
-erosion.layer(cell.sediment, "Sediment", "sequential")
-erosion.layer(cell.depth, "Water depth", "water")
+erosion.layer(cell.sediment, "Sediment", "sequential", (0, lambda: maximum(relief.value * 0.0625, 0.25)))
+erosion.layer(cell.depth, "Water depth", "water", (0, lambda: maximum(relief.value * 0.5, 1.0)))
 build = erosion.build
