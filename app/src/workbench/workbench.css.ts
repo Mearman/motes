@@ -4,8 +4,6 @@ import { vars, workbench } from "../theme/theme.ts";
 import { ACTIVITY_WIDTH, TOUCH_TARGET_PX } from "./sizes.ts";
 
 const ACCENT_WIDTH_PX = 3;
-/** How opaque an activity that is unavailable is drawn. */
-const UNAVAILABLE_OPACITY = 0.65;
 const ACCENT_BAR = rem(ACCENT_WIDTH_PX);
 /** How far the open activity's accent bar stops short of its button's top and bottom, in pixels. */
 const ACCENT_INSET_PX = 8;
@@ -129,10 +127,10 @@ export const activity = style({
       position: "absolute",
       width: ACCENT_BAR,
     },
-    // Dimmed to read as unavailable, yet legible: pressing it says why.
-    "&[data-disabled]": {
+    // Drawn in the chrome's quiet colour, unlike the available activities, with a note under it that says why; the quiet colour passes the text contrast on the chrome, so the words stay legible.
+    "&[data-unavailable]": {
+      color: workbench.quiet,
       cursor: "not-allowed",
-      opacity: UNAVAILABLE_OPACITY,
     },
   },
   "@media": { "(prefers-reduced-motion: reduce)": { transition: "none" } },
@@ -150,6 +148,19 @@ export const activityLabel = style({
   lineHeight: 1.1,
   marginTop: rem(2),
 });
+
+/** The note under an unavailable activity saying why it is unavailable: the label's size, set lighter and slanted in the chrome's quiet colour, and drawn close under the item, so it reads as a note on it rather than as an item of its own. */
+export const activityHint = style([
+  activityLabel,
+  {
+    color: workbench.quiet,
+    fontStyle: "italic",
+    fontWeight: 400,
+    marginTop: `calc(-1 * ${vars.spacing.xs})`,
+    textAlign: "center",
+    width: rem(ACTIVITY_WIDTH),
+  },
+]);
 
 globalStyle(`${activity} .mantine-ActionIcon-icon`, {
   flexDirection: "column",
