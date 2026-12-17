@@ -111,9 +111,7 @@ export function Gallery(): ReactElement {
         <Group align="flex-start" gap="md" justify="space-between" wrap="wrap">
           <Stack gap="xs" maw="44rem">
             <Group align="center" gap="xs">
-              <Title order={1} size="h2">
-                Models
-              </Title>
+              <Title order={1}>Models</Title>
               <Badge color="gray" size="sm" variant="light">
                 {models.length} models
               </Badge>
