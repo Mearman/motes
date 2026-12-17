@@ -13,7 +13,10 @@ import {
 const SITE = "https://example.com/motes/";
 const BUILD = "a".repeat(40);
 const OTHER_BUILD = "b".repeat(40);
-const RUNTIME = [{ name: "pyodide.asm.wasm" }, { name: "motes-0.1.0-pyemscripten_2025_0_wasm32.whl" }];
+const RUNTIME = [
+  { name: "pyodide.asm.wasm" },
+  { name: "motes-0.1.0-pyemscripten_2025_0_wasm32.whl" },
+];
 const WHEEL_URL = `${SITE}pyodide/motes-0.1.0-pyemscripten_2025_0_wasm32.whl`;
 
 /** What the fake host answers a path with in a round (counted from 1), as a status and, for the version file, the build it names. */
