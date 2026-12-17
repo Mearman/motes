@@ -12,14 +12,18 @@ const EXECUTABLE = 0o755;
 /** The attempts the registry stub answers "not found" or without the version before it lists it. */
 const ATTEMPTS_BEFORE_LISTED = 3;
 
+/** How long each stub request takes, in seconds: a loaded runner spawns slowly, and two of these before the listing attempt put more than a whole second on the script's clock. */
+const REQUEST_SECONDS = 0.6;
+
 /**
- * A stand-in for `curl` that plays the registry. Each call is counted in `STUB_COUNT`. A request whose URL carries no query string is answered from the cache, which never lists the version, as the CDN does for five minutes after a publish; a request with a query string reaches the origin, which lists the version from the call numbered `STUB_LISTED_FROM` on and answers 404 until then.
+ * A stand-in for `curl` that plays the registry. Each call takes `STUB_DELAY` seconds and is counted in `STUB_COUNT`. A request whose URL carries no query string is answered from the cache, which never lists the version, as the CDN does for five minutes after a publish; a request with a query string reaches the origin, which lists the version from the call numbered `STUB_LISTED_FROM` on and answers 404 until then.
  */
 const STUBS = mkdtempSync(join(tmpdir(), "wait-for-npm-stubs-"));
 writeFileSync(
   join(STUBS, "curl"),
   `#!/bin/sh
 for last; do :; done
+sleep "$STUB_DELAY"
 count=$(($(cat "$STUB_COUNT" 2> /dev/null || echo 0) + 1))
 echo "$count" > "$STUB_COUNT"
 case "$last" in
@@ -57,6 +61,7 @@ function waitFor(listedFrom: number, waitSeconds: number) {
       MOTES_WAIT_SECONDS: String(waitSeconds),
       MOTES_POLL_SECONDS: "0",
       STUB_COUNT: count,
+      STUB_DELAY: String(REQUEST_SECONDS),
       STUB_LISTED_FROM: String(listedFrom),
       STUB_VERSION: "2.0.0",
     },
