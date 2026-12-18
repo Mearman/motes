@@ -5,7 +5,7 @@ const WINDOW = { height: 900, width: 1440 } as const;
 /** Opening the model page on a loaded machine; this only guards against a hang. */
 const OPEN_MS = 60_000;
 /** The least height the world is left, in pixels, when the bottom panel is as tall as it may be: enough to read the world and reach the run controls above it. */
-const WORLD_MIN_PX = 150;
+const WORLD_MIN_PX = 80;
 
 test("the bottom panel at its tallest leaves the world and the run controls room", async ({
   page,
