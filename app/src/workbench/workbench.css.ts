@@ -1,4 +1,4 @@
-import { em, rem } from "@mantine/core";
+import { em, getDefaultZIndex, rem } from "@mantine/core";
 import { globalStyle, keyframes, style } from "@vanilla-extract/css";
 import { vars, workbench } from "../theme/theme.ts";
 import { PHONE_QUERY } from "../theme/touch-targets.css.ts";
@@ -472,4 +472,18 @@ export const tabPanel = style({
 /** An icon button that a finger presses on a phone, where it grows to a touch target; a wider window keeps it compact for a pointer. */
 export const touchTarget = style({
   "@media": { [PHONE_QUERY]: { minHeight: rem(TOUCH_TARGET_PX), minWidth: rem(TOUCH_TARGET_PX) } },
+});
+
+/** The width of the drop target's outline, in pixels. */
+const DROP_OUTLINE_PX = 2;
+
+/** Where a panel being dragged docks if it is let go now: the dock's place, tinted and outlined over the page in the primary colour, letting the pointer through. */
+export const dropOverlay = style({
+  background: workbench.accentTint,
+  border: `${rem(DROP_OUTLINE_PX)} solid ${vars.colors.primaryColors.filled}`,
+  borderRadius: vars.radius.sm,
+  boxSizing: "border-box",
+  pointerEvents: "none",
+  position: "fixed",
+  zIndex: getDefaultZIndex("max"),
 });
