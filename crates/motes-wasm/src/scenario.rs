@@ -8,7 +8,9 @@ use motes::model::AgentData;
 use motes::search::parameter::Values;
 use motes::search::run::EvaluationRecord;
 use motes::{Error, js};
-use motes_host::analysis::{AnalysisRequest, run_model_analysis};
+use motes_host::analysis::{
+    AnalysisRequest, merge_analysis_logs, run_model_analysis, run_model_analysis_shard,
+};
 use motes_host::request::{SearchRequest, parse, write};
 use motes_host::scenario::{
     LayerData, ModelWorld, SpaceDescription, evaluate, list_models as describe_models,
@@ -595,4 +597,25 @@ pub fn analysis_finish(request: &str, records: &str) -> Result<JsValue, JsValue>
 #[wasm_bindgen(js_name = runModelAnalysis)]
 pub fn analyse(request: &str) -> Result<JsValue, JsValue> {
     data(parse::<AnalysisRequest>(request).and_then(|request| run_model_analysis(&request)))
+}
+
+/// Runs the runs of the request's shard of an analysis of a registered model and returns their records.
+///
+/// # Errors
+///
+/// A `RangeError` for an invalid request or from the model.
+#[wasm_bindgen(js_name = runModelAnalysisShard)]
+pub fn analyse_shard(request: &str) -> Result<JsValue, JsValue> {
+    data(parse::<AnalysisRequest>(request).and_then(|request| run_model_analysis_shard(&request)))
+}
+
+/// Merges the logs (JSON text of an array of the records of each shard) of the shards of one analysis into its indices.
+///
+/// # Errors
+///
+/// A `RangeError` for a gap or a duplicate, or records that are not the design's runs.
+#[wasm_bindgen(js_name = mergeAnalysisLogs)]
+pub fn merge_analysis(request: &str, logs: &str) -> Result<JsValue, JsValue> {
+    let request: AnalysisRequest = engine(parse(request))?;
+    data(parse(logs).and_then(|logs| merge_analysis_logs(&request, logs)))
 }

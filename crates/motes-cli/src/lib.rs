@@ -16,7 +16,7 @@ pub mod run;
 pub mod search;
 pub mod shard;
 
-use args::{Cli, Command, HelpArgs, MergeArgs, ModelsCommand};
+use args::{AnalyseMergeArgs, Cli, Command, HelpArgs, MergeArgs, ModelsCommand};
 use clap::CommandFactory;
 use error::Result;
 use std::ffi::OsString;
@@ -73,16 +73,28 @@ pub fn execute_merge(args: &MergeArgs) -> Result<()> {
     search::merge(&args.inputs, args.out.as_ref(), args.expect)
 }
 
+/// Merges the shard logs of an analysis: `motes analyse merge`.
+///
+/// # Errors
+///
+/// As [`analyse::merge`].
+pub fn execute_analyse_merge(args: &AnalyseMergeArgs) -> Result<()> {
+    analyse::merge(&args.inputs, args.out.as_ref())
+}
+
 /// Parses the arguments, runs the command and returns the exit status: 0 on success, 1 for a failure, 2 for a usage mistake.
 #[must_use]
 pub fn main_with(arguments: impl IntoIterator<Item = OsString>) -> u8 {
     use clap::Parser;
     let arguments: Vec<OsString> = arguments.into_iter().collect();
-    let is_merge = matches!(arguments.get(1..3), Some([search, merge]) if search == "search" && merge == "merge");
-    let outcome = if is_merge {
-        let merge_arguments = std::iter::once(OsString::from("motes search merge"))
-            .chain(arguments.iter().skip(3).cloned());
+    let is_merge_of = |command: &str| matches!(arguments.get(1..3), Some([first, second]) if first == command && second == "merge");
+    let rest = || arguments.iter().skip(3).cloned();
+    let outcome = if is_merge_of("search") {
+        let merge_arguments = std::iter::once(OsString::from("motes search merge")).chain(rest());
         MergeArgs::try_parse_from(merge_arguments).map(Invocation::Merge)
+    } else if is_merge_of("analyse") {
+        let merge_arguments = std::iter::once(OsString::from("motes analyse merge")).chain(rest());
+        AnalyseMergeArgs::try_parse_from(merge_arguments).map(Invocation::AnalyseMerge)
     } else {
         Cli::try_parse_from(&arguments).map(|cli| Invocation::Command(Box::new(cli)))
     };
@@ -100,6 +112,7 @@ pub fn main_with(arguments: impl IntoIterator<Item = OsString>) -> u8 {
     let result = match &invocation {
         Invocation::Command(cli) => execute(&cli.command),
         Invocation::Merge(args) => execute_merge(args),
+        Invocation::AnalyseMerge(args) => execute_analyse_merge(args),
     };
     match result {
         Ok(()) => 0,
@@ -113,4 +126,5 @@ pub fn main_with(arguments: impl IntoIterator<Item = OsString>) -> u8 {
 enum Invocation {
     Command(Box<Cli>),
     Merge(MergeArgs),
+    AnalyseMerge(AnalyseMergeArgs),
 }

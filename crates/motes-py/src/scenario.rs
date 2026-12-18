@@ -6,7 +6,9 @@ use crate::errors::{ValidCellId, lock_mutex, py_result};
 use motes::search::parameter::Values;
 use motes::search::run::EvaluationRecord;
 use motes::{CellId, Error};
-use motes_host::analysis::{AnalysisRequest, run_model_analysis as analyse};
+use motes_host::analysis::{
+    AnalysisRequest, merge_analysis_logs, run_model_analysis as analyse, run_model_analysis_shard,
+};
 use motes_host::request::{SearchRequest, parse, write};
 use motes_host::scenario::{
     ModelWorld as EngineModelWorld, describe_model as describe, evaluate,
@@ -370,4 +372,24 @@ pub fn run_model_analysis(py: Python<'_>, options: &Bound<'_, PyAny>) -> PyResul
     let request: AnalysisRequest = read(options)?;
     let outcome = py.detach(move || analyse(&request));
     loads(py, outcome)
+}
+
+/// Runs the runs of the options' shard of an analysis of a registered model, with the interpreter lock released, and returns their records.
+#[pyfunction]
+pub fn run_model_analysis_log(py: Python<'_>, options: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
+    let request: AnalysisRequest = read(options)?;
+    let records = py.detach(move || run_model_analysis_shard(&request));
+    loads(py, records)
+}
+
+/// Merges the logs of the shards of one analysis into its indices.
+#[pyfunction]
+pub fn merge_analysis(
+    py: Python<'_>,
+    options: &Bound<'_, PyAny>,
+    logs: &Bound<'_, PyAny>,
+) -> PyResult<Py<PyAny>> {
+    let request: AnalysisRequest = read(options)?;
+    let logs: Vec<Vec<EvaluationRecord>> = read(logs)?;
+    loads(py, merge_analysis_logs(&request, logs))
 }

@@ -30,7 +30,7 @@ The rest of the form sets how much work the search does:
 
 - The `budget` is the most model runs to spend. Each candidate costs one run per replicate.
 - Every replicate index uses the same seed for every candidate (common random numbers).
-- The batch size and the shard (`i` of `n`) are part of what makes the search reproducible, as with `motes search --batch-size` and `--shard`.
+- The batch size and the shard (`i` of `n`) are part of what makes the search reproducible, as with `motes search --batch-size` and `--shard`. The shard also applies to the sensitivity analysis, as with `motes analyse --shard`.
 
 Under "The same search on the command line", the page shows the `motes search` command for the experiment. It also names any setting the command line has no flag for, because with one of those the command runs a different search. Those settings are:
 
@@ -71,6 +71,10 @@ A log file is JSON lines (`.jsonl`), from this page or from `motes search --out`
 A log of another experiment is refused, because its records do not match the runs `createSearch` hands out.
 
 Two or more files are merged as the shards of one search (`mergeLogs`). The merge refuses a gap or a duplicate and names the run it found missing or repeated.
+
+### Sharded sensitivity analysis
+
+With a shard of more than one, "Analyse sensitivity" performs only that shard's runs of the design and offers them as a log to download (JSON lines, the rows of a search log with a share link for each run). Choose the logs of all the shards on "Merge the logs of the analysis's shards" to get the indices of the whole analysis under the settings in the form; the merge refuses a gap or a duplicate, and a log of another analysis, whose runs differ from the design's.
 
 ## What the page shows
 

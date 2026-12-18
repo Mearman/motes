@@ -64,9 +64,20 @@ Examples:
 const ANALYSE_HELP: &str = "\
 Prints the sensitivity of a metric to the ranged parameters as one JSON object. Morris screening uses --samples trajectories (default 10) over --levels levels (default 4) and costs samples * (parameters + 1) points; Sobol uses --samples rows (default 64) and costs samples * (parameters + 2) points. Each point runs --replicates times.
 
+Sharding: the model runs of the design are numbered from 0 by index = point * replicates + replicate, the points in the order of the design (Morris trajectory after trajectory, Sobol the rows of A, then B, then each AB). `--shard i/n` runs only the runs whose index leaves remainder i-1 on division by n and writes them as a log: a header line naming the analysis, then one row per run as in a search log, with the share link that opens it. `motes analyse merge` of all n logs prints the object of the unsharded analysis byte for byte. Every shard needs the same flags.
+
 Examples:
   motes analyse life --method morris --objective density --param-range density=0.1:0.6 --param-range size=8:24
-  motes analyse life --method sobol --samples 16 --objective density --param-range density=0.1:0.6 --param-range size=8:24 --jobs 2";
+  motes analyse life --method sobol --samples 16 --objective density --param-range density=0.1:0.6 --param-range size=8:24 --jobs 2
+  motes analyse life --method sobol --objective density --param-range density=0.1:0.6 --shard 2/4 --out shard2.jsonl
+  motes analyse merge shard1.jsonl shard2.jsonl shard3.jsonl shard4.jsonl --out indices.json";
+
+const ANALYSE_MERGE_HELP: &str = "\
+Reads the shard logs of one analysis, checks that they are of the same analysis and together hold every run of its design exactly once, and prints the object `motes analyse` prints for the whole analysis. A gap, a duplicate or a log of another analysis is an error.
+
+Examples:
+  motes analyse merge shard1.jsonl shard2.jsonl --out indices.json
+  motes analyse merge shard1.jsonl shard2.jsonl shard3.jsonl";
 
 const LINK_HELP: &str = "\
 Prints the URL fragment that opens a run in the web app: `#/run/` and the encoded state, or a whole URL when --base-url is given. Every parameter not set with --param takes its default.
@@ -277,6 +288,22 @@ pub struct MergeArgs {
     pub expect: Option<u64>,
 }
 
+/// The flags of `motes analyse merge`, which is parsed apart from the other commands for the reason `motes search merge` is.
+#[derive(Debug, Parser)]
+#[command(
+    name = "motes analyse merge",
+    about = "Merge the logs of the shards of an analysis into the indices of the whole analysis, checking that no run is missing or repeated",
+    after_help = ANALYSE_MERGE_HELP
+)]
+pub struct AnalyseMergeArgs {
+    /// The shard logs.
+    #[arg(required = true, value_name = "SHARD")]
+    pub inputs: Vec<PathBuf>,
+    /// Write the indices here instead of to standard output.
+    #[arg(long, value_name = "FILE")]
+    pub out: Option<PathBuf>,
+}
+
 /// The flags of a search.
 #[derive(Debug, Args)]
 pub struct SearchArgs {
@@ -381,6 +408,15 @@ pub struct AnalyseArgs {
     /// Analyse a parameter: NAME=MIN:MAX or NAME=A,B,C. Repeat for several; at least one is required.
     #[arg(long, value_name = "NAME=RANGE")]
     pub param_range: Vec<String>,
+    /// Run only the model runs of shard i of n, i/n with 1 <= i <= n, and write them as a log for `motes analyse merge`.
+    #[arg(long, value_name = "i/n", value_parser = Shard::parse, default_value = "1/1")]
+    pub shard: Shard,
+    /// Write the result here instead of to standard output.
+    #[arg(long, value_name = "FILE")]
+    pub out: Option<PathBuf>,
+    /// Put this address before the share link of every run in a shard log.
+    #[arg(long, value_name = "URL")]
+    pub base_url: Option<String>,
     /// Worker threads. The result is the same whatever the number.
     #[arg(long, default_value_t = 1)]
     pub jobs: usize,

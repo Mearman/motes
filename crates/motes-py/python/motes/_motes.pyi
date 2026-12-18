@@ -103,10 +103,12 @@ __all__ = [
     "list_models",
     "log",
     "mean_nearest_neighbour",
+    "merge_analysis",
     "merge_logs",
     "pow_int",
     "power",
     "run_model_analysis",
+    "run_model_analysis_log",
     "run_model_search",
     "seed_state",
     "settle_transfers",
@@ -1108,3 +1110,8 @@ def analysis_finish(
     records: Sequence[EvaluationRecord],
 ) -> AnalysisOutcome: ...
 def run_model_analysis(options: Mapping[str, object]) -> AnalysisOutcome: ...
+def run_model_analysis_log(options: Mapping[str, object]) -> list[EvaluationRecord]: ...
+def merge_analysis(
+    options: Mapping[str, object],
+    logs: Sequence[Sequence[EvaluationRecord]],
+) -> AnalysisOutcome: ...
