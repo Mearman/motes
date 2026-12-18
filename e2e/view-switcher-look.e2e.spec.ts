@@ -6,12 +6,16 @@ import { viewControl } from "./support/views.ts";
 
 const SCHEMES = ["light", "dark"] as const;
 /** The window widths at which the editor offers its views as a switcher of one (a segmented control) and as toggles of several, with the height a desktop has. */
-const WIDTHS = [1440, 1920] as const;
+const NARROWER = 1440;
+const WIDER = 1920;
+const WIDTHS = [NARROWER, WIDER] as const;
 const HEIGHT = 1000;
 /** The least contrast of text against its background: WCAG 2.2 SC 1.4.3 Contrast (Minimum), level AA. */
 const TEXT_MIN = 4.5;
 /** The least ratio between the luminance of a selected view's background and an unselected one's, so the two read as different: a selected view is the raised one, and the lightest raised fill the schemes have, white on the light track, is about 1.1 times as light as it. */
 const DISTINCT_MIN = 1.05;
+/** The flare WCAG adds to both luminances before it takes their ratio. */
+const FLARE = 0.05;
 /** Opening the model page on a loaded machine; this only guards against a hang. */
 const OPEN_MS = 60_000;
 
@@ -67,7 +71,7 @@ for (const scheme of SCHEMES) {
       for (const on of selected) {
         for (const off of unselected) {
           expect(on.lightness).toBeGreaterThan(off.lightness);
-          expect((on.lightness + 0.05) / (off.lightness + 0.05)).toBeGreaterThanOrEqual(
+          expect((on.lightness + FLARE) / (off.lightness + FLARE)).toBeGreaterThanOrEqual(
             DISTINCT_MIN,
           );
         }
