@@ -78,7 +78,7 @@ export function ShortcutsDialog(props: ShortcutsDialogProps): ReactElement {
         />
         <ShortcutSection rows={navigationRows} title="Navigation" />
         <Text c="dimmed" size="xs">
-          The command palette lists every model and the workbench's other commands.
+          The command palette lists every model and every other command of the workbench.
         </Text>
       </Stack>
     </Modal>
