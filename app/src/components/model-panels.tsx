@@ -83,10 +83,12 @@ interface ParametersPanelProps {
   readonly model: ModelDefinition;
   readonly values: Readonly<Record<string, ParameterValue>>;
   readonly onChange: (values: Readonly<Record<string, ParameterValue>>) => void;
+  /** Whether the parameters can be searched in an experiment, which runs models of the library by their identifier and not a model written as code. */
+  readonly searchable: boolean;
 }
 
 /**
- * The model's parameters, and a way to search them in an experiment.
+ * The model's parameters, and a way to search them in an experiment when the model is one of the library's.
  * @param props - The model, its values and the change handler.
  * @returns The panel.
  */
@@ -94,16 +96,18 @@ export function ParametersPanel(props: ParametersPanelProps): ReactElement {
   return (
     <div className={modelPanel}>
       <ParameterPanel model={props.model} onChange={props.onChange} values={props.values} />
-      <Button
-        className={searchButton}
-        component="a"
-        href={newExperimentHash(props.model.id)}
-        leftSection={<IconFlask aria-hidden size={ICON} />}
-        size="xs"
-        variant="light"
-      >
-        Search them in an experiment
-      </Button>
+      {props.searchable ? (
+        <Button
+          className={searchButton}
+          component="a"
+          href={newExperimentHash(props.model.id)}
+          leftSection={<IconFlask aria-hidden size={ICON} />}
+          size="xs"
+          variant="light"
+        >
+          Search them in an experiment
+        </Button>
+      ) : undefined}
     </div>
   );
 }

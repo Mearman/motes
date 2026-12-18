@@ -8,8 +8,10 @@ import type {
   Values,
 } from "@mearman/motes-wasm";
 
-/** A block model's document as the stage runs it: its printed TypeScript, and the parameters the document declares, which the stage's values and the parameter panel follow. */
+/** A program as the stage runs it in place of the registered model: a block model's printed TypeScript or a model written as TypeScript, and the parameters it declares, which the stage's values and the parameter panel follow. */
 export interface PrintedModel {
+  /** Where the program comes from: printed from a block model's document, which the link names by the registered model, or a model written as code, which the link carries. */
+  readonly origin: "code" | "document";
   readonly source: string;
   /** The document's parameters, in the order it declares them. */
   readonly parameters: ParameterSpace;
@@ -48,10 +50,26 @@ function specOf(parameter: MotesDocument["params"][number]): ParameterSpec {
 export function printedModel(document: MotesDocument): PrintedModel {
   return {
     defaults: Object.fromEntries(document.params.map((parameter) => [parameter.id, parameter.def])),
+    origin: "document",
     parameters: Object.fromEntries(
       document.params.map((parameter) => [parameter.id, specOf(parameter)]),
     ),
     source: printTypeScript(document).text,
+  };
+}
+
+/**
+ * The program the stage runs for a model written as TypeScript.
+ * @param source - The code.
+ * @param definition - The definition its code gives (`describeProgram`).
+ * @returns The code and its parameters.
+ */
+export function codeModel(source: string, definition: ModelDefinition): PrintedModel {
+  return {
+    defaults: definition.defaults,
+    origin: "code",
+    parameters: definition.parameters,
+    source,
   };
 }
 

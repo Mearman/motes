@@ -71,7 +71,7 @@ interface SourceHeaderProps {
  * @param props - What the view of the source adds to the header.
  * @returns The header.
  */
-function SourceHeader(props: SourceHeaderProps): ReactElement {
+export function SourceHeader(props: SourceHeaderProps): ReactElement {
   const { children } = props;
   const { run: simulation } = useWorkbenchStatus();
   const running = simulation?.playing === true;
@@ -104,6 +104,10 @@ interface PythonRunFormProps {
   readonly source: string | undefined;
   /** Called with the line of an exception the model raised, marked in its source, or with none after a run that ends. */
   readonly onDiagnostics?: (diagnostics: readonly SourceDiagnostic[]) => void;
+  /** The seed and the ticks the form opens with, as a link that carries a Python model gives them; the defaults without it. */
+  readonly initial?: { readonly seed: number; readonly ticks: number };
+  /** Called with the seed and the ticks of each run that ends with a world, which a link that carries the model records. */
+  readonly onRan?: (seed: number, ticks: number) => void;
 }
 
 /**
@@ -111,10 +115,10 @@ interface PythonRunFormProps {
  * @param props - The source, and where an exception's line goes.
  * @returns The form.
  */
-function PythonRunForm(props: PythonRunFormProps): ReactElement {
-  const { onDiagnostics, source } = props;
-  const [seed, setSeed] = useState(DEFAULT_SEED);
-  const [ticks, setTicks] = useState(DEFAULT_TICKS);
+export function PythonRunForm(props: PythonRunFormProps): ReactElement {
+  const { initial, onDiagnostics, onRan, source } = props;
+  const [seed, setSeed] = useState(initial?.seed ?? DEFAULT_SEED);
+  const [ticks, setTicks] = useState(initial?.ticks ?? DEFAULT_TICKS);
   const [run, setRun] = useState<RunState>({ kind: "idle" });
   const runModel = (event: SyntheticEvent): void => {
     event.preventDefault();
@@ -125,6 +129,7 @@ function PythonRunForm(props: PythonRunFormProps): ReactElement {
     void runPythonModel({ seed, source, ticks }).then((result) => {
       if (result.type === "ran") {
         onDiagnostics?.([]);
+        onRan?.(seed, ticks);
         setRun({ digest: fnv1a64(result.snapshot), kind: "ran", tick: result.tick });
       } else {
         onDiagnostics?.(

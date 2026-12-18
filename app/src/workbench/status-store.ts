@@ -3,8 +3,8 @@ import type { WorkerRequest } from "@mearman/motes/web";
 
 /** The model the main area shows, as the status bar and the command palette describe it. */
 export interface OpenModel {
-  /** The model's identifier. */
-  readonly id: string;
+  /** The model's identifier in the library, or undefined for a model written as code that a link carries, which is none of the library's. */
+  readonly id: string | undefined;
   /** Its title. */
   readonly title: string;
   /** The engine major version the state was made for. */

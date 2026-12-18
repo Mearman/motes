@@ -1,0 +1,206 @@
+import { Text, Title } from "@mantine/core";
+import { deflateCodec, encodeState } from "@mearman/motes/web";
+import type { ViewerState } from "@mearman/motes/web";
+import type { ModelDefinition } from "@mearman/motes-wasm";
+import { lazy, Suspense, useEffect, useState } from "react";
+import type { LazyExoticComponent, ReactElement } from "react";
+import type { CodeLanguage } from "../document-editor/controller.ts";
+import { replaceAddress } from "../hooks/replace-address.ts";
+import { useDebounced } from "../hooks/use-debounced.ts";
+import { runHash } from "../route.ts";
+import { LANGUAGE_NAMES } from "../runtime/code-language.ts";
+import { describeInWorker } from "../runtime/describe-client.ts";
+import { codeModel } from "../runtime/printed.ts";
+import type { PrintedModel } from "../runtime/printed.ts";
+import { InSlot, RUN_SLOT } from "../workbench/slots.tsx";
+import { setOpenModel } from "../workbench/status-store.ts";
+import type { CodeModelSource as CodeModelSourceComponent } from "./code-model-source.tsx";
+import { Contained } from "./error-boundary.tsx";
+import { ModelLayout } from "./model-layout.tsx";
+import { centred } from "./pages.css.ts";
+import { stageHeader } from "./stage.css.ts";
+import { EditorSkeleton } from "./states.tsx";
+import { Viewer } from "./viewer.tsx";
+
+/** How long the code must be still before an edit is run again or written into the address, as the viewer waits before it rewrites the address. */
+const SETTLE_MS = 300;
+
+/**
+ * The source of a model written as code, loaded apart from the page as the block editor is: it brings the code view and the dialect's parser. React keeps a failed load, so trying again needs a new component.
+ * @returns The lazily loaded component.
+ */
+function lazyCodeSource(): LazyExoticComponent<typeof CodeModelSourceComponent> {
+  return lazy(async () => {
+    const module = await import("./code-model-source.tsx");
+
+    return { default: module.CodeModelSource };
+  });
+}
+
+/** A TypeScript model's code as the stage runs it: the definition the code gives and the program built from it. */
+interface Built {
+  readonly definition: ModelDefinition;
+  readonly printed: PrintedModel;
+}
+
+/** The properties of {@link CodeModel}. */
+interface CodeModelProps {
+  readonly language: CodeLanguage;
+  /** The code the link carries. */
+  readonly source: string;
+  /** The link's state: the seed, the tick, the values and the view. */
+  readonly state: ViewerState;
+}
+
+/** The properties of {@link CodeStage}. */
+interface CodeStageProps {
+  readonly title: string;
+  readonly message: string;
+}
+
+/**
+ * What the main area shows of a model written as code while the stage holds no world of it: its name, and what runs it and when.
+ * @param props - The name and the message.
+ * @returns The stand-in.
+ */
+function CodeStage(props: CodeStageProps): ReactElement {
+  return (
+    <>
+      <InSlot name={RUN_SLOT}>
+        <header className={stageHeader}>
+          <Title order={1} size="h4">
+            {props.title}
+          </Title>
+        </header>
+      </InSlot>
+      <div className={centred}>
+        <Text maw="36rem" size="sm">
+          {props.message}
+        </Text>
+      </div>
+    </>
+  );
+}
+
+/**
+ * A model written as code outside the block dialect, opened from the link that carries it: its code alone in the source panel, editable, and run on the engine the document models run on. TypeScript runs on the stage once Run is pressed, never before, since the code came from the link; Python runs in Pyodide from the source panel. The address carries the code as it is edited, with the seed and the tick, so it reopens the same world.
+ * @param props - The language, the code and the link's state.
+ * @returns The page.
+ */
+export function CodeModel(props: CodeModelProps): ReactElement {
+  const { language, state } = props;
+  const name = LANGUAGE_NAMES[language];
+  const [text, setText] = useState(props.source);
+  const settled = useDebounced(text, SETTLE_MS);
+  const [CodeModelSource, setCodeModelSource] = useState(lazyCodeSource);
+  // TypeScript: whether Run has been pressed, the world's program from the code that last built, and the code last tried with why it did not build.
+  const [running, setRunning] = useState(false);
+  const [built, setBuilt] = useState<Built>();
+  const [attempt, setAttempt] = useState<{
+    readonly source: string;
+    readonly failure: string | undefined;
+  }>();
+  const building = running && attempt?.source !== settled;
+  const failure = attempt?.failure;
+  // Python: the seed and the ticks of the run the address records, the link's until the first run.
+  const [ran, setRan] = useState({ seed: state.seed, ticks: state.tick });
+
+  useEffect(() => {
+    if (!running) {
+      return undefined;
+    }
+    let live = true;
+    void describeInWorker(settled).then((result) => {
+      if (!live) {
+        return;
+      }
+      // A failed edit leaves the world the code last built on the stage.
+      if (result.type === "described") {
+        setBuilt({ definition: result.definition, printed: codeModel(settled, result.definition) });
+      }
+      setAttempt({
+        failure: result.type === "failed" ? result.message : undefined,
+        source: settled,
+      });
+    });
+
+    return () => {
+      live = false;
+    };
+  }, [running, settled]);
+
+  const title = built?.definition.title ?? `Model written in ${name}`;
+  useEffect(() => {
+    setOpenModel({ engine: state.engine, id: undefined, title });
+
+    return () => {
+      setOpenModel(undefined);
+    };
+  }, [state.engine, title]);
+
+  // Once the stage holds the world, the viewer writes the address; until then the page does, so an edit and a Python run are in the link.
+  const onStage = language === "typescript" && built !== undefined;
+  useEffect(() => {
+    if (onStage) {
+      return;
+    }
+    const next: ViewerState = {
+      ...state,
+      model: { kind: "source", source: settled },
+      seed: ran.seed,
+      tick: ran.ticks,
+    };
+    void replaceAddress(async () => runHash(await encodeState(next, deflateCodec)));
+  }, [onStage, ran, settled, state]);
+
+  const message =
+    language === "python"
+      ? "This model runs in Python, in Pyodide, from its code in the source panel, which gives the tick and the digest of its world; the stage draws models written in TypeScript."
+      : "This model's code came with the link. Run in the source panel builds its world here, on the engine the stage runs every model on.";
+
+  return (
+    <ModelLayout
+      source={
+        <Contained
+          name="The code"
+          onRetry={() => {
+            setCodeModelSource(lazyCodeSource);
+          }}
+        >
+          <Suspense fallback={<EditorSkeleton />}>
+            {language === "python" ? (
+              <CodeModelSource
+                initial={ran}
+                language="python"
+                onEdit={setText}
+                onRan={(seed, ticks) => {
+                  setRan({ seed, ticks });
+                }}
+                text={text}
+              />
+            ) : (
+              <CodeModelSource
+                building={building}
+                built={built !== undefined}
+                failure={failure}
+                language="typescript"
+                onEdit={setText}
+                onRun={() => {
+                  setRunning(true);
+                }}
+                text={text}
+              />
+            )}
+          </Suspense>
+        </Contained>
+      }
+      stage={
+        language === "typescript" && built !== undefined ? (
+          <Viewer initial={state} model={built.definition} printed={built.printed} />
+        ) : (
+          <CodeStage message={message} title={title} />
+        )
+      }
+    />
+  );
+}

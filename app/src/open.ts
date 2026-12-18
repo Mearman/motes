@@ -2,11 +2,21 @@ import type { ModelDefinition } from "@mearman/motes-wasm";
 import { decodeState, deflateCodec, UrlStateError, UrlStateVersionError } from "@mearman/motes/web";
 import type { ViewerState } from "@mearman/motes/web";
 import { findModel as registered } from "./catalogue.ts";
+import type { CodeLanguage } from "./document-editor/controller.ts";
+import { codeLanguageOf } from "./runtime/code-language.ts";
 import type { Route } from "./route.ts";
 import { completeState, defaultState } from "./viewer-state.ts";
 
-/** What a route to a model resolves to: the model and the state to open it at, or the reason it cannot be opened. */
+/** What a route to a model resolves to: a model of the library and the state to open it at, a model written as code that the link carries with its state, or the reason it cannot be opened. */
 export type Opened =
+  | {
+      readonly kind: "code";
+      readonly language: CodeLanguage;
+      /** The code as the link holds it. */
+      readonly source: string;
+      /** The link's state; its values are checked once the code has run and declared its parameters. */
+      readonly state: ViewerState;
+    }
   | { readonly kind: "open"; readonly model: ModelDefinition; readonly state: ViewerState }
   | { readonly kind: "problem"; readonly title: string; readonly message: string };
 
@@ -42,10 +52,15 @@ export async function openRoute(route: Extract<Route, { kind: "model" | "run" }>
     throw error;
   }
   if (stored.model.kind === "source") {
-    return problem(
-      "A custom model",
-      "This link holds the source of a model written elsewhere, which this viewer does not run yet.",
-    );
+    const { source } = stored.model;
+    const language = codeLanguageOf(source);
+
+    return language === undefined
+      ? problem(
+          "This link's code cannot run",
+          "The code in this link imports neither the TypeScript model API (@mearman/motes-wasm/model) nor the Python engine (motes), so neither the stage nor Python can run it.",
+        )
+      : { kind: "code", language, source, state: stored };
   }
   const model = findModel(stored.model.id);
   if ("kind" in model) {

@@ -2,7 +2,7 @@ import { useMediaQuery } from "@mantine/hooks";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactElement } from "react";
 import { defaultCamera, deflateCodec, encodeState } from "@mearman/motes/web";
-import type { ViewerState, ViewOptions } from "@mearman/motes/web";
+import type { ModelReference, ViewerState, ViewOptions } from "@mearman/motes/web";
 import type { ModelDefinition } from "@mearman/motes-wasm";
 import { replaceAddress } from "../hooks/replace-address.ts";
 import { useDebounced } from "../hooks/use-debounced.ts";
@@ -35,7 +35,7 @@ interface ViewerProps {
   readonly model: ModelDefinition;
   /** The state to open it at: parameters, seed, tick and view. */
   readonly initial: ViewerState;
-  /** The program a block model's edited document prints, run in place of the registry's model, or undefined to run the registry's. */
+  /** The program run in place of the registry's model: the one a block model's edited document prints, or a model written as code, which the link then carries; or undefined to run the registry's. */
   readonly printed?: PrintedModel | undefined;
 }
 
@@ -96,15 +96,16 @@ export function Viewer(props: ViewerProps): ReactElement {
     () => (printed === undefined ? build.values : valuesFor(shown, build.values)),
     [build.values, printed, shown],
   );
-  // The link names the registered model, so it holds only the parameters that model has.
+  // A link that names the registered model holds only the parameters that model has; a link that carries the code holds the code's own.
   const linkValues = useMemo(
     () =>
-      printed === undefined
+      printed?.origin !== "document"
         ? values
         : Object.fromEntries(Object.entries(values).filter(([name]) => name in model.parameters)),
     [model.parameters, printed, values],
   );
   const [firstBuild] = useState(build);
+  const [firstPrinted] = useState(printed);
 
   // A link may be edited by hand or made for another shape of lattice, so the view is fitted to the system once its axes are known; its three-dimensional part is drawn only where the space offers it and the browser can, and the link keeps the one asked for either way.
   const view = useMemo(() => {
@@ -196,12 +197,13 @@ export function Viewer(props: ViewerProps): ReactElement {
       model: model.id,
       seed: settledBuild.seed,
       ...(printed === undefined ? {} : { source: printed.source }),
-      tick: settledBuild === firstBuild && printed === undefined ? initial.tick : 0,
+      // The first build opens at the link's tick; a rebuild, or a program changed since, starts at tick 0.
+      tick: settledBuild === firstBuild && printed === firstPrinted ? initial.tick : 0,
       type: "init",
       values: fitted,
       view: viewNow.current,
     });
-  }, [firstBuild, initial.tick, model.id, printed, send, settledBuild, shown]);
+  }, [firstBuild, firstPrinted, initial.tick, model.id, printed, send, settledBuild, shown]);
   useEffect(() => {
     if (ready !== undefined && wasPlaying.current) {
       send({ ticksPerSecond: speedNow.current, type: "play" });
@@ -217,21 +219,23 @@ export function Viewer(props: ViewerProps): ReactElement {
   const panes = useLinkPanes();
   const engine = initial.engine;
   const modelId = model.id;
-  const snapshotOfState = useMemo(
-    () =>
-      tick === undefined
-        ? undefined
-        : {
-            engine,
-            model: { id: modelId, kind: "id" as const },
-            seed,
-            tick,
-            values: linkValues,
-            // The editor's views ride in the link when they are not what the first visit shows at the editor's width.
-            view: panes === undefined ? linkView : { ...linkView, panes },
-          },
-    [engine, linkValues, linkView, modelId, panes, seed, tick],
-  );
+  const code = printed?.origin === "code" ? printed.source : undefined;
+  const snapshotOfState = useMemo((): ViewerState | undefined => {
+    const reference: ModelReference =
+      code === undefined ? { id: modelId, kind: "id" } : { kind: "source", source: code };
+
+    return tick === undefined
+      ? undefined
+      : {
+          engine,
+          model: reference,
+          seed,
+          tick,
+          values: linkValues,
+          // The editor's views ride in the link when they are not what the first visit shows at the editor's width.
+          view: panes === undefined ? linkView : { ...linkView, panes },
+        };
+  }, [code, engine, linkValues, linkView, modelId, panes, seed, tick]);
   const writeAddress = useCallback(async (state: ViewerState): Promise<void> => {
     await replaceAddress(async () => runHash(await encodeState(state, deflateCodec)));
   }, []);
@@ -373,6 +377,7 @@ export function Viewer(props: ViewerProps): ReactElement {
       <InSlot name="parameters">
         <ParametersPanel
           model={shown}
+          searchable={code === undefined}
           onChange={(next) => {
             setBuild({ ...build, values: next });
           }}
