@@ -1,7 +1,9 @@
 //! The neighbour relation, multi-channel links, and the implicit v3 [`Space`] trait every space implements.
 
+use crate::continuous::ContinuousSpace;
 use crate::error::{Error, Result};
 use crate::js;
+use std::borrow::Cow;
 
 /// Canonical cell identifier across every space, always at most [`MAX_CELL_ID`] (`2^53 - 1`) for exact IEEE-754 interoperability across Rust, Python, JavaScript, WebAssembly, and JSON.
 pub type CellId = u64;
@@ -34,6 +36,16 @@ impl Link {
 pub struct AxisSummary {
     /// Number of cells along the axis.
     pub size: u64,
+    /// Whether the axis wraps around.
+    pub wrap: bool,
+}
+
+/// Summary of one axis of a [`ContinuousSpace`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+#[cfg_attr(feature = "search", derive(serde::Serialize, serde::Deserialize))]
+pub struct ContinuousAxisSummary {
+    /// The length of the axis: coordinates lie in `[0, extent)`.
+    pub extent: f64,
     /// Whether the axis wraps around.
     pub wrap: bool,
 }
@@ -115,6 +127,13 @@ pub enum SpaceKind {
     Topopolis(TopopolisMeta),
     /// A stellar system with orbiting planets, topopolis sectors, and space docks.
     OrbitalSystem(OrbitalSystemMeta),
+    /// An N-dimensional continuous space binned into uniform cells.
+    Continuous {
+        /// Axes in coordinate order.
+        axes: Vec<ContinuousAxisSummary>,
+        /// The side of a bin along every axis.
+        bin: f64,
+    },
 }
 
 /// Explicit compressed-sparse-row (CSR) neighbour relation for small graphs, geodesic meshes, or bounded materialisations.
@@ -343,6 +362,20 @@ pub trait Space: Send + Sync {
     /// The number of cells along each axis of a cubic lattice, in axis order; empty for a space without cubic axes.
     fn axis_sizes(&self) -> Vec<u64> {
         Vec::new()
+    }
+
+    /// The position a free mote asked to be at `point` is stored at: unchanged by default, and in a [`ContinuousSpace`] folded along each wrapped axis. A space that changes the point folds idempotently, so folding a stored position again leaves it unchanged.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::InvalidArgument`] when the space cannot hold the point: in a [`ContinuousSpace`], a point with the wrong number of coordinates, a coordinate that is not finite, or one outside a bounded axis.
+    fn fold_point<'point>(&self, point: &'point [f64]) -> Result<Cow<'point, [f64]>> {
+        Ok(Cow::Borrowed(point))
+    }
+
+    /// This space as a [`ContinuousSpace`], which answers radius queries, or `None` for a space of discrete cells.
+    fn as_continuous(&self) -> Option<&ContinuousSpace> {
+        None
     }
 }
 
