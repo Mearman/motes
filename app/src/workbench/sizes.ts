@@ -11,7 +11,7 @@ export const SIDE_WIDTH = { initial: 288, max: 560, min: 208 } as const;
 /** The bottom panel's height in pixels. */
 export const BOTTOM_HEIGHT = { initial: 220, max: 640, min: 96 } as const;
 /** The least height the page keeps above the bottom panel, in pixels: the model's name and run controls and a world high enough to read, so a tall panel on a short window gives way before the world is gone. */
-export const PAGE_MIN_HEIGHT_PX = 360;
+export const PAGE_MIN_HEIGHT_PX = 240;
 /** The least width of the source's blocks area for the first statements of a program to show whole at the blocks' starting scale, in pixels: the gallery's programs need from about 420 to 520. */
 export const BLOCKS_MIN_PX = 420;
 /** The width of the phone window the Source view's blocks must fit, in pixels: the common narrow phone's, at which the view shows one pane at a time and the blocks start without their toolbox. */
