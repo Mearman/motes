@@ -2,6 +2,8 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 import { createModelWorld } from "@mearman/motes-wasm";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { build as buildLife } from "../examples/typescript/model/life.ts";
 import { decodeState, deflateCodec, fnv1a64 } from "../src/web/index.ts";
 import type { ViewerState } from "../src/web/index.ts";
@@ -12,6 +14,7 @@ import {
   CODE_TICKS,
   RUN_PREFIX,
   codeLink,
+  probedSource,
 } from "./support/code-links.ts";
 import { settleColours } from "./support/settle.ts";
 import { test } from "./support/stall-diagnostics.ts";
@@ -133,6 +136,51 @@ test("a model written in TypeScript outside the dialect runs on the stage from i
 
   await page.reload();
   expect(await runOnStage(page, await codeShown(page, "TypeScript"))).toBe(expected);
+});
+
+test("the TypeScript a link carries runs without the site's storage or the browser's network calls, on the stage and while it is described", async ({
+  page,
+}) => {
+  await page.setViewportSize(WIDE);
+  await page.goto(`/${await codeLink("typescript", probedSource("typescript"))}`);
+  const source = await codeShown(page, "TypeScript");
+  // The probe throws, naming what it reached, wherever it runs with an outward capability in reach: in the worker that reads its definition, and on the stage. The world builds only where it reaches none.
+  expect(await runOnStage(page, source)).toBe(typescriptDigest());
+});
+
+test("the Python a link carries runs in a Pyodide without the site's storage or the browser's network calls", async ({
+  page,
+}) => {
+  test.setTimeout(PYTHON_START_MS);
+  await page.setViewportSize(WIDE);
+  using reference = createModelWorld("life", {}, CODE_SEED);
+  reference.run(CODE_TICKS);
+  await page.goto(`/${await codeLink("python", probedSource("python"))}`);
+  const form = (await codeShown(page, "Python")).getByRole("form", { name: "Run in Python" });
+  await form.getByRole("button", { name: "Run in Python" }).click();
+  await expect(form.getByRole("status")).toHaveText(
+    `Tick ${String(CODE_TICKS)}, snapshot digest ${fnv1a64(reference.serialise())}`,
+    { timeout: PYTHON_START_MS },
+  );
+});
+
+test("TypeScript that builds a World with the engine alone opens as code, saying why the stage cannot run it", async ({
+  page,
+}) => {
+  await page.setViewportSize(WIDE);
+  const engineOnly = readFileSync(
+    join(import.meta.dirname, "..", "examples", "typescript", "life.ts"),
+    "utf8",
+  );
+  await page.goto(`/${await codeLink("typescript", engineOnly)}`);
+  const source = page.getByRole("region", { name: "Model source" });
+  await expect(source.getByRole("textbox", { name: "TypeScript" })).toContainText("createWorld", {
+    timeout: OPEN_MS,
+  });
+  await expect(source.locator(".blocklySvg")).toHaveCount(0);
+  await expect(source.getByText(NO_BLOCKS)).toBeVisible();
+  await expect(source.getByRole("button", { exact: true, name: "Run" })).toHaveCount(0);
+  await expect(page.getByText(/gives the stage no layers or metrics to draw/u)).toBeVisible();
 });
 
 test("a model written in Python outside the dialect runs in Pyodide from its link to the registered world, and its address reopens the same run", async ({
