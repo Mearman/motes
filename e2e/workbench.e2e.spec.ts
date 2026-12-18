@@ -4,6 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect } from "@playwright/test";
 import { test } from "./support/stall-diagnostics.ts";
 import type { Page } from "@playwright/test";
+import { CODE_HEADINGS, codeLink } from "./support/code-links.ts";
 import { settleColours } from "./support/settle.ts";
 import { showOnly, showView, VIEWS } from "./support/views.ts";
 import type { View } from "./support/views.ts";
@@ -20,6 +21,12 @@ const ROUTES = [
   },
   { hash: "#/experiments/model/life", heading: "Experiment: Game of Life", name: "new experiment" },
   { hash: "#/nowhere", heading: "Page not found", name: "unknown page" },
+  {
+    hash: await codeLink("typescript"),
+    heading: CODE_HEADINGS.typescript,
+    name: "TypeScript code-only model",
+  },
+  { hash: await codeLink("python"), heading: CODE_HEADINGS.python, name: "Python code-only model" },
 ] as const;
 
 const SCHEMES = ["light", "dark"] as const;
