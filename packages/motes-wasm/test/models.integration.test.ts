@@ -321,6 +321,56 @@ describe("the step API", () => {
     const records = analysis.runs.map((run) => motes.evaluateRun(search, run)).reverse();
     expect(analysis.finish(records)).toEqual(motes.analyseSensitivity(options));
   });
+
+  test.each([
+    [{ levels: 4, name: "morris", trajectories: 3 }],
+    [{ name: "sobol", resamples: 20, samples: 8 }],
+  ] as const)("shards of a %j analysis merge into the unsharded analysis", (method) => {
+    const options: motes.AnalysisOptions = {
+      method,
+      metric: "density",
+      model: "life",
+      ranges: { density: { max: 0.6, min: 0.1 } },
+      replicates: REPLICATES,
+      seed: SEED,
+      ticks: TICKS,
+      values: { size: SIZE },
+    };
+    const whole = motes.analyseSensitivity(options);
+    for (const count of [2, SHARDS, 7]) {
+      const shards = Array.from({ length: count }, (_, index) =>
+        motes.analyseShard({ ...options, shard: { count, index: index + 1 } }),
+      );
+      expect(shards.every((shard) => shard.length > 0)).toBe(true);
+      expect(shards.flat()).toHaveLength(motes.createAnalysis(options).runs.length);
+      expect(motes.mergeAnalysisLogs(options, [...shards].reverse())).toEqual(whole);
+      expect(() => motes.mergeAnalysisLogs(options, shards.slice(1))).toThrow(RangeError);
+      expect(() => motes.mergeAnalysisLogs(options, [...shards, shards[0] ?? []])).toThrow(
+        RangeError,
+      );
+      expect(() => motes.analyseSensitivity({ ...options, shard: { count, index: 1 } })).toThrow(
+        RangeError,
+      );
+    }
+  });
+
+  test("a sharded analysis over a space is performed by the caller", () => {
+    const options: motes.AnalysisOptions = {
+      method: { name: "sobol", samples: 8 },
+      metric: "value",
+      seed: 1,
+      space: { a: { kind: "real", max: 1, min: 0 }, b: { kind: "real", max: 1, min: 0 } },
+    };
+    const evaluate = (values: motes.Values): motes.Metrics => ({
+      value: Number(values.a) + 2 * Number(values.b),
+    });
+    const shards = [1, 2].map((index) =>
+      motes.analyseShard({ ...options, shard: { count: 2, index } }, evaluate),
+    );
+    expect(motes.mergeAnalysisLogs(options, shards)).toEqual(
+      motes.analyseSensitivity(options, evaluate),
+    );
+  });
 });
 
 describe("the README", () => {
