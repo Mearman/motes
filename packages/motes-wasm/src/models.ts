@@ -38,6 +38,13 @@ export interface CubicAxisSummary {
   readonly wrap: boolean;
 }
 
+/** Summary of one axis of a continuous space in a {@link SpaceKind}. */
+export interface ContinuousAxisSummary {
+  /** The length of the axis: coordinates lie in [0, extent). */
+  readonly extent: number;
+  readonly wrap: boolean;
+}
+
 /** Structural description of a space, matching the Rust `SpaceKind` JSON schema. */
 export type SpaceKind =
   | { readonly kind: "cubic"; readonly axes: readonly CubicAxisSummary[] }
@@ -69,6 +76,12 @@ export type SpaceKind =
       readonly bodyCount: number;
       readonly topopolisSectors: number;
       readonly dockCount: number;
+    }
+  | {
+      readonly kind: "continuous";
+      readonly axes: readonly ContinuousAxisSummary[];
+      /** The side of a bin along every axis. */
+      readonly bin: number;
     };
 
 /** One drawable layer of a model: a field of a kind, through a palette, over a fixed range or one fitted to what is shown. */

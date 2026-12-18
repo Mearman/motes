@@ -182,6 +182,21 @@ class OrbitalSystemSpaceKind(TypedDict):
     dockCount: int
 
 
+class ContinuousAxisSummary(TypedDict):
+    """Summary of one axis of a continuous space."""
+
+    extent: float
+    wrap: bool
+
+
+class ContinuousSpaceKind(TypedDict):
+    """Structural metadata of a continuous N-dimensional space."""
+
+    kind: Literal["continuous"]
+    axes: list[ContinuousAxisSummary]
+    bin: float
+
+
 SpaceKindDict = Union[
     CubicSpaceKind,
     HexSpaceKind,
@@ -189,6 +204,7 @@ SpaceKindDict = Union[
     NetworkSpaceKind,
     TopopolisSpaceKind,
     OrbitalSystemSpaceKind,
+    ContinuousSpaceKind,
 ]
 """Structured descriptor of any space."""
 

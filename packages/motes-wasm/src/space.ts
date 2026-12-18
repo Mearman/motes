@@ -129,6 +129,45 @@ export interface CubicLattice extends Space {
   cellAt: (coordinates: readonly number[]) => Cell | undefined;
 }
 
+/** One axis of a continuous space. */
+export interface ContinuousAxis {
+  /** The length of the axis, finite and positive: coordinates lie in [0, extent). */
+  readonly extent: number;
+  /** Whether the axis wraps round, so a coordinate past one end re-enters at the other; on an axis that does not, a point outside it is refused. */
+  readonly wrap: boolean;
+}
+
+/** The shape of a continuous space. */
+export interface ContinuousSpaceOptions {
+  /** The axes, at least one, in coordinate order. */
+  readonly axes: readonly ContinuousAxis[];
+  /** The side of the uniform bins the space is cut into along every axis, finite and positive. The bins are its cells, and a radius query visits only the bins a ball can reach. */
+  readonly bin: number;
+}
+
+/** An N-dimensional continuous space: a point is any finite coordinate per axis in [0, extent), held exactly, folded back into range along a wrapped axis and refused outside a bounded one. Its cells are uniform bins, numbered with the first axis varying fastest; two bins are neighbours when they touch. */
+export interface ContinuousSpace extends Space {
+  /** The axes, in coordinate order. */
+  readonly axes: readonly ContinuousAxis[];
+  /** The side of a bin along every axis. */
+  readonly bin: number;
+  /**
+   * The position a free mote asked to be at a point is held at: the point itself when every coordinate is in range, folded along each wrapped axis otherwise.
+   * @param point - One coordinate per axis.
+   * @returns The folded point.
+   * @throws RangeError for a point of the wrong dimension, a coordinate that is not finite or one outside a bounded axis.
+   */
+  foldPoint: (point: readonly number[]) => number[];
+  /**
+   * The squared distance between two points, the shorter way round on each wrapped axis, in exact arithmetic with no square root.
+   * @param a - A point of the space.
+   * @param b - Another point of the space.
+   * @returns The squared distance.
+   * @throws RangeError for a point the space cannot hold.
+   */
+  squaredDistance: (a: readonly number[], b: readonly number[]) => number;
+}
+
 /** The shape of a hexagonal lattice. */
 export interface HexLatticeOptions {
   /** The number of cells along q. */
@@ -490,6 +529,30 @@ export function createCubicLattice(
   };
 
   return register(lattice, handle);
+}
+
+/**
+ * Creates a continuous space in O(1) memory.
+ * @param options - Its axes and the side of its bins.
+ * @returns The space.
+ * @throws RangeError when there is no axis, an extent or the bin is not finite and positive, or the bins number more than 2^53.
+ */
+export function createContinuousSpace(options: Readonly<ContinuousSpaceOptions>): ContinuousSpace {
+  const handle = engine().EngineSpace.continuousSpace(
+    Float64Array.from(options.axes, (axis) => axis.extent),
+    Uint8Array.from(options.axes, (axis) => Number(axis.wrap)),
+    options.bin,
+  );
+  // The engine keeps the axes and the bin exactly as given, so copies of them describe the space it built.
+  const space: ContinuousSpace = {
+    ...spaceOf(handle),
+    axes: options.axes.map((axis) => ({ extent: axis.extent, wrap: axis.wrap })),
+    bin: options.bin,
+    foldPoint: (point) => Array.from(handle.foldPoint(Float64Array.from(point))),
+    squaredDistance: (a, b) => handle.squaredDistance(Float64Array.from(a), Float64Array.from(b)),
+  };
+
+  return register(space, handle);
 }
 
 /**

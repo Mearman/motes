@@ -1,7 +1,8 @@
-//! The spaces a world can live in: cubic lattices, hexagonal lattices, geodesic spheres, explicit networks, torus-knot topopoleis and orbital systems.
+//! The spaces a world can live in: cubic lattices, hexagonal lattices, geodesic spheres, explicit networks, torus-knot topopoleis, orbital systems and continuous N-dimensional spaces.
 
 use crate::errors::{ValidCellId, py_result};
 use crate::functions::Rng;
+use motes::continuous::{ContinuousAxis as EngineContinuousAxis, ContinuousSpace as EngineContinuous};
 use motes::cubic::{Axis as EngineAxis, CubicLattice as EngineCubic, Neighbourhood};
 use motes::geodesic::GeodesicSphere as EngineSphere;
 use motes::hex::{HexLattice as EngineHex, HexLatticeOptions};
@@ -11,7 +12,7 @@ use motes::orbital::{
     OrbitalSystemSpace as EngineOrbital,
 };
 use motes::topology::{
-    AxisSummary, CellId, Link as EngineLink, OrbitalSystemMeta, Space,
+    AxisSummary, CellId, ContinuousAxisSummary, Link as EngineLink, OrbitalSystemMeta, Space,
     SpaceKind as EngineSpaceKind, Topology as EngineTopology, TopopolisMeta,
 };
 use motes::topopolis::{
@@ -48,6 +49,41 @@ impl Axis {
 
     fn __repr__(&self) -> String {
         format!("Axis(size={}, wrap={})", self.size, if self.wrap { "True" } else { "False" })
+    }
+}
+
+/// One axis of a continuous space: its length, and whether it wraps round so that a coordinate past one end re-enters at the other.
+#[pyclass(frozen, module = "motes", eq, from_py_object)]
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ContinuousAxis {
+    /// The length of the axis: coordinates lie in `[0, extent)`.
+    #[pyo3(get)]
+    extent: f64,
+    /// Whether the axis wraps round.
+    #[pyo3(get)]
+    wrap: bool,
+}
+
+impl From<ContinuousAxisSummary> for ContinuousAxis {
+    fn from(axis: ContinuousAxisSummary) -> Self {
+        Self { extent: axis.extent, wrap: axis.wrap }
+    }
+}
+
+#[pymethods]
+impl ContinuousAxis {
+    #[new]
+    #[pyo3(signature = (extent, *, wrap = false))]
+    const fn new(extent: f64, wrap: bool) -> Self {
+        Self { extent, wrap }
+    }
+
+    fn __repr__(&self) -> String {
+        format!(
+            "ContinuousAxis(extent={:?}, wrap={})",
+            self.extent,
+            if self.wrap { "True" } else { "False" }
+        )
     }
 }
 
@@ -183,6 +219,21 @@ impl SpaceKind {
         }
     }
 
+    /// Creates a continuous `SpaceKind` from its axes and the side of its bins.
+    #[staticmethod]
+    #[pyo3(name = "continuous")]
+    fn continuous_kind(axes: Vec<ContinuousAxis>, bin_size: f64) -> Self {
+        Self {
+            inner: EngineSpaceKind::Continuous {
+                axes: axes
+                    .into_iter()
+                    .map(|axis| ContinuousAxisSummary { extent: axis.extent, wrap: axis.wrap })
+                    .collect(),
+                bin: bin_size,
+            },
+        }
+    }
+
     /// Creates an orbital-system `SpaceKind`.
     #[staticmethod]
     const fn orbital_system(
@@ -222,6 +273,26 @@ impl SpaceKind {
             EngineSpaceKind::Cubic { axes } => {
                 Some(axes.iter().map(|a| Axis { size: a.size, wrap: a.wrap }).collect())
             }
+            _ => None,
+        }
+    }
+
+    /// The axes of a continuous space, or None.
+    #[getter]
+    fn continuous_axes(&self) -> Option<Vec<ContinuousAxis>> {
+        match &self.inner {
+            EngineSpaceKind::Continuous { axes, .. } => {
+                Some(axes.iter().copied().map(ContinuousAxis::from).collect())
+            }
+            _ => None,
+        }
+    }
+
+    /// The side of a bin of a continuous space, or None.
+    #[getter]
+    const fn bin(&self) -> Option<f64> {
+        match &self.inner {
+            EngineSpaceKind::Continuous { bin, .. } => Some(*bin),
             _ => None,
         }
     }
@@ -402,11 +473,17 @@ impl SpaceKind {
                 dict.set_item("topopolisSectors", meta.topopolis_sectors)?;
                 dict.set_item("dockCount", meta.dock_count)?;
             }
-            // `SpaceKindDict` declares no continuous member, so rather than return a dict outside its declared union the conversion is refused.
-            EngineSpaceKind::Continuous { .. } => {
-                return py_result(Err(Error::NotAllowed(
-                    "a continuous space kind has no dict form in the Python package".to_owned(),
-                )));
+            EngineSpaceKind::Continuous { axes, bin } => {
+                dict.set_item("kind", "continuous")?;
+                let list = PyList::empty(py);
+                for axis in axes {
+                    let entry = PyDict::new(py);
+                    entry.set_item("extent", axis.extent)?;
+                    entry.set_item("wrap", axis.wrap)?;
+                    list.append(entry)?;
+                }
+                dict.set_item("axes", list)?;
+                dict.set_item("bin", bin)?;
             }
         }
         Ok(dict)
@@ -548,6 +625,13 @@ pub struct SmallWorld {
 #[derive(Debug, Clone)]
 pub struct NetworkSpace {
     network: Arc<EngineNetwork>,
+}
+
+/// An N-dimensional continuous space: a point is any finite coordinate per axis in `[0, extent)`, held exactly, folded back into range along a wrapped axis and refused outside a bounded one. Its cells are uniform bins of side `bin`, numbered with the first axis varying fastest; two bins are neighbours when they touch.
+#[pyclass(frozen, module = "motes")]
+#[derive(Debug, Clone)]
+pub struct ContinuousSpace {
+    space: Arc<EngineContinuous>,
 }
 
 /// Integer coordinates of one cell inside a `TopopolisSpace`.
@@ -947,7 +1031,7 @@ pub struct OrbitalSystemSpace {
     orbital: Arc<EngineOrbital>,
 }
 
-/// The methods all six space classes share, written once.
+/// The methods every space class shares, written once.
 macro_rules! space_methods {
     ($class:ident, $field:ident, { $($own:tt)* }) => {
         #[pymethods]
@@ -1058,6 +1142,44 @@ space_methods!(CubicLattice, lattice, {
     /// The cell at integer coordinates, wrapping axes folding them back into range; None outside a bounded axis.
     fn cell_at(&self, coordinates: &Bound<'_, PyAny>) -> PyResult<Option<CellId>> {
         py_result(self.lattice.cell_at(&coordinates.extract::<Vec<i64>>()?))
+    }
+});
+
+space_methods!(ContinuousSpace, space, {
+    #[new]
+    fn new(axes: &Bound<'_, PyAny>, bin_size: f64) -> PyResult<Self> {
+        let axes: Vec<EngineContinuousAxis> = axes
+            .extract::<Vec<ContinuousAxis>>()?
+            .into_iter()
+            .map(|axis| EngineContinuousAxis { extent: axis.extent, wrap: axis.wrap })
+            .collect();
+        Ok(Self { space: Arc::new(py_result(EngineContinuous::new(&axes, bin_size))?) })
+    }
+
+    /// The axes, in coordinate order.
+    #[getter]
+    fn axes(&self) -> Vec<ContinuousAxis> {
+        self.space
+            .axes()
+            .iter()
+            .map(|axis| ContinuousAxis { extent: axis.extent, wrap: axis.wrap })
+            .collect()
+    }
+
+    /// The side of a bin along every axis.
+    #[getter]
+    fn bin(&self) -> f64 {
+        self.space.bin()
+    }
+
+    /// The position a free mote asked to be at `point` is held at: folded along each wrapped axis; raises InvalidArgumentError for a point of the wrong dimension, a coordinate that is not finite or one outside a bounded axis.
+    fn fold_point(&self, point: Vec<f64>) -> PyResult<Vec<f64>> {
+        py_result(self.space.fold_point(&point).map(std::borrow::Cow::into_owned))
+    }
+
+    /// The squared distance between two points, the shorter way round on each wrapped axis, in exact arithmetic with no square root.
+    fn squared_distance(&self, a: Vec<f64>, b: Vec<f64>) -> PyResult<f64> {
+        py_result(self.space.squared_distance(&a, &b))
     }
 });
 
@@ -1413,7 +1535,10 @@ pub fn shared_space(space: &Bound<'_, PyAny>) -> PyResult<Arc<dyn Space>> {
     if let Ok(orbital) = space.cast::<OrbitalSystemSpace>() {
         return Ok(orbital.get().orbital.clone());
     }
+    if let Ok(continuous) = space.cast::<ContinuousSpace>() {
+        return Ok(continuous.get().space.clone());
+    }
     Err(PyTypeError::new_err(
-        "a space is a CubicLattice, HexLattice, GeodesicSphere, SmallWorld, NetworkSpace, TopopolisSpace or OrbitalSystemSpace",
+        "a space is a CubicLattice, HexLattice, GeodesicSphere, SmallWorld, NetworkSpace, TopopolisSpace, OrbitalSystemSpace or ContinuousSpace",
     ))
 }

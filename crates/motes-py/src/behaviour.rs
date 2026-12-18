@@ -252,6 +252,16 @@ impl Context {
         in_pass(self.world, |pass| pass.occupants(kind, cell.0))
     }
 
+    /// The position of any mote: the centre of its cell for an anchored kind, and in a synchronous pass where a mote of the system's own kind was when the pass began.
+    fn position_of(&self, kind: &str, slot: ValidCellId) -> PyResult<Vec<f64>> {
+        in_pass(self.world, |pass| pass.position_of(kind, slot.0))
+    }
+
+    /// The living motes of a free kind within `radius` of `centre` in a continuous space, boundary included, in ascending slot order, measured the shorter way round each wrapped axis; in a synchronous pass, where the motes were when the pass began.
+    fn within_radius(&self, kind: &str, centre: Vec<f64>, radius: f64) -> PyResult<Vec<CellId>> {
+        in_pass(self.world, |pass| pass.within_radius(kind, &centre, radius))
+    }
+
     /// Writes a field of any mote at once. Only a sequential pass may do this, and never a conserved field.
     fn write(&self, kind: &str, slot: ValidCellId, field: &str, value: f64) -> PyResult<()> {
         in_pass(self.world, |pass| pass.write(kind, slot.0, field, value))

@@ -1,4 +1,4 @@
-//! The spaces a world can live in: cubic lattices, hexagonal lattices, geodesic spheres, explicit networks, continuous torus-knot topopolises and orbital star systems.
+//! The spaces a world can live in: cubic lattices, hexagonal lattices, geodesic spheres, explicit networks, continuous torus-knot topopolises, orbital star systems and continuous N-dimensional spaces.
 
 use crate::cell::{
     cell_to_js, cells_to_js, opt_cell_to_js, pack_links, parse_cell_id, parse_safe_i64,
@@ -6,6 +6,7 @@ use crate::cell::{
 };
 use crate::host::to_js;
 use core::f64::consts::TAU;
+use motes::continuous::{ContinuousAxis, ContinuousSpace};
 use motes::cubic::{Axis, CubicLattice, Neighbourhood};
 use motes::geodesic::GeodesicSphere;
 use motes::hex::{HexLattice, HexLatticeOptions};
@@ -31,6 +32,7 @@ enum Shape {
     Network(Arc<NetworkSpace>),
     Topopolis(Arc<TopopolisSpace>),
     Orbital(Arc<OrbitalSystemSpace>),
+    Continuous(Arc<ContinuousSpace>),
 }
 
 /// A space, shared by every world built in it.
@@ -205,6 +207,14 @@ impl EngineSpace {
             Shape::Network(space) => space.clone(),
             Shape::Topopolis(space) => space.clone(),
             Shape::Orbital(space) => space.clone(),
+            Shape::Continuous(space) => space.clone(),
+        }
+    }
+
+    fn continuous(&self) -> Result<&ContinuousSpace, Error> {
+        match &self.shape {
+            Shape::Continuous(space) => Ok(space.as_ref()),
+            _ => Err(Error::NotAllowed("this space is not a ContinuousSpace".to_owned())),
         }
     }
 
@@ -246,6 +256,47 @@ impl EngineSpace {
         let neighbourhood = if moore { Neighbourhood::Moore } else { Neighbourhood::VonNeumann };
         let lattice = js_result(axes.and_then(|axes| CubicLattice::new(&axes, neighbourhood)))?;
         Ok(Self { shape: Shape::Cubic(Arc::new(lattice)) })
+    }
+
+    /// A continuous space with one axis per extent, binned into cubes of side `bin`; `wraps` holds 1 for each axis that wraps.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` for mismatched lists, no axis, an extent or bin that is not finite and positive, or too many bins.
+    #[wasm_bindgen(js_name = continuousSpace)]
+    pub fn continuous_space(extents: &[f64], wraps: &[u8], bin: f64) -> Result<Self, JsValue> {
+        if extents.len() != wraps.len() {
+            return Err(to_js(&Error::InvalidArgument(
+                "every axis needs an extent and a wrap".to_owned(),
+            )));
+        }
+        let axes: Vec<ContinuousAxis> = extents
+            .iter()
+            .zip(wraps)
+            .map(|(&extent, &wrap)| ContinuousAxis { extent, wrap: wrap != 0 })
+            .collect();
+        let space = js_result(ContinuousSpace::new(&axes, bin))?;
+        Ok(Self { shape: Shape::Continuous(Arc::new(space)) })
+    }
+
+    /// The position a free mote asked to be at `point` is held at in a continuous space: folded along each wrapped axis.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` for a space that is not continuous, a point of the wrong dimension, a coordinate that is not finite or one outside a bounded axis.
+    #[wasm_bindgen(js_name = foldPoint)]
+    pub fn fold_point(&self, point: &[f64]) -> Result<Vec<f64>, JsValue> {
+        js_result(self.continuous().and_then(|space| Ok(space.fold_point(point)?.into_owned())))
+    }
+
+    /// The squared distance between two points of a continuous space, the shorter way round on each wrapped axis.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` for a space that is not continuous or a point it cannot hold.
+    #[wasm_bindgen(js_name = squaredDistance)]
+    pub fn squared_distance(&self, a: &[f64], b: &[f64]) -> Result<f64, JsValue> {
+        js_result(self.continuous().and_then(|space| space.squared_distance(a, b)))
     }
 
     /// A hexagonal lattice of axial coordinates.

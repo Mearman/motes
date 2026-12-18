@@ -19,6 +19,7 @@ use pyo3::prelude::*;
 fn motes_module(module: &Bound<'_, PyModule>) -> PyResult<()> {
     let py = module.py();
     module.add_class::<spaces::Axis>()?;
+    module.add_class::<spaces::ContinuousAxis>()?;
     module.add_class::<spaces::Link>()?;
     module.add_class::<spaces::SpaceKind>()?;
     module.add_class::<spaces::Topology>()?;
@@ -33,6 +34,7 @@ fn motes_module(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<spaces::OrbitalBodyKind>()?;
     module.add_class::<spaces::OrbitalBodySpec>()?;
     module.add_class::<spaces::OrbitalSystemSpace>()?;
+    module.add_class::<spaces::ContinuousSpace>()?;
     module.add_class::<world::Generator>()?;
     module.add_class::<world::Field>()?;
     module.add_class::<world::Kind>()?;
