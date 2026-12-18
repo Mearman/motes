@@ -1,7 +1,7 @@
 import type { SourceDiagnostic } from "@mearman/motes/blocks";
 import type { ModelDefinition } from "@mearman/motes-wasm";
 import { fnv1a64 } from "@mearman/motes/web";
-import { checkDocument } from "@mearman/motes/document";
+import { checkDocument, documentHash } from "@mearman/motes/document";
 import type { MotesDocument } from "@mearman/motes/document";
 import { DocumentEditor } from "../document-editor/document-editor.tsx";
 import { Button, Group, NumberInput, Skeleton, Stack, Text, VisuallyHidden } from "@mantine/core";
@@ -233,16 +233,25 @@ type DocumentLoad =
   | { readonly kind: "failed"; readonly message: string }
   | { readonly kind: "loading" };
 
+/**
+ * Called with each new document an edit of a model makes, which the stage runs.
+ * @param document - The document.
+ * @param edited - Whether it means something other than the model's template, comments included and block positions not, so a link must carry it.
+ */
+export type OnDocument = (document: MotesDocument, edited: boolean) => void;
+
 /** The props of {@link ModelSource}. */
 interface ModelSourceProps {
   readonly model: ModelDefinition;
-  /** Called with each new document an edit of the model makes, which the stage runs. */
-  readonly onDocument?: ((document: MotesDocument) => void) | undefined;
+  /** The document to open in place of the model's template, as a link to an edited model carries it; undefined opens the template. */
+  readonly initial?: MotesDocument | undefined;
+  /** Called with each new document an edit of the model makes. */
+  readonly onDocument?: OnDocument | undefined;
 }
 
 /** The props of {@link BlockModelSource}. */
 interface BlockModelSourceProps {
-  /** The model's document. */
+  /** The document the editor opens with. */
   readonly document: MotesDocument;
   /** Called with each new document an edit makes, which the stage runs. */
   readonly onDocument?: ((document: MotesDocument) => void) | undefined;
@@ -287,13 +296,13 @@ function BlockModelSource(props: BlockModelSourceProps): ReactElement {
 }
 
 /**
- * The source of a model: its template document opened in the editor of blocks, TypeScript and Python. Every registered model has one, multi-tier or not.
- * @param props - The model.
+ * The source of a model: its template document, or the edited document a link carries, opened in the editor of blocks, TypeScript and Python. Every registered model has a template, multi-tier or not.
+ * @param props - The model, the document a link carries, and where edits go.
  * @returns The section.
  * @throws Error when the model has no template document or its document is not valid, which the error boundary shows.
  */
 export function ModelSource(props: ModelSourceProps): ReactElement {
-  const { model } = props;
+  const { initial, model, onDocument } = props;
   const load = DOCUMENTS[`../../../src/models/documents/${model.id}.json`];
   const [loaded, setLoaded] = useState<DocumentLoad>({ kind: "loading" });
   useEffect(() => {
@@ -344,5 +353,18 @@ export function ModelSource(props: ModelSourceProps): ReactElement {
     );
   }
 
-  return <BlockModelSource document={loaded.document} onDocument={props.onDocument} />;
+  const templateHash = documentHash(loaded.document);
+
+  return (
+    <BlockModelSource
+      document={initial ?? loaded.document}
+      onDocument={
+        onDocument === undefined
+          ? undefined
+          : (document) => {
+              onDocument(document, documentHash(document) !== templateHash);
+            }
+      }
+    />
+  );
 }

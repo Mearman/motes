@@ -1,5 +1,12 @@
 import { base64urlDecode, base64urlEncode } from "./base64url.ts";
 import { utf8Decode, utf8Encode } from "./utf8.ts";
+import {
+  decodeDocumentPayload,
+  encodeDocumentPayload,
+  LinkPayloadError,
+} from "../document/link.ts";
+import type { CheckResult } from "../document/check.ts";
+import type { MotesDocument } from "../document/schema.ts";
 import type { ParameterValue } from "@mearman/motes-wasm";
 import type { OrbitCamera } from "./camera.ts";
 import { CUTAWAY_MODES } from "./volume.ts";
@@ -43,10 +50,17 @@ export const WORLD_VIEW_VERSION = 2;
 export const CAMERA_STEPS_PER_UNIT = 1000;
 
 /**
- * Which model a link opens: one of the library by identifier, or the text of a model written by the user.
+ * Which model a link opens: one of the library by identifier, a library model's template document as the user edited it, or the text of a model written by the user.
  */
 export type ModelReference =
   | { readonly kind: "id"; readonly id: string }
+  | {
+      readonly kind: "document";
+      /** The library model whose template was edited, which names the model the link opens. */
+      readonly id: string;
+      /** The edited document, which the reader validates and prints as the program it runs. */
+      readonly document: MotesDocument;
+    }
   | { readonly kind: "source"; readonly source: string };
 
 /**
@@ -114,6 +128,8 @@ const ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
 const DECIMAL_PATTERN = /^(?:0|[1-9]\d*)$/u;
 const SEGMENTS_WITH_ID = 2;
 const SEGMENTS_WITH_SOURCE = 3;
+/** The value of the payload's `d` key when the third segment is a motes document rather than a model's source text. */
+const DOCUMENT_SEGMENT = 1;
 /** More than any lattice the library can hold, so a hostile link cannot ask for an enormous array. */
 const MAX_DIMENSIONS = 64;
 
@@ -352,15 +368,16 @@ function checkCounts(state: ViewerState): void {
 /**
  * Encodes a state as the text of a URL fragment.
  *
- * The text is `<engine>.<payload>` for a library model, and `<engine>.<payload>.<source>` for a model written by the user. The payload is base64url of the UTF-8 of a JSON object whose keys are in a fixed order (`m` the model id, `p` the parameters sorted by name, `s` the seed, `t` the tick, `v` the view: `a` the axes, `f` the fixed coordinates, `l` the layer, only when something is not drawn `c` 0 for hidden cells and `h` the hidden agent layers, ascending, only when the system is drawn in three dimensions `g` the three-dimensional view: `c` the camera's yaw, pitch, distance and target x, y and z as integers per {@link CAMERA_STEPS_PER_UNIT}, `d` the three drawn axes, `k` the clip plane's drawn axis and last kept position when there is one, `m` the mode and `n` {@link WORLD_VIEW_VERSION}, only when they are not the window's default `o` the editor's views shown as letters in the fixed order `b`, `t`, `p`, and optionally `s` the viewed topopolis segment and `u` its cutaway mode), so equal states give equal strings. The source is base64url of the compressed UTF-8 of the model text. Compressed bytes depend on the compressor, so two engines may spell the same custom source differently; both spellings decode to the same state.
+ * The text is `<engine>.<payload>` for a library model, `<engine>.<payload>.<document>` for a library model whose template document was edited, and `<engine>.<payload>.<source>` for a model written by the user. The payload is base64url of the UTF-8 of a JSON object whose keys are in a fixed order (`d` 1 only when the third segment is a document, `m` the model id, absent for a model written by the user, `p` the parameters sorted by name, `s` the seed, `t` the tick, `v` the view: `a` the axes, `f` the fixed coordinates, `l` the layer, only when something is not drawn `c` 0 for hidden cells and `h` the hidden agent layers, ascending, only when the system is drawn in three dimensions `g` the three-dimensional view: `c` the camera's yaw, pitch, distance and target x, y and z as integers per {@link CAMERA_STEPS_PER_UNIT}, `d` the three drawn axes, `k` the clip plane's drawn axis and last kept position when there is one, `m` the mode and `n` {@link WORLD_VIEW_VERSION}, only when they are not the window's default `o` the editor's views shown as letters in the fixed order `b`, `t`, `p`, and optionally `s` the viewed topopolis segment and `u` its cutaway mode), so equal states give equal strings. The document is the segment `encodeDocumentPayload` writes: the document's canonical JSON, compressed, as base64url. The source is base64url of the compressed UTF-8 of the model text. Compressed bytes depend on the compressor, so two engines may spell the same document or source differently; both spellings decode to the same state.
  * @param state - The state.
  * @param codec - Compresses a custom model's source. Not called for a library model.
  * @returns The fragment text, without a leading `#`.
  * @throws UrlStateError when a number is not finite or not a non-negative integer where one is required, or the id is not lower case words joined by hyphens.
+ * @throws LinkPayloadError when an edited document needs more characters than a link holds.
  */
 export async function encodeState(state: ViewerState, codec: Readonly<ByteCodec>): Promise<string> {
   checkCounts(state);
-  if (state.model.kind === "id" && !ID_PATTERN.test(state.model.id)) {
+  if (state.model.kind !== "source" && !ID_PATTERN.test(state.model.id)) {
     throw new UrlStateError(`The model id ${state.model.id} is not valid.`);
   }
   const parameters: Record<string, Json> = {};
@@ -371,7 +388,10 @@ export async function encodeState(state: ViewerState, codec: Readonly<ByteCodec>
     }
   }
   const payload: Record<string, Json> = {};
-  if (state.model.kind === "id") {
+  if (state.model.kind === "document") {
+    payload.d = DOCUMENT_SEGMENT;
+  }
+  if (state.model.kind !== "source") {
     payload.m = state.model.id;
   }
   payload.p = parameters;
@@ -423,8 +443,66 @@ export async function encodeState(state: ViewerState, codec: Readonly<ByteCodec>
   if (state.model.kind === "source") {
     segments.push(base64urlEncode(await codec.compress(utf8Encode(state.model.source))));
   }
+  if (state.model.kind === "document") {
+    segments.push(await encodeDocumentPayload(state.model.document, codec));
+  }
 
   return segments.join(SEPARATOR);
+}
+
+/**
+ * The library model a payload names by its `m`.
+ * @param payload - The link's payload.
+ * @returns The id.
+ */
+function libraryId(payload: Readonly<Record<string, unknown>>): string {
+  const id = payload.m;
+  if (typeof id !== "string" || !ID_PATTERN.test(id)) {
+    return fail("the model id is missing or invalid");
+  }
+
+  return id;
+}
+
+/**
+ * The model a link opens: a library model alone, with an edited template document, or a model's source.
+ * @param payload - The link's payload.
+ * @param third - The link's third segment, or undefined for a library model alone.
+ * @param codec - Decompresses the third segment.
+ * @returns The reference.
+ */
+async function modelOf(
+  payload: Readonly<Record<string, unknown>>,
+  third: string | undefined,
+  codec: Readonly<ByteCodec>,
+): Promise<ModelReference> {
+  if (third === undefined) {
+    return { id: libraryId(payload), kind: "id" };
+  }
+  if (payload.d === DOCUMENT_SEGMENT) {
+    const id = libraryId(payload);
+    let checked: CheckResult;
+    try {
+      checked = await decodeDocumentPayload(third, codec);
+    } catch (error) {
+      if (error instanceof LinkPayloadError) {
+        return fail(`the document cannot be read: ${error.message}`);
+      }
+      throw error;
+    }
+    if (!checked.ok) {
+      return fail(
+        `the document is not valid: ${checked.diagnostics.map((finding) => finding.message).join("; ")}`,
+      );
+    }
+
+    return { document: checked.document, id, kind: "document" };
+  }
+  try {
+    return { kind: "source", source: utf8Decode(await codec.decompress(base64urlDecode(third))) };
+  } catch (error) {
+    return fail(error instanceof Error ? error.message : "it cannot be read");
+  }
 }
 
 /**
@@ -452,27 +530,15 @@ export async function decodeState(text: string, codec: Readonly<ByteCodec>): Pro
     return fail("it has the wrong number of parts");
   }
   let parsed: unknown;
-  let source: string | undefined;
   try {
     parsed = JSON.parse(utf8Decode(base64urlDecode(payloadText)));
-    if (sourceText !== undefined) {
-      source = utf8Decode(await codec.decompress(base64urlDecode(sourceText)));
-    }
   } catch (error) {
     return fail(error instanceof Error ? error.message : "it cannot be read");
   }
   if (!isRecord(parsed)) {
     return fail("the payload must be an object");
   }
-  const id = parsed.m;
-  let model: ModelReference;
-  if (source !== undefined) {
-    model = { kind: "source", source };
-  } else if (typeof id === "string" && ID_PATTERN.test(id)) {
-    model = { id, kind: "id" };
-  } else {
-    return fail("the model id is missing or invalid");
-  }
+  const model = await modelOf(parsed, sourceText, codec);
 
   return {
     engine,

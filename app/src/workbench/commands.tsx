@@ -114,10 +114,37 @@ export function togglePlaying(): void {
   pressViewerKey(" ");
 }
 
+/** What the open page says of its address when a link is asked for: written whole, or the reason no link can hold the page's state. */
+export type LinkReadiness = { readonly ok: true } | { readonly ok: false; readonly reason: string };
+
+/** Brings the address up to date with the open page's state before it is copied, on a page whose state the address follows; undefined on a page whose address is always current. */
+let pageLink: (() => Promise<LinkReadiness>) | undefined;
+
 /**
- * Copies the address, which always holds the page's whole state, and says so.
+ * Makes a page's own writer of its address the one every copy of the link waits on, so the button on the stage, the status bar's and the palette's copy the same state.
+ * @param writer - Writes the page's state into the address and says whether it could.
+ * @returns Removes the writer, unless another page's has replaced it.
+ */
+export function provideLink(writer: () => Promise<LinkReadiness>): () => void {
+  pageLink = writer;
+
+  return () => {
+    if (pageLink === writer) {
+      pageLink = undefined;
+    }
+  };
+}
+
+/**
+ * Copies the address, which holds the page's whole state, and says so; when the page's state cannot be held in a link, copies nothing and says why.
  */
 export async function copyLink(): Promise<void> {
+  const readiness: LinkReadiness = pageLink === undefined ? { ok: true } : await pageLink();
+  if (!readiness.ok) {
+    announce("problem", `No link was copied. ${readiness.reason}`);
+
+    return;
+  }
   try {
     await navigator.clipboard.writeText(window.location.href);
     announce("success", "Link copied to the clipboard.");

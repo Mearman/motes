@@ -3,6 +3,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactElement } from "react";
 import { defaultCamera, deflateCodec, encodeState } from "@mearman/motes/web";
 import type { ModelReference, ViewerState, ViewOptions } from "@mearman/motes/web";
+import { LinkPayloadError } from "@mearman/motes/document";
+import type { MotesDocument } from "@mearman/motes/document";
 import type { ModelDefinition } from "@mearman/motes-wasm";
 import { replaceAddress } from "../hooks/replace-address.ts";
 import { useDebounced } from "../hooks/use-debounced.ts";
@@ -12,7 +14,9 @@ import { normaliseView } from "../viewer-state.ts";
 import { useLinkPanes } from "../document-editor/pane-choice.ts";
 import { shownModel, valuesFor } from "../runtime/printed.ts";
 import type { PrintedModel } from "../runtime/printed.ts";
-import { copyLink } from "../workbench/commands.tsx";
+import { copyLink, provideLink } from "../workbench/commands.tsx";
+import type { LinkReadiness } from "../workbench/commands.tsx";
+import { log } from "../workbench/output-log.ts";
 import { InSlot } from "../workbench/slots.tsx";
 import {
   InspectorPanel,
@@ -37,6 +41,8 @@ interface ViewerProps {
   readonly initial: ViewerState;
   /** The program run in place of the registry's model: the one a block model's edited document prints, or a model written as code, which the link then carries; or undefined to run the registry's. */
   readonly printed?: PrintedModel | undefined;
+  /** The edited document the link carries while it means something other than the model's template, or undefined while the link names the registered model alone. */
+  readonly document?: MotesDocument | undefined;
 }
 
 /** What the viewer says when it cannot draw in three dimensions. */
@@ -70,12 +76,33 @@ function ownsKey(target: EventTarget | null, key: string): boolean {
 }
 
 /**
+ * Writes a state into the address, in place.
+ * @param state - The state.
+ * @returns Whether a link holds it: an edited document too large for one leaves the address as it was and gives the reason.
+ */
+async function writeStateAddress(state: ViewerState): Promise<LinkReadiness> {
+  try {
+    await replaceAddress(async () => runHash(await encodeState(state, deflateCodec)));
+  } catch (error) {
+    if (error instanceof LinkPayloadError) {
+      return {
+        ok: false,
+        reason: `The edited model is too large to share as a link. ${error.message} The address still holds the last state a link could.`,
+      };
+    }
+    throw error;
+  }
+
+  return { ok: true };
+}
+
+/**
  * Runs a model and shows it across the workbench: the stage in place, and the parameters, layers, inspector, plots and run table in the workbench's slots, each drawn from this one state so every pane acts on the same running model. The address bar always holds the whole state, rewritten in place and never pushed, so copying it from the bar or with the button gives a link that reopens the system at the same tick.
  * @param props - The model and the state to open at.
  * @returns The viewer.
  */
 export function Viewer(props: ViewerProps): ReactElement {
-  const { initial, model, printed } = props;
+  const { document, initial, model, printed } = props;
   const { clearInspection, send, snapshot } = useRunner();
   const [build, setBuild] = useState({ seed: initial.seed, values: initial.values });
   const [rawView, setRawView] = useState<ViewOptions>(initial.view);
@@ -96,13 +123,13 @@ export function Viewer(props: ViewerProps): ReactElement {
     () => (printed === undefined ? build.values : valuesFor(shown, build.values)),
     [build.values, printed, shown],
   );
-  // A link that names the registered model holds only the parameters that model has; a link that carries the code holds the code's own.
+  // A link that names the registered model holds only the parameters that model has; a link that carries the code or the edited document holds their own.
   const linkValues = useMemo(
     () =>
-      printed?.origin !== "document"
+      printed === undefined || printed.origin === "code" || document !== undefined
         ? values
         : Object.fromEntries(Object.entries(values).filter(([name]) => name in model.parameters)),
-    [model.parameters, printed, values],
+    [document, model.parameters, printed, values],
   );
   const [firstBuild] = useState(build);
   const [firstPrinted] = useState(printed);
@@ -197,7 +224,7 @@ export function Viewer(props: ViewerProps): ReactElement {
       model: model.id,
       seed: settledBuild.seed,
       ...(printed === undefined ? {} : { source: printed.source }),
-      // The first build opens at the link's tick; a rebuild, or a program changed since, starts at tick 0.
+      // The first build opens at the link's tick, a link's edited document included; a rebuild, or a program changed since, starts at tick 0.
       tick: settledBuild === firstBuild && printed === firstPrinted ? initial.tick : 0,
       type: "init",
       values: fitted,
@@ -221,8 +248,12 @@ export function Viewer(props: ViewerProps): ReactElement {
   const modelId = model.id;
   const code = printed?.origin === "code" ? printed.source : undefined;
   const snapshotOfState = useMemo((): ViewerState | undefined => {
-    const reference: ModelReference =
-      code === undefined ? { id: modelId, kind: "id" } : { kind: "source", source: code };
+    let reference: ModelReference = { id: modelId, kind: "id" };
+    if (code !== undefined) {
+      reference = { kind: "source", source: code };
+    } else if (document !== undefined) {
+      reference = { document, id: modelId, kind: "document" };
+    }
 
     return tick === undefined
       ? undefined
@@ -235,16 +266,35 @@ export function Viewer(props: ViewerProps): ReactElement {
           // The editor's views ride in the link when they are not what the first visit shows at the editor's width.
           view: panes === undefined ? linkView : { ...linkView, panes },
         };
-  }, [code, engine, linkValues, linkView, modelId, panes, seed, tick]);
-  const writeAddress = useCallback(async (state: ViewerState): Promise<void> => {
-    await replaceAddress(async () => runHash(await encodeState(state, deflateCodec)));
-  }, []);
+  }, [code, document, engine, linkValues, linkView, modelId, panes, seed, tick]);
   const addressState = useDebounced(snapshotOfState, ADDRESS_DELAY_MS);
+  // An edit too large for a link is said in the events when the state first outgrows a link, not again on each change while it stays too large.
+  const tooLarge = useRef(false);
   useEffect(() => {
-    if (addressState !== undefined) {
-      void writeAddress(addressState);
+    if (addressState === undefined) {
+      return;
     }
-  }, [addressState, writeAddress]);
+    void writeStateAddress(addressState).then((readiness) => {
+      if (!readiness.ok && !tooLarge.current) {
+        log("problem", readiness.reason);
+      }
+      tooLarge.current = !readiness.ok;
+    });
+  }, [addressState]);
+  // Every copy of the link (the stage's button, the status bar's, the palette's) writes the state shown now, not the address of a moment ago.
+  const latestState = useRef(snapshotOfState);
+  useEffect(() => {
+    latestState.current = snapshotOfState;
+  }, [snapshotOfState]);
+  useEffect(
+    () =>
+      provideLink(async () => {
+        const state = latestState.current;
+
+        return state === undefined ? { ok: true } : writeStateAddress(state);
+      }),
+    [],
+  );
 
   const togglePlay = useCallback(() => {
     send(playing ? { type: "pause" } : { ticksPerSecond: speed, type: "play" });
@@ -273,13 +323,6 @@ export function Viewer(props: ViewerProps): ReactElement {
     };
   }, [send, togglePlay]);
 
-  const copy = useCallback(async (): Promise<void> => {
-    if (snapshotOfState !== undefined) {
-      await writeAddress(snapshotOfState);
-    }
-    await copyLink();
-  }, [snapshotOfState, writeAddress]);
-
   const sizes = ready?.axisSizes;
   const compactControls = useMediaQuery(COMPACT_QUERY, false, { getInitialValueInEffect: false });
   const layers = ready?.layers ?? [];
@@ -299,7 +342,7 @@ export function Viewer(props: ViewerProps): ReactElement {
           },
           clearReadout,
           copyLink: () => {
-            void copy();
+            void copyLink();
           },
           pickCell,
           reroll: () => {

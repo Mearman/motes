@@ -698,7 +698,11 @@ describe("GitHub Actions workflows", () => {
       for (const name of launchers) {
         expect(readFileSync(join(E2E, name), "utf8"), name).toContain('tag: "@cross-engine"');
       }
-      expect(launchers.sort()).toEqual(["address.e2e.spec.ts", "world-views.e2e.spec.ts"]);
+      expect(launchers.sort()).toEqual([
+        "address.e2e.spec.ts",
+        "edited-share-link.e2e.spec.ts",
+        "world-views.e2e.spec.ts",
+      ]);
     });
   });
 
