@@ -39,6 +39,7 @@ import {
 } from "./sizes.ts";
 import type { SideView } from "./dock-layout.ts";
 import { BottomPanel } from "./bottom-panel.tsx";
+import { DROP_DOCK, DROP_MAIN, DropOverlay } from "./dock-drag.tsx";
 import { ShortcutKeys } from "./shortcut-keys.tsx";
 import { ShortcutsDialog } from "./shortcuts-dialog.tsx";
 import { SIDE_TITLES, SideViewContent } from "./side-views.tsx";
@@ -399,7 +400,11 @@ export function Workbench(props: WorkbenchProps): ReactElement {
           {LOWER_ACTIVITIES.map(activityButton)}
         </nav>
         {sideOpen || narrow ? (
-          <section aria-label={SIDE_TITLES[shownSide]} className={sidePanel}>
+          <section
+            aria-label={SIDE_TITLES[shownSide]}
+            className={sidePanel}
+            {...(narrow ? {} : { [DROP_DOCK]: "left" })}
+          >
             <div className={sideTitle}>
               <span>{SIDE_TITLES[shownSide]}</span>
               <Tooltip label={withKeys("Hide the side panel", HOTKEYS.side)}>
@@ -424,7 +429,7 @@ export function Workbench(props: WorkbenchProps): ReactElement {
         ) : undefined}
       </AppShell.Navbar>
 
-      <AppShell.Main className={main}>
+      <AppShell.Main className={main} {...{ [DROP_MAIN]: true }}>
         <div className={page}>{children}</div>
         {layout.bottomOpen && !narrow ? (
           <>
@@ -458,6 +463,7 @@ export function Workbench(props: WorkbenchProps): ReactElement {
         <StatusBar />
       </AppShell.Footer>
 
+      <DropOverlay />
       <CommandPalette commands={commands} />
       <ShortcutsDialog commands={commands} onClose={shortcuts.close} opened={shortcutsOpen} />
     </AppShell>

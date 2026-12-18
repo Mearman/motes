@@ -14,6 +14,7 @@ import { useLayout } from "./layout.tsx";
 import type { DockTab } from "./layout.tsx";
 import { DOCK_PHRASES, MOVE_KEYS, PANEL_LABELS } from "./dock-labels.ts";
 import { movePanel, takesFocus } from "./panel-focus.ts";
+import { DROP_DOCK, DROP_STRIP, useTabDrag } from "./dock-drag.tsx";
 import { Slot } from "./slots.tsx";
 import { useWorkbenchStatus } from "./status-store.ts";
 import { bottomHeader, bottomTabList, compactTab, panelTabs, tabPanel } from "./workbench.css.ts";
@@ -119,6 +120,39 @@ function panelOfTab(target: Readonly<EventTarget>): Panel | undefined {
     : undefined;
 }
 
+/** The properties of {@link DraggedTab}. */
+interface DraggedTabProps {
+  readonly panel: Panel;
+  readonly className?: string;
+}
+
+/**
+ * A panel's tab in a dock, which shows the panel when clicked and is dragged with the mouse to another dock; it takes the keyboard's focus when its panel has just been moved here from the keyboard.
+ * @param props - The panel and the tab's class.
+ * @returns The tab.
+ */
+function DraggedTab(props: DraggedTabProps): ReactElement {
+  const { className, panel } = props;
+  const onPointerDown = useTabDrag(panel);
+
+  return (
+    <Tabs.Tab
+      {...(className === undefined ? {} : { className })}
+      data-panel={panel}
+      onPointerDown={onPointerDown}
+      ref={(element) => {
+        if (element !== null && takesFocus(panel)) {
+          element.focus();
+        }
+      }}
+      size="xs"
+      value={panel}
+    >
+      {PANEL_LABELS[panel]}
+    </Tabs.Tab>
+  );
+}
+
 /** The properties of {@link DockTabs}. */
 interface DockTabsProps {
   /** The dock the tabs are the panels of. */
@@ -160,6 +194,7 @@ export function DockTabs(props: DockTabsProps): ReactElement {
       aria-label={props.label}
       className={panelTabs}
       component="section"
+      {...{ [DROP_DOCK]: dock }}
       {...(props.id === undefined ? {} : { id: props.id })}
       keepMounted
       onChange={(value) => {
@@ -172,22 +207,17 @@ export function DockTabs(props: DockTabsProps): ReactElement {
       variant="default"
     >
       <div className={bottomHeader}>
-        <Tabs.List className={bottomTabList} onKeyDownCapture={onKeyDownCapture}>
+        <Tabs.List
+          className={bottomTabList}
+          {...{ [DROP_STRIP]: dock }}
+          onKeyDownCapture={onKeyDownCapture}
+        >
           {panels.map((panel) => (
-            <Tabs.Tab
+            <DraggedTab
               {...(dock === "left" ? { className: compactTab } : {})}
-              data-panel={panel}
               key={panel}
-              ref={(element) => {
-                if (element !== null && takesFocus(panel)) {
-                  element.focus();
-                }
-              }}
-              size="xs"
-              value={panel}
-            >
-              {PANEL_LABELS[panel]}
-            </Tabs.Tab>
+              panel={panel}
+            />
           ))}
           {events === undefined ? undefined : (
             <Tabs.Tab size="xs" value={EVENTS_TAB}>

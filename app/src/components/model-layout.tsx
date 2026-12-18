@@ -4,8 +4,10 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { ReactElement, ReactNode } from "react";
 import { PANEL_LABELS } from "../workbench/dock-labels.ts";
 import { DockTabs, MoveMenu, useMoveKeys } from "../workbench/dock-tabs.tsx";
+import { DROP_STRIP, useTabDrag } from "../workbench/dock-drag.tsx";
 import { takesFocus } from "../workbench/panel-focus.ts";
 import { WORLD_TAB } from "../workbench/dock-layout.ts";
+import type { Panel } from "../workbench/dock-layout.ts";
 import { NARROW_QUERY, useLayout } from "../workbench/layout.tsx";
 import { SOURCE_WIDTH, STAGE_MIN_PX } from "../workbench/sizes.ts";
 import { Splitter } from "../workbench/splitter.tsx";
@@ -55,6 +57,22 @@ const NARROW_TABS = [
   { label: "Table", value: "table" },
 ] as const;
 
+/** The properties of {@link DraggedChoice}. */
+interface DraggedChoiceProps {
+  readonly panel: Panel;
+}
+
+/**
+ * A panel's choice in the main area's switch, which shows the panel when clicked and is dragged with the mouse to another dock, as a dock's tab is.
+ * @param props - The panel.
+ * @returns The choice's label.
+ */
+function DraggedChoice(props: DraggedChoiceProps): ReactElement {
+  const onPointerDown = useTabDrag(props.panel);
+
+  return <span onPointerDown={onPointerDown}>{PANEL_LABELS[props.panel]}</span>;
+}
+
 /**
  * The switch between the world and the panels docked in the main area, with the menu that moves the panel shown; nothing while no panel is docked there.
  * @returns The switch, or nothing.
@@ -76,12 +94,21 @@ function MainSwitch(): ReactElement | undefined {
   }
 
   return (
-    <Group className={paneSwitch} gap="xs" onKeyDownCapture={onKeyDownCapture} wrap="nowrap">
+    <Group
+      className={paneSwitch}
+      gap="xs"
+      {...{ [DROP_STRIP]: "main" }}
+      onKeyDownCapture={onKeyDownCapture}
+      wrap="nowrap"
+    >
       <SegmentedControl
         aria-label="Show"
         data={[
           { label: "World", value: WORLD_TAB },
-          ...panels.map((panel) => ({ label: PANEL_LABELS[panel], value: panel })),
+          ...panels.map((panel) => ({
+            label: <DraggedChoice panel={panel} />,
+            value: panel,
+          })),
         ]}
         onChange={(value) => {
           const panel = panels.find((each) => each === value);
