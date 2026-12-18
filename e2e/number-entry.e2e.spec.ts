@@ -153,9 +153,9 @@ test("the command palette lists the workbench's commands before anything is type
   await open(page);
   await page.keyboard.press("Control+K");
   await expect(page.getByRole("textbox", { name: "Search commands and models" })).toBeFocused();
-  await expect(page.getByRole("option", { name: "Reset the layout" })).toBeAttached();
-  await expect(page.getByRole("option", { name: "Show the events" })).toBeAttached();
-  await expect(page.getByRole("option", { name: "Copy a link to this page" })).toBeAttached();
+  await expect(page.getByRole("button", { name: "Reset the layout" })).toBeAttached();
+  await expect(page.getByRole("button", { name: "Show the events" })).toBeAttached();
+  await expect(page.getByRole("button", { name: "Copy a link to this page" })).toBeAttached();
 });
 
 test("the keyboard shortcuts dialog lists the keys of the block editor", async ({ page }) => {
