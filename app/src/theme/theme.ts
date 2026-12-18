@@ -137,6 +137,14 @@ const WORKBENCH = {
   surface: "--motes-surface",
   /** Recessed interior surface for readouts, pills, and dropzones. */
   surfaceSubtle: "--motes-surface-subtle",
+  /** The raised fill of the selected item of a segmented switch or toggle row. */
+  switchRaised: "--motes-switch-raised",
+  /** The word of an unselected item. */
+  switchText: "--motes-switch-text",
+  /** The word of the selected item. */
+  switchTextOn: "--motes-switch-text-on",
+  /** The track a segmented switch or toggle row sits on. */
+  switchTrack: "--motes-switch-track",
 } as const;
 
 /** The custom properties a canvas reads when it draws, since a canvas takes colours as values rather than as `var()` references. */
@@ -163,6 +171,10 @@ export const workbench = {
   stage: `var(${WORKBENCH.stage})`,
   surface: `var(${WORKBENCH.surface})`,
   surfaceSubtle: `var(${WORKBENCH.surfaceSubtle})`,
+  switchRaised: `var(${WORKBENCH.switchRaised})`,
+  switchText: `var(${WORKBENCH.switchText})`,
+  switchTextOn: `var(${WORKBENCH.switchTextOn})`,
+  switchTrack: `var(${WORKBENCH.switchTrack})`,
 } as const;
 
 /**
@@ -185,6 +197,10 @@ export const resolver: CSSVariablesResolver = () => ({
     [WORKBENCH.stage]: "var(--mantine-color-dark-9)",
     [WORKBENCH.surface]: "var(--mantine-color-dark-7)",
     [WORKBENCH.surfaceSubtle]: "var(--mantine-color-dark-6)",
+    [WORKBENCH.switchRaised]: "var(--mantine-color-dark-5)",
+    [WORKBENCH.switchText]: "var(--mantine-color-dark-1)",
+    [WORKBENCH.switchTextOn]: "var(--mantine-color-white)",
+    [WORKBENCH.switchTrack]: "var(--mantine-color-dark-8)",
   },
   light: {
     "--mantine-color-dimmed": "var(--mantine-color-gray-7)",
@@ -202,6 +218,10 @@ export const resolver: CSSVariablesResolver = () => ({
     [WORKBENCH.stage]: "var(--mantine-color-gray-2)",
     [WORKBENCH.surface]: PURE_WHITE,
     [WORKBENCH.surfaceSubtle]: "var(--mantine-color-gray-1)",
+    [WORKBENCH.switchRaised]: "var(--mantine-color-white)",
+    [WORKBENCH.switchText]: "var(--mantine-color-gray-7)",
+    [WORKBENCH.switchTextOn]: "var(--mantine-color-black)",
+    [WORKBENCH.switchTrack]: "var(--mantine-color-gray-1)",
   },
   variables: {},
 });
