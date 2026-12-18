@@ -9,13 +9,15 @@ const SCHEMES = ["light", "dark"] as const;
 const TEXT_MIN = 4.5;
 /** The least contrast of large text, 24px or 18.66px bold and over: the same criterion. */
 const LARGE_TEXT_MIN = 3;
+/** The least contrast of an icon against what it is drawn on: WCAG 2.2 SC 1.4.11 Non-text Contrast. */
+const NON_TEXT_MIN = 3;
 /** The window the desktop workbench is read in, with its rail, side panel, world, plots and source all drawn. */
 const WINDOW = { height: 800, width: 1280 };
 /** Opening the model page on a loaded machine; this only guards against a hang. */
 const OPEN_MS = 60_000;
 
 /**
- * Run in the page: one line for each run of text drawn on the page whose colour, counting the opacity of the element and everything above it, contrasts with what it is drawn on by less than the least for its size, or one line saying no text was found. Text of a disabled control is exempt from the rule, and text clipped away for assistive technology alone is not drawn. Page script, as text: the checks are compiled without the DOM's types.
+ * Run in the page: one line for each run of text drawn on the page whose colour, counting the opacity of the element and everything above it, contrasts with what it is drawn on by less than the least for its size, or one line saying no text was found. Text of a disabled control is exempt from the rule, as is pure decoration (hidden from assistive technology, such as the header's crumb separator), and text clipped away for assistive technology alone is not drawn. Page script, as text: the checks are compiled without the DOM's types.
  * @returns The page script.
  */
 function pageText(): string {
@@ -28,7 +30,7 @@ function pageText(): string {
     for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
       const element = node.parentElement;
       if (node.data.trim() === "" || element === null) continue;
-      if (element.closest("script, style, canvas, [aria-disabled=true], [disabled]") !== null) continue;
+      if (element.closest("script, style, canvas, [aria-disabled=true], [disabled], [aria-hidden=true]") !== null) continue;
       const box = element.getBoundingClientRect();
       const style = getComputedStyle(element);
       if (box.width <= 1 || box.height <= 1 || style.visibility === "hidden") continue;
@@ -42,13 +44,25 @@ function pageText(): string {
       const found = ratio(seen, background);
       if (found < least) problems.push(JSON.stringify(node.data.trim().slice(0, 30)) + " in " + element.tagName.toLowerCase() + (element.getAttribute("aria-label") ? "[" + element.getAttribute("aria-label") + "]" : "") + " is rgb(" + seen.slice(0, 3).map(Math.round) + ") on rgb(" + background.slice(0, 3).map(Math.round) + "): " + found.toFixed(2) + " under " + least);
     }
+    // An icon is a graphical object drawn in the colour of its control's text, held to the non-text least (WCAG 2.2 SC 1.4.11).
+    for (const icon of document.querySelectorAll("button svg, [role=button] svg")) {
+      if (icon.closest("[aria-disabled=true], [disabled]") !== null) continue;
+      const box = icon.getBoundingClientRect();
+      if (box.width <= 1 || box.height <= 1) continue;
+      const background = behind(icon.parentElement);
+      const foreground = rgba(getComputedStyle(icon).color);
+      const seen = drawn([foreground[0], foreground[1], foreground[2], foreground[3] * opacityOf(icon)], background);
+      count += 1;
+      const found = ratio(seen, background);
+      if (found < ${String(NON_TEXT_MIN)}) problems.push("an icon in " + (icon.closest("button, [role=button]").getAttribute("aria-label") ?? "a control") + " is rgb(" + seen.slice(0, 3).map(Math.round) + ") on rgb(" + background.slice(0, 3).map(Math.round) + "): " + found.toFixed(2) + " under ${String(NON_TEXT_MIN)}");
+    }
     if (count === 0) problems.push("no text was found to measure");
     return problems;
   })()`;
 }
 
 for (const scheme of SCHEMES) {
-  test(`every run of text on the model page contrasts with its background in the ${scheme} scheme`, async ({
+  test(`every run of text and every icon on the model page contrasts with its background in the ${scheme} scheme`, async ({
     page,
   }) => {
     await page.emulateMedia({ colorScheme: scheme });
