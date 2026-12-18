@@ -7,7 +7,3 @@ packages:
 allowBuilds:
   esbuild: false
   tree-sitter-python: false
-
-# @lezer/python 1.1.22 is taken before it clears the install age gate, by the owner's decision; the entry names that exact version so no other release skips the gate.
-minimumReleaseAgeExclude:
-  - "@lezer/python@1.1.22"
