@@ -3,10 +3,14 @@
 use crate::error::{Error, Result};
 use crate::js;
 use crate::math::pow_int;
+use crate::pen::{Seam, split_at_seams};
 use crate::topology::{
     AxisSummary, CellId, Space, SpaceKind, Topology, check_cell_limit, check_dimensions,
     fold_wrapped, no_cell, sort_and_dedup_tail,
 };
+
+/// Half a cell: a cell's centre lies half a cell from each of its faces, so a wrapped axis's seam lies half a cell before its first centre.
+const HALF_CELL: f64 = 0.5;
 
 /// One axis of a cubic lattice.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -325,5 +329,20 @@ impl Space for CubicLattice {
         }
         self.fill_neighbours(cell, out);
         Ok(())
+    }
+
+    fn stroke_pieces(&self, from: &[f64], to: &[f64]) -> Result<Vec<(Vec<f64>, Vec<f64>)>> {
+        let (Some(start), Some(end)) = (self.cell_containing(from)?, self.cell_containing(to)?)
+        else {
+            return Ok(Vec::new());
+        };
+        let seams: Vec<Option<Seam>> = self
+            .axes
+            .iter()
+            .map(|axis| {
+                axis.wrap.then(|| Seam { lower: -HALF_CELL, period: js::u64_to_f64(axis.size) })
+            })
+            .collect();
+        Ok(split_at_seams(&self.centre_of(start)?, &self.centre_of(end)?, &seams))
     }
 }
