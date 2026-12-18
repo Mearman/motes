@@ -4,7 +4,7 @@ import type { Palette, PaletteOptions, PaletteService } from "./palette.ts";
 export const PALETTE_PROTOCOL_VERSION = 1;
 
 /**
- * A request for the palette at a position of a program.
+ * A request for the diagnostics of a program.
  */
 export interface PaletteRequest {
   readonly version: typeof PALETTE_PROTOCOL_VERSION;
@@ -99,9 +99,7 @@ function isPaletteOutcome(value: unknown): value is PaletteOutcome {
     case "palette": {
       const palette = value.palette;
 
-      return (
-        isRecord(palette) && Array.isArray(palette.entries) && Array.isArray(palette.diagnostics)
-      );
+      return isRecord(palette) && Array.isArray(palette.diagnostics);
     }
     case "superseded":
       return true;

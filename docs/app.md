@@ -81,11 +81,11 @@ The panel has these controls:
 - **Run:** plays or stops the model on the stage. It reads "Stop" while the model plays.
 - **Restore the shipped source:** appears once you have edited a module, and puts the original back.
 
-Blocks and code are two views of one program. The block model in [`@mearman/motes/blocks`](../src/blocks) is built from a lossless syntax tree, so a change in either view prints back without losing the comments and spacing around it.
+Blocks and code are two views of one document, the format of [`document.md`](document.md), so a change in either view prints back without losing the comments and spacing around it.
 
 A block whose words and sockets would run wider than a phone's Source view breaks them onto further lines, and a long text in a block wraps between words, so the blocks' first screen reads whole at a readable scale in the narrowest panel ([`app/src/blocks/renderer.ts`](../app/src/blocks/renderer.ts)). The breaks are drawing only: the program the blocks stand for is the same.
 
-TypeScript is parsed by the TypeScript compiler and checked by its language service against the library's declarations. Python is parsed as Python 3.12 by tree-sitter's grammar compiled to WebAssembly and checked against the package's stubs.
+The dialect's parsers read both languages, and the TypeScript view's types are checked by the TypeScript language service in a worker ([`@mearman/motes/blocks`](../src/blocks)) against the library's declarations.
 
 A Python module can also run in the page. The "Run in Python" form takes a `Seed` and a number of `Ticks`, then runs the module in Pyodide on the motes engine. It reports the world's tick and the digest of its snapshot, which equal the registered model's for the same seed. An exception the module raises is marked on its line.
 

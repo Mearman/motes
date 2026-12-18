@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
-import { paletteFor, typescriptLanguage } from "../../src/blocks/index.ts";
-import type { ApiTypes } from "../../src/blocks/index.ts";
+import { loadPaletteService } from "../../src/blocks/index.ts";
+import type { ApiTypes, SourceDiagnostic } from "../../src/blocks/index.ts";
 
 const ROOT = join(import.meta.dirname, "..", "..");
 const LIBRARY = join(ROOT, "node_modules", "typescript", "lib");
@@ -43,16 +43,27 @@ const API: ApiTypes = {
 };
 
 /**
- * The problems the app's TypeScript view marks in a program: the TypeScript language service's diagnostics against the engine package's declarations, in the palette's strict configuration.
+ * The diagnostics the app's TypeScript view gets for a program: the TypeScript language service's, against the engine package's declarations, in the checker's strict configuration.
+ * @param text - The program.
+ * @param fileName - The path the program is checked at.
+ * @returns The diagnostics.
+ */
+export async function diagnosticsOf(
+  text: string,
+  fileName = FILE_NAME,
+): Promise<readonly SourceDiagnostic[]> {
+  const { diagnostics } = await (await loadPaletteService(API)).paletteFor(text, { fileName });
+
+  return diagnostics;
+}
+
+/**
+ * The problems the app's TypeScript view marks in a program.
  * @param text - The printed program.
  * @returns One line for each, with its severity and its first message line.
  */
 export async function typeProblems(text: string): Promise<string[]> {
-  const { diagnostics } = await paletteFor(typescriptLanguage, text, API, {
-    fileName: FILE_NAME,
-  });
-
-  return diagnostics.map(
+  return (await diagnosticsOf(text)).map(
     (problem) => `${problem.severity}: ${problem.message.split("\n", 1).join("")}`,
   );
 }

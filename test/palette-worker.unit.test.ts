@@ -26,7 +26,7 @@ const API: ApiTypes = {
   modules: {},
 };
 
-/** A program with a member access, a type error and a call: a palette with entries and diagnostics. */
+/** A program with a member access, a type error and a call: a palette with diagnostics. */
 const PROGRAM = 'const names = ["a", "b"];\nconst count: number = "one";\nnames.';
 
 /**
@@ -64,7 +64,6 @@ describe("palette protocol", () => {
       const viaChannel = await client.serviceFor("a").paletteFor(PROGRAM);
 
       expect(viaChannel).toEqual(inProcess);
-      expect(viaChannel.entries.length).toBeGreaterThan(0);
       expect(viaChannel.diagnostics.length).toBeGreaterThan(0);
     },
     CHECK_TIMEOUT_MS,
@@ -74,15 +73,15 @@ describe("palette protocol", () => {
     const seen: string[] = [];
     const service: PaletteService = {
       paletteFor: async (program, options) => {
-        seen.push(`${program}@${String(options?.position)}:${options?.fileName ?? ""}`);
+        seen.push(`${program}:${options?.fileName ?? ""}`);
 
-        return Promise.resolve({ diagnostics: [], entries: [] });
+        return Promise.resolve({ diagnostics: [] });
       },
     };
     const client = joined(async () => Promise.resolve(service));
-    await client.serviceFor("a").paletteFor("a", { fileName: "/m.ts", position: 1 });
+    await client.serviceFor("a").paletteFor("a", { fileName: "/m.ts" });
 
-    expect(seen).toEqual(["a@1:/m.ts"]);
+    expect(seen).toEqual(["a:/m.ts"]);
   });
 
   it("supersedes older requests: only the newest is checked and the others reject", async () => {
@@ -91,7 +90,7 @@ describe("palette protocol", () => {
       paletteFor: async (program) => {
         checked.push(program);
 
-        return Promise.resolve({ diagnostics: [], entries: [] });
+        return Promise.resolve({ diagnostics: [] });
       },
     };
     const client = joined(async () => Promise.resolve(service));
@@ -101,7 +100,7 @@ describe("palette protocol", () => {
 
     await expect(first).rejects.toBeInstanceOf(PaletteSupersededError);
     await expect(second).rejects.toBeInstanceOf(PaletteSupersededError);
-    await expect(third).resolves.toEqual({ diagnostics: [], entries: [] });
+    await expect(third).resolves.toEqual({ diagnostics: [] });
     expect(checked).toEqual(["third"]);
   });
 
@@ -112,7 +111,7 @@ describe("palette protocol", () => {
       paletteFor: async (program) => {
         checked.push(program);
 
-        return Promise.resolve({ diagnostics: [], entries: [] });
+        return Promise.resolve({ diagnostics: [] });
       },
     };
     servePalette(channel.port2, async () => Promise.resolve(service), letMessagesArrive);
@@ -151,17 +150,14 @@ describe("palette protocol", () => {
       }
 
       return Promise.resolve({
-        paletteFor: async (): Promise<Palette> => Promise.resolve({ diagnostics: [], entries: [] }),
+        paletteFor: async (): Promise<Palette> => Promise.resolve({ diagnostics: [] }),
       });
     });
 
     await expect(client.serviceFor("a").paletteFor("a")).rejects.toThrow(
       "the declarations did not load",
     );
-    await expect(client.serviceFor("a").paletteFor("b")).resolves.toEqual({
-      diagnostics: [],
-      entries: [],
-    });
+    await expect(client.serviceFor("a").paletteFor("b")).resolves.toEqual({ diagnostics: [] });
   });
 
   it("rejects every waiting request when the channel fails", async () => {
@@ -198,7 +194,7 @@ describe("palette protocol", () => {
       paletteFor: async (program) => {
         checked.push(program);
 
-        return Promise.resolve({ diagnostics: [], entries: [] });
+        return Promise.resolve({ diagnostics: [] });
       },
     };
     const client = joined(async () => Promise.resolve(service));
@@ -209,8 +205,8 @@ describe("palette protocol", () => {
     const second = one.paletteFor("one-second");
 
     await expect(first).rejects.toBeInstanceOf(PaletteSupersededError);
-    await expect(other).resolves.toEqual({ diagnostics: [], entries: [] });
-    await expect(second).resolves.toEqual({ diagnostics: [], entries: [] });
+    await expect(other).resolves.toEqual({ diagnostics: [] });
+    await expect(second).resolves.toEqual({ diagnostics: [] });
     expect(checked.toSorted()).toEqual(["one-second", "two-only"]);
   });
 

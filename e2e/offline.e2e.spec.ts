@@ -63,10 +63,9 @@ const PYTHON_RUNTIME_FILES = [
   /\/python_stdlib\.zip$/u,
   /\/motes-[^/]+\.whl$/u,
 ];
-/** What the precache holds beside the scripts and styles: the engine's WebAssembly, the editor's parser and palette worker, the shell and its icons, and Blockly's media. */
+/** What the precache holds beside the scripts and styles: the engine's WebAssembly, the palette worker, the shell and its icons, and Blockly's media. */
 const PRECACHED_KINDS: Readonly<Record<string, RegExp>> = {
   "the engine's WebAssembly": /^assets\/motes_wasm_bg-[\w-]+\.wasm$/u,
-  "the editor's parser": /^assets\/web-tree-sitter-[\w-]+\.wasm$/u,
   "the palette worker": /^assets\/palette\.worker-[\w-]+\.js$/u,
   "the shell": /^index\.html$/u,
   "the web app manifest": /^manifest\.webmanifest$/u,
