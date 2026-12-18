@@ -20,6 +20,8 @@ const SEED = 3;
 const TICKS = 4;
 const HALF_TICKS = 2;
 const SHARDS = 3;
+/** More shards than a Morris trajectory has points. */
+const MANY_SHARDS = 7;
 const BUDGET = 24;
 const REPLICATES = 2;
 const BATCH = 4;
@@ -337,7 +339,7 @@ describe("the step API", () => {
       values: { size: SIZE },
     };
     const whole = motes.analyseSensitivity(options);
-    for (const count of [2, SHARDS, 7]) {
+    for (const count of [2, SHARDS, MANY_SHARDS]) {
       const shards = Array.from({ length: count }, (_, index) =>
         motes.analyseShard({ ...options, shard: { count, index: index + 1 } }),
       );
