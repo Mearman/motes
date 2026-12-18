@@ -250,6 +250,11 @@
       "typescript": "sphere"
     },
     {
+      "python": "continuous",
+      "scope": "model",
+      "typescript": "continuous"
+    },
+    {
       "python": "small_world",
       "scope": "model",
       "typescript": "smallWorld"
@@ -363,6 +368,11 @@
       "python": "within",
       "scope": "mote",
       "typescript": "within"
+    },
+    {
+      "python": "near",
+      "scope": "mote",
+      "typescript": "near"
     },
     {
       "python": "occupants",
