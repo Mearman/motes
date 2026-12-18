@@ -26,7 +26,7 @@ const TRACK_PADDING_PX = 4;
 
 /** The track the view toggles sit on, drawn as the track of the switcher a narrower editor shows (a segmented control), so a selected view looks the same whichever of the two the width gives. */
 export const viewToggles = style({
-  backgroundColor: "light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-8))",
+  backgroundColor: workbench.switchTrack,
   borderRadius: vars.radius.md,
   padding: rem(TRACK_PADDING_PX),
 });
@@ -34,15 +34,15 @@ export const viewToggles = style({
 /** One view's toggle: flat on the track while off, and raised (the segmented control's selected fill, with its text) while on. */
 export const viewToggle = style({
   backgroundColor: "transparent",
-  color: "light-dark(var(--mantine-color-gray-7), var(--mantine-color-dark-1))",
+  color: workbench.switchText,
   fontWeight: 500,
   selectors: {
     '&[aria-pressed="true"]': {
-      backgroundColor: "light-dark(var(--mantine-color-white), var(--mantine-color-dark-5))",
-      color: "light-dark(var(--mantine-color-black), var(--mantine-color-white))",
+      backgroundColor: workbench.switchRaised,
+      color: workbench.switchTextOn,
     },
     '&[aria-pressed="false"]:hover': {
-      color: "light-dark(var(--mantine-color-black), var(--mantine-color-white))",
+      color: workbench.switchTextOn,
     },
   },
 });
