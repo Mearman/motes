@@ -666,6 +666,17 @@ impl AtlasTier {
         self.with(|w| w.occupants(kind, cell.0))
     }
 
+    /// The living motes of a free kind within `radius` of `centre` in this tier's continuous space, boundary included, in ascending slot order.
+    fn within_radius(
+        &self,
+        kind: &str,
+        centre: &Bound<'_, PyAny>,
+        radius: f64,
+    ) -> PyResult<Vec<CellId>> {
+        let centre = centre.extract::<Vec<f64>>()?;
+        self.with(|w| w.within_radius(kind, &centre, radius))
+    }
+
     /// The slot of the living mote of a kind with an id, or None.
     fn slot_of(&self, kind: &str, mote_id: u64) -> PyResult<Option<CellId>> {
         self.with(|w| w.slot_of(kind, mote_id))

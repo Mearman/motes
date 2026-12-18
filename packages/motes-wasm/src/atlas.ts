@@ -93,6 +93,13 @@ export interface Atlas extends Disposable {
   tierPositionOf: (tier: number, kind: string, slot: Cell) => readonly number[];
   /** The slots of the living motes of a free kind in a cell of a tier, in slot order. */
   tierOccupants: (tier: number, kind: string, cell: Cell) => readonly Cell[];
+  /** The slots of the living motes of a free kind of a tier within a radius of a point of its continuous space, boundary included, in slot order. */
+  tierWithinRadius: (
+    tier: number,
+    kind: string,
+    centre: readonly number[],
+    radius: number,
+  ) => readonly Cell[];
   watermarks: () => readonly WatermarkEntry[];
   serialise: () => Uint8Array;
   load: (bytes: Uint8Array) => void;
@@ -177,6 +184,9 @@ function wrapAtlas(handle: Readonly<EngineAtlasHandle>): Atlas {
     tierWokenCells: (tier) => [...handle.tierWokenCells(tier)],
     tierOccupants: (tier, kind, cell) => [
       ...handle.tierOccupants(tier, kind, assertCellId(cell, "cell")),
+    ],
+    tierWithinRadius: (tier, kind, centre, radius) => [
+      ...handle.tierWithinRadius(tier, kind, Float64Array.from(centre), radius),
     ],
     tierPositionOf: (tier, kind, slot) => [
       ...handle.tierPositionOf(tier, kind, assertCellId(slot, "slot")),

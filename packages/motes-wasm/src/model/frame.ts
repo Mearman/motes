@@ -95,8 +95,18 @@ export interface RingSystemDeclaration {
   readonly spin: number;
 }
 
+/** A continuous space as declared: its axis count, extent and bin may be parameters or functions of them, and whether it wraps a function of them, resolved when a world is built. */
+export interface ContinuousDeclaration {
+  readonly shape: "continuous";
+  readonly dimensions: SpaceSize;
+  readonly extent: SpaceSize;
+  readonly bin: SpaceSize;
+  readonly wrap: boolean | (() => boolean);
+}
+
 /** The space as declared. */
 export type SpaceDeclaration =
+  | ContinuousDeclaration
   | LatticeDeclaration
   | SmallWorldDeclaration
   | SphereDeclaration
@@ -156,6 +166,8 @@ export interface Access {
   readonly write: (kind: string, slot: number, field: string, value: number) => void;
   readonly occupants: (kind: string, cell: number) => readonly number[];
   readonly position: (kind: string, slot: number) => readonly number[];
+  /** The living motes of a free kind within a radius of a point of a continuous space, in slot order. */
+  readonly near: (kind: string, centre: readonly number[], radius: number) => readonly number[];
   readonly spawn: (kind: string, init: SpawnInit) => void;
   readonly kill: (kind: string, slot: number) => void;
   readonly moveTo: (kind: string, slot: number, point: readonly number[]) => void;

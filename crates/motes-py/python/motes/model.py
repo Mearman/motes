@@ -186,6 +186,7 @@ _RESERVED_MEMBERS = frozenset(
         "first_occupant",
         "move_to",
         "name",
+        "near",
         "neighbours",
         "occupants",
         "occupants_at",
@@ -342,6 +343,14 @@ class _Sphere:
 
 
 @dataclass
+class _Continuous:
+    dimensions: SpaceSize
+    extent: SpaceSize
+    bin_size: SpaceSize
+    wrap: bool | Callable[[], bool]
+
+
+@dataclass
 class _SmallWorld:
     nodes: SpaceSize
     reach: SpaceSize
@@ -391,7 +400,7 @@ class _Tier:
 
     name: str | None
     rules: list[_Rule] = field(default_factory=list)
-    space: _Space | _SmallWorld | _Sphere | _Topopolis | _RingSystem | None = None
+    space: _Space | _SmallWorld | _Sphere | _Continuous | _Topopolis | _RingSystem | None = None
     setup: tuple[int, Callable[[], object]] | None = None
 
 
@@ -481,6 +490,10 @@ class _Access(ABC):
         """Return the position of a mote."""
 
     @abstractmethod
+    def near(self, kind: str, centre: Sequence[float], radius: float) -> list[int]:
+        """Return the living free motes of a kind within a radius of a point of the space."""
+
+    @abstractmethod
     def spawn(self, kind: str, at: Sequence[float], fields: Mapping[str, float]) -> None:
         """Create a free mote."""
 
@@ -561,7 +574,13 @@ class _RuleAccess(_Access):
         return self._visit()[1].occupants(kind, cell)
 
     def position(self, kind: str, slot: int) -> list[float]:
-        return self._visited("the position of a free mote", kind, slot).position
+        mote, context = self._visit()
+        if mote.slot == slot and self.kind == kind:
+            return mote.position
+        return context.position_of(kind, slot)
+
+    def near(self, kind: str, centre: Sequence[float], radius: float) -> list[int]:
+        return self._visit()[1].within_radius(kind, centre, radius)
 
     def spawn(self, kind: str, at: Sequence[float], fields: Mapping[str, float]) -> None:
         self._visit()[1].spawn(kind, at, fields)
@@ -636,6 +655,9 @@ class _WorldAccess(_Access):
     def position(self, kind: str, slot: int) -> list[float]:
         return self._of(kind).position_of(kind, slot)
 
+    def near(self, kind: str, centre: Sequence[float], radius: float) -> list[int]:
+        return self._of(kind).within_radius(kind, centre, radius)
+
     def spawn(self, kind: str, at: Sequence[float], fields: Mapping[str, float]) -> None:
         if self.setup_tier is None:
             _refuse("spawn", "in the setup")
@@ -694,6 +716,9 @@ class _CouplingAccess(_Access):
     def position(self, _kind: str, _slot: int) -> list[float]:
         _refuse("the position of a free mote", self._WHERE)
 
+    def near(self, _kind: str, _centre: Sequence[float], _radius: float) -> list[int]:
+        _refuse("near", self._WHERE)
+
     def spawn(self, _kind: str, _at: Sequence[float], _fields: Mapping[str, float]) -> None:
         _refuse("spawn", "in a rule or the setup")
 
@@ -723,6 +748,9 @@ class _GeneratorAccess(_Access):
 
     def position(self, _kind: str, _slot: int) -> list[float]:
         _refuse("the position of a free mote", self._WHERE)
+
+    def near(self, _kind: str, _centre: Sequence[float], _radius: float) -> list[int]:
+        _refuse("near", self._WHERE)
 
     def spawn(self, _kind: str, _at: Sequence[float], _fields: Mapping[str, float]) -> None:
         _refuse("spawn", self._WHERE)
@@ -897,7 +925,7 @@ class ModelMote:
     def position(self) -> list[float]:
         """The mote's position: the centre of its cell for a patch.
 
-        Of another free mote it is available only in the setup and in metrics.
+        In a synchronous rule, another free mote's position is where it was when the pass began.
         """
         frame = _current()
         if _kind_of(frame.declaration, self._kind).anchored:
@@ -949,6 +977,19 @@ class ModelMote:
         cells = list(frame.space.cells_within(self._slot, rings))
         _spend_work(len(cells))
         return MoteList(ModelMote(self._kind, cell) for cell in cells)
+
+    def near(self, kind: AgentKind, radius: float) -> MoteList:
+        """Return the living free motes of a kind within a radius of this mote, in slot order.
+
+        The space must be continuous: the distance is measured the shorter way round each wrapped
+        axis, the boundary is included, and a free mote of the kind at the centre, this mote
+        itself included, is among them. In a synchronous rule, where the motes were when the pass
+        began.
+        """
+        frame = _current()
+        slots = frame.access.near(kind.name, self.position, radius)
+        _spend_work(len(slots))
+        return MoteList(ModelMote(kind.name, slot) for slot in slots)
 
     def occupants(self, kind: AgentKind) -> MoteList:
         """Return the living free motes of a kind on a patch, in slot order."""
@@ -2008,7 +2049,7 @@ def _tier_spaces(
 
 def _lattice_of(
     declaration: _Declaration,
-    given: _Space | _SmallWorld | _Sphere | _Topopolis | _RingSystem | None,
+    given: _Space | _SmallWorld | _Sphere | _Continuous | _Topopolis | _RingSystem | None,
     values: Values,
     seed: int,
     built: Mapping[int, _Lattice],
@@ -2059,6 +2100,19 @@ def _lattice_of(
             ),
             [],
         )
+    if isinstance(given, _Continuous):
+        dimensions = _whole_size(
+            _number_for("the dimensions of the continuous space", given.dimensions, values),
+        )
+        extent = _number_for("the extent of the continuous space", given.extent, values)
+        bin_size = _number_for("the bin of the continuous space", given.bin_size, values)
+        if callable(given.wrap):
+            with _with_values(values):
+                wrapped = given.wrap()
+        else:
+            wrapped = given.wrap
+        axes = [_motes.ContinuousAxis(extent, wrap=wrapped)] * dimensions
+        return _motes.ContinuousSpace(axes, bin_size), []
     if isinstance(given, _Sphere):
         frequency = _whole_size(_number_for("the frequency of the sphere", given.frequency, values))
         return _motes.GeodesicSphere(frequency), []
@@ -2503,7 +2557,7 @@ class _TierMembers:
 
     def _declare_space(
         self,
-        space: _Space | _SmallWorld | _Sphere | _Topopolis | _RingSystem,
+        space: _Space | _SmallWorld | _Sphere | _Continuous | _Topopolis | _RingSystem,
     ) -> None:
         tier = self._own()
         if tier.space is not None:
@@ -2550,6 +2604,31 @@ class _TierMembers:
 
         """
         self._declare_space(_Sphere(frequency))
+
+    def continuous(
+        self,
+        dimensions: SpaceSize,
+        extent: SpaceSize,
+        bin_size: SpaceSize,
+        *,
+        wrapped: bool | Callable[[], bool] = True,
+    ) -> None:
+        """Declare the space: a continuous space of `dimensions` axes, each `extent` long.
+
+        It is cut into cubic bins of side `bin_size`, which are its cells. A position is any point
+        with a coordinate per axis in [0, extent), held exactly; along a wrapped axis a position
+        past one end is folded back in, and along an open one it is refused. `near` finds the free
+        motes within a radius by visiting only the bins a ball can reach.
+
+        `dimensions` is a number, a parameter or a function of no arguments, a whole number of at
+        least 1; `extent` and `bin_size` likewise, finite and positive. `wrapped` says whether
+        every axis wraps, or is a function of no arguments called once for each world.
+
+        Raises:
+            RuntimeError: When the model already has a space.
+
+        """
+        self._declare_space(_Continuous(dimensions, extent, bin_size, wrapped))
 
     def small_world(
         self,

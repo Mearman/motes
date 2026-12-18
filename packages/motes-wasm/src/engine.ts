@@ -210,6 +210,12 @@ export interface EngineAtlasHandle {
   tierSlots: (tier: number, kind: string) => Float64Array;
   tierPositionOf: (tier: number, kind: string, slot: number) => Float64Array;
   tierOccupants: (tier: number, kind: string, cell: number) => Float64Array;
+  tierWithinRadius: (
+    tier: number,
+    kind: string,
+    centre: Float64Array,
+    radius: number,
+  ) => Float64Array;
   watermarks: () => Float64Array;
   serialise: () => Uint8Array;
   load: (bytes: Uint8Array) => void;
