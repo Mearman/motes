@@ -590,6 +590,68 @@ def test_a_model_analysis_equals_the_one_performed_by_the_caller() -> None:
     )
 
 
+@pytest.mark.parametrize(
+    "method",
+    [
+        {"name": "morris", "levels": 4, "trajectories": 3},
+        {"name": "sobol", "samples": 8, "resamples": 20},
+    ],
+    ids=["morris", "sobol"],
+)
+@pytest.mark.parametrize("count", [2, SHARDS, 7])
+def test_analysis_shards_merge_into_the_unsharded_analysis(
+    method: dict[str, object],
+    count: int,
+) -> None:
+    """Every shard's records, merged, give the indices of the whole analysis, bit for bit."""
+    options = {
+        "model": "life",
+        "values": {"size": SIZE},
+        "ranges": {"density": {"min": 0.1, "max": 0.6}},
+        "ticks": TICKS,
+        "metric": "density",
+        "replicates": 2,
+        "seed": SEED,
+        "method": method,
+    }
+    whole = motes.search.analyse(options)
+    shards = [
+        motes.search.analyse_shard({**options, "shard": {"index": index, "count": count}})
+        for index in range(1, count + 1)
+    ]
+    expect.true(all(shards), "every shard to hold runs")
+    expect.equal(motes.search.merge_analysis(options, shards[::-1]), whole)
+    expect.equal(
+        sum(len(shard) for shard in shards),
+        len(motes.search.analysis_runs(options)),
+    )
+    with pytest.raises(motes.MotesError):
+        motes.search.merge_analysis(options, shards[1:])
+    with pytest.raises(motes.MotesError):
+        motes.search.merge_analysis(options, [*shards, shards[0]])
+    with pytest.raises(motes.MotesError):
+        motes.search.analyse({**options, "shard": {"index": 1, "count": count}})
+
+
+def test_a_sharded_analysis_over_a_space_is_performed_by_the_caller() -> None:
+    """The runs of a shard of an analysis over a space are the caller's, as for a whole one."""
+    options = {
+        "space": {"a": {"kind": "real", "min": 0, "max": 1}, "b": {"kind": "real", "min": 0, "max": 1}},
+        "metric": "value",
+        "seed": 1,
+        "method": {"name": "sobol", "samples": 8},
+    }
+
+    def value(values: Values, _seed: int) -> Metrics:
+        return {"value": number(values["a"]) + 2 * number(values["b"])}
+
+    shards = [
+        motes.search.analyse_shard({**options, "shard": {"index": index, "count": 2}}, value)
+        for index in (1, 2)
+    ]
+    expect.equal(motes.search.merge_analysis(options, shards), motes.search.analyse(options, value))
+
+
 def test_the_readme_models_example_runs_as_it_says() -> None:
     """The README holds readme_models_example.py verbatim, and its results are as it says."""
     example = Path(__file__).with_name("readme_models_example.py").read_text(encoding="utf-8")
