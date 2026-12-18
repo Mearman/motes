@@ -1,5 +1,6 @@
 import { expect } from "@playwright/test";
 import { test } from "./support/stall-diagnostics.ts";
+import { CODE_HEADINGS, codeLink } from "./support/code-links.ts";
 import { storeLayout } from "./support/dock.ts";
 import { CONTRAST_HELPERS } from "./support/page-contrast.ts";
 import { settleColours } from "./support/settle.ts";
@@ -59,6 +60,34 @@ function pageText(): string {
     if (count === 0) problems.push("no text was found to measure");
     return problems;
   })()`;
+}
+
+/** The pages of a model written as code, opened before Run: the source panel with no blocks and the line saying why, and the stage and the panels drawn from a world each saying why they are empty. */
+const CODE_PAGES = [
+  { heading: CODE_HEADINGS.typescript, link: await codeLink("typescript") },
+  { heading: CODE_HEADINGS.python, link: await codeLink("python") },
+] as const;
+
+for (const scheme of SCHEMES) {
+  for (const { heading, link } of CODE_PAGES) {
+    test(`every run of text and every icon on the page of a ${heading.toLowerCase()} contrasts with its background in the ${scheme} scheme`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.setViewportSize(WINDOW);
+      await storeLayout(page, {
+        active: { bottom: "plots" },
+        bottomOpen: true,
+        placement: { source: "right" },
+        rightOpen: true,
+      });
+      await page.goto(`/${link}`);
+      await expect(page.getByText(/^No blocks: /u)).toBeVisible({ timeout: OPEN_MS });
+      await expect(page.getByText(/^Nothing to show/u).first()).toBeVisible();
+      await settleColours(page);
+      expect(await page.evaluate<readonly string[]>(pageText())).toEqual([]);
+    });
+  }
 }
 
 for (const scheme of SCHEMES) {
