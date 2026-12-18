@@ -7,7 +7,7 @@ import motes
 import pytest
 
 from . import expect
-from ._manifest import bits, fnv1a64, load_manifest
+from ._manifest import bits, fnv1a64, load_baselines
 from .test_document_corpus import build_of, corpus_directory
 
 # The snapshot is compared on the first ticks, where the couplings first act, then every tenth.
@@ -17,7 +17,8 @@ CHECK_EVERY = 10
 
 def test_the_template_reaches_the_registered_snapshot_and_the_baseline_metrics() -> None:
     """Each compared snapshot equals the registered model's, and so do the baseline's metrics."""
-    baseline = load_manifest()["baselines"]["heavens-river"]
+    by_seed = load_baselines()["heavens-river"]
+    baseline = by_seed[min(by_seed)]
     world = build_of(corpus_directory() / "heavens-river.py")(baseline["seed"], None)
     registered = motes.models.create("heavens-river", seed=baseline["seed"])
     expect.equal(fnv1a64(world.serialise()), fnv1a64(registered.serialise()))

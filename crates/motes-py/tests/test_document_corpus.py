@@ -14,7 +14,7 @@ import motes
 import pytest
 
 from . import expect
-from ._manifest import bits, fnv1a64
+from ._manifest import bits, fnv1a64, load_baselines
 from .test_scenarios import digest_doubles
 
 if TYPE_CHECKING:
@@ -24,7 +24,6 @@ if TYPE_CHECKING:
 
 ROOT = Path(__file__).resolve().parents[3]
 MANIFEST = ROOT / "test" / "fixtures" / "document" / "corpus.json"
-MANIFEST_V3 = ROOT / "crates" / "motes" / "tests" / "golden" / "v3_manifest.json"
 # What a document carries of a registered model: not its title, summary, category or baseline ticks.
 DECLARED = ("id", "parameters", "defaults", "layers", "agentLayers")
 DIRECTORY_VARIABLE = "MOTES_CORPUS_DIR"
@@ -115,9 +114,7 @@ def test_the_printed_python_matches_the_printed_typescript(case: dict[str, objec
 @pytest.mark.parametrize("case", registered_cases(), ids=lambda case: str(case["id"]))
 def test_the_printed_python_reproduces_the_stored_baseline(case: dict[str, object]) -> None:
     """A gallery form's metric bits and agent readouts equal the registered baseline."""
-    baselines = json.loads(MANIFEST_V3.read_text(encoding="utf-8"))["baselines"]
-    baseline = baselines[str(case["registered"])]
-    expect.equal(case["seed"], baseline["seed"])
+    baseline = load_baselines()[str(case["registered"])][cast("int", case["seed"])]
     expect.equal(case["ticks"], baseline["ticks"])
     world = build_of(corpus_directory() / f"{case['id']}.py")(cast("int", case["seed"]), None)
     world.run(cast("int", case["ticks"]))
