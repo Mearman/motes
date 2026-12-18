@@ -18,7 +18,7 @@ test("the bottom panel at its tallest leaves the world and the run controls room
   await separator.focus();
   await page.keyboard.press("End");
 
-  const world = page.getByTestId("world-canvas");
+  const world = page.locator("main canvas").first();
   await expect
     .poll(async () => (await world.boundingBox())?.height ?? 0)
     .toBeGreaterThanOrEqual(WORLD_MIN_PX);
