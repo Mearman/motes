@@ -63,6 +63,20 @@ const GENETIC: Experiment = {
   searcher: { name: "genetic", populationSize: 4 },
 };
 
+/**
+ * The searchers the other fixtures leave out, each over the life experiment above with a larger budget: `motes search life --param size=8 --param-range density=0.1:0.6 --searcher NAME --objective density:max --budget 16 --replicates 2 --seed 3 --ticks 5 --batch-size 2 --base-url https://mearman.github.io/motes/`. Annealing, CMA-ES and Bayesian optimisation choose each batch from the results of the last, so a wrong order of telling would change their candidates.
+ */
+const OTHER_SEARCHERS = [
+  ["sobol", { name: "sobol" }],
+  ["annealing", { name: "annealing" }],
+  ["cmaes", { name: "cmaes" }],
+  ["bayesian", { name: "bayesian" }],
+] as const;
+
+function searcherExperiment(searcher: Experiment["searcher"]): Experiment {
+  return { ...LIFE, budget: 16, searcher };
+}
+
 /** Evaluators that perform runs with the engine but finish them in an order a seeded generator shuffles. */
 interface Shuffled {
   readonly evaluators: readonly Evaluator[];
@@ -172,6 +186,33 @@ describe("the experiment worker pool", () => {
       expect(jsonlText(rows)).toBe(fixture(`${name}.jsonl`));
       expect(csvText(rows)).toBe(fixture(`${name}.csv`));
       search[Symbol.dispose]();
+    },
+  );
+
+  it.each(OTHER_SEARCHERS)(
+    "writes the %s search's sequential log and the JSON-lines log `motes search` writes, whatever the worker count and completion order, with a share link on every row",
+    async (name, searcher) => {
+      const experiment = searcherExperiment(searcher);
+      const expected = sequentialLog(searchOptions(experiment));
+      const runs = await Promise.all(
+        WORKER_COUNTS.map(async (workers) => pooled(experiment, workers)),
+      );
+      const written = await Promise.all(
+        runs.map(async ({ search, state }) => {
+          expect(state).toBe("done");
+          expect(search.logJson()).toBe(expected);
+          const { log } = search.outcome();
+          const rows = await logRows(experiment, log, BASE);
+          search[Symbol.dispose]();
+
+          return rows;
+        }),
+      );
+      for (const rows of written) {
+        expect(rows).toHaveLength(experiment.budget);
+        expect(rows.every((row) => row.link.startsWith(`${BASE}#/run/`))).toBe(true);
+        expect(jsonlText(rows)).toBe(fixture(`life-${name}.jsonl`));
+      }
     },
   );
 

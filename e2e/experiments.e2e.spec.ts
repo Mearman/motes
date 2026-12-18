@@ -26,6 +26,9 @@ const LIFE_SEARCH = {
   ticks: 5,
   values: { size: 8 },
 } as const;
+/** The searchers the fixtures of the other searchers cover, each over the life experiment with this many runs: `motes search life --param size=8 --param-range density=0.1:0.6 --searcher NAME --objective density:max --budget 16 --replicates 2 --seed 3 --ticks 5 --batch-size 2 --base-url https://mearman.github.io/motes/`. */
+const OTHER_SEARCHERS = ["sobol", "annealing", "cmaes", "bayesian"] as const;
+const OTHER_BUDGET = "16";
 const WORKERS = "3";
 const RUN_PREFIX = "#/run/";
 /** The viewer builds and steps the run before it shows the digest. */
@@ -48,11 +51,21 @@ function sequentialLog(): readonly EvaluationRecord[] {
   }
 }
 
+/** What of the life experiment differs from the random search's fixture. */
+interface LifeSearchOptions {
+  /** The engine's name of the searcher. */
+  readonly searcher?: string;
+  /** The most model runs to spend. */
+  readonly budget?: string;
+}
+
 /**
- * Sets the life experiment of the command line's fixture through the form.
+ * Sets the life experiment of the command line's fixtures through the form.
  * @param page - The experiment page of a new life experiment.
+ * @param options - The searcher and budget where they differ from the random search's fixture.
  */
-async function fillLifeSearch(page: Page): Promise<void> {
+async function fillLifeSearch(page: Page, options: LifeSearchOptions = {}): Promise<void> {
+  const { searcher = "random", budget = "6" } = options;
   const size = page.getByRole("group", { name: "size", exact: true });
   await size.getByLabel("Treatment").selectOption("fix");
   await size.getByLabel("size value").fill("8");
@@ -63,8 +76,8 @@ async function fillLifeSearch(page: Page): Promise<void> {
   const objective = page.getByRole("group", { name: "Objective 1" });
   await objective.getByLabel("Metric").selectOption("density");
   await objective.getByLabel("Direction").selectOption("maximise");
-  await page.getByLabel("Searcher").selectOption("random");
-  await page.getByLabel("Budget").fill("6");
+  await page.getByLabel("Searcher").selectOption(searcher);
+  await page.getByLabel("Budget").fill(budget);
   await page.getByLabel("Replicates").fill("2");
   await page.getByLabel("Search seed").fill("3");
   await page.getByLabel("Batch size").fill("2");
@@ -186,6 +199,47 @@ test("the shards of a sensitivity analysis, performed one after another and merg
     timeout: SEARCH_MS,
   });
 });
+
+for (const searcher of OTHER_SEARCHERS) {
+  // The work is the random search's, a few runs of a few ticks on a small lattice, so the limit only guards against a hang, as it does for the random search above.
+  test(`a ${searcher} search on a real worker pool writes the command line's bytes with a share link on every row`, async ({
+    page,
+  }) => {
+    test.setTimeout(SEARCH_MS);
+    await page.goto("/#/experiments/model/life");
+    await fillLifeSearch(page, { searcher, budget: OTHER_BUDGET });
+    await page.getByLabel("Workers").fill(WORKERS);
+    await page.getByRole("button", { name: "Run the search" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Done." })).toBeVisible({
+      timeout: SEARCH_MS,
+    });
+
+    const downloading = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Download the log (JSON lines)" }).click();
+    const path = await (await downloading).path();
+    const written = readFileSync(path, "utf8").replaceAll(new URL("/", page.url()).href, CLI_BASE);
+    const cliLog = readFileSync(
+      join(import.meta.dirname, "..", "app", "test", "fixtures", "cli", `life-${searcher}.jsonl`),
+      "utf8",
+    );
+    expect(written).toBe(cliLog);
+    const links = written
+      .trimEnd()
+      .split("\n")
+      .map((line): unknown => JSON.parse(line))
+      .map((row) =>
+        typeof row === "object" && row !== null && "link" in row ? row.link : undefined,
+      );
+    expect(links).toHaveLength(Number(OTHER_BUDGET));
+    expect(
+      links.every((link) => typeof link === "string" && link.startsWith(`${CLI_BASE}#/run/`)),
+    ).toBe(true);
+    // Every run of the table opens in the viewer through a link of its own.
+    await expect(
+      page.getByRole("link", { name: /^Open run \d+\/\d+ in the viewer$/u }),
+    ).toHaveCount(Number(OTHER_BUDGET));
+  });
+}
 
 test("a worked example opens filled in and finds the reservoir's lowest safe dam in one click", async ({
   page,
