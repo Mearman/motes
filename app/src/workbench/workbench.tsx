@@ -138,12 +138,14 @@ export function Workbench(props: WorkbenchProps): ReactElement {
   const status = useWorkbenchStatus();
   const narrow = useMediaQuery(NARROW_QUERY, false, { getInitialValueInEffect: false });
   const { height: mainHeight, ref: mainRef } = useElementSize();
-  // The panel is as tall as the user set it, shortened while the area cannot also hold the page at its least height; the height is set in CSS (`bottomPanel`) so it is right from the first paint, and the measurement only bounds the separator.
+  // The panel is as tall as the user set it, shortened while the area (the main element's border box, which holds the header's and the status bar's room as padding) cannot also hold the page at its least height; the height is set in CSS (`bottomPanel`) so it is right from the first paint, and the measurement only bounds the separator.
   const bottomMax = Math.max(
     BOTTOM_HEIGHT.min,
     Math.min(
       BOTTOM_HEIGHT.max,
-      mainHeight === 0 ? BOTTOM_HEIGHT.max : mainHeight - PAGE_MIN_HEIGHT_PX,
+      mainHeight === 0
+        ? BOTTOM_HEIGHT.max
+        : mainHeight - HEADER_HEIGHT - STATUS_HEIGHT - PAGE_MIN_HEIGHT_PX,
     ),
   );
   const bottomHeight = Math.min(layout.bottomHeight, bottomMax);
