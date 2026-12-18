@@ -168,6 +168,7 @@ export function ModelPage(props: ModelPageProps): ReactElement {
   // An edit of a block model's document runs on the stage as the program it prints, from then on.
   const [printed, setPrinted] = useState<PrintedModel>();
   const { ref: panesRef, width: panesWidth } = useElementSize();
+  const narrowTabsRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let current = true;
@@ -269,10 +270,20 @@ export function ModelPage(props: ModelPageProps): ReactElement {
             defaultValue="parameters"
             hidden={narrowPane !== "stage"}
             keepMounted
+            ref={narrowTabsRef}
           >
             <Tabs.List className={narrowTabList}>
               {NARROW_TABS.map((tab) => (
-                <Tabs.Tab className={narrowTab} key={tab.value} size="xs" value={tab.value}>
+                <Tabs.Tab
+                  className={narrowTab}
+                  key={tab.value}
+                  onClick={() => {
+                    // The tabs sit under a world that fills the screen, in a column that scrolls as a whole: pressing one takes the column to its tab row, so the panel it opens is what is on screen. A tab already open is pressed to the same effect.
+                    narrowTabsRef.current?.scrollIntoView({ block: "start" });
+                  }}
+                  size="xs"
+                  value={tab.value}
+                >
                   {tab.label}
                 </Tabs.Tab>
               ))}
