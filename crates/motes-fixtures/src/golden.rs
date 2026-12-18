@@ -411,7 +411,8 @@ const CONTINUOUS_BINS: [f64; 2] = [1.0, 0.75];
 
 /// The wrap patterns of a golden continuous space, each with its label: every axis wrapped, every axis bounded, and from two dimensions alternating with the first axis wrapped.
 fn continuous_wrap_patterns(dimensions: usize) -> Vec<(&'static str, Vec<bool>)> {
-    let mut patterns = vec![("wrapped", vec![true; dimensions]), ("bounded", vec![false; dimensions])];
+    let mut patterns =
+        vec![("wrapped", vec![true; dimensions]), ("bounded", vec![false; dimensions])];
     if dimensions > 1 {
         patterns.push(("mixed", (0..dimensions).map(|axis| axis.is_multiple_of(2)).collect()));
     }

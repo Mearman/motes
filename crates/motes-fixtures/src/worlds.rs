@@ -464,9 +464,7 @@ pub mod radius {
         Ok(WorldSpec {
             space: space()?,
             seed: SEED,
-            kinds: vec![
-                KindSpec::free(KIND).field(CHARGE, FieldSpec::f64(0.0).conserved(QUANTUM)),
-            ],
+            kinds: vec![KindSpec::free(KIND).field(CHARGE, FieldSpec::f64(0.0).conserved(QUANTUM))],
             systems: vec![
                 SystemSpec::sequential("jostle", KIND, jostle),
                 SystemSpec::synchronous("share", KIND, share),
