@@ -49,6 +49,33 @@ describe("a model's printed TypeScript", () => {
     );
   });
 
+  it("takes out what is types alone in a model written by hand, as the TypeScript compiler does", () => {
+    const written = [
+      'import type { ModelWorld } from "@mearman/motes-wasm";',
+      'import { model, type ModelMote, u8 } from "@mearman/motes-wasm/model";',
+      "interface Settings {",
+      "  readonly size?: number;",
+      "}",
+      "export type Size = number;",
+      "type Pair<T> = readonly [T, T];",
+      "const settings: Settings = { size: 8 };",
+      "const pair = [1, 2] as Pair<number>;",
+      "const checked = { size: 4 } satisfies Settings;",
+      "function first<T>(values: readonly T[], fallback?: T): T {",
+      "  return values[0] ?? fallback!;",
+      "}",
+      'const life = model("life", {});',
+      'const cell = life.patches("cell", { alive: u8(0) });',
+      "export const keep = (me: ModelMote): ModelWorld | undefined => undefined;",
+      "export const sizes = [settings.size, checked.size, first<number>(pair)];",
+      "export const build = life.build;",
+      "",
+    ].join("\n");
+    expect(withoutTypes(written).replaceAll(/\s+/gu, "")).toBe(
+      compilerWithoutTypes(written).replaceAll(/\s+/gu, ""),
+    );
+  });
+
   it("refuses text with no import of the model API", async () => {
     await expect(loadPrintedModel("export const build = 1;\n")).rejects.toThrow("no import");
   });
