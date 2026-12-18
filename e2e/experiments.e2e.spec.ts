@@ -142,9 +142,9 @@ async function analyseShard(page: Page, index: string): Promise<string> {
   await page.getByLabel("Shard", { exact: true }).fill(index);
   await page.getByLabel("of shards", { exact: true }).fill("2");
   await page.getByRole("button", { name: "Analyse sensitivity" }).click();
-  await expect(page.getByRole("status").filter({ hasText: `Shard ${index} of 2 done` })).toBeVisible(
-    { timeout: SEARCH_MS },
-  );
+  await expect(
+    page.getByRole("status").filter({ hasText: `Shard ${index} of 2 done` }),
+  ).toBeVisible({ timeout: SEARCH_MS });
   const downloading = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download the analysis runs (JSON lines)" }).click();
 

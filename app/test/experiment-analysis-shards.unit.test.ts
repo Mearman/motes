@@ -1,4 +1,9 @@
-import { analyseSensitivity, createAnalysis, evaluateRun, mergeAnalysisLogs } from "@mearman/motes-wasm";
+import {
+  analyseSensitivity,
+  createAnalysis,
+  evaluateRun,
+  mergeAnalysisLogs,
+} from "@mearman/motes-wasm";
 import type { EvaluationRecord } from "@mearman/motes-wasm";
 import { describe, expect, it } from "vitest";
 import { analysisOptions, searchOptions, WHOLE } from "../src/experiments/experiment.ts";
@@ -53,25 +58,28 @@ describe("a sharded sensitivity analysis in the app", () => {
   it.each([
     ["morris", life({ levels: 4, name: "morris", trajectories: 3 })],
     ["sobol", life({ name: "sobol", resamples: 20, samples: 8 })],
-  ] as const)("merges the shards of a %s analysis into the unsharded indices", async (_, experiment) => {
-    const whole = analyseSensitivity(analysisOptions(experiment, WHOLE));
-    await Promise.all(
-      SHARD_COUNTS.map(async (count) => {
-        const shards = await Promise.all(
-          Array.from({ length: count }, async (__, position) =>
-            perform(experiment, { count, index: position + 1 }),
-          ),
-        );
-        expect(shards.every((shard) => shard.length > 0)).toBe(true);
-        expect(mergeAnalysisLogs(analysisOptions(experiment, WHOLE), shards.toReversed())).toEqual(
-          whole,
-        );
-        expect(() =>
-          mergeAnalysisLogs(analysisOptions(experiment, WHOLE), shards.slice(1)),
-        ).toThrow(RangeError);
-      }),
-    );
-  });
+  ] as const)(
+    "merges the shards of a %s analysis into the unsharded indices",
+    async (_, experiment) => {
+      const whole = analyseSensitivity(analysisOptions(experiment, WHOLE));
+      await Promise.all(
+        SHARD_COUNTS.map(async (count) => {
+          const shards = await Promise.all(
+            Array.from({ length: count }, async (__, position) =>
+              perform(experiment, { count, index: position + 1 }),
+            ),
+          );
+          expect(shards.every((shard) => shard.length > 0)).toBe(true);
+          expect(
+            mergeAnalysisLogs(analysisOptions(experiment, WHOLE), shards.toReversed()),
+          ).toEqual(whole);
+          expect(() =>
+            mergeAnalysisLogs(analysisOptions(experiment, WHOLE), shards.slice(1)),
+          ).toThrow(RangeError);
+        }),
+      );
+    },
+  );
 
   it("writes every run of a shard as a log row with a share link that reads back to its records", async () => {
     const experiment = life({ levels: 4, name: "morris", trajectories: 3 });

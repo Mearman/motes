@@ -283,29 +283,29 @@ Takes the shard logs as positional arguments. It reads them, checks that togethe
 
 Takes the model's id as a positional argument and prints one JSON object.
 
-| Flag            | Value                          | Default                         | What it does                                                               |
-| --------------- | ------------------------------ | ------------------------------- | -------------------------------------------------------------------------- |
-| `--param`       | `NAME=VALUE`                   | model defaults                  | Fixes a parameter. Repeat once per parameter.                              |
-| `--method`      | `morris` or `sobol`            | required                        | The analysis method.                                                       |
-| `--objective`   | `METRIC`                       | required                        | The metric whose sensitivity is analysed.                                  |
-| `--samples`     | `N`                            | `10` for Morris, `64` for Sobol | Morris: the number of trajectories. Sobol: the rows of each sample matrix. |
-| `--levels`      | `L`                            | `4`                             | Morris: the levels per parameter, an even number.                          |
-| `--seed`        | `S`                            | `1`                             | The seed of the design and of the replicates.                              |
-| `--replicates`  | `R`                            | `1`                             | Model runs per design point, averaged.                                     |
-| `--ticks`       | `N`                            | the model's baseline            | How many ticks each run lasts.                                             |
-| `--param-range` | `NAME=MIN:MAX` or `NAME=A,B,C` | none, repeat                    | Analyses a parameter. At least one is required.                            |
+| Flag            | Value                          | Default                         | What it does                                                                                     |
+| --------------- | ------------------------------ | ------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `--param`       | `NAME=VALUE`                   | model defaults                  | Fixes a parameter. Repeat once per parameter.                                                    |
+| `--method`      | `morris` or `sobol`            | required                        | The analysis method.                                                                             |
+| `--objective`   | `METRIC`                       | required                        | The metric whose sensitivity is analysed.                                                        |
+| `--samples`     | `N`                            | `10` for Morris, `64` for Sobol | Morris: the number of trajectories. Sobol: the rows of each sample matrix.                       |
+| `--levels`      | `L`                            | `4`                             | Morris: the levels per parameter, an even number.                                                |
+| `--seed`        | `S`                            | `1`                             | The seed of the design and of the replicates.                                                    |
+| `--replicates`  | `R`                            | `1`                             | Model runs per design point, averaged.                                                           |
+| `--ticks`       | `N`                            | the model's baseline            | How many ticks each run lasts.                                                                   |
+| `--param-range` | `NAME=MIN:MAX` or `NAME=A,B,C` | none, repeat                    | Analyses a parameter. At least one is required.                                                  |
 | `--shard`       | `i/n`                          | `1/1`                           | Runs only the model runs of shard `i` of `n` and writes them as a log for `motes analyse merge`. |
-| `--out`         | `FILE`                         | standard output                 | Writes the result, or the shard log, here.                                 |
-| `--base-url`    | `URL`                          | none                            | Puts this address before the share link of every run in a shard log.       |
-| `--jobs`        | `J`                            | `1`                             | Worker threads. The result is the same whatever the number.                |
+| `--out`         | `FILE`                         | standard output                 | Writes the result, or the shard log, here.                                                       |
+| `--base-url`    | `URL`                          | none                            | Puts this address before the share link of every run in a shard log.                             |
+| `--jobs`        | `J`                            | `1`                             | Worker threads. The result is the same whatever the number.                                      |
 
 ### `motes analyse merge`
 
 Takes the shard logs of one analysis as positional arguments. It reads them, checks that they are of the same analysis and together hold every run of its design exactly once, and prints the object `motes analyse` prints for the whole analysis.
 
-| Flag    | Value  | Default         | What it does                      |
-| ------- | ------ | --------------- | --------------------------------- |
-| `--out` | `FILE` | standard output | Writes the indices here.          |
+| Flag    | Value  | Default         | What it does             |
+| ------- | ------ | --------------- | ------------------------ |
+| `--out` | `FILE` | standard output | Writes the indices here. |
 
 ### `motes link`
 
