@@ -7,6 +7,8 @@ import { viewControl } from "./support/views.ts";
 const WINDOW = { height: 1080, width: 1920 };
 /** Opening the model page on a loaded machine; this only guards against a hang. */
 const OPEN_MS = 60_000;
+/** How long a step of the tick takes to show once its key is pressed, with room for a loaded machine. */
+const TICK_SETTLE_MS = 1000;
 
 /** One divider of the model page, found by its accessible name. */
 interface Divider {
@@ -92,11 +94,14 @@ for (const divider of DIVIDERS) {
     await expect.poll(value).toBe(least);
     await page.keyboard.press("ArrowRight");
     await expect.poll(value).toBeGreaterThan(least);
-    await page.keyboard.press("ArrowLeft");
-    await expect.poll(value).toBe(least);
+    // Two steps right and one left leave a tick that a step on each key would have moved.
+    await page.keyboard.press("ArrowRight");
     await page.keyboard.press("End");
     await expect.poll(value).toBe(greatest);
-    // The viewer steps the tick on the arrow keys anywhere outside a control that uses them; a separator is one.
+    await page.keyboard.press("ArrowLeft");
+    await expect.poll(value).toBeLessThan(greatest);
+    // The viewer steps the tick on the arrow keys anywhere outside a control that uses them, and a separator is one. A step comes back from the runner a moment after the key, so the tick is read once that moment has passed.
+    await page.waitForTimeout(TICK_SETTLE_MS);
     await expect(page.getByTestId("metrics")).toContainText("Tick 0");
   });
 }
