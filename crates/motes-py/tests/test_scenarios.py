@@ -18,7 +18,7 @@ import motes
 import pytest
 
 from . import expect
-from ._manifest import bits, fnv1a64, load_manifest
+from ._manifest import bits, fnv1a64, load_baselines, load_manifest
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -124,23 +124,24 @@ def best(outcome: SearchOutcome) -> float:
     )
 
 
-def test_every_registered_model_reproduces_its_baseline() -> None:
-    """Each of the 33 registered models has a v3_manifest baseline, reproduced to the bit."""
-    stored = load_manifest()["baselines"]
+def test_every_registered_model_reproduces_its_baseline_at_every_baseline_seed() -> None:
+    """Each registered model has a v3_manifest baseline at every seed, reproduced to the bit."""
+    stored = load_baselines()
     listed = [model["id"] for model in motes.models.list()]
     expect.equal(len(listed), REGISTERED_MODEL_COUNT)
     expect.true("heavens-river" in listed, "heavens-river to be registered")
     expect.equal(listed, list(stored))
-    for model_id, entry in stored.items():
-        if not isinstance(entry, dict):
-            message = f"{model_id} has no baseline"
-            raise TypeError(message)
-        metrics = motes.models.evaluate(model_id, seed=entry["seed"], ticks=entry["ticks"])
-        expect.equal(
-            {name: bits(value) for name, value in metrics.items()},
-            {name: metric["bits"] for name, metric in entry["metrics"].items()},
-        )
-        expect.equal(agent_readouts(model_id, entry["seed"], entry["ticks"]), entry["agents"])
+    for model_id, by_seed in stored.items():
+        for seed, entry in by_seed.items():
+            metrics = motes.models.evaluate(model_id, seed=seed, ticks=entry["ticks"])
+            expect.equal(
+                {(model_id, seed): {name: bits(value) for name, value in metrics.items()}},
+                {(model_id, seed): {n: metric["bits"] for n, metric in entry["metrics"].items()}},
+            )
+            expect.equal(
+                {(model_id, seed): agent_readouts(model_id, seed, entry["ticks"])},
+                {(model_id, seed): entry["agents"]},
+            )
 
 
 def agent_readouts(model_id: str, seed: int, ticks: int) -> list[dict[str, object]]:

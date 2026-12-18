@@ -45,47 +45,75 @@ function isAgents(value: unknown): value is BaselineAgents {
   );
 }
 
-/**
- * The stored baselines of the registered models, read from `crates/motes/tests/golden/v3_manifest.json`, which the engine's own tests keep equal to the shipped models.
- * @returns Each model's baseline by its id.
- * @throws TypeError when the file is not shaped as the engine writes it.
- */
-export function readBaselines(): Readonly<Record<string, Baseline>> {
+function readManifestBaselines(): Readonly<Record<string, Readonly<Record<string, Baseline>>>> {
   const parsed: unknown = JSON.parse(readFileSync(BASELINES, "utf8"));
   if (!isRecord(parsed) || !isRecord(parsed.baselines)) {
     throw new TypeError("v3_manifest.json has no baselines");
   }
 
   return Object.fromEntries(
-    Object.entries(parsed.baselines).map(([id, entry]) => {
-      if (
-        !isRecord(entry) ||
-        typeof entry.seed !== "number" ||
-        typeof entry.ticks !== "number" ||
-        !isRecord(entry.metrics) ||
-        !Array.isArray(entry.agents) ||
-        !entry.agents.every(isAgents)
-      ) {
-        throw new TypeError(`the baseline of ${id} is malformed`);
+    Object.entries(parsed.baselines).map(([id, bySeed]) => {
+      if (!isRecord(bySeed)) {
+        throw new TypeError(`the baselines of ${id} are malformed`);
       }
 
       return [
         id,
-        {
-          agents: entry.agents,
-          metrics: Object.fromEntries(
-            Object.entries(entry.metrics).map(([name, metric]) => {
-              if (!isRecord(metric) || typeof metric.bits !== "string") {
-                throw new TypeError(`the baseline of ${id} has no bits for ${name}`);
-              }
+        Object.fromEntries(
+          Object.entries(bySeed).map(([seed, entry]) => {
+            if (
+              !isRecord(entry) ||
+              entry.seed !== Number(seed) ||
+              typeof entry.ticks !== "number" ||
+              !isRecord(entry.metrics) ||
+              !Array.isArray(entry.agents) ||
+              !entry.agents.every(isAgents)
+            ) {
+              throw new TypeError(`the baseline of ${id} at seed ${seed} is malformed`);
+            }
 
-              return [name, metric.bits];
-            }),
-          ),
-          seed: entry.seed,
-          ticks: entry.ticks,
-        },
+            return [
+              seed,
+              {
+                agents: entry.agents,
+                metrics: Object.fromEntries(
+                  Object.entries(entry.metrics).map(([name, metric]) => {
+                    if (!isRecord(metric) || typeof metric.bits !== "string") {
+                      throw new TypeError(
+                        `the baseline of ${id} at seed ${seed} has no bits for ${name}`,
+                      );
+                    }
+
+                    return [name, metric.bits];
+                  }),
+                ),
+                seed: entry.seed,
+                ticks: entry.ticks,
+              },
+            ];
+          }),
+        ),
       ];
+    }),
+  );
+}
+
+/**
+ * The stored baselines of the registered models at the lowest seed the manifest holds, which the gallery and application checks run: they pin each case's own seed against the baseline's, so a case moved to another seed fails there.
+ * The manifest is `crates/motes/tests/golden/v3_manifest.json`, which the engine's own tests keep equal to the shipped models at every baseline seed.
+ * @returns Each model's baseline by its id.
+ * @throws TypeError when the file is not shaped as the engine writes it or holds a model with no seed.
+ */
+export function readBaselines(): Readonly<Record<string, Baseline>> {
+  return Object.fromEntries(
+    Object.entries(readManifestBaselines()).map(([id, bySeed]) => {
+      const lowest = Object.keys(bySeed).toSorted((a, b) => Number(a) - Number(b))[0];
+      const baseline = lowest === undefined ? undefined : bySeed[lowest];
+      if (baseline === undefined) {
+        throw new TypeError(`the manifest holds no baseline of ${id}`);
+      }
+
+      return [id, baseline];
     }),
   );
 }

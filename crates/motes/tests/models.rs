@@ -292,10 +292,16 @@ fn stored_baselines() -> Result<Value, Box<dyn std::error::Error>> {
 }
 
 #[test]
-fn every_model_reproduces_its_stored_baseline_exactly() -> TestResult {
+fn every_model_reproduces_its_stored_baseline_exactly_at_every_baseline_seed() -> TestResult {
     let stored = stored_baselines()?;
     let built = baselines::all()?;
     assert_eq!(golden::first_difference(&stored, &built), None, "{REFRESH}");
+    Ok(())
+}
+
+#[test]
+fn every_model_has_a_stored_baseline_for_each_baseline_seed_and_nothing_else() -> TestResult {
+    let stored = stored_baselines()?;
     let stored_ids: Vec<&String> =
         stored.as_object().ok_or("the stored baselines are not an object")?.keys().collect();
     let mut model_ids: Vec<String> = models()?.into_iter().map(|model| model.id).collect();
@@ -305,6 +311,27 @@ fn every_model_reproduces_its_stored_baseline_exactly() -> TestResult {
         model_ids.iter().collect::<Vec<_>>(),
         "a baseline for exactly the models there are; {REFRESH}"
     );
+    let mut expected: Vec<String> =
+        baselines::BASELINE_SEEDS.iter().map(ToString::to_string).collect();
+    expected.sort();
+    for (id, by_seed) in stored.as_object().into_iter().flatten() {
+        let mut seeds: Vec<String> = by_seed
+            .as_object()
+            .ok_or("a model's baselines are not an object")?
+            .keys()
+            .cloned()
+            .collect();
+        seeds.sort();
+        assert_eq!(
+            seeds, expected,
+            "{id} holds a baseline for exactly the baseline seeds; {REFRESH}"
+        );
+        for (seed, entry) in by_seed.as_object().into_iter().flatten() {
+            assert_eq!(at(entry, "/seed")?.to_string(), *seed, "{id} entry keyed {seed}");
+        }
+    }
+    let distinct: BTreeSet<u32> = baselines::BASELINE_SEEDS.iter().copied().collect();
+    assert_eq!(distinct.len(), baselines::BASELINE_SEEDS.len(), "the baseline seeds are distinct");
     Ok(())
 }
 
@@ -312,12 +339,14 @@ fn every_model_reproduces_its_stored_baseline_exactly() -> TestResult {
 fn the_baseline_entries_have_readable_numbers_matching_their_bits() -> TestResult {
     let stored = stored_baselines()?;
     let mut mismatched = Vec::new();
-    for (id, baseline) in stored.as_object().into_iter().flatten() {
-        for (name, metric) in at(baseline, "/metrics")?.as_object().into_iter().flatten() {
-            let stored_bits = at(metric, "/bits")?;
-            let readable = metric.get("value").map(|value| value.as_f64().map(golden::bits));
-            if readable.is_some_and(|bits| bits.as_ref() != Some(stored_bits)) {
-                mismatched.push(format!("{id}.{name}"));
+    for (id, by_seed) in stored.as_object().into_iter().flatten() {
+        for (seed, baseline) in by_seed.as_object().into_iter().flatten() {
+            for (name, metric) in at(baseline, "/metrics")?.as_object().into_iter().flatten() {
+                let stored_bits = at(metric, "/bits")?;
+                let readable = metric.get("value").map(|value| value.as_f64().map(golden::bits));
+                if readable.is_some_and(|bits| bits.as_ref() != Some(stored_bits)) {
+                    mismatched.push(format!("{id}.{seed}.{name}"));
+                }
             }
         }
     }

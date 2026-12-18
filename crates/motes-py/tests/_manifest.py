@@ -60,3 +60,30 @@ def load_manifest() -> dict[str, Any]:
     expected_hash = fnv1a64(MANIFEST_SCHEMA_DESCRIPTOR.encode("utf-8"))
     expect.equal(data["schemaHash"], expected_hash)
     return data
+
+
+def load_baselines() -> dict[str, dict[int, dict[str, Any]]]:
+    """Return each model's stored baselines by id and then by seed, as the manifest holds them.
+
+    The seeds are the set the Rust engine's `BASELINE_SEEDS` defines, read from the manifest and
+    never copied: every model must hold the same non-empty set, each entry keyed by its own seed.
+    """
+    stored = cast("dict[str, dict[str, dict[str, Any]]]", load_manifest()["baselines"])
+    by_model = {
+        model_id: {int(seed): entry for seed, entry in by_seed.items()}
+        for model_id, by_seed in stored.items()
+    }
+    expect.true(bool(by_model), "baselines for at least one model")
+    seeds = sorted(next(iter(by_model.values())))
+    expect.true(bool(seeds), "baselines for at least one seed")
+    for model_id, by_seed in by_model.items():
+        expect.equal(
+            {model_id: {seed: entry["seed"] for seed, entry in by_seed.items()}},
+            {model_id: {seed: seed for seed in seeds}},
+        )
+    return by_model
+
+
+def baseline_seeds() -> list[int]:
+    """Return the seeds every model's baseline is stored at, in ascending order."""
+    return sorted(next(iter(load_baselines().values())))

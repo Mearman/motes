@@ -1,4 +1,6 @@
-//! The stored baselines of the shipped models: the metrics each model reaches from its default parameters, the baseline seed and its tick count.
+//! The stored baselines of the shipped models: the metrics each model reaches from its default parameters, for each of the baseline seeds and the model's tick count.
+//!
+//! The manifest holds each model's baselines keyed by seed, one entry for every seed of [`BASELINE_SEEDS`]; that constant is the one definition of the set, and the bindings' tests read the seeds they check from the manifest, which the structural test here keeps equal to it.
 //!
 //! Each baseline also holds the readout of each agent layer then, in layer order: the kind, the number of motes and an FNV-1a digest of the little-endian bytes of each array, the slots taken as doubles.
 //!
@@ -12,8 +14,11 @@ use serde_json::{Map, Value, json};
 use crate::digest::digest_doubles;
 use crate::golden::bits;
 
-/// The seed every stored baseline is computed from.
-pub const BASELINE_SEED: u32 = 1;
+/// The seeds every model's baseline is stored for, distinct and in ascending order: the one definition of the set, shared through the manifest by the Rust, WebAssembly and Python tests.
+pub const BASELINE_SEEDS: [u32; 3] = [1, 2, 3];
+
+/// The seed the gallery and application checks compare a single baseline at: the first of [`BASELINE_SEEDS`].
+pub const BASELINE_SEED: u32 = BASELINE_SEEDS[0];
 
 /// The unified v3 manifest's path relative to the `motes` crate's manifest directory.
 pub const PATH: [&str; 3] = ["tests", "golden", "v3_manifest.json"];
@@ -81,13 +86,13 @@ fn agents_entry(kind: &str, data: &AgentData) -> Value {
     })
 }
 
-/// The baseline of one model: its metrics and the readout of each of its agent layers after `baseline_ticks` ticks from its defaults and [`BASELINE_SEED`].
+/// The baseline of one model at one seed: its metrics and the readout of each of its agent layers after `baseline_ticks` ticks from its defaults and `seed`.
 ///
 /// # Errors
 ///
 /// Whatever building or running the model, or reading its agents, returns.
-pub fn baseline_for(model: &ModelDefinition) -> Result<Value> {
-    let mut instance = instantiate(model, &Values::new(), BASELINE_SEED)?;
+pub fn baseline_for(model: &ModelDefinition, seed: u32) -> Result<Value> {
+    let mut instance = instantiate(model, &Values::new(), seed)?;
     instance.run(model.baseline_ticks)?;
     let metrics = instance.metrics()?;
     let mut entries = Map::new();
@@ -107,12 +112,12 @@ pub fn baseline_for(model: &ModelDefinition) -> Result<Value> {
     Ok(json!({
         "agents": agents,
         "metrics": entries,
-        "seed": BASELINE_SEED,
+        "seed": seed,
         "ticks": model.baseline_ticks,
     }))
 }
 
-/// The baselines of every registered model, keyed by model id.
+/// The baselines of every registered model, keyed by model id and then by the decimal text of each seed of [`BASELINE_SEEDS`].
 ///
 /// # Errors
 ///
@@ -120,7 +125,11 @@ pub fn baseline_for(model: &ModelDefinition) -> Result<Value> {
 pub fn all() -> Result<Value> {
     let mut entries = Map::new();
     for model in models()? {
-        entries.insert(model.id.clone(), baseline_for(&model)?);
+        let mut by_seed = Map::new();
+        for seed in BASELINE_SEEDS {
+            by_seed.insert(seed.to_string(), baseline_for(&model, seed)?);
+        }
+        entries.insert(model.id.clone(), Value::Object(by_seed));
     }
     Ok(Value::Object(entries))
 }

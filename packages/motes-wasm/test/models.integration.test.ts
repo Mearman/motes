@@ -5,6 +5,7 @@ import * as motes from "@mearman/motes-wasm";
 import type { EvaluationRecord, SearchOptions } from "@mearman/motes-wasm";
 import { fnv1a64, goldenModels } from "./golden-models.ts";
 import {
+  storedBaselineSeeds,
   storedBaselines,
   storedCrossLanguageModels,
   storedManifest,
@@ -28,7 +29,7 @@ const POOL = 3;
 const PLANE = 2;
 /** The categorical class flocking draws its boids in. */
 const BOID_CLASS = 2;
-/** The recomputation runs every registered model to its baseline twice (its metrics, then its agent readout through a model world) and every golden search, far more work than a unit test, so the time limit only guards against a hang. */
+/** The recomputation runs every registered model to its baseline at every stored seed through a model world, and every golden search, far more work than a unit test, so the time limit only guards against a hang. */
 const GOLDEN_MS = 120_000;
 /** The cells of the README's 32 by 32 Game of Life. */
 const README_CELLS = 1024;
@@ -36,9 +37,9 @@ const README_CELLS = 1024;
 const GARBAGE = Uint8Array.from({ length: POOL }, (_, index) => index + 1);
 
 test(
-  "the Node build reproduces every model's baseline and every search golden through the step API",
+  "the Node build reproduces every model's baseline at every stored seed and every search golden through the step API",
   () => {
-    const computed = goldenModels(motes);
+    const computed = goldenModels(motes, storedBaselineSeeds());
     const stored = storedSearches();
     expect(computed.baselines).toEqual(storedBaselines());
     expect(computed.searches).toEqual(stored.searches);
@@ -47,6 +48,15 @@ test(
   },
   GOLDEN_MS,
 );
+
+test("the stored baselines hold every registered model at every baseline seed and nothing else", () => {
+  const seeds = storedBaselineSeeds().map(String);
+  const stored = storedBaselines();
+  expect(Object.keys(stored)).toEqual(motes.listModels().map((model) => model.id));
+  for (const [id, bySeed] of Object.entries(stored)) {
+    expect({ id, seeds: Object.keys(bySeed).toSorted() }).toEqual({ id, seeds: seeds.toSorted() });
+  }
+});
 
 describe("model worlds", () => {
   test("list every registered model with its parameters and layers", () => {

@@ -60,7 +60,7 @@ export interface AgentsEntry {
   readonly heading: string;
 }
 
-/** A model's baseline: the bits of each metric and the readout of each agent layer. */
+/** A model's baseline at one seed: the bits of each metric and the readout of each agent layer. */
 export interface Baseline {
   readonly metrics: Readonly<Record<string, string>>;
   readonly agents: readonly AgentsEntry[];
@@ -68,7 +68,8 @@ export interface Baseline {
 
 /** What the module computes, in the shape of the committed files. */
 export interface GoldenModels {
-  readonly baselines: Readonly<Record<string, Baseline>>;
+  /** Each model's baselines by id, then by the decimal text of each seed. */
+  readonly baselines: Readonly<Record<string, Readonly<Record<string, Baseline>>>>;
   readonly searches: Readonly<Record<string, unknown>>;
   readonly numeric: Readonly<Record<string, unknown>>;
   /** Whether every finished search's plain log equals `JSON.parse` of the engine's log text. */
@@ -359,50 +360,50 @@ function numericEntries(
 }
 
 /**
- * Reads out every agent layer of a model after its baseline ticks from its defaults and seed 1, through a model world.
+ * Runs a model for its baseline ticks from its defaults and a seed, through a model world, and reads out its metrics and every agent layer.
  * @param motes - The package.
  * @param model - The model.
- * @returns One entry per agent layer, in layer order.
+ * @param seed - The seed.
+ * @returns The bits of each metric and one agent entry per layer, in layer order.
  */
-function agentEntries(motes: typeof Motes, model: Motes.ModelDefinition): AgentsEntry[] {
-  using world = motes.createModelWorld(model.id, {}, 1);
+function baselineOf(motes: typeof Motes, model: Motes.ModelDefinition, seed: number): Baseline {
+  using world = motes.createModelWorld(model.id, {}, seed);
   world.run(model.baselineTicks);
 
-  return world.agentLayers.map((layer, index) => {
-    const data = world.agentData(index);
+  return {
+    agents: world.agentLayers.map((layer, index) => {
+      const data = world.agentData(index);
 
-    return {
-      colour: digestDoubles(Array.from(data.colour)),
-      count: data.slots.length,
-      heading: digestDoubles(Array.from(data.heading)),
-      kind: layer.kind,
-      positions: digestDoubles(Array.from(data.positions)),
-      size: digestDoubles(Array.from(data.size)),
-      slots: digestDoubles(Array.from(data.slots)),
-    };
-  });
+      return {
+        colour: digestDoubles(Array.from(data.colour)),
+        count: data.slots.length,
+        heading: digestDoubles(Array.from(data.heading)),
+        kind: layer.kind,
+        positions: digestDoubles(Array.from(data.positions)),
+        size: digestDoubles(Array.from(data.size)),
+        slots: digestDoubles(Array.from(data.slots)),
+      };
+    }),
+    metrics: Object.fromEntries(
+      Object.entries(world.metrics()).map(([name, value]) => [name, bits(value)]),
+    ),
+  };
 }
 
 /**
  * Recomputes the baselines and search goldens through the package.
  * @param motes - The package, the Node or the browser build.
+ * @param seeds - The seeds each model's baseline is computed at, the set the committed manifest holds.
  * @returns What the committed files must hold.
  */
-export function goldenModels(motes: typeof Motes): GoldenModels {
+export function goldenModels(motes: typeof Motes, seeds: readonly number[]): GoldenModels {
   const baselines = Object.fromEntries(
-    motes.listModels().map((model) => {
-      const metrics = motes.evaluateModel(model.id, {}, 1, model.baselineTicks);
-
-      return [
+    motes
+      .listModels()
+      .map((model) => [
         model.id,
-        {
-          agents: agentEntries(motes, model),
-          metrics: Object.fromEntries(
-            Object.entries(metrics).map(([name, value]) => [name, bits(value)]),
-          ),
-        },
-      ];
-    }),
+        Object.fromEntries(seeds.map((seed) => [String(seed), baselineOf(motes, model, seed)])),
+      ]),
   );
   const rng = motes.createRng(SHUFFLE_SEED);
   let logsMatchText = true;

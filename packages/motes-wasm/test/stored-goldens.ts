@@ -147,35 +147,75 @@ export function storedManifest(): V3Manifest {
   return raw;
 }
 
+/** The stored baselines of one model at one seed: the bits of each metric and the readout of each agent layer. */
+interface StoredBaseline {
+  metrics: Record<string, unknown>;
+  agents: unknown;
+}
+
 /**
- * The stored baselines by model id: the bits of each metric and the readout of each agent layer.
+ * The stored baselines by model id and then by the decimal text of each seed: the bits of each metric and the readout of each agent layer.
  * @returns The baselines.
+ * @throws TypeError when a model's entry is keyed by a seed it was not run at.
  */
-export function storedBaselines(): Record<
-  string,
-  { metrics: Record<string, unknown>; agents: unknown }
-> {
+export function storedBaselines(): Record<string, Record<string, StoredBaseline>> {
   const { baselines } = storedManifest();
 
   return Object.fromEntries(
     Object.keys(baselines).map((id) => {
-      const entry = member(baselines, id);
-      const metrics = member(entry, "metrics");
-      if (!isObjectRecord(metrics)) {
-        throw new TypeError(`${id} has no metrics`);
+      const bySeed = member(baselines, id);
+      if (!isObjectRecord(bySeed)) {
+        throw new TypeError(`${id} has no baselines`);
       }
 
       return [
         id,
-        {
-          agents: member(entry, "agents"),
-          metrics: Object.fromEntries(
-            Object.keys(metrics).map((name) => [name, member(member(metrics, name), "bits")]),
-          ),
-        },
+        Object.fromEntries(
+          Object.keys(bySeed).map((seed) => {
+            const entry = member(bySeed, seed);
+            const metrics = member(entry, "metrics");
+            if (!isObjectRecord(metrics)) {
+              throw new TypeError(`${id} at seed ${seed} has no metrics`);
+            }
+            if (String(member(entry, "seed")) !== seed) {
+              throw new TypeError(`${id} holds the baseline of another seed under ${seed}`);
+            }
+
+            return [
+              seed,
+              {
+                agents: member(entry, "agents"),
+                metrics: Object.fromEntries(
+                  Object.keys(metrics).map((name) => [name, member(member(metrics, name), "bits")]),
+                ),
+              },
+            ];
+          }),
+        ),
       ];
     }),
   );
+}
+
+/**
+ * The seeds the manifest stores a baseline at, which the Rust engine's `BASELINE_SEEDS` defines: the one set every model holds, so the bindings check the pairs the manifest holds and not a copy of the set.
+ * @returns The seeds in ascending order.
+ * @throws TypeError when there are no models or seeds, or a model's seeds differ from the first model's.
+ */
+export function storedBaselineSeeds(): number[] {
+  const seedsOf = Object.entries(storedBaselines()).map(
+    ([id, bySeed]) => [id, Object.keys(bySeed).map(Number).toSorted((a, b) => a - b)] as const,
+  );
+  const first = seedsOf[0];
+  if (first === undefined || first[1].length === 0) {
+    throw new TypeError("the manifest holds no baseline seeds");
+  }
+  const odd = seedsOf.filter(([, seeds]) => seeds.join() !== first[1].join());
+  if (odd.length > 0) {
+    throw new TypeError(`${odd.map(([id]) => id).join(", ")} hold other seeds than ${first[0]}`);
+  }
+
+  return first[1];
 }
 
 /**

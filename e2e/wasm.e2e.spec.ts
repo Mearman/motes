@@ -7,6 +7,7 @@ import { expect } from "@playwright/test";
 import { test } from "./support/stall-diagnostics.ts";
 import type { Page } from "@playwright/test";
 import {
+  storedBaselineSeeds,
   storedBaselines,
   storedManifest,
   storedSearches,
@@ -114,6 +115,7 @@ async function bundled(entry: string): Promise<string> {
   const result = await build({
     alias: { "@mearman/motes-wasm": join(BUILT, "browser.js") },
     bundle: true,
+    define: { BASELINE_SEEDS: JSON.stringify(storedBaselineSeeds()) },
     entryPoints: [join(PACKAGE, "test", entry)],
     format: "esm",
     platform: "browser",

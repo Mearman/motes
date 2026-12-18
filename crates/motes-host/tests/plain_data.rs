@@ -494,7 +494,7 @@ fn every_registered_model_is_listed_and_reproduces_its_baseline() -> Result<()> 
         let metrics: serde_json::Map<String, Value> =
             world.metrics()?.into_iter().map(|(name, value)| (name, bits(value))).collect();
         let stored: serde_json::Map<String, Value> =
-            field(field(&baselines, &model.id)?, "metrics")?
+            field(field(field(&baselines, &model.id)?, &BASELINE_SEED.to_string())?, "metrics")?
                 .as_object()
                 .ok_or_else(|| Error::Range("metrics is not an object".to_owned()))?
                 .iter()
