@@ -11,7 +11,7 @@ import {
   VisuallyHidden,
   useAppShellResize,
 } from "@mantine/core";
-import { useDisclosure, useHotkeys, useMediaQuery } from "@mantine/hooks";
+import { useDisclosure, useElementSize, useHotkeys, useMediaQuery } from "@mantine/hooks";
 import type { HotkeyItem } from "@mantine/hooks";
 import { spotlight } from "@mantine/spotlight";
 import IconAdjustmentsHorizontal from "@tabler/icons-react/icons/IconAdjustmentsHorizontal";
@@ -33,6 +33,7 @@ import {
   ACTIVITY_WIDTH,
   BOTTOM_HEIGHT,
   HEADER_HEIGHT,
+  PAGE_MIN_HEIGHT_PX,
   SIDE_WIDTH,
   PHONE_STATUS_HEIGHT,
   STATUS_HEIGHT,
@@ -136,6 +137,16 @@ export function Workbench(props: WorkbenchProps): ReactElement {
   const layout = useLayout();
   const status = useWorkbenchStatus();
   const narrow = useMediaQuery(NARROW_QUERY, false, { getInitialValueInEffect: false });
+  const { height: mainHeight, ref: mainRef } = useElementSize();
+  // The panel is as tall as the user set it, shortened while the area cannot also hold the page at its least height; the height is set in CSS (`bottomPanel`) so it is right from the first paint, and the measurement only bounds the separator.
+  const bottomMax = Math.max(
+    BOTTOM_HEIGHT.min,
+    Math.min(
+      BOTTOM_HEIGHT.max,
+      mainHeight === 0 ? BOTTOM_HEIGHT.max : mainHeight - PAGE_MIN_HEIGHT_PX,
+    ),
+  );
+  const bottomHeight = Math.min(layout.bottomHeight, bottomMax);
   const [navOpen, nav] = useDisclosure(false);
   const [shortcutsOpen, shortcuts] = useDisclosure(false);
   // Pressing the unavailable Source item says why, since a tap or a click without hovering shows no tooltip; it closes when the pointer or focus leaves.
@@ -429,7 +440,7 @@ export function Workbench(props: WorkbenchProps): ReactElement {
         ) : undefined}
       </AppShell.Navbar>
 
-      <AppShell.Main className={main} {...{ [DROP_MAIN]: true }}>
+      <AppShell.Main className={main} ref={mainRef} {...{ [DROP_MAIN]: true }}>
         <div className={page}>{children}</div>
         {layout.bottomOpen && !narrow ? (
           <>
@@ -439,7 +450,7 @@ export function Workbench(props: WorkbenchProps): ReactElement {
               label="Resize the bottom panel"
               onResize={layout.setBottomHeight}
               orientation="horizontal"
-              size={{ max: BOTTOM_HEIGHT.max, min: BOTTOM_HEIGHT.min, value: layout.bottomHeight }}
+              size={{ max: bottomMax, min: BOTTOM_HEIGHT.min, value: bottomHeight }}
             />
             <Box className={bottomPanel} h={layout.bottomHeight}>
               <BottomPanel id={bottomId} narrow={narrow} />
