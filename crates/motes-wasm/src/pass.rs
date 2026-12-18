@@ -182,7 +182,12 @@ impl EnginePass {
     ///
     /// A `RangeError` outside a behaviour of the world, for an unknown or anchored kind, a space that is not continuous, a radius that is negative or not finite, or a centre the space cannot hold.
     #[wasm_bindgen(js_name = withinRadius)]
-    pub fn within_radius(&self, kind: usize, centre: &[f64], radius: f64) -> Result<Vec<f64>, JsValue> {
+    pub fn within_radius(
+        &self,
+        kind: usize,
+        centre: &[f64],
+        radius: f64,
+    ) -> Result<Vec<f64>, JsValue> {
         self.act(|host, pass| cells_to_js(pass.within_radius(host.kind(kind)?, centre, radius)?))
     }
 

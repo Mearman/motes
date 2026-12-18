@@ -508,7 +508,12 @@ impl EngineWorld {
     ///
     /// A `RangeError` for an unknown or anchored kind, a space that is not continuous, a radius that is negative or not finite, or a centre the space cannot hold.
     #[wasm_bindgen(js_name = withinRadius)]
-    pub fn within_radius(&mut self, kind: &str, centre: &[f64], radius: f64) -> Result<Vec<f64>, JsValue> {
+    pub fn within_radius(
+        &mut self,
+        kind: &str,
+        centre: &[f64],
+        radius: f64,
+    ) -> Result<Vec<f64>, JsValue> {
         self.enter(|world| world.within_radius(kind, centre, radius).and_then(cells_to_js))
     }
 
