@@ -5,7 +5,6 @@ import {
   Button,
   CloseButton,
   Group,
-  NumberInput,
   Skeleton,
   Slider,
   Text,
@@ -36,6 +35,7 @@ import { InSlot, RUN_SLOT } from "../workbench/slots.tsx";
 import { touchTarget } from "../workbench/workbench.css.ts";
 import { AgentCanvas } from "./agent-canvas.tsx";
 import { MetricsPlot, plotHeight } from "./metrics-plot.tsx";
+import { NumberEntryField } from "./number-entry-field.tsx";
 import { PixelCanvas } from "./pixel-canvas.tsx";
 import { readoutText } from "./world-view/view-model.ts";
 import type { Readout } from "./world-view/view-model.ts";
@@ -89,6 +89,9 @@ const PLAY_WORDS = ["Play", "Pause"] as const;
 
 /** The largest seed, the largest unsigned 32-bit integer. */
 export const SEED_MAX = 4_294_967_295;
+
+/** The seeds the seed field takes: whole numbers from 0 to {@link SEED_MAX}. */
+const SEED_LIMITS = { max: SEED_MAX, min: 0, whole: true } as const;
 const ICON = 18;
 const SMALL_ICON = 14;
 /** The lines the model's summary takes under its name, with a button that shows it whole when they cut it short; the whole of it is also the inspector's first line. */
@@ -263,28 +266,19 @@ function RunControls(props: Omit<StageProps, "cells">): ReactElement {
       </Group>
       <span aria-hidden className={toolbarDivider} />
       <Group gap={4} wrap="nowrap">
-        <NumberInput
-          allowDecimal={false}
-          allowNegative={false}
+        <NumberEntryField
           aria-label="Seed"
           className={seedField}
-          clampBehavior="strict"
-          hideControls
           leftSection={
             <Text c="dimmed" component="span" size="xs">
               Seed
             </Text>
           }
           leftSectionWidth={42}
-          max={SEED_MAX}
-          min={0}
-          onChange={(value) => {
-            if (typeof value === "number") {
-              actions.setSeed(value);
-            }
-          }}
-          onKeyDown={keepKey}
+          limits={SEED_LIMITS}
+          onValue={actions.setSeed}
           size="sm"
+          subject="The seed"
           value={state.seed}
         />
         <Tooltip label="Pick a random seed">
