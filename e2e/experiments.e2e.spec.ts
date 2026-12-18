@@ -132,6 +132,25 @@ test("a search on a real worker pool writes the sequential log, the command line
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
+/**
+ * Performs one shard (of two) of the sensitivity analysis through the form and downloads its runs.
+ * @param page - The experiment page, filled in.
+ * @param index - The shard to perform, from one.
+ * @returns The text of the downloaded log.
+ */
+async function analyseShard(page: Page, index: string): Promise<string> {
+  await page.getByLabel("Shard", { exact: true }).fill(index);
+  await page.getByLabel("of shards", { exact: true }).fill("2");
+  await page.getByRole("button", { name: "Analyse sensitivity" }).click();
+  await expect(page.getByRole("status").filter({ hasText: `Shard ${index} of 2 done` })).toBeVisible(
+    { timeout: SEARCH_MS },
+  );
+  const downloading = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download the analysis runs (JSON lines)" }).click();
+
+  return readFileSync(await (await downloading).path(), "utf8");
+}
+
 test("the shards of a sensitivity analysis, performed one after another and merged, give the indices; a missing shard is refused", async ({
   page,
 }) => {
@@ -139,19 +158,9 @@ test("the shards of a sensitivity analysis, performed one after another and merg
   await page.goto("/#/experiments/model/life");
   await fillLifeSearch(page);
   await page.getByLabel("Workers").fill(WORKERS);
-  const logs: string[] = [];
-  for (const index of ["1", "2"]) {
-    await page.getByLabel("Shard", { exact: true }).fill(index);
-    await page.getByLabel("of shards", { exact: true }).fill("2");
-    await page.getByRole("button", { name: "Analyse sensitivity" }).click();
-    await expect(
-      page.getByRole("status").filter({ hasText: `Shard ${index} of 2 done` }),
-    ).toBeVisible({ timeout: SEARCH_MS });
-    const downloading = page.waitForEvent("download");
-    await page.getByRole("button", { name: "Download the analysis runs (JSON lines)" }).click();
-    const path = await (await downloading).path();
-    logs.push(readFileSync(path, "utf8"));
-  }
+  const first = await analyseShard(page, "1");
+  const second = await analyseShard(page, "2");
+  const logs = [first, second];
   const rows = logs.map((log) => log.trimEnd().split("\n").length);
   expect(rows.every((count) => count > 0)).toBe(true);
   expect(logs[0]).not.toBe(logs[1]);
@@ -163,11 +172,11 @@ test("the shards of a sensitivity analysis, performed one after another and merg
   // The picker is a button that opens the system's file chooser, as a person picks the logs.
   const incomplete = page.waitForEvent("filechooser");
   await page.getByLabel(/Merge the logs of the analysis/u).click();
-  const [first] = files;
-  if (first === undefined) {
+  const [only] = files;
+  if (only === undefined) {
     throw new Error("a shard was downloaded");
   }
-  await (await incomplete).setFiles([first]);
+  await (await incomplete).setFiles([only]);
   await expect(page.getByRole("alert").first()).toBeVisible();
   await expect(page.getByRole("heading", { name: "mu* (importance)" })).toHaveCount(0);
   const complete = page.waitForEvent("filechooser");
