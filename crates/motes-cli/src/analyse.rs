@@ -16,9 +16,9 @@ use motes::search::analyse::{
     indices_from_means, replicate_means, run_jobs,
 };
 use motes::search::parameter::{Candidate, Values, validate_space};
-use motes::search::run::{EvaluationRecord, Metrics, Model};
+use motes::search::run::{EvaluationRecord, Model};
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 const DEFAULT_MORRIS_TRAJECTORIES: usize = 10;
@@ -226,7 +226,16 @@ pub fn analyse(args: &AnalyseArgs) -> Result<()> {
     let text = if args.shard.count == 1 {
         plan.finish(&records)?
     } else {
-        shard_log(&plan, args, &records)?
+        let rows = build_rows(
+            &model,
+            &fixed,
+            &records,
+            args.replicates,
+            args.shard,
+            args.base_url.as_deref(),
+            ticks,
+        )?;
+        shard_log(&plan, &rows)?
     };
     args.out.as_ref().map_or_else(|| output::text(&text), |path| log::write(path, &text))
 }
@@ -242,7 +251,7 @@ fn shard_log(plan: &Plan, rows: &[Row]) -> Result<String> {
 }
 
 /// The plan and rows of a shard log.
-fn read_shard(path: &PathBuf) -> Result<(Plan, Vec<Row>)> {
+fn read_shard(path: &Path) -> Result<(Plan, Vec<Row>)> {
     let text = std::fs::read_to_string(path)
         .map_err(|error| CliError::failure(format!("{}: {error}", path.display())))?;
     let mut lines = text.lines().enumerate().filter(|(_, line)| !line.trim().is_empty());
