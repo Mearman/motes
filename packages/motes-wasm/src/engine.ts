@@ -35,6 +35,8 @@ export interface EngineSpaceHandle extends Disposable {
   centreOf: (cell: number) => Float64Array;
   cellContaining: (point: Float64Array) => number | undefined;
   cellsWithin: (cell: number, rings: number) => Float64Array;
+  foldPoint: (point: Float64Array) => Float64Array;
+  squaredDistance: (a: Float64Array, b: Float64Array) => number;
   axisSizes: () => Float64Array;
   axisWraps: () => Uint8Array;
   coordinatesOf: (cell: number) => Float64Array;
@@ -104,6 +106,8 @@ export interface EnginePassHandle {
   write: (column: number, slot: number, value: number) => void;
   killMote: (kind: number, slot: number) => void;
   occupants: (kind: number, cell: number) => Float64Array;
+  positionOf: (kind: number, slot: number) => Float64Array;
+  withinRadius: (kind: number, centre: Float64Array, radius: number) => Float64Array;
   transfer: (column: number, from: number, to: number, amount: number) => void;
   spawn: (kind: number, position: Float64Array, columns: Uint32Array, values: Float64Array) => void;
   links: (channel?: number | null) => Float64Array;
@@ -136,6 +140,7 @@ export interface EngineWorldHandle {
   write: (kind: string, slot: number, field: string, value: number) => void;
   positionOf: (kind: string, slot: number) => Float64Array;
   occupants: (kind: string, cell: number) => Float64Array;
+  withinRadius: (kind: string, centre: Float64Array, radius: number) => Float64Array;
   slotOf: (kind: string, id: number) => number | undefined;
   slots: (kind: string) => Float64Array;
   count: (kind: string) => number;
@@ -290,6 +295,7 @@ export interface EngineRngHandle {
 export interface Engine {
   readonly EngineSpace: {
     cubic: (sizes: Float64Array, wraps: Uint8Array, moore: boolean) => EngineSpaceHandle;
+    continuousSpace: (extents: Float64Array, wraps: Uint8Array, bin: number) => EngineSpaceHandle;
     hex: (columns: number, rows: number, wrapQ: boolean, wrapR: boolean) => EngineSpaceHandle;
     geodesic: (frequency: number) => EngineSpaceHandle;
     networkRing: (nodes: number, reach: number) => EngineSpaceHandle;

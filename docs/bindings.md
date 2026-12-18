@@ -13,7 +13,7 @@ This page describes the second part. Both packages share it through the crate [`
 
 `motes-host` holds everything the two packages expose about models and search. Each package is a thin layer over it, so they cannot drift apart. Its modules are:
 
-- `scenario`: the registry described as data (`listModels` or `motes.models.list`). It also gives a model's world with metrics, snapshots (v3 diff-only), its `SpaceDescription` (avoiding eager `centres` allocations on billion-cell spaces), tiered/windowed projections (`tierCount`, `tierSpace`, `orbitalFrame`, `segmentFrame`, `inspectSegmentCell`), and layer readouts. All cell identifiers use validated 64-bit `CellId` integers (`< 2^53`), alongside sparse chunked kinds, multi-channel delayed `Link`s, deterministic `Signal` queues, `NetworkSpace`, `TopopolisSpace`, `OrbitalSystemSpace`, and coupled `Atlas` hierarchies. The readout covers each agent layer's motes: positions and the fields the model declares for colour, size and heading.
+- `scenario`: the registry described as data (`listModels` or `motes.models.list`). It also gives a model's world with metrics, snapshots (v3 diff-only), its `SpaceDescription` (avoiding eager `centres` allocations on billion-cell spaces), tiered/windowed projections (`tierCount`, `tierSpace`, `orbitalFrame`, `segmentFrame`, `inspectSegmentCell`), and layer readouts. All cell identifiers use validated 64-bit `CellId` integers (`< 2^53`), alongside sparse chunked kinds, multi-channel delayed `Link`s, deterministic `Signal` queues, `NetworkSpace`, `TopopolisSpace`, `OrbitalSystemSpace`, `ContinuousSpace` with radius queries, and coupled `Atlas` hierarchies. The readout covers each agent layer's motes: positions and the fields the model declares for colour, size and heading.
 - `request`: a search or analysis as plain data, read from JSON text straight into typed structs. Text is never read through `serde_json::Value`, whose objects sort their keys. The order of a space's parameters is part of the search, so sorting would change it.
 - `stepped`: a search driven a step at a time, shard numbering and the merge of shard logs.
 - `summary`: the statistics of a search's log, finished or still growing (`summariseLog` or `motes.search.summarise`). They are averaged metrics, the objectives the searcher is told, feasibility, non-dominated rank and replicate confidence intervals.
@@ -51,7 +51,7 @@ A sensitivity analysis shards the same way. Its design is the same whatever the 
 
 A single schema-locked manifest, `crates/motes/tests/golden/v3_manifest.json` (`formatVersion: 3` and `schemaHash`), pins every layer:
 
-- Layer-A primitives (`maths`, `rng`, `noise`, `transfers`), `spaces` (`cubic`, `hex`, `geodesic`, `network`, `topopolis`, `orbital`), and golden `worlds`.
+- Layer-A primitives (`maths`, `rng`, `noise`, `transfers`), `spaces` (`cubic`, `hex`, `geodesic`, `network`, `topopolis`, `orbital`, `continuous`), and golden `worlds`.
 - Registered model `baselines` (metrics and agent-layer readouts), `search` and `searchNumeric` goldens, and `crossLanguageModels` snapshot digests.
 
 They are reproduced to the bit by all suites:

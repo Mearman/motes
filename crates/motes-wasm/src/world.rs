@@ -502,6 +502,16 @@ impl EngineWorld {
         self.enter(|world| world.occupants(kind, cell).and_then(cells_to_js))
     }
 
+    /// The living motes of a free kind within `radius` of `centre`, boundary included, in ascending slot order, measured the shorter way round each wrapped axis of a continuous space.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` for an unknown or anchored kind, a space that is not continuous, a radius that is negative or not finite, or a centre the space cannot hold.
+    #[wasm_bindgen(js_name = withinRadius)]
+    pub fn within_radius(&mut self, kind: &str, centre: &[f64], radius: f64) -> Result<Vec<f64>, JsValue> {
+        self.enter(|world| world.within_radius(kind, centre, radius).and_then(cells_to_js))
+    }
+
     /// The slot of the living mote of a kind with an id.
     ///
     /// # Errors

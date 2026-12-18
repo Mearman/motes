@@ -143,6 +143,22 @@ export interface Context {
    */
   occupants: (kind: string, cell: number) => readonly number[];
   /**
+   * The position of any mote: the centre of its cell for an anchored kind. In a synchronous pass, where a mote of the system's own kind was when the pass began.
+   * @param kind - The kind's name.
+   * @param slot - The mote's slot.
+   * @returns One coordinate per dimension.
+   */
+  positionOf: (kind: string, slot: number) => readonly number[];
+  /**
+   * The living motes of a free kind within a radius of a point of a continuous space, boundary included, measured the shorter way round each wrapped axis by exact squared distance. In a synchronous pass, where the motes were when the pass began.
+   * @param kind - A free kind.
+   * @param centre - A point of the space; it is folded into range as a position is.
+   * @param radius - The radius, finite and not negative.
+   * @returns Their slots in ascending order, a mote at the centre itself included.
+   * @throws RangeError for an anchored kind, a space that is not continuous, a radius that is negative or not finite, or a centre the space cannot hold.
+   */
+  withinRadius: (kind: string, centre: readonly number[], radius: number) => readonly number[];
+  /**
    * Writes a field of any mote at once. Only a sequential pass may do this, and never a conserved field.
    * @param kind - The kind's name.
    * @param slot - The mote's slot.
@@ -254,6 +270,15 @@ export interface World {
    * @returns Their slots in ascending order.
    */
   occupants: (kind: string, cell: number) => readonly number[];
+  /**
+   * The living motes of a free kind within a radius of a point of a continuous space, boundary included, measured the shorter way round each wrapped axis by exact squared distance.
+   * @param kind - A free kind.
+   * @param centre - A point of the space; it is folded into range as a position is.
+   * @param radius - The radius, finite and not negative.
+   * @returns Their slots in ascending order.
+   * @throws RangeError for an anchored kind, a space that is not continuous, a radius that is negative or not finite, or a centre the space cannot hold.
+   */
+  withinRadius: (kind: string, centre: readonly number[], radius: number) => readonly number[];
   /**
    * The slot a living mote occupies.
    * @param kind - The kind's name.
@@ -588,6 +613,8 @@ function systemContext(binding: Binding, space: Space, kind: string): Context {
     links: (channel) => unpackLinks(binding.pass.links(channel ?? null)),
     occupants: (target, cell) =>
       Array.from(binding.pass.occupants(binding.kind(target).index, assertCellId(cell, "cell"))),
+    positionOf: (target, slot) =>
+      Array.from(binding.pass.positionOf(binding.kind(target).index, assertCellId(slot, "slot"))),
     read: (target, slot, field) =>
       binding.pass.read(binding.column(target, field), assertCellId(slot, "slot")),
     rng: passRng(binding),
@@ -617,6 +644,10 @@ function systemContext(binding: Binding, space: Space, kind: string): Context {
     wake: (cell) => {
       binding.pass.wake(assertCellId(cell, "cell"));
     },
+    withinRadius: (target, centre, radius) =>
+      Array.from(
+        binding.pass.withinRadius(binding.kind(target).index, Float64Array.from(centre), radius),
+      ),
     write: (target, slot, field, value) => {
       binding.pass.write(binding.column(target, field), assertCellId(slot, "slot"), value);
     },
@@ -753,6 +784,8 @@ function wrapWorld(handle: Readonly<EngineWorldHandle>, binding: Binding): World
     wakeCell: (cell) => {
       handle.wakeCell(assertCellId(cell, "cell"));
     },
+    withinRadius: (kind, centre, radius) =>
+      Array.from(handle.withinRadius(kind, Float64Array.from(centre), radius)),
     wokenCells: () => Array.from(handle.wokenCells()),
     write: (kind, slot, field, value) => {
       handle.write(kind, assertCellId(slot, "slot"), field, value);

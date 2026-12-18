@@ -163,6 +163,29 @@ impl EnginePass {
         })
     }
 
+    /// The position of any mote of a kind: the centre of its cell for an anchored kind, and in a synchronous pass where a mote of the system's own kind was when the pass began.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` outside a behaviour of the world, for an unknown kind or a slot that holds no mote.
+    #[wasm_bindgen(js_name = positionOf)]
+    pub fn position_of(&self, kind: usize, slot: f64) -> Result<Vec<f64>, JsValue> {
+        self.act(|host, pass| {
+            let slot = parse_cell_id(slot, "slot")?;
+            pass.position_of(host.kind(kind)?, slot)
+        })
+    }
+
+    /// The living motes of a free kind within `radius` of `centre`, boundary included, in ascending slot order, measured the shorter way round each wrapped axis of a continuous space; in a synchronous pass, where the motes were when the pass began.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` outside a behaviour of the world, for an unknown or anchored kind, a space that is not continuous, a radius that is negative or not finite, or a centre the space cannot hold.
+    #[wasm_bindgen(js_name = withinRadius)]
+    pub fn within_radius(&self, kind: usize, centre: &[f64], radius: f64) -> Result<Vec<f64>, JsValue> {
+        self.act(|host, pass| cells_to_js(pass.within_radius(host.kind(kind)?, centre, radius)?))
+    }
+
     /// Asks to move some of a conserved field of the system's kind from the mote in slot `from` to the one in slot `to`.
     ///
     /// # Errors
