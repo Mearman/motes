@@ -2,7 +2,9 @@
 
 use crate::errors::{ValidCellId, py_result};
 use crate::functions::Rng;
-use motes::continuous::{ContinuousAxis as EngineContinuousAxis, ContinuousSpace as EngineContinuous};
+use motes::continuous::{
+    ContinuousAxis as EngineContinuousAxis, ContinuousSpace as EngineContinuous,
+};
 use motes::cubic::{Axis as EngineAxis, CubicLattice as EngineCubic, Neighbourhood};
 use motes::geodesic::GeodesicSphere as EngineSphere;
 use motes::hex::{HexLattice as EngineHex, HexLatticeOptions};
@@ -1172,14 +1174,15 @@ space_methods!(ContinuousSpace, space, {
         self.space.bin()
     }
 
-    /// The position a free mote asked to be at `point` is held at: folded along each wrapped axis; raises InvalidArgumentError for a point of the wrong dimension, a coordinate that is not finite or one outside a bounded axis.
-    fn fold_point(&self, point: Vec<f64>) -> PyResult<Vec<f64>> {
+    /// The position a free mote asked to be at `point` is held at: folded along each wrapped axis; raises `InvalidArgumentError` for a point of the wrong dimension, a coordinate that is not finite or one outside a bounded axis.
+    fn fold_point(&self, point: &Bound<'_, PyAny>) -> PyResult<Vec<f64>> {
+        let point = point.extract::<Vec<f64>>()?;
         py_result(self.space.fold_point(&point).map(std::borrow::Cow::into_owned))
     }
 
     /// The squared distance between two points, the shorter way round on each wrapped axis, in exact arithmetic with no square root.
-    fn squared_distance(&self, a: Vec<f64>, b: Vec<f64>) -> PyResult<f64> {
-        py_result(self.space.squared_distance(&a, &b))
+    fn squared_distance(&self, a: &Bound<'_, PyAny>, b: &Bound<'_, PyAny>) -> PyResult<f64> {
+        py_result(self.space.squared_distance(&a.extract::<Vec<f64>>()?, &b.extract::<Vec<f64>>()?))
     }
 });
 

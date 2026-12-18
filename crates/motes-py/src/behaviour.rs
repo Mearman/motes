@@ -258,7 +258,13 @@ impl Context {
     }
 
     /// The living motes of a free kind within `radius` of `centre` in a continuous space, boundary included, in ascending slot order, measured the shorter way round each wrapped axis; in a synchronous pass, where the motes were when the pass began.
-    fn within_radius(&self, kind: &str, centre: Vec<f64>, radius: f64) -> PyResult<Vec<CellId>> {
+    fn within_radius(
+        &self,
+        kind: &str,
+        centre: &Bound<'_, PyAny>,
+        radius: f64,
+    ) -> PyResult<Vec<CellId>> {
+        let centre = centre.extract::<Vec<f64>>()?;
         in_pass(self.world, |pass| pass.within_radius(kind, &centre, radius))
     }
 
