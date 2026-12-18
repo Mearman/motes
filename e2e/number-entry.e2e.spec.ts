@@ -132,3 +132,19 @@ test("the command palette lists the workbench's commands before anything is type
     await expect(page.getByRole("option", { name: command, exact: false }).first()).toBeAttached();
   }
 });
+
+test("the keyboard shortcuts dialog lists the keys of the block editor", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Keyboard shortcuts" }).click();
+  const dialog = page.getByRole("dialog", { name: "Keyboard shortcuts" });
+  await expect(dialog.getByRole("heading", { name: "Block editor" })).toBeVisible();
+  for (const label of [
+    "Undo the last change to the blocks",
+    "Redo the change undone",
+    "Copy the selected block",
+    "Paste the copied block",
+    "Search the blocks",
+  ]) {
+    await expect(dialog.getByRole("cell", { name: label })).toBeVisible();
+  }
+});
