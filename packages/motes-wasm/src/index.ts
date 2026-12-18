@@ -147,9 +147,11 @@ export type {
 } from "./models.ts";
 export {
   analyseSensitivity,
+  analyseShard,
   createAnalysis,
   createSearch,
   evaluateRun,
+  mergeAnalysisLogs,
   mergeLogs,
   runSearch,
   summariseLog,
