@@ -2,6 +2,7 @@
 
 use crate::error::{Error, Result};
 use crate::js;
+use crate::pen::{Seam, split_at_seams};
 use crate::topology::{
     CellId, Space, SpaceKind, Topology, check_cell_limit, coordinates, fold_wrapped, no_cell,
     sort_and_dedup_tail,
@@ -97,6 +98,13 @@ impl HexLattice {
         Ok(self.coordinates_unchecked(cell))
     }
 
+    /// The point in the plane of axial coordinates `[q, r]`, which need not be whole: `x = sqrt(3) (q + r / 2)`, `y = 1.5 r`.
+    fn plane(&self, axial: &[f64]) -> Result<Vec<f64>> {
+        let [q, r] = coordinates::<POINT_LENGTH>(axial)?;
+        let shifted = r * HALF;
+        Ok(vec![self.sqrt_three * (q + shifted), ROW_SPACING * r])
+    }
+
     const fn coordinates_unchecked(&self, cell: CellId) -> (u64, u64) {
         (cell % self.options.columns, cell / self.options.columns)
     }
@@ -164,9 +172,7 @@ impl Space for HexLattice {
 
     fn centre_of(&self, cell: CellId) -> Result<Vec<f64>> {
         let (q, r) = self.coordinates_of(cell)?;
-        let (q, r) = (js::u64_to_f64(q), js::u64_to_f64(r));
-        let shifted = r * HALF;
-        Ok(vec![self.sqrt_three * (q + shifted), ROW_SPACING * r])
+        self.plane(&[js::u64_to_f64(q), js::u64_to_f64(r)])
     }
 
     fn cell_containing(&self, point: &[f64]) -> Result<Option<CellId>> {
@@ -207,5 +213,27 @@ impl Space for HexLattice {
         }
         sort_and_dedup_tail(out, start);
         Ok(())
+    }
+
+    fn stroke_pieces(&self, from: &[f64], to: &[f64]) -> Result<Vec<(Vec<f64>, Vec<f64>)>> {
+        let (Some(start), Some(end)) = (self.cell_containing(from)?, self.cell_containing(to)?)
+        else {
+            return Ok(Vec::new());
+        };
+        let axial = |cell: CellId| -> Result<Vec<f64>> {
+            let (q, r) = self.coordinates_of(cell)?;
+            Ok(vec![js::u64_to_f64(q), js::u64_to_f64(r)])
+        };
+        let seam = |wrap: bool, size: u64| {
+            wrap.then(|| Seam { lower: -HALF, period: js::u64_to_f64(size) })
+        };
+        let seams = [
+            seam(self.options.wrap_q, self.options.columns),
+            seam(self.options.wrap_r, self.options.rows),
+        ];
+        split_at_seams(&axial(start)?, &axial(end)?, &seams)
+            .into_iter()
+            .map(|(start, end)| Ok((self.plane(&start)?, self.plane(&end)?)))
+            .collect()
     }
 }

@@ -3,6 +3,7 @@
 use crate::continuous::ContinuousSpace;
 use crate::error::{Error, Result};
 use crate::js;
+use crate::pen::same_bits;
 use std::borrow::Cow;
 
 /// Canonical cell identifier across every space, always at most [`MAX_CELL_ID`] (`2^53 - 1`) for exact IEEE-754 interoperability across Rust, Python, JavaScript, WebAssembly, and JSON.
@@ -376,6 +377,22 @@ pub trait Space: Send + Sync {
     /// This space as a [`ContinuousSpace`], which answers radius queries, or `None` for a space of discrete cells.
     fn as_continuous(&self) -> Option<&ContinuousSpace> {
         None
+    }
+
+    /// The straight pieces, each a start and an end, of the stroke a pen draws when a free mote moves from the stored position `from` to the stored position `to`.
+    ///
+    /// By default the stroke joins the centres of the cells holding the two ends in one piece. A cubic or hexagonal lattice also joins cell centres (in axial coordinates on a hexagonal lattice, mapped to the plane afterwards), and a [`ContinuousSpace`] joins the positions themselves; on both, a wrapped axis is crossed the shorter way round, exactly half the axis going straight, and the stroke is cut where it meets the seam (at `-0.5` and `size - 0.5` on a lattice, `0` and the extent in a continuous space) at `t = (seam - from) / delta`, the other axes at `from + t * delta`, with every later piece shifted back by the lengths of the axes crossed and the last piece ending at `to`. The stroke is empty when either end lies in no cell, and a piece whose ends are equal is left out, so a move within one cell of a lattice draws nothing.
+    ///
+    /// # Errors
+    ///
+    /// As [`Space::cell_containing`] and [`Space::centre_of`].
+    fn stroke_pieces(&self, from: &[f64], to: &[f64]) -> Result<Vec<(Vec<f64>, Vec<f64>)>> {
+        let (Some(start), Some(end)) = (self.cell_containing(from)?, self.cell_containing(to)?)
+        else {
+            return Ok(Vec::new());
+        };
+        let (start, end) = (self.centre_of(start)?, self.centre_of(end)?);
+        Ok(if same_bits(&start, &end) { Vec::new() } else { vec![(start, end)] })
     }
 }
 
