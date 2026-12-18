@@ -204,7 +204,13 @@ export function storedBaselines(): Record<string, Record<string, StoredBaseline>
  */
 export function storedBaselineSeeds(): number[] {
   const seedsOf = Object.entries(storedBaselines()).map(
-    ([id, bySeed]) => [id, Object.keys(bySeed).map(Number).toSorted((a, b) => a - b)] as const,
+    ([id, bySeed]) =>
+      [
+        id,
+        Object.keys(bySeed)
+          .map(Number)
+          .toSorted((a, b) => a - b),
+      ] as const,
   );
   const first = seedsOf[0];
   if (first === undefined || first[1].length === 0) {
