@@ -58,7 +58,7 @@ export async function openRoute(route: Extract<Route, { kind: "model" | "run" }>
     return language === undefined
       ? problem(
           "This link's code cannot run",
-          "The code in this link imports neither the TypeScript model API (@mearman/motes-wasm/model) nor the Python engine (motes), so neither the stage nor Python can run it.",
+          "The code in this link imports neither the TypeScript engine (@mearman/motes-wasm) nor the Python engine (motes), so it is no model this viewer can open.",
         )
       : { kind: "code", language, source, state: stored };
   }

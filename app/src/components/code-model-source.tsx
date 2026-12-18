@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import type { ReactElement } from "react";
 import { LANGUAGE_NAMES } from "../runtime/code-language.ts";
 import { noBlocksReason } from "../runtime/no-blocks.ts";
+import type { PythonRunRequest, PythonRunResult } from "../runtime/python.ts";
 import { DocumentCodeView } from "../document-editor/document-code-view.tsx";
 import { codePane } from "./code-model-source.css.ts";
 import { sourceHeader, sourcePanel } from "./model-source.css.ts";
@@ -24,6 +25,8 @@ interface CodeSourceCommon {
 /** A model written as TypeScript, which runs on the stage once Run is pressed. */
 interface TypeScriptSource extends CodeSourceCommon {
   readonly language: "typescript";
+  /** Whether the stage can run the code: code written with the model API can, code that builds a `World` with the engine's `createWorld` cannot, and has no Run. */
+  readonly runnable: boolean;
   /** Whether the stage holds the world the code builds, after which the header's Run plays it. */
   readonly built: boolean;
   /** Whether the code is being loaded and its world built. */
@@ -41,6 +44,8 @@ interface PythonSource extends CodeSourceCommon {
   readonly initial: { readonly seed: number; readonly ticks: number };
   /** Called with the seed and the ticks of each run that ends with a world. */
   readonly onRan: (seed: number, ticks: number) => void;
+  /** Runs the model in Pyodide. */
+  readonly run: (request: PythonRunRequest) => Promise<PythonRunResult>;
 }
 
 /** The properties of {@link CodeModelSource}. */
@@ -62,7 +67,7 @@ export function CodeModelSource(props: CodeModelSourceProps): ReactElement {
     </Text>
   );
   let header: ReactElement;
-  if (props.language === "python") {
+  if (props.language === "python" || !props.runnable) {
     header = (
       <Group className={sourceHeader} gap="xs" wrap="nowrap">
         {label}
@@ -118,7 +123,7 @@ export function CodeModelSource(props: CodeModelSourceProps): ReactElement {
         />
       </section>
       {props.language === "python" ? (
-        <PythonRunForm initial={props.initial} onRan={props.onRan} source={text} />
+        <PythonRunForm initial={props.initial} onRan={props.onRan} run={props.run} source={text} />
       ) : undefined}
     </Stack>
   );
