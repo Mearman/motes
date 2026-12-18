@@ -41,6 +41,10 @@ const SECTOR_VEL = 0.002;
 const SECTOR_Z_AU = 0.02;
 const DOCK_ANGLE = 1;
 const SECTOR1_ANGLE = 2;
+/** The axis extents of the golden continuous spaces, taken in order for each dimension, as `crates/motes-fixtures` takes them. */
+const CONTINUOUS_EXTENTS = [3, 2.5, 1.75, 2] as const;
+/** The bin sizes of the golden continuous spaces. */
+const CONTINUOUS_BINS = [1, 0.75] as const;
 const LOOKUP_STRIDE = 7;
 const LOOKUP_MOD = 113;
 const LOOKUP_SCALE = 0.087;
@@ -158,10 +162,51 @@ function buildHexSpaces(): [string, motes.Space][] {
   return entries;
 }
 
+/**
+ * The wrap patterns of a golden continuous space, as `crates/motes-fixtures` labels them.
+ * @param dimensions - The number of axes.
+ * @returns Each pattern's label and whether each axis wraps.
+ */
+function continuousWrapPatterns(dimensions: number): [string, boolean[]][] {
+  const patterns: [string, boolean[]][] = [
+    ["wrapped", Array.from({ length: dimensions }, () => true)],
+    ["bounded", Array.from({ length: dimensions }, () => false)],
+  ];
+  if (dimensions > 1) {
+    patterns.push(["mixed", Array.from({ length: dimensions }, (_, axis) => axis % 2 === 0)]);
+  }
+
+  return patterns;
+}
+
+function buildContinuousSpaces(): [string, motes.Space][] {
+  const entries: [string, motes.Space][] = [];
+  for (let dimensions = 1; dimensions <= CONTINUOUS_EXTENTS.length; dimensions += 1) {
+    for (const [label, wraps] of continuousWrapPatterns(dimensions)) {
+      for (const bin of CONTINUOUS_BINS) {
+        if (dimensions === CONTINUOUS_EXTENTS.length && bin < 1) {
+          continue;
+        }
+        const axes = CONTINUOUS_EXTENTS.slice(0, dimensions).map((extent, axis) => ({
+          extent,
+          wrap: wraps[axis] === true,
+        }));
+        entries.push([
+          `continuous ${String(dimensions)}d ${label} bin ${String(bin)}`,
+          motes.createContinuousSpace({ axes, bin }),
+        ]);
+      }
+    }
+  }
+
+  return entries;
+}
+
 function buildGoldenSpaces(): Record<string, motes.Space> {
   const out: Record<string, motes.Space> = Object.fromEntries([
     ...buildCubicSpaces(),
     ...buildHexSpaces(),
+    ...buildContinuousSpaces(),
     ...GEODESIC_FREQS.map((frequency): [string, motes.Space] => [
       `geodesic ${String(frequency)}`,
       motes.createGeodesicSphere({ frequency }),
@@ -247,7 +292,7 @@ describe("v3 manifest golden parity", () => {
     expect(goldenWorlds(motes)).toEqual(manifest.worlds);
   });
 
-  test("reproduces every golden space (cubic, hex, geodesic, network, topopolis, orbital) to the bit", () => {
+  test("reproduces every golden space (cubic, hex, geodesic, network, topopolis, orbital, continuous) to the bit", () => {
     const spaces = buildGoldenSpaces();
     expect(Object.keys(spaces).sort()).toEqual(Object.keys(manifest.spaces).sort());
 
@@ -256,8 +301,8 @@ describe("v3 manifest golden parity", () => {
       const topology = motes.materializeTopology(space, MAX_GOLDEN_SPACE_CELLS);
       const kind = space.kind();
       const axisSizes =
-        "axes" in space
-          ? (space as motes.CubicLattice).axes.map((axis) => axis.size)
+        kind.kind === "cubic"
+          ? kind.axes.map((axis) => axis.size)
           : kind.kind === "topopolis"
             ? [kind.segments, kind.axialCells * kind.circumferentialCells, kind.radialShells]
             : [];

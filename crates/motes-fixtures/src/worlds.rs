@@ -375,3 +375,133 @@ pub mod cross_writes {
         populated_with(vec![SystemSpec::sequential("trample", "walker", trample)])
     }
 }
+
+/// Particles in a three-dimensional continuous space, wrapped on two axes and bounded on the third, that jostle one at a time and then share a conserved charge with every other particle within a radius, exercising radius queries, positions read from other motes and transfers between the motes a query returns.
+pub mod radius {
+    use motes::continuous::{ContinuousAxis, ContinuousSpace};
+    use motes::{FieldSpec, KindSpec, Pass, Result, SpawnInit, SystemSpec, World, WorldSpec, js};
+    use std::sync::Arc;
+
+    /// The kind of every particle.
+    pub const KIND: &str = "particle";
+    /// The conserved field the particles share.
+    pub const CHARGE: &str = "charge";
+    /// The number of particles placed.
+    pub const PARTICLES: u64 = 10;
+    /// The radius within which particles share charge.
+    pub const RADIUS: f64 = 1.75;
+    /// The centre of the radius query the probe makes.
+    pub const PROBE_CENTRE: [f64; 3] = [0.25, 1.5, 4.5];
+    /// The extents of the axes, the second one bounded.
+    const EXTENTS: [f64; 3] = [6.0, 4.0, 5.0];
+    const BIN: f64 = 1.25;
+    const QUANTUM: f64 = 0.0625;
+    const STEP: f64 = 0.375;
+    const STEP_CHOICES: u32 = 3;
+    const SHARE: f64 = 0.125;
+    const SEED: u32 = 11;
+    const PLACEMENT_X: f64 = 0.625;
+    const PLACEMENT_Y: f64 = 0.375;
+    const PLACEMENT_Z: f64 = 0.5;
+    const CHARGE_STEP: f64 = 2.5;
+
+    /// The space: wrapped, bounded and wrapped axes binned into cubes of side 1.25.
+    ///
+    /// # Errors
+    ///
+    /// Never in practice: the axes and bin are valid.
+    pub fn space() -> Result<Arc<ContinuousSpace>> {
+        let [x, y, z] = EXTENTS;
+        Ok(Arc::new(ContinuousSpace::new(
+            &[ContinuousAxis::wrapped(x), ContinuousAxis::bounded(y), ContinuousAxis::wrapped(z)],
+            BIN,
+        )?))
+    }
+
+    /// One coordinate moved a step back, nowhere or a step on, by a draw of the world's stream; on the bounded axis a step that would leave the axis is taken the other way.
+    fn step(mote: &mut Pass<'_>, value: f64, extent: Option<f64>) -> Result<f64> {
+        let offset = (f64::from(mote.rng().next_int(STEP_CHOICES)?) - 1.0) * STEP;
+        let moved = value + offset;
+        Ok(match extent {
+            Some(limit) if moved < 0.0 || moved >= limit => value - offset,
+            _ => moved,
+        })
+    }
+
+    fn jostle(mote: &mut Pass<'_>) -> Result<()> {
+        let position = mote.position()?;
+        let mut next = Vec::with_capacity(position.len());
+        for (axis, &value) in position.iter().enumerate() {
+            let bound = if axis == 1 { EXTENTS.get(axis).copied() } else { None };
+            next.push(step(mote, value, bound)?);
+        }
+        mote.move_to(&next)
+    }
+
+    fn share(mote: &mut Pass<'_>) -> Result<()> {
+        let slot = mote.slot();
+        let position = mote.position()?;
+        let near = mote.within_radius(KIND, &position, RADIUS)?;
+        let own = mote.get(CHARGE)?;
+        for other in near {
+            if other == slot {
+                continue;
+            }
+            let there = mote.position_of(KIND, other)?;
+            // A neighbour on a higher x receives an eighth of the charge, one on a lower or equal x a sixteenth, so the flow depends on where the neighbour is.
+            let share = if there.first() > position.first() { SHARE } else { SHARE / 2.0 };
+            mote.transfer(CHARGE, slot, other, own * share)?;
+        }
+        Ok(())
+    }
+
+    /// The specification with the jostling and sharing systems.
+    ///
+    /// # Errors
+    ///
+    /// Whatever building the space or the world returns; none for these models.
+    pub fn spec() -> Result<WorldSpec> {
+        Ok(WorldSpec {
+            space: space()?,
+            seed: SEED,
+            kinds: vec![
+                KindSpec::free(KIND).field(CHARGE, FieldSpec::f64(0.0).conserved(QUANTUM)),
+            ],
+            systems: vec![
+                SystemSpec::sequential("jostle", KIND, jostle),
+                SystemSpec::synchronous("share", KIND, share),
+            ],
+        })
+    }
+
+    /// The world at tick 0 with its particles placed, each with its own charge.
+    ///
+    /// # Errors
+    ///
+    /// Whatever building the space or the world returns; none for these models.
+    pub fn populated() -> Result<World> {
+        let mut world = World::new(spec()?)?;
+        for index in 0..PARTICLES {
+            let at = js::u64_to_f64(index);
+            let position = [at * PLACEMENT_X, (at * PLACEMENT_Y) % 4.0, at * PLACEMENT_Z];
+            world.spawn(KIND, &SpawnInit::at(position).with(CHARGE, at * CHARGE_STEP))?;
+        }
+        Ok(world)
+    }
+
+    /// The total charge, the slots within the radius of the probe's centre, and every particle's position.
+    ///
+    /// # Errors
+    ///
+    /// Whatever reading the world returns; none for this world.
+    pub fn probe(world: &mut World) -> Result<Vec<f64>> {
+        let mut values = vec![world.total(KIND, CHARGE)?];
+        let near = world.within_radius(KIND, &PROBE_CENTRE, RADIUS)?;
+        values.push(js::usize_to_f64(near.len()));
+        values.extend(near.into_iter().map(js::u64_to_f64));
+        for slot in 0..PARTICLES {
+            values.extend(world.position_of(KIND, slot)?);
+        }
+        Ok(values)
+    }
+}

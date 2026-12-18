@@ -70,6 +70,8 @@ CUBIC_4D_LIMIT = 2
 CUBIC_PARITY_MOD = 2
 HEX_SHAPES = ((1, 1), (2, 3), (3, 3), (5, 4))
 GEODESIC_FREQS = (1, 2, 3)
+CONTINUOUS_EXTENTS = (3.0, 2.5, 1.75, 2.0)
+CONTINUOUS_BINS = (1.0, 0.75)
 SMALL_WORLD_NODES = 16
 SMALL_WORLD_REACH = 2
 SMALL_WORLD_REWIRING = 0.25
@@ -153,6 +155,29 @@ def _sample_orbital_space() -> motes.OrbitalSystemSpace:
     )
 
 
+def _continuous_wrap_patterns(dimensions: int) -> list[tuple[str, list[bool]]]:
+    patterns = [("wrapped", [True] * dimensions), ("bounded", [False] * dimensions)]
+    if dimensions > 1:
+        patterns.append(("mixed", [axis % 2 == 0 for axis in range(dimensions)]))
+    return patterns
+
+
+def _continuous_spaces() -> dict[str, motes.ContinuousSpace]:
+    spaces: dict[str, motes.ContinuousSpace] = {}
+    for dimensions in range(1, len(CONTINUOUS_EXTENTS) + 1):
+        for label, wraps in _continuous_wrap_patterns(dimensions):
+            for bin_size in CONTINUOUS_BINS:
+                if dimensions == len(CONTINUOUS_EXTENTS) and bin_size < 1.0:
+                    continue
+                axes = [
+                    motes.ContinuousAxis(CONTINUOUS_EXTENTS[axis], wrap=wrap)
+                    for axis, wrap in enumerate(wraps)
+                ]
+                key = f"continuous {dimensions}d {label} bin {bin_size:g}"
+                spaces[key] = motes.ContinuousSpace(axes, bin_size)
+    return spaces
+
+
 def _golden_spaces() -> dict[str, Any]:
     spaces: dict[str, Any] = {}
     for dims in CUBIC_DIMS:
@@ -198,6 +223,7 @@ def _golden_spaces() -> dict[str, Any]:
         ),
     )
     spaces["orbital sample"] = _sample_orbital_space()
+    spaces.update(_continuous_spaces())
     return spaces
 
 
@@ -349,7 +375,7 @@ def test_golden_transfers() -> None:
 
 
 def test_golden_spaces() -> None:
-    """All 66 golden spaces match v3_manifest topologies, centres, lookups, and descriptors."""
+    """Every golden space matches the v3_manifest topologies, centres, lookups, and descriptors."""
     expected = load_manifest()["spaces"]
     built = _golden_spaces()
     expect.equal(sorted(built), sorted(expected))

@@ -467,6 +467,119 @@ function entry(make: () => Motes.World, probe: (world: Motes.World) => number[])
   return { probesAfterEachTick: probes, snapshots };
 }
 
+const RADIUS_KIND = "particle";
+const RADIUS_CHARGE = "charge";
+const RADIUS_PARTICLES = 10;
+const RADIUS = 1.75;
+const RADIUS_PROBE_CENTRE = [0.25, 1.5, 4.5] as const;
+const RADIUS_EXTENTS = [6, 4, 5] as const;
+/** The axis whose ends bound it; the others wrap. */
+const RADIUS_BOUNDED_AXIS = 1;
+const RADIUS_BIN = 1.25;
+const RADIUS_QUANTUM = 0.0625;
+const RADIUS_STEP = 0.375;
+const RADIUS_SHARE = 0.125;
+const RADIUS_HALF = 2;
+const RADIUS_SEED = 11;
+const RADIUS_PLACEMENT = [0.625, 0.375, 0.5] as const;
+const RADIUS_CHARGE_STEP = 2.5;
+
+/**
+ * One coordinate moved a step back, nowhere or a step on, as the Rust fixtures move it: on the bounded axis a step that would leave the axis is taken the other way.
+ * @param context - The visiting system's context, whose stream draws the step.
+ * @param value - The coordinate.
+ * @param extent - The bounded axis's extent, or undefined on a wrapped axis.
+ * @returns The new coordinate.
+ */
+function radiusStep(context: Motes.Context, value: number, extent: number | undefined): number {
+  const offset = (context.rng.nextInt(STEP_CHOICES) - 1) * RADIUS_STEP;
+  const moved = value + offset;
+
+  return extent !== undefined && (moved < 0 || moved >= extent) ? value - offset : moved;
+}
+
+/**
+ * Particles in a continuous space that jostle and share a conserved charge with every other particle within a radius.
+ * @param motes - The package.
+ * @returns The world at tick 0 with its particles placed.
+ */
+function radius(motes: typeof Motes): Motes.World {
+  const world = motes.createWorld({
+    kinds: [
+      {
+        anchored: false,
+        fields: { [RADIUS_CHARGE]: { initial: 0, quantum: RADIUS_QUANTUM, type: "f64" } },
+        name: RADIUS_KIND,
+      },
+    ],
+    seed: RADIUS_SEED,
+    space: motes.createContinuousSpace({
+      axes: RADIUS_EXTENTS.map((extent, axis) => ({ extent, wrap: axis !== RADIUS_BOUNDED_AXIS })),
+      bin: RADIUS_BIN,
+    }),
+    systems: [
+      {
+        kind: RADIUS_KIND,
+        mode: "sequential",
+        name: "jostle",
+        run: (mote, context): void => {
+          mote.moveTo(
+            mote.position.map((value, axis) =>
+              radiusStep(
+                context,
+                value,
+                axis === RADIUS_BOUNDED_AXIS ? RADIUS_EXTENTS[axis] : undefined,
+              ),
+            ),
+          );
+        },
+      },
+      {
+        kind: RADIUS_KIND,
+        mode: "synchronous",
+        name: "share",
+        run: (mote, context): void => {
+          const { position, slot } = mote;
+          const own = mote.get(RADIUS_CHARGE);
+          for (const other of context.withinRadius(RADIUS_KIND, position, RADIUS)) {
+            if (other === slot) {
+              continue;
+            }
+            const [there = 0] = context.positionOf(RADIUS_KIND, other);
+            const [here = 0] = position;
+            const share = there > here ? RADIUS_SHARE : RADIUS_SHARE / RADIUS_HALF;
+            context.transfer(RADIUS_CHARGE, slot, other, own * share);
+          }
+        },
+      },
+    ],
+  });
+  for (let index = 0; index < RADIUS_PARTICLES; index++) {
+    const [x, y, z] = RADIUS_PLACEMENT;
+    world.spawn(RADIUS_KIND, {
+      fields: { [RADIUS_CHARGE]: index * RADIUS_CHARGE_STEP },
+      position: [index * x, (index * y) % RADIUS_EXTENTS[RADIUS_BOUNDED_AXIS], index * z],
+    });
+  }
+
+  return world;
+}
+
+/**
+ * The total charge, the slots within the radius of the probe's centre and every particle's position.
+ * @param world - The radius world.
+ * @returns The reads, as the Rust fixtures make them.
+ */
+function radiusProbe(world: Motes.World): number[] {
+  const near = world.withinRadius(RADIUS_KIND, RADIUS_PROBE_CENTRE, RADIUS);
+  const values = [world.total(RADIUS_KIND, RADIUS_CHARGE), near.length, ...near];
+  for (let slot = 0; slot < RADIUS_PARTICLES; slot++) {
+    values.push(...world.positionOf(RADIUS_KIND, slot));
+  }
+
+  return values;
+}
+
 /**
  * Every golden world entry, computed with the given package.
  * @param motes - The package, from the Node or the browser build.
@@ -519,6 +632,7 @@ export function goldenWorlds(motes: typeof Motes): Record<string, GoldenEntry> {
         entry(() => rich(motes, seed), richProbe),
       ]),
     ),
+    radius: entry(() => radius(motes), radiusProbe),
     "sparse signals": entry(() => sparseSignals(motes), sparseProbe),
   };
 }
