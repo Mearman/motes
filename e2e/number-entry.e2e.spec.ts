@@ -93,6 +93,20 @@ test("a seed that is not a whole number from 0 to 4294967295 is refused with a m
     .toBe(4_294_967_295);
 });
 
+test("rerolling the seed replaces a refused entry with the new seed", async ({ page }) => {
+  await open(page);
+  const seed = page.getByRole("textbox", { name: "Seed" });
+  await seed.fill("abc");
+  await expect(seed).toHaveAttribute("aria-invalid", "true");
+
+  await page.getByRole("button", { name: "Reroll the seed" }).click();
+  await expect(seed).not.toHaveAttribute("aria-invalid", "true");
+  await expect(seed).toHaveValue(/^\d+$/u);
+  await expect(page.getByText("The seed must be a whole number from 0 to 4294967295.")).toHaveCount(
+    0,
+  );
+});
+
 test("a size outside the range its model declares is refused with a message, and the world keeps its size", async ({
   page,
 }) => {
