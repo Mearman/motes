@@ -35,8 +35,9 @@ import { announce } from "../workbench/output-log.ts";
 import { InSlot, RUN_SLOT } from "../workbench/slots.tsx";
 import { touchTarget } from "../workbench/workbench.css.ts";
 import { AgentCanvas } from "./agent-canvas.tsx";
-import { MetricsPlot, plotHeight } from "./metrics-plot.tsx";
+import { MetricsPlot } from "./metrics-plot.tsx";
 import { NumberEntryField } from "./number-entry-field.tsx";
+import { plotHeight, STAGE_PLOT_CHROME_PX } from "./plot-sizes.ts";
 import { PixelCanvas } from "./pixel-canvas.tsx";
 import { readoutText } from "./world-view/view-model.ts";
 import type { Readout } from "./world-view/view-model.ts";
@@ -93,8 +94,6 @@ const SMALL_ICON = 14;
 /** The lines the model's summary takes under its name, with a button that shows it whole when they cut it short; the whole of it is also the inspector's first line. */
 const SUMMARY_LINES = 2;
 const PRECISION = 4;
-/** The padding above the stage's plot, in pixels, that the plot's own height does not count. */
-const STAGE_PLOT_PAD_PX = 8;
 
 /**
  * A metric's value as the strip shows it: a whole number with separators, otherwise four significant digits.
@@ -424,7 +423,7 @@ function StagePlot(props: StagePlotProps): ReactElement {
     frame !== undefined &&
     frame.ticks.length > 0 &&
     !layout.shown.has("plots") &&
-    height >= plotHeight(Object.keys(frame.series).length) + STAGE_PLOT_PAD_PX;
+    height >= plotHeight(Object.keys(frame.series).length) + STAGE_PLOT_CHROME_PX;
 
   return (
     <div className={stagePlot} ref={ref}>
