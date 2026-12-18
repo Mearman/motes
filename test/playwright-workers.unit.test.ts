@@ -12,6 +12,7 @@ async function configUnder(ci: string | undefined) {
     vi.stubEnv("CI", ci);
   }
   const { default: config } = await import("../playwright.config.ts");
+
   return config;
 }
 
