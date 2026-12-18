@@ -1,6 +1,6 @@
 //! `motes analyse`: the sensitivity of a metric to a model's parameters, whole or in shards that merge into the whole.
 //!
-//! The runs of an analysis are those of its design: every point `replicates` times, numbered from zero by `index = point * replicates + replicate` (the point is the run's candidate, as in a search log). Shard `i/n` runs the runs whose index leaves remainder `i - 1` on division by `n` and writes them as a log: a [`Header`] naming the analysis, then the rows of a search log, one per run, each with the share link that opens it. Merging all `n` logs reads the replicate means back in design order and prints the object the unsharded analysis prints, byte for byte.
+//! The runs of an analysis are those of its design: every point `replicates` times, numbered from zero by `index = point * replicates + replicate` (the point is the run's candidate, as in a search log). Shard `i/n` runs the runs whose index leaves remainder `i - 1` on division by `n` and writes them as a log: a header naming the analysis, then the rows of a search log, one per run, each with the share link that opens it. Merging all `n` logs reads the replicate means back in design order and prints the object the unsharded analysis prints, byte for byte.
 
 use crate::args::{AnalyseArgs, Method};
 use crate::error::{CliError, Result};

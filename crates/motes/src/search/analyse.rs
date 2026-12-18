@@ -145,7 +145,9 @@ const fn sobol_options(
     SobolIndicesOptions { dimension, samples, seed, resamples }
 }
 
-/// The unit-cube points of an analysis's design, in the order their replicate means are read back by [`indices_from_means`]: Morris trajectory after trajectory, Sobol the rows of A, then of B, then of each `AB_i`.
+/// The unit-cube points of an analysis's design.
+///
+/// They come in the order [`indices_from_means`] reads their replicate means back: Morris trajectory after trajectory, Sobol the rows of A, then of B, then of each `AB_i`.
 ///
 /// # Errors
 ///
@@ -169,7 +171,9 @@ pub fn design_points(dimension: usize, method: AnalysisMethod, seed: u32) -> Res
     })
 }
 
-/// The model runs of a design: every point `replicates` times, the point's position as the candidate id, ordered by point and then replicate. The run at position `point * replicates + replicate` is the analysis's equivalent of a search log's record index.
+/// The model runs of a design: every point `replicates` times, the point's position as the candidate id, ordered by point and then replicate.
+///
+/// The run at position `point * replicates + replicate` is the analysis's equivalent of a search log's record index.
 ///
 /// # Errors
 ///
