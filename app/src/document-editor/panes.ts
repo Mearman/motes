@@ -129,6 +129,44 @@ export function replacedByToggle(
   return shown.filter((other) => !next.includes(other));
 }
 
+/** What turning on a view that is not shown takes: nothing more, widening the editor by some pixels its place can give, or a choice, since a view shown would otherwise have to make way for it. */
+export type TurningOn =
+  | { readonly kind: "fits" }
+  | { readonly kind: "widen"; readonly pixels: number }
+  | { readonly kind: "choose"; readonly replaced: readonly Pane[]; readonly lacking: number };
+
+/** Where a view is turned on: the views chosen and shown, and the width the editor has and can be given. */
+export interface Fitting {
+  /** The views chosen, the least recently turned on first. */
+  readonly chosen: readonly Pane[];
+  /** The views currently shown. */
+  readonly shown: readonly Pane[];
+  /** The editor's width in CSS pixels. */
+  readonly width: number;
+  /** How many pixels wider the editor's place can be made at once. */
+  readonly room: number;
+}
+
+/**
+ * What turning on a view takes: it fits beside the views shown at the editor's width, or it fits once the editor is widened by what its place can give, or it fits only in place of views shown, which is never done without asking.
+ * @param fitting - The views chosen and shown, and the editor's width and room.
+ * @param pane - The view turned on, which is not shown.
+ * @returns What it takes; `lacking` is the width the editor needs beyond its own for every view shown and the new one.
+ */
+export function turningOn(fitting: Fitting, pane: Pane): TurningOn {
+  const { chosen, room, shown, width } = fitting;
+  const replaced = replacedByToggle(chosen, shown, pane, width);
+  if (replaced.length === 0) {
+    return { kind: "fits" };
+  }
+  const needed = [...shown, pane].reduce((sum, each) => sum + PANE_MIN_PX[each], 0);
+  const lacking = Math.ceil(needed - width);
+
+  return lacking <= room
+    ? { kind: "widen", pixels: lacking }
+    : { kind: "choose", lacking, replaced };
+}
+
 /**
  * The views as a share link's `o` key.
  * @param panes - The views.

@@ -32,6 +32,8 @@ const SOURCE_PADDING_PX = 14;
 export const SOURCE_USABLE_PX = TOOLBOX_PX + BLOCKS_MIN_PX + SOURCE_PADDING_PX * 2;
 /** The source pane's width in pixels beside the stage that shows the blocks and one code view side by side. */
 export const SOURCE_TWO_VIEWS_PX = BLOCKS_VIEW_MIN_PX + CODE_VIEW_MIN_PX + SOURCE_PADDING_PX * 2;
+/** The source pane's width in pixels beside the stage that shows the blocks and both code views side by side. */
+export const SOURCE_THREE_VIEWS_PX = SOURCE_TWO_VIEWS_PX + CODE_VIEW_MIN_PX;
 /** The width in pixels a first visit leaves the world's pane before it gives the source the width for two views: the world is the page's subject, so it keeps more than its least width. */
 export const STAGE_COMFORT_PX = 640;
 /** The source pane's width in pixels beside the stage. */
@@ -44,6 +46,9 @@ export const THREE_COLUMNS_PX =
 /** The least window width in pixels at which a first visit docks the source beside the world wide enough for the blocks and a code view, leaving the world its comfortable width. */
 export const TWO_VIEWS_PX =
   ACTIVITY_WIDTH + SIDE_WIDTH.initial + STAGE_COMFORT_PX + SOURCE_TWO_VIEWS_PX;
+/** The least window width in pixels at which a first visit docks the source beside the world wide enough for the blocks and both code views, leaving the world its comfortable width. */
+export const THREE_VIEWS_PX =
+  ACTIVITY_WIDTH + SIDE_WIDTH.initial + STAGE_COMFORT_PX + SOURCE_THREE_VIEWS_PX;
 /** The least width of a window that shows the workbench's panes rather than one at a time, in pixels: Mantine's `sm` breakpoint, as the workbench's. */
 export const PANES_PX = 768;
 /** The share of the main area's height the bottom panel takes when a first visit opens the source below the stage, so the stage keeps the larger part for the world. */

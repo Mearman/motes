@@ -1,7 +1,7 @@
-import { Button, Group, SegmentedControl, Tooltip } from "@mantine/core";
+import { Button, Group, Popover, SegmentedControl, Stack, Text } from "@mantine/core";
 import IconArrowsVertical from "@tabler/icons-react/icons/IconArrowsVertical";
 import { useElementSize, useLocalStorage } from "@mantine/hooks";
-import { Fragment, useEffect, useId } from "react";
+import { Fragment, useContext, useEffect, useId, useState } from "react";
 import type { ReactElement, ReactNode } from "react";
 import { BLOCKS_PANE_MIN_PX } from "../workbench/sizes.ts";
 import { Splitter } from "../workbench/splitter.tsx";
@@ -21,11 +21,12 @@ import {
   paneLetters,
   panesOfLetters,
   pickPane,
-  replacedByToggle,
   shownPanes,
   toggleShownPane,
+  turningOn,
   withoutBlocks,
 } from "./panes.ts";
+import { GrowContext } from "./grow.ts";
 import { DEFAULT_CHOSEN, PANE_KEYS, publishShownPanes, usePaneChoice } from "./pane-choice.ts";
 
 /** The name each view is shown by. */
@@ -37,6 +38,8 @@ const PANE_TITLES: Readonly<Record<Pane, string>> = {
 
 /** The size of the enlarge button's icon, in pixels. */
 const ENLARGE_ICON = 14;
+/** The widest the choice asked when a view turned on does not fit is drawn, in pixels, so its sentence wraps rather than running across the window. */
+const CHOICE_WIDTH_PX = 320;
 
 function isPane(value: string): value is Pane {
   return PANES.some((pane) => pane === value);
@@ -96,14 +99,20 @@ export function PaneEditor(props: PaneEditorProps): ReactElement {
     key: PANE_KEYS.sizes,
   });
   const weights = weightsOf(storedSizes);
-  const fitted = shownPanes(chosen, width);
+  const grow = useContext(GrowContext);
+  // The view turned on whose choice is asked, since it does not fit beside the views shown.
+  const [asking, setAsking] = useState<Pane>();
+  // The width the editor was widened to for a view turned on, from the width it had: until it is measured at another width the views are fitted to the new one, so the views shown do not make way for the one turned on for a frame and come back.
+  const [grown, setGrown] = useState<{ readonly from: number; readonly to: number }>();
+  const fitWidth = grown?.from === width ? grown.to : width;
+  const fitted = shownPanes(chosen, fitWidth);
   // An editor that has not been measured has no width, and the blocks are drawn until it has; a measured editor may have no height, in a panel dragged to its least.
   const short = blocksNeedHeight && width > 0 && height < BLOCKS_PANE_MIN_PX;
   const blocksHeld = short && fitted.includes("blocks");
   const shown = blocksHeld ? withoutBlocks(fitted, chosen) : fitted;
   // An editor whose blocks need height draws no view until it has been measured: the blocks drawn first would be taken down again at once where the height is short, and Blockly would have been started for nothing.
   const drawn = blocksNeedHeight && width === 0 ? [] : shown;
-  const byDefault = shownPanes(DEFAULT_CHOSEN, width);
+  const byDefault = shownPanes(DEFAULT_CHOSEN, fitWidth);
   const shownLetters = paneLetters(shown);
   const defaultLetters = paneLetters(byDefault);
   useEffect(() => {
@@ -133,31 +142,125 @@ export function PaneEditor(props: PaneEditorProps): ReactElement {
     const share = ((pixels - PANE_MIN_PX[pane]) / extra) * total;
     setStoredSizes(JSON.stringify({ ...weights, [neighbour]: pair - share, [pane]: share }));
   };
+  const names = (panes: readonly Pane[]): string => {
+    const titles = panes.map((pane) => PANE_TITLES[pane]);
+    const last = titles.pop();
+
+    return titles.length === 0 ? String(last) : `${titles.join(", ")} and ${String(last)}`;
+  };
+  const widenFor = (pane: Pane, pixels: number): void => {
+    setGrown({ from: width, to: width + pixels });
+    choose(toggleShownPane(chosen, shown, pane));
+  };
+  const toggle = (pane: Pane): void => {
+    if (shown.includes(pane)) {
+      choose(toggleShownPane(chosen, shown, pane));
+
+      return;
+    }
+    const outcome = turningOn({ chosen, room: grow?.room ?? 0, shown, width }, pane);
+    switch (outcome.kind) {
+      case "fits":
+        choose(toggleShownPane(chosen, shown, pane));
+        break;
+      case "widen":
+        grow?.widen(outcome.pixels);
+        widenFor(pane, outcome.pixels);
+        break;
+      case "choose":
+        setAsking(pane);
+        break;
+      default:
+        throw new Error(`Unknown outcome ${JSON.stringify(outcome satisfies never)}`);
+    }
+  };
+  const choice = (pane: Pane): ReactNode => {
+    const outcome = turningOn({ chosen, room: grow?.room ?? 0, shown, width }, pane);
+    if (outcome.kind !== "choose") {
+      return undefined;
+    }
+    const makeRoom = grow?.makeRoom;
+
+    return (
+      <Stack gap="xs" maw={CHOICE_WIDTH_PX}>
+        <Text fw={600} id={`${ids}-show-${pane}`} size="sm">
+          Show {PANE_TITLES[pane]}
+        </Text>
+        <Text size="sm">The panel is too narrow for {names([...shown, pane])} side by side.</Text>
+        {makeRoom === undefined || makeRoom.room < outcome.lacking ? undefined : (
+          <Button
+            onClick={() => {
+              setAsking(undefined);
+              makeRoom.make(outcome.lacking);
+              widenFor(pane, outcome.lacking);
+            }}
+            size="compact-sm"
+          >
+            {makeRoom.label} to make room
+          </Button>
+        )}
+        <Button
+          color="gray"
+          onClick={() => {
+            setAsking(undefined);
+            choose(toggleShownPane(chosen, shown, pane));
+          }}
+          size="compact-sm"
+          variant="default"
+        >
+          Show {PANE_TITLES[pane]} in place of {names(outcome.replaced)}
+        </Button>
+        <Button
+          color="gray"
+          onClick={() => {
+            setAsking(undefined);
+          }}
+          size="compact-sm"
+          variant="subtle"
+        >
+          Cancel
+        </Button>
+      </Stack>
+    );
+  };
   const control = fitsMultiplePanes(width) ? (
     <Group aria-label="Views" className={viewToggles} gap={0} role="group" wrap="nowrap">
-      {PANES.map((pane) => {
-        const replaced = replacedByToggle(chosen, shown, pane, width);
-        const note =
-          replaced.length === 0
-            ? ""
-            : `Shows ${PANE_TITLES[pane]} in place of ${replaced.map((other) => PANE_TITLES[other]).join(" and ")}; widen the panel to show them side by side`;
-
-        return (
-          <Tooltip disabled={replaced.length === 0} key={pane} label={note}>
+      {PANES.map((pane) => (
+        <Popover
+          key={pane}
+          onChange={(opened) => {
+            if (!opened) {
+              setAsking(undefined);
+            }
+          }}
+          opened={asking === pane}
+          position="bottom-end"
+          // The choice answers the click on its toggle, so it is there at once rather than fading in.
+          transitionProps={{ duration: 0 }}
+          returnFocus
+          shadow="md"
+          trapFocus
+          withinPortal
+        >
+          <Popover.Target>
             <Button
               aria-pressed={shown.includes(pane)}
               className={viewToggle}
               onClick={() => {
-                choose(toggleShownPane(chosen, shown, pane));
+                toggle(pane);
               }}
               size="compact-sm"
               variant="transparent"
             >
               {PANE_TITLES[pane]}
             </Button>
-          </Tooltip>
-        );
-      })}
+          </Popover.Target>
+          {/* The dialog is named by its own title, not by the toggle it opens from, whose name is the view's alone. */}
+          <Popover.Dropdown aria-labelledby={`${ids}-show-${pane}`}>
+            {asking === pane ? choice(pane) : undefined}
+          </Popover.Dropdown>
+        </Popover>
+      ))}
     </Group>
   ) : (
     <SegmentedControl

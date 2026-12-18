@@ -63,6 +63,15 @@ export async function showView(page: Page, view: View): Promise<void> {
     if (await toggle.isVisible()) {
       if ((await toggle.getAttribute("aria-pressed")) !== "true") {
         await toggle.click({ timeout: TRY_MS });
+        // A view that does not fit beside those shown, in a place that cannot be widened for it, is shown only as chosen: here in place of the others, as the check asks for this view.
+        const choice = page.getByRole("dialog", { name: `Show ${view}` });
+        const inPlace = choice.getByRole("button", {
+          name: new RegExp(`^Show ${view} in place of `, "u"),
+        });
+        await expect(inPlace.or(frame)).toBeVisible({ timeout: TRY_MS });
+        if (await inPlace.isVisible()) {
+          await inPlace.click({ timeout: TRY_MS });
+        }
       }
     } else {
       await editor

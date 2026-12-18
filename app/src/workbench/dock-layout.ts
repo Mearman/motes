@@ -4,7 +4,6 @@ import {
   HEADER_HEIGHT,
   SIDE_WIDTH,
   SOURCE_BELOW_SHARE,
-  SOURCE_TWO_VIEWS_PX,
   SOURCE_WIDTH,
   STATUS_HEIGHT,
 } from "./sizes.ts";
@@ -231,8 +230,8 @@ export function layoutReducer(state: Stored, action: Action): Stored {
 export interface Env {
   /** Whether the window shows the panes but is too narrow for three columns. */
   readonly belowThreeColumns: boolean;
-  /** Whether the window has the width for the source to show two views beside a comfortable world. */
-  readonly roomForTwoViews: boolean;
+  /** The width a first visit gives the source docked on the right, in pixels: room for as many of the program's views side by side as the window has beside a comfortable world. */
+  readonly firstSourceWidth: number;
   /** The window's height in pixels. */
   readonly windowHeight: number;
   /** Whether a model is open. */
@@ -297,7 +296,7 @@ function firstRightWidth(source: Dock, env: Env): number {
     return SIDE_WIDTH.initial;
   }
 
-  return env.roomForTwoViews ? SOURCE_TWO_VIEWS_PX : SOURCE_WIDTH.initial;
+  return env.firstSourceWidth;
 }
 
 /**

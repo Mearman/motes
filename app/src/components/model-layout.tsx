@@ -9,6 +9,10 @@ import { takesFocus } from "../workbench/panel-focus.ts";
 import { WORLD_TAB } from "../workbench/dock-layout.ts";
 import type { Panel } from "../workbench/dock-layout.ts";
 import { NARROW_QUERY, useLayout } from "../workbench/layout.tsx";
+import type { LayoutActions } from "../workbench/layout.tsx";
+import type { Layout } from "../workbench/dock-layout.ts";
+import { GrowContext } from "../document-editor/grow.ts";
+import type { Grow } from "../document-editor/grow.ts";
 import { SOURCE_WIDTH, STAGE_MIN_PX } from "../workbench/sizes.ts";
 import { Splitter } from "../workbench/splitter.tsx";
 import { Docked, RUN_SLOT, Slot } from "../workbench/slots.tsx";
@@ -123,6 +127,66 @@ function MainSwitch(): ReactElement | undefined {
   );
 }
 
+/** What the model layout measures of the right dock, for {@link sourceGrow}. */
+interface RightDockSize {
+  /** The width of the area the world and the right dock share, in pixels; zero until it is measured. */
+  readonly panesWidth: number;
+  /** Whether the source is shown in the right dock. */
+  readonly rightShown: boolean;
+  /** The right dock's width, in pixels. */
+  readonly rightWidth: number;
+  /** The widest the right dock may be beside the world's least width, in pixels. */
+  readonly rightMax: number;
+}
+
+/** What the button that hides the side panel to widen the source reads. */
+const HIDE_SIDE = "Hide the side panel";
+
+/**
+ * How the source's place can be widened for another of its views: the right dock grows up to the width that leaves the world its least, and hiding the side panel gives the main area, and so the right dock or the source docked below or in the main area, the side panel's width.
+ * @param layout - The workbench's layout.
+ * @param right - What the page measures of the right dock.
+ * @returns How the source's place can grow.
+ */
+function sourceGrow(layout: Layout & LayoutActions, right: RightDockSize): Grow {
+  const sideOpen = layout.side !== undefined;
+  if (right.rightShown && right.panesWidth > 0) {
+    const widen = (pixels: number): void => {
+      layout.setRightWidth(right.rightWidth + pixels);
+    };
+    const widestWithoutSide = Math.min(
+      SOURCE_WIDTH.max,
+      right.panesWidth + layout.sideWidth - STAGE_MIN_PX,
+    );
+
+    return {
+      makeRoom: sideOpen
+        ? {
+            label: HIDE_SIDE,
+            make: (pixels) => {
+              layout.toggleSidePanel();
+              widen(pixels);
+            },
+            room: widestWithoutSide - right.rightWidth,
+          }
+        : undefined,
+      room: Math.max(0, right.rightMax - right.rightWidth),
+      widen,
+    };
+  }
+
+  // Below the stage or in the main area the source is as wide as the main area, which only hiding the side panel widens.
+  return {
+    makeRoom: sideOpen
+      ? { label: HIDE_SIDE, make: layout.toggleSidePanel, room: layout.sideWidth }
+      : undefined,
+    room: 0,
+    widen: () => {
+      throw new Error("The source's place has no room to widen it into");
+    },
+  };
+}
+
 /**
  * Lays a model out across the workbench: its stage in the main area, and its source where the user docks it (on the right of the world with a separator between them, in the bottom panel, or as a tab of the main area). A narrow screen shows the stage with the model's panels as tabs under it, or the source.
  * @param props - The stage and the source.
@@ -148,6 +212,12 @@ export function ModelLayout(props: ModelParts): ReactElement {
   const rightWidth = Math.min(layout.rightWidth, panesWidth === 0 ? layout.rightWidth : rightMax);
   // The dock's width is set in CSS, capped there to leave the world its least width, so it is right from the first paint and nothing beside the run controls moves once the area is measured; the measurement only bounds the separator.
   const rightCss = `max(${String(SOURCE_WIDTH.min)}px, min(${String(layout.rightWidth)}px, calc(100% - ${String(STAGE_MIN_PX)}px)))`;
+  const grow = sourceGrow(layout, {
+    panesWidth,
+    rightMax,
+    rightShown: rightShown && layout.placement.source === "right",
+    rightWidth,
+  });
 
   return (
     <div className={page}>
@@ -250,7 +320,9 @@ export function ModelLayout(props: ModelParts): ReactElement {
           </>
         ) : undefined}
       </div>
-      <Docked name="source">{props.source}</Docked>
+      <GrowContext value={grow}>
+        <Docked name="source">{props.source}</Docked>
+      </GrowContext>
     </div>
   );
 }
