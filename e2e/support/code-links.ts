@@ -22,6 +22,56 @@ export const CODE_SOURCES = {
   ),
 } as const;
 
+/** What a worker's realm offers that reaches past the worker: the site's storage, the network and other workers. The test names them on its own, so a capability the app forgets to take away still fails it. */
+const OUTWARD = [
+  "BroadcastChannel",
+  "EventSource",
+  "SharedWorker",
+  "WebSocket",
+  "WebTransport",
+  "Worker",
+  "XMLHttpRequest",
+  "caches",
+  "fetch",
+  "indexedDB",
+] as const;
+/** What the browser's navigator offers that reaches the site's storage or its service worker. */
+const OUTWARD_NAVIGATOR = ["serviceWorker", "storage"] as const;
+
+/**
+ * The Game of Life's code with lines after its import that stop it building while any outward capability is in reach, naming each: a link's code that runs where it can reach the site's storage or the network never builds a world.
+ * @param language - The code's language.
+ * @returns The code.
+ */
+export function probedSource(language: keyof typeof CODE_SOURCES): string {
+  const source = CODE_SOURCES[language];
+  if (language === "python") {
+    const probe = [
+      "import js",
+      "",
+      `_reached = [n for n in ${JSON.stringify(OUTWARD)} if hasattr(js, n)] + [`,
+      `    "navigator." + n for n in ${JSON.stringify(OUTWARD_NAVIGATOR)} if hasattr(js.navigator, n)`,
+      "]",
+      "if _reached:",
+      '    raise RuntimeError("the code reaches " + ", ".join(_reached))',
+      "",
+    ].join("\n");
+
+    return source.replace(/^(from motes\.model import .*)$/mu, `$1\n${probe}`);
+  }
+  const probe = [
+    `const reached = [...${JSON.stringify(OUTWARD)}.filter((name) => name in globalThis), ...${JSON.stringify(OUTWARD_NAVIGATOR)}.filter((name) => name in navigator).map((name) => \`navigator.\${name}\`)];`,
+    "if (reached.length > 0) {",
+    '  throw new Error(`the code reaches ${reached.join(", ")}`);',
+    "}",
+  ].join("\n");
+
+  return source.replace(
+    /^(import \{[^}]*\} from "@mearman\/motes-wasm\/model";)$/mu,
+    `$1\n${probe}`,
+  );
+}
+
 /** The heading of a page that opens a model written as code before its code has run, by the language. */
 export const CODE_HEADINGS = {
   python: "Model written in Python",
@@ -31,12 +81,16 @@ export const CODE_HEADINGS = {
 /**
  * The fragment of a link that carries a model's code at the seed and tick above, with the model's own values and the plane's first layer, as a link made elsewhere would hold them.
  * @param language - The language of the Game of Life's code the link carries.
+ * @param source - The code, the Game of Life's as written unless given.
  * @returns The fragment, starting with `#`.
  */
-export async function codeLink(language: keyof typeof CODE_SOURCES): Promise<string> {
+export async function codeLink(
+  language: keyof typeof CODE_SOURCES,
+  source: string = CODE_SOURCES[language],
+): Promise<string> {
   const state: ViewerState = {
     engine: ENGINE_MAJOR_VERSION,
-    model: { kind: "source", source: CODE_SOURCES[language] },
+    model: { kind: "source", source },
     seed: CODE_SEED,
     tick: CODE_TICKS,
     values: {},
