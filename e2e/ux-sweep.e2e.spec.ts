@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect } from "@playwright/test";
 import { test } from "./support/stall-diagnostics.ts";
 import type { Page } from "@playwright/test";
+import { CODE_HEADINGS, codeLink } from "./support/code-links.ts";
 import { settleColours } from "./support/settle.ts";
 
 /** The window widths the interface is held to, from a phone to a wide desktop; the height is a typical one for each. */
@@ -19,6 +20,12 @@ const PAGES = [
   { hash: "#/model/life", heading: "Game of Life", name: "model" },
   { hash: "#/experiments", heading: "Experiments", name: "experiments" },
   { hash: "#/experiments/model/life", heading: "Experiment: Game of Life", name: "new experiment" },
+  {
+    hash: await codeLink("typescript"),
+    heading: CODE_HEADINGS.typescript,
+    name: "TypeScript code-only model",
+  },
+  { hash: await codeLink("python"), heading: CODE_HEADINGS.python, name: "Python code-only model" },
 ] as const;
 /** The WCAG levels every page is held to. */
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];

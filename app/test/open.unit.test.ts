@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { encodeState, deflateCodec } from "@mearman/motes/web";
 import { findModel } from "../src/catalogue.ts";
@@ -11,6 +13,17 @@ if (life === undefined) {
 const FUTURE_ENGINE = 99;
 const LATER_TICK = 40;
 const BAD_SIZE = -1;
+const CODE_SEED = 7;
+const CODE_TICK = 25;
+
+/**
+ * A model written as code outside the block dialect, read from the examples.
+ * @param path - The example's path under `examples`.
+ * @returns Its text.
+ */
+function example(...path: readonly string[]): string {
+  return readFileSync(join(import.meta.dirname, "..", "..", "examples", ...path), "utf8");
+}
 
 async function run(
   state: Parameters<typeof encodeState>[0],
@@ -29,6 +42,22 @@ describe("opening a route", () => {
     expect(await openRoute(await run(state))).toMatchObject({ kind: "open", state });
   });
 
+  it.each([
+    ["typescript", example("typescript", "model", "life.ts")],
+    ["python", example("python", "model", "life.py")],
+  ] as const)(
+    "opens a link holding a model's %s written outside the dialect as a code-only model, at the link's seed, tick and values",
+    async (language, source) => {
+      const state = {
+        ...defaultState(life),
+        model: { kind: "source", source } as const,
+        seed: CODE_SEED,
+        tick: CODE_TICK,
+      };
+      expect(await openRoute(await run(state))).toEqual({ kind: "code", language, source, state });
+    },
+  );
+
   it("says what is wrong instead of failing", async () => {
     const problems = await Promise.all([
       openRoute({ id: "nope", kind: "model" }),
@@ -45,5 +74,8 @@ describe("opening a route", () => {
     expect(version.kind === "problem" ? version.message : "").toContain(
       `version ${String(FUTURE_ENGINE)}`,
     );
+    // Code that imports neither model API runs on neither the stage nor Python, and the page says so.
+    const neither = problems[5];
+    expect(neither.kind === "problem" ? neither.message : "").toContain("imports neither");
   });
 });

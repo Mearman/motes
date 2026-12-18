@@ -4,6 +4,7 @@ import { expect } from "@playwright/test";
 import { test } from "./support/stall-diagnostics.ts";
 import type { Page } from "@playwright/test";
 import { waitForBlocksWhole } from "./support/blocks-whole.ts";
+import { CODE_HEADINGS, codeLink } from "./support/code-links.ts";
 import { moveSource } from "./support/dock.ts";
 import { READY_MS } from "./support/offline.ts";
 import { settleColours } from "./support/settle.ts";
@@ -74,6 +75,12 @@ const PAGES: readonly Capture[] = [
     name: "worked-example",
   },
   { hash: "#/experiments/model/life", heading: "Experiment: Game of Life", name: "new-experiment" },
+  {
+    hash: await codeLink("typescript"),
+    heading: CODE_HEADINGS.typescript,
+    name: "code-typescript",
+  },
+  { hash: await codeLink("python"), heading: CODE_HEADINGS.python, name: "code-python" },
   { hash: "#/nowhere", heading: "Page not found", name: "not-found" },
 ];
 /** The offline states the status bar stays in: saved, saved but for Python under data saver, unable to save, or an engine without service workers. */
