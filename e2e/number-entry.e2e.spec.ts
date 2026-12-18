@@ -78,7 +78,7 @@ test("a seed that is not a whole number from 0 to 4294967295 is refused with a m
     await seed.fill(text);
     await expect(seed, text).toHaveAttribute("aria-invalid", "true");
     await expect(
-      page.getByText("The seed must be a whole number from 0 to 4294967295."),
+      page.getByRole("tooltip").getByText("The seed must be a whole number from 0 to 4294967295."),
       text,
     ).toBeVisible();
     // The address follows a change after a short pause, so a seed taken from this text would show by now.
