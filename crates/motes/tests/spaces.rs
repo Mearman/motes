@@ -1,5 +1,6 @@
 //! Invariants of every space (implicit and explicit) and of dense & sparse transfer settlement.
 
+use motes::continuous::{ContinuousAxis, ContinuousSpace};
 use motes::cubic::{Axis, CubicLattice, Neighbourhood};
 use motes::geodesic::GeodesicSphere;
 use motes::hex::{HexLattice, HexLatticeOptions};
@@ -96,6 +97,25 @@ fn every_small_cubic_lattice_holds_the_invariants() -> Result<()> {
     let four = CubicLattice::new(&[Axis::wrapped(3); 4], Neighbourhood::Moore)?;
     check_space(&four)?;
     assert_eq!(four.neighbours(0)?.len(), 80);
+    Ok(())
+}
+
+#[test]
+fn every_small_continuous_space_holds_the_invariants() -> Result<()> {
+    for dimensions in 1..=MAX_DIMENSIONS {
+        for shape in shapes(dimensions) {
+            let axes: Vec<ContinuousAxis> = shape
+                .iter()
+                .map(|axis| ContinuousAxis {
+                    extent: js::u64_to_f64(axis.size) * 0.75,
+                    wrap: axis.wrap,
+                })
+                .collect();
+            for bin in [0.5, 0.75, 1.0, 4.0] {
+                check_space(&ContinuousSpace::new(&axes, bin)?)?;
+            }
+        }
+    }
     Ok(())
 }
 
