@@ -2047,6 +2047,22 @@ def _tier_spaces(
     return [built[index] for index in range(len(declaration.tiers))]
 
 
+def _continuous_of(given: _Continuous, values: Values) -> _motes.ContinuousSpace:
+    """Return the continuous space a declaration gives for some values."""
+    dimensions = _whole_size(
+        _number_for("the dimensions of the continuous space", given.dimensions, values),
+    )
+    extent = _number_for("the extent of the continuous space", given.extent, values)
+    bin_size = _number_for("the bin of the continuous space", given.bin_size, values)
+    if callable(given.wrap):
+        with _with_values(values):
+            wrapped = given.wrap()
+    else:
+        wrapped = given.wrap
+    axes = [_motes.ContinuousAxis(extent, wrap=wrapped)] * dimensions
+    return _motes.ContinuousSpace(axes, bin_size)
+
+
 def _lattice_of(
     declaration: _Declaration,
     given: _Space | _SmallWorld | _Sphere | _Continuous | _Topopolis | _RingSystem | None,
@@ -2101,18 +2117,7 @@ def _lattice_of(
             [],
         )
     if isinstance(given, _Continuous):
-        dimensions = _whole_size(
-            _number_for("the dimensions of the continuous space", given.dimensions, values),
-        )
-        extent = _number_for("the extent of the continuous space", given.extent, values)
-        bin_size = _number_for("the bin of the continuous space", given.bin_size, values)
-        if callable(given.wrap):
-            with _with_values(values):
-                wrapped = given.wrap()
-        else:
-            wrapped = given.wrap
-        axes = [_motes.ContinuousAxis(extent, wrap=wrapped)] * dimensions
-        return _motes.ContinuousSpace(axes, bin_size), []
+        return _continuous_of(given, values), []
     if isinstance(given, _Sphere):
         frequency = _whole_size(_number_for("the frequency of the sphere", given.frequency, values))
         return _motes.GeodesicSphere(frequency), []
