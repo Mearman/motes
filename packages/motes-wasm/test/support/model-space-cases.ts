@@ -20,21 +20,18 @@ const FRACTION = 1.5;
 const EXTENT = 10;
 const BIN = 1;
 /** Where the continuous probe's particles start, as the first two coordinates of a point whose other coordinates are 1: two a wrapped step apart across the seam, one far off and one exactly the radius away. */
-const PARTICLES: readonly (readonly [number, number])[] = [
-  [0.5, 1],
-  [9.5, 1],
-  [6, 1],
-  [0.5, 2.5],
-];
+const NEAR_ORIGIN = 0.5;
+const ACROSS_SEAM = 9.5;
+const FAR_OFF = 6;
 const RADIUS = 1.5;
-/** The particles within the radius of the first, itself included: the one across the seam and the one on the boundary. */
-const NEAR_FIRST: readonly number[] = [0, 1, 3];
-/** Where those particles start. */
-const NEAR_FIRST_POINTS: readonly (readonly [number, number])[] = [
-  [0.5, 1],
-  [9.5, 1],
-  [0.5, 2.5],
-];
+const FIRST: readonly [number, number] = [NEAR_ORIGIN, 1];
+const SEAM: readonly [number, number] = [ACROSS_SEAM, 1];
+const BOUNDARY: readonly [number, number] = [NEAR_ORIGIN, 1 + RADIUS];
+const PARTICLES: readonly (readonly [number, number])[] = [FIRST, SEAM, [FAR_OFF, 1], BOUNDARY];
+/** The slots within the radius of the first particle, itself included (the one across the seam and the one on the boundary), and where they start. */
+const BOUNDARY_SLOT = 3;
+const NEAR_FIRST: readonly number[] = [0, 1, BOUNDARY_SLOT];
+const NEAR_FIRST_POINTS: readonly (readonly [number, number])[] = [FIRST, SEAM, BOUNDARY];
 
 /**
  * A point of the continuous probe in some dimensions.

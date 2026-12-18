@@ -496,7 +496,8 @@ def case_model_small_world() -> None:
 
 CONTINUOUS_EXTENT = 10.0
 CONTINUOUS_BIN = 1.0
-# Where the continuous probe's particles start, as the first two coordinates of a point whose other coordinates are 1: two a wrapped step apart across the seam, one far off and one exactly the radius away.
+# Where the continuous probe's particles start (the first two coordinates; the rest are 1):
+# two a wrapped step apart across the seam, one far off and one exactly the radius away.
 CONTINUOUS_PARTICLES = ((0.5, 1.0), (9.5, 1.0), (6.0, 1.0), (0.5, 2.5))
 CONTINUOUS_RADIUS = 1.5
 # The particles within the radius of the first, itself included, and where they start.
@@ -514,15 +515,15 @@ FIVE = 5.0
 
 
 def point_in(first: Sequence[float], dimensions: int) -> list[float]:
-    """Return a point of the continuous probe: its first two coordinates, then 1 on every other axis."""
+    """Return a point of the continuous probe: its first two coordinates, then 1s."""
     return [*first, *([1.0] * (dimensions - 2))]
 
 
 class ContinuousProbe:
-    """A model in a wrapped continuous space whose dimensions are a parameter, with particles placed."""
+    """A model in a wrapped continuous space whose dimensions are a parameter."""
 
     def __init__(self) -> None:
-        """Declare the space, a free `particle` kind and a `bin` patch kind, and place the particles."""
+        """Declare the space, a `particle` and a `bin` kind, and place the particles."""
         self.m = api.model("particles")
         dimensions = self.m.integer("dimensions", initial=2, minimum=2, maximum=4)
         self.m.continuous(dimensions, CONTINUOUS_EXTENT, CONTINUOUS_BIN)
@@ -537,7 +538,7 @@ class ContinuousProbe:
 
 
 def case_model_continuous() -> None:
-    """Check that a continuous space is the engine's for each number of dimensions, and its edge a parameter's."""
+    """Check that a continuous space is the engine's in each dimension, its edge a parameter's."""
     m = ContinuousProbe().m
     for dimensions in CONTINUOUS_DIMENSIONS:
         expected = motes.ContinuousSpace(
@@ -583,7 +584,7 @@ def case_model_continuous() -> None:
 
 
 def case_mote_near() -> None:
-    """Check that a mote lists the free motes of a kind within a radius, in a rule, a metric and a tier."""
+    """Check that a mote lists the free motes within a radius in a rule, a metric and a tier."""
     probe = ContinuousProbe()
     particle = probe.particle
     from_rule: list[tuple[list[int], list[list[float]]]] = []
