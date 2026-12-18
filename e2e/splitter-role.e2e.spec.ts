@@ -71,9 +71,7 @@ for (const divider of DIVIDERS) {
 
     await separator.focus();
     await expect(separator).toBeFocused();
-    expect(
-      await separator.evaluate((element) => element instanceof HTMLElement && element.tabIndex),
-    ).toBe(0);
+    await expect(separator).toHaveAttribute("tabindex", "0");
     await page.keyboard.press("Shift+Tab");
     await expect(separator).not.toBeFocused();
     await page.keyboard.press("Tab");
