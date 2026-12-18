@@ -203,6 +203,7 @@ _Lattice = Union[
     _motes.NetworkSpace,
     _motes.TopopolisSpace,
     _motes.OrbitalSystemSpace,
+    _motes.ContinuousSpace,
 ]
 HALF = 0.5
 _TORUS_AXES = 2
