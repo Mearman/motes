@@ -20,16 +20,15 @@ const SEPARATORS = [
 ] as const;
 
 /**
- * Run in the page: for each separator, the width of the strip across its line, at the middle of its length, in which the point a pointer presses lands on the separator. The keyboard's range input inside a workbench separator does not take the pointer, so the strip belongs to the separator's own element: the input's parent, or the element with the separator role. Page script, as text: the checks are compiled without the DOM's types.
+ * Run in the page: for each separator, the width of the strip across its line, at the middle of its length, in which the point a pointer presses lands on the separator. The strip belongs to the element with the separator role. Page script, as text: the checks are compiled without the DOM's types.
  */
 const GRIPS = `(() => {
   const names = ${JSON.stringify(SEPARATORS)};
   return names.map((name) => {
-    const input = document.querySelector('input[type="range"][aria-label="' + name + '"]');
-    const element = input === null ? document.querySelector('[role="separator"][aria-label="' + name + '"]') : input.parentElement;
+    const element = document.querySelector('[role="separator"][aria-label="' + name + '"]');
     if (element === null) return { grip: -1, name };
     const box = element.getBoundingClientRect();
-    const vertical = (input?.getAttribute("aria-orientation") ?? element.getAttribute("aria-orientation")) === "vertical";
+    const vertical = element.getAttribute("aria-orientation") === "vertical";
     let grip = 0;
     for (let offset = -${String(PROBE_REACH_PX)}; offset <= ${String(PROBE_REACH_PX)}; offset += ${String(PROBE_STEP_PX)}) {
       const x = vertical ? box.left + box.width / 2 + offset : box.left + box.width / 2;
@@ -50,9 +49,7 @@ test("every separator of a model's page takes the pointer across a strip at leas
   await page.getByRole("button", { exact: true, name: "Show the bottom panel" }).click();
   await Promise.all(
     SEPARATORS.map(async (name) =>
-      expect(
-        page.getByRole("slider", { name }).or(page.getByRole("separator", { name })),
-      ).toBeAttached({
+      expect(page.getByRole("separator", { name })).toBeAttached({
         timeout: OPEN_MS,
       }),
     ),
