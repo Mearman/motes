@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import type { PointerEvent, ReactElement } from "react";
-import { splitter, splitterInput } from "./splitter.css.ts";
+import { splitter } from "./splitter.css.ts";
 import { sizeAfterKey } from "./splitter-keys.ts";
 
 /** A pane's size in pixels and its limits. */
@@ -27,7 +27,7 @@ export interface SplitterProps {
 }
 
 /**
- * A separator between two panes that a pointer drags and the keyboard moves. The keyboard works through a native range input over the bar, focusable and announced as the pane's size in pixels: the arrow keys step, Page Up and Page Down step further, Home and End go to the limits. The input has no step of its own (`step="any"`), so its value is the pane's size and not that size rounded to a grid from the least size; the steps are applied here from the size. Being a field, it also keeps the viewer from playing or stepping on those keys.
+ * A separator between two panes that a pointer drags and the keyboard moves. It is one tab stop with the separator role, announced as the pane's size in pixels between its limits: the arrow keys step, Page Up and Page Down step further, Home and End go to the limits. Being a separator it also keeps the viewer from playing or stepping on those keys, as a field does.
  * @param props - The orientation, the pane it controls, its size and the change handler.
  * @returns The separator.
  */
@@ -40,9 +40,23 @@ export function Splitter(props: SplitterProps): ReactElement {
 
   return (
     <div
+      aria-controls={controls}
+      aria-label={label}
+      aria-orientation={orientation}
+      aria-valuemax={size.max}
+      aria-valuemin={size.min}
+      aria-valuenow={Math.round(size.value)}
+      aria-valuetext={`${String(Math.round(size.value))} pixels`}
       className={splitter}
-      data-orientation={orientation}
       data-dragging={dragging ? "" : undefined}
+      data-orientation={orientation}
+      onKeyDown={(event) => {
+        const next = sizeAfterKey(event.key, size.value, size);
+        if (next !== undefined) {
+          event.preventDefault();
+          onResize(next);
+        }
+      }}
       onLostPointerCapture={() => {
         start.current = undefined;
         setDragging(false);
@@ -62,29 +76,8 @@ export function Splitter(props: SplitterProps): ReactElement {
       onPointerUp={(event) => {
         event.currentTarget.releasePointerCapture(event.pointerId);
       }}
-    >
-      <input
-        aria-controls={controls}
-        aria-label={label}
-        aria-orientation={orientation}
-        aria-valuetext={`${String(Math.round(size.value))} pixels`}
-        className={splitterInput}
-        max={size.max}
-        min={size.min}
-        onChange={(event) => {
-          onResize(Number(event.currentTarget.value));
-        }}
-        onKeyDown={(event) => {
-          const next = sizeAfterKey(event.key, size.value, size);
-          if (next !== undefined) {
-            event.preventDefault();
-            onResize(next);
-          }
-        }}
-        step="any"
-        type="range"
-        value={Math.round(size.value)}
-      />
-    </div>
+      role="separator"
+      tabIndex={0}
+    />
   );
 }

@@ -56,8 +56,8 @@ const SEED_RANGE = SEED_MAX + 1;
 
 /** The elements that use the arrow keys themselves. */
 const ARROW_OWNERS: readonly string[] = ["INPUT", "SELECT", "TEXTAREA"];
-/** The roles whose elements use the arrow keys themselves, such as a slider's thumb. */
-const ARROW_ROLES: readonly string[] = ["slider", "radio", "listbox", "option"];
+/** The roles whose elements use the arrow keys themselves, such as a slider's thumb or a separator that resizes a pane. */
+const ARROW_ROLES: readonly string[] = ["slider", "separator", "radio", "listbox", "option"];
 
 /** Whether the focused element uses this key itself: a field uses the arrows and the space bar, a button the space bar. */
 function ownsKey(target: EventTarget | null, key: string): boolean {

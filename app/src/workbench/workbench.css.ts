@@ -2,7 +2,7 @@ import { em, getDefaultZIndex, rem } from "@mantine/core";
 import { globalStyle, keyframes, style } from "@vanilla-extract/css";
 import { vars, workbench } from "../theme/theme.ts";
 import { PHONE_QUERY } from "../theme/touch-targets.css.ts";
-import { ACTIVITY_WIDTH, TOUCH_TARGET_PX } from "./sizes.ts";
+import { ACTIVITY_WIDTH, BOTTOM_HEIGHT, PAGE_MIN_HEIGHT_PX, TOUCH_TARGET_PX } from "./sizes.ts";
 
 const ACCENT_WIDTH_PX = 3;
 const ACCENT_BAR = rem(ACCENT_WIDTH_PX);
@@ -240,6 +240,8 @@ export const bottomPanel = style({
   flex: "none",
   flexDirection: "column",
   minHeight: 0,
+  // Never so tall that the page above keeps less than its least height, nor shorter than the panel's own least.
+  maxHeight: `max(${rem(BOTTOM_HEIGHT.min)}, calc(100% - ${rem(PAGE_MIN_HEIGHT_PX)}))`,
 });
 
 /** Full-width header bar of the bottom panel so the divider spans underneath the action icons as well as the tabs. */
