@@ -17,6 +17,14 @@ import worldCases from "./fixtures/web-world-view-cases.json" with { type: "json
 import type { WorldView } from "../src/web/volume.ts";
 import type { ByteCodec, ViewerState } from "../src/web/url-state.ts";
 import type { ParameterValue } from "@mearman/motes-wasm";
+import {
+  checkDocument,
+  DOCUMENT_VERSION,
+  documentHash,
+  LinkPayloadError,
+} from "../src/document/index.ts";
+import type { MotesDocument } from "../src/document/index.ts";
+import { fixture, readAt, withValue } from "./support/documents.ts";
 
 /** A reversible stand-in for compression, so the round trips of the format do not depend on a compressor. */
 const REVERSING: ByteCodec = {
@@ -466,5 +474,86 @@ describe("the editor's views in a link", () => {
         ).rejects.toThrow(UrlStateError);
       }),
     );
+  });
+});
+
+/**
+ * A template document of the current format, checked.
+ * @param raw - The document's JSON.
+ * @returns The valid document.
+ */
+function validDocument(raw: unknown): MotesDocument {
+  const result = checkDocument(raw);
+  if (!result.ok) {
+    throw new Error(JSON.stringify(result.diagnostics));
+  }
+
+  return result.document;
+}
+
+/** The setup salt the edit gives the Game of Life, which seeds its first state differently from its template's. */
+const EDITED_SALT = 4242;
+/** A parameter only the edited document declares, at a value other than its default. */
+const ADDED_PARAMETER = { def: 3, id: "gusts", max: 9, min: 1, t: "int" };
+const ADDED_VALUE = 7;
+/** The tick and seed of the edited model's link. */
+const EDITED_TICK = 25;
+const EDITED_SEED = 11;
+
+describe("an edited document in a link", () => {
+  const life: unknown = fixture("life", DOCUMENT_VERSION);
+  const params = readAt(life, ["params"]);
+  const edited = validDocument(
+    withValue(
+      withValue(life, ["setup", "salt"], EDITED_SALT),
+      ["params"],
+      [...(Array.isArray(params) ? params : []), ADDED_PARAMETER],
+    ),
+  );
+  const state: ViewerState = {
+    ...firstGolden(),
+    model: { document: edited, id: "life", kind: "document" },
+    seed: EDITED_SEED,
+    tick: EDITED_TICK,
+    values: { density: 0.25, gusts: ADDED_VALUE, size: 32 },
+  };
+
+  it("round trips the template's id and the edited document through the real compression", async () => {
+    const text = await encodeState(state, deflateCodec);
+    const decoded = await decodeState(text, deflateCodec);
+    if (decoded.model.kind !== "document") {
+      throw new Error(`the link opened a ${decoded.model.kind} model`);
+    }
+    expect(decoded.model.id).toBe("life");
+    expect(documentHash(decoded.model.document)).toBe(documentHash(edited));
+    expect(decoded.model.document.setup.salt).toBe(EDITED_SALT);
+    expect({ ...decoded, model: undefined }).toEqual({ ...state, model: undefined });
+  });
+
+  it("leaves the link of a library model as it was, with no document segment", async () => {
+    const text = await encodeState({ ...state, model: { id: "life", kind: "id" } }, deflateCodec);
+    expect(text.split(".")).toHaveLength(2);
+    expect((await decodeState(text, deflateCodec)).model).toEqual({ id: "life", kind: "id" });
+  });
+
+  it("refuses a document too large for a link with the link payload's own error", async () => {
+    const heavens = validDocument(fixture("heavens-river", DOCUMENT_VERSION));
+    await expect(
+      encodeState(
+        { ...state, model: { document: heavens, id: "heavens-river", kind: "document" } },
+        deflateCodec,
+      ),
+    ).rejects.toBeInstanceOf(LinkPayloadError);
+  });
+
+  it("refuses a link whose document segment is not a valid document", async () => {
+    const text = await encodeState(state, deflateCodec);
+    const [engine, payload] = text.split(".");
+    const notDocument = base64urlEncode(
+      await deflateCodec.compress(utf8Encode(JSON.stringify({ v: 1 }))),
+    );
+    await expect(
+      decodeState(`${engine ?? ""}.${payload ?? ""}.${notDocument}`, deflateCodec),
+    ).rejects.toBeInstanceOf(UrlStateError);
   });
 });

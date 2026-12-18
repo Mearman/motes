@@ -1,7 +1,10 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { checkDocument, documentHash } from "@mearman/motes/document";
+import type { MotesDocument } from "@mearman/motes/document";
 import { encodeState, deflateCodec } from "@mearman/motes/web";
+import type { ViewerState } from "@mearman/motes/web";
 import { findModel } from "../src/catalogue.ts";
 import { openRoute } from "../src/open.ts";
 import { defaultState } from "../src/viewer-state.ts";
@@ -77,5 +80,71 @@ describe("opening a route", () => {
     // Code that imports neither model API runs on neither the stage nor Python, and the page says so.
     const neither = problems[5];
     expect(neither.kind === "problem" ? neither.message : "").toContain("imports neither");
+  });
+});
+
+/** The setup salt the edit gives the Game of Life, which seeds its first state differently from its template's. */
+const EDITED_SALT = 4242;
+/** A parameter only the edited document declares, at a value other than its default. */
+const GUSTS: MotesDocument["params"][number] = { def: 3, id: "gusts", max: 9, min: 1, t: "int" };
+const GUSTS_VALUE = 7;
+
+/**
+ * The Game of Life's template document with its setup salt changed and a parameter added, as an edit in any of the editor's views makes it.
+ * @returns The edited document.
+ */
+function editedLife(): MotesDocument {
+  const template = checkDocument(
+    JSON.parse(
+      readFileSync(
+        join(import.meta.dirname, "..", "..", "src", "models", "documents", "life.json"),
+        "utf8",
+      ),
+    ),
+  );
+  if (!template.ok) {
+    throw new Error("the life template is not a valid document");
+  }
+  const edited = checkDocument({
+    ...template.document,
+    params: [...template.document.params, GUSTS],
+    setup: { ...template.document.setup, salt: EDITED_SALT },
+  });
+  if (!edited.ok) {
+    throw new Error(JSON.stringify(edited.diagnostics));
+  }
+
+  return edited.document;
+}
+
+describe("opening a link to an edited model", () => {
+  it("opens the template's model with the edited document, its own parameters and the link's tick", async () => {
+    const document = editedLife();
+    const state: ViewerState = {
+      ...defaultState(life),
+      model: { document, id: "life", kind: "document" },
+      tick: LATER_TICK,
+      values: { ...defaultState(life).values, gusts: GUSTS_VALUE },
+    };
+    const opened = await openRoute(await run(state));
+    if (opened.kind !== "open") {
+      throw new Error(`the link did not open: ${JSON.stringify(opened)}`);
+    }
+    expect(opened.model).toBe(life);
+    expect(opened.document === undefined ? undefined : documentHash(opened.document)).toBe(
+      documentHash(document),
+    );
+    expect(opened.state.tick).toBe(LATER_TICK);
+    expect(opened.state.values.gusts).toBe(GUSTS_VALUE);
+  });
+
+  it("says what is wrong with a link to an edited model the library does not have", async () => {
+    const opened = await openRoute(
+      await run({
+        ...defaultState(life),
+        model: { document: editedLife(), id: "nope", kind: "document" },
+      }),
+    );
+    expect(opened.kind).toBe("problem");
   });
 });
