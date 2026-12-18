@@ -95,7 +95,12 @@ export const SPACE_CASES: Readonly<Record<string, () => void>> = {
     const edges = api.model("edges");
     const boundary = edges.choice("boundary", { choices: ["periodic", "open"], initial: "open" });
     const extent = edges.real("extent", { initial: EXTENT, max: EXTENT * 2, min: 1 });
-    edges.continuous(1, () => extent.value / 2, () => extent.value / FIVE, () => boundary.value === "periodic");
+    edges.continuous(
+      1,
+      () => extent.value / 2,
+      () => extent.value / FIVE,
+      () => boundary.value === "periodic",
+    );
     edges.patches("bin", { mark: api.u8() });
     const open = edges.build(SEED);
     expect(open.space().spaceKind).toStrictEqual({
