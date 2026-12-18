@@ -471,8 +471,14 @@ const RADIUS_KIND = "particle";
 const RADIUS_CHARGE = "charge";
 const RADIUS_PARTICLES = 10;
 const RADIUS = 1.75;
-const RADIUS_PROBE_CENTRE = [0.25, 1.5, 4.5] as const;
-const RADIUS_EXTENTS = [6, 4, 5] as const;
+const RADIUS_PROBE_X = 0.25;
+const RADIUS_PROBE_Y = 1.5;
+const RADIUS_PROBE_Z = 4.5;
+const RADIUS_PROBE_CENTRE = [RADIUS_PROBE_X, RADIUS_PROBE_Y, RADIUS_PROBE_Z] as const;
+const RADIUS_EXTENT_X = 6;
+const RADIUS_EXTENT_Y = 4;
+const RADIUS_EXTENT_Z = 5;
+const RADIUS_EXTENTS = [RADIUS_EXTENT_X, RADIUS_EXTENT_Y, RADIUS_EXTENT_Z] as const;
 /** The axis whose ends bound it; the others wrap. */
 const RADIUS_BOUNDED_AXIS = 1;
 const RADIUS_BIN = 1.25;
@@ -481,7 +487,10 @@ const RADIUS_STEP = 0.375;
 const RADIUS_SHARE = 0.125;
 const RADIUS_HALF = 2;
 const RADIUS_SEED = 11;
-const RADIUS_PLACEMENT = [0.625, 0.375, 0.5] as const;
+const RADIUS_PLACEMENT_X = 0.625;
+const RADIUS_PLACEMENT_Y = 0.375;
+const RADIUS_PLACEMENT_Z = 0.5;
+const RADIUS_PLACEMENT = [RADIUS_PLACEMENT_X, RADIUS_PLACEMENT_Y, RADIUS_PLACEMENT_Z] as const;
 const RADIUS_CHARGE_STEP = 2.5;
 
 /**

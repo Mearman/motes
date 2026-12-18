@@ -42,9 +42,17 @@ const SECTOR_Z_AU = 0.02;
 const DOCK_ANGLE = 1;
 const SECTOR1_ANGLE = 2;
 /** The axis extents of the golden continuous spaces, taken in order for each dimension, as `crates/motes-fixtures` takes them. */
-const CONTINUOUS_EXTENTS = [3, 2.5, 1.75, 2] as const;
-/** The bin sizes of the golden continuous spaces. */
-const CONTINUOUS_BINS = [1, 0.75] as const;
+const CONTINUOUS_EXTENT_FRACTIONAL = 2.5;
+const CONTINUOUS_EXTENT_QUARTERS = 1.75;
+const CONTINUOUS_EXTENTS = [
+  SIZE_THREE,
+  CONTINUOUS_EXTENT_FRACTIONAL,
+  CONTINUOUS_EXTENT_QUARTERS,
+  2,
+] as const;
+/** The bin sizes of the golden continuous spaces: one that divides every extent's whole part and one that divides none of them. */
+const CONTINUOUS_FINE_BIN = 0.75;
+const CONTINUOUS_BINS = [1, CONTINUOUS_FINE_BIN] as const;
 const LOOKUP_STRIDE = 7;
 const LOOKUP_MOD = 113;
 const LOOKUP_SCALE = 0.087;
