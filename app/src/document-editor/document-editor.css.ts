@@ -21,11 +21,14 @@ export const paneBar = style({
   gap: vars.spacing.xs,
 });
 
+/** The padding of the track the view toggles sit on, in pixels: the segmented control's own. */
+const TRACK_PADDING_PX = 4;
+
 /** The track the view toggles sit on, drawn as the track of the switcher a narrower editor shows (a segmented control), so a selected view looks the same whichever of the two the width gives. */
 export const viewToggles = style({
   backgroundColor: "light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-8))",
   borderRadius: vars.radius.md,
-  padding: rem(4),
+  padding: rem(TRACK_PADDING_PX),
 });
 
 /** One view's toggle: flat on the track while off, and raised (the segmented control's selected fill, with its text) while on. */
