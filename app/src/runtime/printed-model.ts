@@ -1,16 +1,21 @@
 import { typescriptLanguage } from "@codemirror/lang-javascript";
 import * as api from "@mearman/motes-wasm/model";
-import type { ModelWorld, Values } from "@mearman/motes-wasm";
+import type { ModelDefinition, ModelWorld, Values } from "@mearman/motes-wasm";
+import { TYPESCRIPT_MODEL_IMPORT as IMPORT } from "./code-language.ts";
 
 /** What a printed program exports: the function that builds its world from a seed and the parameters' values. */
 export type BuildWorld = (seed: number, values?: Values) => ModelWorld;
 
-/** The name the model API is published under while a printed program is loaded, which its rewritten import reads. */
-const API_GLOBAL = "motesModelApi";
-/** The printed program's one import, of the model API's functions, which a module loaded from text cannot resolve by its package name. */
-const IMPORT = /^import \{([^}]*)\} from "@mearman\/motes-wasm\/model";/mu;
+/** What a program written with the model API exports: `build`, and the model's `definition` when the program exports it, as a model written as code does and a printed program does not. */
+export interface LoadedProgram {
+  readonly build: BuildWorld;
+  readonly definition: (() => ModelDefinition) | undefined;
+}
 
-const loaded = new Map<string, Promise<BuildWorld>>();
+/** The name the model API is published under while a program is loaded, which its rewritten import reads; the program's one import of the API's functions cannot be resolved by its package name from a module loaded from text. */
+const API_GLOBAL = "motesModelApi";
+
+const loaded = new Map<string, Promise<LoadedProgram>>();
 
 /**
  * A printed program as the JavaScript it runs as: the type annotations the printer gives a routine's parameters and result taken out, found by the TypeScript grammar, and nothing else changed.
@@ -38,18 +43,22 @@ function isBuild(value: unknown): value is BuildWorld {
   return typeof value === "function";
 }
 
+function isDefinition(value: unknown): value is () => ModelDefinition {
+  return typeof value === "function";
+}
+
 /**
- * Loads a model's printed TypeScript, the program the TypeScript view shows, as a module and gives its `build`, so the stage runs exactly what the code shows: generated code, not an interpreter. The program is plain JavaScript in the motes dialect; its import of the model API is read from the API this bundle carries. A text loaded once is not loaded again.
- * @param source - The printed program.
- * @returns The program's `build`.
- * @throws Error when the text has no import of the model API or exports no `build`.
+ * Loads a program written with the model API as a module and gives its exports, so the stage runs exactly what the code shows: generated code or code written by hand, not an interpreter. Its import of the model API is read from the API this bundle carries, and its type annotations are taken out (`withoutTypes`). A text loaded once is not loaded again.
+ * @param source - The program.
+ * @returns The program's `build`, and its `definition` when it exports one.
+ * @throws Error when the text has no import of the model API or exports no `build`, or the error loading the module raised.
  */
-export async function loadPrintedModel(source: string): Promise<BuildWorld> {
+export async function loadProgram(source: string): Promise<LoadedProgram> {
   const known = loaded.get(source);
   if (known !== undefined) {
     return known;
   }
-  const loading = (async () => {
+  const loading = (async (): Promise<LoadedProgram> => {
     if (!IMPORT.test(source)) {
       throw new Error("the program has no import of the model API");
     }
@@ -59,15 +68,28 @@ export async function loadPrintedModel(source: string): Promise<BuildWorld> {
         withoutTypes(source).replace(IMPORT, `const {$1} = globalThis.${API_GLOBAL};`),
       )}`
     );
-    const build: unknown =
-      typeof module === "object" && module !== null ? Reflect.get(module, "build") : undefined;
+    if (typeof module !== "object" || module === null) {
+      throw new Error("the program is not a module");
+    }
+    const build: unknown = Reflect.get(module, "build");
     if (!isBuild(build)) {
       throw new Error("the program exports no build");
     }
+    const definition: unknown = Reflect.get(module, "definition");
 
-    return build;
+    return { build, definition: isDefinition(definition) ? definition : undefined };
   })();
   loaded.set(source, loading);
 
   return loading;
+}
+
+/**
+ * Loads a model's printed TypeScript, the program the TypeScript view shows, and gives its `build` (`loadProgram`).
+ * @param source - The printed program.
+ * @returns The program's `build`.
+ * @throws Error when the text has no import of the model API or exports no `build`.
+ */
+export async function loadPrintedModel(source: string): Promise<BuildWorld> {
+  return (await loadProgram(source)).build;
 }

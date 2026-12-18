@@ -192,13 +192,15 @@ export function useCommands(openShortcuts: () => void): readonly Command[] {
         },
       })),
     ];
-    if (model !== undefined) {
+    // An experiment runs a model of the library by its identifier, which a model written as code has none of.
+    const libraryId = model?.id;
+    if (model !== undefined && libraryId !== undefined) {
       commands.push({
         group: "Experiments",
         id: "new-experiment",
         label: `Search ${model.title}'s parameters in a new experiment`,
         run: () => {
-          go(newExperimentHash(model.id));
+          go(newExperimentHash(libraryId));
         },
       });
     }
