@@ -77,7 +77,7 @@ The Source panel shows a model's program and lets you edit it. Open it with the 
 
 The panel has these controls:
 
-- **Blocks, Code and Split:** the view switch. "Blocks" draws the program as blocks, "Code" as text in a code editor, and "Split" shows both side by side. The command palette offers the same three views.
+- **Blocks, TypeScript and Python:** the view switch. "Blocks" draws the program as blocks, "TypeScript" and "Python" as text in a code editor. A panel wide enough for several views shows a toggle for each and the views that are on sit side by side; a narrower one shows one view at a time. In both, the selected view is the raised one, and the others are flat on the track. The command palette offers the source as blocks, as code and as both side by side.
 - **Run:** plays or stops the model on the stage. It reads "Stop" while the model plays.
 - **Restore the shipped source:** appears once you have edited a module, and puts the original back.
 
