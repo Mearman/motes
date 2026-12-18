@@ -25,7 +25,8 @@ import {
   PlotsPanel,
   RunTable,
 } from "./model-panels.tsx";
-import { SEED_MAX, SPEED, Stage } from "./stage.tsx";
+import { SEED_MAX } from "../number-entry.ts";
+import { SPEED, Stage } from "./stage.tsx";
 import { supportsWebGL2 } from "./world-view/renderer.ts";
 import type { RenderWork } from "./world-view/renderer.ts";
 import { COMPACT_QUERY, WorldControls } from "./world-view/world-controls.tsx";

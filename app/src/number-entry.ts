@@ -46,3 +46,9 @@ export function readEntry(text: string, limits: EntryLimits, subject: string): E
     ? { kind: "value", value }
     : { kind: "refused", message: `${subject} must be ${describe(limits)}.` };
 }
+
+/** The largest seed, the largest unsigned 32-bit integer. */
+export const SEED_MAX = 4_294_967_295;
+
+/** The seeds a seed field takes: whole numbers from 0 to {@link SEED_MAX}. */
+export const SEED_LIMITS: EntryLimits = { max: SEED_MAX, min: 0, whole: true };
