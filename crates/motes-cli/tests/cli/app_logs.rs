@@ -13,20 +13,33 @@ fn fixture(name: &str) -> PathBuf {
 /// The base address every link of the fixtures is written with.
 const BASE: &str = "https://mearman.github.io/motes/";
 
-/// Runs a search writing a log and, when `csv` is set, a CSV beside it, and checks both against the app's fixtures of that name.
-fn check(name: &str, flags: &[&str], csv: bool) -> TestResult {
+/// What a fixture is written with: the base address of its links (the fragment alone when absent) and a CSV beside the log.
+#[derive(Clone, Copy)]
+enum Output {
+    /// The log alone, its links without a base address.
+    Fragments,
+    /// The log alone, its links under [`BASE`].
+    Log,
+    /// The log and a CSV, the links under [`BASE`].
+    LogAndCsv,
+}
+
+/// Runs a search writing a log in the form `output` names, and checks what it writes against the app's fixtures of that name.
+fn check(name: &str, flags: &[&str], output: Output) -> TestResult {
     let directory = scratch(&format!("app-log-{name}"))?;
     let out = format!("{name}.jsonl");
     let table = format!("{name}.csv");
     let mut arguments: Vec<&str> = vec!["search"];
     arguments.extend_from_slice(flags);
     arguments.extend_from_slice(&["--out", &out]);
-    if csv {
-        arguments.extend_from_slice(&["--base-url", BASE, "--csv", &table]);
+    match output {
+        Output::Fragments => {}
+        Output::Log => arguments.extend_from_slice(&["--base-url", BASE]),
+        Output::LogAndCsv => arguments.extend_from_slice(&["--base-url", BASE, "--csv", &table]),
     }
     motes_ok_in(&directory, &arguments)?;
     assert_eq!(std::fs::read(directory.join(&out))?, std::fs::read(fixture(&out))?, "{out}");
-    if csv {
+    if matches!(output, Output::LogAndCsv) {
         assert_eq!(
             std::fs::read(directory.join(&table))?,
             std::fs::read(fixture(&table))?,
@@ -57,7 +70,7 @@ fn writes_the_logs_the_app_compares_against() -> TestResult {
                 "2",
             ])
             .collect::<Vec<_>>(),
-        true,
+        Output::LogAndCsv,
     )?;
     check(
         "sandpile",
@@ -78,7 +91,7 @@ fn writes_the_logs_the_app_compares_against() -> TestResult {
             "--ticks",
             "20",
         ],
-        true,
+        Output::LogAndCsv,
     )?;
     check(
         "reservoir",
@@ -97,6 +110,39 @@ fn writes_the_logs_the_app_compares_against() -> TestResult {
             "--seed",
             "7",
         ],
-        false,
+        Output::Fragments,
     )
+}
+
+/// The searchers whose app fixtures sit beside the random search's: the same life experiment with a larger budget, so the app's worker pool and form are checked against the bytes each of them writes.
+#[test]
+fn writes_the_logs_of_the_other_searchers_the_app_compares_against() -> TestResult {
+    for searcher in ["sobol", "annealing", "cmaes", "bayesian"] {
+        check(
+            &format!("life-{searcher}"),
+            &[
+                "life",
+                "--param",
+                "size=8",
+                "--param-range",
+                "density=0.1:0.6",
+                "--searcher",
+                searcher,
+                "--objective",
+                "density:max",
+                "--budget",
+                "16",
+                "--replicates",
+                "2",
+                "--seed",
+                "3",
+                "--ticks",
+                "5",
+                "--batch-size",
+                "2",
+            ],
+            Output::Log,
+        )?;
+    }
+    Ok(())
 }
