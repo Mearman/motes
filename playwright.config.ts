@@ -35,7 +35,10 @@ const ACTION_HANG_GUARD_MS = 60_000;
 
 /** The most browsers a run starts on a developer machine. Each one loads the app's multi-megabyte lazy chunks from the one preview server, and on a many-core machine shared with other work Playwright's default (half the cores) starts enough of them at once that the Model editor did not appear within its limit; with this many it did. CI is left to Playwright's default, as its jobs run on dedicated runners. `--workers` on the command line still overrides it. */
 const LOCAL_WORKERS_CAP = 2;
-const LOCAL_WORKERS = Math.min(LOCAL_WORKERS_CAP, Math.max(1, Math.floor(availableParallelism() / 2)));
+const LOCAL_WORKERS = Math.min(
+  LOCAL_WORKERS_CAP,
+  Math.max(1, Math.floor(availableParallelism() / 2)),
+);
 
 /** Everything of the configuration but the server it checks the app against, which the checks that need no app (`playwright.wasm.config.ts`) share. */
 export const commonConfig = {
