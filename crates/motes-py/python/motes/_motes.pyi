@@ -44,6 +44,8 @@ __all__ = [
     "AtlasTier",
     "Axis",
     "Context",
+    "ContinuousAxis",
+    "ContinuousSpace",
     "CouplingTier",
     "CouplingWatermarks",
     "CubicLattice",
