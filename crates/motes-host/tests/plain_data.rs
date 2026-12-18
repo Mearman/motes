@@ -11,7 +11,10 @@ use motes::{Error, Result, Rng, js, math};
 use motes_fixtures::baselines::{BASELINE_SEED, all};
 use motes_fixtures::digest::{digest_doubles, fnv1a64};
 use motes_fixtures::golden::bits;
-use motes_host::analysis::{AnalysisOutcome, AnalysisRequest};
+use motes_host::analysis::{
+    AnalysisOutcome, AnalysisRequest, merge_analysis_logs, run_model_analysis,
+    run_model_analysis_shard,
+};
 use motes_host::request::{SearchRequest, parse, write};
 use motes_host::scenario::{ModelWorld, list_models};
 use motes_host::stepped::{Outcome, SteppedSearch, merge_logs, run_model_search};
@@ -402,6 +405,62 @@ fn a_model_analysis_equals_the_librarys() -> Result<()> {
     let theirs = library.get("density").ok_or_else(|| Error::Range("density".to_owned()))?;
     assert_eq!(own.first_order.value.to_bits(), theirs.first_order.value.to_bits());
     assert_eq!(own.total.value.to_bits(), theirs.total.value.to_bits());
+    Ok(())
+}
+
+/// A model analysis over two parameters, optionally one shard of its design.
+fn model_analysis(method: &str, shard: &str) -> Result<AnalysisRequest> {
+    parse(&format!(
+        r#"{{"model":"life","values":{{"size":8}},"ranges":{{"density":{{"min":0.1,"max":0.6}}}},"ticks":{MODEL_TICKS},"metric":"density","replicates":2,"seed":4,"method":{method}{shard}}}"#
+    ))
+}
+
+#[test]
+fn analysis_shards_merge_into_the_unsharded_analysis() -> Result<()> {
+    for method in [
+        r#"{"name":"morris","levels":4,"trajectories":3}"#,
+        r#"{"name":"sobol","samples":8,"resamples":20}"#,
+    ] {
+        let whole = run_model_analysis(&model_analysis(method, "")?)?;
+        for count in [2_u64, 3, 7] {
+            let mut logs = Vec::new();
+            for index in 1..=count {
+                let shard = format!(r#","shard":{{"index":{index},"count":{count}}}"#);
+                let request = model_analysis(method, &shard)?;
+                let owned = request.runs()?;
+                let log = run_model_analysis_shard(&request)?;
+                assert_eq!(log.len(), owned.len(), "{method} {index}/{count}");
+                assert!(!log.is_empty(), "{method} {index}/{count}");
+                logs.push(log);
+            }
+            logs.reverse();
+            let merged = merge_analysis_logs(&model_analysis(method, "")?, logs)?;
+            assert_eq!(format!("{merged:?}"), format!("{whole:?}"), "{method} in {count} shards");
+            assert_eq!(merged, whole, "{method} in {count} shards");
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn analysis_shards_refuse_a_gap_a_duplicate_and_a_whole_run() -> Result<()> {
+    let method = r#"{"name":"morris","levels":4,"trajectories":3}"#;
+    let request = model_analysis(method, "")?;
+    let shard = |index: u64| -> Result<Vec<EvaluationRecord>> {
+        run_model_analysis_shard(&model_analysis(
+            method,
+            &format!(r#","shard":{{"index":{index},"count":2}}"#),
+        )?)
+    };
+    assert!(merge_analysis_logs(&request, vec![shard(1)?]).is_err(), "a gap");
+    assert!(
+        merge_analysis_logs(&request, vec![shard(1)?, shard(2)?, shard(1)?]).is_err(),
+        "a duplicate"
+    );
+    assert!(
+        run_model_analysis(&model_analysis(method, r#","shard":{"index":1,"count":2}"#)?).is_err()
+    );
+    assert!(model_analysis(method, r#","shard":{"index":3,"count":2}"#)?.runs().is_err());
     Ok(())
 }
 
