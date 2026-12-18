@@ -1,5 +1,5 @@
 import { expect } from "vitest";
-import { createGeodesicSphere, createSmallWorld } from "@mearman/motes-wasm";
+import { createContinuousSpace, createGeodesicSphere, createSmallWorld } from "@mearman/motes-wasm";
 import * as api from "@mearman/motes-wasm/model";
 import { declare, FIVE, FOUR, SEED, SIDE, SIX, THREE, withWalkers } from "./model-probe.ts";
 
@@ -16,6 +16,59 @@ const NEIGHBOURS_OF_ORIGIN: readonly number[] = STEPS.flatMap((down) =>
 const AROUND_ORIGIN: readonly number[] = [0, ...NEIGHBOURS_OF_ORIGIN];
 const FRACTION = 1.5;
 
+/** The length of every axis of the continuous probes, and their bin. */
+const EXTENT = 10;
+const BIN = 1;
+/** Where the continuous probe's particles start, as the first two coordinates of a point whose other coordinates are 1: two a wrapped step apart across the seam, one far off and one exactly the radius away. */
+const PARTICLES: readonly (readonly [number, number])[] = [
+  [0.5, 1],
+  [9.5, 1],
+  [6, 1],
+  [0.5, 2.5],
+];
+const RADIUS = 1.5;
+/** The particles within the radius of the first, itself included: the one across the seam and the one on the boundary. */
+const NEAR_FIRST: readonly number[] = [0, 1, 3];
+/** Where those particles start. */
+const NEAR_FIRST_POINTS: readonly (readonly [number, number])[] = [
+  [0.5, 1],
+  [9.5, 1],
+  [0.5, 2.5],
+];
+
+/**
+ * A point of the continuous probe in some dimensions.
+ * @param first - Its first two coordinates.
+ * @param dimensions - How many coordinates it has, at least 2.
+ * @returns The point, 1 on every axis after the second.
+ */
+function pointIn(first: readonly [number, number], dimensions: number): number[] {
+  return [...first, ...Array.from({ length: dimensions - 2 }, () => 1)];
+}
+
+/**
+ * A model in a wrapped continuous space of a number of dimensions given by a parameter, with the probe's particles placed and a patch kind on its bins.
+ * @returns The model, its dimensions parameter and its kinds.
+ */
+function continuousProbe(): {
+  readonly m: api.Model;
+  readonly particle: api.AgentKind<{ readonly seen: api.FieldSpec }>;
+  readonly bin: api.PatchKind<{ readonly mark: api.FieldSpec }>;
+} {
+  const m = api.model("particles");
+  const dimensions = m.integer("dimensions", { initial: 2, max: FOUR, min: 2 });
+  m.continuous(dimensions, EXTENT, BIN);
+  const particle = m.agents("particle", { seen: api.f64(0) });
+  const bin = m.patches("bin", { mark: api.u8() });
+  m.setup(1, () => {
+    for (const first of PARTICLES) {
+      api.spawn(particle, {}, pointIn(first, dimensions.value));
+    }
+  });
+
+  return { bin, m, particle };
+}
+
 /** The hand-written cases of the members that declare a space other than a lattice, keyed by `scope.typescript`. */
 export const SPACE_CASES: Readonly<Record<string, () => void>> = {
   "model.space": () => {
@@ -26,6 +79,50 @@ export const SPACE_CASES: Readonly<Record<string, () => void>> = {
     m.patches("cell", { mark: api.u8() });
     expect(m.build(SEED).cellContaining([SIDE, 0])).toBe(0);
     expect(m.build(SEED, { boundary: "insulating" }).cellContaining([SIDE, 0])).toBeUndefined();
+  },
+  "model.continuous": () => {
+    const { m } = continuousProbe();
+    for (const dimensions of [2, THREE, FOUR]) {
+      const expected = createContinuousSpace({
+        axes: Array.from({ length: dimensions }, () => ({ extent: EXTENT, wrap: true })),
+        bin: BIN,
+      });
+      const space = m.build(SEED, { dimensions }).space();
+      expect(space.dimensions).toBe(dimensions);
+      expect(space.cellCount).toBe(expected.cellCount);
+      expect(space.axisSizes).toStrictEqual(Uint32Array.of());
+      expect(space.spaceKind).toStrictEqual(expected.kind());
+    }
+    const world = m.build(SEED);
+    expect(world.cellContaining([EXTENT, 0])).toBe(0);
+    const edges = api.model("edges");
+    const boundary = edges.choice("boundary", { choices: ["periodic", "open"], initial: "open" });
+    const extent = edges.real("extent", { initial: EXTENT, max: EXTENT * 2, min: 1 });
+    edges.continuous(1, () => extent.value / 2, () => extent.value / FIVE, () => boundary.value === "periodic");
+    edges.patches("bin", { mark: api.u8() });
+    const open = edges.build(SEED);
+    expect(open.space().spaceKind).toStrictEqual({
+      axes: [{ extent: EXTENT / 2, wrap: false }],
+      bin: EXTENT / FIVE,
+      kind: "continuous",
+    });
+    expect(open.cellContaining([EXTENT / 2])).toBeUndefined();
+    expect(edges.build(SEED, { boundary: "periodic" }).cellContaining([EXTENT / 2])).toBe(0);
+    expect(() => {
+      m.continuous(2, EXTENT, BIN);
+    }).toThrow(Error);
+    for (const [dimensions, length, side] of [
+      [0, EXTENT, BIN],
+      [FRACTION, EXTENT, BIN],
+      [2, 0, BIN],
+      [2, EXTENT, 0],
+      [2, Number.POSITIVE_INFINITY, BIN],
+    ] as const) {
+      const bad = api.model("bad");
+      bad.continuous(dimensions, length, side);
+      bad.patches("bin", { mark: api.u8() });
+      expect(() => bad.build(SEED)).toThrow(RangeError);
+    }
   },
   "model.sphere": () => {
     const m = api.model("globe");
@@ -218,5 +315,63 @@ export const SPACE_CASES: Readonly<Record<string, () => void>> = {
     const world = declare().m.build(SEED);
     expect(world.tierSpace(0)).toStrictEqual(world.space());
     expect(() => world.tierSpace(1)).toThrow(RangeError);
+  },
+  "mote.near": () => {
+    const { bin, m, particle } = continuousProbe();
+    const fromRule: { near: number[]; positions: (readonly number[])[] }[] = [];
+    m.rule("look", particle, "synchronous", (me) => {
+      if (me.slot === 0) {
+        const near = me.near(particle, RADIUS);
+        fromRule.push({
+          near: Array.from(near, (each) => each.slot),
+          positions: Array.from(near, (each) => each.position),
+        });
+      }
+    });
+    let fromMetric: number[] = [];
+    let fromBin: number[] = [];
+    m.metric("seen", () => {
+      fromMetric = Array.from(particle.at(0).near(particle, RADIUS), (each) => each.slot);
+      fromBin = Array.from(bin.at(0).near(particle, 1), (each) => each.slot);
+
+      return 0;
+    });
+    for (const dimensions of [2, THREE, FOUR]) {
+      fromRule.length = 0;
+      const world = m.build(SEED, { dimensions });
+      world.metrics();
+      expect(fromMetric).toStrictEqual(NEAR_FIRST);
+      expect(fromBin).toStrictEqual([0]);
+      world.step(1);
+      expect(fromRule).toStrictEqual([
+        {
+          near: NEAR_FIRST,
+          positions: NEAR_FIRST_POINTS.map((first) => pointIn(first, dimensions)),
+        },
+      ]);
+    }
+    const lattice = withWalkers([[0, 0]]);
+    lattice.m.metric("near", () => lattice.walker.at(0).near(lattice.walker, 1).length);
+    expect(() => lattice.m.build(SEED).metrics()).toThrow(RangeError);
+    const tiers = api.model("tiers");
+    const cloud = tiers.tier("cloud");
+    cloud.continuous(2, EXTENT, BIN);
+    const drop = cloud.agents("drop", { seen: api.f64(0) });
+    cloud.setup(1, () => {
+      for (const first of PARTICLES) {
+        api.spawn(drop, {}, [...first]);
+      }
+    });
+    const ground = tiers.tier("ground");
+    ground.torus([FOUR]);
+    ground.patches("plot", { mark: api.u8() });
+    let fromTier: number[] = [];
+    tiers.metric("near", () => {
+      fromTier = Array.from(drop.at(0).near(drop, RADIUS), (each) => each.slot);
+
+      return 0;
+    });
+    tiers.build(SEED).metrics();
+    expect(fromTier).toStrictEqual(NEAR_FIRST);
   },
 };

@@ -494,6 +494,151 @@ def case_model_small_world() -> None:
     raises(RuntimeError, lambda: m.small_world(12, 2, 0, 0))
 
 
+CONTINUOUS_EXTENT = 10.0
+CONTINUOUS_BIN = 1.0
+# Where the continuous probe's particles start, as the first two coordinates of a point whose other coordinates are 1: two a wrapped step apart across the seam, one far off and one exactly the radius away.
+CONTINUOUS_PARTICLES = ((0.5, 1.0), (9.5, 1.0), (6.0, 1.0), (0.5, 2.5))
+CONTINUOUS_RADIUS = 1.5
+# The particles within the radius of the first, itself included, and where they start.
+NEAR_FIRST = [0, 1, 3]
+NEAR_FIRST_POINTS = ((0.5, 1.0), (9.5, 1.0), (0.5, 2.5))
+CONTINUOUS_DIMENSIONS = (2, 3, 4)
+CONTINUOUS_BAD = (
+    (0, CONTINUOUS_EXTENT, CONTINUOUS_BIN),
+    (1.5, CONTINUOUS_EXTENT, CONTINUOUS_BIN),
+    (2, 0.0, CONTINUOUS_BIN),
+    (2, CONTINUOUS_EXTENT, 0.0),
+    (2, math.inf, CONTINUOUS_BIN),
+)
+FIVE = 5.0
+
+
+def point_in(first: Sequence[float], dimensions: int) -> list[float]:
+    """Return a point of the continuous probe: its first two coordinates, then 1 on every other axis."""
+    return [*first, *([1.0] * (dimensions - 2))]
+
+
+class ContinuousProbe:
+    """A model in a wrapped continuous space whose dimensions are a parameter, with particles placed."""
+
+    def __init__(self) -> None:
+        """Declare the space, a free `particle` kind and a `bin` patch kind, and place the particles."""
+        self.m = api.model("particles")
+        dimensions = self.m.integer("dimensions", initial=2, minimum=2, maximum=4)
+        self.m.continuous(dimensions, CONTINUOUS_EXTENT, CONTINUOUS_BIN)
+        self.particle = self.m.agents("particle", seen=api.f64(0))
+        self.bin = self.m.patches("bin", mark=api.u8())
+
+        def place() -> None:
+            for first in CONTINUOUS_PARTICLES:
+                api.spawn(self.particle, {}, point_in(first, int(dimensions.value)))
+
+        self.m.setup(1)(place)
+
+
+def case_model_continuous() -> None:
+    """Check that a continuous space is the engine's for each number of dimensions, and its edge a parameter's."""
+    m = ContinuousProbe().m
+    for dimensions in CONTINUOUS_DIMENSIONS:
+        expected = motes.ContinuousSpace(
+            [motes.ContinuousAxis(CONTINUOUS_EXTENT, wrap=True)] * dimensions,
+            CONTINUOUS_BIN,
+        )
+        space = m.build(SEED, {"dimensions": dimensions}).space()
+        expect.equal(space["dimensions"], dimensions)
+        expect.equal(space["cellCount"], expected.cell_count)
+        expect.equal(space["axisSizes"], [])
+        expect.equal(space["spaceKind"], expected.kind.to_dict())
+    expect.equal(m.build(SEED).cell_containing([CONTINUOUS_EXTENT, 0.0]), 0)
+    edges = api.model("edges")
+    boundary = edges.choice("boundary", choices=["periodic", "open"], initial="open")
+    extent = edges.real("extent", initial=CONTINUOUS_EXTENT, minimum=1, maximum=20)
+    edges.continuous(
+        1,
+        lambda: extent.value / 2,
+        lambda: extent.value / FIVE,
+        wrapped=lambda: boundary.value == "periodic",
+    )
+    edges.patches("bin", mark=api.u8())
+    opened = edges.build(SEED)
+    expect.equal(
+        opened.space()["spaceKind"],
+        {
+            "kind": "continuous",
+            "axes": [{"extent": CONTINUOUS_EXTENT / 2, "wrap": False}],
+            "bin": CONTINUOUS_EXTENT / FIVE,
+        },
+    )
+    expect.equal(opened.cell_containing([CONTINUOUS_EXTENT / 2]), None)
+    expect.equal(
+        edges.build(SEED, {"boundary": "periodic"}).cell_containing([CONTINUOUS_EXTENT / 2]),
+        0,
+    )
+    raises(RuntimeError, lambda: m.continuous(2, CONTINUOUS_EXTENT, CONTINUOUS_BIN))
+    for dimensions_given, length, side in CONTINUOUS_BAD:
+        bad = api.model("bad")
+        bad.continuous(dimensions_given, length, side)
+        bad.patches("bin", mark=api.u8())
+        raises(ValueError, partial(bad.build, SEED))
+
+
+def case_mote_near() -> None:
+    """Check that a mote lists the free motes of a kind within a radius, in a rule, a metric and a tier."""
+    probe = ContinuousProbe()
+    particle = probe.particle
+    from_rule: list[tuple[list[int], list[list[float]]]] = []
+
+    @probe.m.rule("look", particle, "synchronous")
+    def look(me: api.ModelMote) -> None:
+        if me.slot == 0:
+            near = list(me.near(particle, CONTINUOUS_RADIUS))
+            from_rule.append(([each.slot for each in near], [each.position for each in near]))
+
+    seen: dict[str, list[int]] = {}
+
+    @probe.m.metric("seen")
+    def report() -> float:
+        seen["metric"] = [m.slot for m in particle.at(0).near(particle, CONTINUOUS_RADIUS)]
+        seen["bin"] = [m.slot for m in probe.bin.at(0).near(particle, 1)]
+        return 0.0
+
+    for dimensions in CONTINUOUS_DIMENSIONS:
+        from_rule.clear()
+        world = probe.m.build(SEED, {"dimensions": dimensions})
+        world.metrics()
+        expect.equal(seen, {"metric": NEAR_FIRST, "bin": [0]})
+        world.step(1)
+        expect.equal(
+            from_rule,
+            [(NEAR_FIRST, [point_in(first, dimensions) for first in NEAR_FIRST_POINTS])],
+        )
+    lattice = with_walkers([[0, 0]])
+    lattice.metric_of("near", lambda: float(len(lattice.walker.at(0).near(lattice.walker, 1))))
+    raises(ValueError, lambda: lattice.m.build(SEED).metrics())
+    tiers = api.model("tiers")
+    cloud = tiers.tier("cloud")
+    cloud.continuous(2, CONTINUOUS_EXTENT, CONTINUOUS_BIN)
+    drop = cloud.agents("drop", seen=api.f64(0))
+
+    def rain() -> None:
+        for first in CONTINUOUS_PARTICLES:
+            api.spawn(drop, {}, list(first))
+
+    cloud.setup(1)(rain)
+    ground = tiers.tier("ground")
+    ground.torus([4])
+    ground.patches("plot", mark=api.u8())
+    from_tier: list[int] = []
+
+    @tiers.metric("near")
+    def near_metric() -> float:
+        from_tier.extend(m.slot for m in drop.at(0).near(drop, CONTINUOUS_RADIUS))
+        return 0.0
+
+    tiers.build(SEED).metrics()
+    expect.equal(from_tier, NEAR_FIRST)
+
+
 def case_model_sphere() -> None:
     """Check that a sphere is the engine's, its cells and neighbours those of the same frequency."""
     m = api.model("globe")
@@ -1356,6 +1501,7 @@ CASES: dict[str, Callable[[], None]] = {
     "model.rule": case_model_rule,
     "model.setup": case_model_setup,
     "model.smallWorld": case_model_small_world,
+    "model.continuous": case_model_continuous,
     "model.sphere": case_model_sphere,
     "model.space": case_model_space,
     "model.torus": case_model_torus,
@@ -1388,6 +1534,7 @@ CASES: dict[str, Callable[[], None]] = {
     "mote.first": case_mote_first,
     "mote.firstOccupant": case_mote_first_occupant,
     "mote.moveTo": case_mote_move_to,
+    "mote.near": case_mote_near,
     "mote.neighbours": case_mote_neighbours,
     "mote.occupants": case_mote_occupants,
     "mote.position": case_mote_position,
