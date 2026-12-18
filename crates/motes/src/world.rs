@@ -3,6 +3,7 @@
 use crate::error::{Error, Result};
 use crate::js;
 use crate::kind::{Column, KindSpec};
+use crate::pen::{Drawing, MAX_STROKES, Pen, STROKES_PER_CELL, Stroke, check_width};
 use crate::rng::Rng;
 use crate::snapshot::{SnapshotHeader, read_snapshot, write_snapshot};
 use crate::store::{KindStore, StoreBacking};
@@ -17,6 +18,9 @@ const LARGEST_SIDE: u64 = 256;
 
 /// The cells of the widest square world a registered model offers.
 const LARGEST_WORLD_CELLS: u64 = LARGEST_SIDE * LARGEST_SIDE;
+
+// The drawing's bound is sixteen strokes for each cell of the largest world.
+const _: () = assert!(MAX_STROKES == 1 << 20 && STROKES_PER_CELL * LARGEST_WORLD_CELLS == 1 << 20);
 
 /// The passes the document format lets a loop make for each cell of the largest world, counting the constant counts and guards of loops nested in one another (`MAX_LOOP_PRODUCT` in `src/document/loop-bounds.ts`).
 const PASSES_PER_CELL: u64 = 256;
@@ -260,6 +264,7 @@ pub(crate) struct State {
     pub(crate) current_woken: BTreeSet<CellId>,
     pub(crate) signal_queue: BTreeMap<u64, Vec<Signal>>,
     pub(crate) delivered_signals: BTreeMap<CellId, Vec<Signal>>,
+    pub(crate) drawing: Drawing,
 }
 
 impl State {
@@ -307,6 +312,58 @@ impl State {
             let idx = js::cell_to_usize(slot).map_err(|_| store.no_slot(slot))?;
             Ok(store.position(idx)?.to_vec())
         }
+    }
+
+    /// The id of the mote in a slot, unique in the world and never reused: an anchored mote's follows from its cell and the anchored kinds before it, a free mote's is the one it was given when it was made. Does not check that a free mote is alive.
+    fn id_of(&self, kind: usize, slot: CellId) -> Result<u64> {
+        let store = self.store(kind)?;
+        if store.spec.anchored {
+            let mut offset: u64 = 0;
+            for other in self.stores.iter().take(kind) {
+                if other.spec.anchored {
+                    offset += self.space.cell_count();
+                }
+            }
+            return Ok(offset + slot);
+        }
+        let idx = js::cell_to_usize(slot).map_err(|_| store.no_slot(slot))?;
+        let StoreBacking::Dense { ids, .. } = &store.backing else {
+            return Err(store.no_slot(slot));
+        };
+        ids.get(idx).copied().ok_or_else(|| store.no_slot(slot))
+    }
+
+    /// The id of a living mote.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::OutOfRange`] when the slot holds no living mote of the kind: a cell outside the space for an anchored kind.
+    fn living_id(&self, kind: usize, slot: CellId) -> Result<u64> {
+        let store = self.store(kind)?;
+        let alive = if store.spec.anchored {
+            slot < self.space.cell_count()
+        } else {
+            js::cell_to_usize(slot).is_ok_and(|idx| store.is_alive(idx))
+        };
+        if !alive {
+            return Err(store.no_slot(slot));
+        }
+        self.id_of(kind, slot)
+    }
+
+    /// Removes a living free mote now, and with it its pen. Its strokes stay in the drawing.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::NotAllowed`] when the slot holds no living mote.
+    fn release(&mut self, kind: usize, slot: CellId) -> Result<()> {
+        let store = self.store_mut(kind)?;
+        let idx = js::cell_to_usize(slot).map_err(|_| store.no_slot(slot))?;
+        store.release(idx)?;
+        // A released slot keeps the id it held until it is reused.
+        let id = self.id_of(kind, slot)?;
+        self.drawing.pens.remove(&id);
+        Ok(())
     }
 
     fn spawn_now(&mut self, kind: &str, init: &SpawnInit, allow_conserved: bool) -> Result<u64> {
@@ -464,6 +521,19 @@ pub struct Pass<'a> {
     pending_signals: Vec<Signal>,
     /// Transfer requests by field, in the order each field was first asked for.
     requests: Vec<(usize, Vec<Transfer>)>,
+    /// What a synchronous pass does to the drawing as it ends.
+    pending_drawing: PendingDrawing,
+}
+
+/// What a synchronous pass does to the drawing, applied as it ends: the strokes of each mote's last move (drawn from where it was when the pass began, with the pen it held at that move), and the motes whose earlier strokes are cleared, both by mote id. Pens change at once, since in a pass only a mote itself reads its pen.
+#[derive(Default)]
+struct PendingDrawing {
+    moves: BTreeMap<u64, Vec<Stroke>>,
+    /// The number of strokes in `moves`.
+    drawn: usize,
+    clears: BTreeSet<u64>,
+    /// The number of strokes drawn before the pass that `clears` removes.
+    cleared: usize,
 }
 
 impl Pass<'_> {
@@ -500,24 +570,7 @@ impl Pass<'_> {
     ///
     /// [`Error::OutOfRange`] if the storage lacks the slot.
     pub fn id(&self) -> Result<u64> {
-        let store = self.store()?;
-        if store.spec.anchored {
-            let mut offset: u64 = 0;
-            for other in &self.state.stores {
-                if core::ptr::eq(other, store) {
-                    return Ok(offset + self.current);
-                }
-                if other.spec.anchored {
-                    offset += self.state.space.cell_count();
-                }
-            }
-            return Err(store.no_slot(self.current));
-        }
-        let idx = js::cell_to_usize(self.current).map_err(|_| store.no_slot(self.current))?;
-        let StoreBacking::Dense { ids, .. } = &store.backing else {
-            return Err(store.no_slot(self.current));
-        };
-        ids.get(idx).copied().ok_or_else(|| store.no_slot(self.current))
+        self.state.id_of(self.kind, self.current)
     }
 
     /// The mote's position: the centre of its cell for an anchored kind. In a synchronous pass, where it was when the pass began.
@@ -593,36 +646,138 @@ impl Pass<'_> {
     /// [`Error::NotAllowed`] for an anchored mote; [`Error::InvalidArgument`] when the point has the wrong number of coordinates; as [`Space::fold_point`] and [`Space::cell_containing`].
     pub fn move_to(&mut self, point: &[f64]) -> Result<()> {
         let slot = self.current;
-        let (store, space) = self.state.store_and_space(self.kind)?;
-        if store.spec.anchored {
-            return Err(Error::NotAllowed(format!(
-                "{} is anchored and cannot move",
-                store.spec.name
-            )));
-        }
-        if point.len() != store.dimensions {
-            return Err(Error::InvalidArgument(format!(
-                "{} needs {} position coordinates, received {}",
-                store.spec.name,
-                store.dimensions,
-                point.len()
-            )));
-        }
-        let point = space.fold_point(point)?;
-        let idx = js::cell_to_usize(slot).map_err(|_| store.no_slot(slot))?;
+        let (idx, point, strokes) = {
+            let store = self.store()?;
+            if store.spec.anchored {
+                return Err(Error::NotAllowed(format!(
+                    "{} is anchored and cannot move",
+                    store.spec.name
+                )));
+            }
+            if point.len() != store.dimensions {
+                return Err(Error::InvalidArgument(format!(
+                    "{} needs {} position coordinates, received {}",
+                    store.spec.name,
+                    store.dimensions,
+                    point.len()
+                )));
+            }
+            let space = self.state.space.as_ref();
+            let point = space.fold_point(point)?.into_owned();
+            let idx = js::cell_to_usize(slot).map_err(|_| store.no_slot(slot))?;
+            let pen = self.pen()?;
+            // In a synchronous pass the store still holds where the mote was when the pass began.
+            let strokes = Drawing::strokes_of(
+                space,
+                self.id()?,
+                self.tick,
+                pen,
+                store.position(idx)?,
+                &point,
+            )?;
+            (idx, point, strokes)
+        };
         if self.synchronous {
+            let id = self.id()?;
+            let replaced = self.pending_drawing.moves.get(&id).map_or(0, Vec::len);
+            let drawn = self.pending_drawing.drawn - replaced + strokes.len();
+            Drawing::check_room(
+                self.state.drawing.strokes.len() - self.pending_drawing.cleared + drawn,
+            )?;
+            let store = self.state.store(self.kind)?;
             let start = idx * store.dimensions;
             let target = self
                 .back_positions
                 .get_mut(start..start + point.len())
                 .ok_or_else(|| store.no_slot(slot))?;
             target.copy_from_slice(&point);
-            Ok(())
+            self.pending_drawing.drawn = drawn;
+            if strokes.is_empty() {
+                self.pending_drawing.moves.remove(&id);
+            } else {
+                self.pending_drawing.moves.insert(id, strokes);
+            }
         } else {
+            Drawing::check_room(self.state.drawing.strokes.len() + strokes.len())?;
+            let (store, space) = self.state.store_and_space(self.kind)?;
             store.unindex_slot(idx);
             store.set_position(idx, &point)?;
-            store.index_slot(idx, space)
+            store.index_slot(idx, space)?;
+            self.state.drawing.strokes.extend(strokes);
         }
+        Ok(())
+    }
+
+    /// The mote's pen.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::OutOfRange`] if the storage lacks the slot.
+    pub fn pen(&self) -> Result<Pen> {
+        Ok(self.state.drawing.pen(self.id()?))
+    }
+
+    /// Changes the mote's pen at once, in either kind of pass: only the mote itself reads its pen in a pass, so the order of visit cannot show.
+    fn change_pen(&mut self, change: impl FnOnce(&mut Pen)) -> Result<()> {
+        let id = self.state.living_id(self.kind, self.current)?;
+        let mut pen = self.state.drawing.pen(id);
+        change(&mut pen);
+        self.state.drawing.set_pen(id, pen);
+        Ok(())
+    }
+
+    /// Lowers the mote's pen, so its moves draw strokes.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::OutOfRange`] for a mote removed earlier in this sequential pass.
+    pub fn pen_down(&mut self) -> Result<()> {
+        self.change_pen(|pen| pen.down = true)
+    }
+
+    /// Raises the mote's pen, so its moves draw nothing.
+    ///
+    /// # Errors
+    ///
+    /// As [`Pass::pen_down`].
+    pub fn pen_up(&mut self) -> Result<()> {
+        self.change_pen(|pen| pen.down = false)
+    }
+
+    /// Sets the colour of the mote's pen, a class of the renderer's categorical palette.
+    ///
+    /// # Errors
+    ///
+    /// As [`Pass::pen_down`].
+    pub fn set_pen_colour(&mut self, colour: u32) -> Result<()> {
+        self.change_pen(|pen| pen.colour = colour)
+    }
+
+    /// Sets the width of the mote's pen.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::InvalidArgument`] when the width is not finite and positive; as [`Pass::pen_down`].
+    pub fn set_pen_width(&mut self, width: f64) -> Result<()> {
+        let width = check_width(width)?;
+        self.change_pen(|pen| pen.width = width)
+    }
+
+    /// Removes every stroke the mote has drawn. In a synchronous pass this happens as the pass ends, to the strokes drawn before it, so the stroke of the mote's move in the same pass stays.
+    ///
+    /// # Errors
+    ///
+    /// As [`Pass::pen_down`].
+    pub fn clear_drawing(&mut self) -> Result<()> {
+        let id = self.state.living_id(self.kind, self.current)?;
+        if self.synchronous {
+            if self.pending_drawing.clears.insert(id) {
+                self.pending_drawing.cleared += self.state.drawing.count_of(id);
+            }
+        } else {
+            self.state.drawing.clear(id);
+        }
+        Ok(())
     }
 
     /// Removes this free mote. In a sequential pass it is gone at once; in a synchronous pass it is removed when the pass ends.
@@ -632,7 +787,7 @@ impl Pass<'_> {
     /// [`Error::NotAllowed`] for an anchored mote, or one already removed in this sequential pass.
     pub fn kill(&mut self) -> Result<()> {
         let slot = self.current;
-        let store = self.state.store_mut(self.kind)?;
+        let store = self.state.store(self.kind)?;
         if store.spec.anchored {
             return Err(Error::NotAllowed(format!(
                 "{} is anchored and cannot be killed",
@@ -643,8 +798,7 @@ impl Pass<'_> {
             self.pending_kills.push(slot);
             Ok(())
         } else {
-            let idx = js::cell_to_usize(slot).map_err(|_| store.no_slot(slot))?;
-            store.release(idx)
+            self.state.release(self.kind, slot)
         }
     }
 
@@ -712,12 +866,11 @@ impl Pass<'_> {
             return Err(synchronous_refusal("remove"));
         }
         let index = self.state.kind(kind)?;
-        let store = self.state.store_mut(index)?;
+        let store = self.state.store(index)?;
         if store.spec.anchored {
             return Err(Error::NotAllowed(format!("{kind} is anchored and cannot be killed")));
         }
-        let idx = js::cell_to_usize(slot).map_err(|_| store.no_slot(slot))?;
-        store.release(idx)
+        self.state.release(index, slot)
     }
 
     /// Asks to move some of a conserved field from one mote to another of the system's kind.
@@ -938,6 +1091,7 @@ impl World {
             current_woken: BTreeSet::new(),
             signal_queue: BTreeMap::new(),
             delivered_signals: BTreeMap::new(),
+            drawing: Drawing::default(),
         };
         let mut world = Self { systems, state };
         if let Some(bytes) = snapshot {
@@ -969,6 +1123,7 @@ impl World {
         let mut focus_regions = BTreeMap::new();
         let mut woken_cells = BTreeSet::new();
         let mut signal_queue = BTreeMap::new();
+        let mut drawing = Drawing::default();
         let header = read_snapshot(
             bytes,
             &mut stores,
@@ -976,6 +1131,7 @@ impl World {
             &mut focus_regions,
             &mut woken_cells,
             &mut signal_queue,
+            &mut drawing,
         )?;
         let rng = Rng::from_state(header.rng)?;
         for store in &mut stores {
@@ -990,6 +1146,7 @@ impl World {
         self.state.current_woken.clear();
         self.state.signal_queue = signal_queue;
         self.state.delivered_signals.clear();
+        self.state.drawing = drawing;
         Ok(())
     }
 
@@ -1359,7 +1516,85 @@ impl World {
             &self.state.focus_regions,
             &self.state.woken_cells,
             &self.state.signal_queue,
+            &self.state.drawing,
         )
+    }
+
+    /// The drawing: every stroke drawn and not cleared, in the order drawn. A sequential pass draws as its moves are made; a synchronous pass draws as it ends, in ascending order of mote id.
+    #[must_use]
+    pub fn strokes(&self) -> &[Stroke] {
+        &self.state.drawing.strokes
+    }
+
+    /// The pen of a mote.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::UnknownKind`]; [`Error::OutOfRange`] when the slot holds no living mote of the kind.
+    pub fn pen(&self, kind: &str, slot: CellId) -> Result<Pen> {
+        let id = self.state.living_id(self.state.kind(kind)?, slot)?;
+        Ok(self.state.drawing.pen(id))
+    }
+
+    fn change_pen(
+        &mut self,
+        kind: &str,
+        slot: CellId,
+        change: impl FnOnce(&mut Pen),
+    ) -> Result<()> {
+        let id = self.state.living_id(self.state.kind(kind)?, slot)?;
+        let mut pen = self.state.drawing.pen(id);
+        change(&mut pen);
+        self.state.drawing.set_pen(id, pen);
+        Ok(())
+    }
+
+    /// Lowers a mote's pen, so its moves draw strokes.
+    ///
+    /// # Errors
+    ///
+    /// As [`World::pen`].
+    pub fn pen_down(&mut self, kind: &str, slot: CellId) -> Result<()> {
+        self.change_pen(kind, slot, |pen| pen.down = true)
+    }
+
+    /// Raises a mote's pen, so its moves draw nothing.
+    ///
+    /// # Errors
+    ///
+    /// As [`World::pen`].
+    pub fn pen_up(&mut self, kind: &str, slot: CellId) -> Result<()> {
+        self.change_pen(kind, slot, |pen| pen.down = false)
+    }
+
+    /// Sets the colour of a mote's pen, a class of the renderer's categorical palette.
+    ///
+    /// # Errors
+    ///
+    /// As [`World::pen`].
+    pub fn set_pen_colour(&mut self, kind: &str, slot: CellId, colour: u32) -> Result<()> {
+        self.change_pen(kind, slot, |pen| pen.colour = colour)
+    }
+
+    /// Sets the width of a mote's pen.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::InvalidArgument`] when the width is not finite and positive; as [`World::pen`].
+    pub fn set_pen_width(&mut self, kind: &str, slot: CellId, width: f64) -> Result<()> {
+        let width = check_width(width)?;
+        self.change_pen(kind, slot, |pen| pen.width = width)
+    }
+
+    /// Removes every stroke a mote has drawn, leaving every other mote's.
+    ///
+    /// # Errors
+    ///
+    /// As [`World::pen`].
+    pub fn clear_drawing(&mut self, kind: &str, slot: CellId) -> Result<()> {
+        let id = self.state.living_id(self.state.kind(kind)?, slot)?;
+        self.state.drawing.clear(id);
+        Ok(())
     }
 }
 
@@ -1510,6 +1745,7 @@ struct PassOutcome {
     pending_kills: Vec<CellId>,
     pending_signals: Vec<Signal>,
     requests: Vec<(usize, Vec<Transfer>)>,
+    pending_drawing: PendingDrawing,
 }
 
 fn commit_system_outputs(state: &mut State, outcome: PassOutcome) -> Result<()> {
@@ -1529,13 +1765,21 @@ fn commit_system_outputs(state: &mut State, outcome: PassOutcome) -> Result<()> 
         store.rebuild_index(space)?;
     }
     let _ = back;
+    // The pass's room in the drawing was checked at each move, so committing it cannot pass the bound.
+    let pending = outcome.pending_drawing;
+    if !pending.clears.is_empty() {
+        state.drawing.strokes.retain(|stroke| !pending.clears.contains(&stroke.mote));
+    }
+    for strokes in pending.moves.into_values() {
+        state.drawing.strokes.extend(strokes);
+    }
     settle_kind_transfers(state, outcome.kind, outcome.sparse, outcome.requests)?;
     if outcome.synchronous {
         for slot in outcome.pending_kills {
-            let store = state.store_mut(outcome.kind)?;
+            let store = state.store(outcome.kind)?;
             let idx = js::cell_to_usize(slot).map_err(|_| store.no_slot(slot))?;
             if store.is_alive(idx) {
-                store.release(idx)?;
+                state.release(outcome.kind, slot)?;
             }
         }
         for (spawn_kind, init) in outcome.pending_spawns {
@@ -1579,6 +1823,7 @@ fn run_system(state: &mut State, system: &mut SystemSpec, spent: &mut u64) -> Re
             pending_kills: Vec::new(),
             pending_signals: Vec::new(),
             requests: Vec::new(),
+            pending_drawing: PendingDrawing::default(),
         };
         for slot in order {
             let still_alive = {
@@ -1607,6 +1852,7 @@ fn run_system(state: &mut State, system: &mut SystemSpec, spent: &mut u64) -> Re
             pending_kills: pass.pending_kills,
             pending_signals: pass.pending_signals,
             requests: pass.requests,
+            pending_drawing: pass.pending_drawing,
         }
     };
     commit_system_outputs(state, outcome)

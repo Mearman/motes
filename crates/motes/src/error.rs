@@ -32,6 +32,11 @@ pub enum Error {
         /// The budget that was passed, in steps.
         budget: u64,
     },
+    /// A move would take a world's drawing past the [`crate::pen::MAX_STROKES`] strokes it holds, so the move is refused and not made.
+    DrawingFull {
+        /// The most strokes the drawing holds.
+        limit: usize,
+    },
     /// A run log replayed into a search was produced by a different search: the record of a candidate and replicate holds other parameter values or another seed.
     LogMismatch {
         /// The id of the candidate whose record differs.
@@ -54,6 +59,9 @@ impl fmt::Display for Error {
             Self::UnknownField { kind, field } => write!(formatter, "{kind} has no field {field}"),
             Self::WorkBudget { budget } => {
                 write!(formatter, "a tick ran past its work budget of {budget} steps")
+            }
+            Self::DrawingFull { limit } => {
+                write!(formatter, "the drawing already holds the most strokes it can, {limit}")
             }
             Self::LogMismatch { candidate, replicate } => write!(
                 formatter,

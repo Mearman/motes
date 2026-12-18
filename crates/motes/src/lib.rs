@@ -48,6 +48,7 @@ pub mod model;
 pub mod network;
 pub mod noise;
 pub mod orbital;
+pub mod pen;
 pub mod rng;
 #[cfg(feature = "search")]
 pub mod search;
@@ -65,6 +66,7 @@ pub use hierarchy::{Atlas, AtlasSpec, LedgerBinding, TierCoupling};
 pub use kind::{FieldSpec, FieldType, GeneratorSpec, KindSpec, StorageMode};
 pub use network::NetworkSpace;
 pub use orbital::{OrbitalBodyKind, OrbitalBodySpec, OrbitalSystemSpace};
+pub use pen::{MAX_STROKES, Pen, Stroke};
 pub use rng::{Rng, RngState};
 pub use topology::{
     AxisSummary, CellId, ContinuousAxisSummary, Link, MAX_CELL_ID, OrbitalSystemMeta, Space,
