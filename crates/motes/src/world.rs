@@ -329,6 +329,7 @@ impl State {
                 store.dimensions
             )));
         }
+        let position = space.fold_point(&init.position)?;
         let mut fields = Vec::with_capacity(init.fields.len());
         for (name, value) in &init.fields {
             let field = store.field_index(name)?;
@@ -347,13 +348,39 @@ impl State {
             }
             slot_of_id.insert(id, slot);
         }
-        store.set_position(slot, &init.position)?;
+        store.set_position(slot, &position)?;
         store.index_slot(slot, space)?;
         for (field, value) in fields {
             store.dense_column_mut(field)?.set(slot, value);
         }
         self.next_id += 1;
         Ok(id)
+    }
+
+    fn within_radius(&self, kind: &str, centre: &[f64], radius: f64) -> Result<Vec<CellId>> {
+        let store = self.named(kind)?;
+        if store.spec.anchored {
+            return Err(Error::NotAllowed(format!(
+                "{kind} is anchored: a radius query finds free motes"
+            )));
+        }
+        let space = self.space.as_continuous().ok_or_else(|| {
+            Error::NotAllowed("a radius query needs a continuous space".to_owned())
+        })?;
+        let centre = space.fold_point(centre)?;
+        let bins = space.bins_within(&centre, radius)?;
+        let limit = radius * radius;
+        let mut found = Vec::new();
+        for bin in bins {
+            for slot in store.occupants_of(bin)? {
+                let index = js::cell_to_usize(slot)?;
+                if space.folded_squared_distance(&centre, store.position(index)?) <= limit {
+                    found.push(slot);
+                }
+            }
+        }
+        found.sort_unstable();
+        Ok(found)
     }
 
     fn active_cells(&self, target_kind: usize, halo: u32) -> Result<Vec<CellId>> {
@@ -563,7 +590,7 @@ impl Pass<'_> {
     ///
     /// # Errors
     ///
-    /// [`Error::NotAllowed`] for an anchored mote; [`Error::InvalidArgument`] when the point has the wrong number of coordinates; as [`Space::cell_containing`].
+    /// [`Error::NotAllowed`] for an anchored mote; [`Error::InvalidArgument`] when the point has the wrong number of coordinates; as [`Space::fold_point`] and [`Space::cell_containing`].
     pub fn move_to(&mut self, point: &[f64]) -> Result<()> {
         let slot = self.current;
         let (store, space) = self.state.store_and_space(self.kind)?;
@@ -581,6 +608,7 @@ impl Pass<'_> {
                 point.len()
             )));
         }
+        let point = space.fold_point(point)?;
         let idx = js::cell_to_usize(slot).map_err(|_| store.no_slot(slot))?;
         if self.synchronous {
             let start = idx * store.dimensions;
@@ -588,11 +616,11 @@ impl Pass<'_> {
                 .back_positions
                 .get_mut(start..start + point.len())
                 .ok_or_else(|| store.no_slot(slot))?;
-            target.copy_from_slice(point);
+            target.copy_from_slice(&point);
             Ok(())
         } else {
             store.unindex_slot(idx);
-            store.set_position(idx, point)?;
+            store.set_position(idx, &point)?;
             store.index_slot(idx, space)
         }
     }
@@ -636,6 +664,24 @@ impl Pass<'_> {
     /// [`Error::UnknownKind`].
     pub fn occupants(&self, kind: &str, cell: CellId) -> Result<Vec<CellId>> {
         self.state.named(kind)?.occupants_of(cell)
+    }
+
+    /// The position of any mote of any kind: the centre of its cell for an anchored kind. In a synchronous pass, where a mote of the system's own kind was when the pass began.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::UnknownKind`] or [`Error::OutOfRange`].
+    pub fn position_of(&self, kind: &str, slot: CellId) -> Result<Vec<f64>> {
+        self.state.position_of(self.state.kind(kind)?, slot)
+    }
+
+    /// The living motes of a free kind whose positions lie within `radius` of `centre`, boundary included, in ascending slot order, measured the shorter way round along a wrapped axis; a mote at the centre itself is among them. The comparison is of exact squared distances, as [`crate::ContinuousSpace::squared_distance`]. In a synchronous pass, where the motes were when the pass began, as [`Pass::occupants`].
+    ///
+    /// # Errors
+    ///
+    /// [`Error::UnknownKind`]; [`Error::NotAllowed`] for an anchored kind or a space that is not continuous; [`Error::InvalidArgument`] for a radius that is negative or not finite, or a centre the space cannot hold.
+    pub fn within_radius(&self, kind: &str, centre: &[f64], radius: f64) -> Result<Vec<CellId>> {
+        self.state.within_radius(kind, centre, radius)
     }
 
     /// Writes a field of any mote of any kind, taking effect at once. Only a sequential pass may do this.
@@ -698,7 +744,7 @@ impl Pass<'_> {
     ///
     /// # Errors
     ///
-    /// [`Error::NotAllowed`] when a field value is given for a conserved field or the kind is anchored; [`Error::UnknownKind`], [`Error::UnknownField`] or [`Error::InvalidArgument`] for a bad init.
+    /// [`Error::NotAllowed`] when a field value is given for a conserved field or the kind is anchored; [`Error::UnknownKind`], [`Error::UnknownField`] or [`Error::InvalidArgument`] for a bad init, including a position the space refuses (as [`Space::fold_point`]).
     pub fn spawn(&mut self, kind: &str, init: SpawnInit) -> Result<()> {
         let store = self.state.named(kind)?;
         for (name, _) in &init.fields {
@@ -709,7 +755,10 @@ impl Pass<'_> {
             }
         }
         if self.synchronous {
-            self.pending_spawns.push((kind.to_owned(), init));
+            // Folded now, so a point the space refuses fails here rather than when the pass is committed.
+            let position = self.state.space.fold_point(&init.position)?.into_owned();
+            self.pending_spawns
+                .push((kind.to_owned(), SpawnInit { position, fields: init.fields }));
             Ok(())
         } else {
             self.state.spawn_now(kind, &init, false).map(|_| ())
@@ -1147,6 +1196,15 @@ impl World {
     /// [`Error::UnknownKind`].
     pub fn occupants(&self, kind: &str, cell: CellId) -> Result<Vec<CellId>> {
         self.state.named(kind)?.occupants_of(cell)
+    }
+
+    /// The living motes of a free kind whose positions lie within `radius` of `centre`, boundary included, in ascending slot order, as [`Pass::within_radius`].
+    ///
+    /// # Errors
+    ///
+    /// As [`Pass::within_radius`].
+    pub fn within_radius(&self, kind: &str, centre: &[f64], radius: f64) -> Result<Vec<CellId>> {
+        self.state.within_radius(kind, centre, radius)
     }
 
     /// The slot of the living mote of a kind with an id, `None` when no living mote of the kind has it.

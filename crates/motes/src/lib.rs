@@ -34,6 +34,7 @@
 #![forbid(unsafe_code)]
 
 pub mod cells_within;
+pub mod continuous;
 pub mod cubic;
 pub mod error;
 pub mod geodesic;
@@ -58,6 +59,7 @@ pub mod transfer;
 pub mod world;
 
 pub use cells_within::cells_within;
+pub use continuous::{ContinuousAxis, ContinuousSpace};
 pub use error::{Error, Result};
 pub use hierarchy::{Atlas, AtlasSpec, LedgerBinding, TierCoupling};
 pub use kind::{FieldSpec, FieldType, GeneratorSpec, KindSpec, StorageMode};
@@ -65,8 +67,8 @@ pub use network::NetworkSpace;
 pub use orbital::{OrbitalBodyKind, OrbitalBodySpec, OrbitalSystemSpace};
 pub use rng::{Rng, RngState};
 pub use topology::{
-    AxisSummary, CellId, Link, MAX_CELL_ID, OrbitalSystemMeta, Space, SpaceKind, Topology,
-    TopopolisMeta,
+    AxisSummary, CellId, ContinuousAxisSummary, Link, MAX_CELL_ID, OrbitalSystemMeta, Space,
+    SpaceKind, Topology, TopopolisMeta,
 };
 pub use topopolis::{
     CH_COMMS, CH_MONORAIL, CH_RIVER, CH_SPIN_TRANSFER, CH_STAY, CH_SURFACE, TopopolisCoord,

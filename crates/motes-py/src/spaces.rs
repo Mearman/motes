@@ -201,7 +201,7 @@ impl SpaceKind {
         }
     }
 
-    /// The discriminant tag (`"cubic"`, `"hex"`, `"geodesic"`, `"network"`, `"topopolis"`, or `"orbitalSystem"`).
+    /// The discriminant tag (`"cubic"`, `"hex"`, `"geodesic"`, `"network"`, `"topopolis"`, `"orbitalSystem"`, or `"continuous"`).
     #[getter]
     const fn kind(&self) -> &'static str {
         match &self.inner {
@@ -211,6 +211,7 @@ impl SpaceKind {
             EngineSpaceKind::Network { .. } => "network",
             EngineSpaceKind::Topopolis(_) => "topopolis",
             EngineSpaceKind::OrbitalSystem(_) => "orbitalSystem",
+            EngineSpaceKind::Continuous { .. } => "continuous",
         }
     }
 
@@ -400,6 +401,12 @@ impl SpaceKind {
                 dict.set_item("bodyCount", meta.body_count)?;
                 dict.set_item("topopolisSectors", meta.topopolis_sectors)?;
                 dict.set_item("dockCount", meta.dock_count)?;
+            }
+            // `SpaceKindDict` declares no continuous member, so rather than return a dict outside its declared union the conversion is refused.
+            EngineSpaceKind::Continuous { .. } => {
+                return py_result(Err(Error::NotAllowed(
+                    "a continuous space kind has no dict form in the Python package".to_owned(),
+                )));
             }
         }
         Ok(dict)
