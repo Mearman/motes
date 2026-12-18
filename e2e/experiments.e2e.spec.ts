@@ -132,6 +132,52 @@ test("a search on a real worker pool writes the sequential log, the command line
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
+test("the shards of a sensitivity analysis, performed one after another and merged, give the indices; a missing shard is refused", async ({
+  page,
+}) => {
+  test.setTimeout(SEARCH_MS);
+  await page.goto("/#/experiments/model/life");
+  await fillLifeSearch(page);
+  await page.getByLabel("Workers").fill(WORKERS);
+  const logs: string[] = [];
+  for (const index of ["1", "2"]) {
+    await page.getByLabel("Shard", { exact: true }).fill(index);
+    await page.getByLabel("of shards", { exact: true }).fill("2");
+    await page.getByRole("button", { name: "Analyse sensitivity" }).click();
+    await expect(
+      page.getByRole("status").filter({ hasText: `Shard ${index} of 2 done` }),
+    ).toBeVisible({ timeout: SEARCH_MS });
+    const downloading = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Download the analysis runs (JSON lines)" }).click();
+    const path = await (await downloading).path();
+    logs.push(readFileSync(path, "utf8"));
+  }
+  const rows = logs.map((log) => log.trimEnd().split("\n").length);
+  expect(rows.every((count) => count > 0)).toBe(true);
+  expect(logs[0]).not.toBe(logs[1]);
+  const files = logs.map((log, position) => ({
+    buffer: Buffer.from(log),
+    mimeType: "text/plain",
+    name: `shard-${String(position + 1)}.jsonl`,
+  }));
+  // The picker is a button that opens the system's file chooser, as a person picks the logs.
+  const incomplete = page.waitForEvent("filechooser");
+  await page.getByLabel(/Merge the logs of the analysis/u).click();
+  const [first] = files;
+  if (first === undefined) {
+    throw new Error("a shard was downloaded");
+  }
+  await (await incomplete).setFiles([first]);
+  await expect(page.getByRole("alert").first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "mu* (importance)" })).toHaveCount(0);
+  const complete = page.waitForEvent("filechooser");
+  await page.getByLabel(/Merge the logs of the analysis/u).click();
+  await (await complete).setFiles(files);
+  await expect(page.getByRole("heading", { name: "mu* (importance)" })).toBeVisible({
+    timeout: SEARCH_MS,
+  });
+});
+
 test("a worked example opens filled in and finds the reservoir's lowest safe dam in one click", async ({
   page,
 }, testInfo) => {
