@@ -5,7 +5,8 @@ import { fnv1a64 } from "@mearman/motes/web";
 import { describe, expect, it } from "vitest";
 import { build as buildLife } from "../../examples/typescript/model/life.ts";
 import { findModel } from "../src/catalogue.ts";
-import { codeLanguageOf } from "../src/runtime/code-language.ts";
+import { codeLanguageOf, runsOnStage } from "../src/runtime/code-language.ts";
+import { contain, OUTWARD_CAPABILITIES, OUTWARD_NAVIGATOR } from "../src/runtime/contain.ts";
 import { describeProgram } from "../src/runtime/describe.ts";
 import { noBlocksReason } from "../src/runtime/no-blocks.ts";
 import { loadProgram } from "../src/runtime/printed-model.ts";
@@ -42,7 +43,29 @@ describe("a model written as code", () => {
     expect(codeLanguageOf(example("python", "life.py"))).toBe("python");
     expect(codeLanguageOf(printTypeScript(lifeDocument.document).text)).toBe("typescript");
     expect(codeLanguageOf(printPython(lifeDocument.document).text)).toBe("python");
-    expect(codeLanguageOf('import { createWorld } from "@mearman/motes-wasm";\n')).toBeUndefined();
+    expect(codeLanguageOf(example("typescript", "life.ts"))).toBe("typescript");
+    expect(codeLanguageOf('import { readFileSync } from "node:fs";\n')).toBeUndefined();
+  });
+
+  it("runs on the stage when written with the model API, and not when it builds a World with the engine alone", () => {
+    expect(runsOnStage(TYPESCRIPT)).toBe(true);
+    expect(runsOnStage(example("typescript", "life.ts"))).toBe(false);
+  });
+
+  it("is run where every outward capability is gone from the realm, its prototypes and its navigator", () => {
+    const capability = (): undefined => undefined;
+    const inherited = Object.fromEntries(OUTWARD_CAPABILITIES.map((name) => [name, capability]));
+    const navigator = {};
+    Reflect.setPrototypeOf(
+      navigator,
+      Object.fromEntries(OUTWARD_NAVIGATOR.map((name) => [name, {}])),
+    );
+    const scope = { fetch: capability, kept: capability, navigator };
+    Reflect.setPrototypeOf(scope, inherited);
+    contain(scope);
+    expect(OUTWARD_CAPABILITIES.filter((name) => name in scope)).toEqual([]);
+    expect(OUTWARD_NAVIGATOR.filter((name) => name in scope.navigator)).toEqual([]);
+    expect("kept" in scope).toBe(true);
   });
 
   it.each([

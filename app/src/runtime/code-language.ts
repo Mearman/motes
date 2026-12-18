@@ -2,20 +2,32 @@ import type { CodeLanguage } from "../document-editor/controller.ts";
 
 /** The one import of the TypeScript model API's functions that a program the stage loads starts a line with: `loadProgram` rewrites it to read the API this bundle carries. */
 export const TYPESCRIPT_MODEL_IMPORT = /^import \{([^}]*)\} from "@mearman\/motes-wasm\/model";/mu;
+/** An import from the TypeScript engine or its model API at the start of a line. */
+const TYPESCRIPT_MOTES_IMPORT =
+  /^import (?:type )?\{[^}]*\} from "@mearman\/motes-wasm(?:\/model)?";/mu;
 /** An import of the Python engine or its model API at the start of a line, which every model Pyodide runs makes. */
 const PYTHON_MOTES_IMPORT = /^(?:import motes\b|from motes(?:\.model)? import )/mu;
 
 /**
- * The language a model's code is written in, read from what it imports: the TypeScript model API, which the stage runs, or the Python engine, which Pyodide runs.
+ * The language a model's code is written in, read from the engine it imports: the TypeScript engine or its model API, or the Python engine or its model API.
  * @param source - The code.
- * @returns The language, or undefined for code that imports neither, which neither can run.
+ * @returns The language, or undefined for code that imports neither engine.
  */
 export function codeLanguageOf(source: string): CodeLanguage | undefined {
-  if (TYPESCRIPT_MODEL_IMPORT.test(source)) {
+  if (TYPESCRIPT_MOTES_IMPORT.test(source)) {
     return "typescript";
   }
 
   return PYTHON_MOTES_IMPORT.test(source) ? "python" : undefined;
+}
+
+/**
+ * Whether TypeScript code runs on the stage: code written with the model API, whose `build` gives a world with the layers and metrics the stage draws. Code that builds a `World` with the engine's `createWorld` gives none.
+ * @param source - The code.
+ * @returns Whether it imports the model API.
+ */
+export function runsOnStage(source: string): boolean {
+  return TYPESCRIPT_MODEL_IMPORT.test(source);
 }
 
 /** Each language by the name the page gives it, which also names its code view. */

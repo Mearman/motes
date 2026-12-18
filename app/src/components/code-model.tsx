@@ -8,9 +8,10 @@ import type { CodeLanguage } from "../document-editor/controller.ts";
 import { replaceAddress } from "../hooks/replace-address.ts";
 import { useDebounced } from "../hooks/use-debounced.ts";
 import { runHash } from "../route.ts";
-import { LANGUAGE_NAMES } from "../runtime/code-language.ts";
+import { LANGUAGE_NAMES, runsOnStage } from "../runtime/code-language.ts";
 import { describeInWorker } from "../runtime/describe-client.ts";
 import { codeModel } from "../runtime/printed.ts";
+import { createPythonClient } from "../runtime/python-client.ts";
 import type { PrintedModel } from "../runtime/printed.ts";
 import { InSlot, RUN_SLOT } from "../workbench/slots.tsx";
 import { setOpenModel } from "../workbench/status-store.ts";
@@ -52,15 +53,21 @@ interface CodeModelProps {
   readonly state: ViewerState;
 }
 
+/** The panels the stage fills from a world, which a model written as code fills only once its world is on the stage. */
+const WORLD_PANELS = ["parameters", "layers", "inspector", "plots", "table"] as const;
+
 /** The properties of {@link CodeStage}. */
 interface CodeStageProps {
   readonly title: string;
+  /** What runs the model and when, in place of the world. */
   readonly message: string;
+  /** Why the panels drawn from a world are empty, in each of them. */
+  readonly panels: string;
 }
 
 /**
- * What the main area shows of a model written as code while the stage holds no world of it: its name, and what runs it and when.
- * @param props - The name and the message.
+ * What the main area shows of a model written as code while the stage holds no world of it: its name, what runs it and when, and in each panel drawn from a world why it is empty.
+ * @param props - The name and the messages.
  * @returns The stand-in.
  */
 function CodeStage(props: CodeStageProps): ReactElement {
@@ -78,9 +85,35 @@ function CodeStage(props: CodeStageProps): ReactElement {
           {props.message}
         </Text>
       </div>
+      {WORLD_PANELS.map((panel) => (
+        <InSlot key={panel} name={panel}>
+          <Text c="dimmed" p="sm" size="sm">
+            {props.panels}
+          </Text>
+        </InSlot>
+      ))}
     </>
   );
 }
+
+/** What the page says of a model written as code while the stage holds no world of it: in place of the world, and in the panels drawn from one. */
+const STAND_INS = {
+  engine: {
+    message:
+      "This code builds its world with the engine's createWorld, which gives the stage no layers or metrics to draw; a model written with the model API (@mearman/motes-wasm/model) runs here.",
+    panels: "Nothing to show: the stage runs models written with the model API.",
+  },
+  python: {
+    message:
+      "This model runs in Python, in Pyodide, from its code in the source panel, which gives the tick and the digest of its world; the stage draws models written in TypeScript.",
+    panels: "Nothing to show: this model runs in Python, from its code in the source panel.",
+  },
+  stage: {
+    message:
+      "This model's code came with the link. Run in the source panel builds its world here, on the engine the stage runs every model on, in a worker given none of this site's storage and none of the browser's network calls.",
+    panels: "Nothing to show until Run in the source panel has built the world from the code.",
+  },
+} as const;
 
 /**
  * A model written as code outside the block dialect, opened from the link that carries it: its code alone in the source panel, editable, and run on the engine the document models run on. TypeScript runs on the stage once Run is pressed, never before, since the code came from the link; Python runs in Pyodide from the source panel. The address carries the code as it is edited, with the seed and the tick, so it reopens the same world.
@@ -102,8 +135,11 @@ export function CodeModel(props: CodeModelProps): ReactElement {
   }>();
   const building = running && attempt?.source !== settled;
   const failure = attempt?.failure;
-  // Python: the seed and the ticks of the run the address records, the link's until the first run.
+  // Python: the seed and the ticks of the run the address records, the link's until the first run, and a Pyodide of the page's own, so the link's code shares no Python state with the editor's models.
   const [ran, setRan] = useState({ seed: state.seed, ticks: state.tick });
+  const [python] = useState(createPythonClient);
+  useEffect(() => python.stop, [python]);
+  const runnable = language === "typescript" && runsOnStage(text);
 
   useEffect(() => {
     if (!running) {
@@ -153,10 +189,10 @@ export function CodeModel(props: CodeModelProps): ReactElement {
     void replaceAddress(async () => runHash(await encodeState(next, deflateCodec)));
   }, [onStage, ran, settled, state]);
 
-  const message =
-    language === "python"
-      ? "This model runs in Python, in Pyodide, from its code in the source panel, which gives the tick and the digest of its world; the stage draws models written in TypeScript."
-      : "This model's code came with the link. Run in the source panel builds its world here, on the engine the stage runs every model on.";
+  let standIn: (typeof STAND_INS)[keyof typeof STAND_INS] = STAND_INS.python;
+  if (language === "typescript") {
+    standIn = runnable ? STAND_INS.stage : STAND_INS.engine;
+  }
 
   return (
     <ModelLayout
@@ -176,6 +212,7 @@ export function CodeModel(props: CodeModelProps): ReactElement {
                 onRan={(seed, ticks) => {
                   setRan({ seed, ticks });
                 }}
+                run={python.run}
                 text={text}
               />
             ) : (
@@ -188,6 +225,7 @@ export function CodeModel(props: CodeModelProps): ReactElement {
                 onRun={() => {
                   setRunning(true);
                 }}
+                runnable={runnable}
                 text={text}
               />
             )}
@@ -198,7 +236,7 @@ export function CodeModel(props: CodeModelProps): ReactElement {
         language === "typescript" && built !== undefined ? (
           <Viewer initial={state} model={built.definition} printed={built.printed} />
         ) : (
-          <CodeStage message={message} title={title} />
+          <CodeStage message={standIn.message} panels={standIn.panels} title={title} />
         )
       }
     />

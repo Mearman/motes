@@ -1,3 +1,4 @@
+import { contain } from "../runtime/contain.ts";
 import { isDescribeRequest } from "../runtime/describe-protocol.ts";
 import type { DescribeResponse, DescribeResult } from "../runtime/describe-protocol.ts";
 
@@ -10,6 +11,8 @@ async function describe(source: string): Promise<DescribeResult> {
   try {
     // The engine instantiates its WebAssembly as it loads, so it is imported once the listener is in place: a module worker dispatches its messages as soon as its own evaluation starts, and a request that arrived during a static import would find no listener.
     const { describeProgram } = await import("../runtime/describe.ts");
+    // The code is a link's: once the engine has loaded, nothing reaching past the worker stays in its reach.
+    contain(globalThis);
 
     return { definition: await describeProgram(source), type: "described" };
   } catch (error) {

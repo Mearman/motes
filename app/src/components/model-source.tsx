@@ -10,6 +10,7 @@ import IconPlayerStop from "@tabler/icons-react/icons/IconPlayerStop";
 import { useEffect, useState } from "react";
 import type { ReactElement, ReactNode, SyntheticEvent } from "react";
 import { runPythonModel } from "../runtime/python-client.ts";
+import type { PythonRunRequest, PythonRunResult } from "../runtime/python.ts";
 import { togglePlaying } from "../workbench/commands.tsx";
 import { useLayout } from "../workbench/layout.tsx";
 import { BOTTOM_BLOCKS_HEIGHT } from "../workbench/sizes.ts";
@@ -108,6 +109,8 @@ interface PythonRunFormProps {
   readonly initial?: { readonly seed: number; readonly ticks: number };
   /** Called with the seed and the ticks of each run that ends with a world, which a link that carries the model records. */
   readonly onRan?: (seed: number, ticks: number) => void;
+  /** Runs the model: in the worker the editor's models share unless given, as a link's code is run in a worker of its own. */
+  readonly run?: (request: PythonRunRequest) => Promise<PythonRunResult>;
 }
 
 /**
@@ -116,7 +119,7 @@ interface PythonRunFormProps {
  * @returns The form.
  */
 export function PythonRunForm(props: PythonRunFormProps): ReactElement {
-  const { initial, onDiagnostics, onRan, source } = props;
+  const { initial, onDiagnostics, onRan, run: runIn = runPythonModel, source } = props;
   const [seed, setSeed] = useState(initial?.seed ?? DEFAULT_SEED);
   const [ticks, setTicks] = useState(initial?.ticks ?? DEFAULT_TICKS);
   const [run, setRun] = useState<RunState>({ kind: "idle" });
@@ -126,7 +129,7 @@ export function PythonRunForm(props: PythonRunFormProps): ReactElement {
       return;
     }
     setRun({ kind: "running" });
-    void runPythonModel({ seed, source, ticks }).then((result) => {
+    void runIn({ seed, source, ticks }).then((result) => {
       if (result.type === "ran") {
         onDiagnostics?.([]);
         onRan?.(seed, ticks);
