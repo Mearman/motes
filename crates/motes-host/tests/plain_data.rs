@@ -378,9 +378,7 @@ fn a_model_analysis_equals_the_librarys() -> Result<()> {
             r#"{{"model":"life","values":{{"size":8}},"ranges":{{"density":{{"min":0.1,"max":0.6}}}},"ticks":{MODEL_TICKS},"metric":"density","replicates":2,"seed":4,"method":{method}}}"#
         ))
     };
-    let morris = motes_host::analysis::run_model_analysis(&request(
-        r#"{"name":"morris","levels":4,"trajectories":3}"#,
-    )?)?;
+    let morris = run_model_analysis(&request(r#"{"name":"morris","levels":4,"trajectories":3}"#)?)?;
     let library = analyse_morris(&MorrisAnalysisOptions {
         analysis: analysis.clone(),
         levels: 4,
@@ -395,8 +393,7 @@ fn a_model_analysis_equals_the_librarys() -> Result<()> {
         (own.mu.to_bits(), own.mu_star.to_bits(), own.sigma.to_bits()),
         (theirs.mu.to_bits(), theirs.mu_star.to_bits(), theirs.sigma.to_bits())
     );
-    let sobol =
-        motes_host::analysis::run_model_analysis(&request(r#"{"name":"sobol","samples":8}"#)?)?;
+    let sobol = run_model_analysis(&request(r#"{"name":"sobol","samples":8}"#)?)?;
     let library = analyse_sobol(&SobolAnalysisOptions { analysis, samples: 8, resamples: None })?;
     let AnalysisOutcome::Sobol { parameters, .. } = sobol else {
         return Err(Error::Range("sobol".to_owned()));

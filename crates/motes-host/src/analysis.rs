@@ -1,6 +1,6 @@
 //! Sensitivity analysis as plain data, in two steps so the caller can perform the runs anywhere: the runs of the design, then the indices from their records.
 //!
-//! The design and the indices are the library's ([`morris_design`], [`sobol_design`], [`morris_indices`], [`sobol_indices`]); between them every design point runs `replicates` times with the replicate seeds of a search and the metric is the replicate mean, as [`analyse_morris`](motes::search::analyse::analyse_morris) and [`analyse_sobol`](motes::search::analyse::analyse_sobol) measure it, so the indices are theirs bit for bit (the crate's tests compare them).
+//! The design and the indices are the library's ([`design_points`](motes::search::analyse::design_points), [`indices_from_means`](motes::search::analyse::indices_from_means)); between them every design point runs `replicates` times with the replicate seeds of a search and the metric is the replicate mean, as [`analyse_morris`](motes::search::analyse::analyse_morris) and [`analyse_sobol`](motes::search::analyse::analyse_sobol) measure it, so the indices are theirs bit for bit (the crate's tests compare them).
 
 use crate::request::{RangeRequest, Shard, SubjectRequest, log_position};
 use crate::stepped::{RunRequest, merge_logs};

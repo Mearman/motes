@@ -770,7 +770,8 @@ fn analyse_merge_refuses_a_gap_a_duplicate_a_missing_tail_and_mixed_analyses() -
     short.pop();
     keep("short.jsonl", short)?;
     assert!(
-        failure(&["analyse", "merge", "short.jsonl"])?.contains("expected 24 records but found 23")
+        failure(&["analyse", "merge", "short.jsonl"])?
+            .contains("gap: the records from index 23 to 23 are missing")
     );
     let mut other = analyse_args("morris", "4", &["--seed", "2", "--shard", "2/2"]);
     other.extend(["--out", "other.jsonl"]);
