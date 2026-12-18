@@ -610,7 +610,8 @@ export function ExperimentForm(props: ExperimentFormProps): ReactElement {
             />
           </SimpleGrid>
           <Text c="dimmed" size="xs">
-            Run only this shard of the search or of the sensitivity analysis, as motes search --shard i/n and motes analyse --shard i/n.
+            Run only this shard of the search or of the sensitivity analysis, as motes search
+            --shard i/n and motes analyse --shard i/n.
           </Text>
         </Stack>
       </Paper>
