@@ -1,3 +1,4 @@
+import { Box } from "@mantine/core";
 import { useRef, useState } from "react";
 import type { PointerEvent, ReactElement } from "react";
 import { splitter } from "./splitter.css.ts";
@@ -39,7 +40,7 @@ export function Splitter(props: SplitterProps): ReactElement {
     orientation === "vertical" ? event.clientX : event.clientY;
 
   return (
-    <div
+    <Box
       aria-controls={controls}
       aria-label={label}
       aria-orientation={orientation}
