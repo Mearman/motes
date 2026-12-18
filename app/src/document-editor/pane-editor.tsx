@@ -36,7 +36,7 @@ function isPane(value: string): value is Pane {
 }
 
 /**
- * The share of the row each view takes, read from storage: a positive weight per view, one by default.
+ * The share of the row each view takes, read from storage: a weight per view that is not negative (zero holds a view at its least width), one by default.
  * @param stored - The stored JSON.
  * @returns The weights.
  */
@@ -52,7 +52,7 @@ function weightsOf(stored: string): Readonly<Record<Pane, number>> {
     const value: unknown =
       typeof parsed === "object" && parsed !== null ? Reflect.get(parsed, pane) : undefined;
 
-    return typeof value === "number" && value > 0 ? value : 1;
+    return typeof value === "number" && value >= 0 ? value : 1;
   };
 
   return { blocks: weight("blocks"), python: weight("python"), typescript: weight("typescript") };
