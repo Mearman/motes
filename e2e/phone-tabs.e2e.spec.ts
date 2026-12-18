@@ -5,11 +5,7 @@ import type { Page } from "@playwright/test";
 /** A phone. */
 const PHONE = { height: 812, width: 375 } as const;
 /** The windows the model's panels must stay readable in: the phone, where they are tabs under the world, and the wider layouts, where they are docked panels. */
-const WINDOWS = [
-  PHONE,
-  { height: 768, width: 1024 },
-  { height: 900, width: 1440 },
-] as const;
+const WINDOWS = [PHONE, { height: 768, width: 1024 }, { height: 900, width: 1440 }] as const;
 /** Opening a model on a loaded machine; this only guards against a hang. */
 const OPEN_MS = 60_000;
 /** The tabs under the world on a phone, as the user reads them. */
@@ -31,23 +27,18 @@ async function openModel(page: Page, size: (typeof WINDOWS)[number]): Promise<vo
 /**
  * The height of a box that shows between the header's bottom and the status bar's top, in pixels.
  * @param page - The page.
- * @param box - The box, in window coordinates.
+ * @param top - The box's top edge, in window coordinates.
+ * @param height - The box's height.
  * @returns The height on screen, zero when none of it is.
  */
-async function onScreenHeight(
-  page: Page,
-  box: { readonly y: number; readonly height: number },
-): Promise<number> {
+async function onScreenHeight(page: Page, top: number, height: number): Promise<number> {
   const header = await page.locator("header").first().boundingBox();
   const footer = await page.getByRole("contentinfo", { name: "Status bar" }).boundingBox();
   if (header === null || footer === null) {
     throw new Error("the header or the status bar is not laid out");
   }
 
-  return Math.max(
-    0,
-    Math.min(box.y + box.height, footer.y) - Math.max(box.y, header.y + header.height),
-  );
+  return Math.max(0, Math.min(top + height, footer.y) - Math.max(top, header.y + header.height));
 }
 
 for (const tab of TABS) {
@@ -62,7 +53,7 @@ for (const tab of TABS) {
       .poll(async () => {
         const box = await panel.boundingBox();
 
-        return box === null ? 0 : onScreenHeight(page, box);
+        return box === null ? 0 : onScreenHeight(page, box.y, box.height);
       })
       .toBeGreaterThanOrEqual(MIN_VISIBLE_PX);
   });
@@ -78,7 +69,7 @@ test("the Params tab, already open, brings its panel onto the screen when presse
     .poll(async () => {
       const box = await panel.boundingBox();
 
-      return box === null ? 0 : onScreenHeight(page, box);
+      return box === null ? 0 : onScreenHeight(page, box.y, box.height);
     })
     .toBeGreaterThanOrEqual(MIN_VISIBLE_PX);
 });
@@ -95,6 +86,6 @@ for (const size of WINDOWS.slice(1)) {
     if (box === null) {
       throw new Error("the alignment slider is not laid out");
     }
-    expect(await onScreenHeight(page, box)).toBeGreaterThan(0);
+    expect(await onScreenHeight(page, box.y, box.height)).toBeGreaterThan(0);
   });
 }
