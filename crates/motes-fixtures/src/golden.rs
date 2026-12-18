@@ -2,6 +2,7 @@
 //!
 //! Each file is a JSON object with sorted keys. A double is written as the 16 hex digits of its bit pattern (any NaN as the string `"NaN"`, since platforms differ in the bits of a NaN that arithmetic produces), so no JSON reader rounds it; bytes are base64; cells, slots and generator words are plain integers. Regenerate the files with `cargo run -p motes --example golden` after a deliberate change, and review the diff: a golden value moving is a behaviour change.
 
+use motes::continuous::{ContinuousAxis, ContinuousSpace};
 use motes::cubic::{Axis, CubicLattice, Neighbourhood};
 use motes::geodesic::GeodesicSphere;
 use motes::hex::{HexLattice, HexLatticeOptions};
@@ -403,7 +404,21 @@ fn sample_orbital_space() -> Result<OrbitalSystemSpace> {
     )
 }
 
-/// Compressed rows, centres and point lookups of cubic, hexagonal, geodesic, network, topopolis, and orbital spaces.
+/// The axis extents of the golden continuous spaces, taken in order for each dimension: whole and fractional lengths, some that the bins divide and some they do not.
+const CONTINUOUS_EXTENTS: [f64; 4] = [3.0, 2.5, 1.75, 2.0];
+/// The bin sizes of the golden continuous spaces: one that divides every extent's whole part and one that divides none of them.
+const CONTINUOUS_BINS: [f64; 2] = [1.0, 0.75];
+
+/// The wrap patterns of a golden continuous space, each with its label: every axis wrapped, every axis bounded, and from two dimensions alternating with the first axis wrapped.
+fn continuous_wrap_patterns(dimensions: usize) -> Vec<(&'static str, Vec<bool>)> {
+    let mut patterns = vec![("wrapped", vec![true; dimensions]), ("bounded", vec![false; dimensions])];
+    if dimensions > 1 {
+        patterns.push(("mixed", (0..dimensions).map(|axis| axis.is_multiple_of(2)).collect()));
+    }
+    patterns
+}
+
+/// Compressed rows, centres and point lookups of cubic, hexagonal, geodesic, network, topopolis, orbital and continuous spaces.
 ///
 /// # Errors
 ///
@@ -463,6 +478,26 @@ pub fn spaces() -> Result<Value> {
     })?;
     out.insert("topopolis sample".to_owned(), space_entry(&topopolis)?);
     out.insert("orbital sample".to_owned(), space_entry(&sample_orbital_space()?)?);
+    for dimensions in 1..=CONTINUOUS_EXTENTS.len() {
+        for (label, wraps) in continuous_wrap_patterns(dimensions) {
+            for bin in CONTINUOUS_BINS {
+                // The finer bin in four dimensions has a topology many times larger than every other space's, as the largest cubic lattices are left out in four dimensions.
+                if dimensions == CONTINUOUS_EXTENTS.len() && bin < 1.0 {
+                    continue;
+                }
+                let axes: Vec<ContinuousAxis> = CONTINUOUS_EXTENTS
+                    .iter()
+                    .zip(&wraps)
+                    .take(dimensions)
+                    .map(|(&extent, &wrap)| ContinuousAxis { extent, wrap })
+                    .collect();
+                out.insert(
+                    format!("continuous {dimensions}d {label} bin {bin}"),
+                    space_entry(&ContinuousSpace::new(&axes, bin)?)?,
+                );
+            }
+        }
+    }
     Ok(Value::Object(out))
 }
 
@@ -611,6 +646,7 @@ pub fn worlds() -> Result<Value> {
         "occupants": world_entry(&worlds::occupants::populated, &occupants_probe)?,
         "cross writes": world_entry(&worlds::cross_writes::populated, &mud)?,
         "sparse signals": world_entry(&sparse_signals_world, &sparse_probe)?,
+        "radius": world_entry(&worlds::radius::populated, &worlds::radius::probe)?,
     }))
 }
 

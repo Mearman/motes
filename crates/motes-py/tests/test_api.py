@@ -621,3 +621,144 @@ def test_atlas_multi_tier_stepping_coupling_hooks_and_mota_snapshot() -> None:
     )
     with pytest.raises(BehaviourError, match="coupling failed"):
         failing_atlas.step()
+
+
+CONTINUOUS_LONG = 10.0
+CONTINUOUS_SHORT = 4.5
+CONTINUOUS_CELLS = 50
+CONTINUOUS_NEAR_END = 9.5
+CONTINUOUS_INSIDE = 4.25
+CONTINUOUS_HALF = 0.5
+CONTINUOUS_SPLIT = 0.75
+CONTINUOUS_RADIUS = 1.5
+CONTINUOUS_FAR = 6.0
+
+
+def _strip() -> motes.ContinuousSpace:
+    return motes.ContinuousSpace(
+        [
+            motes.ContinuousAxis(CONTINUOUS_LONG, wrap=True),
+            motes.ContinuousAxis(CONTINUOUS_SHORT),
+        ],
+        1.0,
+    )
+
+
+def test_a_continuous_space_folds_refuses_and_describes_itself() -> None:
+    """A continuous space folds wrapped axes, refuses points off a bounded one, and its kind has a dict form."""
+    space = _strip()
+    expect.equal(space.cell_count, CONTINUOUS_CELLS)
+    expect.equal(space.dimensions, 2)
+    expect.equal(space.bin, 1.0)
+    expect.equal(
+        space.axes,
+        [
+            motes.ContinuousAxis(CONTINUOUS_LONG, wrap=True),
+            motes.ContinuousAxis(CONTINUOUS_SHORT, wrap=False),
+        ],
+    )
+    expect.equal(space.kind.kind, "continuous")
+    expect.equal(
+        space.kind,
+        motes.SpaceKind.continuous(
+            [
+                motes.ContinuousAxis(CONTINUOUS_LONG, wrap=True),
+                motes.ContinuousAxis(CONTINUOUS_SHORT),
+            ],
+            1.0,
+        ),
+    )
+    expect.equal(
+        space.kind.to_dict(),
+        {
+            "kind": "continuous",
+            "axes": [
+                {"extent": CONTINUOUS_LONG, "wrap": True},
+                {"extent": CONTINUOUS_SHORT, "wrap": False},
+            ],
+            "bin": 1.0,
+        },
+    )
+    expect.equal(
+        space.fold_point([-CONTINUOUS_HALF, CONTINUOUS_INSIDE]),
+        [CONTINUOUS_NEAR_END, CONTINUOUS_INSIDE],
+    )
+    with pytest.raises(motes.InvalidArgumentError):
+        space.fold_point([0.0, CONTINUOUS_SHORT])
+    with pytest.raises(motes.InvalidArgumentError):
+        space.fold_point([float("nan"), 0.0])
+    expect.equal(
+        space.squared_distance([CONTINUOUS_HALF, 1.0], [CONTINUOUS_NEAR_END, 1.0]),
+        1.0,
+    )
+    expect.equal(space.cell_containing([0.0, CONTINUOUS_SHORT]), None)
+    with pytest.raises(motes.InvalidSpecError):
+        motes.ContinuousSpace([], 1.0)
+    with pytest.raises(motes.InvalidSpecError):
+        motes.ContinuousSpace([motes.ContinuousAxis(1.0, wrap=True)], 0.0)
+
+
+def test_the_world_and_a_behaviour_find_free_motes_within_a_radius() -> None:
+    """Radius queries go the short way round a wrapped axis, include the boundary, and positions of others are readable."""
+    seen: list[tuple[list[int], list[list[float]]]] = []
+
+    def look(mote: motes.Mote, context: motes.Context) -> None:
+        if mote.slot == 0:
+            near = context.within_radius("particle", mote.position, CONTINUOUS_RADIUS)
+            seen.append((near, [context.position_of("particle", slot) for slot in near]))
+
+    world = motes.World(
+        motes.WorldSpec(
+            _strip(),
+            1,
+            [motes.Kind("particle")],
+            [motes.System("look", "particle", "synchronous", look)],
+        ),
+    )
+    world.spawn("particle", [CONTINUOUS_HALF, 1.0])
+    world.spawn("particle", [CONTINUOUS_NEAR_END, 1.0])
+    world.spawn("particle", [CONTINUOUS_FAR, 1.0])
+    world.spawn("particle", [CONTINUOUS_HALF, 1.0 + CONTINUOUS_RADIUS])
+    expect.equal(
+        world.within_radius("particle", [CONTINUOUS_HALF, 1.0], CONTINUOUS_RADIUS),
+        [0, 1, 3],
+    )
+    expect.equal(
+        world.within_radius("particle", [-CONTINUOUS_SPLIT, 1.0], CONTINUOUS_HALF),
+        [1],
+    )
+    expect.equal(world.within_radius("particle", [CONTINUOUS_HALF, 1.0], 0.0), [0])
+    with pytest.raises(motes.InvalidArgumentError):
+        world.within_radius("particle", [CONTINUOUS_HALF, 1.0], -1.0)
+    world.step()
+    expect.equal(
+        seen,
+        [
+            (
+                [0, 1, 3],
+                [
+                    [CONTINUOUS_HALF, 1.0],
+                    [CONTINUOUS_NEAR_END, 1.0],
+                    [CONTINUOUS_HALF, 1.0 + CONTINUOUS_RADIUS],
+                ],
+            ),
+        ],
+    )
+
+
+def test_a_radius_query_is_refused_for_an_anchored_kind_and_on_discrete_cells() -> None:
+    """An anchored kind and a space of discrete cells have no radius query."""
+    anchored = motes.World(cells_with())
+    with pytest.raises(motes.NotAllowedError):
+        anchored.within_radius("cell", [0.0], 1.0)
+    lattice = motes.World(
+        motes.WorldSpec(
+            motes.CubicLattice([motes.Axis(SIDE, wrap=True)]),
+            1,
+            [motes.Kind("walker")],
+            [],
+        ),
+    )
+    lattice.spawn("walker", [0.0])
+    with pytest.raises(motes.NotAllowedError):
+        lattice.within_radius("walker", [0.0], 1.0)

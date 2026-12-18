@@ -237,6 +237,104 @@ def cross_writes() -> motes.World:
     return world
 
 
+RADIUS_KIND = "particle"
+RADIUS_CHARGE = "charge"
+RADIUS_PARTICLES = 10
+RADIUS = 1.75
+RADIUS_PROBE_CENTRE = (0.25, 1.5, 4.5)
+RADIUS_EXTENTS = (6.0, 4.0, 5.0)
+RADIUS_BOUNDED_AXIS = 1
+RADIUS_BIN = 1.25
+RADIUS_QUANTUM = 0.0625
+RADIUS_STEP = 0.375
+RADIUS_SHARE = 0.125
+RADIUS_SEED = 11
+RADIUS_PLACEMENT = (0.625, 0.375, 0.5)
+RADIUS_CHARGE_STEP = 2.5
+
+
+def radius_step(context: motes.Context, value: float, extent: float | None) -> float:
+    """Return a coordinate moved a step back, nowhere or on; a step leaving a bounded axis is taken the other way."""
+    offset = (context.rng.next_int(STEP_CHOICES) - 1.0) * RADIUS_STEP
+    moved = value + offset
+    if extent is not None and (moved < 0.0 or moved >= extent):
+        return value - offset
+    return moved
+
+
+def radius() -> motes.World:
+    """Return particles that jostle and share a conserved charge within a radius, at tick 0."""
+
+    def jostle(mote: motes.Mote, context: motes.Context) -> None:
+        mote.move_to(
+            [
+                radius_step(
+                    context,
+                    value,
+                    RADIUS_EXTENTS[axis] if axis == RADIUS_BOUNDED_AXIS else None,
+                )
+                for axis, value in enumerate(mote.position)
+            ],
+        )
+
+    def share(mote: motes.Mote, context: motes.Context) -> None:
+        slot = mote.slot
+        position = mote.position
+        own = mote.get(RADIUS_CHARGE)
+        for other in context.within_radius(RADIUS_KIND, position, RADIUS):
+            if other == slot:
+                continue
+            there = context.position_of(RADIUS_KIND, other)
+            share = RADIUS_SHARE if there[0] > position[0] else RADIUS_SHARE / 2.0
+            context.transfer(RADIUS_CHARGE, slot, other, own * share)
+
+    space = motes.ContinuousSpace(
+        [
+            motes.ContinuousAxis(extent, wrap=axis != RADIUS_BOUNDED_AXIS)
+            for axis, extent in enumerate(RADIUS_EXTENTS)
+        ],
+        RADIUS_BIN,
+    )
+    world = motes.World(
+        motes.WorldSpec(
+            space,
+            RADIUS_SEED,
+            [
+                motes.Kind(
+                    RADIUS_KIND,
+                    fields={RADIUS_CHARGE: motes.Field("f64", quantum=RADIUS_QUANTUM)},
+                ),
+            ],
+            [
+                motes.System("jostle", RADIUS_KIND, "sequential", jostle),
+                motes.System("share", RADIUS_KIND, "synchronous", share),
+            ],
+        ),
+    )
+    x, y, z = RADIUS_PLACEMENT
+    for index in range(RADIUS_PARTICLES):
+        world.spawn(
+            RADIUS_KIND,
+            [
+                index * x,
+                math.fmod(index * y, RADIUS_EXTENTS[RADIUS_BOUNDED_AXIS]),
+                index * z,
+            ],
+            {RADIUS_CHARGE: index * RADIUS_CHARGE_STEP},
+        )
+    return world
+
+
+def radius_probe(world: motes.World) -> list[float]:
+    """Return the total charge, the slots within the radius of the probe's centre and every position."""
+    near = world.within_radius(RADIUS_KIND, list(RADIUS_PROBE_CENTRE), RADIUS)
+    values = [world.total(RADIUS_KIND, RADIUS_CHARGE), float(len(near))]
+    values.extend(float(slot) for slot in near)
+    for slot in range(RADIUS_PARTICLES):
+        values.extend(world.position_of(RADIUS_KIND, slot))
+    return values
+
+
 def entry(
     make: Callable[[], motes.World],
     probe: Callable[[motes.World], list[float]],
@@ -369,6 +467,7 @@ def golden_worlds() -> dict[str, dict[str, object]]:
         "cross writes": entry(cross_writes, cross_probe),
         "generated": entry(generated, generated_probe),
         "occupants": entry(occupants, occupants_probe),
+        "radius": entry(radius, radius_probe),
         "rich seed 1": entry(lambda: rich(1), rich_probe),
         "rich seed 7": entry(lambda: rich(SECOND_RICH_SEED), rich_probe),
         "sparse signals": entry(sparse_signals, sparse_signals_probe),
