@@ -29,6 +29,7 @@ import type { AgentLayerSpec, ModelDefinition } from "@mearman/motes-wasm";
 import type { FrameResponse, LayerInfo, ViewOptions } from "@mearman/motes/web";
 import { overlayLabel } from "../agent-summary.ts";
 import { cellAt, placementOf } from "../model/stage-geometry.ts";
+import { SEED_LIMITS } from "../number-entry.ts";
 import { useLayout } from "../workbench/layout.tsx";
 import { announce } from "../workbench/output-log.ts";
 import { InSlot, RUN_SLOT } from "../workbench/slots.tsx";
@@ -87,11 +88,6 @@ const PENDING_DIGEST = "0".repeat(DIGEST_LENGTH);
 /** The words of the play button, which holds the room of the wider whichever it shows. */
 const PLAY_WORDS = ["Play", "Pause"] as const;
 
-/** The largest seed, the largest unsigned 32-bit integer. */
-export const SEED_MAX = 4_294_967_295;
-
-/** The seeds the seed field takes: whole numbers from 0 to {@link SEED_MAX}. */
-const SEED_LIMITS = { max: SEED_MAX, min: 0, whole: true } as const;
 const ICON = 18;
 const SMALL_ICON = 14;
 /** The lines the model's summary takes under its name, with a button that shows it whole when they cut it short; the whole of it is also the inspector's first line. */

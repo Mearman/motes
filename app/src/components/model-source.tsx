@@ -15,8 +15,8 @@ import { togglePlaying } from "../workbench/commands.tsx";
 import { useLayout } from "../workbench/layout.tsx";
 import { BOTTOM_BLOCKS_HEIGHT } from "../workbench/sizes.ts";
 import { useWorkbenchStatus } from "../workbench/status-store.ts";
+import { SEED_LIMITS } from "../number-entry.ts";
 import { NumberEntryField } from "./number-entry-field.tsx";
-import { SEED_MAX } from "./stage.tsx";
 import { pythonField, pythonPanel, sourceHeader, sourcePanel } from "./model-source.css.ts";
 
 const DEFAULT_SEED = 1;
@@ -27,8 +27,6 @@ const SEED_LABEL_PX = 40;
 const TICKS_LABEL_PX = 44;
 /** The height the editor is drawn at while its source loads, in pixels, so the panel does not jump when it arrives. */
 const EDITOR_PLACEHOLDER_PX = 420;
-/** The seeds the run form takes: whole numbers from 0 to the greatest seed. */
-const SEED_LIMITS = { max: SEED_MAX, min: 0, whole: true } as const;
 /** The tick counts the run form takes: whole numbers from 0, with no upper limit. */
 const TICKS_LIMITS = { max: Number.POSITIVE_INFINITY, min: 0, whole: true } as const;
 
