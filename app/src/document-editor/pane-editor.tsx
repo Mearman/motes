@@ -7,7 +7,14 @@ import { BLOCKS_PANE_MIN_PX } from "../workbench/sizes.ts";
 import { Splitter } from "../workbench/splitter.tsx";
 import { PANES } from "./controller.ts";
 import type { Pane } from "./controller.ts";
-import { documentEditor, paneBar, paneFrame, paneRow } from "./document-editor.css.ts";
+import {
+  documentEditor,
+  paneBar,
+  paneFrame,
+  paneRow,
+  viewToggle,
+  viewToggles,
+} from "./document-editor.css.ts";
 import {
   fitsMultiplePanes,
   PANE_MIN_PX,
@@ -127,7 +134,7 @@ export function PaneEditor(props: PaneEditorProps): ReactElement {
     setStoredSizes(JSON.stringify({ ...weights, [neighbour]: pair - share, [pane]: share }));
   };
   const control = fitsMultiplePanes(width) ? (
-    <Group aria-label="Views" gap={4} role="group" wrap="nowrap">
+    <Group aria-label="Views" className={viewToggles} gap={0} role="group" wrap="nowrap">
       {PANES.map((pane) => {
         const replaced = replacedByToggle(chosen, shown, pane, width);
         const note =
@@ -139,12 +146,12 @@ export function PaneEditor(props: PaneEditorProps): ReactElement {
           <Tooltip disabled={replaced.length === 0} key={pane} label={note}>
             <Button
               aria-pressed={shown.includes(pane)}
-              color="gray"
+              className={viewToggle}
               onClick={() => {
                 choose(toggleShownPane(chosen, shown, pane));
               }}
               size="compact-sm"
-              variant={shown.includes(pane) ? "light" : "default"}
+              variant="transparent"
             >
               {PANE_TITLES[pane]}
             </Button>
