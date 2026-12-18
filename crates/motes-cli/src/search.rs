@@ -8,7 +8,7 @@ use crate::output;
 use crate::params::{
     chosen_values, lookup_model, merged, metric_names, require_metric, search_space,
 };
-use crate::shard::{ShardExecutor, record_index};
+use crate::shard::{Shard, ShardExecutor, record_index};
 use motes::js;
 use motes::model::{ModelDefinition, evaluate_model, instantiate};
 use motes::search::parameter::{ParameterSpace, ParameterSpec, Values};
@@ -177,19 +177,21 @@ fn check_counts(args: &SearchArgs) -> Result<()> {
     Ok(())
 }
 
-/// The rows of the shard's records of a log, each with the share link that opens its run.
-fn build_rows(
+/// The rows of the shard's records of a log, each with the share link that opens its run, which begins with `base_url` when it is given. The index of a record counts `replicates` per candidate.
+pub(crate) fn build_rows(
     model: &ModelDefinition,
     fixed: &Values,
     log: &[EvaluationRecord],
-    args: &SearchArgs,
+    replicates: u32,
+    shard: Shard,
+    base_url: Option<&str>,
     ticks: u64,
 ) -> Result<Vec<Row>> {
     let mut axis_sizes: BTreeMap<String, Vec<u64>> = BTreeMap::new();
     let mut rows = Vec::new();
     for record in log {
-        let index = record_index(record.candidate.id, record.replicate, args.replicates);
-        if !args.shard.owns(index) {
+        let index = record_index(record.candidate.id, record.replicate, replicates);
+        if !shard.owns(index) {
             continue;
         }
         let values = merged(model, fixed, &record.candidate.values)?;
@@ -207,7 +209,7 @@ fn build_rows(
                 tick: ticks,
                 view: &view,
             },
-            args.base_url.as_deref(),
+            base_url,
         )?;
         rows.push(Row {
             index,
@@ -292,7 +294,15 @@ pub fn search(args: &SearchArgs) -> Result<()> {
     .with_batch_size(args.batch_size);
     let result = resume_from(&options, &read_prior(args.resume.as_ref())?)?;
 
-    let rows = build_rows(&model, &fixed, &result.log, args, ticks)?;
+    let rows = build_rows(
+        &model,
+        &fixed,
+        &result.log,
+        args.replicates,
+        args.shard,
+        args.base_url.as_deref(),
+        ticks,
+    )?;
     let text: String = rows
         .iter()
         .map(|row| serde_json::to_string(row).map(|line| format!("{line}\n")))

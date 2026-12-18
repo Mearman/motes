@@ -1,4 +1,5 @@
 import type {
+  AnalysisOptions,
   MethodSpec,
   ModelDefinition,
   ObjectiveSpec,
@@ -90,6 +91,29 @@ export function searchOptions(experiment: Experiment): SearchOptions {
     searcher: experiment.searcher,
     seed: experiment.seed,
     shard: experiment.shard,
+    ticks: experiment.ticks,
+    values: experiment.values,
+  };
+}
+
+/**
+ * The sensitivity analysis the engine runs for an experiment, in the shape `createAnalysis` takes: over the experiment's varied parameters with its replicates, seed and ticks, and the experiment's shard of the design's runs.
+ * @param experiment - The experiment.
+ * @param shard - The shard of the design to keep; the experiment's own when absent.
+ * @returns Its analysis options.
+ */
+export function analysisOptions(
+  experiment: Experiment,
+  shard: ShardSpec = experiment.shard,
+): AnalysisOptions {
+  return {
+    method: experiment.sensitivity.method,
+    metric: experiment.sensitivity.metric,
+    model: experiment.model,
+    ranges: experiment.ranges,
+    replicates: experiment.replicates,
+    seed: experiment.seed,
+    shard,
     ticks: experiment.ticks,
     values: experiment.values,
   };

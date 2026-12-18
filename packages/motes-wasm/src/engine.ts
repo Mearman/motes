@@ -343,6 +343,8 @@ export interface Engine {
   analysisRuns: (request: string) => readonly RunRequest[];
   analysisFinish: (request: string, records: string) => AnalysisOutcome;
   runModelAnalysis: (request: string) => AnalysisOutcome;
+  runModelAnalysisShard: (request: string) => EvaluationRecord[];
+  mergeAnalysisLogs: (request: string, logs: string) => AnalysisOutcome;
   sin: (x: number) => number;
   cos: (x: number) => number;
   tan: (x: number) => number;

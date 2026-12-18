@@ -313,6 +313,8 @@ export type AnalysisOptions = Subject & {
   readonly replicates?: number;
   readonly seed: number;
   readonly method: MethodSpec;
+  /** Keep only shard `index` of `count` (from one) of the design's runs, as the command line's `--shard i/n`. */
+  readonly shard?: { readonly index: number; readonly count: number };
 };
 
 /** An index and its bootstrap interval. */
@@ -348,10 +350,10 @@ export type AnalysisOutcome =
 
 /** An analysis whose runs the caller performs. */
 export interface Analysis {
-  /** Every run of the design. */
+  /** Every run of the design, or those of the shard the options name. */
   readonly runs: readonly RunRequest[];
   /**
-   * The indices from the record of every run, in any order.
+   * The indices from the record of every run of the whole design, in any order: the records of every shard, put together, for a sharded analysis.
    * @param records - The records.
    */
   finish: (records: readonly EvaluationRecord[]) => AnalysisOutcome;
@@ -386,4 +388,36 @@ export function analyseSensitivity(options: AnalysisOptions, evaluate?: Evaluate
   const analysis = createAnalysis(options);
 
   return analysis.finish(perform(analysis.runs, evaluate));
+}
+
+/**
+ * Performs the runs of the shard of a sensitivity analysis that the options name, or all of them without one, in this thread.
+ * @param options - The analysis, with the shard in `shard`.
+ * @param evaluate - Performs a run; the engine runs the registered model when absent.
+ * @returns The records of the shard's runs, in design order.
+ * @throws RangeError for invalid options or a run the engine refuses.
+ */
+export function analyseShard(
+  options: AnalysisOptions,
+  evaluate?: Evaluate,
+): readonly EvaluationRecord[] {
+  if (evaluate === undefined) {
+    return engine().runModelAnalysisShard(toEngineJson(options));
+  }
+
+  return perform(createAnalysis(options).runs, evaluate);
+}
+
+/**
+ * Merges the logs of the shards of one sensitivity analysis into its indices, which are those of the unsharded analysis.
+ * @param options - The analysis, with or without a shard.
+ * @param logs - The records each shard returned.
+ * @returns The indices.
+ * @throws RangeError for a gap or a duplicate, or records that are not the design's runs.
+ */
+export function mergeAnalysisLogs(
+  options: AnalysisOptions,
+  logs: readonly (readonly EvaluationRecord[])[],
+): AnalysisOutcome {
+  return engine().mergeAnalysisLogs(toEngineJson(options), toEngineJson(logs));
 }

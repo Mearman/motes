@@ -229,6 +229,8 @@ Three flags help with long searches:
 - `--resume FILE` continues from the log of an earlier run with the same flags and evaluates only the runs it lacks.
 - `motes search merge shard1.jsonl shard2.jsonl --out merged.jsonl` joins the shard logs into the whole log.
 
+`motes analyse` takes `--shard i/n` too, and `motes analyse merge shard1.jsonl shard2.jsonl` prints the indices of the whole analysis from the shards' logs.
+
 The nine searchers are `grid`, `random`, `lhs`, `sobol`, `annealing`, `genetic`, `nsga2`, `cmaes` and `bayesian`. `motes analyse` runs Morris and Sobol sensitivity analysis. The [reference](crates/motes-cli/README.md#reference) in the command line README lists every command and flag.
 
 The app's experiments page runs the same search in the browser and writes the same log.

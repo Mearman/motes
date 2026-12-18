@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { createAnalysis, createSearch, summariseLog } from "@mearman/motes-wasm";
+import { createAnalysis, createSearch, mergeAnalysisLogs, summariseLog } from "@mearman/motes-wasm";
 import type {
   AnalysisOutcome,
   EvaluationRecord,
@@ -7,7 +7,7 @@ import type {
   RunRequest,
   Search,
 } from "@mearman/motes-wasm";
-import { searchOptions } from "./experiment.ts";
+import { analysisOptions, searchOptions, WHOLE } from "./experiment.ts";
 import type { Experiment } from "./experiment.ts";
 import { primeFromLog, runPool } from "./pool.ts";
 import type { Evaluator, Pool, PoolState } from "./pool.ts";
@@ -161,6 +161,12 @@ export type AnalysisView =
   | { readonly status: "idle" }
   | { readonly status: "running"; readonly done: number; readonly total: number }
   | { readonly status: "done"; readonly outcome: AnalysisOutcome; readonly metric: string }
+  | {
+      /** A shard of the analysis has run: its records, which merging with the other shards' turns into the indices. */
+      readonly status: "shard";
+      readonly records: readonly EvaluationRecord[];
+      readonly experiment: Experiment;
+    }
   | { readonly status: "failed"; readonly error: string };
 
 /**
@@ -198,6 +204,8 @@ export async function performAll(
 export function useSensitivity(): {
   readonly view: AnalysisView;
   readonly analyse: (experiment: Experiment, workers: number) => void;
+  /** Merges the logs of the shards of the experiment's analysis into its indices. */
+  readonly merge: (experiment: Experiment, logs: readonly (readonly EvaluationRecord[])[]) => void;
   readonly cancel: () => void;
 } {
   const [view, setView] = useState<AnalysisView>({ status: "idle" });
@@ -216,17 +224,8 @@ export function useSensitivity(): {
 
   const analyse = useCallback((experiment: Experiment, workers: number): void => {
     pool.current?.terminate();
-    const { method, metric } = experiment.sensitivity;
-    const options = {
-      metric,
-      method,
-      model: experiment.model,
-      ranges: experiment.ranges,
-      replicates: experiment.replicates,
-      seed: experiment.seed,
-      ticks: experiment.ticks,
-      values: experiment.values,
-    };
+    const { metric } = experiment.sensitivity;
+    const options = analysisOptions(experiment);
     let analysis: ReturnType<typeof createAnalysis>;
     try {
       analysis = createAnalysis(options);
@@ -251,7 +250,11 @@ export function useSensitivity(): {
         const ordered = records.toSorted(
           (a, b) => a.candidate.id - b.candidate.id || a.replicate - b.replicate,
         );
-        setView({ metric, outcome: analysis.finish(ordered), status: "done" });
+        if (experiment.shard.count > 1) {
+          setView({ experiment, records: ordered, status: "shard" });
+        } else {
+          setView({ metric, outcome: analysis.finish(ordered), status: "done" });
+        }
       })
       .catch((error: unknown) => {
         if (pool.current === started) {
@@ -263,5 +266,19 @@ export function useSensitivity(): {
       });
   }, []);
 
-  return { analyse, cancel, view };
+  const merge = useCallback(
+    (experiment: Experiment, logs: readonly (readonly EvaluationRecord[])[]): void => {
+      pool.current?.terminate();
+      pool.current = undefined;
+      try {
+        const outcome = mergeAnalysisLogs(analysisOptions(experiment, WHOLE), logs);
+        setView({ metric: experiment.sensitivity.metric, outcome, status: "done" });
+      } catch (error) {
+        setView({ error: message(error), status: "failed" });
+      }
+    },
+    [],
+  );
+
+  return { analyse, cancel, merge, view };
 }

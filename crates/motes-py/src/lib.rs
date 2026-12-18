@@ -64,6 +64,8 @@ fn motes_module(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(scenario::analysis_runs, module)?)?;
     module.add_function(wrap_pyfunction!(scenario::analysis_finish, module)?)?;
     module.add_function(wrap_pyfunction!(scenario::run_model_analysis, module)?)?;
+    module.add_function(wrap_pyfunction!(scenario::run_model_analysis_log, module)?)?;
+    module.add_function(wrap_pyfunction!(scenario::merge_analysis, module)?)?;
     module.add("MotesError", py.get_type::<errors::MotesError>())?;
     module.add("InvalidArgumentError", py.get_type::<errors::InvalidArgumentError>())?;
     module.add("InvalidSpecError", py.get_type::<errors::InvalidSpecError>())?;

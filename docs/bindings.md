@@ -45,6 +45,8 @@ A shard keeps the runs whose log position `candidate * replicates + replicate` l
 
 `mergeLogs` (or `motes.search.merge`) joins every shard's log into the whole one. It refuses a gap or a duplicate.
 
+A sensitivity analysis shards the same way. Its design is the same whatever the results, so a shard performs only its own runs: the run of design point `p` and replicate `r` is at position `p * replicates + r` and belongs to the shard `index` of `count` when the position leaves remainder `index - 1` on division by `count`. An analysis request takes the same `shard` key as a search; `analysisRuns` then gives only the shard's runs, `analyseShard` (`motes.search.analyse_shard`) performs them and returns their records, and `mergeAnalysisLogs` (`motes.search.merge_analysis`) turns the records of every shard into the indices of the unsharded analysis, bit for bit. It refuses a gap, a duplicate or a record that is not a run of the design. `analysisFinish` takes the records of the whole design and ignores the shard.
+
 ## What the tests pin
 
 A single schema-locked manifest, `crates/motes/tests/golden/v3_manifest.json` (`formatVersion: 3` and `schemaHash`), pins every layer:
