@@ -23,7 +23,7 @@ The modes are:
 
 Agents are drawn in every mode from the same `agentLayers`, with the same switches. They appear as marks in the box, on the globe, or inside the curved topopolis cylinder, with a short line for a `heading`. In a box, as in a `slice`, an agent is shown when the cell it is in lies in the box.
 
-On multi-scale topopolis models (`heavens-river`), the `layers` tab also mounts **Segment navigator** so you can jump to any segment `0..1,799,999`, switch strands (`1–3`) or cutaway modes, jump between focus and spin-transfer docks, inspect climate/day-night state purely via `&self` projection without mutating simulation state, and press **Simulate this segment** to promote the viewed segment into the active `focusSegment` parameter.
+On multi-scale topopolis models (`heavens-river`), the `layers` tab also mounts **Segment navigator**. It jumps to any segment `0..1,799,999`, switches strands (`1–3`) or cutaway modes, and jumps between focus and spin-transfer docks. It shows climate and day-night state purely via `&self` projection, without mutating simulation state. **Simulate this segment** promotes the viewed segment into the active `focusSegment` parameter.
 
 ## Turning and inspecting
 
