@@ -1,1030 +1,3148 @@
 {
   "baselines": {
     "ant-foraging": {
-      "agents": [
-        {
-          "colour": "cfe512d2d25c4238",
-          "count": 30,
-          "heading": "cbf29ce484222325",
-          "kind": "ant",
-          "positions": "c36e9ae3bcff08a1",
-          "size": "cbf29ce484222325",
-          "slots": "d328b8bdb8d45779"
-        }
-      ],
-      "metrics": {
-        "foodCarried": {
-          "bits": "4008000000000000",
-          "value": 3
+      "1": {
+        "agents": [
+          {
+            "colour": "cfe512d2d25c4238",
+            "count": 30,
+            "heading": "cbf29ce484222325",
+            "kind": "ant",
+            "positions": "c36e9ae3bcff08a1",
+            "size": "cbf29ce484222325",
+            "slots": "d328b8bdb8d45779"
+          }
+        ],
+        "metrics": {
+          "foodCarried": {
+            "bits": "4008000000000000",
+            "value": 3
+          },
+          "foodInNest": {
+            "bits": "4057400000000000",
+            "value": 93
+          },
+          "foodRemaining": {
+            "bits": "4045000000000000",
+            "value": 42
+          }
         },
-        "foodInNest": {
-          "bits": "4057400000000000",
-          "value": 93
-        },
-        "foodRemaining": {
-          "bits": "4045000000000000",
-          "value": 42
-        }
+        "seed": 1,
+        "ticks": 300
       },
-      "seed": 1,
-      "ticks": 300
+      "2": {
+        "agents": [
+          {
+            "colour": "e7f6c4b09523c5e5",
+            "count": 30,
+            "heading": "cbf29ce484222325",
+            "kind": "ant",
+            "positions": "c06fada4f3457177",
+            "size": "cbf29ce484222325",
+            "slots": "d328b8bdb8d45779"
+          }
+        ],
+        "metrics": {
+          "foodCarried": {
+            "bits": "0000000000000000",
+            "value": 0
+          },
+          "foodInNest": {
+            "bits": "4060e00000000000",
+            "value": 135
+          },
+          "foodRemaining": {
+            "bits": "0000000000000000",
+            "value": 0
+          }
+        },
+        "seed": 2,
+        "ticks": 300
+      },
+      "3": {
+        "agents": [
+          {
+            "colour": "2a0efbcea6e39325",
+            "count": 30,
+            "heading": "cbf29ce484222325",
+            "kind": "ant",
+            "positions": "4157067c73ea1250",
+            "size": "cbf29ce484222325",
+            "slots": "d328b8bdb8d45779"
+          }
+        ],
+        "metrics": {
+          "foodCarried": {
+            "bits": "4000000000000000",
+            "value": 2
+          },
+          "foodInNest": {
+            "bits": "4053400000000000",
+            "value": 77
+          },
+          "foodRemaining": {
+            "bits": "404d000000000000",
+            "value": 58
+          }
+        },
+        "seed": 3,
+        "ticks": 300
+      }
     },
     "canal-builders": {
-      "agents": [
-        {
-          "colour": "cbf29ce484222325",
-          "count": 4,
-          "heading": "cbf29ce484222325",
-          "kind": "digger",
-          "positions": "c89e3d2beef4d025",
-          "size": "cbf29ce484222325",
-          "slots": "b90557cfd5e83390"
-        }
-      ],
-      "metrics": {
-        "delivered": {
-          "bits": "40172d6400000000",
-          "value": 5.7943267822265625
+      "1": {
+        "agents": [
+          {
+            "colour": "cbf29ce484222325",
+            "count": 4,
+            "heading": "cbf29ce484222325",
+            "kind": "digger",
+            "positions": "c89e3d2beef4d025",
+            "size": "cbf29ce484222325",
+            "slots": "b90557cfd5e83390"
+          }
+        ],
+        "metrics": {
+          "delivered": {
+            "bits": "40172d6400000000",
+            "value": 5.7943267822265625
+          },
+          "drained": {
+            "bits": "4080b246a8000000",
+            "value": 534.2845001220703
+          },
+          "meanHeight": {
+            "bits": "40052a238e38e38e",
+            "value": 2.6455756293402777
+          },
+          "rained": {
+            "bits": "40867e9800000000",
+            "value": 719.82421875
+          },
+          "stored": {
+            "bits": "4067314560000000",
+            "value": 185.5397186279297
+          }
         },
-        "drained": {
-          "bits": "4080b246a8000000",
-          "value": 534.2845001220703
-        },
-        "meanHeight": {
-          "bits": "40052a238e38e38e",
-          "value": 2.6455756293402777
-        },
-        "rained": {
-          "bits": "40867e9800000000",
-          "value": 719.82421875
-        },
-        "stored": {
-          "bits": "4067314560000000",
-          "value": 185.5397186279297
-        }
+        "seed": 1,
+        "ticks": 400
       },
-      "seed": 1,
-      "ticks": 400
+      "2": {
+        "agents": [
+          {
+            "colour": "cbf29ce484222325",
+            "count": 4,
+            "heading": "cbf29ce484222325",
+            "kind": "digger",
+            "positions": "988bf4e2b3fd51c5",
+            "size": "cbf29ce484222325",
+            "slots": "b90557cfd5e83390"
+          }
+        ],
+        "metrics": {
+          "delivered": {
+            "bits": "401a7d5400000000",
+            "value": 6.6223907470703125
+          },
+          "drained": {
+            "bits": "407ed63ab0000000",
+            "value": 493.3893280029297
+          },
+          "meanHeight": {
+            "bits": "4004a338e38e38e4",
+            "value": 2.5796983506944446
+          },
+          "rained": {
+            "bits": "40867e9800000000",
+            "value": 719.82421875
+          },
+          "stored": {
+            "bits": "406c4deaa0000000",
+            "value": 226.4348907470703
+          }
+        },
+        "seed": 2,
+        "ticks": 400
+      },
+      "3": {
+        "agents": [
+          {
+            "colour": "cbf29ce484222325",
+            "count": 4,
+            "heading": "cbf29ce484222325",
+            "kind": "digger",
+            "positions": "863203d7497781c5",
+            "size": "cbf29ce484222325",
+            "slots": "b90557cfd5e83390"
+          }
+        ],
+        "metrics": {
+          "delivered": {
+            "bits": "40119edc00000000",
+            "value": 4.4051361083984375
+          },
+          "drained": {
+            "bits": "4081efe900000000",
+            "value": 573.98876953125
+          },
+          "meanHeight": {
+            "bits": "4005bd6000000000",
+            "value": 2.71746826171875
+          },
+          "rained": {
+            "bits": "40867e9800000000",
+            "value": 719.82421875
+          },
+          "stored": {
+            "bits": "40623abc00000000",
+            "value": 145.83544921875
+          }
+        },
+        "seed": 3,
+        "ticks": 400
+      }
     },
     "droplets": {
-      "agents": [
-        {
-          "colour": "84944d2da062b1c5",
-          "count": 193,
-          "heading": "cbf29ce484222325",
-          "kind": "drop",
-          "positions": "fd9a7cee679784a6",
-          "size": "cbf29ce484222325",
-          "slots": "fdddbbfff8966ed6"
-        }
-      ],
-      "metrics": {
-        "airborne": {
-          "bits": "4048200000000000",
-          "value": 48.25
+      "1": {
+        "agents": [
+          {
+            "colour": "84944d2da062b1c5",
+            "count": 193,
+            "heading": "cbf29ce484222325",
+            "kind": "drop",
+            "positions": "fd9a7cee679784a6",
+            "size": "cbf29ce484222325",
+            "slots": "fdddbbfff8966ed6"
+          }
+        ],
+        "metrics": {
+          "airborne": {
+            "bits": "4048200000000000",
+            "value": 48.25
+          },
+          "deepest": {
+            "bits": "4020800000000000",
+            "value": 8.25
+          },
+          "drained": {
+            "bits": "40987b0000000000",
+            "value": 1566.75
+          },
+          "droplets": {
+            "bits": "4068200000000000",
+            "value": 193
+          },
+          "lowlandShare": {
+            "bits": "3fe10f4d566fa9fa",
+            "value": 0.5331179321486268
+          },
+          "rained": {
+            "bits": "409ba70000000000",
+            "value": 1769.75
+          },
+          "stored": {
+            "bits": "4063580000000000",
+            "value": 154.75
+          },
+          "wetShare": {
+            "bits": "3fda8e38e38e38e4",
+            "value": 0.4149305555555556
+          }
         },
-        "deepest": {
-          "bits": "4020800000000000",
-          "value": 8.25
-        },
-        "drained": {
-          "bits": "40987b0000000000",
-          "value": 1566.75
-        },
-        "droplets": {
-          "bits": "4068200000000000",
-          "value": 193
-        },
-        "lowlandShare": {
-          "bits": "3fe10f4d566fa9fa",
-          "value": 0.5331179321486268
-        },
-        "rained": {
-          "bits": "409ba70000000000",
-          "value": 1769.75
-        },
-        "stored": {
-          "bits": "4063580000000000",
-          "value": 154.75
-        },
-        "wetShare": {
-          "bits": "3fda8e38e38e38e4",
-          "value": 0.4149305555555556
-        }
+        "seed": 1,
+        "ticks": 300
       },
-      "seed": 1,
-      "ticks": 300
+      "2": {
+        "agents": [
+          {
+            "colour": "a18d89daafe62c85",
+            "count": 223,
+            "heading": "cbf29ce484222325",
+            "kind": "drop",
+            "positions": "45c57c76078a8844",
+            "size": "cbf29ce484222325",
+            "slots": "e580f04d4498a727"
+          }
+        ],
+        "metrics": {
+          "airborne": {
+            "bits": "404be00000000000",
+            "value": 55.75
+          },
+          "deepest": {
+            "bits": "4002000000000000",
+            "value": 2.25
+          },
+          "drained": {
+            "bits": "4097300000000000",
+            "value": 1484
+          },
+          "droplets": {
+            "bits": "406be00000000000",
+            "value": 223
+          },
+          "lowlandShare": {
+            "bits": "3fe87fd28d509963",
+            "value": 0.7656033287101248
+          },
+          "rained": {
+            "bits": "409ae00000000000",
+            "value": 1720
+          },
+          "stored": {
+            "bits": "4066880000000000",
+            "value": 180.25
+          },
+          "wetShare": {
+            "bits": "3fde38e38e38e38e",
+            "value": 0.4722222222222222
+          }
+        },
+        "seed": 2,
+        "ticks": 300
+      },
+      "3": {
+        "agents": [
+          {
+            "colour": "6fd135e1aa6cc545",
+            "count": 173,
+            "heading": "cbf29ce484222325",
+            "kind": "drop",
+            "positions": "2fc419800ea24f11",
+            "size": "cbf29ce484222325",
+            "slots": "128eb5a92f6eb234"
+          }
+        ],
+        "metrics": {
+          "airborne": {
+            "bits": "4045a00000000000",
+            "value": 43.25
+          },
+          "deepest": {
+            "bits": "4013000000000000",
+            "value": 4.75
+          },
+          "drained": {
+            "bits": "4097e90000000000",
+            "value": 1530.25
+          },
+          "droplets": {
+            "bits": "4065a00000000000",
+            "value": 173
+          },
+          "lowlandShare": {
+            "bits": "3fe4e58d39634e59",
+            "value": 0.6530214424951267
+          },
+          "rained": {
+            "bits": "409a970000000000",
+            "value": 1701.75
+          },
+          "stored": {
+            "bits": "4060080000000000",
+            "value": 128.25
+          },
+          "wetShare": {
+            "bits": "3fda8e38e38e38e4",
+            "value": 0.4149305555555556
+          }
+        },
+        "seed": 3,
+        "ticks": 300
+      }
     },
     "erosion": {
-      "agents": [],
-      "metrics": {
-        "drained": {
-          "bits": "40a3e2fc6c000000",
-          "value": 2545.4930114746094
+      "1": {
+        "agents": [],
+        "metrics": {
+          "drained": {
+            "bits": "40a3e2fc6c000000",
+            "value": 2545.4930114746094
+          },
+          "exported": {
+            "bits": "4080684800000000",
+            "value": 525.03515625
+          },
+          "highest": {
+            "bits": "400c5c0000000000",
+            "value": 3.544921875
+          },
+          "rained": {
+            "bits": "40aafc3400000000",
+            "value": 3454.1015625
+          },
+          "roughness": {
+            "bits": "3fbe9a519f89467e",
+            "value": 0.11954221863677536
+          },
+          "solid": {
+            "bits": "4099fdf000000000",
+            "value": 1663.484375
+          },
+          "stored": {
+            "bits": "408c64de50000000",
+            "value": 908.6085510253906
+          },
+          "suspended": {
+            "bits": "402c618000000000",
+            "value": 14.1904296875
+          }
         },
-        "exported": {
-          "bits": "4080684800000000",
-          "value": 525.03515625
-        },
-        "highest": {
-          "bits": "400c5c0000000000",
-          "value": 3.544921875
-        },
-        "rained": {
-          "bits": "40aafc3400000000",
-          "value": 3454.1015625
-        },
-        "roughness": {
-          "bits": "3fbe9a519f89467e",
-          "value": 0.11954221863677536
-        },
-        "solid": {
-          "bits": "4099fdf000000000",
-          "value": 1663.484375
-        },
-        "stored": {
-          "bits": "408c64de50000000",
-          "value": 908.6085510253906
-        },
-        "suspended": {
-          "bits": "402c618000000000",
-          "value": 14.1904296875
-        }
+        "seed": 1,
+        "ticks": 300
       },
-      "seed": 1,
-      "ticks": 300
+      "2": {
+        "agents": [],
+        "metrics": {
+          "drained": {
+            "bits": "40a2e3aa9a000000",
+            "value": 2417.833206176758
+          },
+          "exported": {
+            "bits": "407e1cc800000000",
+            "value": 481.798828125
+          },
+          "highest": {
+            "bits": "4010a80000000000",
+            "value": 4.1640625
+          },
+          "rained": {
+            "bits": "40aafc3400000000",
+            "value": 3454.1015625
+          },
+          "roughness": {
+            "bits": "3fbcfc2c8590b216",
+            "value": 0.11322286854619565
+          },
+          "solid": {
+            "bits": "4099ec3800000000",
+            "value": 1659.0546875
+          },
+          "stored": {
+            "bits": "40903112cc000000",
+            "value": 1036.2683563232422
+          },
+          "suspended": {
+            "bits": "4029840000000000",
+            "value": 12.7578125
+          }
+        },
+        "seed": 2,
+        "ticks": 300
+      },
+      "3": {
+        "agents": [],
+        "metrics": {
+          "drained": {
+            "bits": "40a42dad1e000000",
+            "value": 2582.838119506836
+          },
+          "exported": {
+            "bits": "407f11fc00000000",
+            "value": 497.1240234375
+          },
+          "highest": {
+            "bits": "400ec20000000000",
+            "value": 3.8447265625
+          },
+          "rained": {
+            "bits": "40aafc3400000000",
+            "value": 3454.1015625
+          },
+          "roughness": {
+            "bits": "3fbaf95555555555",
+            "value": 0.10536702473958333
+          },
+          "solid": {
+            "bits": "409b630800000000",
+            "value": 1752.7578125
+          },
+          "stored": {
+            "bits": "408b3a1b88000000",
+            "value": 871.2634429931641
+          },
+          "suspended": {
+            "bits": "4024810000000000",
+            "value": 10.251953125
+          }
+        },
+        "seed": 3,
+        "ticks": 300
+      }
     },
     "evolution": {
-      "agents": [
-        {
-          "colour": "a3457f11aa567644",
-          "count": 363,
-          "heading": "cbf29ce484222325",
-          "kind": "organism",
-          "positions": "97165391ee59dcd6",
-          "size": "02d549602e0dc9f9",
-          "slots": "1a2705f263506a3d"
-        }
-      ],
-      "metrics": {
-        "mean_trait": {
-          "bits": "3fde9615a563ff9f",
-          "value": 0.47791043425967844
+      "1": {
+        "agents": [
+          {
+            "colour": "a3457f11aa567644",
+            "count": 363,
+            "heading": "cbf29ce484222325",
+            "kind": "organism",
+            "positions": "97165391ee59dcd6",
+            "size": "02d549602e0dc9f9",
+            "slots": "1a2705f263506a3d"
+          }
+        ],
+        "metrics": {
+          "mean_trait": {
+            "bits": "3fde9615a563ff9f",
+            "value": 0.47791043425967844
+          },
+          "population": {
+            "bits": "4076b00000000000",
+            "value": 363
+          },
+          "variance": {
+            "bits": "3f539aacfcb8d6fc",
+            "value": 0.0011965455368118652
+          }
         },
-        "population": {
-          "bits": "4076b00000000000",
-          "value": 363
-        },
-        "variance": {
-          "bits": "3f539aacfcb8d6fc",
-          "value": 0.0011965455368118652
-        }
+        "seed": 1,
+        "ticks": 200
       },
-      "seed": 1,
-      "ticks": 200
+      "2": {
+        "agents": [
+          {
+            "colour": "64244b19e60a5cc2",
+            "count": 369,
+            "heading": "cbf29ce484222325",
+            "kind": "organism",
+            "positions": "1c0998af37acf157",
+            "size": "52e12b06660fc4ef",
+            "slots": "4e752bf3eaef80cf"
+          }
+        ],
+        "metrics": {
+          "mean_trait": {
+            "bits": "3fdf1303d190c3d2",
+            "value": 0.4855355783975571
+          },
+          "population": {
+            "bits": "4077100000000000",
+            "value": 369
+          },
+          "variance": {
+            "bits": "3f526f2af0cb0aa9",
+            "value": 0.0011251372663287163
+          }
+        },
+        "seed": 2,
+        "ticks": 200
+      },
+      "3": {
+        "agents": [
+          {
+            "colour": "3014cf9e5421e5d7",
+            "count": 364,
+            "heading": "cbf29ce484222325",
+            "kind": "organism",
+            "positions": "3df9893a337fae27",
+            "size": "0f081c0dde076749",
+            "slots": "a7cf3f51d2bde189"
+          }
+        ],
+        "metrics": {
+          "mean_trait": {
+            "bits": "3fdf2a414b0838ad",
+            "value": 0.48695404364924394
+          },
+          "population": {
+            "bits": "4076c00000000000",
+            "value": 364
+          },
+          "variance": {
+            "bits": "3f5224c1a464592d",
+            "value": 0.0011073962246591171
+          }
+        },
+        "seed": 3,
+        "ticks": 200
+      }
     },
     "fire-succession": {
-      "agents": [],
-      "metrics": {
-        "burning": {
-          "bits": "0000000000000000",
-          "value": 0
+      "1": {
+        "agents": [],
+        "metrics": {
+          "burning": {
+            "bits": "0000000000000000",
+            "value": 0
+          },
+          "burnt": {
+            "bits": "0000000000000000",
+            "value": 0
+          },
+          "forest": {
+            "bits": "3ff0000000000000",
+            "value": 1
+          },
+          "grass": {
+            "bits": "0000000000000000",
+            "value": 0
+          },
+          "meanAge": {
+            "bits": "407685b38e38e38e",
+            "value": 360.35633680555554
+          },
+          "shrub": {
+            "bits": "0000000000000000",
+            "value": 0
+          }
         },
-        "burnt": {
-          "bits": "0000000000000000",
-          "value": 0
-        },
-        "forest": {
-          "bits": "3ff0000000000000",
-          "value": 1
-        },
-        "grass": {
-          "bits": "0000000000000000",
-          "value": 0
-        },
-        "meanAge": {
-          "bits": "407685b38e38e38e",
-          "value": 360.35633680555554
-        },
-        "shrub": {
-          "bits": "0000000000000000",
-          "value": 0
-        }
+        "seed": 1,
+        "ticks": 300
       },
-      "seed": 1,
-      "ticks": 300
+      "2": {
+        "agents": [],
+        "metrics": {
+          "burning": {
+            "bits": "0000000000000000",
+            "value": 0
+          },
+          "burnt": {
+            "bits": "40c04d0000000000",
+            "value": 8346
+          },
+          "forest": {
+            "bits": "3ff0000000000000",
+            "value": 1
+          },
+          "grass": {
+            "bits": "0000000000000000",
+            "value": 0
+          },
+          "meanAge": {
+            "bits": "405c8a638e38e38e",
+            "value": 114.16232638888889
+          },
+          "shrub": {
+            "bits": "0000000000000000",
+            "value": 0
+          }
+        },
+        "seed": 2,
+        "ticks": 300
+      },
+      "3": {
+        "agents": [],
+        "metrics": {
+          "burning": {
+            "bits": "0000000000000000",
+            "value": 0
+          },
+          "burnt": {
+            "bits": "40af680000000000",
+            "value": 4020
+          },
+          "forest": {
+            "bits": "3ff0000000000000",
+            "value": 1
+          },
+          "grass": {
+            "bits": "0000000000000000",
+            "value": 0
+          },
+          "meanAge": {
+            "bits": "406a984000000000",
+            "value": 212.7578125
+          },
+          "shrub": {
+            "bits": "0000000000000000",
+            "value": 0
+          }
+        },
+        "seed": 3,
+        "ticks": 300
+      }
     },
     "flocking": {
-      "agents": [
-        {
-          "colour": "cbf29ce484222325",
-          "count": 60,
-          "heading": "2bd8e7e4b224530f",
-          "kind": "boid",
-          "positions": "3c582cf4bc07d05a",
-          "size": "cbf29ce484222325",
-          "slots": "bb3ed48290314bf0"
-        }
-      ],
-      "metrics": {
-        "flocks": {
-          "bits": "4000000000000000",
-          "value": 2
+      "1": {
+        "agents": [
+          {
+            "colour": "cbf29ce484222325",
+            "count": 60,
+            "heading": "2bd8e7e4b224530f",
+            "kind": "boid",
+            "positions": "3c582cf4bc07d05a",
+            "size": "cbf29ce484222325",
+            "slots": "bb3ed48290314bf0"
+          }
+        ],
+        "metrics": {
+          "flocks": {
+            "bits": "4000000000000000",
+            "value": 2
+          },
+          "meanNearestNeighbour": {
+            "bits": "3ff39f2b86fc7b4f",
+            "value": 1.2263598702335974
+          },
+          "polarisation": {
+            "bits": "3feb76a03aedbb0c",
+            "value": 0.8582307005834493
+          }
         },
-        "meanNearestNeighbour": {
-          "bits": "3ff39f2b86fc7b4f",
-          "value": 1.2263598702335974
-        },
-        "polarisation": {
-          "bits": "3feb76a03aedbb0c",
-          "value": 0.8582307005834493
-        }
+        "seed": 1,
+        "ticks": 100
       },
-      "seed": 1,
-      "ticks": 100
+      "2": {
+        "agents": [
+          {
+            "colour": "cbf29ce484222325",
+            "count": 60,
+            "heading": "10ae1dc47655b713",
+            "kind": "boid",
+            "positions": "9457ad27865029f3",
+            "size": "cbf29ce484222325",
+            "slots": "bb3ed48290314bf0"
+          }
+        ],
+        "metrics": {
+          "flocks": {
+            "bits": "4000000000000000",
+            "value": 2
+          },
+          "meanNearestNeighbour": {
+            "bits": "3ff30ff3279e3544",
+            "value": 1.1913939998224388
+          },
+          "polarisation": {
+            "bits": "3fe48129da4a3caf",
+            "value": 0.6407670272327745
+          }
+        },
+        "seed": 2,
+        "ticks": 100
+      },
+      "3": {
+        "agents": [
+          {
+            "colour": "cbf29ce484222325",
+            "count": 60,
+            "heading": "76e94464fac0f816",
+            "kind": "boid",
+            "positions": "b90c879a6030eb22",
+            "size": "cbf29ce484222325",
+            "slots": "bb3ed48290314bf0"
+          }
+        ],
+        "metrics": {
+          "flocks": {
+            "bits": "3ff0000000000000",
+            "value": 1
+          },
+          "meanNearestNeighbour": {
+            "bits": "3ff330661204c4ba",
+            "value": 1.199316091904889
+          },
+          "polarisation": {
+            "bits": "3fe76cd30d59651b",
+            "value": 0.7320342312552016
+          }
+        },
+        "seed": 3,
+        "ticks": 100
+      }
     },
     "forest-fire": {
-      "agents": [],
-      "metrics": {
-        "burning": {
-          "bits": "0000000000000000",
-          "value": 0
+      "1": {
+        "agents": [],
+        "metrics": {
+          "burning": {
+            "bits": "0000000000000000",
+            "value": 0
+          },
+          "burnt": {
+            "bits": "40a7ea0000000000",
+            "value": 3061
+          },
+          "treeFraction": {
+            "bits": "3fd7f1c71c71c71c",
+            "value": 0.3741319444444444
+          }
         },
-        "burnt": {
-          "bits": "40a7ea0000000000",
-          "value": 3061
-        },
-        "treeFraction": {
-          "bits": "3fd7f1c71c71c71c",
-          "value": 0.3741319444444444
-        }
+        "seed": 1,
+        "ticks": 200
       },
-      "seed": 1,
-      "ticks": 200
+      "2": {
+        "agents": [],
+        "metrics": {
+          "burning": {
+            "bits": "403c000000000000",
+            "value": 28
+          },
+          "burnt": {
+            "bits": "40a8ee0000000000",
+            "value": 3191
+          },
+          "treeFraction": {
+            "bits": "3fd7b1c71c71c71c",
+            "value": 0.3702256944444444
+          }
+        },
+        "seed": 2,
+        "ticks": 200
+      },
+      "3": {
+        "agents": [],
+        "metrics": {
+          "burning": {
+            "bits": "4018000000000000",
+            "value": 6
+          },
+          "burnt": {
+            "bits": "40a8160000000000",
+            "value": 3083
+          },
+          "treeFraction": {
+            "bits": "3fd5800000000000",
+            "value": 0.3359375
+          }
+        },
+        "seed": 3,
+        "ticks": 200
+      }
     },
     "heat-diffusion": {
-      "agents": [],
-      "metrics": {
-        "coolest": {
-          "bits": "3fd3400000000000",
-          "value": 0.30078125
+      "1": {
+        "agents": [],
+        "metrics": {
+          "coolest": {
+            "bits": "3fd3400000000000",
+            "value": 0.30078125
+          },
+          "hottest": {
+            "bits": "4000300000000000",
+            "value": 2.0234375
+          },
+          "spread": {
+            "bits": "3ffb900000000000",
+            "value": 1.72265625
+          },
+          "total": {
+            "bits": "408f400000000000",
+            "value": 1000
+          }
         },
-        "hottest": {
-          "bits": "4000300000000000",
-          "value": 2.0234375
-        },
-        "spread": {
-          "bits": "3ffb900000000000",
-          "value": 1.72265625
-        },
-        "total": {
-          "bits": "408f400000000000",
-          "value": 1000
-        }
+        "seed": 1,
+        "ticks": 200
       },
-      "seed": 1,
-      "ticks": 200
+      "2": {
+        "agents": [],
+        "metrics": {
+          "coolest": {
+            "bits": "3fd3400000000000",
+            "value": 0.30078125
+          },
+          "hottest": {
+            "bits": "4000300000000000",
+            "value": 2.0234375
+          },
+          "spread": {
+            "bits": "3ffb900000000000",
+            "value": 1.72265625
+          },
+          "total": {
+            "bits": "408f400000000000",
+            "value": 1000
+          }
+        },
+        "seed": 2,
+        "ticks": 200
+      },
+      "3": {
+        "agents": [],
+        "metrics": {
+          "coolest": {
+            "bits": "3fd3400000000000",
+            "value": 0.30078125
+          },
+          "hottest": {
+            "bits": "4000300000000000",
+            "value": 2.0234375
+          },
+          "spread": {
+            "bits": "3ffb900000000000",
+            "value": 1.72265625
+          },
+          "total": {
+            "bits": "408f400000000000",
+            "value": 1000
+          }
+        },
+        "seed": 3,
+        "ticks": 200
+      }
     },
     "heat-seekers": {
-      "agents": [
-        {
-          "colour": "cbf29ce484222325",
-          "count": 40,
-          "heading": "cbf29ce484222325",
-          "kind": "bug",
-          "positions": "5c63e9d72460bc45",
-          "size": "cbf29ce484222325",
-          "slots": "013391d1a4d3b8d0"
-        }
-      ],
-      "metrics": {
-        "meanTemperature": {
-          "bits": "40542630b6df184a",
-          "value": 80.5967232874547
+      "1": {
+        "agents": [
+          {
+            "colour": "cbf29ce484222325",
+            "count": 40,
+            "heading": "cbf29ce484222325",
+            "kind": "bug",
+            "positions": "5c63e9d72460bc45",
+            "size": "cbf29ce484222325",
+            "slots": "013391d1a4d3b8d0"
+          }
+        ],
+        "metrics": {
+          "meanTemperature": {
+            "bits": "40542630b6df184a",
+            "value": 80.5967232874547
+          },
+          "nearSource": {
+            "bits": "3fee666666666666",
+            "value": 0.95
+          }
         },
-        "nearSource": {
-          "bits": "3fee666666666666",
-          "value": 0.95
-        }
+        "seed": 1,
+        "ticks": 100
       },
-      "seed": 1,
-      "ticks": 100
+      "2": {
+        "agents": [
+          {
+            "colour": "cbf29ce484222325",
+            "count": 40,
+            "heading": "cbf29ce484222325",
+            "kind": "bug",
+            "positions": "713e659f5f907da7",
+            "size": "cbf29ce484222325",
+            "slots": "013391d1a4d3b8d0"
+          }
+        ],
+        "metrics": {
+          "meanTemperature": {
+            "bits": "4053b432f6ffae4c",
+            "value": 78.8156106469043
+          },
+          "nearSource": {
+            "bits": "3fec000000000000",
+            "value": 0.875
+          }
+        },
+        "seed": 2,
+        "ticks": 100
+      },
+      "3": {
+        "agents": [
+          {
+            "colour": "cbf29ce484222325",
+            "count": 40,
+            "heading": "cbf29ce484222325",
+            "kind": "bug",
+            "positions": "63912d7cfe5bedaa",
+            "size": "cbf29ce484222325",
+            "slots": "013391d1a4d3b8d0"
+          }
+        ],
+        "metrics": {
+          "meanTemperature": {
+            "bits": "40506769672c5cf7",
+            "value": 65.6158082898363
+          },
+          "nearSource": {
+            "bits": "3fec000000000000",
+            "value": 0.875
+          }
+        },
+        "seed": 3,
+        "ticks": 100
+      }
     },
     "heavens-river": {
-      "agents": [
-        {
-          "colour": "3ecb33e15783bec5",
-          "count": 9,
-          "heading": "cbf29ce484222325",
-          "kind": "boojum",
-          "positions": "29951503b3ec7669",
-          "size": "cbf29ce484222325",
-          "slots": "2865c8a4e6c21d70"
+      "1": {
+        "agents": [
+          {
+            "colour": "3ecb33e15783bec5",
+            "count": 9,
+            "heading": "cbf29ce484222325",
+            "kind": "boojum",
+            "positions": "29951503b3ec7669",
+            "size": "cbf29ce484222325",
+            "slots": "2865c8a4e6c21d70"
+          },
+          {
+            "colour": "0672544dc816daa5",
+            "count": 24,
+            "heading": "cbf29ce484222325",
+            "kind": "quinlan",
+            "positions": "0f30405e1417741f",
+            "size": "7798be4f2a922ca5",
+            "slots": "bf3450a7ffdf3b10"
+          },
+          {
+            "colour": "cbf29ce484222325",
+            "count": 16,
+            "heading": "cbf29ce484222325",
+            "kind": "wildlife",
+            "positions": "f4fa7ecc4c5c74c0",
+            "size": "02b3446cba7af045",
+            "slots": "401e715097b12d90"
+          },
+          {
+            "colour": "01254f26d3b0bba5",
+            "count": 8,
+            "heading": "cbf29ce484222325",
+            "kind": "monorail",
+            "positions": "9e9bb6a4932071cd",
+            "size": "cbf29ce484222325",
+            "slots": "20062299e1827990"
+          },
+          {
+            "colour": "b9b23f3a46fd0825",
+            "count": 8,
+            "heading": "cbf29ce484222325",
+            "kind": "crew",
+            "positions": "f15449663c1930b9",
+            "size": "cbf29ce484222325",
+            "slots": "20062299e1827990"
+          }
+        ],
+        "metrics": {
+          "active_segments": {
+            "bits": "0000000000000000",
+            "value": 0
+          },
+          "boojums": {
+            "bits": "4022000000000000",
+            "value": 9
+          },
+          "crew": {
+            "bits": "4020000000000000",
+            "value": 8
+          },
+          "focus_alert": {
+            "bits": "3fe6c5b47574e239",
+            "value": 0.7116339010308997
+          },
+          "focus_resistance": {
+            "bits": "3fb7297b8286a9f6",
+            "value": 0.09047672211332966
+          },
+          "focus_tech": {
+            "bits": "3fca118152adeb85",
+            "value": 0.20365921532706124
+          },
+          "interior_mean_surv": {
+            "bits": "3fe6d78ef580e419",
+            "value": 0.7138132853498319
+          },
+          "interior_mean_tech": {
+            "bits": "3fc9ed7859f36516",
+            "value": 0.20255951301695835
+          },
+          "interior_mean_wind": {
+            "bits": "3fbddddddddddda2",
+            "value": 0.11666666666666584
+          },
+          "monorail_pods": {
+            "bits": "4020000000000000",
+            "value": 8
+          },
+          "orbital_heat": {
+            "bits": "40e3b80000000000",
+            "value": 40384
+          },
+          "patch_heat": {
+            "bits": "4114380000000000",
+            "value": 331264
+          },
+          "patch_water": {
+            "bits": "4098f00000000000",
+            "value": 1596
+          },
+          "quin_ir": {
+            "bits": "3fbdde8546dc8d41",
+            "value": 0.11667664508836585
+          },
+          "quinlans": {
+            "bits": "4038000000000000",
+            "value": 24
+          },
+          "wildlife": {
+            "bits": "4030000000000000",
+            "value": 16
+          }
         },
-        {
-          "colour": "0672544dc816daa5",
-          "count": 24,
-          "heading": "cbf29ce484222325",
-          "kind": "quinlan",
-          "positions": "0f30405e1417741f",
-          "size": "7798be4f2a922ca5",
-          "slots": "bf3450a7ffdf3b10"
-        },
-        {
-          "colour": "cbf29ce484222325",
-          "count": 16,
-          "heading": "cbf29ce484222325",
-          "kind": "wildlife",
-          "positions": "f4fa7ecc4c5c74c0",
-          "size": "02b3446cba7af045",
-          "slots": "401e715097b12d90"
-        },
-        {
-          "colour": "01254f26d3b0bba5",
-          "count": 8,
-          "heading": "cbf29ce484222325",
-          "kind": "monorail",
-          "positions": "9e9bb6a4932071cd",
-          "size": "cbf29ce484222325",
-          "slots": "20062299e1827990"
-        },
-        {
-          "colour": "b9b23f3a46fd0825",
-          "count": 8,
-          "heading": "cbf29ce484222325",
-          "kind": "crew",
-          "positions": "f15449663c1930b9",
-          "size": "cbf29ce484222325",
-          "slots": "20062299e1827990"
-        }
-      ],
-      "metrics": {
-        "active_segments": {
-          "bits": "0000000000000000",
-          "value": 0
-        },
-        "boojums": {
-          "bits": "4022000000000000",
-          "value": 9
-        },
-        "crew": {
-          "bits": "4020000000000000",
-          "value": 8
-        },
-        "focus_alert": {
-          "bits": "3fe6c5b47574e239",
-          "value": 0.7116339010308997
-        },
-        "focus_resistance": {
-          "bits": "3fb7297b8286a9f6",
-          "value": 0.09047672211332966
-        },
-        "focus_tech": {
-          "bits": "3fca118152adeb85",
-          "value": 0.20365921532706124
-        },
-        "interior_mean_surv": {
-          "bits": "3fe6d78ef580e419",
-          "value": 0.7138132853498319
-        },
-        "interior_mean_tech": {
-          "bits": "3fc9ed7859f36516",
-          "value": 0.20255951301695835
-        },
-        "interior_mean_wind": {
-          "bits": "3fbddddddddddda2",
-          "value": 0.11666666666666584
-        },
-        "monorail_pods": {
-          "bits": "4020000000000000",
-          "value": 8
-        },
-        "orbital_heat": {
-          "bits": "40e3b80000000000",
-          "value": 40384
-        },
-        "patch_heat": {
-          "bits": "4114380000000000",
-          "value": 331264
-        },
-        "patch_water": {
-          "bits": "4098f00000000000",
-          "value": 1596
-        },
-        "quin_ir": {
-          "bits": "3fbdde8546dc8d41",
-          "value": 0.11667664508836585
-        },
-        "quinlans": {
-          "bits": "4038000000000000",
-          "value": 24
-        },
-        "wildlife": {
-          "bits": "4030000000000000",
-          "value": 16
-        }
+        "seed": 1,
+        "ticks": 40
       },
-      "seed": 1,
-      "ticks": 40
+      "2": {
+        "agents": [
+          {
+            "colour": "3ecb33e15783bec5",
+            "count": 9,
+            "heading": "cbf29ce484222325",
+            "kind": "boojum",
+            "positions": "c44e4410330b0cfd",
+            "size": "cbf29ce484222325",
+            "slots": "2865c8a4e6c21d70"
+          },
+          {
+            "colour": "0672544dc816daa5",
+            "count": 24,
+            "heading": "cbf29ce484222325",
+            "kind": "quinlan",
+            "positions": "f695976814d57bc2",
+            "size": "7798be4f2a922ca5",
+            "slots": "bf3450a7ffdf3b10"
+          },
+          {
+            "colour": "cbf29ce484222325",
+            "count": 16,
+            "heading": "cbf29ce484222325",
+            "kind": "wildlife",
+            "positions": "df20a5ad1134531b",
+            "size": "02b3446cba7af045",
+            "slots": "401e715097b12d90"
+          },
+          {
+            "colour": "01254f26d3b0bba5",
+            "count": 8,
+            "heading": "cbf29ce484222325",
+            "kind": "monorail",
+            "positions": "b15bd3920adb0975",
+            "size": "cbf29ce484222325",
+            "slots": "20062299e1827990"
+          },
+          {
+            "colour": "b9b23f3a46fd0825",
+            "count": 8,
+            "heading": "cbf29ce484222325",
+            "kind": "crew",
+            "positions": "deb4dcdc453febbd",
+            "size": "cbf29ce484222325",
+            "slots": "20062299e1827990"
+          }
+        ],
+        "metrics": {
+          "active_segments": {
+            "bits": "0000000000000000",
+            "value": 0
+          },
+          "boojums": {
+            "bits": "4022000000000000",
+            "value": 9
+          },
+          "crew": {
+            "bits": "4020000000000000",
+            "value": 8
+          },
+          "focus_alert": {
+            "bits": "3fe6c5b47574e239",
+            "value": 0.7116339010308997
+          },
+          "focus_resistance": {
+            "bits": "3fb7297b8286a9f6",
+            "value": 0.09047672211332966
+          },
+          "focus_tech": {
+            "bits": "3fca118152adeb85",
+            "value": 0.20365921532706124
+          },
+          "interior_mean_surv": {
+            "bits": "3fe6d78ef580e419",
+            "value": 0.7138132853498319
+          },
+          "interior_mean_tech": {
+            "bits": "3fc9ed7859f36516",
+            "value": 0.20255951301695835
+          },
+          "interior_mean_wind": {
+            "bits": "3fbddddddddddda2",
+            "value": 0.11666666666666584
+          },
+          "monorail_pods": {
+            "bits": "4020000000000000",
+            "value": 8
+          },
+          "orbital_heat": {
+            "bits": "40e3b80000000000",
+            "value": 40384
+          },
+          "patch_heat": {
+            "bits": "4114380000000000",
+            "value": 331264
+          },
+          "patch_water": {
+            "bits": "4098f00000000000",
+            "value": 1596
+          },
+          "quin_ir": {
+            "bits": "3fbdde8546dc8d41",
+            "value": 0.11667664508836585
+          },
+          "quinlans": {
+            "bits": "4038000000000000",
+            "value": 24
+          },
+          "wildlife": {
+            "bits": "4030000000000000",
+            "value": 16
+          }
+        },
+        "seed": 2,
+        "ticks": 40
+      },
+      "3": {
+        "agents": [
+          {
+            "colour": "3ecb33e15783bec5",
+            "count": 9,
+            "heading": "cbf29ce484222325",
+            "kind": "boojum",
+            "positions": "8c9127324ae4de82",
+            "size": "cbf29ce484222325",
+            "slots": "2865c8a4e6c21d70"
+          },
+          {
+            "colour": "0672544dc816daa5",
+            "count": 24,
+            "heading": "cbf29ce484222325",
+            "kind": "quinlan",
+            "positions": "4fb6a9b57ff98ada",
+            "size": "7798be4f2a922ca5",
+            "slots": "bf3450a7ffdf3b10"
+          },
+          {
+            "colour": "cbf29ce484222325",
+            "count": 16,
+            "heading": "cbf29ce484222325",
+            "kind": "wildlife",
+            "positions": "effa102ce63ed027",
+            "size": "02b3446cba7af045",
+            "slots": "401e715097b12d90"
+          },
+          {
+            "colour": "01254f26d3b0bba5",
+            "count": 8,
+            "heading": "cbf29ce484222325",
+            "kind": "monorail",
+            "positions": "ccf43b5337d8dddb",
+            "size": "cbf29ce484222325",
+            "slots": "20062299e1827990"
+          },
+          {
+            "colour": "b9b23f3a46fd0825",
+            "count": 8,
+            "heading": "cbf29ce484222325",
+            "kind": "crew",
+            "positions": "f96c198a651b4cfb",
+            "size": "cbf29ce484222325",
+            "slots": "20062299e1827990"
+          }
+        ],
+        "metrics": {
+          "active_segments": {
+            "bits": "0000000000000000",
+            "value": 0
+          },
+          "boojums": {
+            "bits": "4022000000000000",
+            "value": 9
+          },
+          "crew": {
+            "bits": "4020000000000000",
+            "value": 8
+          },
+          "focus_alert": {
+            "bits": "3fe6c5b47574e239",
+            "value": 0.7116339010308997
+          },
+          "focus_resistance": {
+            "bits": "3fb7297b8286a9f6",
+            "value": 0.09047672211332966
+          },
+          "focus_tech": {
+            "bits": "3fca118152adeb85",
+            "value": 0.20365921532706124
+          },
+          "interior_mean_surv": {
+            "bits": "3fe6d78ef580e419",
+            "value": 0.7138132853498319
+          },
+          "interior_mean_tech": {
+            "bits": "3fc9ed7859f36516",
+            "value": 0.20255951301695835
+          },
+          "interior_mean_wind": {
+            "bits": "3fbddddddddddda2",
+            "value": 0.11666666666666584
+          },
+          "monorail_pods": {
+            "bits": "4020000000000000",
+            "value": 8
+          },
+          "orbital_heat": {
+            "bits": "40e3b80000000000",
+            "value": 40384
+          },
+          "patch_heat": {
+            "bits": "4114380000000000",
+            "value": 331264
+          },
+          "patch_water": {
+            "bits": "4098f00000000000",
+            "value": 1596
+          },
+          "quin_ir": {
+            "bits": "3fbdde8546dc8d41",
+            "value": 0.11667664508836585
+          },
+          "quinlans": {
+            "bits": "4038000000000000",
+            "value": 24
+          },
+          "wildlife": {
+            "bits": "4030000000000000",
+            "value": 16
+          }
+        },
+        "seed": 3,
+        "ticks": 40
+      }
     },
     "life": {
-      "agents": [],
-      "metrics": {
-        "alive": {
-          "bits": "4072d00000000000",
-          "value": 301
+      "1": {
+        "agents": [],
+        "metrics": {
+          "alive": {
+            "bits": "4072d00000000000",
+            "value": 301
+          },
+          "density": {
+            "bits": "3fc0b8e38e38e38e",
+            "value": 0.1306423611111111
+          }
         },
-        "density": {
-          "bits": "3fc0b8e38e38e38e",
-          "value": 0.1306423611111111
-        }
+        "seed": 1,
+        "ticks": 60
       },
-      "seed": 1,
-      "ticks": 60
+      "2": {
+        "agents": [],
+        "metrics": {
+          "alive": {
+            "bits": "406de00000000000",
+            "value": 239
+          },
+          "density": {
+            "bits": "3fba8e38e38e38e4",
+            "value": 0.1037326388888889
+          }
+        },
+        "seed": 2,
+        "ticks": 60
+      },
+      "3": {
+        "agents": [],
+        "metrics": {
+          "alive": {
+            "bits": "4073000000000000",
+            "value": 304
+          },
+          "density": {
+            "bits": "3fc0e38e38e38e39",
+            "value": 0.13194444444444445
+          }
+        },
+        "seed": 3,
+        "ticks": 60
+      }
     },
     "life-cubic": {
-      "agents": [],
-      "metrics": {
-        "alive": {
-          "bits": "4042800000000000",
-          "value": 37
+      "1": {
+        "agents": [],
+        "metrics": {
+          "alive": {
+            "bits": "4042800000000000",
+            "value": 37
+          },
+          "density": {
+            "bits": "3f82800000000000",
+            "value": 0.009033203125
+          }
         },
-        "density": {
-          "bits": "3f82800000000000",
-          "value": 0.009033203125
-        }
+        "seed": 1,
+        "ticks": 40
       },
-      "seed": 1,
-      "ticks": 40
+      "2": {
+        "agents": [],
+        "metrics": {
+          "alive": {
+            "bits": "4026000000000000",
+            "value": 11
+          },
+          "density": {
+            "bits": "3f66000000000000",
+            "value": 0.002685546875
+          }
+        },
+        "seed": 2,
+        "ticks": 40
+      },
+      "3": {
+        "agents": [],
+        "metrics": {
+          "alive": {
+            "bits": "403f000000000000",
+            "value": 31
+          },
+          "density": {
+            "bits": "3f7f000000000000",
+            "value": 0.007568359375
+          }
+        },
+        "seed": 3,
+        "ticks": 40
+      }
     },
     "life-hypercubic": {
-      "agents": [],
-      "metrics": {
-        "alive": {
-          "bits": "407a700000000000",
-          "value": 423
+      "1": {
+        "agents": [],
+        "metrics": {
+          "alive": {
+            "bits": "407a700000000000",
+            "value": 423
+          },
+          "density": {
+            "bits": "3fc68cf460d0206a",
+            "value": 0.17617659308621408
+          }
         },
-        "density": {
-          "bits": "3fc68cf460d0206a",
-          "value": 0.17617659308621408
-        }
+        "seed": 1,
+        "ticks": 40
       },
-      "seed": 1,
-      "ticks": 40
+      "2": {
+        "agents": [],
+        "metrics": {
+          "alive": {
+            "bits": "407a000000000000",
+            "value": 416
+          },
+          "density": {
+            "bits": "3fc62d6bcb8ab72d",
+            "value": 0.17326114119117034
+          }
+        },
+        "seed": 2,
+        "ticks": 40
+      },
+      "3": {
+        "agents": [],
+        "metrics": {
+          "alive": {
+            "bits": "407be00000000000",
+            "value": 446
+          },
+          "density": {
+            "bits": "3fc7c6d9b8fd559e",
+            "value": 0.18575593502707205
+          }
+        },
+        "seed": 3,
+        "ticks": 40
+      }
     },
     "light-competition": {
-      "agents": [],
-      "metrics": {
-        "air": {
-          "bits": "4089306bd0000000",
-          "value": 806.0526428222656
+      "1": {
+        "agents": [],
+        "metrics": {
+          "air": {
+            "bits": "4089306bd0000000",
+            "value": 806.0526428222656
+          },
+          "drained": {
+            "bits": "408ff40620000000",
+            "value": 1022.5029907226562
+          },
+          "inequality": {
+            "bits": "3fd785fcab187b3e",
+            "value": 0.3675529166084067
+          },
+          "meanMass": {
+            "bits": "402383b1531dec0d",
+            "value": 9.757212254908177
+          },
+          "plantWater": {
+            "bits": "40968badc8000000",
+            "value": 1442.9197082519531
+          },
+          "plants": {
+            "bits": "4063400000000000",
+            "value": 154
+          },
+          "rained": {
+            "bits": "40aafc3400000000",
+            "value": 3454.1015625
+          },
+          "soil": {
+            "bits": "4066d40a00000000",
+            "value": 182.626220703125
+          },
+          "totalMass": {
+            "bits": "40977a7158000000",
+            "value": 1502.6106872558594
+          }
         },
-        "drained": {
-          "bits": "408ff40620000000",
-          "value": 1022.5029907226562
-        },
-        "inequality": {
-          "bits": "3fd785fcab187b3e",
-          "value": 0.3675529166084067
-        },
-        "meanMass": {
-          "bits": "402383b1531dec0d",
-          "value": 9.757212254908177
-        },
-        "plantWater": {
-          "bits": "40968badc8000000",
-          "value": 1442.9197082519531
-        },
-        "plants": {
-          "bits": "4063400000000000",
-          "value": 154
-        },
-        "rained": {
-          "bits": "40aafc3400000000",
-          "value": 3454.1015625
-        },
-        "soil": {
-          "bits": "4066d40a00000000",
-          "value": 182.626220703125
-        },
-        "totalMass": {
-          "bits": "40977a7158000000",
-          "value": 1502.6106872558594
-        }
+        "seed": 1,
+        "ticks": 300
       },
-      "seed": 1,
-      "ticks": 300
+      "2": {
+        "agents": [],
+        "metrics": {
+          "air": {
+            "bits": "40865014a0000000",
+            "value": 714.0100708007812
+          },
+          "drained": {
+            "bits": "40919ba26c000000",
+            "value": 1126.9086151123047
+          },
+          "inequality": {
+            "bits": "3fd75a8425e241c9",
+            "value": 0.36489967059699474
+          },
+          "meanMass": {
+            "bits": "402557501de5d6e4",
+            "value": 10.670533117586679
+          },
+          "plantWater": {
+            "bits": "409606fbe8000000",
+            "value": 1409.7460021972656
+          },
+          "plants": {
+            "bits": "4061200000000000",
+            "value": 137
+          },
+          "rained": {
+            "bits": "40aafc3400000000",
+            "value": 3454.1015625
+          },
+          "soil": {
+            "bits": "40696dfae0000000",
+            "value": 203.43687438964844
+          },
+          "totalMass": {
+            "bits": "4096d773c0000000",
+            "value": 1461.863037109375
+          }
+        },
+        "seed": 2,
+        "ticks": 300
+      },
+      "3": {
+        "agents": [],
+        "metrics": {
+          "air": {
+            "bits": "4089fe4118000000",
+            "value": 831.7817840576172
+          },
+          "drained": {
+            "bits": "4090655ce0000000",
+            "value": 1049.3406982421875
+          },
+          "inequality": {
+            "bits": "3fd6c528adf5373e",
+            "value": 0.3557836245353093
+          },
+          "meanMass": {
+            "bits": "40242228a8479bc0",
+            "value": 10.066716440907726
+          },
+          "plantWater": {
+            "bits": "4095a54590000000",
+            "value": 1385.3179321289062
+          },
+          "plants": {
+            "bits": "4061e00000000000",
+            "value": 143
+          },
+          "rained": {
+            "bits": "40aafc3400000000",
+            "value": 3454.1015625
+          },
+          "soil": {
+            "bits": "4067752820000000",
+            "value": 187.66114807128906
+          },
+          "totalMass": {
+            "bits": "40967e296c000000",
+            "value": 1439.5404510498047
+          }
+        },
+        "seed": 3,
+        "ticks": 300
+      }
     },
     "percolation": {
-      "agents": [],
-      "metrics": {
-        "clusters": {
-          "bits": "4058400000000000",
-          "value": 97
+      "1": {
+        "agents": [],
+        "metrics": {
+          "clusters": {
+            "bits": "4058400000000000",
+            "value": 97
+          },
+          "largestFraction": {
+            "bits": "3fc771c71c71c71c",
+            "value": 0.1831597222222222
+          },
+          "occupiedFraction": {
+            "bits": "3fe2c38e38e38e39",
+            "value": 0.5863715277777778
+          },
+          "spans": {
+            "bits": "0000000000000000",
+            "value": 0
+          }
         },
-        "largestFraction": {
-          "bits": "3fc771c71c71c71c",
-          "value": 0.1831597222222222
-        },
-        "occupiedFraction": {
-          "bits": "3fe2c38e38e38e39",
-          "value": 0.5863715277777778
-        },
-        "spans": {
-          "bits": "0000000000000000",
-          "value": 0
-        }
+        "seed": 1,
+        "ticks": 0
       },
-      "seed": 1,
-      "ticks": 0
+      "2": {
+        "agents": [],
+        "metrics": {
+          "clusters": {
+            "bits": "4053800000000000",
+            "value": 78
+          },
+          "largestFraction": {
+            "bits": "3fd3f1c71c71c71c",
+            "value": 0.3116319444444444
+          },
+          "occupiedFraction": {
+            "bits": "3fe2c71c71c71c72",
+            "value": 0.5868055555555556
+          },
+          "spans": {
+            "bits": "3ff0000000000000",
+            "value": 1
+          }
+        },
+        "seed": 2,
+        "ticks": 0
+      },
+      "3": {
+        "agents": [],
+        "metrics": {
+          "clusters": {
+            "bits": "4053800000000000",
+            "value": 78
+          },
+          "largestFraction": {
+            "bits": "3fd89c71c71c71c7",
+            "value": 0.3845486111111111
+          },
+          "occupiedFraction": {
+            "bits": "3fe2e71c71c71c72",
+            "value": 0.5907118055555556
+          },
+          "spans": {
+            "bits": "3ff0000000000000",
+            "value": 1
+          }
+        },
+        "seed": 3,
+        "ticks": 0
+      }
     },
     "planet": {
-      "agents": [
-        {
-          "colour": "c53b995fb35c3bd5",
-          "count": 139,
-          "heading": "cbf29ce484222325",
-          "kind": "organism",
-          "positions": "187e45e2b53f473a",
-          "size": "195918a73c41f142",
-          "slots": "8a6ae87d12a844ec"
-        }
-      ],
-      "metrics": {
-        "appetite": {
-          "bits": "3ffa3e9e6374075e",
-          "value": 1.6402877697841727
+      "1": {
+        "agents": [
+          {
+            "colour": "c53b995fb35c3bd5",
+            "count": 139,
+            "heading": "cbf29ce484222325",
+            "kind": "organism",
+            "positions": "187e45e2b53f473a",
+            "size": "195918a73c41f142",
+            "slots": "8a6ae87d12a844ec"
+          }
+        ],
+        "metrics": {
+          "appetite": {
+            "bits": "3ffa3e9e6374075e",
+            "value": 1.6402877697841727
+          },
+          "biomass": {
+            "bits": "4092d40000000000",
+            "value": 1205
+          },
+          "investment": {
+            "bits": "4012ca9705867230",
+            "value": 4.697841726618705
+          },
+          "matter": {
+            "bits": "40f8694000000000",
+            "value": 99988
+          },
+          "organisms": {
+            "bits": "4061600000000000",
+            "value": 139
+          },
+          "relief": {
+            "bits": "406a400000000000",
+            "value": 210
+          },
+          "thrift": {
+            "bits": "401168fa798dd01d",
+            "value": 4.35251798561151
+          },
+          "water": {
+            "bits": "40b2f30000000000",
+            "value": 4851
+          }
         },
-        "biomass": {
-          "bits": "4092d40000000000",
-          "value": 1205
-        },
-        "investment": {
-          "bits": "4012ca9705867230",
-          "value": 4.697841726618705
-        },
-        "matter": {
-          "bits": "40f8694000000000",
-          "value": 99988
-        },
-        "organisms": {
-          "bits": "4061600000000000",
-          "value": 139
-        },
-        "relief": {
-          "bits": "406a400000000000",
-          "value": 210
-        },
-        "thrift": {
-          "bits": "401168fa798dd01d",
-          "value": 4.35251798561151
-        },
-        "water": {
-          "bits": "40b2f30000000000",
-          "value": 4851
-        }
+        "seed": 1,
+        "ticks": 200
       },
-      "seed": 1,
-      "ticks": 200
+      "2": {
+        "agents": [
+          {
+            "colour": "6dc35d3dfdc0d87d",
+            "count": 307,
+            "heading": "cbf29ce484222325",
+            "kind": "organism",
+            "positions": "c65ef1a7cfcb9a2d",
+            "size": "eac406bc816b117d",
+            "slots": "48c8fd4c5d932b5d"
+          }
+        ],
+        "metrics": {
+          "appetite": {
+            "bits": "3ff0f02806abc74c",
+            "value": 1.0586319218241043
+          },
+          "biomass": {
+            "bits": "40a6140000000000",
+            "value": 2826
+          },
+          "investment": {
+            "bits": "3fdcc4cb773e8a6c",
+            "value": 0.4495114006514658
+          },
+          "matter": {
+            "bits": "40f78e7000000000",
+            "value": 96487
+          },
+          "organisms": {
+            "bits": "4073300000000000",
+            "value": 307
+          },
+          "relief": {
+            "bits": "406ae00000000000",
+            "value": 215
+          },
+          "thrift": {
+            "bits": "3ff3c0a01aaf1d30",
+            "value": 1.234527687296417
+          },
+          "water": {
+            "bits": "40b2db0000000000",
+            "value": 4827
+          }
+        },
+        "seed": 2,
+        "ticks": 200
+      },
+      "3": {
+        "agents": [
+          {
+            "colour": "2e14b63cd4c68aa0",
+            "count": 266,
+            "heading": "cbf29ce484222325",
+            "kind": "organism",
+            "positions": "3e47a5ff7b092116",
+            "size": "53cee9c4a9a2ec3e",
+            "slots": "93003f7c21841069"
+          }
+        ],
+        "metrics": {
+          "appetite": {
+            "bits": "3ff88a9622a588a9",
+            "value": 1.5338345864661653
+          },
+          "biomass": {
+            "bits": "40a2960000000000",
+            "value": 2379
+          },
+          "investment": {
+            "bits": "401cf6603d980f66",
+            "value": 7.2406015037593985
+          },
+          "matter": {
+            "bits": "40f725d000000000",
+            "value": 94813
+          },
+          "organisms": {
+            "bits": "4070a00000000000",
+            "value": 266
+          },
+          "relief": {
+            "bits": "4069400000000000",
+            "value": 202
+          },
+          "thrift": {
+            "bits": "4008f6603d980f66",
+            "value": 3.1203007518796992
+          },
+          "water": {
+            "bits": "40b48f0000000000",
+            "value": 5263
+          }
+        },
+        "seed": 3,
+        "ticks": 200
+      }
     },
     "predator-prey": {
-      "agents": [
-        {
-          "colour": "cbf29ce484222325",
-          "count": 38,
-          "heading": "cbf29ce484222325",
-          "kind": "sheep",
-          "positions": "51a2bfe1ecaf3654",
-          "size": "b291678d37865201",
-          "slots": "cb766a605b770381"
+      "1": {
+        "agents": [
+          {
+            "colour": "cbf29ce484222325",
+            "count": 38,
+            "heading": "cbf29ce484222325",
+            "kind": "sheep",
+            "positions": "51a2bfe1ecaf3654",
+            "size": "b291678d37865201",
+            "slots": "cb766a605b770381"
+          },
+          {
+            "colour": "cbf29ce484222325",
+            "count": 18,
+            "heading": "cbf29ce484222325",
+            "kind": "wolf",
+            "positions": "da2cac0cb957fc4b",
+            "size": "4024fee7c3e81142",
+            "slots": "44ff10146b8609f0"
+          }
+        ],
+        "metrics": {
+          "grass": {
+            "bits": "4085b00000000000",
+            "value": 694
+          },
+          "sheep": {
+            "bits": "4043000000000000",
+            "value": 38
+          },
+          "wolves": {
+            "bits": "4032000000000000",
+            "value": 18
+          }
         },
-        {
-          "colour": "cbf29ce484222325",
-          "count": 18,
-          "heading": "cbf29ce484222325",
-          "kind": "wolf",
-          "positions": "da2cac0cb957fc4b",
-          "size": "4024fee7c3e81142",
-          "slots": "44ff10146b8609f0"
-        }
-      ],
-      "metrics": {
-        "grass": {
-          "bits": "4085b00000000000",
-          "value": 694
-        },
-        "sheep": {
-          "bits": "4043000000000000",
-          "value": 38
-        },
-        "wolves": {
-          "bits": "4032000000000000",
-          "value": 18
-        }
+        "seed": 1,
+        "ticks": 100
       },
-      "seed": 1,
-      "ticks": 100
+      "2": {
+        "agents": [
+          {
+            "colour": "cbf29ce484222325",
+            "count": 32,
+            "heading": "cbf29ce484222325",
+            "kind": "sheep",
+            "positions": "aeae6a62c352dc87",
+            "size": "b49a65d2119545cf",
+            "slots": "b84d3bdeb3c99610"
+          },
+          {
+            "colour": "cbf29ce484222325",
+            "count": 16,
+            "heading": "cbf29ce484222325",
+            "kind": "wolf",
+            "positions": "d5372e4122dba5c5",
+            "size": "3fc2fec081b30cba",
+            "slots": "91e214bff7e451bf"
+          }
+        ],
+        "metrics": {
+          "grass": {
+            "bits": "4087a00000000000",
+            "value": 756
+          },
+          "sheep": {
+            "bits": "4040000000000000",
+            "value": 32
+          },
+          "wolves": {
+            "bits": "4030000000000000",
+            "value": 16
+          }
+        },
+        "seed": 2,
+        "ticks": 100
+      },
+      "3": {
+        "agents": [
+          {
+            "colour": "cbf29ce484222325",
+            "count": 43,
+            "heading": "cbf29ce484222325",
+            "kind": "sheep",
+            "positions": "28a6fa504d2dc775",
+            "size": "d098c16cc2befd08",
+            "slots": "25c85ad922303012"
+          },
+          {
+            "colour": "cbf29ce484222325",
+            "count": 26,
+            "heading": "cbf29ce484222325",
+            "kind": "wolf",
+            "positions": "e589f9d0f748b886",
+            "size": "cfa07588769e8270",
+            "slots": "131e13328f0fb3ec"
+          }
+        ],
+        "metrics": {
+          "grass": {
+            "bits": "4081580000000000",
+            "value": 555
+          },
+          "sheep": {
+            "bits": "4045800000000000",
+            "value": 43
+          },
+          "wolves": {
+            "bits": "403a000000000000",
+            "value": 26
+          }
+        },
+        "seed": 3,
+        "ticks": 100
+      }
     },
     "rabbits-grass": {
-      "agents": [
-        {
-          "colour": "cbf29ce484222325",
-          "count": 116,
-          "heading": "cbf29ce484222325",
-          "kind": "rabbit",
-          "positions": "244f28d5d1b7f7b3",
-          "size": "f12abf271cb017c4",
-          "slots": "413ac8dcb9ecfa2d"
-        }
-      ],
-      "metrics": {
-        "grass": {
-          "bits": "4075b00000000000",
-          "value": 347
+      "1": {
+        "agents": [
+          {
+            "colour": "cbf29ce484222325",
+            "count": 116,
+            "heading": "cbf29ce484222325",
+            "kind": "rabbit",
+            "positions": "244f28d5d1b7f7b3",
+            "size": "f12abf271cb017c4",
+            "slots": "413ac8dcb9ecfa2d"
+          }
+        ],
+        "metrics": {
+          "grass": {
+            "bits": "4075b00000000000",
+            "value": 347
+          },
+          "rabbits": {
+            "bits": "405d000000000000",
+            "value": 116
+          }
         },
-        "rabbits": {
-          "bits": "405d000000000000",
-          "value": 116
-        }
+        "seed": 1,
+        "ticks": 150
       },
-      "seed": 1,
-      "ticks": 150
+      "2": {
+        "agents": [
+          {
+            "colour": "cbf29ce484222325",
+            "count": 130,
+            "heading": "cbf29ce484222325",
+            "kind": "rabbit",
+            "positions": "9945863110103874",
+            "size": "80c5aed7e2677f94",
+            "slots": "d6ed3558edf809b2"
+          }
+        ],
+        "metrics": {
+          "grass": {
+            "bits": "4073600000000000",
+            "value": 310
+          },
+          "rabbits": {
+            "bits": "4060400000000000",
+            "value": 130
+          }
+        },
+        "seed": 2,
+        "ticks": 150
+      },
+      "3": {
+        "agents": [
+          {
+            "colour": "cbf29ce484222325",
+            "count": 125,
+            "heading": "cbf29ce484222325",
+            "kind": "rabbit",
+            "positions": "80e85468c420abc0",
+            "size": "f687c361eb07d4be",
+            "slots": "92d5063ead5d4041"
+          }
+        ],
+        "metrics": {
+          "grass": {
+            "bits": "4074500000000000",
+            "value": 325
+          },
+          "rabbits": {
+            "bits": "405f400000000000",
+            "value": 125
+          }
+        },
+        "seed": 3,
+        "ticks": 150
+      }
     },
     "rain-flow": {
-      "agents": [],
-      "metrics": {
-        "deepest": {
-          "bits": "3fffdaf000000000",
-          "value": 1.9909515380859375
+      "1": {
+        "agents": [],
+        "metrics": {
+          "deepest": {
+            "bits": "3fffdaf000000000",
+            "value": 1.9909515380859375
+          },
+          "drained": {
+            "bits": "4094576a30000000",
+            "value": 1301.8536987304688
+          },
+          "lowlandShare": {
+            "bits": "3fe2043214abd547",
+            "value": 0.5630121616110636
+          },
+          "rained": {
+            "bits": "409afc3400000000",
+            "value": 1727.05078125
+          },
+          "stored": {
+            "bits": "407a932740000000",
+            "value": 425.19708251953125
+          },
+          "wetShare": {
+            "bits": "3fef2aaaaaaaaaab",
+            "value": 0.9739583333333334
+          }
         },
-        "drained": {
-          "bits": "4094576a30000000",
-          "value": 1301.8536987304688
-        },
-        "lowlandShare": {
-          "bits": "3fe2043214abd547",
-          "value": 0.5630121616110636
-        },
-        "rained": {
-          "bits": "409afc3400000000",
-          "value": 1727.05078125
-        },
-        "stored": {
-          "bits": "407a932740000000",
-          "value": 425.19708251953125
-        },
-        "wetShare": {
-          "bits": "3fef2aaaaaaaaaab",
-          "value": 0.9739583333333334
-        }
+        "seed": 1,
+        "ticks": 300
       },
-      "seed": 1,
-      "ticks": 300
+      "2": {
+        "agents": [],
+        "metrics": {
+          "deepest": {
+            "bits": "4007037800000000",
+            "value": 2.8766937255859375
+          },
+          "drained": {
+            "bits": "4091b5cbc0000000",
+            "value": 1133.448974609375
+          },
+          "lowlandShare": {
+            "bits": "3fe681842dedea6b",
+            "value": 0.703310098367479
+          },
+          "rained": {
+            "bits": "409afc3400000000",
+            "value": 1727.05078125
+          },
+          "stored": {
+            "bits": "40828cd080000000",
+            "value": 593.601806640625
+          },
+          "wetShare": {
+            "bits": "3fef38e38e38e38e",
+            "value": 0.9756944444444444
+          }
+        },
+        "seed": 2,
+        "ticks": 300
+      },
+      "3": {
+        "agents": [],
+        "metrics": {
+          "deepest": {
+            "bits": "4003691800000000",
+            "value": 2.4263153076171875
+          },
+          "drained": {
+            "bits": "4095026430000000",
+            "value": 1344.5978393554688
+          },
+          "lowlandShare": {
+            "bits": "3fe2f8796a4ec1e0",
+            "value": 0.5928313328095633
+          },
+          "rained": {
+            "bits": "409afc3400000000",
+            "value": 1727.05078125
+          },
+          "stored": {
+            "bits": "4077e73f40000000",
+            "value": 382.45294189453125
+          },
+          "wetShare": {
+            "bits": "3fef000000000000",
+            "value": 0.96875
+          }
+        },
+        "seed": 3,
+        "ticks": 300
+      }
     },
     "reaction-diffusion": {
-      "agents": [],
-      "metrics": {
-        "meanU": {
-          "bits": "3fef049c354c622e",
-          "value": 0.9693127671226358
+      "1": {
+        "agents": [],
+        "metrics": {
+          "meanU": {
+            "bits": "3fef049c354c622e",
+            "value": 0.9693127671226358
+          },
+          "meanV": {
+            "bits": "3f867f731648a185",
+            "value": 0.010985278241677285
+          },
+          "varianceV": {
+            "bits": "3f6519279ccfbd4f",
+            "value": 0.0025754712755695973
+          }
         },
-        "meanV": {
-          "bits": "3f867f731648a185",
-          "value": 0.010985278241677285
-        },
-        "varianceV": {
-          "bits": "3f6519279ccfbd4f",
-          "value": 0.0025754712755695973
-        }
+        "seed": 1,
+        "ticks": 300
       },
-      "seed": 1,
-      "ticks": 300
+      "2": {
+        "agents": [],
+        "metrics": {
+          "meanU": {
+            "bits": "3fef04b170be91b0",
+            "value": 0.9693228914298313
+          },
+          "meanV": {
+            "bits": "3f867ce01960885a",
+            "value": 0.010980368399092711
+          },
+          "varianceV": {
+            "bits": "3f6516a04335925c",
+            "value": 0.0025742654922161056
+          }
+        },
+        "seed": 2,
+        "ticks": 300
+      },
+      "3": {
+        "agents": [],
+        "metrics": {
+          "meanU": {
+            "bits": "3fef04c41bcd3030",
+            "value": 0.9693317931173677
+          },
+          "meanV": {
+            "bits": "3f867a4b97becc2f",
+            "value": 0.010975447243117468
+          },
+          "varianceV": {
+            "bits": "3f6513e9360119f3",
+            "value": 0.002572970857758644
+          }
+        },
+        "seed": 3,
+        "ticks": 300
+      }
     },
     "reservoir-valley": {
-      "agents": [],
-      "metrics": {
-        "drained": {
-          "bits": "405424bd00000000",
-          "value": 80.57403564453125
+      "1": {
+        "agents": [],
+        "metrics": {
+          "drained": {
+            "bits": "405424bd00000000",
+            "value": 80.57403564453125
+          },
+          "floodedArea": {
+            "bits": "403c000000000000",
+            "value": 28
+          },
+          "lakeArea": {
+            "bits": "405ec00000000000",
+            "value": 123
+          },
+          "overflow": {
+            "bits": "40549ba9c0000000",
+            "value": 82.43223571777344
+          },
+          "rained": {
+            "bits": "406cc8c000000000",
+            "value": 230.2734375
+          },
+          "storedVolume": {
+            "bits": "40627aeb20000000",
+            "value": 147.84120178222656
+          }
         },
-        "floodedArea": {
-          "bits": "403c000000000000",
-          "value": 28
-        },
-        "lakeArea": {
-          "bits": "405ec00000000000",
-          "value": 123
-        },
-        "overflow": {
-          "bits": "40549ba9c0000000",
-          "value": 82.43223571777344
-        },
-        "rained": {
-          "bits": "406cc8c000000000",
-          "value": 230.2734375
-        },
-        "storedVolume": {
-          "bits": "40627aeb20000000",
-          "value": 147.84120178222656
-        }
+        "seed": 1,
+        "ticks": 400
       },
-      "seed": 1,
-      "ticks": 400
+      "2": {
+        "agents": [],
+        "metrics": {
+          "drained": {
+            "bits": "4054bf0f00000000",
+            "value": 82.98529052734375
+          },
+          "floodedArea": {
+            "bits": "4039000000000000",
+            "value": 25
+          },
+          "lakeArea": {
+            "bits": "405e400000000000",
+            "value": 121
+          },
+          "overflow": {
+            "bits": "40552f4bc0000000",
+            "value": 84.73899841308594
+          },
+          "rained": {
+            "bits": "406cc8c000000000",
+            "value": 230.2734375
+          },
+          "storedVolume": {
+            "bits": "4062311a20000000",
+            "value": 145.53443908691406
+          }
+        },
+        "seed": 2,
+        "ticks": 400
+      },
+      "3": {
+        "agents": [],
+        "metrics": {
+          "drained": {
+            "bits": "4054c98e40000000",
+            "value": 83.14930725097656
+          },
+          "floodedArea": {
+            "bits": "403b000000000000",
+            "value": 27
+          },
+          "lakeArea": {
+            "bits": "405dc00000000000",
+            "value": 119
+          },
+          "overflow": {
+            "bits": "40553a4380000000",
+            "value": 84.91036987304688
+          },
+          "rained": {
+            "bits": "406cc8c000000000",
+            "value": 230.2734375
+          },
+          "storedVolume": {
+            "bits": "40622b9e40000000",
+            "value": 145.36306762695312
+          }
+        },
+        "seed": 3,
+        "ticks": 400
+      }
     },
     "sandpile": {
-      "agents": [],
-      "metrics": {
-        "avalanche": {
-          "bits": "3ff0000000000000",
-          "value": 1
+      "1": {
+        "agents": [],
+        "metrics": {
+          "avalanche": {
+            "bits": "3ff0000000000000",
+            "value": 1
+          },
+          "grains": {
+            "bits": "40927c0000000000",
+            "value": 1183
+          },
+          "lost": {
+            "bits": "4058800000000000",
+            "value": 98
+          },
+          "topplings": {
+            "bits": "40a05a0000000000",
+            "value": 2093
+          }
         },
-        "grains": {
-          "bits": "40927c0000000000",
-          "value": 1183
-        },
-        "lost": {
-          "bits": "4058800000000000",
-          "value": 98
-        },
-        "topplings": {
-          "bits": "40a05a0000000000",
-          "value": 2093
-        }
+        "seed": 1,
+        "ticks": 2000
       },
-      "seed": 1,
-      "ticks": 2000
+      "2": {
+        "agents": [],
+        "metrics": {
+          "avalanche": {
+            "bits": "4000000000000000",
+            "value": 2
+          },
+          "grains": {
+            "bits": "4092780000000000",
+            "value": 1182
+          },
+          "lost": {
+            "bits": "405d800000000000",
+            "value": 118
+          },
+          "topplings": {
+            "bits": "40a0760000000000",
+            "value": 2107
+          }
+        },
+        "seed": 2,
+        "ticks": 2000
+      },
+      "3": {
+        "agents": [],
+        "metrics": {
+          "avalanche": {
+            "bits": "4014000000000000",
+            "value": 5
+          },
+          "grains": {
+            "bits": "4092780000000000",
+            "value": 1182
+          },
+          "lost": {
+            "bits": "405c800000000000",
+            "value": 114
+          },
+          "topplings": {
+            "bits": "40a2d80000000000",
+            "value": 2412
+          }
+        },
+        "seed": 3,
+        "ticks": 2000
+      }
     },
     "seed-dispersal": {
-      "agents": [
-        {
-          "colour": "32de5b762382f9c7",
-          "count": 2146,
-          "heading": "cbf29ce484222325",
-          "kind": "plant",
-          "positions": "1edc413bf997e5b2",
-          "size": "cbf29ce484222325",
-          "slots": "17f048666d18a2ff"
-        }
-      ],
-      "metrics": {
-        "clumping": {
-          "bits": "3fe0941b659e37a8",
-          "value": 0.5180794701316147
+      "1": {
+        "agents": [
+          {
+            "colour": "32de5b762382f9c7",
+            "count": 2146,
+            "heading": "cbf29ce484222325",
+            "kind": "plant",
+            "positions": "1edc413bf997e5b2",
+            "size": "cbf29ce484222325",
+            "slots": "17f048666d18a2ff"
+          }
+        ],
+        "metrics": {
+          "clumping": {
+            "bits": "3fe0941b659e37a8",
+            "value": 0.5180794701316147
+          },
+          "meanDrift": {
+            "bits": "3fb705f6ef0f8207",
+            "value": 0.08993476234855545
+          },
+          "meanFlight": {
+            "bits": "400db8e30d74fac9",
+            "value": 3.7152768184017515
+          },
+          "population": {
+            "bits": "40a0c40000000000",
+            "value": 2146
+          }
         },
-        "meanDrift": {
-          "bits": "3fb705f6ef0f8207",
-          "value": 0.08993476234855545
-        },
-        "meanFlight": {
-          "bits": "400db8e30d74fac9",
-          "value": 3.7152768184017515
-        },
-        "population": {
-          "bits": "40a0c40000000000",
-          "value": 2146
-        }
+        "seed": 1,
+        "ticks": 200
       },
-      "seed": 1,
-      "ticks": 200
+      "2": {
+        "agents": [
+          {
+            "colour": "a98e9dc1cc0e53e8",
+            "count": 2164,
+            "heading": "cbf29ce484222325",
+            "kind": "plant",
+            "positions": "1cfbed4bd050f953",
+            "size": "cbf29ce484222325",
+            "slots": "0cddbef73b560597"
+          }
+        ],
+        "metrics": {
+          "clumping": {
+            "bits": "3fe0826b4815e9c2",
+            "value": 0.5159202964708174
+          },
+          "meanDrift": {
+            "bits": "3fa89b3578aa59e8",
+            "value": 0.04805914972273567
+          },
+          "meanFlight": {
+            "bits": "400d0b7769e34472",
+            "value": 3.630598857162618
+          },
+          "population": {
+            "bits": "40a0e80000000000",
+            "value": 2164
+          }
+        },
+        "seed": 2,
+        "ticks": 200
+      },
+      "3": {
+        "agents": [
+          {
+            "colour": "05483788ef3b2ed5",
+            "count": 2161,
+            "heading": "cbf29ce484222325",
+            "kind": "plant",
+            "positions": "f948b4ac04692793",
+            "size": "cbf29ce484222325",
+            "slots": "76d86d816097ab9b"
+          }
+        ],
+        "metrics": {
+          "clumping": {
+            "bits": "3fe0855a096ca471",
+            "value": 0.5162782844610218
+          },
+          "meanDrift": {
+            "bits": "3f8d6105915adc94",
+            "value": 0.014345210550670985
+          },
+          "meanFlight": {
+            "bits": "400cd5b1eead0de9",
+            "value": 3.604343285232734
+          },
+          "population": {
+            "bits": "40a0e20000000000",
+            "value": 2161
+          }
+        },
+        "seed": 3,
+        "ticks": 200
+      }
     },
     "segregation": {
-      "agents": [],
-      "metrics": {
-        "agents": {
-          "bits": "408cf00000000000",
-          "value": 926
+      "1": {
+        "agents": [],
+        "metrics": {
+          "agents": {
+            "bits": "408cf00000000000",
+            "value": 926
+          },
+          "segregation": {
+            "bits": "3fe8db5572fd9d53",
+            "value": 0.776774143782783
+          },
+          "unhappy": {
+            "bits": "0000000000000000",
+            "value": 0
+          }
         },
-        "segregation": {
-          "bits": "3fe8db5572fd9d53",
-          "value": 0.776774143782783
-        },
-        "unhappy": {
-          "bits": "0000000000000000",
-          "value": 0
-        }
+        "seed": 1,
+        "ticks": 40
       },
-      "seed": 1,
-      "ticks": 40
+      "2": {
+        "agents": [],
+        "metrics": {
+          "agents": {
+            "bits": "408ca80000000000",
+            "value": 917
+          },
+          "segregation": {
+            "bits": "3fe7c497a5533fad",
+            "value": 0.7427480916030526
+          },
+          "unhappy": {
+            "bits": "0000000000000000",
+            "value": 0
+          }
+        },
+        "seed": 2,
+        "ticks": 40
+      },
+      "3": {
+        "agents": [],
+        "metrics": {
+          "agents": {
+            "bits": "408c900000000000",
+            "value": 914
+          },
+          "segregation": {
+            "bits": "3fe7ec9a189d9dfe",
+            "value": 0.7476320725226626
+          },
+          "unhappy": {
+            "bits": "0000000000000000",
+            "value": 0
+          }
+        },
+        "seed": 3,
+        "ticks": 40
+      }
     },
     "slime-mould": {
-      "agents": [
-        {
-          "colour": "cbf29ce484222325",
-          "count": 80,
-          "heading": "cbf29ce484222325",
-          "kind": "slime",
-          "positions": "138625bafd752719",
-          "size": "cbf29ce484222325",
-          "slots": "fafbce225ba8f910"
-        }
-      ],
-      "metrics": {
-        "largestAggregate": {
-          "bits": "3fd0000000000000",
-          "value": 0.25
+      "1": {
+        "agents": [
+          {
+            "colour": "cbf29ce484222325",
+            "count": 80,
+            "heading": "cbf29ce484222325",
+            "kind": "slime",
+            "positions": "138625bafd752719",
+            "size": "cbf29ce484222325",
+            "slots": "fafbce225ba8f910"
+          }
+        ],
+        "metrics": {
+          "largestAggregate": {
+            "bits": "3fd0000000000000",
+            "value": 0.25
+          },
+          "meanNearestNeighbour": {
+            "bits": "3feda072ed6bbeba",
+            "value": 0.9258360516668838
+          }
         },
-        "meanNearestNeighbour": {
-          "bits": "3feda072ed6bbeba",
-          "value": 0.9258360516668838
-        }
+        "seed": 1,
+        "ticks": 100
       },
-      "seed": 1,
-      "ticks": 100
+      "2": {
+        "agents": [
+          {
+            "colour": "cbf29ce484222325",
+            "count": 80,
+            "heading": "cbf29ce484222325",
+            "kind": "slime",
+            "positions": "fa02e6744790eb6b",
+            "size": "cbf29ce484222325",
+            "slots": "fafbce225ba8f910"
+          }
+        ],
+        "metrics": {
+          "largestAggregate": {
+            "bits": "3fd0cccccccccccd",
+            "value": 0.2625
+          },
+          "meanNearestNeighbour": {
+            "bits": "3fe9490489ae7a18",
+            "value": 0.790163296613005
+          }
+        },
+        "seed": 2,
+        "ticks": 100
+      },
+      "3": {
+        "agents": [
+          {
+            "colour": "cbf29ce484222325",
+            "count": 80,
+            "heading": "cbf29ce484222325",
+            "kind": "slime",
+            "positions": "ef1e18694941469c",
+            "size": "cbf29ce484222325",
+            "slots": "fafbce225ba8f910"
+          }
+        ],
+        "metrics": {
+          "largestAggregate": {
+            "bits": "3fd3333333333333",
+            "value": 0.3
+          },
+          "meanNearestNeighbour": {
+            "bits": "3feb7ecabed11f23",
+            "value": 0.8592275359050955
+          }
+        },
+        "seed": 3,
+        "ticks": 100
+      }
     },
     "sugarscape": {
-      "agents": [
-        {
-          "colour": "b8b7135b3066128f",
-          "count": 82,
-          "heading": "cbf29ce484222325",
-          "kind": "agent",
-          "positions": "aa221708013a2188",
-          "size": "fccbc1e1bbd25de0",
-          "slots": "5f0eefe9d226adf9"
-        }
-      ],
-      "metrics": {
-        "gini": {
-          "bits": "3fd73145b3744d1c",
-          "value": 0.3623823406680502
+      "1": {
+        "agents": [
+          {
+            "colour": "b8b7135b3066128f",
+            "count": 82,
+            "heading": "cbf29ce484222325",
+            "kind": "agent",
+            "positions": "aa221708013a2188",
+            "size": "fccbc1e1bbd25de0",
+            "slots": "5f0eefe9d226adf9"
+          }
+        ],
+        "metrics": {
+          "gini": {
+            "bits": "3fd73145b3744d1c",
+            "value": 0.3623823406680502
+          },
+          "mean_wealth": {
+            "bits": "405a8d44aed44aed",
+            "value": 106.20731707317073
+          },
+          "population": {
+            "bits": "4054800000000000",
+            "value": 82
+          },
+          "sugar": {
+            "bits": "4090e40000000000",
+            "value": 1081
+          }
         },
-        "mean_wealth": {
-          "bits": "405a8d44aed44aed",
-          "value": 106.20731707317073
-        },
-        "population": {
-          "bits": "4054800000000000",
-          "value": 82
-        },
-        "sugar": {
-          "bits": "4090e40000000000",
-          "value": 1081
-        }
+        "seed": 1,
+        "ticks": 100
       },
-      "seed": 1,
-      "ticks": 100
+      "2": {
+        "agents": [
+          {
+            "colour": "21d08c7168317056",
+            "count": 114,
+            "heading": "cbf29ce484222325",
+            "kind": "agent",
+            "positions": "de122699d1f134de",
+            "size": "bc2528d96619f490",
+            "slots": "f153eb9e4833df20"
+          }
+        ],
+        "metrics": {
+          "gini": {
+            "bits": "3fd9b9ea995fafa8",
+            "value": 0.4019724366942179
+          },
+          "mean_wealth": {
+            "bits": "405971674c59d316",
+            "value": 101.7719298245614
+          },
+          "population": {
+            "bits": "405c800000000000",
+            "value": 114
+          },
+          "sugar": {
+            "bits": "40905c0000000000",
+            "value": 1047
+          }
+        },
+        "seed": 2,
+        "ticks": 100
+      },
+      "3": {
+        "agents": [
+          {
+            "colour": "d1ff2d4f73f202e5",
+            "count": 101,
+            "heading": "cbf29ce484222325",
+            "kind": "agent",
+            "positions": "ea0ec746edf5641a",
+            "size": "4f4737e66bbcc02c",
+            "slots": "ed3ce51aab100d00"
+          }
+        ],
+        "metrics": {
+          "gini": {
+            "bits": "3fd8433434515a00",
+            "value": 0.3791018019595924
+          },
+          "mean_wealth": {
+            "bits": "405c8b67ebb9079b",
+            "value": 114.17821782178218
+          },
+          "population": {
+            "bits": "4059400000000000",
+            "value": 101
+          },
+          "sugar": {
+            "bits": "4091800000000000",
+            "value": 1120
+          }
+        },
+        "seed": 3,
+        "ticks": 100
+      }
     },
     "termites": {
-      "agents": [
-        {
-          "colour": "f91da3e53ec44c65",
-          "count": 40,
-          "heading": "cbf29ce484222325",
-          "kind": "termite",
-          "positions": "29546577ae596617",
-          "size": "cbf29ce484222325",
-          "slots": "013391d1a4d3b8d0"
-        }
-      ],
-      "metrics": {
-        "chips": {
-          "bits": "4060800000000000",
-          "value": 132
+      "1": {
+        "agents": [
+          {
+            "colour": "f91da3e53ec44c65",
+            "count": 40,
+            "heading": "cbf29ce484222325",
+            "kind": "termite",
+            "positions": "29546577ae596617",
+            "size": "cbf29ce484222325",
+            "slots": "013391d1a4d3b8d0"
+          }
+        ],
+        "metrics": {
+          "chips": {
+            "bits": "4060800000000000",
+            "value": 132
+          },
+          "clusters": {
+            "bits": "4035000000000000",
+            "value": 21
+          },
+          "meanPileSize": {
+            "bits": "4014924924924925",
+            "value": 5.142857142857143
+          }
         },
-        "clusters": {
-          "bits": "4035000000000000",
-          "value": 21
-        },
-        "meanPileSize": {
-          "bits": "4014924924924925",
-          "value": 5.142857142857143
-        }
+        "seed": 1,
+        "ticks": 200
       },
-      "seed": 1,
-      "ticks": 200
+      "2": {
+        "agents": [
+          {
+            "colour": "fea44b5f60c52c25",
+            "count": 40,
+            "heading": "cbf29ce484222325",
+            "kind": "termite",
+            "positions": "8d2cb7635bb1dfc4",
+            "size": "cbf29ce484222325",
+            "slots": "013391d1a4d3b8d0"
+          }
+        ],
+        "metrics": {
+          "chips": {
+            "bits": "4059c00000000000",
+            "value": 103
+          },
+          "clusters": {
+            "bits": "4033000000000000",
+            "value": 19
+          },
+          "meanPileSize": {
+            "bits": "4010a1af286bca1b",
+            "value": 4.157894736842105
+          }
+        },
+        "seed": 2,
+        "ticks": 200
+      },
+      "3": {
+        "agents": [
+          {
+            "colour": "ad68c1ca306d04f8",
+            "count": 40,
+            "heading": "cbf29ce484222325",
+            "kind": "termite",
+            "positions": "3f086b037788b89c",
+            "size": "cbf29ce484222325",
+            "slots": "013391d1a4d3b8d0"
+          }
+        ],
+        "metrics": {
+          "chips": {
+            "bits": "405d800000000000",
+            "value": 118
+          },
+          "clusters": {
+            "bits": "4030000000000000",
+            "value": 16
+          },
+          "meanPileSize": {
+            "bits": "4018400000000000",
+            "value": 6.0625
+          }
+        },
+        "seed": 3,
+        "ticks": 200
+      }
     },
     "terrain-dig": {
-      "agents": [
-        {
-          "colour": "598641edfc696a25",
-          "count": 8,
-          "heading": "cbf29ce484222325",
-          "kind": "digger",
-          "positions": "6894938948387acb",
-          "size": "cbf29ce484222325",
-          "slots": "20062299e1827990"
-        }
-      ],
-      "metrics": {
-        "deepest": {
-          "bits": "4008000000000000",
-          "value": 3
+      "1": {
+        "agents": [
+          {
+            "colour": "598641edfc696a25",
+            "count": 8,
+            "heading": "cbf29ce484222325",
+            "kind": "digger",
+            "positions": "6894938948387acb",
+            "size": "cbf29ce484222325",
+            "slots": "20062299e1827990"
+          }
+        ],
+        "metrics": {
+          "deepest": {
+            "bits": "4008000000000000",
+            "value": 3
+          },
+          "dug_volume": {
+            "bits": "406e000000000000",
+            "value": 240
+          },
+          "edits": {
+            "bits": "4071200000000000",
+            "value": 274
+          }
         },
-        "dug_volume": {
-          "bits": "406e000000000000",
-          "value": 240
-        },
-        "edits": {
-          "bits": "4071200000000000",
-          "value": 274
-        }
+        "seed": 1,
+        "ticks": 120
       },
-      "seed": 1,
-      "ticks": 120
+      "2": {
+        "agents": [
+          {
+            "colour": "598641edfc696a25",
+            "count": 8,
+            "heading": "cbf29ce484222325",
+            "kind": "digger",
+            "positions": "3e5757a6e79e4b61",
+            "size": "cbf29ce484222325",
+            "slots": "20062299e1827990"
+          }
+        ],
+        "metrics": {
+          "deepest": {
+            "bits": "400a000000000000",
+            "value": 3.25
+          },
+          "dug_volume": {
+            "bits": "406e000000000000",
+            "value": 240
+          },
+          "edits": {
+            "bits": "4076800000000000",
+            "value": 360
+          }
+        },
+        "seed": 2,
+        "ticks": 120
+      },
+      "3": {
+        "agents": [
+          {
+            "colour": "598641edfc696a25",
+            "count": 8,
+            "heading": "cbf29ce484222325",
+            "kind": "digger",
+            "positions": "d080b372788dff34",
+            "size": "cbf29ce484222325",
+            "slots": "20062299e1827990"
+          }
+        ],
+        "metrics": {
+          "deepest": {
+            "bits": "4002000000000000",
+            "value": 2.25
+          },
+          "dug_volume": {
+            "bits": "406e000000000000",
+            "value": 240
+          },
+          "edits": {
+            "bits": "407a200000000000",
+            "value": 418
+          }
+        },
+        "seed": 3,
+        "ticks": 120
+      }
     },
     "traffic": {
-      "agents": [],
-      "metrics": {
-        "cars": {
-          "bits": "4034000000000000",
-          "value": 20
+      "1": {
+        "agents": [],
+        "metrics": {
+          "cars": {
+            "bits": "4034000000000000",
+            "value": 20
+          },
+          "flow": {
+            "bits": "3fe1eb851eb851ec",
+            "value": 0.56
+          },
+          "jams": {
+            "bits": "4008000000000000",
+            "value": 3
+          },
+          "meanSpeed": {
+            "bits": "4006666666666666",
+            "value": 2.8
+          }
         },
-        "flow": {
-          "bits": "3fe1eb851eb851ec",
-          "value": 0.56
-        },
-        "jams": {
-          "bits": "4008000000000000",
-          "value": 3
-        },
-        "meanSpeed": {
-          "bits": "4006666666666666",
-          "value": 2.8
-        }
+        "seed": 1,
+        "ticks": 100
       },
-      "seed": 1,
-      "ticks": 100
+      "2": {
+        "agents": [],
+        "metrics": {
+          "cars": {
+            "bits": "4034000000000000",
+            "value": 20
+          },
+          "flow": {
+            "bits": "3fdf5c28f5c28f5c",
+            "value": 0.49
+          },
+          "jams": {
+            "bits": "3ff0000000000000",
+            "value": 1
+          },
+          "meanSpeed": {
+            "bits": "400399999999999a",
+            "value": 2.45
+          }
+        },
+        "seed": 2,
+        "ticks": 100
+      },
+      "3": {
+        "agents": [],
+        "metrics": {
+          "cars": {
+            "bits": "4034000000000000",
+            "value": 20
+          },
+          "flow": {
+            "bits": "3fe199999999999a",
+            "value": 0.55
+          },
+          "jams": {
+            "bits": "4000000000000000",
+            "value": 2
+          },
+          "meanSpeed": {
+            "bits": "4006000000000000",
+            "value": 2.75
+          }
+        },
+        "seed": 3,
+        "ticks": 100
+      }
     },
     "virus": {
-      "agents": [],
-      "metrics": {
-        "attack_rate": {
-          "bits": "3fedd70a3d70a3d7",
-          "value": 0.9325
+      "1": {
+        "agents": [],
+        "metrics": {
+          "attack_rate": {
+            "bits": "3fedd70a3d70a3d7",
+            "value": 0.9325
+          },
+          "infected": {
+            "bits": "4046000000000000",
+            "value": 44
+          },
+          "population": {
+            "bits": "4079000000000000",
+            "value": 400
+          },
+          "recovered": {
+            "bits": "4074900000000000",
+            "value": 329
+          },
+          "susceptible": {
+            "bits": "403b000000000000",
+            "value": 27
+          }
         },
-        "infected": {
-          "bits": "4046000000000000",
-          "value": 44
-        },
-        "population": {
-          "bits": "4079000000000000",
-          "value": 400
-        },
-        "recovered": {
-          "bits": "4074900000000000",
-          "value": 329
-        },
-        "susceptible": {
-          "bits": "403b000000000000",
-          "value": 27
-        }
+        "seed": 1,
+        "ticks": 60
       },
-      "seed": 1,
-      "ticks": 60
+      "2": {
+        "agents": [],
+        "metrics": {
+          "attack_rate": {
+            "bits": "3fedc28f5c28f5c3",
+            "value": 0.93
+          },
+          "infected": {
+            "bits": "4026000000000000",
+            "value": 11
+          },
+          "population": {
+            "bits": "4079000000000000",
+            "value": 400
+          },
+          "recovered": {
+            "bits": "4076900000000000",
+            "value": 361
+          },
+          "susceptible": {
+            "bits": "403c000000000000",
+            "value": 28
+          }
+        },
+        "seed": 2,
+        "ticks": 60
+      },
+      "3": {
+        "agents": [],
+        "metrics": {
+          "attack_rate": {
+            "bits": "3fef70a3d70a3d71",
+            "value": 0.9825
+          },
+          "infected": {
+            "bits": "403c000000000000",
+            "value": 28
+          },
+          "population": {
+            "bits": "4079000000000000",
+            "value": 400
+          },
+          "recovered": {
+            "bits": "4076d00000000000",
+            "value": 365
+          },
+          "susceptible": {
+            "bits": "401c000000000000",
+            "value": 7
+          }
+        },
+        "seed": 3,
+        "ticks": 60
+      }
     },
     "voting": {
-      "agents": [],
-      "metrics": {
-        "consensus": {
-          "bits": "0000000000000000",
-          "value": 0
+      "1": {
+        "agents": [],
+        "metrics": {
+          "consensus": {
+            "bits": "0000000000000000",
+            "value": 0
+          },
+          "interface": {
+            "bits": "3fcd800000000000",
+            "value": 0.23046875
+          },
+          "share": {
+            "bits": "3fce800000000000",
+            "value": 0.23828125
+          }
         },
-        "interface": {
-          "bits": "3fcd800000000000",
-          "value": 0.23046875
-        },
-        "share": {
-          "bits": "3fce800000000000",
-          "value": 0.23828125
-        }
+        "seed": 1,
+        "ticks": 100
       },
-      "seed": 1,
-      "ticks": 100
+      "2": {
+        "agents": [],
+        "metrics": {
+          "consensus": {
+            "bits": "0000000000000000",
+            "value": 0
+          },
+          "interface": {
+            "bits": "3fcb600000000000",
+            "value": 0.2138671875
+          },
+          "share": {
+            "bits": "3fcba00000000000",
+            "value": 0.2158203125
+          }
+        },
+        "seed": 2,
+        "ticks": 100
+      },
+      "3": {
+        "agents": [],
+        "metrics": {
+          "consensus": {
+            "bits": "0000000000000000",
+            "value": 0
+          },
+          "interface": {
+            "bits": "3fcef00000000000",
+            "value": 0.24169921875
+          },
+          "share": {
+            "bits": "3fe0a00000000000",
+            "value": 0.51953125
+          }
+        },
+        "seed": 3,
+        "ticks": 100
+      }
     },
     "watershed": {
-      "agents": [],
-      "metrics": {
-        "basins": {
-          "bits": "4042000000000000",
-          "value": 36
+      "1": {
+        "agents": [],
+        "metrics": {
+          "basins": {
+            "bits": "4042000000000000",
+            "value": 36
+          },
+          "divideShare": {
+            "bits": "3fe5800000000000",
+            "value": 0.671875
+          },
+          "drained": {
+            "bits": "4094576a30000000",
+            "value": 1301.8536987304688
+          },
+          "largestShare": {
+            "bits": "3fd51c71c71c71c7",
+            "value": 0.3298611111111111
+          },
+          "seaShare": {
+            "bits": "3fd51c71c71c71c7",
+            "value": 0.3298611111111111
+          },
+          "stored": {
+            "bits": "407a932740000000",
+            "value": 425.19708251953125
+          },
+          "unsettled": {
+            "bits": "0000000000000000",
+            "value": 0
+          }
         },
-        "divideShare": {
-          "bits": "3fe5800000000000",
-          "value": 0.671875
-        },
-        "drained": {
-          "bits": "4094576a30000000",
-          "value": 1301.8536987304688
-        },
-        "largestShare": {
-          "bits": "3fd51c71c71c71c7",
-          "value": 0.3298611111111111
-        },
-        "seaShare": {
-          "bits": "3fd51c71c71c71c7",
-          "value": 0.3298611111111111
-        },
-        "stored": {
-          "bits": "407a932740000000",
-          "value": 425.19708251953125
-        },
-        "unsettled": {
-          "bits": "0000000000000000",
-          "value": 0
-        }
+        "seed": 1,
+        "ticks": 300
       },
-      "seed": 1,
-      "ticks": 300
+      "2": {
+        "agents": [],
+        "metrics": {
+          "basins": {
+            "bits": "4042800000000000",
+            "value": 37
+          },
+          "divideShare": {
+            "bits": "3fe69c71c71c71c7",
+            "value": 0.7065972222222222
+          },
+          "drained": {
+            "bits": "4091b5cbc0000000",
+            "value": 1133.448974609375
+          },
+          "largestShare": {
+            "bits": "3fd1555555555555",
+            "value": 0.2708333333333333
+          },
+          "seaShare": {
+            "bits": "3fd1555555555555",
+            "value": 0.2708333333333333
+          },
+          "stored": {
+            "bits": "40828cd080000000",
+            "value": 593.601806640625
+          },
+          "unsettled": {
+            "bits": "0000000000000000",
+            "value": 0
+          }
+        },
+        "seed": 2,
+        "ticks": 300
+      },
+      "3": {
+        "agents": [],
+        "metrics": {
+          "basins": {
+            "bits": "4044000000000000",
+            "value": 40
+          },
+          "divideShare": {
+            "bits": "3fe52aaaaaaaaaab",
+            "value": 0.6614583333333334
+          },
+          "drained": {
+            "bits": "4095026430000000",
+            "value": 1344.5978393554688
+          },
+          "largestShare": {
+            "bits": "3fd8000000000000",
+            "value": 0.375
+          },
+          "seaShare": {
+            "bits": "3fd8000000000000",
+            "value": 0.375
+          },
+          "stored": {
+            "bits": "4077e73f40000000",
+            "value": 382.45294189453125
+          },
+          "unsettled": {
+            "bits": "0000000000000000",
+            "value": 0
+          }
+        },
+        "seed": 3,
+        "ticks": 300
+      }
     }
   },
   "crossLanguageModels": {
