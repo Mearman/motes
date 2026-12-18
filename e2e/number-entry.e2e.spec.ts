@@ -122,7 +122,7 @@ test("a size outside the range its model declares is refused with a message, and
     await size.fill(text);
     await expect(size, text).toHaveAttribute("aria-invalid", "true");
     await expect(
-      page.getByText("The size must be a whole number from 4 to 128."),
+      page.getByRole("tooltip").getByText("The size must be a whole number from 4 to 128."),
       text,
     ).toBeVisible();
     await page.waitForTimeout(ADDRESS_MS / 10);
