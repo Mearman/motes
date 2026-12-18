@@ -13,11 +13,20 @@ const MODEL = "sandpile";
 const OPEN_MS = 60_000;
 /** How long the address may take to follow a change: it is rewritten after a short pause. */
 const ADDRESS_MS = 10_000;
-/** Text a number field does not take, and numbers beyond what it declares. */
+/** How long to wait, after a refused entry, for an address change that a taken entry would have made. */
+const REFUSAL_SETTLE_MS = 1000;
+/** A seed the field takes, and the greatest seed it takes. */
+const SEED = 77;
+const SEED_MAX = 4_294_967_295;
+/** Text the seed field does not take: not a number, negative, fractional, beyond the greatest seed. */
 const REFUSED_SEEDS = ["abc", "-5", "1.5", "123456789012345678901"] as const;
-/** The size the model declares as its default, in `src/models/documents/sandpile.json`. */
+/** The size the model declares as its default, and one inside its range, in `src/models/documents/sandpile.json`. */
 const DEFAULT_SIZE = 24;
+const TAKEN_SIZE = 40;
+/** Text and numbers the size field does not take: below the least, above the greatest, not a number. */
 const REFUSED_SIZES = ["0", "3", "5000", "x"] as const;
+const SEED_MESSAGE = "The seed must be a whole number from 0 to 4294967295.";
+const SIZE_MESSAGE = "The size must be a whole number from 4 to 128.";
 
 /**
  * Opens a model and waits for its world.
@@ -41,16 +50,15 @@ async function stateOf(page: Page): Promise<ViewerState | undefined> {
 }
 
 /**
- * The width a run button's word needs beyond the width it has, which is positive when the word is cut off.
- * @param page - The page.
+ * Run in the page: how many pixels of a run button's word are cut off by the button. Page script, as text: the checks are compiled without the DOM's types.
  * @param name - The button's accessible name.
- * @returns How many pixels of the word are cut off.
+ * @returns The script.
  */
-async function cutOff(page: Page, name: "Pause" | "Play"): Promise<number> {
-  const label = page.getByRole("button", { exact: true, name }).locator(".mantine-Button-label");
-  await expect(label).toBeVisible();
-
-  return label.evaluate((element) => element.scrollWidth - element.clientWidth);
+function cutOffScript(name: string): string {
+  return `(() => {
+    const label = document.querySelector('button[aria-label="${name}"] .mantine-Button-label');
+    return label.scrollWidth - label.clientWidth;
+  })()`;
 }
 
 for (const scheme of SCHEMES) {
@@ -59,39 +67,44 @@ for (const scheme of SCHEMES) {
   }) => {
     await page.emulateMedia({ colorScheme: scheme });
     await open(page);
-    expect(await cutOff(page, "Play")).toBeLessThanOrEqual(0);
-    await page.getByRole("button", { exact: true, name: "Play" }).click();
-    expect(await cutOff(page, "Pause")).toBeLessThanOrEqual(0);
+    const play = page.getByRole("button", { exact: true, name: "Play" });
+    await expect(play).toBeVisible();
+    expect(await page.evaluate<number>(cutOffScript("Play"))).toBeLessThanOrEqual(0);
+    await play.click();
+    await expect(page.getByRole("button", { exact: true, name: "Pause" })).toBeVisible();
+    expect(await page.evaluate<number>(cutOffScript("Pause"))).toBeLessThanOrEqual(0);
   });
 }
 
-test("a seed that is not a whole number from 0 to 4294967295 is refused with a message, and the seed stays", async ({
-  page,
-}) => {
+test("a seed the field takes reaches the address", async ({ page }) => {
   await open(page);
   const seed = page.getByRole("textbox", { name: "Seed" });
-  await seed.fill("77");
-  await expect.poll(async () => (await stateOf(page))?.seed, { timeout: ADDRESS_MS }).toBe(77);
+  await seed.fill(String(SEED));
+  await expect.poll(async () => (await stateOf(page))?.seed, { timeout: ADDRESS_MS }).toBe(SEED);
   await expect(seed).not.toHaveAttribute("aria-invalid", "true");
 
-  for (const text of REFUSED_SEEDS) {
-    await seed.fill(text);
-    await expect(seed, text).toHaveAttribute("aria-invalid", "true");
-    await expect(
-      page.getByRole("tooltip").getByText("The seed must be a whole number from 0 to 4294967295."),
-      text,
-    ).toBeVisible();
-    // The address follows a change after a short pause, so a seed taken from this text would show by now.
-    await page.waitForTimeout(ADDRESS_MS / 10);
-    expect((await stateOf(page))?.seed, text).toBe(77);
-  }
-
-  await seed.fill("4294967295");
+  await seed.fill(String(SEED_MAX));
   await expect(seed).not.toHaveAttribute("aria-invalid", "true");
   await expect
     .poll(async () => (await stateOf(page))?.seed, { timeout: ADDRESS_MS })
-    .toBe(4_294_967_295);
+    .toBe(SEED_MAX);
 });
+
+for (const text of REFUSED_SEEDS) {
+  test(`the seed "${text}" is refused with a message, and the seed stays`, async ({ page }) => {
+    await open(page);
+    const seed = page.getByRole("textbox", { name: "Seed" });
+    await seed.fill(String(SEED));
+    await expect.poll(async () => (await stateOf(page))?.seed, { timeout: ADDRESS_MS }).toBe(SEED);
+
+    await seed.fill(text);
+    await expect(seed).toHaveAttribute("aria-invalid", "true");
+    await expect(page.getByRole("tooltip").getByText(SEED_MESSAGE)).toBeVisible();
+    // The address follows a change after a short pause, so a seed taken from this text would show by now.
+    await page.waitForTimeout(REFUSAL_SETTLE_MS);
+    expect((await stateOf(page))?.seed).toBe(SEED);
+  });
+}
 
 test("rerolling the seed replaces a refused entry with the new seed", async ({ page }) => {
   await open(page);
@@ -102,39 +115,37 @@ test("rerolling the seed replaces a refused entry with the new seed", async ({ p
   await page.getByRole("button", { name: "Reroll the seed" }).click();
   await expect(seed).not.toHaveAttribute("aria-invalid", "true");
   await expect(seed).toHaveValue(/^\d+$/u);
-  await expect(page.getByText("The seed must be a whole number from 0 to 4294967295.")).toHaveCount(
-    0,
-  );
+  await expect(page.getByText(SEED_MESSAGE)).toHaveCount(0);
 });
 
-test("a size outside the range its model declares is refused with a message, and the world keeps its size", async ({
-  page,
-}) => {
+test("a size inside the range its model declares reaches the address", async ({ page }) => {
   await open(page);
   const size = page.getByRole("textbox", { name: "size" });
-  // The address holds the run once the viewer has written it, a moment after the world is built.
-  await expect
-    .poll(async () => (await stateOf(page))?.values["size"], { timeout: ADDRESS_MS })
-    .toBe(DEFAULT_SIZE);
-  const before = DEFAULT_SIZE;
-
-  for (const text of REFUSED_SIZES) {
-    await size.fill(text);
-    await expect(size, text).toHaveAttribute("aria-invalid", "true");
-    await expect(
-      page.getByRole("tooltip").getByText("The size must be a whole number from 4 to 128."),
-      text,
-    ).toBeVisible();
-    await page.waitForTimeout(ADDRESS_MS / 10);
-    expect((await stateOf(page))?.values["size"], text).toBe(before);
-  }
-
-  await size.fill("40");
+  await size.fill(String(TAKEN_SIZE));
   await expect(size).not.toHaveAttribute("aria-invalid", "true");
   await expect
-    .poll(async () => (await stateOf(page))?.values["size"], { timeout: ADDRESS_MS })
-    .toBe(40);
+    .poll(async () => (await stateOf(page))?.values.size, { timeout: ADDRESS_MS })
+    .toBe(TAKEN_SIZE);
 });
+
+for (const text of REFUSED_SIZES) {
+  test(`the size "${text}" is refused with a message, and the world keeps its size`, async ({
+    page,
+  }) => {
+    await open(page);
+    // The address holds the run once the viewer has written it, a moment after the world is built.
+    await expect
+      .poll(async () => (await stateOf(page))?.values.size, { timeout: ADDRESS_MS })
+      .toBe(DEFAULT_SIZE);
+    const size = page.getByRole("textbox", { name: "size" });
+
+    await size.fill(text);
+    await expect(size).toHaveAttribute("aria-invalid", "true");
+    await expect(page.getByRole("tooltip").getByText(SIZE_MESSAGE)).toBeVisible();
+    await page.waitForTimeout(REFUSAL_SETTLE_MS);
+    expect((await stateOf(page))?.values.size).toBe(DEFAULT_SIZE);
+  });
+}
 
 test("the command palette lists the workbench's commands before anything is typed", async ({
   page,
@@ -142,23 +153,21 @@ test("the command palette lists the workbench's commands before anything is type
   await open(page);
   await page.keyboard.press("Control+K");
   await expect(page.getByRole("textbox", { name: "Search commands and models" })).toBeFocused();
-  for (const command of ["Reset the layout", "Show the events", "Copy a link to this page"]) {
-    await expect(page.getByRole("option", { name: command, exact: false }).first()).toBeAttached();
-  }
+  await expect(page.getByRole("option", { name: "Reset the layout" })).toBeAttached();
+  await expect(page.getByRole("option", { name: "Show the events" })).toBeAttached();
+  await expect(page.getByRole("option", { name: "Copy a link to this page" })).toBeAttached();
 });
 
 test("the keyboard shortcuts dialog lists the keys of the block editor", async ({ page }) => {
   await open(page);
   await page.getByRole("button", { name: "Keyboard shortcuts" }).click();
   const dialog = page.getByRole("dialog", { name: "Keyboard shortcuts" });
-  await expect(dialog.getByRole("heading", { name: "Block editor" })).toBeVisible();
-  for (const label of [
-    "Undo the last change to the blocks",
-    "Redo the change undone",
-    "Copy the selected block",
-    "Paste the copied block",
-    "Search the blocks",
-  ]) {
-    await expect(dialog.getByRole("cell", { name: label })).toBeVisible();
-  }
+  await expect(dialog.getByRole("heading", { name: /^Block editor/u })).toBeVisible();
+  await expect(
+    dialog.getByRole("cell", { name: "Undo the last change to the blocks" }),
+  ).toBeVisible();
+  await expect(dialog.getByRole("cell", { name: "Redo the change undone" })).toBeVisible();
+  await expect(dialog.getByRole("cell", { name: "Copy the selected block" })).toBeVisible();
+  await expect(dialog.getByRole("cell", { name: "Paste the copied block" })).toBeVisible();
+  await expect(dialog.getByRole("cell", { name: "Search the blocks" })).toBeVisible();
 });
