@@ -1,7 +1,7 @@
 import { Modal, Stack, Table, Text, Title } from "@mantine/core";
 import type { ReactElement } from "react";
 import type { Command } from "./commands.tsx";
-import { HOTKEYS, NAVIGATION_KEYS, VIEWER_KEYS } from "./commands.tsx";
+import { BLOCK_EDITOR_KEYS, HOTKEYS, NAVIGATION_KEYS, VIEWER_KEYS } from "./commands.tsx";
 import { ShortcutKeys } from "./shortcut-keys.tsx";
 
 /** The properties of the shortcuts dialog. */
@@ -43,7 +43,7 @@ function ShortcutSection(props: {
 }
 
 /**
- * The keyboard shortcuts: grouped into Workbench, Simulation, and Navigation sections.
+ * The keyboard shortcuts: grouped into Workbench, Simulation, Block editor and Navigation sections.
  * @param props - Whether it is open, how to close it, and the commands.
  * @returns The dialog.
  */
@@ -58,6 +58,10 @@ export function ShortcutsDialog(props: ShortcutsDialogProps): ReactElement {
     hotkey: key.keys,
     label: key.label,
   }));
+  const blockEditorRows: ShortcutRow[] = BLOCK_EDITOR_KEYS.map((key) => ({
+    hotkey: key.keys,
+    label: key.label,
+  }));
   const navigationRows: ShortcutRow[] = NAVIGATION_KEYS.map((key) => ({
     hotkey: key.keys,
     label: key.label,
@@ -68,9 +72,13 @@ export function ShortcutsDialog(props: ShortcutsDialogProps): ReactElement {
       <Stack gap="md">
         <ShortcutSection rows={workbenchRows} title="Workbench" />
         <ShortcutSection rows={simulationRows} title="Simulation (on a model page)" />
+        <ShortcutSection
+          rows={blockEditorRows}
+          title="Block editor (while the blocks have focus)"
+        />
         <ShortcutSection rows={navigationRows} title="Navigation" />
         <Text c="dimmed" size="xs">
-          Every other command is in the command palette.
+          The command palette lists every model and the workbench's other commands.
         </Text>
       </Stack>
     </Modal>

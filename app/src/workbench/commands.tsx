@@ -49,6 +49,15 @@ export const VIEWER_KEYS: readonly ViewerKey[] = [
   { keys: BACK_KEY, label: "Step back" },
 ];
 
+/** The keys the block editor answers to while its workspace has focus, which are Blockly's and the search plugin's own. */
+export const BLOCK_EDITOR_KEYS: readonly ViewerKey[] = [
+  { keys: "mod+Z", label: "Undo the last change to the blocks" },
+  { keys: "mod+shift+Z", label: "Redo the change undone" },
+  { keys: "mod+C", label: "Copy the selected block" },
+  { keys: "mod+V", label: "Paste the copied block" },
+  { keys: "mod+F", label: "Search the blocks" },
+];
+
 /** The keys every control of the workbench answers to, listed in the shortcuts dialog so the whole workbench can be worked from the keyboard. */
 export const NAVIGATION_KEYS: readonly ViewerKey[] = [
   { keys: "Tab", label: "Move to the next control" },

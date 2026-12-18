@@ -19,8 +19,6 @@ import type { Command } from "./commands.tsx";
 import { HOTKEYS } from "./commands.tsx";
 import { ShortcutKeys } from "./shortcut-keys.tsx";
 
-/** The most actions the palette lists at once; typing narrows the rest. */
-const LIMIT = 40;
 const ICON = 16;
 
 function iconFor(command: Command): ReactElement {
@@ -100,7 +98,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement {
     <Spotlight
       actions={[...groups.values()]}
       highlightQuery
-      limit={LIMIT}
+      limit={props.commands.length}
       nothingFound="No command or model matches."
       scrollable
       searchProps={{
