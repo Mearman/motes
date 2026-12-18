@@ -2,15 +2,16 @@
 //!
 //! The design and the indices are the library's ([`morris_design`], [`sobol_design`], [`morris_indices`], [`sobol_indices`]); between them every design point runs `replicates` times with the replicate seeds of a search and the metric is the replicate mean, as [`analyse_morris`](motes::search::analyse::analyse_morris) and [`analyse_sobol`](motes::search::analyse::analyse_sobol) measure it, so the indices are theirs bit for bit (the crate's tests compare them).
 
-use crate::request::{RangeRequest, SubjectRequest};
-use crate::stepped::RunRequest;
-use motes::search::parameter::{Candidate, ParameterSpace, Values, decode_unit, validate_space};
-use motes::search::replicates::{mean, replicate_seed};
-use motes::search::run::EvaluationRecord;
-use motes::search::sensitivity::morris::{MorrisOptions, morris_design, morris_indices};
-use motes::search::sensitivity::sobol_indices::{
-    IndexEstimate, SobolIndicesOptions, SobolOutputs, sobol_design, sobol_indices,
+use crate::request::{RangeRequest, Shard, SubjectRequest, log_position};
+use crate::stepped::{RunRequest, merge_logs};
+use motes::search::analyse::{
+    AnalysisIndices, AnalysisMethod, design_jobs, design_points, indices_from_means,
+    replicate_means,
 };
+use motes::search::parameter::{ParameterSpace, Values, validate_space};
+use motes::search::replicates::replicate_seed;
+use motes::search::run::EvaluationRecord;
+use motes::search::sensitivity::sobol_indices::IndexEstimate;
 use motes::{Error, Result};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -57,6 +58,8 @@ pub struct AnalysisRequest {
     pub seed: u32,
     /// The method.
     pub method: MethodRequest,
+    /// The shard of the design's runs the request names, `i/n` as for a search; the whole design when absent.
+    pub shard: Option<Shard>,
 }
 
 /// One parameter's Morris indices.
@@ -116,6 +119,15 @@ pub enum AnalysisOutcome {
     },
 }
 
+impl From<MethodRequest> for AnalysisMethod {
+    fn from(method: MethodRequest) -> Self {
+        match method {
+            MethodRequest::Morris { levels, trajectories } => Self::Morris { levels, trajectories },
+            MethodRequest::Sobol { samples, resamples } => Self::Sobol { samples, resamples },
+        }
+    }
+}
+
 impl AnalysisRequest {
     fn subject(&self) -> SubjectRequest {
         SubjectRequest {
@@ -135,71 +147,48 @@ impl AnalysisRequest {
         Ok(replicates)
     }
 
-    /// The unit-cube points of the design, in the order their means are read.
-    fn points(&self, space: &ParameterSpace) -> Result<Vec<Vec<f64>>> {
-        validate_space(space)?;
-        Ok(match self.method {
-            MethodRequest::Morris { levels, trajectories } => morris_design(&MorrisOptions {
-                dimension: space.len(),
-                levels,
-                trajectories,
-                seed: self.seed,
-            })?
-            .points
+    fn shard(&self) -> Result<Shard> {
+        self.shard.unwrap_or(Shard::WHOLE).validate()
+    }
+
+    /// Every run of the design: every point `replicates` times, the point's index as the candidate id, ordered by point and then replicate.
+    fn design_runs(&self) -> Result<Vec<RunRequest>> {
+        let space = self.subject().resolve()?.space;
+        validate_space(&space)?;
+        let points = design_points(space.len(), self.method.into(), self.seed)?;
+        Ok(design_jobs(&space, &points, self.replicates()?)?
             .into_iter()
-            .flatten()
-            .collect(),
-            MethodRequest::Sobol { samples, resamples } => {
-                let design = sobol_design(&self.sobol_options(space, samples, resamples))?;
-                let mut rows = design.a;
-                rows.extend(design.b);
-                rows.extend(design.ab.into_iter().flatten());
-                rows
-            }
-        })
+            .map(|job| RunRequest {
+                seed: replicate_seed(self.seed, job.replicate),
+                candidate: job.candidate,
+                replicate: job.replicate,
+            })
+            .collect())
     }
 
-    const fn sobol_options(
-        &self,
-        space: &ParameterSpace,
-        samples: usize,
-        resamples: Option<usize>,
-    ) -> SobolIndicesOptions {
-        SobolIndicesOptions { dimension: space.len(), samples, seed: self.seed, resamples }
-    }
-
-    /// The runs of the design: every point `replicates` times, the point's index as the candidate id.
+    /// The runs of the design this request's shard keeps, in design order: all of them unsharded. The run of point `p` and replicate `r` is at position `p * replicates + r` and belongs to the shard whose index less one is that position's remainder on division by the shard count, as in a search.
     ///
     /// # Errors
     ///
     /// [`Error::Range`] for an invalid request.
     pub fn runs(&self) -> Result<Vec<RunRequest>> {
-        let space = self.subject().resolve()?.space;
+        let shard = self.shard()?;
         let replicates = self.replicates()?;
-        let mut runs = Vec::new();
-        for (index, point) in self.points(&space)?.iter().enumerate() {
-            let values = decode_unit(&space, point)?;
-            let id = u64::try_from(index)
-                .map_err(|_| Error::Range("too many design points to number".to_owned()))?;
-            for replicate in 0..replicates {
-                runs.push(RunRequest {
-                    candidate: Candidate { id, values: values.clone() },
-                    replicate,
-                    seed: replicate_seed(self.seed, replicate),
-                });
-            }
-        }
-        Ok(runs)
+        Ok(self
+            .design_runs()?
+            .into_iter()
+            .filter(|run| shard.owns(log_position(run.candidate.id, run.replicate, replicates)))
+            .collect())
     }
 
-    /// The indices from the records of every run, in any order.
+    /// The indices from the records of every run of the whole design, in any order, whatever shard the request names: the records of the shards, put together, finish the analysis.
     ///
     /// # Errors
     ///
     /// [`Error::Range`] when the records are not exactly the design's runs or lack a finite metric; whatever the library's estimators return.
     pub fn finish(&self, records: Vec<EvaluationRecord>) -> Result<AnalysisOutcome> {
         let space = self.subject().resolve()?.space;
-        let runs = self.runs()?;
+        let runs = self.design_runs()?;
         let mut by_run: BTreeMap<(u64, u32), EvaluationRecord> = BTreeMap::new();
         for record in records {
             let key = (record.candidate.id, record.replicate);
@@ -217,106 +206,61 @@ impl AnalysisRequest {
                 by_run.len()
             )));
         }
-        let mut values = Vec::with_capacity(runs.len());
+        let mut ordered = Vec::with_capacity(runs.len());
         for run in &runs {
             let key = (run.candidate.id, run.replicate);
             let record = by_run
-                .get(&key)
+                .remove(&key)
                 .filter(|record| {
                     record.candidate.values == run.candidate.values && record.seed == run.seed
                 })
                 .ok_or(Error::LogMismatch { candidate: key.0, replicate: key.1 })?;
-            match record.metrics.get(&self.metric) {
-                Some(value) if value.is_finite() => values.push(*value),
-                _ => {
-                    return Err(Error::Range(format!(
-                        "the model returned no finite metric {}",
-                        self.metric
-                    )));
-                }
-            }
+            ordered.push(record);
         }
-        let per_point = usize::try_from(self.replicates()?)
-            .map_err(|_| Error::Range("replicates do not fit a count".to_owned()))?;
-        let means = values.chunks(per_point).map(mean).collect::<Result<Vec<f64>>>()?;
-        self.indices(&space, &means)
-    }
-
-    /// The indices from the replicate mean at every design point, in design order.
-    fn indices(&self, space: &ParameterSpace, means: &[f64]) -> Result<AnalysisOutcome> {
-        let names = space.names().map(str::to_owned);
-        Ok(match self.method {
-            MethodRequest::Morris { levels, trajectories } => {
-                let design = morris_design(&MorrisOptions {
-                    dimension: space.len(),
-                    levels,
-                    trajectories,
-                    seed: self.seed,
-                })?;
-                let size = design
-                    .points
-                    .first()
-                    .ok_or_else(|| Error::Range("the design has no trajectories".to_owned()))?
-                    .len();
-                let outputs: Vec<Vec<f64>> = means.chunks(size).map(<[f64]>::to_vec).collect();
-                let indices = morris_indices(&design, &outputs)?;
-                AnalysisOutcome::Morris {
-                    parameters: names
-                        .zip(indices)
-                        .map(|(name, own)| {
-                            (
-                                name,
-                                MorrisResult {
-                                    mu: own.mu,
-                                    mu_star: own.mu_star,
-                                    sigma: own.sigma,
-                                    effects: own.effects,
-                                },
-                            )
-                        })
-                        .collect(),
-                }
-            }
-            MethodRequest::Sobol { samples, resamples } => {
-                let mut columns = means.chunks(samples).map(<[f64]>::to_vec);
-                let missing =
-                    || Error::Range("the measurements are shorter than the design".to_owned());
-                let a = columns.next().ok_or_else(missing)?;
-                let b = columns.next().ok_or_else(missing)?;
-                let indices = sobol_indices(
-                    &self.sobol_options(space, samples, resamples),
-                    &SobolOutputs { a, b, ab: columns.collect() },
-                )?;
-                AnalysisOutcome::Sobol {
-                    parameters: names
-                        .zip(indices.first_order.into_iter().zip(indices.total))
-                        .map(|(name, (first_order, total))| {
-                            (
-                                name,
-                                SobolResult {
-                                    first_order: first_order.into(),
-                                    total: total.into(),
-                                },
-                            )
-                        })
-                        .collect(),
-                    variance: indices.variance,
-                }
-            }
+        let means = replicate_means(&ordered, &self.metric, self.replicates()?)?;
+        let names: Vec<String> = space.names().map(str::to_owned).collect();
+        Ok(match indices_from_means(&names, self.method.into(), self.seed, &means)? {
+            AnalysisIndices::Morris(indices) => AnalysisOutcome::Morris {
+                parameters: indices
+                    .into_iter()
+                    .map(|(name, own)| {
+                        (
+                            name,
+                            MorrisResult {
+                                mu: own.mu,
+                                mu_star: own.mu_star,
+                                sigma: own.sigma,
+                                effects: own.effects,
+                            },
+                        )
+                    })
+                    .collect(),
+            },
+            AnalysisIndices::Sobol { parameters, variance } => AnalysisOutcome::Sobol {
+                parameters: parameters
+                    .into_iter()
+                    .map(|(name, own)| {
+                        (
+                            name,
+                            SobolResult {
+                                first_order: own.first_order.into(),
+                                total: own.total.into(),
+                            },
+                        )
+                    })
+                    .collect(),
+                variance,
+            },
         })
     }
 }
 
-/// Runs an analysis of a registered model to the end.
-///
-/// # Errors
-///
-/// [`Error::Range`] when the request names no model or is invalid; whatever the model or the estimators return.
-pub fn run_model_analysis(request: &AnalysisRequest) -> Result<AnalysisOutcome> {
+/// Performs the runs a request names, a shard's or all, with the model the request names.
+fn perform(request: &AnalysisRequest) -> Result<Vec<EvaluationRecord>> {
     let model = request.subject().resolve()?.model.ok_or_else(|| {
         Error::Range("an analysis over a space is evaluated by the caller".to_owned())
     })?;
-    let records = request
+    request
         .runs()?
         .into_iter()
         .map(|run| {
@@ -328,6 +272,40 @@ pub fn run_model_analysis(request: &AnalysisRequest) -> Result<AnalysisOutcome> 
                 metrics,
             })
         })
-        .collect::<Result<Vec<_>>>()?;
-    request.finish(records)
+        .collect()
+}
+
+/// Runs the runs of the request's shard of an analysis of a registered model and returns their records, which [`merge_analysis_logs`] puts together with those of the other shards.
+///
+/// # Errors
+///
+/// [`Error::Range`] when the request names no model or is invalid; whatever the model returns.
+pub fn run_model_analysis_shard(request: &AnalysisRequest) -> Result<Vec<EvaluationRecord>> {
+    perform(request)
+}
+
+/// Merges the logs of the shards of one analysis, each the records [`run_model_analysis_shard`] returns, into its indices, as the unsharded analysis gives them bit for bit.
+///
+/// # Errors
+///
+/// [`Error::Range`] when a run is in more than one log or the logs lack a run; whatever [`AnalysisRequest::finish`] returns.
+pub fn merge_analysis_logs(
+    request: &AnalysisRequest,
+    logs: Vec<Vec<EvaluationRecord>>,
+) -> Result<AnalysisOutcome> {
+    request.finish(merge_logs(logs)?)
+}
+
+/// Runs an analysis of a registered model to the end.
+///
+/// # Errors
+///
+/// [`Error::Range`] when the request names no model or is invalid; whatever the model or the estimators return.
+pub fn run_model_analysis(request: &AnalysisRequest) -> Result<AnalysisOutcome> {
+    if request.shard()?.count != 1 {
+        return Err(Error::Range(
+            "a shard of an analysis has no indices of its own: run its records and merge them with the other shards'".to_owned(),
+        ));
+    }
+    request.finish(perform(request)?)
 }

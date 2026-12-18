@@ -181,15 +181,13 @@ function narrowed(spec: ParameterSpec, range: RangeSpec): ParameterSpec {
 }
 
 /**
- * Reads dropped log files: one resumes the search, several are merged as its shards first.
+ * Reads the records of dropped log files, one log per file.
  * @param files - The files.
- * @returns The records to resume from and whether they were merged.
- * @throws RangeError naming the file and line that is not a log record, or why the shards do not merge.
+ * @returns Each file's records.
+ * @throws RangeError naming the file and line that is not a log record.
  */
-async function readLogs(
-  files: readonly File[],
-): Promise<{ readonly prior: readonly EvaluationRecord[]; readonly merged: boolean }> {
-  const logs = await Promise.all(
+async function readFiles(files: readonly File[]): Promise<EvaluationRecord[][]> {
+  return Promise.all(
     files.map(async (file) => {
       try {
         return readLog(await file.text());
@@ -201,6 +199,18 @@ async function readLogs(
       }
     }),
   );
+}
+
+/**
+ * Reads dropped log files: one resumes the search, several are merged as its shards first.
+ * @param files - The files.
+ * @returns The records to resume from and whether they were merged.
+ * @throws RangeError naming the file and line that is not a log record, or why the shards do not merge.
+ */
+async function readLogs(
+  files: readonly File[],
+): Promise<{ readonly prior: readonly EvaluationRecord[]; readonly merged: boolean }> {
+  const logs = await readFiles(files);
   const [only] = logs;
   if (logs.length === 1 && only !== undefined) {
     return { merged: false, prior: only };
@@ -268,10 +278,13 @@ function Workbench(props: {
   const [workers, setWorkers] = useState(() => defaultWorkerCount(navigator.hardwareConcurrency));
   const [fileProblem, setFileProblem] = useState<string>();
   const [merged, setMerged] = useState<string>();
+  const [analysisFileProblem, setAnalysisFileProblem] = useState<string>();
   const [dragging, setDragging] = useState(false);
   const filesId = useId();
+  const analysisFilesId = useId();
   // Clears the picker's own input after a choice, so choosing the same file again starts it again.
   const resetFiles = useRef<() => void>(null);
+  const resetAnalysisFiles = useRef<() => void>(null);
   const run = useExperimentRun();
   const sensitivity = useSensitivity();
   const metrics = useMemo(() => metricNames(model, experiment), [model, experiment]);
@@ -314,6 +327,21 @@ function Workbench(props: {
       },
       (error: unknown) => {
         setFileProblem(error instanceof Error ? error.message : String(error));
+      },
+    );
+  };
+
+  const onAnalysisFiles = (files: readonly File[]): void => {
+    setAnalysisFileProblem(undefined);
+    if (files.length === 0) {
+      return;
+    }
+    void readFiles(files).then(
+      (logs) => {
+        sensitivity.merge(experiment, logs);
+      },
+      (error: unknown) => {
+        setAnalysisFileProblem(error instanceof Error ? error.message : String(error));
       },
     );
   };
@@ -521,7 +549,7 @@ function Workbench(props: {
               )}
             </div>
             {view.log === undefined || view.experiment === undefined ? undefined : (
-              <Downloads experiment={view.experiment} log={view.log} />
+              <Downloads experiment={view.experiment} log={view.log} of="search" />
             )}
             <Accordion chevronPosition="left">
               <Accordion.Item value="command">
@@ -616,6 +644,9 @@ function Workbench(props: {
               How much each varied parameter moves {experiment.sensitivity.metric}, by the{" "}
               {experiment.sensitivity.method.name === "morris" ? "Morris" : "Sobol"} method set in
               the form.
+              {experiment.shard.count > 1
+                ? ` Only shard ${String(experiment.shard.index)} of ${String(experiment.shard.count)} of the design's runs is performed, as motes analyse --shard ${String(experiment.shard.index)}/${String(experiment.shard.count)}; merge the logs of every shard to get the indices.`
+                : ""}
             </Text>
             <Group gap="xs">
               <Button
@@ -636,6 +667,36 @@ function Workbench(props: {
                 Cancel the analysis
               </Button>
             </Group>
+            <Stack gap={4}>
+              <Text component="label" fw={500} htmlFor={analysisFilesId} size="sm">
+                Merge the logs of the analysis&apos;s shards (choose files)
+              </Text>
+              <FileInput
+                accept=".jsonl,.json,application/jsonl,text/plain"
+                classNames={{ placeholder: logPlaceholder }}
+                disabled={sensitivity.view.status === "running"}
+                id={analysisFilesId}
+                multiple
+                onChange={(files) => {
+                  onAnalysisFiles(files);
+                  resetAnalysisFiles.current?.();
+                }}
+                placeholder="No log chosen"
+                resetRef={resetAnalysisFiles}
+                size="sm"
+                value={[]}
+              />
+              <Text c="dimmed" size="xs">
+                The logs of all the shards of one analysis, from this app, merge into the indices of
+                the whole analysis under the settings in the form; they must hold every run exactly
+                once.
+              </Text>
+              {analysisFileProblem === undefined ? undefined : (
+                <Alert color="red" role="alert" variant="light">
+                  {analysisFileProblem}
+                </Alert>
+              )}
+            </Stack>
             {sensitivity.view.status === "running" ? (
               <Text role="status" size="sm">
                 {sensitivity.view.done} of {sensitivity.view.total} runs done.
@@ -645,6 +706,19 @@ function Workbench(props: {
               <Alert color="red" role="alert" variant="light">
                 {sensitivity.view.error}
               </Alert>
+            ) : undefined}
+            {sensitivity.view.status === "shard" ? (
+              <>
+                <Text role="status" size="sm">
+                  Shard {experiment.shard.index} of {experiment.shard.count} done:{" "}
+                  {sensitivity.view.records.length} runs.
+                </Text>
+                <Downloads
+                  experiment={sensitivity.view.experiment}
+                  log={sensitivity.view.records}
+                  of="analysis"
+                />
+              </>
             ) : undefined}
             {sensitivity.view.status === "done" ? (
               <SensitivityCharts outcome={sensitivity.view.outcome} />

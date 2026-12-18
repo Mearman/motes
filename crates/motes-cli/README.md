@@ -26,6 +26,7 @@ motes models show <model> [--json]
 motes run <model> [--param NAME=VALUE ...] [--seed N] [--ticks N] [--snapshot FILE] [--metrics-every K] [--resume FILE] [--tier N] [--segment S]
 motes search <model> --searcher <grid|random|lhs|sobol|annealing|genetic|nsga2|cmaes|bayesian> --objective METRIC:min|max ... --budget N --param-range NAME=RANGE ... [options]
 motes search merge SHARD... [--out FILE] [--expect N]
+motes analyse merge SHARD... [--out FILE]
 motes analyse <model> --method <morris|sobol> --objective METRIC --param-range NAME=RANGE ... [options]
 motes link <model> [--param NAME=VALUE ...] [--seed N] [--tick N] [--base-url URL]
 motes digest <model> [--param NAME=VALUE ...] [--seed N] [--ticks N]
@@ -177,6 +178,18 @@ $ motes analyse life --method morris --objective density --param-range density=0
 $ motes analyse life --method sobol --objective density --param-range density=0.1:0.6 --param-range size=8:12 --samples 8 --ticks 5 --jobs 2
 ```
 
+### Sharding an analysis
+
+The runs of an analysis are those of its design: every design point `--replicates` times, numbered from 0 by `index = point * replicates + replicate`, the points in design order (Morris trajectory after trajectory, Sobol the rows of A, then B, then each AB). `--shard i/n` runs only the runs whose index leaves remainder `i - 1` on division by `n` and writes them as a log: a first line naming the analysis, then one row per run in the form of a search log row, with the share link that opens it.
+
+`motes analyse merge` of the `n` logs, in any order, prints the object the unsharded analysis prints, byte for byte. It fails when the logs are of different analyses, when an index is missing or appears twice, or when a run is not a run of the design.
+
+```console
+$ motes analyse life --method morris --objective density --param-range density=0.1:0.6 --param-range size=8:12 --samples 3 --ticks 5 --shard 1/2 --out a1.jsonl
+$ motes analyse life --method morris --objective density --param-range density=0.1:0.6 --param-range size=8:12 --samples 3 --ticks 5 --shard 2/2 --out a2.jsonl
+$ motes analyse merge a1.jsonl a2.jsonl --out merged.json
+```
+
 ## Reference
 
 Every command, flag and default, in the order `motes <command> --help` lists them. A flag marked "repeat" may appear more than once. A default of "none" means the flag is optional and absent unless given.
@@ -185,7 +198,7 @@ Every command accepts `-h` and `--help`, which print its help and exit with stat
 
 ### `motes`
 
-The commands are `models`, `run`, `search`, `analyse`, `link`, `digest` and `help`. `motes search merge` merges shard logs and is documented under its own heading.
+The commands are `models`, `run`, `search`, `analyse`, `link`, `digest` and `help`. `motes search merge` and `motes analyse merge` merge shard logs and are documented under their own headings.
 
 ### `motes models`
 
@@ -281,7 +294,18 @@ Takes the model's id as a positional argument and prints one JSON object.
 | `--replicates`  | `R`                            | `1`                             | Model runs per design point, averaged.                                     |
 | `--ticks`       | `N`                            | the model's baseline            | How many ticks each run lasts.                                             |
 | `--param-range` | `NAME=MIN:MAX` or `NAME=A,B,C` | none, repeat                    | Analyses a parameter. At least one is required.                            |
+| `--shard`       | `i/n`                          | `1/1`                           | Runs only the model runs of shard `i` of `n` and writes them as a log for `motes analyse merge`. |
+| `--out`         | `FILE`                         | standard output                 | Writes the result, or the shard log, here.                                 |
+| `--base-url`    | `URL`                          | none                            | Puts this address before the share link of every run in a shard log.       |
 | `--jobs`        | `J`                            | `1`                             | Worker threads. The result is the same whatever the number.                |
+
+### `motes analyse merge`
+
+Takes the shard logs of one analysis as positional arguments. It reads them, checks that they are of the same analysis and together hold every run of its design exactly once, and prints the object `motes analyse` prints for the whole analysis.
+
+| Flag    | Value  | Default         | What it does                      |
+| ------- | ------ | --------------- | --------------------------------- |
+| `--out` | `FILE` | standard output | Writes the indices here.          |
 
 ### `motes link`
 

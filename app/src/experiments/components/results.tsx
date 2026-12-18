@@ -126,23 +126,26 @@ interface DownloadsProps {
   readonly experiment: Experiment;
   /** The finished log. */
   readonly log: readonly EvaluationRecord[];
+  /** What the log is of, which names the files and the buttons. */
+  readonly of: "analysis" | "search";
 }
 
 /**
- * The downloads of a finished log: JSON lines and CSV, the bytes `motes search --out` and `--csv` write for the same experiment with `--base-url` set to this app's address.
+ * The downloads of a finished log: JSON lines and CSV, the bytes `motes search --out` and `--csv` write for the same experiment with `--base-url` set to this app's address; for a shard of an analysis, the rows of its runs.
  * @param props - The experiment and its log.
  * @returns The buttons.
  */
 export function Downloads(props: DownloadsProps): ReactElement {
-  const { experiment, log } = props;
+  const { experiment, log, of } = props;
+  const noun = of === "search" ? "log" : "analysis runs";
   const [problem, setProblem] = useState<string>();
   const save = (kind: "jsonl" | "csv"): void => {
     void logRows(experiment, log, appAddress()).then(
       (rows) => {
         if (kind === "jsonl") {
-          download(`${experiment.model}-search.jsonl`, jsonlText(rows), "application/jsonl");
+          download(`${experiment.model}-${of}.jsonl`, jsonlText(rows), "application/jsonl");
         } else {
-          download(`${experiment.model}-search.csv`, csvText(rows), "text/csv");
+          download(`${experiment.model}-${of}.csv`, csvText(rows), "text/csv");
         }
       },
       (error: unknown) => {
@@ -161,7 +164,7 @@ export function Downloads(props: DownloadsProps): ReactElement {
         size="xs"
         variant="default"
       >
-        Download the log (JSON lines)
+        Download the {noun} (JSON lines)
       </Button>
       <Button
         leftSection={<IconDownload aria-hidden size={ICON} />}
@@ -171,7 +174,7 @@ export function Downloads(props: DownloadsProps): ReactElement {
         size="xs"
         variant="default"
       >
-        Download the log (CSV)
+        Download the {noun} (CSV)
       </Button>
       {problem === undefined ? undefined : (
         <Alert color="red" role="alert" variant="light" w="100%">

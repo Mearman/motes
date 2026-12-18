@@ -2,7 +2,7 @@
 
 use crate::common::{TestResult, motes_in, scratch};
 use clap::{Command, CommandFactory};
-use motes_cli::args::{Cli, MergeArgs};
+use motes_cli::args::{AnalyseMergeArgs, Cli, MergeArgs};
 
 const README: &str = include_str!("../../README.md");
 
@@ -58,6 +58,7 @@ fn every_example_in_the_readme_runs_and_prints_what_it_shows() -> TestResult {
         "search life",
         "search merge",
         "analyse life",
+        "analyse merge",
         "link life",
         "digest life",
     ] {
@@ -78,6 +79,7 @@ fn documented_commands() -> Vec<(String, Command)> {
     let mut found = vec![("motes".to_owned(), Cli::command())];
     walk("motes", &Cli::command(), &mut found);
     found.push(("motes search merge".to_owned(), MergeArgs::command()));
+    found.push(("motes analyse merge".to_owned(), AnalyseMergeArgs::command()));
     found
 }
 
