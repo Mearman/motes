@@ -645,7 +645,7 @@ def _strip() -> motes.ContinuousSpace:
 
 
 def test_a_continuous_space_folds_refuses_and_describes_itself() -> None:
-    """A continuous space folds wrapped axes, refuses points off a bounded one, and its kind has a dict form."""
+    """A continuous space folds, refuses points off a bounded axis, and its kind has a dict form."""
     space = _strip()
     expect.equal(space.cell_count, CONTINUOUS_CELLS)
     expect.equal(space.dimensions, 2)
@@ -699,7 +699,7 @@ def test_a_continuous_space_folds_refuses_and_describes_itself() -> None:
 
 
 def test_the_world_and_a_behaviour_find_free_motes_within_a_radius() -> None:
-    """Radius queries go the short way round a wrapped axis, include the boundary, and positions of others are readable."""
+    """Radius queries wrap, include the boundary, and other motes' positions are readable."""
     seen: list[tuple[list[int], list[list[float]]]] = []
 
     def look(mote: motes.Mote, context: motes.Context) -> None:

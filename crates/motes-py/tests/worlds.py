@@ -254,7 +254,7 @@ RADIUS_CHARGE_STEP = 2.5
 
 
 def radius_step(context: motes.Context, value: float, extent: float | None) -> float:
-    """Return a coordinate moved a step back, nowhere or on; a step leaving a bounded axis is taken the other way."""
+    """Return a coordinate moved a step; a step off the bounded axis is taken the other way."""
     offset = (context.rng.next_int(STEP_CHOICES) - 1.0) * RADIUS_STEP
     moved = value + offset
     if extent is not None and (moved < 0.0 or moved >= extent):
@@ -326,7 +326,7 @@ def radius() -> motes.World:
 
 
 def radius_probe(world: motes.World) -> list[float]:
-    """Return the total charge, the slots within the radius of the probe's centre and every position."""
+    """Return the total charge, the slots near the probe's centre and every position."""
     near = world.within_radius(RADIUS_KIND, list(RADIUS_PROBE_CENTRE), RADIUS)
     values = [world.total(RADIUS_KIND, RADIUS_CHARGE), float(len(near))]
     values.extend(float(slot) for slot in near)
