@@ -104,6 +104,14 @@ export interface MoteMembers<F extends Fields = Fields> {
    */
   within: (radius: number) => MoteList<F>;
   /**
+   * The living free motes of a kind within a radius of this mote's position in a continuous space, boundary included, measured the shorter way round each wrapped axis. A free mote of the kind at the centre, this mote itself included, is among them. In a synchronous rule, where the motes were when the pass began.
+   * @param kind - A free kind.
+   * @param radius - The radius, finite and not negative.
+   * @returns The motes, in slot order.
+   * @throws RangeError when the space is not continuous or the radius is negative or not finite.
+   */
+  near: <G extends Fields>(kind: AgentKind<G>, radius: number) => MoteList<G>;
+  /**
    * The living free motes of a kind on a patch, in slot order.
    * @param kind - A free kind.
    * @returns The motes.
@@ -334,6 +342,20 @@ export interface TierMembers {
    * @throws Error when the model already has a space.
    */
   sphere: (frequency: SpaceSize) => void;
+  /**
+   * Declares the space: a continuous space of `dimensions` axes, each `extent` long, cut into cubic bins of side `bin` that are its cells. A position is any point with a coordinate per axis in [0, extent), held exactly; along a wrapped axis a position past one end is folded back in, and along an open one it is refused. `near` finds the free motes within a radius by visiting only the bins a ball can reach.
+   * @param dimensions - The number of axes: a number, a parameter or a function of the parameters, a whole number of at least 1.
+   * @param extent - The length of every axis: a number, a parameter or a function of the parameters, finite and positive.
+   * @param bin - The side of a bin, likewise finite and positive.
+   * @param wrapped - Whether every axis wraps, or a function of the parameters that says so, called once for each world; true when absent.
+   * @throws Error when the tier already has a space.
+   */
+  continuous: (
+    dimensions: SpaceSize,
+    extent: SpaceSize,
+    bin: SpaceSize,
+    wrapped?: boolean | (() => boolean),
+  ) => void;
   /**
    * Declares the space: a small-world network, a ring of nodes each linked to the `reach` nodes either side, with each link to a farther node rewired to a random node with probability `rewiring`. A node is a cell and a position is one coordinate, the node's index.
    * @param nodes - The number of nodes: a number, a parameter or a function of the parameters, a whole number of at least 3.

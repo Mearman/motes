@@ -37,6 +37,7 @@ const RESERVED_MEMBERS: ReadonlySet<string> = new Set([
   "firstOccupant",
   "moveTo",
   "name",
+  "near",
   "neighbours",
   "occupants",
   "occupantsAt",
@@ -338,6 +339,9 @@ function tierMembers(
     },
     bounded: (sizes, neighbourhood = "moore") => {
       declareSpace({ neighbourhood, shape: "lattice", sizes, wrap: false });
+    },
+    continuous: (dimensions, extent, bin, wrapped = true) => {
+      declareSpace({ bin, dimensions, extent, shape: "continuous", wrap: wrapped });
     },
     patches: (name, fields) => {
       own();

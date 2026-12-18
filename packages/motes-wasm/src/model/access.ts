@@ -39,8 +39,15 @@ export function ruleAccess(visit: () => Readonly<Visit>): Access {
     moveTo: (kind, slot, point) => {
       visited("moveTo", kind, slot).moveTo(point);
     },
+    near: (kind, centre, radius) => visit().context.withinRadius(kind, centre, radius),
     occupants: (kind, cell) => visit().context.occupants(kind, cell),
-    position: (kind, slot) => visited("the position of a free mote", kind, slot).position,
+    position: (kind, slot) => {
+      const here = visit();
+
+      return here.mote.slot === slot && here.kind === kind
+        ? here.mote.position
+        : here.context.positionOf(kind, slot);
+    },
     read: (kind, slot, field) => visit().context.read(kind, slot, field),
     rng: () => visit().context.rng,
     slots: () => refuse("the list of a free kind", "in the setup and in metrics"),
@@ -86,6 +93,11 @@ export interface TierStore {
   readonly slots: (kind: string) => readonly number[];
   readonly positionOf: (kind: string, slot: number) => readonly number[];
   readonly occupants: (kind: string, cell: number) => readonly number[];
+  readonly withinRadius: (
+    kind: string,
+    centre: readonly number[],
+    radius: number,
+  ) => readonly number[];
   readonly spawn: (kind: string, init: SpawnInit) => void;
   readonly woken: () => readonly number[];
   readonly addFocus: (id: number, centre: number, radius: number) => void;
@@ -110,6 +122,7 @@ export function worldStore(world: Readonly<World>): TierStore {
       world.spawn(kind, init);
     },
     total: (kind, field) => world.total(kind, field),
+    withinRadius: (kind, centre, radius) => world.withinRadius(kind, centre, radius),
     woken: () => world.wokenCells(),
     write: (kind, slot, field, value) => {
       world.write(kind, slot, field, value);
@@ -137,6 +150,7 @@ export function atlasStore(atlas: Readonly<Atlas>, tier: number): TierStore {
       atlas.tierSpawn(tier, kind, init);
     },
     total: (kind, field) => atlas.tierTotal(tier, kind, field),
+    withinRadius: (kind, centre, radius) => atlas.tierWithinRadius(tier, kind, centre, radius),
     woken: () => atlas.tierWokenCells(tier),
     write: (kind, slot, field, value) => {
       atlas.tierWrite({ field, kind, slot, tier }, value);
@@ -187,6 +201,7 @@ export function worldAccess(
     kill: () => refuse("die", "in a rule"),
     links: () => refuse("the links of a cell", "in a rule"),
     moveTo: () => refuse("moveTo", "in a rule"),
+    near: (kind, centre, radius) => of(kind).withinRadius(kind, centre, radius),
     occupants: (kind, cell) => of(kind).occupants(kind, cell),
     position: (kind, slot) => of(kind).positionOf(kind, slot),
     read: (kind, slot, field) => of(kind).read(kind, slot, field),
@@ -231,6 +246,7 @@ export function couplingAccess(
     kill: () => refuse("die", "in a rule"),
     links: () => refuse("the links of a cell", "in a rule"),
     moveTo: () => refuse("moveTo", "in a rule"),
+    near: () => refuse("near", where),
     occupants: () => refuse("occupants", where),
     position: () => refuse("the position of a free mote", where),
     read: (kind, slot, field) => access.read(tierOf(kind), kind, slot, field),
@@ -269,6 +285,7 @@ export function generatorAccess(): Access {
     watermark: () => refused("watermark"),
     woken: () => refused("the woken cells"),
     moveTo: () => refused("moveTo"),
+    near: () => refused("near"),
     occupants: () => refused("occupants"),
     position: () => refused("the position of a free mote"),
     read: () => refused("a read of a field"),

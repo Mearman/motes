@@ -720,6 +720,24 @@ impl EngineAtlas {
         self.enter(|atlas| atlas.tier(tier)?.occupants(kind, cell).and_then(cells_to_js))
     }
 
+    /// The living motes of a free kind of `tier` within `radius` of `centre` in its continuous space, boundary included, in ascending slot order.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` for an unknown tier, an unknown or anchored kind, a space that is not continuous, a radius that is negative or not finite, or a centre the space cannot hold.
+    #[wasm_bindgen(js_name = tierWithinRadius)]
+    pub fn tier_within_radius(
+        &mut self,
+        tier: usize,
+        kind: &str,
+        centre: &[f64],
+        radius: f64,
+    ) -> Result<Vec<f64>, JsValue> {
+        self.enter(|atlas| {
+            atlas.tier(tier)?.within_radius(kind, centre, radius).and_then(cells_to_js)
+        })
+    }
+
     /// The cells woken for the next tick in `tier`, in ascending order.
     ///
     /// # Errors

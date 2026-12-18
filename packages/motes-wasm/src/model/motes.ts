@@ -88,6 +88,16 @@ export class MoteHandle {
     return listOf(cells.map((cell) => moteOf(handleOf(declaration, kind.name, cell), kind.fields)));
   }
 
+  near<F extends Fields>(kind: AgentKind<F>, radius: number): MoteList<F> {
+    const { access, declaration } = current();
+    const { fields } = kindOf(declaration, kind.name);
+
+    const slots = access.near(kind.name, this.position, radius);
+    spendWork(slots.length);
+
+    return listOf(slots.map((slot) => moteOf<F>(handleOf(declaration, kind.name, slot), fields)));
+  }
+
   occupants<F extends Fields>(kind: AgentKind<F>): MoteList<F> {
     const { access, declaration } = current();
     this.#patch(declaration);

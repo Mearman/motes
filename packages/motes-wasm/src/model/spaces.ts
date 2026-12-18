@@ -1,5 +1,6 @@
 import type { ParameterValue, Values } from "../models.ts";
 import {
+  createContinuousSpace,
   createCubicLattice,
   createGeodesicSphere,
   createRingSystemSpace,
@@ -89,6 +90,27 @@ function spaceOf(
   const { built, id, seed, values } = world;
   if (given === undefined) {
     throw new Error(`${id} has no space: declare one with torus, bounded or space`);
+  }
+  if (given.shape === "continuous") {
+    const length = (what: string, size: SpaceSize): number => {
+      const value = withValues(values, () => sizeOf(size, values));
+      if (typeof value !== "number") {
+        throw new RangeError(`the ${what} of the continuous space is not a number`);
+      }
+
+      return value;
+    };
+    const dimensions = wholeCount("dimensions of the continuous space", given.dimensions, values);
+    const extent = length("extent", given.extent);
+    const wrap = typeof given.wrap === "function" ? withValues(values, given.wrap) : given.wrap;
+
+    return {
+      sizes: [],
+      space: createContinuousSpace({
+        axes: Array.from({ length: dimensions }, () => ({ extent, wrap })),
+        bin: length("bin", given.bin),
+      }),
+    };
   }
   if (given.shape === "sphere") {
     return {
