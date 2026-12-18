@@ -4,7 +4,7 @@ import { fnv1a64 } from "@mearman/motes/web";
 import { checkDocument, documentHash } from "@mearman/motes/document";
 import type { MotesDocument } from "@mearman/motes/document";
 import { DocumentEditor } from "../document-editor/document-editor.tsx";
-import { Button, Group, NumberInput, Skeleton, Stack, Text, VisuallyHidden } from "@mantine/core";
+import { Button, Group, Skeleton, Stack, Text, VisuallyHidden } from "@mantine/core";
 import IconPlayerPlay from "@tabler/icons-react/icons/IconPlayerPlay";
 import IconPlayerStop from "@tabler/icons-react/icons/IconPlayerStop";
 import { useEffect, useState } from "react";
@@ -15,6 +15,8 @@ import { togglePlaying } from "../workbench/commands.tsx";
 import { useLayout } from "../workbench/layout.tsx";
 import { BOTTOM_BLOCKS_HEIGHT } from "../workbench/sizes.ts";
 import { useWorkbenchStatus } from "../workbench/status-store.ts";
+import { NumberEntryField } from "./number-entry-field.tsx";
+import { SEED_MAX } from "./stage.tsx";
 import { pythonField, pythonPanel, sourceHeader, sourcePanel } from "./model-source.css.ts";
 
 const DEFAULT_SEED = 1;
@@ -25,14 +27,10 @@ const SEED_LABEL_PX = 40;
 const TICKS_LABEL_PX = 44;
 /** The height the editor is drawn at while its source loads, in pixels, so the panel does not jump when it arrives. */
 const EDITOR_PLACEHOLDER_PX = 420;
-/**
- * A whole number typed into a field, or undefined while the field holds no number.
- * @param value - What the field gives: a number, or the text it holds.
- * @returns The number.
- */
-function wholeNumber(value: number | string): number | undefined {
-  return typeof value === "number" && Number.isInteger(value) ? value : undefined;
-}
+/** The seeds the run form takes: whole numbers from 0 to the greatest seed. */
+const SEED_LIMITS = { max: SEED_MAX, min: 0, whole: true } as const;
+/** The tick counts the run form takes: whole numbers from 0, with no upper limit. */
+const TICKS_LIMITS = { max: Number.POSITIVE_INFINITY, min: 0, whole: true } as const;
 
 /** The state of a Python run: idle, running, the world it gave, or the exception it raised. */
 type RunState =
@@ -154,46 +152,34 @@ export function PythonRunForm(props: PythonRunFormProps): ReactElement {
   return (
     <form aria-label="Run in Python" className={pythonPanel} onSubmit={runModel}>
       <Group gap="xs" wrap="nowrap">
-        <NumberInput
-          allowDecimal={false}
+        <NumberEntryField
           aria-label="Seed"
           className={pythonField}
-          hideControls
           leftSection={
             <Text c="dimmed" component="span" size="xs">
               Seed
             </Text>
           }
           leftSectionWidth={SEED_LABEL_PX}
-          min={0}
-          onChange={(value) => {
-            const next = wholeNumber(value);
-            if (next !== undefined) {
-              setSeed(next);
-            }
-          }}
+          limits={SEED_LIMITS}
+          onValue={setSeed}
           size="xs"
+          subject="The seed"
           value={seed}
         />
-        <NumberInput
-          allowDecimal={false}
+        <NumberEntryField
           aria-label="Ticks"
           className={pythonField}
-          hideControls
           leftSection={
             <Text c="dimmed" component="span" size="xs">
               Ticks
             </Text>
           }
           leftSectionWidth={TICKS_LABEL_PX}
-          min={0}
-          onChange={(value) => {
-            const next = wholeNumber(value);
-            if (next !== undefined) {
-              setTicks(next);
-            }
-          }}
+          limits={TICKS_LIMITS}
+          onValue={setTicks}
           size="xs"
+          subject="The tick count"
           value={ticks}
         />
         <Button

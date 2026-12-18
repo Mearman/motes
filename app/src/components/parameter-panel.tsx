@@ -4,7 +4,6 @@ import {
   Button,
   CloseButton,
   Group,
-  NumberInput,
   SegmentedControl,
   Select,
   Slider,
@@ -20,6 +19,7 @@ import type { KeyboardEvent, ReactElement } from "react";
 import type { ModelDefinition, ParameterSpec, ParameterValue } from "@mearman/motes-wasm";
 import { formatValue, positionOf, SLIDER_STEPS, valueAt } from "../parameter-control.ts";
 import { IdentifierText } from "./identifier-words.tsx";
+import { NumberEntryField } from "./number-entry-field.tsx";
 import { filterParameters } from "./parameter-filter.ts";
 import {
   accordionControl,
@@ -178,20 +178,11 @@ function NumberControl(
           {modified ? <span aria-hidden className={modifiedDot} /> : undefined}
           <IdentifierText name={name} />
         </Text>
-        <NumberInput
-          allowDecimal={spec.kind === "real"}
+        <NumberEntryField
           className={numberField}
-          clampBehavior="blur"
-          hideControls
           id={inputId}
-          max={spec.max}
-          min={spec.min}
-          onChange={(next) => {
-            if (typeof next === "number" && next >= spec.min && next <= spec.max) {
-              onChange(next);
-            }
-          }}
-          onKeyDown={keepKey}
+          limits={{ max: spec.max, min: spec.min, whole: spec.kind === "integer" }}
+          onValue={onChange}
           rightSection={
             spec.unit === undefined ? undefined : (
               <Text c="dimmed" size="xs">
@@ -200,6 +191,7 @@ function NumberControl(
             )
           }
           size="xs"
+          subject={`The ${name}`}
           value={value}
         />
         {modified ? (
