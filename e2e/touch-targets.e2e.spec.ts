@@ -1,5 +1,6 @@
 import { expect } from "@playwright/test";
 import { test } from "./support/stall-diagnostics.ts";
+import { CODE_HEADINGS, codeLink } from "./support/code-links.ts";
 import { showOnly } from "./support/views.ts";
 
 /** A phone. */
@@ -103,6 +104,16 @@ const PHONE_STATES = [
     hash: "#/experiments/example/predator-prey-coexistence",
     name: "a worked example",
     ready: { level: 1, name: "Experiment: Predator and prey" },
+  },
+  {
+    hash: await codeLink("typescript"),
+    name: "a model written in TypeScript",
+    ready: { level: 1, name: CODE_HEADINGS.typescript },
+  },
+  {
+    hash: await codeLink("python"),
+    name: "a model written in Python",
+    ready: { level: 1, name: CODE_HEADINGS.python },
   },
 ] as const;
 
