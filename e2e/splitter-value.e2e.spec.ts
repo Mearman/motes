@@ -8,17 +8,17 @@ const WINDOW = { height: 900, width: 1440 };
 const OPEN_MS = 60_000;
 /** How far one arrow key press moves a separator, in pixels: the `KEY_STEP` of `app/src/workbench/splitter.tsx`. */
 const KEY_STEP_PX = 16;
-/** How far a drag moves a separator off the size a first visit opens it at, in pixels: less than a key step, so it does not return to a size a step of the range input's own would reach. */
+/** How far a drag moves a separator off the size a first visit opens it at, in pixels: less than a key step, so it does not return to a size an arrow key step from the least size would reach. */
 const OFFSET_PX = 5;
 /** The most the pane's drawn size may differ from the value its separator holds, in pixels: the rounding of a fractional size. */
 const TOLERANCE_PX = 1;
 /** The pointer moves a drag is split into, so the page sees a pointer moving rather than one jump. */
 const DRAG_STEPS = 4;
 
-/** A separator drawn by the workbench's own `Splitter`: a range input over its grip, whose value is the size of the pane it sets. */
+/** A separator drawn by the workbench's own `Splitter`, whose `aria-valuenow` is the size of the pane it sets. */
 interface Separator {
   readonly name: string;
-  readonly slider: (page: Page) => Locator;
+  readonly handle: (page: Page) => Locator;
   /** The pane the separator sizes. */
   readonly pane: (page: Page) => Locator;
   /** Shows the separator, where the page does not show it at first. */
@@ -34,7 +34,7 @@ const SEPARATORS: readonly Separator[] = [
     direction: -1,
     name: "right panel",
     pane: (page) => page.getByRole("region", { exact: true, name: "Right panel" }),
-    slider: (page) => page.getByRole("slider", { name: "Resize the right panel" }),
+    handle: (page) => page.getByRole("separator", { name: "Resize the right panel" }),
     vertical: true,
   },
   {
@@ -44,7 +44,7 @@ const SEPARATORS: readonly Separator[] = [
     show: async (page) => {
       await page.keyboard.press("Control+J");
     },
-    slider: (page) => page.getByRole("slider", { name: "Resize the bottom panel" }),
+    handle: (page) => page.getByRole("separator", { name: "Resize the bottom panel" }),
     vertical: false,
   },
 ];
@@ -61,7 +61,7 @@ async function open(page: Page, separator: Separator): Promise<void> {
     page.getByRole("heading", { exact: true, level: 1, name: "Game of Life" }),
   ).toBeVisible({ timeout: OPEN_MS });
   await separator.show?.(page);
-  await expect(separator.slider(page)).toBeAttached();
+  await expect(separator.handle(page)).toBeAttached();
 }
 
 /**
@@ -80,13 +80,13 @@ async function paneSize(page: Page, separator: Separator): Promise<number> {
 }
 
 /**
- * The size the separator holds: the value of its range input, which a screen reader announces as the separator's value.
+ * The size the separator holds: its `aria-valuenow`, which a screen reader announces as the separator's value.
  * @param page - The page.
  * @param separator - The separator.
  * @returns The value, in pixels.
  */
 async function held(page: Page, separator: Separator): Promise<number> {
-  return Number(await separator.slider(page).inputValue());
+  return Number(await separator.handle(page).getAttribute("aria-valuenow"));
 }
 
 /**
@@ -96,7 +96,7 @@ async function held(page: Page, separator: Separator): Promise<number> {
  * @returns The size, in pixels.
  */
 async function announced(page: Page, separator: Separator): Promise<number> {
-  const text = await separator.slider(page).getAttribute("aria-valuetext");
+  const text = await separator.handle(page).getAttribute("aria-valuetext");
   const match = /^(\d+) pixels$/u.exec(text ?? "");
   if (match?.[1] === undefined) {
     throw new Error(`the ${separator.name} announces "${text ?? "nothing"}", not a size in pixels`);
@@ -123,7 +123,7 @@ async function expectHoldsDrawnSize(page: Page, separator: Separator): Promise<v
  * @param by - How far to move it, in pixels: positive is right or down.
  */
 async function drag(page: Page, separator: Separator, by: number): Promise<void> {
-  const box = await separator.slider(page).boundingBox();
+  const box = await separator.handle(page).boundingBox();
   if (box === null) {
     throw new Error(`the ${separator.name}'s separator is not laid out`);
   }
@@ -161,7 +161,7 @@ for (const separator of SEPARATORS) {
       }
       await expectHoldsDrawnSize(page, separator);
       const before = await held(page, separator);
-      await separator.slider(page).focus();
+      await separator.handle(page).focus();
 
       await page.keyboard.press("ArrowRight");
       await expect.poll(async () => held(page, separator)).toBe(before + KEY_STEP_PX);

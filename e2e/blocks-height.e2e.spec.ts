@@ -73,7 +73,7 @@ test("a bottom panel dragged below the blocks' least height shows the code and a
   await expect(
     editor.locator('section[aria-label="Blocks"] .blocklyDraggable').first(),
   ).toBeVisible({ timeout: OPEN_MS });
-  const bottom = page.getByRole("slider", { name: "Resize the bottom panel" });
+  const bottom = page.getByRole("separator", { name: "Resize the bottom panel" });
   await bottom.focus();
   await page.keyboard.press("Home");
   const enlarge = editor.getByRole("button", { name: "Enlarge the panel for the blocks" });

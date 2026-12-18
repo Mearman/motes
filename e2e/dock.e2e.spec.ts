@@ -149,7 +149,7 @@ test("resizes the docks with their separators from the keyboard", async ({ page 
   // Wide enough that a first visit docks the source on the right.
   await page.setViewportSize(WIDE);
   await openModel(page);
-  const separator = page.getByRole("slider", { name: "Resize the right panel" });
+  const separator = page.getByRole("separator", { name: "Resize the right panel" });
   const before = await dock(page, "Right panel").boundingBox();
   await separator.focus();
   await page.keyboard.press("ArrowLeft");

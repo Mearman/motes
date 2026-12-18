@@ -25,8 +25,13 @@ describe("the size a key gives a pane", () => {
     expect(sizeAfterKey("PageDown", LIMITS.min + 1, LIMITS)).toBe(LIMITS.min);
   });
 
-  it("leaves a key that does not step a separator to the input", () => {
-    for (const key of ["Home", "End", "a", "Tab", "Enter"]) {
+  it("takes the pane to its least size with Home and to its greatest with End", () => {
+    expect(sizeAfterKey("Home", OFF_GRID, LIMITS)).toBe(LIMITS.min);
+    expect(sizeAfterKey("End", OFF_GRID, LIMITS)).toBe(LIMITS.max);
+  });
+
+  it("leaves a key that does not move a separator alone", () => {
+    for (const key of ["a", "Tab", "Enter", " "]) {
       expect(sizeAfterKey(key, OFF_GRID, LIMITS)).toBeUndefined();
     }
   });

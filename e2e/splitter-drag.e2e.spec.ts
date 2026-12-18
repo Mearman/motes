@@ -54,16 +54,7 @@ async function numberAttribute(locator: Readonly<Locator>, name: string): Promis
 }
 
 /**
- * The limits of a separator drawn by the workbench's own `Splitter`, whose keyboard control is a range input over its grip. Its value is not read: a range input rounds its value to its step from its least, so it is not the pane's size.
- * @param slider - The range input.
- * @returns Its limits.
- */
-async function rangeLimits(slider: Readonly<Locator>): Promise<Limits> {
-  return { max: await numberAttribute(slider, "max"), min: await numberAttribute(slider, "min") };
-}
-
-/**
- * The limits of a separator with the separator role, which announces them as ARIA values.
+ * The limits of a separator, which announces them as ARIA values.
  * @param separator - The separator.
  * @returns Its limits.
  */
@@ -87,18 +78,18 @@ const SEPARATORS: readonly Separator[] = [
   },
   {
     direction: -1,
-    grip: (page) => page.getByRole("slider", { name: "Resize the right panel" }),
+    grip: (page) => page.getByRole("separator", { name: "Resize the right panel" }),
     limits: async (page) =>
-      rangeLimits(page.getByRole("slider", { name: "Resize the right panel" })),
+      ariaLimits(page.getByRole("separator", { name: "Resize the right panel" })),
     name: "right panel",
     pane: (page) => page.getByRole("region", { exact: true, name: "Right panel" }),
     vertical: true,
   },
   {
     direction: -1,
-    grip: (page) => page.getByRole("slider", { name: "Resize the bottom panel" }),
+    grip: (page) => page.getByRole("separator", { name: "Resize the bottom panel" }),
     limits: async (page) =>
-      rangeLimits(page.getByRole("slider", { name: "Resize the bottom panel" })),
+      ariaLimits(page.getByRole("separator", { name: "Resize the bottom panel" })),
     name: "bottom panel",
     pane: (page) => page.getByRole("region", { exact: true, name: "Bottom panel" }),
     show: async (page) => {

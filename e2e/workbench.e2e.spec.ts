@@ -281,17 +281,22 @@ test("the source pane's separator resizes by keyboard without stepping the model
 }) => {
   await page.setViewportSize(WIDE);
   await open(page, ROUTES[1]);
-  const separator = page.getByRole("slider", { name: "Resize the right panel" });
-  const before = Number(await separator.inputValue());
+  const separator = page.getByRole("separator", { name: "Resize the right panel" });
+  const before = Number(await separator.getAttribute("aria-valuenow"));
   await separator.focus();
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("ArrowRight");
-  await expect.poll(async () => Number(await separator.inputValue())).toBeGreaterThan(before);
-  const resized = await separator.inputValue();
+  await expect
+    .poll(async () => Number(await separator.getAttribute("aria-valuenow")))
+    .toBeGreaterThan(before);
+  const resized = (await separator.getAttribute("aria-valuenow")) ?? "";
   // The viewer steps on the right arrow anywhere outside a field; the separator keeps the key.
   await expect(page.getByTestId("metrics")).toContainText("Tick 0");
   await page.reload();
-  await expect(page.getByRole("slider", { name: "Resize the right panel" })).toHaveValue(resized);
+  await expect(page.getByRole("separator", { name: "Resize the right panel" })).toHaveAttribute(
+    "aria-valuenow",
+    resized,
+  );
 });
 
 test("the side panel's and the bottom panel's separators resize by keyboard, and both sizes are kept", async ({
@@ -308,19 +313,22 @@ test("the side panel's and the bottom panel's separators resize by keyboard, and
     .toBeGreaterThan(before);
 
   await page.keyboard.press("Control+J");
-  const bottom = page.getByRole("slider", { name: "Resize the bottom panel" });
-  const height = Number(await bottom.inputValue());
+  const bottom = page.getByRole("separator", { name: "Resize the bottom panel" });
+  const height = Number(await bottom.getAttribute("aria-valuenow"));
   await bottom.focus();
   await page.keyboard.press("ArrowUp");
-  await expect.poll(async () => Number(await bottom.inputValue())).toBeGreaterThan(height);
+  await expect
+    .poll(async () => Number(await bottom.getAttribute("aria-valuenow")))
+    .toBeGreaterThan(height);
   const sideWidth = await side.getAttribute("aria-valuenow");
-  const bottomHeight = await bottom.inputValue();
+  const bottomHeight = (await bottom.getAttribute("aria-valuenow")) ?? "";
   await page.reload();
   await expect(page.getByRole("separator", { name: "Resize the side panel" })).toHaveAttribute(
     "aria-valuenow",
     sideWidth ?? "",
   );
-  await expect(page.getByRole("slider", { name: "Resize the bottom panel" })).toHaveValue(
+  await expect(page.getByRole("separator", { name: "Resize the bottom panel" })).toHaveAttribute(
+    "aria-valuenow",
     bottomHeight,
   );
 });
