@@ -1,3 +1,4 @@
+import { availableParallelism } from "node:os";
 import { defineConfig, devices } from "@playwright/test";
 import type { PlaywrightTestConfig } from "@playwright/test";
 import { FIREFOX_HEADLESS, launchOptionsFor } from "./e2e/engine-launch.ts";
@@ -32,12 +33,17 @@ const TEST_HANG_GUARD_MS = 180_000;
 /** A click, fill, navigation or awaited event that never settles fails at that call, naming it, instead of holding the test until a spec's own longer limit: Playwright leaves both unbounded by default. */
 const ACTION_HANG_GUARD_MS = 60_000;
 
+/** The most browsers a run starts on a developer machine. Each one loads the app's multi-megabyte lazy chunks from the one preview server, and on a many-core machine shared with other work Playwright's default (half the cores) starts enough of them at once that the Model editor did not appear within its limit; with this many it did. CI is left to Playwright's default, as its jobs run on dedicated runners. `--workers` on the command line still overrides it. */
+const LOCAL_WORKERS_CAP = 2;
+const LOCAL_WORKERS = Math.min(LOCAL_WORKERS_CAP, Math.max(1, Math.floor(availableParallelism() / 2)));
+
 /** Everything of the configuration but the server it checks the app against, which the checks that need no app (`playwright.wasm.config.ts`) share. */
 export const commonConfig = {
   // Every test builds its own context and shares nothing, so tests run in parallel and a shard (`--shard`) takes whole tests, not whole files: one file holds most of the suite's work.
   fullyParallel: true,
   // A check left focused with `only` makes every other check not run, which a green run would hide.
   forbidOnly: true,
+  ...(process.env.CI === undefined ? { workers: LOCAL_WORKERS } : {}),
   projects: ALL.filter((name) => requested.includes(name)).map((name) => ({
     name,
     use: DEVICES[name],
