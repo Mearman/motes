@@ -1,10 +1,13 @@
 //! Observation-invariant snapshot byte formats (`MOTE` v3 for worlds and `MOTA` v3 for multi-tier atlases).
 //!
 //! Every number is little-endian. Reading untouched cells never alters snapshot bytes because sparse and generated fields store only canonical ascending `(CellId, f64)` edits that differ from pure baseline values, with zero chunk realised bitmaps.
+//!
+//! A world whose drawing holds a pen other than the default or a stroke ends with a drawing section after the stores: the word `DRAW`, the pens by ascending mote id, then the strokes in the order drawn. A world with an empty drawing has no section, so it serialises to the same bytes as a world of a version with no pens.
 
 use crate::error::{Error, Result};
 use crate::js;
 use crate::kind::StorageMode;
+use crate::pen::{Drawing, MAX_STROKES, Pen, Stroke, check_width};
 use crate::rng::RngState;
 use crate::store::{KindStore, StoreBacking};
 use crate::topology::{CellId, Space};
@@ -13,6 +16,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 const MAGIC_WORLD: u32 = 0x4d4f_5445;
 const MAGIC_ATLAS: u32 = 0x4d4f_5441;
+/// The word that opens a drawing section: `DRAW` in ASCII.
+const MAGIC_DRAWING: u32 = 0x4452_4157;
 /// Snapshot format major version (clean-slate v3).
 pub const FORMAT_VERSION: u32 = 3;
 const WORD_BYTES: usize = 4;
@@ -109,6 +114,7 @@ pub(crate) fn write_snapshot(
     focus_regions: &BTreeMap<u32, FocusRegion>,
     woken_cells: &BTreeSet<CellId>,
     signal_queue: &BTreeMap<u64, Vec<Signal>>,
+    drawing: &Drawing,
 ) -> Result<Vec<u8>> {
     let mut out = Vec::new();
     write_u32(&mut out, MAGIC_WORLD);
@@ -203,7 +209,110 @@ pub(crate) fn write_snapshot(
             }
         }
     }
+    if !drawing.is_empty() {
+        write_drawing(&mut out, drawing, space.dimensions())?;
+    }
     Ok(out)
+}
+
+/// Writes a drawing section: the marker, then each pen as `(id, down, colour, width)` by ascending id, then each stroke as `(mote, tick, colour, width, start, end)` in the order drawn.
+fn write_drawing(out: &mut Vec<u8>, drawing: &Drawing, dimensions: usize) -> Result<()> {
+    write_u32(out, MAGIC_DRAWING);
+    out.extend(word(drawing.pens.len())?);
+    for (&mote, pen) in &drawing.pens {
+        write_u64(out, mote);
+        out.push(u8::from(pen.down));
+        write_u32(out, pen.colour);
+        out.extend(pen.width.to_le_bytes());
+    }
+    out.extend(word(drawing.strokes.len())?);
+    for stroke in &drawing.strokes {
+        if stroke.start.len() != dimensions || stroke.end.len() != dimensions {
+            return Err(Error::Snapshot(format!(
+                "a stroke of mote {} does not have {dimensions} coordinates",
+                stroke.mote
+            )));
+        }
+        write_u64(out, stroke.mote);
+        write_u64(out, stroke.tick);
+        write_u32(out, stroke.colour);
+        out.extend(stroke.width.to_le_bytes());
+        for value in stroke.start.iter().chain(&stroke.end) {
+            out.extend(value.to_le_bytes());
+        }
+    }
+    Ok(())
+}
+
+/// Reads a drawing section after its marker, refusing anything the writer never makes: pens out of order, a default pen, a width that is not finite and positive, a mote id the world has not given, a stroke from a tick not yet begun, more strokes than [`MAX_STROKES`], and a section holding nothing.
+fn read_drawing(
+    reader: &mut Reader<'_>,
+    header: SnapshotHeader,
+    dimensions: usize,
+) -> Result<Drawing> {
+    let refused = |what: &str| Error::Snapshot(format!("the snapshot's drawing has {what}"));
+    let mut drawing = Drawing::default();
+    let pens = reader.index()?;
+    let mut previous: Option<u64> = None;
+    for _ in 0..pens {
+        let mote = reader.u64_le()?;
+        if previous.is_some_and(|last| mote <= last) {
+            return Err(refused("pens out of order"));
+        }
+        if mote >= header.next_id {
+            return Err(refused("a pen of a mote that does not exist"));
+        }
+        previous = Some(mote);
+        let down = match reader.byte()? {
+            0 => false,
+            1 => true,
+            _ => return Err(refused("a pen neither up nor down")),
+        };
+        let colour = reader.word()?;
+        let width = check_width(reader.double()?).map_err(|_| refused("a pen of invalid width"))?;
+        let pen = Pen { down, colour, width };
+        if pen.is_default() {
+            return Err(refused("a default pen"));
+        }
+        drawing.pens.insert(mote, pen);
+    }
+    let strokes = reader.index()?;
+    if strokes > MAX_STROKES {
+        return Err(refused("more strokes than a drawing holds"));
+    }
+    if pens == 0 && strokes == 0 {
+        return Err(refused("no pen and no stroke"));
+    }
+    drawing.strokes.reserve_exact(strokes.min(reader.remaining()));
+    for _ in 0..strokes {
+        let mote = reader.u64_le()?;
+        let tick = reader.u64_le()?;
+        if mote >= header.next_id {
+            return Err(refused("a stroke of a mote that does not exist"));
+        }
+        // A step refused part-way leaves the strokes it drew at the tick it did not finish.
+        if tick > header.tick {
+            return Err(refused("a stroke from a tick not yet begun"));
+        }
+        let colour = reader.word()?;
+        let width =
+            check_width(reader.double()?).map_err(|_| refused("a stroke of invalid width"))?;
+        let mut point = || -> Result<Vec<f64>> {
+            let mut coordinates = Vec::with_capacity(dimensions);
+            for _ in 0..dimensions {
+                let value = reader.double()?;
+                if !value.is_finite() {
+                    return Err(refused("a stroke that is not finite"));
+                }
+                coordinates.push(value);
+            }
+            Ok(coordinates)
+        };
+        let start = point()?;
+        let end = point()?;
+        drawing.strokes.push(Stroke { mote, tick, start, end, colour, width });
+    }
+    Ok(drawing)
 }
 
 fn read_focus_and_signals(
@@ -368,6 +477,7 @@ pub(crate) fn read_snapshot(
     focus_regions: &mut BTreeMap<u32, FocusRegion>,
     woken_cells: &mut BTreeSet<CellId>,
     signal_queue: &mut BTreeMap<u64, Vec<Signal>>,
+    drawing: &mut Drawing,
 ) -> Result<SnapshotHeader> {
     let mut reader = Reader { bytes, offset: 0 };
     if bytes.len() < 40 || reader.word()? != MAGIC_WORLD {
@@ -409,10 +519,17 @@ pub(crate) fn read_snapshot(
         }
         read_store_fields(&mut reader, store, space, high_water)?;
     }
+    let header = SnapshotHeader { tick, rng, next_id };
+    if reader.remaining() > 0 {
+        if reader.word()? != MAGIC_DRAWING {
+            return Err(Error::Snapshot("the snapshot has trailing bytes".to_owned()));
+        }
+        *drawing = read_drawing(&mut reader, header, space.dimensions())?;
+    }
     if reader.offset != bytes.len() {
         return Err(Error::Snapshot("the snapshot has trailing bytes".to_owned()));
     }
-    Ok(SnapshotHeader { tick, rng, next_id })
+    Ok(header)
 }
 
 /// Serialises a multi-tier [`crate::hierarchy::Atlas`] to `MOTA` v3 bytes.

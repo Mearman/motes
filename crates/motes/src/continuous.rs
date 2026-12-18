@@ -3,6 +3,7 @@
 use crate::cubic::{Axis, CubicLattice, Neighbourhood};
 use crate::error::{Error, Result};
 use crate::js;
+use crate::pen::{Seam, split_at_seams};
 use crate::topology::{CellId, ContinuousAxisSummary, Space, SpaceKind, check_dimensions};
 use std::borrow::Cow;
 use std::collections::BTreeSet;
@@ -342,5 +343,15 @@ impl Space for ContinuousSpace {
 
     fn as_continuous(&self) -> Option<&ContinuousSpace> {
         Some(self)
+    }
+
+    fn stroke_pieces(&self, from: &[f64], to: &[f64]) -> Result<Vec<(Vec<f64>, Vec<f64>)>> {
+        let (from, to) = (self.fold_point(from)?, self.fold_point(to)?);
+        let seams: Vec<Option<Seam>> = self
+            .axes
+            .iter()
+            .map(|axis| axis.wrap.then_some(Seam { lower: 0.0, period: axis.extent }))
+            .collect();
+        Ok(split_at_seams(&from, &to, &seams))
     }
 }
