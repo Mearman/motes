@@ -10,6 +10,8 @@ const DESKTOP = { height: 900, width: 1440 };
 const PHONE = { height: 812, width: 375 };
 /** How many ticks the model runs before its plots are read: as long as a visitor watching a run reads the plot after, which the reported overlap was seen at. */
 const TICKS = 80;
+/** Running the heaviest model to {@link TICKS} in an engine drawing without a GPU; this only guards against a hang. */
+const RUN_MS = 300_000;
 /** Opening a model page on a loaded machine; this only guards against a hang. */
 const OPEN_MS = 60_000;
 /** How far two labels' boxes may share an edge, in pixels, for the rounding of their positions. */
@@ -133,6 +135,8 @@ for (const model of listModels()) {
   test(`no two labels of ${model.title}'s plots overlap on a desktop and a phone, in either scheme`, async ({
     page,
   }) => {
+    // The heaviest models take most of a second a tick in a browser drawing without a GPU, so the run before the reading takes several times a check's usual length.
+    test.slow();
     await page.setViewportSize(DESKTOP);
     await page.goto(`/#/model/${model.id}`);
     const play = page.getByRole("button", { exact: true, name: "Play" });
@@ -143,11 +147,14 @@ for (const model of listModels()) {
     await expect(pause).toBeVisible();
     const status = page.getByRole("contentinfo", { name: "Status bar" });
     await expect
-      .poll(async () => {
-        const tick = /Tick ([\d,]+)/u.exec(await status.innerText())?.[1]?.replaceAll(",", "");
+      .poll(
+        async () => {
+          const tick = /Tick ([\d,]+)/u.exec(await status.innerText())?.[1]?.replaceAll(",", "");
 
-        return (await play.isVisible()) || Number(tick) >= TICKS;
-      })
+          return (await play.isVisible()) || Number(tick) >= TICKS;
+        },
+        { timeout: RUN_MS },
+      )
       .toBe(true);
     if (await pause.isVisible()) {
       await pause.click();
