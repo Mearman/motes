@@ -15,6 +15,8 @@ const OPEN_MS = 60_000;
 const ADDRESS_MS = 10_000;
 /** Text a number field does not take, and numbers beyond what it declares. */
 const REFUSED_SEEDS = ["abc", "-5", "1.5", "123456789012345678901"] as const;
+/** The size the model declares as its default, in `src/models/documents/sandpile.json`. */
+const DEFAULT_SIZE = 24;
 const REFUSED_SIZES = ["0", "3", "5000", "x"] as const;
 
 /**
@@ -96,8 +98,11 @@ test("a size outside the range its model declares is refused with a message, and
 }) => {
   await open(page);
   const size = page.getByRole("textbox", { name: "size" });
-  const before = (await stateOf(page))?.values["size"];
-  expect(before).toBe(24);
+  // The address holds the run once the viewer has written it, a moment after the world is built.
+  await expect
+    .poll(async () => (await stateOf(page))?.values["size"], { timeout: ADDRESS_MS })
+    .toBe(DEFAULT_SIZE);
+  const before = DEFAULT_SIZE;
 
   for (const text of REFUSED_SIZES) {
     await size.fill(text);
