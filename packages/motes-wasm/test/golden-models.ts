@@ -2,7 +2,7 @@ import type * as Motes from "../src/index.ts";
 import { bits } from "./golden-worlds.ts";
 
 /**
- * The registered models' baselines and the search goldens of `crates/motes-fixtures`, recomputed through the package's plain-data API: `crates/motes/tests/baselines/models.json`, `crates/motes/tests/golden/search.json` and the search and sensitivity entries of `search_numeric.json`. Every search runs through the step API with each batch's runs performed in a shuffled order and told back in small groups, as a pool of workers completes them. The module only takes the package as an argument, so the same code runs against the Node build in vitest and the browser build in each engine.
+ * The registered models' baselines and the search goldens of `crates/motes-fixtures`, recomputed through the package's plain-data API: `crates/motes/tests/golden/v3_manifest.json`, `crates/motes/tests/golden/search.json` and the search and sensitivity entries of `search_numeric.json`. Every search runs through the step API with each batch's runs performed in a shuffled order and told back in small groups, as a pool of workers completes them. The module only takes the package as an argument, so the same code runs against the Node build in vitest and the browser build in each engine.
  */
 
 /** The settings of `motes_fixtures::golden::searches`. */

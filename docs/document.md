@@ -301,7 +301,7 @@ Every registered model has a template, a multi-tier atlas as well: `heavens-rive
 The corpus lists each template as a case with the registered model it reproduces and the seed and ticks of its stored baseline. Each is checked three ways, in both languages:
 
 - The printed TypeScript on the WebAssembly engine gives the metrics and snapshot digest of the registered model run live, and the printed Python on the wheel gives those of the TypeScript run.
-- Both give the bits of every metric and the readout of every agent layer that `crates/motes/tests/baselines/models.json` holds, which is the stored baseline the engine's own tests keep equal to the shipped models.
+- Both give the bits of every metric and the readout of every agent layer that `crates/motes/tests/golden/v3_manifest.json` holds, which is the stored baseline the engine's own tests keep equal to the shipped models.
 - The definition each printed program exports, in both languages, has the parameters, defaults, layers and agent layers the registry lists for the model.
 
 A case may also carry `values`, chosen over the model's defaults, for a branch the defaults never reach (the voting model's majority rule is a second case beside its default voter rule). It is compared with the live registered model run with the same values, in both languages; the stored baseline and the declaration are of the defaults, so such a case has neither check.
