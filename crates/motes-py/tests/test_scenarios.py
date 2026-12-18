@@ -636,7 +636,10 @@ def test_analysis_shards_merge_into_the_unsharded_analysis(
 def test_a_sharded_analysis_over_a_space_is_performed_by_the_caller() -> None:
     """The runs of a shard of an analysis over a space are the caller's, as for a whole one."""
     options = {
-        "space": {"a": {"kind": "real", "min": 0, "max": 1}, "b": {"kind": "real", "min": 0, "max": 1}},
+        "space": {
+            "a": {"kind": "real", "min": 0, "max": 1},
+            "b": {"kind": "real", "min": 0, "max": 1},
+        },
         "metric": "value",
         "seed": 1,
         "method": {"name": "sobol", "samples": 8},

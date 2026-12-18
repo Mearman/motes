@@ -177,9 +177,11 @@ class Searches:
         options: Mapping[str, object],
         evaluate: Evaluate | None = None,
     ) -> builtins.list[EvaluationRecord]:
-        """Run the runs of the options' `shard` of a sensitivity analysis and return their records.
+        """Run the options' `shard` of an analysis's design and return its records.
 
-        A `shard` is `{"index": i, "count": n}` with `1 <= i <= n`; the whole design runs without one. An analysis of a registered model runs in the engine unless `evaluate` is given.
+        A `shard` is `{"index": i, "count": n}`; the whole design runs without one.
+
+        A registered model runs in the engine unless `evaluate` is given.
         """
         if evaluate is None:
             return _motes.run_model_analysis_log(options)
@@ -190,7 +192,7 @@ class Searches:
         options: Mapping[str, object],
         logs: Sequence[Sequence[EvaluationRecord]],
     ) -> AnalysisOutcome:
-        """Merge the logs of every shard of one analysis into the indices of the unsharded analysis."""
+        """Merge the logs of every shard of one analysis into the unsharded indices."""
         return _motes.merge_analysis(options, logs)
 
     def analyse(
