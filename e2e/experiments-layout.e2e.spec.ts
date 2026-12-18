@@ -95,5 +95,6 @@ test("the log picker of an experiment is a themed control, not the engine's own 
     return box.width > 1 && box.height > 1 && getComputedStyle(input).visibility !== "hidden";
   }).length`);
   expect(native, "file inputs drawn by the engine").toBe(0);
-  await expect(page.getByText("No log chosen")).toBeVisible();
+  // The analysis view's merge picker is the same control, so its placeholder matches too; the first is the search's.
+  await expect(page.getByText("No log chosen").first()).toBeVisible();
 });
