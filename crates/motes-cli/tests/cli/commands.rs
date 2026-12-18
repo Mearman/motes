@@ -664,6 +664,129 @@ fn search_errors_are_one_line_on_standard_error_with_a_status() -> TestResult {
     ])
 }
 
+/// The arguments of a small analysis of the Life model by one method, which a shard count splits.
+fn analyse_args<'a>(method: &'a str, samples: &'a str, extra: &[&'a str]) -> Vec<&'a str> {
+    let mut arguments = vec![
+        "analyse",
+        "life",
+        "--method",
+        method,
+        "--objective",
+        "density",
+        "--param-range",
+        "density=0.1:0.6",
+        "--param-range",
+        "size=8:12",
+        "--samples",
+        samples,
+        "--ticks",
+        "5",
+        "--replicates",
+        "2",
+    ];
+    arguments.extend(extra);
+    arguments
+}
+
+#[test]
+fn analyse_shards_merge_into_the_unsharded_analysis_for_both_methods() -> TestResult {
+    for method in ["morris", "sobol"] {
+        let directory = scratch(&format!("analyse-shards-{method}"))?;
+        let arguments = analyse_args(method, "4", &[]);
+        let whole = motes_ok_in(&directory, &arguments)?;
+        assert_eq!(whole.lines().count(), 1, "{method}");
+        for count in [2_u64, 3, 7] {
+            let mut names = Vec::new();
+            for number in 1..=count {
+                let name = format!("shard-{count}-{number}.jsonl");
+                let shard = format!("{number}/{count}");
+                let mut sharded = arguments.clone();
+                sharded.extend(["--shard", &shard, "--out", &name]);
+                assert_eq!(motes_ok_in(&directory, &sharded)?, "", "{method} {shard}");
+                let text = read(&directory, &name)?;
+                let lines = rows(&text)?;
+                assert!(lines.len() > 1, "{method} {shard} holds a header and its runs");
+                assert!(lines.iter().skip(1).all(|row| {
+                    at(row, "/index").as_u64().is_some_and(|index| index % count == number - 1)
+                }));
+                names.push(name);
+            }
+            // The order the shards are named in does not matter.
+            names.reverse();
+            let mut merge = vec!["analyse", "merge"];
+            merge.extend(names.iter().map(String::as_str));
+            assert_eq!(motes_ok_in(&directory, &merge)?, whole, "{method} in {count} shards");
+            merge.extend(["--out", "merged.json"]);
+            assert_eq!(motes_ok_in(&directory, &merge)?, "");
+            assert_eq!(read(&directory, "merged.json")?, whole, "{method} in {count} shards");
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn analyse_merge_refuses_a_gap_a_duplicate_a_missing_tail_and_mixed_analyses() -> TestResult {
+    let directory = scratch("analyse-merge-errors")?;
+    let arguments = analyse_args("morris", "4", &[]);
+    for (number, shard) in [(1, "1/2"), (2, "2/2")] {
+        let name = format!("half-{number}.jsonl");
+        let mut sharded = arguments.clone();
+        sharded.extend(["--shard", shard, "--out", &name]);
+        motes_ok_in(&directory, &sharded)?;
+    }
+    let first = read(&directory, "half-1.jsonl")?;
+    let second = read(&directory, "half-2.jsonl")?;
+    let header = first.lines().next().ok_or("no header")?;
+    let runs = |text: &str| -> Vec<String> { text.lines().skip(1).map(str::to_owned).collect() };
+    let keep = |name: &str, lines: Vec<String>| -> TestResult {
+        let mut text = format!("{header}\n");
+        text.push_str(&jsonl(lines.iter().map(String::as_str)));
+        write(&directory, name, &text)
+    };
+    let failure = |arguments: &[&str]| -> TestResult<String> {
+        let run = motes_in(&directory, arguments)?;
+        assert_eq!(run.status, Some(1), "{arguments:?}");
+        assert_eq!(run.stdout, "");
+        assert!(
+            run.stderr.starts_with("motes: ") && run.stderr.trim_end().lines().count() == 1,
+            "{}",
+            run.stderr
+        );
+        Ok(run.stderr)
+    };
+    assert!(
+        failure(&["analyse", "merge", "half-1.jsonl"])?
+            .contains("gap: the records from index 1 to 1 are missing")
+    );
+    let mut repeated = runs(&first);
+    repeated.extend(runs(&second));
+    repeated.push(runs(&first).first().cloned().ok_or("no runs")?);
+    keep("repeated.jsonl", repeated)?;
+    assert!(
+        failure(&["analyse", "merge", "repeated.jsonl"])?.contains("duplicate record: index 0")
+    );
+    let mut short = runs(&first);
+    short.extend(runs(&second));
+    short.pop();
+    keep("short.jsonl", short)?;
+    assert!(
+        failure(&["analyse", "merge", "short.jsonl"])?.contains("expected 24 records but found 23")
+    );
+    let mut other = analyse_args("morris", "4", &["--seed", "2", "--shard", "2/2"]);
+    other.extend(["--out", "other.jsonl"]);
+    motes_ok_in(&directory, &other)?;
+    assert!(
+        failure(&["analyse", "merge", "half-1.jsonl", "other.jsonl"])?
+            .contains("other.jsonl: not the analysis of half-1.jsonl")
+    );
+    assert!(failure(&["analyse", "merge", "missing.jsonl"])?.contains("missing.jsonl"));
+    write(&directory, "empty.jsonl", "")?;
+    assert!(failure(&["analyse", "merge", "empty.jsonl"])?.contains("empty.jsonl: no header"));
+    write(&directory, "bad.jsonl", "not json\n")?;
+    assert!(failure(&["analyse", "merge", "bad.jsonl"])?.contains("bad.jsonl: line 1"));
+    Ok(())
+}
+
 #[test]
 fn analyse_errors_are_usage_errors() -> TestResult {
     let base = |extra: &[&'static str]| -> Vec<&'static str> {
@@ -684,6 +807,8 @@ fn analyse_errors_are_usage_errors() -> TestResult {
         (base(&["--levels", "3"]), 2, "even"),
         (base(&["--samples", "1"]), 2, "at least 2"),
         (base(&["--replicates", "0"]), 2, "--replicates"),
+        (base(&["--shard", "0/3"]), 2, "1 <= i <= n"),
+        (base(&["--shard", "4/3"]), 2, "1 <= i <= n"),
     ])
 }
 
@@ -736,12 +861,13 @@ fn merge_refuses_a_gap_a_duplicate_and_a_missing_tail() -> TestResult {
 
 #[test]
 fn help_describes_every_command_with_examples() -> TestResult {
-    let commands: [&[&str]; 9] = [
+    let commands: [&[&str]; 10] = [
         &["--help"],
         &["run", "--help"],
         &["search", "--help"],
         &["search", "merge", "--help"],
         &["analyse", "--help"],
+        &["analyse", "merge", "--help"],
         &["link", "--help"],
         &["digest", "--help"],
         &["models", "list", "--help"],
@@ -753,6 +879,7 @@ fn help_describes_every_command_with_examples() -> TestResult {
         assert!(help.contains("motes "), "{command:?}");
     }
     assert!(motes(&["search", "--help"])?.contains("Sharding:"));
+    assert!(motes(&["analyse", "--help"])?.contains("Sharding:"));
     Ok(())
 }
 
