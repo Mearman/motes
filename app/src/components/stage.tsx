@@ -50,6 +50,7 @@ import {
   pictureFrame,
   playButton,
   playLabel,
+  playWord,
   readoutBar,
   readoutLine,
   seedField,
@@ -83,6 +84,9 @@ export const SPEED = { default: 20, max: 240, min: 1 } as const;
 const DIGEST_LENGTH = 16;
 /** What the hidden digest row holds before the first frame, as long as a digest so the row is as wide as it will be. */
 const PENDING_DIGEST = "0".repeat(DIGEST_LENGTH);
+/** The words of the play button, which holds the room of the wider whichever it shows. */
+const PLAY_WORDS = ["Play", "Pause"] as const;
+
 /** The largest seed, the largest unsigned 32-bit integer. */
 export const SEED_MAX = 4_294_967_295;
 const ICON = 18;
@@ -205,7 +209,18 @@ function RunControls(props: Omit<StageProps, "cells">): ReactElement {
           size="sm"
           variant={state.playing ? "light" : "filled"}
         >
-          <span className={playLabel}>{state.playing ? "Pause" : "Play"}</span>
+          <span className={playLabel}>
+            {PLAY_WORDS.map((word) => (
+              <span
+                aria-hidden
+                className={playWord}
+                data-current={word === (state.playing ? "Pause" : "Play")}
+                key={word}
+              >
+                {word}
+              </span>
+            ))}
+          </span>
         </Button>
         <Tooltip label="Back to tick 0">
           <ActionIcon

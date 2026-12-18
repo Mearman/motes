@@ -25,7 +25,6 @@ const PLOT_ROW_GAP_PX = 4;
 /** The width of the scale beside a line, in characters: room for four significant digits and a sign. */
 const SCALE_WIDTH_CH = 8;
 const INSPECTOR_DIGEST_PX = 11;
-const PLAY_WIDTH_PX = 96;
 /** The width of a transport button beside Play, in pixels: Mantine's large action icon. */
 const TRANSPORT_PX = 34;
 /** The most of a phone's window height the world takes, in hundredths: a square of the window's width where the window is tall enough for that, so the world is drawn across the screen and the readouts under it and the model's tabs are reached by scrolling the model's page; small enough that a tall phone shows the first parameter above the status bar with every control a touch target high. */
@@ -146,8 +145,6 @@ export const seedField = style({
 
 /** The play button: its icon and word, and on a phone its icon alone, with its name kept for assistive technology. */
 export const playButton = style({
-  // A fixed width, so Play and Pause take the same room and the controls beside it hold still.
-  width: rem(PLAY_WIDTH_PX),
   // On a phone, where its word is hidden, the size of the transport buttons beside it: their width, and a touch target high.
   "@media": {
     [NARROW]: { height: rem(TOUCH_TARGET_PX), paddingInline: 0, width: rem(TRANSPORT_PX) },
@@ -188,8 +185,17 @@ export const summaryToggle = style({
   },
 });
 
-/** The play button's word, hidden on a phone. */
-export const playLabel = style({ "@media": { [NARROW]: { display: "none" } } });
+/** The play button's word, hidden on a phone. Both words are laid out in one cell of a grid and only the current one is seen, so the button is as wide as the wider word whatever the font and Play and Pause take the same room. */
+export const playLabel = style({
+  display: "inline-grid",
+  "@media": { [NARROW]: { display: "none" } },
+});
+
+/** One of the play button's two words: the one that is not the button's current action keeps its room and is not drawn. */
+export const playWord = style({
+  gridArea: "1 / 1",
+  selectors: { '&[data-current="false"]': { visibility: "hidden" } },
+});
 
 /** The stage below its run controls, a container whose shape decides whether the world's readouts sit under it or beside it. */
 export const stageBody = style({
