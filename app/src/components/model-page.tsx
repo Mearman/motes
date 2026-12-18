@@ -13,7 +13,7 @@ import { useLayout } from "../workbench/layout.tsx";
 import { log } from "../workbench/output-log.ts";
 import { setOpenModel } from "../workbench/status-store.ts";
 import { Contained } from "./error-boundary.tsx";
-import type { ModelSource as ModelSourceComponent } from "./model-source.tsx";
+import type { ModelSource as ModelSourceComponent, OnDocument } from "./model-source.tsx";
 import { EditorSkeleton, ModelSkeleton, ProblemState } from "./states.tsx";
 import { CodeModel } from "./code-model.tsx";
 import { ModelLayout } from "./model-layout.tsx";
@@ -40,8 +40,10 @@ interface ModelPageProps {
 /** The properties of {@link Source}. */
 interface SourceProps {
   readonly model: ModelDefinition;
+  /** The edited document a link carries, opened in place of the template; undefined opens the template. */
+  readonly initial: MotesDocument | undefined;
   /** Called with each new document an edit of a block model makes. */
-  readonly onDocument: (document: MotesDocument) => void;
+  readonly onDocument: OnDocument;
 }
 
 /**
@@ -60,11 +62,28 @@ function Source(props: SourceProps): ReactElement {
       }}
     >
       <Suspense fallback={<EditorSkeleton />}>
-        <ModelSource model={props.model} onDocument={props.onDocument} />
+        <ModelSource initial={props.initial} model={props.model} onDocument={props.onDocument} />
       </Suspense>
     </Contained>
   );
 }
+
+/** A block model's document once edited: the program the stage runs, and the document the link carries while it means something other than the template. */
+interface Edit {
+  readonly printed: PrintedModel;
+  readonly linked: MotesDocument | undefined;
+}
+
+/**
+ * The edit a document makes.
+ * @param document - The document.
+ * @param edited - Whether it means something other than the model's template.
+ * @returns The edit.
+ */
+function editOf(document: MotesDocument, edited: boolean): Edit {
+  return { linked: edited ? document : undefined, printed: printedModel(document) };
+}
+
 /**
  * Opens a route to a model and lays it out across the workbench (`ModelLayout`): the world on the stage in the main area, the parameters, layers and inspector in the side panel's model view, the plots and run table in the bottom panel, and the source where the user docks it. A link that carries a model written as code opens it as code alone (`CodeModel`). Everything stays mounted, so moving a pane never stops the simulation or loses an edit.
  * @param props - The route.
@@ -78,8 +97,8 @@ export function ModelPage(props: ModelPageProps): ReactElement {
   const chooseLinkPanes = useEffectEvent((letters: string) => {
     choosePanes(panesOfLetters(letters));
   });
-  // An edit of a block model's document runs on the stage as the program it prints, from then on.
-  const [printed, setPrinted] = useState<PrintedModel>();
+  // An edit of a block model's document runs on the stage as the program it prints, from then on, and an edit that changes what the template means rides in the link.
+  const [edit, setEdit] = useState<Edit>();
 
   useEffect(() => {
     let current = true;
@@ -90,6 +109,9 @@ export function ModelPage(props: ModelPageProps): ReactElement {
         if (letters !== undefined) {
           chooseLinkPanes(letters);
         }
+        // A link that carries an edited document runs it from the first build, so the stage never shows the template's world first.
+        const document = result.kind === "open" ? result.document : undefined;
+        setEdit(document === undefined ? undefined : editOf(document, true));
         setOpened(result);
       }
     });
@@ -145,13 +167,16 @@ export function ModelPage(props: ModelPageProps): ReactElement {
     <ModelLayout
       source={
         <Source
+          initial={opened.document}
           model={model}
-          onDocument={(document) => {
-            setPrinted(printedModel(document));
+          onDocument={(document, edited) => {
+            setEdit(editOf(document, edited));
           }}
         />
       }
-      stage={<Viewer initial={state} model={model} printed={printed} />}
+      stage={
+        <Viewer document={edit?.linked} initial={state} model={model} printed={edit?.printed} />
+      }
     />
   );
 }

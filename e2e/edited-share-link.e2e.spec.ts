@@ -47,15 +47,11 @@ function registeredDigest(ticks: number): string {
  * @param page - The page, before it navigates.
  */
 async function captureCopies(page: Page): Promise<void> {
-  await page.addInitScript((key: string) => {
-    Object.defineProperty(navigator.clipboard, "writeText", {
-      value: async (text: string): Promise<void> => {
-        Reflect.set(window, key, text);
-
-        return Promise.resolve();
-      },
-    });
-  }, COPIED);
+  await page.addInitScript({
+    content: `Object.defineProperty(navigator.clipboard, "writeText", {
+      value: async (text) => { globalThis.${COPIED} = text; },
+    });`,
+  });
 }
 
 /**
@@ -64,7 +60,7 @@ async function captureCopies(page: Page): Promise<void> {
  * @returns The link, or undefined while none has been copied.
  */
 async function copiedLink(page: Page): Promise<string | undefined> {
-  const copied: unknown = await page.evaluate((key: string): unknown => Reflect.get(window, key), COPIED);
+  const copied: unknown = await page.evaluate(`globalThis.${COPIED}`);
 
   return typeof copied === "string" ? copied : undefined;
 }
@@ -176,8 +172,9 @@ async function openIn(name: string, baseURL: string, link: string): Promise<Reop
       const digest = await shownDigest(page);
       await showView(page, "TypeScript");
       const typescript =
-        (await viewFrame(page, "TypeScript").getByRole("textbox", { name: "TypeScript" }).textContent()) ??
-        "";
+        (await viewFrame(page, "TypeScript")
+          .getByRole("textbox", { name: "TypeScript" })
+          .textContent()) ?? "";
 
       return { digest, typescript };
     });
@@ -218,9 +215,7 @@ for (const view of VIEWS) {
       );
       expect(state.tick).toBe(STEPS);
 
-      const opened = await Promise.all(
-        requested.map(async (name) => openIn(name, baseURL, link)),
-      );
+      const opened = await Promise.all(requested.map(async (name) => openIn(name, baseURL, link)));
       expect(
         Object.fromEntries(requested.map((name, index) => [name, opened[index]?.digest])),
       ).toEqual(Object.fromEntries(requested.map((name) => [name, edited])));
@@ -237,8 +232,7 @@ test("refuses to copy a link of an edit too large for one, and says why", async 
   await page.goto("/#/model/heavens-river");
   await shownDigest(page);
   await showOnly(page, "TypeScript");
-  // A comment is part of the document, so it is an edit the link would have to carry; the template is already longer than a link holds.
-  // The model's line is below a long import, past the lines the code view draws, so the view is paged down until it is drawn.
+  // A comment is part of the document, so it is an edit the link would have to carry, and the template is already longer than a link holds. The model's line is below a long import, past the lines the code view draws, so the view is paged down until it is drawn.
   const editor = viewFrame(page, "TypeScript");
   const modelLine = editor.locator(".cm-line").filter({ hasText: 'model("heavens-river")' });
   await editor.locator(".cm-line").first().click();

@@ -1,3 +1,4 @@
+import type { MotesDocument } from "@mearman/motes/document";
 import type { ModelDefinition } from "@mearman/motes-wasm";
 import { decodeState, deflateCodec, UrlStateError, UrlStateVersionError } from "@mearman/motes/web";
 import type { ViewerState } from "@mearman/motes/web";
@@ -5,9 +6,10 @@ import { findModel as registered } from "./catalogue.ts";
 import type { CodeLanguage } from "./document-editor/controller.ts";
 import { codeLanguageOf } from "./runtime/code-language.ts";
 import type { Route } from "./route.ts";
+import { printedModel, shownModel, valuesFor } from "./runtime/printed.ts";
 import { completeState, defaultState } from "./viewer-state.ts";
 
-/** What a route to a model resolves to: a model of the library and the state to open it at, a model written as code that the link carries with its state, or the reason it cannot be opened. */
+/** What a route to a model resolves to: a model of the library, the state to open it at and the edited document the link carries; a model written as code that the link carries with its state; or the reason it cannot be opened. */
 export type Opened =
   | {
       readonly kind: "code";
@@ -17,7 +19,13 @@ export type Opened =
       /** The link's state; its values are checked once the code has run and declared its parameters. */
       readonly state: ViewerState;
     }
-  | { readonly kind: "open"; readonly model: ModelDefinition; readonly state: ViewerState }
+  | {
+      readonly kind: "open";
+      readonly model: ModelDefinition;
+      readonly state: ViewerState;
+      /** The model's template document as the link's author edited it, which the page opens in the editor and runs in place of the model; undefined for the model as the library has it. */
+      readonly document?: MotesDocument | undefined;
+    }
   | { readonly kind: "problem"; readonly title: string; readonly message: string };
 
 function problem(title: string, message: string): Opened {
@@ -65,6 +73,20 @@ export async function openRoute(route: Extract<Route, { kind: "model" | "run" }>
   const model = findModel(stored.model.id);
   if ("kind" in model) {
     return model;
+  }
+  if (stored.model.kind === "document") {
+    const { document } = stored.model;
+
+    // The edited document declares the parameters, so the values are fitted to its own rather than the library model's.
+    return {
+      document,
+      kind: "open",
+      model,
+      state: {
+        ...stored,
+        values: valuesFor(shownModel(model, printedModel(document)), stored.values),
+      },
+    };
   }
   try {
     return { kind: "open", model, state: completeState(model, stored) };

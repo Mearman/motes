@@ -24,7 +24,7 @@ import {
   LinkPayloadError,
 } from "../src/document/index.ts";
 import type { MotesDocument } from "../src/document/index.ts";
-import { fixture, readAt, withValue } from "./support/documents.ts";
+import { fixture, withValue } from "./support/documents.ts";
 
 /** A reversible stand-in for compression, so the round trips of the format do not depend on a compressor. */
 const REVERSING: ByteCodec = {
@@ -502,13 +502,10 @@ const EDITED_SEED = 11;
 
 describe("an edited document in a link", () => {
   const life: unknown = fixture("life", DOCUMENT_VERSION);
-  const params = readAt(life, ["params"]);
+  // A path one past the end of the parameters appends the added one.
+  const added = validDocument(life).params.length;
   const edited = validDocument(
-    withValue(
-      withValue(life, ["setup", "salt"], EDITED_SALT),
-      ["params"],
-      [...(Array.isArray(params) ? params : []), ADDED_PARAMETER],
-    ),
+    withValue(withValue(life, ["setup", "salt"], EDITED_SALT), ["params", added], ADDED_PARAMETER),
   );
   const state: ViewerState = {
     ...firstGolden(),
