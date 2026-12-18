@@ -138,6 +138,7 @@ def height(
         | motes.NetworkSpace
         | motes.TopopolisSpace
         | motes.OrbitalSystemSpace
+        | motes.ContinuousSpace
     ),
     seed: int,
 ) -> float:
