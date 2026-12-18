@@ -90,7 +90,7 @@ export const SPACE_CASES: Readonly<Record<string, () => void>> = {
       const space = m.build(SEED, { dimensions }).space();
       expect(space.dimensions).toBe(dimensions);
       expect(space.cellCount).toBe(expected.cellCount);
-      expect(space.axisSizes).toStrictEqual(Uint32Array.of());
+      expect(space.axisSizes).toStrictEqual([]);
       expect(space.spaceKind).toStrictEqual(expected.kind());
     }
     const world = m.build(SEED);
