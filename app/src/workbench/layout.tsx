@@ -30,7 +30,16 @@ import type {
 } from "./dock-layout.ts";
 import { log } from "./output-log.ts";
 import { useWorkbenchStatus } from "./status-store.ts";
-import { BOTTOM_BLOCKS_HEIGHT, PANES_PX, THREE_COLUMNS_PX, TWO_VIEWS_PX } from "./sizes.ts";
+import {
+  BOTTOM_BLOCKS_HEIGHT,
+  PANES_PX,
+  SOURCE_THREE_VIEWS_PX,
+  SOURCE_TWO_VIEWS_PX,
+  SOURCE_WIDTH,
+  THREE_COLUMNS_PX,
+  THREE_VIEWS_PX,
+  TWO_VIEWS_PX,
+} from "./sizes.ts";
 
 /** The width below which the workbench shows one pane at a time: Mantine's `sm` breakpoint. */
 export const NARROW_QUERY = "(max-width: 47.99em)";
@@ -40,6 +49,9 @@ export const BELOW_THREE_COLUMNS_QUERY = `(min-width: ${em(PANES_PX)}) and (max-
 
 /** Matches a window wide enough for a first visit to give the source the width for the blocks and a code view beside a world that keeps its comfortable width. */
 export const TWO_VIEWS_QUERY = `(min-width: ${em(TWO_VIEWS_PX)})`;
+
+/** Matches a window wide enough for a first visit to give the source the width for the blocks and both code views beside a world that keeps its comfortable width. */
+export const THREE_VIEWS_QUERY = `(min-width: ${em(THREE_VIEWS_PX)})`;
 
 /** The tab a dock can show besides the panels docked in it. */
 export type DockTab = Panel | typeof EVENTS_TAB | typeof WORLD_TAB;
@@ -124,12 +136,21 @@ export function LayoutProvider(props: LayoutProviderProps): ReactElement {
     getInitialValueInEffect: false,
   });
   const roomForTwoViews = useMediaQuery(TWO_VIEWS_QUERY, false, { getInitialValueInEffect: false });
+  const roomForThreeViews = useMediaQuery(THREE_VIEWS_QUERY, false, {
+    getInitialValueInEffect: false,
+  });
+  let firstSourceWidth: number = SOURCE_WIDTH.initial;
+  if (roomForThreeViews) {
+    firstSourceWidth = SOURCE_THREE_VIEWS_PX;
+  } else if (roomForTwoViews) {
+    firstSourceWidth = SOURCE_TWO_VIEWS_PX;
+  }
   const { model } = useWorkbenchStatus();
   const windowHeight = useSyncExternalStore(subscribeToResize, readWindowHeight);
   const modelOpen = model !== undefined;
   const resolved = useMemo(
-    () => resolveLayout(stored, { belowThreeColumns, modelOpen, roomForTwoViews, windowHeight }),
-    [belowThreeColumns, modelOpen, roomForTwoViews, stored, windowHeight],
+    () => resolveLayout(stored, { belowThreeColumns, firstSourceWidth, modelOpen, windowHeight }),
+    [belowThreeColumns, firstSourceWidth, modelOpen, stored, windowHeight],
   );
 
   useEffect(() => {

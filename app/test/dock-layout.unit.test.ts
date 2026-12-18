@@ -10,17 +10,23 @@ import {
   serialise,
 } from "../src/workbench/dock-layout.ts";
 import type { Action, Env, Stored } from "../src/workbench/dock-layout.ts";
-import { BOTTOM_HEIGHT, SIDE_WIDTH, SOURCE_WIDTH } from "../src/workbench/sizes.ts";
+import {
+  BOTTOM_HEIGHT,
+  SIDE_WIDTH,
+  SOURCE_THREE_VIEWS_PX,
+  SOURCE_TWO_VIEWS_PX,
+  SOURCE_WIDTH,
+} from "../src/workbench/sizes.ts";
 
 /** A window wide enough for three columns, with a model open. */
 const WIDE: Env = {
   belowThreeColumns: false,
   modelOpen: true,
-  roomForTwoViews: true,
+  firstSourceWidth: SOURCE_TWO_VIEWS_PX,
   windowHeight: 900,
 };
 /** A window that shows the panes but is too narrow for three columns. */
-const MIDDLE: Env = { ...WIDE, belowThreeColumns: true, roomForTwoViews: false };
+const MIDDLE: Env = { ...WIDE, belowThreeColumns: true, firstSourceWidth: SOURCE_WIDTH.initial };
 
 /** Applies actions to a layout in order. */
 function apply(actions: readonly Action[], from: Stored = EMPTY): Stored {
@@ -69,6 +75,25 @@ describe("the dock layout's defaults", () => {
     );
     expect(chosen.placement.source).toBe("right");
     expect(chosen.bottomOpen).toBe(false);
+  });
+
+  it("gives the source on the right the first width the window has room for, and keeps a width the user chose", () => {
+    expect(
+      resolveLayout(EMPTY, { ...WIDE, firstSourceWidth: SOURCE_THREE_VIEWS_PX }).rightWidth,
+    ).toBe(SOURCE_THREE_VIEWS_PX);
+    expect(
+      resolveLayout(
+        { sizes: { right: SOURCE_TWO_VIEWS_PX }, version: 1 },
+        { ...WIDE, firstSourceWidth: SOURCE_THREE_VIEWS_PX },
+      ).rightWidth,
+    ).toBe(SOURCE_TWO_VIEWS_PX);
+    // The side panel's width where the source docks elsewhere.
+    expect(
+      resolveLayout(
+        { placement: { source: "bottom" }, version: 1 },
+        { ...WIDE, firstSourceWidth: SOURCE_THREE_VIEWS_PX },
+      ).rightWidth,
+    ).toBe(SIDE_WIDTH.initial);
   });
 
   it("keeps every size within its bounds, whatever is stored", () => {

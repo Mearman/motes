@@ -5,6 +5,9 @@ import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PANE_KEYS } from "../src/document-editor/pane-choice.ts";
 import { PaneEditor } from "../src/document-editor/pane-editor.tsx";
+import { GrowContext } from "../src/document-editor/grow.ts";
+import type { Grow } from "../src/document-editor/grow.ts";
+import { PANE_MIN_PX } from "../src/document-editor/panes.ts";
 import { BLOCKS_PANE_MIN_PX } from "../src/workbench/sizes.ts";
 import { stubMatchMedia, themed } from "./themed.ts";
 
@@ -13,6 +16,8 @@ const MID_WIDTH_PX = 800;
 const TWO_VIEW_WIDTH_PX = 892;
 const BLOCKS_AND_CODE_WIDTH_PX = 950;
 const ALL_VIEWS_WIDTH_PX = 1300;
+/** The least width all three views fit side by side in. */
+const ALL_VIEWS_MIN_PX = PANE_MIN_PX.blocks + PANE_MIN_PX.typescript + PANE_MIN_PX.python;
 const SAMPLE_HEIGHT_PX = 400;
 
 let container: HTMLDivElement;
@@ -134,6 +139,28 @@ function clickToggle(name: string): void {
   });
 }
 
+/** The title of the dialog that asks how to show a view that does not fit, or undefined while none is open. */
+function dialogTitle(): string | undefined {
+  const dialog = document.querySelector('[role="dialog"]');
+  const title = dialog?.getAttribute("aria-labelledby");
+
+  return title === undefined || title === null
+    ? undefined
+    : (document.getElementById(title)?.textContent ?? undefined);
+}
+
+function chooseInDialog(name: string): void {
+  const button = [...document.querySelectorAll('[role="dialog"] button')].find(
+    (candidate) => candidate.textContent === name,
+  );
+  if (!(button instanceof HTMLButtonElement)) {
+    throw new Error(`no ${name} choice`);
+  }
+  act(() => {
+    button.click();
+  });
+}
+
 function switcherLabels(): readonly string[] {
   const group = switcher();
 
@@ -220,8 +247,12 @@ describe("the pane editor's view controls", () => {
     expect(shownPaneNames()).toEqual(["Blocks"]);
     expect(switcher()).toBeNull();
 
-    // Turning on TypeScript shows TypeScript alone (does not resurrect Python).
+    // Turning on TypeScript, which does not fit beside the blocks, asks before the blocks make way, and then shows TypeScript alone (does not resurrect Python).
     clickToggle("TypeScript");
+    expect(dialogTitle()).toBe("Show TypeScript");
+    expect(shownPaneNames()).toEqual(["Blocks"]);
+    chooseInDialog("Show TypeScript in place of Blocks");
+    expect(dialogTitle()).toBeUndefined();
     expect(shownPaneNames()).toEqual(["TypeScript"]);
     expect(switcher()).toBeNull();
 
@@ -230,8 +261,10 @@ describe("the pane editor's view controls", () => {
     expect(shownPaneNames()).toEqual(["TypeScript", "Python"]);
     expect(switcher()).toBeNull();
 
-    // Clicking Blocks switches to Blocks while keeping all three toggle buttons visible.
+    // Turning Blocks on in place of both, as chosen, keeps all three toggle buttons visible.
     clickToggle("Blocks");
+    expect(shownPaneNames()).toEqual(["TypeScript", "Python"]);
+    chooseInDialog("Show Blocks in place of TypeScript and Python");
     expect(shownPaneNames()).toEqual(["Blocks"]);
     expect(switcher()).toBeNull();
     expect(toggleLabels()).toEqual(["Blocks", "TypeScript", "Python"]);
@@ -263,6 +296,65 @@ describe("the pane editor's view controls", () => {
 
     clickToggle("TypeScript");
     expect(shownPaneNames()).toEqual(["Blocks", "TypeScript", "Python"]);
+  });
+});
+
+describe("the pane editor in a place that can widen", () => {
+  function renderGrowing(width: number, grow: Grow): void {
+    act(() => {
+      root.render(
+        themed(
+          createElement(
+            GrowContext,
+            { value: grow },
+            createElement(PaneEditor, {
+              renderPane: (pane) => createElement("div", { "data-pane": pane }, pane),
+            }),
+          ),
+        ),
+      );
+    });
+    resizeTo(width);
+  }
+
+  it("widens its place for a view turned on that fits there, turning no view off", () => {
+    const widen = vi.fn<(pixels: number) => void>();
+    renderGrowing(TWO_VIEW_WIDTH_PX, { makeRoom: undefined, room: ALL_VIEWS_WIDTH_PX, widen });
+    expect(shownPaneNames()).toEqual(["Blocks", "TypeScript"]);
+
+    clickToggle("Python");
+    expect(widen).toHaveBeenCalledWith(ALL_VIEWS_MIN_PX - TWO_VIEW_WIDTH_PX);
+    expect(dialogTitle()).toBeUndefined();
+    expect(shownPaneNames()).toEqual(["Blocks", "TypeScript", "Python"]);
+  });
+
+  it("offers the wider change its place can make when widening alone is not enough, and makes it as chosen", () => {
+    const make = vi.fn<(pixels: number) => void>();
+    renderGrowing(TWO_VIEW_WIDTH_PX, {
+      makeRoom: { label: "Hide the side panel", make, room: ALL_VIEWS_WIDTH_PX },
+      room: 0,
+      widen: vi.fn<(pixels: number) => void>(),
+    });
+
+    clickToggle("Python");
+    expect(dialogTitle()).toBe("Show Python");
+    expect(shownPaneNames()).toEqual(["Blocks", "TypeScript"]);
+    chooseInDialog("Hide the side panel to make room");
+    expect(make).toHaveBeenCalledWith(ALL_VIEWS_MIN_PX - TWO_VIEW_WIDTH_PX);
+    expect(shownPaneNames()).toEqual(["Blocks", "TypeScript", "Python"]);
+  });
+
+  it("leaves out a wider change that would still not make room", () => {
+    renderGrowing(TWO_VIEW_WIDTH_PX, {
+      makeRoom: { label: "Hide the side panel", make: vi.fn<(pixels: number) => void>(), room: 1 },
+      room: 0,
+      widen: vi.fn<(pixels: number) => void>(),
+    });
+    clickToggle("Python");
+    const choices = [...document.querySelectorAll('[role="dialog"] button')].map(
+      (button) => button.textContent,
+    );
+    expect(choices).toEqual(["Show Python in place of TypeScript", "Cancel"]);
   });
 });
 

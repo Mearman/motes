@@ -17,6 +17,7 @@ import {
   togglePane,
   withoutBlocks,
   toggleShownPane,
+  turningOn,
 } from "../src/document-editor/panes.ts";
 
 function readDocument(name: string): MotesDocument {
@@ -180,6 +181,27 @@ describe("the views shown", () => {
     expect(
       toggleShownPane(["python", "typescript", "blocks"], ["blocks", "typescript"], "python"),
     ).toEqual(["typescript", "blocks", "python"]);
+  });
+
+  it("turns a view on beside the others where it fits, widens the editor where its place has the room, and otherwise asks before any view makes way", () => {
+    const chosen = ["python", "typescript", "blocks"] as const;
+    const shown = ["blocks", "typescript"] as const;
+    const all = PANE_MIN_PX.blocks + PANE_MIN_PX.typescript + PANE_MIN_PX.python;
+    const twoViewWidth = PANE_MIN_PX.blocks + PANE_MIN_PX.typescript;
+    const lacking = all - twoViewWidth;
+    expect(turningOn({ chosen, room: 0, shown, width: all }, "python")).toEqual({ kind: "fits" });
+    expect(turningOn({ chosen, room: lacking, shown, width: twoViewWidth }, "python")).toEqual({
+      kind: "widen",
+      pixels: lacking,
+    });
+    expect(turningOn({ chosen, room: lacking - 1, shown, width: twoViewWidth }, "python")).toEqual({
+      kind: "choose",
+      lacking,
+      replaced: ["typescript"],
+    });
+    expect(turningOn({ chosen, room: 0, shown, width: twoViewWidth }, "python")).toMatchObject({
+      kind: "choose",
+    });
   });
 
   it("reports which shown views turning on another view would displace for want of width", () => {
