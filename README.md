@@ -71,7 +71,7 @@ Every package is published at the same version as each release. Each one runs th
 
 Two of these are npm packages, so choose between them:
 
-- `@mearman/motes` is the facade: a package that re-exports the engine and adds the models, search, the block editor's model, the block document format and the web viewer. It depends on `@mearman/motes-wasm` at the same version.
+- `@mearman/motes` is the facade: a package that re-exports the engine and adds the models, search, the editor's TypeScript type checker, the block document format and the web viewer. It depends on `@mearman/motes-wasm` at the same version.
 - `@mearman/motes-wasm` is the engine alone, for code that needs no renderer, block editor or model helpers beyond the engine's own.
 
 Each snippet below runs the registered `life` model on a grid 16 cells a side, with the starting density 0.4 and the seed 7, for 20 ticks. The expected result is the same everywhere:
@@ -101,7 +101,7 @@ It prints:
 { alive: 24, density: 0.09375 }
 ```
 
-The arguments are the model id, the parameters, the seed and the number of ticks. For the engine alone, import `evaluateModel` from `@mearman/motes-wasm` instead. The call is the same. The facade also exports the renderers (`@mearman/motes/web`), the block editor's model (`@mearman/motes/blocks`), the block document format (`@mearman/motes/document`, see [`docs/document.md`](docs/document.md)) and search (`@mearman/motes/search`).
+The arguments are the model id, the parameters, the seed and the number of ticks. For the engine alone, import `evaluateModel` from `@mearman/motes-wasm` instead. The call is the same. The facade also exports the renderers (`@mearman/motes/web`), the editor's TypeScript type checker (`@mearman/motes/blocks`), the block document format (`@mearman/motes/document`, see [`docs/document.md`](docs/document.md)) and search (`@mearman/motes/search`).
 
 ### Python
 
