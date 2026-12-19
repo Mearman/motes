@@ -89,6 +89,14 @@ const sphereSchema = z.strictObject({
   shape: z.literal("sphere"),
   trivia,
 });
+const continuousSchema = z.strictObject({
+  bin: expression,
+  dimensions: expression,
+  edge: z.union([z.enum(["torus", "bounded"]), choiceNode]),
+  extent: expression,
+  shape: z.literal("continuous"),
+  trivia,
+});
 const topopolisSchema = z.strictObject({
   axial: expression,
   circ: expression,
@@ -133,6 +141,7 @@ const spaceSchema = z.union([
   latticeSchema,
   smallWorldSchema,
   sphereSchema,
+  continuousSchema,
   topopolisSchema,
   ringSystemSchema,
 ]);
@@ -316,6 +325,8 @@ export type Tier = z.infer<typeof tierSchema>;
 export type Coupling = z.infer<typeof couplingSchema>;
 /** A geodesic sphere space: the vertices of an icosahedron with each edge divided into `frequency` segments and projected onto the unit sphere. */
 export type SphereSpace = z.infer<typeof sphereSchema>;
+/** A continuous space: `dimensions` axes each `extent` long, wrapped on a torus edge and open on a bounded one, cut into cubic bins of side `bin` that are its cells. */
+export type ContinuousSpace = z.infer<typeof continuousSchema>;
 /** A kind declaration: patches (anchored) or agents (free). */
 export type Kind = z.infer<typeof kindSchema>;
 /** A field of a kind. */
@@ -365,6 +376,15 @@ function isDeclarationKind(key: string): key is DeclarationKind {
 /** The kinds of declaration, read from the schema: the keys of `declarationSchemas`. */
 export const DECLARATION_KINDS: readonly DeclarationKind[] =
   Object.keys(declarationSchemas).filter(isDeclarationKind);
+
+/**
+ * Whether a space is continuous: axes of real coordinates cut into cubic bins, which are its cells.
+ * @param space - The space declaration.
+ * @returns True for a continuous space.
+ */
+export function isContinuous(space: Space): space is ContinuousSpace {
+  return "shape" in space && space.shape === "continuous";
+}
 
 /**
  * Whether a space is a topopolis.

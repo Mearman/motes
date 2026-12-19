@@ -46,7 +46,16 @@ export const DECLARATION_RECOGNISERS: Readonly<
   rule: { methods: ["rule"], read: rule, section: SECTIONS.rule },
   setup: { methods: ["setup"], read: setup, section: SECTIONS.setup },
   space: {
-    methods: ["bounded", "ringSystem", "smallWorld", "space", "sphere", "topopolis", "torus"],
+    methods: [
+      "bounded",
+      "continuous",
+      "ringSystem",
+      "smallWorld",
+      "space",
+      "sphere",
+      "topopolis",
+      "torus",
+    ],
     read: anySpace,
     section: SECTIONS.space,
   },

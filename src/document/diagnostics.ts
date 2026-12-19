@@ -26,8 +26,6 @@ export const VALIDATION_RULES = {
   "field-init":
     "A field's initial value fits its type (u8 in 0 to 255, i32 in the 32-bit range) and a conserved field's lies on its quantum.",
   "focus-place": "A focus region is added only in a setup, to its own tier.",
-  "free-position":
-    "A rule reads the position (`at`, `cellIndex`) of a free mote only for the mote it visits, as the model API does, so another agent's cell is found through the cell it stands in.",
   "generated-field": "A generated field belongs to a patches kind.",
   "generator-purity":
     "A generated field is computed from its cell's position, the parameters and the seed alone, so it never reads a field or the world, draws, or calls a routine that does.",
@@ -53,11 +51,11 @@ export const VALIDATION_RULES = {
     "A parameter's default lies within its range (or among its choices), an integer parameter is integral and a range has its low end below its high end.",
   "patch-kind-count": "At most one kind is a patches kind.",
   "position-arity":
-    "A position and an agent layer's heading have one component per axis of the space.",
+    "A position and an agent layer's heading have one component per axis of the space, a number of components the dimensions of a continuous space can have when a parameter chooses them.",
   "redeclared-local":
     "A local is declared once, never again while it is in scope, and never under the name of a parameter or kind.",
   "repeat-count":
-    "A constant repeat count is a whole number from 0 to the most passes a loop may have, which is twice the cells of the largest registered world, and a constant radius in steps of a cell is a non-negative whole number.",
+    "A constant repeat count is a whole number from 0 to the most passes a loop may have, which is twice the cells of the largest registered world, a constant radius in steps of a cell is a non-negative whole number, and a constant radius of near is a finite distance of at least 0.",
   "reporter-effect":
     "A reporter reads and computes: it never writes, so the order its caller evaluates it in is not part of the meaning.",
   "reserved-identifier":
@@ -70,11 +68,11 @@ export const VALIDATION_RULES = {
   "signal-place":
     "The signals and links of a cell are read, and a signal is emitted, only in a rule, at the cell it visits.",
   "space-block":
-    "A block that reads a topopolis or a star system is used in a tier whose space is one.",
+    "A block that reads a topopolis, a star system or a continuous space is used in a tier whose space is one.",
   "space-neighbourhood":
     "A neighbourhood given by a parameter names a choice parameter whose choices are all moore or von-neumann.",
   "space-size":
-    "A size is a whole number of at least 1, an integer parameter whose smallest value is at least 1, or arithmetic and maths over numbers and parameters, which is computed when a world is built.",
+    "A size is a whole number of at least 1, an integer parameter whose smallest value is at least 1, or arithmetic and maths over numbers and parameters, which is computed when a world is built; the extent and bin of a continuous space are lengths, finite and positive, as a number, a numeric parameter or such arithmetic.",
   "stop-position":
     "A stop ends a rule, the setup or a procedure, never a metric or a reporter, which must give a value.",
   "tier-kind":

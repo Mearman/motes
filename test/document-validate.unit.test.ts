@@ -115,20 +115,6 @@ const REJECTIONS: Readonly<Record<RuleId, Rejection>> = {
     ],
     path: ["metrics", 0, "e", "axis"],
   },
-  "free-position": {
-    edits: [
-      { path: KINDS_END, value: AGENT_KIND },
-      {
-        path: [...RULE_BODY, 2],
-        value: {
-          k: "let",
-          name: "where",
-          value: { k: "cellIndex", mote: { at: ME, k: "firstOccupant", kind: "ant" } },
-        },
-      },
-    ],
-    path: [...RULE_BODY, 2, "value", "mote"],
-  },
   "generated-field": {
     edits: [
       {

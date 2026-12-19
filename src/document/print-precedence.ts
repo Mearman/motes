@@ -99,6 +99,7 @@ export const PRECEDENCE: Readonly<Record<Exclude<ExpressionKind, "arith" | "numb
   total: ATOM,
   true: ATOM,
   valueNoise: ATOM,
+  near: ATOM,
   within: ATOM,
   woken: ATOM,
 };

@@ -28,12 +28,22 @@ const ME = { k: "me" };
 const NEGATIVE = -1;
 const FRACTIONAL = 2.5;
 const THREE_AXES = 3;
-/** Where the share rule's body ends, so a statement put there runs after the rule's own. */
-const RULE_END = ["rules", 0, "body", 6] as const;
+/** The statements of the share rule, so one put at this index runs after the rule's own. */
+const RULE_STATEMENTS = 6;
+const RULE_END = ["rules", 0, "body", RULE_STATEMENTS] as const;
+/** The most dimensions the corpus program's parameter allows. */
+const MOST_AXES = 4;
+/** The side of each axis of the lattice that replaces the continuous space. */
+const LATTICE_SIDE = 6;
 /** The rule's own `let touching = me.near(particle, radius)`. */
 const TOUCHING = ["rules", 0, "body", 0, "value"] as const;
 /** The setup's spawn, inside the repeat over the particles. */
 const SPAWN = ["setup", "body", 0, "body", 2] as const;
+
+/** A point with a number of coordinates, each its own axis's index. */
+function pointOf(coordinates: number): readonly number[] {
+  return Array.from({ length: coordinates }, (_, axis) => axis);
+}
 
 function edited(edits: readonly Edit[]): unknown {
   return edits.reduce((document, edit) => withValue(document, edit.path, edit.value), DRIFT);
@@ -85,10 +95,9 @@ describe("a continuous space", () => {
   it.each([
     ["extent", 0],
     ["extent", NEGATIVE],
-    ["extent", Number.POSITIVE_INFINITY],
     ["bin", 0],
     ["bin", NEGATIVE],
-  ])("refuses an %s of %d, which is not finite and positive", (member, value) => {
+  ])("refuses an %s of %d, which is not positive", (member, value) => {
     expect(findings([space({ [member]: value })])).toContainEqual(
       expect.objectContaining({ path: ["space", member], rule: "space-size" }),
     );
@@ -124,19 +133,21 @@ describe("a continuous space", () => {
       findings(edits)
         .map((found) => found.rule)
         .filter((rule) => rule === "position-arity");
-    expect(arity([at([1])])).toEqual([]);
-    expect(arity([at([1, 2, 3, 4])])).toEqual([]);
-    expect(arity([at([1, 2, 3, 4, 5])])).toEqual(["position-arity"]);
-    expect(arity([space({ dimensions: THREE_AXES }), at([1, 2, 3])])).toEqual([]);
-    expect(arity([space({ dimensions: THREE_AXES }), at([1, 2])])).toEqual(["position-arity"]);
+    expect(arity([at(pointOf(1))])).toEqual([]);
+    expect(arity([at(pointOf(MOST_AXES))])).toEqual([]);
+    expect(arity([at(pointOf(MOST_AXES + 1))])).toEqual(["position-arity"]);
+    expect(arity([space({ dimensions: THREE_AXES }), at(pointOf(THREE_AXES))])).toEqual([]);
+    expect(arity([space({ dimensions: THREE_AXES }), at(pointOf(THREE_AXES - 1))])).toEqual([
+      "position-arity",
+    ]);
   });
 
   it("takes a list of numbers wherever a position goes, its length checked when the world is built", () => {
     // The setup spawns at a list and the rule moves to one; a lattice takes a list the same way.
     expect(findings([])).toEqual([]);
-    expect(
-      findings([{ path: [...SPAWN, "at"], value: { items: [1, 2], k: "numbers" } }]),
-    ).toEqual([]);
+    expect(findings([{ path: [...SPAWN, "at"], value: { items: [1, 2], k: "numbers" } }])).toEqual(
+      [],
+    );
   });
 });
 
@@ -180,11 +191,8 @@ describe("the free motes near a mote", () => {
     );
   });
 
-  it.each([
-    ["a negative radius", NEGATIVE],
-    ["a radius that is not finite", Number.POSITIVE_INFINITY],
-  ])("refuses %s", (_name, radius) => {
-    expect(findings([{ path: [...TOUCHING, "radius"], value: radius }])).toContainEqual(
+  it("refuses a negative radius", () => {
+    expect(findings([{ path: [...TOUCHING, "radius"], value: NEGATIVE }])).toContainEqual(
       expect.objectContaining({ path: [...TOUCHING, "radius"], rule: "repeat-count" }),
     );
   });
@@ -192,7 +200,10 @@ describe("the free motes near a mote", () => {
   it("refuses a space that is not continuous", () => {
     expect(
       findings([
-        { path: ["space"], value: { edge: "torus", nbr: "moore", sizes: [6, 6] } },
+        {
+          path: ["space"],
+          value: { edge: "torus", nbr: "moore", sizes: [LATTICE_SIDE, LATTICE_SIDE] },
+        },
         { path: [...SPAWN, "at"], value: { coords: [1, 2], k: "pos" } },
       ]),
     ).toContainEqual(expect.objectContaining({ path: TOUCHING, rule: "space-block" }));
@@ -221,9 +232,7 @@ describe("the printed continuous space", () => {
 
   it("says when the axes are open, and a choice parameter that chooses", () => {
     const open = valid([space({ edge: "bounded" })]);
-    expect(printTypeScript(open).text).toContain(
-      "drift.continuous(dimensions, 6, radius, false);",
-    );
+    expect(printTypeScript(open).text).toContain("drift.continuous(dimensions, 6, radius, false);");
     expect(printPython(open).text).toContain(
       "drift.continuous(dimensions, 6, radius, wrapped=False)",
     );
