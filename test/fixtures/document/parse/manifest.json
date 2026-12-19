@@ -4577,6 +4577,214 @@
       "line": 16,
       "origin": "dialect",
       "reason": "\"six\" is not a number; a declaration takes a number written out"
+    },
+    {
+      "base": "corpus/continuous",
+      "column": 1,
+      "construct": "a continuous space of this form",
+      "edits": [
+        [
+          "drift.continuous(dimensions, 6, radius);",
+          "drift.continuous(dimensions, 6);"
+        ]
+      ],
+      "id": "continuous-two-arguments (typescript)",
+      "language": "typescript",
+      "line": 22,
+      "origin": "dialect",
+      "reason": "a continuous space takes its dimensions, extent and bin, then false for open axes or a function that tests a choice parameter"
+    },
+    {
+      "base": "corpus/continuous",
+      "column": 1,
+      "construct": "a continuous space of this form",
+      "edits": [
+        [
+          "drift.continuous(dimensions, 6, radius)",
+          "drift.continuous(dimensions, 6)"
+        ]
+      ],
+      "id": "continuous-two-arguments (python)",
+      "language": "python",
+      "line": 23,
+      "origin": "dialect",
+      "reason": "a continuous space takes its dimensions, extent and bin, then wrapped=False for open axes or wrapped= a function that tests a choice parameter"
+    },
+    {
+      "base": "corpus/continuous",
+      "column": 1,
+      "construct": "a continuous space of this form",
+      "edits": [
+        [
+          "drift.continuous(dimensions, 6, radius);",
+          "drift.continuous(dimensions, 6, radius, false, 1);"
+        ]
+      ],
+      "id": "continuous-five-arguments (typescript)",
+      "language": "typescript",
+      "line": 22,
+      "origin": "dialect",
+      "reason": "a continuous space takes its dimensions, extent and bin, then false for open axes or a function that tests a choice parameter"
+    },
+    {
+      "base": "corpus/continuous",
+      "column": 1,
+      "construct": "a continuous space of this form",
+      "edits": [
+        [
+          "drift.continuous(dimensions, 6, radius)",
+          "drift.continuous(dimensions, 6, radius, False)"
+        ]
+      ],
+      "id": "continuous-positional-wrapped (python)",
+      "language": "python",
+      "line": 23,
+      "origin": "dialect",
+      "reason": "a continuous space takes its dimensions, extent and bin, then wrapped=False for open axes or wrapped= a function that tests a choice parameter"
+    },
+    {
+      "base": "corpus/continuous",
+      "column": 1,
+      "construct": "a continuous space of this form",
+      "edits": [
+        [
+          "drift.continuous(dimensions, 6, radius)",
+          "drift.continuous(dimensions, 6, radius, wrap=False)"
+        ]
+      ],
+      "id": "continuous-other-keyword (python)",
+      "language": "python",
+      "line": 23,
+      "origin": "dialect",
+      "reason": "a continuous space takes its dimensions, extent and bin, then wrapped=False for open axes or wrapped= a function that tests a choice parameter"
+    },
+    {
+      "base": "corpus/continuous",
+      "column": 33,
+      "construct": "the length ghost",
+      "edits": [
+        [
+          "drift.continuous(dimensions, 6, radius);",
+          "drift.continuous(dimensions, 6, ghost);"
+        ]
+      ],
+      "id": "continuous-undeclared-bin (typescript)",
+      "language": "typescript",
+      "line": 22,
+      "origin": "dialect",
+      "reason": "ghost is not a declared parameter; a length is a positive number, a numeric parameter or a function of the parameters"
+    },
+    {
+      "base": "corpus/continuous",
+      "column": 33,
+      "construct": "the length ghost",
+      "edits": [
+        [
+          "drift.continuous(dimensions, 6, radius)",
+          "drift.continuous(dimensions, 6, ghost)"
+        ]
+      ],
+      "id": "continuous-undeclared-bin (python)",
+      "language": "python",
+      "line": 23,
+      "origin": "dialect",
+      "reason": "ghost is not a declared parameter; a length is a positive number, a numeric parameter or a function of the parameters"
+    },
+    {
+      "base": "corpus/continuous",
+      "column": 41,
+      "construct": "an edge of this form",
+      "edits": [
+        [
+          "drift.continuous(dimensions, 6, radius);",
+          "drift.continuous(dimensions, 6, radius, \"open\");"
+        ]
+      ],
+      "id": "continuous-text-edge (typescript)",
+      "language": "typescript",
+      "line": 22,
+      "origin": "dialect",
+      "reason": "the edge is () => followed by a test of a choice parameter, as in () => boundary.value === \"periodic\""
+    },
+    {
+      "base": "corpus/continuous",
+      "column": 49,
+      "construct": "an edge of this form",
+      "edits": [
+        [
+          "drift.continuous(dimensions, 6, radius)",
+          "drift.continuous(dimensions, 6, radius, wrapped=\"open\")"
+        ]
+      ],
+      "id": "continuous-text-edge (python)",
+      "language": "python",
+      "line": 23,
+      "origin": "dialect",
+      "reason": "the edge is lambda: followed by a test of a choice parameter, as in lambda: boundary.value == \"periodic\""
+    },
+    {
+      "base": "corpus/continuous",
+      "column": 18,
+      "construct": "a call of near with 1 arguments",
+      "edits": [
+        [
+          "me.near(particle, radius.value)",
+          "me.near(particle)"
+        ]
+      ],
+      "id": "near-no-radius (typescript)",
+      "language": "typescript",
+      "line": 34,
+      "origin": "dialect",
+      "reason": "near takes 2 arguments, not 1"
+    },
+    {
+      "base": "corpus/continuous",
+      "column": 16,
+      "construct": "a call of near with 1 arguments",
+      "edits": [
+        [
+          "me.near(particle, radius.value)",
+          "me.near(particle)"
+        ]
+      ],
+      "id": "near-no-radius (python)",
+      "language": "python",
+      "line": 34,
+      "origin": "dialect",
+      "reason": "near takes 2 arguments, not 1"
+    },
+    {
+      "base": "corpus/continuous",
+      "column": 26,
+      "construct": "a name that is not a kind",
+      "edits": [
+        [
+          "let touching = me.near(particle, radius.value);",
+          "let touching = me.near(radius.value, particle);"
+        ]
+      ],
+      "id": "near-not-a-kind (typescript)",
+      "language": "typescript",
+      "line": 34,
+      "origin": "dialect",
+      "reason": "radius.value is not a declared kind; name the variable a kind was declared into"
+    },
+    {
+      "base": "corpus/continuous",
+      "column": 24,
+      "construct": "a name that is not a kind",
+      "edits": [
+        [
+          "touching = me.near(particle, radius.value)",
+          "touching = me.near(radius.value, particle)"
+        ]
+      ],
+      "id": "near-not-a-kind (python)",
+      "language": "python",
+      "line": 34,
+      "origin": "dialect",
+      "reason": "radius.value is not a declared kind; name the variable a kind was declared into"
     }
   ],
   "variations": [
@@ -5541,6 +5749,39 @@
       ],
       "id": "cells integer written without a point (python)",
       "language": "python"
+    },
+    {
+      "base": "corpus/continuous",
+      "edits": [
+        [
+          "drift.continuous(dimensions, 6, radius);",
+          "drift.continuous(dimensions, 6, radius, true);"
+        ]
+      ],
+      "id": "continuous with its wrapped axes written out (typescript)",
+      "language": "typescript"
+    },
+    {
+      "base": "corpus/continuous",
+      "edits": [
+        [
+          "drift.continuous(dimensions, 6, radius)",
+          "drift.continuous(dimensions, 6, radius, wrapped=True)"
+        ]
+      ],
+      "id": "continuous with its wrapped axes written out (python)",
+      "language": "python"
+    },
+    {
+      "base": "corpus/continuous",
+      "edits": [
+        [
+          "me.near(particle, radius.value)",
+          "me.near(particle,radius.value,)"
+        ]
+      ],
+      "id": "continuous near with a trailing comma (typescript)",
+      "language": "typescript"
     }
   ]
 }
