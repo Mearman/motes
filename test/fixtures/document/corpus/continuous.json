@@ -1,0 +1,597 @@
+{
+  "agentLayers": [],
+  "kinds": [
+    {
+      "fields": [
+        {
+          "exp": -8,
+          "id": "energy",
+          "init": 1,
+          "t": "conserved"
+        }
+      ],
+      "id": "particle",
+      "patch": false
+    }
+  ],
+  "layers": [],
+  "metrics": [
+    {
+      "body": [],
+      "e": {
+        "field": "energy",
+        "k": "total",
+        "kind": "particle"
+      },
+      "id": "energy"
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "found",
+          "value": 0
+        },
+        {
+          "body": [
+            {
+              "k": "bump",
+              "name": "found",
+              "value": {
+                "k": "length",
+                "list": {
+                  "k": "near",
+                  "kind": "particle",
+                  "of": {
+                    "k": "local",
+                    "name": "p"
+                  },
+                  "radius": {
+                    "k": "param",
+                    "name": "radius"
+                  }
+                }
+              }
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "all",
+            "kind": "particle"
+          },
+          "var": "p"
+        }
+      ],
+      "e": {
+        "k": "local",
+        "name": "found"
+      },
+      "id": "nearPairs"
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "found",
+          "value": 0
+        },
+        {
+          "body": [
+            {
+              "body": [
+                {
+                  "k": "let",
+                  "name": "squared",
+                  "value": 0
+                },
+                {
+                  "body": [
+                    {
+                      "k": "let",
+                      "name": "direct",
+                      "value": {
+                        "fn": "abs",
+                        "k": "math",
+                        "x": {
+                          "a": {
+                            "at": {
+                              "k": "at",
+                              "mote": {
+                                "k": "local",
+                                "name": "q"
+                              }
+                            },
+                            "axis": {
+                              "k": "local",
+                              "name": "axis"
+                            },
+                            "k": "coordinate"
+                          },
+                          "b": {
+                            "at": {
+                              "k": "at",
+                              "mote": {
+                                "k": "local",
+                                "name": "p"
+                              }
+                            },
+                            "axis": {
+                              "k": "local",
+                              "name": "axis"
+                            },
+                            "k": "coordinate"
+                          },
+                          "k": "arith",
+                          "op": "-"
+                        }
+                      }
+                    },
+                    {
+                      "k": "let",
+                      "name": "delta",
+                      "value": {
+                        "fn": "min",
+                        "k": "math",
+                        "x": {
+                          "k": "local",
+                          "name": "direct"
+                        },
+                        "y": {
+                          "a": 6,
+                          "b": {
+                            "k": "local",
+                            "name": "direct"
+                          },
+                          "k": "arith",
+                          "op": "-"
+                        }
+                      }
+                    },
+                    {
+                      "k": "bump",
+                      "name": "squared",
+                      "value": {
+                        "a": {
+                          "k": "local",
+                          "name": "delta"
+                        },
+                        "b": {
+                          "k": "local",
+                          "name": "delta"
+                        },
+                        "k": "arith",
+                        "op": "*"
+                      }
+                    }
+                  ],
+                  "count": {
+                    "k": "param",
+                    "name": "dimensions"
+                  },
+                  "k": "repeat",
+                  "var": "axis"
+                },
+                {
+                  "clauses": [
+                    {
+                      "body": [
+                        {
+                          "k": "bump",
+                          "name": "found",
+                          "value": 1
+                        }
+                      ],
+                      "when": {
+                        "a": {
+                          "k": "local",
+                          "name": "squared"
+                        },
+                        "b": {
+                          "a": {
+                            "k": "param",
+                            "name": "radius"
+                          },
+                          "b": {
+                            "k": "param",
+                            "name": "radius"
+                          },
+                          "k": "arith",
+                          "op": "*"
+                        },
+                        "k": "cmp",
+                        "op": "<="
+                      }
+                    }
+                  ],
+                  "k": "if",
+                  "otherwise": []
+                }
+              ],
+              "k": "each",
+              "list": {
+                "k": "all",
+                "kind": "particle"
+              },
+              "var": "q"
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "all",
+            "kind": "particle"
+          },
+          "var": "p"
+        }
+      ],
+      "e": {
+        "k": "local",
+        "name": "found"
+      },
+      "id": "brutePairs"
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "inside",
+          "value": 0
+        },
+        {
+          "body": [
+            {
+              "body": [
+                {
+                  "clauses": [
+                    {
+                      "body": [
+                        {
+                          "k": "bump",
+                          "name": "inside",
+                          "value": 1
+                        }
+                      ],
+                      "when": {
+                        "a": {
+                          "a": {
+                            "at": {
+                              "k": "at",
+                              "mote": {
+                                "k": "local",
+                                "name": "p"
+                              }
+                            },
+                            "axis": {
+                              "k": "local",
+                              "name": "axis"
+                            },
+                            "k": "coordinate"
+                          },
+                          "b": 0,
+                          "k": "cmp",
+                          "op": ">="
+                        },
+                        "b": {
+                          "a": {
+                            "at": {
+                              "k": "at",
+                              "mote": {
+                                "k": "local",
+                                "name": "p"
+                              }
+                            },
+                            "axis": {
+                              "k": "local",
+                              "name": "axis"
+                            },
+                            "k": "coordinate"
+                          },
+                          "b": 6,
+                          "k": "cmp",
+                          "op": "<"
+                        },
+                        "k": "and"
+                      }
+                    }
+                  ],
+                  "k": "if",
+                  "otherwise": []
+                }
+              ],
+              "count": {
+                "k": "param",
+                "name": "dimensions"
+              },
+              "k": "repeat",
+              "var": "axis"
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "all",
+            "kind": "particle"
+          },
+          "var": "p"
+        }
+      ],
+      "e": {
+        "k": "local",
+        "name": "inside"
+      },
+      "id": "inside"
+    },
+    {
+      "body": [],
+      "e": {
+        "k": "cellOf",
+        "point": {
+          "k": "at",
+          "mote": {
+            "index": 0,
+            "k": "item",
+            "list": {
+              "k": "all",
+              "kind": "particle"
+            }
+          }
+        }
+      },
+      "id": "firstCell"
+    }
+  ],
+  "name": "drift",
+  "params": [
+    {
+      "def": 16,
+      "id": "count",
+      "max": 64,
+      "min": 2,
+      "t": "int"
+    },
+    {
+      "def": 3,
+      "id": "dimensions",
+      "max": 4,
+      "min": 1,
+      "t": "int"
+    },
+    {
+      "def": 1.5,
+      "id": "radius",
+      "max": 3,
+      "min": 0.5,
+      "t": "real"
+    }
+  ],
+  "routines": [],
+  "rules": [
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "touching",
+          "value": {
+            "k": "near",
+            "kind": "particle",
+            "of": {
+              "k": "me"
+            },
+            "radius": {
+              "k": "param",
+              "name": "radius"
+            }
+          }
+        },
+        {
+          "k": "let",
+          "name": "contacts",
+          "value": {
+            "a": {
+              "k": "length",
+              "list": {
+                "k": "local",
+                "name": "touching"
+              }
+            },
+            "b": 1,
+            "k": "arith",
+            "op": "-"
+          }
+        },
+        {
+          "body": [
+            {
+              "clauses": [
+                {
+                  "body": [
+                    {
+                      "amount": {
+                        "a": {
+                          "field": "energy",
+                          "k": "of",
+                          "mote": {
+                            "k": "me"
+                          }
+                        },
+                        "b": {
+                          "a": 2,
+                          "b": {
+                            "k": "local",
+                            "name": "contacts"
+                          },
+                          "k": "arith",
+                          "op": "*"
+                        },
+                        "k": "arith",
+                        "op": "/"
+                      },
+                      "field": "energy",
+                      "from": {
+                        "k": "me"
+                      },
+                      "k": "transfer",
+                      "kind": "particle",
+                      "to": {
+                        "k": "local",
+                        "name": "other"
+                      }
+                    }
+                  ],
+                  "when": {
+                    "a": {
+                      "k": "slot",
+                      "mote": {
+                        "k": "local",
+                        "name": "other"
+                      }
+                    },
+                    "b": {
+                      "k": "slot",
+                      "mote": {
+                        "k": "me"
+                      }
+                    },
+                    "k": "cmp",
+                    "op": "!="
+                  }
+                }
+              ],
+              "k": "if",
+              "otherwise": []
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "local",
+            "name": "touching"
+          },
+          "var": "other"
+        },
+        {
+          "k": "let",
+          "name": "next",
+          "value": {
+            "items": [],
+            "k": "numbers"
+          }
+        },
+        {
+          "body": [
+            {
+              "k": "append",
+              "name": "next",
+              "value": {
+                "a": {
+                  "a": {
+                    "at": {
+                      "k": "at",
+                      "mote": {
+                        "k": "me"
+                      }
+                    },
+                    "axis": {
+                      "k": "local",
+                      "name": "axis"
+                    },
+                    "k": "coordinate"
+                  },
+                  "b": {
+                    "k": "random"
+                  },
+                  "k": "arith",
+                  "op": "+"
+                },
+                "b": 0.5,
+                "k": "arith",
+                "op": "-"
+              }
+            }
+          ],
+          "count": {
+            "k": "param",
+            "name": "dimensions"
+          },
+          "k": "repeat",
+          "var": "axis"
+        },
+        {
+          "k": "move",
+          "to": {
+            "k": "local",
+            "name": "next"
+          }
+        }
+      ],
+      "mode": "sync",
+      "name": "share",
+      "on": "particle"
+    }
+  ],
+  "setup": {
+    "body": [
+      {
+        "body": [
+          {
+            "k": "let",
+            "name": "point",
+            "value": {
+              "items": [],
+              "k": "numbers"
+            }
+          },
+          {
+            "body": [
+              {
+                "k": "append",
+                "name": "point",
+                "value": {
+                  "a": {
+                    "k": "random"
+                  },
+                  "b": 6,
+                  "k": "arith",
+                  "op": "*"
+                }
+              }
+            ],
+            "count": {
+              "k": "param",
+              "name": "dimensions"
+            },
+            "k": "repeat",
+            "var": "axis"
+          },
+          {
+            "at": {
+              "k": "local",
+              "name": "point"
+            },
+            "fields": [],
+            "k": "spawn",
+            "kind": "particle"
+          }
+        ],
+        "count": {
+          "k": "param",
+          "name": "count"
+        },
+        "k": "repeat",
+        "var": "placed"
+      }
+    ],
+    "salt": 1
+  },
+  "space": {
+    "bin": {
+      "k": "param",
+      "name": "radius"
+    },
+    "dimensions": {
+      "k": "param",
+      "name": "dimensions"
+    },
+    "edge": "torus",
+    "extent": 6,
+    "shape": "continuous"
+  },
+  "v": 2
+}
