@@ -103,3 +103,29 @@ for (const divider of DIVIDERS) {
     await expect(page.getByTestId("metrics")).toContainText("Tick 0");
   });
 }
+
+test("no divider holds a value outside its limits at any frame from the first it is drawn", async ({
+  page,
+}) => {
+  // Page script, as text, run before the page's own: every frame, each separator whose value is not between its limits is recorded by its name. A divider drawn before its pane is measured has no limits to hold, and a key pressed then took a size from them.
+  await page.addInitScript(`
+    window.__outsideLimits = [];
+    const look = () => {
+      for (const separator of document.querySelectorAll('[role="separator"]')) {
+        const [least, now, greatest] = ["aria-valuemin", "aria-valuenow", "aria-valuemax"].map(
+          (name) => Number(separator.getAttribute(name)),
+        );
+        if (!(least <= now && now <= greatest)) {
+          window.__outsideLimits.push(
+            separator.getAttribute("aria-label") + ": " + least + " <= " + now + " <= " + greatest,
+          );
+        }
+      }
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  `);
+  await open(page);
+  const outside = await page.evaluate("window.__outsideLimits");
+  expect(outside).toEqual([]);
+});
