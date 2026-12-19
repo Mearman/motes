@@ -14,6 +14,10 @@ const TICKS = 80;
 const RUN_MS = 300_000;
 /** Opening a model page on a loaded machine; this only guards against a hang. */
 const OPEN_MS = 60_000;
+/** The page waits a check makes besides the run: the model's page, then the plots on the stage, in the Plots panel and in the phone's tab, and the palette's commands. */
+const WAITS_BESIDES_RUN = 5;
+/** What one model's check may take: its run, then each other wait at its own limit; this only guards against a hang, and replaces a multiple of the default limit, which a check may not ask for. */
+const CHECK_MS = RUN_MS + WAITS_BESIDES_RUN * OPEN_MS;
 /** How far two labels' boxes may share an edge, in pixels, for the rounding of their positions. */
 const EDGE_PX = 0.5;
 /** The labels each plotted series draws at least: its name and its scale. */
@@ -136,7 +140,7 @@ for (const model of listModels()) {
     page,
   }) => {
     // The heaviest models take most of a second a tick in a browser drawing without a GPU, so the run before the reading takes several times a check's usual length.
-    test.slow();
+    test.setTimeout(CHECK_MS);
     await page.setViewportSize(DESKTOP);
     await page.goto(`/#/model/${model.id}`);
     const play = page.getByRole("button", { exact: true, name: "Play" });
