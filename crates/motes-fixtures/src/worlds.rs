@@ -503,3 +503,163 @@ pub mod radius {
         Ok(values)
     }
 }
+
+/// The drawing world: walkers in a continuous plane, wrapped across and bounded up and down, that lower and raise their pens, change their colour and width, wander a sequential pass and drift a synchronous one across the seam, and now and then clear what they drew.
+pub mod drawing {
+    use motes::continuous::{ContinuousAxis, ContinuousSpace};
+    use motes::topology::coordinates;
+    use motes::{FieldSpec, KindSpec, Pass, Result, SpawnInit, SystemSpec, World, WorldSpec, js};
+    use std::sync::Arc;
+
+    /// The kind of every walker.
+    pub const KIND: &str = "walker";
+    /// A field every walker carries, so the kind has one.
+    pub const TAG: &str = "tag";
+    /// The number of walkers placed.
+    pub const WALKERS: u64 = 5;
+    /// The extent of the wrapped axis.
+    const ACROSS: f64 = 5.0;
+    /// The extent of the bounded axis.
+    const DOWN: f64 = 4.0;
+    const BIN: f64 = 1.0;
+    const SEED: u32 = 13;
+    const STEP: f64 = 0.75;
+    const STEP_CHOICES: u32 = 3;
+    /// How far the synchronous pass carries each walker across, far enough to cross the seam often.
+    const DRIFT: f64 = 1.5;
+    /// The pen of a walker is turned over every this many ticks, offset by its slot.
+    const TOGGLE_PERIOD: u64 = 4;
+    /// A walker takes a new colour every this many ticks.
+    const COLOUR_PERIOD: u64 = 3;
+    /// The number of palette classes the walkers draw in.
+    const COLOURS: u64 = 5;
+    /// A walker takes a new width every this many ticks, on the tick after a multiple.
+    const WIDTH_PERIOD: u64 = 5;
+    const BASE_WIDTH: f64 = 0.5;
+    const WIDTH_STEP: f64 = 0.25;
+    const WIDTHS: u64 = 3;
+    /// The walker that clears its strokes, every this many ticks.
+    const CLEARER: u64 = 1;
+    const CLEAR_PERIOD: u64 = 13;
+    const PLACEMENT_X: f64 = 0.875;
+    const PLACEMENT_Y: f64 = 0.625;
+    /// The walker whose pen is lowered and the one whose colour is set before the run, outside any pass.
+    const LOWERED: u64 = 0;
+    const COLOURED: u64 = 2;
+    const START_COLOUR: u32 = 4;
+
+    /// The space: wrapped across, bounded down.
+    ///
+    /// # Errors
+    ///
+    /// Never in practice: the axes and bin are valid.
+    pub fn space() -> Result<Arc<ContinuousSpace>> {
+        Ok(Arc::new(ContinuousSpace::new(
+            &[ContinuousAxis::wrapped(ACROSS), ContinuousAxis::bounded(DOWN)],
+            BIN,
+        )?))
+    }
+
+    /// A whole number as a palette class.
+    fn class(value: u64) -> Result<u32> {
+        u32::try_from(value)
+            .map_err(|_| motes::Error::InvalidArgument(format!("{value} is not a colour")))
+    }
+
+    fn wander(mote: &mut Pass<'_>) -> Result<()> {
+        let (tick, slot) = (mote.tick(), mote.slot());
+        if (tick + slot) % TOGGLE_PERIOD == 0 {
+            if mote.pen()?.down {
+                mote.pen_up()?;
+            } else {
+                mote.pen_down()?;
+            }
+        }
+        if tick % COLOUR_PERIOD == 0 {
+            mote.set_pen_colour(class((slot + tick) % COLOURS)?)?;
+        }
+        if tick % WIDTH_PERIOD == 1 {
+            // Multiplied and added in two roundings, never fused, as TypeScript and Python compute it.
+            let wider = WIDTH_STEP * js::u64_to_f64(slot % WIDTHS);
+            mote.set_pen_width(BASE_WIDTH + wider)?;
+        }
+        let [x, y] = coordinates::<2>(&mote.position()?)?;
+        let step_x = (f64::from(mote.rng().next_int(STEP_CHOICES)?) - 1.0) * STEP;
+        let step_y = (f64::from(mote.rng().next_int(STEP_CHOICES)?) - 1.0) * STEP;
+        let moved_y = y + step_y;
+        // A step that would leave the bounded axis is taken the other way.
+        let next_y = if (0.0..DOWN).contains(&moved_y) { moved_y } else { y - step_y };
+        mote.move_to(&[x + step_x, next_y])?;
+        if slot == CLEARER && tick % CLEAR_PERIOD == CLEAR_PERIOD - 1 {
+            mote.clear_drawing()?;
+        }
+        Ok(())
+    }
+
+    fn drift(mote: &mut Pass<'_>) -> Result<()> {
+        let [x, y] = coordinates::<2>(&mote.position()?)?;
+        mote.move_to(&[x + DRIFT, y])
+    }
+
+    /// The specification with the wandering and drifting systems.
+    ///
+    /// # Errors
+    ///
+    /// Whatever building the space or the world returns; none for these models.
+    pub fn spec() -> Result<WorldSpec> {
+        Ok(WorldSpec {
+            space: space()?,
+            seed: SEED,
+            kinds: vec![KindSpec::free(KIND).field(TAG, FieldSpec::f64(0.0))],
+            systems: vec![
+                SystemSpec::sequential("wander", KIND, wander),
+                SystemSpec::synchronous("drift", KIND, drift),
+            ],
+        })
+    }
+
+    /// The world at tick 0 with its walkers placed, one pen lowered and one coloured from outside any pass.
+    ///
+    /// # Errors
+    ///
+    /// Whatever building the space or the world returns; none for these models.
+    pub fn populated() -> Result<World> {
+        let mut world = World::new(spec()?)?;
+        for index in 0..WALKERS {
+            let at = js::u64_to_f64(index);
+            world.spawn(KIND, &SpawnInit::at([at * PLACEMENT_X, (at * PLACEMENT_Y) % DOWN]))?;
+        }
+        world.pen_down(KIND, LOWERED)?;
+        world.set_pen_colour(KIND, COLOURED, START_COLOUR)?;
+        Ok(world)
+    }
+
+    /// Every walker's pen, the number of strokes and each stroke drawn in the last tick computed.
+    ///
+    /// A pen is read as down (1 or 0), colour and width, and a stroke as its mote, tick, colour, width, start and end. The snapshots hold the whole drawing.
+    ///
+    /// # Errors
+    ///
+    /// Whatever reading the world returns; none for this world.
+    pub fn probe(world: &mut World) -> Result<Vec<f64>> {
+        let mut values = Vec::new();
+        for slot in 0..WALKERS {
+            let pen = world.pen(KIND, slot)?;
+            values.extend([f64::from(u8::from(pen.down)), f64::from(pen.colour), pen.width]);
+        }
+        let strokes = world.strokes();
+        values.push(js::usize_to_f64(strokes.len()));
+        let last = world.tick().saturating_sub(1);
+        for stroke in strokes.iter().filter(|stroke| stroke.tick == last) {
+            values.extend([
+                js::u64_to_f64(stroke.mote),
+                js::u64_to_f64(stroke.tick),
+                f64::from(stroke.colour),
+                stroke.width,
+            ]);
+            values.extend(&stroke.start);
+            values.extend(&stroke.end);
+        }
+        Ok(values)
+    }
+}
