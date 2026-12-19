@@ -7,6 +7,7 @@ import type {
   Trivia,
 } from "../../src/document/index.ts";
 import {
+  isContinuous,
   isRingSystem,
   isSmallWorld,
   isSphere,
@@ -80,6 +81,7 @@ const EXPRESSION_MEMBERS: Readonly<Record<Exclude<ExpressionKind, "number">, rea
   total: [],
   true: [],
   valueNoise: ["seed", "point"],
+  near: ["of", "radius"],
   within: ["of", "radius"],
   woken: [],
 };
@@ -200,7 +202,7 @@ function listed(key: string | DocumentPath, values: readonly Triviate[]): Docume
 }
 
 /**
- * The paths of the expressions of a space: the edge a parameter chooses, the sizes of a lattice, or the nodes, reach and rewiring of a network.
+ * The paths of the expressions of a space: the edge a parameter chooses, the sizes of a lattice, the nodes, reach and rewiring of a network, or the dimensions, extent and bin of a continuous space.
  * @param space - The space declaration.
  * @returns The paths.
  */
@@ -213,6 +215,14 @@ function spaceExpressions(space: MotesDocument["space"], path: DocumentPath): Do
 
   if (isSphere(space)) {
     return expressionPaths(space.frequency, [...path, "frequency"]);
+  }
+  if (isContinuous(space)) {
+    return [
+      ...(["dimensions", "extent", "bin"] as const).flatMap((key) =>
+        expressionPaths(space[key], [...path, key]),
+      ),
+      ...(typeof space.edge === "string" ? [] : expressionPaths(space.edge, [...path, "edge"])),
+    ];
   }
   if (isTopopolis(space)) {
     return (["segments", "axial", "circ", "shells"] as const).flatMap((key) =>

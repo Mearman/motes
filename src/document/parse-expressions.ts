@@ -213,6 +213,7 @@ const MEMBERS_OF_A_LIST = [
   "count",
   "countWhere",
   "first",
+  "near",
   "neighbours",
   "occupants",
   "occupantsAt",
@@ -386,6 +387,12 @@ export const EXPRESSION_RECOGNISERS: { readonly [K in RecognisedKind]: Recognise
     removed: a.expression(1, "removed"),
   })),
   motes: apiCall(["emptyMotes"], 1, (a) => ({ k: "motes", kind: a.kind(0) })),
+  near: apiMethod("near", 2, (a) => ({
+    k: "near",
+    kind: a.kind(0),
+    of: a.receiver("of"),
+    radius: a.expression(1, "radius"),
+  })),
   neighbours: apiMethod("neighbours", 0, (a) => ({ k: "neighbours", of: a.receiver("of") })),
   neighboursOf: apiCall(["neighboursOf"], 1, (a) => ({
     cell: a.expression(0, "cell"),

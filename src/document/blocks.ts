@@ -126,6 +126,7 @@ export const BLOCK_CATALOGUE: Readonly<Record<BlockKind, BlockInfo>> = {
   true: { category: "Operators", row: 42 },
   valueNoise: { category: "Operators", row: 47 },
   within: { category: "Neighbours", row: 29 },
+  near: { category: "Neighbours", row: 29 },
   tier: { category: "Model", row: 48 },
   coupling: { category: "Model", row: 49 },
   watermark: { category: "Model", row: 49 },

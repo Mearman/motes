@@ -84,6 +84,7 @@ export const EXPRESSION_TYPES_AGREE: {
   total: true,
   true: true,
   valueNoise: true,
+  near: true,
   within: true,
   woken: true,
 };

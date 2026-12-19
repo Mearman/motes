@@ -69,6 +69,7 @@ export interface ExpressionMembers {
   minus: { list: Expression; removed: Expression };
   moteAt: { kind: string; slot: Expression };
   motes: { kind: string };
+  near: { kind: string; of: Expression; radius: Expression };
   neighbours: { of: Expression };
   neighboursOf: { cell: Expression };
   not: { a: Expression };

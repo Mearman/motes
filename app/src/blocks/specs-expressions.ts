@@ -340,6 +340,13 @@ export const EXPRESSION_SPECS: Readonly<Record<ExpressionKind, readonly BlockSpe
     shape: VALUE,
     tooltip: "A list of numbers.",
   }),
+  near: single("near", {
+    members: { kind: KIND, of: MOTE, radius: NUMBER },
+    message: "the %kind within distance %radius of %of",
+    shape: VALUE,
+    tooltip:
+      "The free motes of a kind within a distance of a mote in a continuous space, the boundary included, in slot order.",
+  }),
   occupantCount: single("occupantCount", {
     members: { at: MOTE, kind: KIND },
     message: "number of %kind on %at",

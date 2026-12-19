@@ -281,6 +281,21 @@ export const DECLARATION_SPECS: Readonly<Record<DeclarationKind, readonly BlockS
       tooltip: "The cells are the vertices of a subdivided icosahedron projected onto a sphere.",
       type: "motes_space_sphere",
     },
+    {
+      members: {
+        bin: NUMBER,
+        dimensions: NUMBER,
+        edge: { m: "setting", shadow: "edge" },
+        extent: NUMBER,
+        shape: { m: "const", value: "continuous" },
+      },
+      message:
+        "a continuous space of %dimensions dimensions, each %extent long with %edge edges, in bins of side %bin",
+      shape: { as: "declaration", check: "Space", last: true },
+      tooltip:
+        "Motes move freely through axes of real coordinates, which are cut into cubic bins that are the cells.",
+      type: "motes_space_continuous",
+    },
 
     {
       members: {

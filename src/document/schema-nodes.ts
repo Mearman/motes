@@ -243,6 +243,17 @@ const withinNode = z.strictObject({
   },
 });
 
+const nearNode = z.strictObject({
+  k: z.literal("near"),
+  kind: identifier,
+  get of(): ExpressionSchema {
+    return expressionSchema();
+  },
+  get radius(): ExpressionSchema {
+    return expressionSchema();
+  },
+});
+
 const allNode = z.strictObject({ k: z.literal("all"), kind: identifier });
 
 const bestNode = z.strictObject({
@@ -468,6 +479,7 @@ const expressionNodes = [
   occupantCountNode,
   firstOccupantNode,
   withinNode,
+  nearNode,
   allNode,
   byCellNode,
   motesNode,

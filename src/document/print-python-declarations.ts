@@ -5,13 +5,14 @@ import {
   fieldCall,
   parameterCall,
   renderValue,
+  writeContinuous,
   writeEdge,
   writeNetwork,
   writeSphere,
   writeSize,
   writeTopopolis,
 } from "./print-declarations.ts";
-import { isRingSystem, isSmallWorld, isSphere, isTopopolis } from "./schema.ts";
+import { isContinuous, isRingSystem, isSmallWorld, isSphere, isTopopolis } from "./schema.ts";
 import { declarationNumber, hexSalt } from "./print-literals.ts";
 import { ANYWHERE } from "./print-precedence.ts";
 import { suite } from "./print-python-suite.ts";
@@ -237,6 +238,12 @@ export const pythonDeclarations: DeclarationTable = {
     }
     if (isSmallWorld(node)) {
       writeNetwork(p, node, path);
+      w.write(")");
+
+      return;
+    }
+    if (isContinuous(node)) {
+      writeContinuous(p, node, path);
       w.write(")");
 
       return;

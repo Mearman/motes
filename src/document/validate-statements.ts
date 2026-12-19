@@ -511,16 +511,20 @@ const statementHandlers: { readonly [K in StatementKind]: StatementHandler<K> } 
   },
 };
 
-/** Where something goes: a position, or a patch, which stands for its centre. */
+/** Where something goes: a position or a list of numbers, which is held as the same coordinates, or a patch, which stands for its centre. */
 function place(node: Expression, path: DocumentPath, c: Context): void {
   const type = expression(node, path, c);
-  if (type === undefined || type.t === "position") {
+  if (type === undefined || type.t === "position" || type.t === "numbers") {
     return;
   }
   if (type.t === "mote" && c.model.kinds.get(type.kind)?.patch === true) {
     return;
   }
-  c.report(path, "type-mismatch", `A place is a position or a patch, not a ${describe(type)}.`);
+  c.report(
+    path,
+    "type-mismatch",
+    `A place is a position, a list of numbers or a patch, not a ${describe(type)}.`,
+  );
 }
 
 function isStatementKind(key: string): key is StatementKind {
