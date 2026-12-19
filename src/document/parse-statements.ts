@@ -8,7 +8,8 @@ import {
 import { literalNumber } from "./parse-literals.ts";
 import { triviaOf } from "./parse-trivia.ts";
 import { EMPTY_LIST_TYPE, draws, isEmptyList } from "./print-context.ts";
-import { unspell } from "./print-api.ts";
+import { PEN_ARITY, penStatement } from "./parse-pen.ts";
+import { spell, unspell } from "./print-api.ts";
 import type { DocumentPath } from "./diagnostics.ts";
 import type { ParseContext } from "./parse-context.ts";
 import type { Block, Expr, Range, Stmt } from "./parse-syntax.ts";
@@ -51,6 +52,7 @@ export const STATEMENT_FORMS: Readonly<Record<StatementKind, "call" | "method" |
   break: "syntax",
   bump: "syntax",
   change: "syntax",
+  clearDrawing: "method",
   comment: "syntax",
   continue: "syntax",
   die: "method",
@@ -61,6 +63,10 @@ export const STATEMENT_FORMS: Readonly<Record<StatementKind, "call" | "method" |
   invoke: "call",
   let: "syntax",
   move: "method",
+  penColour: "method",
+  penDown: "method",
+  penUp: "method",
+  penWidth: "method",
   repeat: "syntax",
   repeatUntil: "syntax",
   set: "method",
@@ -439,6 +445,21 @@ function call(context: ParseContext, node: Expr, path: DocumentPath): Read {
         },
       };
     }
+    const arity = PEN_ARITY.get(method);
+    if (arity !== undefined) {
+      if (args.length !== arity) {
+        return context.reject(
+          node,
+          `the call ${callee.property}(...)`,
+          `${callee.property} takes ${arity === 0 ? "no arguments" : "one argument"}`,
+        );
+      }
+
+      return {
+        end,
+        statement: penStatement(new Args({ context, node, path }, args, callee.object), method),
+      };
+    }
     if (
       method === "moveTo" &&
       callee.object.t === "name" &&
@@ -454,7 +475,7 @@ function call(context: ParseContext, node: Expr, path: DocumentPath): Read {
     return context.reject(
       node,
       `the call ${callee.property}(...)`,
-      `${callee.property} is not a statement of the motes dialect; the writes are set, die and ${context.language === "python" ? "move_to" : "moveTo"} on a mote`,
+      `${callee.property} is not a statement of the motes dialect; the writes are set, die, ${spell("moveTo", context.language)} and the pen's ${[...PEN_ARITY.keys()].map((name) => spell(name, context.language)).join(", ")} on a mote`,
     );
   }
   if (callee.t === "name") {

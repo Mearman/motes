@@ -46,6 +46,12 @@ export const STATEMENT_SPECS: Readonly<Record<StatementKind, readonly BlockSpec[
     shape: STATEMENT,
     tooltip: "Adds to a field of a mote.",
   }),
+  clearDrawing: single("clearDrawing", {
+    members: { mote: MOTE },
+    message: "clear the drawing of %mote",
+    shape: STATEMENT,
+    tooltip: "Removes every line a mote has drawn; in a rule only the visited mote's.",
+  }),
   comment: single("comment", {
     members: { text: { m: "text" } },
     message: "note %text",
@@ -113,6 +119,33 @@ export const STATEMENT_SPECS: Readonly<Record<StatementKind, readonly BlockSpec[
     message: "move to %to",
     shape: STATEMENT,
     tooltip: "Moves the visited agent to a patch or a position.",
+  }),
+  penColour: single("penColour", {
+    members: { colour: NUMBER, mote: MOTE },
+    message: "set the pen colour of %mote to %colour",
+    shape: STATEMENT,
+    tooltip:
+      "Sets the colour a mote draws in, a colour of the palette counted from 0; in a rule only the visited mote's.",
+  }),
+  penDown: single("penDown", {
+    members: { mote: MOTE },
+    message: "put the pen of %mote down",
+    shape: STATEMENT,
+    tooltip:
+      "Lowers a mote's pen, so it draws a line as it moves; in a rule only the visited mote's.",
+  }),
+  penUp: single("penUp", {
+    members: { mote: MOTE },
+    message: "lift the pen of %mote",
+    shape: STATEMENT,
+    tooltip: "Raises a mote's pen, so it moves without drawing; in a rule only the visited mote's.",
+  }),
+  penWidth: single("penWidth", {
+    members: { mote: MOTE, width: NUMBER },
+    message: "set the pen width of %mote to %width",
+    shape: STATEMENT,
+    tooltip:
+      "Sets the width of the lines a mote draws, in the units of the space; in a rule only the visited mote's.",
   }),
   repeat: single("repeat", {
     members: { body: BODY, count: NUMBER, var: NAME },

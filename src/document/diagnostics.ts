@@ -50,6 +50,8 @@ export const VALIDATION_RULES = {
   "parameter-range":
     "A parameter's default lies within its range (or among its choices), an integer parameter is integral and a range has its low end below its high end.",
   "patch-kind-count": "At most one kind is a patches kind.",
+  "pen-mote":
+    "A rule changes the pen of the mote it visits only; the setup changes any mote's, and a metric or reporter none.",
   "position-arity":
     "A position and an agent layer's heading have one component per axis of the space, a number of components the dimensions of a continuous space can have when a parameter chooses them.",
   "redeclared-local":

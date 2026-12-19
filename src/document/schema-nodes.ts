@@ -714,6 +714,52 @@ const moveNode = z.strictObject({
   trivia,
 });
 
+const penDownNode = z.strictObject({
+  k: z.literal("penDown"),
+  get mote(): ExpressionSchema {
+    return expressionSchema();
+  },
+  trivia,
+});
+
+const penUpNode = z.strictObject({
+  k: z.literal("penUp"),
+  get mote(): ExpressionSchema {
+    return expressionSchema();
+  },
+  trivia,
+});
+
+const penColourNode = z.strictObject({
+  get colour(): ExpressionSchema {
+    return expressionSchema();
+  },
+  k: z.literal("penColour"),
+  get mote(): ExpressionSchema {
+    return expressionSchema();
+  },
+  trivia,
+});
+
+const penWidthNode = z.strictObject({
+  k: z.literal("penWidth"),
+  get mote(): ExpressionSchema {
+    return expressionSchema();
+  },
+  trivia,
+  get width(): ExpressionSchema {
+    return expressionSchema();
+  },
+});
+
+const clearDrawingNode = z.strictObject({
+  k: z.literal("clearDrawing"),
+  get mote(): ExpressionSchema {
+    return expressionSchema();
+  },
+  trivia,
+});
+
 const transferNode = z.strictObject({
   get amount(): ExpressionSchema {
     return expressionSchema();
@@ -751,6 +797,11 @@ const statementNodes = [
   spawnNode,
   moveNode,
   transferNode,
+  penDownNode,
+  penUpNode,
+  penColourNode,
+  penWidthNode,
+  clearDrawingNode,
   ...TIER_STATEMENT_NODES,
 ] as const;
 

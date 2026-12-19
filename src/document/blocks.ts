@@ -140,6 +140,11 @@ export const BLOCK_CATALOGUE: Readonly<Record<BlockKind, BlockInfo>> = {
   woken: { category: "Metrics", row: 50 },
   moteAt: { category: "Agents and patches", row: 22 },
   slot: { category: "Agents and patches", row: 22 },
+  penDown: { category: "Agents and patches", row: 54 },
+  penUp: { category: "Agents and patches", row: 54 },
+  penColour: { category: "Agents and patches", row: 54 },
+  penWidth: { category: "Agents and patches", row: 54 },
+  clearDrawing: { category: "Agents and patches", row: 54 },
 };
 
 /** Every kind of block with its form, read from the schema: declarations, then statements, then expressions. This is the list per-kind tests are generated from. */

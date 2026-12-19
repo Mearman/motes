@@ -216,12 +216,34 @@ function numbersLocal(name: string, path: DocumentPath, c: Context): void {
 /** The statements that change the world, which a metric never runs. */
 const WRITING: ReadonlySet<StatementKind> = new Set<StatementKind>([
   "change",
+  "clearDrawing",
   "die",
   "move",
+  "penColour",
+  "penDown",
+  "penUp",
+  "penWidth",
   "set",
   "spawn",
   "transfer",
 ]);
+
+/**
+ * Checks the mote whose pen a statement changes: any mote in the setup, the visited one in a rule, as the model API allows.
+ * @param mote - The mote.
+ * @param path - The statement's path.
+ * @param c - The context.
+ */
+function penOf(mote: Expression, path: DocumentPath, c: Context): void {
+  asMote(mote, [...path, "mote"], c, "The mote");
+  if (c.visited !== undefined && !isMe(mote)) {
+    c.report(
+      [...path, "mote"],
+      "pen-mote",
+      "A rule changes the pen of the mote it visits only; the setup changes any mote's.",
+    );
+  }
+}
 
 type StatementHandler<K extends StatementKind> = (
   node: StatementNode<K>,
@@ -318,6 +340,23 @@ const statementHandlers: { readonly [K in StatementKind]: StatementHandler<K> } 
     if (c.nest.depth === 0) {
       c.report(path, "loop-control", "A continue is inside a loop of the same body.");
     }
+  },
+  clearDrawing: (node, path, c) => {
+    penOf(node.mote, path, c);
+  },
+  penColour: (node, path, c) => {
+    penOf(node.mote, path, c);
+    asNumber(node.colour, [...path, "colour"], c, "The pen's colour");
+  },
+  penDown: (node, path, c) => {
+    penOf(node.mote, path, c);
+  },
+  penUp: (node, path, c) => {
+    penOf(node.mote, path, c);
+  },
+  penWidth: (node, path, c) => {
+    penOf(node.mote, path, c);
+    asNumber(node.width, [...path, "width"], c, "The pen's width");
   },
   die: (node, path, c) => {
     asAgentMote(node.mote, [...path, "mote"], c, "The mote");
