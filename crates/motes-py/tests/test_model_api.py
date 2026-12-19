@@ -1475,6 +1475,178 @@ def case_world_values() -> None:
     expect.equal(Probe().m.build(SEED).values, {"rate": 0.5, "shape": "moore", "size": SIDE})
 
 
+PEN_STARTS = [[0.0, 0.0], [1.0, 1.0]]
+PEN_COLOUR = 2
+PEN_WIDTH = 0.5
+PEN_FRACTION = 1.5
+# The tick on which the second walker crosses the seam of the probe's torus.
+PEN_CROSSING_TICK = 2
+# A stroke reduced to the parts a case compares: start, end, colour and width.
+Drawn = tuple[list[float], list[float], int, float]
+
+
+def _stepping(
+    before: Callable[[api.ModelMote], None],
+    pens: Callable[[Probe], None],
+) -> Probe:
+    """Return the probe with two walkers that each step a cell across every tick, after `before`."""
+    probe = Probe()
+
+    def setup() -> None:
+        for start in PEN_STARTS:
+            api.spawn(probe.walker, {}, start)
+        pens(probe)
+
+    probe.setup(setup)
+
+    def step(me: api.ModelMote) -> None:
+        before(me)
+        me.move_to([api.coordinate(me.position, 0) + 1, api.coordinate(me.position, 1)])
+
+    probe.rule("step", probe.walker, "synchronous", step)
+    return probe
+
+
+def _keep_pens(_probe: Probe) -> None:
+    """Leave the walkers' pens as they start."""
+
+
+def _drawn(world: api.Simulation) -> list[Drawn]:
+    return [(s.start, s.end, s.colour, s.width) for s in world.strokes()]
+
+
+def _across(start: list[float], colour: int = 0, width: float = 1.0) -> Drawn:
+    """Return a stroke one cell across from a cell centre."""
+    return (start, [start[0] + 1, start[1]], colour, width)
+
+
+def case_mote_pen_down() -> None:
+    """Check that a rule lowers the visited mote's pen, the setup any mote's, and no other."""
+
+    def lower_first(me: api.ModelMote) -> None:
+        if me.slot == 0:
+            me.pen_down()
+
+    def lower_second(probe: Probe) -> None:
+        probe.walker.at(1).pen_down()
+
+    world = _stepping(lower_first, lower_second).m.build(SEED)
+    expect.equal(world.strokes(), [])
+    world.step()
+    expect.equal(_drawn(world), [_across([0.0, 0.0]), _across([1.0, 1.0])])
+    other = with_walkers(PEN_STARTS)
+
+    def reach(_me: api.ModelMote) -> None:
+        other.walker.at(1).pen_down()
+
+    other.rule("reach", other.walker, "sequential", reach)
+    raises(RuntimeError, lambda: other.m.build(SEED).step())
+
+
+def case_mote_pen_up() -> None:
+    """Check that a raised pen draws nothing."""
+
+    def raise_second(me: api.ModelMote) -> None:
+        if me.slot == 1:
+            me.pen_up()
+
+    def lower_both(probe: Probe) -> None:
+        probe.walker.at(0).pen_down()
+        probe.walker.at(1).pen_down()
+
+    world = _stepping(raise_second, lower_both).m.build(SEED)
+    world.step()
+    expect.equal(_drawn(world), [_across([0.0, 0.0])])
+
+
+def case_mote_set_pen_colour() -> None:
+    """Check that a stroke takes its pen's colour and a colour that is not whole is refused."""
+
+    def colour(me: api.ModelMote) -> None:
+        me.pen_down()
+        me.set_pen_colour(PEN_COLOUR + me.slot)
+
+    world = _stepping(colour, _keep_pens).m.build(SEED)
+    world.step()
+    expect.equal(
+        _drawn(world),
+        [_across([0.0, 0.0], PEN_COLOUR), _across([1.0, 1.0], PEN_COLOUR + 1)],
+    )
+
+    def fraction(me: api.ModelMote) -> None:
+        me.set_pen_colour(PEN_FRACTION)
+
+    raises(ValueError, lambda: _stepping(fraction, _keep_pens).m.build(SEED).step())
+
+
+def case_mote_set_pen_width() -> None:
+    """Check that a stroke takes its pen's width and a width that is not positive is refused."""
+
+    def widen(me: api.ModelMote) -> None:
+        me.pen_down()
+        me.set_pen_width(PEN_WIDTH + me.slot)
+
+    world = _stepping(widen, _keep_pens).m.build(SEED)
+    world.step()
+    expect.equal(
+        _drawn(world),
+        [_across([0.0, 0.0], 0, PEN_WIDTH), _across([1.0, 1.0], 0, PEN_WIDTH + 1)],
+    )
+
+    def flatten(me: api.ModelMote) -> None:
+        me.set_pen_width(0.0)
+
+    raises(ValueError, lambda: _stepping(flatten, _keep_pens).m.build(SEED).step())
+
+
+def case_mote_clear_drawing() -> None:
+    """Check that a synchronous clear removes the mote's earlier strokes as the pass ends."""
+
+    def clear_first(me: api.ModelMote) -> None:
+        me.pen_down()
+        if api.tick() == 1 and me.slot == 0:
+            me.clear_drawing()
+
+    probe = _stepping(clear_first, _keep_pens)
+    world = probe.m.build(SEED)
+    world.step(2)
+    expect.equal(
+        _drawn(world),
+        [_across([1.0, 1.0]), _across([1.0, 0.0]), _across([2.0, 1.0])],
+    )
+
+    def clear_in_metric() -> float:
+        probe.walker.at(0).clear_drawing()
+        return 0.0
+
+    probe.metric_of("cleared", clear_in_metric)
+    raises(RuntimeError, lambda: probe.m.build(SEED).metrics())
+
+
+def case_world_strokes() -> None:
+    """Check a world's drawing: split at the torus's seam, kept by a snapshot, empty unused."""
+
+    def lower(me: api.ModelMote) -> None:
+        me.pen_down()
+
+    world = _stepping(lower, _keep_pens).m.build(SEED)
+    world.step()
+    first = world.strokes()[0]
+    expect.equal((first.tick, first.start), (0, [0.0, 0.0]))
+    world.step(2)
+    crossing = [(s.start, s.end) for s in world.strokes() if s.tick == PEN_CROSSING_TICK]
+    expect.equal(
+        crossing,
+        [([2.0, 0.0], [3.0, 0.0]), ([3.0, 1.0], [3.5, 1.0]), ([-0.5, 1.0], [0.0, 1.0])],
+    )
+    restored = _stepping(lower, _keep_pens).m.build(SEED)
+    restored.restore(world.serialise())
+    expect.equal(restored.strokes(), world.strokes())
+    registered = motes.ModelWorld("life", {}, SEED)
+    registered.run(1)
+    expect.equal(registered.strokes(), [])
+
+
 CASES: dict[str, Callable[[], None]] = {
     **TIER_CASES,
     "kind.all": case_kind_all,
@@ -1535,6 +1707,11 @@ CASES: dict[str, Callable[[], None]] = {
     "mote.first": case_mote_first,
     "mote.firstOccupant": case_mote_first_occupant,
     "mote.moveTo": case_mote_move_to,
+    "mote.penDown": case_mote_pen_down,
+    "mote.penUp": case_mote_pen_up,
+    "mote.setPenColour": case_mote_set_pen_colour,
+    "mote.setPenWidth": case_mote_set_pen_width,
+    "mote.clearDrawing": case_mote_clear_drawing,
     "mote.near": case_mote_near,
     "mote.neighbours": case_mote_neighbours,
     "mote.occupants": case_mote_occupants,
@@ -1561,6 +1738,7 @@ CASES: dict[str, Callable[[], None]] = {
     "world.segmentFrame": case_world_segment_frame,
     "world.serialise": case_world_serialise,
     "world.space": case_world_space,
+    "world.strokes": case_world_strokes,
     "world.step": case_world_step,
     "world.tick": case_world_tick,
     "world.tierCount": case_world_tier_count,

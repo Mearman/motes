@@ -3,6 +3,7 @@ import { createRng } from "@mearman/motes-wasm";
 import * as api from "@mearman/motes-wasm/model";
 import { byCellCase, firstOccupantCase } from "./support/model-cases.ts";
 import { LAYER_CASES } from "./support/model-layer-cases.ts";
+import { PEN_CASES } from "./support/model-pen-cases.ts";
 import { GENERATION_CASES } from "./support/model-generation-cases.ts";
 import { SPACE_CASES } from "./support/model-space-cases.ts";
 import { TIER_CASES } from "./support/model-tier-cases.ts";
@@ -42,6 +43,7 @@ const table = readTable();
 const CASES: Readonly<Record<string, () => void>> = {
   ...GENERATION_CASES,
   ...LAYER_CASES,
+  ...PEN_CASES,
   ...SPACE_CASES,
   ...TIER_CASES,
   "kind.all": () => {
