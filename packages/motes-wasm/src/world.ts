@@ -80,6 +80,32 @@ export interface KindSpec {
 /** How a system visits the motes of its kind: `sequential` in an order shuffled each pass, each mote seeing the writes before it; `synchronous` with every mote reading the state from the start of the pass. */
 export type UpdateMode = "sequential" | "synchronous";
 
+/** The pen a mote holds. Every mote starts with its pen up, in colour 0 and of width 1. */
+export interface Pen {
+  /** Whether the mote's moves draw strokes. */
+  readonly down: boolean;
+  /** The colour, a class of the renderer's categorical palette counted from 0, so the renderer chooses colours that contrast with its background. */
+  readonly colour: number;
+  /** The width of the line, in the units of the space's coordinates. */
+  readonly width: number;
+}
+
+/** One straight line of a world's drawing, drawn by a free mote that moved with its pen down. A move across a wrapped axis's seam draws one stroke on each side of it. */
+export interface Stroke {
+  /** The id of the mote that drew it, which outlives the mote. */
+  readonly mote: number;
+  /** The tick in which it was drawn. */
+  readonly tick: number;
+  /** Where it starts: a cell's centre on a lattice, the position itself in a continuous space. */
+  readonly start: readonly number[];
+  /** Where it ends. */
+  readonly end: readonly number[];
+  /** The pen's colour when it was drawn. */
+  readonly colour: number;
+  /** The pen's width when it was drawn. */
+  readonly width: number;
+}
+
 /** A mote as seen from inside a behaviour. The object is reused for every mote of a pass, so it is valid only for the duration of the call and must not be kept. */
 export interface Mote {
   /** The mote's id, unique in the world and never reused. */
@@ -109,6 +135,24 @@ export interface Mote {
   moveTo: (point: readonly number[]) => void;
   /** Removes a free mote. */
   kill: () => void;
+  /** The mote's pen. Pen changes take effect at once, in either kind of pass. */
+  readonly pen: Pen;
+  /** Lowers the mote's pen, so its moves draw strokes. In a synchronous pass a mote's last move of the pass is drawn, from where it was when the pass began. */
+  penDown: () => void;
+  /** Raises the mote's pen, so its moves draw nothing. */
+  penUp: () => void;
+  /**
+   * Sets the colour of the mote's pen.
+   * @param colour - A class of the renderer's categorical palette: a whole number from 0 below 2^32.
+   */
+  setPenColour: (colour: number) => void;
+  /**
+   * Sets the width of the mote's pen.
+   * @param width - Finite and positive.
+   */
+  setPenWidth: (width: number) => void;
+  /** Removes every stroke the mote has drawn. In a synchronous pass this happens as the pass ends, so the stroke of the mote's move in the same pass stays. */
+  clearDrawing: () => void;
 }
 
 /** The starting state of a spawned mote. */
@@ -280,6 +324,29 @@ export interface World {
    */
   withinRadius: (kind: string, centre: readonly number[], radius: number) => readonly number[];
   /**
+   * The pen of a living mote.
+   * @param kind - The kind's name.
+   * @param slot - The mote's slot.
+   * @returns Its pen.
+   * @throws RangeError for an unknown kind or a slot that holds no living mote of it.
+   */
+  pen: (kind: string, slot: number) => Pen;
+  /** Lowers a mote's pen, so its moves draw strokes. */
+  penDown: (kind: string, slot: number) => void;
+  /** Raises a mote's pen, so its moves draw nothing. */
+  penUp: (kind: string, slot: number) => void;
+  /** Sets the colour of a mote's pen, a whole number from 0 below 2^32. */
+  setPenColour: (kind: string, slot: number, colour: number) => void;
+  /** Sets the width of a mote's pen, finite and positive. */
+  setPenWidth: (kind: string, slot: number, width: number) => void;
+  /** Removes every stroke a mote has drawn, leaving every other mote's. */
+  clearDrawing: (kind: string, slot: number) => void;
+  /**
+   * The drawing: every stroke drawn and not cleared, in the order drawn. A sequential pass draws as its moves are made; a synchronous pass draws as it ends, in ascending order of mote id.
+   * @returns The strokes.
+   */
+  strokes: () => readonly Stroke[];
+  /**
    * The slot a living mote occupies.
    * @param kind - The kind's name.
    * @param id - The mote's id.
@@ -421,6 +488,59 @@ function unpackFocusRegions(packed: Readonly<Float64Array>): FocusRegion[] {
   }
 
   return regions;
+}
+
+/** The numbers that lead each packed stroke: its mote, tick, colour and width. */
+const STROKE_HEAD = 4;
+
+/**
+ * A pen as the engine packs it.
+ * @param packed - `[down, colour, width]`, `down` 1 or 0.
+ * @returns The pen.
+ * @throws RangeError for a truncated record.
+ */
+export function unpackPen(packed: Readonly<Float64Array>): Pen {
+  const [down, colour, width] = packed;
+  if (down === undefined || colour === undefined || width === undefined) {
+    throw new RangeError("truncated pen record returned from engine");
+  }
+
+  return { colour, down: down === 1, width };
+}
+
+/**
+ * The strokes of a drawing as the engine packs them.
+ * @param packed - Each stroke's mote, tick, colour and width followed by its start and end.
+ * @param dimensions - The coordinates of a point of the space.
+ * @returns The strokes.
+ * @throws RangeError for a truncated record.
+ */
+export function unpackStrokes(packed: Readonly<Float64Array>, dimensions: number): Stroke[] {
+  const stride = STROKE_HEAD + 2 * dimensions;
+  const strokes: Stroke[] = [];
+  for (let at = 0; at < packed.length; at += stride) {
+    const [mote, tick, colour, width] = packed.subarray(at, at + STROKE_HEAD);
+    if (
+      mote === undefined ||
+      tick === undefined ||
+      colour === undefined ||
+      width === undefined ||
+      at + stride > packed.length
+    ) {
+      throw new RangeError("truncated stroke record returned from engine");
+    }
+    const ends = at + STROKE_HEAD + dimensions;
+    strokes.push({
+      colour,
+      end: Array.from(packed.subarray(ends, ends + dimensions)),
+      mote,
+      start: Array.from(packed.subarray(at + STROKE_HEAD, ends)),
+      tick,
+      width,
+    });
+  }
+
+  return strokes;
 }
 
 function unpackEditedCells(packed: Readonly<Float64Array>): (readonly [Cell, number])[] {
@@ -565,6 +685,30 @@ class SystemMote implements Mote {
 
   kill(): void {
     this.#pass().kill();
+  }
+
+  get pen(): Pen {
+    return unpackPen(this.#pass().pen());
+  }
+
+  penDown(): void {
+    this.#pass().penDown();
+  }
+
+  penUp(): void {
+    this.#pass().penUp();
+  }
+
+  setPenColour(colour: number): void {
+    this.#pass().setPenColour(colour);
+  }
+
+  setPenWidth(width: number): void {
+    this.#pass().setPenWidth(width);
+  }
+
+  clearDrawing(): void {
+    this.#pass().clearDrawing();
   }
 
   /**
@@ -722,9 +866,14 @@ export function buildEngineSpec(spec: Readonly<WorldSpec>, binding: Binding): En
  * Wraps the engine's world.
  * @param handle - The engine's world.
  * @param binding - Its kinds and columns.
+ * @param dimensions - The coordinates of a point of its space.
  * @returns The world.
  */
-function wrapWorld(handle: Readonly<EngineWorldHandle>, binding: Binding): World {
+function wrapWorld(
+  handle: Readonly<EngineWorldHandle>,
+  binding: Binding,
+  dimensions: number,
+): World {
   return {
     addFocus: (id, center, radius) => {
       handle.addFocus(id, assertCellId(center, "center"), radius);
@@ -733,6 +882,9 @@ function wrapWorld(handle: Readonly<EngineWorldHandle>, binding: Binding): World
       return handle.cellCount;
     },
     compactKind: (kind) => handle.compactKind(kind),
+    clearDrawing: (kind, slot) => {
+      handle.clearDrawing(kind, assertCellId(slot, "slot"));
+    },
     count: (kind) => handle.count(kind),
     editedCells: (kind, field) => unpackEditedCells(handle.editedCells(kind, field)),
     emit: (signal) => {
@@ -747,6 +899,13 @@ function wrapWorld(handle: Readonly<EngineWorldHandle>, binding: Binding): World
     materialisedChunkCount: (kind) => handle.materialisedChunkCount(kind),
     materialisedTotal: (kind, field) => handle.materialisedTotal(kind, field),
     occupants: (kind, cell) => Array.from(handle.occupants(kind, assertCellId(cell, "cell"))),
+    pen: (kind, slot) => unpackPen(handle.pen(kind, assertCellId(slot, "slot"))),
+    penDown: (kind, slot) => {
+      handle.penDown(kind, assertCellId(slot, "slot"));
+    },
+    penUp: (kind, slot) => {
+      handle.penUp(kind, assertCellId(slot, "slot"));
+    },
     pendingSignalCount: () => handle.pendingSignalCount(),
     pendingSignals: () => unpackSignals(handle.pendingSignals()),
     positionOf: (kind, slot) => Array.from(handle.positionOf(kind, assertCellId(slot, "slot"))),
@@ -762,6 +921,12 @@ function wrapWorld(handle: Readonly<EngineWorldHandle>, binding: Binding): World
       handle.run(ticks);
     },
     serialise: () => handle.serialise(),
+    setPenColour: (kind, slot, colour) => {
+      handle.setPenColour(kind, assertCellId(slot, "slot"), colour);
+    },
+    setPenWidth: (kind, slot, width) => {
+      handle.setPenWidth(kind, assertCellId(slot, "slot"), width);
+    },
     slotOf: (kind, id) => handle.slotOf(kind, id),
     slots: (kind) => Array.from(handle.slots(kind)),
     spawn: (kind, init) => {
@@ -777,6 +942,7 @@ function wrapWorld(handle: Readonly<EngineWorldHandle>, binding: Binding): World
     step: () => {
       handle.step();
     },
+    strokes: () => unpackStrokes(handle.strokes(), dimensions),
     get tick(): number {
       return handle.tick;
     },
@@ -808,7 +974,7 @@ function build(spec: WorldSpec, snapshot: Uint8Array | undefined): World {
       : engine().EngineWorld.restore(built, snapshot);
   binding.bind(handle.pass);
 
-  return wrapWorld(handle, binding);
+  return wrapWorld(handle, binding, spec.space.dimensions);
 }
 
 /**

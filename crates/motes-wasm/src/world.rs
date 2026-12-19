@@ -5,7 +5,7 @@ use crate::cell::{
     parse_u32, u64_to_js, unpack_signal,
 };
 use crate::host::{Column, Host, HostBinding, run_with_host, to_js, with_host};
-use crate::pass::{EnginePass, spawn_init};
+use crate::pass::{EnginePass, pack_pen, pack_strokes, parse_colour, spawn_init};
 use crate::space::EngineSpace;
 use js_sys::Function;
 use motes::kind::{FieldType, StorageMode};
@@ -515,6 +515,78 @@ impl EngineWorld {
         radius: f64,
     ) -> Result<Vec<f64>, JsValue> {
         self.enter(|world| world.within_radius(kind, centre, radius).and_then(cells_to_js))
+    }
+
+    /// The pen of a living mote as `[down, colour, width]`, `down` 1 or 0.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` for an unknown kind or a slot that holds no living mote of it.
+    pub fn pen(&mut self, kind: &str, slot: f64) -> Result<Vec<f64>, JsValue> {
+        let slot = js_result(parse_cell_id(slot, "slot"))?;
+        self.enter(|world| world.pen(kind, slot).map(pack_pen))
+    }
+
+    /// Lowers a mote's pen, so its moves draw strokes.
+    ///
+    /// # Errors
+    ///
+    /// As `pen`.
+    #[wasm_bindgen(js_name = penDown)]
+    pub fn pen_down(&mut self, kind: &str, slot: f64) -> Result<(), JsValue> {
+        let slot = js_result(parse_cell_id(slot, "slot"))?;
+        self.enter(|world| world.pen_down(kind, slot))
+    }
+
+    /// Raises a mote's pen, so its moves draw nothing.
+    ///
+    /// # Errors
+    ///
+    /// As `pen`.
+    #[wasm_bindgen(js_name = penUp)]
+    pub fn pen_up(&mut self, kind: &str, slot: f64) -> Result<(), JsValue> {
+        let slot = js_result(parse_cell_id(slot, "slot"))?;
+        self.enter(|world| world.pen_up(kind, slot))
+    }
+
+    /// Sets the colour of a mote's pen, a class of the renderer's categorical palette.
+    ///
+    /// # Errors
+    ///
+    /// As `pen`, and a `RangeError` for a colour that is not a whole number below 2^32.
+    #[wasm_bindgen(js_name = setPenColour)]
+    pub fn set_pen_colour(&mut self, kind: &str, slot: f64, colour: f64) -> Result<(), JsValue> {
+        let slot = js_result(parse_cell_id(slot, "slot"))?;
+        let colour = js_result(parse_colour(colour))?;
+        self.enter(|world| world.set_pen_colour(kind, slot, colour))
+    }
+
+    /// Sets the width of a mote's pen.
+    ///
+    /// # Errors
+    ///
+    /// As `pen`, and a `RangeError` for a width that is not finite and positive.
+    #[wasm_bindgen(js_name = setPenWidth)]
+    pub fn set_pen_width(&mut self, kind: &str, slot: f64, width: f64) -> Result<(), JsValue> {
+        let slot = js_result(parse_cell_id(slot, "slot"))?;
+        self.enter(|world| world.set_pen_width(kind, slot, width))
+    }
+
+    /// Removes every stroke a mote has drawn, leaving every other mote's.
+    ///
+    /// # Errors
+    ///
+    /// As `pen`.
+    #[wasm_bindgen(js_name = clearDrawing)]
+    pub fn clear_drawing(&mut self, kind: &str, slot: f64) -> Result<(), JsValue> {
+        let slot = js_result(parse_cell_id(slot, "slot"))?;
+        self.enter(|world| world.clear_drawing(kind, slot))
+    }
+
+    /// The drawing, every stroke in the order drawn, each as its mote, tick, colour and width followed by its start and end: `4 + 2 * dimensions` numbers a stroke.
+    #[must_use]
+    pub fn strokes(&self) -> Vec<f64> {
+        pack_strokes(self.world.strokes())
     }
 
     /// The slot of the living mote of a kind with an id.

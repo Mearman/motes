@@ -2,6 +2,7 @@
 
 use crate::errors::{ValidCellId, outside, py_result};
 use crate::spaces::Link;
+use crate::world::Pen;
 use motes::{CellId, Error, Pass, Signal as EngineSignal, SpawnInit};
 use motes_host::WorldToken;
 use pyo3::prelude::*;
@@ -107,6 +108,21 @@ fn kill(pass: &mut Pass<'_>) -> Result<(), Error> {
     pass.kill()
 }
 
+/// Lowers the visited mote's pen; a function for the reason `kill` is one.
+fn pen_down(pass: &mut Pass<'_>) -> Result<(), Error> {
+    pass.pen_down()
+}
+
+/// Raises the visited mote's pen; a function for the reason `kill` is one.
+fn pen_up(pass: &mut Pass<'_>) -> Result<(), Error> {
+    pass.pen_up()
+}
+
+/// Clears the visited mote's strokes; a function for the reason `kill` is one.
+fn clear_drawing(pass: &mut Pass<'_>) -> Result<(), Error> {
+    pass.clear_drawing()
+}
+
 /// The mote a behaviour is visiting. Valid only during the call it was passed to.
 #[pyclass(frozen, module = "motes")]
 #[derive(Debug)]
@@ -165,6 +181,37 @@ impl Mote {
     /// Removes a free mote: at once in a sequential pass, when the pass ends in a synchronous one.
     fn kill(&self) -> PyResult<()> {
         in_pass(self.world, kill)
+    }
+
+    /// The mote's pen. Pen changes take effect at once, in either kind of pass.
+    #[getter]
+    fn pen(&self) -> PyResult<Pen> {
+        in_pass(self.world, |pass| pass.pen().map(Pen::from))
+    }
+
+    /// Lowers the mote's pen, so its moves draw strokes. In a synchronous pass a mote's last move of the pass is drawn, from where it was when the pass began.
+    fn pen_down(&self) -> PyResult<()> {
+        in_pass(self.world, pen_down)
+    }
+
+    /// Raises the mote's pen, so its moves draw nothing.
+    fn pen_up(&self) -> PyResult<()> {
+        in_pass(self.world, pen_up)
+    }
+
+    /// Sets the colour of the mote's pen, a class of the renderer's categorical palette.
+    fn set_pen_colour(&self, colour: u32) -> PyResult<()> {
+        in_pass(self.world, move |pass| pass.set_pen_colour(colour))
+    }
+
+    /// Sets the width of the mote's pen, finite and positive.
+    fn set_pen_width(&self, width: f64) -> PyResult<()> {
+        in_pass(self.world, move |pass| pass.set_pen_width(width))
+    }
+
+    /// Removes every stroke the mote has drawn. In a synchronous pass this happens as the pass ends, so the stroke of the mote's move in the same pass stays.
+    fn clear_drawing(&self) -> PyResult<()> {
+        in_pass(self.world, clear_drawing)
     }
 }
 
