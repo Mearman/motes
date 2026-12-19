@@ -405,6 +405,31 @@
       "typescript": "moveTo"
     },
     {
+      "python": "pen_down",
+      "scope": "mote",
+      "typescript": "penDown"
+    },
+    {
+      "python": "pen_up",
+      "scope": "mote",
+      "typescript": "penUp"
+    },
+    {
+      "python": "set_pen_colour",
+      "scope": "mote",
+      "typescript": "setPenColour"
+    },
+    {
+      "python": "set_pen_width",
+      "scope": "mote",
+      "typescript": "setPenWidth"
+    },
+    {
+      "python": "clear_drawing",
+      "scope": "mote",
+      "typescript": "clearDrawing"
+    },
+    {
       "python": "__len__",
       "scope": "list",
       "typescript": "length"
@@ -518,6 +543,11 @@
       "python": "agents",
       "scope": "world",
       "typescript": "agentData"
+    },
+    {
+      "python": "strokes",
+      "scope": "world",
+      "typescript": "strokes"
     },
     {
       "python": "close",
