@@ -1,0 +1,96 @@
+from motes.model import (
+    conserved,
+    coordinate,
+    divide,
+    floor,
+    item_at,
+    length_of,
+    model,
+    random,
+    spawn,
+    sqrt,
+    total,
+    transfer,
+    upto,
+    with_appended,
+    with_item_at,
+)
+
+# Soft spheres in a wrapped space of one to four dimensions push apart where they overlap and share a conserved energy with the spheres within their radius.
+particles = model("particles")
+count_ = particles.integer("count", initial=60, minimum=2, maximum=300)
+dimensions = particles.integer("dimensions", initial=2, minimum=1, maximum=4)
+exchange = particles.real("exchange", initial=0.2, minimum=0, maximum=1)
+jitter = particles.real("jitter", initial=0.1, minimum=0, maximum=1)
+radius = particles.real("radius", initial=1.5, minimum=1, maximum=4)
+size = particles.integer("size", initial=12, minimum=8, maximum=32)
+stiffness = particles.real("stiffness", initial=0.5, minimum=0, maximum=1)
+particles.continuous(dimensions, size, radius)
+particle = particles.agents("particle", energy=conserved(0, -20))
+# The shortest signed difference along a wrapped axis, between minus half and plus half of its length.
+def wrap_delta(difference: float, side: float) -> float:
+    half = divide(side, 2.0)
+    wrapped = difference
+    if difference > half:
+        wrapped = difference - side
+    elif difference < 0.0 - half:
+        wrapped = difference + side
+    return wrapped
+# The spheres scatter over the space, each with a whole number of units of energy below ten.
+@particles.setup(0x5f4e)
+def setup():
+    for placed in upto(count_.value):
+        point: list[float] = []
+        for axis in upto(dimensions.value):
+            point = with_appended(point, random() * size.value)
+        spawn(particle, {}, point)
+    for p in particle.all():
+        p.set(particle.energy, floor(random() * 10.0))
+# Every sphere reads the positions and energy from the start of the tick: it passes a share of its energy to each sphere within its radius, pushes away from those it overlaps, and moves by the push and a small jitter.
+@particles.rule("share", particle, "synchronous")
+def share_rule(me):
+    here = me.position
+    touching = me.near(particle, radius.value)
+    others = length_of(touching) - 1.0
+    energy = me.energy
+    shift: list[float] = []
+    for axis in upto(dimensions.value):
+        shift = with_appended(shift, 0.0)
+    for other in touching:
+        if other.slot != me.slot:
+            there = other.position
+            deltas: list[float] = []
+            squared = 0.0
+            for axis in upto(dimensions.value):
+                delta = wrap_delta(coordinate(there, axis) - coordinate(here, axis), size.value)
+                deltas = with_appended(deltas, delta)
+                squared += delta * delta
+            transfer(particle.energy, me, other, divide(exchange.value * energy, others))
+            if squared > 0.0:
+                distance = sqrt(squared)
+                push = divide(stiffness.value * (radius.value - distance), distance)
+                for axis in upto(dimensions.value):
+                    shift = with_item_at(shift, axis, item_at(shift, axis) - item_at(deltas, axis) * push)
+    next: list[float] = []
+    for axis in upto(dimensions.value):
+        next = with_appended(next, coordinate(here, axis) + item_at(shift, axis) + (random() * 2.0 - 1.0) * jitter.value)
+    me.move_to(next)
+@particles.metric("contacts")
+def contacts_metric():
+    found = 0.0
+    for p in particle.all():
+        found += length_of(p.near(particle, radius.value)) - 1.0
+    return found
+particles.metric("energy", lambda: total(particle.energy))
+@particles.metric("spread")
+def spread_metric():
+    spheres = length_of(particle.all())
+    mean = divide(total(particle.energy), spheres)
+    squares = 0.0
+    for p in particle.all():
+        difference = p.energy - mean
+        squares += difference * difference
+    return divide(squares, spheres)
+particles.layer(particle.energy, "Energy", "sequential", (0, 9))
+particles.agent_layer(particle, "Particles", colour_by="energy", palette="sequential", colour_range=(0, 9))
+build = particles.build

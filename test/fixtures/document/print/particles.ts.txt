@@ -1,0 +1,109 @@
+import {
+  conserved,
+  coordinate,
+  floor,
+  itemAt,
+  lengthOf,
+  model,
+  random,
+  range,
+  spawn,
+  sqrt,
+  total,
+  transfer,
+  withAppended,
+  withItemAt,
+} from "@mearman/motes-wasm/model";
+
+// Soft spheres in a wrapped space of one to four dimensions push apart where they overlap and share a conserved energy with the spheres within their radius.
+const particles = model("particles");
+const count_ = particles.integer("count", { initial: 60, min: 2, max: 300 });
+const dimensions = particles.integer("dimensions", { initial: 2, min: 1, max: 4 });
+const exchange = particles.real("exchange", { initial: 0.2, min: 0, max: 1 });
+const jitter = particles.real("jitter", { initial: 0.1, min: 0, max: 1 });
+const radius = particles.real("radius", { initial: 1.5, min: 1, max: 4 });
+const size = particles.integer("size", { initial: 12, min: 8, max: 32 });
+const stiffness = particles.real("stiffness", { initial: 0.5, min: 0, max: 1 });
+particles.continuous(dimensions, size, radius);
+const particle = particles.agents("particle", { energy: conserved(0, -20) });
+// The shortest signed difference along a wrapped axis, between minus half and plus half of its length.
+function wrap_delta(difference: number, side: number): number {
+  let half = side / 2;
+  let wrapped = difference;
+  if (difference > half) {
+    wrapped = difference - side;
+  } else if (difference < 0 - half) {
+    wrapped = difference + side;
+  }
+  return wrapped;
+}
+// The spheres scatter over the space, each with a whole number of units of energy below ten.
+particles.setup(0x5f4e, () => {
+  for (const placed of range(count_.value)) {
+    let point: number[] = [];
+    for (const axis of range(dimensions.value)) {
+      point = withAppended(point, random() * size.value);
+    }
+    spawn(particle, {}, point);
+  }
+  for (const p of particle.all()) {
+    p.set(particle.energy, floor(random() * 10));
+  }
+});
+// Every sphere reads the positions and energy from the start of the tick: it passes a share of its energy to each sphere within its radius, pushes away from those it overlaps, and moves by the push and a small jitter.
+particles.rule("share", particle, "synchronous", (me) => {
+  let here = me.position;
+  let touching = me.near(particle, radius.value);
+  let others = lengthOf(touching) - 1;
+  let energy = me.energy;
+  let shift: number[] = [];
+  for (const axis of range(dimensions.value)) {
+    shift = withAppended(shift, 0);
+  }
+  for (const other of touching) {
+    if (other.slot !== me.slot) {
+      let there = other.position;
+      let deltas: number[] = [];
+      let squared = 0;
+      for (const axis of range(dimensions.value)) {
+        let delta = wrap_delta(coordinate(there, axis) - coordinate(here, axis), size.value);
+        deltas = withAppended(deltas, delta);
+        squared += delta * delta;
+      }
+      transfer(particle.energy, me, other, exchange.value * energy / others);
+      if (squared > 0) {
+        let distance = sqrt(squared);
+        let push = stiffness.value * (radius.value - distance) / distance;
+        for (const axis of range(dimensions.value)) {
+          shift = withItemAt(shift, axis, itemAt(shift, axis) - itemAt(deltas, axis) * push);
+        }
+      }
+    }
+  }
+  let next: number[] = [];
+  for (const axis of range(dimensions.value)) {
+    next = withAppended(next, coordinate(here, axis) + itemAt(shift, axis) + (random() * 2 - 1) * jitter.value);
+  }
+  me.moveTo(next);
+});
+particles.metric("contacts", () => {
+  let found = 0;
+  for (const p of particle.all()) {
+    found += lengthOf(p.near(particle, radius.value)) - 1;
+  }
+  return found;
+});
+particles.metric("energy", () => total(particle.energy));
+particles.metric("spread", () => {
+  let spheres = lengthOf(particle.all());
+  let mean = total(particle.energy) / spheres;
+  let squares = 0;
+  for (const p of particle.all()) {
+    let difference = p.energy - mean;
+    squares += difference * difference;
+  }
+  return squares / spheres;
+});
+particles.layer(particle.energy, "Energy", "sequential", [0, 9]);
+particles.agentLayer(particle, "Particles", { colourBy: "energy", palette: "sequential", colourRange: [0, 9] });
+export const build = particles.build;
