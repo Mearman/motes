@@ -108,6 +108,12 @@ export interface EnginePassHandle {
   occupants: (kind: number, cell: number) => Float64Array;
   positionOf: (kind: number, slot: number) => Float64Array;
   withinRadius: (kind: number, centre: Float64Array, radius: number) => Float64Array;
+  pen: () => Float64Array;
+  penDown: () => void;
+  penUp: () => void;
+  setPenColour: (colour: number) => void;
+  setPenWidth: (width: number) => void;
+  clearDrawing: () => void;
   transfer: (column: number, from: number, to: number, amount: number) => void;
   spawn: (kind: number, position: Float64Array, columns: Uint32Array, values: Float64Array) => void;
   links: (channel?: number | null) => Float64Array;
@@ -141,6 +147,13 @@ export interface EngineWorldHandle {
   positionOf: (kind: string, slot: number) => Float64Array;
   occupants: (kind: string, cell: number) => Float64Array;
   withinRadius: (kind: string, centre: Float64Array, radius: number) => Float64Array;
+  pen: (kind: string, slot: number) => Float64Array;
+  penDown: (kind: string, slot: number) => void;
+  penUp: (kind: string, slot: number) => void;
+  setPenColour: (kind: string, slot: number, colour: number) => void;
+  setPenWidth: (kind: string, slot: number, width: number) => void;
+  clearDrawing: (kind: string, slot: number) => void;
+  strokes: () => Float64Array;
   slotOf: (kind: string, id: number) => number | undefined;
   slots: (kind: string) => Float64Array;
   count: (kind: string) => number;

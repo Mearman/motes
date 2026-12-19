@@ -39,6 +39,8 @@ fn motes_module(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<world::Field>()?;
     module.add_class::<world::Kind>()?;
     module.add_class::<world::FocusRegion>()?;
+    module.add_class::<world::Pen>()?;
+    module.add_class::<world::Stroke>()?;
     module.add_class::<world::System>()?;
     module.add_class::<world::WorldSpec>()?;
     module.add_class::<world::World>()?;

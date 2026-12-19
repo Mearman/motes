@@ -4,7 +4,7 @@ use crate::cell::{
     cells_to_js, opt_cell_to_js, pack_links, pack_signals, parse_cell_id, unpack_signal,
 };
 use crate::host::{Host, to_js, with_host};
-use motes::{Error, Pass, SpawnInit};
+use motes::{Error, Pass, Pen, SpawnInit, Stroke, js};
 use motes_host::WorldToken;
 use wasm_bindgen::prelude::*;
 
@@ -45,7 +45,7 @@ impl EnginePass {
     ///
     /// A `RangeError` outside a behaviour of the world.
     pub fn tick(&self) -> Result<f64, JsValue> {
-        self.act(|_, pass| Ok(motes::js::u64_to_f64(pass.tick())))
+        self.act(|_, pass| Ok(js::u64_to_f64(pass.tick())))
     }
 
     /// The visited mote's id.
@@ -54,7 +54,7 @@ impl EnginePass {
     ///
     /// A `RangeError` outside a behaviour of the world.
     pub fn id(&self) -> Result<f64, JsValue> {
-        self.act(|_, pass| pass.id().map(motes::js::u64_to_f64))
+        self.act(|_, pass| pass.id().map(js::u64_to_f64))
     }
 
     /// The visited mote's position.
@@ -101,6 +101,65 @@ impl EnginePass {
     #[wasm_bindgen(js_name = moveTo)]
     pub fn move_to(&self, point: &[f64]) -> Result<(), JsValue> {
         self.act(|_, pass| pass.move_to(point))
+    }
+
+    /// The visited mote's pen as `[down, colour, width]`, `down` 1 or 0.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` outside a behaviour of the world.
+    pub fn pen(&self) -> Result<Vec<f64>, JsValue> {
+        self.act(|_, pass| Ok(pack_pen(pass.pen()?)))
+    }
+
+    /// Lowers the visited mote's pen, so its moves draw strokes.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` outside a behaviour of the world.
+    #[wasm_bindgen(js_name = penDown)]
+    pub fn pen_down(&self) -> Result<(), JsValue> {
+        self.act(|_, pass| pass.pen_down())
+    }
+
+    /// Raises the visited mote's pen, so its moves draw nothing.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` outside a behaviour of the world.
+    #[wasm_bindgen(js_name = penUp)]
+    pub fn pen_up(&self) -> Result<(), JsValue> {
+        self.act(|_, pass| pass.pen_up())
+    }
+
+    /// Sets the colour of the visited mote's pen, a class of the renderer's categorical palette.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` outside a behaviour of the world or for a colour that is not a whole number below 2^32.
+    #[wasm_bindgen(js_name = setPenColour)]
+    pub fn set_pen_colour(&self, colour: f64) -> Result<(), JsValue> {
+        self.act(|_, pass| pass.set_pen_colour(parse_colour(colour)?))
+    }
+
+    /// Sets the width of the visited mote's pen.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` outside a behaviour of the world or for a width that is not finite and positive.
+    #[wasm_bindgen(js_name = setPenWidth)]
+    pub fn set_pen_width(&self, width: f64) -> Result<(), JsValue> {
+        self.act(|_, pass| pass.set_pen_width(width))
+    }
+
+    /// Removes every stroke the visited mote has drawn; in a synchronous pass as it ends, so the stroke of its move in the pass stays.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` outside a behaviour of the world.
+    #[wasm_bindgen(js_name = clearDrawing)]
+    pub fn clear_drawing(&self) -> Result<(), JsValue> {
+        self.act(|_, pass| pass.clear_drawing())
     }
 
     /// Removes the visited free mote.
@@ -347,4 +406,40 @@ pub fn spawn_init(
         init = init.with(host.column(index(*column)?)?.1, *value);
     }
     Ok(init)
+}
+
+/// A pen packed for JavaScript as `[down, colour, width]`, `down` 1 or 0.
+#[must_use]
+pub fn pack_pen(pen: Pen) -> Vec<f64> {
+    vec![f64::from(u8::from(pen.down)), f64::from(pen.colour), pen.width]
+}
+
+/// A pen colour from JavaScript: a whole number from 0 below 2^32.
+///
+/// # Errors
+///
+/// [`Error::InvalidArgument`] otherwise.
+pub fn parse_colour(colour: f64) -> Result<u32, Error> {
+    js::exact_u64(colour).and_then(|whole| u32::try_from(whole).ok()).ok_or_else(|| {
+        Error::InvalidArgument(format!(
+            "a pen colour must be a whole number from 0 below 2^32, received {colour}"
+        ))
+    })
+}
+
+/// The strokes of a drawing packed for JavaScript, each as its mote, tick, colour and width followed by its start and end, so each takes `4 + 2 * dimensions` numbers.
+#[must_use]
+pub fn pack_strokes(strokes: &[Stroke]) -> Vec<f64> {
+    let mut out = Vec::new();
+    for stroke in strokes {
+        out.extend([
+            js::u64_to_f64(stroke.mote),
+            js::u64_to_f64(stroke.tick),
+            f64::from(stroke.colour),
+            stroke.width,
+        ]);
+        out.extend(&stroke.start);
+        out.extend(&stroke.end);
+    }
+    out
 }

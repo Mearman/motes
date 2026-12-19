@@ -51,6 +51,8 @@ identical = restored.serialise() == world.serialise()
 
 A behaviour receives a `mote` and a `context`. One mote object is reused for every mote of a pass and is valid only during its call; the context reads and writes other motes, draws from the world's generator (`context.rng`, the only source of randomness a behaviour may use), transfers conserved quantities and spawns motes. Snapshots are `bytes`: `world.serialise()` and `World.restore(spec, snapshot)`.
 
+Every mote holds a pen (`mote.pen`, a `motes.Pen`), up by default, in colour 0 and of width 1. `mote.pen_down()`, `mote.pen_up()`, `mote.set_pen_colour(colour)`, `mote.set_pen_width(width)` and `mote.clear_drawing()` change it from a behaviour, and `world.pen_down(kind, slot)` and the rest from outside a pass. A free mote that moves with its pen down adds a `motes.Stroke` to `world.strokes()`, crossing a wrapped axis the shorter way round and split at its seam; a synchronous pass draws as it ends, in order of mote id. The drawing is part of a snapshot.
+
 `World.step` and `World.run` release the interpreter lock while the engine works and take it back for each behaviour call, so other threads progress. A world runs one call at a time: calling a method of a world while it is running (from one of its own behaviours, or from another thread) raises `RuntimeError` rather than waiting. Engine refusals raise subclasses of `motes.MotesError` (a `ValueError`): `InvalidArgumentError`, `InvalidSpecError`, `UnknownKindError`, `UnknownFieldError`, `OutOfRangeError`, `NotAllowedError` and `SnapshotError`; an exception a behaviour raises reaches the caller of `step` or `run` unchanged.
 
 The package ships type stubs (`motes.pyi`) and is checked with `mypy --strict`.
