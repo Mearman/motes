@@ -2,7 +2,7 @@
 
 use crate::args::{SearchArgs, SearcherKind};
 use crate::error::{CliError, Result};
-use crate::link::{LinkState, View, share_link};
+use crate::link::{LinkState, View, share_link, view_sizes};
 use crate::log::{self, Row};
 use crate::output;
 use crate::params::{
@@ -197,7 +197,7 @@ pub(crate) fn build_rows(
         let values = merged(model, fixed, &record.candidate.values)?;
         let key = serde_json::to_string(&values)?;
         if !axis_sizes.contains_key(&key) {
-            let sizes = instantiate(model, &values, record.seed)?.space.axis_sizes();
+            let sizes = view_sizes(instantiate(model, &values, record.seed)?.space.as_ref());
             axis_sizes.insert(key.clone(), sizes);
         }
         let view = View::default_for(axis_sizes.get(&key).map_or(&[][..], Vec::as_slice));

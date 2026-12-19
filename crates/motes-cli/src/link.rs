@@ -6,6 +6,7 @@ use crate::error::{CliError, Result};
 use core::fmt::Display;
 use motes::model::ModelDefinition;
 use motes::search::parameter::{ParameterValue, Values};
+use motes::{ContinuousSpace, Space};
 
 /// The major version of the link format, which the web app checks before opening a link.
 pub const ENGINE_MAJOR_VERSION: u32 = 3;
@@ -40,8 +41,14 @@ pub struct View {
     pub cutaway: Option<String>,
 }
 
+/// The sizes of the axes the app slices a space along: the cells of each axis of a cubic lattice, the bins of each axis of a continuous space, which the app lays out as a lattice of its bins, and none for any other space.
+#[must_use]
+pub fn view_sizes(space: &dyn Space) -> Vec<u64> {
+    space.as_continuous().map_or_else(|| space.axis_sizes(), ContinuousSpace::bin_counts)
+}
+
 impl View {
-    /// The view the app opens a system with: the first layer, the first two axes, every axis cut through its middle. `axis_sizes` is the size of each lattice axis, empty for a space without axes.
+    /// The view the app opens a system with: the first layer, the first two axes, every axis cut through its middle. `axis_sizes` is the size of each axis the app slices along, as [`view_sizes`] gives them, empty for a space without axes.
     #[must_use]
     pub fn default_for(axis_sizes: &[u64]) -> Self {
         Self {
@@ -216,6 +223,6 @@ pub fn model_link(
     base_url: Option<&str>,
 ) -> Result<String> {
     let instance = motes::model::instantiate(model, values, seed)?;
-    let view = View::default_for(&instance.space.axis_sizes());
+    let view = View::default_for(&view_sizes(instance.space.as_ref()));
     share_link(&LinkState { model: &model.id, values, seed, tick, view: &view }, base_url)
 }

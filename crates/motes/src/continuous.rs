@@ -132,6 +132,12 @@ impl ContinuousSpace {
         &self.axes
     }
 
+    /// The number of bins along each axis, in axis order: the bins of a lattice laid over the space, whose product is the number of cells. The last bin of an axis whose extent is not a whole number of bins is the short one that ends at the extent.
+    #[must_use]
+    pub fn bin_counts(&self) -> Vec<u64> {
+        self.lattice.axis_sizes()
+    }
+
     /// The side of a bin along every axis.
     #[must_use]
     pub const fn bin(&self) -> f64 {
