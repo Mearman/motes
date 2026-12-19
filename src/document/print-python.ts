@@ -104,6 +104,30 @@ const STATEMENTS: StatementTable = {
     p.base(node.mote, [...path, "mote"]);
     p.writer.write(".die()");
   },
+  clearDrawing: (node, p, path) => {
+    p.base(node.mote, [...path, "mote"]);
+    p.writer.write(`.${p.member("clearDrawing")}()`);
+  },
+  penColour: (node, p, path) => {
+    p.base(node.mote, [...path, "mote"]);
+    p.writer.write(`.${p.member("setPenColour")}(`);
+    p.expression(node.colour, [...path, "colour"], ANYWHERE);
+    p.writer.write(")");
+  },
+  penDown: (node, p, path) => {
+    p.base(node.mote, [...path, "mote"]);
+    p.writer.write(`.${p.member("penDown")}()`);
+  },
+  penUp: (node, p, path) => {
+    p.base(node.mote, [...path, "mote"]);
+    p.writer.write(`.${p.member("penUp")}()`);
+  },
+  penWidth: (node, p, path) => {
+    p.base(node.mote, [...path, "mote"]);
+    p.writer.write(`.${p.member("setPenWidth")}(`);
+    p.expression(node.width, [...path, "width"], ANYWHERE);
+    p.writer.write(")");
+  },
   emit: (node, p, path) => {
     const w = p.writer;
     w.write(`${p.api("emit")}(`);

@@ -119,6 +119,7 @@ export interface StatementMembers {
   bump: { name: string; value: Expression };
   change: { field: string; mote: Expression; value: Expression };
   comment: { text: string };
+  clearDrawing: { mote: Expression };
   continue: unknown;
   die: { mote: Expression };
   each: { body: Statement[]; list: Expression; var: string };
@@ -135,6 +136,10 @@ export interface StatementMembers {
   invoke: { args: Expression[]; name: string };
   let: { name: string; value: Expression };
   move: { to: Expression };
+  penColour: { colour: Expression; mote: Expression };
+  penDown: { mote: Expression };
+  penUp: { mote: Expression };
+  penWidth: { mote: Expression; width: Expression };
   repeat: { body: Statement[]; count: Expression; var: string };
   repeatUntil: { body: Statement[]; limit: number; until: Expression; var: string };
   set: { field: string; mote: Expression; value: Expression };

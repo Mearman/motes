@@ -4,10 +4,15 @@ import type { Routine } from "./schema.ts";
 /** The tags of the blocks that change the world. */
 const WRITING: ReadonlySet<string> = new Set([
   "change",
+  "clearDrawing",
   "die",
   "emit",
   "focus",
   "move",
+  "penColour",
+  "penDown",
+  "penUp",
+  "penWidth",
   "set",
   "spawn",
   "transfer",
