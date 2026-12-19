@@ -694,6 +694,33 @@
       }
     },
     {
+      "id": "particles",
+      "registered": "particles",
+      "seed": 1,
+      "template": "particles",
+      "ticks": 100
+    },
+    {
+      "id": "particles-four",
+      "registered": "particles",
+      "seed": 2,
+      "template": "particles",
+      "ticks": 40,
+      "values": {
+        "dimensions": 4
+      }
+    },
+    {
+      "id": "particles-one",
+      "registered": "particles",
+      "seed": 3,
+      "template": "particles",
+      "ticks": 40,
+      "values": {
+        "dimensions": 1
+      }
+    },
+    {
       "id": "heavens-river",
       "registered": "heavens-river",
       "seed": 1,
