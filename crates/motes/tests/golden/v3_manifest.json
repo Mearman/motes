@@ -2984,6 +2984,83 @@
         "ticks": 100
       }
     },
+    "trails": {
+      "1": {
+        "agents": [
+          {
+            "colour": "cbf29ce484222325",
+            "count": 16,
+            "heading": "cbf29ce484222325",
+            "kind": "walker",
+            "positions": "af0b2c76a20d723a",
+            "size": "cbf29ce484222325",
+            "slots": "401e715097b12d90"
+          }
+        ],
+        "metrics": {
+          "explored": {
+            "bits": "408f000000000000",
+            "value": 992
+          },
+          "trail": {
+            "bits": "4074000000000000",
+            "value": 320
+          }
+        },
+        "seed": 1,
+        "ticks": 200
+      },
+      "2": {
+        "agents": [
+          {
+            "colour": "cbf29ce484222325",
+            "count": 16,
+            "heading": "cbf29ce484222325",
+            "kind": "walker",
+            "positions": "af9d447b8a46c457",
+            "size": "cbf29ce484222325",
+            "slots": "401e715097b12d90"
+          }
+        ],
+        "metrics": {
+          "explored": {
+            "bits": "408ea80000000000",
+            "value": 981
+          },
+          "trail": {
+            "bits": "4074000000000000",
+            "value": 320
+          }
+        },
+        "seed": 2,
+        "ticks": 200
+      },
+      "3": {
+        "agents": [
+          {
+            "colour": "cbf29ce484222325",
+            "count": 16,
+            "heading": "cbf29ce484222325",
+            "kind": "walker",
+            "positions": "97386e14e1ba8f91",
+            "size": "cbf29ce484222325",
+            "slots": "401e715097b12d90"
+          }
+        ],
+        "metrics": {
+          "explored": {
+            "bits": "408ec80000000000",
+            "value": 985
+          },
+          "trail": {
+            "bits": "4074000000000000",
+            "value": 320
+          }
+        },
+        "seed": 3,
+        "ticks": 200
+      }
+    },
     "virus": {
       "1": {
         "agents": [],
