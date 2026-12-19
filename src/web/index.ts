@@ -7,6 +7,8 @@ export {
   projectAgents,
 } from "./agents.ts";
 export type { AgentMarks, AgentPlane, AgentProjection } from "./agents.ts";
+export { projectStrokes } from "./strokes.ts";
+export type { StrokeMarks } from "./strokes.ts";
 export { categoricalClassCount, colourise, extent, paletteColour } from "./palettes.ts";
 export {
   axisSizes,

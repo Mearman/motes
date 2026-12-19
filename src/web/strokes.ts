@@ -1,0 +1,170 @@
+import type { Stroke } from "@mearman/motes-wasm";
+import { categoricalColour, placePoint } from "./agents.ts";
+import type { AgentProjection, PlacedPoint } from "./agents.ts";
+
+/**
+ * The strokes of a world's drawing on a slice, as one typed array per quantity aligned by stroke: what a renderer draws in a single pass, in the order the world drew them.
+ *
+ * Coordinates are those of {@link AgentMarks}: pixels of the slice's layout on a picture, box coordinates in a box and points of the unit sphere on a globe, where `z0` and `z1` hold the depth; on a picture they are empty.
+ */
+export interface StrokeMarks {
+  /** Where each stroke starts, horizontally. */
+  readonly x0: Float32Array;
+  /** Where each stroke starts, vertically, growing downwards. */
+  readonly y0: Float32Array;
+  /** Where each stroke starts in depth, in a box or on a globe; empty on a picture. */
+  readonly z0: Float32Array;
+  /** Where each stroke ends, horizontally. */
+  readonly x1: Float32Array;
+  /** Where each stroke ends, vertically. */
+  readonly y1: Float32Array;
+  /** Where each stroke ends in depth; empty on a picture. */
+  readonly z1: Float32Array;
+  /** The colour of each stroke as `0xRRGGBB`: its pen's class of the categorical palette. */
+  readonly colour: Uint32Array;
+  /** The width of each stroke in the units of its coordinates. */
+  readonly width: Float32Array;
+  /** The number of strokes in the drawing, shown or not. */
+  readonly total: number;
+}
+
+const HALF = 0.5;
+const FULL_TURN = 2 * Math.PI;
+
+/** One shown stroke before it is packed. */
+interface Line {
+  readonly from: PlacedPoint;
+  readonly to: PlacedPoint;
+  readonly colour: number;
+  readonly width: number;
+}
+
+function at(values: readonly number[], index: number): number {
+  const value = values[index];
+  if (value === undefined) {
+    throw new RangeError(`no coordinate ${String(index)} in a point of ${String(values.length)}`);
+  }
+
+  return value;
+}
+
+function midpoint(stroke: Readonly<Stroke>): number[] {
+  return stroke.start.map((value, axis) => (value + at(stroke.end, axis)) * HALF);
+}
+
+/**
+ * The line of a stroke on a lattice's picture or box: the slice shows a stroke when it shows the cell holding the stroke's midpoint, and each end lies as far from where the midpoint lands as it lies from the midpoint along each drawn axis, since a lattice's picture and box are its coordinates shifted by half a cell. A stroke is split by the engine where it crosses a seam, so each piece lies on one side of it and is drawn there.
+ * @param stroke - The stroke.
+ * @param frame - The slice.
+ * @param axes - The axes drawn across, down and in depth (`undefined` on a picture or a strip, whose second axis is the strip's middle row).
+ * @returns The ends, or `undefined` for a stroke the slice does not show.
+ */
+function onLattice(
+  stroke: Readonly<Stroke>,
+  frame: AgentProjection,
+  axes: readonly [number, number | undefined, number | undefined],
+): readonly [PlacedPoint, PlacedPoint] | undefined {
+  const middle = midpoint(stroke);
+  const centre = placePoint(middle, frame);
+  if (centre === undefined) {
+    return undefined;
+  }
+  const [across, down, deep] = axes;
+  const end = (point: readonly number[]): PlacedPoint => ({
+    x: centre.x + at(point, across) - at(middle, across),
+    y: down === undefined ? centre.y : centre.y + at(point, down) - at(middle, down),
+    z:
+      deep === undefined || centre.z === undefined
+        ? undefined
+        : centre.z + at(point, deep) - at(middle, deep),
+  });
+
+  return [end(stroke.start), end(stroke.end)];
+}
+
+/**
+ * The lines of a stroke, each with its two ends: one for most strokes, none for a stroke the slice does not show, and two for a stroke across the edge of a sphere's map, drawn once from each side of it so the picture's edge cuts it.
+ * @param stroke - The stroke.
+ * @param frame - The slice.
+ * @returns The lines' ends.
+ */
+function linesOf(
+  stroke: Readonly<Stroke>,
+  frame: AgentProjection,
+): readonly (readonly [PlacedPoint, PlacedPoint])[] {
+  const { plane } = frame;
+  if (plane.kind === "lattice" || plane.kind === "line" || plane.kind === "volume") {
+    const axes: readonly [number, number | undefined, number | undefined] =
+      plane.kind === "lattice"
+        ? [plane.across, plane.down, undefined]
+        : plane.kind === "volume"
+          ? plane.axes
+          : [0, undefined, undefined];
+    const ends = onLattice(stroke, frame, axes);
+
+    return ends === undefined ? [] : [ends];
+  }
+  const from = placePoint(stroke.start, frame);
+  const to = placePoint(stroke.end, frame);
+  if (from === undefined || to === undefined) {
+    return [];
+  }
+  const { width } = frame.layout;
+  if (plane.kind === "sphere" && Math.abs(to.x - from.x) > width * HALF) {
+    const shift = to.x > from.x ? -width : width;
+
+    return [
+      [from, { ...to, x: to.x + shift }],
+      [{ ...from, x: from.x - shift }, to],
+    ];
+  }
+
+  return [[from, to]];
+}
+
+/**
+ * How many of a slice's units one unit of the space spans: a cell's width on a lattice's picture or box, on a strip and on a globe of the unit sphere, and the map's pixels per radian on a sphere's map.
+ * @param frame - The slice.
+ * @returns The scale.
+ */
+function unitsPerSpaceUnit(frame: AgentProjection): number {
+  return frame.plane.kind === "sphere" ? frame.layout.width / FULL_TURN : 1;
+}
+
+/**
+ * Projects a world's drawing onto a slice, by the rule its motes follow: on a lattice a stroke is shown when the cell holding its midpoint is a cell of the slice, so on three or more axes only strokes within half a cell of the cut appear; a sphere's map and globe and a strip show every stroke between cells they show.
+ * @param strokes - The drawing, from `ModelWorld.strokes`.
+ * @param frame - The slice, from `agentProjection`, `agentVolumeProjection` or `agentGlobeProjection`.
+ * @returns The strokes on the slice.
+ */
+export function projectStrokes(strokes: readonly Stroke[], frame: AgentProjection): StrokeMarks {
+  const deep = frame.plane.kind === "volume" || frame.plane.kind === "globe";
+  const scale = unitsPerSpaceUnit(frame);
+  const lines: Line[] = strokes.flatMap((stroke) =>
+    linesOf(stroke, frame).map(([from, to]) => ({
+      colour: categoricalColour(stroke.colour),
+      from,
+      to,
+      width: stroke.width * scale,
+    })),
+  );
+  const depth = (point: PlacedPoint): number => {
+    if (point.z === undefined) {
+      throw new RangeError("a point in a box or on a globe has a depth");
+    }
+
+    return point.z;
+  };
+
+  return {
+    colour: Uint32Array.from(lines, (line) => line.colour),
+    total: strokes.length,
+    width: Float32Array.from(lines, (line) => line.width),
+    x0: Float32Array.from(lines, (line) => line.from.x),
+    x1: Float32Array.from(lines, (line) => line.to.x),
+    y0: Float32Array.from(lines, (line) => line.from.y),
+    y1: Float32Array.from(lines, (line) => line.to.y),
+    z0: deep ? Float32Array.from(lines, (line) => depth(line.from)) : new Float32Array(0),
+    z1: deep ? Float32Array.from(lines, (line) => depth(line.to)) : new Float32Array(0),
+  };
+}

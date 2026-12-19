@@ -7,6 +7,7 @@ import type {
   SegmentFrame,
 } from "@mearman/motes-wasm";
 import type { AgentMarks } from "./agents.ts";
+import type { StrokeMarks } from "./strokes.ts";
 import type { CutawayMode, ViewMode, WorldView } from "./volume.ts";
 
 /**
@@ -171,6 +172,8 @@ export interface FrameResponse {
   readonly values: Float32Array;
   /** The marks of every drawn agent layer, in drawing order. */
   readonly agents: readonly AgentLayerMarks[];
+  /** The world's drawing on the view, under the marks; its typed arrays are transferred, not copied. */
+  readonly strokes: StrokeMarks;
   /** The metrics at this tick. */
   readonly metrics: Readonly<Record<string, number>>;
   /** The sampled ticks of the metrics history. */
@@ -259,6 +262,17 @@ export function transferablesOf(response: WorkerResponse): ArrayBuffer[] {
       marks.dz.buffer,
     );
   }
+  const { strokes } = response;
+  buffers.push(
+    strokes.x0.buffer,
+    strokes.y0.buffer,
+    strokes.z0.buffer,
+    strokes.x1.buffer,
+    strokes.y1.buffer,
+    strokes.z1.buffer,
+    strokes.colour.buffer,
+    strokes.width.buffer,
+  );
   for (const values of Object.values(response.series)) {
     buffers.push(values.buffer);
   }
@@ -435,6 +449,21 @@ function isMarks(value: unknown): value is AgentMarks {
   );
 }
 
+function isStrokeMarks(value: unknown): value is StrokeMarks {
+  return (
+    isRecord(value) &&
+    value.x0 instanceof Float32Array &&
+    value.y0 instanceof Float32Array &&
+    value.z0 instanceof Float32Array &&
+    value.x1 instanceof Float32Array &&
+    value.y1 instanceof Float32Array &&
+    value.z1 instanceof Float32Array &&
+    value.colour instanceof Uint32Array &&
+    value.width instanceof Float32Array &&
+    typeof value.total === "number"
+  );
+}
+
 function isLayerMarks(value: unknown): value is AgentLayerMarks {
   return isRecord(value) && typeof value.index === "number" && isMarks(value.marks);
 }
@@ -564,6 +593,7 @@ export function parseResponse(data: unknown): WorkerResponse {
           typeof data.digest === "string" &&
           Array.isArray(data.agents) &&
           data.agents.every(isLayerMarks) &&
+          isStrokeMarks(data.strokes) &&
           (data.orbital === undefined || isOrbitalFrame(data.orbital)) &&
           (data.segmentFrame === undefined || isSegmentFrame(data.segmentFrame))
         ) {
@@ -578,6 +608,7 @@ export function parseResponse(data: unknown): WorkerResponse {
             playing: data.playing,
             ...(data.segmentFrame === undefined ? {} : { segmentFrame: data.segmentFrame }),
             series: data.series,
+            strokes: data.strokes,
             tick: data.tick,
             ticks: data.ticks,
             type: "frame",

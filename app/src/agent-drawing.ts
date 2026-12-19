@@ -1,5 +1,5 @@
 import { categoricalClassCount, paletteColour } from "@mearman/motes/web";
-import type { AgentMarks } from "@mearman/motes/web";
+import type { AgentMarks, StrokeMarks } from "@mearman/motes/web";
 import type { AgentLayerSpec, PaletteName } from "@mearman/motes-wasm";
 
 /** The radius of a mark in CSS pixels: the smallest a sized mark is drawn, and the one an unsized mark is drawn at a cell's own scale. */
@@ -270,6 +270,101 @@ export function drawMarkGroups(
   context.strokeStyle = style.outline;
   context.lineWidth = OUTLINE_WIDTH * style.ratio;
   context.stroke(all);
+  context.restore();
+}
+
+/** The context's state and calls the drawing of strokes uses: those of marks, and the cap of a line. */
+export type StrokeContext = MarkContext & Pick<CanvasRenderingContext2D, "lineCap">;
+
+/** A canvas that gives out the context strokes are drawn with. */
+export interface StrokeCanvas {
+  /**
+   * The canvas's 2D context.
+   * @param contextId - The kind of context, always `"2d"`.
+   * @returns The context, or `null` when the canvas has none.
+   */
+  readonly getContext: (contextId: "2d") => StrokeContext | null;
+}
+
+/** The strokes of one colour and width, traced into one path. */
+interface StrokeGroup {
+  readonly colour: string;
+  /** The width in canvas pixels. */
+  readonly width: number;
+  readonly path: Path2D;
+}
+
+/**
+ * Groups a drawing's strokes by colour and width on the canvas, so each group is stroked once.
+ * @param strokes - The strokes on the picture.
+ * @param scale - Where picture pixels land on the canvas.
+ * @returns One group per colour and width, in order of first appearance.
+ */
+export function strokeGroups(strokes: StrokeMarks, scale: Readonly<CanvasScale>): StrokeGroup[] {
+  const groups = new Map<string, StrokeGroup>();
+  const cell = Math.min(scale.x, scale.y);
+  for (const [index, colour] of strokes.colour.entries()) {
+    const x0 = strokes.x0[index];
+    const y0 = strokes.y0[index];
+    const x1 = strokes.x1[index];
+    const y1 = strokes.y1[index];
+    const width = strokes.width[index];
+    if (
+      x0 === undefined ||
+      y0 === undefined ||
+      x1 === undefined ||
+      y1 === undefined ||
+      width === undefined
+    ) {
+      throw new RangeError(`no stroke ${String(index)}`);
+    }
+    // A stroke is at least a CSS pixel wide, so a thin pen on a small picture still shows.
+    const drawn = Math.max(scale.ratio, width * cell);
+    const key = `${String(colour)} ${String(drawn)}`;
+    let group = groups.get(key);
+    if (group === undefined) {
+      group = { colour: cssColour(colour), path: new Path2D(), width: drawn };
+      groups.set(key, group);
+    }
+    group.path.moveTo(x0 * scale.x, y0 * scale.y);
+    group.path.lineTo(x1 * scale.x, y1 * scale.y);
+  }
+
+  return [...groups.values()];
+}
+
+/**
+ * Draws a drawing's strokes under the marks: each group of one colour and width gets the halo and the outline marks get, as wider strokes beneath it, so a line in any colour of the palette stands apart from any patch palette in either colour scheme, then its own colour.
+ * @param canvas - The canvas, which the caller has cleared.
+ * @param strokes - The strokes on the picture.
+ * @param scale - Where picture pixels land on the canvas.
+ * @param style - The picture's position and the theme's colours.
+ */
+export function drawStrokes(
+  canvas: StrokeCanvas,
+  strokes: StrokeMarks,
+  scale: Readonly<CanvasScale>,
+  style: Readonly<MarkStyle>,
+): void {
+  const context = canvas.getContext("2d");
+  if (context === null) {
+    return;
+  }
+  context.save();
+  context.translate(style.left, style.top);
+  context.lineJoin = "round";
+  context.lineCap = "round";
+  for (const { colour, path, width } of strokeGroups(strokes, scale)) {
+    context.strokeStyle = style.halo;
+    context.lineWidth = width + 2 * HALO_WIDTH * style.ratio;
+    context.stroke(path);
+    context.strokeStyle = style.outline;
+    context.lineWidth = width + 2 * OUTLINE_WIDTH * style.ratio;
+    context.stroke(path);
+    context.strokeStyle = colour;
+    context.lineWidth = width;
+    context.stroke(path);
+  }
   context.restore();
 }
 

@@ -524,12 +524,13 @@ export function Stage(props: StageProps): ReactElement {
                   values={frame.values}
                   width={frame.width}
                 />
-                {agentLayers.length === 0 ? undefined : (
+                {agentLayers.length === 0 && frame.strokes.total === 0 ? undefined : (
                   <AgentCanvas
                     cells={cells}
                     height={frame.height}
-                    label={overlayLabel(agentLayers, frame.agents)}
+                    label={overlayLabel(agentLayers, frame.agents, frame.strokes)}
                     layers={frame.agents.map((entry) => entry.marks)}
+                    strokes={frame.strokes}
                     width={frame.width}
                   />
                 )}
