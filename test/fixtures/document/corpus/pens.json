@@ -1,0 +1,408 @@
+{
+  "agentLayers": [
+    {
+      "colour": {
+        "by": "class",
+        "class": 1
+      },
+      "kind": "walker",
+      "label": "Walkers"
+    }
+  ],
+  "kinds": [
+    {
+      "fields": [
+        {
+          "id": "visits",
+          "init": 0,
+          "t": "f64"
+        }
+      ],
+      "id": "cell",
+      "patch": true
+    },
+    {
+      "fields": [
+        {
+          "id": "steps",
+          "init": 0,
+          "t": "f64"
+        }
+      ],
+      "id": "walker",
+      "patch": false
+    }
+  ],
+  "layers": [
+    {
+      "field": "visits",
+      "kind": "cell",
+      "label": "Visits",
+      "palette": "sequential",
+      "range": "auto"
+    }
+  ],
+  "metrics": [
+    {
+      "e": {
+        "k": "count",
+        "kind": "walker"
+      },
+      "id": "walkers"
+    },
+    {
+      "e": {
+        "field": "steps",
+        "k": "total",
+        "kind": "walker"
+      },
+      "id": "steps"
+    },
+    {
+      "e": {
+        "field": "visits",
+        "k": "total",
+        "kind": "cell"
+      },
+      "id": "visits"
+    }
+  ],
+  "name": "pens",
+  "params": [
+    {
+      "def": 8,
+      "id": "size",
+      "max": 16,
+      "min": 4,
+      "t": "int"
+    },
+    {
+      "def": 0.2,
+      "id": "lift",
+      "max": 1,
+      "min": 0,
+      "t": "real"
+    }
+  ],
+  "rules": [
+    {
+      "body": [
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "k": "penUp",
+                  "mote": {
+                    "k": "me"
+                  }
+                }
+              ],
+              "when": {
+                "k": "chance",
+                "p": {
+                  "k": "param",
+                  "name": "lift"
+                }
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": [
+            {
+              "k": "penDown",
+              "mote": {
+                "k": "me"
+              }
+            }
+          ]
+        },
+        {
+          "colour": {
+            "a": {
+              "k": "slot",
+              "mote": {
+                "k": "me"
+              }
+            },
+            "b": 4,
+            "k": "rem"
+          },
+          "k": "penColour",
+          "mote": {
+            "k": "me"
+          }
+        },
+        {
+          "k": "penWidth",
+          "mote": {
+            "k": "me"
+          },
+          "width": {
+            "a": 1,
+            "b": {
+              "a": {
+                "field": "steps",
+                "k": "of",
+                "mote": {
+                  "k": "me"
+                }
+              },
+              "b": 10,
+              "k": "arith",
+              "op": "/"
+            },
+            "k": "arith",
+            "op": "+"
+          }
+        },
+        {
+          "k": "let",
+          "name": "target",
+          "value": {
+            "k": "pick",
+            "list": {
+              "k": "neighbours",
+              "of": {
+                "k": "cell",
+                "mote": {
+                  "k": "me"
+                }
+              }
+            }
+          }
+        },
+        {
+          "k": "move",
+          "to": {
+            "k": "local",
+            "name": "target"
+          }
+        },
+        {
+          "field": "visits",
+          "k": "change",
+          "mote": {
+            "k": "local",
+            "name": "target"
+          },
+          "value": 1
+        },
+        {
+          "field": "steps",
+          "k": "change",
+          "mote": {
+            "k": "me"
+          },
+          "value": 1
+        },
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "k": "clearDrawing",
+                  "mote": {
+                    "k": "me"
+                  }
+                },
+                {
+                  "field": "steps",
+                  "k": "set",
+                  "mote": {
+                    "k": "me"
+                  },
+                  "value": 0
+                }
+              ],
+              "when": {
+                "a": {
+                  "field": "steps",
+                  "k": "of",
+                  "mote": {
+                    "k": "me"
+                  }
+                },
+                "b": 12,
+                "k": "cmp",
+                "op": ">="
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        }
+      ],
+      "mode": "seq",
+      "name": "wander",
+      "on": "walker"
+    },
+    {
+      "body": [
+        {
+          "k": "move",
+          "to": {
+            "coords": [
+              {
+                "a": {
+                  "at": {
+                    "k": "at",
+                    "mote": {
+                      "k": "me"
+                    }
+                  },
+                  "axis": 0,
+                  "k": "coordinate"
+                },
+                "b": 1.5,
+                "k": "arith",
+                "op": "+"
+              },
+              {
+                "at": {
+                  "k": "at",
+                  "mote": {
+                    "k": "me"
+                  }
+                },
+                "axis": 1,
+                "k": "coordinate"
+              }
+            ],
+            "k": "pos"
+          }
+        },
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "k": "clearDrawing",
+                  "mote": {
+                    "k": "me"
+                  }
+                }
+              ],
+              "when": {
+                "a": {
+                  "field": "steps",
+                  "k": "of",
+                  "mote": {
+                    "k": "me"
+                  }
+                },
+                "b": 6,
+                "k": "cmp",
+                "op": "=="
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        }
+      ],
+      "mode": "sync",
+      "name": "drift",
+      "on": "walker"
+    }
+  ],
+  "setup": {
+    "body": [
+      {
+        "body": [
+          {
+            "clauses": [
+              {
+                "body": [
+                  {
+                    "at": {
+                      "k": "local",
+                      "name": "c"
+                    },
+                    "fields": [],
+                    "k": "spawn",
+                    "kind": "walker"
+                  }
+                ],
+                "when": {
+                  "k": "chance",
+                  "p": 0.1
+                }
+              }
+            ],
+            "k": "if",
+            "otherwise": []
+          }
+        ],
+        "k": "each",
+        "list": {
+          "k": "all",
+          "kind": "cell"
+        },
+        "var": "c"
+      },
+      {
+        "at": {
+          "coords": [
+            0.5,
+            0.5
+          ],
+          "k": "pos"
+        },
+        "fields": [],
+        "k": "spawn",
+        "kind": "walker"
+      },
+      {
+        "k": "penDown",
+        "mote": {
+          "k": "moteAt",
+          "kind": "walker",
+          "slot": 0
+        }
+      },
+      {
+        "colour": 3,
+        "k": "penColour",
+        "mote": {
+          "k": "moteAt",
+          "kind": "walker",
+          "slot": 0
+        }
+      },
+      {
+        "k": "penWidth",
+        "mote": {
+          "k": "moteAt",
+          "kind": "walker",
+          "slot": 0
+        },
+        "width": 2
+      },
+      {
+        "k": "penDown",
+        "mote": {
+          "k": "moteAt",
+          "kind": "cell",
+          "slot": 5
+        }
+      }
+    ],
+    "salt": 31
+  },
+  "space": {
+    "edge": "torus",
+    "nbr": "moore",
+    "sizes": [
+      {
+        "k": "param",
+        "name": "size"
+      },
+      {
+        "k": "param",
+        "name": "size"
+      }
+    ]
+  },
+  "v": 1
+}
