@@ -763,6 +763,13 @@
       }
     },
     {
+      "id": "trails",
+      "registered": "trails",
+      "seed": 1,
+      "template": "trails",
+      "ticks": 200
+    },
+    {
       "document": "corpus/small-world.json",
       "expect": {
         "firstNeighbours": 42,

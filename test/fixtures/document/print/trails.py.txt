@@ -1,0 +1,53 @@
+from motes.model import (
+    below,
+    chance,
+    coordinate,
+    f64,
+    fmod,
+    item_at,
+    model,
+    pick,
+    position,
+    spawn,
+    total,
+    u8,
+    upto,
+)
+
+# Walkers wander with their pens down, each drawing its recent path in its own colour.
+trails = model("trails")
+size = trails.integer("size", initial=32, minimum=8, maximum=128)
+walkers = trails.integer("walkers", initial=16, minimum=1, maximum=200)
+turn = trails.real("turn", initial=0.25, minimum=0, maximum=1)
+trail = trails.integer("trail", initial=60, minimum=1, maximum=500)
+width = trails.real("width", initial=0.3, minimum=0.05, maximum=1)
+trails.torus([size, size], "moore")
+patch = trails.patches("patch", seen=u8(0))
+walker = trails.agents("walker", heading=f64(0), steps=f64(0))
+@trails.setup(0x5eed0013)
+def setup():
+    for index in upto(walkers.value):
+        site = pick(patch.all())
+        spawn(walker, {"heading": below(8.0)}, site)
+        walker.at(index).pen_down()
+        walker.at(index).set_pen_colour(fmod(index, 8.0))
+        walker.at(index).set_pen_width(width.value)
+@trails.rule("walk", walker, "sequential")
+def walk_rule(me):
+    heading = me.heading
+    if chance(turn.value):
+        heading = fmod(heading + (1.0 if chance(0.5) else 7.0), 8.0)
+    me.move_to(position(coordinate(me.position, 0.0) + item_at([1.0, 1.0, 0.0, -1.0, -1.0, -1.0, 0.0, 1.0], heading), coordinate(me.position, 1.0) + item_at([0.0, 1.0, 1.0, 1.0, 0.0, -1.0, -1.0, -1.0], heading)))
+    me.cell.set(patch.seen, 1.0)
+    steps = me.steps + 1.0
+    if steps >= trail.value:
+        me.clear_drawing()
+        me.set(walker.steps, 0.0)
+    else:
+        me.set(walker.steps, steps)
+    me.set(walker.heading, heading)
+trails.metric("explored", lambda: total(patch.seen))
+trails.metric("trail", lambda: total(walker.steps))
+trails.layer(patch.seen, "Explored", "binary", (0, 1))
+trails.agent_layer(walker, "Walkers", class_=1)
+build = trails.build

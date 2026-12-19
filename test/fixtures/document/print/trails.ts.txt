@@ -1,0 +1,56 @@
+import {
+  below,
+  cellIndex,
+  chance,
+  coordinate,
+  f64,
+  itemAt,
+  model,
+  pick,
+  position,
+  range,
+  spawn,
+  total,
+  u8,
+} from "@mearman/motes-wasm/model";
+
+// Walkers wander with their pens down, each drawing its recent path in its own colour.
+const trails = model("trails");
+const size = trails.integer("size", { initial: 32, min: 8, max: 128 });
+const walkers = trails.integer("walkers", { initial: 16, min: 1, max: 200 });
+const turn = trails.real("turn", { initial: 0.25, min: 0, max: 1 });
+const trail = trails.integer("trail", { initial: 60, min: 1, max: 500 });
+const width = trails.real("width", { initial: 0.3, min: 0.05, max: 1 });
+trails.torus([size, size], "moore");
+const patch = trails.patches("patch", { seen: u8(0) });
+const walker = trails.agents("walker", { heading: f64(0), steps: f64(0) });
+trails.setup(0x5eed0013, () => {
+  for (const index of range(walkers.value)) {
+    let site = pick(patch.all());
+    spawn(walker, { heading: below(8) }, site);
+    walker.at(index).penDown();
+    walker.at(index).setPenColour(index % 8);
+    walker.at(index).setPenWidth(width.value);
+  }
+});
+trails.rule("walk", walker, "sequential", (me) => {
+  let heading = me.heading;
+  if (chance(turn.value)) {
+    heading = (heading + (chance(0.5) ? 1 : 7)) % 8;
+  }
+  me.moveTo(position(coordinate(me.position, 0) + itemAt([1, 1, 0, -1, -1, -1, 0, 1], heading), coordinate(me.position, 1) + itemAt([0, 1, 1, 1, 0, -1, -1, -1], heading)));
+  patch.at(cellIndex(me)).set(patch.seen, 1);
+  let steps = me.steps + 1;
+  if (steps >= trail.value) {
+    me.clearDrawing();
+    me.set(walker.steps, 0);
+  } else {
+    me.set(walker.steps, steps);
+  }
+  me.set(walker.heading, heading);
+});
+trails.metric("explored", () => total(patch.seen));
+trails.metric("trail", () => total(walker.steps));
+trails.layer(patch.seen, "Explored", "binary", [0, 1]);
+trails.agentLayer(walker, "Walkers", { class: 1 });
+export const build = trails.build;
