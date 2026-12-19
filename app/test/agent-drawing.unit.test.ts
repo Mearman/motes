@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { AgentMarks } from "@mearman/motes/web";
+import type { AgentMarks, StrokeMarks } from "@mearman/motes/web";
 import type { AgentLayerSpec } from "@mearman/motes-wasm";
 import {
   agentSwatch,
@@ -131,6 +131,29 @@ describe("colours", () => {
   });
 });
 
+/** A drawing with no strokes, and one of three strokes of which two lines are shown. */
+const NO_STROKES: StrokeMarks = {
+  colour: new Uint32Array(0),
+  total: 0,
+  width: new Float32Array(0),
+  x0: new Float32Array(0),
+  x1: new Float32Array(0),
+  y0: new Float32Array(0),
+  y1: new Float32Array(0),
+  z0: new Float32Array(0),
+  z1: new Float32Array(0),
+};
+const TWO_STROKES: StrokeMarks = {
+  ...NO_STROKES,
+  colour: Uint32Array.of(0, 0),
+  total: 3,
+  width: Float32Array.of(1, 1),
+  x0: Float32Array.of(0, 1),
+  x1: Float32Array.of(1, 2),
+  y0: Float32Array.of(0, 0),
+  y1: Float32Array.of(0, 0),
+};
+
 describe("words for agents", () => {
   it("says how a layer encodes its motes and how many are shown", () => {
     expect(agentEncoding(BOIDS)).toBe("pointing where each heads");
@@ -139,8 +162,15 @@ describe("words for agents", () => {
     );
     expect(agentSummary(BOIDS, marks(2, {}), true)).toBe("hidden");
     expect(agentSummary(BOIDS, undefined, false)).toBe("");
-    expect(overlayLabel([BOIDS], [{ index: 0, marks: marks(2, {}) }])).toBe("Boids: 2 of 5 shown.");
-    expect(overlayLabel([BOIDS], [])).toBe("No agents drawn.");
-    expect(() => overlayLabel([], [{ index: 0, marks: marks(1, {}) }])).toThrow(RangeError);
+    expect(overlayLabel([BOIDS], [{ index: 0, marks: marks(2, {}) }], NO_STROKES)).toBe(
+      "Boids: 2 of 5 shown.",
+    );
+    expect(overlayLabel([BOIDS], [], NO_STROKES)).toBe("No agents drawn.");
+    expect(overlayLabel([], [], TWO_STROKES)).toBe(
+      "No agents drawn. Drawing: 2 lines shown from 3 strokes.",
+    );
+    expect(() => overlayLabel([], [{ index: 0, marks: marks(1, {}) }], NO_STROKES)).toThrow(
+      RangeError,
+    );
   });
 });

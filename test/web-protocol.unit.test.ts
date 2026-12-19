@@ -15,6 +15,8 @@ const VIEW = {
 };
 /** The typed arrays of one layer of marks. */
 const MARK_ARRAYS = 8;
+/** The typed arrays of a frame's strokes: both ends in three coordinates, the colours and the widths. */
+const STROKE_ARRAYS = 8;
 /** A view of the box of a lattice of four axes, every field of the three-dimensional view set. */
 const WORLD_VIEW = {
   ...VIEW,
@@ -78,6 +80,17 @@ function frame(): WorkerResponse {
     mode: "slice",
     playing: true,
     series: { alive: Float64Array.of(1, SIZE) },
+    strokes: {
+      colour: Uint32Array.of(RED),
+      total: 2,
+      width: Float32Array.of(HALF),
+      x0: Float32Array.of(HALF),
+      x1: Float32Array.of(1),
+      y0: Float32Array.of(HALF),
+      y1: Float32Array.of(2),
+      z0: new Float32Array(0),
+      z1: new Float32Array(0),
+    },
     tick: TICK,
     ticks: Float64Array.of(0, TICK),
     type: "frame",
@@ -140,7 +153,7 @@ describe("worker protocol", () => {
     }
     const sent = frame();
     const buffers = transferablesOf(sent);
-    expect(buffers).toHaveLength(SIZE + MARK_ARRAYS);
+    expect(buffers).toHaveLength(SIZE + MARK_ARRAYS + STROKE_ARRAYS);
     structuredClone(sent, { transfer: buffers });
     expect(sent.type === "frame" && sent.values.byteLength).toBe(0);
   });
@@ -162,7 +175,7 @@ describe("worker protocol", () => {
     };
     const buffers = transferablesOf(sharedFrame);
     expect(new Set(buffers).size).toBe(buffers.length);
-    expect(buffers).toHaveLength(MARK_ARRAYS);
+    expect(buffers).toHaveLength(MARK_ARRAYS + STROKE_ARRAYS);
     structuredClone(sharedFrame, { transfer: buffers });
   });
 
@@ -194,6 +207,8 @@ describe("worker protocol", () => {
         type: "ready",
       },
       { ...frame(), agents: [{ index: 0, marks: { x: [1] } }] },
+      { ...frame(), strokes: { x0: [1] } },
+      { ...frame(), strokes: undefined },
       { type: "error" },
     ]) {
       expect(() => parseResponse(data)).toThrow(TypeError);
