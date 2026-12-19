@@ -180,6 +180,7 @@ _RESERVED_MEMBERS = frozenset(
         "at",
         "by_cell",
         "cell",
+        "clear_drawing",
         "count",
         "die",
         "first",
@@ -190,7 +191,11 @@ _RESERVED_MEMBERS = frozenset(
         "neighbours",
         "occupants",
         "occupants_at",
+        "pen_down",
+        "pen_up",
         "position",
+        "set_pen_colour",
+        "set_pen_width",
         "slot",
         "within",
     },
@@ -463,6 +468,24 @@ def _refuse(what: str, where: str) -> NoReturn:
 # ----------------------------------------------------------------------------------------------
 
 
+# A change to a pen: what changes, and the colour or width it changes to (0 for the others).
+_PenChange = tuple[Literal["down", "up", "colour", "width", "clear"], float]
+_PEN_COLOURS = 1 << 32
+
+
+def _pen_colour(colour: float) -> int:
+    """Return a pen colour as the engine takes it.
+
+    Raises:
+        ValueError: For a colour that is not a whole number from 0 below 2^32.
+
+    """
+    if not (math.isfinite(colour) and colour == math.floor(colour) and 0 <= colour < _PEN_COLOURS):
+        message = f"a pen colour must be a whole number from 0 below 2^32, received {colour}"
+        raise ValueError(message)
+    return int(colour)
+
+
 class _Access(ABC):
     """What a callback may do to the world it runs in; each member refuses what it may not."""
 
@@ -502,6 +525,9 @@ class _Access(ABC):
 
     def move_to(self, _kind: str, _slot: int, _point: Sequence[float]) -> None:
         _refuse("move_to", "in a rule")
+
+    def pen(self, _kind: str, _slot: int, _change: _PenChange) -> None:
+        _refuse("a pen", "in a rule or the setup")
 
     def transfer(self, _field: FieldRef, _source: int, _target: int, _amount: float) -> None:
         _refuse("transfer", "in a rule")
@@ -595,6 +621,20 @@ class _RuleAccess(_Access):
     def move_to(self, kind: str, slot: int, point: Sequence[float]) -> None:
         self._visited("move_to", kind, slot).move_to(point)
 
+    def pen(self, kind: str, slot: int, change: _PenChange) -> None:
+        mote = self._visited("a pen", kind, slot)
+        what, value = change
+        if what == "down":
+            mote.pen_down()
+        elif what == "up":
+            mote.pen_up()
+        elif what == "colour":
+            mote.set_pen_colour(_pen_colour(value))
+        elif what == "width":
+            mote.set_pen_width(value)
+        else:
+            mote.clear_drawing()
+
     def transfer(self, field_ref: FieldRef, source: int, target: int, amount: float) -> None:
         if field_ref.kind != self.kind:
             moved = f"{field_ref.kind}.{field_ref.field}"
@@ -662,6 +702,22 @@ class _WorldAccess(_Access):
         if self.setup_tier is None:
             _refuse("spawn", "in the setup")
         self._of(kind).spawn(kind, at, fields)
+
+    def pen(self, kind: str, slot: int, change: _PenChange) -> None:
+        if self.setup_tier is None:
+            _refuse("a pen", "in a rule or the setup")
+        store = self._of(kind)
+        what, value = change
+        if what == "down":
+            store.pen_down(kind, slot)
+        elif what == "up":
+            store.pen_up(kind, slot)
+        elif what == "colour":
+            store.set_pen_colour(kind, slot, _pen_colour(value))
+        elif what == "width":
+            store.set_pen_width(kind, slot, value)
+        else:
+            store.clear_drawing(kind, slot)
 
     def slots(self, kind: str) -> list[int]:
         return self._of(kind).slots(kind)
@@ -1033,6 +1089,30 @@ class ModelMote:
             frame.space.centre_of(target.slot) if isinstance(target, ModelMote) else list(target)
         )
         frame.access.move_to(self._kind, self._slot, point)
+
+    def pen_down(self) -> None:
+        """Lower the mote's pen, so its moves draw; in a rule only the visited mote's.
+
+        In a synchronous rule a mote's last move of the pass is drawn, from where it was when the
+        pass began.
+        """
+        _current().access.pen(self._kind, self._slot, ("down", 0.0))
+
+    def pen_up(self) -> None:
+        """Raise the mote's pen, so its moves draw nothing."""
+        _current().access.pen(self._kind, self._slot, ("up", 0.0))
+
+    def set_pen_colour(self, colour: float) -> None:
+        """Set the colour of the mote's pen, a class of the renderer's palette counted from 0."""
+        _current().access.pen(self._kind, self._slot, ("colour", colour))
+
+    def set_pen_width(self, width: float) -> None:
+        """Set the width of the mote's pen, finite and positive, in the units of the space."""
+        _current().access.pen(self._kind, self._slot, ("width", width))
+
+    def clear_drawing(self) -> None:
+        """Remove every stroke the mote has drawn; in a synchronous rule as the pass ends."""
+        _current().access.pen(self._kind, self._slot, ("clear", 0.0))
 
 
 RuleT = TypeVar("RuleT", bound=Callable[[ModelMote], object])
@@ -2513,6 +2593,11 @@ class Simulation:
                 store.read(kind, slot, name) for slot in slots for name in layer.get("heading", [])
             ],
         }
+
+    def strokes(self) -> list[_motes.Stroke]:
+        """Return the drawing of tier 0: every stroke drawn and not cleared, in the order drawn."""
+        self._live()
+        return self._stores[0].strokes()
 
     def close(self) -> None:
         """End use of the world: every later call raises."""

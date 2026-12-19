@@ -1,8 +1,8 @@
 import type { Atlas, AtlasAccess } from "../atlas.ts";
 import type { Rng } from "../functions.ts";
-import type { Context, Mote as EngineMote, SpawnInit, World } from "../world.ts";
+import type { Context, Mote as EngineMote, SpawnInit, Stroke, World } from "../world.ts";
 import { kindOf, refuse } from "./frame.ts";
-import type { Access, Declaration } from "./frame.ts";
+import type { Access, Declaration, PenChange } from "./frame.ts";
 
 /** The mote and context of the rule being computed, which the rule frame's access reads. */
 export interface Visit {
@@ -41,6 +41,9 @@ export function ruleAccess(visit: () => Readonly<Visit>): Access {
     },
     near: (kind, centre, radius) => visit().context.withinRadius(kind, centre, radius),
     occupants: (kind, cell) => visit().context.occupants(kind, cell),
+    pen: (kind, slot, change) => {
+      changePen(visited("a pen", kind, slot), change);
+    },
     position: (kind, slot) => {
       const here = visit();
 
@@ -84,6 +87,45 @@ export function ruleAccess(visit: () => Readonly<Visit>): Access {
   };
 }
 
+/** A mote's pen as the visited engine mote or a tier changes it. */
+interface PenHolder {
+  readonly penDown: () => void;
+  readonly penUp: () => void;
+  readonly setPenColour: (colour: number) => void;
+  readonly setPenWidth: (width: number) => void;
+  readonly clearDrawing: () => void;
+}
+
+/**
+ * Applies a change to a pen.
+ * @param holder - What holds the pen.
+ * @param change - The change.
+ */
+function changePen(holder: Readonly<PenHolder>, change: Readonly<PenChange>): void {
+  switch (change.to) {
+    case "down": {
+      holder.penDown();
+      break;
+    }
+    case "up": {
+      holder.penUp();
+      break;
+    }
+    case "colour": {
+      holder.setPenColour(change.colour);
+      break;
+    }
+    case "width": {
+      holder.setPenWidth(change.width);
+      break;
+    }
+    case "clear": {
+      holder.clearDrawing();
+      break;
+    }
+  }
+}
+
 /** What the setup, the metrics and the reading of layers do to one tier of a built world, whether it is a world of its own or a tier of an atlas. */
 export interface TierStore {
   readonly read: (kind: string, slot: number, field: string) => number;
@@ -101,6 +143,8 @@ export interface TierStore {
   readonly spawn: (kind: string, init: SpawnInit) => void;
   readonly woken: () => readonly number[];
   readonly addFocus: (id: number, centre: number, radius: number) => void;
+  readonly pen: (kind: string, slot: number, change: PenChange) => void;
+  readonly strokes: () => readonly Stroke[];
 }
 
 /**
@@ -115,12 +159,35 @@ export function worldStore(world: Readonly<World>): TierStore {
     },
     count: (kind) => world.count(kind),
     occupants: (kind, cell) => world.occupants(kind, cell),
+    pen: (kind, slot, change) => {
+      changePen(
+        {
+          clearDrawing: () => {
+            world.clearDrawing(kind, slot);
+          },
+          penDown: () => {
+            world.penDown(kind, slot);
+          },
+          penUp: () => {
+            world.penUp(kind, slot);
+          },
+          setPenColour: (colour) => {
+            world.setPenColour(kind, slot, colour);
+          },
+          setPenWidth: (width) => {
+            world.setPenWidth(kind, slot, width);
+          },
+        },
+        change,
+      );
+    },
     positionOf: (kind, slot) => world.positionOf(kind, slot),
     read: (kind, slot, field) => world.read(kind, slot, field),
     slots: (kind) => world.slots(kind),
     spawn: (kind, init) => {
       world.spawn(kind, init);
     },
+    strokes: () => world.strokes(),
     total: (kind, field) => world.total(kind, field),
     withinRadius: (kind, centre, radius) => world.withinRadius(kind, centre, radius),
     woken: () => world.wokenCells(),
@@ -143,12 +210,35 @@ export function atlasStore(atlas: Readonly<Atlas>, tier: number): TierStore {
     },
     count: (kind) => atlas.tierCountOf(tier, kind),
     occupants: (kind, cell) => atlas.tierOccupants(tier, kind, cell),
+    pen: (kind, slot, change) => {
+      changePen(
+        {
+          clearDrawing: () => {
+            atlas.tierClearDrawing(tier, kind, slot);
+          },
+          penDown: () => {
+            atlas.tierPenDown(tier, kind, slot);
+          },
+          penUp: () => {
+            atlas.tierPenUp(tier, kind, slot);
+          },
+          setPenColour: (colour) => {
+            atlas.tierSetPenColour(tier, kind, slot, colour);
+          },
+          setPenWidth: (width) => {
+            atlas.tierSetPenWidth(tier, kind, slot, width);
+          },
+        },
+        change,
+      );
+    },
     positionOf: (kind, slot) => atlas.tierPositionOf(tier, kind, slot),
     read: (kind, slot, field) => atlas.tierRead(tier, kind, slot, field),
     slots: (kind) => atlas.tierSlots(tier, kind),
     spawn: (kind, init) => {
       atlas.tierSpawn(tier, kind, init);
     },
+    strokes: () => atlas.tierStrokes(tier),
     total: (kind, field) => atlas.tierTotal(tier, kind, field),
     withinRadius: (kind, centre, radius) => atlas.tierWithinRadius(tier, kind, centre, radius),
     woken: () => atlas.tierWokenCells(tier),
@@ -203,6 +293,12 @@ export function worldAccess(
     moveTo: () => refuse("moveTo", "in a rule"),
     near: (kind, centre, radius) => of(kind).withinRadius(kind, centre, radius),
     occupants: (kind, cell) => of(kind).occupants(kind, cell),
+    pen: (kind, slot, change) => {
+      if (setupTier === undefined) {
+        refuse("a pen", "in a rule or the setup");
+      }
+      of(kind).pen(kind, slot, change);
+    },
     position: (kind, slot) => of(kind).positionOf(kind, slot),
     read: (kind, slot, field) => of(kind).read(kind, slot, field),
     rng: () => stream ?? refuse("a random draw", "in a rule or the setup"),
@@ -248,6 +344,7 @@ export function couplingAccess(
     moveTo: () => refuse("moveTo", "in a rule"),
     near: () => refuse("near", where),
     occupants: () => refuse("occupants", where),
+    pen: () => refuse("a pen", "in a rule or the setup"),
     position: () => refuse("the position of a free mote", where),
     read: (kind, slot, field) => access.read(tierOf(kind), kind, slot, field),
     rng: () => refuse("a random draw", "in a rule or the setup"),
@@ -287,6 +384,7 @@ export function generatorAccess(): Access {
     moveTo: () => refused("moveTo"),
     near: () => refused("near"),
     occupants: () => refused("occupants"),
+    pen: () => refused("a pen"),
     position: () => refused("the position of a free mote"),
     read: () => refused("a read of a field"),
     rng: () => refused("a random draw"),

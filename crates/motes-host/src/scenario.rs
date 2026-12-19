@@ -6,7 +6,7 @@ use motes::model::{
 };
 use motes::search::parameter::{ParameterSpace, Values};
 use motes::search::run::Metrics;
-use motes::{CellId, Error, Result, Space, SpaceKind, js};
+use motes::{CellId, Error, Result, Space, SpaceKind, Stroke, js};
 use serde::Serialize;
 
 /// The seed a model is built with to read the layers it offers: a model's layers do not depend on the seed.
@@ -350,5 +350,14 @@ impl ModelWorld {
     /// As [`ModelInstance::agent_data`].
     pub fn agents(&mut self, index: usize) -> Result<AgentData> {
         self.instance.agent_data(index)
+    }
+
+    /// The drawing of the primary world (tier 0 of an atlas): every stroke drawn and not cleared, in the order drawn.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::OutOfRange`] if an atlas has no tier 0.
+    pub fn strokes(&self) -> Result<&[Stroke]> {
+        Ok(self.instance.world()?.strokes())
     }
 }

@@ -143,6 +143,22 @@ export interface MoteMembers<F extends Fields = Fields> {
    * @param target - A patch, or one coordinate per dimension.
    */
   moveTo: (target: MoteReference | readonly number[]) => void;
+  /** Lowers the mote's pen, so its moves draw; in a rule only the visited mote's. In a synchronous rule a mote's last move of the pass is drawn, from where it was when the pass began. */
+  penDown: () => void;
+  /** Raises the mote's pen, so its moves draw nothing. */
+  penUp: () => void;
+  /**
+   * Sets the colour of the mote's pen.
+   * @param colour - A class of the renderer's palette counted from 0: a whole number below 2^32.
+   */
+  setPenColour: (colour: number) => void;
+  /**
+   * Sets the width of the mote's pen.
+   * @param width - Finite and positive, in the units of the space.
+   */
+  setPenWidth: (width: number) => void;
+  /** Removes every stroke the mote has drawn; in a synchronous rule as the pass ends. */
+  clearDrawing: () => void;
 }
 
 /** A mote of a kind: its fields (read-only properties; write with `set`) and `MoteMembers`. */

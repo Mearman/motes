@@ -2,7 +2,7 @@
 
 use crate::behaviour::{Signal, spawn_init};
 use crate::errors::{ValidCellId, lock_mutex, py_result, python_raised, to_python};
-use crate::world::{FocusRegion, WorldSpec, engine_spec};
+use crate::world::{FocusRegion, Pen, Stroke, WorldSpec, engine_spec};
 use motes::hierarchy::CouplingFn;
 use motes::{
     Atlas as EngineAtlas, AtlasSpec as EngineAtlasSpec, CellId, Error,
@@ -675,6 +675,41 @@ impl AtlasTier {
     ) -> PyResult<Vec<CellId>> {
         let centre = centre.extract::<Vec<f64>>()?;
         self.with(|w| w.within_radius(kind, &centre, radius))
+    }
+
+    /// The pen of a living mote of this tier.
+    fn pen(&self, kind: &str, slot: ValidCellId) -> PyResult<Pen> {
+        self.with(|w| w.pen(kind, slot.0).map(Pen::from))
+    }
+
+    /// Lowers a mote's pen, so its moves draw strokes.
+    fn pen_down(&self, kind: &str, slot: ValidCellId) -> PyResult<()> {
+        self.with(|w| w.pen_down(kind, slot.0))
+    }
+
+    /// Raises a mote's pen, so its moves draw nothing.
+    fn pen_up(&self, kind: &str, slot: ValidCellId) -> PyResult<()> {
+        self.with(|w| w.pen_up(kind, slot.0))
+    }
+
+    /// Sets the colour of a mote's pen, a class of the renderer's categorical palette.
+    fn set_pen_colour(&self, kind: &str, slot: ValidCellId, colour: u32) -> PyResult<()> {
+        self.with(|w| w.set_pen_colour(kind, slot.0, colour))
+    }
+
+    /// Sets the width of a mote's pen, finite and positive.
+    fn set_pen_width(&self, kind: &str, slot: ValidCellId, width: f64) -> PyResult<()> {
+        self.with(|w| w.set_pen_width(kind, slot.0, width))
+    }
+
+    /// Removes every stroke a mote of this tier has drawn, leaving every other mote's.
+    fn clear_drawing(&self, kind: &str, slot: ValidCellId) -> PyResult<()> {
+        self.with(|w| w.clear_drawing(kind, slot.0))
+    }
+
+    /// This tier's drawing: every stroke drawn and not cleared, in the order drawn.
+    fn strokes(&self) -> PyResult<Vec<Stroke>> {
+        self.with(|w| Ok(w.strokes().iter().map(Stroke::from).collect()))
     }
 
     /// The slot of the living mote of a kind with an id, or None.

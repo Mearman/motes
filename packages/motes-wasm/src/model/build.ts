@@ -432,6 +432,14 @@ export function buildWorld(
     step: (ticks = ONE_TICK) => {
       advance(ticks);
     },
+    strokes: () => {
+      const [primary] = live().tiers;
+      if (primary === undefined) {
+        throw new Error(`${declaration.id} has no tiers`);
+      }
+
+      return primary.strokes();
+    },
     [Symbol.dispose]: () => {
       disposed = true;
     },
