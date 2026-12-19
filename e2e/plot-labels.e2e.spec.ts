@@ -136,51 +136,53 @@ async function runCommand(page: Page, label: string): Promise<void> {
 }
 
 for (const model of listModels()) {
-  test(`no two labels of ${model.title}'s plots overlap on a desktop and a phone, in either scheme`, async ({
-    page,
-  }) => {
-    // The heaviest models take most of a second a tick in a browser drawing without a GPU, so the run before the reading takes several times a check's usual length.
-    test.setTimeout(CHECK_MS);
-    await page.setViewportSize(DESKTOP);
-    await page.goto(`/#/model/${model.id}`);
-    const play = page.getByRole("button", { exact: true, name: "Play" });
-    await expect(play).toBeEnabled({ timeout: OPEN_MS });
-    // The model runs long enough for its series to move apart from where they started, so each plot's scale holds a greatest value above a least, as a run left playing does; a model that stops sooner is read where it stopped.
-    await play.click();
-    const pause = page.getByRole("button", { exact: true, name: "Pause" });
-    await expect(pause).toBeVisible();
-    const status = page.getByRole("contentinfo", { name: "Status bar" });
-    await expect
-      .poll(
-        async () => {
-          const tick = /Tick ([\d,]+)/u.exec(await status.innerText())?.[1]?.replaceAll(",", "");
+  test(
+    `no two labels of ${model.title}'s plots overlap on a desktop and a phone, in either scheme`,
+    { tag: "@plot-labels" },
+    async ({ page }) => {
+      // The heaviest models take most of a second a tick in a browser drawing without a GPU, so the run before the reading takes several times a check's usual length.
+      test.setTimeout(CHECK_MS);
+      await page.setViewportSize(DESKTOP);
+      await page.goto(`/#/model/${model.id}`);
+      const play = page.getByRole("button", { exact: true, name: "Play" });
+      await expect(play).toBeEnabled({ timeout: OPEN_MS });
+      // The model runs long enough for its series to move apart from where they started, so each plot's scale holds a greatest value above a least, as a run left playing does; a model that stops sooner is read where it stopped.
+      await play.click();
+      const pause = page.getByRole("button", { exact: true, name: "Pause" });
+      await expect(pause).toBeVisible();
+      const status = page.getByRole("contentinfo", { name: "Status bar" });
+      await expect
+        .poll(
+          async () => {
+            const tick = /Tick ([\d,]+)/u.exec(await status.innerText())?.[1]?.replaceAll(",", "");
 
-          return (await play.isVisible()) || Number(tick) >= TICKS;
-        },
-        { timeout: RUN_MS },
-      )
-      .toBe(true);
-    if (await pause.isVisible()) {
-      await pause.click();
-    }
-    await expect(play).toBeVisible();
-    const found: string[] = [];
+            return (await play.isVisible()) || Number(tick) >= TICKS;
+          },
+          { timeout: RUN_MS },
+        )
+        .toBe(true);
+      if (await pause.isVisible()) {
+        await pause.click();
+      }
+      await expect(play).toBeVisible();
+      const found: string[] = [];
 
-    // The stage draws its plot under the world only where the whole of it fits, so on a desktop it is read where it is drawn, and the Plots panel, which always draws it, is read in the bottom dock.
-    if (await page.locator("figure [data-series]").first().isVisible()) {
-      found.push(...(await overlapsInEachScheme(page, "the stage at 1440x900")));
-    }
-    await runCommand(page, "Show the plots");
-    const bottom = page.getByRole("region", { name: "Bottom panel" });
-    await expect(bottom.locator("figure [data-series]").first()).toBeVisible();
-    found.push(...(await overlapsInEachScheme(page, "the Plots panel at 1440x900")));
-    await runCommand(page, "Hide the bottom panel");
+      // The stage draws its plot under the world only where the whole of it fits, so on a desktop it is read where it is drawn, and the Plots panel, which always draws it, is read in the bottom dock.
+      if (await page.locator("figure [data-series]").first().isVisible()) {
+        found.push(...(await overlapsInEachScheme(page, "the stage at 1440x900")));
+      }
+      await runCommand(page, "Show the plots");
+      const bottom = page.getByRole("region", { name: "Bottom panel" });
+      await expect(bottom.locator("figure [data-series]").first()).toBeVisible();
+      found.push(...(await overlapsInEachScheme(page, "the Plots panel at 1440x900")));
+      await runCommand(page, "Hide the bottom panel");
 
-    await page.setViewportSize(PHONE);
-    await page.getByRole("tab", { name: "Plots", exact: true }).click();
-    await expect(page.locator("figure [data-series]").first()).toBeVisible();
-    found.push(...(await overlapsInEachScheme(page, "the Plots tab at 375x812")));
+      await page.setViewportSize(PHONE);
+      await page.getByRole("tab", { name: "Plots", exact: true }).click();
+      await expect(page.locator("figure [data-series]").first()).toBeVisible();
+      found.push(...(await overlapsInEachScheme(page, "the Plots tab at 375x812")));
 
-    expect(found).toEqual([]);
-  });
+      expect(found).toEqual([]);
+    },
+  );
 }

@@ -571,13 +571,82 @@ describe("GitHub Actions workflows", () => {
     });
   });
 
+  describe("the plot label jobs", () => {
+    const JOB = "plot-labels";
+    /** The most of a job's timeout a shard may be expected to take, so a runner slower than the measurements has the rest to spare. */
+    const BUDGET_FRACTION = 0.6;
+    /** What a shard does besides its models: starting the container, checking out, installing and restoring the build, measured on the runners at several minutes and stated here with a margin. */
+    const SHARD_OVERHEAD_SECONDS = 360;
+    /** What one model costs in a worker, as a run of eighty ticks and the reading of its plots in three places and both schemes: measured at 34 seconds on average and 200 at most (Heaven's River) in WebKit, the slowest engine, so the budget takes twice the average. */
+    const MODEL_SECONDS = 68;
+    /** Models the registry may gain before the shard count must be revisited, so a new model does not by itself fail the budget in the change that adds it. */
+    const HEADROOM_MODELS = 1;
+
+    /**
+     * The shard count and workers the job's matrix and its Playwright step agree on.
+     * @returns The matrix's shard numbers, the count and workers the step names and the step's command.
+     */
+    function shards(): {
+      readonly count: number;
+      readonly numbers: readonly unknown[];
+      readonly run: string;
+      readonly workers: number;
+    } {
+      const matrix = isRecord(jobs().get(JOB)?.strategy) ? jobs().get(JOB)?.strategy : undefined;
+      const declared =
+        isRecord(matrix) && isRecord(matrix.matrix) ? matrix.matrix.shard : undefined;
+      const run = String(stepsOf(JOB).find((step) => String(step.run).includes("pnpm e2e"))?.run);
+      const count = /--shard=\$\{\{ matrix\.shard \}\}\/(\d+)/u.exec(run);
+      const workers = /--workers=(\d+)/u.exec(run);
+
+      return {
+        count: Number(count?.[1]),
+        numbers: Array.isArray(declared) ? declared : [],
+        run,
+        workers: Number(workers?.[1]),
+      };
+    }
+
+    it("runs only the tagged checks, on a stated number of workers, split over the shards that cover them once", () => {
+      const { count, numbers, run, workers } = shards();
+      expect(run).toContain("--grep @plot-labels");
+      expect(workers).toBeGreaterThan(0);
+      expect(numbers).toEqual(Array.from({ length: count }, (_, index) => index + 1));
+    });
+
+    it("tags every test of the spec and no test of another", () => {
+      const E2E = join(import.meta.dirname, "..", "e2e");
+      const tagged = readdirSync(E2E)
+        .filter((name) => name.endsWith(".e2e.spec.ts"))
+        .filter((name) => readFileSync(join(E2E, name), "utf8").includes("@plot-labels"));
+      expect(tagged).toEqual(["plot-labels.e2e.spec.ts"]);
+    });
+
+    it("splits the models over enough shards that each stays inside its share of the job's timeout, with room for a model more", () => {
+      const { count, workers } = shards();
+      const limitSeconds = Number(jobs().get(JOB)?.["timeout-minutes"]) * SECONDS_PER_MINUTE;
+      const perShard = Math.ceil((listModels().length + HEADROOM_MODELS) / count);
+      expect(SHARD_OVERHEAD_SECONDS + (perShard * MODEL_SECONDS) / workers).toBeLessThanOrEqual(
+        BUDGET_FRACTION * limitSeconds,
+      );
+    });
+  });
+
   describe("the browser jobs' container", () => {
     /** The job that opens a link made in one engine in the others. */
     const CROSS_ENGINE_JOB = "cross-engine";
     /** The job that opens every registered model in the app. */
     const EVERY_MODEL_JOB = "every-model";
+    /** The job that reads every registered model's plot labels. */
+    const PLOT_LABELS_JOB = "plot-labels";
     /** Every job that launches a browser: each runs in the Playwright image, whose browsers and system packages are baked in. */
-    const BROWSER_JOBS = ["engine", CROSS_ENGINE_JOB, EVERY_MODEL_JOB, "pages-offline"];
+    const BROWSER_JOBS = [
+      "engine",
+      CROSS_ENGINE_JOB,
+      EVERY_MODEL_JOB,
+      PLOT_LABELS_JOB,
+      "pages-offline",
+    ];
     const IMAGE = /^mcr\.microsoft\.com\/playwright:v(\d+\.\d+\.\d+)-[a-z]+$/u;
 
     /**
@@ -682,10 +751,17 @@ describe("GitHub Actions workflows", () => {
 
     it("keeps the cross-engine checks out of the per-engine shards and in their own job", () => {
       const shard = stepsOf("engine").find((step) => String(step.run).includes("pnpm e2e"));
-      expect(String(shard?.run)).toContain('--grep-invert "@cross-engine|@every-model"');
+      expect(String(shard?.run)).toContain(
+        '--grep-invert "@cross-engine|@every-model|@plot-labels"',
+      );
       const cross = stepsOf(CROSS_ENGINE_JOB).find((step) => String(step.run).includes("pnpm e2e"));
       expect(String(cross?.run)).toMatch(/--grep @cross-engine\b/u);
-      expect(jobs().get("engines")?.needs).toEqual(["engine", CROSS_ENGINE_JOB, EVERY_MODEL_JOB]);
+      expect(jobs().get("engines")?.needs).toEqual([
+        "engine",
+        CROSS_ENGINE_JOB,
+        EVERY_MODEL_JOB,
+        PLOT_LABELS_JOB,
+      ]);
     });
 
     it("launches another engine only from the tagged cross-engine checks", () => {
