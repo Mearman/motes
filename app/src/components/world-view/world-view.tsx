@@ -299,7 +299,7 @@ export function WorldViewCanvas(props: WorldViewProps): ReactElement {
       const shown = cells ? frame.values : new Float32Array(frame.values.length).fill(Number.NaN);
       current.setCells({ kind: "globe", layer, mesh: globe, values: shown });
     }
-    current.setAgents({ marks: frame.agents.map((entry) => entry.marks) });
+    current.setAgents({ marks: frame.agents.map((entry) => entry.marks), strokes: frame.strokes });
   }, [
     cells,
     frame,
@@ -583,6 +583,7 @@ export function WorldViewCanvas(props: WorldViewProps): ReactElement {
         data-cells={work?.cells}
         data-draw-calls={work?.drawCalls}
         data-frames={frames}
+        data-stroke-count={frame.strokes.x0.length}
         data-testid="world-canvas"
         onKeyDown={onKeyDown}
         onKeyUp={(event) => {

@@ -13,11 +13,14 @@ import type {
   Matrix4,
   OrbitCamera,
   OrbitalScene,
+  StrokeMarks,
   TopopolisMesh,
   Vector3,
   VolumeInstances,
 } from "@mearman/motes/web";
 import type { SchemeColours } from "./scheme-colours.ts";
+import { pushLine, pushStrokeLines, rgbaBytes } from "./scene-lines.ts";
+import type { Lines } from "./scene-lines.ts";
 import {
   CUBE_FRAGMENT,
   CUBE_VERTEX,
@@ -69,9 +72,11 @@ export type SceneCells =
       readonly layer: LayerInfo;
     };
 
-/** A layer of agent marks in scene placement: box coordinates for a box, unit-sphere points for a globe. */
+/** The agent marks and the world's drawing in scene placement: box coordinates for a box, unit-sphere points for a globe. */
 export interface SceneAgents {
   readonly marks: readonly AgentMarks[];
+  /** The strokes, drawn as lines one pixel wide in their colours, since WebGL draws no wider line. */
+  readonly strokes: StrokeMarks;
 }
 
 /** Labels of the gizmo's three axes, and where each lands on the canvas, in CSS pixels from the top left. */
@@ -183,10 +188,6 @@ function cubeVertices(): Float32Array {
   return Float32Array.from(data);
 }
 
-function rgbaBytes(colour: Vector3, alpha: number): number[] {
-  return [colour[0], colour[1], colour[2], alpha];
-}
-
 /** A pair of GPU buffers holding lines: positions and colours. */
 interface LineBuffers {
   readonly positions: WebGLBuffer;
@@ -198,17 +199,6 @@ interface PointBuffers {
   readonly positions: WebGLBuffer;
   readonly colours: WebGLBuffer;
   readonly sizes: WebGLBuffer;
-}
-
-/** Lines in one buffer: three floats of position then four colour bytes per vertex, packed as floats and bytes in parallel arrays. */
-interface Lines {
-  readonly positions: number[];
-  readonly colours: number[];
-}
-
-function pushLine(lines: Lines, from: Vector3, to: Vector3, colour: readonly number[]): void {
-  lines.positions.push(...from, ...to);
-  lines.colours.push(...colour, ...colour);
 }
 
 function boxEdges(lines: Lines, low: Vector3, high: Vector3, colour: readonly number[]): void {
@@ -413,9 +403,17 @@ export function createSceneRenderer(canvas: HTMLCanvasElement): SceneRenderer {
   }
 
   function scenePoint(marks: AgentMarks, index: number): Vector3 {
-    const x = marks.x[index] ?? 0;
-    const y = marks.y[index] ?? 0;
-    const z = marks.z[index] ?? 0;
+    return sceneAt(marks.x[index] ?? 0, marks.y[index] ?? 0, marks.z[index] ?? 0);
+  }
+
+  /**
+   * Where a point of a frame's box or globe lands in the scene.
+   * @param x - Its first coordinate.
+   * @param y - Its second coordinate.
+   * @param z - Its depth.
+   * @returns The scene point.
+   */
+  function sceneAt(x: number, y: number, z: number): Vector3 {
     if (cells?.kind === "box") {
       const { corner, unit } = boxPlacement(cells.size);
 
@@ -469,6 +467,7 @@ export function createSceneRenderer(canvas: HTMLCanvasElement): SceneRenderer {
         }
       }
     }
+    pushStrokeLines(headings, next.strokes, sceneAt);
     agentCount = sizes.length;
     gl.bindBuffer(gl.ARRAY_BUFFER, pointPositions);
     gl.bufferData(gl.ARRAY_BUFFER, Float32Array.from(positions), gl.DYNAMIC_DRAW);

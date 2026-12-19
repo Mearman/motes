@@ -1,4 +1,4 @@
-import type { AgentLayerMarks, AgentMarks } from "@mearman/motes/web";
+import type { AgentLayerMarks, AgentMarks, StrokeMarks } from "@mearman/motes/web";
 import type { AgentLayerSpec } from "@mearman/motes-wasm";
 
 /**
@@ -46,15 +46,17 @@ export function agentSummary(
 }
 
 /**
- * The text alternative of the agent overlay: for each drawn layer its name and how many of its motes the slice shows.
+ * The text alternative of the agent overlay: for each drawn layer its name and how many of its motes the slice shows, then how many of the world's strokes it shows.
  * @param layers - The model's agent layers.
  * @param drawn - The marks of the drawn layers.
- * @returns A sentence per drawn layer, or a sentence saying none is drawn.
+ * @param strokes - The world's drawing on the slice.
+ * @returns A sentence per drawn layer, or a sentence saying none is drawn, and a sentence on the drawing when the world has one.
  * @throws RangeError when a drawn layer is not one of the model's, a broken invariant of the frame.
  */
 export function overlayLabel(
   layers: readonly AgentLayerSpec[],
   drawn: readonly AgentLayerMarks[],
+  strokes: StrokeMarks,
 ): string {
   const sentences = drawn.map(({ index, marks }) => {
     const spec = layers[index];
@@ -64,6 +66,9 @@ export function overlayLabel(
 
     return `${spec.label}: ${marks.x.length.toLocaleString("en-GB")} of ${marks.total.toLocaleString("en-GB")} shown.`;
   });
+  const agents = sentences.length === 0 ? "No agents drawn." : sentences.join(" ");
 
-  return sentences.length === 0 ? "No agents drawn." : sentences.join(" ");
+  return strokes.total === 0
+    ? agents
+    : `${agents} Drawing: ${strokes.x0.length.toLocaleString("en-GB")} lines shown from ${strokes.total.toLocaleString("en-GB")} strokes.`;
 }

@@ -21,6 +21,7 @@ import {
   frequencyOf,
   paletteColour,
   projectAgents,
+  projectStrokes,
   projectTopopolisAgents,
   readSlice,
   sampleHistory,
@@ -33,6 +34,7 @@ import {
 import type {
   AgentLayerMarks,
   AgentMarks,
+  StrokeMarks,
   AgentProjection,
   GlobeMesh,
   InspectedValue,
@@ -303,6 +305,24 @@ function drawingOf(world: ModelWorld, space: SpaceDescription, view: ViewSelecti
 }
 
 /**
+ * The strokes of a topopolis model's views: none. A model world's drawing is its primary tier's, the star system of a topopolis model, whose orbital view draws bodies rather than positions of a space, and the other views show a segment of another tier.
+ * @returns An empty drawing.
+ */
+function noStrokes(): StrokeMarks {
+  return {
+    colour: new Uint32Array(0),
+    total: 0,
+    width: new Float32Array(0),
+    x0: new Float32Array(0),
+    x1: new Float32Array(0),
+    y0: new Float32Array(0),
+    y1: new Float32Array(0),
+    z0: new Float32Array(0),
+    z1: new Float32Array(0),
+  };
+}
+
+/**
  * The part of the worker that does not depend on the worker: it takes requests, owns the system (a registered model's world in the WebAssembly engine) and says what to draw. The module worker wires it to `postMessage`, and the tests drive it directly.
  * @param emit - Receives each response.
  * @returns A function that takes one request.
@@ -356,6 +376,7 @@ export function createRunner(
         depth: 1,
         digest,
         height: 0,
+        strokes: noStrokes(),
         metrics,
         mode: "orbital",
         ...(orbital === undefined ? {} : { orbital }),
@@ -389,6 +410,7 @@ export function createRunner(
       emit({
         agents,
         depth: segmentFrame.radialShells,
+        strokes: noStrokes(),
         digest,
         height: segmentFrame.axialCells,
         metrics,
@@ -417,6 +439,7 @@ export function createRunner(
     emit({
       agents: projectSliceTopopolisAgents(segmentFrame, world.agentLayers, view.hiddenAgents),
       depth: 1,
+      strokes: noStrokes(),
       digest,
       height: sliced.height,
       metrics,
@@ -462,6 +485,7 @@ export function createRunner(
     emit({
       agents,
       depth,
+      strokes: projectStrokes(world.strokes(), projection),
       digest: fnv1a64(world.serialise()),
       height,
       metrics: world.metrics(),

@@ -313,6 +313,40 @@ function place(point: readonly number[], frame: AgentProjection): Placed | undef
   return { across: (heading) => at(heading, 0), down: () => 0, x: column + HALF, y: row + HALF };
 }
 
+/** Where a point lands on a slice: on the picture, in a box or on a globe, with its depth in the last two. */
+export interface PlacedPoint {
+  readonly x: number;
+  readonly y: number;
+  /** The depth in a box or on a globe; `undefined` on a picture. */
+  readonly z: number | undefined;
+}
+
+/**
+ * Where a point of the space lands on a slice, by the rule a mote's position follows.
+ * @param point - The point, one coordinate per dimension.
+ * @param frame - The slice, from {@link agentProjection}, {@link agentVolumeProjection} or {@link agentGlobeProjection}.
+ * @returns The place, or `undefined` when the cell holding the point is not shown.
+ */
+export function placePoint(
+  point: readonly number[],
+  frame: AgentProjection,
+): PlacedPoint | undefined {
+  const placed = place(point, frame);
+
+  return placed === undefined ? undefined : { x: placed.x, y: placed.y, z: placed.z };
+}
+
+/**
+ * A colour of the categorical palette as `0xRRGGBB`, by its class counted from 0, the classes repeating past the palette's last.
+ * @param colourClass - The class.
+ * @returns The colour.
+ */
+export function categoricalColour(colourClass: number): number {
+  const classes = categoricalClassCount();
+
+  return packed(paletteColour("categorical", ((colourClass % classes) + HALF) / classes));
+}
+
 function packed(rgb: readonly [number, number, number]): number {
   const [red, green, blue] = rgb;
 
@@ -350,9 +384,7 @@ function ends(
 function colours(spec: AgentLayerSpec, values: readonly number[], count: number): Uint32Array {
   const classes = categoricalClassCount();
   if (spec.colour.by === "class") {
-    const slot = ((spec.colour.class % classes) + HALF) / classes;
-
-    return new Uint32Array(count).fill(packed(paletteColour("categorical", slot)));
+    return new Uint32Array(count).fill(categoricalColour(spec.colour.class));
   }
   const { palette, range } = spec.colour;
   const [low, high] = ends(range, values);
