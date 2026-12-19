@@ -6,7 +6,8 @@ use crate::spaces::shared_space;
 use motes::kind::FieldType;
 use motes::{
     CellId, Error, FieldSpec, FocusRegion as EngineFocusRegion, GeneratorSpec, KindSpec,
-    SystemScope, SystemSpec, UpdateMode, World as EngineWorld, WorldSpec as EngineSpec,
+    Pen as EnginePen, Stroke as EngineStroke, SystemScope, SystemSpec, UpdateMode,
+    World as EngineWorld, WorldSpec as EngineSpec,
 };
 use motes_host::WorldToken;
 use pyo3::prelude::*;
@@ -118,6 +119,86 @@ impl Kind {
             fields.set_item(name, field.clone_ref(py))?;
         }
         Ok(fields)
+    }
+}
+
+/// The pen a mote holds. Every mote starts with its pen up, in colour 0 and of width 1.
+#[pyclass(frozen, module = "motes", eq, from_py_object)]
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Pen {
+    /// Whether the mote's moves draw strokes.
+    #[pyo3(get)]
+    down: bool,
+    /// The colour, a class of the renderer's categorical palette counted from 0.
+    #[pyo3(get)]
+    colour: u32,
+    /// The width of the line, in the units of the space's coordinates.
+    #[pyo3(get)]
+    width: f64,
+}
+
+impl From<EnginePen> for Pen {
+    fn from(pen: EnginePen) -> Self {
+        Self { down: pen.down, colour: pen.colour, width: pen.width }
+    }
+}
+
+#[pymethods]
+impl Pen {
+    fn __repr__(&self) -> String {
+        format!(
+            "Pen(down={}, colour={}, width={})",
+            if self.down { "True" } else { "False" },
+            self.colour,
+            self.width
+        )
+    }
+}
+
+/// One straight line of a world's drawing, drawn by a free mote that moved with its pen down. A move across a wrapped axis's seam draws one stroke on each side of it.
+#[pyclass(frozen, module = "motes", eq, from_py_object)]
+#[derive(Debug, Clone, PartialEq)]
+pub struct Stroke {
+    /// The id of the mote that drew it, which outlives the mote.
+    #[pyo3(get)]
+    mote: u64,
+    /// The tick in which it was drawn.
+    #[pyo3(get)]
+    tick: u64,
+    /// Where it starts: a cell's centre on a lattice, the position itself in a continuous space.
+    #[pyo3(get)]
+    start: Vec<f64>,
+    /// Where it ends.
+    #[pyo3(get)]
+    end: Vec<f64>,
+    /// The pen's colour when it was drawn.
+    #[pyo3(get)]
+    colour: u32,
+    /// The pen's width when it was drawn.
+    #[pyo3(get)]
+    width: f64,
+}
+
+impl From<&EngineStroke> for Stroke {
+    fn from(stroke: &EngineStroke) -> Self {
+        Self {
+            mote: stroke.mote,
+            tick: stroke.tick,
+            start: stroke.start.clone(),
+            end: stroke.end.clone(),
+            colour: stroke.colour,
+            width: stroke.width,
+        }
+    }
+}
+
+#[pymethods]
+impl Stroke {
+    fn __repr__(&self) -> String {
+        format!(
+            "Stroke(mote={}, tick={}, start={:?}, end={:?}, colour={}, width={})",
+            self.mote, self.tick, self.start, self.end, self.colour, self.width
+        )
     }
 }
 
@@ -506,6 +587,41 @@ impl World {
     /// The position of a mote: the centre of its cell for an anchored kind.
     fn position_of(&self, kind: &str, slot: ValidCellId) -> PyResult<Vec<f64>> {
         self.with(|world| world.position_of(kind, slot.0))
+    }
+
+    /// The pen of a living mote.
+    fn pen(&self, kind: &str, slot: ValidCellId) -> PyResult<Pen> {
+        self.with(|world| world.pen(kind, slot.0).map(Pen::from))
+    }
+
+    /// Lowers a mote's pen, so its moves draw strokes.
+    fn pen_down(&self, kind: &str, slot: ValidCellId) -> PyResult<()> {
+        self.with(|world| world.pen_down(kind, slot.0))
+    }
+
+    /// Raises a mote's pen, so its moves draw nothing.
+    fn pen_up(&self, kind: &str, slot: ValidCellId) -> PyResult<()> {
+        self.with(|world| world.pen_up(kind, slot.0))
+    }
+
+    /// Sets the colour of a mote's pen, a class of the renderer's categorical palette.
+    fn set_pen_colour(&self, kind: &str, slot: ValidCellId, colour: u32) -> PyResult<()> {
+        self.with(|world| world.set_pen_colour(kind, slot.0, colour))
+    }
+
+    /// Sets the width of a mote's pen, finite and positive.
+    fn set_pen_width(&self, kind: &str, slot: ValidCellId, width: f64) -> PyResult<()> {
+        self.with(|world| world.set_pen_width(kind, slot.0, width))
+    }
+
+    /// Removes every stroke a mote has drawn, leaving every other mote's.
+    fn clear_drawing(&self, kind: &str, slot: ValidCellId) -> PyResult<()> {
+        self.with(|world| world.clear_drawing(kind, slot.0))
+    }
+
+    /// The drawing: every stroke drawn and not cleared, in the order drawn. A sequential pass draws as its moves are made; a synchronous pass draws as it ends, in ascending order of mote id.
+    fn strokes(&self) -> PyResult<Vec<Stroke>> {
+        self.with(|world| Ok(world.strokes().iter().map(Stroke::from).collect()))
     }
 
     /// The living motes of a free kind in a cell, in ascending slot order.
