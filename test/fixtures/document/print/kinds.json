@@ -2465,6 +2465,103 @@
       "if (rule.value === \"majority\") {"
     ]
   },
+  "clearDrawing": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "rules": [
+        {
+          "body": [
+            {
+              "k": "clearDrawing",
+              "mote": {
+                "k": "me"
+              }
+            }
+          ],
+          "mode": "sync",
+          "name": "walk",
+          "on": "sheep"
+        }
+      ],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 1
+    },
+    "python": [
+      "me.clear_drawing()"
+    ],
+    "typescript": [
+      "me.clearDrawing();"
+    ]
+  },
   "cmp": {
     "document": {
       "agentLayers": [],
@@ -10044,6 +10141,396 @@
       "const size = probe.integer(\"size\", { initial: 8, min: 4, max: 16 });",
       "const rate = probe.real(\"rate\", { initial: 0.5, min: 0, max: 1, scale: \"log\", unit: \"per tick\" });",
       "const reach = probe.choice(\"reach\", { initial: \"moore\", choices: [\"moore\", \"von-neumann\"] });"
+    ]
+  },
+  "penColour": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "rules": [
+        {
+          "body": [
+            {
+              "colour": 3,
+              "k": "penColour",
+              "mote": {
+                "k": "me"
+              }
+            }
+          ],
+          "mode": "sync",
+          "name": "walk",
+          "on": "sheep"
+        }
+      ],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 1
+    },
+    "python": [
+      "me.set_pen_colour(3.0)"
+    ],
+    "typescript": [
+      "me.setPenColour(3);"
+    ]
+  },
+  "penDown": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "rules": [
+        {
+          "body": [
+            {
+              "k": "penDown",
+              "mote": {
+                "k": "me"
+              }
+            }
+          ],
+          "mode": "sync",
+          "name": "walk",
+          "on": "sheep"
+        }
+      ],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 1
+    },
+    "python": [
+      "me.pen_down()"
+    ],
+    "typescript": [
+      "me.penDown();"
+    ]
+  },
+  "penUp": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "rules": [
+        {
+          "body": [
+            {
+              "k": "penUp",
+              "mote": {
+                "k": "me"
+              }
+            }
+          ],
+          "mode": "sync",
+          "name": "walk",
+          "on": "sheep"
+        }
+      ],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 1
+    },
+    "python": [
+      "me.pen_up()"
+    ],
+    "typescript": [
+      "me.penUp();"
+    ]
+  },
+  "penWidth": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "rules": [
+        {
+          "body": [
+            {
+              "k": "penWidth",
+              "mote": {
+                "k": "me"
+              },
+              "width": 0.5
+            }
+          ],
+          "mode": "sync",
+          "name": "walk",
+          "on": "sheep"
+        }
+      ],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 1
+    },
+    "python": [
+      "me.set_pen_width(0.5)"
+    ],
+    "typescript": [
+      "me.setPenWidth(0.5);"
     ]
   },
   "pick": {

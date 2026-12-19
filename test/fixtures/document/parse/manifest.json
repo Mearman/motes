@@ -828,7 +828,7 @@
       "language": "typescript",
       "line": 18,
       "origin": "dialect",
-      "reason": "log is not a statement of the motes dialect; the writes are set, die and moveTo on a mote"
+      "reason": "log is not a statement of the motes dialect; the writes are set, die, moveTo and the pen's penDown, penUp, setPenColour, setPenWidth, clearDrawing on a mote"
     },
     {
       "base": "life",
@@ -2796,7 +2796,7 @@
       "language": "typescript",
       "line": 19,
       "origin": "dialect",
-      "reason": "push is not a statement of the motes dialect; the writes are set, die and moveTo on a mote"
+      "reason": "push is not a statement of the motes dialect; the writes are set, die, moveTo and the pen's penDown, penUp, setPenColour, setPenWidth, clearDrawing on a mote"
     },
     {
       "base": "life",
@@ -2812,7 +2812,7 @@
       "language": "python",
       "line": 19,
       "origin": "dialect",
-      "reason": "append is not a statement of the motes dialect; the writes are set, die and move_to on a mote"
+      "reason": "append is not a statement of the motes dialect; the writes are set, die, move_to and the pen's pen_down, pen_up, set_pen_colour, set_pen_width, clear_drawing on a mote"
     },
     {
       "base": "life",
@@ -4785,6 +4785,38 @@
       "line": 34,
       "origin": "dialect",
       "reason": "radius.value is not a declared kind; name the variable a kind was declared into"
+    },
+    {
+      "base": "corpus/pens",
+      "column": 5,
+      "construct": "the call clearDrawing(...)",
+      "edits": [
+        [
+          "me.clearDrawing();\n    me.set",
+          "me.clearDrawing(1);\n    me.set"
+        ]
+      ],
+      "id": "pen-call-with-an-argument (typescript)",
+      "language": "typescript",
+      "line": 45,
+      "origin": "dialect",
+      "reason": "clearDrawing takes no arguments"
+    },
+    {
+      "base": "corpus/pens",
+      "column": 5,
+      "construct": "the call set_pen_width(...)",
+      "edits": [
+        [
+          "me.set_pen_width(1.0 + divide(me.steps, 10.0))",
+          "me.set_pen_width()"
+        ]
+      ],
+      "id": "pen-width-without-a-width (python)",
+      "language": "python",
+      "line": 38,
+      "origin": "dialect",
+      "reason": "set_pen_width takes one argument"
     }
   ],
   "variations": [
@@ -5782,6 +5814,39 @@
       ],
       "id": "continuous near with a trailing comma (typescript)",
       "language": "typescript"
+    },
+    {
+      "base": "corpus/pens",
+      "edits": [
+        [
+          "walker.at(0).penDown();",
+          "walker.at(0) . penDown( );"
+        ]
+      ],
+      "id": "spaced pen call on another mote in the setup (typescript)",
+      "language": "typescript"
+    },
+    {
+      "base": "corpus/pens",
+      "edits": [
+        [
+          "me.setPenColour(me.slot % 4);",
+          "me.setPenColour((me.slot % 4),);"
+        ]
+      ],
+      "id": "parenthesised colour and trailing comma of a pen colour (typescript)",
+      "language": "typescript"
+    },
+    {
+      "base": "corpus/pens",
+      "edits": [
+        [
+          "walker.at(0.0).pen_down()",
+          "walker.at(0).pen_down();"
+        ]
+      ],
+      "id": "integer slot and semicolon of a pen call (python)",
+      "language": "python"
     }
   ]
 }

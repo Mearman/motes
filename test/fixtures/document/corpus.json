@@ -826,6 +826,12 @@
       "id": "continuous",
       "seed": 5,
       "ticks": 3
+    },
+    {
+      "document": "corpus/pens.json",
+      "id": "pens",
+      "seed": 11,
+      "ticks": 30
     }
   ]
 }

@@ -323,6 +323,20 @@ const REJECTIONS: Readonly<Record<RuleId, Rejection>> = {
     ],
     path: [...FIRST_ROUTINE, "id"],
   },
+  "pen-mote": {
+    edits: [
+      {
+        path: [...RULE_BODY, 2],
+        value: {
+          body: [{ k: "penDown", mote: { k: "local", name: "other" } }],
+          k: "each",
+          list: { k: "neighbours", of: ME },
+          var: "other",
+        },
+      },
+    ],
+    path: [...RULE_BODY, 2, "body", 0, "mote"],
+  },
   "sequential-only": {
     edits: [
       {

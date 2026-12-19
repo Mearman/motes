@@ -471,6 +471,11 @@ class Blocks {
       forms.push(
         () => this.#write(place, rule),
         () => this.#transfer(place, rule),
+        () => same({ k: "penDown", mote: { k: "me" } }),
+        () => same({ k: "penUp", mote: { k: "me" } }),
+        () => same({ colour: this.number(scope, 1), k: "penColour", mote: { k: "me" } }),
+        () => same({ k: "penWidth", mote: { k: "me" }, width: this.number(scope, 1) }),
+        () => same({ k: "clearDrawing", mote: { k: "me" } }),
       );
       if (!rule.kind.patch) {
         forms.push(
