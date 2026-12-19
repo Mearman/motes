@@ -3,6 +3,7 @@ import { EDGE_MAX_PX, EDGE_SHARE, dropTarget, edgeTargets } from "../src/workben
 import type { DropGeometry } from "../src/workbench/dock-drop.ts";
 import { DOCKS, layoutReducer, resolveLayout, EMPTY } from "../src/workbench/dock-layout.ts";
 import type { Env } from "../src/workbench/dock-layout.ts";
+import { SOURCE_TWO_VIEWS_PX } from "../src/workbench/sizes.ts";
 
 /** A desktop's main area, right of a side panel and between a header and a status bar. */
 const MAIN = { bottom: 872, left: 364, right: 1440, top: 44 };
@@ -28,7 +29,7 @@ const BARE: DropGeometry = { docks: [], main: MAIN, strips: [] };
 const WIDE: Env = {
   belowThreeColumns: false,
   modelOpen: true,
-  roomForTwoViews: true,
+  firstSourceWidth: SOURCE_TWO_VIEWS_PX,
   windowHeight: 900,
 };
 
