@@ -1,0 +1,935 @@
+{
+  "agentLayers": [
+    {
+      "colour": {
+        "by": "field",
+        "field": "energy",
+        "palette": "sequential",
+        "range": [
+          0,
+          9
+        ]
+      },
+      "kind": "particle",
+      "label": "Particles"
+    }
+  ],
+  "kinds": [
+    {
+      "fields": [
+        {
+          "exp": -20,
+          "id": "energy",
+          "init": 0,
+          "t": "conserved"
+        }
+      ],
+      "id": "particle",
+      "patch": false
+    }
+  ],
+  "layers": [
+    {
+      "field": "energy",
+      "kind": "particle",
+      "label": "Energy",
+      "palette": "sequential",
+      "range": [
+        0,
+        9
+      ]
+    }
+  ],
+  "metrics": [
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "found",
+          "value": 0
+        },
+        {
+          "body": [
+            {
+              "k": "bump",
+              "name": "found",
+              "value": {
+                "a": {
+                  "k": "length",
+                  "list": {
+                    "k": "near",
+                    "kind": "particle",
+                    "of": {
+                      "k": "local",
+                      "name": "p"
+                    },
+                    "radius": {
+                      "k": "param",
+                      "name": "radius"
+                    }
+                  }
+                },
+                "b": 1,
+                "k": "arith",
+                "op": "-"
+              }
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "all",
+            "kind": "particle"
+          },
+          "var": "p"
+        }
+      ],
+      "e": {
+        "k": "local",
+        "name": "found"
+      },
+      "id": "contacts"
+    },
+    {
+      "body": [],
+      "e": {
+        "field": "energy",
+        "k": "total",
+        "kind": "particle"
+      },
+      "id": "energy"
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "spheres",
+          "value": {
+            "k": "length",
+            "list": {
+              "k": "all",
+              "kind": "particle"
+            }
+          }
+        },
+        {
+          "k": "let",
+          "name": "mean",
+          "value": {
+            "a": {
+              "field": "energy",
+              "k": "total",
+              "kind": "particle"
+            },
+            "b": {
+              "k": "local",
+              "name": "spheres"
+            },
+            "k": "arith",
+            "op": "/"
+          }
+        },
+        {
+          "k": "let",
+          "name": "squares",
+          "value": 0
+        },
+        {
+          "body": [
+            {
+              "k": "let",
+              "name": "difference",
+              "value": {
+                "a": {
+                  "field": "energy",
+                  "k": "of",
+                  "mote": {
+                    "k": "local",
+                    "name": "p"
+                  }
+                },
+                "b": {
+                  "k": "local",
+                  "name": "mean"
+                },
+                "k": "arith",
+                "op": "-"
+              }
+            },
+            {
+              "k": "bump",
+              "name": "squares",
+              "value": {
+                "a": {
+                  "k": "local",
+                  "name": "difference"
+                },
+                "b": {
+                  "k": "local",
+                  "name": "difference"
+                },
+                "k": "arith",
+                "op": "*"
+              }
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "all",
+            "kind": "particle"
+          },
+          "var": "p"
+        }
+      ],
+      "e": {
+        "a": {
+          "k": "local",
+          "name": "squares"
+        },
+        "b": {
+          "k": "local",
+          "name": "spheres"
+        },
+        "k": "arith",
+        "op": "/"
+      },
+      "id": "spread"
+    }
+  ],
+  "name": "particles",
+  "params": [
+    {
+      "def": 60,
+      "id": "count",
+      "max": 300,
+      "min": 2,
+      "t": "int"
+    },
+    {
+      "def": 2,
+      "id": "dimensions",
+      "max": 4,
+      "min": 1,
+      "t": "int"
+    },
+    {
+      "def": 0.2,
+      "id": "exchange",
+      "max": 1,
+      "min": 0,
+      "t": "real"
+    },
+    {
+      "def": 0.1,
+      "id": "jitter",
+      "max": 1,
+      "min": 0,
+      "t": "real"
+    },
+    {
+      "def": 1.5,
+      "id": "radius",
+      "max": 4,
+      "min": 1,
+      "t": "real"
+    },
+    {
+      "def": 12,
+      "id": "size",
+      "max": 32,
+      "min": 8,
+      "t": "int"
+    },
+    {
+      "def": 0.5,
+      "id": "stiffness",
+      "max": 1,
+      "min": 0,
+      "t": "real"
+    }
+  ],
+  "routines": [
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "half",
+          "value": {
+            "a": {
+              "k": "local",
+              "name": "side"
+            },
+            "b": 2,
+            "k": "arith",
+            "op": "/"
+          }
+        },
+        {
+          "k": "let",
+          "name": "wrapped",
+          "value": {
+            "k": "local",
+            "name": "difference"
+          }
+        },
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "k": "assign",
+                  "name": "wrapped",
+                  "value": {
+                    "a": {
+                      "k": "local",
+                      "name": "difference"
+                    },
+                    "b": {
+                      "k": "local",
+                      "name": "side"
+                    },
+                    "k": "arith",
+                    "op": "-"
+                  }
+                }
+              ],
+              "when": {
+                "a": {
+                  "k": "local",
+                  "name": "difference"
+                },
+                "b": {
+                  "k": "local",
+                  "name": "half"
+                },
+                "k": "cmp",
+                "op": ">"
+              }
+            },
+            {
+              "body": [
+                {
+                  "k": "assign",
+                  "name": "wrapped",
+                  "value": {
+                    "a": {
+                      "k": "local",
+                      "name": "difference"
+                    },
+                    "b": {
+                      "k": "local",
+                      "name": "side"
+                    },
+                    "k": "arith",
+                    "op": "+"
+                  }
+                }
+              ],
+              "when": {
+                "a": {
+                  "k": "local",
+                  "name": "difference"
+                },
+                "b": {
+                  "a": 0,
+                  "b": {
+                    "k": "local",
+                    "name": "half"
+                  },
+                  "k": "arith",
+                  "op": "-"
+                },
+                "k": "cmp",
+                "op": "<"
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        }
+      ],
+      "e": {
+        "k": "local",
+        "name": "wrapped"
+      },
+      "gives": "number",
+      "id": "wrap_delta",
+      "params": [
+        {
+          "name": "difference",
+          "t": "number"
+        },
+        {
+          "name": "side",
+          "t": "number"
+        }
+      ],
+      "t": "reporter",
+      "trivia": {
+        "c": [
+          "The shortest signed difference along a wrapped axis, between minus half and plus half of its length."
+        ]
+      }
+    }
+  ],
+  "rules": [
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "here",
+          "value": {
+            "k": "at",
+            "mote": {
+              "k": "me"
+            }
+          }
+        },
+        {
+          "k": "let",
+          "name": "touching",
+          "value": {
+            "k": "near",
+            "kind": "particle",
+            "of": {
+              "k": "me"
+            },
+            "radius": {
+              "k": "param",
+              "name": "radius"
+            }
+          }
+        },
+        {
+          "k": "let",
+          "name": "others",
+          "value": {
+            "a": {
+              "k": "length",
+              "list": {
+                "k": "local",
+                "name": "touching"
+              }
+            },
+            "b": 1,
+            "k": "arith",
+            "op": "-"
+          }
+        },
+        {
+          "k": "let",
+          "name": "energy",
+          "value": {
+            "field": "energy",
+            "k": "of",
+            "mote": {
+              "k": "me"
+            }
+          }
+        },
+        {
+          "k": "let",
+          "name": "shift",
+          "value": {
+            "items": [],
+            "k": "numbers"
+          }
+        },
+        {
+          "body": [
+            {
+              "k": "append",
+              "name": "shift",
+              "value": 0
+            }
+          ],
+          "count": {
+            "k": "param",
+            "name": "dimensions"
+          },
+          "k": "repeat",
+          "var": "axis"
+        },
+        {
+          "body": [
+            {
+              "clauses": [
+                {
+                  "body": [
+                    {
+                      "k": "let",
+                      "name": "there",
+                      "value": {
+                        "k": "at",
+                        "mote": {
+                          "k": "local",
+                          "name": "other"
+                        }
+                      }
+                    },
+                    {
+                      "k": "let",
+                      "name": "deltas",
+                      "value": {
+                        "items": [],
+                        "k": "numbers"
+                      }
+                    },
+                    {
+                      "k": "let",
+                      "name": "squared",
+                      "value": 0
+                    },
+                    {
+                      "body": [
+                        {
+                          "k": "let",
+                          "name": "delta",
+                          "value": {
+                            "args": [
+                              {
+                                "a": {
+                                  "at": {
+                                    "k": "local",
+                                    "name": "there"
+                                  },
+                                  "axis": {
+                                    "k": "local",
+                                    "name": "axis"
+                                  },
+                                  "k": "coordinate"
+                                },
+                                "b": {
+                                  "at": {
+                                    "k": "local",
+                                    "name": "here"
+                                  },
+                                  "axis": {
+                                    "k": "local",
+                                    "name": "axis"
+                                  },
+                                  "k": "coordinate"
+                                },
+                                "k": "arith",
+                                "op": "-"
+                              },
+                              {
+                                "k": "param",
+                                "name": "size"
+                              }
+                            ],
+                            "k": "call",
+                            "name": "wrap_delta"
+                          }
+                        },
+                        {
+                          "k": "append",
+                          "name": "deltas",
+                          "value": {
+                            "k": "local",
+                            "name": "delta"
+                          }
+                        },
+                        {
+                          "k": "bump",
+                          "name": "squared",
+                          "value": {
+                            "a": {
+                              "k": "local",
+                              "name": "delta"
+                            },
+                            "b": {
+                              "k": "local",
+                              "name": "delta"
+                            },
+                            "k": "arith",
+                            "op": "*"
+                          }
+                        }
+                      ],
+                      "count": {
+                        "k": "param",
+                        "name": "dimensions"
+                      },
+                      "k": "repeat",
+                      "var": "axis"
+                    },
+                    {
+                      "amount": {
+                        "a": {
+                          "a": {
+                            "k": "param",
+                            "name": "exchange"
+                          },
+                          "b": {
+                            "k": "local",
+                            "name": "energy"
+                          },
+                          "k": "arith",
+                          "op": "*"
+                        },
+                        "b": {
+                          "k": "local",
+                          "name": "others"
+                        },
+                        "k": "arith",
+                        "op": "/"
+                      },
+                      "field": "energy",
+                      "from": {
+                        "k": "me"
+                      },
+                      "k": "transfer",
+                      "kind": "particle",
+                      "to": {
+                        "k": "local",
+                        "name": "other"
+                      }
+                    },
+                    {
+                      "clauses": [
+                        {
+                          "body": [
+                            {
+                              "k": "let",
+                              "name": "distance",
+                              "value": {
+                                "fn": "sqrt",
+                                "k": "math",
+                                "x": {
+                                  "k": "local",
+                                  "name": "squared"
+                                }
+                              }
+                            },
+                            {
+                              "k": "let",
+                              "name": "push",
+                              "value": {
+                                "a": {
+                                  "a": {
+                                    "k": "param",
+                                    "name": "stiffness"
+                                  },
+                                  "b": {
+                                    "a": {
+                                      "k": "param",
+                                      "name": "radius"
+                                    },
+                                    "b": {
+                                      "k": "local",
+                                      "name": "distance"
+                                    },
+                                    "k": "arith",
+                                    "op": "-"
+                                  },
+                                  "k": "arith",
+                                  "op": "*"
+                                },
+                                "b": {
+                                  "k": "local",
+                                  "name": "distance"
+                                },
+                                "k": "arith",
+                                "op": "/"
+                              }
+                            },
+                            {
+                              "body": [
+                                {
+                                  "index": {
+                                    "k": "local",
+                                    "name": "axis"
+                                  },
+                                  "k": "setItem",
+                                  "name": "shift",
+                                  "value": {
+                                    "a": {
+                                      "index": {
+                                        "k": "local",
+                                        "name": "axis"
+                                      },
+                                      "k": "item",
+                                      "list": {
+                                        "k": "local",
+                                        "name": "shift"
+                                      }
+                                    },
+                                    "b": {
+                                      "a": {
+                                        "index": {
+                                          "k": "local",
+                                          "name": "axis"
+                                        },
+                                        "k": "item",
+                                        "list": {
+                                          "k": "local",
+                                          "name": "deltas"
+                                        }
+                                      },
+                                      "b": {
+                                        "k": "local",
+                                        "name": "push"
+                                      },
+                                      "k": "arith",
+                                      "op": "*"
+                                    },
+                                    "k": "arith",
+                                    "op": "-"
+                                  }
+                                }
+                              ],
+                              "count": {
+                                "k": "param",
+                                "name": "dimensions"
+                              },
+                              "k": "repeat",
+                              "var": "axis"
+                            }
+                          ],
+                          "when": {
+                            "a": {
+                              "k": "local",
+                              "name": "squared"
+                            },
+                            "b": 0,
+                            "k": "cmp",
+                            "op": ">"
+                          }
+                        }
+                      ],
+                      "k": "if",
+                      "otherwise": []
+                    }
+                  ],
+                  "when": {
+                    "a": {
+                      "k": "slot",
+                      "mote": {
+                        "k": "local",
+                        "name": "other"
+                      }
+                    },
+                    "b": {
+                      "k": "slot",
+                      "mote": {
+                        "k": "me"
+                      }
+                    },
+                    "k": "cmp",
+                    "op": "!="
+                  }
+                }
+              ],
+              "k": "if",
+              "otherwise": []
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "local",
+            "name": "touching"
+          },
+          "var": "other"
+        },
+        {
+          "k": "let",
+          "name": "next",
+          "value": {
+            "items": [],
+            "k": "numbers"
+          }
+        },
+        {
+          "body": [
+            {
+              "k": "append",
+              "name": "next",
+              "value": {
+                "a": {
+                  "a": {
+                    "at": {
+                      "k": "local",
+                      "name": "here"
+                    },
+                    "axis": {
+                      "k": "local",
+                      "name": "axis"
+                    },
+                    "k": "coordinate"
+                  },
+                  "b": {
+                    "index": {
+                      "k": "local",
+                      "name": "axis"
+                    },
+                    "k": "item",
+                    "list": {
+                      "k": "local",
+                      "name": "shift"
+                    }
+                  },
+                  "k": "arith",
+                  "op": "+"
+                },
+                "b": {
+                  "a": {
+                    "a": {
+                      "a": {
+                        "k": "random"
+                      },
+                      "b": 2,
+                      "k": "arith",
+                      "op": "*"
+                    },
+                    "b": 1,
+                    "k": "arith",
+                    "op": "-"
+                  },
+                  "b": {
+                    "k": "param",
+                    "name": "jitter"
+                  },
+                  "k": "arith",
+                  "op": "*"
+                },
+                "k": "arith",
+                "op": "+"
+              }
+            }
+          ],
+          "count": {
+            "k": "param",
+            "name": "dimensions"
+          },
+          "k": "repeat",
+          "var": "axis"
+        },
+        {
+          "k": "move",
+          "to": {
+            "k": "local",
+            "name": "next"
+          }
+        }
+      ],
+      "mode": "sync",
+      "name": "share",
+      "on": "particle",
+      "trivia": {
+        "c": [
+          "Every sphere reads the positions and energy from the start of the tick: it passes a share of its energy to each sphere within its radius, pushes away from those it overlaps, and moves by the push and a small jitter."
+        ]
+      }
+    }
+  ],
+  "setup": {
+    "body": [
+      {
+        "body": [
+          {
+            "k": "let",
+            "name": "point",
+            "value": {
+              "items": [],
+              "k": "numbers"
+            }
+          },
+          {
+            "body": [
+              {
+                "k": "append",
+                "name": "point",
+                "value": {
+                  "a": {
+                    "k": "random"
+                  },
+                  "b": {
+                    "k": "param",
+                    "name": "size"
+                  },
+                  "k": "arith",
+                  "op": "*"
+                }
+              }
+            ],
+            "count": {
+              "k": "param",
+              "name": "dimensions"
+            },
+            "k": "repeat",
+            "var": "axis"
+          },
+          {
+            "at": {
+              "k": "local",
+              "name": "point"
+            },
+            "fields": [],
+            "k": "spawn",
+            "kind": "particle"
+          }
+        ],
+        "count": {
+          "k": "param",
+          "name": "count"
+        },
+        "k": "repeat",
+        "var": "placed"
+      },
+      {
+        "body": [
+          {
+            "field": "energy",
+            "k": "set",
+            "mote": {
+              "k": "local",
+              "name": "p"
+            },
+            "value": {
+              "fn": "floor",
+              "k": "math",
+              "x": {
+                "a": {
+                  "k": "random"
+                },
+                "b": 10,
+                "k": "arith",
+                "op": "*"
+              }
+            }
+          }
+        ],
+        "k": "each",
+        "list": {
+          "k": "all",
+          "kind": "particle"
+        },
+        "var": "p"
+      }
+    ],
+    "salt": 24398,
+    "trivia": {
+      "c": [
+        "The spheres scatter over the space, each with a whole number of units of energy below ten."
+      ]
+    }
+  },
+  "space": {
+    "bin": {
+      "k": "param",
+      "name": "radius"
+    },
+    "dimensions": {
+      "k": "param",
+      "name": "dimensions"
+    },
+    "edge": "torus",
+    "extent": {
+      "k": "param",
+      "name": "size"
+    },
+    "shape": "continuous"
+  },
+  "title": "Soft spheres in a wrapped space of one to four dimensions push apart where they overlap and share a conserved energy with the spheres within their radius.",
+  "v": 2
+}

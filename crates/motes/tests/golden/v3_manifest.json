@@ -1575,6 +1575,95 @@
         "ticks": 300
       }
     },
+    "particles": {
+      "1": {
+        "agents": [
+          {
+            "colour": "8cbd0f7a81b5f07d",
+            "count": 60,
+            "heading": "cbf29ce484222325",
+            "kind": "particle",
+            "positions": "246ff907ae072def",
+            "size": "cbf29ce484222325",
+            "slots": "bb3ed48290314bf0"
+          }
+        ],
+        "metrics": {
+          "contacts": {
+            "bits": "4052800000000000",
+            "value": 74
+          },
+          "energy": {
+            "bits": "406cc00000000000",
+            "value": 230
+          },
+          "spread": {
+            "bits": "3ff2d33982aefec0",
+            "value": 1.176568518145288
+          }
+        },
+        "seed": 1,
+        "ticks": 100
+      },
+      "2": {
+        "agents": [
+          {
+            "colour": "2c6ef591989306e1",
+            "count": 60,
+            "heading": "cbf29ce484222325",
+            "kind": "particle",
+            "positions": "c7ca8959e13ad153",
+            "size": "cbf29ce484222325",
+            "slots": "bb3ed48290314bf0"
+          }
+        ],
+        "metrics": {
+          "contacts": {
+            "bits": "4057000000000000",
+            "value": 92
+          },
+          "energy": {
+            "bits": "4071f00000000000",
+            "value": 287
+          },
+          "spread": {
+            "bits": "3ff9526f0bad6fb5",
+            "value": 1.5826254326011455
+          }
+        },
+        "seed": 2,
+        "ticks": 100
+      },
+      "3": {
+        "agents": [
+          {
+            "colour": "5ef37eaa13da5ccb",
+            "count": 60,
+            "heading": "cbf29ce484222325",
+            "kind": "particle",
+            "positions": "2c948796089fca43",
+            "size": "cbf29ce484222325",
+            "slots": "bb3ed48290314bf0"
+          }
+        ],
+        "metrics": {
+          "contacts": {
+            "bits": "4051800000000000",
+            "value": 70
+          },
+          "energy": {
+            "bits": "406f000000000000",
+            "value": 248
+          },
+          "spread": {
+            "bits": "3ff786825db4a730",
+            "value": 1.4703391704919788
+          }
+        },
+        "seed": 3,
+        "ticks": 100
+      }
+    },
     "percolation": {
       "1": {
         "agents": [],
