@@ -3,6 +3,7 @@
 //! Requests are Python dicts and lists written to JSON text by the standard library's `json.dumps` (which keeps `-0.0` and every double's digits) and read by the engine; results are the engine's JSON text read back by `json.loads`, so every float keeps its bits and the data matches the other bindings key for key. The work is [`motes_host`]'s, shared with the WebAssembly package. Model runs release the interpreter lock.
 
 use crate::errors::{ValidCellId, lock_mutex, py_result};
+use crate::world::Stroke;
 use motes::search::parameter::Values;
 use motes::search::run::EvaluationRecord;
 use motes::{CellId, Error};
@@ -229,6 +230,11 @@ impl ModelWorld {
     }
 
     /// The living motes of the agent layer at `index`: `slots`, flattened `positions`, and the `colour`, `size` and flattened `heading` fields the layer draws (each empty when the layer has none).
+    /// The drawing of the primary world (tier 0 of an atlas): every stroke drawn and not cleared, in the order drawn.
+    fn strokes(&self) -> PyResult<Vec<Stroke>> {
+        self.with(|world| Ok(world.strokes()?.iter().map(Stroke::from).collect()))
+    }
+
     fn agents<'py>(&self, py: Python<'py>, index: usize) -> PyResult<Bound<'py, PyDict>> {
         let agents = self.with(|world| world.agents(index))?;
         let data = PyDict::new(py);

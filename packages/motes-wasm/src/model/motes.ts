@@ -138,6 +138,26 @@ export class MoteHandle {
     access.moveTo(this[KIND], this[SLOT], isPoint(target) ? target : space.centreOf(target.slot));
   }
 
+  penDown(): void {
+    current().access.pen(this[KIND], this[SLOT], { to: "down" });
+  }
+
+  penUp(): void {
+    current().access.pen(this[KIND], this[SLOT], { to: "up" });
+  }
+
+  setPenColour(colour: number): void {
+    current().access.pen(this[KIND], this[SLOT], { colour, to: "colour" });
+  }
+
+  setPenWidth(width: number): void {
+    current().access.pen(this[KIND], this[SLOT], { to: "width", width });
+  }
+
+  clearDrawing(): void {
+    current().access.pen(this[KIND], this[SLOT], { to: "clear" });
+  }
+
   /**
    * Checks the mote is a patch.
    * @param declaration - The model's declaration.

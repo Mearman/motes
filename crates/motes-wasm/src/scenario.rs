@@ -4,6 +4,7 @@
 
 use crate::cell::{opt_cell_to_js, parse_cell_id, parse_safe_u64, u64_to_js};
 use crate::host::to_js;
+use crate::pass::pack_strokes;
 use motes::model::AgentData;
 use motes::search::parameter::Values;
 use motes::search::run::EvaluationRecord;
@@ -218,6 +219,15 @@ impl EngineModelWorld {
     /// A `RangeError` for an index past the last agent layer.
     pub fn agents(&mut self, index: usize) -> Result<EngineAgents, JsValue> {
         Ok(EngineAgents { inner: engine(self.inner.agents(index))? })
+    }
+
+    /// The drawing of the primary world, each stroke as its mote, tick, colour and width followed by its start and end: `4 + 2 * dimensions` numbers a stroke.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` if an atlas has no tier 0.
+    pub fn strokes(&self) -> Result<Vec<f64>, JsValue> {
+        engine(self.inner.strokes().map(pack_strokes))
     }
 
     /// The ticks computed so far.

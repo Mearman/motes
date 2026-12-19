@@ -229,6 +229,13 @@ export interface EngineAtlasHandle {
     centre: Float64Array,
     radius: number,
   ) => Float64Array;
+  tierPen: (tier: number, kind: string, slot: number) => Float64Array;
+  tierPenDown: (tier: number, kind: string, slot: number) => void;
+  tierPenUp: (tier: number, kind: string, slot: number) => void;
+  tierSetPenColour: (tier: number, kind: string, slot: number, colour: number) => void;
+  tierSetPenWidth: (tier: number, kind: string, slot: number, width: number) => void;
+  tierClearDrawing: (tier: number, kind: string, slot: number) => void;
+  tierStrokes: (tier: number) => Float64Array;
   watermarks: () => Float64Array;
   serialise: () => Uint8Array;
   load: (bytes: Uint8Array) => void;
@@ -273,6 +280,7 @@ export interface EngineModelWorldHandle {
   layers: () => readonly LayerSpec[];
   agentLayers: () => readonly AgentLayerSpec[];
   agents: (index: number) => EngineAgentsHandle;
+  strokes: () => Float64Array;
   run: (ticks: number) => void;
   metrics: () => Metrics;
   serialise: () => Uint8Array;

@@ -3,6 +3,8 @@ import type { EngineModelWorldHandle, EngineSpaceDescriptionHandle } from "./eng
 import { assertCellId } from "./functions.ts";
 import { toEngineJson } from "./json.ts";
 import type { OrbitalBodyKind } from "./space.ts";
+import { unpackStrokes } from "./world.ts";
+import type { Stroke } from "./world.ts";
 
 /** The value of a parameter: a number for real and integer parameters, a number or a text for a choice. */
 export type ParameterValue = number | string;
@@ -319,6 +321,11 @@ export interface ModelWorld extends Disposable {
    * @throws RangeError for an index past the last agent layer.
    */
   agentData: (index: number) => AgentData;
+  /**
+   * The drawing of the primary tier: every stroke drawn and not cleared, in the order drawn.
+   * @returns The strokes.
+   */
+  strokes: () => readonly Stroke[];
 }
 
 /** The default number of ticks of `step`. */
@@ -425,6 +432,7 @@ function modelWorld(handle: Readonly<EngineModelWorldHandle>): ModelWorld {
     step: (ticks = ONE_TICK) => {
       handle.run(ticks);
     },
+    strokes: () => unpackStrokes(handle.strokes(), handle.dimensions()),
     [Symbol.dispose]: () => {
       handle.free();
     },
