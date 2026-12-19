@@ -405,6 +405,34 @@
     }
   },
   {
+    "fragment": "3.eyJtIjoicGFydGljbGVzIiwicCI6eyJjb3VudCI6NjAsImRpbWVuc2lvbnMiOjIsImV4Y2hhbmdlIjowLjIsImppdHRlciI6MC4xLCJyYWRpdXMiOjEuNSwic2l6ZSI6MTIsInN0aWZmbmVzcyI6MC41fSwicyI6MSwidCI6MCwidiI6eyJhIjpbMCwxXSwiZiI6WzQsNF0sImwiOjB9fQ",
+    "fromModel": true,
+    "model": "particles",
+    "name": "particles defaults",
+    "seed": 1,
+    "tick": 0,
+    "values": {
+      "count": 60,
+      "dimensions": 2,
+      "exchange": 0.2,
+      "jitter": 0.1,
+      "radius": 1.5,
+      "size": 12,
+      "stiffness": 0.5
+    },
+    "view": {
+      "axes": [
+        0,
+        1
+      ],
+      "fixed": [
+        4,
+        4
+      ],
+      "layer": 0
+    }
+  },
+  {
     "fragment": "3.eyJtIjoicGVyY29sYXRpb24iLCJwIjp7Im9jY3VwYXRpb24iOjAuNiwic2l6ZSI6NDh9LCJzIjoxLCJ0IjowLCJ2Ijp7ImEiOlswLDFdLCJmIjpbMjQsMjRdLCJsIjowfX0",
     "fromModel": true,
     "model": "percolation",
