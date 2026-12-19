@@ -14,6 +14,7 @@ Each kind of space has its own view:
 - A lattice of three axes opens as a `volume3d` box of cells to orbit, cut away and click.
 - A lattice of four axes opens as a `volume4d` box with a slider that plays through the fourth axis.
 - The planet's geodesic sphere opens as a `globe` of its own cells.
+- A continuous space opens as the lattice of its bins: a box in three or four dimensions, a slice in one or two, with each free mote at its own coordinates.
 - Every model also keeps its `slice`: a cut through two chosen axes, a sphere's map, or an unwrapped topopolis river grid.
 
 [`viewer.md`](viewer.md) describes the modes and how they are drawn. A legend switches the patches and each agent layer on and off in every view. Clicking a cell or an agent reads out its coordinates and values in the `inspector` tab.

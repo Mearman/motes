@@ -1,6 +1,8 @@
 import { cos, sin } from "@mearman/motes-wasm";
 import type {
   Cell,
+  ContinuousAxisSummary,
+  ContinuousSpace,
   CubicLattice,
   HexLattice,
   LayerData,
@@ -84,6 +86,76 @@ type Shape =
   | { readonly kind: "strip"; readonly cellCount: number }
   | { readonly kind: "topopolis"; readonly segments: number; readonly world: ModelWorld };
 
+/** The bins of a continuous space along each axis and the bin at integer bin coordinates, which a slice and a box lay out as a lattice's cells. */
+interface BinGrid {
+  readonly sizes: readonly number[];
+  readonly cellAt: (coordinates: readonly number[]) => Cell | undefined;
+}
+
+const FLOAT_BYTES = 8;
+/** One unit in the last place of a double's bits. */
+const ONE_ULP = 1n;
+
+/**
+ * The largest double below a positive finite one.
+ * @param value - The double.
+ * @returns The next double down.
+ */
+function nextDown(value: number): number {
+  const view = new DataView(new ArrayBuffer(FLOAT_BYTES));
+  view.setFloat64(0, value);
+  view.setBigUint64(0, view.getBigUint64(0) - ONE_ULP);
+
+  return view.getFloat64(0);
+}
+
+/**
+ * The bins of a continuous space's axes and the bin at given bin coordinates, as the engine numbers them: along each axis the bin of the largest coordinate below the extent is the last one, and the first axis varies fastest.
+ * @param axes - The axes.
+ * @param bin - The side of a bin.
+ * @returns The grid.
+ */
+export function binGrid(axes: readonly ContinuousAxisSummary[], bin: number): BinGrid {
+  const sizes = axes.map((axis) => Math.floor(nextDown(axis.extent) / bin) + 1);
+
+  return {
+    cellAt: (coordinates) => {
+      let cell = 0;
+      let stride = 1;
+      for (const [axis, size] of sizes.entries()) {
+        const index = coordinates[axis];
+        if (index === undefined || !Number.isInteger(index) || index < 0 || index >= size) {
+          return undefined;
+        }
+        cell += index * stride;
+        stride *= size;
+      }
+
+      return cell;
+    },
+    sizes,
+  };
+}
+
+/**
+ * The bin grid of a continuous space or of a model's world built on one.
+ * @param source - The space, or a registered model's world.
+ * @returns The grid, or `undefined` for a space that is not continuous.
+ */
+export function continuousGrid(source: Sliceable): BinGrid | undefined {
+  if (isModelWorld(source)) {
+    const { spaceKind } = source.space();
+
+    return spaceKind.kind === "continuous" ? binGrid(spaceKind.axes, spaceKind.bin) : undefined;
+  }
+
+  return isContinuous(source) ? binGrid(source.axes, source.bin) : undefined;
+}
+
+function isContinuous(space: Space): space is ContinuousSpace {
+  return "bin" in space && "foldPoint" in space;
+}
+
 function isModelWorld(source: Sliceable): source is ModelWorld {
   return "layerData" in source;
 }
@@ -118,6 +190,12 @@ function noSlice(): RangeError {
 
 function modelShape(world: ModelWorld): Shape {
   const { axisSizes: sizes, cellCount, dimensions, spaceKind } = world.space();
+  // Before the guesses from the number of coordinates below: a continuous space of three dimensions is not a sphere.
+  if (spaceKind.kind === "continuous") {
+    const grid = binGrid(spaceKind.axes, spaceKind.bin);
+
+    return { cellAt: grid.cellAt, kind: "lattice", sizes: grid.sizes };
+  }
   if (spaceKind.kind === "topopolis" || spaceKind.kind === "orbitalSystem") {
     const segments =
       spaceKind.kind === "topopolis" ? spaceKind.segments : Math.max(1, sizes[0] ?? 1);
@@ -151,6 +229,11 @@ function shapeOf(source: Sliceable): Shape {
   }
   if (isCubic(source)) {
     return { cellAt: source.cellAt, kind: "lattice", sizes: source.axes.map((axis) => axis.size) };
+  }
+  if (isContinuous(source)) {
+    const grid = binGrid(source.axes, source.bin);
+
+    return { cellAt: grid.cellAt, kind: "lattice", sizes: grid.sizes };
   }
   if (isHex(source)) {
     return { kind: "hex", lattice: source };
@@ -271,11 +354,15 @@ function sphereLayout(
 }
 
 /**
- * The number of cells along each axis of a cubic lattice, which tells an interface how many axes a slice can choose from.
+ * The number of cells along each axis of a cubic lattice, or of bins along each axis of a continuous space, which tells an interface how many axes a slice can choose from.
  * @param source - The space, or a registered model's world.
- * @returns The sizes in axis order, or an empty list for a space that is not a cubic lattice.
+ * @returns The sizes in axis order, or an empty list for a space that is neither.
  */
 export function axisSizes(source: Sliceable): number[] {
+  const grid = continuousGrid(source);
+  if (grid !== undefined) {
+    return [...grid.sizes];
+  }
   if (isModelWorld(source)) {
     return [...source.space().axisSizes];
   }

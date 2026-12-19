@@ -2,7 +2,7 @@ import type { LayerSpec, ModelWorld, PaletteName, SpaceKind } from "@mearman/mot
 import { clampCamera } from "./camera.ts";
 import type { OrbitCamera, Ray, Vector3 } from "./camera.ts";
 import { colourise, extent } from "./palettes.ts";
-import { axisSizes } from "./slice.ts";
+import { axisSizes, continuousGrid } from "./slice.ts";
 import type { SliceLayout, Sliceable } from "./slice.ts";
 
 /**
@@ -215,9 +215,9 @@ export interface VolumeLayout extends SliceLayout {
 
 /**
  * Chooses which cell each position of a box shows: position (x, y, z) is entry `x + nx * (y + ny * z)`, at coordinate x along the first drawn axis, y along the second and z along the third, and the view's `fixed` coordinate along every other axis.
- * @param world - The model's world, whose space is a lattice of three or more axes.
+ * @param world - The model's world, whose space is a lattice of three or more axes or a continuous space of three or more dimensions, whose bins are laid out as a lattice's cells.
  * @param axes - The three drawn axes.
- * @param fixed - One coordinate per lattice axis; the entries at the drawn axes are ignored.
+ * @param fixed - One coordinate per lattice axis, or bin coordinate per continuous axis; the entries at the drawn axes are ignored.
  * @returns The layout.
  * @throws RangeError when the space has fewer than three axes, the axes are not three different axes of the lattice, or a fixed coordinate is outside its axis.
  */
@@ -226,7 +226,11 @@ export function volumeLayout(
   axes: readonly [number, number, number],
   fixed: readonly number[],
 ): VolumeLayout {
-  const sizes = world.space().axisSizes;
+  const sizes = axisSizes(world);
+  // A continuous space's cells are its bins, found by their bin coordinates; a lattice cell is at its own coordinates.
+  const grid = continuousGrid(world);
+  const cellAt = (coordinates: readonly number[]): number | undefined =>
+    grid === undefined ? world.cellContaining(coordinates) : grid.cellAt(coordinates);
   if (sizes.length < VOLUME_AXES) {
     throw new RangeError("a volume needs a lattice of three or more axes");
   }
@@ -253,7 +257,7 @@ export function volumeLayout(
         point[a] = x;
         point[b] = y;
         point[c] = z;
-        const cell = world.cellContaining(point);
+        const cell = cellAt(point);
         if (cell === undefined) {
           throw new RangeError("a volume coordinate fell outside the lattice");
         }

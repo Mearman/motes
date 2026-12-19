@@ -1,6 +1,7 @@
 import { asin, atan2, cos, sin } from "@mearman/motes-wasm";
 import type { AgentData, AgentLayerSpec, ModelWorld } from "@mearman/motes-wasm";
 import { categoricalClassCount, paletteColour } from "./palettes.ts";
+import { axisSizes } from "./slice.ts";
 import type { SliceChoice, SliceLayout } from "./slice.ts";
 
 /**
@@ -12,6 +13,8 @@ import type { SliceChoice, SliceLayout } from "./slice.ts";
  * - `cells`: any other space with a strip of cells (a network): a mote sits at the centre of its cell's pixel.
  * - `volume`: a box of a lattice of three or more axes over three drawn axes (`volumeLayout`); a mote sits within its cell by its offset along each drawn axis, in box coordinates where cell (x, y, z) spans [x, x + 1) along each axis.
  * - `globe`: a geodesic sphere drawn as a globe; a mote sits at its own point of the unit sphere.
+ *
+ * On a continuous space `lattice`, `line` and `volume` carry the side of its bins, which are the cells drawn: a mote sits at its own coordinates in units of a bin, so pixel or box cell `i` along an axis spans the coordinates from `i` bins to `i + 1`.
  */
 export type AgentPlane =
   | { readonly kind: "cells" }
@@ -20,9 +23,15 @@ export type AgentPlane =
       readonly kind: "volume";
       readonly axes: readonly [number, number, number];
       readonly size: readonly [number, number, number];
+      readonly bin?: number;
     }
-  | { readonly kind: "lattice"; readonly across: number; readonly down: number }
-  | { readonly kind: "line" }
+  | {
+      readonly kind: "lattice";
+      readonly across: number;
+      readonly down: number;
+      readonly bin?: number;
+    }
+  | { readonly kind: "line"; readonly bin?: number }
   | { readonly kind: "sphere" };
 
 /** What projecting motes onto a slice needs to know of the space and the picture. */
@@ -104,12 +113,14 @@ export function agentProjection(
   layout: SliceLayout,
   choice: SliceChoice,
 ): AgentProjection {
-  const { axisSizes, cellCount, dimensions } = world.space();
+  const { cellCount, dimensions, spaceKind } = world.space();
+  const sizes = axisSizes(world);
+  const bin = spaceKind.kind === "continuous" ? { bin: spaceKind.bin } : {};
   let plane: AgentPlane = { kind: "cells" };
-  if (axisSizes.length === 1) {
-    plane = { kind: "line" };
-  } else if (axisSizes.length > 1) {
-    plane = { across: choice.axes[0], down: choice.axes[1], kind: "lattice" };
+  if (sizes.length === 1) {
+    plane = { kind: "line", ...bin };
+  } else if (sizes.length > 1) {
+    plane = { across: choice.axes[0], down: choice.axes[1], kind: "lattice", ...bin };
   } else if (dimensions === SPHERE_DIMENSIONS) {
     plane = { kind: "sphere" };
   }
@@ -135,14 +146,15 @@ export function agentVolumeProjection(
   layout: SliceLayout & { readonly size: readonly [number, number, number] },
   axes: readonly [number, number, number],
 ): AgentProjection {
-  const { cellCount, dimensions } = world.space();
+  const { cellCount, dimensions, spaceKind } = world.space();
+  const bin = spaceKind.kind === "continuous" ? { bin: spaceKind.bin } : {};
 
   return {
     cellContaining: (point) => world.cellContaining(point),
     dimensions,
     layout,
     pixelOf: pixelsOfCells(layout, cellCount),
-    plane: { axes, kind: "volume", size: layout.size },
+    plane: { axes, kind: "volume", size: layout.size, ...bin },
   };
 }
 
@@ -176,6 +188,21 @@ function at(values: ArrayLike<number>, index: number): number {
 /** The offset of a coordinate from the centre of the cell containing it: in [-0.5, 0.5), as the engine rounds a coordinate to its cell half up. */
 function offsetFromCentre(coordinate: number): number {
   return coordinate - Math.round(coordinate);
+}
+
+/**
+ * Where a coordinate lies across the cell holding it, from 0 at the cell's low edge to 1 at its high edge: a lattice cell is centred on its integer coordinate, and a bin of a continuous space starts at a whole number of bins.
+ * @param coordinate - The coordinate.
+ * @param bin - The side of a bin of a continuous space, or `undefined` for a lattice.
+ * @returns The fraction.
+ */
+function acrossCell(coordinate: number, bin: number | undefined): number {
+  if (bin === undefined) {
+    return HALF + offsetFromCentre(coordinate);
+  }
+  const bins = coordinate / bin;
+
+  return bins - Math.floor(bins);
 }
 
 /** A point on the picture and the two unit directions there along which a heading's components are read, or `undefined` for a mote the slice does not show; in a box or on a globe also the depth and its heading component. */
@@ -256,9 +283,9 @@ function place(point: readonly number[], frame: AgentProjection): Placed | undef
       across: (heading) => at(heading, a),
       deep: (heading) => at(heading, c),
       down: (heading) => at(heading, b),
-      x: (pixel % nx) + HALF + offsetFromCentre(at(point, a)),
-      y: (Math.floor(pixel / nx) % ny) + HALF + offsetFromCentre(at(point, b)),
-      z: Math.floor(pixel / (nx * ny)) + HALF + offsetFromCentre(at(point, c)),
+      x: (pixel % nx) + acrossCell(at(point, a), plane.bin),
+      y: (Math.floor(pixel / nx) % ny) + acrossCell(at(point, b), plane.bin),
+      z: Math.floor(pixel / (nx * ny)) + acrossCell(at(point, c), plane.bin),
     };
   }
   const { width } = frame.layout;
@@ -270,15 +297,15 @@ function place(point: readonly number[], frame: AgentProjection): Placed | undef
     return {
       across: (heading) => at(heading, across),
       down: (heading) => at(heading, down),
-      x: column + HALF + offsetFromCentre(at(point, across)),
-      y: row + HALF + offsetFromCentre(at(point, down)),
+      x: column + acrossCell(at(point, across), plane.bin),
+      y: row + acrossCell(at(point, down), plane.bin),
     };
   }
   if (plane.kind === "line") {
     return {
       across: (heading) => at(heading, 0),
       down: () => 0,
-      x: column + HALF + offsetFromCentre(at(point, 0)),
+      x: column + acrossCell(at(point, 0), plane.bin),
       y: row + HALF,
     };
   }
