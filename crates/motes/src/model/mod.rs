@@ -47,6 +47,7 @@ pub mod sugarscape;
 pub mod termites;
 pub mod terrain_dig;
 pub mod traffic;
+pub mod trails;
 pub mod virus;
 pub mod voting;
 pub mod watershed;
@@ -877,6 +878,7 @@ pub fn models() -> Result<Vec<ModelDefinition>> {
         termites::termites()?,
         terrain_dig::terrain_dig()?,
         traffic::traffic()?,
+        trails::trails()?,
         virus::virus()?,
         voting::voting()?,
         watershed::watershed()?,

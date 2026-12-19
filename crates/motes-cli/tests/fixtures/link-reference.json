@@ -814,6 +814,32 @@
     }
   },
   {
+    "fragment": "3.eyJtIjoidHJhaWxzIiwicCI6eyJzaXplIjozMiwidHJhaWwiOjYwLCJ0dXJuIjowLjI1LCJ3YWxrZXJzIjoxNiwid2lkdGgiOjAuM30sInMiOjEsInQiOjAsInYiOnsiYSI6WzAsMV0sImYiOlsxNiwxNl0sImwiOjB9fQ",
+    "fromModel": true,
+    "model": "trails",
+    "name": "trails defaults",
+    "seed": 1,
+    "tick": 0,
+    "values": {
+      "size": 32,
+      "trail": 60,
+      "turn": 0.25,
+      "walkers": 16,
+      "width": 0.3
+    },
+    "view": {
+      "axes": [
+        0,
+        1
+      ],
+      "fixed": [
+        16,
+        16
+      ],
+      "layer": 0
+    }
+  },
+  {
     "fragment": "3.eyJtIjoidmlydXMiLCJwIjp7ImluaXRpYWxfaW5mZWN0ZWQiOjQsIm5vZGVzIjo0MDAsInJlYWNoIjoyLCJyZWNvdmVyeSI6MC4xLCJyZXdpcmluZyI6MC4wNSwidHJhbnNtaXNzaW9uIjowLjI1fSwicyI6MSwidCI6MCwidiI6eyJhIjpbMCwwXSwiZiI6W10sImwiOjB9fQ",
     "fromModel": true,
     "model": "virus",
