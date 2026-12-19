@@ -158,6 +158,14 @@ export type DeclaredLayer = Omit<LayerSpec, "range"> & {
   readonly range: "auto" | readonly [LayerBound, LayerBound];
 };
 
+/** A change to a mote's pen, as a rule or the setup asks for it. */
+export type PenChange =
+  | { readonly to: "down" }
+  | { readonly to: "up" }
+  | { readonly to: "colour"; readonly colour: number }
+  | { readonly to: "width"; readonly width: number }
+  | { readonly to: "clear" };
+
 /** What a callback may do to the world it runs in; each member refuses what its callback may not do. */
 export interface Access {
   readonly tick: () => number;
@@ -171,6 +179,8 @@ export interface Access {
   readonly spawn: (kind: string, init: SpawnInit) => void;
   readonly kill: (kind: string, slot: number) => void;
   readonly moveTo: (kind: string, slot: number, point: readonly number[]) => void;
+  /** Changes a mote's pen: in a rule only the visited mote's, in the setup any mote's. */
+  readonly pen: (kind: string, slot: number, change: PenChange) => void;
   readonly transfer: (field: FieldRef, from: number, to: number, amount: number) => void;
   readonly slots: (kind: string) => readonly number[];
   readonly count: (kind: string) => number;

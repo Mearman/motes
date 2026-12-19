@@ -3,8 +3,8 @@ import type { EngineAtlasAccessHandle, EngineAtlasHandle } from "./engine.ts";
 import { assertCellId } from "./functions.ts";
 import { toEngineJson } from "./json.ts";
 import type { Cell } from "./space.ts";
-import { Binding, buildEngineSpec, packSignalArgs } from "./world.ts";
-import type { Signal, SpawnInit, WorldSpec } from "./world.ts";
+import { Binding, buildEngineSpec, packSignalArgs, unpackPen, unpackStrokes } from "./world.ts";
+import type { Pen, Signal, SpawnInit, Stroke, WorldSpec } from "./world.ts";
 
 const WATERMARK_STRIDE = 3;
 
@@ -100,6 +100,20 @@ export interface Atlas extends Disposable {
     centre: readonly number[],
     radius: number,
   ) => readonly Cell[];
+  /** The pen of a living mote of a kind in a tier. */
+  tierPen: (tier: number, kind: string, slot: Cell) => Pen;
+  /** Lowers the pen of a mote of a kind in a tier, so its moves draw strokes. */
+  tierPenDown: (tier: number, kind: string, slot: Cell) => void;
+  /** Raises the pen of a mote of a kind in a tier, so its moves draw nothing. */
+  tierPenUp: (tier: number, kind: string, slot: Cell) => void;
+  /** Sets the colour of the pen of a mote of a kind in a tier, a whole number from 0 below 2^32. */
+  tierSetPenColour: (tier: number, kind: string, slot: Cell, colour: number) => void;
+  /** Sets the width of the pen of a mote of a kind in a tier, finite and positive. */
+  tierSetPenWidth: (tier: number, kind: string, slot: Cell, width: number) => void;
+  /** Removes every stroke a mote of a kind in a tier has drawn. */
+  tierClearDrawing: (tier: number, kind: string, slot: Cell) => void;
+  /** The drawing of a tier: every stroke drawn and not cleared, in the order drawn. */
+  tierStrokes: (tier: number) => readonly Stroke[];
   watermarks: () => readonly WatermarkEntry[];
   serialise: () => Uint8Array;
   load: (bytes: Uint8Array) => void;
@@ -153,7 +167,22 @@ function unpackWatermarks(packed: Readonly<Float64Array>): WatermarkEntry[] {
   return entries;
 }
 
-function wrapAtlas(handle: Readonly<EngineAtlasHandle>): Atlas {
+/**
+ * Wraps the engine's atlas.
+ * @param handle - The engine's atlas.
+ * @param dimensions - The coordinates of a point of each tier's space, by tier.
+ * @returns The atlas.
+ */
+function wrapAtlas(handle: Readonly<EngineAtlasHandle>, dimensions: readonly number[]): Atlas {
+  const dimensionsOf = (tier: number): number => {
+    const found = dimensions[tier];
+    if (found === undefined) {
+      throw new RangeError(`the atlas has no tier ${String(tier)}`);
+    }
+
+    return found;
+  };
+
   return {
     load: (bytes) => {
       handle.load(bytes);
@@ -188,6 +217,24 @@ function wrapAtlas(handle: Readonly<EngineAtlasHandle>): Atlas {
     tierWithinRadius: (tier, kind, centre, radius) => [
       ...handle.tierWithinRadius(tier, kind, Float64Array.from(centre), radius),
     ],
+    tierClearDrawing: (tier, kind, slot) => {
+      handle.tierClearDrawing(tier, kind, assertCellId(slot, "slot"));
+    },
+    tierPen: (tier, kind, slot) =>
+      unpackPen(handle.tierPen(tier, kind, assertCellId(slot, "slot"))),
+    tierPenDown: (tier, kind, slot) => {
+      handle.tierPenDown(tier, kind, assertCellId(slot, "slot"));
+    },
+    tierPenUp: (tier, kind, slot) => {
+      handle.tierPenUp(tier, kind, assertCellId(slot, "slot"));
+    },
+    tierSetPenColour: (tier, kind, slot, colour) => {
+      handle.tierSetPenColour(tier, kind, assertCellId(slot, "slot"), colour);
+    },
+    tierSetPenWidth: (tier, kind, slot, width) => {
+      handle.tierSetPenWidth(tier, kind, assertCellId(slot, "slot"), width);
+    },
+    tierStrokes: (tier) => unpackStrokes(handle.tierStrokes(tier), dimensionsOf(tier)),
     tierPositionOf: (tier, kind, slot) => [
       ...handle.tierPositionOf(tier, kind, assertCellId(slot, "slot")),
     ],
@@ -275,7 +322,10 @@ function buildAtlas(spec: Readonly<AtlasSpec>, snapshot: Uint8Array | undefined)
       binding.bind(handle.tierPass(tier));
     }
 
-    return wrapAtlas(handle);
+    return wrapAtlas(
+      handle,
+      spec.tiers.map((tier) => tier.space.dimensions),
+    );
   } finally {
     engineAtlasSpec.free();
   }

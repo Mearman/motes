@@ -5,6 +5,7 @@ use crate::cell::{
     unpack_signal,
 };
 use crate::host::{Host, host_threw, run_with_atlas_hosts, to_js};
+use crate::pass::{pack_pen, pack_strokes, parse_colour};
 use crate::world::EngineSpec;
 use js_sys::Function;
 use motes::hierarchy::{Atlas, AtlasSpec, LedgerBinding, TierCoupling};
@@ -736,6 +737,100 @@ impl EngineAtlas {
         self.enter(|atlas| {
             atlas.tier(tier)?.within_radius(kind, centre, radius).and_then(cells_to_js)
         })
+    }
+
+    /// The pen of a living mote of `tier` as `[down, colour, width]`, `down` 1 or 0.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` for an unknown tier or kind or a slot that holds no living mote of it.
+    #[wasm_bindgen(js_name = tierPen)]
+    pub fn tier_pen(&mut self, tier: usize, kind: &str, slot: f64) -> Result<Vec<f64>, JsValue> {
+        let slot = js_result(parse_cell_id(slot, "slot"))?;
+        self.enter(|atlas| atlas.tier(tier)?.pen(kind, slot).map(pack_pen))
+    }
+
+    /// Lowers the pen of a mote of `tier`.
+    ///
+    /// # Errors
+    ///
+    /// As `tierPen`.
+    #[wasm_bindgen(js_name = tierPenDown)]
+    pub fn tier_pen_down(&mut self, tier: usize, kind: &str, slot: f64) -> Result<(), JsValue> {
+        let slot = js_result(parse_cell_id(slot, "slot"))?;
+        self.enter(|atlas| atlas.tier_mut(tier)?.pen_down(kind, slot))
+    }
+
+    /// Raises the pen of a mote of `tier`.
+    ///
+    /// # Errors
+    ///
+    /// As `tierPen`.
+    #[wasm_bindgen(js_name = tierPenUp)]
+    pub fn tier_pen_up(&mut self, tier: usize, kind: &str, slot: f64) -> Result<(), JsValue> {
+        let slot = js_result(parse_cell_id(slot, "slot"))?;
+        self.enter(|atlas| atlas.tier_mut(tier)?.pen_up(kind, slot))
+    }
+
+    /// Sets the colour of the pen of a mote of `tier`.
+    ///
+    /// # Errors
+    ///
+    /// As `tierPen`, and a `RangeError` for a colour that is not a whole number below 2^32.
+    #[wasm_bindgen(js_name = tierSetPenColour)]
+    pub fn tier_set_pen_colour(
+        &mut self,
+        tier: usize,
+        kind: &str,
+        slot: f64,
+        colour: f64,
+    ) -> Result<(), JsValue> {
+        let slot = js_result(parse_cell_id(slot, "slot"))?;
+        let colour = js_result(parse_colour(colour))?;
+        self.enter(|atlas| atlas.tier_mut(tier)?.set_pen_colour(kind, slot, colour))
+    }
+
+    /// Sets the width of the pen of a mote of `tier`.
+    ///
+    /// # Errors
+    ///
+    /// As `tierPen`, and a `RangeError` for a width that is not finite and positive.
+    #[wasm_bindgen(js_name = tierSetPenWidth)]
+    pub fn tier_set_pen_width(
+        &mut self,
+        tier: usize,
+        kind: &str,
+        slot: f64,
+        width: f64,
+    ) -> Result<(), JsValue> {
+        let slot = js_result(parse_cell_id(slot, "slot"))?;
+        self.enter(|atlas| atlas.tier_mut(tier)?.set_pen_width(kind, slot, width))
+    }
+
+    /// Removes every stroke a mote of `tier` has drawn.
+    ///
+    /// # Errors
+    ///
+    /// As `tierPen`.
+    #[wasm_bindgen(js_name = tierClearDrawing)]
+    pub fn tier_clear_drawing(
+        &mut self,
+        tier: usize,
+        kind: &str,
+        slot: f64,
+    ) -> Result<(), JsValue> {
+        let slot = js_result(parse_cell_id(slot, "slot"))?;
+        self.enter(|atlas| atlas.tier_mut(tier)?.clear_drawing(kind, slot))
+    }
+
+    /// The drawing of `tier`, each stroke as its mote, tick, colour and width followed by its start and end: `4 + 2 * dimensions` numbers a stroke.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` for an unknown tier.
+    #[wasm_bindgen(js_name = tierStrokes)]
+    pub fn tier_strokes(&mut self, tier: usize) -> Result<Vec<f64>, JsValue> {
+        self.enter(|atlas| atlas.tier(tier).map(|world| pack_strokes(world.strokes())))
     }
 
     /// The cells woken for the next tick in `tier`, in ascending order.
