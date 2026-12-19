@@ -97,6 +97,8 @@ test("turning on Python at 1920x1080 and cancelling leaves the views as they wer
   await toggle(editor, "Python").click();
   const choice = page.getByRole("dialog", { name: "Show Python" });
   await expect(choice).toBeVisible();
+  // The dialog takes the key from inside it: its focus trap moves focus in a moment after it opens, so a key pressed before that goes to the page, and a loaded machine had it pass the dialog by.
+  await expect(choice.getByRole("button").first()).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(choice).toBeHidden();
   await expectViews(page, ["Blocks", "TypeScript"]);
