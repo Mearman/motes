@@ -589,6 +589,145 @@ function radiusProbe(world: Motes.World): number[] {
   return values;
 }
 
+const DRAWING_KIND = "walker";
+const DRAWING_TAG = "tag";
+const DRAWING_WALKERS = 5;
+/** The extent of the wrapped axis. */
+const DRAWING_ACROSS = 5;
+/** The extent of the bounded axis. */
+const DRAWING_DOWN = 4;
+const DRAWING_BIN = 1;
+const DRAWING_SEED = 13;
+const DRAWING_STEP = 0.75;
+/** How far the synchronous pass carries each walker across, far enough to cross the seam often. */
+const DRAWING_DRIFT = 1.5;
+const DRAWING_TOGGLE_PERIOD = 4;
+const DRAWING_COLOUR_PERIOD = 3;
+const DRAWING_COLOURS = 5;
+const DRAWING_WIDTH_PERIOD = 5;
+const DRAWING_BASE_WIDTH = 0.5;
+const DRAWING_WIDTH_STEP = 0.25;
+const DRAWING_WIDTHS = 3;
+/** The walker that clears its strokes, and how often. */
+const DRAWING_CLEARER = 1;
+const DRAWING_CLEAR_PERIOD = 13;
+const DRAWING_PLACEMENT_X = 0.875;
+const DRAWING_PLACEMENT_Y = 0.625;
+/** The walker whose pen is lowered and the one whose colour is set before the run, outside any pass. */
+const DRAWING_LOWERED = 0;
+const DRAWING_COLOURED = 2;
+const DRAWING_START_COLOUR = 4;
+
+/**
+ * Walkers in a continuous plane, wrapped across and bounded down, that lower and raise their pens, change colour and width, wander a sequential pass and drift a synchronous one across the seam, and now and then clear what they drew.
+ * @param motes - The package.
+ * @returns The world at tick 0 with its walkers placed, one pen lowered and one coloured.
+ */
+function drawing(motes: typeof Motes): Motes.World {
+  const world = motes.createWorld({
+    kinds: [
+      {
+        anchored: false,
+        fields: { [DRAWING_TAG]: { initial: 0, type: "f64" } },
+        name: DRAWING_KIND,
+      },
+    ],
+    seed: DRAWING_SEED,
+    space: motes.createContinuousSpace({
+      axes: [
+        { extent: DRAWING_ACROSS, wrap: true },
+        { extent: DRAWING_DOWN, wrap: false },
+      ],
+      bin: DRAWING_BIN,
+    }),
+    systems: [
+      {
+        kind: DRAWING_KIND,
+        mode: "sequential",
+        name: "wander",
+        run: (mote, context): void => {
+          const { slot } = mote;
+          const { tick } = context;
+          if ((tick + slot) % DRAWING_TOGGLE_PERIOD === 0) {
+            if (mote.pen.down) {
+              mote.penUp();
+            } else {
+              mote.penDown();
+            }
+          }
+          if (tick % DRAWING_COLOUR_PERIOD === 0) {
+            mote.setPenColour((slot + tick) % DRAWING_COLOURS);
+          }
+          if (tick % DRAWING_WIDTH_PERIOD === 1) {
+            mote.setPenWidth(DRAWING_BASE_WIDTH + DRAWING_WIDTH_STEP * (slot % DRAWING_WIDTHS));
+          }
+          const [x = 0, y = 0] = mote.position;
+          const stepX = (context.rng.nextInt(STEP_CHOICES) - 1) * DRAWING_STEP;
+          const stepY = (context.rng.nextInt(STEP_CHOICES) - 1) * DRAWING_STEP;
+          const movedY = y + stepY;
+          // A step that would leave the bounded axis is taken the other way.
+          const nextY = movedY >= 0 && movedY < DRAWING_DOWN ? movedY : y - stepY;
+          mote.moveTo([x + stepX, nextY]);
+          if (
+            slot === DRAWING_CLEARER &&
+            tick % DRAWING_CLEAR_PERIOD === DRAWING_CLEAR_PERIOD - 1
+          ) {
+            mote.clearDrawing();
+          }
+        },
+      },
+      {
+        kind: DRAWING_KIND,
+        mode: "synchronous",
+        name: "drift",
+        run: (mote): void => {
+          const [x = 0, y = 0] = mote.position;
+          mote.moveTo([x + DRAWING_DRIFT, y]);
+        },
+      },
+    ],
+  });
+  for (let index = 0; index < DRAWING_WALKERS; index++) {
+    world.spawn(DRAWING_KIND, {
+      position: [index * DRAWING_PLACEMENT_X, (index * DRAWING_PLACEMENT_Y) % DRAWING_DOWN],
+    });
+  }
+  world.penDown(DRAWING_KIND, DRAWING_LOWERED);
+  world.setPenColour(DRAWING_KIND, DRAWING_COLOURED, DRAWING_START_COLOUR);
+
+  return world;
+}
+
+/**
+ * Every walker's pen, the number of strokes and each stroke drawn in the last tick computed.
+ * @param world - The drawing world.
+ * @returns The reads, as the Rust fixtures make them.
+ */
+function drawingProbe(world: Motes.World): number[] {
+  const values: number[] = [];
+  for (let slot = 0; slot < DRAWING_WALKERS; slot++) {
+    const pen = world.pen(DRAWING_KIND, slot);
+    values.push(pen.down ? 1 : 0, pen.colour, pen.width);
+  }
+  const strokes = world.strokes();
+  values.push(strokes.length);
+  const last = Math.max(world.tick - 1, 0);
+  for (const stroke of strokes) {
+    if (stroke.tick === last) {
+      values.push(
+        stroke.mote,
+        stroke.tick,
+        stroke.colour,
+        stroke.width,
+        ...stroke.start,
+        ...stroke.end,
+      );
+    }
+  }
+
+  return values;
+}
+
 /**
  * Every golden world entry, computed with the given package.
  * @param motes - The package, from the Node or the browser build.
@@ -641,6 +780,7 @@ export function goldenWorlds(motes: typeof Motes): Record<string, GoldenEntry> {
         entry(() => rich(motes, seed), richProbe),
       ]),
     ),
+    drawing: entry(() => drawing(motes), drawingProbe),
     radius: entry(() => radius(motes), radiusProbe),
     "sparse signals": entry(() => sparseSignals(motes), sparseProbe),
   };

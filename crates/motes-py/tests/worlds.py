@@ -336,6 +336,104 @@ def radius_probe(world: motes.World) -> list[float]:
     return values
 
 
+DRAWING_KIND = "walker"
+DRAWING_TAG = "tag"
+DRAWING_WALKERS = 5
+DRAWING_ACROSS = 5.0
+DRAWING_DOWN = 4.0
+DRAWING_BIN = 1.0
+DRAWING_SEED = 13
+DRAWING_STEP = 0.75
+DRAWING_DRIFT = 1.5
+DRAWING_TOGGLE_PERIOD = 4
+DRAWING_COLOUR_PERIOD = 3
+DRAWING_COLOURS = 5
+DRAWING_WIDTH_PERIOD = 5
+DRAWING_BASE_WIDTH = 0.5
+DRAWING_WIDTH_STEP = 0.25
+DRAWING_WIDTHS = 3
+DRAWING_CLEARER = 1
+DRAWING_CLEAR_PERIOD = 13
+DRAWING_PLACEMENT = (0.875, 0.625)
+DRAWING_LOWERED = 0
+DRAWING_COLOURED = 2
+DRAWING_START_COLOUR = 4
+
+
+def drawing() -> motes.World:
+    """Return walkers that draw as they wander and drift across a wrapped seam, at tick 0."""
+
+    def wander(mote: motes.Mote, context: motes.Context) -> None:
+        slot = mote.slot
+        tick = context.tick
+        if (tick + slot) % DRAWING_TOGGLE_PERIOD == 0:
+            if mote.pen.down:
+                mote.pen_up()
+            else:
+                mote.pen_down()
+        if tick % DRAWING_COLOUR_PERIOD == 0:
+            mote.set_pen_colour((slot + tick) % DRAWING_COLOURS)
+        if tick % DRAWING_WIDTH_PERIOD == 1:
+            mote.set_pen_width(DRAWING_BASE_WIDTH + DRAWING_WIDTH_STEP * (slot % DRAWING_WIDTHS))
+        x, y = mote.position
+        step_x = (context.rng.next_int(STEP_CHOICES) - 1.0) * DRAWING_STEP
+        step_y = (context.rng.next_int(STEP_CHOICES) - 1.0) * DRAWING_STEP
+        moved_y = y + step_y
+        # A step that would leave the bounded axis is taken the other way.
+        next_y = moved_y if 0.0 <= moved_y < DRAWING_DOWN else y - step_y
+        mote.move_to([x + step_x, next_y])
+        if slot == DRAWING_CLEARER and tick % DRAWING_CLEAR_PERIOD == DRAWING_CLEAR_PERIOD - 1:
+            mote.clear_drawing()
+
+    def drift(mote: motes.Mote, _context: motes.Context) -> None:
+        x, y = mote.position
+        mote.move_to([x + DRAWING_DRIFT, y])
+
+    space = motes.ContinuousSpace(
+        [
+            motes.ContinuousAxis(DRAWING_ACROSS, wrap=True),
+            motes.ContinuousAxis(DRAWING_DOWN, wrap=False),
+        ],
+        DRAWING_BIN,
+    )
+    world = motes.World(
+        motes.WorldSpec(
+            space,
+            DRAWING_SEED,
+            [motes.Kind(DRAWING_KIND, fields={DRAWING_TAG: motes.Field("f64")})],
+            [
+                motes.System("wander", DRAWING_KIND, "sequential", wander),
+                motes.System("drift", DRAWING_KIND, "synchronous", drift),
+            ],
+        ),
+    )
+    x, y = DRAWING_PLACEMENT
+    for index in range(DRAWING_WALKERS):
+        world.spawn(DRAWING_KIND, [index * x, math.fmod(index * y, DRAWING_DOWN)])
+    world.pen_down(DRAWING_KIND, DRAWING_LOWERED)
+    world.set_pen_colour(DRAWING_KIND, DRAWING_COLOURED, DRAWING_START_COLOUR)
+    return world
+
+
+def drawing_probe(world: motes.World) -> list[float]:
+    """Return every pen, the stroke count and each stroke drawn in the last tick computed."""
+    values: list[float] = []
+    for slot in range(DRAWING_WALKERS):
+        pen = world.pen(DRAWING_KIND, slot)
+        values.extend([1.0 if pen.down else 0.0, float(pen.colour), pen.width])
+    strokes = world.strokes()
+    values.append(float(len(strokes)))
+    last = max(world.tick - 1, 0)
+    for stroke in strokes:
+        if stroke.tick == last:
+            values.extend(
+                [float(stroke.mote), float(stroke.tick), float(stroke.colour), stroke.width]
+            )
+            values.extend(stroke.start)
+            values.extend(stroke.end)
+    return values
+
+
 def entry(
     make: Callable[[], motes.World],
     probe: Callable[[motes.World], list[float]],
@@ -466,6 +564,7 @@ def golden_worlds() -> dict[str, dict[str, object]]:
     """Return every golden world entry, computed with Python behaviours."""
     return {
         "cross writes": entry(cross_writes, cross_probe),
+        "drawing": entry(drawing, drawing_probe),
         "generated": entry(generated, generated_probe),
         "occupants": entry(occupants, occupants_probe),
         "radius": entry(radius, radius_probe),

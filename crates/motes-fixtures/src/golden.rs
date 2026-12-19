@@ -648,6 +648,7 @@ pub fn worlds() -> Result<Value> {
         "cross writes": world_entry(&worlds::cross_writes::populated, &mud)?,
         "sparse signals": world_entry(&sparse_signals_world, &sparse_probe)?,
         "radius": world_entry(&worlds::radius::populated, &worlds::radius::probe)?,
+        "drawing": world_entry(&worlds::drawing::populated, &worlds::drawing::probe)?,
     }))
 }
 
