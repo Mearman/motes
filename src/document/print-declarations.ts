@@ -4,6 +4,7 @@ import type { DocumentPath } from "./diagnostics.ts";
 import type { Printer } from "./print-context.ts";
 import type {
   AgentLayer,
+  ContinuousSpace,
   Field,
   Lattice,
   Parameter,
@@ -199,6 +200,36 @@ export function writeSphere(p: Printer, space: SphereSpace, path: DocumentPath):
   const python = p.language === "python";
   p.writer.write(`${p.receiver}.sphere(`);
   writeSize(p, space.frequency, [...path, "frequency"], python ? "lambda: " : "() => ");
+}
+
+/**
+ * Writes a continuous space: the dimensions, extent and bin as sizes are, then nothing for wrapped axes, false (`wrapped=False` in Python) for open ones, or the test of the choice parameter that chooses, as a function of no arguments.
+ * @param p - The printer.
+ * @param space - The space.
+ * @param path - Its path.
+ */
+export function writeContinuous(p: Printer, space: ContinuousSpace, path: DocumentPath): void {
+  const python = p.language === "python";
+  const head = python ? "lambda: " : "() => ";
+  p.writer.write(`${p.receiver}.continuous(`);
+  (["dimensions", "extent", "bin"] as const).forEach((member, index) => {
+    if (index > 0) {
+      p.writer.write(", ");
+    }
+    writeSize(p, space[member], [...path, member], head);
+  });
+  const { edge } = space;
+  if (edge === "torus") {
+    return;
+  }
+  p.writer.write(python ? ", wrapped=" : ", ");
+  if (edge === "bounded") {
+    p.writer.write(python ? "False" : "false");
+
+    return;
+  }
+  p.writer.write(head);
+  p.expression(edge, [...path, "edge"], ANYWHERE);
 }
 
 /**

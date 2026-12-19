@@ -41,6 +41,7 @@ export {
   declarationSchemas,
   DOCUMENT_VERSION,
   documentSchema,
+  isContinuous,
   isRingSystem,
   isSmallWorld,
   isSphere,
@@ -55,6 +56,7 @@ export { triviaSchema } from "./schema-primitives.ts";
 export type {
   AgentLayer,
   BlockKind,
+  ContinuousSpace,
   DeclarationKind,
   Field,
   Kind,

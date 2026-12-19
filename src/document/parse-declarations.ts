@@ -12,6 +12,7 @@ import type { Reading, Request, Site } from "./parse-site.ts";
 import type { Expr, Range } from "./parse-syntax.ts";
 import type { Expression } from "./schema-nodes.ts";
 import type {
+  ContinuousSpace,
   Field,
   Kind,
   Lattice,
@@ -257,6 +258,11 @@ const SIZE_WORDING: SizeWording = {
   numberKind: "a whole number",
   parameterKind: "an integer parameter",
 };
+const LENGTH_WORDING: SizeWording = {
+  noun: "length",
+  numberKind: "a positive number",
+  parameterKind: "a numeric parameter",
+};
 const RANGE_END_WORDING: SizeWording = {
   noun: "range end",
   numberKind: "a number",
@@ -320,6 +326,9 @@ export function space(request: Request): Reading {
   if (method === "sphere") {
     return sphere(request);
   }
+  if (method === "continuous") {
+    return continuous(request);
+  }
   const given = site.args.map((argument) => argument.value);
   const chosen = method === "space" ? given.shift() : undefined;
   const [sizes, neighbourhood, ...rest] = given;
@@ -337,28 +346,12 @@ export function space(request: Request): Reading {
         : "a space takes the size of each axis in brackets and a neighbourhood",
     );
   }
-  let edge: Lattice["edge"] = method === "torus" ? "torus" : "bounded";
-  if (chosen !== undefined) {
-    const test = chosen.t === "function" && chosen.params.length === 0 ? chosen.result : undefined;
-    if (test === undefined) {
-      return context.reject(
-        chosen,
-        "an edge of this form",
-        context.language === "python"
-          ? 'the edge is lambda: followed by a test of a choice parameter, as in lambda: boundary.value == "periodic"'
-          : 'the edge is () => followed by a test of a choice parameter, as in () => boundary.value === "periodic"',
-      );
-    }
-    const read = expression(context, test, [...path, "edge"]);
-    if (typeof read === "number" || read.k !== "choice") {
-      return context.reject(
-        chosen,
-        "an edge of this form",
-        "the edge is a test that a choice parameter has a chosen text",
-      );
-    }
-    edge = read;
-  }
+  const edge: Lattice["edge"] =
+    chosen === undefined
+      ? method === "torus"
+        ? "torus"
+        : "bounded"
+      : chosenEdge(context, chosen, [...path, "edge"]);
   const readSize = (node: Expr, at: readonly (number | string)[]): Expression =>
     sizeOf(context, node, at);
   const sized = sequence(context, sizes, "the sizes");
@@ -390,6 +383,93 @@ export function space(request: Request): Reading {
     nbr = named;
   }
   const node: Lattice = { edge, nbr, sizes: [first, ...others] };
+
+  return {
+    commit: (trivia) => {
+      tier.space = withTrivia(node, trivia);
+    },
+    end: site.to,
+    head: site.to,
+  };
+}
+
+/**
+ * Reads an edge a choice parameter chooses: a function of no arguments that tests the parameter, giving true for a wrapped edge.
+ * @param context - The parse.
+ * @param chosen - The function.
+ * @param at - The edge's path.
+ * @returns The test.
+ * @throws Rejection when it is not of that form.
+ */
+function chosenEdge(context: ParseContext, chosen: Expr, at: DocumentPath): Lattice["edge"] {
+  const test = chosen.t === "function" && chosen.params.length === 0 ? chosen.result : undefined;
+  if (test === undefined) {
+    return context.reject(
+      chosen,
+      "an edge of this form",
+      context.language === "python"
+        ? 'the edge is lambda: followed by a test of a choice parameter, as in lambda: boundary.value == "periodic"'
+        : 'the edge is () => followed by a test of a choice parameter, as in () => boundary.value === "periodic"',
+    );
+  }
+  const read = expression(context, test, at);
+  if (typeof read === "number" || read.k !== "choice") {
+    return context.reject(
+      chosen,
+      "an edge of this form",
+      "the edge is a test that a choice parameter has a chosen text",
+    );
+  }
+
+  return read;
+}
+
+/**
+ * Reads a continuous space: `continuous(dimensions, extent, bin)`, every axis wrapped, with a fourth argument (`wrapped=` in Python) of false for open axes or a function that tests a choice parameter.
+ * @param request - The declaration.
+ * @returns The space.
+ * @throws Rejection when it is not of that form.
+ */
+function continuous(request: Request): Reading {
+  const { context, path, site, tier } = request;
+  // The call's own arguments, since a function the site reads as its callback is the edge or a computed size here.
+  const [dimensions, extent, bin, wrapped, ...rest] = site.call.args;
+  const python = context.language === "python";
+  const sizesPositional = [dimensions, extent, bin].every(
+    (argument) => argument !== undefined && argument.name === undefined,
+  );
+  const wrappedWritten =
+    wrapped === undefined || (python ? wrapped.name === "wrapped" : wrapped.name === undefined);
+  if (
+    dimensions === undefined ||
+    extent === undefined ||
+    bin === undefined ||
+    !sizesPositional ||
+    !wrappedWritten ||
+    rest.length > 0
+  ) {
+    return context.reject(
+      site,
+      "a continuous space of this form",
+      python
+        ? "a continuous space takes its dimensions, extent and bin, then wrapped=False for open axes or wrapped= a function that tests a choice parameter"
+        : "a continuous space takes its dimensions, extent and bin, then false for open axes or a function that tests a choice parameter",
+    );
+  }
+  const edgeOf = (given: Expr): ContinuousSpace["edge"] => {
+    if (given.t === "boolean") {
+      return given.value ? "torus" : "bounded";
+    }
+
+    return chosenEdge(context, given, [...path, "edge"]);
+  };
+  const node: ContinuousSpace = {
+    bin: sizeOf(context, bin.value, [...path, "bin"], LENGTH_WORDING),
+    dimensions: sizeOf(context, dimensions.value, [...path, "dimensions"]),
+    edge: wrapped === undefined ? "torus" : edgeOf(wrapped.value),
+    extent: sizeOf(context, extent.value, [...path, "extent"], LENGTH_WORDING),
+    shape: "continuous",
+  };
 
   return {
     commit: (trivia) => {

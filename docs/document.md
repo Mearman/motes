@@ -70,7 +70,7 @@ The schema checks shape: the members, their types and the tag of every node. `ch
 | `stop-position`       | A stop ends a rule, the setup or a procedure, never a metric or a reporter.                                                                                              |
 | `choice-literal`      | A test of a choice parameter names a parameter with text choices and one of its choices.                                                                                 |
 | `space-neighbourhood` | A neighbourhood given by a parameter names a choice of moore or von-neumann only.                                                                                        |
-| `space-size`          | A size is a whole number of at least 1, an integer parameter that is at least 1, or arithmetic and maths over numbers and parameters.                                    |
+| `space-size`          | A size is a whole number of at least 1, an integer parameter that is at least 1, or arithmetic and maths over numbers and parameters; a length is finite and positive.   |
 | `field-init`          | An initial value fits its field type.                                                                                                                                    |
 | `patch-kind-count`    | At most one kind has patches.                                                                                                                                            |
 | `unknown-kind`        | A kind named is declared.                                                                                                                                                |
@@ -95,7 +95,7 @@ The schema checks shape: the members, their types and the tag of every node. `ch
 | `unknown-routine`     | A reporter or procedure called is declared.                                                                                                                              |
 | `call-arity`          | A call gives a routine the arguments it takes, each of its parameter's type.                                                                                             |
 | `math-arity`          | A maths function gets the arguments it takes.                                                                                                                            |
-| `position-arity`      | A position and a heading have one component per axis.                                                                                                                    |
+| `position-arity`      | A position and a heading have one component per axis, a number a continuous space's dimensions can be when a parameter chooses them.                                     |
 | `repeat-count`        | A constant repeat count is a whole number from 0 to `MAX_LOOP_COUNT`.                                                                                                    |
 | `loop-nesting`        | Loops nest at most `MAX_LOOP_DEPTH` deep in one body, and the constant counts and guards of nested loops multiply to at most `MAX_LOOP_PRODUCT`.                         |
 | `layer-range`         | A fixed range has its low end below its high end; an end that is not a number reads numbers, numeric parameters, arithmetic and maths only.                              |
@@ -103,7 +103,6 @@ The schema checks shape: the members, their types and the tag of every node. `ch
 | `axis-range`          | A constant axis of a coordinate is a whole number from 0 below the space's axes.                                                                                         |
 | `noise-octaves`       | A constant number of octaves of fractal noise is a whole number of at least 1.                                                                                           |
 | `generated-field`     | A generated field belongs to a patches kind.                                                                                                                             |
-| `free-position`       | A rule reads `at` and `cellIndex` of a free mote only for the mote it visits, as the model API does.                                                                     |
 | `generator-purity`    | A generated field is computed from its cell's position, the parameters and the seed alone.                                                                               |
 
 ## Metric bodies, lists and routines
@@ -196,6 +195,16 @@ A space may also be a geodesic sphere, which has `shape: "sphere"` and a `freque
 
 The corpus has `sphere`, whose metrics count the cells, read the first cell's neighbours and centre, and take the cell of a centre back, equal on the engine and the wheel.
 
+## A continuous space
+
+A space may also be continuous, which has `shape: "continuous"`, a number of `dimensions`, the `extent` of every axis, the side of a `bin` and an `edge`. The dimensions are a size as an axis's is, so a parameter can choose them; the extent and the bin are lengths, a number, a numeric parameter or arithmetic and maths over them, finite and positive (`space-size`). A position is any point with a coordinate per axis, held exactly: on a `torus` edge a point past an end of an axis is folded back in, and on a `bounded` edge it is refused, and a choice parameter can choose between them as it does for a lattice. The cells are the cubic bins the axes are cut into, so `cellOf`, `cellIndex` and `occupantsAt` work as on a lattice. The printers write `continuous(dimensions, extent, bin)` for wrapped axes, with a fourth argument of `false` in TypeScript and `wrapped=False` in Python for open ones, or a function that tests the choice parameter.
+
+`near` is the free motes of a kind within a radius of a mote's position, `me.near(kind, radius)` in both languages: the distance is measured the shorter way round each wrapped axis, the boundary is included, a mote of the kind at the centre (the mote itself among them) is in the list, and the list is in slot order. It is only for a continuous space (`space-block`), the kind is a free one (`wrong-kind-class`), and a constant radius is finite and at least 0 (`repeat-count`). `within` keeps its meaning of whole steps between patches.
+
+When a parameter chooses the dimensions, a `pos` may have any number of coordinates the parameter's range allows (`position-arity`), and a list of numbers is taken wherever a position goes, in `spawn`, `move`, `cellOf` and `coordinate`: both languages hold a position as the same array of numbers, so a program builds a point of any dimension with `withAppended` over `range` of the dimensions, and the engine checks its length when it reads it.
+
+The corpus has `continuous`, which spawns motes at points built from lists of random numbers in a space whose dimensions are a parameter, moves them and passes a conserved quantity between the motes `near` finds. Its total stays what the setup gave, every coordinate stays inside the extent, and the pairs `near` finds equal the pairs a metric counts over every two motes from their wrapped coordinate differences, on the engine and the wheel.
+
 ## Motes of a kind, and the patch under a mote
 
 A mote's type carries the fields of its own kind, so a value of one kind is not assignable to a variable of another, and a list of patches (`neighbours`, `within`, `all`, `emptyMotes(patches)`) is one type whichever way it was made. The patches a patch has are of its own kind, and the printers write the patch under a free mote as the patches kind's own `at` of the mote's cell (`patches.at(cellIndex(me))` in TypeScript, `me.cell` in Python), so that it has the fields of the kind in its type: the member `cell` of a mote has the fields of no kind in particular, which is right only for a model that never reads a field of it. The TypeScript parser reads `kind.at(cellIndex(mote))` for a patches kind as the `cell` block and refuses the member `cell` there, so a program has one spelling for it.
@@ -208,7 +217,7 @@ A model with no patches kind, or a free kind, has no patch to call `within`, `oc
 
 `meanNearestNeighbour` and `groupSizes` are the engine's own helpers, exported from the Rust core and reached the same way from TypeScript and from Python. Both take a list of free motes, summed in the order of the list (`byCell` for a model that visits cell by cell), the side of a square torus, and for `groupSizes` the link distance; they read the first two coordinates of each position. `meanNearestNeighbour` is 0 for fewer than two motes, and `groupSizes` gives the group sizes largest first. They are exported rather than written in the dialect because the order the sum is taken in decides the bits, and a union-find in blocks would be long and carry its own order risk. Connected components of a lattice are written in the dialect with `repeatUntil`.
 
-A rule reads the position of a free mote (`at` and `cellIndex`) only for the mote it visits, since the model API refuses the position of another free mote at run time, so the validator refuses it first (`free-position`); another agent's cell is found through a cell it stands in.
+A rule reads the position of any mote (`at` and `cellIndex`), as the model API does: in a synchronous rule another mote's position is where it was when the pass began, so every mote of a pass reads the same positions whatever order they are visited in.
 
 ## Tiers of one atlas
 
@@ -397,7 +406,7 @@ The JavaScript grammar does not read `0X` (an upper-case prefix) as a number, so
 ## What the package exports
 
 - Reading and checking: `checkDocument` and `CheckResult`, `validateDocument`, `Diagnostic`, `DocumentPath`, `RuleId` and `VALIDATION_RULES`.
-- The schema: `documentSchema`, `declarationSchemas`, `triviaSchema`, `documentJsonSchema`, `DOCUMENT_VERSION`, `MAX_SALT`, `PALETTES`, `isSmallWorld`, `isSphere`, `isTopopolis`, `isRingSystem`, `tiersOf`, `MATH_FUNCTIONS`, `BINARY_MATH` and the types `MotesDocument`, `Expression`, `Statement`, `Parameter`, `Space`, `Lattice`, `SmallWorldSpace`, `SphereSpace`, `Kind`, `Field`, `Setup`, `Rule`, `Metric`, `Layer`, `AgentLayer` and `Trivia`.
+- The schema: `documentSchema`, `declarationSchemas`, `triviaSchema`, `documentJsonSchema`, `DOCUMENT_VERSION`, `MAX_SALT`, `PALETTES`, `isSmallWorld`, `isSphere`, `isContinuous`, `isTopopolis`, `isRingSystem`, `tiersOf`, `MATH_FUNCTIONS`, `BINARY_MATH` and the types `MotesDocument`, `Expression`, `Statement`, `Parameter`, `Space`, `Lattice`, `SmallWorldSpace`, `SphereSpace`, `ContinuousSpace`, `Kind`, `Field`, `Setup`, `Rule`, `Metric`, `Layer`, `AgentLayer` and `Trivia`.
 - The kinds: `BLOCK_KINDS`, `BLOCK_CATALOGUE`, `DECLARATION_KINDS`, `STATEMENT_KINDS`, `EXPRESSION_KINDS`, `VALIDATED_DECLARATION_KINDS`, `VALIDATED_STATEMENT_KINDS` and `VALIDATED_EXPRESSION_KINDS`, with their types.
 - Equality: `canonicalJson`, `identityJson` and `documentHash`.
 - Links: `encodeDocumentPayload`, `decodeDocumentPayload`, `LinkPayloadError`, `MAX_LINK_PAYLOAD_CHARACTERS`, `MAX_COMPRESSED_BYTES`, `deflateBound` and `payloadCharactersBound`.

@@ -57,13 +57,40 @@ export interface RoutineInfo {
   readonly writes: boolean;
 }
 
+/** How many coordinates a position of a space has: the least and the most, which differ only when a parameter chooses the dimensions of a continuous space. */
+export interface AxisCount {
+  readonly least: number;
+  readonly most: number;
+}
+
+/**
+ * Whether a number of coordinates is one a space can have.
+ * @param axes - The space's axes.
+ * @param count - The number of coordinates.
+ * @returns True when the count lies from the least to the most.
+ */
+export function holdsAxes(axes: AxisCount, count: number): boolean {
+  return count >= axes.least && count <= axes.most;
+}
+
+/**
+ * The axes of a space as a refusal states them: one number, or the least and the most.
+ * @param axes - The space's axes.
+ * @returns The text.
+ */
+export function axesText(axes: AxisCount): string {
+  return axes.least === axes.most
+    ? String(axes.least)
+    : `${String(axes.least)} to ${String(axes.most)}`;
+}
+
 /** What the validator knows of one tier: the coordinates of a position in its space, its patches kind and what its space is. */
 export interface TierModel {
-  readonly axes: number;
+  readonly axes: AxisCount;
   /** Whether the tier can have more cells than an engine system visits at once, so its patches are visited only through a halo. */
   readonly dense: boolean;
   readonly patch: Kind | undefined;
-  readonly shape: "lattice" | "ringSystem" | "smallWorld" | "sphere" | "topopolis";
+  readonly shape: "continuous" | "lattice" | "ringSystem" | "smallWorld" | "sphere" | "topopolis";
 }
 
 /** The document's own names, read once so every block checks against the same tables. */

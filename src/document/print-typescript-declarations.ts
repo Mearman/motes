@@ -5,13 +5,14 @@ import {
   fieldCall,
   parameterCall,
   renderValue,
+  writeContinuous,
   writeEdge,
   writeNetwork,
   writeSphere,
   writeSize,
   writeTopopolis,
 } from "./print-declarations.ts";
-import { isRingSystem, isSmallWorld, isSphere, isTopopolis } from "./schema.ts";
+import { isContinuous, isRingSystem, isSmallWorld, isSphere, isTopopolis } from "./schema.ts";
 import { declarationNumber, hexSalt } from "./print-literals.ts";
 import { ANYWHERE } from "./print-precedence.ts";
 import type { DocumentPath } from "./diagnostics.ts";
@@ -244,6 +245,12 @@ export const typescriptDeclarations: DeclarationTable = {
     }
     if (isSmallWorld(node)) {
       writeNetwork(p, node, path);
+      w.write(");");
+
+      return;
+    }
+    if (isContinuous(node)) {
+      writeContinuous(p, node, path);
       w.write(");");
 
       return;

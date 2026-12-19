@@ -143,7 +143,8 @@ export class MoteKinds {
       node.k === "all" ||
       node.k === "byCell" ||
       node.k === "motes" ||
-      node.k === "moteAt"
+      node.k === "moteAt" ||
+      node.k === "near"
     ) {
       return node.kind;
     }

@@ -345,6 +345,14 @@ export function expressionTable(syntax: ExpressionSyntax): ExpressionTable {
       p.expression(node.cell, [...path, "cell"], ANYWHERE);
       p.writer.write(")");
     },
+    near: (node, p, path) => {
+      callMember(p, { base: node.of, path: [...path, "of"] }, "near", [
+        () => {
+          p.writer.write(p.name(node.kind));
+        },
+        argument(p, node.radius, [...path, "radius"]),
+      ]);
+    },
     occupants: (node, p, path) => {
       callMember(p, { base: node.at, path: [...path, "at"] }, "occupants", [
         () => {

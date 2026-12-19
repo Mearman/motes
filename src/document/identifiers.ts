@@ -144,6 +144,7 @@ export const RESERVED_FIELD_NAMES: readonly string[] = [
   "firstoccupant",
   "move_to",
   "moveto",
+  "near",
   "neighbours",
   "occupants",
   "occupants_at",

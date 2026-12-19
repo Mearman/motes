@@ -5,10 +5,11 @@ import {
   NUMBER,
   NUMBERS,
   POSITION,
+  axesText,
   describe,
   expect,
   fieldNamed,
-  isMe,
+  holdsAxes,
   kindNamed,
   patchKind,
   same,
@@ -87,8 +88,18 @@ export function asNumber(node: Expression, path: DocumentPath, c: Context, what:
   expect(expression(node, path, c), "number", c, { path, what });
 }
 
+/**
+ * Checks a position: a point of the space, or a list of numbers, which both languages hold as the same array of coordinates and whose length the engine checks when it reads it.
+ * @param node - The expression.
+ * @param path - Its path.
+ * @param c - The context.
+ * @param what - What a refusal calls it.
+ */
 export function asPosition(node: Expression, path: DocumentPath, c: Context, what: string): void {
-  expect(expression(node, path, c), "position", c, { path, what });
+  const type = expression(node, path, c);
+  if (type?.t !== "numbers") {
+    expect(type, "position", c, { path, what });
+  }
 }
 
 export function asNumbers(node: Expression, path: DocumentPath, c: Context, what: string): void {
@@ -248,7 +259,7 @@ const expressionHandlers: {
     return NUMBERS;
   },
   at: (node, path, c) => {
-    ownPosition(node.mote, asMote(node.mote, [...path, "mote"], c, "The mote"), path, c);
+    asMote(node.mote, [...path, "mote"], c, "The mote");
 
     return POSITION;
   },
@@ -272,7 +283,7 @@ const expressionHandlers: {
     return patch === undefined ? undefined : { kind: patch.id, t: "mote" };
   },
   cellIndex: (node, path, c) => {
-    ownPosition(node.mote, asMote(node.mote, [...path, "mote"], c, "The mote"), path, c);
+    asMote(node.mote, [...path, "mote"], c, "The mote");
 
     return NUMBER;
   },
@@ -376,12 +387,12 @@ const expressionHandlers: {
     asNumber(node.axis, [...path, "axis"], c, "The axis");
     if (
       typeof node.axis === "number" &&
-      !(Number.isInteger(node.axis) && node.axis >= 0 && node.axis < tierOf(c).axes)
+      !(Number.isInteger(node.axis) && node.axis >= 0 && node.axis < tierOf(c).axes.most)
     ) {
       c.report(
         [...path, "axis"],
         "axis-range",
-        `The axis ${String(node.axis)} is not a whole number from 0 below the ${String(tierOf(c).axes)} axes of the space.`,
+        `The axis ${String(node.axis)} is not a whole number from 0 below the ${axesText(tierOf(c).axes)} axes of the space.`,
       );
     }
 
@@ -515,6 +526,30 @@ const expressionHandlers: {
 
     return list;
   },
+  near: (node, path, c) => {
+    asMote(node.of, [...path, "of"], c, "The mote");
+    const kind = kindNamed(node.kind, [...path, "kind"], c);
+    if (kind?.patch === true) {
+      c.report(
+        [...path, "kind"],
+        "wrong-kind-class",
+        `${kind.id} is a patches kind, and near finds free motes.`,
+      );
+    }
+    asNumber(node.radius, [...path, "radius"], c, "The radius");
+    if (typeof node.radius === "number" && !(Number.isFinite(node.radius) && node.radius >= 0)) {
+      c.report(
+        [...path, "radius"],
+        "repeat-count",
+        `The radius ${String(node.radius)} is not a finite distance of at least 0.`,
+      );
+    }
+    if (tierOf(c).shape !== "continuous") {
+      c.report(path, "space-block", "near measures distances in a continuous space.");
+    }
+
+    return kind === undefined ? undefined : { kind: kind.id, t: "list" };
+  },
   motes: (node, path, c) => {
     const kind = kindNamed(node.kind, [...path, "kind"], c);
 
@@ -577,11 +612,11 @@ const expressionHandlers: {
     node.coords.forEach((coordinate, index) => {
       asNumber(coordinate, [...path, "coords", index], c, "A coordinate");
     });
-    if (node.coords.length !== tierOf(c).axes) {
+    if (!holdsAxes(tierOf(c).axes, node.coords.length)) {
       c.report(
         [...path, "coords"],
         "position-arity",
-        `A position has ${String(tierOf(c).axes)} coordinates, one per axis of the space, not ${String(node.coords.length)}.`,
+        `A position has ${axesText(tierOf(c).axes)} coordinates, one per axis of the space, not ${String(node.coords.length)}.`,
       );
     }
 
@@ -798,32 +833,6 @@ function checkArgument(
   }
 }
 
-/** The agents of a kind on a patch: the list of them, how many, or the first. */
-/**
- * Refuses the position of a free mote that a rule does not visit: the model API reads it only for the mote the rule visits.
- * @param node - The mote expression.
- * @param mote - Its type, or `undefined` once an error was reported.
- * @param path - The path of the block that reads the position.
- * @param c - The context.
- */
-function ownPosition(
-  node: Expression,
-  mote: MoteTy | undefined,
-  path: DocumentPath,
-  c: Context,
-): void {
-  if (mote === undefined || c.visited === undefined || isMe(node)) {
-    return;
-  }
-  if (c.model.kinds.get(mote.kind)?.patch === false) {
-    c.report(
-      [...path, "mote"],
-      "free-position",
-      `The position of a ${mote.kind} is read only for the mote the rule visits, not for another.`,
-    );
-  }
-}
-
 /**
  * Checks a list of the motes of a free kind whose positions are points of a torus of two axes.
  * @param node - The list.
@@ -842,15 +851,16 @@ function freeMoteList(node: Expression, path: DocumentPath, c: Context): void {
       `${type.kind} is a patches kind, which has no points on a torus.`,
     );
   }
-  if (tierOf(c).axes < TORUS_AXES) {
+  if (!holdsAxes(tierOf(c).axes, TORUS_AXES)) {
     c.report(
       path,
       "position-arity",
-      `A point of a torus has ${String(TORUS_AXES)} coordinates, and the space has ${String(tierOf(c).axes)} axes.`,
+      `A point of a torus has ${String(TORUS_AXES)} coordinates, and the space has ${axesText(tierOf(c).axes)} axes.`,
     );
   }
 }
 
+/** The agents of a kind on a patch: the list of them, how many, or the first. */
 function occupantsOf(
   node: { readonly at: Expression; readonly kind: string },
   path: DocumentPath,
