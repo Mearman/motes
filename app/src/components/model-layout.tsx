@@ -204,11 +204,11 @@ export function ModelLayout(props: ModelParts): ReactElement {
   // Which panes the main area shows: on a narrow screen the one picked; otherwise the world or the panel docked in the main area that is shown, beside the right dock while it is open.
   const stageShown = narrow ? narrowPane === "stage" : mainActive === "world";
   const rightShown = !narrow && layout.rightOpen && layout.panels.right.length > 0;
-  // The right dock's width as the user set it, narrowed while the area cannot also hold the world at its least width.
-  const rightMax = Math.max(
-    SOURCE_WIDTH.min,
-    Math.min(SOURCE_WIDTH.max, panesWidth - STAGE_MIN_PX),
-  );
+  // The right dock's width as the user set it, narrowed while the area cannot also hold the world at its least width. An area not yet measured has no width to take that from, so its separator is bounded by the source's own greatest width and not by a least width that would hold its value outside its limits.
+  const rightMax =
+    panesWidth === 0
+      ? SOURCE_WIDTH.max
+      : Math.max(SOURCE_WIDTH.min, Math.min(SOURCE_WIDTH.max, panesWidth - STAGE_MIN_PX));
   const rightWidth = Math.min(layout.rightWidth, panesWidth === 0 ? layout.rightWidth : rightMax);
   // The dock's width is set in CSS, capped there to leave the world its least width, so it is right from the first paint and nothing beside the run controls moves once the area is measured; the measurement only bounds the separator.
   const rightCss = `max(${String(SOURCE_WIDTH.min)}px, min(${String(layout.rightWidth)}px, calc(100% - ${String(STAGE_MIN_PX)}px)))`;
