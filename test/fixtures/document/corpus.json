@@ -783,6 +783,22 @@
       "id": "sphere",
       "seed": 5,
       "ticks": 3
+    },
+    {
+      "document": "corpus/continuous.json",
+      "equalMetrics": [
+        [
+          "nearPairs",
+          "brutePairs"
+        ]
+      ],
+      "expect": {
+        "energy": 16,
+        "inside": 48
+      },
+      "id": "continuous",
+      "seed": 5,
+      "ticks": 3
     }
   ]
 }

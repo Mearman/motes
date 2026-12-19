@@ -8328,6 +8328,81 @@
       "me.moveTo(position(1, 2));"
     ]
   },
+  "near": {
+    "document": {
+      "agentLayers": [],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            }
+          ],
+          "id": "particle",
+          "patch": false
+        }
+      ],
+      "layers": [],
+      "metrics": [],
+      "name": "probe",
+      "params": [
+        {
+          "def": 2,
+          "id": "dimensions",
+          "max": 4,
+          "min": 1,
+          "t": "int"
+        }
+      ],
+      "rules": [
+        {
+          "body": [
+            {
+              "body": [],
+              "k": "each",
+              "list": {
+                "k": "near",
+                "kind": "particle",
+                "of": {
+                  "k": "me"
+                },
+                "radius": 2
+              },
+              "var": "t"
+            }
+          ],
+          "mode": "sync",
+          "name": "probe",
+          "on": "particle"
+        }
+      ],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "bin": 1,
+        "dimensions": {
+          "k": "param",
+          "name": "dimensions"
+        },
+        "edge": "torus",
+        "extent": 10,
+        "shape": "continuous"
+      },
+      "v": 1
+    },
+    "python": [
+      "for t in me.near(particle, 2.0):",
+      "probe.continuous(dimensions, 10, 1)"
+    ],
+    "typescript": [
+      "for (const t of me.near(particle, 2)) {",
+      "probe.continuous(dimensions, 10, 1);"
+    ]
+  },
   "neighbours": {
     "document": {
       "agentLayers": [],
