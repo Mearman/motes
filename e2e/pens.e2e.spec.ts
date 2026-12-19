@@ -53,6 +53,19 @@ async function link(source: string, view: ViewOptions): Promise<string> {
 }
 
 /**
+ * Opens a link and runs its code, which a link to a model written as code waits for.
+ * @param page - The page.
+ * @param fragment - The link's fragment.
+ */
+async function open(page: Page, fragment: string): Promise<void> {
+  await page.goto(fragment);
+  await page
+    .getByRole("region", { name: "Model source" })
+    .getByRole("button", { exact: true, name: "Run" })
+    .click({ timeout: OPEN_MS });
+}
+
+/**
  * The view of the slice through the first two axes.
  * @param fixed - Where the cut holds every axis.
  * @returns The view.
@@ -125,7 +138,7 @@ for (const scheme of SCHEMES) {
     page,
   }) => {
     await page.emulateMedia({ colorScheme: scheme });
-    await page.goto(await link(walkingProgram(2), sliceView([MIDDLE, MIDDLE])));
+    await open(page, await link(walkingProgram(2), sliceView([MIDDLE, MIDDLE])));
     const overlay = page.getByTestId("agent-canvas");
     // Each of the six walkers has stepped eight times, so its row holds eight strokes and one more where the seam cuts a step in two.
     await expect
@@ -144,12 +157,12 @@ test("draws the strokes within half a cell of the cut of a lattice of three axes
   page,
 }) => {
   const program = walkingProgram(BOX_AXES);
-  await page.goto(await link(program, sliceView([MIDDLE, MIDDLE, ROW])));
+  await open(page, await link(program, sliceView([MIDDLE, MIDDLE, ROW])));
   const overlay = page.getByTestId("agent-canvas");
   await expect
     .poll(async () => hook(overlay, "stroke-count"), { timeout: OPEN_MS })
     .toBe(SIDE * (TICKS + 1));
-  await page.goto(await link(program, sliceView([MIDDLE, MIDDLE, ROW + 1])));
+  await open(page, await link(program, sliceView([MIDDLE, MIDDLE, ROW + 1])));
   await expect
     .poll(async () => hook(page.getByTestId("agent-canvas"), "stroke-count"), {
       timeout: OPEN_MS,
@@ -161,7 +174,7 @@ test("draws the strokes in a box and keeps the box's mode, axes and camera in th
   page,
 }) => {
   const view = worldView("volume3d", [MIDDLE, MIDDLE, MIDDLE]);
-  await page.goto(await link(walkingProgram(BOX_AXES), view));
+  await open(page, await link(walkingProgram(BOX_AXES), view));
   const canvas = page.getByTestId("world-canvas");
   await expect
     .poll(async () => hook(canvas, "stroke-count"), { timeout: OPEN_MS })
@@ -175,7 +188,7 @@ test("draws the strokes in a box and keeps the box's mode, axes and camera in th
 });
 
 test("draws the strokes on a globe", async ({ page }) => {
-  await page.goto(await link(sphereProgram(), worldView("globe", [])));
+  await open(page, await link(sphereProgram(), worldView("globe", [])));
   const canvas = page.getByTestId("world-canvas");
   // Six walkers have each stepped eight times to a neighbouring cell, and a sphere's map and globe split nothing.
   await expect
@@ -184,7 +197,7 @@ test("draws the strokes on a globe", async ({ page }) => {
 });
 
 test("draws the strokes on a sphere's map", async ({ page }) => {
-  await page.goto(await link(sphereProgram(), sliceView([])));
+  await open(page, await link(sphereProgram(), sliceView([])));
   const overlay = page.getByTestId("agent-canvas");
   await expect
     .poll(async () => hook(overlay, "stroke-count"), { timeout: OPEN_MS })
