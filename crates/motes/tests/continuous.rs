@@ -568,3 +568,14 @@ fn synchronous_radius_results_do_not_depend_on_visit_or_spawn_order() -> Result<
     }
     Ok(())
 }
+
+#[test]
+fn counts_the_bins_along_each_axis_a_short_last_bin_included() -> Result<()> {
+    let space = ContinuousSpace::new(
+        &[ContinuousAxis::wrapped(6.0), ContinuousAxis::wrapped(6.3), ContinuousAxis::bounded(1.0)],
+        1.5,
+    )?;
+    assert_eq!(space.bin_counts(), [4, 5, 1]);
+    assert_eq!(space.bin_counts().iter().product::<u64>(), space.cell_count());
+    Ok(())
+}
