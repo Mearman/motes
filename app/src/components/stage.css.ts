@@ -3,6 +3,16 @@ import { globalStyle, style } from "@vanilla-extract/css";
 import { vars, workbench } from "../theme/theme.ts";
 import { PHONE_QUERY } from "../theme/touch-targets.css.ts";
 import { TOUCH_TARGET_PX } from "../workbench/sizes.ts";
+import {
+  PLOT_COMPACT_LINE_MIN_PX,
+  PLOT_COMPACT_ROW_MIN_PX,
+  PLOT_LABEL_LINE_HEIGHT,
+  PLOT_LINE_MIN_PX,
+  PLOT_ROW_GAP_PX,
+  PLOT_ROW_MIN_PX,
+  STAGE_PLOT_GAP_PX,
+  STAGE_PLOT_RULE_PX,
+} from "./plot-sizes.ts";
 
 /** The side of a legend swatch, in pixels. */
 const SWATCH_PX = 12;
@@ -19,9 +29,6 @@ const SPEED_WIDTH_PX = 84;
 const SEED_WIDTH_PX = 150;
 /** The seed field's width on a phone, in pixels: room for a seed of seven digits, and narrow enough that the transport and the seed share the first row. */
 const NARROW_SEED_WIDTH_PX = 88;
-/** The height of one series' line in a plot, in pixels. */
-const PLOT_ROW_PX = 56;
-const PLOT_ROW_GAP_PX = 4;
 /** The width of the scale beside a line, in characters: room for four significant digits and a sign. */
 const SCALE_WIDTH_CH = 8;
 const INSPECTOR_DIGEST_PX = 11;
@@ -273,10 +280,10 @@ export const stagePlot = style({
 
 /** The plot in the stage, above the line the stage's spare height is measured against. */
 export const stagePlotFigure = style({
-  borderTop: `${rem(1)} solid ${workbench.borderSubtle}`,
+  borderTop: `${rem(STAGE_PLOT_RULE_PX)} solid ${workbench.borderSubtle}`,
   boxSizing: "border-box",
   height: "100%",
-  paddingTop: vars.spacing.xs,
+  paddingTop: rem(STAGE_PLOT_GAP_PX),
 });
 
 // The figure and its plots share the stage's height: each series' plot takes an equal share of what the tick labels and legend leave, so the plot fills the stage and no band is left under it.
@@ -416,20 +423,46 @@ export const agentCanvas = style({
 /** One series' plot: its name and latest value above, its scale at the left and its line to the right of the scale. */
 export const plotRow = style({
   display: "grid",
-  flex: `1 1 ${rem(PLOT_ROW_PX)}`,
+  // A row shares the height the stage gives its plot, and never takes less than its labels need, so a short stage draws no plot rather than one whose labels run into each other (`plotHeight`).
+  flex: `1 0 ${rem(PLOT_ROW_MIN_PX - PLOT_ROW_GAP_PX)}`,
   gridTemplateAreas: '"header header" "scale line"',
-  gridTemplateRows: "auto minmax(0, 1fr)",
-  minHeight: 0,
+  gridTemplateRows: `auto minmax(${rem(PLOT_LINE_MIN_PX)}, 1fr)`,
   gridTemplateColumns: `${String(SCALE_WIDTH_CH)}ch minmax(0, 1fr)`,
   marginBottom: rem(PLOT_ROW_GAP_PX),
 });
 
-/** A series' name and its value at the hovered tick, or the latest. */
+/** One series' plot in a compact plot: its name, scale and value on one line above its line, which takes the whole width, so the line can be as short as a line is drawn and still leave no label beside it. */
+export const plotRowCompact = style({
+  display: "grid",
+  flex: `1 0 ${rem(PLOT_COMPACT_ROW_MIN_PX - PLOT_ROW_GAP_PX)}`,
+  gridTemplateAreas: '"header" "line"',
+  gridTemplateColumns: "minmax(0, 1fr)",
+  gridTemplateRows: `auto minmax(${rem(PLOT_COMPACT_LINE_MIN_PX)}, 1fr)`,
+  marginBottom: rem(PLOT_ROW_GAP_PX),
+});
+
+// A compact plot's line takes the height its row is given and no more: without size containment the picture's own shape (its view box) is its least height, which held each row taller than the stage gives the plot and pushed the page past the window.
+globalStyle(`${plotRowCompact} > svg`, { contain: "size" });
+
+/** A compact plot's scale on its header's line: the series' least and greatest values, quiet beside its name. */
+export const plotRange = style({
+  color: workbench.quiet,
+  fontFamily: vars.fontFamilyMonospace,
+  fontSize: vars.fontSizes.xs,
+  fontVariantNumeric: "tabular-nums",
+  lineHeight: String(PLOT_LABEL_LINE_HEIGHT),
+});
+
+/** A series' value at the hovered tick or the latest, at the end of its header's line. */
+export const plotValue = style({ marginInlineStart: "auto" });
+
+/** A series' name and its value at the hovered tick, or the latest; a header too narrow for its parts on one line wraps them rather than drawing one over another. */
 export const plotRowHeader = style({
   alignItems: "baseline",
+  columnGap: vars.spacing.xs,
   display: "flex",
+  flexWrap: "wrap",
   gridArea: "header",
-  justifyContent: "space-between",
   minWidth: 0,
   overflowWrap: "anywhere",
 });
@@ -443,6 +476,7 @@ export const plotScale = style({
   fontSize: vars.fontSizes.xs,
   fontVariantNumeric: "tabular-nums",
   gridArea: "scale",
+  lineHeight: String(PLOT_LABEL_LINE_HEIGHT),
   justifyContent: "space-between",
   paddingInlineEnd: vars.spacing.xs,
   textAlign: "right",

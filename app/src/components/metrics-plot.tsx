@@ -11,6 +11,7 @@ import type { PointerEvent, ReactElement } from "react";
 import { categoricalClassCount, paletteColour } from "@mearman/motes/web";
 import { plotLines } from "../plot.ts";
 import { IdentifierText } from "./identifier-words.tsx";
+import { PLOT_FOOTER_GAP_PX } from "./plot-sizes.ts";
 import {
   legendEntry,
   plotCrosshair,
@@ -18,16 +19,19 @@ import {
   plotWaiting,
   plotGridLine,
   plotLegendChip,
+  plotRange,
   plotRow,
+  plotRowCompact,
   plotRowHeader,
   plotScale,
+  plotValue,
   plotSvg,
   swatch,
 } from "./stage.css.ts";
 
 /** The properties of the metrics plot. */
 interface MetricsPlotProps {
-  /** Leaves out the legend chips that hide a series: each series' plot is named above its line, and the Plots panel keeps the chips. */
+  /** Draws each series' plot as short as its labels allow, its scale on its name's line rather than beside its line, and leaves out the legend chips that hide a series: each series' plot is named above its line, and the Plots panel keeps the chips. */
   readonly compact?: boolean;
   /** The sampled ticks. */
   readonly ticks: ArrayLike<number>;
@@ -42,26 +46,11 @@ const PLOT_PADDING = 6;
 const HALF = 0.5;
 const GRID_FRACTIONS = [HALF] as const;
 const PRECISION = 4;
-/** The height of a series' header line and the gap under its plot, in pixels. */
-const ROW_CHROME_PX = 20;
-/** The least height of one series' line, in pixels, below which the stage draws no plot. */
-const MIN_ROW_PX = 16;
-/** The height of the tick labels under the plots, in pixels. */
-const TICKS_PX = 24;
 /** How much of a series' colour stays when it is darkened for the light scheme: the palette's orange and sky blue are below the 3:1 contrast of graphical objects (WCAG 2.2 SC 1.4.11) on the light panel as they are, and this share of each clears it. */
 const LIGHT_SHARE = 0.7;
 
 function formatValue(value: number): string {
   return Number.isInteger(value) ? value.toLocaleString("en-GB") : value.toPrecision(PRECISION);
-}
-
-/**
- * The least height in pixels the plot needs for a number of series, so a place with a limited height can tell whether the whole plot fits before it draws any.
- * @param series - How many series are plotted.
- * @returns The height, in pixels.
- */
-export function plotHeight(series: number): number {
-  return series * (MIN_ROW_PX + ROW_CHROME_PX) + TICKS_PX;
 }
 
 /**
@@ -87,6 +76,7 @@ export function lineColour(index: number, scheme: "dark" | "light"): string {
  */
 export function MetricsPlot(props: MetricsPlotProps): ReactElement {
   const scheme = useComputedColorScheme("light");
+  const compact = props.compact === true;
   const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set());
   const [hovered, setHovered] = useState<number>();
   const innerWidth = PLOT_WIDTH - PLOT_PADDING * 2;
@@ -167,25 +157,43 @@ export function MetricsPlot(props: MetricsPlotProps): ReactElement {
         const scaled = Number.isFinite(line.low) && Number.isFinite(line.high);
 
         return (
-          <div className={plotRow} data-series={line.name} key={line.name}>
+          <div
+            className={compact ? plotRowCompact : plotRow}
+            data-series={line.name}
+            key={line.name}
+          >
             <div className={plotRowHeader}>
               <Text c="dimmed" component="span" size="xs">
                 <IdentifierText name={line.name} />
               </Text>
+              {compact && scaled ? (
+                // A compact plot's line is too short for its scale beside it, so the scale reads on the header's line.
+                <span className={plotRange} data-scale>
+                  <span>{formatValue(line.low)}</span>
+                  {line.high === line.low ? undefined : (
+                    <>
+                      {" to "}
+                      <span>{formatValue(line.high)}</span>
+                    </>
+                  )}
+                </span>
+              ) : undefined}
               {value !== undefined && Number.isFinite(value) ? (
-                <Text component="span" ff="monospace" size="xs">
+                <Text className={plotValue} component="span" ff="monospace" size="xs">
                   {formatValue(value)}
                 </Text>
               ) : undefined}
             </div>
-            <div className={plotScale} data-scale>
-              {scaled ? (
-                <>
-                  <span>{formatValue(line.high)}</span>
-                  {line.high === line.low ? undefined : <span>{formatValue(line.low)}</span>}
-                </>
-              ) : undefined}
-            </div>
+            {compact ? undefined : (
+              <div className={plotScale} data-scale>
+                {scaled ? (
+                  <>
+                    <span>{formatValue(line.high)}</span>
+                    {line.high === line.low ? undefined : <span>{formatValue(line.low)}</span>}
+                  </>
+                ) : undefined}
+              </div>
+            )}
             <svg
               aria-label={`${line.name} over time, from ${String(line.low)} to ${String(line.high)}.`}
               className={plotSvg}
@@ -240,7 +248,7 @@ export function MetricsPlot(props: MetricsPlotProps): ReactElement {
           </div>
         );
       })}
-      <Group gap="xs" justify="space-between" mt={4}>
+      <Group gap="xs" justify="space-between" mt={PLOT_FOOTER_GAP_PX}>
         <Text c="dimmed" ff="monospace" size="xs">
           Tick {firstTick.toLocaleString("en-GB")}
         </Text>
@@ -248,9 +256,9 @@ export function MetricsPlot(props: MetricsPlotProps): ReactElement {
           {rightLabel}
         </Text>
       </Group>
-      <Group component="figcaption" gap={6} mt={4} wrap="wrap">
+      <Group component="figcaption" gap={6} mt={PLOT_FOOTER_GAP_PX} wrap="wrap">
         <VisuallyHidden>{summary.join("; ")}</VisuallyHidden>
-        {(props.compact === true ? [] : lines).map((line, index) => {
+        {(compact ? [] : lines).map((line, index) => {
           const isHidden = hidden.has(line.name);
           const colour = lineColour(index, scheme);
 
