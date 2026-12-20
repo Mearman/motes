@@ -14,7 +14,7 @@ import motes
 import pytest
 
 from . import expect
-from ._manifest import bits, fnv1a64, load_baselines
+from ._manifest import baseline_seeds, bits, fnv1a64, load_baselines
 from .test_scenarios import digest_doubles
 
 if TYPE_CHECKING:
@@ -111,18 +111,39 @@ def test_the_printed_python_matches_the_printed_typescript(case: dict[str, objec
     expect.equal(readouts(world), expected["agents"])
 
 
-@pytest.mark.parametrize("case", registered_cases(), ids=lambda case: str(case["id"]))
-def test_the_printed_python_reproduces_the_stored_baseline(case: dict[str, object]) -> None:
-    """A gallery form's metric bits and agent readouts equal the registered baseline."""
-    baseline = load_baselines()[str(case["registered"])][cast("int", case["seed"])]
+def baseline_comparisons() -> list[tuple[dict[str, object], int]]:
+    """Return each gallery form with each seed the baselines are stored at."""
+    return [(case, seed) for case in registered_cases() for seed in baseline_seeds()]
+
+
+@pytest.mark.parametrize(
+    ("case", "seed"),
+    baseline_comparisons(),
+    ids=[f"{case['id']}-seed-{seed}" for case, seed in baseline_comparisons()],
+)
+def test_the_printed_python_reproduces_the_stored_baseline(
+    case: dict[str, object],
+    seed: int,
+) -> None:
+    """A gallery form's metric bits and agent readouts equal the baseline at every seed."""
+    baseline = load_baselines()[str(case["registered"])][seed]
     expect.equal(case["ticks"], baseline["ticks"])
-    world = build_of(corpus_directory() / f"{case['id']}.py")(cast("int", case["seed"]), None)
-    world.run(cast("int", case["ticks"]))
+    world = build_of(corpus_directory() / f"{case['id']}.py")(seed, None)
+    world.run(cast("int", baseline["ticks"]))
     expect.equal(
         {name: bits(value) for name, value in world.metrics().items()},
         {name: metric["bits"] for name, metric in baseline["metrics"].items()},
     )
     expect.equal(readouts(world), baseline["agents"])
+
+
+def test_every_registered_model_is_compared_at_every_baseline_seed() -> None:
+    """Every registered model's gallery form is compared with its stored baseline at every seed."""
+    registered = sorted(str(model["id"]) for model in motes.models.list())
+    expect.equal(
+        sorted((str(case["registered"]), seed) for case, seed in baseline_comparisons()),
+        sorted((model_id, seed) for model_id in registered for seed in baseline_seeds()),
+    )
 
 
 @pytest.mark.parametrize("case", registered_cases(), ids=lambda case: str(case["id"]))

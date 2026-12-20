@@ -4,13 +4,14 @@ import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { createModelWorld, listModels } from "@mearman/motes-wasm";
 import { fnv1a64 } from "../src/web/index.ts";
-import { readBaselines } from "./support/baselines.ts";
+import { baselineSeeds, readBaselines } from "./support/baselines.ts";
 import { TEMPLATES } from "./support/documents.ts";
 import {
   corpusCases,
   corpusDocument,
   describeNumber,
   describedBits,
+  documentComparisons,
   isModelWorld,
   loadTypeScript,
   runTypeScript,
@@ -24,15 +25,19 @@ afterAll(() => {
 });
 
 const outcomes = new Map<string, Promise<Outcome>>();
-async function outcomeOf(entry: Readonly<CorpusCase>): Promise<Outcome> {
-  const known = outcomes.get(entry.id);
+async function outcomeAt(entry: Readonly<CorpusCase>, seed: number): Promise<Outcome> {
+  const key = `${entry.id}@${String(seed)}`;
+  const known = outcomes.get(key);
   if (known !== undefined) {
     return known;
   }
-  const running = runTypeScript(entry, directory);
-  outcomes.set(entry.id, running);
+  const running = runTypeScript(entry, directory, seed);
+  outcomes.set(key, running);
 
   return running;
+}
+async function outcomeOf(entry: Readonly<CorpusCase>): Promise<Outcome> {
+  return outcomeAt(entry, entry.seed);
 }
 
 function caseNamed(id: string): CorpusCase {
@@ -160,17 +165,13 @@ describe("the printed TypeScript on the engine", () => {
       }
     });
 
-    // The stored baseline and the declaration are of the registered model's defaults, so a case run with other values has neither.
-    for (const entry of registeredCases.filter((found) => found.values === undefined)) {
+    // The stored baseline is of the registered model's defaults, so a case run with other values has none; the document is compared with it at every seed the baselines are stored at.
+    for (const { baseline, entry, seed } of documentComparisons()) {
       const id = entry.registered ?? "";
-      it(`${id}: the stored baseline, the bits of every metric and each agent layer's readout`, async () => {
-        const baseline = baselines[id];
-        if (baseline === undefined) {
-          throw new Error(`models.json has no baseline of ${id}`);
-        }
-        expect(entry.seed).toBe(baseline.seed);
+      it(`${id}: the stored baseline at seed ${String(seed)}, the bits of every metric and each agent layer's readout`, async () => {
+        expect(baseline.seed).toBe(seed);
         expect(entry.ticks).toBe(baseline.ticks);
-        const outcome = await outcomeOf(entry);
+        const outcome = await outcomeAt(entry, seed);
         expect(
           Object.fromEntries(
             Object.entries(outcome.metrics).map(([name, value]) => [name, describedBits(value)]),
@@ -178,7 +179,26 @@ describe("the printed TypeScript on the engine", () => {
         ).toEqual(baseline.metrics);
         expect(outcome.agents).toEqual(baseline.agents);
       });
+    }
 
+    it("compares every registered model's document with its stored baseline at every seed the baselines are stored at, the lowest being the case's own", () => {
+      const seeds = baselineSeeds();
+      expect(
+        documentComparisons()
+          .map(({ entry, seed }) => `${entry.registered ?? ""}@${String(seed)}`)
+          .toSorted(),
+      ).toEqual(
+        listModels()
+          .flatMap(({ id }) => seeds.map((seed) => `${id}@${String(seed)}`))
+          .toSorted(),
+      );
+      for (const { entry } of documentComparisons()) {
+        expect(entry.seed, entry.id).toBe(baselines[entry.registered ?? ""]?.seed);
+      }
+    });
+
+    for (const entry of registeredCases.filter((found) => found.values === undefined)) {
+      const id = entry.registered ?? "";
       it(`${id}: the parameters, defaults, layers and agent layers the registered model declares`, async () => {
         const registered = listModels().find((model) => model.id === id);
         if (registered === undefined) {

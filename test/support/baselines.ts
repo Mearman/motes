@@ -45,7 +45,10 @@ function isAgents(value: unknown): value is BaselineAgents {
   );
 }
 
-function readManifestBaselines(): Readonly<Record<string, Readonly<Record<string, Baseline>>>> {
+/** Every stored baseline: each model's by the decimal text of the seed it was run at. */
+type SeededBaselines = Readonly<Record<string, Readonly<Record<string, Baseline>>>>;
+
+function readManifestBaselines(): SeededBaselines {
   const parsed: unknown = JSON.parse(readFileSync(BASELINES, "utf8"));
   if (!isRecord(parsed) || !isRecord(parsed.baselines)) {
     throw new TypeError("v3_manifest.json has no baselines");
@@ -95,6 +98,64 @@ function readManifestBaselines(): Readonly<Record<string, Readonly<Record<string
         ),
       ];
     }),
+  );
+}
+
+/**
+ * The seeds the manifest stores a baseline at, which the engine's `BASELINE_SEEDS` defines: the one set every model holds, read from the manifest and never copied.
+ * @param stored - The manifest's baselines.
+ * @returns The seeds, ascending.
+ * @throws TypeError when the manifest holds no baselines or the models do not all hold the same seeds.
+ */
+function seedsOf(stored: SeededBaselines): readonly number[] {
+  const [first] = Object.values(stored);
+  if (first === undefined) {
+    throw new TypeError("the manifest holds no baselines");
+  }
+  const seeds = Object.keys(first)
+    .map(Number)
+    .toSorted((a, b) => a - b);
+  if (seeds.length === 0) {
+    throw new TypeError("the manifest holds no seed");
+  }
+  for (const [id, bySeed] of Object.entries(stored)) {
+    const held = Object.keys(bySeed)
+      .map(Number)
+      .toSorted((a, b) => a - b);
+    if (held.join() !== seeds.join()) {
+      throw new TypeError(`the baselines of ${id} are not at the seeds ${seeds.join(", ")}`);
+    }
+  }
+
+  return seeds;
+}
+
+/**
+ * The seeds every model's baseline is stored at.
+ * @returns The seeds, ascending.
+ * @throws TypeError when the file is not shaped as the engine writes it or the models do not all hold the same seeds.
+ */
+export function baselineSeeds(): readonly number[] {
+  return seedsOf(readManifestBaselines());
+}
+
+/**
+ * Every stored baseline of the registered models, at every seed the manifest holds.
+ * The manifest is `crates/motes/tests/golden/v3_manifest.json`, which the engine's own tests keep equal to the shipped models at every baseline seed.
+ * @returns Each model's baselines by its id and then by the seed they were run at.
+ * @throws TypeError when the file is not shaped as the engine writes it or the models do not all hold the same seeds.
+ */
+export function readSeededBaselines(): Readonly<
+  Record<string, Readonly<Record<number, Baseline>>>
+> {
+  const stored = readManifestBaselines();
+  seedsOf(stored);
+
+  return Object.fromEntries(
+    Object.entries(stored).map(([id, bySeed]) => [
+      id,
+      Object.fromEntries(Object.values(bySeed).map((entry) => [entry.seed, entry])),
+    ]),
   );
 }
 
