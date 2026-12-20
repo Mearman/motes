@@ -18,7 +18,7 @@ import IconCopy from "@tabler/icons-react/icons/IconCopy";
 import IconLink from "@tabler/icons-react/icons/IconLink";
 import IconPlayerPlay from "@tabler/icons-react/icons/IconPlayerPlay";
 import IconUpload from "@tabler/icons-react/icons/IconUpload";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useId, useMemo, useRef, useState } from "react";
 import type { DragEvent, ReactElement } from "react";
 import { mergeLogs } from "@mearman/motes-wasm";
 import type {
@@ -35,11 +35,13 @@ import type { Route } from "../../route.ts";
 import { DEFAULT_SEED } from "../../viewer-state.ts";
 import { announce } from "../../workbench/output-log.ts";
 import { decodeExperiment, encodeExperiment } from "../codec.ts";
+import { keepExperiment, keptExperiment } from "../kept-experiments.ts";
 import { commandLine, defaultExperiment, problems, WHOLE } from "../experiment.ts";
 import type { Experiment } from "../experiment.ts";
 import { readLog } from "../log-files.ts";
 import { findPreset } from "../presets.ts";
 import { useExperimentRun, useSensitivity } from "../use-experiment-run.ts";
+import type { AnalysisView, SearchView } from "../use-experiment-run.ts";
 import { defaultWorkerCount, MAX_WORKERS } from "../workers.ts";
 import { ConvergenceChart, ParallelChart, ParetoChart, SensitivityCharts } from "./charts.tsx";
 import { ExperimentForm } from "./experiment-form.tsx";
@@ -150,13 +152,16 @@ async function open(
 /**
  * Keeps the address bar on the experiment as it is edited, replacing the history entry rather than adding one per keystroke, so the address is always a link that reruns it.
  * @param experiment - The experiment.
+ * @returns The text of the address after `#/experiment/`, once the experiment is encoded.
  */
-function useExperimentAddress(experiment: Experiment): void {
+function useExperimentAddress(experiment: Experiment): string | undefined {
+  const [address, setAddress] = useState<string>();
   useEffect(() => {
     let current = true;
     void encodeExperiment(experiment).then((text) => {
       if (current) {
         window.history.replaceState(window.history.state, "", experimentHash(text));
+        setAddress(text);
       }
     });
 
@@ -164,6 +169,34 @@ function useExperimentAddress(experiment: Experiment): void {
       current = false;
     };
   }, [experiment]);
+
+  return address;
+}
+
+/**
+ * Keeps the runs of the experiment under its address while the page shows them, so a page opened again at that address (by going back to it from a run opened from the results) shows them as they were, and a search or analysis left running carries on.
+ * @param address - The text of the address after `#/experiment/`, or `undefined` before it is encoded.
+ * @param search - The search as the page shows it.
+ * @param analysis - The analysis as the page shows it.
+ */
+function useKeptRuns(
+  address: string | undefined,
+  search: SearchView,
+  analysis: AnalysisView,
+): void {
+  const held = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (address === undefined) {
+      return;
+    }
+    // The page replaced the history entry of the address it held, so nothing goes back to it.
+    keepExperiment(
+      address,
+      { analysis, search },
+      held.current === address ? undefined : held.current,
+    );
+    held.current = address;
+  }, [address, analysis, search]);
 }
 
 /**
@@ -265,15 +298,26 @@ export function ExperimentPage(props: ExperimentPageProps): ReactElement {
     );
   }
 
-  return <Workbench initial={opened.experiment} model={opened.model} question={opened.question} />;
+  return (
+    <Workbench
+      address={route.kind === "experiment" ? route.state : undefined}
+      initial={opened.experiment}
+      model={opened.model}
+      question={opened.question}
+    />
+  );
 }
 
 function Workbench(props: {
+  /** The text of the address after `#/experiment/` the page was opened at, or `undefined` for a new experiment or a worked example. */
+  readonly address: string | undefined;
   readonly initial: Experiment;
   readonly model: ModelDefinition;
   readonly question: string | undefined;
 }): ReactElement {
-  const { initial, model, question } = props;
+  const { address: opening, initial, model, question } = props;
+  // The runs this experiment's page showed when it was left, read once as the page opens.
+  const [kept] = useState(() => (opening === undefined ? undefined : keptExperiment(opening)));
   const [experiment, setExperiment] = useState(initial);
   const [workers, setWorkers] = useState(() => defaultWorkerCount(navigator.hardwareConcurrency));
   const [fileProblem, setFileProblem] = useState<string>();
@@ -285,10 +329,30 @@ function Workbench(props: {
   // Clears the picker's own input after a choice, so choosing the same file again starts it again.
   const resetFiles = useRef<() => void>(null);
   const resetAnalysisFiles = useRef<() => void>(null);
-  const run = useExperimentRun();
-  const sensitivity = useSensitivity();
+  const run = useExperimentRun(kept?.search);
+  const sensitivity = useSensitivity(kept?.analysis);
   const metrics = useMemo(() => metricNames(model, experiment), [model, experiment]);
-  useExperimentAddress(experiment);
+  const address = useExperimentAddress(experiment);
+  useKeptRuns(address, run.view, sensitivity.view);
+  // Leaving the page stopped its workers, so a search or analysis it left running starts again: the search from the runs it had told, which reproduces the uninterrupted search, and a paused search pauses again.
+  const carryOn = useEffectEvent(() => {
+    const search = kept?.search;
+    if (
+      search?.experiment !== undefined &&
+      (search.status === "running" || search.status === "paused")
+    ) {
+      run.start(search.experiment, workers, { from: "earlier", records: search.records });
+      if (search.status === "paused") {
+        run.pause();
+      }
+    }
+    if (kept?.analysis.status === "running") {
+      sensitivity.analyse(kept.analysis.experiment, workers);
+    }
+  });
+  useEffect(() => {
+    carryOn();
+  }, []);
   const { view } = run;
   const shown = view.experiment ?? experiment;
   const links = useRunLinks(view.experiment, view.records);
@@ -323,7 +387,7 @@ function Workbench(props: {
           setExperiment(next);
           setMerged(`Merged ${String(files.length)} shard logs into ${String(prior.length)} runs.`);
         }
-        run.start(next, workers, prior);
+        run.start(next, workers, { from: "log", records: prior });
       },
       (error: unknown) => {
         setFileProblem(error instanceof Error ? error.message : String(error));
