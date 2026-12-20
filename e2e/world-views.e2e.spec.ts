@@ -1,6 +1,7 @@
 import { chromium, expect, firefox, webkit } from "@playwright/test";
 import { diagnosedIn, observe, test } from "./support/stall-diagnostics.ts";
 import type { BrowserType, Locator, Page } from "@playwright/test";
+import { createModelWorld } from "@mearman/motes-wasm";
 import { BYTES_PER_INSTANCE, decodeState, defaultCamera, deflateCodec } from "../src/web/index.ts";
 import type { ViewerState, WorldView } from "../src/web/index.ts";
 import { isEngineName, launchOptionsFor } from "./engine-launch.ts";
@@ -84,6 +85,176 @@ async function work(canvas: Readonly<Locator>, name: string): Promise<number> {
 
   return Number(await canvas.getAttribute(`data-${name}`));
 }
+
+/** The colour schemes the cut is checked in. */
+const SCHEMES = ["light", "dark"] as const;
+/** The models whose box is cut: a cube drawn as it is, and a hypercube drawn at one position of its fourth axis. */
+const CUT_MODELS = [
+  { id: "life-cubic", mode: "volume3d" },
+  { id: "life-hypercubic", mode: "volume4d" },
+] as const;
+/** The drawn axes by their place among the three: across, up and in depth. */
+const ACROSS_SLOT = 0;
+const DEPTH_SLOT = 2;
+
+/**
+ * The cells a box draws, counted from the model itself and not from the viewer: the cells alive at the tick the address holds, in the box the view draws, which a clip plane keeps up to its last position.
+ * @param id - The registered model.
+ * @param state - The state the address holds.
+ * @param clip - The clip plane, or `undefined` for the whole box.
+ * @returns How many cells the box should draw.
+ */
+function cellsInBox(id: string, state: Readonly<ViewerState>, clip: WorldView["clip"]): number {
+  const world = state.view.world;
+  if (world === undefined) {
+    throw new Error("the address holds no three-dimensional view");
+  }
+  using held = createModelWorld(id, state.values, state.seed);
+  held.run(state.tick);
+  const { axisSizes } = held.space();
+  const alive = held.layerData("cell", "alive");
+  if (!alive.anchored) {
+    throw new Error("the alive layer is not one value per cell");
+  }
+  const [across, up, depth] = world.axes;
+  const sizeAlong = (axis: number): number => {
+    const size = axisSizes[axis];
+    if (size === undefined) {
+      throw new RangeError(`the lattice has no axis ${String(axis)}`);
+    }
+
+    return size;
+  };
+  const [nx, ny, nz] = [sizeAlong(across), sizeAlong(up), sizeAlong(depth)];
+  let drawn = 0;
+  for (let z = 0; z < nz; z += 1) {
+    for (let y = 0; y < ny; y += 1) {
+      for (let x = 0; x < nx; x += 1) {
+        // Every axis the box does not draw is held where the view holds it.
+        const point = [...state.view.fixed];
+        point[across] = x;
+        point[up] = y;
+        point[depth] = z;
+        const cell = held.cellContaining(point);
+        const along = clip === undefined ? undefined : [x, y, z][clip.axis];
+        const kept = clip === undefined || (along !== undefined && along <= clip.position);
+        const value = cell === undefined ? undefined : alive.values[cell];
+        if (kept && value !== undefined && value > 0) {
+          drawn += 1;
+        }
+      }
+    }
+  }
+
+  return drawn;
+}
+
+test.describe("the cut of a box", () => {
+  for (const scheme of SCHEMES) {
+    for (const { id, mode } of CUT_MODELS) {
+      test(`draws fewer cells as the ${id} box is cut away in the ${scheme} scheme, holds the cut in the link and keeps it on reload`, async ({
+        page,
+      }) => {
+        await page.addInitScript(
+          `window.localStorage.setItem("motes-color-scheme", ${JSON.stringify(scheme)});`,
+        );
+        await page.emulateMedia({ colorScheme: scheme });
+        await page.goto(`/#/model/${id}`);
+        await expect(page.locator("html")).toHaveAttribute("data-mantine-color-scheme", scheme);
+        await expectWebGL2(page);
+        const canvas = page.getByTestId("world-canvas");
+        await expect(canvas).toBeVisible({ timeout: FRAME_MS });
+        const view = page.getByRole("region", { name: "View" });
+        const uncut = await addressState(page);
+        expect(uncut.view.world?.mode).toBe(mode);
+        expect(uncut.view.world?.clip).toBeUndefined();
+        const whole = cellsInBox(id, uncut, undefined);
+        expect(whole, "the whole box has cells to cut away").toBeGreaterThan(0);
+        expect(await work(canvas, "cells")).toBe(whole);
+        const digest = await page.getByLabel("Snapshot digest").textContent();
+
+        // The switch cuts the box at its middle along the axis in depth.
+        await view.getByRole("switch", { name: "Cut away part of the box" }).check();
+        const slider = view.getByRole("slider", { name: "Last position kept" });
+        await expect(slider).toBeVisible();
+        await expect
+          .poll(async () => (await addressState(page)).view.world?.clip?.axis, {
+            timeout: ADDRESS_MS,
+          })
+          .toBe(DEPTH_SLOT);
+        const cut = await addressState(page);
+        const first = cut.view.world?.clip;
+        if (first === undefined) {
+          throw new Error("the address holds no cut");
+        }
+        const keptFirst = cellsInBox(id, cut, first);
+        expect(keptFirst).toBeLessThan(whole);
+        await expect.poll(async () => work(canvas, "cells")).toBe(keptFirst);
+
+        // The slider's last position moves the plane one cell, then to the first.
+        await slider.focus();
+        await slider.press("ArrowLeft");
+        await expect
+          .poll(async () => (await addressState(page)).view.world?.clip?.position, {
+            timeout: ADDRESS_MS,
+          })
+          .toBe(first.position - 1);
+        const moved = await addressState(page);
+        const keptMoved = cellsInBox(id, moved, moved.view.world?.clip);
+        expect(keptMoved).toBeLessThan(keptFirst);
+        await expect.poll(async () => work(canvas, "cells")).toBe(keptMoved);
+        await slider.press("Home");
+        await expect
+          .poll(async () => (await addressState(page)).view.world?.clip?.position, {
+            timeout: ADDRESS_MS,
+          })
+          .toBe(0);
+        const lowest = await addressState(page);
+        const keptLowest = cellsInBox(id, lowest, lowest.view.world?.clip);
+        expect(keptLowest).toBeLessThan(keptMoved);
+        await expect.poll(async () => work(canvas, "cells")).toBe(keptLowest);
+        // A cut changes what is drawn and nothing of the system.
+        expect(await page.getByLabel("Snapshot digest").textContent()).toBe(digest);
+        await expect(page.getByTestId("metrics")).toContainText("Tick 0");
+
+        // Reloading the address restores the cut: the switch, the plane and the cells drawn.
+        await page.reload();
+        await expect(canvas).toBeVisible({ timeout: FRAME_MS });
+        const reloaded = await addressState(page);
+        expect(reloaded.view.world?.clip).toEqual({ axis: DEPTH_SLOT, position: 0 });
+        await expect(view.getByRole("switch", { name: "Cut away part of the box" })).toBeChecked();
+        await expect(view.getByRole("slider", { name: "Last position kept" })).toHaveAttribute(
+          "aria-valuenow",
+          "0",
+        );
+        await expect.poll(async () => work(canvas, "cells")).toBe(keptLowest);
+
+        // The cut moves to another drawn axis, keeping its place where the axis is long enough.
+        await view
+          .getByRole("radiogroup", { name: "Cut along" })
+          .getByText("x", { exact: true })
+          .click();
+        await expect
+          .poll(async () => (await addressState(page)).view.world?.clip?.axis, {
+            timeout: ADDRESS_MS,
+          })
+          .toBe(ACROSS_SLOT);
+        const across = await addressState(page);
+        expect(across.view.world?.clip).toEqual({ axis: ACROSS_SLOT, position: 0 });
+        await expect
+          .poll(async () => work(canvas, "cells"))
+          .toBe(cellsInBox(id, across, across.view.world?.clip));
+
+        // Turning the cut off draws the whole box again and takes the cut out of the link.
+        await view.getByRole("switch", { name: "Cut away part of the box" }).uncheck();
+        await expect
+          .poll(async () => (await addressState(page)).view.world?.clip, { timeout: ADDRESS_MS })
+          .toBeUndefined();
+        await expect.poll(async () => work(canvas, "cells")).toBe(whole);
+      });
+    }
+  }
+});
 
 test.describe("the three-dimensional views", () => {
   test("draws a cube as a box whose work is bounded by its cells, or explains the slice it falls back to", async ({
