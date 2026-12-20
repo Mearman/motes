@@ -3,7 +3,7 @@
 use motes::cubic::{Axis, CubicLattice, Neighbourhood};
 use motes::math::hypot;
 use motes::model::{instantiate, models};
-use motes::search::parameter::Values;
+use motes::search::parameter::{ParameterSpec, ParameterValue, Values};
 use motes::topopolis::{
     CH_COMMS, CH_MONORAIL, CH_RIVER, DEFAULT_SECONDS_PER_TICK, DOCK_COUNT, SECONDS_PER_AU,
     TopopolisCoord, TopopolisSpace, TopopolisSpec,
@@ -126,6 +126,36 @@ fn pause_resume_equality_holds_for_all_shipped_models() -> Result<()> {
             "model {} failed pause/resume identity",
             model.id
         );
+    }
+    Ok(())
+}
+
+/// The ticks each model runs at a parameter's bound: a failure of the rules shows on the first tick that applies them, and a few more reach what the first tick leaves behind.
+const BOUND_TICKS: u64 = 3;
+
+/// The values of a parameter a model must run at: a number's declared minimum and maximum, or every choice.
+fn bounds(spec: &ParameterSpec) -> Vec<ParameterValue> {
+    match spec {
+        ParameterSpec::Real { min, max, .. } | ParameterSpec::Integer { min, max, .. } => {
+            vec![ParameterValue::from(*min), ParameterValue::from(*max)]
+        }
+        ParameterSpec::Choice { choices } => choices.clone(),
+    }
+}
+
+#[test]
+fn every_shipped_model_runs_at_each_bound_and_choice_of_its_parameters() -> Result<()> {
+    for model in &models()? {
+        for (name, spec) in model.parameters.iter() {
+            for value in bounds(spec) {
+                let chosen = Values::new().with(name, value.clone());
+                let ran = instantiate(model, &chosen, 1).and_then(|mut instance| {
+                    instance.run(BOUND_TICKS)?;
+                    instance.metrics()
+                });
+                assert!(ran.is_ok(), "{} with {name} = {value:?}: {ran:?}", model.id);
+            }
+        }
     }
     Ok(())
 }
