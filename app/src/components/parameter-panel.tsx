@@ -17,7 +17,7 @@ import IconRotate2 from "@tabler/icons-react/icons/IconRotate2";
 import { useId, useState } from "react";
 import type { KeyboardEvent, ReactElement } from "react";
 import type { ModelDefinition, ParameterSpec, ParameterValue } from "@mearman/motes-wasm";
-import { formatValue, positionOf, SLIDER_STEPS, valueAt } from "../parameter-control.ts";
+import { formatValue, sliderAxis, sliderNumber, valueOfSlider } from "../parameter-control.ts";
 import { IdentifierText } from "./identifier-words.tsx";
 import { NumberEntryField } from "./number-entry-field.tsx";
 import { filterParameters } from "./parameter-filter.ts";
@@ -162,6 +162,7 @@ function NumberControl(
     throw new RangeError(`the parameter ${name} holds ${value}, not a number`);
   }
   const logarithmic = spec.kind === "real" && spec.scale === "log";
+  const axis = sliderAxis(spec);
 
   return (
     <Stack gap={2}>
@@ -210,17 +211,18 @@ function NumberControl(
       </div>
       <Slider
         label={() => text}
-        max={SLIDER_STEPS}
-        min={0}
+        largeStep={axis.largeStep}
+        max={axis.max}
+        min={axis.min}
         onChange={(position) => {
-          onChange(valueAt(spec, position / SLIDER_STEPS));
+          onChange(valueOfSlider(spec, position));
         }}
         onKeyDown={keepKey}
         size="sm"
-        step={1}
+        step={axis.step}
         thumbLabel={logarithmic ? `${name}, on a logarithmic scale` : name}
         thumbValueText={() => text}
-        value={Math.round(positionOf(spec, value) * SLIDER_STEPS)}
+        value={sliderNumber(spec, value)}
       />
       {logarithmic ? (
         <Group justify="flex-end">

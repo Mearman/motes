@@ -24,7 +24,7 @@ import IconLayoutSidebarLeftCollapse from "@tabler/icons-react/icons/IconLayoutS
 import IconSearch from "@tabler/icons-react/icons/IconSearch";
 import IconSettings from "@tabler/icons-react/icons/IconSettings";
 import { useEffect, useEffectEvent, useId } from "react";
-import type { ReactElement, ReactNode } from "react";
+import type { KeyboardEvent, ReactElement, ReactNode } from "react";
 import type { Route } from "../route.ts";
 import { CommandPalette } from "./command-palette.tsx";
 import { hotkeyBindings, HOTKEYS, useCommands } from "./commands.tsx";
@@ -45,6 +45,7 @@ import { ShortcutKeys } from "./shortcut-keys.tsx";
 import { ShortcutsDialog } from "./shortcuts-dialog.tsx";
 import { SIDE_TITLES, SideViewContent } from "./side-views.tsx";
 import { Splitter } from "./splitter.tsx";
+import { sizeAfterKey } from "./splitter-keys.ts";
 import { StatusBar } from "./status-bar.tsx";
 import { useWorkbenchStatus } from "./status-store.ts";
 import {
@@ -165,6 +166,26 @@ export function Workbench(props: WorkbenchProps): ReactElement {
   const sideOpen = chosenSide !== undefined;
   const shownSide: SideView = chosenSide ?? "models";
   const navWidth = ACTIVITY_WIDTH + (sideOpen ? layout.sideWidth : 0);
+
+  // The side panel's separator is Mantine's, which steps by 10 px, 50 with Shift, and has no Page keys. Its keys are taken here, from the limits and size it announces, so it moves by the same steps and to the same limits as every other separator (`sizeAfterKey`); a key the table does not move goes on to Mantine's handler.
+  const moveSideSeparator = (event: KeyboardEvent): void => {
+    const separator = event.target;
+    if (!(separator instanceof HTMLElement) || separator.getAttribute("role") !== "separator") {
+      return;
+    }
+    const announced = (name: string): number => Number(separator.getAttribute(name));
+    const next = sizeAfterKey(
+      event.key,
+      announced("aria-valuenow"),
+      { max: announced("aria-valuemax"), min: announced("aria-valuemin") },
+      { direction: 1, orientation: "vertical" },
+    );
+    if (next !== undefined) {
+      event.preventDefault();
+      event.stopPropagation();
+      layout.setSideWidth(Math.round(next - ACTIVITY_WIDTH));
+    }
+  };
 
   const hotkeys: HotkeyItem[] = commands.flatMap((command): HotkeyItem[] =>
     command.hotkey === undefined
@@ -357,7 +378,12 @@ export function Workbench(props: WorkbenchProps): ReactElement {
         </Tooltip>
       </AppShell.Header>
 
-      <AppShell.Navbar aria-label="Side panel" className={navbar} id={sideId}>
+      <AppShell.Navbar
+        aria-label="Side panel"
+        className={navbar}
+        id={sideId}
+        onKeyDownCapture={moveSideSeparator}
+      >
         <nav aria-label="Activities" className={activityBar}>
           {ACTIVITIES.map(activityButton)}
           {modelOpen && !narrow && leftHasPanels ? activityButton(MODEL_ACTIVITY) : undefined}
