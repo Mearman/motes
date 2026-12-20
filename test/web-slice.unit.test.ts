@@ -290,7 +290,7 @@ describe("fitting a view to the lattice it is shown on", () => {
       const space = lattice(Array.from({ length: after }, () => SIDE));
       const fitted = normaliseView({ ...plane, ...held }, axisSizes(space), 1, 0);
       expect(fitted.fixed).toHaveLength(after);
-      expect(() => sliceLayout(space, fitted)).not.toThrow();
+      expect(() => sliceLayout(space, { axes: fitted.axes, fixed: fitted.fixed })).not.toThrow();
     });
   }
 
@@ -298,6 +298,6 @@ describe("fitting a view to the lattice it is shown on", () => {
     const space = lattice([SIDE, SIDE, SIDE / 2]);
     const fitted = normaliseView({ ...plane, fixed: [0, 0, SIDE - 1] }, axisSizes(space), 1, 0);
     expect(fitted.fixed).toEqual([0, 0, SIDE / 2 - 1]);
-    expect(() => sliceLayout(space, fitted)).not.toThrow();
+    expect(() => sliceLayout(space, { axes: fitted.axes, fixed: fitted.fixed })).not.toThrow();
   });
 });

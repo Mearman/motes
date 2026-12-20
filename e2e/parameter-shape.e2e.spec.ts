@@ -61,10 +61,12 @@ async function expectRuns(page: Page, model: string, values: Values): Promise<vo
   const metrics = page.getByTestId("metrics");
   // The rebuild waits for the panel's changes to settle, so the steps are taken once the new world is shown.
   await expect(digest).toHaveText(digestAt(model, values, seed, 0));
-  for (let tick = 1; tick <= TICKS; tick++) {
+  // One step after another, each shown before the next is taken.
+  await Array.from({ length: TICKS }, (_, index) => index + 1).reduce(async (previous, tick) => {
+    await previous;
     await page.getByRole("button", { exact: true, name: "Step" }).click();
     await expect(metrics).toContainText(`Tick ${String(tick)}`);
-  }
+  }, Promise.resolve());
   await expect(digest).toHaveText(digestAt(model, values, seed, TICKS));
   await expect(page.getByRole("alert").filter({ hasText: "The model stopped" })).toHaveCount(0);
   await expect(page.getByRole("contentinfo", { name: "Status bar" })).not.toContainText(
@@ -79,14 +81,17 @@ for (const { model, parameters, title } of shapeChanges()) {
   }) => {
     await page.goto(`./#/model/${model}`);
     await expect(page.locator('[data-world-ready="true"]')).toBeAttached({ timeout: OPEN_MS });
-    for (const { parameter, values } of parameters) {
+    // One parameter after another, as a person changes them: each change rebuilds the world the next starts from.
+    await parameters.reduce(async (previous, { parameter, values }) => {
+      await previous;
       // The lowest value first, then the highest: the lattice shrinks below the defaults' and grows past them, so a model's dimensions go from two to one, then from one to four.
-      for (const value of values) {
+      await values.reduce(async (earlier, value) => {
+        await earlier;
         await enter(page, parameter, value);
         await expectRuns(page, model, { [parameter]: value });
-      }
+      }, Promise.resolve());
       await page.getByRole("button", { exact: true, name: "Reset defaults" }).click();
       await expectRuns(page, model, {});
-    }
+    }, Promise.resolve());
   });
 }
