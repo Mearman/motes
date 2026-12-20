@@ -28,7 +28,7 @@ export interface SplitterProps {
 }
 
 /**
- * A separator between two panes that a pointer drags and the keyboard moves. It is one tab stop with the separator role, announced as the pane's size in pixels between its limits: the arrow keys step, Page Up and Page Down step further, Home and End go to the limits. Being a separator it also keeps the viewer from playing or stepping on those keys, as a field does.
+ * A separator between two panes that a pointer drags and the keyboard moves. It is one tab stop with the separator role, announced as the pane's size in pixels between its limits: the arrow keys along it move the line by a step, Page Up and Page Down step the pane further, Home and End go to the limits (`sizeAfterKey`). Being a separator it also keeps the viewer from playing or stepping on those keys, as a field does.
  * @param props - The orientation, the pane it controls, its size and the change handler.
  * @returns The separator.
  */
@@ -52,7 +52,7 @@ export function Splitter(props: SplitterProps): ReactElement {
       data-dragging={dragging ? "" : undefined}
       data-orientation={orientation}
       onKeyDown={(event) => {
-        const next = sizeAfterKey(event.key, size.value, size);
+        const next = sizeAfterKey(event.key, size.value, size, { direction, orientation });
         if (next !== undefined) {
           event.preventDefault();
           onResize(next);

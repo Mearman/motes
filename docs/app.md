@@ -114,6 +114,8 @@ Press `?` to list the keyboard shortcuts:
 
 A `slider`, a field or a separator keeps the arrow keys for itself while it has focus. Tab reaches every control in order.
 
+A separator between two panes moves the way the arrow points: the arrow along its line (Left and Right for a vertical one, Up and Down for a horizontal one) moves the line by 16 px, so it grows the pane the line moves away from and shrinks the pane it moves towards. Page Up and Page Down grow and shrink the pane by 64 px, and Home and End take it to its least and greatest size. A slider of an integer parameter counts in the parameter's own values: an arrow key steps it by 1, Page Up and Page Down by a tenth of its range (at least 1), Home and End go to its ends. A slider of a real parameter has a thousand steps along its range, which Page Up and Page Down take ten at a time.
+
 ## Styling
 
 The interface is built with [Mantine](https://mantine.dev) and styled with its vanilla-extract integration. Every colour, face, radius and spacing comes from one theme, [`app/src/theme/theme.ts`](../app/src/theme/theme.ts). The `*.css.ts` files read its `vars` and `workbench` tokens.
