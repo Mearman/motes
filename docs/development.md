@@ -82,10 +82,10 @@ The end-to-end checks in [`e2e`](../e2e) run with Playwright. `pnpm e2e` builds 
 
 The specs compute the results they expect with the engine in Node, so a spec loads only once the WebAssembly package is in `packages/motes-wasm/pkg`: run `pnpm build:wasm`, or unpack the `motes-wasm` artefact of a CI run there. Building the app also needs the Pyodide wheel in `crates/motes-py/dist-pyodide`, from `pnpm build:pyodide` or the `motes-pyodide` artefact.
 
-[`e2e/offline.e2e.spec.ts`](../e2e/offline.e2e.spec.ts) checks a deployed site in place of a local build when `MOTES_DEPLOYED_URL` names it, as CI does after each deployment. Nothing is built or served locally then, but the WebAssembly package is still needed:
+[`e2e/offline.e2e.spec.ts`](../e2e/offline.e2e.spec.ts) checks a deployed site in place of a local build when `MOTES_DEPLOYED_URL` names it, as CI does after each deployment. Nothing is built or served locally then, but the WebAssembly package is still needed. The address must be the one Pages serves the site at, which CI reads from the Pages API, since the check counts any request to another origin, a redirect's target included, as a fault:
 
 ```sh
-MOTES_DEPLOYED_URL=https://mearman.github.io/motes/ pnpm exec playwright test e2e/offline.e2e.spec.ts
+MOTES_DEPLOYED_URL="$(gh api repos/Mearman/motes/pages --jq .html_url)" pnpm exec playwright test e2e/offline.e2e.spec.ts
 ```
 
 ### Build cache

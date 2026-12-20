@@ -31,7 +31,7 @@ import type { FaultWatch } from "./support/offline.ts";
 import { serveBuild } from "./support/static-server.ts";
 import type { BuildServer } from "./support/static-server.ts";
 
-/** The deployed site to check instead of a local build, such as `https://mearman.github.io/motes/`; CI sets it after each Pages deployment. */
+/** The deployed site to check instead of a local build, at the address Pages serves it from (the Pages API's `html_url`, not an address that redirects there, whose target would count as another origin); CI sets it after each Pages deployment. */
 const DEPLOYED = process.env.MOTES_DEPLOYED_URL;
 /** The app's build, which the configuration's web server writes before any spec runs. */
 const DIST = join(import.meta.dirname, "..", "app", "dist");
