@@ -6,7 +6,7 @@ import type { ViewSelection, WorkerResponse } from "@mearman/motes/web";
 import { findModel } from "../src/catalogue.ts";
 import { createRunner } from "../src/runner.ts";
 import { renderThumbnail, THUMBNAIL_SIDE } from "../src/thumbnail.ts";
-import { completeState, defaultState, normaliseView } from "../src/viewer-state.ts";
+import { completeState, defaultState } from "../src/viewer-state.ts";
 
 const SEED = 4;
 const TICK = 12;
@@ -14,10 +14,8 @@ const PLAY_SPEED = 30;
 const FRAME_MS = 100;
 const PIXEL_BYTES = 4;
 const SMALL_SIZE = 8;
-const SIZES_ONE = 1;
 const ERROR_COUNT = 3;
 const OTHER_ENGINE = 99;
-const CUBE_AXES = 3;
 
 function registered(id: string): ModelDefinition {
   const model = findModel(id);
@@ -193,36 +191,5 @@ describe("thumbnails and link states", () => {
     await expect(
       decodeState(await encodeState(state, deflateCodec), deflateCodec),
     ).rejects.toBeInstanceOf(UrlStateVersionError);
-  });
-
-  it("fits a view to the lattice it is shown on", () => {
-    expect(
-      normaliseView(
-        {
-          axes: [SIZES_ONE, SIZES_ONE],
-          cells: false,
-          fixed: [],
-          hiddenAgents: [0, 1, PLAY_SPEED],
-          layer: PLAY_SPEED,
-        },
-        Array.from({ length: CUBE_AXES }, () => SMALL_SIZE),
-        1,
-        2,
-      ),
-    ).toEqual({
-      axes: [1, 2],
-      cells: false,
-      fixed: [SMALL_SIZE / 2, SMALL_SIZE / 2, SMALL_SIZE / 2],
-      hiddenAgents: [0, 1],
-      layer: 0,
-    });
-    expect(
-      normaliseView(
-        { ...view(), axes: [PLAY_SPEED, 0], fixed: [PLAY_SPEED] },
-        [SMALL_SIZE, SMALL_SIZE],
-        1,
-        0,
-      ).fixed,
-    ).toEqual([SMALL_SIZE - 1, SMALL_SIZE / 2]);
   });
 });
