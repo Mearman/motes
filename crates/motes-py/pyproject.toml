@@ -27,7 +27,7 @@ classifiers = [
 dynamic = ["version"]
 
 [project.urls]
-Homepage = "https://mearman.github.io/motes/"
+Homepage = "https://mearman.uk/motes/"
 Repository = "https://github.com/Mearman/motes"
 Issues = "https://github.com/Mearman/motes/issues"
 Source = "https://github.com/Mearman/motes/tree/main/crates/motes-py"

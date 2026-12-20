@@ -65,7 +65,7 @@
   "files": [
     "dist"
   ],
-  "homepage": "https://mearman.github.io/motes/",
+  "homepage": "https://mearman.uk/motes/",
   "license": "MIT",
   "packageManager": "pnpm@12.16.1",
   "peerDependencies": {

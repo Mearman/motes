@@ -85,7 +85,7 @@ Prints the URL fragment that opens a run in the web app: `#/run/` and the encode
 
 Examples:
   motes link life --seed 7 --tick 50
-  motes link life --param size=16 --base-url https://mearman.github.io/motes/";
+  motes link life --param size=16 --base-url https://mearman.uk/motes/";
 
 const DIGEST_HELP: &str = "\
 Runs the model and prints the 64-bit FNV-1a hash of its snapshot bytes as 16 hexadecimal digits. The snapshot holds the drawing of a model whose motes carry pens, so the digest covers every stroke. Equal digests on two platforms mean bit-identical worlds.
@@ -238,7 +238,7 @@ pub struct LinkArgs {
     /// The tick the link opens at.
     #[arg(long, default_value_t = 0)]
     pub tick: u64,
-    /// Put this address before the fragment, such as <https://mearman.github.io/motes/>.
+    /// Put this address before the fragment, such as <https://mearman.uk/motes/>.
     #[arg(long, value_name = "URL")]
     pub base_url: Option<String>,
 }
