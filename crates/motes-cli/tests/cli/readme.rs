@@ -55,12 +55,14 @@ fn every_example_in_the_readme_runs_and_prints_what_it_shows() -> TestResult {
         "models list",
         "models show",
         "run life",
+        "run trails",
         "search life",
         "search merge",
         "analyse life",
         "analyse merge",
         "link life",
         "digest life",
+        "digest trails",
     ] {
         assert!(first_words.iter().any(|words| words == command), "no example of {command}");
     }
