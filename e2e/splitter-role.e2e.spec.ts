@@ -78,7 +78,7 @@ for (const divider of DIVIDERS) {
     await expect(separator).toBeFocused();
   });
 
-  test(`the divider "${divider.name}" takes the arrow keys, Home and End, and leaves the tick alone`, async ({
+  test(`the divider "${divider.name}" takes the arrow keys, Page Up, Page Down, Home and End, and leaves the tick alone`, async ({
     page,
   }) => {
     await open(page);
@@ -90,13 +90,16 @@ for (const divider of DIVIDERS) {
 
     await page.keyboard.press("Home");
     await expect.poll(value).toBe(least);
-    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("PageUp");
     await expect.poll(value).toBeGreaterThan(least);
-    // Two steps right and one left leave a tick that a step on each key would have moved.
+    // Two arrows each way would step a tick on each key, as the viewer does anywhere outside a control that uses them; which way an arrow moves a divider is checked in `keyboard-steps.e2e.spec.ts`.
     await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("ArrowLeft");
     await page.keyboard.press("End");
     await expect.poll(value).toBe(greatest);
-    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("PageDown");
     await expect.poll(value).toBeLessThan(greatest);
     // The viewer steps the tick on the arrow keys anywhere outside a control that uses them, and a separator is one. A step comes back from the runner a moment after the key, so the tick is read once that moment has passed.
     await page.waitForTimeout(TICK_SETTLE_MS);

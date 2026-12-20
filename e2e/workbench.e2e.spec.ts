@@ -284,8 +284,9 @@ test("the source pane's separator resizes by keyboard without stepping the model
   const separator = page.getByRole("separator", { name: "Resize the right panel" });
   const before = Number(await separator.getAttribute("aria-valuenow"));
   await separator.focus();
-  await page.keyboard.press("ArrowRight");
-  await page.keyboard.press("ArrowRight");
+  // The panel is to the right of its line, so the line moves left to grow it.
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowLeft");
   await expect
     .poll(async () => Number(await separator.getAttribute("aria-valuenow")))
     .toBeGreaterThan(before);

@@ -6,7 +6,7 @@ import type { Locator, Page } from "@playwright/test";
 const WINDOW = { height: 900, width: 1440 };
 /** Opening the model page on a loaded machine; this only guards against a hang. */
 const OPEN_MS = 60_000;
-/** How far one arrow key press moves a separator, in pixels: the `KEY_STEP` of `app/src/workbench/splitter.tsx`. */
+/** How far one arrow key press moves a separator, in pixels: the `KEY_STEP` of `app/src/workbench/splitter-keys.ts`. */
 const KEY_STEP_PX = 16;
 /** How far a drag moves a separator off the size a first visit opens it at, in pixels: less than a key step, so it does not return to a size an arrow key step from the least size would reach. */
 const OFFSET_PX = 5;
@@ -148,6 +148,21 @@ for (const separator of SEPARATORS) {
   });
 }
 
+/**
+ * The arrow keys that grow and shrink a separator's pane: an arrow moves the line the way it points, so a pane grows when the line moves away from it.
+ * @param separator - The separator.
+ * @returns The key that grows the pane and the key that shrinks it.
+ */
+function arrowsOf(separator: Separator): { readonly grow: string; readonly shrink: string } {
+  const keys = separator.vertical
+    ? { backward: "ArrowLeft", forward: "ArrowRight" }
+    : { backward: "ArrowUp", forward: "ArrowDown" };
+
+  return separator.direction === 1
+    ? { grow: keys.forward, shrink: keys.backward }
+    : { grow: keys.backward, shrink: keys.forward };
+}
+
 for (const separator of SEPARATORS) {
   // A first visit's size and one a short drag away are not both on the grid a step from the least size makes.
   for (const offset of [0, OFFSET_PX]) {
@@ -163,12 +178,12 @@ for (const separator of SEPARATORS) {
       const before = await held(page, separator);
       await separator.handle(page).focus();
 
-      await page.keyboard.press("ArrowRight");
+      await page.keyboard.press(arrowsOf(separator).grow);
       await expect.poll(async () => held(page, separator)).toBe(before + KEY_STEP_PX);
       await expectHoldsDrawnSize(page, separator);
       expect(await announced(page, separator)).toBe(before + KEY_STEP_PX);
 
-      await page.keyboard.press("ArrowLeft");
+      await page.keyboard.press(arrowsOf(separator).shrink);
       await expect.poll(async () => held(page, separator)).toBe(before);
       await expectHoldsDrawnSize(page, separator);
     });

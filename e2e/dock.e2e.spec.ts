@@ -152,7 +152,8 @@ test("resizes the docks with their separators from the keyboard", async ({ page 
   const separator = page.getByRole("separator", { name: "Resize the right panel" });
   const before = await dock(page, "Right panel").boundingBox();
   await separator.focus();
-  await page.keyboard.press("ArrowLeft");
+  // The panel is to the right of its line, so the line moving right shrinks it.
+  await page.keyboard.press("ArrowRight");
   await expect
     .poll(async () => (await dock(page, "Right panel").boundingBox())?.width ?? 0)
     .toBeLessThan(before?.width ?? Number.NEGATIVE_INFINITY);
