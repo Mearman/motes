@@ -14,7 +14,7 @@ const PLAY_SPEED = 30;
 const FRAME_MS = 100;
 const PIXEL_BYTES = 4;
 const SMALL_SIZE = 8;
-const ERROR_COUNT = 3;
+const ERROR_COUNT = 2;
 const OTHER_ENGINE = 99;
 
 function registered(id: string): ModelDefinition {
@@ -153,15 +153,24 @@ describe("the runner", () => {
     expect(frames(received)).toHaveLength(1);
   });
 
-  it("reports an unknown model, a bad parameter and a missing layer as errors", () => {
+  it("reports an unknown model and a bad parameter as errors", () => {
     const received: WorkerResponse[] = [];
     const handle = createRunner((response) => {
       received.push(response);
     });
     handle({ model: "nope", seed: 1, tick: 0, type: "init", values: {}, view: view() });
     handle({ model: "life", seed: 1, tick: 0, type: "init", values: { size: -1 }, view: view() });
-    handle({ model: "life", seed: 1, tick: 0, type: "init", values: {}, view: view(PLAY_SPEED) });
     expect(received.filter((response) => response.type === "error")).toHaveLength(ERROR_COUNT);
+  });
+
+  it("draws a view of a layer the model lacks at its first layer, as a view held from a build with more layers", () => {
+    const received: WorkerResponse[] = [];
+    const handle = createRunner((response) => {
+      received.push(response);
+    });
+    handle({ model: "life", seed: 1, tick: 0, type: "init", values: {}, view: view(PLAY_SPEED) });
+    expect(received.filter((response) => response.type === "error")).toEqual([]);
+    expect(frames(received).at(-1)?.view.layer).toBe(0);
   });
 });
 
