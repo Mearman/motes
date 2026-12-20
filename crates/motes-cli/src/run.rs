@@ -4,9 +4,9 @@ use crate::args::{DigestArgs, RunArgs};
 use crate::error::{CliError, Result};
 use crate::output;
 use crate::params::{chosen_values, lookup_model};
-use motes::SpaceKind;
 use motes::model::{ModelInstance, instantiate};
 use motes::search::run::Metrics;
+use motes::{SpaceKind, Stroke};
 use serde::Serialize;
 
 const FNV_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
@@ -46,6 +46,30 @@ struct SegmentFrameSummary {
     values: Vec<f64>,
 }
 
+/// One stroke of a drawing, with the fields and names of the `Stroke` of the wasm and Python packages.
+#[derive(Serialize)]
+struct StrokeSummary<'a> {
+    mote: u64,
+    tick: u64,
+    start: &'a [f64],
+    end: &'a [f64],
+    colour: u32,
+    width: f64,
+}
+
+impl<'a> From<&'a Stroke> for StrokeSummary<'a> {
+    fn from(stroke: &'a Stroke) -> Self {
+        Self {
+            mote: stroke.mote,
+            tick: stroke.tick,
+            start: &stroke.start,
+            end: &stroke.end,
+            colour: stroke.colour,
+            width: stroke.width,
+        }
+    }
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Sample<'a> {
@@ -55,22 +79,34 @@ struct Sample<'a> {
     tier_space: Option<TierSpaceSummary>,
     #[serde(skip_serializing_if = "Option::is_none")]
     segment_frame: Option<SegmentFrameSummary>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    strokes: Option<Vec<StrokeSummary<'a>>>,
 }
 
-fn sample(
-    instance: &mut ModelInstance,
+/// What the final line of a run carries beyond its metrics.
+#[derive(Default)]
+struct Extras {
     tier_space: Option<TierSpaceSummary>,
     segment_frame: Option<SegmentFrameSummary>,
-) -> Result<()> {
+    drawing: bool,
+}
+
+fn sample(instance: &mut ModelInstance, extras: Extras) -> Result<()> {
     let metrics = instance.metrics()?;
     if let Some((name, _)) = metrics.iter().find(|(_, value)| !value.is_finite()) {
         return Err(CliError::failure(format!("metric {name} is not finite")));
     }
+    let strokes = if extras.drawing {
+        Some(instance.world()?.strokes().iter().map(StrokeSummary::from).collect())
+    } else {
+        None
+    };
     output::json_line(&Sample {
         tick: instance.tick(),
         metrics: &metrics,
-        tier_space,
-        segment_frame,
+        tier_space: extras.tier_space,
+        segment_frame: extras.segment_frame,
+        strokes,
     })
 }
 
@@ -125,7 +161,9 @@ fn project_segment(
     })
 }
 
-/// Runs a model and prints its metrics as JSON lines, one per `--metrics-every` ticks and always one at the end; optionally continues a saved world, inspects a tier or segment, and saves the final one.
+/// Runs a model and prints its metrics as JSON lines, one per `--metrics-every` ticks and always one at the end.
+///
+/// Optionally it continues a saved world, inspects a tier or segment, prints the drawing of the primary world (tier 0 of a multi-tier model), and saves the final one.
 ///
 /// # Errors
 ///
@@ -164,7 +202,7 @@ pub fn run(args: &RunArgs) -> Result<()> {
         instance.run(chunk)?;
         remaining -= chunk;
         if remaining > 0 && args.metrics_every.is_some_and(|every| instance.tick() % every == 0) {
-            sample(&mut instance, None, None)?;
+            sample(&mut instance, Extras::default())?;
             last_printed = Some(instance.tick());
         }
     }
@@ -177,7 +215,7 @@ pub fn run(args: &RunArgs) -> Result<()> {
             (None, Some(tier)) => Some(describe_tier(&instance, tier)?),
             _ => None,
         };
-        sample(&mut instance, tier_space, segment_frame)?;
+        sample(&mut instance, Extras { tier_space, segment_frame, drawing: args.drawing })?;
     }
     if let Some(path) = &args.snapshot {
         std::fs::write(path, instance.serialise()?)

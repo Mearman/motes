@@ -29,7 +29,7 @@ Examples:
   motes models show life --json";
 
 const RUN_HELP: &str = "\
-Prints one JSON line {\"tick\":T,\"metrics\":{...}} for the final tick, and one for every multiple of --metrics-every on the way. When --tier or --segment is given, the final line also carries tierSpace or segmentFrame.
+Prints one JSON line {\"tick\":T,\"metrics\":{...}} for the final tick, and one for every multiple of --metrics-every on the way. When --tier or --segment is given, the final line also carries tierSpace or segmentFrame. With --drawing it also carries strokes: every stroke the pens of the world drew and did not clear, in the order drawn, each {\"mote\":ID,\"tick\":T,\"start\":[...],\"end\":[...],\"colour\":C,\"width\":W}. A snapshot holds the drawing, so a resumed run carries on drawing where the saved one stopped.
 
 Examples:
   motes run life
@@ -37,7 +37,8 @@ Examples:
   motes run life --seed 7 --ticks 100 --metrics-every 25
   motes run life --seed 7 --ticks 60 --snapshot saved.bin
   motes run life --seed 7 --ticks 40 --resume saved.bin
-  motes run heavens-river --ticks 20 --tier 1 --segment 900000";
+  motes run heavens-river --ticks 20 --tier 1 --segment 900000
+  motes run trails --seed 7 --ticks 30 --drawing";
 
 const SEARCH_HELP: &str = "\
 Every model run is one line of JSON: its index in the log, candidate, replicate, seed, searched parameters, metrics and a share link. The log is a deterministic function of the flags, in the same order whatever --jobs is.
@@ -87,10 +88,11 @@ Examples:
   motes link life --param size=16 --base-url https://mearman.github.io/motes/";
 
 const DIGEST_HELP: &str = "\
-Runs the model and prints the 64-bit FNV-1a hash of its snapshot bytes as 16 hexadecimal digits. Equal digests on two platforms mean bit-identical worlds.
+Runs the model and prints the 64-bit FNV-1a hash of its snapshot bytes as 16 hexadecimal digits. The snapshot holds the drawing of a model whose motes carry pens, so the digest covers every stroke. Equal digests on two platforms mean bit-identical worlds.
 
 Examples:
-  motes digest life --seed 7 --ticks 100";
+  motes digest life --seed 7 --ticks 100
+  motes digest trails --seed 7 --ticks 30";
 
 /// The command line of `motes`.
 #[derive(Debug, Parser)]
@@ -205,6 +207,9 @@ pub struct RunArgs {
     /// Topopolis segment index to project cleanly at the end of the run.
     #[arg(long, value_name = "S")]
     pub segment: Option<u64>,
+    /// Also print the drawing of the final world: every stroke its motes' pens drew and did not clear.
+    #[arg(long)]
+    pub drawing: bool,
 }
 
 /// The flags of `motes digest`.
