@@ -229,15 +229,21 @@ export const stageBodyLayout = style({
   "@container": { [LANDSCAPE]: { flexDirection: "row" } },
 });
 
-/** The world's readouts: the inspected cell, the metrics, the digest and the plot, under the world or in a column beside it. */
+/** The stage's portrait orientation: where the stage below its run controls is taller than wide, the readouts sit under the world. */
+const PORTRAIT = "stage-body (orientation: portrait)";
+
+/** The world's readouts: the inspected cell, the metrics, the digest and the plot, under the world or in a column beside it. Under the world they start from the height of the inspected cell, metrics and digest, which they keep (the plot has none of its own), so the world, which shrinks to fit, gives way before a metric is cut through by the edge of the stage. */
 export const stageSide = style({
   display: "flex",
-  flex: 1,
+  flex: "1 1 auto",
   flexDirection: "column",
   gap: vars.spacing.xs,
   minHeight: 0,
   minWidth: 0,
-  "@container": { [LANDSCAPE]: { flex: `1 1 ${rem(SIDE_READOUT_MIN_PX)}` } },
+  "@container": {
+    [LANDSCAPE]: { flex: `1 1 ${rem(SIDE_READOUT_MIN_PX)}` },
+    [PORTRAIT]: { minHeight: "min-content" },
+  },
 });
 
 /** The area the world is drawn in: the stage's colour, sized by what the stage leaves, and a container whose size the picture fits itself to. */
@@ -302,9 +308,6 @@ export const worldArea = style([
     "@media": { [NARROW]: { flex: "none" } },
   },
 ]);
-
-/** The world's portrait stage orientation: where the stage is taller than wide, the readouts of a box or a globe sit under it. */
-const PORTRAIT = "stage-body (orientation: portrait)";
 
 /** The readouts of a box or a globe: under it, the metrics only, so the world has all the rest of a stage taller than wide; beside it, as the readouts of a picture. */
 export const worldSide = style([stageSide, { "@container": { [PORTRAIT]: { flex: "none" } } }]);
