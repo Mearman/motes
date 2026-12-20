@@ -991,5 +991,134 @@
       ],
       "layer": 0
     }
+  },
+  {
+    "fragment": "3.eyJtIjoibGlmZSIsInAiOnsiZGVuc2l0eSI6MC40MDAxODQxOTgxODk1MjY4LCJzaXplIjo4fSwicyI6MzgxNTg0Nzg3MSwidCI6NSwidiI6eyJhIjpbMCwxXSwiZiI6WzQsNF0sImwiOjB9fQ",
+    "fromModel": true,
+    "model": "life",
+    "name": "life as a search row",
+    "seed": 3815847871,
+    "tick": 5,
+    "values": {
+      "density": 0.4001841981895268,
+      "size": 8
+    },
+    "view": {
+      "axes": [
+        0,
+        1
+      ],
+      "fixed": [
+        4,
+        4
+      ],
+      "layer": 0
+    }
+  },
+  {
+    "fragment": "3.eyJtIjoic2FuZHBpbGUiLCJwIjp7ImRyaXZlIjoiY2VudHJlIiwic2l6ZSI6Nn0sInMiOjQ3Nzk3NTg0OCwidCI6MjAsInYiOnsiYSI6WzAsMV0sImYiOls0LDRdLCJsIjowfX0",
+    "fromModel": true,
+    "model": "sandpile",
+    "name": "sandpile with a chosen drive",
+    "seed": 477975848,
+    "tick": 20,
+    "values": {
+      "drive": "centre",
+      "size": 6
+    },
+    "view": {
+      "axes": [
+        0,
+        1
+      ],
+      "fixed": [
+        4,
+        4
+      ],
+      "layer": 0
+    }
+  },
+  {
+    "fragment": "3.eyJtIjoicGFydGljbGVzIiwicCI6eyJjb3VudCI6MjAsImRpbWVuc2lvbnMiOjMsImV4Y2hhbmdlIjowLjIsImppdHRlciI6MC4xLCJyYWRpdXMiOjEuNSwic2l6ZSI6OSwic3RpZmZuZXNzIjowLjV9LCJzIjoxMSwidCI6NDAsInYiOnsiYSI6WzAsMV0sImYiOlszLDMsM10sImwiOjB9fQ",
+    "fromModel": true,
+    "model": "particles",
+    "name": "particles in three dimensions",
+    "seed": 11,
+    "tick": 40,
+    "values": {
+      "count": 20,
+      "dimensions": 3,
+      "exchange": 0.2,
+      "jitter": 0.1,
+      "radius": 1.5,
+      "size": 9,
+      "stiffness": 0.5
+    },
+    "view": {
+      "axes": [
+        0,
+        1
+      ],
+      "fixed": [
+        3,
+        3,
+        3
+      ],
+      "layer": 0
+    }
+  },
+  {
+    "fragment": "3.eyJtIjoidHJhaWxzIiwicCI6eyJzaXplIjo4LCJ0cmFpbCI6NjAsInR1cm4iOjAuMjUsIndhbGtlcnMiOjIsIndpZHRoIjowLjN9LCJzIjo3LCJ0IjozLCJ2Ijp7ImEiOlswLDFdLCJmIjpbNCw0XSwibCI6MH19",
+    "fromModel": true,
+    "model": "trails",
+    "name": "trails drawing",
+    "seed": 7,
+    "tick": 3,
+    "values": {
+      "size": 8,
+      "trail": 60,
+      "turn": 0.25,
+      "walkers": 2,
+      "width": 0.3
+    },
+    "view": {
+      "axes": [
+        0,
+        1
+      ],
+      "fixed": [
+        4,
+        4
+      ],
+      "layer": 0
+    }
+  },
+  {
+    "fragment": "3.eyJtIjoiaGVhdmVucy1yaXZlciIsInAiOnsiZm9jdXNTZWdtZW50Ijo5MDAwMDAsInJpdmVyRmxvdyI6MSwic2VnbWVudHMiOjE4MDAwMDAsInN0b3JtSW50ZW5zaXR5IjowLjcsInN1cnZlaWxsYW5jZSI6MC42NSwidGVjaERyaWZ0IjowLjM1fSwicyI6NywidCI6MjAsInYiOnsiYSI6WzAsMV0sImYiOls5MDAwMDAsMCwwXSwibCI6MH19",
+    "fromModel": true,
+    "model": "heavens-river",
+    "name": "heavens-river at a later tick",
+    "seed": 7,
+    "tick": 20,
+    "values": {
+      "focusSegment": 900000,
+      "riverFlow": 1,
+      "segments": 1800000,
+      "stormIntensity": 0.7,
+      "surveillance": 0.65,
+      "techDrift": 0.35
+    },
+    "view": {
+      "axes": [
+        0,
+        1
+      ],
+      "fixed": [
+        900000,
+        0,
+        0
+      ],
+      "layer": 0
+    }
   }
 ]
