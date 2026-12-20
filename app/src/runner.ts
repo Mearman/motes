@@ -11,7 +11,6 @@ import {
   agentGlobeProjection,
   agentProjection,
   agentVolumeProjection,
-  axisSizes,
   categoricalClassCount,
   cellMesh,
   cellOrderLayout,
@@ -41,6 +40,7 @@ import type {
   GlobeMesh,
   InspectedValue,
   SliceLayout,
+  SpaceShape,
   TimeTravel,
   TopopolisInfo,
   ViewMode,
@@ -73,6 +73,8 @@ interface Running {
   readonly run: TimeTravel;
   /** The space, read once: its cells never change. */
   readonly space: SpaceDescription;
+  /** The space's lattice axes, coordinates per point and kind, read once: reading them reads the space again, every cell's centre included. */
+  readonly shape: SpaceShape;
   /** Multi-scale topopolis metadata when the world uses a hierarchical space. */
   readonly topopolis: TopopolisInfo | undefined;
 }
@@ -325,19 +327,20 @@ function noStrokes(): StrokeMarks {
 }
 
 /**
- * Fits a view to the world it is drawn from. The page fits its view to each system it hears of, but it sends a rebuild with the view of the last build, and may send that view again before it hears of the new one; a parameter such as a model's number of dimensions or size changes the lattice in between, so the runner fits every view itself rather than slice the new lattice with the old one's axes and coordinates.
- * @param world - The world.
- * @param view - The view, possibly made for another lattice.
- * @returns The view, its slice and three-dimensional view fitted to the world's lattice.
+ * Fits a view to the system it is drawn from. The page fits its view to each system it hears of, but it sends a rebuild with the view of the last build, and may send that view again before it hears of the new one; a parameter such as a model's number of dimensions or size, or an edit of its document, changes the lattice or the layers in between, so the runner fits every view itself rather than draw the new system with the old one's axes, coordinates and layer.
+ * @param state - The system.
+ * @param view - The view, possibly made for another system.
+ * @returns The view, its slice and three-dimensional view fitted to the system's lattice and layers.
  */
-function fittedTo(world: ModelWorld, view: ViewSelection): ViewSelection {
+function fittedTo(state: Running, view: ViewSelection): ViewSelection {
+  const { shape, world } = state;
   const fitted = normaliseView(
     view,
-    axisSizes(world),
+    shape.axisSizes,
     world.layers.length,
     world.agentLayers.length,
   );
-  const box = normaliseWorldView(view.world, spaceShape(world));
+  const box = normaliseWorldView(view.world, shape);
 
   return box === undefined ? fitted : { ...fitted, world: box };
 }
@@ -633,16 +636,17 @@ export function createRunner(
     current?.world[Symbol.dispose]();
     const space = world.space();
     const topopolis = topopolisInfoOf(world, space);
-    current = { run, space, topopolis, world };
-    view = fittedTo(world, request.view);
+    const shape = spaceShape(world);
+    current = { run, shape, space, topopolis, world };
+    view = fittedTo(current, request.view);
     sliced = undefined;
     layoutKey = "";
     lastSegmentFrame = undefined;
     lastSegment = 0;
-    const modes = viewModes(spaceShape(world));
+    const modes = viewModes(shape);
     emit({
       agentLayers: world.agentLayers,
-      axisSizes: axisSizes(world),
+      axisSizes: shape.axisSizes,
       globe: modes.includes("globe") ? globeMesh(space) : undefined,
       layers: world.layers.map(({ label, palette, range }) => ({ label, palette, range })),
       modes,
@@ -684,7 +688,7 @@ export function createRunner(
           frame();
           break;
         case "view":
-          view = current === undefined ? request.view : fittedTo(current.world, request.view);
+          view = current === undefined ? request.view : fittedTo(current, request.view);
           // The page sends its view as it mounts, before it sends the system to build; the build draws it.
           if (current !== undefined) {
             frame();
