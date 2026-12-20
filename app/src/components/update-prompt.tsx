@@ -84,6 +84,12 @@ export function useUpdateNotice(): void {
   });
 
   useEffect(() => {
+    // A page that no service worker controls runs nothing old, so a worker left waiting beside it is not a new version. A browser can leave one: a reload during the first install finds the worker the first load registered installed and waiting for the page it was registered from to go. The flag is cleared, so the waiting worker of a later update, which is one, sets it again.
+    if (needRefresh && navigator.serviceWorker.controller === null) {
+      setNeedRefresh(false);
+
+      return;
+    }
     if (needRefresh) {
       log("info", "A new version is available. Reload from the status bar to use it.");
       const update: WaitingUpdate = {
