@@ -6,7 +6,8 @@ import type { ModelDefinition, ModelWorld } from "@mearman/motes-wasm";
 import { checkDocument, printPython, printTypeScript } from "../../src/document/index.ts";
 import { fnv1a64 } from "../../src/web/index.ts";
 import { isRecord } from "./records.ts";
-import { bitsOf, digestDoubles } from "./baselines.ts";
+import { bitsOf, digestDoubles, readSeededBaselines } from "./baselines.ts";
+import type { Baseline } from "./baselines.ts";
 import { TEMPLATES } from "./documents.ts";
 import { withoutTypes } from "./strip-types.ts";
 import type { MotesDocument } from "../../src/document/index.ts";
@@ -30,7 +31,7 @@ export interface CorpusCase {
   readonly expect?: Readonly<Record<string, Described>>;
   /** The case's name, which names its files. */
   readonly id: string;
-  /** The id of the registered model the case must reproduce, when it is a gallery form: the live model, its baseline in `crates/motes/tests/baselines/models.json` (the seed and ticks below are the baseline's) and its definition. */
+  /** The id of the registered model the case must reproduce, when it is a gallery form: the live model, its stored baselines in `crates/motes/tests/golden/v3_manifest.json` (the seed below is the lowest they are stored at, the ticks are every one's, and the document is also run at the others) and its definition. */
   readonly registered?: string;
   /** The seed of the world. */
   readonly seed: number;
@@ -112,6 +113,40 @@ export function corpusCases(): readonly CorpusCase[] {
   }
 
   return parsed.cases;
+}
+
+/** One comparison of a registered model's template document with its stored baseline: the case that runs the document at the model's defaults, and one of the seeds the baselines are stored at. */
+export interface DocumentComparison {
+  /** The stored baseline of the model at the seed. */
+  readonly baseline: Baseline;
+  /** The corpus case that runs the model's template document at its defaults. */
+  readonly entry: CorpusCase;
+  /** The seed the baseline was stored at, which the document is run at. */
+  readonly seed: number;
+}
+
+/**
+ * The comparisons of the template documents with the stored baselines: each case that runs a registered model's template at its defaults, for every seed the baselines are stored at. The checks are made from this list, so a model or a seed in it is never left out of them.
+ * @returns The comparisons, by the case's place in the manifest and then the seed.
+ * @throws TypeError when a case's model has no baseline at some seed.
+ */
+export function documentComparisons(): readonly DocumentComparison[] {
+  const stored = readSeededBaselines();
+  const comparisons: DocumentComparison[] = [];
+  for (const entry of corpusCases()) {
+    if (entry.registered === undefined || entry.values !== undefined) {
+      continue;
+    }
+    const bySeed = stored[entry.registered];
+    if (bySeed === undefined) {
+      throw new TypeError(`the manifest holds no baselines of ${entry.registered}`);
+    }
+    for (const [seed, baseline] of Object.entries(bySeed)) {
+      comparisons.push({ baseline, entry, seed: Number(seed) });
+    }
+  }
+
+  return comparisons;
 }
 
 function documentPath(entry: Readonly<CorpusCase>): string {
@@ -299,14 +334,16 @@ export async function loadTypeScript(
  * Prints a case's document as TypeScript, writes it to a file and runs its `build` on the WebAssembly engine.
  * @param entry - The case.
  * @param directory - A directory to write the program in.
+ * @param seed - The seed of the world, which is the case's own unless a baseline at another seed is being compared.
  * @returns The metrics, the snapshot digest and the agent layers' readouts after the case's ticks.
  */
 export async function runTypeScript(
   entry: Readonly<CorpusCase>,
   directory: string,
+  seed: number = entry.seed,
 ): Promise<Outcome> {
   const { build } = await loadTypeScript(entry, directory);
-  const world = build(entry.seed, entry.values);
+  const world = build(seed, entry.values);
   if (!isModelWorld(world)) {
     throw new TypeError(`${entry.id}'s build did not give a world`);
   }
