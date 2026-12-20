@@ -178,6 +178,7 @@ export type {
   EvaluationRecord,
   LogSummary,
   MethodSpec,
+  ModelRun,
   ObjectiveSpec,
   RangeSpec,
   ReplicateSummary,

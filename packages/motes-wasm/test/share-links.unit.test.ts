@@ -8,6 +8,13 @@ const ROOT = join(import.meta.dirname, "..", "..", "..");
 const COMMAND_LOGS = join(ROOT, "app", "test", "fixtures", "cli");
 /** The registered models, each at its defaults in the reference, with the runs after them. */
 const MODEL_RUNS = 35;
+/** The searches whose logs the command line wrote for the app. */
+const COMMAND_SEARCHES = 3;
+const SEED = 7;
+const TICK = 50;
+const SIZE = 16;
+/** The ticks each run of the analysis below lasts. */
+const ANALYSIS_TICKS = 5;
 
 /** A link the web app's encoder wrote, with the run it opens. */
 interface ReferenceCase {
@@ -103,29 +110,27 @@ function writtenLinks(log: string): readonly string[] {
 
 describe("share links", () => {
   test("a model run's link is the one motes link prints", () => {
-    const runs = reference.filter((reference) => reference.fromModel);
+    const runs = reference.filter((entry) => entry.fromModel);
     expect(runs.length).toBeGreaterThan(MODEL_RUNS);
     for (const run of runs) {
-      expect(shareLink(run.model, run.values, run.seed, run.tick), run.name).toBe(
-        `#/run/${run.fragment}`,
-      );
+      const { model, seed, tick, values } = run;
+      expect(shareLink({ model, seed, tick, values }), run.name).toBe(`#/run/${run.fragment}`);
       const base = "https://example.org/motes/";
-      expect(shareLink(run.model, run.values, run.seed, run.tick, base)).toBe(
-        `${base}#/run/${run.fragment}`,
-      );
+      expect(shareLink({ model, seed, tick, values }, base)).toBe(`${base}#/run/${run.fragment}`);
     }
   });
 
   test("chosen values are taken over the defaults", () => {
-    expect(shareLink("life", { size: 16 }, 7, 50)).toBe(
-      shareLink("life", { density: 0.3, size: 16 }, 7, 50),
+    const run = { model: "life", seed: SEED, tick: TICK };
+    expect(shareLink({ ...run, values: { size: SIZE } })).toBe(
+      shareLink({ ...run, values: { density: 0.3, size: SIZE } }),
     );
-    expect(() => shareLink("no-such-model", {}, 1, 0)).toThrow(RangeError);
-    expect(() => shareLink("life", { nothing: 1 }, 1, 0)).toThrow(/no parameter nothing/u);
+    expect(() => shareLink({ ...run, model: "no-such-model", values: {} })).toThrow(RangeError);
+    expect(() => shareLink({ ...run, values: { nothing: 1 } })).toThrow(/no parameter nothing/u);
   });
 
   test("every record of a search links as motes search wrote it", () => {
-    expect(searches).toHaveLength(3);
+    expect(searches).toHaveLength(COMMAND_SEARCHES);
     for (const search of searches) {
       const { log } = runSearch(search.options);
       const written = writtenLinks(search.log);
@@ -145,7 +150,7 @@ describe("share links", () => {
       ranges: { density: { max: 0.6, min: 0.1 } },
       seed: 4,
       shard: { count: 3, index: 2 },
-      ticks: 5,
+      ticks: ANALYSIS_TICKS,
       values: { size: 8 },
     };
     const records = analyseShard(options);
@@ -153,7 +158,12 @@ describe("share links", () => {
     const links = recordLinks(options, records);
     for (const [index, record] of records.entries()) {
       expect(links[index]).toBe(
-        shareLink("life", { size: 8, ...record.candidate.values }, record.seed, 5),
+        shareLink({
+          model: "life",
+          seed: record.seed,
+          tick: ANALYSIS_TICKS,
+          values: { size: 8, ...record.candidate.values },
+        }),
       );
     }
   });

@@ -12,7 +12,7 @@ use motes::{Error, js};
 use motes_host::analysis::{
     AnalysisRequest, merge_analysis_logs, run_model_analysis, run_model_analysis_shard,
 };
-use motes_host::link::{self, LinkSubject};
+use motes_host::link::{self, LinkSubject, ModelRun};
 use motes_host::request::{SearchRequest, parse, write};
 use motes_host::scenario::{
     LayerData, ModelWorld, SpaceDescription, evaluate, list_models as describe_models,
@@ -571,24 +571,16 @@ fn base_of(base_url: &JsValue) -> Result<Option<String>, JsValue> {
     })
 }
 
-/// The share link of a run of a registered model with values (JSON text of an object) over its defaults, from `seed`, opened at `tick`, prefixed with `base_url` when one is given: what `motes link` prints.
+/// The share link of a run of a registered model (JSON text of its model, values over the defaults, seed and tick), prefixed with `base_url` when one is given: what `motes link` prints.
 ///
 /// # Errors
 ///
-/// A `RangeError` for an unknown model, a value it refuses or a tick that is not a whole number.
+/// A `RangeError` for an unknown model, a value it refuses, or a seed or tick that is not a whole number in range.
 #[wasm_bindgen(js_name = shareLink)]
-pub fn share_link(
-    id: &str,
-    values: &str,
-    seed: f64,
-    tick: f64,
-    base_url: &JsValue,
-) -> Result<String, JsValue> {
+pub fn share_link(run: &str, base_url: &JsValue) -> Result<String, JsValue> {
     let base_url = base_of(base_url)?;
-    let tick = js::exact_u64(tick)
-        .ok_or_else(|| to_js(&Error::InvalidArgument(format!("{tick} is not a tick"))))?;
-    let chosen: Values = engine(parse(values))?;
-    engine(link::share_link(id, &chosen, js::to_uint32(seed), tick, base_url.as_deref()))
+    let run: ModelRun = engine(parse(run))?;
+    engine(run.link(base_url.as_deref()))
 }
 
 /// The share link of one record (JSON text) of a search or analysis over a registered model (JSON text of its options), as `motes search` writes it in the record's row.
