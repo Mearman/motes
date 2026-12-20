@@ -357,7 +357,7 @@ test("going back from a run opened from the results shows the experiment with it
   const rows = await page
     .getByRole("region", { name: "Every run" })
     .getByRole("row")
-    .allInnerTexts();
+    .allTextContents();
 
   await page.getByRole("link", { name: "Open run 3/0 in the viewer" }).click();
   await expect(page.getByTestId("metrics")).toContainText("Tick 200", { timeout: VIEWER_MS });
