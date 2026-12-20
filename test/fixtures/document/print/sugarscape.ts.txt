@@ -97,7 +97,7 @@ sugarscape.setup(0x5eed0008, () => {
 sugarscape.rule("grow", patch, "synchronous", (me) => {
   me.set(patch.sugar, min(me.capacity, me.sugar + growback.value));
 });
-// An agent searches the rings of cells out to its vision for the unoccupied patch with the most sugar, a richer patch replacing the best so far and an equally rich one joining it only within the same ring, moves to one of the best at random, harvests it, pays its metabolism and dies when its wealth is gone.
+// An agent searches the rings of cells out to its vision for the unoccupied patch with the most sugar, a richer patch replacing the best so far and an equally rich one joining it only within the same ring, moves to one of the best at random, or stays on its own patch when it sees none unoccupied, harvests it, pays its metabolism and dies when its wealth is gone.
 sugarscape.rule("forage", agent, "sequential", (me) => {
   let here = cellIndex(me);
   let best_sugar = -1;
@@ -124,6 +124,9 @@ sugarscape.rule("forage", agent, "sequential", (me) => {
       }
     }
     visited = reached;
+  }
+  if (lengthOf(best) === 0) {
+    best = withAppended(best, itemAt(patch.all(), here));
   }
   let target = pick(best);
   me.moveTo(target);

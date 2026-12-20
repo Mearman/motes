@@ -1,4 +1,4 @@
-//! Sugarscape: a small economy on a landscape of sugar. Each patch has a fixed capacity drawn from fractal noise, holds up to that much sugar and regrows a fixed amount each tick. Agents differ in metabolism (the sugar they burn each tick) and vision (how far they see along the lattice). Each tick an agent moves to the unoccupied visible patch with the most sugar (the nearest of equals, then at random), harvests it, pays its metabolism and dies when its wealth is gone. Quantities are whole numbers, so every sum is exact.
+//! Sugarscape: a small economy on a landscape of sugar. Each patch has a fixed capacity drawn from fractal noise, holds up to that much sugar and regrows a fixed amount each tick. Agents differ in metabolism (the sugar they burn each tick) and vision (how far they see along the lattice). Each tick an agent moves to the unoccupied visible patch with the most sugar (the nearest of equals, then at random), or stays on its own patch when it sees none unoccupied, harvests it, pays its metabolism and dies when its wealth is gone. Quantities are whole numbers, so every sum is exact.
 
 use crate::cells_within::cells_within;
 use crate::cubic::Neighbourhood;
@@ -112,6 +112,10 @@ pub fn sugarscape_spec(values: &Values, seed: u32) -> Result<WorldSpec> {
                 }
             }
             visited = within;
+        }
+        // An agent that sees no unoccupied patch, as when the agents outnumber the patches in its sight, stays on its own and forages it; the draw that picks among the best is taken all the same.
+        if best.2.is_empty() {
+            best.2.push(here);
         }
         let target = at(&best.2, pick(mote.rng(), best.2.len())?, "a cell to forage")?;
         let centre = mote.space().centre_of(target)?;

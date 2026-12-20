@@ -1013,6 +1013,43 @@
           "var": "ring"
         },
         {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "k": "append",
+                  "name": "best",
+                  "value": {
+                    "index": {
+                      "k": "local",
+                      "name": "here"
+                    },
+                    "k": "item",
+                    "list": {
+                      "k": "all",
+                      "kind": "patch"
+                    }
+                  }
+                }
+              ],
+              "when": {
+                "a": {
+                  "k": "length",
+                  "list": {
+                    "k": "local",
+                    "name": "best"
+                  }
+                },
+                "b": 0,
+                "k": "cmp",
+                "op": "=="
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        },
+        {
           "k": "let",
           "name": "target",
           "value": {
@@ -1126,7 +1163,7 @@
       "on": "agent",
       "trivia": {
         "c": [
-          "An agent searches the rings of cells out to its vision for the unoccupied patch with the most sugar, a richer patch replacing the best so far and an equally rich one joining it only within the same ring, moves to one of the best at random, harvests it, pays its metabolism and dies when its wealth is gone."
+          "An agent searches the rings of cells out to its vision for the unoccupied patch with the most sugar, a richer patch replacing the best so far and an equally rich one joining it only within the same ring, moves to one of the best at random, or stays on its own patch when it sees none unoccupied, harvests it, pays its metabolism and dies when its wealth is gone."
         ]
       }
     },
