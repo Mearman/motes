@@ -131,8 +131,8 @@ $ motes digest trails --param width=0.5 --seed 7 --ticks 30
 ```console
 $ motes link life --seed 7 --tick 50
 #/run/3.eyJtIjoibGlmZSIsInAiOnsiZGVuc2l0eSI6MC4zLCJzaXplIjo0OH0sInMiOjcsInQiOjUwLCJ2Ijp7ImEiOlswLDFdLCJmIjpbMjQsMjRdLCJsIjowfX0
-$ motes link life --param size=16 --base-url https://mearman.github.io/motes/
-https://mearman.github.io/motes/#/run/3.eyJtIjoibGlmZSIsInAiOnsiZGVuc2l0eSI6MC4zLCJzaXplIjoxNn0sInMiOjEsInQiOjAsInYiOnsiYSI6WzAsMV0sImYiOls4LDhdLCJsIjowfX0
+$ motes link life --param size=16 --base-url https://mearman.uk/motes/
+https://mearman.uk/motes/#/run/3.eyJtIjoibGlmZSIsInAiOnsiZGVuc2l0eSI6MC4zLCJzaXplIjoxNn0sInMiOjEsInQiOjAsInYiOnsiYSI6WzAsMV0sImYiOls4LDhdLCJsIjowfX0
 ```
 
 ## Searching

@@ -31,7 +31,7 @@ The name `density` appears twice for `life`. The parameter `density` is the star
 
 ## Open the app
 
-The web app is at <https://mearman.github.io/motes/>. It installs from the browser as an offline app.
+The web app is at <https://mearman.uk/motes/>. It installs from the browser as an offline app.
 
 1. Open the URL. The page lists the models under the heading "Models".
 2. Under "Lattices", click the card "Game of Life". The model page opens with the grid drawn at tick 0.
@@ -45,7 +45,7 @@ The address of the app always holds the whole state of what you are looking at: 
 
 A link starts with `#/run/3.`. The `3` is the link format's major version, which is not the release version. A shared link opens paused, at the tick it was copied at, so press "Play" to run it on. The app refuses a link with another major version and says so. Any other link opens, and it rebuilds the same run because the engine is deterministic. GitHub Pages serves the latest build only, so there is no per-version address to pin.
 
-The command line writes the same links. `motes link life --seed 7 --tick 50 --base-url https://mearman.github.io/motes/` prints a whole URL. Here `--tick` is the position the link opens at, while `--ticks` on `motes run` and `motes search` is how many ticks to run. Without `--base-url` it prints only the fragment that follows the app's address.
+The command line writes the same links. `motes link life --seed 7 --tick 50 --base-url https://mearman.uk/motes/` prints a whole URL. Here `--tick` is the position the link opens at, while `--ticks` on `motes run` and `motes search` is how many ticks to run. Without `--base-url` it prints only the fragment that follows the app's address.
 
 ## Requirements
 

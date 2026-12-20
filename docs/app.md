@@ -2,7 +2,7 @@
 
 > The web app is a workbench for running, exploring and editing motes models in the browser, built for anyone who uses the library without writing a host program. It lives in [`app`](../app) and works offline once installed.
 
-The app is at <https://mearman.github.io/motes/>. It is laid out like a code editor and behaves like one. The document never scrolls, and each pane scrolls inside itself when its content overflows.
+The app is at <https://mearman.uk/motes/>. It is laid out like a code editor and behaves like one. The document never scrolls, and each pane scrolls inside itself when its content overflows.
 
 ## What the viewer shows
 

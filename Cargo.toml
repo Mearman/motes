@@ -15,7 +15,7 @@ edition = "2024"
 rust-version = "1.99"
 license = "MIT"
 repository = "https://github.com/Mearman/motes"
-homepage = "https://mearman.github.io/motes/"
+homepage = "https://mearman.uk/motes/"
 description = "Agent-based modelling: one primitive for agents and environment, in any number of dimensions, deterministic to the last bit on every platform."
 authors = ["Joseph Mearman <joseph@mearman.co.uk>"]
 
