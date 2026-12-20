@@ -88,7 +88,7 @@ def setup():
 @sugarscape.rule("grow", patch, "synchronous")
 def grow_rule(me):
     me.set(patch.sugar, minimum(me.capacity, me.sugar + growback.value))
-# An agent searches the rings of cells out to its vision for the unoccupied patch with the most sugar, a richer patch replacing the best so far and an equally rich one joining it only within the same ring, moves to one of the best at random, harvests it, pays its metabolism and dies when its wealth is gone.
+# An agent searches the rings of cells out to its vision for the unoccupied patch with the most sugar, a richer patch replacing the best so far and an equally rich one joining it only within the same ring, moves to one of the best at random, or stays on its own patch when it sees none unoccupied, harvests it, pays its metabolism and dies when its wealth is gone.
 @sugarscape.rule("forage", agent, "sequential")
 def forage_rule(me):
     here = cell_index(me)
@@ -112,6 +112,8 @@ def forage_rule(me):
                 elif candidate.sugar == best_sugar and ring == best_ring:
                     best = with_appended(best, candidate)
         visited = reached
+    if length_of(best) == 0.0:
+        best = with_appended(best, item_at(patch.all(), here))
     target = pick(best)
     me.move_to(target)
     harvest = target.sugar
