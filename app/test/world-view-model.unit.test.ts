@@ -8,6 +8,7 @@ import {
   fitWorldView,
   heldAxes,
   modeLabel,
+  openingView,
   pinchSteps,
   readoutText,
   worldSummary,
@@ -95,6 +96,30 @@ describe("the world view's model", () => {
     expect(fitWorldView({ ...BOX, mode: "orbital" }, hr, true)?.mode).toBe("orbital");
     expect(fitWorldView({ ...BOX, mode: "topopolis" }, hr, true)?.mode).toBe("topopolis");
     expect(fitWorldView({ ...BOX, mode: "orbital" }, hr, false)).toBeUndefined();
+  });
+
+  it("opens a space rebuilt on other axes as a link to it opens, keeping what the view shows", () => {
+    const held = {
+      axes: [1, 0],
+      cells: false,
+      fixed: [SIDE - 1, 0],
+      hiddenAgents: [0],
+      layer: 1,
+    } as const;
+    expect(
+      openingView(held, ready([SIDE, SIDE, SIDE, SIDE], ["volume4d", "volume3d", "slice"])),
+    ).toEqual({
+      ...held,
+      axes: [0, 1],
+      fixed: [],
+      world: { ...BOX, camera: defaultCamera("volume4d"), mode: "volume4d" },
+    });
+    expect(openingView({ ...held, world: BOX }, ready([SIDE], ["slice"]))).toEqual({
+      ...held,
+      axes: [0, 1],
+      fixed: [],
+      world: undefined,
+    });
   });
 
   it("holds every axis a box does not draw", () => {

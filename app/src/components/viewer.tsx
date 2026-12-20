@@ -29,7 +29,7 @@ import { SPEED, Stage } from "./stage.tsx";
 import { supportsWebGL2 } from "./world-view/renderer.ts";
 import type { RenderWork } from "./world-view/renderer.ts";
 import { COMPACT_QUERY, WorldControls } from "./world-view/world-controls.tsx";
-import { cellReadout, fitWorldView } from "./world-view/view-model.ts";
+import { cellReadout, fitWorldView, openingView } from "./world-view/view-model.ts";
 import type { Readout } from "./world-view/view-model.ts";
 import { WorldViewCanvas } from "./world-view/world-view.tsx";
 
@@ -116,6 +116,14 @@ export function Viewer(props: ViewerProps): ReactElement {
   const viewNow = useRef(initial.view);
   const cells = useRef<HTMLCanvasElement>(null);
   const { error, frame, inspection, ready } = snapshot;
+  // The number of lattice axes of the last system built. A rebuild on another number (a model's dimensions changed in its parameters, or restored by Reset defaults) shows the new space as a link to it opens, not the old space's axes and coordinates clamped into it; the first build keeps the view of the link.
+  const [builtAxes, setBuiltAxes] = useState<number | undefined>();
+  if (ready !== undefined && ready.axisSizes.length !== builtAxes) {
+    setBuiltAxes(ready.axisSizes.length);
+    if (builtAxes !== undefined) {
+      setRawView(openingView(rawView, ready));
+    }
+  }
   const { seed } = build;
   // The parameters the panel lists and the values it shows follow the document once it is edited, not the registered model.
   const shown = useMemo(() => shownModel(model, printed), [model, printed]);

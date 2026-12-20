@@ -14,6 +14,8 @@ Each space offers a set of view modes. A model opens in the first mode in the ta
 
 A continuous space is drawn as the lattice of its bins, which are its cells: one of four or more dimensions offers `volume4d`, `volume3d` and `slice`, one of three `volume3d` and `slice`, and one of one or two dimensions the `slice`, never the `globe` of a sphere whatever its number of dimensions. The slice and the box choose their axes and hold every other axis at a bin, as on a lattice, and the link keeps the mode, the axes, the held bins and the camera. A free mote is drawn at its own coordinates in units of a bin, so the motes of one bin keep their places within it.
 
+A parameter can change the lattice the view is drawn on: a model's number of dimensions, a size, or a bin's side. When the rebuilt world has another number of axes, the view becomes the one a link to those parameters opens with (the first two axes through the middle of the others, and the space's preferred mode); when only the number of cells along an axis changes, the view keeps its axes and mode, and each held position is moved into its axis. The worker fits every view to the world it draws (`normaliseView` and `normaliseWorldView` of [`src/web`](../src/web/index.ts)), so a view made for the last build never stops the run.
+
 The modes are:
 
 - `slice` is the flat picture of [`src/web/slice.ts`](../src/web/slice.ts). It shows two chosen axes, with a slider for the position along every other axis, or an unwrapped four-river segment grid on a topopolis.
