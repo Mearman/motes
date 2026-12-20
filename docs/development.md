@@ -76,6 +76,18 @@ uvx maturin build --release --out dist
 
 To build the Pyodide wheel consumed by the browser app's Python runtime tests and offline bundle, run `pnpm build:pyodide`.
 
+### End-to-end checks
+
+The end-to-end checks in [`e2e`](../e2e) run with Playwright. `pnpm e2e` builds the app twice, the second build being the version the update checks offer, previews the first and runs every spec in Chromium, Firefox and WebKit. `MOTES_BROWSERS=chromium` limits a run to the engines that are installed.
+
+The specs compute the results they expect with the engine in Node, so a spec loads only once the WebAssembly package is in `packages/motes-wasm/pkg`: run `pnpm build:wasm`, or unpack the `motes-wasm` artefact of a CI run there. Building the app also needs the Pyodide wheel in `crates/motes-py/dist-pyodide`, from `pnpm build:pyodide` or the `motes-pyodide` artefact.
+
+[`e2e/offline.e2e.spec.ts`](../e2e/offline.e2e.spec.ts) checks a deployed site in place of a local build when `MOTES_DEPLOYED_URL` names it, as CI does after each deployment. Nothing is built or served locally then, but the WebAssembly package is still needed:
+
+```sh
+MOTES_DEPLOYED_URL=https://mearman.github.io/motes/ pnpm exec playwright test e2e/offline.e2e.spec.ts
+```
+
 ### Build cache
 
 Local build wrappers (`pnpm build:wasm`, `pnpm build:pyodide`, and `pnpm --filter motes-app build`), incremental TypeScript checks, and Prettier format checks store memoised state under `.cache/`. Pass `--force` to the build wrappers or set `MOTES_NO_CACHE=1` to bypass the cache and force a clean rebuild.
