@@ -584,6 +584,16 @@
       "ticks": 100
     },
     {
+      "id": "sugarscape-crowded",
+      "registered": "sugarscape",
+      "seed": 1,
+      "template": "sugarscape",
+      "ticks": 40,
+      "values": {
+        "size": 8
+      }
+    },
+    {
       "id": "canal-builders",
       "registered": "canal-builders",
       "seed": 1,
