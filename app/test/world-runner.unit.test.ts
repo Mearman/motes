@@ -1,7 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { createModelWorld } from "@mearman/motes-wasm";
-import { defaultCamera, readSlice, volumeLayout } from "@mearman/motes/web";
+import type { Values } from "@mearman/motes-wasm";
+import {
+  defaultCamera,
+  defaultSlice,
+  defaultWorldView,
+  readSlice,
+  spaceShape,
+  volumeLayout,
+} from "@mearman/motes/web";
 import type { ViewMode, ViewSelection, WorkerResponse } from "@mearman/motes/web";
+import { shapeChanges } from "../../test/support/shape-changes.ts";
 import { createRunner } from "../src/runner.ts";
 
 const SEED = 3;
@@ -209,4 +218,67 @@ describe("the runner's three-dimensional drawings", () => {
     expect(sliceFrame?.segmentFrame?.segment).toBe(TEST_SEGMENT);
     expect(sliceFrame?.digest).toBe(baselineDigest);
   });
+});
+
+/**
+ * The view the viewer opens a registered model's world with: its default slice, and its preferred three-dimensional view where it has one.
+ * @param model - The model's id.
+ * @param values - Values over its defaults.
+ * @returns The view.
+ */
+function openingView(model: string, values: Values): ViewSelection {
+  using world = createModelWorld(model, values, SEED);
+  const slice = defaultSlice(world);
+  const box = defaultWorldView(spaceShape(world));
+
+  return {
+    axes: slice.axes,
+    cells: true,
+    fixed: slice.fixed,
+    hiddenAgents: [],
+    layer: 0,
+    ...(box === undefined ? {} : { world: box }),
+  };
+}
+
+/**
+ * Builds a model, then rebuilds it with other values while the page still holds the first build's view, as a change in the parameters panel does, and sends that view again, as the page may before it has heard of the rebuild.
+ * @param model - The model's id.
+ * @param from - The values of the first build.
+ * @param to - The values of the rebuild.
+ * @returns What the runner said after the rebuild.
+ */
+function rebuilt(model: string, from: Values, to: Values): WorkerResponse[] {
+  const view = openingView(model, from);
+  const { handle, received } = started(model, from, view);
+  received.length = 0;
+  handle({ model, seed: SEED, tick: 0, type: "init", values: to, view });
+  handle({ type: "view", view });
+
+  return received;
+}
+
+describe("the runner rebuilt on other axes", () => {
+  // Every parameter of every registered model that changes the lattice: the number of axes (a model's dimensions) or the cells along them (a size, or a radius that bins a continuous space).
+  for (const { model, parameter, values } of shapeChanges().flatMap((change) =>
+    change.parameters.map((shape) => ({ ...shape, model: change.model })),
+  )) {
+    for (const value of values) {
+      const changed: Values = { [parameter]: value };
+      const rebuilds: readonly (readonly [Values, Values, string])[] = [
+        [{}, changed, "from its defaults to"],
+        [changed, {}, "back to its defaults from"],
+      ];
+      for (const [from, to, direction] of rebuilds) {
+        it(`draws ${model} rebuilt ${direction} ${parameter} ${String(value)} while the page holds the old view`, () => {
+          const received = rebuilt(model, from, to);
+          expect(received.filter((response) => response.type === "error")).toEqual([]);
+          expect(received.map((response) => response.type)).toEqual(["ready", "frame", "frame"]);
+          // The rebuilt world is the one a link to these values opens.
+          const opened = started(model, to, openingView(model, to)).received;
+          expect(frames(received).at(-1)?.digest).toBe(frames(opened).at(-1)?.digest);
+        });
+      }
+    }
+  }
 });
