@@ -4,7 +4,7 @@ import { expect } from "@playwright/test";
 import { test } from "./support/stall-diagnostics.ts";
 import type { Page } from "@playwright/test";
 import { createModelWorld, createSearch } from "@mearman/motes-wasm";
-import type { EvaluationRecord } from "@mearman/motes-wasm";
+import type { EvaluationRecord, SearchOptions } from "@mearman/motes-wasm";
 import { decodeState, deflateCodec, fnv1a64 } from "../src/web/index.ts";
 
 /** The command line's log of `motes search life --param size=8 --param-range density=0.1:0.6 --searcher random --objective density:max --budget 6 --replicates 2 --seed 3 --ticks 5 --batch-size 2 --base-url https://mearman.github.io/motes/`. */
@@ -31,6 +31,14 @@ const OTHER_SEARCHERS = ["sobol", "annealing", "cmaes", "bayesian"] as const;
 const OTHER_BUDGET = "16";
 const WORKERS = "3";
 const RUN_PREFIX = "#/run/";
+/** The life experiment with runs long enough that one worker is still telling them when the page is left: a larger world, more ticks, more candidates. */
+const LONG_SEARCH = {
+  ...LIFE_SEARCH,
+  budget: 24,
+  replicates: 1,
+  ticks: 1000,
+  values: { size: 64 },
+} as const;
 /** The viewer builds and steps the run before it shows the digest. */
 const VIEWER_MS = 30_000;
 /** A search of a few hundred ticks per run on a shared CI machine is slow; this only guards against a hang. */
@@ -38,8 +46,13 @@ const SEARCH_MS = 120_000;
 const NARROW = { height: 900, width: 375 } as const;
 const WIDE = { height: 1000, width: 1280 } as const;
 
-function sequentialLog(): readonly EvaluationRecord[] {
-  const search = createSearch(LIFE_SEARCH);
+/**
+ * A search run one batch after another in Node, the log a search on the page must write whatever its workers and interruptions.
+ * @param options - The search.
+ * @returns Its log.
+ */
+function sequentialLog(options: SearchOptions): readonly EvaluationRecord[] {
+  const search = createSearch(options);
   try {
     while (!search.done) {
       search.runBatch();
@@ -111,7 +124,7 @@ test("a search on a real worker pool writes the sequential log, the command line
     .split("\n")
     .map((line): unknown => JSON.parse(line));
   expect(rows).toEqual(
-    sequentialLog().map((record) => ({
+    sequentialLog(LIFE_SEARCH).map((record) => ({
       candidate: record.candidate.id,
       index: record.candidate.id * LIFE_SEARCH.replicates + record.replicate,
       link: expect.any(String),
@@ -319,4 +332,89 @@ test("shard logs that leave a run out are refused with a plain reason", async ({
   await expect(
     page.getByRole("alert").filter({ hasText: "The shard logs do not make one complete search" }),
   ).toBeVisible();
+});
+
+/**
+ * The line that says where the experiment's search is and how many of its runs are told.
+ * @param page - The experiment page.
+ * @returns The line.
+ */
+function searchStatus(page: Page): ReturnType<Page["getByRole"]> {
+  return page.getByRole("status").filter({ hasText: /runs told/u });
+}
+
+test("going back from a run opened from the results shows the experiment with its results and its analysis", async ({
+  page,
+}) => {
+  test.setTimeout(SEARCH_MS);
+  await page.goto("/#/experiments/example/sandpile-threshold");
+  await page.getByRole("button", { name: "Run the search" }).click();
+  await expect(searchStatus(page)).toHaveText(/^Done\./u, { timeout: SEARCH_MS });
+  await page.getByRole("button", { name: "Analyse sensitivity" }).click();
+  const importance = page.getByRole("heading", { name: "mu* (importance)" });
+  await expect(importance).toBeVisible({ timeout: SEARCH_MS });
+  const told = await searchStatus(page).innerText();
+  const rows = await page
+    .getByRole("region", { name: "Every run" })
+    .getByRole("row")
+    .allInnerTexts();
+
+  await page.getByRole("link", { name: "Open run 3/0 in the viewer" }).click();
+  await expect(page.getByTestId("metrics")).toContainText("Tick 200", { timeout: VIEWER_MS });
+  await page.goBack();
+  await expect(searchStatus(page)).toHaveText(told);
+  await expect(page.getByRole("region", { name: "Every run" }).getByRole("row")).toHaveText(rows);
+  await expect(importance).toBeVisible();
+});
+
+test("a search left paused or running carries on when its page is gone back to, and writes the uninterrupted search's log", async ({
+  page,
+}) => {
+  test.setTimeout(SEARCH_MS);
+  await page.goto("/#/experiments/model/life");
+  await fillLifeSearch(page, { budget: String(LONG_SEARCH.budget) });
+  await page.getByRole("group", { name: "size", exact: true }).getByLabel("size value").fill("64");
+  await page.getByLabel("Replicates").fill(String(LONG_SEARCH.replicates));
+  await page.getByLabel("Ticks per run").fill(String(LONG_SEARCH.ticks));
+  await page.getByLabel("Workers").fill("1");
+  await page.getByRole("button", { name: "Run the search" }).click();
+  // Paused, no new run starts, so the search is certainly not done when the page is left.
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  await expect(searchStatus(page)).toHaveText(/^Paused/u);
+  const leave = async (): Promise<void> => {
+    await page.getByRole("link", { name: "Open the model on its own" }).click();
+    await expect(page.locator('[data-world-ready="true"]')).toBeAttached({ timeout: VIEWER_MS });
+    await page.goBack();
+  };
+  await leave();
+  await expect(searchStatus(page)).toHaveText(
+    new RegExp(`^Paused.* of ${String(LONG_SEARCH.budget)} runs told`, "u"),
+  );
+  // Left again while it runs: it carries on from the runs it had told.
+  await page.getByRole("button", { name: "Resume", exact: true }).click();
+  await leave();
+  await expect(searchStatus(page)).toHaveText(
+    `Done. ${String(LONG_SEARCH.budget)} of ${String(LONG_SEARCH.budget)} runs told.`,
+    { timeout: SEARCH_MS },
+  );
+
+  const downloading = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download the log (JSON lines)" }).click();
+  const written = readFileSync(await (await downloading).path(), "utf8");
+  expect(
+    written
+      .trimEnd()
+      .split("\n")
+      .map((line): unknown => JSON.parse(line)),
+  ).toEqual(
+    sequentialLog(LONG_SEARCH).map((record) => ({
+      candidate: record.candidate.id,
+      index: record.candidate.id,
+      link: expect.any(String),
+      metrics: record.metrics,
+      parameters: record.candidate.values,
+      replicate: record.replicate,
+      seed: record.seed,
+    })),
+  );
 });
