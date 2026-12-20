@@ -23,7 +23,7 @@ Releases publish no prebuilt binaries. Check the install with `motes --version`,
 ```text
 motes models list [--json]
 motes models show <model> [--json]
-motes run <model> [--param NAME=VALUE ...] [--seed N] [--ticks N] [--snapshot FILE] [--metrics-every K] [--resume FILE] [--tier N] [--segment S]
+motes run <model> [--param NAME=VALUE ...] [--seed N] [--ticks N] [--snapshot FILE] [--metrics-every K] [--resume FILE] [--tier N] [--segment S] [--drawing]
 motes search <model> --searcher <grid|random|lhs|sobol|annealing|genetic|nsga2|cmaes|bayesian> --objective METRIC:min|max ... --budget N --param-range NAME=RANGE ... [options]
 motes search merge SHARD... [--out FILE] [--expect N]
 motes analyse merge SHARD... [--out FILE]
@@ -89,6 +89,23 @@ $ motes run heavens-river --ticks 20 --tier 1
 $ motes run heavens-river --ticks 20 --tier 1 --segment 900000
 ```
 
+### Drawings
+
+A model whose motes carry pens leaves a drawing: every stroke a mote drew with its pen down and has not cleared. `--drawing` adds it to the final line as `strokes`, in the order drawn, each with the `mote` that drew it, the `tick` it was drawn in (a run's first tick is tick 0), its `start` and `end` points, and its pen's `colour` (a class of the app's categorical palette) and `width`. These are the fields of a `Stroke` in the Python and WebAssembly packages. A model that never draws prints an empty list, and without the flag the line is as above. The drawing is that of the primary world, tier 0 of a model with tiers. The walkers of `trails` draw their recent paths, and a move across the seam of the torus is drawn as two strokes, one on each side, as mote 65's move in tick 1 is:
+
+```console
+$ motes run trails --param size=8 --param walkers=2 --seed 7 --ticks 3 --drawing
+{"tick":3,"metrics":{"explored":6.0,"trail":6.0},"strokes":[{"mote":65,"tick":0,"start":[1.0,5.0],"end":[0.0,5.0],"colour":1,"width":0.3},{"mote":64,"tick":0,"start":[5.0,6.0],"end":[5.0,5.0],"colour":0,"width":0.3},{"mote":65,"tick":1,"start":[0.0,5.0],"end":[-0.5,5.0],"colour":1,"width":0.3},{"mote":65,"tick":1,"start":[7.5,5.0],"end":[7.0,5.0],"colour":1,"width":0.3},{"mote":64,"tick":1,"start":[5.0,5.0],"end":[5.0,4.0],"colour":0,"width":0.3},{"mote":64,"tick":2,"start":[5.0,4.0],"end":[5.0,3.0],"colour":0,"width":0.3},{"mote":65,"tick":2,"start":[7.0,5.0],"end":[6.0,5.0],"colour":1,"width":0.3}]}
+```
+
+The drawing is part of the world, so `--snapshot` saves it and `--resume` carries on drawing from it: resuming the saved world prints the same strokes as the uninterrupted run.
+
+```console
+$ motes run trails --param size=8 --param walkers=2 --seed 7 --ticks 2 --snapshot drawn.bin
+$ motes run trails --param size=8 --param walkers=2 --seed 7 --ticks 1 --resume drawn.bin --drawing
+{"tick":3,"metrics":{"explored":6.0,"trail":6.0},"strokes":[{"mote":65,"tick":0,"start":[1.0,5.0],"end":[0.0,5.0],"colour":1,"width":0.3},{"mote":64,"tick":0,"start":[5.0,6.0],"end":[5.0,5.0],"colour":0,"width":0.3},{"mote":65,"tick":1,"start":[0.0,5.0],"end":[-0.5,5.0],"colour":1,"width":0.3},{"mote":65,"tick":1,"start":[7.5,5.0],"end":[7.0,5.0],"colour":1,"width":0.3},{"mote":64,"tick":1,"start":[5.0,5.0],"end":[5.0,4.0],"colour":0,"width":0.3},{"mote":64,"tick":2,"start":[5.0,4.0],"end":[5.0,3.0],"colour":0,"width":0.3},{"mote":65,"tick":2,"start":[7.0,5.0],"end":[6.0,5.0],"colour":1,"width":0.3}]}
+```
+
 ## Digest
 
 `motes digest` runs a model and prints the 64-bit FNV-1a hash of its snapshot bytes as 16 hexadecimal digits. Two platforms that print the same digest hold bit-identical worlds.
@@ -98,9 +115,18 @@ $ motes digest life --seed 7 --ticks 100
 9fba0d3e2b46b25b
 ```
 
+The snapshot holds the drawing, so the digest covers every stroke. The pen width of `trails` changes only what the walkers draw, not where they walk, so these two runs print the same metrics and different digests:
+
+```console
+$ motes digest trails --param width=0.3 --seed 7 --ticks 30
+5e5c5bd53485fba7
+$ motes digest trails --param width=0.5 --seed 7 --ticks 30
+8e088109c97bdfc6
+```
+
 ## Share links
 
-`motes link` prints the URL fragment that opens a run in the web app, in the encoding the app itself uses; parameters not given by `--param` take their defaults. With `--base-url` it prints a whole URL.
+`motes link` prints the URL fragment that opens a run in the web app, in the encoding the app itself uses; parameters not given by `--param` take their defaults. With `--base-url` it prints a whole URL. A link holds the run's model, parameters, seed and tick rather than its world, and the app rebuilds the world from them, so the link of a model that draws opens with its drawing, as does the `link` of every row of a search.
 
 ```console
 $ motes link life --seed 7 --tick 50
@@ -242,6 +268,7 @@ Takes the model's id as a positional argument and prints the final metrics as on
 | `--resume`        | `FILE`       | none                 | Continues the world saved by an earlier run of the same model, parameters and seed. |
 | `--tier`          | `N`          | none                 | Simulation tier to inspect in the output (`0` is coarsest).                         |
 | `--segment`       | `S`          | none                 | Topopolis segment index to project cleanly at the end of the run.                   |
+| `--drawing`       | none         | off                  | Adds the drawing of the final world to the final line as `strokes`.                 |
 
 ### `motes search`
 
@@ -320,7 +347,7 @@ Takes the model's id as a positional argument and prints the share link of a run
 
 ### `motes digest`
 
-Takes the model's id as a positional argument and prints the 64-bit FNV-1a hash of the run's snapshot as 16 hexadecimal digits.
+Takes the model's id as a positional argument and prints the 64-bit FNV-1a hash of the run's snapshot, drawing included, as 16 hexadecimal digits.
 
 | Flag      | Value        | Default              | What it does                                  |
 | --------- | ------------ | -------------------- | --------------------------------------------- |

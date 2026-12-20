@@ -158,7 +158,7 @@ motes models list
 motes run life --param size=16 --param density=0.4 --seed 7 --ticks 20
 ```
 
-`motes models list` prints the id of every model with its category and summary (including `heavens-river`, a full-scale 3-strand `(3, 2)` torus-knot topopolis of `1,800,000 × 560`-mile segments in Eta Leporis). `motes run` prints the final metrics as one JSON line, the line under "Each snippet below". Add `--metrics-every 10` to print a line every ten ticks, or `--tier N` / `--segment S` to project multi-scale topopolis states purely.
+`motes models list` prints the id of every model with its category and summary (including `heavens-river`, a full-scale 3-strand `(3, 2)` torus-knot topopolis of `1,800,000 × 560`-mile segments in Eta Leporis). `motes run` prints the final metrics as one JSON line, the line under "Each snippet below". Add `--metrics-every 10` to print a line every ten ticks, or `--tier N` / `--segment S` to project multi-scale topopolis states purely. Add `--drawing` to print the strokes the pens of a model such as `trails` drew, which its snapshot and `motes digest` hold too.
 
 `motes link` prints the share link of a run. It carries the parameters you set with `--param`, and any parameter you leave out takes the model's default:
 
