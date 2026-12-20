@@ -126,7 +126,7 @@ $ motes digest trails --param width=0.5 --seed 7 --ticks 30
 
 ## Share links
 
-`motes link` prints the URL fragment that opens a run in the web app, in the encoding the app itself uses; parameters not given by `--param` take their defaults. With `--base-url` it prints a whole URL. A link holds the run's model, parameters, seed and tick rather than its world, and the app rebuilds the world from them, so the link of a model that draws opens with its drawing, as does the `link` of every row of a search.
+`motes link` prints the URL fragment that opens a run in the web app, in the encoding the app itself uses; parameters not given by `--param` take their defaults. With `--base-url` it prints a whole URL. A link holds the run's model, parameters, seed and tick rather than its world, and the app rebuilds the world from them, so the link of a model that draws opens with its drawing, as does the `link` of every row of a search. The encoder is the Rust crate's `motes::model::link`, which the Python and WebAssembly packages call too, so `motes.models.link` and `shareLink` give the same text, and their record links give the `link` of each row of a search.
 
 ```console
 $ motes link life --seed 7 --tick 50

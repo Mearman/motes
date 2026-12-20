@@ -2,15 +2,13 @@
 
 use crate::args::{SearchArgs, SearcherKind};
 use crate::error::{CliError, Result};
-use crate::link::{LinkState, View, share_link, view_sizes};
 use crate::log::{self, Row};
 use crate::output;
-use crate::params::{
-    chosen_values, lookup_model, merged, metric_names, require_metric, search_space,
-};
+use crate::params::{chosen_values, lookup_model, metric_names, require_metric, search_space};
 use crate::shard::{Shard, ShardExecutor, record_index};
 use motes::js;
-use motes::model::{ModelDefinition, evaluate_model, instantiate};
+use motes::model::link::RunLinks;
+use motes::model::{ModelDefinition, evaluate_model};
 use motes::search::parameter::{ParameterSpace, ParameterSpec, Values};
 use motes::search::run::{
     EvaluationRecord, Executor, Model, SearchOptions, SearcherFactory, SequentialExecutor,
@@ -27,7 +25,6 @@ use motes::search::searchers::nsga2::{Nsga2Options, Nsga2Searcher};
 use motes::search::searchers::random::RandomSearcher;
 use motes::search::searchers::sobol::{SobolOptions, SobolSearcher};
 use motes::search::threaded::ThreadedExecutor;
-use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -187,30 +184,14 @@ pub(crate) fn build_rows(
     base_url: Option<&str>,
     ticks: u64,
 ) -> Result<Vec<Row>> {
-    let mut axis_sizes: BTreeMap<String, Vec<u64>> = BTreeMap::new();
+    let mut links = RunLinks::new(model, fixed, ticks, base_url);
     let mut rows = Vec::new();
     for record in log {
         let index = record_index(record.candidate.id, record.replicate, replicates);
         if !shard.owns(index) {
             continue;
         }
-        let values = merged(model, fixed, &record.candidate.values)?;
-        let key = serde_json::to_string(&values)?;
-        if !axis_sizes.contains_key(&key) {
-            let sizes = view_sizes(instantiate(model, &values, record.seed)?.space.as_ref());
-            axis_sizes.insert(key.clone(), sizes);
-        }
-        let view = View::default_for(axis_sizes.get(&key).map_or(&[][..], Vec::as_slice));
-        let link = share_link(
-            &LinkState {
-                model: &model.id,
-                values: &values,
-                seed: record.seed,
-                tick: ticks,
-                view: &view,
-            },
-            base_url,
-        )?;
+        let link = links.link(&record.candidate.values, record.seed)?;
         rows.push(Row {
             index,
             candidate: record.candidate.id,

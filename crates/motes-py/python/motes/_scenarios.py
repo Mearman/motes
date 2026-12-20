@@ -95,6 +95,27 @@ class Models:
         """Run a model for `ticks` ticks, its baseline ticks by default, and return its metrics."""
         return _motes.evaluate_model(model_id, _merged(values, named), seed, ticks)
 
+    def link(
+        self,
+        model_id: str,
+        values: Mapping[str, ParameterValue] | None = None,
+        /,
+        *,
+        seed: int,
+        tick: int = 0,
+        base_url: str | None = None,
+        **named: ParameterValue,
+    ) -> str:
+        """Return the share link that opens a run of a model in the web app, at `tick`.
+
+        It is the text `motes link` prints for the same model, values, seed and tick.
+
+        That is the fragment from `#/run/`, or a whole URL after `base_url`.
+
+        Values come as for `create`, over the model's defaults.
+        """
+        return _motes.share_link(model_id, _merged(values, named), seed, tick, base_url)
+
 
 class Searches:
     """Search and sensitivity analysis, reached as `motes.search`."""
@@ -147,6 +168,34 @@ class Searches:
     def evaluate_run(self, options: Mapping[str, object], run: RunRequest) -> EvaluationRecord:
         """Perform one run of a search over a registered model, as a worker of a pool does."""
         return _motes.evaluate_run(options, run)
+
+    def link(
+        self,
+        options: Mapping[str, object],
+        record: EvaluationRecord,
+        *,
+        base_url: str | None = None,
+    ) -> str:
+        """Return the share link of one run of a search or analysis over a registered model.
+
+        It is the `link` `motes search` writes in the run's row.
+
+        It opens the run at the tick the runs last.
+        """
+        return _motes.record_link(options, record, base_url)
+
+    def links(
+        self,
+        options: Mapping[str, object],
+        records: Sequence[EvaluationRecord],
+        *,
+        base_url: str | None = None,
+    ) -> builtins.list[str]:
+        """Return the share link of every record of a search or analysis, in order.
+
+        Each is the `link` `motes search` writes in the record's row.
+        """
+        return _motes.record_links(options, records, base_url)
 
     def merge(self, logs: Sequence[Sequence[EvaluationRecord]]) -> builtins.list[EvaluationRecord]:
         """Merge the logs of every shard of one search into the unsharded log."""

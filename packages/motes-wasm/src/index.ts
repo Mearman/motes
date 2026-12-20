@@ -160,7 +160,10 @@ export {
   evaluateRun,
   mergeAnalysisLogs,
   mergeLogs,
+  recordLink,
+  recordLinks,
   runSearch,
+  shareLink,
   summariseLog,
 } from "./search.ts";
 export type {

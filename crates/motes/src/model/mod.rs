@@ -31,6 +31,7 @@ pub mod life;
 pub mod life_3d;
 pub mod life_4d;
 pub mod light_competition;
+pub mod link;
 pub mod particles;
 pub mod percolation;
 pub mod planet;

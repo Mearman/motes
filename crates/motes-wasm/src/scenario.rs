@@ -12,6 +12,7 @@ use motes::{Error, js};
 use motes_host::analysis::{
     AnalysisRequest, merge_analysis_logs, run_model_analysis, run_model_analysis_shard,
 };
+use motes_host::link::{self, LinkSubject};
 use motes_host::request::{SearchRequest, parse, write};
 use motes_host::scenario::{
     LayerData, ModelWorld, SpaceDescription, evaluate, list_models as describe_models,
@@ -554,6 +555,70 @@ pub fn evaluate_search_run(request: &str, run: &str) -> Result<JsValue, JsValue>
     let request: SearchRequest = engine(parse(request))?;
     let run: RunRequest = engine(parse(run))?;
     data(evaluate_run(&request, &run))
+}
+
+/// The base address a share link is put after: none for `undefined`, else the text given.
+///
+/// # Errors
+///
+/// A `RangeError` for anything else, which the TypeScript layer's types rule out.
+fn base_of(base_url: &JsValue) -> Result<Option<String>, JsValue> {
+    if base_url.is_undefined() {
+        return Ok(None);
+    }
+    base_url.as_string().map(Some).ok_or_else(|| {
+        to_js(&Error::InvalidArgument("a share link's base address must be text".to_owned()))
+    })
+}
+
+/// The share link of a run of a registered model with values (JSON text of an object) over its defaults, from `seed`, opened at `tick`, prefixed with `base_url` when one is given: what `motes link` prints.
+///
+/// # Errors
+///
+/// A `RangeError` for an unknown model, a value it refuses or a tick that is not a whole number.
+#[wasm_bindgen(js_name = shareLink)]
+pub fn share_link(
+    id: &str,
+    values: &str,
+    seed: f64,
+    tick: f64,
+    base_url: &JsValue,
+) -> Result<String, JsValue> {
+    let base_url = base_of(base_url)?;
+    let tick = js::exact_u64(tick)
+        .ok_or_else(|| to_js(&Error::InvalidArgument(format!("{tick} is not a tick"))))?;
+    let chosen: Values = engine(parse(values))?;
+    engine(link::share_link(id, &chosen, js::to_uint32(seed), tick, base_url.as_deref()))
+}
+
+/// The share link of one record (JSON text) of a search or analysis over a registered model (JSON text of its options), as `motes search` writes it in the record's row.
+///
+/// # Errors
+///
+/// A `RangeError` for options naming no model or an unknown one, or a record the model refuses.
+#[wasm_bindgen(js_name = recordLink)]
+pub fn record_link(request: &str, record: &str, base_url: &JsValue) -> Result<String, JsValue> {
+    let base_url = base_of(base_url)?;
+    let subject: LinkSubject = engine(parse(request))?;
+    let record: EvaluationRecord = engine(parse(record))?;
+    engine(link::record_link(&subject, &record, base_url.as_deref()))
+}
+
+/// The share link of every record (JSON text of an array) of a search or analysis over a registered model, in order.
+///
+/// # Errors
+///
+/// As `recordLink`.
+#[wasm_bindgen(js_name = recordLinks)]
+pub fn record_links(
+    request: &str,
+    records: &str,
+    base_url: &JsValue,
+) -> Result<Vec<String>, JsValue> {
+    let base_url = base_of(base_url)?;
+    let subject: LinkSubject = engine(parse(request))?;
+    let records: Vec<EvaluationRecord> = engine(parse(records))?;
+    engine(link::record_links(&subject, &records, base_url.as_deref()))
 }
 
 /// Merges shard logs (JSON text of an array of logs) into the unsharded log.
