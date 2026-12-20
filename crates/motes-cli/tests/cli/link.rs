@@ -1,4 +1,4 @@
-//! The share links match the ones the TypeScript encoder produces (`tests/fixtures/link-reference.json`, made by `scripts/link-reference.ts`).
+//! The share links match the ones the TypeScript encoder produces (`tests/fixtures/link-reference.json`, made by `scripts/link-reference.ts`): `motes link` prints the link of every model run the reference holds, from its model, values, seed and tick.
 
 use crate::common::{TestResult, at, motes};
 use motes::model::model_by_id;
@@ -103,13 +103,21 @@ fn the_rust_encoder_reproduces_every_typescript_fragment() -> TestResult {
 }
 
 #[test]
-fn the_command_reproduces_the_fragment_of_every_model_at_its_defaults() -> TestResult {
+fn the_command_reproduces_the_fragment_of_every_model_run() -> TestResult {
     let mut checked = 0;
     for case in cases()? {
         if at(&case, "/fromModel") != true {
             continue;
         }
-        let printed = motes(&["link", text(&case, "model")?, "--seed", "1", "--tick", "0"])?;
+        let seed = at(&case, "/seed").to_string();
+        let tick = at(&case, "/tick").to_string();
+        let mut arguments = vec!["link".to_owned(), text(&case, "model")?.to_owned()];
+        for (name, value) in at(&case, "/values").as_object().ok_or("values")? {
+            let spelled = value.as_str().map_or_else(|| value.to_string(), str::to_owned);
+            arguments.extend(["--param".to_owned(), format!("{name}={spelled}")]);
+        }
+        arguments.extend(["--seed".to_owned(), seed, "--tick".to_owned(), tick]);
+        let printed = motes(&arguments.iter().map(String::as_str).collect::<Vec<_>>())?;
         assert_eq!(
             printed,
             format!("#/run/{}\n", text(&case, "fragment")?),

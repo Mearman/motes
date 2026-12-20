@@ -1,11 +1,12 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createModelWorld, listModels } from "@mearman/motes-wasm";
+import type { Values } from "@mearman/motes-wasm";
 import { defaultSlice, deflateCodec, ENGINE_MAJOR_VERSION, encodeState } from "../src/web/index.ts";
 import type { ViewerState } from "../src/web/index.ts";
 
 /**
- * Regenerates the share links the Rust command line must reproduce byte for byte (`crates/motes-cli/tests/fixtures/link-reference.json`): one for every model at its defaults, as the interface opens it, and the number and text spellings the encoder is least obvious about. Run with `node scripts/link-reference.ts`.
+ * Regenerates the share links the Rust encoder must reproduce byte for byte (`crates/motes-cli/tests/fixtures/link-reference.json`), which the command line, the WebAssembly package and the Python package all call: one for every model at its defaults, as the interface opens it, the number and text spellings the encoder is least obvious about, and runs of models at other values, seeds and ticks. A case built from a model's world (`fromModel`) is one `motes link` reproduces from its model, values, seed and tick. Run with `node scripts/link-reference.ts`.
  */
 interface Case {
   readonly name: string;
@@ -73,6 +74,55 @@ cases.push(
     state: { ...life, seed: 7, tick: 9, values: { zebra: "stripe", alpha: 2, mode: "b-c" } },
   },
 );
+
+/** Runs of registered models away from their defaults, seed 1 and tick 0, as a search row or a binding's share link holds them: chosen values over the defaults, a seed and a tick, in the view the app opens the run with. */
+const runs: readonly {
+  readonly name: string;
+  readonly model: string;
+  readonly values: Values;
+  readonly seed: number;
+  readonly tick: number;
+}[] = [
+  {
+    name: "life as a search row",
+    model: "life",
+    values: { density: 0.400_184_198_189_526_8, size: 8 },
+    seed: 3_815_847_871,
+    tick: 5,
+  },
+  {
+    name: "sandpile with a chosen drive",
+    model: "sandpile",
+    values: { drive: "centre", size: 6 },
+    seed: 477_975_848,
+    tick: 20,
+  },
+  {
+    name: "particles in three dimensions",
+    model: "particles",
+    values: { count: 20, dimensions: 3, size: 9 },
+    seed: 11,
+    tick: 40,
+  },
+  { name: "trails drawing", model: "trails", values: { size: 8, walkers: 2 }, seed: 7, tick: 3 },
+  { name: "heavens-river at a later tick", model: "heavens-river", values: {}, seed: 7, tick: 20 },
+];
+for (const run of runs) {
+  using world = createModelWorld(run.model, run.values, run.seed);
+  const slice = defaultSlice(world);
+  cases.push({
+    name: run.name,
+    fromModel: true,
+    state: {
+      engine: ENGINE_MAJOR_VERSION,
+      model: { id: run.model, kind: "id" },
+      seed: run.seed,
+      tick: run.tick,
+      values: world.values,
+      view: { axes: slice.axes, cells: true, fixed: slice.fixed, hiddenAgents: [], layer: 0 },
+    },
+  });
+}
 
 const rows = await Promise.all(
   cases.map(async ({ name, fromModel, state }) => ({
