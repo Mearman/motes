@@ -29,15 +29,17 @@ export interface SearchView {
   readonly experiment?: Experiment;
 }
 
+/** Records a search starts from: a log dropped on the page, or the runs it had told before its page was left. */
+export interface PriorRuns {
+  readonly records: readonly EvaluationRecord[];
+  readonly from: "log" | "earlier";
+}
+
 /** What the page can do to a search. */
 export interface SearchControls {
   readonly view: SearchView;
-  /** Starts the experiment afresh, or from the records of an earlier log. */
-  readonly start: (
-    experiment: Experiment,
-    workers: number,
-    prior?: readonly EvaluationRecord[],
-  ) => void;
+  /** Starts the experiment afresh, or from records it had told before: those of a log, or those of its page before it was left. */
+  readonly start: (experiment: Experiment, workers: number, prior?: PriorRuns) => void;
   readonly pause: () => void;
   readonly resume: () => void;
   readonly cancel: () => void;
@@ -56,10 +58,11 @@ interface Running {
 
 /**
  * Runs experiments on a pool of module workers: the main thread owns the step search and redraws at most once a frame however fast records arrive, so the page stays responsive.
+ * @param initial - The search as its page last showed it, when the page is opened again, or `undefined` for none yet.
  * @returns The view of the current search and its controls.
  */
-export function useExperimentRun(): SearchControls {
-  const [view, setView] = useState<SearchView>({ records: [], status: "idle" });
+export function useExperimentRun(initial: SearchView | undefined): SearchControls {
+  const [view, setView] = useState<SearchView>(initial ?? { records: [], status: "idle" });
   const running = useRef<Running | undefined>(undefined);
   const frame = useRef<number | undefined>(undefined);
 
@@ -80,7 +83,7 @@ export function useExperimentRun(): SearchControls {
   useEffect(() => stop, [stop]);
 
   const start = useCallback(
-    (experiment: Experiment, workers: number, prior: readonly EvaluationRecord[] = []): void => {
+    (experiment: Experiment, workers: number, prior?: PriorRuns): void => {
       stop();
       const options = searchOptions(experiment);
       let search: Search;
@@ -89,10 +92,12 @@ export function useExperimentRun(): SearchControls {
       let notice: string | undefined;
       try {
         search = createSearch(options);
-        const primed = primeFromLog(search, prior);
+        const primed = primeFromLog(search, prior?.records ?? []);
         ({ queued, reused } = primed);
-        if (prior.length > 0) {
+        if (prior?.from === "log") {
           notice = `Reused ${String(reused.length)} runs from the log${primed.unused > 0 ? `; ${String(primed.unused)} of its runs are beyond this search and were left out` : ""}.`;
+        } else if (prior?.from === "earlier" && reused.length > 0) {
+          notice = `Carried on from the ${String(reused.length)} runs told before the page was left.`;
         }
       } catch (error) {
         setView({ error: message(error), experiment, records: [], status: "failed" });
@@ -159,7 +164,13 @@ export function useExperimentRun(): SearchControls {
 /** Where a sensitivity analysis is. */
 export type AnalysisView =
   | { readonly status: "idle" }
-  | { readonly status: "running"; readonly done: number; readonly total: number }
+  | {
+      readonly status: "running";
+      readonly done: number;
+      readonly total: number;
+      /** The experiment analysed, which the form may since have changed. */
+      readonly experiment: Experiment;
+    }
   | { readonly status: "done"; readonly outcome: AnalysisOutcome; readonly metric: string }
   | {
       /** A shard of the analysis has run: its records, which merging with the other shards' turns into the indices. */
@@ -199,16 +210,17 @@ export async function performAll(
 
 /**
  * Runs an experiment's sensitivity analysis (Morris or Sobol) over its varied parameters on a pool of module workers.
+ * @param initial - The analysis as its page last showed it, when the page is opened again, or `undefined` for none yet.
  * @returns The analysis's state, a function that runs it, and one that abandons it.
  */
-export function useSensitivity(): {
+export function useSensitivity(initial: AnalysisView | undefined): {
   readonly view: AnalysisView;
   readonly analyse: (experiment: Experiment, workers: number) => void;
   /** Merges the logs of the shards of the experiment's analysis into its indices. */
   readonly merge: (experiment: Experiment, logs: readonly (readonly EvaluationRecord[])[]) => void;
   readonly cancel: () => void;
 } {
-  const [view, setView] = useState<AnalysisView>({ status: "idle" });
+  const [view, setView] = useState<AnalysisView>(initial ?? { status: "idle" });
   const pool = useRef<WorkerPool | undefined>(undefined);
   const cancel = useCallback((): void => {
     pool.current?.terminate();
@@ -237,10 +249,10 @@ export function useSensitivity(): {
     const started = startWorkers(workers, searchOptions(experiment));
     pool.current = started;
     const total = analysis.runs.length;
-    setView({ done: 0, status: "running", total });
+    setView({ done: 0, experiment, status: "running", total });
     performAll(started.evaluators, analysis.runs, (done) => {
       if (pool.current === started) {
-        setView({ done, status: "running", total });
+        setView({ done, experiment, status: "running", total });
       }
     })
       .then((records) => {
