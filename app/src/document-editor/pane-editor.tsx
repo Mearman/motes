@@ -1,7 +1,7 @@
 import { Button, Group, Popover, SegmentedControl, Stack, Text } from "@mantine/core";
 import IconArrowsVertical from "@tabler/icons-react/icons/IconArrowsVertical";
 import { useElementSize, useLocalStorage } from "@mantine/hooks";
-import { Fragment, useContext, useEffect, useId, useState } from "react";
+import { Fragment, useContext, useEffect, useId, useRef, useState } from "react";
 import type { ReactElement, ReactNode } from "react";
 import { BLOCKS_PANE_MIN_PX } from "../workbench/sizes.ts";
 import { Splitter } from "../workbench/splitter.tsx";
@@ -21,13 +21,22 @@ import {
   paneLetters,
   panesOfLetters,
   pickPane,
+  roomFor,
   shownPanes,
   toggleShownPane,
   turningOn,
   withoutBlocks,
 } from "./panes.ts";
 import { GrowContext } from "./grow.ts";
-import { DEFAULT_CHOSEN, PANE_KEYS, publishShownPanes, usePaneChoice } from "./pane-choice.ts";
+import {
+  DEFAULT_CHOSEN,
+  PANE_KEYS,
+  publishShowViews,
+  publishShownPanes,
+  runPendingViews,
+  usePaneChoice,
+} from "./pane-choice.ts";
+import type { ViewsOutcome } from "./pane-choice.ts";
 
 /** The name each view is shown by. */
 const PANE_TITLES: Readonly<Record<Pane, string>> = {
@@ -152,6 +161,42 @@ export function PaneEditor(props: PaneEditorProps): ReactElement {
     setGrown({ from: width, to: width + pixels });
     choose(toggleShownPane(chosen, shown, pane));
   };
+  // Shows the views a command of the palette asks for, side by side where the editor's place can be made wide enough (widened, or with the side panel hidden as the choice offers) and as many of them as fit where it cannot, which it says.
+  const showViews = (wanted: readonly Pane[]): ViewsOutcome => {
+    // An editor in a source that is hidden is mounted but has no size to say what fits, so the request waits for it to be shown.
+    if (width === 0) {
+      return "unmeasured";
+    }
+    const room = roomFor(wanted, width, grow?.room ?? 0, grow?.makeRoom?.room ?? 0);
+    setAsking(undefined);
+    if (room.kind === "widen") {
+      grow?.widen(room.pixels);
+      setGrown({ from: width, to: width + room.pixels });
+    } else if (room.kind === "make") {
+      grow?.makeRoom?.make(room.pixels);
+      setGrown({ from: width, to: width + room.pixels });
+    }
+    choose(wanted);
+
+    return room.kind === "narrow" ? "narrow" : "shown";
+  };
+  const latestShowViews = useRef(showViews);
+  useEffect(() => {
+    latestShowViews.current = showViews;
+  });
+  useEffect(() => {
+    publishShowViews((wanted) => latestShowViews.current(wanted));
+
+    return () => {
+      publishShowViews(undefined);
+    };
+  }, []);
+  useEffect(() => {
+    // A command that revealed the source waits for the editor to be drawn and for the room its place can give to be measured.
+    if (width > 0 && grow?.measured !== false) {
+      runPendingViews();
+    }
+  }, [width, grow?.measured]);
   const toggle = (pane: Pane): void => {
     if (shown.includes(pane)) {
       choose(toggleShownPane(chosen, shown, pane));

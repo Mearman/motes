@@ -20,7 +20,6 @@ import {
 } from "./dock-layout.ts";
 import type {
   Dock,
-  EditorViewName,
   EVENTS_TAB,
   Layout,
   Panel,
@@ -81,8 +80,6 @@ export interface LayoutActions {
   readonly toggle: (panel: Panel) => void;
   /** Shows a tab of a dock: a panel docked there, the events of the bottom dock, or the world of the main area. */
   readonly showTab: (dock: Dock, tab: DockTab) => void;
-  /** Shows the program in a view, revealing the source. */
-  readonly setEditorView: (view: EditorViewName) => void;
   /** Restores every size, view and place to where a first visit opens them. */
   readonly reset: () => void;
 }
@@ -189,12 +186,6 @@ export function LayoutProvider(props: LayoutProviderProps): ReactElement {
       },
       setBottomHeight: (size) => {
         dispatch({ dock: "bottom", size, type: "size" });
-      },
-      setEditorView: (view) => {
-        dispatch({ type: "editorView", view });
-        if (!resolved.shown.has("source")) {
-          show("source");
-        }
       },
       setRightWidth: (size) => {
         dispatch({ dock: "right", size, type: "size" });

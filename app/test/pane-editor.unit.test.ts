@@ -319,7 +319,12 @@ describe("the pane editor in a place that can widen", () => {
 
   it("widens its place for a view turned on that fits there, turning no view off", () => {
     const widen = vi.fn<(pixels: number) => void>();
-    renderGrowing(TWO_VIEW_WIDTH_PX, { makeRoom: undefined, room: ALL_VIEWS_WIDTH_PX, widen });
+    renderGrowing(TWO_VIEW_WIDTH_PX, {
+      makeRoom: undefined,
+      measured: true,
+      room: ALL_VIEWS_WIDTH_PX,
+      widen,
+    });
     expect(shownPaneNames()).toEqual(["Blocks", "TypeScript"]);
 
     clickToggle("Python");
@@ -332,6 +337,7 @@ describe("the pane editor in a place that can widen", () => {
     const make = vi.fn<(pixels: number) => void>();
     renderGrowing(TWO_VIEW_WIDTH_PX, {
       makeRoom: { label: "Hide the side panel", make, room: ALL_VIEWS_WIDTH_PX },
+      measured: true,
       room: 0,
       widen: vi.fn<(pixels: number) => void>(),
     });
@@ -347,6 +353,7 @@ describe("the pane editor in a place that can widen", () => {
   it("leaves out a wider change that would still not make room", () => {
     renderGrowing(TWO_VIEW_WIDTH_PX, {
       makeRoom: { label: "Hide the side panel", make: vi.fn<(pixels: number) => void>(), room: 1 },
+      measured: true,
       room: 0,
       widen: vi.fn<(pixels: number) => void>(),
     });

@@ -58,7 +58,7 @@ The layout is one entry in local storage, `motes-layout`, checked against a sche
 
 ### The source panel
 
-The Source panel is a panel like the others, so it docks in any of the four places. Its Run button plays or stops the model. The program shows as `blocks`, as `code` or as `split`, with both side by side.
+The Source panel is a panel like the others, so it docks in any of the four places. Its Run button plays or stops the model. The program shows as blocks, as code, or as blocks and code side by side.
 
 ### Resizing and small screens
 
@@ -78,7 +78,7 @@ The Source panel shows a model's program and lets you edit it. Open it with the 
 
 The panel has these controls:
 
-- **Blocks, TypeScript and Python:** the view switch. "Blocks" draws the program as blocks, "TypeScript" and "Python" as text in a code editor. A panel wide enough for several views shows a toggle for each and the views that are on sit side by side; a narrower one shows one view at a time. In both, the selected view is the raised one, and the others are flat on the track. The command palette offers the source as blocks, as code and as both side by side.
+- **Blocks, TypeScript and Python:** the view switch. "Blocks" draws the program as blocks, "TypeScript" and "Python" as text in a code editor. A panel wide enough for several views shows a toggle for each and the views that are on sit side by side; a narrower one shows one view at a time. In both, the selected view is the raised one, and the others are flat on the track. The command palette offers the source as blocks, as code and as both side by side. The code is the code view read most recently, the TypeScript before any was. Where the panel is too narrow for two views, the palette widens it into the world, or hides the side panel to do so as the choice a toggle asks does; where neither makes room, the blocks are shown and a message in the events says why.
 - **Run:** plays or stops the model on the stage. It reads "Stop" while the model plays.
 - **Restore the shipped source:** appears once you have edited a module, and puts the original back.
 

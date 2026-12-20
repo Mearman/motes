@@ -100,3 +100,61 @@ export function linkLetters(panes: ShownPanes): string | undefined {
 
   return letters === paneLetters(panes.byDefault) ? undefined : letters;
 }
+
+/** What the editor did with a request for views: it shows them, or its width cannot hold them side by side so it shows those that fit, or it has no size yet (its source is hidden) and cannot say. */
+export type ViewsOutcome = "narrow" | "shown" | "unmeasured";
+
+/** How a request for views went, once the editor could say. */
+export type ViewsResult = Exclude<ViewsOutcome, "unmeasured">;
+
+/** Shows the views asked for, in an editor that is drawn and measured. */
+type ShowViews = (wanted: readonly Pane[]) => ViewsOutcome;
+
+/** A request that waits for an editor to be drawn and measured: the views, and who is told how it went. */
+interface PendingViews {
+  readonly wanted: readonly Pane[];
+  readonly told: (result: ViewsResult) => void;
+}
+
+let showViews: ShowViews | undefined;
+let pending: PendingViews | undefined;
+
+/**
+ * Registers the editor on the page as the one that shows the views a command asks for, or withdraws it.
+ * @param next - The editor's way of showing views, or undefined when it goes.
+ */
+export function publishShowViews(next: ShowViews | undefined): void {
+  showViews = next;
+}
+
+/**
+ * Offers a request to the editor, which takes it when it is drawn and measured and otherwise leaves it waiting.
+ * @param request - The request.
+ */
+function offer(request: PendingViews): void {
+  const outcome = showViews?.(request.wanted);
+  if (outcome === undefined || outcome === "unmeasured") {
+    pending = request;
+
+    return;
+  }
+  pending = undefined;
+  request.told(outcome);
+}
+
+/** Runs the request that waited for the editor to be drawn and measured, which the editor calls once it is. */
+export function runPendingViews(): void {
+  const waiting = pending;
+  if (waiting !== undefined) {
+    offer(waiting);
+  }
+}
+
+/**
+ * Asks the editor on the page to show views, as the command palette's commands for the source do: at once when the editor is drawn and measured, else when it is.
+ * @param wanted - The views, the least recently turned on first.
+ * @param told - Called with how the request went.
+ */
+export function requestViews(wanted: readonly Pane[], told: (result: ViewsResult) => void): void {
+  offer({ told, wanted });
+}

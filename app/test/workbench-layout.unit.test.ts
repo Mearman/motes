@@ -196,18 +196,6 @@ describe("the workbench's layout", () => {
     expect(current().active.main).toBe("world");
   });
 
-  it("reveals a hidden source when the program's view is picked, and keeps the view", () => {
-    act(() => {
-      current().hide("right");
-    });
-    expect(current().shown.has("source")).toBe(false);
-    act(() => {
-      current().setEditorView("code");
-    });
-    expect(current()).toMatchObject({ editorView: "code", rightOpen: true });
-    expect(current().shown.has("source")).toBe(true);
-  });
-
   it("keeps the layout in one validated entry that a reload reads back", () => {
     act(() => {
       current().place("parameters", "bottom");
@@ -239,14 +227,12 @@ describe("the workbench's layout", () => {
     act(() => {
       current().place("source", "bottom");
       current().place("plots", "left");
-      current().setEditorView("split");
     });
     act(() => {
       current().reset();
     });
     expect(current()).toMatchObject({
       bottomOpen: false,
-      editorView: "blocks",
       placement: DEFAULT_PLACEMENT,
       side: "models",
     });

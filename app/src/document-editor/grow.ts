@@ -24,6 +24,8 @@ export interface Grow {
   readonly widen: (pixels: number) => void;
   /** The wider change that can be offered, or undefined where there is none. */
   readonly makeRoom: MakeRoom | undefined;
+  /** Whether the place has been measured, so that `room` and `makeRoom` are what it can give and not what it gives before it is laid out. */
+  readonly measured: boolean;
 }
 
 /** How the page an editor of a model's source is docked in can widen it; undefined outside such a page, where the editor's place has a fixed width. */
