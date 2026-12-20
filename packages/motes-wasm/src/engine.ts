@@ -372,6 +372,15 @@ export interface Engine {
   runModelSearch: (request: string) => SearchOutcome;
   evaluateRun: (request: string, run: string) => EvaluationRecord;
   mergeLogs: (logs: string) => readonly EvaluationRecord[];
+  shareLink: (
+    id: string,
+    values: string,
+    seed: number,
+    tick: number,
+    baseUrl: string | undefined,
+  ) => string;
+  recordLink: (request: string, record: string, baseUrl: string | undefined) => string;
+  recordLinks: (request: string, records: string, baseUrl: string | undefined) => string[];
   summariseLog: (request: string, records: string) => LogSummary;
   analysisRuns: (request: string) => readonly RunRequest[];
   analysisFinish: (request: string, records: string) => AnalysisOutcome;

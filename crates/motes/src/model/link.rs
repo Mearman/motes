@@ -1,12 +1,17 @@
 //! The share link of a run: the URL fragment the web app opens, in the encoding of `src/web/url-state.ts` for a model of the library.
 //!
+//! This is the one encoder of share links in Rust: the command line, the WebAssembly package and the Python package all call it, so each prints the bytes the others do.
+//!
 //! The fragment is `<engine>.<payload>`, where the payload is unpadded base64url of the UTF-8 of a JSON object with the keys `m` (the model id), `p` (the parameters sorted by name), `s` (the seed), `t` (the tick) and `v` (the view: `a` the two axes drawn, `f` the coordinate fixed along each lattice axis, `l` the layer, optional `s` for a focused topopolis segment, and optional `u` for a topopolis cutaway mode `"exterior" | "cutaway" | "interior"`; the app's `c` and `h` keys, which hide the cells or agent layers, are left out, so every layer is drawn, and so is its `g` key, the three-dimensional view, so a link of the command line opens as the slice). Numbers are spelled as JavaScript's `JSON.stringify` spells them.
 
-use crate::error::{CliError, Result};
+use crate::continuous::ContinuousSpace;
+use crate::error::{Error, Result};
+use crate::model::{ModelDefinition, instantiate, resolve_values};
+use crate::search::parameter::{ParameterValue, Values};
+use crate::topology::Space;
 use core::fmt::Display;
-use motes::model::ModelDefinition;
-use motes::search::parameter::{ParameterValue, Values};
-use motes::{ContinuousSpace, Space};
+use std::collections::BTreeMap;
+use std::collections::btree_map::Entry;
 
 /// The major version of the link format, which the web app checks before opening a link.
 pub const ENGINE_MAJOR_VERSION: u32 = 3;
@@ -80,7 +85,7 @@ pub struct LinkState<'a> {
 ///
 /// # Errors
 ///
-/// [`CliError::Failure`] when a sextet is beyond the alphabet, which no input produces.
+/// [`Error::OutOfRange`] when a sextet is beyond the alphabet, which no input produces.
 pub fn base64url(bytes: &[u8]) -> Result<String> {
     let mut out = String::with_capacity(bytes.len().div_ceil(GROUP_BYTES) * 4);
     for chunk in bytes.chunks(GROUP_BYTES) {
@@ -95,7 +100,7 @@ pub fn base64url(bytes: &[u8]) -> Result<String> {
             let symbol = ALPHABET
                 .get(sextet)
                 .copied()
-                .ok_or_else(|| CliError::failure(format!("no base64url symbol {sextet}")))?;
+                .ok_or_else(|| Error::OutOfRange(format!("no base64url symbol {sextet}")))?;
             out.push(char::from(symbol));
         }
     }
@@ -106,12 +111,12 @@ pub fn base64url(bytes: &[u8]) -> Result<String> {
 ///
 /// # Errors
 ///
-/// [`CliError::Failure`] when the number is not finite.
+/// [`Error::InvalidArgument`] when the number is not finite.
 pub fn js_number(number: f64) -> Result<String> {
     if number == 0.0 {
         return Ok("0".to_owned());
     }
-    let malformed = || CliError::failure(format!("{number} has no JavaScript spelling"));
+    let malformed = || Error::InvalidArgument(format!("{number} has no JavaScript spelling"));
     let scientific = format!("{:e}", number.abs());
     let (mantissa, exponent) = scientific.split_once('e').ok_or_else(malformed)?;
     let exponent: i32 = exponent.parse().map_err(|_| malformed())?;
@@ -140,7 +145,7 @@ pub fn js_number(number: f64) -> Result<String> {
 }
 
 fn json_string(text: &str) -> Result<String> {
-    Ok(serde_json::to_string(text)?)
+    serde_json::to_string(text).map_err(|error| Error::InvalidArgument(error.to_string()))
 }
 
 fn list<T: Display>(numbers: &[T]) -> String {
@@ -151,12 +156,12 @@ fn list<T: Display>(numbers: &[T]) -> String {
 fn json_value(name: &str, value: &ParameterValue) -> Result<String> {
     if let Some(number) = value.as_number() {
         if !number.is_finite() {
-            return Err(CliError::failure(format!("the parameter {name} must be finite")));
+            return Err(Error::InvalidArgument(format!("the parameter {name} must be finite")));
         }
         return js_number(number);
     }
     let text = value.as_text().ok_or_else(|| {
-        CliError::failure(format!("the parameter {name} is neither a number nor text"))
+        Error::InvalidArgument(format!("the parameter {name} is neither a number nor text"))
     })?;
     json_string(text)
 }
@@ -165,7 +170,7 @@ fn json_value(name: &str, value: &ParameterValue) -> Result<String> {
 ///
 /// # Errors
 ///
-/// [`CliError::Failure`] when a parameter is not finite or `cutaway` is invalid.
+/// [`Error::InvalidArgument`] when a parameter is not finite or `cutaway` is invalid.
 pub fn fragment(state: &LinkState<'_>) -> Result<String> {
     let mut entries: Vec<(&str, &ParameterValue)> = state.values.iter().collect();
     entries.sort_by(|(left, _), (right, _)| left.encode_utf16().cmp(right.encode_utf16()));
@@ -183,7 +188,7 @@ pub fn fragment(state: &LinkState<'_>) -> Result<String> {
     }
     if let Some(cutaway) = state.view.cutaway.as_deref() {
         if !matches!(cutaway, "exterior" | "cutaway" | "interior") {
-            return Err(CliError::failure(format!(
+            return Err(Error::InvalidArgument(format!(
                 "cutaway must be exterior, cutaway, or interior, not {cutaway:?}"
             )));
         }
@@ -214,7 +219,7 @@ pub fn share_link(state: &LinkState<'_>, base_url: Option<&str>) -> Result<Strin
 ///
 /// # Errors
 ///
-/// [`CliError::Failure`] when the model cannot be built with the values.
+/// Whatever [`instantiate`] returns when the model cannot be built with the values, and as [`fragment`].
 pub fn model_link(
     model: &ModelDefinition,
     values: &Values,
@@ -222,7 +227,64 @@ pub fn model_link(
     tick: u64,
     base_url: Option<&str>,
 ) -> Result<String> {
-    let instance = motes::model::instantiate(model, values, seed)?;
+    let instance = instantiate(model, values, seed)?;
     let view = View::default_for(&view_sizes(instance.space.as_ref()));
     share_link(&LinkState { model: &model.id, values, seed, tick, view: &view }, base_url)
+}
+
+/// The share links of the runs of one model with some values fixed, each opened at the same tick: the runs of a search or an analysis, whose records hold the searched values and the seed.
+///
+/// The view of a run depends only on its values, so the space each set of values builds is measured once.
+#[derive(Debug)]
+pub struct RunLinks<'a> {
+    model: &'a ModelDefinition,
+    fixed: &'a Values,
+    tick: u64,
+    base_url: Option<&'a str>,
+    views: BTreeMap<String, View>,
+}
+
+impl<'a> RunLinks<'a> {
+    /// The links of runs of `model` with `fixed` over its defaults, opened at `tick`, each prefixed with `base_url` when one is given.
+    #[must_use]
+    pub const fn new(
+        model: &'a ModelDefinition,
+        fixed: &'a Values,
+        tick: u64,
+        base_url: Option<&'a str>,
+    ) -> Self {
+        Self { model, fixed, tick, base_url, views: BTreeMap::new() }
+    }
+
+    /// The share link of the run with `searched` over the fixed values and the defaults, from `seed`: the link a search's log row carries.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Range`] when the model refuses the values, whatever [`instantiate`] returns when it cannot be built with them, and as [`fragment`].
+    pub fn link(&mut self, searched: &Values, seed: u32) -> Result<String> {
+        let mut chosen = self.fixed.clone();
+        for (name, value) in searched.iter() {
+            chosen.insert(name, value.clone());
+        }
+        let values = resolve_values(self.model, &chosen)?;
+        let key = serde_json::to_string(&values)
+            .map_err(|error| Error::InvalidArgument(error.to_string()))?;
+        let view = match self.views.entry(key) {
+            Entry::Occupied(known) => known.get().clone(),
+            Entry::Vacant(unknown) => {
+                let instance = instantiate(self.model, &values, seed)?;
+                unknown.insert(View::default_for(&view_sizes(instance.space.as_ref()))).clone()
+            }
+        };
+        share_link(
+            &LinkState {
+                model: &self.model.id,
+                values: &values,
+                seed,
+                tick: self.tick,
+                view: &view,
+            },
+            self.base_url,
+        )
+    }
 }

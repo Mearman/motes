@@ -7,7 +7,6 @@
 pub mod analyse;
 pub mod args;
 pub mod error;
-pub mod link;
 pub mod log;
 pub mod models;
 pub mod output;
@@ -15,6 +14,9 @@ pub mod params;
 pub mod run;
 pub mod search;
 pub mod shard;
+
+/// The share-link encoder, which lives in the core crate so the WebAssembly and Python packages call the same code.
+pub use motes::model::link;
 
 use args::{AnalyseMergeArgs, Cli, Command, HelpArgs, MergeArgs, ModelsCommand};
 use clap::CommandFactory;
@@ -38,7 +40,7 @@ pub fn execute(command: &Command) -> Result<()> {
         Command::Link(args) => {
             let model = params::lookup_model(&args.model.model)?;
             let chosen = params::chosen_values(&model, &args.model.param)?;
-            let values = params::merged(&model, &chosen, &motes::search::parameter::Values::new())?;
+            let values = motes::model::resolve_values(&model, &chosen)?;
             let link =
                 link::model_link(&model, &values, args.seed, args.tick, args.base_url.as_deref())?;
             output::line(&link)

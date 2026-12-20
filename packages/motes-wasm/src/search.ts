@@ -250,6 +250,58 @@ export function mergeLogs(
   return engine().mergeLogs(toEngineJson(logs));
 }
 
+/**
+ * The share link that opens a run of a registered model in the web app: the text `motes link` prints for the same model, values, seed and tick, from the Rust encoder the command line calls.
+ * @param model - The model's id.
+ * @param values - Values over the model's defaults.
+ * @param seed - The seed of the run.
+ * @param tick - The tick the link opens at.
+ * @param baseUrl - The app's address, put before the fragment; the fragment from `#/run/` alone when absent.
+ * @returns The link.
+ * @throws RangeError for an unknown model, a value it refuses or a tick that is not a whole number.
+ */
+export function shareLink(
+  model: string,
+  values: Values,
+  seed: number,
+  tick: number,
+  baseUrl?: string,
+): string {
+  return engine().shareLink(model, toEngineJson(values), seed, tick, baseUrl);
+}
+
+/**
+ * The share link of one run of a search or analysis over a registered model: the `link` `motes search` writes in the run's row, opening it at the tick the runs last.
+ * @param options - The search's or analysis's options.
+ * @param record - The run's record.
+ * @param baseUrl - The app's address, put before the fragment; the fragment from `#/run/` alone when absent.
+ * @returns The link.
+ * @throws RangeError for options without a model or a record the model refuses.
+ */
+export function recordLink(
+  options: SearchOptions | AnalysisOptions,
+  record: EvaluationRecord,
+  baseUrl?: string,
+): string {
+  return engine().recordLink(toEngineJson(options), toEngineJson(record), baseUrl);
+}
+
+/**
+ * The share link of every record of a search or analysis over a registered model, in order, as {@link recordLink} gives each.
+ * @param options - The search's or analysis's options.
+ * @param records - The records, such as a search's log.
+ * @param baseUrl - The app's address, put before every fragment; the fragments alone when absent.
+ * @returns One link per record.
+ * @throws RangeError for options without a model or a record the model refuses.
+ */
+export function recordLinks(
+  options: SearchOptions | AnalysisOptions,
+  records: readonly EvaluationRecord[],
+  baseUrl?: string,
+): readonly string[] {
+  return engine().recordLinks(toEngineJson(options), toEngineJson(records), baseUrl);
+}
+
 /** The mean and spread of one metric over a candidate's replicates, as the library's `summarise` gives them. */
 export interface ReplicateSummary {
   /** The number of replicates. */

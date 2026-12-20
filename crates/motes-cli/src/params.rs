@@ -214,16 +214,3 @@ pub fn require_metric(known: &[String], model: &str, metric: &str) -> Result<()>
         known.join(", ")
     )))
 }
-
-/// The values a model run uses: its defaults, then the fixed values, then the searched ones.
-///
-/// # Errors
-///
-/// [`CliError::Failure`] when the library refuses the combination.
-pub fn merged(model: &ModelDefinition, fixed: &Values, searched: &Values) -> Result<Values> {
-    let mut chosen = fixed.clone();
-    for (name, value) in searched.iter() {
-        chosen.insert(name, value.clone());
-    }
-    Ok(resolve_values(model, &chosen)?)
-}

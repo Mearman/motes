@@ -111,12 +111,15 @@ __all__ = [
     "merge_logs",
     "pow_int",
     "power",
+    "record_link",
+    "record_links",
     "run_model_analysis",
     "run_model_analysis_log",
     "run_model_search",
     "seed_state",
     "settle_transfers",
     "settle_transfers_sparse",
+    "share_link",
     "sin",
     "summarise_search_log",
     "tan",
@@ -1201,6 +1204,23 @@ def evaluate_model(
 def run_model_search(options: Mapping[str, object]) -> SearchOutcome: ...
 def evaluate_run(options: Mapping[str, object], run: RunRequest) -> EvaluationRecord: ...
 def merge_logs(logs: Sequence[Sequence[EvaluationRecord]]) -> list[EvaluationRecord]: ...
+def share_link(
+    model_id: str,
+    values: Mapping[str, ParameterValue],
+    seed: int,
+    tick: int,
+    base_url: str | None = None,
+) -> str: ...
+def record_link(
+    options: Mapping[str, object],
+    record: EvaluationRecord,
+    base_url: str | None = None,
+) -> str: ...
+def record_links(
+    options: Mapping[str, object],
+    records: Sequence[EvaluationRecord],
+    base_url: str | None = None,
+) -> list[str]: ...
 def summarise_search_log(
     options: Mapping[str, object],
     records: Sequence[EvaluationRecord],

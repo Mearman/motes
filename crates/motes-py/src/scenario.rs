@@ -10,6 +10,7 @@ use motes::{CellId, Error};
 use motes_host::analysis::{
     AnalysisRequest, merge_analysis_logs, run_model_analysis as analyse, run_model_analysis_shard,
 };
+use motes_host::link::{self, LinkSubject};
 use motes_host::request::{SearchRequest, parse, write};
 use motes_host::scenario::{
     ModelWorld as EngineModelWorld, describe_model as describe, evaluate,
@@ -334,6 +335,48 @@ pub fn evaluate_search_run(
     loads(py, record)
 }
 
+/// The share link of a run of a registered model with values over its defaults, from `seed`, opened at `tick`, prefixed with `base_url` when one is given: what `motes link` prints.
+#[pyfunction]
+#[pyo3(signature = (model_id, values, seed, tick, base_url = None))]
+pub fn share_link(
+    model_id: &str,
+    values: &Bound<'_, PyAny>,
+    seed: u32,
+    tick: u64,
+    base_url: Option<&str>,
+) -> PyResult<String> {
+    let chosen: Values = read(values)?;
+    py_result(link::share_link(model_id, &chosen, seed, tick, base_url))
+}
+
+/// The share link of one record of a search or analysis over a registered model, as `motes search` writes it in the record's row, with the interpreter lock released.
+#[pyfunction]
+#[pyo3(signature = (options, record, base_url = None))]
+pub fn record_link(
+    py: Python<'_>,
+    options: &Bound<'_, PyAny>,
+    record: &Bound<'_, PyAny>,
+    base_url: Option<&str>,
+) -> PyResult<String> {
+    let subject: LinkSubject = read(options)?;
+    let record: EvaluationRecord = read(record)?;
+    py_result(py.detach(|| link::record_link(&subject, &record, base_url)))
+}
+
+/// The share link of every record of a search or analysis over a registered model, in order, as `motes search` writes it in each row, with the interpreter lock released.
+#[pyfunction]
+#[pyo3(signature = (options, records, base_url = None))]
+pub fn record_links(
+    py: Python<'_>,
+    options: &Bound<'_, PyAny>,
+    records: &Bound<'_, PyAny>,
+    base_url: Option<&str>,
+) -> PyResult<Vec<String>> {
+    let subject: LinkSubject = read(options)?;
+    let records: Vec<EvaluationRecord> = read(records)?;
+    py_result(py.detach(|| link::record_links(&subject, &records, base_url)))
+}
+
 /// Merges the logs of every shard of one search into the unsharded log.
 #[pyfunction]
 pub fn merge_logs(py: Python<'_>, logs: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
@@ -398,4 +441,30 @@ pub fn merge_analysis(
     let request: AnalysisRequest = read(options)?;
     let logs: Vec<Vec<EvaluationRecord>> = read(logs)?;
     loads(py, merge_analysis_logs(&request, logs))
+}
+
+/// Adds the registered models' world, the search and every function over models, searches, analyses and their share links to the module.
+///
+/// # Errors
+///
+/// Whatever adding a class or function to the module returns.
+pub fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
+    module.add_class::<ModelWorld>()?;
+    module.add_class::<Search>()?;
+    module.add_function(wrap_pyfunction!(list_models, module)?)?;
+    module.add_function(wrap_pyfunction!(evaluate_model, module)?)?;
+    module.add_function(wrap_pyfunction!(run_model_search, module)?)?;
+    module.add_function(wrap_pyfunction!(evaluate_search_run, module)?)?;
+    module.add_function(wrap_pyfunction!(describe_model, module)?)?;
+    module.add_function(wrap_pyfunction!(merge_logs, module)?)?;
+    module.add_function(wrap_pyfunction!(share_link, module)?)?;
+    module.add_function(wrap_pyfunction!(record_link, module)?)?;
+    module.add_function(wrap_pyfunction!(record_links, module)?)?;
+    module.add_function(wrap_pyfunction!(summarise_search_log, module)?)?;
+    module.add_function(wrap_pyfunction!(analysis_runs, module)?)?;
+    module.add_function(wrap_pyfunction!(analysis_finish, module)?)?;
+    module.add_function(wrap_pyfunction!(run_model_analysis, module)?)?;
+    module.add_function(wrap_pyfunction!(run_model_analysis_log, module)?)?;
+    module.add_function(wrap_pyfunction!(merge_analysis, module)?)?;
+    Ok(())
 }
