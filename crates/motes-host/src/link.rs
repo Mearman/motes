@@ -21,6 +21,31 @@ pub struct LinkSubject {
     pub ticks: Option<u64>,
 }
 
+/// A run of a registered model as plain data: the model, values over its defaults, the seed and the tick a link opens at.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ModelRun {
+    /// The id of a registered model.
+    pub model: String,
+    /// Values over the model's defaults.
+    pub values: Values,
+    /// The seed of the run.
+    pub seed: u32,
+    /// The tick the link opens at.
+    pub tick: u64,
+}
+
+impl ModelRun {
+    /// The run's share link, as [`share_link`] gives it.
+    ///
+    /// # Errors
+    ///
+    /// As [`share_link`].
+    pub fn link(&self, base_url: Option<&str>) -> Result<String> {
+        share_link(&self.model, &self.values, self.seed, self.tick, base_url)
+    }
+}
+
 /// The share link of a run of a registered model with `chosen` over its defaults, from `seed`, opened at `tick`, prefixed with `base_url` when one is given: what `motes link` prints.
 ///
 /// # Errors

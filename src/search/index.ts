@@ -22,6 +22,7 @@ export type {
   Evaluation,
   EvaluationRecord,
   MethodSpec,
+  ModelRun,
   ObjectiveSpec,
   ParameterSpace,
   ParameterSpec,

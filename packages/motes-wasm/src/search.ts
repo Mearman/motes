@@ -250,24 +250,27 @@ export function mergeLogs(
   return engine().mergeLogs(toEngineJson(logs));
 }
 
+/** A run of a registered model: what a share link opens. */
+export interface ModelRun {
+  /** The model's id. */
+  readonly model: string;
+  /** Values over the model's defaults. */
+  readonly values: Values;
+  /** The seed of the run. */
+  readonly seed: number;
+  /** The tick the link opens at. */
+  readonly tick: number;
+}
+
 /**
  * The share link that opens a run of a registered model in the web app: the text `motes link` prints for the same model, values, seed and tick, from the Rust encoder the command line calls.
- * @param model - The model's id.
- * @param values - Values over the model's defaults.
- * @param seed - The seed of the run.
- * @param tick - The tick the link opens at.
+ * @param run - The run.
  * @param baseUrl - The app's address, put before the fragment; the fragment from `#/run/` alone when absent.
  * @returns The link.
- * @throws RangeError for an unknown model, a value it refuses or a tick that is not a whole number.
+ * @throws RangeError for an unknown model, a value it refuses, or a seed or tick that is not a whole number in range.
  */
-export function shareLink(
-  model: string,
-  values: Values,
-  seed: number,
-  tick: number,
-  baseUrl?: string,
-): string {
-  return engine().shareLink(model, toEngineJson(values), seed, tick, baseUrl);
+export function shareLink(run: ModelRun, baseUrl?: string): string {
+  return engine().shareLink(toEngineJson(run), baseUrl);
 }
 
 /**

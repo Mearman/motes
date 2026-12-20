@@ -6,13 +6,27 @@
       "batchSize": 2,
       "budget": 6,
       "model": "life",
-      "objectives": [{ "direction": "maximise", "name": "density" }],
-      "ranges": { "density": { "max": 0.6, "min": 0.1 } },
+      "objectives": [
+        {
+          "direction": "maximise",
+          "name": "density"
+        }
+      ],
+      "ranges": {
+        "density": {
+          "max": 0.6,
+          "min": 0.1
+        }
+      },
       "replicates": 2,
-      "searcher": { "name": "random" },
+      "searcher": {
+        "name": "random"
+      },
       "seed": 3,
       "ticks": 5,
-      "values": { "size": 8 }
+      "values": {
+        "size": 8
+      }
     }
   },
   {
@@ -21,9 +35,27 @@
     "options": {
       "budget": 4,
       "model": "sandpile",
-      "objectives": [{ "direction": "maximise", "name": "topplings" }],
-      "ranges": { "drive": { "choices": ["random", "centre"] }, "size": { "max": 8, "min": 4 } },
-      "searcher": { "name": "grid" },
+      "objectives": [
+        {
+          "direction": "maximise",
+          "name": "topplings"
+        }
+      ],
+      "ranges": {
+        "drive": {
+          "choices": [
+            "random",
+            "centre"
+          ]
+        },
+        "size": {
+          "max": 8,
+          "min": 4
+        }
+      },
+      "searcher": {
+        "name": "grid"
+      },
       "seed": 2,
       "ticks": 20
     }
@@ -33,11 +65,25 @@
     "options": {
       "budget": 9,
       "model": "reservoir-valley",
-      "objectives": [{ "direction": "minimise", "name": "floodedArea" }],
-      "ranges": { "damHeight": { "max": 8, "min": 0 } },
-      "searcher": { "name": "grid" },
+      "objectives": [
+        {
+          "direction": "minimise",
+          "name": "floodedArea"
+        }
+      ],
+      "ranges": {
+        "damHeight": {
+          "max": 8,
+          "min": 0
+        }
+      },
+      "searcher": {
+        "name": "grid"
+      },
       "seed": 7,
-      "values": { "size": 16 }
+      "values": {
+        "size": 16
+      }
     }
   }
 ]

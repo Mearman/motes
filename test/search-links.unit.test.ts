@@ -18,6 +18,8 @@ const LIFE: SearchOptions = {
   values: { size: 8 },
 };
 const BASE = "https://mearman.github.io/motes/";
+const SEED = 7;
+const TICK = 50;
 const LOG = join(import.meta.dirname, "..", "app", "test", "fixtures", "cli", "life.jsonl");
 
 function writtenLinks(): readonly string[] {
@@ -26,7 +28,12 @@ function writtenLinks(): readonly string[] {
     .split("\n")
     .map((line) => {
       const row: unknown = JSON.parse(line);
-      if (typeof row !== "object" || row === null || !("link" in row) || typeof row.link !== "string") {
+      if (
+        typeof row !== "object" ||
+        row === null ||
+        !("link" in row) ||
+        typeof row.link !== "string"
+      ) {
         throw new TypeError("a row of life.jsonl has no link");
       }
 
@@ -45,7 +52,7 @@ describe("the search facade's share links", () => {
 
   test("a model run's link is the one motes link prints", () => {
     // `motes link life --seed 7 --tick 50`, as the command line's README shows it.
-    expect(shareLink("life", {}, 7, 50)).toBe(
+    expect(shareLink({ model: "life", seed: SEED, tick: TICK, values: {} })).toBe(
       "#/run/3.eyJtIjoibGlmZSIsInAiOnsiZGVuc2l0eSI6MC4zLCJzaXplIjo0OH0sInMiOjcsInQiOjUwLCJ2Ijp7ImEiOlswLDFdLCJmIjpbMjQsMjRdLCJsIjowfX0",
     );
   });
