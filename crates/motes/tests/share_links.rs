@@ -27,11 +27,15 @@ fn reference() -> TestResult<Vec<Value>> {
 }
 
 fn text<'a>(case: &'a Value, pointer: &str) -> TestResult<&'a str> {
-    case.pointer(pointer).and_then(Value::as_str).ok_or_else(|| format!("{pointer} is not text").into())
+    case.pointer(pointer)
+        .and_then(Value::as_str)
+        .ok_or_else(|| format!("{pointer} is not text").into())
 }
 
 fn count(case: &Value, pointer: &str) -> TestResult<u64> {
-    case.pointer(pointer).and_then(Value::as_u64).ok_or_else(|| format!("{pointer} is not a count").into())
+    case.pointer(pointer)
+        .and_then(Value::as_u64)
+        .ok_or_else(|| format!("{pointer} is not a count").into())
 }
 
 fn values_of(case: &Value, pointer: &str) -> TestResult<Values> {
@@ -92,9 +96,17 @@ fn the_link_of_every_model_run_is_the_web_apps() -> TestResult {
         let seed = u32::try_from(count(&case, "/seed")?)?;
         let tick = count(&case, "/tick")?;
         let expected = format!("#/run/{}", text(&case, "/fragment")?);
-        assert_eq!(model_link(&model, &values, seed, tick, None)?, expected, "{}", text(&case, "/name")?);
+        assert_eq!(
+            model_link(&model, &values, seed, tick, None)?,
+            expected,
+            "{}",
+            text(&case, "/name")?
+        );
         let base = "https://example.org/motes/";
-        assert_eq!(model_link(&model, &values, seed, tick, Some(base))?, format!("{base}{expected}"));
+        assert_eq!(
+            model_link(&model, &values, seed, tick, Some(base))?,
+            format!("{base}{expected}")
+        );
         checked += 1;
     }
     assert!(checked > 35, "{checked} model runs");
@@ -103,7 +115,13 @@ fn the_link_of_every_model_run_is_the_web_apps() -> TestResult {
 
 /// The searches behind the logs `motes search` wrote for the app (`app/test/fixtures/cli`), as the options a binding takes, with the base address of their links.
 fn command_searches() -> TestResult<Vec<Value>> {
-    let text = std::fs::read_to_string(repository_file(&["app", "test", "fixtures", "cli", "searches.json"]))?;
+    let text = std::fs::read_to_string(repository_file(&[
+        "app",
+        "test",
+        "fixtures",
+        "cli",
+        "searches.json",
+    ]))?;
     Ok(serde_json::from_str(&text)?)
 }
 
@@ -124,13 +142,14 @@ fn the_links_of_a_logs_runs_are_those_motes_search_wrote() -> TestResult {
         };
         let base_url = search.pointer("/baseUrl").and_then(Value::as_str);
         let mut links = RunLinks::new(&model, &fixed, ticks, base_url);
-        let log = std::fs::read_to_string(repository_file(&["app", "test", "fixtures", "cli", file]))?;
+        let log =
+            std::fs::read_to_string(repository_file(&["app", "test", "fixtures", "cli", file]))?;
         let mut rows = 0;
         for line in log.lines() {
             let row: Value = serde_json::from_str(line)?;
-            let searched = values_of(&row, "/parameters")?;
+            let parameters = values_of(&row, "/parameters")?;
             let seed = u32::try_from(count(&row, "/seed")?)?;
-            assert_eq!(links.link(&searched, seed)?, text(&row, "/link")?, "{file} {line}");
+            assert_eq!(links.link(&parameters, seed)?, text(&row, "/link")?, "{file} {line}");
             rows += 1;
         }
         assert!(rows > 0, "{file} is empty");
