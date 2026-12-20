@@ -7,6 +7,7 @@ import { listModels } from "@mearman/motes-wasm";
 import { parse, parseAllDocuments } from "yaml";
 import playwrightConfig from "../playwright.config.ts";
 import wasmConfig from "../playwright.wasm.config.ts";
+import { NEXT_BUILD_COMMAND } from "../e2e/support/next-build.ts";
 import { commitTypes } from "../release.config.ts";
 import { MIN_RELEASE_INTERVAL_HOURS } from "../scripts/release-eligibility.ts";
 
@@ -506,6 +507,37 @@ describe("GitHub Actions workflows", () => {
       const job = jobs().get("engine");
       const jobMs = Number(job?.["timeout-minutes"]) * MS_PER_MINUTE;
       expect(playwrightConfig.timeout).toBeLessThanOrEqual(jobMs / TEST_LIMITS_PER_JOB);
+    });
+
+    it("runs the update checks, which need a second deployment the live site cannot give, in every engine's shards and fails when one is skipped", () => {
+      // The update notice appears only when the browser finds a service worker script whose bytes differ from the installed one's; the deployed site serves one version, and no engine lets a test substitute the script the browser fetches for its update check, so these specs, which build a second version locally, are where the notice and its Reload are enforced.
+      const UPDATE_SPECS = ["update.e2e.spec.ts", "update-pending.e2e.spec.ts"];
+      const job = jobs().get("engine");
+      const matrix = isRecord(job?.strategy) ? job.strategy.matrix : undefined;
+      expect(isRecord(matrix) ? matrix.engine : undefined).toEqual([
+        "chromium",
+        "firefox",
+        "webkit",
+      ]);
+      const runs = stepsOf("engine").map((step) => String(step.run));
+      const shard = runs.find((command) => command.includes("pnpm e2e"));
+      expect(shard).toContain("--project=${{ matrix.engine }}");
+      const excluded = /--grep-invert "(?<pattern>[^"]+)"/u.exec(String(shard))?.groups?.pattern;
+      expect(excluded).toBeDefined();
+      const E2E = join(import.meta.dirname, "..", "e2e");
+      for (const name of UPDATE_SPECS) {
+        const source = readFileSync(join(E2E, name), "utf8");
+        expect(source, name).not.toMatch(new RegExp(String(excluded), "u"));
+        expect(source, name).not.toMatch(/\btest\.(?:skip|fixme)\b/u);
+      }
+      expect(
+        runs.indexOf("node scripts/assert-no-skipped-tests.ts test-results/playwright.json"),
+      ).toBeGreaterThan(runs.indexOf(String(shard)));
+      // The second version is built by the web server the shards start before any spec runs.
+      const server = playwrightConfig.webServer;
+      expect(server !== undefined && "command" in server ? server.command : "").toContain(
+        NEXT_BUILD_COMMAND,
+      );
     });
 
     it("uploads each shard's evidence when its job fails or is cancelled", () => {
