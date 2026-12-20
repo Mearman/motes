@@ -13,11 +13,6 @@ export const SIDE_VIEWS = ["models", "model", "experiments", "settings", "help"]
 /** A view of the side panel. */
 export type SideView = (typeof SIDE_VIEWS)[number];
 
-/** The views of a program the source editor offers. */
-export const EDITOR_VIEWS = ["blocks", "code", "split"] as const;
-/** A view of the program. */
-export type EditorViewName = (typeof EDITOR_VIEWS)[number];
-
 /** The places a panel docks: the left (the side panel's model view), the right of the world, the bottom panel, and the main area as a tab beside the world. */
 export const DOCKS = ["left", "right", "bottom", "main"] as const;
 /** A place a panel docks. */
@@ -61,7 +56,6 @@ export const storedSchema = z
       })
       .partial(),
     bottomOpen: z.boolean(),
-    editorView: z.enum(EDITOR_VIEWS),
     lastSide: z.enum(SIDE_VIEWS),
     placement: z.partialRecord(z.enum(PANELS), z.enum(DOCKS)),
     rightOpen: z.boolean(),
@@ -141,7 +135,6 @@ export type Action =
   | { readonly type: "close"; readonly dock: Dock }
   | { readonly type: "size"; readonly dock: "bottom" | "left" | "right"; readonly size: number }
   | { readonly type: "side"; readonly side: SideView | undefined }
-  | { readonly type: "editorView"; readonly view: EditorViewName }
   | { readonly type: "reset" };
 
 /**
@@ -217,8 +210,6 @@ export function layoutReducer(state: Stored, action: Action): Stored {
       return action.side === undefined
         ? { ...state, side: COLLAPSED }
         : { ...state, lastSide: action.side, side: action.side };
-    case "editorView":
-      return { ...state, editorView: action.view };
     case "reset":
       return EMPTY;
     default:
@@ -265,7 +256,6 @@ export interface Layout {
   readonly rightWidth: number;
   /** The height of the bottom dock, in pixels. */
   readonly bottomHeight: number;
-  readonly editorView: EditorViewName;
 }
 
 function clamp(value: number, bounds: { readonly min: number; readonly max: number }): number {
@@ -364,7 +354,6 @@ export function resolveLayout(stored: Stored, env: Env): Layout {
       BOTTOM_HEIGHT,
     ),
     bottomOpen,
-    editorView: stored.editorView ?? "blocks",
     lastSide: stored.lastSide ?? firstSide,
     panels,
     placement,

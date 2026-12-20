@@ -186,3 +186,59 @@ export function paneLetters(panes: readonly Pane[]): string {
 export function panesOfLetters(letters: string): readonly Pane[] {
   return PANES.filter((pane) => letters.includes(LETTERS[pane]));
 }
+
+/** The ways the palette offers to lay out the source's views: the blocks alone, one code view alone, or the blocks beside one code view. */
+export type ViewsAsked = "blocks" | "code" | "split";
+
+/**
+ * The views a command that lays the source out asks for. The code view is the one chosen most recently, the TypeScript before any was, so the command keeps the language the user is reading; where the blocks are asked for beside it they are chosen last, so an editor too narrow for both keeps them.
+ * @param asked - How the source is to be laid out.
+ * @param chosen - The views chosen, the least recently turned on first.
+ * @returns The views to choose, the least recently turned on first.
+ */
+export function viewsFor(asked: ViewsAsked, chosen: readonly Pane[]): readonly Pane[] {
+  const code = chosen.toReversed().find((pane) => pane !== "blocks") ?? "typescript";
+  switch (asked) {
+    case "blocks":
+      return ["blocks"];
+    case "code":
+      return [code];
+    case "split":
+      return [code, "blocks"];
+    default:
+      throw new Error(`Unknown layout ${JSON.stringify(asked satisfies never)}`);
+  }
+}
+
+/** What laying the views out takes: the editor already has the width, or its place can be widened by some pixels, or the side panel hidden to widen it, or no change gives it the width and the views shown are the ones that fit. */
+export type RoomFor =
+  | { readonly kind: "fits" }
+  | { readonly kind: "make"; readonly pixels: number }
+  | { readonly kind: "narrow" }
+  | { readonly kind: "widen"; readonly pixels: number };
+
+/**
+ * What it takes for the views asked for to be shown side by side at their least widths.
+ * @param wanted - The views, which need room only when there are two or more.
+ * @param width - The editor's width in CSS pixels.
+ * @param widenBy - How many pixels wider the editor's place can be made without changing anything else.
+ * @param makeRoomBy - How many pixels wider it can be made by the wider change offered, counting `widenBy`; zero where none is.
+ * @returns The change that makes room, or that none does.
+ */
+export function roomFor(
+  wanted: readonly Pane[],
+  width: number,
+  widenBy: number,
+  makeRoomBy: number,
+): RoomFor {
+  // A view alone is shown at any width, narrower than its least too, so only views side by side ask for room.
+  const lacking = Math.ceil(wanted.reduce((sum, pane) => sum + PANE_MIN_PX[pane], 0) - width);
+  if (wanted.length < 2 || lacking <= 0) {
+    return { kind: "fits" };
+  }
+  if (lacking <= widenBy) {
+    return { kind: "widen", pixels: lacking };
+  }
+
+  return lacking <= makeRoomBy ? { kind: "make", pixels: lacking } : { kind: "narrow" };
+}

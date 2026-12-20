@@ -187,7 +187,6 @@ describe("moving a panel", () => {
     const moved = apply([
       { dock: "bottom", panel: "source", type: "place" },
       { dock: "left", size: 300, type: "size" },
-      { type: "editorView", view: "code" },
     ]);
     expect(layoutReducer(moved, { type: "reset" })).toEqual(EMPTY);
   });

@@ -2,13 +2,16 @@ import { useComputedColorScheme, useMantineColorScheme } from "@mantine/core";
 import type { MantineColorScheme } from "@mantine/core";
 import { useMemo } from "react";
 import { models } from "../catalogue.ts";
+import { requestViews, usePaneChoice } from "../document-editor/pane-choice.ts";
+import { viewsFor } from "../document-editor/panes.ts";
+import type { ViewsAsked } from "../document-editor/panes.ts";
+import type { Pane } from "../document-editor/controller.ts";
 import { PRESETS } from "../experiments/presets.ts";
 import { experimentsHash, modelHash, newExperimentHash, presetHash } from "../route.ts";
 import { useMediaQuery } from "@mantine/hooks";
 import { DOCK_PHRASES, PANEL_LABELS } from "./dock-labels.ts";
 import { movePanel } from "./panel-focus.ts";
 import { DOCKS, EVENTS_TAB, PANELS } from "./dock-layout.ts";
-import type { EditorViewName } from "./dock-layout.ts";
 import { NARROW_QUERY, useLayout } from "./layout.tsx";
 import { announce } from "./output-log.ts";
 import { sendToRunner, useWorkbenchStatus } from "./status-store.ts";
@@ -165,7 +168,8 @@ export async function copyLink(): Promise<void> {
   }
 }
 
-const EDITOR_VIEW_LABELS: Readonly<Record<EditorViewName, string>> = {
+/** The commands that lay out the source's views, by what they ask for. */
+const SOURCE_VIEW_LABELS: Readonly<Record<ViewsAsked, string>> = {
   blocks: "Show the source as blocks",
   code: "Show the source as code",
   split: "Show the source as blocks and code side by side",
@@ -178,6 +182,28 @@ const SCHEME_LABELS: Readonly<Record<MantineColorScheme, string>> = {
 };
 
 /**
+ * Lays out the source's views as a command of the palette asks, showing the source first when it is hidden. Views that cannot fit side by side where the source is docked are not shown that way, and the command says so.
+ * @param asked - How the source is to be laid out.
+ * @param chosen - The views chosen now.
+ * @param reveal - Shows the source, or undefined when it is shown.
+ */
+function showSourceViews(
+  asked: ViewsAsked,
+  chosen: readonly Pane[],
+  reveal: (() => void) | undefined,
+): void {
+  requestViews(viewsFor(asked, chosen), (outcome) => {
+    if (outcome === "narrow") {
+      announce(
+        "problem",
+        "The source panel is too narrow to show the blocks and code side by side, so only the blocks are shown. Widen the panel, or hide the side panel, and ask again.",
+      );
+    }
+  });
+  reveal?.();
+}
+
+/**
  * Every command of the workbench, built from the page it shows: the run commands appear while a model is open.
  * @param openShortcuts - Opens the keyboard shortcuts dialog.
  * @returns The commands.
@@ -188,6 +214,7 @@ export function useCommands(openShortcuts: () => void): readonly Command[] {
   const { setColorScheme } = useMantineColorScheme();
   const computed = useComputedColorScheme("dark");
   const narrow = useMediaQuery(NARROW_QUERY, false, { getInitialValueInEffect: false });
+  const [chosenViews] = usePaneChoice();
 
   return useMemo(() => {
     const running = run !== undefined;
@@ -289,13 +316,21 @@ export function useCommands(openShortcuts: () => void): readonly Command[] {
             layout.toggle("source");
           },
         },
-        ...(["blocks", "code", "split"] as const).map((view): Command => ({
+        ...(["blocks", "code", "split"] as const).map((asked): Command => ({
           group: "View",
-          id: `editor-${view}`,
-          keywords: ["editor", "source", view],
-          label: EDITOR_VIEW_LABELS[view],
+          id: `editor-${asked}`,
+          keywords: ["editor", "source", asked],
+          label: SOURCE_VIEW_LABELS[asked],
           run: () => {
-            layout.setEditorView(view);
+            showSourceViews(
+              asked,
+              chosenViews,
+              layout.shown.has("source")
+                ? undefined
+                : () => {
+                    layout.show("source");
+                  },
+            );
           },
         })),
         ...PANELS.map((panel): Command => ({
@@ -390,5 +425,5 @@ export function useCommands(openShortcuts: () => void): readonly Command[] {
     );
 
     return commands;
-  }, [computed, layout, model, narrow, openShortcuts, run, setColorScheme]);
+  }, [chosenViews, computed, layout, model, narrow, openShortcuts, run, setColorScheme]);
 }

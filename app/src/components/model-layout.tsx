@@ -170,6 +170,7 @@ function sourceGrow(layout: Layout & LayoutActions, right: RightDockSize): Grow 
             room: widestWithoutSide - right.rightWidth,
           }
         : undefined,
+      measured: true,
       room: Math.max(0, right.rightMax - right.rightWidth),
       widen,
     };
@@ -180,6 +181,8 @@ function sourceGrow(layout: Layout & LayoutActions, right: RightDockSize): Grow 
     makeRoom: sideOpen
       ? { label: HIDE_SIDE, make: layout.toggleSidePanel, room: layout.sideWidth }
       : undefined,
+    // A right dock whose area is not yet measured has no room to report; below the stage or in the main area there is nothing to measure.
+    measured: !right.rightShown,
     room: 0,
     widen: () => {
       throw new Error("The source's place has no room to widen it into");
