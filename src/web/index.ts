@@ -14,6 +14,7 @@ export {
   axisSizes,
   defaultSlice,
   GEODESIC_MAP_WIDTH,
+  normaliseView,
   readSlice,
   sliceField,
   sliceLayout,

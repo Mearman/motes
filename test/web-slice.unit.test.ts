@@ -10,11 +10,13 @@ import {
   axisSizes,
   defaultSlice,
   GEODESIC_MAP_WIDTH,
+  normaliseView,
   readSlice,
   sliceField,
   sliceLayout,
   sliceModel,
 } from "../src/web/slice.ts";
+import type { ViewSelection } from "../src/web/protocol.ts";
 import cases from "./fixtures/web-slice-cases.json" with { type: "json" };
 import { budgetFor } from "./support/test-budget.ts";
 
@@ -31,6 +33,11 @@ const MS_PER_ROW = 5.2;
 const MS_PER_MODEL = 16;
 /** The map's quarter and three-quarter columns are at longitudes -90 and +90 degrees. */
 const QUARTERS = 4;
+/** A side of the lattices a view is fitted to, and a coordinate past its last cell. */
+const SIDE = 8;
+const PAST_SIDE = 30;
+const CUBE_AXES = 3;
+const HYPERCUBE_AXES = 4;
 
 function lattice(sizes: readonly number[]): ReturnType<typeof createCubicLattice> {
   return createCubicLattice(
@@ -235,5 +242,62 @@ describe("slices of registered models' worlds", () => {
         inCell === undefined ? Number.NaN : inCell.reduce((a, b) => a + b, 0) / inCell.length;
       expect(slice.values[pixel]).toBe(expected);
     }
+  });
+});
+
+describe("fitting a view to the lattice it is shown on", () => {
+  const plane: ViewSelection = { axes: [0, 1], cells: true, fixed: [], hiddenAgents: [], layer: 0 };
+
+  it("clamps the axes, fills the fixed coordinates with the middle and drops what the model lacks", () => {
+    expect(
+      normaliseView(
+        {
+          axes: [1, 1],
+          cells: false,
+          fixed: [],
+          hiddenAgents: [0, 1, PAST_SIDE],
+          layer: PAST_SIDE,
+        },
+        Array.from({ length: CUBE_AXES }, () => SIDE),
+        1,
+        2,
+      ),
+    ).toEqual({
+      axes: [1, 2],
+      cells: false,
+      fixed: [SIDE / 2, SIDE / 2, SIDE / 2],
+      hiddenAgents: [0, 1],
+      layer: 0,
+    });
+    expect(
+      normaliseView({ ...plane, axes: [PAST_SIDE, 0], fixed: [PAST_SIDE] }, [SIDE, SIDE], 1, 0)
+        .fixed,
+    ).toEqual([SIDE - 1, SIDE / 2]);
+  });
+
+  // A parameter such as a model's number of dimensions rebuilds the system with other axes while the viewer still holds the view of the last build, so every fitted view must slice the new lattice.
+  const rebuilds: readonly (readonly [number, number])[] = [
+    [1, 2],
+    [2, CUBE_AXES],
+    [CUBE_AXES, HYPERCUBE_AXES],
+    [HYPERCUBE_AXES, CUBE_AXES],
+    [CUBE_AXES, 2],
+    [2, 1],
+  ];
+  for (const [before, after] of rebuilds) {
+    it(`fits the view of a lattice of ${String(before)} axes to one of ${String(after)} so it slices`, () => {
+      const held = defaultSlice(lattice(Array.from({ length: before }, () => SIDE)));
+      const space = lattice(Array.from({ length: after }, () => SIDE));
+      const fitted = normaliseView({ ...plane, ...held }, axisSizes(space), 1, 0);
+      expect(fitted.fixed).toHaveLength(after);
+      expect(() => sliceLayout(space, fitted)).not.toThrow();
+    });
+  }
+
+  it("moves a held coordinate of an axis that shrank back into it", () => {
+    const space = lattice([SIDE, SIDE, SIDE / 2]);
+    const fitted = normaliseView({ ...plane, fixed: [0, 0, SIDE - 1] }, axisSizes(space), 1, 0);
+    expect(fitted.fixed).toEqual([0, 0, SIDE / 2 - 1]);
+    expect(() => sliceLayout(space, fitted)).not.toThrow();
   });
 });

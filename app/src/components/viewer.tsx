@@ -1,7 +1,7 @@
 import { useMediaQuery } from "@mantine/hooks";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactElement } from "react";
-import { defaultCamera, deflateCodec, encodeState } from "@mearman/motes/web";
+import { defaultCamera, deflateCodec, encodeState, normaliseView } from "@mearman/motes/web";
 import type { ModelReference, ViewerState, ViewOptions } from "@mearman/motes/web";
 import { LinkPayloadError } from "@mearman/motes/document";
 import type { MotesDocument } from "@mearman/motes/document";
@@ -10,7 +10,6 @@ import { replaceAddress } from "../hooks/replace-address.ts";
 import { useDebounced } from "../hooks/use-debounced.ts";
 import { useRunner } from "../hooks/use-runner.ts";
 import { runHash } from "../route.ts";
-import { normaliseView } from "../viewer-state.ts";
 import { useLinkPanes } from "../document-editor/pane-choice.ts";
 import { shownModel, valuesFor } from "../runtime/printed.ts";
 import type { PrintedModel } from "../runtime/printed.ts";
