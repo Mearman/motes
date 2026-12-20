@@ -19,6 +19,8 @@ import {
   createTimeTravel,
   fnv1a64,
   frequencyOf,
+  normaliseView,
+  normaliseWorldView,
   paletteColour,
   projectAgents,
   projectStrokes,
@@ -323,6 +325,24 @@ function noStrokes(): StrokeMarks {
 }
 
 /**
+ * Fits a view to the world it is drawn from. The page fits its view to each system it hears of, but it sends a rebuild with the view of the last build, and may send that view again before it hears of the new one; a parameter such as a model's number of dimensions or size changes the lattice in between, so the runner fits every view itself rather than slice the new lattice with the old one's axes and coordinates.
+ * @param world - The world.
+ * @param view - The view, possibly made for another lattice.
+ * @returns The view, its slice and three-dimensional view fitted to the world's lattice.
+ */
+function fittedTo(world: ModelWorld, view: ViewSelection): ViewSelection {
+  const fitted = normaliseView(
+    view,
+    axisSizes(world),
+    world.layers.length,
+    world.agentLayers.length,
+  );
+  const box = normaliseWorldView(view.world, spaceShape(world));
+
+  return box === undefined ? fitted : { ...fitted, world: box };
+}
+
+/**
  * The part of the worker that does not depend on the worker: it takes requests, owns the system (a registered model's world in the WebAssembly engine) and says what to draw. The module worker wires it to `postMessage`, and the tests drive it directly.
  * @param emit - Receives each response.
  * @returns A function that takes one request.
@@ -614,7 +634,7 @@ export function createRunner(
     const space = world.space();
     const topopolis = topopolisInfoOf(world, space);
     current = { run, space, topopolis, world };
-    view = request.view;
+    view = fittedTo(world, request.view);
     sliced = undefined;
     layoutKey = "";
     lastSegmentFrame = undefined;
@@ -664,7 +684,7 @@ export function createRunner(
           frame();
           break;
         case "view":
-          view = request.view;
+          view = current === undefined ? request.view : fittedTo(current.world, request.view);
           // The page sends its view as it mounts, before it sends the system to build; the build draws it.
           if (current !== undefined) {
             frame();

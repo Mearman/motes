@@ -1,4 +1,10 @@
-import { describeCamera, normaliseWorldView, project, ZOOM_STEP } from "@mearman/motes/web";
+import {
+  defaultWorldView,
+  describeCamera,
+  normaliseWorldView,
+  project,
+  ZOOM_STEP,
+} from "@mearman/motes/web";
 import type { AgentLayerSpec } from "@mearman/motes-wasm";
 import type {
   AgentMarks,
@@ -7,8 +13,10 @@ import type {
   Matrix4,
   OrbitCamera,
   ReadyResponse,
+  SpaceShape,
   Vector3,
   ViewMode,
+  ViewOptions,
   WorldView,
 } from "@mearman/motes/web";
 
@@ -61,14 +69,34 @@ export function fitWorldView(
   if (!drawable || world === undefined || !ready.modes.includes(world.mode)) {
     return undefined;
   }
+
+  return normaliseWorldView(world, readyShape(ready));
+}
+
+/**
+ * The shape of the space the worker built, as much of it as the three-dimensional views read.
+ * @param ready - What the worker said the system offers.
+ * @returns Its axis sizes, coordinates per point, and whether it is a topopolis.
+ */
+function readyShape(ready: ReadyResponse): SpaceShape {
   const dimensions = ready.modes.includes("globe") ? SPHERE_DIMENSIONS : ready.axisSizes.length;
   const spaceKind = ready.topopolis !== undefined ? "topopolis" : undefined;
 
-  return normaliseWorldView(world, {
+  return {
     axisSizes: ready.axisSizes,
     dimensions,
     ...(spaceKind === undefined ? {} : { spaceKind }),
-  });
+  };
+}
+
+/**
+ * The view a space opens with, for a view held while the system was rebuilt on another number of lattice axes (a model's dimensions changed in its parameters): the first two axes, cut through the middle of the others once fitted, and the space's preferred three-dimensional view, as a link made for those parameters opens. What the view shows of the model (its layer, cells and hidden agent layers) is kept.
+ * @param view - The view held from the last build.
+ * @param ready - What the worker said the rebuilt system offers.
+ * @returns The view, to be fitted like any other.
+ */
+export function openingView(view: ViewOptions, ready: ReadyResponse): ViewOptions {
+  return { ...view, axes: [0, 1], fixed: [], world: defaultWorldView(readyShape(ready)) };
 }
 
 /**
