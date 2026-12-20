@@ -7,7 +7,15 @@ import { createModelWorld, createSearch, listModels } from "@mearman/motes-wasm"
 import type { EvaluationRecord } from "@mearman/motes-wasm";
 import { NEVER_CACHED } from "../app/offline-assets.ts";
 import { PYODIDE_DIRECTORY, PYTHON_CACHE_PREFIX } from "../app/src/offline/paths.ts";
-import { fnv1a64 } from "../src/web/index.ts";
+import { parseRoute } from "../app/src/route.ts";
+import type { Route } from "../app/src/route.ts";
+import { build as buildLife } from "../examples/typescript/model/life.ts";
+import { checkDocument } from "../src/document/index.ts";
+import type { MotesDocument } from "../src/document/index.ts";
+import { deflateCodec, encodeState, ENGINE_MAJOR_VERSION, fnv1a64 } from "../src/web/index.ts";
+import type { ModelReference, ViewerState } from "../src/web/index.ts";
+import { CODE_HEADINGS, CODE_SEED, CODE_TICKS, codeLink } from "./support/code-links.ts";
+import type { CODE_SOURCES } from "./support/code-links.ts";
 import {
   cachedRequests,
   controlled,
@@ -18,7 +26,7 @@ import {
   unloadable,
   watchFaults,
 } from "./support/offline.ts";
-import { showOnly, typeProblems, viewFrame } from "./support/views.ts";
+import { showOnly, showView, typeProblems, viewFrame } from "./support/views.ts";
 import type { FaultWatch } from "./support/offline.ts";
 import { serveBuild } from "./support/static-server.ts";
 import type { BuildServer } from "./support/static-server.ts";
@@ -52,9 +60,25 @@ const PRESET_SEARCH = {
   ticks: 400,
   values: { rain: 0.01, size: 16 },
 } as const;
-/** The whole visit: the one online load, every route offline, a Python start and a search. */
-const TEST_MS = 900_000;
 const VIEW_MS = 60_000;
+/** The tick a link to a registered or an edited model holds. */
+const RUN_TICKS = 3;
+/** The setup salt the edited link gives the Game of Life, which seeds its first state differently from its template's, and the same salt as the TypeScript view prints it. */
+const EDITED_SALT = 4242;
+const PRINTED_EDITED_SALT = "0x1092";
+/** The view a link to a registered or an edited model holds: the plane's first layer. */
+const LINK_VIEW: ViewerState["view"] = {
+  axes: [0, 1],
+  cells: true,
+  fixed: [0, 0],
+  hiddenAgents: [],
+  layer: 0,
+};
+/** A fragment the router reads as no page of the app. */
+const UNKNOWN_HASH = "#/no-such-page";
+/** A model the library does not have, which the model route answers with a message. */
+const UNKNOWN_MODEL = "no-such-model";
+const DIGEST = /^[0-9a-f]{16}$/u;
 /** The files of the Python runtime the cache holds after one visit: Pyodide's, and the motes wheel. */
 const PYTHON_RUNTIME_FILES = [
   /\/pyodide-lock\.json$/u,
@@ -100,13 +124,87 @@ function iconsOf(manifest: unknown): string[] {
 }
 
 /**
- * The digest of a registered model's snapshot after a run in the engine in Node, which the Python source must reproduce in Pyodide.
+ * The digest of a registered model's snapshot after a run in the engine in Node, which the page must reproduce in the browser's engine or in Pyodide.
  * @param id - The model.
+ * @param seed - The world's seed.
+ * @param ticks - The ticks run from the start.
  * @returns The digest.
  */
-function registeredDigest(id: string): string {
-  using world = createModelWorld(id, {}, SEED);
-  world.run(PYTHON_TICKS);
+function registeredDigest(id: string, seed: number, ticks: number): string {
+  using world = createModelWorld(id, {}, seed);
+  world.run(ticks);
+
+  return fnv1a64(world.serialise());
+}
+
+/**
+ * The title the library gives a model.
+ * @param id - The model.
+ * @returns The title.
+ * @throws Error when the library has no such model.
+ */
+function titleOf(id: string): string {
+  const title = listModels().find((model) => model.id === id)?.title;
+  if (title === undefined) {
+    throw new Error(`no model ${id}`);
+  }
+
+  return title;
+}
+
+/**
+ * The Game of Life's template document with its setup salt changed, as an edit in any of the editor's views makes it.
+ * @returns The edited document.
+ * @throws Error when the template or the edit is not a valid document.
+ */
+function editedLife(): MotesDocument {
+  const template = checkDocument(
+    JSON.parse(
+      readFileSync(
+        join(import.meta.dirname, "..", "src", "models", "documents", "life.json"),
+        "utf8",
+      ),
+    ),
+  );
+  if (!template.ok) {
+    throw new Error(JSON.stringify(template.diagnostics));
+  }
+  const edited = checkDocument({
+    ...template.document,
+    setup: { ...template.document.setup, salt: EDITED_SALT },
+  });
+  if (!edited.ok) {
+    throw new Error(JSON.stringify(edited.diagnostics));
+  }
+
+  return edited.document;
+}
+
+/**
+ * The fragment of a link that holds the Game of Life at a tick, as the library has it or as edited.
+ * @param model - The model the link names.
+ * @returns The fragment, starting with `#`.
+ */
+async function runLink(model: Exclude<ModelReference, { kind: "source" }>): Promise<string> {
+  const state: ViewerState = {
+    engine: ENGINE_MAJOR_VERSION,
+    model,
+    seed: SEED,
+    tick: RUN_TICKS,
+    values: {},
+    view: LINK_VIEW,
+  };
+
+  return `#/run/${await encodeState(state, deflateCodec)}`;
+}
+
+/**
+ * The digest of the world the Game of Life written as code builds in Node from the same source and seed its link holds, after the link's ticks.
+ * @returns The digest of its snapshot.
+ */
+function typescriptDigest(): string {
+  using world = buildLife(CODE_SEED);
+  world.run(CODE_TICKS);
 
   return fnv1a64(world.serialise());
 }
@@ -160,18 +258,12 @@ async function openFresh(page: Page, watch: FaultWatch, hash: string): Promise<v
 }
 
 /**
- * Opens a model, checks it draws, and steps it once.
- * @param page - The page.
- * @param watch - The fault watch.
+ * Checks an opened model draws, and steps it once.
+ * @param page - The model's page.
  * @param id - The model.
  */
-async function stepModel(page: Page, watch: FaultWatch, id: string): Promise<void> {
-  const title = listModels().find((model) => model.id === id)?.title;
-  if (title === undefined) {
-    throw new Error(`no model ${id}`);
-  }
-  await openFresh(page, watch, `#/model/${id}`);
-  await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible({
+async function stepModel(page: Page, id: string): Promise<void> {
+  await expect(page.getByRole("heading", { name: titleOf(id), exact: true })).toBeVisible({
     timeout: VIEW_MS,
   });
   await expect(page.getByTestId("metrics")).toContainText("Tick 0", { timeout: VIEW_MS });
@@ -196,12 +288,278 @@ async function showSource(page: Page, view: "Blocks" | "Python" | "TypeScript"):
   await expect(viewFrame(page, view).locator(".cm-lintRange-error")).toHaveCount(0);
 }
 
+/** A link opened in a fresh document with the network cut, and what it must show there. */
+interface OfflineLink {
+  /** What the step that opens it is called. */
+  readonly name: string;
+  /**
+   * The link's fragment, read as the link is opened, since an experiment's is the one the app wrote for a link opened before it.
+   * @returns The fragment, empty or starting with `#`.
+   */
+  readonly hash: () => string;
+  /**
+   * Checks the page shows what the link holds.
+   * @param page - The page, opened at the link.
+   */
+  readonly check: (page: Page) => Promise<void>;
+}
+
+/** The fragments of the links that hold a state, which are made with the library's encoder in Node, as a link made elsewhere would be. */
+interface StateLinks {
+  readonly code: Readonly<Record<keyof typeof CODE_SOURCES, string>>;
+  readonly edited: string;
+  readonly registered: string;
+}
+
+/**
+ * A link whose fragment is known before the visit.
+ * @param name - What the step that opens it is called.
+ * @param hash - The fragment.
+ * @param check - What the page must show.
+ * @returns The link.
+ */
+function link(name: string, hash: string, check: (page: Page) => Promise<void>): OfflineLink {
+  return { check, hash: () => hash, name };
+}
+
+/**
+ * Checks a page shows a heading of the first level.
+ * @param page - The page.
+ * @param name - The heading's text.
+ */
+async function headed(page: Page, name: string): Promise<void> {
+  await expect(page.getByRole("heading", { exact: true, level: 1, name })).toBeVisible({
+    timeout: VIEW_MS,
+  });
+}
+
+/**
+ * Checks a page shows the snapshot digest of its world once it is built.
+ * @param page - The model's page.
+ * @returns The digest.
+ */
+async function shownDigest(page: Page): Promise<string> {
+  const output = page.getByRole("status", { name: "Snapshot digest" });
+  await expect(output).toHaveText(DIGEST, { timeout: VIEW_MS });
+
+  return (await output.textContent()) ?? "";
+}
+
+/**
+ * Runs a flocking system from its document, shows the document in each view of the editor, type checks its TypeScript and runs its Python in Pyodide.
+ * @param page - Flocking's page.
+ */
+async function flockingWorkbench(page: Page): Promise<void> {
+  // A step or a play sent before the runner has drawn its first frame is not taken, so the run waits for the world; the run controls hold still as the frame arrives (the layout check holds them so).
+  await expect(page.getByRole("img", { name: / at tick \d+$/u })).toBeVisible({
+    timeout: VIEW_MS,
+  });
+  await page
+    .getByRole("toolbar", { name: "Run controls" })
+    .getByRole("button", { name: "Play" })
+    .click();
+  await expect
+    .poll(async () =>
+      Number(
+        TICK_PATTERN.exec((await page.getByTestId("metrics").textContent()) ?? "")?.groups?.tick,
+      ),
+    )
+    .toBeGreaterThan(MIN_TICKS);
+  await page
+    .getByRole("toolbar", { name: "Run controls" })
+    .getByRole("button", { name: "Pause" })
+    .click();
+  await showSource(page, "Blocks");
+  await showSource(page, "TypeScript");
+  // The check resolves the TypeScript library and the model API from the cached worker and declarations, so the printed program has no problem of types.
+  expect(await typeProblems(page)).toBe(0);
+  await showSource(page, "Python");
+  const run = viewFrame(page, "Python").getByRole("form", { name: "Run in Python" });
+  await run.getByLabel("Seed").fill(String(SEED));
+  await run.getByLabel("Ticks").fill(String(PYTHON_TICKS));
+  await run.getByRole("button", { name: "Run in Python" }).click();
+  await expect(run.getByRole("status")).toHaveText(
+    `Tick ${String(PYTHON_TICKS)}, snapshot digest ${registeredDigest("flocking", SEED, PYTHON_TICKS)}`,
+    { timeout: READY_MS },
+  );
+}
+
+/**
+ * Runs the worked example's search on the worker pool from the experiment page and checks its downloaded log is the one the same search writes in Node.
+ * @param page - The experiment page.
+ */
+async function presetSearch(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Run the search" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Done." })).toBeVisible({
+    timeout: READY_MS,
+  });
+  const downloading = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download the log (JSON lines)" }).click();
+  const written = readFileSync(await (await downloading).path(), "utf8");
+  const rows: unknown[] = written
+    .trimEnd()
+    .split("\n")
+    .map((line): unknown => JSON.parse(line));
+  expect(rows).toEqual(presetRows());
+}
+
+/** The fragment of an experiment link, which the experiment page writes into the address. */
+const EXPERIMENT_LINK = /#\/experiment\/\d+\.[\w-]+$/u;
+
+/**
+ * Every kind of route the router reads (`parseRoute` in `app/src/route.ts`), each with the links of it the visit opens with the network cut, in the order they are opened. The type requires an entry for every kind of route and every kind of model a run link names, so a route the router gains fails the type check until it is opened here.
+ * @param links - The links that hold a state.
+ * @returns The links, by the kind of route each is.
+ */
+function offlineRoutes(links: StateLinks): Readonly<Record<Route["kind"], readonly OfflineLink[]>> {
+  // The experiment link is the one the app writes for the worked example, so it is read once that page has written it.
+  let experiment: string | undefined;
+  const runs = {
+    document: [
+      link("the Game of Life as edited, from its link", links.edited, async (page) => {
+        await headed(page, titleOf("life"));
+        await expect(page.getByTestId("metrics")).toContainText(`Tick ${String(RUN_TICKS)}`, {
+          timeout: VIEW_MS,
+        });
+        // The edited setup seeds another first state, so the world is the edited document's and not the library's.
+        expect(await shownDigest(page)).not.toBe(registeredDigest("life", SEED, RUN_TICKS));
+        await showView(page, "TypeScript");
+        await expect(
+          viewFrame(page, "TypeScript").getByRole("textbox", { name: "TypeScript" }),
+        ).toContainText(`.setup(${PRINTED_EDITED_SALT}`);
+      }),
+    ],
+    id: [
+      link("the Game of Life at a tick, from its link", links.registered, async (page) => {
+        await headed(page, titleOf("life"));
+        await expect(page.getByTestId("metrics")).toContainText(`Tick ${String(RUN_TICKS)}`, {
+          timeout: VIEW_MS,
+        });
+        expect(await shownDigest(page)).toBe(registeredDigest("life", SEED, RUN_TICKS));
+      }),
+    ],
+    source: [
+      link("a model written in TypeScript, from its link", links.code.typescript, async (page) => {
+        await headed(page, CODE_HEADINGS.typescript);
+        const source = page.getByRole("region", { name: "Model source" });
+        await source.getByRole("button", { exact: true, name: "Run" }).click();
+        await expect(page.getByTestId("metrics")).toContainText(`Tick ${String(CODE_TICKS)}`, {
+          timeout: VIEW_MS,
+        });
+        expect(await shownDigest(page)).toBe(typescriptDigest());
+        // The model names itself once its code has run.
+        await headed(page, titleOf("life"));
+      }),
+      link("a model written in Python, from its link", links.code.python, async (page) => {
+        await headed(page, CODE_HEADINGS.python);
+        const form = page
+          .getByRole("region", { name: "Model source" })
+          .getByRole("form", { name: "Run in Python" });
+        // The link's seed and tick are the run's seed and ticks.
+        await expect(form.getByLabel("Seed")).toHaveValue(String(CODE_SEED));
+        await expect(form.getByLabel("Ticks")).toHaveValue(String(CODE_TICKS));
+        await form.getByRole("button", { name: "Run in Python" }).click();
+        await expect(form.getByRole("status")).toHaveText(
+          `Tick ${String(CODE_TICKS)}, snapshot digest ${registeredDigest("life", CODE_SEED, CODE_TICKS)}`,
+          { timeout: READY_MS },
+        );
+      }),
+    ],
+  } satisfies Record<ModelReference["kind"], readonly OfflineLink[]>;
+
+  return {
+    gallery: ["#/", "#", ""].map((hash) =>
+      link(`the gallery at "${hash}"`, hash, async (page) => {
+        await headed(page, "Models");
+        await expect(page.getByTestId("offline-status")).toHaveAttribute("data-offline", "ready", {
+          timeout: VIEW_MS,
+        });
+      }),
+    ),
+    model: [
+      ...MODELS.map((id) =>
+        link(`${id} shown and stepped`, `#/model/${id}`, async (page) => {
+          await stepModel(page, id);
+        }),
+      ),
+      link(
+        "flocking run, its document as blocks, TypeScript and Python, type checked and run in Pyodide",
+        "#/model/flocking",
+        flockingWorkbench,
+      ),
+      link("a model the library does not have", `#/model/${UNKNOWN_MODEL}`, async (page) => {
+        await headed(page, "No such model");
+        await expect(
+          page.getByText(`The library has no model called ${UNKNOWN_MODEL}.`),
+        ).toBeVisible();
+      }),
+    ],
+    run: [...runs.id, ...runs.document, ...runs.source],
+    experiments: [
+      link("the experiments", "#/experiments", async (page) => {
+        await headed(page, "Experiments");
+        // The side panel's model list links the Reservoir valley model too, so the worked example's card is found in the page.
+        await expect(
+          page.getByRole("main").getByRole("link", { name: /Reservoir valley/u }),
+        ).toBeVisible({ timeout: VIEW_MS });
+      }),
+    ],
+    "new-experiment": [
+      link("a new experiment on a model", "#/experiments/model/life", async (page) => {
+        await headed(page, `Experiment: ${titleOf("life")}`);
+        await expect(page).toHaveURL(EXPERIMENT_LINK);
+      }),
+    ],
+    preset: [
+      link("the worked example", `#/experiments/example/${PRESET}`, async (page) => {
+        await headed(page, `Experiment: ${titleOf(PRESET_SEARCH.model)}`);
+        await expect(page).toHaveURL(EXPERIMENT_LINK);
+        experiment = new URL(page.url()).hash;
+      }),
+    ],
+    experiment: [
+      {
+        check: async (page) => {
+          await headed(page, `Experiment: ${titleOf(PRESET_SEARCH.model)}`);
+          await presetSearch(page);
+        },
+        hash: () => {
+          if (experiment === undefined) {
+            throw new Error("the worked example wrote no experiment link");
+          }
+
+          return experiment;
+        },
+        name: "the worked example's experiment link, its search run on the worker pool",
+      },
+    ],
+    unknown: [
+      link("the page for an address the app does not have", UNKNOWN_HASH, async (page) => {
+        await headed(page, "Page not found");
+        await expect(page.getByText(`There is nothing at ${UNKNOWN_HASH}.`)).toBeVisible();
+      }),
+    ],
+  };
+}
+
+/** The most one document opened offline was measured to take, its own checks included: 17 seconds, in Chromium, for the first document opened from the caches and for the link whose search runs on the worker pool, against the deployed site on a ten-core host; every other took under 7 seconds in each engine. */
+const OFFLINE_LINK_MEASURED_MS = 17_000;
+/** What one document opened offline may take: twice the most measured, for a slower runner. */
+const LINK_MS = 2 * OFFLINE_LINK_MEASURED_MS;
+
 test("after one visit, every route, a model, a Python model and an experiment work with the network cut", async ({
   browserName,
   context,
   page,
 }) => {
-  test.setTimeout(TEST_MS);
+  const routes = offlineRoutes({
+    code: { python: await codeLink("python"), typescript: await codeLink("typescript") },
+    edited: await runLink({ document: editedLife(), id: "life", kind: "document" }),
+    registered: await runLink({ id: "life", kind: "id" }),
+  });
+  const opened = Object.entries(routes);
+  // The online visit downloads the whole app and the Python runtime within `READY_MS`; then the gallery is opened offline to read the caches, and each link after it.
+  test.setTimeout(READY_MS + (1 + opened.flatMap(([, links]) => links).length) * LINK_MS);
   const server: BuildServer | undefined =
     DEPLOYED === undefined ? await serveBuild(DIST) : undefined;
   try {
@@ -217,10 +575,11 @@ test("after one visit, every route, a model, a Python model and an experiment wo
 
     // The service worker and the web app manifest are read online: the first is never cached, and the second names the icons.
     const worker = await page.request.get(new URL("sw.js", base).href);
+    const workerSource = await worker.text();
     const manifest: unknown = await (
       await page.request.get(new URL("manifest.webmanifest", base).href)
     ).json();
-    const precache = precacheManifest(await worker.text());
+    const precache = precacheManifest(workerSource);
 
     // Before the network is cut, so a file the install lost fails here, named, and not as a page that will not draw.
     const stored = new Set((await cachedRequests(page)).map(({ url }) => url));
@@ -229,18 +588,26 @@ test("after one visit, every route, a model, a Python model and an experiment wo
       "files the service worker precaches that its caches lack once the app says it is ready",
     ).toEqual([]);
 
+    await test.step("the service worker checks for a new version and offers none while the same one is served", async () => {
+      // The update notice needs a service worker script whose bytes differ from the installed one's, which only a second deployment serves; `e2e/update.e2e.spec.ts` and `e2e/update-pending.e2e.spec.ts` take one from a second local build in every engine. Here the deployed worker is the one the browser registered, an update check against the same deployment finds nothing to install and the page offers no update, and the worker takes the message the notice's Reload sends.
+      const registration = await page.evaluate<readonly (string | null)[]>(
+        "navigator.serviceWorker.getRegistration().then(async (registration) => { await registration.update(); return [registration.scope, registration.active?.scriptURL ?? null, registration.installing?.scriptURL ?? null, registration.waiting?.scriptURL ?? null]; })",
+      );
+      expect(registration).toEqual([
+        new URL("./", base).href,
+        new URL("sw.js", base).href,
+        null,
+        null,
+      ]);
+      await expect(page.getByTestId("update-prompt")).toHaveCount(0);
+      expect(workerSource).toContain("SKIP_WAITING");
+    });
+
     server?.cut();
     await cutNetwork(context, browserName);
 
-    await test.step("the gallery", async () => {
-      await openFresh(page, watch, "#/");
-      await expect(page.getByRole("heading", { name: "Models" })).toBeVisible({ timeout: VIEW_MS });
-      await expect(page.getByTestId("offline-status")).toHaveAttribute("data-offline", "ready", {
-        timeout: VIEW_MS,
-      });
-    });
-
     await test.step("the caches hold the engine, the Python runtime, the editor's worker and the icons, and serve each", async () => {
+      await openFresh(page, watch, "#/");
       const held = await cachedRequests(page);
       const precached = new Set(
         held.filter(({ cache }) => cache.includes("precache")).map(({ url }) => url),
@@ -275,79 +642,19 @@ test("after one visit, every route, a model, a Python model and an experiment wo
       ).toEqual([]);
     });
 
-    await test.step("every model shown and stepped", async () => {
-      await MODELS.reduce(async (previous, id) => {
-        await previous;
-        await stepModel(page, watch, id);
+    // Every route, each opened as a fresh document so it is answered from the caches, in the order the table gives.
+    await opened.reduce(async (previous, [kind, links]) => {
+      await previous;
+      await links.reduce(async (before, { check, hash, name }) => {
+        await before;
+        await test.step(`${kind}: ${name}`, async () => {
+          const fragment = hash();
+          expect(parseRoute(fragment).kind, fragment).toBe(kind);
+          await openFresh(page, watch, fragment);
+          await check(page);
+        });
       }, Promise.resolve());
-    });
-
-    await test.step("a model run and its document as blocks, TypeScript and Python", async () => {
-      // Flocking opens from its document in the editor of blocks, TypeScript and Python.
-      await openFresh(page, watch, "#/model/flocking");
-      // A step or a play sent before the runner has drawn its first frame is not taken, so the run waits for the world; the run controls hold still as the frame arrives (the layout check holds them so).
-      await expect(page.getByRole("img", { name: / at tick \d+$/u })).toBeVisible({
-        timeout: VIEW_MS,
-      });
-      await page
-        .getByRole("toolbar", { name: "Run controls" })
-        .getByRole("button", { name: "Play" })
-        .click();
-      await expect
-        .poll(async () =>
-          Number(
-            TICK_PATTERN.exec((await page.getByTestId("metrics").textContent()) ?? "")?.groups
-              ?.tick,
-          ),
-        )
-        .toBeGreaterThan(MIN_TICKS);
-      await page
-        .getByRole("toolbar", { name: "Run controls" })
-        .getByRole("button", { name: "Pause" })
-        .click();
-      await showSource(page, "Blocks");
-      await showSource(page, "TypeScript");
-      await showSource(page, "Python");
-    });
-
-    await test.step("the TypeScript is type checked from the cached worker and declarations", async () => {
-      await showSource(page, "TypeScript");
-      // The check resolves the TypeScript library and the model API from the cached worker and declarations, so the printed program has no problem of types.
-      expect(await typeProblems(page)).toBe(0);
-      await showSource(page, "Python");
-    });
-
-    await test.step("a Python model run in Pyodide", async () => {
-      const run = viewFrame(page, "Python").getByRole("form", { name: "Run in Python" });
-      await run.getByLabel("Seed").fill(String(SEED));
-      await run.getByLabel("Ticks").fill(String(PYTHON_TICKS));
-      await run.getByRole("button", { name: "Run in Python" }).click();
-      await expect(run.getByRole("status")).toHaveText(
-        `Tick ${String(PYTHON_TICKS)}, snapshot digest ${registeredDigest("flocking")}`,
-        { timeout: READY_MS },
-      );
-    });
-
-    await test.step("the experiments and a worked example run on the worker pool", async () => {
-      await openFresh(page, watch, "#/experiments");
-      // The side panel's model list links the Reservoir valley model too, so the worked example's card is found in the page.
-      await expect(
-        page.getByRole("main").getByRole("link", { name: /Reservoir valley/u }),
-      ).toBeVisible({ timeout: VIEW_MS });
-      await openFresh(page, watch, `#/experiments/example/${PRESET}`);
-      await page.getByRole("button", { name: "Run the search" }).click();
-      await expect(page.getByRole("status").filter({ hasText: "Done." })).toBeVisible({
-        timeout: READY_MS,
-      });
-      const downloading = page.waitForEvent("download");
-      await page.getByRole("button", { name: "Download the log (JSON lines)" }).click();
-      const written = readFileSync(await (await downloading).path(), "utf8");
-      const rows: unknown[] = written
-        .trimEnd()
-        .split("\n")
-        .map((line): unknown => JSON.parse(line));
-      expect(rows).toEqual(presetRows());
-    });
+    }, Promise.resolve());
 
     // No request reached the cut server but the browser's own checks for a new service worker: everything came from the service worker's caches.
     if (server !== undefined) {
