@@ -74,7 +74,8 @@ export function SourceHeader(props: SourceHeaderProps): ReactElement {
   const running = simulation?.playing === true;
 
   return (
-    <Group className={sourceHeader} gap="xs" justify="space-between" wrap="nowrap">
+    // The header wraps: the Run button, the switcher of views and the prompt to enlarge the panel are each whole and share a row only while they fit, since in a row that cannot wrap they shrink, and cut their words, in a source panel narrower than the three of them.
+    <Group className={sourceHeader} gap="xs" justify="space-between" wrap="wrap">
       <Button
         color={running ? "red" : "moss"}
         leftSection={
