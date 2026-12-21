@@ -91,6 +91,7 @@
     "format": "eslint . --fix && prettier --cache --cache-location .cache/prettier/cache --cache-strategy content --write \"**/*.{ts,tsx,js,mjs,md,html,css,yml}\"",
     "lint": "eslint . --max-warnings 0 && prettier --cache --cache-location .cache/prettier/cache --cache-strategy content --check \"**/*.{ts,tsx,js,mjs,md,html,css,yml}\"",
     "prepare": "husky",
+    "shard-costs": "node scripts/shard-costs.ts",
     "test": "vitest run --project library",
     "test:wasm": "vitest run --project wasm",
     "typecheck": "tsc --noEmit -p tsconfig.build.json --tsBuildInfoFile .cache/tsc/build-typecheck.tsbuildinfo && tsc -p tsconfig.json",
