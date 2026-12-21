@@ -48,7 +48,7 @@ function worldView(mode: ViewMode, fixed: readonly number[]): ViewSelection {
 
 function started(
   model: string,
-  values: Readonly<Record<string, number>>,
+  values: Values,
   view: ViewSelection,
 ): { readonly received: WorkerResponse[]; readonly handle: ReturnType<typeof createRunner> } {
   const received: WorkerResponse[] = [];
