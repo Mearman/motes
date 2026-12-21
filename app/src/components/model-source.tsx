@@ -1,15 +1,16 @@
 import type { SourceDiagnostic } from "@mearman/motes/blocks";
 import type { ModelDefinition } from "@mearman/motes-wasm";
 import { fnv1a64 } from "@mearman/motes/web";
-import { checkDocument, documentHash } from "@mearman/motes/document";
+import { documentHash } from "@mearman/motes/document";
 import type { MotesDocument } from "@mearman/motes/document";
 import { DocumentEditor } from "../document-editor/document-editor.tsx";
 import { Button, Group, Skeleton, Stack, Text, VisuallyHidden } from "@mantine/core";
 import IconPlayerPlay from "@tabler/icons-react/icons/IconPlayerPlay";
 import IconPlayerStop from "@tabler/icons-react/icons/IconPlayerStop";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { ReactElement, ReactNode, SyntheticEvent } from "react";
 import { runPythonModel } from "../runtime/python-client.ts";
+import { templateLoader } from "../templates.ts";
 import type { PythonRunRequest, PythonRunResult } from "../runtime/python.ts";
 import { togglePlaying } from "../workbench/commands.tsx";
 import { useLayout } from "../workbench/layout.tsx";
@@ -208,10 +209,6 @@ export function PythonRunForm(props: PythonRunFormProps): ReactElement {
   );
 }
 
-/** The documents of the models with a block form, by file name, each loaded on first use. */
-const DOCUMENTS = import.meta.glob<unknown>("../../../src/models/documents/*.json", {
-  import: "default",
-});
 /** What loading a model's document gives: nothing yet, a valid document, or why it is not one. */
 type DocumentLoad =
   | { readonly kind: "loaded"; readonly document: MotesDocument }
@@ -288,23 +285,28 @@ function BlockModelSource(props: BlockModelSourceProps): ReactElement {
  */
 export function ModelSource(props: ModelSourceProps): ReactElement {
   const { initial, model, onDocument } = props;
-  const load = DOCUMENTS[`../../../src/models/documents/${model.id}.json`];
+  const load = useMemo(() => templateLoader(model.id), [model.id]);
   const [loaded, setLoaded] = useState<DocumentLoad>({ kind: "loading" });
   useEffect(() => {
     if (load === undefined) {
       return undefined;
     }
     let live = true;
-    void load().then((raw) => {
-      const result = checkDocument(raw);
-      if (live) {
-        setLoaded(
-          result.ok
-            ? { document: result.document, kind: "loaded" }
-            : { kind: "failed", message: JSON.stringify(result.diagnostics) },
-        );
-      }
-    });
+    load().then(
+      (document) => {
+        if (live) {
+          setLoaded({ document, kind: "loaded" });
+        }
+      },
+      (error: unknown) => {
+        if (live) {
+          setLoaded({
+            kind: "failed",
+            message: error instanceof Error ? error.message : String(error),
+          });
+        }
+      },
+    );
 
     return () => {
       live = false;
@@ -314,7 +316,7 @@ export function ModelSource(props: ModelSourceProps): ReactElement {
     throw new Error(`the model ${model.id} has no template document`);
   }
   if (loaded.kind === "failed") {
-    throw new Error(`the template document of ${model.id} is not valid: ${loaded.message}`);
+    throw new Error(loaded.message);
   }
   if (loaded.kind === "loading") {
     // The header is drawn while the document loads, so the panel holds its controls from the start, as a scrollable region must for keyboard users.

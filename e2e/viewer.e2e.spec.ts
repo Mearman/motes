@@ -4,6 +4,7 @@ import { expect } from "@playwright/test";
 import { test } from "./support/stall-diagnostics.ts";
 import type { Page } from "@playwright/test";
 import { decodeState, deflateCodec } from "../src/web/index.ts";
+import { diskTemplates } from "../test/support/documents.ts";
 
 /** The ticks the system must reach before it is paused: enough to show it moved, few enough to be quick under load. */
 const MIN_TICKS = 5;
@@ -54,7 +55,7 @@ async function addressTick(page: Page): Promise<number> {
   if (!fragment.startsWith("#/run/")) {
     return Number.NaN;
   }
-  const state = await decodeState(fragment.slice("#/run/".length), deflateCodec);
+  const state = await decodeState(fragment.slice("#/run/".length), deflateCodec, diskTemplates);
 
   return state.tick;
 }

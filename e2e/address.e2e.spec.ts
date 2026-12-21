@@ -7,6 +7,7 @@ import type { BrowserType, Page } from "@playwright/test";
 import { createModelWorld } from "@mearman/motes-wasm";
 import { checkDocument, documentHash, encodeDocumentPayload } from "../src/document/index.ts";
 import { decodeState, deflateCodec, fnv1a64 } from "../src/web/index.ts";
+import { diskTemplates } from "../test/support/documents.ts";
 import type { ViewerState } from "../src/web/index.ts";
 import { storeLayout } from "./support/dock.ts";
 import { isEngineName, launchOptionsFor } from "./engine-launch.ts";
@@ -31,7 +32,7 @@ const requested = (process.env.MOTES_BROWSERS ?? Object.keys(ENGINES).join(","))
 async function stateOf(url: string): Promise<ViewerState | undefined> {
   const { hash } = new URL(url);
 
-  return hash.startsWith(PREFIX) ? decodeState(hash.slice(PREFIX.length), deflateCodec) : undefined;
+  return hash.startsWith(PREFIX) ? decodeState(hash.slice(PREFIX.length), deflateCodec, diskTemplates) : undefined;
 }
 
 /**

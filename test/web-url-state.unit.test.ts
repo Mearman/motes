@@ -21,10 +21,9 @@ import {
   checkDocument,
   DOCUMENT_VERSION,
   documentHash,
-  LinkPayloadError,
 } from "../src/document/index.ts";
 import type { MotesDocument } from "../src/document/index.ts";
-import { fixture, withValue } from "./support/documents.ts";
+import { diskTemplates, fixture, withValue } from "./support/documents.ts";
 import { budgetFor } from "./support/test-budget.ts";
 
 /** A reversible stand-in for compression, so the round trips of the format do not depend on a compressor. */
@@ -198,8 +197,8 @@ describe("the shareable url state", () => {
   for (const item of cases.golden) {
     it(`encodes ${item.name} to its golden string and back`, async () => {
       const state = fromGolden(item);
-      expect(await encodeState(state, REVERSING)).toBe(item.encoded);
-      expect(await decodeState(item.encoded, REVERSING)).toEqual(state);
+      expect(await encodeState(state, REVERSING, diskTemplates)).toBe(item.encoded);
+      expect(await decodeState(item.encoded, REVERSING, diskTemplates)).toEqual(state);
     });
   }
 
@@ -211,10 +210,10 @@ describe("the shareable url state", () => {
       const states = Array.from({ length: RANDOM_STATES }, () => randomState(rng));
       await Promise.all(
         states.map(async (state) => {
-          const text = await encodeState(state, REVERSING);
+          const text = await encodeState(state, REVERSING, diskTemplates);
           expect(text).toMatch(/^[0-9A-Za-z._-]+$/u);
-          expect(await decodeState(`#${text}`, REVERSING)).toEqual(state);
-          expect(await encodeState(await decodeState(text, REVERSING), REVERSING)).toBe(text);
+          expect(await decodeState(`#${text}`, REVERSING, diskTemplates)).toEqual(state);
+          expect(await encodeState(await decodeState(text, REVERSING, diskTemplates), REVERSING, diskTemplates)).toBe(text);
         }),
       );
     },
@@ -230,8 +229,8 @@ describe("the shareable url state", () => {
     for (const name of Object.keys(state.values).toReversed()) {
       reversed[name] = state.values[name] ?? 0;
     }
-    expect(await encodeState({ ...state, values: reversed }, REVERSING)).toBe(first.encoded);
-    expect(await encodeState({ ...state, tick: state.tick + 1 }, REVERSING)).not.toBe(
+    expect(await encodeState({ ...state, values: reversed }, REVERSING, diskTemplates)).toBe(first.encoded);
+    expect(await encodeState({ ...state, tick: state.tick + 1 }, REVERSING, diskTemplates)).not.toBe(
       first.encoded,
     );
   });
@@ -243,13 +242,13 @@ describe("the shareable url state", () => {
       throw new Error("no golden state");
     }
     const state: ViewerState = { ...fromGolden(first), model: { kind: "source", source } };
-    const text = await encodeState(state, deflateCodec);
+    const text = await encodeState(state, deflateCodec, diskTemplates);
     expect(text.length).toBeLessThan(source.length);
-    expect(await decodeState(text, deflateCodec)).toEqual(state);
+    expect(await decodeState(text, deflateCodec, diskTemplates)).toEqual(state);
     expect(
       await decodeState(
-        await encodeState({ ...state, tick: OTHER_TICK }, deflateCodec),
-        deflateCodec,
+        await encodeState({ ...state, tick: OTHER_TICK }, deflateCodec, diskTemplates),
+        deflateCodec, diskTemplates,
       ),
     ).toEqual({
       ...state,
@@ -260,7 +259,7 @@ describe("the shareable url state", () => {
   it("rejects a link of another major version with a version error that names it", async () => {
     await Promise.all(
       cases.otherVersions.map(async (item) => {
-        const failure = await decodeState(item.text, REVERSING).catch((error: unknown) => error);
+        const failure = await decodeState(item.text, REVERSING, diskTemplates).catch((error: unknown) => error);
         expect(failure).toBeInstanceOf(UrlStateVersionError);
         expect(failure).toMatchObject({ found: item.version });
         expect(String(failure)).toContain(`version ${String(item.version)}`);
@@ -269,7 +268,7 @@ describe("the shareable url state", () => {
   });
 
   it("ignores keys it does not know within the same version", async () => {
-    const state = await decodeState(cases.sameVersionWithExtraKeys, REVERSING);
+    const state = await decodeState(cases.sameVersionWithExtraKeys, REVERSING, diskTemplates);
     expect(state.model).toEqual({ id: "life", kind: "id" });
     expect(state.view).toEqual({
       axes: [0, 1],
@@ -282,24 +281,24 @@ describe("the shareable url state", () => {
 
   it("writes what is drawn only when something is hidden, and reads it back", async () => {
     const shown = firstGolden();
-    const plain = await encodeState(shown, REVERSING);
+    const plain = await encodeState(shown, REVERSING, diskTemplates);
     expect(Object.keys(viewOf(plain))).toEqual(["a", "f", "l"]);
     const hidden = { ...shown, view: { ...shown.view, cells: false, hiddenAgents: [2, 0, 2] } };
-    const text = await encodeState(hidden, REVERSING);
+    const text = await encodeState(hidden, REVERSING, diskTemplates);
     expect(viewOf(text)).toMatchObject({ c: 0, h: [0, 2] });
-    const back = await decodeState(text, REVERSING);
+    const back = await decodeState(text, REVERSING, diskTemplates);
     expect(back.view).toEqual({ ...hidden.view, hiddenAgents: [0, 2] });
   });
 
   it("rejects a cells switch other than 0 or 1", async () => {
     const forged = { m: "life", p: {}, s: 1, t: 0, v: { a: [0, 1], c: 2, f: [], l: 0 } };
     const link = `${String(ENGINE_MAJOR_VERSION)}.${base64urlEncode(utf8Encode(JSON.stringify(forged)))}`;
-    await expect(decodeState(link, REVERSING)).rejects.toBeInstanceOf(UrlStateError);
+    await expect(decodeState(link, REVERSING, diskTemplates)).rejects.toBeInstanceOf(UrlStateError);
   });
 
   for (const item of cases.malformed) {
     it(`rejects a malformed link: ${item.name}`, async () => {
-      await expect(decodeState(item.text, REVERSING)).rejects.toBeInstanceOf(UrlStateError);
+      await expect(decodeState(item.text, REVERSING, diskTemplates)).rejects.toBeInstanceOf(UrlStateError);
     });
   }
 
@@ -309,17 +308,17 @@ describe("the shareable url state", () => {
       throw new Error("no golden state");
     }
     const state = fromGolden(first);
-    await expect(encodeState({ ...state, seed: 1.5 }, REVERSING)).rejects.toBeInstanceOf(
+    await expect(encodeState({ ...state, seed: 1.5 }, REVERSING, diskTemplates)).rejects.toBeInstanceOf(
       UrlStateError,
     );
-    await expect(encodeState({ ...state, tick: -1 }, REVERSING)).rejects.toBeInstanceOf(
+    await expect(encodeState({ ...state, tick: -1 }, REVERSING, diskTemplates)).rejects.toBeInstanceOf(
       UrlStateError,
     );
     await expect(
-      encodeState({ ...state, values: { size: Number.NaN } }, REVERSING),
+      encodeState({ ...state, values: { size: Number.NaN } }, REVERSING, diskTemplates),
     ).rejects.toBeInstanceOf(UrlStateError);
     await expect(
-      encodeState({ ...state, model: { id: "Not Valid", kind: "id" } }, REVERSING),
+      encodeState({ ...state, model: { id: "Not Valid", kind: "id" } }, REVERSING, diskTemplates),
     ).rejects.toBeInstanceOf(UrlStateError);
   });
 });
@@ -350,19 +349,19 @@ describe("the three-dimensional view in a link", () => {
   it("round trips mode, drawn axes, clip plane and camera exactly", async () => {
     const shown = firstGolden();
     const state = { ...shown, view: { ...shown.view, fixed: LINK.fixed, world: volumeView() } };
-    const text = await encodeState(state, REVERSING);
+    const text = await encodeState(state, REVERSING, diskTemplates);
     expect(viewOf(text)).toMatchObject({ g: LINK.written });
-    const back = await decodeState(text, REVERSING);
+    const back = await decodeState(text, REVERSING, diskTemplates);
     expect(back.view).toEqual(state.view);
-    expect(await encodeState(back, REVERSING)).toBe(text);
+    expect(await encodeState(back, REVERSING, diskTemplates)).toBe(text);
   });
 
   it("writes no three-dimensional view for the slice, so a slice's link is unchanged", async () => {
     const shown = firstGolden();
-    const plain = await encodeState(shown, REVERSING);
+    const plain = await encodeState(shown, REVERSING, diskTemplates);
     const world: WorldView = { ...volumeView(), mode: "slice" };
-    expect(await encodeState({ ...shown, view: { ...shown.view, world } }, REVERSING)).toBe(plain);
-    expect((await decodeState(plain, REVERSING)).view.world).toBeUndefined();
+    expect(await encodeState({ ...shown, view: { ...shown.view, world } }, REVERSING, diskTemplates)).toBe(plain);
+    expect((await decodeState(plain, REVERSING, diskTemplates)).view.world).toBeUndefined();
   });
 
   it("opens a link of a later view version as the slice", async () => {
@@ -372,7 +371,7 @@ describe("the three-dimensional view in a link", () => {
       g: { n: WORLD_VIEW_VERSION + 1, z: "new" },
       l: 0,
     };
-    expect((await decodeState(forgedLink(view), REVERSING)).view.world).toBeUndefined();
+    expect((await decodeState(forgedLink(view), REVERSING, diskTemplates)).view.world).toBeUndefined();
   });
 
   it("rejects a malformed three-dimensional view of its own version", async () => {
@@ -381,14 +380,14 @@ describe("the three-dimensional view in a link", () => {
         expect(
           decodeState(
             forgedLink({ a: [0, 1], f: LINK.goodFixed, g: { ...LINK.good, ...change }, l: 0 }),
-            REVERSING,
+            REVERSING, diskTemplates,
           ),
         ).rejects.toBeInstanceOf(UrlStateError),
       ),
     );
     const read = await decodeState(
       forgedLink({ a: [0, 1], f: LINK.goodFixed, g: LINK.good, l: 0 }),
-      REVERSING,
+      REVERSING, diskTemplates,
     );
     expect(read.view.world?.camera.distance).toBe(LINK.goodDistance);
   });
@@ -400,8 +399,8 @@ describe("the three-dimensional view in a link", () => {
     const shown = firstGolden();
     const world: WorldView = { ...volumeView(), camera: quantised, clip: undefined };
     const back = await decodeState(
-      await encodeState({ ...shown, view: { ...shown.view, world } }, REVERSING),
-      REVERSING,
+      await encodeState({ ...shown, view: { ...shown.view, world } }, REVERSING, diskTemplates),
+      REVERSING, diskTemplates,
     );
     expect(back.view.world?.camera).toEqual(quantised);
   });
@@ -416,7 +415,7 @@ describe("the three-dimensional view in a link", () => {
     await Promise.all(
       broken.map(async (world) =>
         expect(
-          encodeState({ ...shown, view: { ...shown.view, world } }, REVERSING),
+          encodeState({ ...shown, view: { ...shown.view, world } }, REVERSING, diskTemplates),
         ).rejects.toBeInstanceOf(UrlStateError),
       ),
     );
@@ -437,10 +436,10 @@ describe("the three-dimensional view in a link", () => {
     }));
     await Promise.all(
       states.map(async (state) => {
-        const text = await encodeState(state, REVERSING);
+        const text = await encodeState(state, REVERSING, diskTemplates);
         expect(text.startsWith(`${String(ENGINE_MAJOR_VERSION)}.`)).toBe(true);
         expect(viewOf(text)).toMatchObject({ s: 1_234_567, u: "interior" });
-        expect(await decodeState(text, REVERSING)).toEqual(state);
+        expect(await decodeState(text, REVERSING, diskTemplates)).toEqual(state);
       }),
     );
     const forged = {
@@ -453,7 +452,7 @@ describe("the three-dimensional view in a link", () => {
     await expect(
       decodeState(
         `${String(ENGINE_MAJOR_VERSION)}.${base64urlEncode(utf8Encode(JSON.stringify(forged)))}`,
-        REVERSING,
+        REVERSING, diskTemplates,
       ),
     ).rejects.toBeInstanceOf(UrlStateError);
   });
@@ -469,21 +468,21 @@ describe("the editor's views in a link", () => {
   it("round trips the views shown and writes none for the window's default", async () => {
     const decoded = await Promise.all(
       ["b", "t", "p", "bt", "bp", "tp", "btp"].map(async (panes) => {
-        const text = await encodeState({ ...state, view: { ...state.view, panes } }, REVERSING);
+        const text = await encodeState({ ...state, view: { ...state.view, panes } }, REVERSING, diskTemplates);
 
-        return (await decodeState(text, REVERSING)).view.panes;
+        return (await decodeState(text, REVERSING, diskTemplates)).view.panes;
       }),
     );
     expect(decoded).toEqual(["b", "t", "p", "bt", "bp", "tp", "btp"]);
-    expect(await encodeState(state, REVERSING)).toBe(golden.encoded);
-    expect((await decodeState(golden.encoded, REVERSING)).view.panes).toBeUndefined();
+    expect(await encodeState(state, REVERSING, diskTemplates)).toBe(golden.encoded);
+    expect((await decodeState(golden.encoded, REVERSING, diskTemplates)).view.panes).toBeUndefined();
   });
 
   it("refuses views out of order, repeated, unknown or none", async () => {
     await Promise.all(
       ["", "tb", "bb", "x", "btpb"].map(async (panes) => {
         await expect(
-          encodeState({ ...state, view: { ...state.view, panes } }, REVERSING),
+          encodeState({ ...state, view: { ...state.view, panes } }, REVERSING, diskTemplates),
         ).rejects.toThrow(UrlStateError);
       }),
     );
@@ -528,9 +527,9 @@ describe("an edited document in a link", () => {
     values: { density: 0.25, gusts: ADDED_VALUE, size: 32 },
   };
 
-  it("round trips the template's id and the edited document through the real compression", async () => {
-    const text = await encodeState(state, deflateCodec);
-    const decoded = await decodeState(text, deflateCodec);
+  it("round trips the template's id and the edited document", async () => {
+    const text = await encodeState(state, deflateCodec, diskTemplates);
+    const decoded = await decodeState(text, deflateCodec, diskTemplates);
     if (decoded.model.kind !== "document") {
       throw new Error(`the link opened a ${decoded.model.kind} model`);
     }
@@ -541,29 +540,19 @@ describe("an edited document in a link", () => {
   });
 
   it("leaves the link of a library model as it was, with no document segment", async () => {
-    const text = await encodeState({ ...state, model: { id: "life", kind: "id" } }, deflateCodec);
+    const text = await encodeState({ ...state, model: { id: "life", kind: "id" } }, deflateCodec, diskTemplates);
     expect(text.split(".")).toHaveLength(2);
-    expect((await decodeState(text, deflateCodec)).model).toEqual({ id: "life", kind: "id" });
-  });
-
-  it("refuses a document too large for a link with the link payload's own error", async () => {
-    const heavens = validDocument(fixture("heavens-river", DOCUMENT_VERSION));
-    await expect(
-      encodeState(
-        { ...state, model: { document: heavens, id: "heavens-river", kind: "document" } },
-        deflateCodec,
-      ),
-    ).rejects.toBeInstanceOf(LinkPayloadError);
+    expect((await decodeState(text, deflateCodec, diskTemplates)).model).toEqual({ id: "life", kind: "id" });
   });
 
   it("refuses a link whose document segment is not a valid document", async () => {
-    const text = await encodeState(state, deflateCodec);
+    const text = await encodeState(state, deflateCodec, diskTemplates);
     const [engine, payload] = text.split(".");
     const notDocument = base64urlEncode(
       await deflateCodec.compress(utf8Encode(JSON.stringify({ v: 1 }))),
     );
     await expect(
-      decodeState(`${engine ?? ""}.${payload ?? ""}.${notDocument}`, deflateCodec),
+      decodeState(`${engine ?? ""}.${payload ?? ""}.${notDocument}`, deflateCodec, diskTemplates),
     ).rejects.toBeInstanceOf(UrlStateError);
   });
 });

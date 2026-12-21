@@ -6,6 +6,7 @@ import type { Page } from "@playwright/test";
 import { createModelWorld, createSearch } from "@mearman/motes-wasm";
 import type { EvaluationRecord, SearchOptions } from "@mearman/motes-wasm";
 import { decodeState, deflateCodec, fnv1a64 } from "../src/web/index.ts";
+import { diskTemplates } from "../test/support/documents.ts";
 
 /** The command line's log of `motes search life --param size=8 --param-range density=0.1:0.6 --searcher random --objective density:max --budget 6 --replicates 2 --seed 3 --ticks 5 --batch-size 2 --base-url https://mearman.github.io/motes/`. */
 const CLI_LOG = readFileSync(
@@ -143,7 +144,7 @@ test("a search on a real worker pool writes the sequential log, the command line
   const { hash } = new URL(firstLink);
   await expect.poll(() => new URL(page.url()).hash).toBe(hash);
   // The viewer must show exactly the run the row records: the world the engine builds in Node from the link's model, values and seed, at its tick.
-  const state = await decodeState(hash.slice(RUN_PREFIX.length), deflateCodec);
+  const state = await decodeState(hash.slice(RUN_PREFIX.length), deflateCodec, diskTemplates);
   if (state.model.kind !== "id") {
     throw new Error("a row link names a registered model");
   }

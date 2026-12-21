@@ -13,6 +13,7 @@ import { build as buildLife } from "../examples/typescript/model/life.ts";
 import { checkDocument } from "../src/document/index.ts";
 import type { MotesDocument } from "../src/document/index.ts";
 import { deflateCodec, encodeState, ENGINE_MAJOR_VERSION, fnv1a64 } from "../src/web/index.ts";
+import { diskTemplates } from "../test/support/documents.ts";
 import type { ModelReference, ViewerState } from "../src/web/index.ts";
 import { CODE_HEADINGS, CODE_SEED, CODE_TICKS, codeLink } from "./support/code-links.ts";
 import type { CODE_SOURCES } from "./support/code-links.ts";
@@ -195,7 +196,7 @@ async function runLink(model: Exclude<ModelReference, { kind: "source" }>): Prom
     view: LINK_VIEW,
   };
 
-  return `#/run/${await encodeState(state, deflateCodec)}`;
+  return `#/run/${await encodeState(state, deflateCodec, diskTemplates)}`;
 }
 
 /**

@@ -8,6 +8,7 @@ import {
   encodeState,
   ENGINE_MAJOR_VERSION,
 } from "../src/web/index.ts";
+import { diskTemplates } from "../test/support/documents.ts";
 import type { ViewerState, WorldView } from "../src/web/index.ts";
 import { storeLayout } from "./support/dock.ts";
 import { settleColours } from "./support/settle.ts";
@@ -88,7 +89,7 @@ async function link(dimensions: number, world: WorldView | undefined): Promise<s
     },
   };
 
-  return `/${PREFIX}${await encodeState(state, deflateCodec)}`;
+  return `/${PREFIX}${await encodeState(state, deflateCodec, diskTemplates)}`;
 }
 
 /**
@@ -101,7 +102,7 @@ async function addressState(page: Page): Promise<ViewerState> {
     .poll(() => new URL(page.url()).hash.startsWith(PREFIX), { timeout: ADDRESS_MS })
     .toBe(true);
 
-  return decodeState(new URL(page.url()).hash.slice(PREFIX.length), deflateCodec);
+  return decodeState(new URL(page.url()).hash.slice(PREFIX.length), deflateCodec, diskTemplates);
 }
 
 /**

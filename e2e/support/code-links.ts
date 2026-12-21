@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { deflateCodec, encodeState, ENGINE_MAJOR_VERSION } from "../../src/web/index.ts";
+import { diskTemplates } from "../../test/support/documents.ts";
 import type { ViewerState } from "../../src/web/index.ts";
 
 /** The seed a link to a model written as code holds. */
@@ -97,5 +98,5 @@ export async function codeLink(
     view: { axes: [0, 1], cells: true, fixed: [0, 0], hiddenAgents: [], layer: 0 },
   };
 
-  return `${RUN_PREFIX}${await encodeState(state, deflateCodec)}`;
+  return `${RUN_PREFIX}${await encodeState(state, deflateCodec, diskTemplates)}`;
 }

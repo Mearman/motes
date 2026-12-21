@@ -4,6 +4,7 @@ import { expect } from "@playwright/test";
 import { test } from "./support/stall-diagnostics.ts";
 import type { Page } from "@playwright/test";
 import { decodeState, deflateCodec, encodeState, ENGINE_MAJOR_VERSION } from "../src/web/index.ts";
+import { diskTemplates } from "../test/support/documents.ts";
 import type { ViewOptions } from "../src/web/index.ts";
 import { storeLayout } from "./support/dock.ts";
 
@@ -72,7 +73,7 @@ async function addressView(page: Page): Promise<ViewOptions | undefined> {
     return undefined;
   }
 
-  return (await decodeState(fragment.slice("#/run/".length), deflateCodec)).view;
+  return (await decodeState(fragment.slice("#/run/".length), deflateCodec, diskTemplates)).view;
 }
 
 for (const { id, layer } of MODELS) {
@@ -158,7 +159,7 @@ test("a link hiding an agent layer the model does not have still opens with ever
       layer: 0,
     },
   };
-  await page.goto(`/#/run/${await encodeState(state, deflateCodec)}`);
+  await page.goto(`/#/run/${await encodeState(state, deflateCodec, diskTemplates)}`);
   await expect(page.getByRole("checkbox", { name: /^Boids/u })).toBeChecked({
     timeout: FIRST_FRAME_MS,
   });

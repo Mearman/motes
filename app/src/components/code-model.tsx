@@ -10,6 +10,7 @@ import { useDebounced } from "../hooks/use-debounced.ts";
 import { runHash } from "../route.ts";
 import { LANGUAGE_NAMES, runsOnStage } from "../runtime/code-language.ts";
 import { describeInWorker } from "../runtime/describe-client.ts";
+import { templates } from "../templates.ts";
 import { codeModel } from "../runtime/printed.ts";
 import { createPythonClient } from "../runtime/python-client.ts";
 import type { PrintedModel } from "../runtime/printed.ts";
@@ -186,7 +187,7 @@ export function CodeModel(props: CodeModelProps): ReactElement {
       seed: ran.seed,
       tick: ran.ticks,
     };
-    void replaceAddress(async () => runHash(await encodeState(next, deflateCodec)));
+    void replaceAddress(async () => runHash(await encodeState(next, deflateCodec, templates)));
   }, [onStage, ran, settled, state]);
 
   let standIn: (typeof STAND_INS)[keyof typeof STAND_INS] = STAND_INS.python;

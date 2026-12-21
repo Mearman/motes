@@ -3,6 +3,7 @@ import type { EvaluationRecord, Metrics, ParameterValue, Values } from "@mearman
 import { deflateCodec, encodeState, ENGINE_MAJOR_VERSION, utf8Encode } from "@mearman/motes/web";
 import type { ViewOptions } from "@mearman/motes/web";
 import { runHash } from "../route.ts";
+import { templates } from "../templates.ts";
 import type { Experiment } from "./experiment.ts";
 import { displayDouble, jsonDouble } from "./rust-format.ts";
 
@@ -80,6 +81,7 @@ export function runLinker(
         view: run.view,
       },
       deflateCodec,
+      templates,
     );
 
     return `${base}${runHash(state)}`;

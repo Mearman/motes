@@ -3,6 +3,7 @@ import { diagnosedIn, observe, test } from "./support/stall-diagnostics.ts";
 import type { BrowserType, Locator, Page } from "@playwright/test";
 import { createModelWorld } from "@mearman/motes-wasm";
 import { BYTES_PER_INSTANCE, decodeState, defaultCamera, deflateCodec } from "../src/web/index.ts";
+import { diskTemplates } from "../test/support/documents.ts";
 import type { ViewerState, WorldView } from "../src/web/index.ts";
 import { isEngineName, launchOptionsFor } from "./engine-launch.ts";
 import { storeLayout } from "./support/dock.ts";
@@ -71,7 +72,7 @@ async function addressState(page: Page): Promise<ViewerState> {
     .poll(() => new URL(page.url()).hash.startsWith(PREFIX), { timeout: ADDRESS_MS })
     .toBe(true);
 
-  return decodeState(new URL(page.url()).hash.slice(PREFIX.length), deflateCodec);
+  return decodeState(new URL(page.url()).hash.slice(PREFIX.length), deflateCodec, diskTemplates);
 }
 
 /**

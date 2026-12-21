@@ -4,6 +4,7 @@ import type { ModelDefinition } from "@mearman/motes-wasm";
 import { decodeState, deflateCodec, encodeState, UrlStateVersionError } from "@mearman/motes/web";
 import type { ViewSelection, WorkerResponse } from "@mearman/motes/web";
 import { findModel } from "../src/catalogue.ts";
+import { templates } from "../src/templates.ts";
 import { createRunner } from "../src/runner.ts";
 import { renderThumbnail, THUMBNAIL_SIDE } from "../src/thumbnail.ts";
 import { completeState, defaultState } from "../src/viewer-state.ts";
@@ -186,7 +187,11 @@ describe("thumbnails and link states", () => {
 
   it("encodes the default state of a model and opens it again", async () => {
     const state = defaultState(life);
-    const decoded = await decodeState(await encodeState(state, deflateCodec), deflateCodec);
+    const decoded = await decodeState(
+      await encodeState(state, deflateCodec, templates),
+      deflateCodec,
+      templates,
+    );
     expect(completeState(life, decoded)).toEqual(state);
   });
 
@@ -198,7 +203,7 @@ describe("thumbnails and link states", () => {
   it("tells a link from another engine version apart", async () => {
     const state = { ...defaultState(life), engine: OTHER_ENGINE };
     await expect(
-      decodeState(await encodeState(state, deflateCodec), deflateCodec),
+      decodeState(await encodeState(state, deflateCodec, templates), deflateCodec, templates),
     ).rejects.toBeInstanceOf(UrlStateVersionError);
   });
 });

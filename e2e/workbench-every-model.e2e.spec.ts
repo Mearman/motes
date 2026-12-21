@@ -4,6 +4,7 @@ import type { Collector } from "./support/stall-diagnostics.ts";
 import type { Page } from "@playwright/test";
 import { createModelWorld, listModels } from "@mearman/motes-wasm";
 import { decodeState, deflateCodec, encodeState, fnv1a64 } from "../src/web/index.ts";
+import { diskTemplates } from "../test/support/documents.ts";
 import type { ViewerState } from "../src/web/index.ts";
 import { bitsOf, readBaselines } from "../test/support/baselines.ts";
 import type { Baseline } from "../test/support/baselines.ts";
@@ -66,7 +67,7 @@ const REGISTERED = listModels();
 async function stateOf(url: string): Promise<ViewerState | undefined> {
   const { hash } = new URL(url);
 
-  return hash.startsWith(PREFIX) ? decodeState(hash.slice(PREFIX.length), deflateCodec) : undefined;
+  return hash.startsWith(PREFIX) ? decodeState(hash.slice(PREFIX.length), deflateCodec, diskTemplates) : undefined;
 }
 
 /** A run of a registered model in Node: what the page's world is compared with. */
@@ -246,7 +247,7 @@ for (const { id, title } of REGISTERED) {
       if (state === undefined) {
         throw new Error("the address holds no state");
       }
-      const link = await encodeState({ ...state, tick: baseline.ticks }, deflateCodec);
+      const link = await encodeState({ ...state, tick: baseline.ticks }, deflateCodec, diskTemplates);
       await page.goto(`./${PREFIX}${link}`);
       await expect(page.getByTestId("metrics")).toContainText(`Tick ${String(baseline.ticks)}`);
       await expect(shown).toHaveText(
