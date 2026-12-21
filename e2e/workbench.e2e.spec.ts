@@ -36,6 +36,8 @@ const NARROW = { height: 800, width: 375 };
 const WIDE = { height: 900, width: 1440 };
 /** How long a page may take to show its heading: a lazily loaded page on a loaded machine is slow, so this only guards against a hang. */
 const PAGE_OPEN_MS = 30_000;
+/** How far on from the page's own time its clock is paused: the page's time keeps running until it is, so this only has to be more than a load can take between reading it and pausing. */
+const PAUSE_AHEAD_MS = 10_000;
 /** The WCAG levels the accessibility check holds every page to. */
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 /** How much of each offending element's markup a violation shows, enough to tell what it is. */
@@ -232,6 +234,28 @@ test("the command palette opens with Ctrl+K and runs a command", async ({ page }
   await search.fill("dark colour scheme");
   await page.keyboard.press("Enter");
   expect(await drawnScheme(page)).toBe("dark");
+});
+
+test("the command palette opened again while it is still closing starts with an empty search", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await open(page, ROUTES[0]);
+  await page.keyboard.press("Control+K");
+  const search = page.getByRole("textbox", { name: "Search commands and models" });
+  await expect(search).toBeFocused();
+  await search.fill("flock");
+  // The page's clock stops, so the palette's closing transition has not ended however long the test takes, as for a person who opens the palette again at once.
+  const now = await page.evaluate<number>("Date.now()");
+  await page.clock.pauseAt(new Date(now + PAUSE_AHEAD_MS));
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Control+K");
+  await expect(search).toHaveValue("");
+  await page.clock.resume();
+  await search.focus();
+  await page.keyboard.type("ant");
+  await expect(search).toHaveValue("ant");
+  await expect(page.getByText("No command or model matches.")).toHaveCount(0);
 });
 
 /** The ways a keyboard gives the question mark: the character a layout gives without Shift, and Shift with the key that bears it on a US or UK layout. */
