@@ -3,10 +3,18 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { checkDocument, documentHash } from "@mearman/motes/document";
 import type { MotesDocument } from "@mearman/motes/document";
-import { encodeState, deflateCodec } from "@mearman/motes/web";
+import {
+  base64urlDecode,
+  base64urlEncode,
+  deflateCodec,
+  encodeState,
+  utf8Decode,
+  utf8Encode,
+} from "@mearman/motes/web";
 import type { ViewerState } from "@mearman/motes/web";
 import { findModel } from "../src/catalogue.ts";
 import { openRoute } from "../src/open.ts";
+import { templates } from "../src/templates.ts";
 import { defaultState } from "../src/viewer-state.ts";
 
 const life = findModel("life");
@@ -18,6 +26,8 @@ const LATER_TICK = 40;
 const BAD_SIZE = -1;
 const CODE_SEED = 7;
 const CODE_TICK = 25;
+/** A template version no release had: sixteen hex digits that are not the hash of the life template. */
+const OTHER_TEMPLATE_VERSION = "0000000000000000";
 
 /**
  * A model written as code outside the block dialect, read from the examples.
@@ -31,7 +41,7 @@ function example(...path: readonly string[]): string {
 async function run(
   state: Parameters<typeof encodeState>[0],
 ): Promise<Parameters<typeof openRoute>[0]> {
-  return { kind: "run", state: await encodeState(state, deflateCodec) };
+  return { kind: "run", state: await encodeState(state, deflateCodec, templates) };
 }
 
 describe("opening a route", () => {
@@ -146,5 +156,44 @@ describe("opening a link to an edited model", () => {
       }),
     );
     expect(opened.kind).toBe("problem");
+  });
+
+  it("opens an edit of heavens-river, whose whole document is longer than a link holds", async () => {
+    const template = await templates("heavens-river");
+    const model = findModel("heavens-river");
+    if (template === undefined || model === undefined) {
+      throw new Error("the library has no heavens-river template");
+    }
+    const document: MotesDocument = {
+      ...template,
+      setup: { ...template.setup, salt: template.setup.salt + 1 },
+    };
+    const opened = await openRoute(
+      await run({ ...defaultState(model), model: { document, id: model.id, kind: "document" } }),
+    );
+    expect(opened.kind === "open" ? opened.document : opened).toEqual(document);
+  });
+
+  it("says a link made from another release's template is from another version", async () => {
+    const link = await run({
+      ...defaultState(life),
+      model: { document: editedLife(), id: "life", kind: "document" },
+    });
+    const [engine, payload, edit] = link.state.split(".");
+    const parsed: unknown = JSON.parse(utf8Decode(base64urlDecode(payload ?? "")));
+    if (typeof parsed !== "object" || parsed === null) {
+      throw new Error("the link's payload is not an object");
+    }
+    // The payload as a link made from another release's life template spells it: the same keys, with that template's version.
+    const older = base64urlEncode(
+      utf8Encode(JSON.stringify({ ...parsed, b: OTHER_TEMPLATE_VERSION })),
+    );
+    const opened = await openRoute({
+      kind: "run",
+      state: [engine, older, edit].join("."),
+    });
+    expect(opened.kind === "problem" ? opened.title : opened.kind).toBe(
+      "This link is from another version",
+    );
   });
 });

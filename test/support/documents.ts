@@ -1,6 +1,7 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { DOCUMENT_VERSION } from "../../src/document/index.ts";
+import { checkDocument, DOCUMENT_VERSION } from "../../src/document/index.ts";
+import type { TemplateSource } from "../../src/web/index.ts";
 
 /** The directory of document fixtures: one subdirectory per format version that is no longer the current one, each holding documents written by that version of the library. */
 export const FIXTURES = join(import.meta.dirname, "..", "fixtures", "document");
@@ -131,3 +132,28 @@ export function readAt(root: unknown, path: readonly Step[]): unknown {
     throw new Error(`the path step ${String(step)} does not lead into the value`);
   }, root);
 }
+
+/**
+ * A template document by its model's id, read from `src/models/documents` and checked, as the app's own template source finds it.
+ * @param id - The model's id.
+ * @returns The template, or undefined when no model of that id has one.
+ * @throws Error when the template is not a valid document.
+ */
+export const diskTemplates: TemplateSource = async (id) => {
+  const file = join(TEMPLATES, `${id}.json`);
+  if (!existsSync(file)) {
+    return Promise.resolve(undefined);
+  }
+  const checked = checkDocument(parseJson(readFileSync(file, "utf8")));
+  if (!checked.ok) {
+    throw new Error(`the template ${id} is not valid: ${JSON.stringify(checked.diagnostics)}`);
+  }
+
+  return Promise.resolve(checked.document);
+};
+
+/**
+ * A source that has no templates, so an edited document is linked whole, as a link of a model with no template is.
+ * @returns Undefined for every id.
+ */
+export const noTemplates: TemplateSource = async () => Promise.resolve(undefined);
