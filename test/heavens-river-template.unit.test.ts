@@ -36,9 +36,7 @@ if (baseline === undefined) {
   throw new Error("the manifest holds no baseline of heavens-river");
 }
 
-/** How many worlds the comparison steps for each tick: the printed template and the registered model. */
-const WORLDS_STEPPED = 2;
-/** How many times the engine's own cost of a tick the comparison costs for each tick of each world it steps, taken as the slowest of repeated runs on an idle host: stepping is most of it, so hashing fewer ticks would not change the budget's shape. */
+/** How many times the cost of a tick in the corpus the comparison costs for each tick, taken as the slowest of repeated runs on an idle host: it steps the printed template and the registered model together and hashes their snapshots, and stepping is most of it, so hashing fewer ticks would not change the budget's shape. */
 const COMPARISON_FACTOR = 1.5;
 
 /**
@@ -62,10 +60,7 @@ describe("the template of Heaven's River printed as TypeScript", () => {
   it(
     "reaches the registered model's snapshot at every compared tick, and the baseline's metrics to the bit",
     {
-      timeout: budgetFor(
-        baseline.ticks * WORLDS_STEPPED,
-        msPerTick("heavens-river") * COMPARISON_FACTOR,
-      ),
+      timeout: budgetFor(baseline.ticks, msPerTick("heavens-river") * COMPARISON_FACTOR),
     },
     () => {
       using world = built(baseline.seed);
@@ -92,10 +87,7 @@ describe("the template of Heaven's River printed as TypeScript", () => {
   it(
     "builds the registered model's world from chosen values, and refuses a value outside its range",
     {
-      timeout: budgetFor(
-        CHOSEN.ticks * WORLDS_STEPPED,
-        msPerTick("heavens-river") * COMPARISON_FACTOR,
-      ),
+      timeout: budgetFor(CHOSEN.ticks, msPerTick("heavens-river") * COMPARISON_FACTOR),
     },
     () => {
       using world = built(CHOSEN.seed, CHOSEN.values);

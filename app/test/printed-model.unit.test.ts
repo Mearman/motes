@@ -13,8 +13,6 @@ const SEED = 7;
 const TICKS = 25;
 /** How many worlds a test runs for the ticks: the printed one and the registered model. */
 const WORLDS_RUN = 2;
-/** How many times the engine's own cost of a tick the test costs for each tick of each world it runs, taken as the slowest of repeated runs on an idle host over every model: the printed program is loaded as a module first. */
-const PRINTED_FACTOR = 7.5;
 /** The models the test runs. */
 const MODELS = ["life", "forest-fire", "flocking"] as const;
 
@@ -37,7 +35,7 @@ function documentOf(id: string): ReturnType<typeof printTypeScript> {
 describe("a model's printed TypeScript", () => {
   it.each(MODELS)(
     "loads %s and builds the registered model's world",
-    { timeout: budgetFor(TICKS * WORLDS_RUN, Math.max(...MODELS.map(msPerTick)) * PRINTED_FACTOR) },
+    { timeout: budgetFor(TICKS * WORLDS_RUN, Math.max(...MODELS.map(msPerTick))) },
     async (id) => {
       const build = await loadPrintedModel(documentOf(id).text);
       using printed = build(SEED);

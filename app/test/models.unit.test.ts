@@ -12,7 +12,7 @@ const TICK = 3;
 /** How many times the test builds the picture at the tick: on opening and after seeking away and back. */
 const SEEKS = 2;
 const WARM_UP_TICKS = 20;
-/** How many times the engine's own cost of a tick a tick costs through the viewer's runner, taken as the slowest of repeated runs on an idle host over every model: the runner builds the world, steps it to the tick asked for and draws the frame. */
+/** How many times the cost of a tick of the model in model-costs.ts a tick costs through the viewer's runner, taken as the slowest of repeated runs on an idle host over every model: the runner builds the world, steps it to the tick asked for and draws the frame. */
 const RUNNER_FACTOR = 2;
 const PIXEL_BYTES = 4;
 /** The least share of a thumbnail that is not its commonest colour: a few cells off a flat field, as a model with a sparse world has, still show it. */

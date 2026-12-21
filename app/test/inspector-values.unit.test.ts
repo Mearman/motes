@@ -9,8 +9,8 @@ import { msPerTick } from "../../test/support/model-costs.ts";
 
 /** The ticks a model runs before its cells are inspected: far enough that agents have moved off their starting cells. */
 const TICKS = 12;
-/** How many times the engine's own cost of a tick the test costs for each tick it runs, taken as the slowest of repeated runs on an idle host over every model: the runner steps the world, draws its picture and inspects it. */
-const INSPECT_FACTOR = 1;
+/** How many times the cost of a tick of the model in model-costs.ts the test costs for each tick it runs, taken as the slowest of repeated runs on an idle host over every model: the runner steps the world, draws its picture and inspects it. */
+const INSPECT_FACTOR = 6;
 /** How many entries of the picture are inspected: spread over the whole picture, so cells with and without agents are both read. */
 const SAMPLE = 48;
 /** What no inspector may ever display for a value. */

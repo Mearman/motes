@@ -33,7 +33,7 @@ const POOL = 3;
 const PLANE = 2;
 /** The categorical class flocking draws its boids in. */
 const BOID_CLASS = 2;
-/** How many times the engine's own cost of a tick the recomputation of the goldens costs for each tick of each model it runs, taken as the slowest of repeated runs on an idle host: it steps every registered model to its baseline at every stored seed through a model world, and runs every golden search. */
+/** How many times the cost of a tick of the model in model-costs.ts the recomputation of the goldens costs for each tick of each model it runs, taken as the slowest of repeated runs on an idle host: it steps every registered model to its baseline at every stored seed through a model world, and runs every golden search. */
 const GOLDEN_FACTOR = 0.1;
 /** What one tick of a model world costs on an idle host in milliseconds, taken as the slowest of repeated runs there over these tests. */
 const MS_PER_TICK = 8;
