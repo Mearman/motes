@@ -170,17 +170,24 @@ async function step(page: Page, ticks: number): Promise<void> {
 /** What a fresh browser shows for the link. */
 interface Reopened {
   readonly digest: string;
-  readonly typescript: string;
+  /** The TypeScript line that holds each text looked for, in the order looked for. */
+  readonly lines: readonly string[];
 }
 
 /**
- * Opens a link in a fresh browser of an engine, with nothing kept from the page that copied it, and reads the world's digest and the TypeScript the editor shows.
+ * Opens a link in a fresh browser of an engine, with nothing kept from the page that copied it, and reads the world's digest and the TypeScript lines that hold some texts. The code view draws only the lines near what it shows, so it is paged to each.
  * @param name - Playwright's name for the engine.
  * @param baseURL - The address the app is served at.
  * @param link - The link.
- * @returns The digest and the TypeScript.
+ * @param texts - Texts each found on exactly one line of the TypeScript.
+ * @returns The digest and the lines.
  */
-async function openIn(name: string, baseURL: string, link: string): Promise<Reopened> {
+async function openIn(
+  name: string,
+  baseURL: string,
+  link: string,
+  texts: readonly string[],
+): Promise<Reopened> {
   const engine = ENGINES[name];
   if (engine === undefined || !isEngineName(name)) {
     throw new Error(`MOTES_BROWSERS names an unknown engine ${name}`);
@@ -198,12 +205,15 @@ async function openIn(name: string, baseURL: string, link: string): Promise<Reop
       });
       const digest = await shownDigest(page);
       await showView(page, "TypeScript");
-      const typescript =
-        (await viewFrame(page, "TypeScript")
-          .getByRole("textbox", { name: "TypeScript" })
-          .textContent()) ?? "";
+      const lines = await texts.reduce<Promise<readonly string[]>>(async (previous, text) => {
+        const found = await previous;
+        await pageTo(page, text);
+        const line = viewFrame(page, "TypeScript").locator(".cm-line").filter({ hasText: text });
 
-      return { digest, typescript };
+        return [...found, await line.innerText()];
+      }, Promise.resolve([]));
+
+      return { digest, lines };
     });
   } finally {
     await browser.close();
@@ -214,11 +224,16 @@ async function openIn(name: string, baseURL: string, link: string): Promise<Reop
  * Opens a link in a fresh browser of each engine `MOTES_BROWSERS` names, one engine at a time, so no two run at once.
  * @param baseURL - The address the app is served at.
  * @param link - The link.
+ * @param texts - Texts each found on exactly one line of the TypeScript, in the order they appear.
  * @returns What each engine shows, in the order of the names.
  */
-async function openEach(baseURL: string, link: string): Promise<readonly Reopened[]> {
+async function openEach(
+  baseURL: string,
+  link: string,
+  texts: readonly string[],
+): Promise<readonly Reopened[]> {
   return requested.reduce<Promise<readonly Reopened[]>>(
-    async (previous, name) => [...(await previous), await openIn(name, baseURL, link)],
+    async (previous, name) => [...(await previous), await openIn(name, baseURL, link, texts)],
     Promise.resolve([]),
   );
 }
@@ -301,12 +316,12 @@ for (const view of VIEWS) {
       );
       expect(state.tick).toBe(STEPS);
 
-      const opened = await openEach(baseURL, link);
+      const opened = await openEach(baseURL, link, [`.setup(${PRINTED_SALT.to}`]);
       expect(
         Object.fromEntries(requested.map((name, index) => [name, opened[index]?.digest])),
       ).toEqual(Object.fromEntries(requested.map((name) => [name, edited])));
       for (const reopened of opened) {
-        expect(reopened.typescript).toContain(`.setup(${PRINTED_SALT.to}`);
+        expect(reopened.lines).toEqual([expect.stringContaining(`.setup(${PRINTED_SALT.to}`)]);
       }
     },
   );
@@ -357,13 +372,15 @@ test(
     );
     expect(state.tick).toBe(STEPS);
 
-    const opened = await openEach(baseURL, link);
+    const opened = await openEach(baseURL, link, [HEAVENS_COMMENT, `.setup(${HEAVENS_SALT.to}`]);
     expect(
       Object.fromEntries(requested.map((name, index) => [name, opened[index]?.digest])),
     ).toEqual(Object.fromEntries(requested.map((name) => [name, edited])));
     for (const reopened of opened) {
-      expect(reopened.typescript).toContain(`.setup(${HEAVENS_SALT.to}`);
-      expect(reopened.typescript).toContain(HEAVENS_COMMENT);
+      expect(reopened.lines).toEqual([
+        expect.stringContaining(HEAVENS_COMMENT),
+        expect.stringContaining(`.setup(${HEAVENS_SALT.to}`),
+      ]);
     }
   },
 );
