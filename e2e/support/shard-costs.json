@@ -1569,6 +1569,181 @@
     "firefox": 4.8,
     "webkit": 9.1
   },
+  "parameter-shape.e2e.spec.ts › Ant foraging keeps running when a parameter changes its space, and when its defaults are restored": {
+    "chromium": 4.7,
+    "firefox": 7.8,
+    "webkit": 7.9
+  },
+  "parameter-shape.e2e.spec.ts › Canal builders keeps running when a parameter changes its space, and when its defaults are restored": {
+    "chromium": 9.2,
+    "firefox": 7.1,
+    "webkit": 12.9
+  },
+  "parameter-shape.e2e.spec.ts › Droplets keeps running when a parameter changes its space, and when its defaults are restored": {
+    "chromium": 9.8,
+    "firefox": 11,
+    "webkit": 11.7
+  },
+  "parameter-shape.e2e.spec.ts › Erosion keeps running when a parameter changes its space, and when its defaults are restored": {
+    "chromium": 6.3,
+    "firefox": 11.3,
+    "webkit": 9.7
+  },
+  "parameter-shape.e2e.spec.ts › Evolution keeps running when a parameter changes its space, and when its defaults are restored": {
+    "chromium": 6.7,
+    "firefox": 11.4,
+    "webkit": 11.8
+  },
+  "parameter-shape.e2e.spec.ts › Fire succession keeps running when a parameter changes its space, and when its defaults are restored": {
+    "chromium": 7.5,
+    "firefox": 10.7,
+    "webkit": 12.4
+  },
+  "parameter-shape.e2e.spec.ts › Flocking keeps running when a parameter changes its space, and when its defaults are restored": {
+    "chromium": 5.6,
+    "firefox": 10.3,
+    "webkit": 11.7
+  },
+  "parameter-shape.e2e.spec.ts › Forest fire keeps running when a parameter changes its space, and when its defaults are restored": {
+    "chromium": 12.5,
+    "firefox": 10.7,
+    "webkit": 8.7
+  },
+  "parameter-shape.e2e.spec.ts › Game of Life keeps running when a parameter changes its space, and when its defaults are restored": {
+    "chromium": 8.9,
+    "firefox": 8.8,
+    "webkit": 15.5
+  },
+  "parameter-shape.e2e.spec.ts › Heat diffusion keeps running when a parameter changes its space, and when its defaults are restored": {
+    "chromium": 10.2,
+    "firefox": 12.6,
+    "webkit": 8.6
+  },
+  "parameter-shape.e2e.spec.ts › Heat seekers keeps running when a parameter changes its space, and when its defaults are restored": {
+    "chromium": 7.5,
+    "firefox": 12.6,
+    "webkit": 10.7
+  },
+  "parameter-shape.e2e.spec.ts › Heaven's River keeps running when a parameter changes its space, and when its defaults are restored": {
+    "chromium": 6.2,
+    "firefox": 7.6,
+    "webkit": 12.6
+  },
+  "parameter-shape.e2e.spec.ts › Life in four dimensions keeps running when a parameter changes its space, and when its defaults are restored": {
+    "chromium": 9.3,
+    "firefox": 9.7,
+    "webkit": 20.6
+  },
+  "parameter-shape.e2e.spec.ts › Life in three dimensions keeps running when a parameter changes its space, and when its defaults are restored": {
+    "chromium": 10.9,
+    "firefox": 9.8,
+    "webkit": 15.4
+  },
+  "parameter-shape.e2e.spec.ts › Light competition keeps running when a parameter changes its space, and when its defaults are restored": {
+    "chromium": 8.8,
+    "firefox": 10.7,
+    "webkit": 17.1
+  },
+  "parameter-shape.e2e.spec.ts › Particles keeps running when a parameter changes its space, and when its defaults are restored": {
+    "chromium": 12.7,
+    "firefox": 15.6,
+    "webkit": 22.7
+  },
+  "parameter-shape.e2e.spec.ts › Percolation keeps running when a parameter changes its space, and when its defaults are restored": {
+    "chromium": 7.5,
+    "firefox": 15.7,
+    "webkit": 10.7
+  },
+  "parameter-shape.e2e.spec.ts › Planet keeps running when a parameter changes its space, and when its defaults are restored": {
+    "chromium": 7.4,
+    "firefox": 12,
+    "webkit": 8.2
+  },
+  "parameter-shape.e2e.spec.ts › Predator and prey keeps running when a parameter changes its space, and when its defaults are restored": {
+    "chromium": 7.5,
+    "firefox": 13.3,
+    "webkit": 12.6
+  },
+  "parameter-shape.e2e.spec.ts › Rabbits and grass keeps running when a parameter changes its space, and when its defaults are restored": {
+    "chromium": 6.5,
+    "firefox": 12.2,
+    "webkit": 18.1
+  },
+  "parameter-shape.e2e.spec.ts › Rain flow keeps running when a parameter changes its space, and when its defaults are restored": {
+    "chromium": 6.1,
+    "firefox": 12.7,
+    "webkit": 14.7
+  },
+  "parameter-shape.e2e.spec.ts › Reaction-diffusion keeps running when a parameter changes its space, and when its defaults are restored": {
+    "chromium": 8.3,
+    "firefox": 12.7,
+    "webkit": 16
+  },
+  "parameter-shape.e2e.spec.ts › Reservoir valley keeps running when a parameter changes its space, and when its defaults are restored": {
+    "chromium": 8.4,
+    "firefox": 11,
+    "webkit": 11.9
+  },
+  "parameter-shape.e2e.spec.ts › Sandpile keeps running when a parameter changes its space, and when its defaults are restored": {
+    "chromium": 13.5,
+    "firefox": 10.6,
+    "webkit": 12.2
+  },
+  "parameter-shape.e2e.spec.ts › Seed dispersal keeps running when a parameter changes its space, and when its defaults are restored": {
+    "chromium": 11.1,
+    "firefox": 12.3,
+    "webkit": 6.7
+  },
+  "parameter-shape.e2e.spec.ts › Segregation keeps running when a parameter changes its space, and when its defaults are restored": {
+    "chromium": 14,
+    "firefox": 15.1,
+    "webkit": 10.9
+  },
+  "parameter-shape.e2e.spec.ts › Slime mould keeps running when a parameter changes its space, and when its defaults are restored": {
+    "chromium": 9.4,
+    "firefox": 11.8,
+    "webkit": 8.7
+  },
+  "parameter-shape.e2e.spec.ts › Sugarscape keeps running when a parameter changes its space, and when its defaults are restored": {
+    "chromium": 8.8,
+    "firefox": 10,
+    "webkit": 15.6
+  },
+  "parameter-shape.e2e.spec.ts › Termites keeps running when a parameter changes its space, and when its defaults are restored": {
+    "chromium": 8.4,
+    "firefox": 8.1,
+    "webkit": 11.7
+  },
+  "parameter-shape.e2e.spec.ts › Terrain digging keeps running when a parameter changes its space, and when its defaults are restored": {
+    "chromium": 8.6,
+    "firefox": 9.3,
+    "webkit": 18.4
+  },
+  "parameter-shape.e2e.spec.ts › Traffic keeps running when a parameter changes its space, and when its defaults are restored": {
+    "chromium": 8.9,
+    "firefox": 8.8,
+    "webkit": 14.3
+  },
+  "parameter-shape.e2e.spec.ts › Trails keeps running when a parameter changes its space, and when its defaults are restored": {
+    "chromium": 8.5,
+    "firefox": 9.3,
+    "webkit": 14.1
+  },
+  "parameter-shape.e2e.spec.ts › Virus keeps running when a parameter changes its space, and when its defaults are restored": {
+    "chromium": 8.4,
+    "firefox": 9.1,
+    "webkit": 9.6
+  },
+  "parameter-shape.e2e.spec.ts › Voting keeps running when a parameter changes its space, and when its defaults are restored": {
+    "chromium": 9.7,
+    "firefox": 11.7,
+    "webkit": 9.7
+  },
+  "parameter-shape.e2e.spec.ts › Watershed keeps running when a parameter changes its space, and when its defaults are restored": {
+    "chromium": 9.4,
+    "firefox": 14.8,
+    "webkit": 9.3
+  },
   "pens.e2e.spec.ts › draws the strokes in a box and keeps the box's mode, axes and camera in the address": {
     "chromium": 2.8,
     "firefox": 4.2,
