@@ -175,11 +175,12 @@ describe("opening a link to an edited model", () => {
   });
 
   it("says a link made from another release's template is from another version", async () => {
-    const link = await run({
-      ...defaultState(life),
-      model: { document: editedLife(), id: "life", kind: "document" },
-    });
-    const [engine, payload, edit] = link.state.split(".");
+    const link = await encodeState(
+      { ...defaultState(life), model: { document: editedLife(), id: "life", kind: "document" } },
+      deflateCodec,
+      templates,
+    );
+    const [engine, payload, edit] = link.split(".");
     const parsed: unknown = JSON.parse(utf8Decode(base64urlDecode(payload ?? "")));
     if (typeof parsed !== "object" || parsed === null) {
       throw new Error("the link's payload is not an object");

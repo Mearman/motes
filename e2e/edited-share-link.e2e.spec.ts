@@ -41,10 +41,11 @@ const EDIT_FORM = 2;
 /** Lines of the comment too large for a link, and characters in each: with no repeat for a link to leave out, it needs more than a link holds. */
 const NOISE_LINES = 120;
 const NOISE_LINE_LENGTH = 80;
-/** The multiplier and increment of the linear congruential generator that makes the comment's letters, modulo 2 to the 32. */
+/** The multiplier and increment of the linear congruential generator that makes the comment's letters; its modulus is 2 to the 32. */
 const LCG_MULTIPLIER = 1_664_525;
 const LCG_INCREMENT = 1_013_904_223;
-const LCG_MODULUS = 2 ** 32;
+const LCG_BITS = 32;
+const LCG_MODULUS = 2 ** LCG_BITS;
 const LETTERS = 26;
 const FIRST_LETTER = 97;
 /** The browser engines the link is opened in, by Playwright's name for each, as `MOTES_BROWSERS` limits them. */
@@ -344,7 +345,11 @@ test(
     await expect.poll(async () => copiedLink(page)).toMatch(/#\/run\//u);
     const link = (await copiedLink(page)) ?? "";
     const { payload, third } = payloadOf(link);
-    expect(payload).toMatchObject({ b: expect.stringMatching(VERSION), d: EDIT_FORM, m: "heavens-river" });
+    expect(payload).toMatchObject({
+      b: expect.stringMatching(VERSION),
+      d: EDIT_FORM,
+      m: "heavens-river",
+    });
     expect(third).toBeLessThanOrEqual(MAX_LINK_PAYLOAD_CHARACTERS);
     const state = await stateOf(link);
     expect(state.model.kind === "document" ? state.model.document.setup.salt : undefined).toBe(

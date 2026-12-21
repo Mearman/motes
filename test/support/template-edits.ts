@@ -10,7 +10,14 @@ export interface TemplateEdit {
 }
 
 /** The statement and expression kinds whose `name` is a local variable's, as opposed to a routine's or a field's. */
-const LOCAL_NAME_KINDS: readonly unknown[] = ["append", "assign", "bump", "let", "local", "setItem"];
+const LOCAL_NAME_KINDS: readonly unknown[] = [
+  "append",
+  "assign",
+  "bump",
+  "let",
+  "local",
+  "setItem",
+];
 /** The comment the edit adds to the setup. */
 const COMMENT = "An edit of the template, which the link must carry.";
 /** The id the inserted metric takes, which no template uses. */
@@ -146,10 +153,11 @@ const SINGLE_EDITS: readonly TemplateEdit[] = [
       // A setup without comments or blank lines has no trivia, and one without comments has no lines.
       const trivia = readAt(raw, ["setup", "trivia"]);
       const lines: unknown = trivia === undefined ? undefined : readAt(trivia, ["c"]);
+      const kept: readonly unknown[] = Array.isArray(lines) ? lines : [];
 
       return withValue(raw, ["setup", "trivia"], {
         ...(typeof trivia === "object" ? trivia : {}),
-        c: [...(Array.isArray(lines) ? lines : []), COMMENT],
+        c: [...kept, COMMENT],
       });
     },
   },
@@ -173,7 +181,9 @@ export const TEMPLATE_EDITS: readonly TemplateEdit[] = [
 export function editedTemplate(raw: unknown, edit: TemplateEdit): MotesDocument {
   const checked = checkDocument(edit.apply(raw));
   if (!checked.ok) {
-    throw new Error(`${edit.name} leaves no valid document: ${JSON.stringify(checked.diagnostics)}`);
+    throw new Error(
+      `${edit.name} leaves no valid document: ${JSON.stringify(checked.diagnostics)}`,
+    );
   }
 
   return checked.document;

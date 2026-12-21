@@ -32,7 +32,9 @@ const requested = (process.env.MOTES_BROWSERS ?? Object.keys(ENGINES).join(","))
 async function stateOf(url: string): Promise<ViewerState | undefined> {
   const { hash } = new URL(url);
 
-  return hash.startsWith(PREFIX) ? decodeState(hash.slice(PREFIX.length), deflateCodec, diskTemplates) : undefined;
+  return hash.startsWith(PREFIX)
+    ? decodeState(hash.slice(PREFIX.length), deflateCodec, diskTemplates)
+    : undefined;
 }
 
 /**

@@ -99,38 +99,55 @@ const cases: readonly Case[] = [
   },
 ];
 
-const rows = [];
-for (const entry of cases) {
-  for (const { form, templates } of FORMS) {
-    const state: ViewerState = {
-      engine: ENGINE_MAJOR_VERSION,
-      model: { document: entry.document, id: entry.model, kind: "document" },
-      seed: entry.seed,
-      tick: entry.tick,
-      values: entry.values,
-      view: { axes: [0, 1], cells: true, fixed: [0, 0], hiddenAgents: [], layer: 0 },
-    };
-    let fragment: string;
-    try {
-      fragment = await encodeState(state, deflateCodec, templates);
-    } catch (error) {
-      // A whole template as large as heavens-river's does not fit a link, which is why links are relative to a template.
-      if (form === "whole" && error instanceof LinkPayloadError) {
-        continue;
-      }
-      throw error;
+/**
+ * The fragment of a case in a form.
+ * @param entry - The case.
+ * @param form - The form, by the template source that chooses it.
+ * @returns The fragment, or undefined for a whole document too large for a link.
+ */
+async function fragmentOf(entry: Case, form: (typeof FORMS)[number]): Promise<string | undefined> {
+  const state: ViewerState = {
+    engine: ENGINE_MAJOR_VERSION,
+    model: { document: entry.document, id: entry.model, kind: "document" },
+    seed: entry.seed,
+    tick: entry.tick,
+    values: entry.values,
+    view: { axes: [0, 1], cells: true, fixed: [0, 0], hiddenAgents: [], layer: 0 },
+  };
+  try {
+    return await encodeState(state, deflateCodec, form.templates);
+  } catch (error) {
+    // A whole template as large as heavens-river's does not fit a link, which is why links are relative to a template.
+    if (form.form === "whole" && error instanceof LinkPayloadError) {
+      return undefined;
     }
-    rows.push({
-      document: documentHash(entry.document),
-      form,
-      fragment,
-      model: entry.model,
-      name: `${entry.name}, ${form === "edit" ? "relative to its template" : "whole"}`,
-      seed: entry.seed,
-      tick: entry.tick,
-    });
+    throw error;
   }
 }
+
+const rows = (
+  await Promise.all(
+    cases.flatMap((entry) =>
+      FORMS.map(async (form) => {
+        const fragment = await fragmentOf(entry, form);
+
+        return fragment === undefined
+          ? []
+          : [
+              {
+                document: documentHash(entry.document),
+                form: form.form,
+                fragment,
+                model: entry.model,
+                name: `${entry.name}, ${form.form === "edit" ? "relative to its template" : "whole"}`,
+                seed: entry.seed,
+                tick: entry.tick,
+              },
+            ];
+      }),
+    ),
+  )
+).flat();
 
 writeFileSync(
   join(import.meta.dirname, "..", "test", "fixtures", "document-link-reference.json"),

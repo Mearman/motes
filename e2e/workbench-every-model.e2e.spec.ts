@@ -67,7 +67,9 @@ const REGISTERED = listModels();
 async function stateOf(url: string): Promise<ViewerState | undefined> {
   const { hash } = new URL(url);
 
-  return hash.startsWith(PREFIX) ? decodeState(hash.slice(PREFIX.length), deflateCodec, diskTemplates) : undefined;
+  return hash.startsWith(PREFIX)
+    ? decodeState(hash.slice(PREFIX.length), deflateCodec, diskTemplates)
+    : undefined;
 }
 
 /** A run of a registered model in Node: what the page's world is compared with. */
@@ -247,7 +249,11 @@ for (const { id, title } of REGISTERED) {
       if (state === undefined) {
         throw new Error("the address holds no state");
       }
-      const link = await encodeState({ ...state, tick: baseline.ticks }, deflateCodec, diskTemplates);
+      const link = await encodeState(
+        { ...state, tick: baseline.ticks },
+        deflateCodec,
+        diskTemplates,
+      );
       await page.goto(`./${PREFIX}${link}`);
       await expect(page.getByTestId("metrics")).toContainText(`Tick ${String(baseline.ticks)}`);
       await expect(shown).toHaveText(
