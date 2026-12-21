@@ -8,6 +8,7 @@ import {
   encodeState,
   ENGINE_MAJOR_VERSION,
 } from "../src/web/index.ts";
+import { diskTemplates } from "../test/support/documents.ts";
 import type { ViewerState, ViewMode, ViewOptions } from "../src/web/index.ts";
 import { storeLayout } from "./support/dock.ts";
 import { sphereProgram, walkingProgram } from "./support/pen-programs.ts";
@@ -49,7 +50,7 @@ async function link(source: string, view: ViewOptions): Promise<string> {
     view,
   };
 
-  return `${PREFIX}${await encodeState(state, deflateCodec)}`;
+  return `${PREFIX}${await encodeState(state, deflateCodec, diskTemplates)}`;
 }
 
 /**
@@ -130,7 +131,7 @@ async function addressView(page: Page): Promise<ViewOptions> {
     throw new Error(`the address holds no run: ${fragment}`);
   }
 
-  return (await decodeState(fragment.slice(PREFIX.length), deflateCodec)).view;
+  return (await decodeState(fragment.slice(PREFIX.length), deflateCodec, diskTemplates)).view;
 }
 
 for (const scheme of SCHEMES) {

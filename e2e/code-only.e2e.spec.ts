@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { build as buildLife } from "../examples/typescript/model/life.ts";
 import { decodeState, deflateCodec, fnv1a64 } from "../src/web/index.ts";
+import { diskTemplates } from "../test/support/documents.ts";
 import type { ViewerState } from "../src/web/index.ts";
 import {
   CODE_HEADINGS,
@@ -38,7 +39,7 @@ async function stateOf(url: string): Promise<ViewerState | undefined> {
   const { hash } = new URL(url);
 
   return hash.startsWith(RUN_PREFIX)
-    ? decodeState(hash.slice(RUN_PREFIX.length), deflateCodec)
+    ? decodeState(hash.slice(RUN_PREFIX.length), deflateCodec, diskTemplates)
     : undefined;
 }
 

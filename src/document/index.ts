@@ -27,13 +27,19 @@ export type { Span } from "./print-writer.ts";
 export { pathAt, printPython, printTypeScript, spansOf } from "./print.ts";
 export {
   decodeDocumentPayload,
+  decodeTemplateEdit,
   deflateBound,
   encodeDocumentPayload,
+  encodeTemplateEdit,
   LinkPayloadError,
   MAX_COMPRESSED_BYTES,
+  MAX_LINK_DOCUMENT_CHARACTERS,
   MAX_LINK_PAYLOAD_CHARACTERS,
   payloadCharactersBound,
+  templateEdit,
+  templateVersion,
 } from "./link.ts";
+export type { TemplateEditStep } from "./link.ts";
 export { DocumentVersionError, MIGRATIONS, migrateDocument } from "./migrations.ts";
 export type { Migration } from "./migrations.ts";
 export {

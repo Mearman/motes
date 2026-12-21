@@ -2,6 +2,7 @@ import { expect } from "@playwright/test";
 import { test } from "./support/stall-diagnostics.ts";
 import type { Page } from "@playwright/test";
 import { decodeState, deflateCodec } from "../src/web/index.ts";
+import { diskTemplates } from "../test/support/documents.ts";
 import type { ViewerState } from "../src/web/index.ts";
 
 const DESKTOP = { height: 900, width: 1440 } as const;
@@ -46,7 +47,7 @@ async function open(page: Page): Promise<void> {
 async function stateOf(page: Page): Promise<ViewerState | undefined> {
   const { hash } = new URL(page.url());
 
-  return hash.startsWith(PREFIX) ? decodeState(hash.slice(PREFIX.length), deflateCodec) : undefined;
+  return hash.startsWith(PREFIX) ? decodeState(hash.slice(PREFIX.length), deflateCodec, diskTemplates) : undefined;
 }
 
 /**

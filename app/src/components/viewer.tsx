@@ -9,6 +9,7 @@ import type { ModelDefinition } from "@mearman/motes-wasm";
 import { replaceAddress } from "../hooks/replace-address.ts";
 import { useDebounced } from "../hooks/use-debounced.ts";
 import { useRunner } from "../hooks/use-runner.ts";
+import { templates } from "../templates.ts";
 import { runHash } from "../route.ts";
 import { useLinkPanes } from "../document-editor/pane-choice.ts";
 import { shownModel, valuesFor } from "../runtime/printed.ts";
@@ -82,7 +83,7 @@ function ownsKey(target: EventTarget | null, key: string): boolean {
  */
 async function writeStateAddress(state: ViewerState): Promise<LinkReadiness> {
   try {
-    await replaceAddress(async () => runHash(await encodeState(state, deflateCodec)));
+    await replaceAddress(async () => runHash(await encodeState(state, deflateCodec, templates)));
   } catch (error) {
     if (error instanceof LinkPayloadError) {
       return {

@@ -1,10 +1,17 @@
 import type { MotesDocument } from "@mearman/motes/document";
 import type { ModelDefinition } from "@mearman/motes-wasm";
-import { decodeState, deflateCodec, UrlStateError, UrlStateVersionError } from "@mearman/motes/web";
+import {
+  decodeState,
+  deflateCodec,
+  UrlStateError,
+  UrlStateTemplateError,
+  UrlStateVersionError,
+} from "@mearman/motes/web";
 import type { ViewerState } from "@mearman/motes/web";
 import { findModel as registered } from "./catalogue.ts";
 import type { CodeLanguage } from "./document-editor/controller.ts";
 import { codeLanguageOf } from "./runtime/code-language.ts";
+import { templates } from "./templates.ts";
 import type { Route } from "./route.ts";
 import { printedModel, shownModel, valuesFor } from "./runtime/printed.ts";
 import { completeState, defaultState } from "./viewer-state.ts";
@@ -49,9 +56,9 @@ export async function openRoute(route: Extract<Route, { kind: "model" | "run" }>
   }
   let stored: ViewerState;
   try {
-    stored = await decodeState(route.state, deflateCodec);
+    stored = await decodeState(route.state, deflateCodec, templates);
   } catch (error) {
-    if (error instanceof UrlStateVersionError) {
+    if (error instanceof UrlStateVersionError || error instanceof UrlStateTemplateError) {
       return problem("This link is from another version", error.message);
     }
     if (error instanceof UrlStateError) {

@@ -31,10 +31,17 @@ export {
   encodeState,
   quantiseCamera,
   UrlStateError,
+  UrlStateTemplateError,
   UrlStateVersionError,
   WORLD_VIEW_VERSION,
 } from "./url-state.ts";
-export type { ByteCodec, ModelReference, ViewerState, ViewOptions } from "./url-state.ts";
+export type {
+  ByteCodec,
+  ModelReference,
+  TemplateSource,
+  ViewerState,
+  ViewOptions,
+} from "./url-state.ts";
 export { utf8Decode, utf8Encode } from "./utf8.ts";
 export { createTimeTravel } from "./time-travel.ts";
 export type { TimeTravel, TimeTravelOptions, TravelInstance, TravelWorld } from "./time-travel.ts";

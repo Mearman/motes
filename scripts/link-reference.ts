@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { createModelWorld, listModels } from "@mearman/motes-wasm";
 import type { Values } from "@mearman/motes-wasm";
 import { defaultSlice, deflateCodec, ENGINE_MAJOR_VERSION, encodeState } from "../src/web/index.ts";
+import { diskTemplates } from "../test/support/documents.ts";
 import type { ViewerState } from "../src/web/index.ts";
 
 /**
@@ -134,7 +135,7 @@ const rows = await Promise.all(
     values: state.values,
     // The command line writes every layer drawn, so the fixture holds only the view keys it spells.
     view: { axes: state.view.axes, fixed: state.view.fixed, layer: state.view.layer },
-    fragment: await encodeState(state, deflateCodec),
+    fragment: await encodeState(state, deflateCodec, diskTemplates),
   })),
 );
 /** Orders the keys of every object, which the lint of JSON files requires and which changes nothing the Rust test reads. */
