@@ -225,3 +225,87 @@ fn it_resumes_from_a_snapshot_to_the_uninterrupted_run() -> TestResult {
     assert!(resumes_identically(&sugarscape()?, sugarscape_spec, &values, 4, 80, 30)?);
     Ok(())
 }
+
+/// Values inside the declared ranges at which agents crowd the landscape, so some agent sees no patch free of others: the least size with the default agents, the most agents on the default size, and both at once.
+fn crowded() -> [Values; 3] {
+    [
+        Values::new().with("size", SIZE_MIN),
+        Values::new().with("initial_agents", AGENTS_MAX),
+        Values::new().with("size", SIZE_MIN).with("initial_agents", AGENTS_MAX),
+    ]
+}
+
+/// Ticks a crowded run is stepped: enough for the agents that stayed to act again, and few enough that the most agents in debug builds stay cheap.
+const CROWDED_TICKS: u64 = 4;
+
+#[test]
+fn an_agent_that_sees_no_unoccupied_patch_stays_where_it_is_and_still_harvests_and_eats()
+-> TestResult {
+    // Two agents share (5, 5) and one stands on each of its four neighbours, all with vision 1, so the two sharing see no patch without another agent on it. The four neighbours see their own patches free and, with no sugar anywhere else, stay on them. One of the two takes the 3 sugar on their patch and the other finds none.
+    let centre = 5 + 5 * 16;
+    let sites = [centre, centre, 4 + 5 * 16, 6 + 5 * 16, 5 + 4 * 16, 5 + 6 * 16];
+    for seed in 1..=6 {
+        let mut instance = bare(seed)?;
+        instance.world_mut()?.write(PATCH, centre, SUGAR, 3.0)?;
+        for cell in sites {
+            let position = instance.space.centre_of(cell)?;
+            instance.world_mut()?.spawn(
+                AGENT,
+                &SpawnInit::at(position).with(WEALTH, 10.0).with(METABOLISM, 1.0).with(VISION, 1.0),
+            )?;
+        }
+        instance.step()?;
+        assert_eq!(instance.world()?.occupants(AGENT, centre)?.len(), 2, "seed {seed}");
+        for cell in &sites[2..] {
+            assert_eq!(instance.world()?.occupants(AGENT, *cell)?.len(), 1, "seed {seed}");
+        }
+        assert_eq!(instance.world()?.read(PATCH, centre, SUGAR)?, 0.0, "seed {seed}");
+        let mut wealth: Vec<f64> = instance
+            .world()?
+            .occupants(AGENT, centre)?
+            .iter()
+            .map(|&slot| instance.world()?.read(AGENT, slot, WEALTH))
+            .collect::<Result<_>>()?;
+        wealth.sort_by(f64::total_cmp);
+        assert_eq!(wealth, [9.0, 12.0], "seed {seed}");
+        // Six agents of 10 each, the 3 sugar harvested, less a metabolism of 1 each.
+        assert_eq!(instance.world()?.total(AGENT, WEALTH)?, 57.0, "seed {seed}");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_crowded_landscape_runs_and_keeps_its_accounts_exact() -> TestResult {
+    for crowding in crowded() {
+        // No growback and the most wealth, so no agent starves and every unit of sugar is either on a patch, held or burned.
+        let values = crowding.with("growback", 0.0).with("initial_wealth", WEALTH_MAX);
+        for seed in [1, 2] {
+            let mut instance = instantiate(&sugarscape()?, &values, seed)?;
+            for tick in 0..CROWDED_TICKS {
+                let before =
+                    measure(&mut instance, "sugar")? + held(&instance)?.iter().sum::<f64>();
+                let burned = burn(&instance)?;
+                instance.step()?;
+                let after = measure(&mut instance, "sugar")? + held(&instance)?.iter().sum::<f64>();
+                assert_eq!(after, before - burned, "{values:?} seed {seed} tick {tick}");
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn a_crowded_landscape_is_deterministic_and_resumes_from_a_snapshot() -> TestResult {
+    for values in crowded() {
+        assert_eq!(
+            deterministic_and_seed_sensitive(&sugarscape()?, &values, CROWDED_TICKS)?,
+            (true, true),
+            "{values:?}"
+        );
+        assert!(
+            resumes_identically(&sugarscape()?, sugarscape_spec, &values, 4, CROWDED_TICKS, 2)?,
+            "{values:?}"
+        );
+    }
+    Ok(())
+}
