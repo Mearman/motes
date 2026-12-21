@@ -7,6 +7,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { registration } from "./support/pwa-register.ts";
 import { stubMatchMedia, themed } from "./themed.ts";
 
+/** A worker the registration holds as active, which controls the page once it has claimed it. */
+const ACTIVE = { state: "activated" };
+/** A worker installed and waiting to activate. */
+const WAITING = { state: "installed" };
+
 let container: HTMLDivElement;
 let root: Root;
 
@@ -44,6 +49,7 @@ beforeEach(() => {
   stubMatchMedia();
   registration.needRefresh = true;
   registration.set = [];
+  registration.workers = { active: ACTIVE, installing: null, waiting: WAITING };
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -58,7 +64,7 @@ afterEach(() => {
 });
 
 describe("the notice of a new version", () => {
-  it("offers none for a worker left waiting beside a page that no worker controls, as a reload during the first install leaves", async () => {
+  it("offers none for a worker waiting beside an active one to a page that no worker controls, which runs nothing old", async () => {
     control(null);
     await drawNotice();
 
@@ -66,8 +72,27 @@ describe("the notice of a new version", () => {
     expect(registration.set).toContain(false);
   });
 
+  it("offers none for the first install's worker, which the plugin finds waiting and which takes the page over before the notice is drawn, as Firefox does on a reload during the first install", async () => {
+    // What `e2e/update-first-visit.e2e.spec.ts` recorded in Firefox when the notice showed: the page's registration resolved once the install had ended, with its worker waiting, and the worker had activated and claimed the page since.
+    control(ACTIVE);
+    registration.workers = { active: ACTIVE, installing: null, waiting: null };
+    await drawNotice();
+
+    expect(container.querySelector('[data-testid="update-prompt"]')).toBeNull();
+    expect(registration.set).toContain(false);
+  });
+
+  it("offers none for the first install's worker in the moment it waits before activating, with no version active", async () => {
+    control(null);
+    registration.workers = { active: null, installing: null, waiting: WAITING };
+    await drawNotice();
+
+    expect(container.querySelector('[data-testid="update-prompt"]')).toBeNull();
+    expect(registration.set).toContain(false);
+  });
+
   it("offers the waiting version to a page that a worker controls", async () => {
-    control({});
+    control(ACTIVE);
     await drawNotice();
 
     expect(container.querySelector('[data-testid="update-prompt"]')?.textContent).toContain(

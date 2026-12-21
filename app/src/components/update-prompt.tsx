@@ -1,5 +1,5 @@
 import { Button, Group } from "@mantine/core";
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import type { ReactElement } from "react";
 import { useRegisterSW } from "virtual:pwa-register/react";
 import { noteRegisterError, watchRegistration } from "../offline/service-worker.ts";
@@ -66,16 +66,39 @@ function checkForUpdates(registration: ServiceWorkerRegistration): void {
   setInterval(check, UPDATE_CHECK_MS);
 }
 
+/** What the notice reads of the service worker's registration: whether it holds a worker waiting, and one active. */
+interface Workers {
+  readonly active: object | null;
+  readonly waiting: object | null;
+}
+
+/**
+ * Whether a new version waits to replace the one the page runs: the registration holds a worker waiting beside an active one, and a worker controls the page.
+ *
+ * The plugin's flag alone does not say so. It is set when a worker is found waiting, and a worker waits for a moment in every first install, between installing and activating: Firefox resolves the registration a page reloaded during the first install makes only once that install has ended, with the worker still waiting, and the plugin then sets the flag; the worker activates and claims the page before the notice is drawn, so the page is controlled by then, and only the registration shows that no older version was ever active. A worker left waiting beside a page that none controls is no new version either, as the page runs nothing old.
+ * @param registration - The service worker's registration.
+ * @returns True when a new version waits.
+ */
+function newVersionWaits(registration: Workers): boolean {
+  return (
+    registration.waiting !== null &&
+    registration.active !== null &&
+    navigator.serviceWorker.controller !== null
+  );
+}
+
 /**
  * Registers the service worker, tells the offline status when it fails to install or register so the app can try again, and tells the user, in the status bar where it covers nothing, when a new version is waiting. The new version never takes over by itself, so an update cannot interrupt a running simulation or experiment: it waits for the user's Reload. Whether the app works offline is the offline status's to say, since the service worker's own signal comes before the Python runtime is cached.
  */
 export function useUpdateNotice(): void {
+  const [registered, setRegistered] = useState<Workers>();
   const {
     needRefresh: [needRefresh, setNeedRefresh],
     updateServiceWorker,
   } = useRegisterSW({
     onRegisteredSW: (_url, registration) => {
       if (registration !== undefined) {
+        setRegistered(registration);
         watchRegistration(registration);
         checkForUpdates(registration);
       }
@@ -84,8 +107,12 @@ export function useUpdateNotice(): void {
   });
 
   useEffect(() => {
-    // A page that no service worker controls runs nothing old, so a worker left waiting beside it is not a new version. A browser can leave one: a reload during the first install finds the worker the first load registered installed and waiting for the page it was registered from to go. The flag is cleared, so the waiting worker of a later update, which is one, sets it again.
-    if (needRefresh && navigator.serviceWorker.controller === null) {
+    // The plugin sets the flag for a worker already waiting when the page registers a moment before it hands over the registration, so the flag is read once the registration is known.
+    if (registered === undefined) {
+      return;
+    }
+    // A flag set for a worker that replaces nothing, as a first install sets it, is cleared, so the waiting worker of a later update, which is a new version, sets it again.
+    if (needRefresh && !newVersionWaits(registered)) {
       setNeedRefresh(false);
 
       return;
@@ -111,7 +138,7 @@ export function useUpdateNotice(): void {
     } else {
       setState(undefined);
     }
-  }, [needRefresh, setNeedRefresh, updateServiceWorker]);
+  }, [needRefresh, registered, setNeedRefresh, updateServiceWorker]);
 }
 
 /** What the notice says in each phase. */
