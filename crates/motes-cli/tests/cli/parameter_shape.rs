@@ -33,9 +33,8 @@ fn prints_the_digests_the_app_compares_rebuilt_worlds_with() -> TestResult {
     let runs: Vec<serde_json::Value> = serde_json::from_str(&std::fs::read_to_string(fixture())?)?;
     assert!(!runs.is_empty(), "the fixture holds no runs");
     for run in &runs {
-        let field = |name: &str| {
-            run.get(name).ok_or_else(|| format!("a run without its {name}: {run}"))
-        };
+        let field =
+            |name: &str| run.get(name).ok_or_else(|| format!("a run without its {name}: {run}"));
         let model = field("model")?.as_str().ok_or("a run's model is not a string")?;
         let seed = field("seed")?.to_string();
         let ticks = field("ticks")?.to_string();
