@@ -11,11 +11,13 @@ import {
   servePalette,
 } from "../src/blocks/index.ts";
 import type { ApiTypes, Palette, PaletteService } from "../src/blocks/index.ts";
+import { budgetFor } from "./support/test-budget.ts";
+import { MS_PER_CHECK } from "./support/type-check.ts";
 
 const LIBRARY = join(import.meta.dirname, "..", "node_modules", "typescript", "lib");
 const LIBRARY_FILE = /^lib\..*\.d\.ts$/;
-/** Loading the library and checking a program against it is slow on a loaded machine. */
-const CHECK_TIMEOUT_MS = 120_000;
+/** How many programs the test checks: one in process and one over the channel, each of which loads the library. */
+const CHECKS = 2;
 
 const API: ApiTypes = {
   libraries: Object.fromEntries(
@@ -58,6 +60,7 @@ function joined(
 describe("palette protocol", () => {
   it(
     "gives over the channel the palette the service gives in process",
+    { timeout: budgetFor(CHECKS, MS_PER_CHECK) },
     async () => {
       const inProcess = await (await loadPaletteService(API)).paletteFor(PROGRAM);
       const client = joined(async () => loadPaletteService(API));
@@ -66,7 +69,6 @@ describe("palette protocol", () => {
       expect(viaChannel).toEqual(inProcess);
       expect(viaChannel.diagnostics.length).toBeGreaterThan(0);
     },
-    CHECK_TIMEOUT_MS,
   );
 
   it("answers a request with the options it was sent", async () => {

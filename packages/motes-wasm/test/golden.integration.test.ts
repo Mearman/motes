@@ -2,8 +2,17 @@ import { describe, expect, test } from "vitest";
 import * as motes from "@mearman/motes-wasm";
 import { bits, goldenWorlds } from "./golden-worlds.ts";
 import { storedManifest } from "./stored-goldens.ts";
+import { budgetFor } from "../../../test/support/test-budget.ts";
 
 const POINT_LOOKUPS = 64;
+/** What building and reading back one golden space costs on an idle host in milliseconds, taken as the slowest of repeated runs there. */
+const MS_PER_SPACE = 25;
+/** What one exponent of the deterministic maths costs on an idle host in milliseconds, taken as the slowest of repeated runs there. */
+const MS_PER_EXPONENT = 0.03;
+/** What one dimension of the noise goldens costs on an idle host in milliseconds, taken as the slowest of repeated runs there. */
+const MS_PER_DIMENSION = 1;
+/** What one draw of the random streams costs on an idle host in milliseconds, taken as the slowest of repeated runs there. */
+const MS_PER_DRAW = 0.005;
 const MAX_GOLDEN_SPACE_CELLS = 4096;
 const HEX = 16;
 const MANIFEST_VERSION = 3;
@@ -300,186 +309,211 @@ describe("v3 manifest golden parity", () => {
     expect(goldenWorlds(motes)).toEqual(manifest.worlds);
   });
 
-  test("reproduces every golden space (cubic, hex, geodesic, network, topopolis, orbital, continuous) to the bit", () => {
-    const spaces = buildGoldenSpaces();
-    expect(Object.keys(spaces).sort()).toEqual(Object.keys(manifest.spaces).sort());
+  test(
+    "reproduces every golden space (cubic, hex, geodesic, network, topopolis, orbital, continuous) to the bit",
+    { timeout: budgetFor(Object.keys(buildGoldenSpaces()).length, MS_PER_SPACE) },
+    () => {
+      const spaces = buildGoldenSpaces();
+      expect(Object.keys(spaces).sort()).toEqual(Object.keys(manifest.spaces).sort());
 
-    const computed: Record<string, unknown> = {};
-    for (const [name, space] of Object.entries(spaces)) {
-      const topology = motes.materializeTopology(space, MAX_GOLDEN_SPACE_CELLS);
-      const kind = space.kind();
-      const axisSizes =
-        kind.kind === "cubic"
-          ? kind.axes.map((axis) => axis.size)
-          : kind.kind === "topopolis"
-            ? [kind.segments, kind.axialCells * kind.circumferentialCells, kind.radialShells]
-            : [];
-      const centres = Array.from({ length: space.cellCount }, (_, cell) =>
-        Array.from(space.centreOf(cell), bits),
-      );
-      const cellContaining: (number | null)[] = [];
-      for (let index = 0; index < POINT_LOOKUPS; index += 1) {
-        const point = Array.from(
-          { length: space.dimensions },
-          (_, axis) =>
-            ((index * (2 * axis + LOOKUP_STRIDE)) % LOOKUP_MOD) * LOOKUP_SCALE + LOOKUP_OFFSET,
+      const computed: Record<string, unknown> = {};
+      for (const [name, space] of Object.entries(spaces)) {
+        const topology = motes.materializeTopology(space, MAX_GOLDEN_SPACE_CELLS);
+        const kind = space.kind();
+        const axisSizes =
+          kind.kind === "cubic"
+            ? kind.axes.map((axis) => axis.size)
+            : kind.kind === "topopolis"
+              ? [kind.segments, kind.axialCells * kind.circumferentialCells, kind.radialShells]
+              : [];
+        const centres = Array.from({ length: space.cellCount }, (_, cell) =>
+          Array.from(space.centreOf(cell), bits),
         );
-        cellContaining.push(space.cellContaining(point) ?? null);
-      }
-
-      computed[name] = {
-        axisSizes,
-        cellContaining,
-        cellCount: space.cellCount,
-        "cellsWithin(0, 2)": motes.cellsWithin(space, 0, 2),
-        centres,
-        kind,
-        reverseEdge: Array.from(topology.reverseEdge),
-        rowStart: Array.from(topology.rowStart),
-        sources: Array.from(topology.sources),
-        targets: Array.from(topology.targets),
-      };
-    }
-
-    expect(computed).toEqual(manifest.spaces);
-  });
-
-  test("reproduces every deterministic maths golden to the bit", () => {
-    const { inputs, outputs } = manifest.maths;
-    const angles = (inputs.angles ?? []).map(fromBits);
-    const exponents = (inputs.exponents ?? []).map(fromBits);
-    const positives = (inputs.positives ?? []).map(fromBits);
-    const unit = (inputs.unit ?? []).map(fromBits);
-    const wide = (inputs.wide ?? []).map(fromBits);
-
-    expect(angles.map((x) => fallible(() => motes.sin(x)))).toEqual(outputs["sin(angles)"]);
-    expect(angles.map((x) => fallible(() => motes.cos(x)))).toEqual(outputs["cos(angles)"]);
-    expect(angles.map((x) => fallible(() => motes.tan(x)))).toEqual(outputs["tan(angles)"]);
-    expect(wide.map((x) => fallible(() => motes.sin(x)))).toEqual(outputs["sin(wide)"]);
-    expect(wide.map((x) => bits(motes.atan(x)))).toEqual(outputs["atan(wide)"]);
-    expect(unit.map((x) => bits(motes.asin(x)))).toEqual(outputs["asin(unit)"]);
-    expect(unit.map((x) => bits(motes.acos(x)))).toEqual(outputs["acos(unit)"]);
-    expect(exponents.map((x) => bits(motes.exp(x)))).toEqual(outputs["exp(exponents)"]);
-    expect(positives.map((x) => bits(motes.log(x)))).toEqual(outputs["log(positives)"]);
-    expect(exponents.map((x) => bits(motes.log(x)))).toEqual(outputs["log(exponents)"]);
-    expect(exponents.map((x) => bits(motes.cbrt(x)))).toEqual(outputs["cbrt(exponents)"]);
-    expect(angles.map((x) => bits(motes.hypot(x, HYPOT_Y)))).toEqual(outputs["hypot(angles, 3.5)"]);
-    expect(angles.map((y) => bits(motes.atan2(y, -y * REVERSE_SCALE + 1)))).toEqual(
-      outputs["atan2(angles, reversed angles)"],
-    );
-    expect(
-      positives.map((x) => bits(motes.pow(x, Math.floor(x * POW_MOD_SCALE) / POW_DIV - POW_SHIFT))),
-    ).toEqual(outputs["pow(positives, angles / 40)"]);
-    expect(angles.map((x) => bits(motes.pow(x, POW_CUBE)))).toEqual(outputs["pow(angles, 3)"]);
-
-    const powers: string[] = [];
-    for (let exponent = MIN_EXP; exponent <= MAX_EXP; exponent += 1) {
-      powers.push(bits(motes.exactPowerOfTwo(exponent)));
-    }
-    expect(powers).toEqual(outputs["exact_power_of_two(-1080..=1030)"]);
-
-    const expectedPairs = outputs["atan2, pow, hypot, max, min (specials x specials)"];
-    if (!Array.isArray(expectedPairs)) {
-      throw new TypeError("expected array for specials x specials");
-    }
-    const specials = [
-      0,
-      -0,
-      1,
-      -1,
-      HALF,
-      -HALF,
-      Number.POSITIVE_INFINITY,
-      Number.NEGATIVE_INFINITY,
-      Number.NaN,
-      fromBits("0010000000000000"),
-      Number.MIN_VALUE,
-      Number.MAX_VALUE,
-      -Number.MAX_VALUE,
-      Number.EPSILON,
-      Math.PI,
-      Math.PI / 2,
-      Math.PI / 2 / 2,
-      SQRT2_MINUS_1,
-      motes.MAX_TRIG_ARGUMENT,
-      -motes.MAX_TRIG_ARGUMENT,
-      EXP_MAX_POS,
-      EXP_MIN_NEG,
-      TINY_MAG,
-      ARBITRARY_NUM,
-    ];
-    let pairIndex = 0;
-    for (const y of specials) {
-      for (const x of specials) {
-        const expected: unknown = expectedPairs[pairIndex];
-        if (!Array.isArray(expected)) {
-          throw new TypeError("expected tuple");
+        const cellContaining: (number | null)[] = [];
+        for (let index = 0; index < POINT_LOOKUPS; index += 1) {
+          const point = Array.from(
+            { length: space.dimensions },
+            (_, axis) =>
+              ((index * (2 * axis + LOOKUP_STRIDE)) % LOOKUP_MOD) * LOOKUP_SCALE + LOOKUP_OFFSET,
+          );
+          cellContaining.push(space.cellContaining(point) ?? null);
         }
-        expect([bits(motes.atan2(y, x)), bits(motes.pow(y, x)), bits(motes.hypot(y, x))]).toEqual(
-          expected.slice(0, SPECIALS_PAIR_FIELDS),
-        );
-        pairIndex += 1;
+
+        computed[name] = {
+          axisSizes,
+          cellContaining,
+          cellCount: space.cellCount,
+          "cellsWithin(0, 2)": motes.cellsWithin(space, 0, 2),
+          centres,
+          kind,
+          reverseEdge: Array.from(topology.reverseEdge),
+          rowStart: Array.from(topology.rowStart),
+          sources: Array.from(topology.sources),
+          targets: Array.from(topology.targets),
+        };
       }
-    }
-  });
 
-  test("reproduces every noise golden to the bit", () => {
-    const hashes = HASH_SEEDS.flatMap((seed) =>
-      HASH_COORDS.map((point) => bits(motes.hashToUnit(seed, point))),
-    );
-    expect(hashes).toEqual(manifest.noise.hashToUnit);
+      expect(computed).toEqual(manifest.spaces);
+    },
+  );
 
-    for (let dimensions = 1; dimensions <= NOISE_DIMS; dimensions += 1) {
-      const points = Array.from({ length: FRACTAL_COUNT }, (_idx, index) =>
-        Array.from(
-          { length: dimensions },
-          (_ax, axis) => index * (axis + NOISE_AXIS_OFFSET) * NOISE_STEP - NOISE_SHIFT,
+  test(
+    "reproduces every deterministic maths golden to the bit",
+    { timeout: budgetFor(MAX_EXP - MIN_EXP + 1, MS_PER_EXPONENT) },
+    () => {
+      const { inputs, outputs } = manifest.maths;
+      const angles = (inputs.angles ?? []).map(fromBits);
+      const exponents = (inputs.exponents ?? []).map(fromBits);
+      const positives = (inputs.positives ?? []).map(fromBits);
+      const unit = (inputs.unit ?? []).map(fromBits);
+      const wide = (inputs.wide ?? []).map(fromBits);
+
+      expect(angles.map((x) => fallible(() => motes.sin(x)))).toEqual(outputs["sin(angles)"]);
+      expect(angles.map((x) => fallible(() => motes.cos(x)))).toEqual(outputs["cos(angles)"]);
+      expect(angles.map((x) => fallible(() => motes.tan(x)))).toEqual(outputs["tan(angles)"]);
+      expect(wide.map((x) => fallible(() => motes.sin(x)))).toEqual(outputs["sin(wide)"]);
+      expect(wide.map((x) => bits(motes.atan(x)))).toEqual(outputs["atan(wide)"]);
+      expect(unit.map((x) => bits(motes.asin(x)))).toEqual(outputs["asin(unit)"]);
+      expect(unit.map((x) => bits(motes.acos(x)))).toEqual(outputs["acos(unit)"]);
+      expect(exponents.map((x) => bits(motes.exp(x)))).toEqual(outputs["exp(exponents)"]);
+      expect(positives.map((x) => bits(motes.log(x)))).toEqual(outputs["log(positives)"]);
+      expect(exponents.map((x) => bits(motes.log(x)))).toEqual(outputs["log(exponents)"]);
+      expect(exponents.map((x) => bits(motes.cbrt(x)))).toEqual(outputs["cbrt(exponents)"]);
+      expect(angles.map((x) => bits(motes.hypot(x, HYPOT_Y)))).toEqual(
+        outputs["hypot(angles, 3.5)"],
+      );
+      expect(angles.map((y) => bits(motes.atan2(y, -y * REVERSE_SCALE + 1)))).toEqual(
+        outputs["atan2(angles, reversed angles)"],
+      );
+      expect(
+        positives.map((x) =>
+          bits(motes.pow(x, Math.floor(x * POW_MOD_SCALE) / POW_DIV - POW_SHIFT)),
+        ),
+      ).toEqual(outputs["pow(positives, angles / 40)"]);
+      expect(angles.map((x) => bits(motes.pow(x, POW_CUBE)))).toEqual(outputs["pow(angles, 3)"]);
+
+      const powers: string[] = [];
+      for (let exponent = MIN_EXP; exponent <= MAX_EXP; exponent += 1) {
+        powers.push(bits(motes.exactPowerOfTwo(exponent)));
+      }
+      expect(powers).toEqual(outputs["exact_power_of_two(-1080..=1030)"]);
+
+      const expectedPairs = outputs["atan2, pow, hypot, max, min (specials x specials)"];
+      if (!Array.isArray(expectedPairs)) {
+        throw new TypeError("expected array for specials x specials");
+      }
+      const specials = [
+        0,
+        -0,
+        1,
+        -1,
+        HALF,
+        -HALF,
+        Number.POSITIVE_INFINITY,
+        Number.NEGATIVE_INFINITY,
+        Number.NaN,
+        fromBits("0010000000000000"),
+        Number.MIN_VALUE,
+        Number.MAX_VALUE,
+        -Number.MAX_VALUE,
+        Number.EPSILON,
+        Math.PI,
+        Math.PI / 2,
+        Math.PI / 2 / 2,
+        SQRT2_MINUS_1,
+        motes.MAX_TRIG_ARGUMENT,
+        -motes.MAX_TRIG_ARGUMENT,
+        EXP_MAX_POS,
+        EXP_MIN_NEG,
+        TINY_MAG,
+        ARBITRARY_NUM,
+      ];
+      let pairIndex = 0;
+      for (const y of specials) {
+        for (const x of specials) {
+          const expected: unknown = expectedPairs[pairIndex];
+          if (!Array.isArray(expected)) {
+            throw new TypeError("expected tuple");
+          }
+          expect([bits(motes.atan2(y, x)), bits(motes.pow(y, x)), bits(motes.hypot(y, x))]).toEqual(
+            expected.slice(0, SPECIALS_PAIR_FIELDS),
+          );
+          pairIndex += 1;
+        }
+      }
+    },
+  );
+
+  test(
+    "reproduces every noise golden to the bit",
+    { timeout: budgetFor(NOISE_DIMS, MS_PER_DIMENSION) },
+    () => {
+      const hashes = HASH_SEEDS.flatMap((seed) =>
+        HASH_COORDS.map((point) => bits(motes.hashToUnit(seed, point))),
+      );
+      expect(hashes).toEqual(manifest.noise.hashToUnit);
+
+      for (let dimensions = 1; dimensions <= NOISE_DIMS; dimensions += 1) {
+        const points = Array.from({ length: FRACTAL_COUNT }, (_idx, index) =>
+          Array.from(
+            { length: dimensions },
+            (_ax, axis) => index * (axis + NOISE_AXIS_OFFSET) * NOISE_STEP - NOISE_SHIFT,
+          ),
+        );
+        expect(points.map((point) => bits(motes.valueNoise(NOISE_SEED, point)))).toEqual(
+          manifest.noise.valueNoise[`${String(dimensions)}d`],
+        );
+      }
+
+      const fractal = Array.from({ length: FRACTAL_COUNT }, (_, index) =>
+        bits(
+          motes.fractalNoise(index, [index * FRACTAL_X, (index % FRACTAL_Y_MOD) * FRACTAL_Y], {
+            gain: FRACTAL_GAIN,
+            lacunarity: (index % FRACTAL_LAC_MOD) * FRACTAL_LAC_STEP + 2,
+            octaves: 1 + (index % FRACTAL_OCTAVES_MOD),
+          }),
         ),
       );
-      expect(points.map((point) => bits(motes.valueNoise(NOISE_SEED, point)))).toEqual(
-        manifest.noise.valueNoise[`${String(dimensions)}d`],
-      );
-    }
+      expect(fractal).toEqual(manifest.noise.fractalNoise);
+    },
+  );
 
-    const fractal = Array.from({ length: FRACTAL_COUNT }, (_, index) =>
-      bits(
-        motes.fractalNoise(index, [index * FRACTAL_X, (index % FRACTAL_Y_MOD) * FRACTAL_Y], {
-          gain: FRACTAL_GAIN,
-          lacunarity: (index % FRACTAL_LAC_MOD) * FRACTAL_LAC_STEP + 2,
-          octaves: 1 + (index % FRACTAL_OCTAVES_MOD),
-        }),
+  test(
+    "reproduces every RNG golden stream and bounded draw to the bit",
+    {
+      timeout: budgetFor(
+        RNG_SEEDS.length * (RNG_DRAWS + RNG_BOUNDED_DRAWS * (1 + RNG_BOUNDS.length)),
+        MS_PER_DRAW,
       ),
-    );
-    expect(fractal).toEqual(manifest.noise.fractalNoise);
-  });
+    },
+    () => {
+      const computed: Record<string, unknown> = {};
 
-  test("reproduces every RNG golden stream and bounded draw to the bit", () => {
-    const computed: Record<string, unknown> = {};
-
-    for (const seed of RNG_SEEDS) {
-      const rng = motes.createRng(seed);
-      const seedState = Array.from(motes.seedState(seed));
-      const stream = Array.from({ length: RNG_DRAWS }, () => rng.nextU32());
-      const floats = Array.from({ length: RNG_BOUNDED_DRAWS }, () => bits(rng.nextFloat()));
-      const nextInt: Record<string, number[]> = {};
-      for (const bound of RNG_BOUNDS) {
-        nextInt[String(bound)] = Array.from({ length: RNG_BOUNDED_DRAWS }, () =>
-          rng.nextInt(bound),
-        );
+      for (const seed of RNG_SEEDS) {
+        const rng = motes.createRng(seed);
+        const seedState = Array.from(motes.seedState(seed));
+        const stream = Array.from({ length: RNG_DRAWS }, () => rng.nextU32());
+        const floats = Array.from({ length: RNG_BOUNDED_DRAWS }, () => bits(rng.nextFloat()));
+        const nextInt: Record<string, number[]> = {};
+        for (const bound of RNG_BOUNDS) {
+          nextInt[String(bound)] = Array.from({ length: RNG_BOUNDED_DRAWS }, () =>
+            rng.nextInt(bound),
+          );
+        }
+        const key = seed.toString(DECIMAL_BASE).padStart(DECIMAL_PAD, "0");
+        expect(Number(key).toString(HEX)).toBeDefined();
+        computed[key] = {
+          floats,
+          nextInt,
+          seedState,
+          stateAfter: Array.from(rng.state()),
+          stream,
+        };
       }
-      const key = seed.toString(DECIMAL_BASE).padStart(DECIMAL_PAD, "0");
-      expect(Number(key).toString(HEX)).toBeDefined();
-      computed[key] = {
-        floats,
-        nextInt,
-        seedState,
-        stateAfter: Array.from(rng.state()),
-        stream,
-      };
-    }
 
-    expect(computed).toEqual(manifest.rng);
-  });
+      expect(computed).toEqual(manifest.rng);
+    },
+  );
 
   test("reproduces every transfer settlement golden to the bit (dense & sparse)", () => {
     for (const entry of manifest.transfers) {

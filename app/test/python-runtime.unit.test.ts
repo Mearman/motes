@@ -6,12 +6,16 @@ import { loadPyodide } from "pyodide";
 import { beforeAll, describe, expect, it } from "vitest";
 import { createPythonRuntime } from "../src/runtime/python.ts";
 import type { PythonRuntime } from "../src/runtime/python.ts";
+import { budgetFor } from "../../test/support/test-budget.ts";
+import { msPerTick } from "../../test/support/model-costs.ts";
 
 const ROOT = join(import.meta.dirname, "..", "..");
 const WHEELS = join(ROOT, "crates", "motes-py", "dist-pyodide");
 const MODELS = join(ROOT, "examples", "python");
-/** Starting Pyodide and installing the engine reads about fourteen megabytes and compiles them, slow on a loaded machine. */
-const START_TIMEOUT_MS = 120_000;
+/** What starting Pyodide and installing the engine costs on an idle host in milliseconds, taken as the slowest of repeated runs there: it reads the wheel and the interpreter and compiles them. */
+const MS_TO_START = 5000;
+/** How many times the engine's own cost of a tick a tick costs in Python, taken as the slowest of repeated runs on an idle host over every model. */
+const PYTHON_FACTOR = 2;
 const EXPECTED_FORMAT_VERSION = 3;
 const MANIFEST_SCHEMA_DESCRIPTOR =
   "motes-v3-manifest|top:baselines,crossLanguageModels,formatVersion,maths,noise,rng,schemaHash,search,searchNumeric,spaces,transfers,worlds|space:axisSizes,cellContaining,cellCount,cellsWithin(0, 2),centres,kind,reverseEdge,rowStart,sources,targets|world:probesAfterEachTick,snapshots";
@@ -72,16 +76,25 @@ function wheel(): string {
 
 let runtime: PythonRuntime;
 
-beforeAll(async () => {
-  const indexURL = dirname(createRequire(import.meta.url).resolve("pyodide/package.json"));
-  runtime = await createPythonRuntime(await loadPyodide({ indexURL }), wheel());
-}, START_TIMEOUT_MS);
+beforeAll(
+  async () => {
+    const indexURL = dirname(createRequire(import.meta.url).resolve("pyodide/package.json"));
+    runtime = await createPythonRuntime(await loadPyodide({ indexURL }), wheel());
+  },
+  budgetFor(1, MS_TO_START),
+);
 
 describe("the Python runtime", () => {
   const digests = readDigests();
 
   it.each(Object.entries(digests.models))(
     "runs the Python %s on the motes engine to the registered model's world",
+    {
+      timeout: budgetFor(
+        digests.ticks,
+        Math.max(...Object.keys(digests.models).map(msPerTick)) * PYTHON_FACTOR,
+      ),
+    },
     (_, { digest, module }) => {
       const result = runtime.run({
         seed: digests.seed,

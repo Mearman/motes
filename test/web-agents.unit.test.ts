@@ -10,6 +10,7 @@ import {
 import type { AgentProjection } from "../src/web/agents.ts";
 import { paletteColour } from "../src/web/palettes.ts";
 import { sliceLayout } from "../src/web/slice.ts";
+import { budgetFor } from "./support/test-budget.ts";
 
 const SIDE = 4;
 const DEPTH = 3;
@@ -247,28 +248,35 @@ describe("projecting agents onto a sphere's map", () => {
   });
 });
 
+/** What projecting the agents of one registered model costs on an idle host in milliseconds, taken as the slowest of repeated runs there. */
+const MS_PER_MODEL = 10;
+
 describe("projecting a registered model's agents", () => {
-  it("shows every mote of each agent layer of every two-dimensional model with free motes", () => {
-    for (const model of listModels().filter((entry) => entry.agentLayers.length > 0)) {
-      using world = createModelWorld(model.id, {}, 1);
-      const sizes = world.space().axisSizes;
-      if (sizes.length !== 2) {
-        continue;
-      }
-      const choice = { axes: [0, 1] as const, fixed: [0, 0] };
-      const projection = agentProjection(world, sliceLayout(world, choice), choice);
-      for (const [index, spec] of world.agentLayers.entries()) {
-        const data = world.agentData(index);
-        const marks = projectAgents(data, spec, projection);
-        expect(marks.x.length, `${model.id} ${spec.kind}`).toBe(data.slots.length);
-        expect(marks.colour.length).toBe(data.slots.length);
-        for (const x of marks.x) {
-          expect(x).toBeGreaterThanOrEqual(0);
-          expect(x).toBeLessThanOrEqual(Math.max(...sizes));
+  it(
+    "shows every mote of each agent layer of every two-dimensional model with free motes",
+    { timeout: budgetFor(listModels().length, MS_PER_MODEL) },
+    () => {
+      for (const model of listModels().filter((entry) => entry.agentLayers.length > 0)) {
+        using world = createModelWorld(model.id, {}, 1);
+        const sizes = world.space().axisSizes;
+        if (sizes.length !== 2) {
+          continue;
+        }
+        const choice = { axes: [0, 1] as const, fixed: [0, 0] };
+        const projection = agentProjection(world, sliceLayout(world, choice), choice);
+        for (const [index, spec] of world.agentLayers.entries()) {
+          const data = world.agentData(index);
+          const marks = projectAgents(data, spec, projection);
+          expect(marks.x.length, `${model.id} ${spec.kind}`).toBe(data.slots.length);
+          expect(marks.colour.length).toBe(data.slots.length);
+          for (const x of marks.x) {
+            expect(x).toBeGreaterThanOrEqual(0);
+            expect(x).toBeLessThanOrEqual(Math.max(...sizes));
+          }
         }
       }
-    }
-  });
+    },
+  );
 
   it("maps the planet's organisms onto its map", () => {
     using world = createModelWorld("planet", {}, 1);

@@ -9,6 +9,7 @@ import type { Experiment } from "../src/experiments/experiment.ts";
 import { csvText, jsonlText, logRows, readLog } from "../src/experiments/log-files.ts";
 import { LogMismatchError, primeFromLog, runPool } from "../src/experiments/pool.ts";
 import type { Evaluator, Pool, PoolState } from "../src/experiments/pool.ts";
+import { budgetFor } from "../../test/support/test-budget.ts";
 
 /** The address the command line's fixtures were written with (`--base-url`). */
 const BASE = "https://mearman.github.io/motes/";
@@ -19,6 +20,8 @@ const FEW_WORKERS = 3;
 const MANY_WORKERS = 7;
 const WORKER_COUNTS = [1, FEW_WORKERS, MANY_WORKERS] as const;
 const SHARD_COUNT = 3;
+/** What one pooled search of the experiment costs on an idle host in milliseconds, taken as the slowest of repeated runs there. */
+const MS_PER_SEARCH = 4;
 
 function fixture(name: string): string {
   return readFileSync(join(FIXTURES, name), "utf8");
@@ -235,21 +238,25 @@ describe("the experiment worker pool", () => {
     other.search[Symbol.dispose]();
   });
 
-  it("merges the logs of every shard into the unsharded log, and names a missing shard", async () => {
-    const whole = await pooled(LIFE, 1);
-    const runs = await Promise.all(
-      Array.from({ length: SHARD_COUNT }, async (_, position) =>
-        pooled({ ...LIFE, shard: { count: SHARD_COUNT, index: position + 1 } }, FEW_WORKERS),
-      ),
-    );
-    const shards = runs.map(({ search }) => search.outcome().log);
-    for (const { search } of runs) {
-      search[Symbol.dispose]();
-    }
-    expect(mergeLogs(shards)).toEqual(whole.search.outcome().log);
-    expect(() => mergeLogs(shards.slice(1))).toThrow(RangeError);
-    whole.search[Symbol.dispose]();
-  });
+  it(
+    "merges the logs of every shard into the unsharded log, and names a missing shard",
+    { timeout: budgetFor(SHARD_COUNT + 1, MS_PER_SEARCH) },
+    async () => {
+      const whole = await pooled(LIFE, 1);
+      const runs = await Promise.all(
+        Array.from({ length: SHARD_COUNT }, async (_, position) =>
+          pooled({ ...LIFE, shard: { count: SHARD_COUNT, index: position + 1 } }, FEW_WORKERS),
+        ),
+      );
+      const shards = runs.map(({ search }) => search.outcome().log);
+      for (const { search } of runs) {
+        search[Symbol.dispose]();
+      }
+      expect(mergeLogs(shards)).toEqual(whole.search.outcome().log);
+      expect(() => mergeLogs(shards.slice(1))).toThrow(RangeError);
+      whole.search[Symbol.dispose]();
+    },
+  );
 
   it("reads back the log it writes", async () => {
     const { search } = await pooled(LIFE, 1);

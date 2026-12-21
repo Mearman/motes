@@ -5,10 +5,15 @@ import { findModel, models } from "../src/catalogue.ts";
 import { createRunner } from "../src/runner.ts";
 import { renderThumbnail } from "../src/thumbnail.ts";
 import { defaultState } from "../src/viewer-state.ts";
+import { budgetFor } from "../../test/support/test-budget.ts";
+import { msPerTick } from "../../test/support/model-costs.ts";
 
 const TICK = 3;
+/** How many times the test builds the picture at the tick: on opening and after seeking away and back. */
+const SEEKS = 2;
 const WARM_UP_TICKS = 20;
-const RUNNER_TEST_TIMEOUT_MS = 60_000;
+/** How many times the engine's own cost of a tick a tick costs through the viewer's runner, taken as the slowest of repeated runs on an idle host over every model: the runner builds the world, steps it to the tick asked for and draws the frame. */
+const RUNNER_FACTOR = 2;
 const PIXEL_BYTES = 4;
 /** The least share of a thumbnail that is not its commonest colour: a few cells off a flat field, as a model with a sparse world has, still show it. */
 const THUMBNAIL_MIN_VARIATION = 0.02;
@@ -108,24 +113,28 @@ function colouriseLayerSpread(frame: FrameResponse, layer: LayerInfo): PixelSpre
 describe.each(models.map((model) => [model.id, model] as const))(
   "%s in the viewer",
   (_id, model) => {
-    it("draws a thumbnail that is no flat square and no blank strip", () => {
-      const thumbnail = renderThumbnail(model);
-      expect(thumbnail.pixels).toHaveLength(thumbnail.width * thumbnail.height * PIXEL_BYTES);
-      // A strip one cell high is a world of one dimension, which a card shows as a picture of it over time, not a hairline.
-      expect(thumbnail.height).toBeGreaterThan(1);
-      const cells = thumbnail.width * thumbnail.height;
-      const spread = measurePixels(thumbnail.pixels, cells);
-      expect(spread.colours, "colours drawn").toBeGreaterThan(1);
-      // At least this share of the picture is not its commonest colour, so a lone pixel on a flat field does not pass.
-      expect(
-        spread.variation,
-        "share of the picture off its commonest colour",
-      ).toBeGreaterThanOrEqual(THUMBNAIL_MIN_VARIATION);
-    });
+    it(
+      "draws a thumbnail that is no flat square and no blank strip",
+      { timeout: budgetFor(model.baselineTicks, msPerTick(model.id) * RUNNER_FACTOR) },
+      () => {
+        const thumbnail = renderThumbnail(model);
+        expect(thumbnail.pixels).toHaveLength(thumbnail.width * thumbnail.height * PIXEL_BYTES);
+        // A strip one cell high is a world of one dimension, which a card shows as a picture of it over time, not a hairline.
+        expect(thumbnail.height).toBeGreaterThan(1);
+        const cells = thumbnail.width * thumbnail.height;
+        const spread = measurePixels(thumbnail.pixels, cells);
+        expect(spread.colours, "colours drawn").toBeGreaterThan(1);
+        // At least this share of the picture is not its commonest colour, so a lone pixel on a flat field does not pass.
+        expect(
+          spread.variation,
+          "share of the picture off its commonest colour",
+        ).toBeGreaterThanOrEqual(THUMBNAIL_MIN_VARIATION);
+      },
+    );
 
     it(
       "draws the default stage layer and every active cell layer with visible colour variation",
-      { timeout: RUNNER_TEST_TIMEOUT_MS },
+      { timeout: budgetFor(model.baselineTicks, msPerTick(model.id) * RUNNER_FACTOR) },
       () => {
         const received: WorkerResponse[] = [];
         const handle = createRunner((response) => {
@@ -193,82 +202,95 @@ describe.each(models.map((model) => [model.id, model] as const))(
       },
     );
 
-    it("opens at a tick and shows the same picture after seeking away and back", () => {
-      const received: WorkerResponse[] = [];
-      const handle = createRunner((response) => {
-        received.push(response);
-      });
-      const state = defaultState(model);
-      handle({
-        model: model.id,
-        seed: state.seed,
-        tick: TICK,
-        type: "init",
-        values: state.values,
-        view: state.view,
-      });
-      const first = received.at(-1);
-      handle({ tick: 0, type: "seek" });
-      handle({ tick: TICK, type: "seek" });
-      const again = received.at(-1);
-      expect(received.filter((response) => response.type === "error")).toEqual([]);
-      expect(first?.type).toBe("frame");
-      expect(again).toEqual(first);
-    });
+    it(
+      "opens at a tick and shows the same picture after seeking away and back",
+      { timeout: budgetFor(TICK * SEEKS, msPerTick(model.id) * RUNNER_FACTOR) },
+      () => {
+        const received: WorkerResponse[] = [];
+        const handle = createRunner((response) => {
+          received.push(response);
+        });
+        const state = defaultState(model);
+        handle({
+          model: model.id,
+          seed: state.seed,
+          tick: TICK,
+          type: "init",
+          values: state.values,
+          view: state.view,
+        });
+        const first = received.at(-1);
+        handle({ tick: 0, type: "seek" });
+        handle({ tick: TICK, type: "seek" });
+        const again = received.at(-1);
+        expect(received.filter((response) => response.type === "error")).toEqual([]);
+        expect(first?.type).toBe("frame");
+        expect(again).toEqual(first);
+      },
+    );
   },
 );
 
 describe("reservoir-valley water depth rendering", () => {
-  it("scales its palette range with damHeight and renders rich blue variation instead of collapsing to auto", () => {
-    const model = findModel("reservoir-valley");
-    if (model === undefined) {
-      throw new Error("reservoir-valley is missing from model catalogue");
-    }
-    const baseState = defaultState(model);
-    for (const damHeight of RESERVOIR_DAM_CASES) {
-      const received: WorkerResponse[] = [];
-      const handle = createRunner((response) => {
-        received.push(response);
-      });
-      handle({
-        model: model.id,
-        seed: baseState.seed,
-        tick: RESERVOIR_STORM_EARLY_TICK,
-        type: "init",
-        values: { ...baseState.values, damHeight },
-        view: { ...baseState.view, layer: 0, world: undefined },
-      });
-      const ready = lastReady(received);
-      const waterLayer = ready.layers.at(0);
-      if (waterLayer === undefined) {
-        throw new Error("reservoir-valley has no Water depth layer");
+  it(
+    "scales its palette range with damHeight and renders rich blue variation instead of collapsing to auto",
+    {
+      timeout: budgetFor(
+        RESERVOIR_DAM_CASES.length * RESERVOIR_BASELINE_TICK,
+        msPerTick("reservoir-valley") * RUNNER_FACTOR,
+      ),
+    },
+    () => {
+      const model = findModel("reservoir-valley");
+      if (model === undefined) {
+        throw new Error("reservoir-valley is missing from model catalogue");
       }
-      expect(waterLayer.label).toBe("Water depth");
-      expect(waterLayer.range).toEqual([0, Math.max(damHeight, RESERVOIR_DAM_FLOOR)]);
+      const baseState = defaultState(model);
+      for (const damHeight of RESERVOIR_DAM_CASES) {
+        const received: WorkerResponse[] = [];
+        const handle = createRunner((response) => {
+          received.push(response);
+        });
+        handle({
+          model: model.id,
+          seed: baseState.seed,
+          tick: RESERVOIR_STORM_EARLY_TICK,
+          type: "init",
+          values: { ...baseState.values, damHeight },
+          view: { ...baseState.view, layer: 0, world: undefined },
+        });
+        const ready = lastReady(received);
+        const waterLayer = ready.layers.at(0);
+        if (waterLayer === undefined) {
+          throw new Error("reservoir-valley has no Water depth layer");
+        }
+        expect(waterLayer.label).toBe("Water depth");
+        expect(waterLayer.range).toEqual([0, Math.max(damHeight, RESERVOIR_DAM_FLOOR)]);
 
-      for (const tick of RESERVOIR_CHECK_TICKS) {
-        if (tick !== RESERVOIR_STORM_EARLY_TICK) {
-          handle({ tick, type: "seek" });
-        }
-        const frame = lastFrame(received);
-        const fixedSpread = colouriseLayerSpread(frame, waterLayer);
-        if (tick !== RESERVOIR_BASELINE_TICK || damHeight >= RESERVOIR_DAM_DEFAULT) {
+        for (const tick of RESERVOIR_CHECK_TICKS) {
+          if (tick !== RESERVOIR_STORM_EARLY_TICK) {
+            handle({ tick, type: "seek" });
+          }
+          const frame = lastFrame(received);
+          const fixedSpread = colouriseLayerSpread(frame, waterLayer);
+          if (tick !== RESERVOIR_BASELINE_TICK || damHeight >= RESERVOIR_DAM_DEFAULT) {
+            expect(
+              fixedSpread.colours,
+              `dam=${String(damHeight)} tick=${String(tick)}`,
+            ).toBeGreaterThan(LAKE_MIN_COLOURS);
+            expect(
+              fixedSpread.variation,
+              `dam=${String(damHeight)} tick=${String(tick)}`,
+            ).toBeGreaterThanOrEqual(LAKE_MIN_VARIATION);
+          }
+          const autoSpread = colouriseLayerSpread(frame, { ...waterLayer, range: "auto" });
           expect(
-            fixedSpread.colours,
-            `dam=${String(damHeight)} tick=${String(tick)}`,
-          ).toBeGreaterThan(LAKE_MIN_COLOURS);
-          expect(
-            fixedSpread.variation,
-            `dam=${String(damHeight)} tick=${String(tick)}`,
-          ).toBeGreaterThanOrEqual(LAKE_MIN_VARIATION);
+            autoSpread.variation,
+            `auto range at dam=${String(damHeight)} tick=${String(tick)}`,
+          ).toBeLessThan(THUMBNAIL_MIN_VARIATION);
         }
-        const autoSpread = colouriseLayerSpread(frame, { ...waterLayer, range: "auto" });
-        expect(
-          autoSpread.variation,
-          `auto range at dam=${String(damHeight)} tick=${String(tick)}`,
-        ).toBeLessThan(THUMBNAIL_MIN_VARIATION);
+        expect(received.filter((response) => response.type === "error")).toEqual([]);
       }
-      expect(received.filter((response) => response.type === "error")).toEqual([]);
-    }
-  });
+    },
+  );
 });

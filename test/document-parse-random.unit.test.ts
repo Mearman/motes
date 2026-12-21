@@ -9,6 +9,7 @@ import {
 } from "../src/document/index.ts";
 import { randomDocument } from "./support/random-documents.ts";
 import { printedDocuments } from "./support/parse-documents.ts";
+import { budgetFor } from "./support/test-budget.ts";
 import type { ParseResult } from "../src/document/index.ts";
 
 const LANGUAGES = [
@@ -23,6 +24,8 @@ const RANDOM_TEXTS = 200;
 const MAX_RANDOM_LENGTH = 400;
 const MAX_EDIT_LENGTH = 40;
 const OPERATIONS = 4;
+/** What reading one random or fuzzed text costs on an idle host in milliseconds, taken as the slowest of repeated runs there, drawing it included. */
+const MS_PER_TEXT = 8;
 const SEEDS = Array.from({ length: DOCUMENTS }, (_value, seed) => seed);
 
 /** Fragments that random text is spliced from: the dialect's keywords and punctuation, which reach the dialect's readers more often than letters do. */
@@ -131,33 +134,43 @@ describe.each(LANGUAGES)("text that is not a program in $name", (language) => {
   };
   const sources = printedDocuments().map(([, document]) => language.print(document).text);
 
-  it("never crashes on random text, and always says where and why it is refused", () => {
-    for (let count = 0; count < RANDOM_TEXTS; count += 1) {
-      const text = Array.from({ length: rng.nextInt(MAX_RANDOM_LENGTH) }, () =>
-        pick(FRAGMENTS),
-      ).join(rng.nextInt(2) === 0 ? "" : " ");
-      expectWellFormed(text, language.parse(text));
-    }
-  });
-
-  it("never crashes on a printed program with pieces taken out, repeated, swapped or spliced in", () => {
-    for (let count = 0; count < FUZZED_TEXTS; count += 1) {
-      const source = pick(sources);
-      const at = rng.nextInt(source.length);
-      const length = rng.nextInt(MAX_EDIT_LENGTH);
-      const operation = rng.nextInt(OPERATIONS);
-      let text: string;
-      if (operation === 0) {
-        text = source.slice(0, at) + source.slice(at + length);
-      } else if (operation === 1) {
-        text =
-          source.slice(0, at + length) + source.slice(at, at + length) + source.slice(at + length);
-      } else if (operation === 2) {
-        text = source.slice(0, at) + pick(FRAGMENTS) + source.slice(at);
-      } else {
-        text = source.slice(0, at);
+  it(
+    "never crashes on random text, and always says where and why it is refused",
+    { timeout: budgetFor(RANDOM_TEXTS, MS_PER_TEXT) },
+    () => {
+      for (let count = 0; count < RANDOM_TEXTS; count += 1) {
+        const text = Array.from({ length: rng.nextInt(MAX_RANDOM_LENGTH) }, () =>
+          pick(FRAGMENTS),
+        ).join(rng.nextInt(2) === 0 ? "" : " ");
+        expectWellFormed(text, language.parse(text));
       }
-      expectWellFormed(text, language.parse(text));
-    }
-  });
+    },
+  );
+
+  it(
+    "never crashes on a printed program with pieces taken out, repeated, swapped or spliced in",
+    { timeout: budgetFor(FUZZED_TEXTS, MS_PER_TEXT) },
+    () => {
+      for (let count = 0; count < FUZZED_TEXTS; count += 1) {
+        const source = pick(sources);
+        const at = rng.nextInt(source.length);
+        const length = rng.nextInt(MAX_EDIT_LENGTH);
+        const operation = rng.nextInt(OPERATIONS);
+        let text: string;
+        if (operation === 0) {
+          text = source.slice(0, at) + source.slice(at + length);
+        } else if (operation === 1) {
+          text =
+            source.slice(0, at + length) +
+            source.slice(at, at + length) +
+            source.slice(at + length);
+        } else if (operation === 2) {
+          text = source.slice(0, at) + pick(FRAGMENTS) + source.slice(at);
+        } else {
+          text = source.slice(0, at);
+        }
+        expectWellFormed(text, language.parse(text));
+      }
+    },
+  );
 });

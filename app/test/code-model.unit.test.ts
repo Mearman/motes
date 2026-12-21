@@ -10,9 +10,15 @@ import { contain, OUTWARD_CAPABILITIES, OUTWARD_NAVIGATOR } from "../src/runtime
 import { describeProgram } from "../src/runtime/describe.ts";
 import { noBlocksReason } from "../src/runtime/no-blocks.ts";
 import { loadProgram } from "../src/runtime/printed-model.ts";
+import { budgetFor } from "../../test/support/test-budget.ts";
+import { msPerTick } from "../../test/support/model-costs.ts";
 
 const SEED = 7;
 const TICKS = 25;
+/** How many worlds the test runs for the ticks: the staged one and the one built in Node. */
+const WORLDS_RUN = 2;
+/** How many times the engine's own cost of a tick the test costs for each tick it runs: the stage loads the program as a module before it steps the world. */
+const STAGE_FACTOR = 11;
 
 function example(...path: readonly string[]): string {
   return readFileSync(join(import.meta.dirname, "..", "..", "examples", ...path), "utf8");
@@ -80,14 +86,18 @@ describe("a model written as code", () => {
     },
   );
 
-  it("runs on the stage to the world its own source builds in Node", async () => {
-    const program = await loadProgram(TYPESCRIPT);
-    using staged = program.build(SEED);
-    staged.run(TICKS);
-    using direct = buildLife(SEED);
-    direct.run(TICKS);
-    expect(fnv1a64(staged.serialise())).toBe(fnv1a64(direct.serialise()));
-  });
+  it(
+    "runs on the stage to the world its own source builds in Node",
+    { timeout: budgetFor(TICKS * WORLDS_RUN, msPerTick("life") * STAGE_FACTOR) },
+    async () => {
+      const program = await loadProgram(TYPESCRIPT);
+      using staged = program.build(SEED);
+      staged.run(TICKS);
+      using direct = buildLife(SEED);
+      direct.run(TICKS);
+      expect(fnv1a64(staged.serialise())).toBe(fnv1a64(direct.serialise()));
+    },
+  );
 
   it("is described by the definition it exports, as the registered model it remakes", async () => {
     const definition = await describeProgram(TYPESCRIPT);

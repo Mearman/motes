@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { parseRequest, parseResponse, transferablesOf } from "../src/web/protocol.ts";
 import { sampleHistory } from "../src/web/series.ts";
 import type { WorkerRequest, WorkerResponse } from "../src/web/protocol.ts";
+import { budgetFor } from "./support/test-budget.ts";
 
 const SIZE = 3;
 const HALF = 0.5;
@@ -34,6 +35,8 @@ const SEED = 9;
 const TICK = 12;
 const MAX_POINTS = 5;
 const HISTORY_LENGTH = 12;
+/** What thinning one tick of a history costs on an idle host in milliseconds, taken as the slowest of repeated runs there. */
+const MS_PER_TICK = 0.08;
 const SINGLE_POINT_COUNT = 1;
 const SERIES_VALUE_SCALE = 2;
 
@@ -231,13 +234,17 @@ describe("metric series", () => {
     );
   });
 
-  it("keeps everything when the history is short and a single tick when it has one", () => {
-    expect(sampleHistory(history.slice(0, MAX_POINTS), HISTORY_LENGTH).ticks).toHaveLength(
-      MAX_POINTS,
-    );
-    expect(
-      Array.from(sampleHistory(history.slice(0, SINGLE_POINT_COUNT), MAX_POINTS).ticks),
-    ).toEqual([0]);
-    expect(() => sampleHistory(history, SINGLE_POINT_COUNT)).toThrow(RangeError);
-  });
+  it(
+    "keeps everything when the history is short and a single tick when it has one",
+    { timeout: budgetFor(HISTORY_LENGTH, MS_PER_TICK) },
+    () => {
+      expect(sampleHistory(history.slice(0, MAX_POINTS), HISTORY_LENGTH).ticks).toHaveLength(
+        MAX_POINTS,
+      );
+      expect(
+        Array.from(sampleHistory(history.slice(0, SINGLE_POINT_COUNT), MAX_POINTS).ticks),
+      ).toEqual([0]);
+      expect(() => sampleHistory(history, SINGLE_POINT_COUNT)).toThrow(RangeError);
+    },
+  );
 });

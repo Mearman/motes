@@ -6,6 +6,7 @@ import {
   TICK_WATCHDOG_MS,
   createRunnerWatchdog,
 } from "../src/runtime/runner-watchdog.ts";
+import { budgetFor } from "../../test/support/test-budget.ts";
 
 const VIEW: ViewSelection = { axes: [0, 1], cells: true, fixed: [], hiddenAgents: [], layer: 0 };
 const INIT: WorkerRequest = {
@@ -26,6 +27,8 @@ const SHARED_MACHINE_SLOWDOWN = 10;
 /** The ticks a build, a seek and a frame of a fast run are asked to compute. */
 const BUILD_TICK = 3;
 const SEEK_TICK = 9;
+/** What one tick the watchdog waits for costs a test on an idle host in milliseconds, taken as the slowest of repeated runs there. */
+const MS_PER_TICK = 0.5;
 const FAST_FRAME_TICKS = 3;
 /** The frames the runner draws in a second. */
 const FRAMES_PER_SECOND = 60;
@@ -84,29 +87,33 @@ describe("the runner's watchdog", () => {
     expect(TICK_WATCHDOG_MS % MILLISECONDS_PER_SECOND).toBe(0);
   });
 
-  it("waits for each tick a request asks for: a build at a later tick, a seek and a fast play", () => {
-    const stalled = vi.fn<() => void>();
-    const watchdog = createRunnerWatchdog(stalled);
-    watchdog.sent({ ...INIT, tick: BUILD_TICK });
-    vi.advanceTimersByTime(TICK_WATCHDOG_MS * (BUILD_TICK + 1) - 1);
-    expect(stalled).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(1);
-    expect(stalled).toHaveBeenCalledTimes(1);
-    const seeking = vi.fn<() => void>();
-    const other = createRunnerWatchdog(seeking);
-    other.sent({ tick: SEEK_TICK, type: "seek" });
-    vi.advanceTimersByTime(TICK_WATCHDOG_MS * (SEEK_TICK + 1) - 1);
-    expect(seeking).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(1);
-    expect(seeking).toHaveBeenCalledTimes(1);
-    const playing = vi.fn<() => void>();
-    const fast = createRunnerWatchdog(playing);
-    fast.sent({ ticksPerSecond: FAST_FRAME_TICKS * FRAMES_PER_SECOND, type: "play" });
-    vi.advanceTimersByTime(TICK_WATCHDOG_MS * FAST_FRAME_TICKS - 1);
-    expect(playing).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(1);
-    expect(playing).toHaveBeenCalledTimes(1);
-  });
+  it(
+    "waits for each tick a request asks for: a build at a later tick, a seek and a fast play",
+    { timeout: budgetFor(BUILD_TICK + SEEK_TICK + FAST_FRAME_TICKS, MS_PER_TICK) },
+    () => {
+      const stalled = vi.fn<() => void>();
+      const watchdog = createRunnerWatchdog(stalled);
+      watchdog.sent({ ...INIT, tick: BUILD_TICK });
+      vi.advanceTimersByTime(TICK_WATCHDOG_MS * (BUILD_TICK + 1) - 1);
+      expect(stalled).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(stalled).toHaveBeenCalledTimes(1);
+      const seeking = vi.fn<() => void>();
+      const other = createRunnerWatchdog(seeking);
+      other.sent({ tick: SEEK_TICK, type: "seek" });
+      vi.advanceTimersByTime(TICK_WATCHDOG_MS * (SEEK_TICK + 1) - 1);
+      expect(seeking).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(seeking).toHaveBeenCalledTimes(1);
+      const playing = vi.fn<() => void>();
+      const fast = createRunnerWatchdog(playing);
+      fast.sent({ ticksPerSecond: FAST_FRAME_TICKS * FRAMES_PER_SECOND, type: "play" });
+      vi.advanceTimersByTime(TICK_WATCHDOG_MS * FAST_FRAME_TICKS - 1);
+      expect(playing).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(playing).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it("says the model did not finish a tick", () => {
     expect(TICK_STALLED_MESSAGE).toContain("did not finish a tick");

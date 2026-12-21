@@ -26,6 +26,7 @@ import { byteOrder } from "../src/experiments/log-files.ts";
 import { PRESETS } from "../src/experiments/presets.ts";
 import { displayDouble, jsonDouble } from "../src/experiments/rust-format.ts";
 import cases from "./fixtures/cli/rust-format-cases.json" with { type: "json" };
+import { budgetFor } from "../../test/support/test-budget.ts";
 
 const [PRESET] = PRESETS;
 const TWO_REPLICATES = 2;
@@ -136,15 +137,24 @@ describe("experiment links", () => {
   });
 });
 
+/** What building the default experiment of one registered model costs on an idle host in milliseconds, taken as the slowest of repeated runs there. */
+const MS_PER_MODEL = 5;
+
 describe("experiments", () => {
-  it("are valid searches for every registered model at their defaults", () => {
-    for (const model of listModels()) {
-      const experiment = defaultExperiment(model, ["placeholder"]);
-      if (Object.keys(experiment.ranges).length > 0) {
-        expect(Object.keys(experiment.ranges).every((name) => name in model.parameters)).toBe(true);
+  it(
+    "are valid searches for every registered model at their defaults",
+    { timeout: budgetFor(listModels().length, MS_PER_MODEL) },
+    () => {
+      for (const model of listModels()) {
+        const experiment = defaultExperiment(model, ["placeholder"]);
+        if (Object.keys(experiment.ranges).length > 0) {
+          expect(Object.keys(experiment.ranges).every((name) => name in model.parameters)).toBe(
+            true,
+          );
+        }
       }
-    }
-  });
+    },
+  );
 
   it("ship presets the engine accepts", () => {
     for (const preset of PRESETS) {

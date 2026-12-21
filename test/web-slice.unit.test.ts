@@ -16,6 +16,7 @@ import {
   sliceModel,
 } from "../src/web/slice.ts";
 import cases from "./fixtures/web-slice-cases.json" with { type: "json" };
+import { budgetFor } from "./support/test-budget.ts";
 
 /** A reader whose value at a cell is the cell's own number, so a slice shows which cells it picked. */
 const IDENTITY = { read: (_kind: string, cell: number): number => cell };
@@ -24,6 +25,10 @@ const LAYER_OF_LIFE = { field: "alive", kind: "cell" };
 const FREQUENCY = 3;
 const SMALL_MAP_WIDTH = 24;
 const ROWS_COMPARED = 4;
+/** What comparing one row of a map costs on an idle host in milliseconds, taken as the slowest of repeated runs there. */
+const MS_PER_ROW = 5.2;
+/** What drawing the first layer of one registered model over its default slice costs on an idle host in milliseconds, taken as the slowest of repeated runs there. */
+const MS_PER_MODEL = 16;
 /** The map's quarter and three-quarter columns are at longitudes -90 and +90 degrees. */
 const QUARTERS = 4;
 
@@ -106,26 +111,32 @@ describe("slices of other spaces", () => {
     expect(Array.from(slice.values)).toEqual(cases.hex.values);
   });
 
-  it("maps a geodesic sphere to an equirectangular map with the poles at the top and bottom", () => {
-    const space = createGeodesicSphere({ frequency: FREQUENCY });
-    const choice = { axes: [0, 1] as const, fixed: [], mapWidth: SMALL_MAP_WIDTH };
-    const layout = sliceLayout(space, choice);
-    expect([layout.width, layout.height]).toEqual([SMALL_MAP_WIDTH, SMALL_MAP_WIDTH / 2]);
-    const heightOf = (cell: number): number => space.centreOf(cell)[2] ?? 0;
-    const meanHeight = (row: number): number => {
-      let sum = 0;
-      for (let x = 0; x < layout.width; x++) {
-        sum += heightOf(layout.cells[row * layout.width + x] ?? 0);
-      }
+  it(
+    "maps a geodesic sphere to an equirectangular map with the poles at the top and bottom",
+    { timeout: budgetFor(ROWS_COMPARED, MS_PER_ROW) },
+    () => {
+      const space = createGeodesicSphere({ frequency: FREQUENCY });
+      const choice = { axes: [0, 1] as const, fixed: [], mapWidth: SMALL_MAP_WIDTH };
+      const layout = sliceLayout(space, choice);
+      expect([layout.width, layout.height]).toEqual([SMALL_MAP_WIDTH, SMALL_MAP_WIDTH / 2]);
+      const heightOf = (cell: number): number => space.centreOf(cell)[2] ?? 0;
+      const meanHeight = (row: number): number => {
+        let sum = 0;
+        for (let x = 0; x < layout.width; x++) {
+          sum += heightOf(layout.cells[row * layout.width + x] ?? 0);
+        }
 
-      return sum / layout.width;
-    };
-    for (let row = 0; row < ROWS_COMPARED; row++) {
-      expect(meanHeight(row)).toBeGreaterThan(meanHeight(layout.height - 1 - row));
-    }
-    expect(heightOf(layout.cells[0] ?? 0)).toBeGreaterThan(0);
-    expect(Array.from(readSlice(IDENTITY, layout, LAYER).values)).toEqual(Array.from(layout.cells));
-  });
+        return sum / layout.width;
+      };
+      for (let row = 0; row < ROWS_COMPARED; row++) {
+        expect(meanHeight(row)).toBeGreaterThan(meanHeight(layout.height - 1 - row));
+      }
+      expect(heightOf(layout.cells[0] ?? 0)).toBeGreaterThan(0);
+      expect(Array.from(readSlice(IDENTITY, layout, LAYER).values)).toEqual(
+        Array.from(layout.cells),
+      );
+    },
+  );
 
   it("places longitude left to right and reuses the cached map", () => {
     const space = createGeodesicSphere({ frequency: FREQUENCY });
@@ -144,18 +155,22 @@ describe("slices of other spaces", () => {
 describe("slices of registered models' worlds", () => {
   const SEED = 3;
 
-  it("draws every registered model's first layer over its default slice", () => {
-    for (const model of listModels()) {
-      using world = createModelWorld(model.id, {}, SEED);
-      const [layer] = model.layers;
-      if (layer === undefined) {
-        throw new Error(`${model.id} has no layer`);
+  it(
+    "draws every registered model's first layer over its default slice",
+    { timeout: budgetFor(listModels().length, MS_PER_MODEL) },
+    () => {
+      for (const model of listModels()) {
+        using world = createModelWorld(model.id, {}, SEED);
+        const [layer] = model.layers;
+        if (layer === undefined) {
+          throw new Error(`${model.id} has no layer`);
+        }
+        const slice = sliceModel(world, layer, defaultSlice(world));
+        expect(slice.values).toHaveLength(slice.width * slice.height);
+        expect(slice.width * slice.height, model.id).toBeGreaterThan(1);
       }
-      const slice = sliceModel(world, layer, defaultSlice(world));
-      expect(slice.values).toHaveLength(slice.width * slice.height);
-      expect(slice.width * slice.height, model.id).toBeGreaterThan(1);
-    }
-  });
+    },
+  );
 
   it("cuts a model of three or four dimensions through its centre and reads each cell's value", () => {
     for (const id of ["life-cubic", "life-hypercubic"]) {

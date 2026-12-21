@@ -17,7 +17,35 @@ import {
   runTypeScript,
 } from "./support/printed-corpus.ts";
 import { evaluate } from "./support/reference-evaluator.ts";
+import { msPerTick } from "./support/model-costs.ts";
+import { budgetFor } from "./support/test-budget.ts";
 import type { CorpusCase, Outcome } from "./support/printed-corpus.ts";
+
+/** What one tick of a corpus program that is no registered model's costs on an idle host in milliseconds, taken as the slowest of repeated runs there over those programs, which are small by design: the load of the program dominates their few ticks. */
+const FIXTURE_MS_PER_TICK = 44;
+
+/**
+ * What one tick of a case's world costs: the registered model's, or a corpus program's at most.
+ * @param run - The case.
+ * @returns The milliseconds.
+ */
+function msPerTickOf(run: Readonly<CorpusCase>): number {
+  const id = run.registered ?? run.template;
+
+  return id === undefined ? FIXTURE_MS_PER_TICK : msPerTick(id);
+}
+
+/**
+ * The time the tests of a case may take, derived from the ticks of the worlds they run and what a tick of each costs.
+ * @param runs - The cases whose worlds the test runs.
+ * @returns The budget in milliseconds.
+ */
+function budgetOf(...runs: readonly Readonly<CorpusCase>[]): number {
+  return budgetFor(
+    1,
+    runs.reduce((ms, run) => ms + run.ticks * msPerTickOf(run), 0),
+  );
+}
 
 const directory = mkdtempSync(join(tmpdir(), "motes-corpus-"));
 afterAll(() => {
@@ -50,56 +78,75 @@ function caseNamed(id: string): CorpusCase {
 }
 
 describe("the printed TypeScript on the engine", () => {
-  it.each(corpusCases())(
-    "runs $id and reports each metric the document declares",
-    async (entry) => {
-      const outcome = await outcomeOf(entry);
-      expect(Object.keys(outcome.metrics).toSorted()).toEqual(
-        corpusDocument(entry)
-          .metrics.map((metric) => metric.id)
-          .toSorted(),
-      );
-    },
-  );
+  for (const entry of corpusCases()) {
+    it(
+      `runs ${entry.id} and reports each metric the document declares`,
+      { timeout: budgetOf(entry) },
+      async () => {
+        const outcome = await outcomeOf(entry);
+        expect(Object.keys(outcome.metrics).toSorted()).toEqual(
+          corpusDocument(entry)
+            .metrics.map((metric) => metric.id)
+            .toSorted(),
+        );
+      },
+    );
+  }
 
   describe("gives what the manifest states", () => {
     for (const entry of corpusCases().filter((found) => found.expect !== undefined)) {
-      it(`${entry.id}: the metrics it names, with the sign of every zero`, async () => {
-        const { metrics } = await outcomeOf(entry);
-        for (const [name, value] of Object.entries(entry.expect ?? {})) {
-          expect(metrics[name], name).toEqual(value);
-        }
-      });
+      it(
+        `${entry.id}: the metrics it names, with the sign of every zero`,
+        { timeout: budgetOf(entry) },
+        async () => {
+          const { metrics } = await outcomeOf(entry);
+          for (const [name, value] of Object.entries(entry.expect ?? {})) {
+            expect(metrics[name], name).toEqual(value);
+          }
+        },
+      );
     }
 
     for (const entry of corpusCases().filter((found) => found.equalMetrics !== undefined)) {
-      it(`${entry.id}: the metrics it says are equal, to the bit`, async () => {
-        const { metrics } = await outcomeOf(entry);
-        for (const [first, second] of entry.equalMetrics ?? []) {
-          expect(metrics[first], `${first} and ${second}`).toEqual(metrics[second]);
-        }
-      });
+      it(
+        `${entry.id}: the metrics it says are equal, to the bit`,
+        { timeout: budgetOf(entry) },
+        async () => {
+          const { metrics } = await outcomeOf(entry);
+          for (const [first, second] of entry.equalMetrics ?? []) {
+            expect(metrics[first], `${first} and ${second}`).toEqual(metrics[second]);
+          }
+        },
+      );
     }
 
     for (const entry of corpusCases().filter((found) => found.equals !== undefined)) {
-      it(`${entry.id}: the same metrics and snapshot as ${entry.equals ?? ""}`, async () => {
-        const other = caseNamed(entry.equals ?? "");
-        const [mine, theirs] = await Promise.all([outcomeOf(entry), outcomeOf(other)]);
-        expect(mine.digest).toBe(theirs.digest);
-        expect(mine.metrics).toEqual(theirs.metrics);
-      });
+      const other = caseNamed(entry.equals ?? "");
+      it(
+        `${entry.id}: the same metrics and snapshot as ${entry.equals ?? ""}`,
+        { timeout: budgetOf(entry, other) },
+        async () => {
+          const [mine, theirs] = await Promise.all([outcomeOf(entry), outcomeOf(other)]);
+          expect(mine.digest).toBe(theirs.digest);
+          expect(mine.metrics).toEqual(theirs.metrics);
+        },
+      );
     }
   });
 
-  it("gives what the tree gives when evaluated directly, so no parenthesis changed a meaning", async () => {
-    const entry = caseNamed("precedence");
-    const expected = corpusDocument(entry).metrics.map((metric) => {
-      const value = evaluate(metric.e);
+  it(
+    "gives what the tree gives when evaluated directly, so no parenthesis changed a meaning",
+    { timeout: budgetOf(caseNamed("precedence")) },
+    async () => {
+      const entry = caseNamed("precedence");
+      const expected = corpusDocument(entry).metrics.map((metric) => {
+        const value = evaluate(metric.e);
 
-      return describeNumber(typeof value === "number" ? value : Number(value));
-    });
-    expect(Object.values((await outcomeOf(entry)).metrics)).toEqual(expected);
-  });
+        return describeNumber(typeof value === "number" ? value : Number(value));
+      });
+      expect(Object.values((await outcomeOf(entry)).metrics)).toEqual(expected);
+    },
+  );
 
   describe("reproduces the registered model", () => {
     const baselines = readBaselines();
@@ -107,18 +154,22 @@ describe("the printed TypeScript on the engine", () => {
 
     for (const entry of registeredCases) {
       const id = entry.registered ?? "";
-      it(`${entry.id}: the snapshot digest and every metric the registered model reports`, async () => {
-        const outcome = await outcomeOf(entry);
-        using registered = createModelWorld(id, entry.values ?? {}, entry.seed);
-        registered.run(entry.ticks);
-        // Metrics first, as the printed programs are run: reading a generated field realises its chunks, which the snapshot records.
-        const metrics = registered.metrics();
-        expect(outcome.digest).toBe(fnv1a64(registered.serialise()));
-        expect(Object.keys(outcome.metrics).toSorted()).toEqual(Object.keys(metrics).toSorted());
-        for (const [name, value] of Object.entries(metrics)) {
-          expect(outcome.metrics[name], name).toBe(describeNumber(value));
-        }
-      });
+      it(
+        `${entry.id}: the snapshot digest and every metric the registered model reports`,
+        { timeout: budgetOf(entry, entry) },
+        async () => {
+          const outcome = await outcomeOf(entry);
+          using registered = createModelWorld(id, entry.values ?? {}, entry.seed);
+          registered.run(entry.ticks);
+          // Metrics first, as the printed programs are run: reading a generated field realises its chunks, which the snapshot records.
+          const metrics = registered.metrics();
+          expect(outcome.digest).toBe(fnv1a64(registered.serialise()));
+          expect(Object.keys(outcome.metrics).toSorted()).toEqual(Object.keys(metrics).toSorted());
+          for (const [name, value] of Object.entries(metrics)) {
+            expect(outcome.metrics[name], name).toBe(describeNumber(value));
+          }
+        },
+      );
     }
 
     // A layer's range may follow a parameter, so the layers of a world built with chosen values are the registered world's.
@@ -168,17 +219,21 @@ describe("the printed TypeScript on the engine", () => {
     // The stored baseline is of the registered model's defaults, so a case run with other values has none; the document is compared with it at every seed the baselines are stored at.
     for (const { baseline, entry, seed } of documentComparisons()) {
       const id = entry.registered ?? "";
-      it(`${id}: the stored baseline at seed ${String(seed)}, the bits of every metric and each agent layer's readout`, async () => {
-        expect(baseline.seed).toBe(seed);
-        expect(entry.ticks).toBe(baseline.ticks);
-        const outcome = await outcomeAt(entry, seed);
-        expect(
-          Object.fromEntries(
-            Object.entries(outcome.metrics).map(([name, value]) => [name, describedBits(value)]),
-          ),
-        ).toEqual(baseline.metrics);
-        expect(outcome.agents).toEqual(baseline.agents);
-      });
+      it(
+        `${id}: the stored baseline at seed ${String(seed)}, the bits of every metric and each agent layer's readout`,
+        { timeout: budgetOf(entry) },
+        async () => {
+          expect(baseline.seed).toBe(seed);
+          expect(entry.ticks).toBe(baseline.ticks);
+          const outcome = await outcomeAt(entry, seed);
+          expect(
+            Object.fromEntries(
+              Object.entries(outcome.metrics).map(([name, value]) => [name, describedBits(value)]),
+            ),
+          ).toEqual(baseline.metrics);
+          expect(outcome.agents).toEqual(baseline.agents);
+        },
+      );
     }
 
     it("compares every registered model's document with its stored baseline at every seed the baselines are stored at, the lowest being the case's own", () => {
@@ -199,20 +254,24 @@ describe("the printed TypeScript on the engine", () => {
 
     for (const entry of registeredCases.filter((found) => found.values === undefined)) {
       const id = entry.registered ?? "";
-      it(`${id}: the parameters, defaults, layers and agent layers the registered model declares`, async () => {
-        const registered = listModels().find((model) => model.id === id);
-        if (registered === undefined) {
-          throw new Error(`no registered model ${id}`);
-        }
-        const declared = (await loadTypeScript(entry, directory)).definition();
-        expect(declared.id).toBe(id);
-        expect(entry.ticks).toBe(registered.baselineTicks);
-        expect(Object.keys(declared.parameters)).toEqual(Object.keys(registered.parameters));
-        expect(declared.parameters).toEqual(registered.parameters);
-        expect(declared.defaults).toEqual(registered.defaults);
-        expect(declared.layers).toEqual(registered.layers);
-        expect(declared.agentLayers).toEqual(registered.agentLayers);
-      });
+      it(
+        `${id}: the parameters, defaults, layers and agent layers the registered model declares`,
+        { timeout: budgetOf(entry) },
+        async () => {
+          const registered = listModels().find((model) => model.id === id);
+          if (registered === undefined) {
+            throw new Error(`no registered model ${id}`);
+          }
+          const declared = (await loadTypeScript(entry, directory)).definition();
+          expect(declared.id).toBe(id);
+          expect(entry.ticks).toBe(registered.baselineTicks);
+          expect(Object.keys(declared.parameters)).toEqual(Object.keys(registered.parameters));
+          expect(declared.parameters).toEqual(registered.parameters);
+          expect(declared.defaults).toEqual(registered.defaults);
+          expect(declared.layers).toEqual(registered.layers);
+          expect(declared.agentLayers).toEqual(registered.agentLayers);
+        },
+      );
     }
   });
 

@@ -7,21 +7,28 @@ import {
   migrateDocument,
 } from "../src/document/index.ts";
 import { documentFixtures, fixture, readAt, withValue, withoutKey } from "./support/documents.ts";
+import { budgetFor } from "./support/test-budget.ts";
 
 /** A version that is not an integer. */
 const FRACTIONAL = 1.5;
+/** What checking one fixture costs on an idle host in milliseconds, taken as the slowest of repeated runs there. */
+const MS_PER_VERSION = 15;
 
 describe("the migrations", () => {
   it("has one step between each pair of versions", () => {
     expect(MIGRATIONS).toHaveLength(DOCUMENT_VERSION - 1);
   });
 
-  it("has a fixture of every version, so any older link still opens", () => {
-    const versions = new Set(documentFixtures().map((entry) => entry.version));
-    for (let version = 1; version <= DOCUMENT_VERSION; version++) {
-      expect(versions.has(version)).toBe(true);
-    }
-  });
+  it(
+    "has a fixture of every version, so any older link still opens",
+    { timeout: budgetFor(DOCUMENT_VERSION, MS_PER_VERSION) },
+    () => {
+      const versions = new Set(documentFixtures().map((entry) => entry.version));
+      for (let version = 1; version <= DOCUMENT_VERSION; version++) {
+        expect(versions.has(version)).toBe(true);
+      }
+    },
+  );
 
   for (const { name, raw, version } of documentFixtures()) {
     it(`opens ${name} of version ${String(version)} as a valid current document`, () => {

@@ -24,12 +24,19 @@ import { markedBlock } from "../src/blocks/marks.ts";
 import { NameField } from "../src/blocks/names.ts";
 import { toolboxBlocks } from "../src/blocks/toolbox.ts";
 import { loadDocument, loadSteps, readWorkspace, updateDocument } from "../src/blocks/workspace.ts";
+import { budgetFor } from "../../test/support/test-budget.ts";
 
 const ROOT = join(import.meta.dirname, "..", "..");
 const TEMPLATES = join(ROOT, "src", "models", "documents");
 const CORPUS = join(ROOT, "test", "fixtures", "document", "corpus");
 /** How many seeded random documents go through the round trip: each is a different mix of every kind of block. */
 const RANDOM_DOCUMENTS = 60;
+/** What drawing a typical document and reading it back costs on an idle host in milliseconds, taken as the slowest of repeated runs there over the random documents and every template and corpus case together, averaged over the documents. */
+const MS_PER_DOCUMENT = 80;
+/** What drawing the dearest document and reading it back costs on an idle host in milliseconds, taken as the slowest of repeated runs there: the template of Heaven's River. */
+const MS_PER_HEAVIEST_DOCUMENT = 2500;
+/** The time a test that draws one document may take. */
+const DOCUMENT_BUDGET_MS = budgetFor(1, MS_PER_HEAVIEST_DOCUMENT);
 /** How far the layout test drags the setup hat, in workspace units. */
 const MOVE = { x: 100, y: 50 } as const;
 /** The members of a node that no block member shows: its tag and its trivia, which the block keeps as a whole. */
@@ -203,19 +210,31 @@ describe("the block language", () => {
     }
   });
 
-  it.each(TEMPLATE_DOCUMENTS)("draws the model %s and reads it back exactly", (_, document) => {
-    expectLossless(document);
-  });
+  it.each(TEMPLATE_DOCUMENTS)(
+    "draws the model %s and reads it back exactly",
+    { timeout: DOCUMENT_BUDGET_MS },
+    (_, document) => {
+      expectLossless(document);
+    },
+  );
 
-  it.each(CORPUS_DOCUMENTS)("draws the corpus case %s and reads it back exactly", (_, document) => {
-    expectLossless(document);
-  });
+  it.each(CORPUS_DOCUMENTS)(
+    "draws the corpus case %s and reads it back exactly",
+    { timeout: DOCUMENT_BUDGET_MS },
+    (_, document) => {
+      expectLossless(document);
+    },
+  );
 
-  it("draws seeded random documents and reads them back exactly", () => {
-    for (let seed = 1; seed <= RANDOM_DOCUMENTS; seed++) {
-      expectLossless(randomDocument(seed));
-    }
-  });
+  it(
+    "draws seeded random documents and reads them back exactly",
+    { timeout: budgetFor(RANDOM_DOCUMENTS, MS_PER_DOCUMENT) },
+    () => {
+      for (let seed = 1; seed <= RANDOM_DOCUMENTS; seed++) {
+        expectLossless(randomDocument(seed));
+      }
+    },
+  );
 
   it("reads back a document the validator refuses exactly, so a broken edit is never lost", () => {
     const broken = schemaDocument({
@@ -227,12 +246,16 @@ describe("the block language", () => {
     expectLossless(broken);
   });
 
-  it("leaves no socket empty in any document", () => {
-    const empty = [...TEMPLATE_DOCUMENTS, ...CORPUS_DOCUMENTS].flatMap(([name, document]) =>
-      emptySockets(drawn(document)).map((socket) => `${name}: ${socket}`),
-    );
-    expect(empty).toEqual([]);
-  });
+  it(
+    "leaves no socket empty in any document",
+    { timeout: budgetFor(TEMPLATE_DOCUMENTS.length + CORPUS_DOCUMENTS.length, MS_PER_DOCUMENT) },
+    () => {
+      const empty = [...TEMPLATE_DOCUMENTS, ...CORPUS_DOCUMENTS].flatMap(([name, document]) =>
+        emptySockets(drawn(document)).map((socket) => `${name}: ${socket}`),
+      );
+      expect(empty).toEqual([]);
+    },
+  );
 
   it("offers each category's declarations in the order of the design's block table", () => {
     const kindOf = new Map(
@@ -441,6 +464,7 @@ describe("the look of the blocks", () => {
 describe("drawing a document in steps", () => {
   it.each(TEMPLATE_DOCUMENTS)(
     "draws %s one hat a step, ending as a whole load does",
+    { timeout: DOCUMENT_BUDGET_MS },
     (_, document) => {
       const workspace = new Blockly.Workspace();
       Blockly.serialization.blocks.append({ type: "motes_true" }, workspace);

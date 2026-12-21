@@ -9,9 +9,15 @@ import { build as buildHeatDiffusion } from "../examples/typescript/heat-diffusi
 import { build as buildLife } from "../examples/typescript/life.ts";
 import { isRecord } from "./support/records.ts";
 import { fnv1a64 } from "../src/web/index.ts";
+import { budgetFor } from "./support/test-budget.ts";
+import { msPerTick } from "./support/model-costs.ts";
 
 const ROOT = join(import.meta.dirname, "..");
 const EXPECTED_FORMAT_VERSION = 3;
+/** How many worlds a model's test runs for the baseline's ticks: the registered model and the TypeScript source. */
+const WORLDS_RUN = 2;
+/** How many times the engine's own cost of a tick the test costs for each tick of each world it runs, taken as the slowest of repeated runs on an idle host over every model: the registered model and the TypeScript source are stepped to the digest. */
+const SOURCE_FACTOR = 2;
 const MANIFEST_SCHEMA_DESCRIPTOR =
   "motes-v3-manifest|top:baselines,crossLanguageModels,formatVersion,maths,noise,rng,schemaHash,search,searchNumeric,spaces,transfers,worlds|space:axisSizes,cellContaining,cellCount,cellsWithin(0, 2),centres,kind,reverseEdge,rowStart,sources,targets|world:probesAfterEachTick,snapshots";
 
@@ -66,6 +72,12 @@ describe("the models written in Python and TypeScript", () => {
 
   it.each(Object.entries(digests.models))(
     "%s has a Python source, and the registered model and the TypeScript source reach its world",
+    {
+      timeout: budgetFor(
+        digests.ticks * WORLDS_RUN,
+        Math.max(...Object.keys(digests.models).map(msPerTick)) * SOURCE_FACTOR,
+      ),
+    },
     (id, { digest, module }) => {
       expect(readFileSync(join(ROOT, "examples", "python", `${module}.py`), "utf8")).toMatch(
         /^def build\(\s*seed: int/mu,
