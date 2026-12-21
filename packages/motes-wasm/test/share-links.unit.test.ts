@@ -3,6 +3,8 @@ import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { analyseShard, recordLink, recordLinks, runSearch, shareLink } from "@mearman/motes-wasm";
 import type { AnalysisOptions, SearchOptions, Values } from "@mearman/motes-wasm";
+import { msPerTick } from "../../../test/support/model-costs.ts";
+import { budgetFor } from "../../../test/support/test-budget.ts";
 
 const ROOT = join(import.meta.dirname, "..", "..", "..");
 const COMMAND_LOGS = join(ROOT, "app", "test", "fixtures", "cli");
@@ -15,6 +17,10 @@ const TICK = 50;
 const SIZE = 16;
 /** The ticks each run of the analysis below lasts. */
 const ANALYSIS_TICKS = 5;
+/** The Morris trajectories of the analysis below, over its one varied parameter. */
+const ANALYSIS_TRAJECTORIES = 2;
+/** The runs of that analysis's whole design, two a trajectory: more than its shard runs, so a budget from it covers the shard. */
+const ANALYSIS_RUNS = ANALYSIS_TRAJECTORIES * 2;
 
 /** A link the web app's encoder wrote, with the run it opens. */
 interface ReferenceCase {
@@ -142,31 +148,35 @@ describe("share links", () => {
     }
   });
 
-  test("every run of an analysis shard links to its own values and seed", () => {
-    const options: AnalysisOptions = {
-      method: { levels: 4, name: "morris", trajectories: 2 },
-      metric: "density",
-      model: "life",
-      ranges: { density: { max: 0.6, min: 0.1 } },
-      seed: 4,
-      shard: { count: 3, index: 2 },
-      ticks: ANALYSIS_TICKS,
-      values: { size: 8 },
-    };
-    const records = analyseShard(options);
-    expect(records.length).toBeGreaterThan(0);
-    const links = recordLinks(options, records);
-    for (const [index, record] of records.entries()) {
-      expect(links[index]).toBe(
-        shareLink({
-          model: "life",
-          seed: record.seed,
-          tick: ANALYSIS_TICKS,
-          values: { size: 8, ...record.candidate.values },
-        }),
-      );
-    }
-  });
+  test(
+    "every run of an analysis shard links to its own values and seed",
+    { timeout: budgetFor(ANALYSIS_RUNS * ANALYSIS_TICKS, msPerTick("life")) },
+    () => {
+      const options: AnalysisOptions = {
+        method: { levels: 4, name: "morris", trajectories: ANALYSIS_TRAJECTORIES },
+        metric: "density",
+        model: "life",
+        ranges: { density: { max: 0.6, min: 0.1 } },
+        seed: 4,
+        shard: { count: 3, index: 2 },
+        ticks: ANALYSIS_TICKS,
+        values: { size: 8 },
+      };
+      const records = analyseShard(options);
+      expect(records.length).toBeGreaterThan(0);
+      const links = recordLinks(options, records);
+      for (const [index, record] of records.entries()) {
+        expect(links[index]).toBe(
+          shareLink({
+            model: "life",
+            seed: record.seed,
+            tick: ANALYSIS_TICKS,
+            values: { size: 8, ...record.candidate.values },
+          }),
+        );
+      }
+    },
+  );
 
   test("a search over a space has no links", () => {
     const options: SearchOptions = {
