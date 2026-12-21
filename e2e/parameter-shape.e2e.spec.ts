@@ -1,33 +1,51 @@
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { createModelWorld } from "@mearman/motes-wasm";
 import type { ParameterValue, Values } from "@mearman/motes-wasm";
-import { fnv1a64 } from "../src/web/index.ts";
-import { shapeChanges } from "../test/support/shape-changes.ts";
+import {
+  readShapeDigests,
+  SHAPE_SEED,
+  SHAPE_TICKS,
+  shapeChanges,
+} from "../test/support/shape-changes.ts";
 import { test } from "./support/stall-diagnostics.ts";
 
 /** Opening a model page on a loaded machine; this only guards against a hang. */
 const OPEN_MS = 60_000;
-/** The ticks stepped after each rebuild: enough that the rebuilt world has run, few enough that the largest lattice a parameter allows steps quickly. */
-const TICKS = 2;
 
 /**
- * The digest of a registered model's snapshot after it has been built and stepped one tick at a time, its metrics read after the build and after each tick, as the viewer's run reads them for its plot. The engine here is the WebAssembly build of the Rust engine the command line runs, which the every-model check holds to the committed Rust baselines.
+ * The key of a run in {@link DIGESTS}.
  * @param model - The model's id.
  * @param values - Values over its defaults.
- * @param seed - The seed.
+ * @param ticks - The ticks stepped.
+ * @returns The key.
+ */
+function runKey(model: string, values: Values, ticks: number): string {
+  return JSON.stringify([model, values, ticks]);
+}
+
+/** The command line's digests of the rebuilt worlds (`motes digest`), by model, values and ticks. */
+const DIGESTS = new Map(
+  readShapeDigests().map(({ digest, model, ticks, values }) => [
+    runKey(model, values, ticks),
+    digest,
+  ]),
+);
+
+/**
+ * The digest `motes digest` printed for a registered model built with some values at the viewer's seed and stepped some ticks.
+ * @param model - The model's id.
+ * @param values - Values over its defaults.
  * @param ticks - The ticks stepped.
  * @returns The digest.
+ * @throws Error when the command line's file has no such run, which `test/shape-changes.unit.test.ts` rules out.
  */
-function digestAt(model: string, values: Values, seed: number, ticks: number): string {
-  using world = createModelWorld(model, values, seed);
-  world.metrics();
-  for (let tick = 0; tick < ticks; tick++) {
-    world.step();
-    world.metrics();
+function cliDigest(model: string, values: Values, ticks: number): string {
+  const digest = DIGESTS.get(runKey(model, values, ticks));
+  if (digest === undefined) {
+    throw new Error(`the command line wrote no digest of ${runKey(model, values, ticks)}`);
   }
 
-  return fnv1a64(world.serialise());
+  return digest;
 }
 
 /**
@@ -35,12 +53,12 @@ function digestAt(model: string, values: Values, seed: number, ticks: number): s
  * @param page - The model's page.
  * @param parameter - The parameter's name.
  * @param value - The value.
- * @throws TypeError for a choice, whose control this check does not drive yet: a choice that changes the lattice must be given one here rather than pass unchecked.
+ * @throws TypeError for a choice, whose control this check does not drive yet: a choice that changes the space must be given one here rather than pass unchecked.
  */
 async function enter(page: Page, parameter: string, value: ParameterValue): Promise<void> {
   if (typeof value !== "number") {
     throw new TypeError(
-      `${parameter} changes the lattice at the choice ${value}, which this check cannot choose yet`,
+      `${parameter} changes the space at the choice ${value}, which this check cannot choose yet`,
     );
   }
   const field = page.getByRole("textbox", { exact: true, name: parameter });
@@ -50,33 +68,36 @@ async function enter(page: Page, parameter: string, value: ParameterValue): Prom
 }
 
 /**
- * Checks that the world the viewer rebuilt runs: it shows the engine's digest of the new world at tick 0, steps to {@link TICKS} with the engine's digest there, and says nothing stopped it.
+ * Checks that the world the viewer rebuilt runs as the command line runs it: it shows the digest `motes digest` printed of the new world at tick 0, steps to {@link SHAPE_TICKS} with the command line's digest there, and says nothing stopped it.
  * @param page - The model's page.
  * @param model - The model's id.
  * @param values - The values the panel now holds, over the defaults.
  */
 async function expectRuns(page: Page, model: string, values: Values): Promise<void> {
-  const seed = Number(await page.getByRole("textbox", { exact: true, name: "Seed" }).inputValue());
+  // The command line's digests are of worlds at the viewer's own seed, which a rebuild keeps.
+  await expect(page.getByRole("textbox", { exact: true, name: "Seed" })).toHaveValue(
+    String(SHAPE_SEED),
+  );
   const digest = page.getByRole("status", { name: "Snapshot digest" });
   const metrics = page.getByTestId("metrics");
   // The rebuild waits for the panel's changes to settle, so the steps are taken once the new world is shown.
-  await expect(digest).toHaveText(digestAt(model, values, seed, 0));
+  await expect(digest).toHaveText(cliDigest(model, values, 0));
   // One step after another, each shown before the next is taken.
-  await Array.from({ length: TICKS }, (_, index) => index + 1).reduce(async (previous, tick) => {
+  await Array.from({ length: SHAPE_TICKS }, (_, index) => index + 1).reduce(async (previous, tick) => {
     await previous;
     await page.getByRole("button", { exact: true, name: "Step" }).click();
     await expect(metrics).toContainText(`Tick ${String(tick)}`);
   }, Promise.resolve());
-  await expect(digest).toHaveText(digestAt(model, values, seed, TICKS));
+  await expect(digest).toHaveText(cliDigest(model, values, SHAPE_TICKS));
   await expect(page.getByRole("alert").filter({ hasText: "The model stopped" })).toHaveCount(0);
   await expect(page.getByRole("contentinfo", { name: "Status bar" })).not.toContainText(
     "Stopped by an error",
   );
 }
 
-// Every registered model with a parameter that changes its lattice: the number of axes (a model's dimensions) or the cells along them (a size, or a radius that bins a continuous space).
+// Every registered model with a parameter that changes its space: the number of axes (a model's dimensions), the cells along them (a size, or a radius that bins a continuous space), or the cells of a space without axes (a planet's subdivisions, a network's nodes).
 for (const { model, parameters, title } of shapeChanges()) {
-  test(`${title} keeps running when a parameter changes its lattice, and when its defaults are restored`, async ({
+  test(`${title} keeps running when a parameter changes its space, and when its defaults are restored`, async ({
     page,
   }) => {
     await page.goto(`./#/model/${model}`);
@@ -84,7 +105,7 @@ for (const { model, parameters, title } of shapeChanges()) {
     // One parameter after another, as a person changes them: each change rebuilds the world the next starts from.
     await parameters.reduce(async (previous, { parameter, values }) => {
       await previous;
-      // The lowest value first, then the highest: the lattice shrinks below the defaults' and grows past them, so a model's dimensions go from two to one, then from one to four.
+      // The lowest value first, then the highest: the space shrinks below the defaults' and grows past them, so a model's dimensions go from two to one, then from one to four.
       await values.reduce(async (earlier, value) => {
         await earlier;
         await enter(page, parameter, value);
