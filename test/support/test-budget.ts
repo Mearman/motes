@@ -1,5 +1,5 @@
 /**
- * The least a derived budget gives, in milliseconds: the limit vitest applies to a test that sets none, so deriving a budget from a count never shortens what a test had.
+ * The least a derived budget gives, in milliseconds: the limit vitest applies to a test that sets no timeout, so a small count never gives a test less than a test with no count has, and the fixed cost of starting any test is always covered.
  */
 export const BUDGET_FLOOR_MS = 5_000;
 

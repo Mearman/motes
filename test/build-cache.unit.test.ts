@@ -21,9 +21,12 @@ import {
   restoreCachedOutput,
   saveCachedOutput,
 } from "../scripts/build-cache.ts";
+import { budgetFor } from "./support/test-budget.ts";
 
 const MAX_PRUNE_KEEP = 2;
 const KEY_GENERATIONS = 3;
+/** What saving one generation of the cache and stamping its age costs on an idle host in milliseconds, taken as the slowest of repeated runs there. */
+const MS_PER_GENERATION = 8;
 const MTIME_STEP_MS = 1000;
 
 const createdDirs: string[] = [];
@@ -128,53 +131,57 @@ describe("build cache helpers", () => {
     ).toBe(false);
   });
 
-  it("prunes oldest cache entries beyond maxEntries and honours bypass and override flags", () => {
-    const root = makeTempDir("motes-cache-prune-");
-    const cacheRoot = join(root, ".cache", "motes-build");
-    const outputDir = join(root, "dist");
-    mkdirSync(outputDir, { recursive: true });
+  it(
+    "prunes oldest cache entries beyond maxEntries and honours bypass and override flags",
+    { timeout: budgetFor(KEY_GENERATIONS, MS_PER_GENERATION) },
+    () => {
+      const root = makeTempDir("motes-cache-prune-");
+      const cacheRoot = join(root, ".cache", "motes-build");
+      const outputDir = join(root, "dist");
+      mkdirSync(outputDir, { recursive: true });
 
-    const baseTime = Date.now() - KEY_GENERATIONS * MTIME_STEP_MS;
-    for (let index = 0; index < KEY_GENERATIONS; index++) {
-      const key = `key-${String(index)}`;
-      writeFileSync(join(outputDir, "bundle.txt"), key);
+      const baseTime = Date.now() - KEY_GENERATIONS * MTIME_STEP_MS;
+      for (let index = 0; index < KEY_GENERATIONS; index++) {
+        const key = `key-${String(index)}`;
+        writeFileSync(join(outputDir, "bundle.txt"), key);
+        saveCachedOutput({
+          cacheRoot,
+          key,
+          maxEntries: MAX_PRUNE_KEEP,
+          namespace: "app",
+          outputDir,
+          stateName: "app",
+        });
+        const manifestPath = join(cacheRoot, "app", key, "manifest.json");
+        const stamp = new Date(baseTime + index * MTIME_STEP_MS);
+        utimesSync(manifestPath, stamp, stamp);
+      }
+
+      // Re-saving key-2 prunes key-0 when maxEntries is 2.
       saveCachedOutput({
         cacheRoot,
-        key,
+        key: "key-final",
         maxEntries: MAX_PRUNE_KEEP,
         namespace: "app",
         outputDir,
         stateName: "app",
       });
-      const manifestPath = join(cacheRoot, "app", key, "manifest.json");
-      const stamp = new Date(baseTime + index * MTIME_STEP_MS);
-      utimesSync(manifestPath, stamp, stamp);
-    }
 
-    // Re-saving key-2 prunes key-0 when maxEntries is 2.
-    saveCachedOutput({
-      cacheRoot,
-      key: "key-final",
-      maxEntries: MAX_PRUNE_KEEP,
-      namespace: "app",
-      outputDir,
-      stateName: "app",
-    });
+      const kept = readdirSync(join(cacheRoot, "app"));
+      expect(kept).toHaveLength(MAX_PRUNE_KEEP);
+      expect(existsSync(join(cacheRoot, "app", "key-final"))).toBe(true);
+      expect(existsSync(join(cacheRoot, "app", "key-0"))).toBe(false);
 
-    const kept = readdirSync(join(cacheRoot, "app"));
-    expect(kept).toHaveLength(MAX_PRUNE_KEEP);
-    expect(existsSync(join(cacheRoot, "app", "key-final"))).toBe(true);
-    expect(existsSync(join(cacheRoot, "app", "key-0"))).toBe(false);
-
-    expect(isCacheDisabled({ MOTES_NO_CACHE: "1" })).toBe(true);
-    expect(isCacheDisabled({ MOTES_NO_CACHE: "true" })).toBe(true);
-    expect(isCacheDisabled({ MOTES_NO_CACHE: "0" })).toBe(false);
-    expect(isCacheDisabled({})).toBe(false);
-    expect(hasForceFlag(["--force"])).toBe(true);
-    expect(hasForceFlag(["--other"])).toBe(false);
-    expect(buildCacheRoot(root, {})).toBe(join(root, ".cache", "motes-build"));
-    expect(buildCacheRoot(root, { MOTES_BUILD_CACHE_DIR: "custom-cache" })).toBe(
-      join(root, "custom-cache"),
-    );
-  });
+      expect(isCacheDisabled({ MOTES_NO_CACHE: "1" })).toBe(true);
+      expect(isCacheDisabled({ MOTES_NO_CACHE: "true" })).toBe(true);
+      expect(isCacheDisabled({ MOTES_NO_CACHE: "0" })).toBe(false);
+      expect(isCacheDisabled({})).toBe(false);
+      expect(hasForceFlag(["--force"])).toBe(true);
+      expect(hasForceFlag(["--other"])).toBe(false);
+      expect(buildCacheRoot(root, {})).toBe(join(root, ".cache", "motes-build"));
+      expect(buildCacheRoot(root, { MOTES_BUILD_CACHE_DIR: "custom-cache" })).toBe(
+        join(root, "custom-cache"),
+      );
+    },
+  );
 });

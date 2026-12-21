@@ -23,9 +23,12 @@ import {
   volumeLayout,
 } from "../src/web/volume.ts";
 import cases from "./fixtures/web-world-view-cases.json" with { type: "json" };
+import { budgetFor } from "./support/test-budget.ts";
 
 const VOLUME = cases.volume;
 const CUBE_SIDE = VOLUME.cubeSide;
+/** What comparing one layer of a cube with the slice through the same plane costs on an idle host in milliseconds, taken as the slowest of repeated runs there. */
+const MS_PER_LAYER = 2.3;
 const TOPOPOLIS_SEGMENTS = 1_800_000;
 const LIFE = { field: "alive", kind: "cell" };
 const BINARY = { palette: "binary", range: [0, 1] } as const;
@@ -121,17 +124,21 @@ describe("box layouts", () => {
     }
   });
 
-  it("agrees with the slice through the same plane, layer by layer", () => {
-    using world = cubic();
-    const layout = volumeLayout(world, [2, 0, 1], [0, 0, 0]);
-    const plane = CUBE_SIDE * CUBE_SIDE;
-    for (let z = 0; z < CUBE_SIDE; z++) {
-      const slice = sliceLayout(world, { axes: [2, 0], fixed: [0, z, 0] });
-      expect(Array.from(layout.cells.subarray(z * plane, (z + 1) * plane))).toEqual(
-        Array.from(slice.cells),
-      );
-    }
-  });
+  it(
+    "agrees with the slice through the same plane, layer by layer",
+    { timeout: budgetFor(CUBE_SIDE, MS_PER_LAYER) },
+    () => {
+      using world = cubic();
+      const layout = volumeLayout(world, [2, 0, 1], [0, 0, 0]);
+      const plane = CUBE_SIDE * CUBE_SIDE;
+      for (let z = 0; z < CUBE_SIDE; z++) {
+        const slice = sliceLayout(world, { axes: [2, 0], fixed: [0, z, 0] });
+        expect(Array.from(layout.cells.subarray(z * plane, (z + 1) * plane))).toEqual(
+          Array.from(slice.cells),
+        );
+      }
+    },
+  );
 
   it("draws three of a hypercube's axes at the held coordinate of the fourth", () => {
     const { axes, held, side } = VOLUME.hyper;

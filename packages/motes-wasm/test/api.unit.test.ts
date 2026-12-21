@@ -39,6 +39,7 @@ import {
   sin,
 } from "@mearman/motes-wasm";
 import type { AtlasAccess, Mote, Space, SystemSpec, WorldSpec } from "@mearman/motes-wasm";
+import { budgetFor } from "../../../test/support/test-budget.ts";
 
 const SIDE = 4;
 const RNG_SEED = 42;
@@ -46,6 +47,8 @@ const DRAWS = 5;
 const LOW_EXPONENT = -20;
 const HEAT = 64;
 const TICKS = 3;
+/** What one tick of a world costs on an idle host in milliseconds, taken as the slowest of repeated runs there over the worlds these tests run. */
+const MS_PER_TICK = 3;
 const ICOSAHEDRON_CORNERS = 12;
 const SPHERE_DIMENSIONS = 3;
 /** One past the largest 32-bit word: the largest bound `nextInt` accepts. */
@@ -289,27 +292,31 @@ describe("living slots", () => {
 });
 
 describe("snapshots", () => {
-  test("a restored world continues the identical run", () => {
-    const spec = cellsWith([
-      {
-        kind: "cell",
-        mode: "synchronous",
-        name: "spread",
-        run: (mote, context) => {
-          context.transfer("heat", mote.slot, (mote.slot + 1) % SIDE, mote.get("heat") / 2);
-          context.rng.nextInt(SIDE);
+  test(
+    "a restored world continues the identical run",
+    { timeout: budgetFor(TICKS, MS_PER_TICK) },
+    () => {
+      const spec = cellsWith([
+        {
+          kind: "cell",
+          mode: "synchronous",
+          name: "spread",
+          run: (mote, context) => {
+            context.transfer("heat", mote.slot, (mote.slot + 1) % SIDE, mote.get("heat") / 2);
+            context.rng.nextInt(SIDE);
+          },
         },
-      },
-    ]);
-    const world = createWorld(spec);
-    world.write("cell", 0, "heat", HEAT);
-    world.run(TICKS);
-    const restored = restoreWorld(spec, world.serialise());
-    world.run(TICKS);
-    restored.run(TICKS);
-    expect(restored.serialise()).toEqual(world.serialise());
-    expect(restored.tick).toBe(TICKS + TICKS);
-  });
+      ]);
+      const world = createWorld(spec);
+      world.write("cell", 0, "heat", HEAT);
+      world.run(TICKS);
+      const restored = restoreWorld(spec, world.serialise());
+      world.run(TICKS);
+      restored.run(TICKS);
+      expect(restored.serialise()).toEqual(world.serialise());
+      expect(restored.tick).toBe(TICKS + TICKS);
+    },
+  );
 
   test("bytes of another specification are refused", () => {
     const world = createWorld(cellsWith([]));
@@ -690,115 +697,125 @@ describe("v3 Clean-Slate APIs", () => {
     expect(sparse.get(HIGH_CELL_B)).toBe(SMALL_DELTA);
   });
 
-  test("runs multi-tier Atlas couplings, watermarks, ledger conservation, and snapshot restore", () => {
-    const parentSpace = createCubicLattice([{ size: SIDE, wrap: true }], "von-neumann");
-    const childSpace = createCubicLattice([{ size: ATLAS_CHILD_SIDE, wrap: true }], "von-neumann");
-    let capturedAccess: Readonly<AtlasAccess> | undefined;
+  test(
+    "runs multi-tier Atlas couplings, watermarks, ledger conservation, and snapshot restore",
+    { timeout: budgetFor(ATLAS_RUN_TICKS, MS_PER_TICK) },
+    () => {
+      const parentSpace = createCubicLattice([{ size: SIDE, wrap: true }], "von-neumann");
+      const childSpace = createCubicLattice(
+        [{ size: ATLAS_CHILD_SIDE, wrap: true }],
+        "von-neumann",
+      );
+      let capturedAccess: Readonly<AtlasAccess> | undefined;
 
-    const atlasSpec = {
-      couplings: [
-        {
-          childTier: 1,
-          ledgers: [
-            {
-              childField: "budget",
-              childKind: "local",
-              parentField: "budget",
-              parentKind: "macro",
-              quantum: 1,
+      const atlasSpec = {
+        couplings: [
+          {
+            childTier: 1,
+            ledgers: [
+              {
+                childField: "budget",
+                childKind: "local",
+                parentField: "budget",
+                parentKind: "macro",
+                quantum: 1,
+              },
+            ],
+            name: "macro-to-local",
+            parentTier: 0,
+            periodRatio: 2,
+            syncDown: (access: Readonly<AtlasAccess>, tick: number): void => {
+              capturedAccess = access;
+              const current = access.getWatermark(0, 0) ?? 0;
+              if (tick >= current) {
+                access.setWatermark(0, 0, tick + 1);
+                access.wakeCell(1, 0);
+              }
             },
-          ],
-          name: "macro-to-local",
-          parentTier: 0,
-          periodRatio: 2,
-          syncDown: (access: Readonly<AtlasAccess>, tick: number): void => {
-            capturedAccess = access;
-            const current = access.getWatermark(0, 0) ?? 0;
-            if (tick >= current) {
-              access.setWatermark(0, 0, tick + 1);
-              access.wakeCell(1, 0);
-            }
+            syncUp: (access: Readonly<AtlasAccess>, tick: number): void => {
+              const localVal = access.read(1, "local", 0, "work");
+              if (localVal > 0) {
+                access.write(
+                  { field: "summary", kind: "macro", slot: 0, tier: 0 },
+                  tick + localVal,
+                );
+              }
+            },
           },
-          syncUp: (access: Readonly<AtlasAccess>, tick: number): void => {
-            const localVal = access.read(1, "local", 0, "work");
-            if (localVal > 0) {
-              access.write({ field: "summary", kind: "macro", slot: 0, tier: 0 }, tick + localVal);
-            }
+        ],
+        tiers: [
+          {
+            kinds: [
+              {
+                anchored: true,
+                fields: {
+                  budget: { initial: TEN, quantum: 1, type: "f64" as const },
+                  summary: { initial: 0, type: "f64" as const },
+                },
+                name: "macro",
+              },
+            ],
+            seed: 1,
+            space: parentSpace,
+            systems: [
+              {
+                kind: "macro",
+                mode: "sequential" as const,
+                name: "step-macro",
+                run: (mote: Mote): void => {
+                  mote.set("summary", mote.get("summary") + 1);
+                },
+              },
+            ],
           },
-        },
-      ],
-      tiers: [
-        {
-          kinds: [
-            {
-              anchored: true,
-              fields: {
-                budget: { initial: TEN, quantum: 1, type: "f64" as const },
-                summary: { initial: 0, type: "f64" as const },
+          {
+            kinds: [
+              {
+                anchored: true,
+                chunkSize: SIDE,
+                fields: {
+                  budget: { initial: 0, quantum: 1, type: "f64" as const },
+                  work: { initial: 0, type: "f64" as const },
+                },
+                name: "local",
               },
-              name: "macro",
-            },
-          ],
-          seed: 1,
-          space: parentSpace,
-          systems: [
-            {
-              kind: "macro",
-              mode: "sequential" as const,
-              name: "step-macro",
-              run: (mote: Mote): void => {
-                mote.set("summary", mote.get("summary") + 1);
+            ],
+            seed: 2,
+            space: childSpace,
+            systems: [
+              {
+                kind: "local",
+                mode: "sequential" as const,
+                name: "step-local",
+                scope: { halo: 0, mode: "active" as const },
+                run: (mote: Mote): void => {
+                  mote.set("work", mote.get("work") + 1);
+                },
               },
-            },
-          ],
-        },
-        {
-          kinds: [
-            {
-              anchored: true,
-              chunkSize: SIDE,
-              fields: {
-                budget: { initial: 0, quantum: 1, type: "f64" as const },
-                work: { initial: 0, type: "f64" as const },
-              },
-              name: "local",
-            },
-          ],
-          seed: 2,
-          space: childSpace,
-          systems: [
-            {
-              kind: "local",
-              mode: "sequential" as const,
-              name: "step-local",
-              scope: { halo: 0, mode: "active" as const },
-              run: (mote: Mote): void => {
-                mote.set("work", mote.get("work") + 1);
-              },
-            },
-          ],
-        },
-      ],
-    };
+            ],
+          },
+        ],
+      };
 
-    using atlas = createAtlas(atlasSpec);
-    expect(atlas.tierCount).toBe(2);
-    atlas.tierAddFocus(1, 0, 0, 0);
-    atlas.run(ATLAS_RUN_TICKS);
-    expect(atlas.tick).toBe(ATLAS_RUN_TICKS);
-    expect(atlas.tierTick(0)).toBe(ATLAS_RUN_TICKS);
-    expect(atlas.tierTick(1)).toBe(ATLAS_RUN_TICKS);
-    expect(atlas.tierRead(0, "macro", 0, "summary")).toBeGreaterThan(0);
-    expect(atlas.watermarks()).toEqual([{ cell: 0, scope: 0, tick: ATLAS_RUN_TICKS }]);
-    expect(() => capturedAccess?.read(0, "macro", 0, "summary")).toThrow(RangeError);
+      using atlas = createAtlas(atlasSpec);
+      expect(atlas.tierCount).toBe(2);
+      atlas.tierAddFocus(1, 0, 0, 0);
+      atlas.run(ATLAS_RUN_TICKS);
+      expect(atlas.tick).toBe(ATLAS_RUN_TICKS);
+      expect(atlas.tierTick(0)).toBe(ATLAS_RUN_TICKS);
+      expect(atlas.tierTick(1)).toBe(ATLAS_RUN_TICKS);
+      expect(atlas.tierRead(0, "macro", 0, "summary")).toBeGreaterThan(0);
+      expect(atlas.watermarks()).toEqual([{ cell: 0, scope: 0, tick: ATLAS_RUN_TICKS }]);
+      expect(() => capturedAccess?.read(0, "macro", 0, "summary")).toThrow(RangeError);
 
-    const saved = atlas.serialise();
-    atlas.step();
-    const afterStep = atlas.tierRead(0, "macro", 0, "summary");
+      const saved = atlas.serialise();
+      atlas.step();
+      const afterStep = atlas.tierRead(0, "macro", 0, "summary");
 
-    using restored = restoreAtlas(atlasSpec, saved);
-    restored.step();
-    expect(restored.tierRead(0, "macro", 0, "summary")).toBe(afterStep);
-    expect(restored.watermarks()).toEqual(atlas.watermarks());
-  });
+      using restored = restoreAtlas(atlasSpec, saved);
+      restored.step();
+      expect(restored.tierRead(0, "macro", 0, "summary")).toBe(afterStep);
+      expect(restored.watermarks()).toEqual(atlas.watermarks());
+    },
+  );
 });

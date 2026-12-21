@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { categoricalClassCount, colourise, extent, paletteColour } from "../src/web/palettes.ts";
 import cases from "./fixtures/web-palette-cases.json" with { type: "json" };
 import type { PaletteName } from "@mearman/motes-wasm";
+import { budgetFor } from "./support/test-budget.ts";
 
 /** The first and last colour of viridis, the sequential palette, and the other tables, from the fixture. */
 const {
@@ -19,6 +20,8 @@ const NAMES: readonly PaletteName[] = [
   "water",
 ];
 const SAMPLES = 50;
+/** What sampling a palette at one value costs on an idle host in milliseconds, taken as the slowest of repeated runs there. */
+const MS_PER_SAMPLE = 0.22;
 const PIXEL_BYTES = 4;
 const COLOUR_BYTES = 3;
 const BYTE_MAX = 255;
@@ -33,30 +36,38 @@ function bytesOf(pixels: Uint8Array, pixel: number, count: number): number[] {
 }
 
 describe("palettes", () => {
-  it("gives every palette a valid byte triple across [0, 1] and beyond", () => {
-    for (const name of NAMES) {
-      for (let step = -1; step <= SAMPLES + 1; step++) {
-        const colour = paletteColour(name, step / SAMPLES);
-        expect(colour).toHaveLength(COLOUR_BYTES);
-        for (const channel of colour) {
-          expect(Number.isInteger(channel) && channel >= 0 && channel <= BYTE_MAX).toBe(true);
+  it(
+    "gives every palette a valid byte triple across [0, 1] and beyond",
+    { timeout: budgetFor(NAMES.length * SAMPLES, MS_PER_SAMPLE) },
+    () => {
+      for (const name of NAMES) {
+        for (let step = -1; step <= SAMPLES + 1; step++) {
+          const colour = paletteColour(name, step / SAMPLES);
+          expect(colour).toHaveLength(COLOUR_BYTES);
+          for (const channel of colour) {
+            expect(Number.isInteger(channel) && channel >= 0 && channel <= BYTE_MAX).toBe(true);
+          }
         }
       }
-    }
-  });
+    },
+  );
 
   it("starts and ends the sequential palette on viridis's ends", () => {
     expect(paletteColour("sequential", 0)).toEqual(VIRIDIS_START);
     expect(paletteColour("sequential", 1)).toEqual(VIRIDIS_END);
   });
 
-  it("makes the sequential palette lighter as the value rises", () => {
-    const lightness = (value: number): number =>
-      paletteColour("sequential", value).reduce((sum, channel) => sum + channel, 0);
-    for (let step = 1; step <= SAMPLES; step++) {
-      expect(lightness(step / SAMPLES)).toBeGreaterThan(lightness((step - 1) / SAMPLES) - 1);
-    }
-  });
+  it(
+    "makes the sequential palette lighter as the value rises",
+    { timeout: budgetFor(SAMPLES, MS_PER_SAMPLE) },
+    () => {
+      const lightness = (value: number): number =>
+        paletteColour("sequential", value).reduce((sum, channel) => sum + channel, 0);
+      for (let step = 1; step <= SAMPLES; step++) {
+        expect(lightness(step / SAMPLES)).toBeGreaterThan(lightness((step - 1) / SAMPLES) - 1);
+      }
+    },
+  );
 
   it("splits a binary palette at one half", () => {
     expect(paletteColour("binary", JUST_BELOW_HALF)).not.toEqual(paletteColour("binary", HALF));

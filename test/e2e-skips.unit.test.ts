@@ -10,9 +10,12 @@ import {
   modifierCalls,
   playwrightCallableMembers,
 } from "./support/playwright-modifiers.ts";
+import { budgetFor } from "./support/test-budget.ts";
 
-/** The most a program over every browser check and Playwright's types may take to build: it type-checks them all. */
-const ANALYSIS_HANG_GUARD_MS = 120_000;
+/** What each browser check adds to the program that type-checks them all, with the loading of the types counted in, on an idle host in milliseconds, taken as the slowest of repeated runs there. */
+const MS_PER_SOURCE = 90;
+/** What building the program over Playwright's types and one fixture costs on an idle host in milliseconds, taken as the slowest of repeated runs there: it loads the types, which every program pays once. */
+const MS_TO_LOAD_TYPES = 4000;
 
 /**
  * The lines of a fixture that end with a marker comment.
@@ -29,6 +32,7 @@ function markedLines(text: string, marker: string): number[] {
 describe("the browser checks", () => {
   it(
     "recognise every form in which a check skips, fails by design, slows or runs alone",
+    { timeout: budgetFor(1, MS_TO_LOAD_TYPES) },
     () => {
       const text = readFileSync(
         join(import.meta.dirname, "fixtures", "e2e-skips", "forms.ts.txt"),
@@ -37,11 +41,11 @@ describe("the browser checks", () => {
       const calls = modifierCalls([{ path: join(E2E, "fixture-forms.e2e.spec.ts"), text }]);
       expect(calls.map((call) => call.line)).toEqual(markedLines(text, "flagged"));
     },
-    ANALYSIS_HANG_GUARD_MS,
   );
 
   it(
     "never skip themselves, fail by design, run slowly by request or run alone",
+    { timeout: budgetFor(e2eSources().length, MS_PER_SOURCE) },
     () => {
       // A browser check that cannot run fails, so a broken launch or a missing feature is seen rather than passed over.
       const calls = modifierCalls(e2eSources()).map(
@@ -49,11 +53,11 @@ describe("the browser checks", () => {
       );
       expect(calls).toEqual([]);
     },
-    ANALYSIS_HANG_GUARD_MS,
   );
 
   it(
     "have every callable member of Playwright's test API classified, so a new way to skip is not missed",
+    { timeout: budgetFor(1, MS_TO_LOAD_TYPES) },
     () => {
       const members = playwrightCallableMembers();
       const unclassified = [...members].filter(
@@ -63,7 +67,6 @@ describe("the browser checks", () => {
       expect([...MODIFIERS].filter((name) => !members.has(name))).toEqual([]);
       expect([...NON_MODIFIERS].filter((name) => !members.has(name))).toEqual([]);
     },
-    ANALYSIS_HANG_GUARD_MS,
   );
 
   it("are configured to refuse a focused check", () => {

@@ -11,8 +11,8 @@ const ENGINE = join(ROOT, "packages", "motes-wasm");
 const ENGINE_DIRECTORY = "/node_modules/@mearman/motes-wasm";
 /** The path the app checks the TypeScript view's program at (`app/src/document-editor/type-check.ts`). */
 const FILE_NAME = "/model.ts";
-/** Loading the library and checking a program against it is slow on a loaded machine. */
-export const CHECK_TIMEOUT_MS = 120_000;
+/** What loading the library and checking one program against it costs on an idle host in milliseconds, taken as the slowest of repeated runs there. The first check of a process pays the load of the library, so a test that checks several programs counts each at this cost. */
+export const MS_PER_CHECK = 1900;
 
 /**
  * The engine package's manifest and every source under `src`, at the paths the app installs them at.

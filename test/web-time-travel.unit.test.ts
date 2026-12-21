@@ -3,6 +3,7 @@ import { createModelWorld, createRng } from "@mearman/motes-wasm";
 import { createTimeTravel } from "../src/web/time-travel.ts";
 import { seeded } from "./support/rich-world.ts";
 import type { TravelInstance } from "../src/web/time-travel.ts";
+import { budgetFor } from "./support/test-budget.ts";
 
 const SEED = 7;
 const FINAL_TICK = 80;
@@ -15,6 +16,10 @@ const SNAPSHOTS_AFFORDED = 4;
 const THINNING_TICKS = 70;
 const TWO_STEPS = 2;
 const FRACTIONAL_TICK = 1.5;
+/** The budgets a random-order test seeks under: roomy, a few snapshots, none. */
+const BUDGETS_SOUGHT = 3;
+/** What one tick of either world costs on an idle host in milliseconds, taken as the slowest of repeated runs there: a seek replays ticks from the nearest snapshot and compares the bytes of the tick it lands on. */
+const MS_PER_TICK = 5;
 
 function richInstance(): TravelInstance {
   const world = seeded(SEED);
@@ -69,14 +74,18 @@ describe.each([
     return Array.from(run.instance.world.serialise());
   }
 
-  it("seeks forwards to the bytes of a straight run", () => {
-    const run = createTimeTravel({ budgetBytes: ROOMY_BUDGET, build, interval: INTERVAL });
-    for (let tick = 0; tick <= FINAL_TICK; tick += INTERVAL + 1) {
-      run.seek(tick);
-      expect(run.tick).toBe(tick);
-      expect(bytesNow(run)).toEqual(reference.bytes[tick]);
-    }
-  });
+  it(
+    "seeks forwards to the bytes of a straight run",
+    { timeout: budgetFor(FINAL_TICK, MS_PER_TICK) },
+    () => {
+      const run = createTimeTravel({ budgetBytes: ROOMY_BUDGET, build, interval: INTERVAL });
+      for (let tick = 0; tick <= FINAL_TICK; tick += INTERVAL + 1) {
+        run.seek(tick);
+        expect(run.tick).toBe(tick);
+        expect(bytesNow(run)).toEqual(reference.bytes[tick]);
+      }
+    },
+  );
 
   it("seeks backwards to the bytes of a straight run, and on again", () => {
     const run = createTimeTravel({ budgetBytes: ROOMY_BUDGET, build, interval: INTERVAL });
@@ -90,38 +99,46 @@ describe.each([
     expect(bytesNow(run)).toEqual(reference.bytes[INTERVAL]);
   });
 
-  it("seeks to ticks in random order, with and without thinning", () => {
-    const [first] = reference.bytes;
-    const snapshotSize = first?.length ?? 0;
-    for (const budgetBytes of [ROOMY_BUDGET, snapshotSize * SNAPSHOTS_AFFORDED, 0]) {
-      const run = createTimeTravel({ budgetBytes, build, interval: INTERVAL });
-      const rng = createRng(SEED);
-      for (let round = 0; round < RANDOM_SEEKS; round++) {
-        const tick = rng.nextInt(FINAL_TICK + 1);
-        run.seek(tick);
-        expect(bytesNow(run)).toEqual(reference.bytes[tick]);
+  it(
+    "seeks to ticks in random order, with and without thinning",
+    { timeout: budgetFor(BUDGETS_SOUGHT * RANDOM_SEEKS, MS_PER_TICK) },
+    () => {
+      const [first] = reference.bytes;
+      const snapshotSize = first?.length ?? 0;
+      for (const budgetBytes of [ROOMY_BUDGET, snapshotSize * SNAPSHOTS_AFFORDED, 0]) {
+        const run = createTimeTravel({ budgetBytes, build, interval: INTERVAL });
+        const rng = createRng(SEED);
+        for (let round = 0; round < RANDOM_SEEKS; round++) {
+          const tick = rng.nextInt(FINAL_TICK + 1);
+          run.seek(tick);
+          expect(bytesNow(run)).toEqual(reference.bytes[tick]);
+        }
       }
-    }
-  });
+    },
+  );
 
-  it("keeps coverage and the budget when it thins", () => {
-    const [first] = reference.bytes;
-    const snapshotSize = first?.length ?? 0;
-    const budgetBytes = snapshotSize * SNAPSHOTS_AFFORDED;
-    const run = createTimeTravel({ budgetBytes, build, interval: INTERVAL });
-    run.run(THINNING_TICKS);
-    expect(run.spacing).toBeGreaterThan(INTERVAL);
-    expect(run.snapshotBytes).toBeLessThanOrEqual(budgetBytes + snapshotSize);
-    const ticks = run.snapshotTicks;
-    expect(ticks[0]).toBe(0);
-    for (const tick of ticks.slice(1)) {
-      expect(tick % run.spacing).toBe(0);
-    }
-    for (const [index, tick] of ticks.entries()) {
-      expect(ticks[index + 1] ?? tick + run.spacing).toBe(tick + run.spacing);
-    }
-    expect(THINNING_TICKS - (ticks.at(-1) ?? 0)).toBeLessThan(TWO_STEPS * run.spacing);
-  });
+  it(
+    "keeps coverage and the budget when it thins",
+    { timeout: budgetFor(THINNING_TICKS, MS_PER_TICK) },
+    () => {
+      const [first] = reference.bytes;
+      const snapshotSize = first?.length ?? 0;
+      const budgetBytes = snapshotSize * SNAPSHOTS_AFFORDED;
+      const run = createTimeTravel({ budgetBytes, build, interval: INTERVAL });
+      run.run(THINNING_TICKS);
+      expect(run.spacing).toBeGreaterThan(INTERVAL);
+      expect(run.snapshotBytes).toBeLessThanOrEqual(budgetBytes + snapshotSize);
+      const ticks = run.snapshotTicks;
+      expect(ticks[0]).toBe(0);
+      for (const tick of ticks.slice(1)) {
+        expect(tick % run.spacing).toBe(0);
+      }
+      for (const [index, tick] of ticks.entries()) {
+        expect(ticks[index + 1] ?? tick + run.spacing).toBe(tick + run.spacing);
+      }
+      expect(THINNING_TICKS - (ticks.at(-1) ?? 0)).toBeLessThan(TWO_STEPS * run.spacing);
+    },
+  );
 
   it("records the metrics of every tick reached, whatever order they were reached in", () => {
     const run = createTimeTravel({ budgetBytes: ROOMY_BUDGET, build, interval: INTERVAL });

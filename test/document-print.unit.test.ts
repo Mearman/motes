@@ -18,6 +18,7 @@ import { kindCases, printDocuments, validDocument } from "./support/print-cases.
 import { corpusCases, corpusDocument } from "./support/printed-corpus.ts";
 import { isRecord } from "./support/records.ts";
 import { withoutTypes } from "./support/strip-types.ts";
+import { budgetFor } from "./support/test-budget.ts";
 import type { MotesDocument, PrintedProgram } from "../src/document/index.ts";
 
 const FIXTURES = join(import.meta.dirname, "fixtures", "document");
@@ -41,6 +42,13 @@ function reordered(value: unknown): unknown {
       )
     : value;
 }
+
+/** What printing and checking the dearest document costs on an idle host in milliseconds, taken as the slowest of repeated runs there: the corpus's Heaven's River, and a test applies its checks to both languages' printers. */
+const MS_PER_DOCUMENT = 2500;
+/** What reading the imports of one document in both languages costs on an idle host in milliseconds, taken as the slowest of repeated runs there. */
+const MS_PER_DOCUMENT_IMPORTS = 3;
+/** The time a test that runs one document through the printers may take. */
+const DOCUMENT_BUDGET_MS = budgetFor(1, MS_PER_DOCUMENT);
 
 /** Every document the printers are tested on: the fixtures, the corpus, one for each kind of block and the small documents. */
 const DOCUMENTS: readonly (readonly [string, MotesDocument])[] = [
@@ -107,16 +115,25 @@ describe("the determinism of the printed programs", () => {
     expect(lint("const a = 2 ** 2;")).toHaveLength(1);
   });
 
-  it.each(DOCUMENTS)("passes the lint of the examples: %s", (_name, document) => {
-    expect(lint(withoutTypes(printTypeScript(document).text))).toEqual([]);
-  });
+  it.each(DOCUMENTS)(
+    "passes the lint of the examples: %s",
+    { timeout: DOCUMENT_BUDGET_MS },
+    (_name, document) => {
+      expect(lint(withoutTypes(printTypeScript(document).text))).toEqual([]);
+    },
+  );
 
-  it.each(DOCUMENTS)("calls no platform maths or clock in Python: %s", (_name, document) => {
-    expect(printPython(document).text).not.toMatch(/\b(?:math|random|time|datetime)\./u);
-  });
+  it.each(DOCUMENTS)(
+    "calls no platform maths or clock in Python: %s",
+    { timeout: DOCUMENT_BUDGET_MS },
+    (_name, document) => {
+      expect(printPython(document).text).not.toMatch(/\b(?:math|random|time|datetime)\./u);
+    },
+  );
 
   it.each(DOCUMENTS)(
     "prints the same bytes whatever the order of the document's keys: %s",
+    { timeout: DOCUMENT_BUDGET_MS },
     (_name, document) => {
       const shuffled = validDocument(reordered(document));
       for (const [, print] of PRINTERS) {
@@ -142,6 +159,7 @@ describe("the source maps", () => {
   describe.each(PRINTERS)("%s", (_language, print) => {
     it.each(DOCUMENTS)(
       "maps every printed range to a node of the document: %s",
+      { timeout: DOCUMENT_BUDGET_MS },
       (_name, document) => {
         const program = print(document);
         for (const span of program.spans) {
@@ -153,17 +171,22 @@ describe("the source maps", () => {
       },
     );
 
-    it.each(DOCUMENTS)("covers every character that is not white space: %s", (_name, document) => {
-      const program = print(document);
-      const uncovered = Array.from(program.text, (_character, offset) => offset).filter(
-        (offset) =>
-          !/\s/u.test(program.text.charAt(offset)) && pathAt(program, offset) === undefined,
-      );
-      expect(uncovered).toEqual([]);
-    });
+    it.each(DOCUMENTS)(
+      "covers every character that is not white space: %s",
+      { timeout: DOCUMENT_BUDGET_MS },
+      (_name, document) => {
+        const program = print(document);
+        const uncovered = Array.from(program.text, (_character, offset) => offset).filter(
+          (offset) =>
+            !/\s/u.test(program.text.charAt(offset)) && pathAt(program, offset) === undefined,
+        );
+        expect(uncovered).toEqual([]);
+      },
+    );
 
     it.each(DOCUMENTS)(
       "has a range for every node the program prints a form of: %s",
+      { timeout: DOCUMENT_BUDGET_MS },
       (_name, document) => {
         const program = print(document);
         for (const path of printedPaths(document)) {
@@ -205,26 +228,32 @@ describe("the rename table", () => {
     }
   });
 
-  it("imports only what the model API has, in each language's names", () => {
-    const module = (key: "python" | "typescript"): string[] =>
-      rows.filter((row) => row.scope === "module").map((row) => String(row[key]));
-    const imported = (text: string): string[] =>
-      text
-        .slice(0, text.indexOf("\n\n"))
-        .split(/[\s,(){}]+/u)
-        .filter((word) => word !== "" && !["from", "import"].includes(word) && !word.includes('"'))
-        .filter((word) => !word.includes("."));
-    for (const [, document] of DOCUMENTS) {
-      expect(
-        imported(printTypeScript(document).text).filter(
-          (name) => !module("typescript").includes(name),
-        ),
-      ).toEqual([]);
-      expect(
-        imported(printPython(document).text).filter((name) => !module("python").includes(name)),
-      ).toEqual([]);
-    }
-  });
+  it(
+    "imports only what the model API has, in each language's names",
+    { timeout: budgetFor(DOCUMENTS.length, MS_PER_DOCUMENT_IMPORTS) },
+    () => {
+      const module = (key: "python" | "typescript"): string[] =>
+        rows.filter((row) => row.scope === "module").map((row) => String(row[key]));
+      const imported = (text: string): string[] =>
+        text
+          .slice(0, text.indexOf("\n\n"))
+          .split(/[\s,(){}]+/u)
+          .filter(
+            (word) => word !== "" && !["from", "import"].includes(word) && !word.includes('"'),
+          )
+          .filter((word) => !word.includes("."));
+      for (const [, document] of DOCUMENTS) {
+        expect(
+          imported(printTypeScript(document).text).filter(
+            (name) => !module("typescript").includes(name),
+          ),
+        ).toEqual([]);
+        expect(
+          imported(printPython(document).text).filter((name) => !module("python").includes(name)),
+        ).toEqual([]);
+      }
+    },
+  );
 });
 
 describe("trivia", () => {

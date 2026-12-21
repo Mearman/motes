@@ -25,6 +25,7 @@ import {
 } from "../src/document/index.ts";
 import type { MotesDocument } from "../src/document/index.ts";
 import { fixture, withValue } from "./support/documents.ts";
+import { budgetFor } from "./support/test-budget.ts";
 
 /** A reversible stand-in for compression, so the round trips of the format do not depend on a compressor. */
 const REVERSING: ByteCodec = {
@@ -57,6 +58,10 @@ const OTHER_TICK = 8;
 const BYTE_LIMIT = 256;
 const RANDOM_BYTES = 40;
 const TEXT_ROUNDS = 100;
+/** What one round of encoding and decoding random bytes and text costs on an idle host in milliseconds, taken as the slowest of repeated runs there. */
+const MS_PER_ROUND = 0.7;
+/** What encoding, decoding and re-encoding one random state costs on an idle host in milliseconds, taken as the slowest of repeated runs there. */
+const MS_PER_STATE = 0.7;
 
 function randomState(rng: Readonly<ReturnType<typeof createRng>>): ViewerState {
   const values: Record<string, ParameterValue> = {};
@@ -162,19 +167,23 @@ describe("base64url and UTF-8", () => {
     }
   });
 
-  it("round trips random bytes and random text", () => {
-    const rng = createRng(SEED);
-    for (let round = 0; round < TEXT_ROUNDS; round++) {
-      const bytes = Uint8Array.from({ length: rng.nextInt(RANDOM_BYTES) }, () =>
-        rng.nextInt(BYTE_LIMIT),
-      );
-      expect(Array.from(base64urlDecode(base64urlEncode(bytes)))).toEqual(Array.from(bytes));
-      const text = randomState(rng);
-      const source = text.model.kind === "source" ? text.model.source : SMALL_TEXT;
-      expect(utf8Decode(utf8Encode(source))).toBe(source);
-      expect(Array.from(utf8Encode(source))).toEqual(Array.from(Buffer.from(source, "utf8")));
-    }
-  });
+  it(
+    "round trips random bytes and random text",
+    { timeout: budgetFor(TEXT_ROUNDS, MS_PER_ROUND) },
+    () => {
+      const rng = createRng(SEED);
+      for (let round = 0; round < TEXT_ROUNDS; round++) {
+        const bytes = Uint8Array.from({ length: rng.nextInt(RANDOM_BYTES) }, () =>
+          rng.nextInt(BYTE_LIMIT),
+        );
+        expect(Array.from(base64urlDecode(base64urlEncode(bytes)))).toEqual(Array.from(bytes));
+        const text = randomState(rng);
+        const source = text.model.kind === "source" ? text.model.source : SMALL_TEXT;
+        expect(utf8Decode(utf8Encode(source))).toBe(source);
+        expect(Array.from(utf8Encode(source))).toEqual(Array.from(Buffer.from(source, "utf8")));
+      }
+    },
+  );
 
   it("rejects non-canonical base64url, overlong UTF-8 and unpaired surrogates", () => {
     expect(() => base64urlDecode("Zh")).toThrow(RangeError);
@@ -194,18 +203,22 @@ describe("the shareable url state", () => {
     });
   }
 
-  it("round trips random states, with and without a source", async () => {
-    const rng = createRng(SEED);
-    const states = Array.from({ length: RANDOM_STATES }, () => randomState(rng));
-    await Promise.all(
-      states.map(async (state) => {
-        const text = await encodeState(state, REVERSING);
-        expect(text).toMatch(/^[0-9A-Za-z._-]+$/u);
-        expect(await decodeState(`#${text}`, REVERSING)).toEqual(state);
-        expect(await encodeState(await decodeState(text, REVERSING), REVERSING)).toBe(text);
-      }),
-    );
-  });
+  it(
+    "round trips random states, with and without a source",
+    { timeout: budgetFor(RANDOM_STATES, MS_PER_STATE) },
+    async () => {
+      const rng = createRng(SEED);
+      const states = Array.from({ length: RANDOM_STATES }, () => randomState(rng));
+      await Promise.all(
+        states.map(async (state) => {
+          const text = await encodeState(state, REVERSING);
+          expect(text).toMatch(/^[0-9A-Za-z._-]+$/u);
+          expect(await decodeState(`#${text}`, REVERSING)).toEqual(state);
+          expect(await encodeState(await decodeState(text, REVERSING), REVERSING)).toBe(text);
+        }),
+      );
+    },
+  );
 
   it("gives equal states equal strings whatever order the parameters were added in", async () => {
     const [first] = cases.golden;

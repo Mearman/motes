@@ -6,9 +6,17 @@ import { fnv1a64 } from "@mearman/motes/web";
 import { describe, expect, it } from "vitest";
 import { withoutTypes as compilerWithoutTypes } from "../../test/support/strip-types.ts";
 import { loadPrintedModel, withoutTypes } from "../src/runtime/printed-model.ts";
+import { budgetFor } from "../../test/support/test-budget.ts";
+import { msPerTick } from "../../test/support/model-costs.ts";
 
 const SEED = 7;
 const TICKS = 25;
+/** How many worlds a test runs for the ticks: the printed one and the registered model. */
+const WORLDS_RUN = 2;
+/** How many times the engine's own cost of a tick the test costs for each tick of each world it runs, taken as the slowest of repeated runs on an idle host over every model: the printed program is loaded as a module first. */
+const PRINTED_FACTOR = 7.5;
+/** The models the test runs. */
+const MODELS = ["life", "forest-fire", "flocking"] as const;
 
 function documentOf(id: string): ReturnType<typeof printTypeScript> {
   const result = checkDocument(
@@ -27,8 +35,9 @@ function documentOf(id: string): ReturnType<typeof printTypeScript> {
 }
 
 describe("a model's printed TypeScript", () => {
-  it.each(["life", "forest-fire", "flocking"])(
+  it.each(MODELS)(
     "loads %s and builds the registered model's world",
+    { timeout: budgetFor(TICKS * WORLDS_RUN, Math.max(...MODELS.map(msPerTick)) * PRINTED_FACTOR) },
     async (id) => {
       const build = await loadPrintedModel(documentOf(id).text);
       using printed = build(SEED);
