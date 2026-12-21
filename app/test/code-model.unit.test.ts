@@ -17,8 +17,6 @@ const SEED = 7;
 const TICKS = 25;
 /** How many worlds the test runs for the ticks: the staged one and the one built in Node. */
 const WORLDS_RUN = 2;
-/** How many times the engine's own cost of a tick the test costs for each tick it runs: the stage loads the program as a module before it steps the world. */
-const STAGE_FACTOR = 11;
 
 function example(...path: readonly string[]): string {
   return readFileSync(join(import.meta.dirname, "..", "..", "examples", ...path), "utf8");
@@ -88,7 +86,7 @@ describe("a model written as code", () => {
 
   it(
     "runs on the stage to the world its own source builds in Node",
-    { timeout: budgetFor(TICKS * WORLDS_RUN, msPerTick("life") * STAGE_FACTOR) },
+    { timeout: budgetFor(TICKS * WORLDS_RUN, msPerTick("life")) },
     async () => {
       const program = await loadProgram(TYPESCRIPT);
       using staged = program.build(SEED);

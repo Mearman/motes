@@ -16,8 +16,6 @@ const ROOT = join(import.meta.dirname, "..");
 const EXPECTED_FORMAT_VERSION = 3;
 /** How many worlds a model's test runs for the baseline's ticks: the registered model and the TypeScript source. */
 const WORLDS_RUN = 2;
-/** How many times the engine's own cost of a tick the test costs for each tick of each world it runs, taken as the slowest of repeated runs on an idle host over every model: the registered model and the TypeScript source are stepped to the digest. */
-const SOURCE_FACTOR = 2;
 const MANIFEST_SCHEMA_DESCRIPTOR =
   "motes-v3-manifest|top:baselines,crossLanguageModels,formatVersion,maths,noise,rng,schemaHash,search,searchNumeric,spaces,transfers,worlds|space:axisSizes,cellContaining,cellCount,cellsWithin(0, 2),centres,kind,reverseEdge,rowStart,sources,targets|world:probesAfterEachTick,snapshots";
 
@@ -75,7 +73,7 @@ describe("the models written in Python and TypeScript", () => {
     {
       timeout: budgetFor(
         digests.ticks * WORLDS_RUN,
-        Math.max(...Object.keys(digests.models).map(msPerTick)) * SOURCE_FACTOR,
+        Math.max(...Object.keys(digests.models).map(msPerTick)),
       ),
     },
     (id, { digest, module }) => {

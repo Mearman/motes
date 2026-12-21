@@ -1,12 +1,22 @@
 /**
- * The least a derived budget gives, in milliseconds: the limit vitest applies to a test that sets no timeout, so a small count never gives a test less than a test with no count has, and the fixed cost of starting any test is always covered.
+ * What the first test of a file costs to start on an idle host, in milliseconds of CPU time, taken as the slowest of repeated runs: it loads the modules, compiles the engine and spawns the program under test, whatever the test then does.
  */
-export const BUDGET_FLOOR_MS = 5_000;
+const MS_TO_START = 1_300;
 
 /**
  * How many times the cost measured on an idle host a budget allows, to cover a host shared with other test runs, a slower runner than the one measured on, and the first call of a code path that runs cold.
  */
 export const LOAD_MARGIN = 10;
+
+/**
+ * How many times more a test that starts cold may take than its idle cost times the load margin: a first call pays the loaded host's slowdown on cold caches, and the first corpus case took more than ten times its idle cost on a host at two loads per core.
+ */
+const COLD_MARGIN = 2;
+
+/**
+ * The least a derived budget gives, in milliseconds: what starting a test costs, with both margins, so a count of nothing or of a few units still covers the start of a test that is the first of its file.
+ */
+export const BUDGET_FLOOR_MS = MS_TO_START * LOAD_MARGIN * COLD_MARGIN;
 
 /**
  * Derives a test's time budget from the work it does.

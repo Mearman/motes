@@ -18,8 +18,6 @@ import { msPerTick } from "./support/model-costs.ts";
 
 const SEED = 7;
 const RUN_TICKS = 5;
-/** How many times the engine's own cost of a tick the test costs for each tick it runs, taken as the slowest of repeated runs on an idle host: each test projects the scene after its ticks. */
-const PROJECTION_FACTOR = 1;
 const FOCUS_SEGMENT = 900_000;
 const SEGMENTS = 1_800_000;
 const DISTANT_SEGMENT = 123_456;
@@ -30,7 +28,7 @@ const PICK_RAY = { direction: [0, 0, 1], origin: [0, PICK_HEIGHT, PICK_DISTANCE]
 describe("Heaven's River deterministic web projection", () => {
   it(
     "projects orbital scene and picks segments/bodies cleanly without mutating the world",
-    { timeout: budgetFor(RUN_TICKS, msPerTick("heavens-river") * PROJECTION_FACTOR) },
+    { timeout: budgetFor(RUN_TICKS, msPerTick("heavens-river")) },
     () => {
       using world = createModelWorld("heavens-river", {}, SEED);
       world.run(RUN_TICKS);
@@ -64,7 +62,7 @@ describe("Heaven's River deterministic web projection", () => {
 
   it(
     "builds 3D topopolis meshes across all cutaway modes, projects agents, and picks cells cleanly",
-    { timeout: budgetFor(RUN_TICKS, msPerTick("heavens-river") * PROJECTION_FACTOR) },
+    { timeout: budgetFor(RUN_TICKS, msPerTick("heavens-river")) },
     () => {
       using world = createModelWorld("heavens-river", {}, SEED);
       world.run(RUN_TICKS);
