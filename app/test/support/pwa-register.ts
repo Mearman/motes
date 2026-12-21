@@ -17,8 +17,7 @@ export const registration: { needRefresh: boolean; set: boolean[]; workers: Work
 
 /**
  * The stand-in for the PWA plugin's `useRegisterSW`, which exists only in a build: it reports what `registration` holds, hands its workers over as the registration once mounted, and records what the notice sets the flag to.
- * @param options - The plugin's options, of which the stand-in calls `onRegisteredSW`.
- * @param options.onRegisteredSW - Receives the registration.
+ * @param options - The plugin's options, of which the stand-in calls `onRegisteredSW` with the registration.
  * @returns The hook's result, as far as the notice reads it.
  */
 export function useRegisterSW(options: {
