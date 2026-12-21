@@ -5,45 +5,18 @@ import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { listModels } from "@mearman/motes-wasm";
 import { parse, parseAllDocuments } from "yaml";
-import playwrightConfig from "../playwright.config.ts";
 import wasmConfig from "../playwright.wasm.config.ts";
-import { NEXT_BUILD_COMMAND } from "../e2e/support/next-build.ts";
 import { commitTypes } from "../release.config.ts";
 import { MIN_RELEASE_INTERVAL_HOURS } from "../scripts/release-eligibility.ts";
-
-const WORKFLOWS = join(import.meta.dirname, "..", ".github", "workflows");
-
-/** The one workflow file: the registries' trusted publishers name it, so every check, deployment, release and publish lives in it. */
-const WORKFLOW_FILE = "ci.yml";
-
-/**
- * Narrows a parsed YAML value to a mapping.
- * @param value - Any parsed value.
- * @returns Whether the value is a mapping with string keys.
- */
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-/**
- * Reads the jobs of the workflow, failing when the file has no `jobs` mapping of mappings.
- * @returns Each job's definition, by its identifier.
- */
-function jobs(): ReadonlyMap<string, Record<string, unknown>> {
-  const workflow: unknown = parse(readFileSync(join(WORKFLOWS, WORKFLOW_FILE), "utf8"));
-  if (!isRecord(workflow) || !isRecord(workflow.jobs)) {
-    throw new Error(`${WORKFLOW_FILE} has no jobs mapping`);
-  }
-  const definitions = new Map<string, Record<string, unknown>>();
-  for (const [id, job] of Object.entries(workflow.jobs)) {
-    if (!isRecord(job)) {
-      throw new Error(`job ${id} is not a mapping`);
-    }
-    definitions.set(id, job);
-  }
-
-  return definitions;
-}
+import {
+  BUDGET_FRACTION,
+  SECONDS_PER_MINUTE,
+  WORKFLOWS,
+  WORKFLOW_FILE,
+  isRecord,
+  jobs,
+  stepsOf,
+} from "./support/workflow.ts";
 
 /**
  * Whether a step uploads a package to a registry: a `cargo publish` or `npm publish` that is not a dry run, or PyPI's publishing action.
@@ -101,28 +74,12 @@ afterAll(() => {
   rmSync(STUBS, { recursive: true, force: true });
 });
 
-/**
- * The steps of a job.
- * @param id - The job's identifier.
- * @returns Each step as a mapping.
- */
-function stepsOf(id: string): Record<string, unknown>[] {
-  const steps = jobs().get(id)?.steps;
-  if (!Array.isArray(steps) || !steps.every(isRecord)) {
-    throw new Error(`job ${id} has no steps`);
-  }
-
-  return steps;
-}
-
 /** The most releases a day the schedule may allow. crates.io refuses a crate's versions past a rolling daily cap (observed as twenty for this crate), so the schedule must leave at least half of it for manual runs and re-runs. */
 const MAX_RELEASES_PER_DAY = 10;
 
 const HOURS_PER_DAY = 24;
 
 const MINUTES_PER_HOUR = 60;
-
-const SECONDS_PER_MINUTE = 60;
 
 /**
  * Reads the `on` mapping of the workflow.
@@ -464,95 +421,8 @@ describe("GitHub Actions workflows", () => {
     });
   });
 
-  describe("the browser engine jobs", () => {
-    /** How many times shorter than its job's timeout a single test's limit must be, so one hung test fails that test, with its trace, long before the job is cancelled. */
-    const TEST_LIMITS_PER_JOB = 5;
-    /** The milliseconds in a minute, the unit of a job's timeout. */
-    const MS_PER_MINUTE = 60_000;
-
-    /**
-     * Reads the engine job's matrix and the shard argument of its Playwright step.
-     * @returns The matrix's shard numbers and the shard count the step names.
-     */
-    function sharding(): { readonly shards: readonly unknown[]; readonly count: number } {
-      const job = jobs().get("engine");
-      const strategy = job?.strategy;
-      const matrix = isRecord(strategy) ? strategy.matrix : undefined;
-      const shards =
-        isRecord(matrix) && Array.isArray(matrix.shard) ? (matrix.shard as unknown[]) : [];
-      const step = stepsOf("engine").find((candidate) =>
-        String(candidate.run).includes("pnpm e2e"),
-      );
-      const match = /--shard=\$\{\{ matrix\.shard \}\}\/(\d+)/u.exec(String(step?.run));
-
-      return { count: Number(match?.[1]), shards };
-    }
-
-    it("splits each engine's suite into shards that together cover every test once", () => {
-      const { count, shards } = sharding();
-      expect(shards).toEqual(Array.from({ length: count }, (_, index) => index + 1));
-      expect(count).toBeGreaterThan(1);
-    });
-
-    it("runs tests in parallel, so a shard takes whole tests and one large file cannot fill a job", () => {
-      expect(playwrightConfig.fullyParallel).toBe(true);
-    });
-
-    it("prints each test as it finishes and keeps a trace of any that fails or times out", () => {
-      expect(playwrightConfig.reporter).toContainEqual(["list"]);
-      expect(playwrightConfig.use?.trace).toBe("retain-on-failure");
-    });
-
-    it("limits one test to a fraction of the job's timeout, so a hang fails its test and not the job", () => {
-      const job = jobs().get("engine");
-      const jobMs = Number(job?.["timeout-minutes"]) * MS_PER_MINUTE;
-      expect(playwrightConfig.timeout).toBeLessThanOrEqual(jobMs / TEST_LIMITS_PER_JOB);
-    });
-
-    it("runs the update checks, which need a second deployment the live site cannot give, in every engine's shards and fails when one is skipped", () => {
-      // The update notice appears only when the browser finds a service worker script whose bytes differ from the installed one's; the deployed site serves one version, and no engine lets a test substitute the script the browser fetches for its update check, so these specs, which build a second version locally, are where the notice and its Reload are enforced.
-      const UPDATE_SPECS = ["update.e2e.spec.ts", "update-pending.e2e.spec.ts"];
-      const job = jobs().get("engine");
-      const matrix = isRecord(job?.strategy) ? job.strategy.matrix : undefined;
-      expect(isRecord(matrix) ? matrix.engine : undefined).toEqual([
-        "chromium",
-        "firefox",
-        "webkit",
-      ]);
-      const runs = stepsOf("engine").map((step) => String(step.run));
-      const shard = runs.find((command) => command.includes("pnpm e2e"));
-      expect(shard).toContain("--project=${{ matrix.engine }}");
-      const excluded = /--grep-invert "(?<pattern>[^"]+)"/u.exec(String(shard))?.groups?.pattern;
-      expect(excluded).toBeDefined();
-      const E2E = join(import.meta.dirname, "..", "e2e");
-      for (const name of UPDATE_SPECS) {
-        const source = readFileSync(join(E2E, name), "utf8");
-        expect(source, name).not.toMatch(new RegExp(String(excluded), "u"));
-        expect(source, name).not.toMatch(/\btest\.(?:skip|fixme)\b/u);
-      }
-      expect(
-        runs.indexOf("node scripts/assert-no-skipped-tests.ts test-results/playwright.json"),
-      ).toBeGreaterThan(runs.indexOf(String(shard)));
-      // The second version is built by the web server the shards start before any spec runs.
-      const server = playwrightConfig.webServer;
-      expect(server !== undefined && "command" in server ? server.command : "").toContain(
-        NEXT_BUILD_COMMAND,
-      );
-    });
-
-    it("uploads each shard's evidence when its job fails or is cancelled", () => {
-      const upload = stepsOf("engine").find((step) =>
-        String(step.uses).startsWith("actions/upload-artifact@"),
-      );
-      expect(upload?.if).toBe("${{ !success() }}");
-      expect(JSON.stringify(upload?.with)).toContain("matrix.shard");
-    });
-  });
-
   describe("the every-model jobs", () => {
     const JOB = "every-model";
-    /** The most of a job's timeout a shard may be expected to take, so a runner slower than the measurements has the rest to spare. */
-    const BUDGET_FRACTION = 0.6;
     /** What a shard does besides its models: starting the container, checking out, installing, restoring the build and starting Pyodide once, measured on the runners at several minutes and stated here with a margin. */
     const SHARD_OVERHEAD_SECONDS = 360;
     /** What one model costs in a worker that already holds Pyodide, as the cost of a whole open, three views and a run of the baseline's ticks in Python: measured at 27 seconds on average and 84 at most (the heaviest model) on a four-core host running WebKit, so the budget takes twice the average. */
@@ -605,8 +475,6 @@ describe("GitHub Actions workflows", () => {
 
   describe("the plot label jobs", () => {
     const JOB = "plot-labels";
-    /** The most of a job's timeout a shard may be expected to take, so a runner slower than the measurements has the rest to spare. */
-    const BUDGET_FRACTION = 0.6;
     /** What a shard does besides its models: starting the container, checking out, installing and restoring the build, measured on the runners at several minutes and stated here with a margin. */
     const SHARD_OVERHEAD_SECONDS = 360;
     /** What one model costs in a worker, as a run of eighty ticks and the reading of its plots in three places and both schemes: measured at 34 seconds on average and 200 at most (Heaven's River) in WebKit, the slowest engine, so the budget takes twice the average. */

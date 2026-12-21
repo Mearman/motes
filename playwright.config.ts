@@ -57,6 +57,8 @@ export const commonConfig = {
     ["list"],
     ["html", { open: "never" }],
     ["json", { outputFile: "test-results/playwright.json" }],
+    // Divides a sharded run's tests by what each costs where `MOTES_BALANCE_SHARDS=1` asks it to, and does nothing otherwise.
+    ["./e2e/support/cost-sharding-reporter.ts"],
   ],
   testDir: "e2e",
   testMatch: "*.e2e.spec.ts",

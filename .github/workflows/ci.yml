@@ -230,7 +230,7 @@ jobs:
           retention-days: 7
 
   # The same sources are bundled for the browser and run in three engines; every digest of the elementary functions, noise, random stream and simulated worlds must equal Node's, so a shared link opens to the same system everywhere. The WebAssembly package's browser build must reproduce the Rust engine's golden worlds, every model's baseline and the search goldens there too, on a page and in a worker.
-  # Each engine runs as shards in jobs of their own, in parallel, so no job's share of the suite approaches its timeout: a single job per engine ran the whole suite on two workers and finished within a minute of the limit. The browser jobs run in the Playwright image of the exact `@playwright/test` version the lockfile pins (the image's browsers are that version's, so nothing is installed or downloaded in a job, and no package mirror can stall one; `test/workflows.unit.test.ts` fails when the tag differs from the lockfile or a job installs anything). The checks that open a link made in one engine in the others run in the cross-engine job. `--init` reaps the browsers' child processes and `--ipc=host` gives Chromium the host's shared memory.
+  # Each engine runs as shards in jobs of their own, in parallel, so no job's share of the suite approaches its timeout. The tests are divided over an engine's shards by what each costs (`e2e/support/shard-costs.json`, by `e2e/support/cost-sharding-reporter.ts` when `MOTES_BALANCE_SHARDS` is set), not by Playwright's contiguous ranges of equal numbers of tests, which left one shard with the costliest checks. The shard count of each engine is the fewest whose work stays inside a share of the job's timeout, and `test/workflows.unit.test.ts` derives both from the table of costs and fails when a shard's work comes within that margin of the limit. The browser jobs run in the Playwright image of the exact `@playwright/test` version the lockfile pins (the image's browsers are that version's, so nothing is installed or downloaded in a job, and no package mirror can stall one; `test/workflows.unit.test.ts` fails when the tag differs from the lockfile or a job installs anything). The checks that open a link made in one engine in the others run in the cross-engine job. `--init` reaps the browsers' child processes and `--ipc=host` gives Chromium the host's shared memory.
   engine:
     name: Browser engine (${{ matrix.engine }}, shard ${{ matrix.shard }})
     if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.tag != '') }}
@@ -246,8 +246,19 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        engine: [chromium, firefox, webkit]
-        shard: [1, 2, 3]
+        include:
+          - { engine: chromium, shard: 1, shards: 3 }
+          - { engine: chromium, shard: 2, shards: 3 }
+          - { engine: chromium, shard: 3, shards: 3 }
+          - { engine: firefox, shard: 1, shards: 4 }
+          - { engine: firefox, shard: 2, shards: 4 }
+          - { engine: firefox, shard: 3, shards: 4 }
+          - { engine: firefox, shard: 4, shards: 4 }
+          - { engine: webkit, shard: 1, shards: 5 }
+          - { engine: webkit, shard: 2, shards: 5 }
+          - { engine: webkit, shard: 3, shards: 5 }
+          - { engine: webkit, shard: 4, shards: 5 }
+          - { engine: webkit, shard: 5, shards: 5 }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -272,7 +283,9 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-engine-build-
       # A display, so Firefox runs headed and draws WebGL2 with Mesa's software rasteriser (`e2e/engine-launch.ts`); the Playwright image includes Xvfb.
-      - run: xvfb-run --auto-servernum pnpm e2e --project=${{ matrix.engine }} --grep-invert "@cross-engine|@every-model|@plot-labels" --shard=${{ matrix.shard }}/3
+      - run: xvfb-run --auto-servernum pnpm e2e --project=${{ matrix.engine }} --grep-invert "@cross-engine|@every-model|@plot-labels" --workers=2 --shard=${{ matrix.shard }}/${{ matrix.shards }}
+        env:
+          MOTES_BALANCE_SHARDS: "1"
       # A run in which any check was skipped fails here, whatever the checks reported: a skip is never a pass (`scripts/assert-no-skipped-tests.ts`).
       - run: node scripts/assert-no-skipped-tests.ts test-results/playwright.json
       # A failing check leaves its trace and the report, so a flake that cannot be reproduced still leaves evidence; a job cancelled by its timeout leaves them too, naming the test it was in.
@@ -285,6 +298,15 @@ jobs:
             playwright-report
           if-no-files-found: ignore
           retention-days: 7
+
+      # How long each test of the shard took, which `pnpm shard-costs` turns into the table the shards are divided by (`e2e/support/shard-costs.json`); kept on every run so the table can be refreshed from any of them.
+      - if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: shard-timings-${{ matrix.engine }}-${{ matrix.shard }}
+          path: test-results/playwright.json
+          if-no-files-found: ignore
+          retention-days: 14
 
       # The photographs of every route at a phone and a desktop width in both schemes (`e2e/screenshots.e2e.spec.ts`), kept on every run so the interface can be read without a local build; none is committed.
       - if: ${{ always() }}
