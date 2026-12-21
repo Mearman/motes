@@ -11,6 +11,7 @@ import {
 } from "@mearman/motes/web";
 import type { ViewMode, ViewSelection, WorkerResponse } from "@mearman/motes/web";
 import { shapeChanges } from "../../test/support/shape-changes.ts";
+import { budgetFor } from "../../test/support/test-budget.ts";
 import { createRunner } from "../src/runner.ts";
 
 const SEED = 3;
@@ -25,6 +26,10 @@ const DIMENSIONS = 3;
 const HEAVENS_RIVER_SEGMENTS = 1_800_000;
 const TEST_SEGMENT = 123_456;
 const TOPOPOLIS_CELLS = 384;
+/** The worlds a check of a rebuild builds: the opening view of its first values, the first build, the rebuild, the opening view of its second values and the build a link to them opens. */
+const WORLDS_PER_REBUILD = 5;
+/** What building one of those worlds and drawing its frames costs in milliseconds, taken as the slowest such check observed on a CI runner (a lattice of 256 by 256 reaction-diffusion cells, 665 ms) shared over its worlds. */
+const MS_PER_REBUILT_WORLD = 140;
 const SLICE_WIDTH = 16;
 const SLICE_HEIGHT = 8;
 const SLICE_CELLS = SLICE_WIDTH * SLICE_HEIGHT;
@@ -270,14 +275,20 @@ describe("the runner rebuilt on another space", () => {
         [changed, {}, "back to its defaults from"],
       ];
       for (const [from, to, direction] of rebuilds) {
-        it(`draws ${model} rebuilt ${direction} ${parameter} ${String(value)} while the page holds the old view`, () => {
-          const received = rebuilt(model, from, to);
-          expect(received.filter((response) => response.type === "error")).toEqual([]);
-          expect(received.map((response) => response.type)).toEqual(["ready", "frame", "frame"]);
-          // The rebuilt world is the one a link to these values opens.
-          const opened = started(model, to, openingView(model, to)).received;
-          expect(frames(received).at(-1)?.digest).toBe(frames(opened).at(-1)?.digest);
-        });
+        it(
+          `draws ${model} rebuilt ${direction} ${parameter} ${String(value)} while the page holds the old view`,
+          {
+            timeout: budgetFor(WORLDS_PER_REBUILD, MS_PER_REBUILT_WORLD),
+          },
+          () => {
+            const received = rebuilt(model, from, to);
+            expect(received.filter((response) => response.type === "error")).toEqual([]);
+            expect(received.map((response) => response.type)).toEqual(["ready", "frame", "frame"]);
+            // The rebuilt world is the one a link to these values opens.
+            const opened = started(model, to, openingView(model, to)).received;
+            expect(frames(received).at(-1)?.digest).toBe(frames(opened).at(-1)?.digest);
+          },
+        );
       }
     }
   }
