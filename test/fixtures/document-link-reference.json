@@ -1,12 +1,30 @@
 [
   {
     "document": "17046b00911f68be",
+    "form": "edit",
+    "fragment": "3.eyJiIjoiNzYwYzE0ZjliYzZhYmYzMSIsImQiOjIsIm0iOiJsaWZlIiwicCI6eyJkZW5zaXR5IjowLjI1LCJndXN0cyI6Nywic2l6ZSI6MzJ9LCJzIjoxMSwidCI6MjUsInYiOnsiYSI6WzAsMV0sImYiOlswLDBdLCJsIjowfX0.W1swLDYwOF0sIix7XCJkZWZcIjozLFwiaWRcIjpcImd1c3RzXCIsXCJtYXhcIjo5LFwibWluXCI6MSIsWzU5Nyw4MjVdLCI0MjQyIixbMTQyNywxNzRdXQ",
+    "model": "life",
+    "name": "life with a new salt and an added parameter, relative to its template",
+    "seed": 11,
+    "tick": 25
+  },
+  {
+    "document": "17046b00911f68be",
     "form": "whole",
     "fragment": "3.eyJkIjoxLCJtIjoibGlmZSIsInAiOnsiZGVuc2l0eSI6MC4yNSwiZ3VzdHMiOjcsInNpemUiOjMyfSwicyI6MTEsInQiOjI1LCJ2Ijp7ImEiOlswLDFdLCJmIjpbMCwwXSwibCI6MH19.nVTBbtswDP0Vg5ddhK5Ju6ET0MOww3boHxQ-0DIdC5OlQKKTZYX_fZBkO6mTdN1uhEg-PpKPegHckOUnPJAPIJ9LAT-1raP5Ao0mM5q6Bglo9I5AgLaaQd4KYJDQP8BQihygyBgQsEVWLUj2PUWXmcBHxBOkWOuYZ7AiAxK-jt4tGmImkFBpi_4AAjzaDYF8vhWrMmJ3xF6rDF65-pBbIJAXaoEEdoxmUXcQr7tjr3caI0IFcjUM4gwZ_xG-ivHRr1xv-dwfXeg1tyDAbUHCx5lUTTZoPqQRW-ziLIxu8nA8drnxmhqQtzd3ixwBHf4CuRLQaTvvy1OieOxSgXyGH25fKO_2NdUFt1QERs_aboqN13Whww2UaRKp1P3DWCno3zSVWX_6PBZ6yIW0ZZhTJm6bPnCYUr6MCauThFKAdz1rS6McfW_o1X7zKA3FQY4jsaQ3beV6H6F3aPqrAgh9dy47HXja0Csk10zPHcEwpAFcBE1cOsd0Gn_CJO_e1hGTW_J7HSgvpKXc_z4Zo7RwyjFOpWWdt5lVdZfrq247KefxcRYcvilV11ygnFNXf0V9D7f1FZQkdltPpvNxsvGSXR1xwsEqWGrd2eO2ludZijj_fpteJoXMxvvWtehF_efyUmSLVqX7nF7SoR7B54vObccIQtUudIjmwj-yQ5_ZxZ7RMMj79f36wo8FYYsqkac6fpfAzvdR0baKCJ1zPlKM5xvmi1rwTLcdFX_VVw4CWLOJL9-c3ePhQyi-Y0eFa4on3VDhbIFFqn0TDxPkevgD",
     "model": "life",
     "name": "life with a new salt and an added parameter, whole",
     "seed": 11,
     "tick": 25
+  },
+  {
+    "document": "a2cc459ef0a2544d",
+    "form": "edit",
+    "fragment": "3.eyJiIjoiOGJmNTE2OTlhYWZlZWZhYyIsImQiOjIsIm0iOiJzYW5kcGlsZSIsInAiOnsiZHJpdmUiOiJjZW50cmUiLCJzaXplIjoxNn0sInMiOjcsInQiOjEwLCJ2Ijp7ImEiOlswLDFdLCJmIjpbMCwwXSwibCI6MH19.W1swLDU1NjVdLCI4IixbNTU2Niw0OTZdXQ",
+    "model": "sandpile",
+    "name": "sandpile with a changed number, relative to its template",
+    "seed": 7,
+    "tick": 10
   },
   {
     "document": "a2cc459ef0a2544d",
@@ -19,11 +37,38 @@
   },
   {
     "document": "1f2206ff7a402e30",
+    "form": "edit",
+    "fragment": "3.eyJiIjoiYzYxNTMxMDBhNTY5MGVkNCIsImQiOjIsIm0iOiJwcmVkYXRvci1wcmV5IiwicCI6e30sInMiOjMsInQiOjAsInYiOnsiYSI6WzAsMV0sImYiOlswLDBdLCJsIjowfX0.W1swLDkxM10sImluc2VydGVkX21ldHJpIixbNTU4NiwxM10sWzg3MiwxMDZdLFsxMDUyLDU1Ml0sWzQ4NDEsMjY2XSxbMzU2NywxMjc0XSxbMjIyNSwxMzU0XSxbMTYwNCw2MDldLFs1MTA3LDEwNV0sIl9yZW5hbWVkIixbNTIxMiw3MF0sIl9yZW5hbWVkIixbNTI4MiwzMDVdLCJfcmVuYW1lZCIsWzU1ODcsOTA1XSwiOCxcInRyaXZpYVwiOntcImNcIjpbXCJBbiBlZGl0IG9mIHRoZSB0ZW1wbGF0ZSwgd2hpY2ggdGhlIGxpbmsgbXVzdCBjYXJyeS5cIl19IixbNjQ5MywxNjldXQ",
+    "model": "predator-prey",
+    "name": "predator-prey with every edit at once, relative to its template",
+    "seed": 3,
+    "tick": 0
+  },
+  {
+    "document": "1f2206ff7a402e30",
     "form": "whole",
     "fragment": "3.eyJkIjoxLCJtIjoicHJlZGF0b3ItcHJleSIsInAiOnt9LCJzIjozLCJ0IjowLCJ2Ijp7ImEiOlswLDFdLCJmIjpbMCwwXSwibCI6MH19.7VlNb-M2EP0rwhx3tansxEVWaAoUPfRSoIc99BAIAS2NLSISqaWoeN3A_73giKJFWbLlNCiKYnOJLXE--N6b4YdfgW1R6N_ZHlUN8eMrpLKQjYL4FdZ7iCEtWF1DaP_Hi0MIz1xkEEOdI1YQQsHWWEAMX-z3mv-FxnzDsTDjUKDa7iEExcQWIQbWaAmHQ3gp1uoYayeLTS_Un7J4wfqKWEnrqZ0hDW4_cmO0VW1YLriGeBGChhiaezAZ0gDNS1RuQNQO4LfL4wjC4ilHhcNhfT87SntyWBK2wyqm0xxC-z_WqkHjYpi2m6vnaPPj3dFTR5H1tGFF_VZXlgHPU2IYccLpOOjgtNR1s-m4-82-rliBWhuO1lww1SPtMQoXiUtziO6E2y9uqp3bGr82KDRnhef6znPtUzLh28ltjvMkhBK14mmLylpme4gfkxBIqM9G5rIRGgZ1dLA4c1Gj0pg9tU5IPNf66L7NsSReD2FfoES6YKWZZ6UwY1qqT5XCPSGgWNnOLMMNxLfLLqapxBBK9g3ixfI-hJILiO9trQhN6ZDJIorcXLlB8KmTaWscRWYAmUcj5rdD613Hzizzuz5GT1vGRWe5GpgpZMVIWAOYZ7cYxvMNo5to5cVUWCmZNanm8uhjpgcKfrUDl7vCrZI7nT-ZjtZHzFoveoAlISjZaC6wbhWkmgI9TU8VKJWHkVgptZNdiUZlL6xo6BHT_gvzSaZpUzGhfx3V9pmqfeeAbUlQIcuMin0vUnAlkaKoG6M3KVyv6NVaG6SgfKyFZmpL3102ZkjF02fTZHjtUhPIt_laNorcb1zJYlGMzM78hfarfDFIaNm9L2RKrcnPwI330nPd_wjW6JpKkG3GEglhTeIxD5ji2jRPWUEMn-w6X7CmHorHDM449vwdOZpIv42w4arWf1juRnViRq2bsjo3R6LAdLPjoGNpE_u7HIVDY2Zu5zVMOEXtyJTSI5R-tjsUU3oGX6lzVDtemzUluQI_x8cw-ZG0LSBTKf300CI5Leqc0YbA18ylQMsRjfzg17Ynt4tlPRKQEiOXR87YmJtD2N8IncSfEcOSVldsJ4b9o8cBYZszkRqyqnPi81r7YVoV7whXx88h6Xc8_NqbbCtland2u_C9213b7U52x6N0TfYWm2zUr5TuWPI2V6Mi9DcI_6SX9vZXp_1oDIwTrCdJ7cHf61gPD9-76P-pi9ol89o2OrLH_q_00a1idEaiRnpyRjujT08xCkvGBRfbyRbW7wv_egfzgFrMb1eeXTSn9o5AnC2_y9RfkdilRFryr-91R1ZOZ3GhsU0dU0wjHxxSktDMr6HScbSel9-blq30SaH5mL3LyjXmjbBdEGCvsBG0mWAKa22dlow0_c3Tj2Iik6VVS-_5-TXwXK2MPP1ARJ48_uivJ8NWFt2sLnBs3iBrr6V6eyhGeyXv3opQUgPgznWUmmucsV0bCzVYIAbMkeO56wObS-U4n2Nr4gfH9YUNyiSPE9R_nLFqtfds47H9iy8bXmGFrN03G_aY4KW9xPlO3eQ5_f2Yc6e2OcR1F6VnmTPtlhXmJ4XV5-Xqc3R7a65DFX_hhEMK8SP8IgLMuA7kJtA5BhrLqmAaw2CX8zSnZwUXz0HZ1DpImVL7G0jM_OqKpQQ-ZvRDh5aKLqXEWtEJSdLVmLmVrZ10hhVgrmy7Lf7ou-QQgua6QHcJHpjDYEC6DXTOdECbmqDtmVxsA1oobgwWEC8PfwM",
     "model": "predator-prey",
     "name": "predator-prey with every edit at once, whole",
     "seed": 3,
     "tick": 0
+  },
+  {
+    "document": "035ce866c2d71d65",
+    "form": "edit",
+    "fragment": "3.eyJiIjoiNjE3MzQzNTczNThhZTc0YyIsImQiOjIsIm0iOiJoZWF2ZW5zLXJpdmVyIiwicCI6e30sInMiOjEsInQiOjMsInYiOnsiYSI6WzAsMV0sImYiOlswLDBdLCJsIjowfX0.W1swLDI2MDc4XSwiLFwiQW4gZWRpdCBvZiB0aGUgdGVtcGxhdGUsIHdoaWNoIHRoZSBsaW5rIG11c3QgY2FycnkiLFsyNjA3NiwzNTU1OF1d",
+    "model": "heavens-river",
+    "name": "heavens-river with a comment, relative to its template",
+    "seed": 1,
+    "tick": 3
+  },
+  {
+    "document": "4df93dc00e3d50cc",
+    "form": "edit",
+    "fragment": "3.eyJiIjoiNjE3MzQzNTczNThhZTc0YyIsImQiOjIsIm0iOiJoZWF2ZW5zLXJpdmVyIiwicCI6e30sInMiOjcsInQiOjIwLCJ2Ijp7ImEiOlswLDFdLCJmIjpbMCwwXSwibCI6MH19.W1swLDg0MzJdLCJpbnNlcnRlZF9tZXRyaWMiLFs4NDQ3LDQxXSxbODM3OSwxOTAyXSxbMTAzNDUsODE2NV0sWzIxMzUyLDMxODNdLFs4NTgsMzBdLFsxODUxMSwyODEyXSxbMjQ1MzUsODRdLCJfcmVuYW1lZCIsWzI0NjE5LDEzN10sIl9yZW5hbWVkIixbMjQ3NTYsMTgwXSwiX3JlbmFtZWQiLFsyNDkzNiwxMDRdLCJfcmVuYW1lZCIsWzI1MDQwLDkyXSwiX3JlbmFtZWQiLFsyNTEzMiwxMTFdLCJfcmVuYW1lZCIsWzI1MjQzLDcwOV0sIjYiLFsyNTk1MywxMjVdLCIsXCJBbiBlZGl0IG9mIHRoZSB0ZW1wbGF0ZSwgd2hpY2ggdGhlIGxpbmsgbXVzdCBjYXJyeSIsWzI2MDc2LDM1NTU4XV0",
+    "model": "heavens-river",
+    "name": "heavens-river with every edit at once, relative to its template",
+    "seed": 7,
+    "tick": 20
   }
 ]

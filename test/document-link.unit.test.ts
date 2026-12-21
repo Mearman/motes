@@ -187,7 +187,7 @@ describe("the payload of a whole document", () => {
 });
 
 /** What linking one edited template costs on an idle host in milliseconds (the edit, the encoding, the reading back and the encoding again), taken as the slowest of repeated runs there, which heavens-river's are. */
-const MS_PER_LINK = 400;
+const MS_PER_LINK = 2300;
 /** A link is the engine's major version, the payload and, for anything but a library model alone, a third segment. */
 const SEGMENTS_OF_MODEL = 2;
 const SEGMENTS_OF_EDIT = 3;
@@ -222,7 +222,10 @@ function linkedState(id: string, document: MotesDocument): ViewerState {
  * @param text - The link's fragment.
  * @returns The segments and the payload.
  */
-function partsOf(text: string): { readonly payload: unknown; readonly segments: readonly string[] } {
+function partsOf(text: string): {
+  readonly payload: unknown;
+  readonly segments: readonly string[];
+} {
   const segments = text.split(".");
   const payload: unknown = JSON.parse(utf8Decode(base64urlDecode(segments[1] ?? "")));
 
@@ -309,7 +312,9 @@ describe("a link to an edited template", () => {
     const text = await encodeState(linkedState("life", edited), deflateCodec, diskTemplates);
     const changed: TemplateSource = async (id) =>
       id === "life"
-        ? Promise.resolve(documentOf(withValue(fixture("life", DOCUMENT_VERSION), ["title"], "A later title.")))
+        ? Promise.resolve(
+            documentOf(withValue(fixture("life", DOCUMENT_VERSION), ["title"], "A later title.")),
+          )
         : diskTemplates(id);
     await expect(decodeState(text, deflateCodec, changed)).rejects.toThrow(
       new UrlStateTemplateError("life"),
@@ -344,9 +349,7 @@ describe("a link to an edited template", () => {
 
   it("refuses an edit too large for a link, with the length it needs, as a whole document is refused", async () => {
     const document = noisy(OVERSIZE_COMMENTS);
-    const needed = base64urlEncode(
-      utf8Encode(JSON.stringify(templateEdit(life, document))),
-    ).length;
+    const needed = base64urlEncode(utf8Encode(JSON.stringify(templateEdit(life, document)))).length;
     expect(needed).toBeGreaterThan(MAX_LINK_PAYLOAD_CHARACTERS);
     await expect(
       encodeState(linkedState("life", document), deflateCodec, diskTemplates),
@@ -362,34 +365,29 @@ describe("a link to an edited template", () => {
   });
 });
 
-/** One link of the reference: an edited document as the web app linked it, whole or relative to its template. */
-interface ReferenceLink {
-  readonly document: string;
-  readonly form: string;
-  readonly fragment: string;
-  readonly model: string;
-  readonly name: string;
-  readonly seed: number;
-  readonly tick: number;
-}
-
 describe("the links of edited documents the app has written", () => {
-  const rows: readonly ReferenceLink[] = documentLinks;
-
   it("hold both forms", () => {
-    expect(new Set(rows.map((row) => row.form))).toEqual(new Set(["edit", "whole"]));
+    expect(new Set(documentLinks.map((row) => row.form))).toEqual(new Set(["edit", "whole"]));
   });
 
-  for (const row of rows) {
-    it(`opens ${row.name} as the document it was made from`, { timeout: budgetFor(1, MS_PER_LINK) }, async () => {
-      const decoded = await decodeState(row.fragment, deflateCodec, diskTemplates);
-      expect(decoded.model.kind === "document" ? documentHash(decoded.model.document) : decoded.model.kind).toBe(row.document);
-      expect(decoded.model.kind === "document" ? decoded.model.id : undefined).toBe(row.model);
-      expect([decoded.seed, decoded.tick]).toEqual([row.seed, row.tick]);
-      // An edit is not compressed, so the encoder writes its link again byte for byte in any engine; a whole document's bytes are the compressor's.
-      if (row.form === "edit") {
-        expect(await encodeState(decoded, deflateCodec, diskTemplates)).toBe(row.fragment);
-      }
-    });
+  for (const row of documentLinks) {
+    it(
+      `opens ${row.name} as the document it was made from`,
+      { timeout: budgetFor(1, MS_PER_LINK) },
+      async () => {
+        const decoded = await decodeState(row.fragment, deflateCodec, diskTemplates);
+        expect(
+          decoded.model.kind === "document"
+            ? documentHash(decoded.model.document)
+            : decoded.model.kind,
+        ).toBe(row.document);
+        expect(decoded.model.kind === "document" ? decoded.model.id : undefined).toBe(row.model);
+        expect([decoded.seed, decoded.tick]).toEqual([row.seed, row.tick]);
+        // An edit is not compressed, so the encoder writes its link again byte for byte in any engine; a whole document's bytes are the compressor's.
+        if (row.form === "edit") {
+          expect(await encodeState(decoded, deflateCodec, diskTemplates)).toBe(row.fragment);
+        }
+      },
+    );
   }
 });

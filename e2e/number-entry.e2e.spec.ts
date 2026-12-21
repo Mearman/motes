@@ -47,7 +47,9 @@ async function open(page: Page): Promise<void> {
 async function stateOf(page: Page): Promise<ViewerState | undefined> {
   const { hash } = new URL(page.url());
 
-  return hash.startsWith(PREFIX) ? decodeState(hash.slice(PREFIX.length), deflateCodec, diskTemplates) : undefined;
+  return hash.startsWith(PREFIX)
+    ? decodeState(hash.slice(PREFIX.length), deflateCodec, diskTemplates)
+    : undefined;
 }
 
 /**
