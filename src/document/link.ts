@@ -194,7 +194,7 @@ export function templateEdit(
     let bestStart = 0;
     let bestLength = 0;
     const candidates = places.get(target.slice(position, position + shortest));
-    for (const start of [expected, ...(candidates === undefined ? [] : candidates)]) {
+    for (const start of [expected, ...(candidates ?? [])]) {
       const length = sharedRun(base, start, target, position);
       // Only a longer run replaces the one found, so the place the last copy left off wins a tie, then the earliest place.
       if (length > bestLength) {
@@ -246,7 +246,8 @@ function isCopy(step: unknown, base: string): step is readonly [number, number] 
   if (!Array.isArray(step) || step.length !== COPY_FIELDS) {
     return false;
   }
-  const [start, length]: unknown[] = step;
+  const start: unknown = step[0];
+  const length: unknown = step[1];
 
   return (
     typeof start === "number" &&
