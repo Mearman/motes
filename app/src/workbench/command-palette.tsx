@@ -14,6 +14,7 @@ import IconPlayerTrackNext from "@tabler/icons-react/icons/IconPlayerTrackNext";
 import IconPlayerTrackPrev from "@tabler/icons-react/icons/IconPlayerTrackPrev";
 import IconSearch from "@tabler/icons-react/icons/IconSearch";
 import IconSun from "@tabler/icons-react/icons/IconSun";
+import { useState } from "react";
 import type { ReactElement } from "react";
 import type { Command } from "./commands.tsx";
 import { HOTKEYS } from "./commands.tsx";
@@ -78,6 +79,7 @@ interface CommandPaletteProps {
  * @returns The palette.
  */
 export function CommandPalette(props: CommandPaletteProps): ReactElement {
+  const [query, setQuery] = useState("");
   const groups = new Map<string, SpotlightActionGroupData>();
   for (const command of props.commands) {
     const shown = command.hotkey ?? command.keys;
@@ -100,6 +102,12 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement {
       highlightQuery
       limit={props.commands.length}
       nothingFound="No command or model matches."
+      // The palette clears its search once its closing transition ends, which a palette opened again before then never reaches: the search is cleared as it opens, so new text never joins the last search.
+      onQueryChange={setQuery}
+      onSpotlightOpen={() => {
+        setQuery("");
+      }}
+      query={query}
       scrollable
       searchProps={{
         "aria-label": "Search commands and models",
