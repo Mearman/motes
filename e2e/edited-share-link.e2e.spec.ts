@@ -2,7 +2,15 @@ import { chromium, expect, firefox, webkit } from "@playwright/test";
 import { diagnosedIn, observe, test } from "./support/stall-diagnostics.ts";
 import type { BrowserType, Page } from "@playwright/test";
 import { createModelWorld } from "@mearman/motes-wasm";
-import { decodeState, deflateCodec, fnv1a64 } from "../src/web/index.ts";
+import { MAX_LINK_PAYLOAD_CHARACTERS } from "../src/document/index.ts";
+import {
+  base64urlDecode,
+  decodeState,
+  deflateCodec,
+  fnv1a64,
+  utf8Decode,
+} from "../src/web/index.ts";
+import { diskTemplates } from "../test/support/documents.ts";
 import type { ViewerState } from "../src/web/index.ts";
 import { isEngineName, launchOptionsFor } from "./engine-launch.ts";
 import { addLineAfter, showOnly, showView, VIEWS, viewFrame } from "./support/views.ts";
@@ -22,6 +30,23 @@ const PREFIX = "#/run/";
 const NEW_SALT = 4242;
 /** The template's salt and the edited one as both code views print them, in lower case hex. */
 const PRINTED_SALT = { from: "0x2a2a", to: "0x1092" };
+/** The salt of heavens-river's first tier as the TypeScript prints it, and the edit's, which seeds the tier differently. */
+const HEAVENS_SALT = { from: "0x48520001", to: "0x48520002" };
+/** The comment the edit of heavens-river adds below the model's line. */
+const HEAVENS_COMMENT = "// An edit of the template, which the link carries.";
+/** The template version of the heavens-river link, a digest's length of lower-case hex. */
+const VERSION = /^[0-9a-f]{16}$/u;
+/** The payload's `d` of a link relative to its template. */
+const EDIT_FORM = 2;
+/** Lines of the comment too large for a link, and characters in each: with no repeat for a link to leave out, it needs more than a link holds. */
+const NOISE_LINES = 120;
+const NOISE_LINE_LENGTH = 80;
+/** The multiplier and increment of the linear congruential generator that makes the comment's letters, modulo 2 to the 32. */
+const LCG_MULTIPLIER = 1_664_525;
+const LCG_INCREMENT = 1_013_904_223;
+const LCG_MODULUS = 2 ** 32;
+const LETTERS = 26;
+const FIRST_LETTER = 97;
 /** The browser engines the link is opened in, by Playwright's name for each, as `MOTES_BROWSERS` limits them. */
 const ENGINES: Readonly<Record<string, BrowserType>> = { chromium, firefox, webkit };
 const requested = (process.env.MOTES_BROWSERS ?? Object.keys(ENGINES).join(",")).split(",");
@@ -31,12 +56,13 @@ const PAGE_MS = 1000;
 const COPIED = "motesCopiedLink";
 
 /**
- * The digest of the registered Game of Life's world, which the stage shows until the document is edited.
+ * The digest of a registered model's world, which the stage shows until the document is edited.
+ * @param model - The model's id.
  * @param ticks - The ticks run from the start.
  * @returns The digest.
  */
-function registeredDigest(ticks: number): string {
-  using world = createModelWorld("life", {}, SEED);
+function registeredDigest(model: string, ticks: number): string {
+  using world = createModelWorld(model, {}, SEED);
   world.run(ticks);
 
   return fnv1a64(world.serialise());
@@ -76,7 +102,7 @@ async function stateOf(link: string): Promise<ViewerState> {
     throw new Error(`the link ${link} holds no run`);
   }
 
-  return decodeState(hash.slice(PREFIX.length), deflateCodec);
+  return decodeState(hash.slice(PREFIX.length), deflateCodec, diskTemplates);
 }
 
 /**
@@ -183,6 +209,65 @@ async function openIn(name: string, baseURL: string, link: string): Promise<Reop
   }
 }
 
+/**
+ * Opens a link in a fresh browser of each engine `MOTES_BROWSERS` names, one engine at a time, so no two run at once.
+ * @param baseURL - The address the app is served at.
+ * @param link - The link.
+ * @returns What each engine shows, in the order of the names.
+ */
+async function openEach(baseURL: string, link: string): Promise<readonly Reopened[]> {
+  return requested.reduce<Promise<readonly Reopened[]>>(
+    async (previous, name) => [...(await previous), await openIn(name, baseURL, link)],
+    Promise.resolve([]),
+  );
+}
+
+/**
+ * Brings a line of a code view into the drawn lines by paging down from the top, since the view draws only the lines near what is shown.
+ * @param page - The model's page, with the code view shown.
+ * @param text - Text found on exactly one line of the view.
+ */
+async function pageTo(page: Page, text: string): Promise<void> {
+  const editor = viewFrame(page, "TypeScript");
+  const line = editor.locator(".cm-line").filter({ hasText: text });
+  await editor.locator(".cm-line").first().click();
+  await expect(async () => {
+    await page.keyboard.press("PageDown");
+    await expect(line).toHaveCount(1, { timeout: PAGE_MS });
+  }).toPass();
+}
+
+/**
+ * The payload of a link: the JSON its second segment holds.
+ * @param link - The link.
+ * @returns The payload and the length of the link's third segment.
+ */
+function payloadOf(link: string): { readonly payload: unknown; readonly third: number } {
+  const [, payload, third] = new URL(link).hash.slice(PREFIX.length).split(".");
+  const parsed: unknown = JSON.parse(utf8Decode(base64urlDecode(payload ?? "")));
+
+  return { payload: parsed, third: third?.length ?? 0 };
+}
+
+/**
+ * Comment lines of pseudo-random letters, which no run of the template or of each other shortens.
+ * @returns The lines, each a TypeScript comment.
+ */
+function noise(): string {
+  let state = 1;
+  const next = (): number => {
+    state = (state * LCG_MULTIPLIER + LCG_INCREMENT) % LCG_MODULUS;
+
+    return state;
+  };
+
+  return Array.from(
+    { length: NOISE_LINES },
+    () =>
+      `// ${Array.from({ length: NOISE_LINE_LENGTH }, () => String.fromCodePoint(FIRST_LETTER + (next() % LETTERS))).join("")}`,
+  ).join("\n");
+}
+
 for (const view of VIEWS) {
   test(
     `an edit in the ${view} view rides in the copied link, which opens the edited world in a fresh browser of every engine`,
@@ -195,15 +280,15 @@ for (const view of VIEWS) {
       await page.setViewportSize(WIDE);
       await page.goto("/#/model/life");
       const digest = page.getByRole("status", { name: "Snapshot digest" });
-      await expect(digest).toHaveText(registeredDigest(0), { timeout: OPEN_MS });
+      await expect(digest).toHaveText(registeredDigest("life", 0), { timeout: OPEN_MS });
       await showOnly(page, view);
       await editSalt(page, view);
       // The world is built again from the edited document, at tick 0: no longer the registered model's.
-      await expect(digest).not.toHaveText(registeredDigest(0), { timeout: OPEN_MS });
+      await expect(digest).not.toHaveText(registeredDigest("life", 0), { timeout: OPEN_MS });
       await expect(page.getByTestId("metrics")).toContainText("Tick 0");
       await step(page, STEPS);
       const edited = await shownDigest(page);
-      expect(edited).not.toBe(registeredDigest(STEPS));
+      expect(edited).not.toBe(registeredDigest("life", STEPS));
 
       await page.getByRole("button", { exact: true, name: "Copy link" }).click();
       await expect.poll(async () => copiedLink(page)).toMatch(/#\/run\//u);
@@ -215,7 +300,7 @@ for (const view of VIEWS) {
       );
       expect(state.tick).toBe(STEPS);
 
-      const opened = await Promise.all(requested.map(async (name) => openIn(name, baseURL, link)));
+      const opened = await openEach(baseURL, link);
       expect(
         Object.fromEntries(requested.map((name, index) => [name, opened[index]?.digest])),
       ).toEqual(Object.fromEntries(requested.map((name) => [name, edited])));
@@ -226,21 +311,66 @@ for (const view of VIEWS) {
   );
 }
 
+test(
+  "an edit of heavens-river, whose whole document is longer than a link holds, rides in the copied link relative to its template and opens the edited world in a fresh browser of every engine",
+  { tag: "@cross-engine" },
+  async ({ baseURL, page }) => {
+    if (baseURL === undefined) {
+      throw new Error("the configuration gives no base address");
+    }
+    await captureCopies(page);
+    await page.setViewportSize(WIDE);
+    await page.goto("/#/model/heavens-river");
+    const digest = page.getByRole("status", { name: "Snapshot digest" });
+    await expect(digest).toHaveText(registeredDigest("heavens-river", 0), { timeout: OPEN_MS });
+    await showOnly(page, "TypeScript");
+    // The model's line is below a long import and the first tier's setup further down, past the lines the code view draws, so the view is paged down to each.
+    await pageTo(page, 'model("heavens-river")');
+    await addLineAfter(page, "TypeScript", 'model("heavens-river")', HEAVENS_COMMENT);
+    await pageTo(page, `.setup(${HEAVENS_SALT.from}`);
+    await viewFrame(page, "TypeScript")
+      .locator(".cm-line")
+      .filter({ hasText: `.setup(${HEAVENS_SALT.from}` })
+      .locator("span", { hasText: new RegExp(`^${HEAVENS_SALT.from}$`, "u") })
+      .dblclick();
+    await page.keyboard.insertText(HEAVENS_SALT.to);
+    await expect(digest).not.toHaveText(registeredDigest("heavens-river", 0), { timeout: OPEN_MS });
+    await expect(page.getByTestId("metrics")).toContainText("Tick 0");
+    await step(page, STEPS);
+    const edited = await shownDigest(page);
+    expect(edited).not.toBe(registeredDigest("heavens-river", STEPS));
+
+    await page.getByRole("button", { exact: true, name: "Copy link" }).click();
+    await expect.poll(async () => copiedLink(page)).toMatch(/#\/run\//u);
+    const link = (await copiedLink(page)) ?? "";
+    const { payload, third } = payloadOf(link);
+    expect(payload).toMatchObject({ b: expect.stringMatching(VERSION), d: EDIT_FORM, m: "heavens-river" });
+    expect(third).toBeLessThanOrEqual(MAX_LINK_PAYLOAD_CHARACTERS);
+    const state = await stateOf(link);
+    expect(state.model.kind === "document" ? state.model.document.setup.salt : undefined).toBe(
+      Number(HEAVENS_SALT.to),
+    );
+    expect(state.tick).toBe(STEPS);
+
+    const opened = await openEach(baseURL, link);
+    expect(
+      Object.fromEntries(requested.map((name, index) => [name, opened[index]?.digest])),
+    ).toEqual(Object.fromEntries(requested.map((name) => [name, edited])));
+    for (const reopened of opened) {
+      expect(reopened.typescript).toContain(`.setup(${HEAVENS_SALT.to}`);
+      expect(reopened.typescript).toContain(HEAVENS_COMMENT);
+    }
+  },
+);
+
 test("refuses to copy a link of an edit too large for one, and says why", async ({ page }) => {
   await captureCopies(page);
   await page.setViewportSize(WIDE);
-  await page.goto("/#/model/heavens-river");
+  await page.goto("/#/model/life");
   await shownDigest(page);
   await showOnly(page, "TypeScript");
-  // A comment is part of the document, so it is an edit the link would have to carry, and the template is already longer than a link holds. The model's line is below a long import, past the lines the code view draws, so the view is paged down until it is drawn.
-  const editor = viewFrame(page, "TypeScript");
-  const modelLine = editor.locator(".cm-line").filter({ hasText: 'model("heavens-river")' });
-  await editor.locator(".cm-line").first().click();
-  await expect(async () => {
-    await page.keyboard.press("PageDown");
-    await expect(modelLine).toHaveCount(1, { timeout: PAGE_MS });
-  }).toPass();
-  await addLineAfter(page, "TypeScript", 'model("heavens-river")', "// An edit.");
+  // Comments are part of the document, so the link would have to carry these, and letters with no repeat leave the edit longer than a link holds.
+  await addLineAfter(page, "TypeScript", 'model("life")', noise());
   await page.getByRole("button", { exact: true, name: "Copy link" }).click();
   await expect(page.getByText(/too large to share as a link/u).first()).toBeVisible();
   expect(await copiedLink(page)).toBeUndefined();
