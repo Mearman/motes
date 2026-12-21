@@ -97,7 +97,7 @@ function isStep(value: unknown): value is Step {
   return typeof value === "object" && value !== null && "event" in value && "controller" in value;
 }
 
-test("a page reloaded while the service worker installs for the first time offers no new version", async ({
+test("a page opened again while the service worker installs for the first time offers no new version", async ({
   context,
   page,
 }) => {
@@ -115,8 +115,9 @@ test("a page reloaded while the service worker installs for the first time offer
     await context.addInitScript(RECORD_FIRST_INSTALL);
     await page.goto(server.origin);
     await page.waitForFunction(INSTALLING);
-    // The reload finds the first visit's worker still installing and registers it again, as a person reloading on a slow first visit does.
-    await page.reload();
+    // The page is opened again while the first visit's worker still installs and registers it again, as a person reloading on a slow first visit does. The first document is left for a blank page first, so what its teardown reports (WebKit reports the service worker's script it was fetching as refused) is not counted as a fault of the app.
+    await watch.leave();
+    await page.goto(server.origin);
     await page.waitForFunction("globalThis.motesRegisterCalled === true");
     release();
     await offlineReady(page, watch);
