@@ -23,6 +23,7 @@ import {
   jobs,
   stepsOf,
 } from "./support/workflow.ts";
+import { budgetFor } from "./support/test-budget.ts";
 
 describe("the browser engine jobs", () => {
   const JOB = "engine";
@@ -34,6 +35,8 @@ describe("the browser engine jobs", () => {
   const SHARD_OVERHEAD_SECONDS = 180;
   /** What one check that opens a link in other engines costs, in seconds, in the job that runs them one after another: measured at up to 20 seconds in Chromium, which makes the link and opens it in the others. */
   const CROSS_ENGINE_TEST_SECONDS = 20;
+  /** What listing one shard's tests through the cost reporter costs, in milliseconds: the listing of all twelve shards took 45.8 s on a CI runner, so a little over a twelfth of that. */
+  const MS_PER_SHARD_LISTING = 3_900;
 
   /** One entry of the engine job's matrix: a shard of an engine's suite, and how many shards the engine has. */
   interface MatrixEntry {
@@ -217,24 +220,34 @@ describe("the browser engine jobs", () => {
     }
   });
 
-  it("runs every test of each engine in exactly one of its shards, through the reporter that the job runs", () => {
-    for (const [engine, count] of declared()) {
-      const ran = Array.from({ length: count }, (_, index) =>
-        listTests(
-          ROOT,
-          [
-            `--project=${engine}`,
-            "--grep-invert",
-            ENGINE_SHARD_GREP_INVERT,
-            `--shard=${String(index + 1)}/${String(count)}`,
-          ],
-          { [BALANCE_SHARDS_ENV]: "1" },
-        ).map((test) => test.key),
-      );
-      // A test dropped by the reporter appears in no report, so no later check could find it: this is where it is found.
-      expect(ran.flat().sort(), engine).toEqual([...keysOf(engine)].sort());
-    }
-  });
+  // Playwright lists the suite once for each shard of each engine.
+  it(
+    "runs every test of each engine in exactly one of its shards, through the reporter that the job runs",
+    {
+      timeout: budgetFor(
+        [...declared().values()].reduce((sum, count) => sum + count, 0),
+        MS_PER_SHARD_LISTING,
+      ),
+    },
+    () => {
+      for (const [engine, count] of declared()) {
+        const ran = Array.from({ length: count }, (_, index) =>
+          listTests(
+            ROOT,
+            [
+              `--project=${engine}`,
+              "--grep-invert",
+              ENGINE_SHARD_GREP_INVERT,
+              `--shard=${String(index + 1)}/${String(count)}`,
+            ],
+            { [BALANCE_SHARDS_ENV]: "1" },
+          ).map((test) => test.key),
+        );
+        // A test dropped by the reporter appears in no report, so no later check could find it: this is where it is found.
+        expect(ran.flat().sort(), engine).toEqual([...keysOf(engine)].sort());
+      }
+    },
+  );
 
   it("places every test of each engine in exactly one of its shards", () => {
     for (const [engine, count] of declared()) {
