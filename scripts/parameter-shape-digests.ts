@@ -1,10 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
-import {
-  SHAPE_DIGESTS_FILE,
-  shapeChanges,
-  shapeRuns,
-} from "../test/support/shape-changes.ts";
+import { SHAPE_DIGESTS_FILE, shapeChanges, shapeRuns } from "../test/support/shape-changes.ts";
 import type { ShapeDigest } from "../test/support/shape-changes.ts";
 
 /**
@@ -23,19 +19,12 @@ const digests: ShapeDigest[] = shapeRuns(shapeChanges()).map((run) => {
   ]);
   const digest = execFileSync(
     binary,
-    [
-      "digest",
-      run.model,
-      ...parameters,
-      "--seed",
-      String(run.seed),
-      "--ticks",
-      String(run.ticks),
-    ],
+    ["digest", run.model, ...parameters, "--seed", String(run.seed), "--ticks", String(run.ticks)],
     { encoding: "utf8" },
   ).trim();
 
-  return { ...run, digest };
+  // The keys in the order the repository's JSON keeps them (`json/sort-keys`); a run's values have one key at most.
+  return { digest, model: run.model, seed: run.seed, ticks: run.ticks, values: run.values };
 });
 writeFileSync(SHAPE_DIGESTS_FILE, `${JSON.stringify(digests, undefined, 2)}\n`);
 console.log(`${String(digests.length)} digests written to ${SHAPE_DIGESTS_FILE}`);

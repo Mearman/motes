@@ -83,11 +83,14 @@ async function expectRuns(page: Page, model: string, values: Values): Promise<vo
   // The rebuild waits for the panel's changes to settle, so the steps are taken once the new world is shown.
   await expect(digest).toHaveText(cliDigest(model, values, 0));
   // One step after another, each shown before the next is taken.
-  await Array.from({ length: SHAPE_TICKS }, (_, index) => index + 1).reduce(async (previous, tick) => {
-    await previous;
-    await page.getByRole("button", { exact: true, name: "Step" }).click();
-    await expect(metrics).toContainText(`Tick ${String(tick)}`);
-  }, Promise.resolve());
+  await Array.from({ length: SHAPE_TICKS }, (_, index) => index + 1).reduce(
+    async (previous, tick) => {
+      await previous;
+      await page.getByRole("button", { exact: true, name: "Step" }).click();
+      await expect(metrics).toContainText(`Tick ${String(tick)}`);
+    },
+    Promise.resolve(),
+  );
   await expect(digest).toHaveText(cliDigest(model, values, SHAPE_TICKS));
   await expect(page.getByRole("alert").filter({ hasText: "The model stopped" })).toHaveCount(0);
   await expect(page.getByRole("contentinfo", { name: "Status bar" })).not.toContainText(
