@@ -358,7 +358,12 @@ export function createRunner(
   let sliced: Drawing | undefined;
   let layoutKey = "";
   let ticksPerSecond = 1;
+  /** The timer of the playing run's next tick. */
   let timer: ReturnType<typeof setTimeout> | undefined;
+  /** Whether the run plays: set by a play and cleared by whatever stops it, and what every frame reports, so the frame that answers a play says so before the run's first tick is computed. */
+  let playing = false;
+  /** The ticks the playing run has computed since it last drew a frame. */
+  let undrawn = 0;
   let lastSegmentFrame: SegmentFrame | undefined;
   let lastSegment = 0;
 
@@ -371,6 +376,8 @@ export function createRunner(
   }
 
   function stop(): void {
+    playing = false;
+    undrawn = 0;
     if (timer !== undefined) {
       clearTimeout(timer);
       timer = undefined;
@@ -389,7 +396,6 @@ export function createRunner(
     const { series, ticks } = sampleHistory(run.history, PLOT_POINTS);
     const digest = fnv1a64(world.serialise());
     const metrics = world.metrics();
-    const playing = timer !== undefined;
 
     if (mode === "orbital") {
       const orbital = world.orbitalFrame();
@@ -513,7 +519,7 @@ export function createRunner(
       height,
       metrics: world.metrics(),
       mode,
-      playing: timer !== undefined,
+      playing,
       series,
       tick: run.tick,
       ticks,
@@ -577,15 +583,50 @@ export function createRunner(
   /** How many builds were asked for, so a program that loads after a later request is not started. */
   let initialised = 0;
 
+  /**
+   * Stops the run and answers with the error, for a request or a tick of the playing run that failed.
+   * @param error - What was thrown.
+   */
+  function fail(error: unknown): void {
+    stop();
+    emit({ message: error instanceof Error ? error.message : String(error), type: "error" });
+  }
+
+  /**
+   * Computes one tick of the playing run, and draws a frame once a frame's ticks are computed. Each tick is a task of its own, so a request that arrives while a tick computes, a pause above all, is answered as soon as that tick ends, however long it takes and however many ticks a frame draws. The tick runs in a timer, outside the handler of any request, so a tick that fails is answered here.
+   */
   function tickLoop(): void {
-    const { run } = running();
-    const frameMs = Math.max(
-      MILLISECONDS_PER_SECOND / MAX_FRAMES_PER_SECOND,
-      MILLISECONDS_PER_SECOND / ticksPerSecond,
-    );
-    run.run(Math.max(1, Math.round((ticksPerSecond * frameMs) / MILLISECONDS_PER_SECOND)));
+    try {
+      const frameMs = Math.max(
+        MILLISECONDS_PER_SECOND / MAX_FRAMES_PER_SECOND,
+        MILLISECONDS_PER_SECOND / ticksPerSecond,
+      );
+      const ticksPerFrame = Math.max(
+        1,
+        Math.round((ticksPerSecond * frameMs) / MILLISECONDS_PER_SECOND),
+      );
+      running().run.run(1);
+      undrawn += 1;
+      if (undrawn >= ticksPerFrame) {
+        undrawn = 0;
+        frame();
+      }
+      timer = setTimeout(tickLoop, frameMs / ticksPerFrame);
+    } catch (error) {
+      fail(error);
+    }
+  }
+
+  /**
+   * Plays the run at a speed: the play is answered with a frame at once, and the first tick follows in a task of its own.
+   * @param speed - The ticks a second.
+   */
+  function play(speed: number): void {
+    stop();
+    ticksPerSecond = speed;
+    playing = true;
     frame();
-    timer = setTimeout(tickLoop, frameMs);
+    timer = setTimeout(tickLoop, 0);
   }
 
   function init(request: Extract<WorkerRequest, { type: "init" }>): void {
@@ -664,9 +705,7 @@ export function createRunner(
           init(request);
           break;
         case "play":
-          stop();
-          ticksPerSecond = request.ticksPerSecond;
-          tickLoop();
+          play(request.ticksPerSecond);
           break;
         case "pause":
           stop();
@@ -699,8 +738,7 @@ export function createRunner(
           break;
       }
     } catch (error) {
-      stop();
-      emit({ message: error instanceof Error ? error.message : String(error), type: "error" });
+      fail(error);
     }
   };
 }
