@@ -16,7 +16,7 @@ export const registration: { needRefresh: boolean; set: boolean[]; workers: Work
 };
 
 /**
- * The stand-in for the PWA plugin's `useRegisterSW`, which exists only in a build: it reports what `registration` holds, hands its workers over as the registration once mounted, and records what the notice sets the flag to.
+ * The stand-in for the PWA plugin's `useRegisterSW`, which exists only in a build: it starts from what `registration` holds, hands its workers over as the registration once mounted, and records what the notice sets the flag to.
  * @param options - The plugin's options, of which the stand-in calls `onRegisteredSW` with the registration.
  * @returns The hook's result, as far as the notice reads it.
  */
@@ -31,13 +31,16 @@ export function useRegisterSW(options: {
   useEffect(() => {
     onRegisteredSW?.("sw.js", registration.workers);
   }, [onRegisteredSW]);
+  // The flag is React state, as the plugin's is, so setting it draws the page again.
+  const [needRefresh, setNeedRefresh] = useState(registration.needRefresh);
 
   return {
     needRefresh: [
-      registration.needRefresh,
+      needRefresh,
       (next) => {
         registration.set.push(next);
         registration.needRefresh = next;
+        setNeedRefresh(next);
       },
     ],
     updateServiceWorker: async () => {
