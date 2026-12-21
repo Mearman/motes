@@ -61,20 +61,30 @@ interface RunState {
 }
 
 function isRunState(value: unknown): value is RunState {
-  return typeof value === "object" && value !== null && "button" in value && "run" in value && "tick" in value;
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "button" in value &&
+    "run" in value &&
+    "tick" in value
+  );
 }
 
 test("a run whose ticks are slow says it plays from the press of Play, and once paused stays paused at its tick", async ({
   page,
 }) => {
+  // Whether the runner's worker was served slowed: without it the check would not show a slow run at all.
+  let slowed = false;
   await page.route("**/assets/runner.worker-*.js", async (route) => {
     const response = await route.fetch();
     await route.fulfill({ body: SLOW_TICKS + (await response.text()), response });
+    slowed = true;
   });
   await page.addInitScript(RECORD_RUN_STATES);
   await page.goto("./#/model/life");
   const toolbar = page.getByRole("toolbar", { name: "Run controls" });
   await expect(toolbar.getByRole("button", { name: "Step" })).toBeEnabled({ timeout: OPEN_MS });
+  expect(slowed).toBe(true);
   const states = async (): Promise<RunState[]> => {
     const seen: unknown = await page.evaluate("globalThis.motesRunStates");
 
