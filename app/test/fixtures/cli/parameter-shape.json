@@ -1,0 +1,1806 @@
+[
+  {
+    "model": "ant-foraging",
+    "seed": 1,
+    "ticks": 0,
+    "values": {},
+    "digest": "460bdcfe4c06afd4"
+  },
+  {
+    "model": "ant-foraging",
+    "seed": 1,
+    "ticks": 2,
+    "values": {},
+    "digest": "569ebea602d2c141"
+  },
+  {
+    "model": "ant-foraging",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "size": 16
+    },
+    "digest": "812eccd1fe7104c2"
+  },
+  {
+    "model": "ant-foraging",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "size": 16
+    },
+    "digest": "18fefe150e148c10"
+  },
+  {
+    "model": "ant-foraging",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "size": 96
+    },
+    "digest": "421f2916e0708482"
+  },
+  {
+    "model": "ant-foraging",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "size": 96
+    },
+    "digest": "72292c798061c035"
+  },
+  {
+    "model": "canal-builders",
+    "seed": 1,
+    "ticks": 0,
+    "values": {},
+    "digest": "301a9e02db8aa86f"
+  },
+  {
+    "model": "canal-builders",
+    "seed": 1,
+    "ticks": 2,
+    "values": {},
+    "digest": "6c3cbc27dd25aa76"
+  },
+  {
+    "model": "canal-builders",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "size": 12
+    },
+    "digest": "0ebab2194aca5065"
+  },
+  {
+    "model": "canal-builders",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "size": 12
+    },
+    "digest": "cf29e05338507de3"
+  },
+  {
+    "model": "canal-builders",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "size": 64
+    },
+    "digest": "d9557eface09bc0a"
+  },
+  {
+    "model": "canal-builders",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "size": 64
+    },
+    "digest": "72b7bc0ff67ad42d"
+  },
+  {
+    "model": "droplets",
+    "seed": 1,
+    "ticks": 0,
+    "values": {},
+    "digest": "21e26b940091e0f1"
+  },
+  {
+    "model": "droplets",
+    "seed": 1,
+    "ticks": 2,
+    "values": {},
+    "digest": "a37e30091cdf877d"
+  },
+  {
+    "model": "droplets",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "size": 8
+    },
+    "digest": "104a274d08916655"
+  },
+  {
+    "model": "droplets",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "size": 8
+    },
+    "digest": "7dea4053b79fbb1e"
+  },
+  {
+    "model": "droplets",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "size": 64
+    },
+    "digest": "bed4523ba2f98333"
+  },
+  {
+    "model": "droplets",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "size": 64
+    },
+    "digest": "078ab283c4820188"
+  },
+  {
+    "model": "erosion",
+    "seed": 1,
+    "ticks": 0,
+    "values": {},
+    "digest": "9152e6839c7731c6"
+  },
+  {
+    "model": "erosion",
+    "seed": 1,
+    "ticks": 2,
+    "values": {},
+    "digest": "10afdaf7b8b17ead"
+  },
+  {
+    "model": "erosion",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "size": 8
+    },
+    "digest": "8a014d48854357fa"
+  },
+  {
+    "model": "erosion",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "size": 8
+    },
+    "digest": "c285a49b5a4f3c18"
+  },
+  {
+    "model": "erosion",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "size": 64
+    },
+    "digest": "f5f0beaef306e628"
+  },
+  {
+    "model": "erosion",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "size": 64
+    },
+    "digest": "ad3fefa48836950e"
+  },
+  {
+    "model": "evolution",
+    "seed": 1,
+    "ticks": 0,
+    "values": {},
+    "digest": "4c0bc4f329e82f4d"
+  },
+  {
+    "model": "evolution",
+    "seed": 1,
+    "ticks": 2,
+    "values": {},
+    "digest": "c76674fc4b04db9c"
+  },
+  {
+    "model": "evolution",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "size": 8
+    },
+    "digest": "13bd30a077c7b05c"
+  },
+  {
+    "model": "evolution",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "size": 8
+    },
+    "digest": "34b75c211f24c1eb"
+  },
+  {
+    "model": "evolution",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "size": 128
+    },
+    "digest": "3849fdc3756e8883"
+  },
+  {
+    "model": "evolution",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "size": 128
+    },
+    "digest": "c6e5c067505154a1"
+  },
+  {
+    "model": "fire-succession",
+    "seed": 1,
+    "ticks": 0,
+    "values": {},
+    "digest": "93ae921c365c9c77"
+  },
+  {
+    "model": "fire-succession",
+    "seed": 1,
+    "ticks": 2,
+    "values": {},
+    "digest": "3c57b8273a2bd229"
+  },
+  {
+    "model": "fire-succession",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "size": 8
+    },
+    "digest": "2486bc8d672c0571"
+  },
+  {
+    "model": "fire-succession",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "size": 8
+    },
+    "digest": "4162e5a42fdaf0f9"
+  },
+  {
+    "model": "fire-succession",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "size": 256
+    },
+    "digest": "0deced38252610b3"
+  },
+  {
+    "model": "fire-succession",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "size": 256
+    },
+    "digest": "42d198c5a490322b"
+  },
+  {
+    "model": "flocking",
+    "seed": 1,
+    "ticks": 0,
+    "values": {},
+    "digest": "1d527d8d4a82cfde"
+  },
+  {
+    "model": "flocking",
+    "seed": 1,
+    "ticks": 2,
+    "values": {},
+    "digest": "4f724416c3b3bf5d"
+  },
+  {
+    "model": "flocking",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "size": 16
+    },
+    "digest": "7b294e9019356252"
+  },
+  {
+    "model": "flocking",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "size": 16
+    },
+    "digest": "6dd2f06a804b32a7"
+  },
+  {
+    "model": "flocking",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "size": 96
+    },
+    "digest": "1d505aa5bef3e87e"
+  },
+  {
+    "model": "flocking",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "size": 96
+    },
+    "digest": "695f26d832b9e614"
+  },
+  {
+    "model": "forest-fire",
+    "seed": 1,
+    "ticks": 0,
+    "values": {},
+    "digest": "a7447b49ab97790a"
+  },
+  {
+    "model": "forest-fire",
+    "seed": 1,
+    "ticks": 2,
+    "values": {},
+    "digest": "94f1ab8eb17d763c"
+  },
+  {
+    "model": "forest-fire",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "size": 8
+    },
+    "digest": "c0cfab25f33dfba8"
+  },
+  {
+    "model": "forest-fire",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "size": 8
+    },
+    "digest": "d15ca256b36b60b4"
+  },
+  {
+    "model": "forest-fire",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "size": 256
+    },
+    "digest": "31e9e8759186bc33"
+  },
+  {
+    "model": "forest-fire",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "size": 256
+    },
+    "digest": "c0072c54535fdd4f"
+  },
+  {
+    "model": "heat-diffusion",
+    "seed": 1,
+    "ticks": 0,
+    "values": {},
+    "digest": "30ee3a1def046412"
+  },
+  {
+    "model": "heat-diffusion",
+    "seed": 1,
+    "ticks": 2,
+    "values": {},
+    "digest": "b2d16842c0d4f4de"
+  },
+  {
+    "model": "heat-diffusion",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "size": 8
+    },
+    "digest": "565d6d5ee534e422"
+  },
+  {
+    "model": "heat-diffusion",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "size": 8
+    },
+    "digest": "76db69676c2efae6"
+  },
+  {
+    "model": "heat-diffusion",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "size": 256
+    },
+    "digest": "177c008a7547a6f4"
+  },
+  {
+    "model": "heat-diffusion",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "size": 256
+    },
+    "digest": "9439750990693494"
+  },
+  {
+    "model": "heat-seekers",
+    "seed": 1,
+    "ticks": 0,
+    "values": {},
+    "digest": "51cd4caa2cd6e583"
+  },
+  {
+    "model": "heat-seekers",
+    "seed": 1,
+    "ticks": 2,
+    "values": {},
+    "digest": "8e57bd834fc0e20a"
+  },
+  {
+    "model": "heat-seekers",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "size": 16
+    },
+    "digest": "95cc85fc79b964bd"
+  },
+  {
+    "model": "heat-seekers",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "size": 16
+    },
+    "digest": "193a5a0d96590f40"
+  },
+  {
+    "model": "heat-seekers",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "size": 128
+    },
+    "digest": "c6ccb442ad629278"
+  },
+  {
+    "model": "heat-seekers",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "size": 128
+    },
+    "digest": "1d935c6f28537a02"
+  },
+  {
+    "model": "heavens-river",
+    "seed": 1,
+    "ticks": 0,
+    "values": {},
+    "digest": "e40403e1db89e341"
+  },
+  {
+    "model": "heavens-river",
+    "seed": 1,
+    "ticks": 2,
+    "values": {},
+    "digest": "8a13227dc9dc82aa"
+  },
+  {
+    "model": "heavens-river",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "segments": 360
+    },
+    "digest": "fd7066885c0f5bdb"
+  },
+  {
+    "model": "heavens-river",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "segments": 360
+    },
+    "digest": "3d0fa204474f7cac"
+  },
+  {
+    "model": "life",
+    "seed": 1,
+    "ticks": 0,
+    "values": {},
+    "digest": "7a611abe108ae153"
+  },
+  {
+    "model": "life",
+    "seed": 1,
+    "ticks": 2,
+    "values": {},
+    "digest": "cd62aaafcab6f14e"
+  },
+  {
+    "model": "life",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "size": 8
+    },
+    "digest": "447fa67f8b516376"
+  },
+  {
+    "model": "life",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "size": 8
+    },
+    "digest": "2dd20569070519d5"
+  },
+  {
+    "model": "life",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "size": 256
+    },
+    "digest": "3d60551e4ee3befc"
+  },
+  {
+    "model": "life",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "size": 256
+    },
+    "digest": "7e2711bc7e69e389"
+  },
+  {
+    "model": "life-cubic",
+    "seed": 1,
+    "ticks": 0,
+    "values": {},
+    "digest": "6d4db01a9b7b21da"
+  },
+  {
+    "model": "life-cubic",
+    "seed": 1,
+    "ticks": 2,
+    "values": {},
+    "digest": "ac0a44e5afbcc396"
+  },
+  {
+    "model": "life-cubic",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "size": 6
+    },
+    "digest": "d9e18d791050d911"
+  },
+  {
+    "model": "life-cubic",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "size": 6
+    },
+    "digest": "b21673d3d912d6f7"
+  },
+  {
+    "model": "life-cubic",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "size": 40
+    },
+    "digest": "08bcb76550fbf83e"
+  },
+  {
+    "model": "life-cubic",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "size": 40
+    },
+    "digest": "742093d44435ce3b"
+  },
+  {
+    "model": "life-hypercubic",
+    "seed": 1,
+    "ticks": 0,
+    "values": {},
+    "digest": "7f7d35ca6e97cba6"
+  },
+  {
+    "model": "life-hypercubic",
+    "seed": 1,
+    "ticks": 2,
+    "values": {},
+    "digest": "e72db03fb02ea2c1"
+  },
+  {
+    "model": "life-hypercubic",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "size": 4
+    },
+    "digest": "716fc8bdac437b18"
+  },
+  {
+    "model": "life-hypercubic",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "size": 4
+    },
+    "digest": "849ab2e4b570df72"
+  },
+  {
+    "model": "life-hypercubic",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "size": 14
+    },
+    "digest": "7cb6edb9dd2d2469"
+  },
+  {
+    "model": "life-hypercubic",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "size": 14
+    },
+    "digest": "ea9e4953e1ea32c3"
+  },
+  {
+    "model": "light-competition",
+    "seed": 1,
+    "ticks": 0,
+    "values": {},
+    "digest": "9f06c444a83e6e33"
+  },
+  {
+    "model": "light-competition",
+    "seed": 1,
+    "ticks": 2,
+    "values": {},
+    "digest": "63002cc812ccbb5e"
+  },
+  {
+    "model": "light-competition",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "size": 8
+    },
+    "digest": "ee48fd2341fc0af5"
+  },
+  {
+    "model": "light-competition",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "size": 8
+    },
+    "digest": "c056f5609a09ae75"
+  },
+  {
+    "model": "light-competition",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "size": 64
+    },
+    "digest": "4641f0f3dba5c26c"
+  },
+  {
+    "model": "light-competition",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "size": 64
+    },
+    "digest": "99a1edd6b6f03d8e"
+  },
+  {
+    "model": "particles",
+    "seed": 1,
+    "ticks": 0,
+    "values": {},
+    "digest": "fe3f74ce699ce1e7"
+  },
+  {
+    "model": "particles",
+    "seed": 1,
+    "ticks": 2,
+    "values": {},
+    "digest": "052ef8941fad2236"
+  },
+  {
+    "model": "particles",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "dimensions": 1
+    },
+    "digest": "05c54249c128775c"
+  },
+  {
+    "model": "particles",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "dimensions": 1
+    },
+    "digest": "be9f42aee0b43a80"
+  },
+  {
+    "model": "particles",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "dimensions": 4
+    },
+    "digest": "973240834237e057"
+  },
+  {
+    "model": "particles",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "dimensions": 4
+    },
+    "digest": "57f6072c09dd8695"
+  },
+  {
+    "model": "particles",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "radius": 1
+    },
+    "digest": "fe3f74ce699ce1e7"
+  },
+  {
+    "model": "particles",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "radius": 1
+    },
+    "digest": "1731f89137f81f15"
+  },
+  {
+    "model": "particles",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "radius": 4
+    },
+    "digest": "fe3f74ce699ce1e7"
+  },
+  {
+    "model": "particles",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "radius": 4
+    },
+    "digest": "eae47cc7999f8bf9"
+  },
+  {
+    "model": "particles",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "size": 8
+    },
+    "digest": "0fb393740d4cf296"
+  },
+  {
+    "model": "particles",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "size": 8
+    },
+    "digest": "aac6294f6e053c73"
+  },
+  {
+    "model": "particles",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "size": 32
+    },
+    "digest": "47cc95963a16b93b"
+  },
+  {
+    "model": "particles",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "size": 32
+    },
+    "digest": "d27de20d51e9d132"
+  },
+  {
+    "model": "percolation",
+    "seed": 1,
+    "ticks": 0,
+    "values": {},
+    "digest": "1cd81aa5884c8ed2"
+  },
+  {
+    "model": "percolation",
+    "seed": 1,
+    "ticks": 2,
+    "values": {},
+    "digest": "e3b6bb9cd7caa664"
+  },
+  {
+    "model": "percolation",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "size": 8
+    },
+    "digest": "4aa34f353f93e5a3"
+  },
+  {
+    "model": "percolation",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "size": 8
+    },
+    "digest": "f35c4efbba87dd35"
+  },
+  {
+    "model": "percolation",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "size": 256
+    },
+    "digest": "e21179331658eec0"
+  },
+  {
+    "model": "percolation",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "size": 256
+    },
+    "digest": "d0bed14b2edc7e52"
+  },
+  {
+    "model": "planet",
+    "seed": 1,
+    "ticks": 0,
+    "values": {},
+    "digest": "5236e2ba87b42ccd"
+  },
+  {
+    "model": "planet",
+    "seed": 1,
+    "ticks": 2,
+    "values": {},
+    "digest": "3b7119b251b8c476"
+  },
+  {
+    "model": "planet",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "size": 2
+    },
+    "digest": "4a8377e6a1271b30"
+  },
+  {
+    "model": "planet",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "size": 2
+    },
+    "digest": "e1af213688b605bf"
+  },
+  {
+    "model": "planet",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "size": 16
+    },
+    "digest": "9785aafa99f832e7"
+  },
+  {
+    "model": "planet",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "size": 16
+    },
+    "digest": "bb06c9b95bd4fc24"
+  },
+  {
+    "model": "predator-prey",
+    "seed": 1,
+    "ticks": 0,
+    "values": {},
+    "digest": "fa1845474e855a65"
+  },
+  {
+    "model": "predator-prey",
+    "seed": 1,
+    "ticks": 2,
+    "values": {},
+    "digest": "0277e477935568fa"
+  },
+  {
+    "model": "predator-prey",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "size": 8
+    },
+    "digest": "909feec8737b6acc"
+  },
+  {
+    "model": "predator-prey",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "size": 8
+    },
+    "digest": "d100a80fae698a77"
+  },
+  {
+    "model": "predator-prey",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "size": 128
+    },
+    "digest": "a4a29ca9666c8380"
+  },
+  {
+    "model": "predator-prey",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "size": 128
+    },
+    "digest": "3186fede2bfeef53"
+  },
+  {
+    "model": "rabbits-grass",
+    "seed": 1,
+    "ticks": 0,
+    "values": {},
+    "digest": "d89b3614330240db"
+  },
+  {
+    "model": "rabbits-grass",
+    "seed": 1,
+    "ticks": 2,
+    "values": {},
+    "digest": "331c704de0822021"
+  },
+  {
+    "model": "rabbits-grass",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "size": 8
+    },
+    "digest": "3b46476516996c8d"
+  },
+  {
+    "model": "rabbits-grass",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "size": 8
+    },
+    "digest": "580f06a88e0cc0fd"
+  },
+  {
+    "model": "rabbits-grass",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "size": 128
+    },
+    "digest": "124fd1edb28f21b0"
+  },
+  {
+    "model": "rabbits-grass",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "size": 128
+    },
+    "digest": "7a783e50e492f882"
+  },
+  {
+    "model": "rain-flow",
+    "seed": 1,
+    "ticks": 0,
+    "values": {},
+    "digest": "051dacb3fd5356c6"
+  },
+  {
+    "model": "rain-flow",
+    "seed": 1,
+    "ticks": 2,
+    "values": {},
+    "digest": "a7a70c208f03d149"
+  },
+  {
+    "model": "rain-flow",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "size": 8
+    },
+    "digest": "cec4d4806419a2fa"
+  },
+  {
+    "model": "rain-flow",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "size": 8
+    },
+    "digest": "b20d78a8b5c1c0bc"
+  },
+  {
+    "model": "rain-flow",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "size": 64
+    },
+    "digest": "f4d09d795a4ed228"
+  },
+  {
+    "model": "rain-flow",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "size": 64
+    },
+    "digest": "395377d6f96c2dfa"
+  },
+  {
+    "model": "reaction-diffusion",
+    "seed": 1,
+    "ticks": 0,
+    "values": {},
+    "digest": "8d77cbe7d06fa20d"
+  },
+  {
+    "model": "reaction-diffusion",
+    "seed": 1,
+    "ticks": 2,
+    "values": {},
+    "digest": "bb3c1e3be75f1357"
+  },
+  {
+    "model": "reaction-diffusion",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "size": 16
+    },
+    "digest": "f08ac006ebe1812e"
+  },
+  {
+    "model": "reaction-diffusion",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "size": 16
+    },
+    "digest": "09b8f94092ea1f2e"
+  },
+  {
+    "model": "reaction-diffusion",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "size": 256
+    },
+    "digest": "658de550f843dfd3"
+  },
+  {
+    "model": "reaction-diffusion",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "size": 256
+    },
+    "digest": "a4da528742753cea"
+  },
+  {
+    "model": "reservoir-valley",
+    "seed": 1,
+    "ticks": 0,
+    "values": {},
+    "digest": "860924e344a69d26"
+  },
+  {
+    "model": "reservoir-valley",
+    "seed": 1,
+    "ticks": 2,
+    "values": {},
+    "digest": "eca330f004f93fa6"
+  },
+  {
+    "model": "reservoir-valley",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "size": 12
+    },
+    "digest": "989de162802c701a"
+  },
+  {
+    "model": "reservoir-valley",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "size": 12
+    },
+    "digest": "882b3bcf1716dff0"
+  },
+  {
+    "model": "reservoir-valley",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "size": 48
+    },
+    "digest": "ef126f480eeb26d8"
+  },
+  {
+    "model": "reservoir-valley",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "size": 48
+    },
+    "digest": "5b999f4b9a36041e"
+  },
+  {
+    "model": "sandpile",
+    "seed": 1,
+    "ticks": 0,
+    "values": {},
+    "digest": "dc24c07d10d0ca86"
+  },
+  {
+    "model": "sandpile",
+    "seed": 1,
+    "ticks": 2,
+    "values": {},
+    "digest": "73f21c6921d1764c"
+  },
+  {
+    "model": "sandpile",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "size": 4
+    },
+    "digest": "60d7df5dabe176fa"
+  },
+  {
+    "model": "sandpile",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "size": 4
+    },
+    "digest": "c33e85d971935e08"
+  },
+  {
+    "model": "sandpile",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "size": 128
+    },
+    "digest": "fc11e742f88e6506"
+  },
+  {
+    "model": "sandpile",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "size": 128
+    },
+    "digest": "6b64924fbd7c540c"
+  },
+  {
+    "model": "seed-dispersal",
+    "seed": 1,
+    "ticks": 0,
+    "values": {},
+    "digest": "4724e50acfa28b5a"
+  },
+  {
+    "model": "seed-dispersal",
+    "seed": 1,
+    "ticks": 2,
+    "values": {},
+    "digest": "6ed857bb6ca3002b"
+  },
+  {
+    "model": "seed-dispersal",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "size": 16
+    },
+    "digest": "104b8249cebfe756"
+  },
+  {
+    "model": "seed-dispersal",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "size": 16
+    },
+    "digest": "40e048cb418af214"
+  },
+  {
+    "model": "seed-dispersal",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "size": 128
+    },
+    "digest": "26341741bf3cc74f"
+  },
+  {
+    "model": "seed-dispersal",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "size": 128
+    },
+    "digest": "f897253012cf9d66"
+  },
+  {
+    "model": "segregation",
+    "seed": 1,
+    "ticks": 0,
+    "values": {},
+    "digest": "a0d988a3f8aeba1b"
+  },
+  {
+    "model": "segregation",
+    "seed": 1,
+    "ticks": 2,
+    "values": {},
+    "digest": "f544c99dc13b283a"
+  },
+  {
+    "model": "segregation",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "size": 8
+    },
+    "digest": "55bad2b6827fff14"
+  },
+  {
+    "model": "segregation",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "size": 8
+    },
+    "digest": "6e850c29299f29a3"
+  },
+  {
+    "model": "segregation",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "size": 128
+    },
+    "digest": "bae1b16b6bfa9b54"
+  },
+  {
+    "model": "segregation",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "size": 128
+    },
+    "digest": "22fd4b8f47d94bbd"
+  },
+  {
+    "model": "slime-mould",
+    "seed": 1,
+    "ticks": 0,
+    "values": {},
+    "digest": "490aaa7cbb34c1db"
+  },
+  {
+    "model": "slime-mould",
+    "seed": 1,
+    "ticks": 2,
+    "values": {},
+    "digest": "f711cb5fdc4bdf28"
+  },
+  {
+    "model": "slime-mould",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "size": 16
+    },
+    "digest": "aedcc669b4782dad"
+  },
+  {
+    "model": "slime-mould",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "size": 16
+    },
+    "digest": "ac9511442db4c8f9"
+  },
+  {
+    "model": "slime-mould",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "size": 128
+    },
+    "digest": "b4f3700061372b2a"
+  },
+  {
+    "model": "slime-mould",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "size": 128
+    },
+    "digest": "880f815ac4d68100"
+  },
+  {
+    "model": "sugarscape",
+    "seed": 1,
+    "ticks": 0,
+    "values": {},
+    "digest": "bd772e4fd9a580f3"
+  },
+  {
+    "model": "sugarscape",
+    "seed": 1,
+    "ticks": 2,
+    "values": {},
+    "digest": "940f61c09658c40a"
+  },
+  {
+    "model": "sugarscape",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "size": 8
+    },
+    "digest": "c7449120dfb048ad"
+  },
+  {
+    "model": "sugarscape",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "size": 8
+    },
+    "digest": "781d6c78d16d1b8c"
+  },
+  {
+    "model": "sugarscape",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "size": 128
+    },
+    "digest": "dfcf195550bce10a"
+  },
+  {
+    "model": "sugarscape",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "size": 128
+    },
+    "digest": "10b2bd165198bd42"
+  },
+  {
+    "model": "termites",
+    "seed": 1,
+    "ticks": 0,
+    "values": {},
+    "digest": "6028dfbd3040ce40"
+  },
+  {
+    "model": "termites",
+    "seed": 1,
+    "ticks": 2,
+    "values": {},
+    "digest": "3674862437093888"
+  },
+  {
+    "model": "termites",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "size": 8
+    },
+    "digest": "825039be71bbfe01"
+  },
+  {
+    "model": "termites",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "size": 8
+    },
+    "digest": "3fc5b125a3e0d4f3"
+  },
+  {
+    "model": "termites",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "size": 128
+    },
+    "digest": "1bdc3c6ea9d612b1"
+  },
+  {
+    "model": "termites",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "size": 128
+    },
+    "digest": "aec23d4ca10e4789"
+  },
+  {
+    "model": "terrain-dig",
+    "seed": 1,
+    "ticks": 0,
+    "values": {},
+    "digest": "3b9be5b7f1693fd6"
+  },
+  {
+    "model": "terrain-dig",
+    "seed": 1,
+    "ticks": 2,
+    "values": {},
+    "digest": "cc03612fcf5323a4"
+  },
+  {
+    "model": "terrain-dig",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "size": 16
+    },
+    "digest": "e8b30a2b1d786531"
+  },
+  {
+    "model": "terrain-dig",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "size": 16
+    },
+    "digest": "b40a5a601b4b5683"
+  },
+  {
+    "model": "terrain-dig",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "size": 128
+    },
+    "digest": "8c9c1463e145a2b6"
+  },
+  {
+    "model": "terrain-dig",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "size": 128
+    },
+    "digest": "15a74796fbfcd063"
+  },
+  {
+    "model": "traffic",
+    "seed": 1,
+    "ticks": 0,
+    "values": {},
+    "digest": "1ec934a596028779"
+  },
+  {
+    "model": "traffic",
+    "seed": 1,
+    "ticks": 2,
+    "values": {},
+    "digest": "cf2cbd9a41bdab95"
+  },
+  {
+    "model": "traffic",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "length": 20
+    },
+    "digest": "80d44618c27983f9"
+  },
+  {
+    "model": "traffic",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "length": 20
+    },
+    "digest": "a81fdfbdb9aa127f"
+  },
+  {
+    "model": "traffic",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "length": 1000
+    },
+    "digest": "cb74df1a4a52309b"
+  },
+  {
+    "model": "traffic",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "length": 1000
+    },
+    "digest": "8991abeb2ffdaf93"
+  },
+  {
+    "model": "trails",
+    "seed": 1,
+    "ticks": 0,
+    "values": {},
+    "digest": "b2ac3509ddc3100b"
+  },
+  {
+    "model": "trails",
+    "seed": 1,
+    "ticks": 2,
+    "values": {},
+    "digest": "7d314b9c116d5a66"
+  },
+  {
+    "model": "trails",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "size": 8
+    },
+    "digest": "9b0ad00c730bfde2"
+  },
+  {
+    "model": "trails",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "size": 8
+    },
+    "digest": "db78c514fd41c1f5"
+  },
+  {
+    "model": "trails",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "size": 128
+    },
+    "digest": "70f67164acd8cd6c"
+  },
+  {
+    "model": "trails",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "size": 128
+    },
+    "digest": "6f8b4cc125d96072"
+  },
+  {
+    "model": "virus",
+    "seed": 1,
+    "ticks": 0,
+    "values": {},
+    "digest": "87dcf22bf7cc79dd"
+  },
+  {
+    "model": "virus",
+    "seed": 1,
+    "ticks": 2,
+    "values": {},
+    "digest": "e339fd33dc22a3ac"
+  },
+  {
+    "model": "virus",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "nodes": 20
+    },
+    "digest": "8baf952aa66344bb"
+  },
+  {
+    "model": "virus",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "nodes": 20
+    },
+    "digest": "deeea36482a17eb9"
+  },
+  {
+    "model": "virus",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "nodes": 5000
+    },
+    "digest": "0629858d79ad91b1"
+  },
+  {
+    "model": "virus",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "nodes": 5000
+    },
+    "digest": "50047c998da4d167"
+  },
+  {
+    "model": "voting",
+    "seed": 1,
+    "ticks": 0,
+    "values": {},
+    "digest": "296758bb49bc5129"
+  },
+  {
+    "model": "voting",
+    "seed": 1,
+    "ticks": 2,
+    "values": {},
+    "digest": "f3d18fd6c5d4c8eb"
+  },
+  {
+    "model": "voting",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "size": 8
+    },
+    "digest": "2c6e5c620367ed84"
+  },
+  {
+    "model": "voting",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "size": 8
+    },
+    "digest": "868392a399a54d7d"
+  },
+  {
+    "model": "voting",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "size": 256
+    },
+    "digest": "4283aa9c77599cdb"
+  },
+  {
+    "model": "voting",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "size": 256
+    },
+    "digest": "dbc889905234a4af"
+  },
+  {
+    "model": "watershed",
+    "seed": 1,
+    "ticks": 0,
+    "values": {},
+    "digest": "9152e6839c7731c6"
+  },
+  {
+    "model": "watershed",
+    "seed": 1,
+    "ticks": 2,
+    "values": {},
+    "digest": "5ae20591d4631a0f"
+  },
+  {
+    "model": "watershed",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "size": 8
+    },
+    "digest": "8a014d48854357fa"
+  },
+  {
+    "model": "watershed",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "size": 8
+    },
+    "digest": "8ed6a443a35d196e"
+  },
+  {
+    "model": "watershed",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "size": 64
+    },
+    "digest": "f5f0beaef306e628"
+  },
+  {
+    "model": "watershed",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "size": 64
+    },
+    "digest": "eabe0a8bfb72d86e"
+  }
+]

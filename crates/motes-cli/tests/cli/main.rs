@@ -4,5 +4,6 @@ mod app_logs;
 mod commands;
 mod common;
 mod link;
+mod parameter_shape;
 mod pen;
 mod readme;

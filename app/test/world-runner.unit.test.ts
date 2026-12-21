@@ -258,8 +258,8 @@ function rebuilt(model: string, from: Values, to: Values): WorkerResponse[] {
   return received;
 }
 
-describe("the runner rebuilt on other axes", () => {
-  // Every parameter of every registered model that changes the lattice: the number of axes (a model's dimensions) or the cells along them (a size, or a radius that bins a continuous space).
+describe("the runner rebuilt on another space", () => {
+  // Every parameter of every registered model that changes its space: the number of axes (a model's dimensions), the cells along them (a size, or a radius that bins a continuous space), or the cells of a space without axes (a planet's subdivisions, a network's nodes).
   for (const { model, parameter, values } of shapeChanges().flatMap((change) =>
     change.parameters.map((shape) => ({ ...shape, model: change.model })),
   )) {
