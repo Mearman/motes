@@ -12,6 +12,7 @@ import {
 import type { ViewMode, ViewSelection, WorkerResponse } from "@mearman/motes/web";
 import { shapeChanges } from "../../test/support/shape-changes.ts";
 import { budgetFor } from "../../test/support/test-budget.ts";
+import { loadPrintedModel } from "../src/runtime/printed-model.ts";
 import { createRunner } from "../src/runner.ts";
 
 const SEED = 3;
@@ -222,6 +223,35 @@ describe("the runner's three-dimensional drawings", () => {
     expect(sliceFrame?.values).toHaveLength(SLICE_CELLS);
     expect(sliceFrame?.segmentFrame?.segment).toBe(TEST_SEGMENT);
     expect(sliceFrame?.digest).toBe(baselineDigest);
+  });
+});
+
+describe("the runner of a loaded program", () => {
+  it("answers with the error when the program fails to build its world, as it does for a request that fails", async () => {
+    const source = [
+      'import { model } from "@mearman/motes-wasm/model";',
+      'export const build = () => { throw new RangeError("this world cannot be built"); };',
+      "",
+    ].join("\n");
+    const received: WorkerResponse[] = [];
+    const handle = createRunner((response) => {
+      received.push(response);
+    });
+    handle({
+      model: "life",
+      seed: SEED,
+      source,
+      tick: 0,
+      type: "init",
+      values: {},
+      view: { axes: [0, 1], cells: true, fixed: [], hiddenAgents: [], layer: 0 },
+    });
+    // The runner builds the program once it has loaded, in a task after the load settles.
+    await loadPrintedModel(source);
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
+    expect(received).toEqual([{ message: "this world cannot be built", type: "error" }]);
   });
 });
 

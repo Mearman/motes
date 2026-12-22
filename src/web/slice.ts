@@ -388,20 +388,26 @@ export function defaultSlice(source: Sliceable): SliceChoice {
   };
 }
 
+/** What a system has for a view to show, which `normaliseView` fits a view into. */
+export interface ViewBounds {
+  /** The number of cells along each lattice axis, or an empty list for a space that is not a lattice. */
+  readonly axisSizes: readonly number[];
+  /** How many cell layers the model has. */
+  readonly layers: number;
+  /** How many agent layers the model has. */
+  readonly agentLayers: number;
+  /** How many segments the model's topopolis has, or `undefined` for a model without one. */
+  readonly segments: number | undefined;
+}
+
 /**
- * Fits the slice part of a view to the system it is shown on, so a link edited by hand, a link made for another shape of lattice, or a view held while a parameter rebuilt the system with other axes still draws: axes are clamped to the axes that exist and made different, each fixed coordinate is clamped into its axis and a missing one is the middle, an extra one is dropped, a layer past the last is the first, and a hidden agent layer the model does not have is dropped. The three-dimensional view and any other field are left out, for `normaliseWorldView` and the caller.
+ * Fits the slice part of a view to the system it is shown on, so a link edited by hand, a link made for another shape of lattice, or a view held while a parameter rebuilt the system with other axes still draws: axes are clamped to the axes that exist and made different, each fixed coordinate is clamped into its axis and a missing one is the middle, an extra one is dropped, a layer past the last is the first, a hidden agent layer the model does not have is dropped, and a topopolis segment is clamped into the segments there are. The three-dimensional view and any other field are left out, for `normaliseWorldView` and the caller.
  * @param view - The view, possibly from a link or made for an earlier build.
- * @param sizes - The number of cells along each lattice axis, or an empty list for a space that is not a lattice.
- * @param layers - How many cell layers the model has.
- * @param agentLayers - How many agent layers the model has.
+ * @param system - What the system has for the view to show.
  * @returns A view that `sliceLayout` accepts.
  */
-export function normaliseView(
-  view: ViewSelection,
-  sizes: readonly number[],
-  layers: number,
-  agentLayers: number,
-): ViewSelection {
+export function normaliseView(view: ViewSelection, system: ViewBounds): ViewSelection {
+  const { agentLayers, axisSizes: sizes, layers, segments } = system;
   const last = Math.max(0, sizes.length - 1);
   const across = Math.min(view.axes[0], last);
   let down = Math.min(view.axes[1], last);
@@ -418,8 +424,20 @@ export function normaliseView(
     ),
     hiddenAgents: view.hiddenAgents.filter((index) => index < agentLayers),
     layer: view.layer < layers ? view.layer : 0,
-    ...(view.segment === undefined ? {} : { segment: Math.max(0, Math.trunc(view.segment)) }),
+    ...(view.segment === undefined ? {} : { segment: fitSegment(view.segment, segments) }),
   };
+}
+
+/**
+ * A segment a view names, as a whole segment of the topopolis.
+ * @param segment - The segment, possibly past the last.
+ * @param segments - How many segments the topopolis has, or `undefined` for a model without one, whose views keep the segment a link names and draw nothing of it.
+ * @returns The segment, a non-negative integer below `segments` where there are segments.
+ */
+function fitSegment(segment: number, segments: number | undefined): number {
+  const whole = Math.max(0, Math.trunc(segment));
+
+  return segments === undefined ? whole : Math.min(Math.max(0, segments - 1), whole);
 }
 
 function topopolisLayout(world: ModelWorld, segments: number, choice: SliceChoice): SliceLayout {

@@ -327,19 +327,19 @@ function noStrokes(): StrokeMarks {
 }
 
 /**
- * Fits a view to the system it is drawn from. The page fits its view to each system it hears of, but it sends a rebuild with the view of the last build, and may send that view again before it hears of the new one; a parameter such as a model's number of dimensions or size, or an edit of its document, changes the lattice or the layers in between, so the runner fits every view itself rather than draw the new system with the old one's axes, coordinates and layer.
+ * Fits a view to the system it is drawn from. The page fits its view to each system it hears of, but it sends a rebuild with the view of the last build, and may send that view again before it hears of the new one; a parameter such as a model's number of dimensions or size, or an edit of its document, changes the lattice or the layers in between, and a link edited by hand or made for another model may name a view the system has not, so the runner fits every view itself rather than draw the system with axes, coordinates, a layer, a segment or a mode it does not have.
  * @param state - The system.
  * @param view - The view, possibly made for another system.
- * @returns The view, its slice and three-dimensional view fitted to the system's lattice and layers.
+ * @returns The view, its slice and three-dimensional view fitted to the system's lattice, layers, segments and modes.
  */
 function fittedTo(state: Running, view: ViewSelection): ViewSelection {
-  const { shape, world } = state;
-  const fitted = normaliseView(
-    view,
-    shape.axisSizes,
-    world.layers.length,
-    world.agentLayers.length,
-  );
+  const { shape, topopolis, world } = state;
+  const fitted = normaliseView(view, {
+    agentLayers: world.agentLayers.length,
+    axisSizes: shape.axisSizes,
+    layers: world.layers.length,
+    segments: topopolis?.segments,
+  });
   const box = normaliseWorldView(view.world, shape);
 
   return box === undefined ? fitted : { ...fitted, world: box };
@@ -642,8 +642,13 @@ export function createRunner(
     }
     void loadPrintedModel(source).then(
       (build) => {
-        if (asked === initialised) {
-          start(request, build(request.seed, request.values));
+        // Building, seeking and drawing run outside the request's handler once the program loads, so a failure there is answered here.
+        try {
+          if (asked === initialised) {
+            start(request, build(request.seed, request.values));
+          }
+        } catch (error) {
+          fail(error);
         }
       },
       (error: unknown) => {
