@@ -6,7 +6,7 @@ import {
   pythonBudgetMs,
   pythonWork,
 } from "../e2e/support/python-budget.ts";
-import { readBaselines } from "./support/baselines.ts";
+import { baselineOf, readBaselines } from "./support/baselines.ts";
 import { budgetFor } from "./support/test-budget.ts";
 
 /** The slowest observed Python run of the heaviest model, in milliseconds (`e2e/support/python-budget.ts`). */
@@ -26,12 +26,7 @@ describe("the in-browser Python budget of the every-model check", () => {
     { timeout: MODELS_BUDGET_MS },
     () => {
       for (const { id } of listModels()) {
-        const baseline = BASELINES[id];
-        expect(baseline, `models.json has no baseline of ${id}`).toBeDefined();
-        if (baseline === undefined) {
-          continue;
-        }
-        const work = pythonWork(id, baseline);
+        const work = pythonWork(id, baselineOf(BASELINES, id));
         expect(Number.isFinite(work), id).toBe(true);
         expect(work, id).toBeGreaterThanOrEqual(0);
         expect(pythonBudgetMs(work), id).toBeGreaterThanOrEqual(PYTHON_START_MS);
@@ -43,14 +38,10 @@ describe("the in-browser Python budget of the every-model check", () => {
     "allows the heaviest model the slowest observed run, start included, with the margin",
     { timeout: MODELS_BUDGET_MS },
     () => {
-      const works = listModels().map(({ id }) => {
-        const baseline = BASELINES[id];
-        if (baseline === undefined) {
-          throw new Error(`models.json has no baseline of ${id}`);
-        }
-
-        return { id, work: pythonWork(id, baseline) };
-      });
+      const works = listModels().map(({ id }) => ({
+        id,
+        work: pythonWork(id, baselineOf(BASELINES, id)),
+      }));
       // The calibration is of the heaviest model: a model that outgrows it is a case the constants were not measured on.
       const heaviest = works.reduce((most, next) => (next.work > most.work ? next : most));
       expect(heaviest.id).toBe("heavens-river");

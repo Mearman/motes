@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { fnv1a64 } from "../../src/web/index.ts";
 import { isRecord } from "./records.ts";
 
@@ -13,6 +13,8 @@ const BASELINES = join(
   "golden",
   "v3_manifest.json",
 );
+/** The manifest's file name, which the messages of a missing or malformed baseline name. */
+const MANIFEST_NAME = basename(BASELINES);
 const HEX = 16;
 const BITS_DIGITS = 16;
 
@@ -51,7 +53,7 @@ type SeededBaselines = Readonly<Record<string, Readonly<Record<string, Baseline>
 function readManifestBaselines(): SeededBaselines {
   const parsed: unknown = JSON.parse(readFileSync(BASELINES, "utf8"));
   if (!isRecord(parsed) || !isRecord(parsed.baselines)) {
-    throw new TypeError("v3_manifest.json has no baselines");
+    throw new TypeError(`${MANIFEST_NAME} has no baselines`);
   }
 
   return Object.fromEntries(
@@ -177,6 +179,22 @@ export function readBaselines(): Readonly<Record<string, Baseline>> {
       return [id, baseline];
     }),
   );
+}
+
+/**
+ * One model's baseline from the baselines read by `readBaselines`, so a model the manifest does not hold fails with a message naming the manifest.
+ * @param baselines - The baselines, by model id.
+ * @param id - The model.
+ * @returns Its baseline.
+ * @throws RangeError when the manifest holds no baseline of the model.
+ */
+export function baselineOf(baselines: Readonly<Record<string, Baseline>>, id: string): Baseline {
+  const baseline = baselines[id];
+  if (baseline === undefined) {
+    throw new RangeError(`${MANIFEST_NAME} has no baseline of ${id}`);
+  }
+
+  return baseline;
 }
 
 /**
