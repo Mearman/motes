@@ -1304,6 +1304,16 @@
     "firefox": 25.7,
     "webkit": 29.8
   },
+  "mismatched-link-view.e2e.spec.ts › a heavens-river link with a plane view, which its orbital space lacks, opens at its tick with the engine's digest": {
+    "chromium": 1.7,
+    "firefox": 3.8,
+    "webkit": 4.7
+  },
+  "mismatched-link-view.e2e.spec.ts › an edited heavens-river document linked with a plane view opens at its tick with the digest of its program in Node": {
+    "chromium": 3.9,
+    "firefox": 5.4,
+    "webkit": 2.6
+  },
   "number-entry.e2e.spec.ts › a seed the field takes reaches the address": {
     "chromium": 3.9,
     "firefox": 5.9,
