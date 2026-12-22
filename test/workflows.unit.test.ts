@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { listModels } from "@mearman/motes-wasm";
 import { parse, parseAllDocuments } from "yaml";
+import playwrightConfig from "../playwright.config.ts";
 import wasmConfig from "../playwright.wasm.config.ts";
 import { commitTypes } from "../release.config.ts";
 import { MIN_RELEASE_INTERVAL_HOURS } from "../scripts/release-eligibility.ts";
@@ -12,9 +13,13 @@ import {
   BUDGET_FRACTION,
   SECONDS_PER_MINUTE,
   WORKFLOWS,
+  DEFAULT_PLAYWRIGHT_CONFIG,
+  SKIP_ASSERTION,
   WORKFLOW_FILE,
   isRecord,
   jobs,
+  runsPlaywright,
+  skipAssertionGaps,
   stepsOf,
 } from "./support/workflow.ts";
 
@@ -400,13 +405,11 @@ describe("GitHub Actions workflows", () => {
       }
     });
 
-    it("runs the standalone digest specs in the matrix's engine, then fails on any skipped check", () => {
+    // That a skipped check fails the job is checked for every browser job together, in "the skip assertion of the browser jobs".
+    it("runs the standalone digest specs in the matrix's engine", () => {
       const test = runs().find((command) => command.includes("pnpm e2e"));
       expect(test).toBe(
         "pnpm e2e --config playwright.wasm.config.ts --project=${{ matrix.engine }}",
-      );
-      expect(runs()).toContain(
-        "node scripts/assert-no-skipped-tests.ts test-results/playwright.json",
       );
       expect(wasmConfig.webServer).toBeUndefined();
       expect(wasmConfig.testMatch).toBe("wasm.e2e.spec.ts");
@@ -529,6 +532,96 @@ describe("GitHub Actions workflows", () => {
       expect(SHARD_OVERHEAD_SECONDS + (perShard * MODEL_SECONDS) / workers).toBeLessThanOrEqual(
         BUDGET_FRACTION * limitSeconds,
       );
+    });
+  });
+
+  describe("the skip assertion of the browser jobs", () => {
+    /** The configuration file of the WebAssembly package's browser checks. */
+    const WASM_CONFIG = "playwright.wasm.config.ts";
+    /** Every job that runs Playwright's tests today, so the rule that finds them cannot quietly match none. */
+    const PLAYWRIGHT_JOBS = [
+      "wasm-browsers",
+      "engine",
+      "cross-engine",
+      "every-model",
+      "plot-labels",
+      "pages-offline",
+    ];
+
+    /**
+     * The file a configuration's JSON reporter writes, which the skip assertion reads.
+     * @param config - A Playwright configuration.
+     * @returns The report's path.
+     * @throws Error when the configuration has no JSON reporter with an output file.
+     */
+    function jsonReportOf(config: Readonly<typeof playwrightConfig>): string {
+      const reporters = Array.isArray(config.reporter) ? config.reporter : [];
+      for (const [name, options] of reporters) {
+        if (name === "json" && isRecord(options) && typeof options.outputFile === "string") {
+          return options.outputFile;
+        }
+      }
+      throw new Error("the configuration has no JSON reporter with an output file");
+    }
+
+    const REPORTS = {
+      [DEFAULT_PLAYWRIGHT_CONFIG]: jsonReportOf(playwrightConfig),
+      [WASM_CONFIG]: jsonReportOf(wasmConfig),
+    };
+
+    it("follows the Playwright run of every job that runs one, on the report its configuration writes", () => {
+      expect(skipAssertionGaps(jobs(), REPORTS)).toEqual([]);
+    });
+
+    it("finds every browser job by the steps that run Playwright", () => {
+      const found = [...jobs()]
+        .filter(([, job]) =>
+          (Array.isArray(job.steps) ? job.steps.filter(isRecord) : []).some(
+            (step) => typeof step.run === "string" && runsPlaywright(step.run),
+          ),
+        )
+        .map(([id]) => id);
+      expect(found.toSorted()).toEqual(PLAYWRIGHT_JOBS.toSorted());
+    });
+
+    describe("finds a job that does not fail on a skipped check", () => {
+      const REPORT = REPORTS[DEFAULT_PLAYWRIGHT_CONFIG];
+      const ASSERT = `${SKIP_ASSERTION} ${REPORT}`;
+      const gapsOf = (steps: readonly Record<string, unknown>[]): readonly string[] =>
+        skipAssertionGaps(new Map([["browser", { steps }]]), REPORTS);
+
+      it("accepts a run followed by the assertion, and a job that runs no Playwright", () => {
+        expect(gapsOf([{ run: "pnpm e2e --project=chromium" }, { run: ASSERT }])).toEqual([]);
+        expect(gapsOf([{ run: "pnpm exec playwright install chromium" }])).toEqual([]);
+      });
+
+      it.each([
+        ["no assertion", [{ run: "pnpm e2e --project=chromium" }]],
+        ["the assertion before the run", [{ run: ASSERT }, { run: "pnpm e2e" }]],
+        [
+          "the assertion before the last of two runs",
+          [
+            { run: "pnpm e2e" },
+            { run: ASSERT },
+            { run: "xvfb-run playwright test e2e/a.e2e.spec.ts" },
+          ],
+        ],
+        ["a conditional assertion", [{ run: "pnpm e2e" }, { if: "always()", run: ASSERT }]],
+        [
+          "an assertion whose failure is ignored",
+          [{ run: "pnpm e2e" }, { "continue-on-error": true, run: ASSERT }],
+        ],
+        [
+          "an assertion on another report",
+          [{ run: "pnpm e2e" }, { run: `${SKIP_ASSERTION} test-results/other.json` }],
+        ],
+        [
+          "a configuration whose report is unknown",
+          [{ run: "pnpm e2e --config other.config.ts" }, { run: ASSERT }],
+        ],
+      ])("with %s", (_name, steps) => {
+        expect(gapsOf(steps)).toHaveLength(1);
+      });
     });
   });
 
