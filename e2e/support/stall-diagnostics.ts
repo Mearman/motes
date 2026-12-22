@@ -128,6 +128,8 @@ export interface Diagnostics {
   readonly pendingRequests: readonly PendingRequest[];
   /** The page's own account of itself, or why it gave none: a page that did not answer within the guard has a main thread that was stuck. */
   readonly page: PageReport | { readonly unreadable: string };
+  /** How long after the page was first observed its renderer crashed, in milliseconds, or null when it did not: a crashed page answers nothing, and when it crashed places the crash against the test's own steps. */
+  readonly crashedAfterMs: number | null;
 }
 
 /** What a failed test's diagnostics need of the test's information: whether it failed, and a way to attach a file. */
@@ -166,7 +168,7 @@ async function answeredWithin<T>(
 }
 
 /**
- * Tracks what a page does from the test's side, where a stuck page cannot hide it: the requests it makes until each finishes or fails, the workers it starts until each ends, its console and its uncaught errors. Also gives the page the recorder of main-thread stalls, which must run before the page's own script, so call this before the first navigation.
+ * Tracks what a page does from the test's side, where a stuck page cannot hide it: the requests it makes until each finishes or fails, the workers it starts until each ends, its console, its uncaught errors and when its renderer crashed. Also gives the page the recorder of main-thread stalls, which must run before the page's own script, so call this before the first navigation.
  * @param page - The page.
  * @returns A collector of the page's diagnostics, which keeps counting from now.
  */
@@ -176,6 +178,11 @@ export async function observe(page: Page): Promise<Collector> {
   const workers = new Set<Worker>();
   let messages: readonly ConsoleEntry[] = [];
   let errors: readonly string[] = [];
+  const observedAt = Date.now();
+  let crashedAfterMs: number | null = null;
+  page.on("crash", () => {
+    crashedAfterMs = Date.now() - observedAt;
+  });
   page.on("request", (request) => {
     started.set(request, Date.now());
   });
@@ -227,6 +234,7 @@ export async function observe(page: Page): Promise<Collector> {
 
       return {
         console: messages,
+        crashedAfterMs,
         page: "answer" in read ? read.answer : { unreadable: read.unanswered },
         pageErrors: errors,
         pendingRequests,
