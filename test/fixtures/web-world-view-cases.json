@@ -684,7 +684,8 @@
         6,
         4
       ],
-      "dimensions": 4
+      "dimensions": 4,
+      "drawsSegments": false
     },
     "wildAxes": [
       3,

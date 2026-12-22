@@ -20,7 +20,14 @@ export {
   sliceLayout,
   sliceModel,
 } from "./slice.ts";
-export type { LayerField, Slice, SliceChoice, SliceLayout, Sliceable } from "./slice.ts";
+export type {
+  LayerField,
+  Slice,
+  SliceChoice,
+  SliceLayout,
+  Sliceable,
+  ViewBounds,
+} from "./slice.ts";
 export { base64urlDecode, base64urlEncode } from "./base64url.ts";
 export { deflateCodec } from "./deflate-codec.ts";
 export { fnv1a64 } from "./digest.ts";

@@ -148,20 +148,14 @@ export function Viewer(props: ViewerProps): ReactElement {
     if (ready === undefined) {
       return rawView;
     }
-    const normalised = normaliseView(
-      rawView,
-      ready.axisSizes,
-      ready.layers.length,
-      ready.agentLayers.length,
-    );
-    const segment =
-      ready.topopolis !== undefined && normalised.segment !== undefined
-        ? Math.min(Math.max(0, ready.topopolis.segments - 1), Math.max(0, normalised.segment))
-        : normalised.segment;
 
     return {
-      ...normalised,
-      ...(segment === undefined ? {} : { segment }),
+      ...normaliseView(rawView, {
+        agentLayers: ready.agentLayers.length,
+        axisSizes: ready.axisSizes,
+        layers: ready.layers.length,
+        segments: ready.topopolis?.segments,
+      }),
       world: fitWorldView(rawView.world, ready, drawable),
     };
   }, [drawable, rawView, ready]);

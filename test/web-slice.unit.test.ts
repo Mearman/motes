@@ -16,6 +16,7 @@ import {
   sliceLayout,
   sliceModel,
 } from "../src/web/slice.ts";
+import type { ViewBounds } from "../src/web/slice.ts";
 import type { ViewSelection } from "../src/web/protocol.ts";
 import cases from "./fixtures/web-slice-cases.json" with { type: "json" };
 import { budgetFor } from "./support/test-budget.ts";
@@ -247,6 +248,13 @@ describe("slices of registered models' worlds", () => {
 
 describe("fitting a view to the lattice it is shown on", () => {
   const plane: ViewSelection = { axes: [0, 1], cells: true, fixed: [], hiddenAgents: [], layer: 0 };
+  /** A system of one layer, no agent layers and no topopolis, on a lattice of these sizes. */
+  const bounds = (sizes: readonly number[]): ViewBounds => ({
+    agentLayers: 0,
+    axisSizes: sizes,
+    layers: 1,
+    segments: undefined,
+  });
 
   it("clamps the axes, fills the fixed coordinates with the middle and drops what the model lacks", () => {
     expect(
@@ -258,9 +266,12 @@ describe("fitting a view to the lattice it is shown on", () => {
           hiddenAgents: [0, 1, PAST_SIDE],
           layer: PAST_SIDE,
         },
-        Array.from({ length: CUBE_AXES }, () => SIDE),
-        1,
-        2,
+        {
+          agentLayers: 2,
+          axisSizes: Array.from({ length: CUBE_AXES }, () => SIDE),
+          layers: 1,
+          segments: undefined,
+        },
       ),
     ).toEqual({
       axes: [1, 2],
@@ -270,7 +281,7 @@ describe("fitting a view to the lattice it is shown on", () => {
       layer: 0,
     });
     expect(
-      normaliseView({ ...plane, axes: [PAST_SIDE, 0], fixed: [PAST_SIDE] }, [SIDE, SIDE], 1, 0)
+      normaliseView({ ...plane, axes: [PAST_SIDE, 0], fixed: [PAST_SIDE] }, bounds([SIDE, SIDE]))
         .fixed,
     ).toEqual([SIDE - 1, SIDE / 2]);
   });
@@ -288,7 +299,7 @@ describe("fitting a view to the lattice it is shown on", () => {
     it(`fits the view of a lattice of ${String(before)} axes to one of ${String(after)} so it slices`, () => {
       const held = defaultSlice(lattice(Array.from({ length: before }, () => SIDE)));
       const space = lattice(Array.from({ length: after }, () => SIDE));
-      const fitted = normaliseView({ ...plane, ...held }, axisSizes(space), 1, 0);
+      const fitted = normaliseView({ ...plane, ...held }, bounds(axisSizes(space)));
       expect(fitted.fixed).toHaveLength(after);
       expect(() => sliceLayout(space, { axes: fitted.axes, fixed: fitted.fixed })).not.toThrow();
     });
@@ -296,8 +307,14 @@ describe("fitting a view to the lattice it is shown on", () => {
 
   it("moves a held coordinate of an axis that shrank back into it", () => {
     const space = lattice([SIDE, SIDE, SIDE / 2]);
-    const fitted = normaliseView({ ...plane, fixed: [0, 0, SIDE - 1] }, axisSizes(space), 1, 0);
+    const fitted = normaliseView({ ...plane, fixed: [0, 0, SIDE - 1] }, bounds(axisSizes(space)));
     expect(fitted.fixed).toEqual([0, 0, SIDE / 2 - 1]);
     expect(() => sliceLayout(space, { axes: fitted.axes, fixed: fitted.fixed })).not.toThrow();
+  });
+
+  it("clamps a topopolis segment into the segments there are, and keeps the segment a model without them is given", () => {
+    const named = { ...plane, segment: PAST_SIDE };
+    expect(normaliseView(named, { ...bounds([]), segments: SIDE }).segment).toBe(SIDE - 1);
+    expect(normaliseView(named, bounds([])).segment).toBe(PAST_SIDE);
   });
 });

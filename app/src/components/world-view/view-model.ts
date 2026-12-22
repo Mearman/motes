@@ -55,7 +55,7 @@ export function modeLabel(mode: ViewMode, sphere: boolean): string {
 const SPHERE_DIMENSIONS = 3;
 
 /**
- * Fits a link's three-dimensional view to the system the worker built, or drops it for the slice: when the browser cannot draw in three dimensions, the space does not offer the mode, or the view is the slice.
+ * Fits a link's three-dimensional view to the system the worker built as the worker fits it (`normaliseWorldView`), or drops it for the slice when the browser cannot draw in three dimensions.
  * @param world - The view from the link or the controls.
  * @param ready - What the worker said the system offers.
  * @param drawable - Whether this browser has WebGL2.
@@ -66,17 +66,13 @@ export function fitWorldView(
   ready: ReadyResponse,
   drawable: boolean,
 ): WorldView | undefined {
-  if (!drawable || world === undefined || !ready.modes.includes(world.mode)) {
-    return undefined;
-  }
-
-  return normaliseWorldView(world, readyShape(ready));
+  return drawable ? normaliseWorldView(world, readyShape(ready)) : undefined;
 }
 
 /**
  * The shape of the space the worker built, as much of it as the three-dimensional views read.
  * @param ready - What the worker said the system offers.
- * @returns Its axis sizes, coordinates per point, and whether it is a topopolis.
+ * @returns Its axis sizes, coordinates per point, whether it is a topopolis, and whether its world draws the topopolis's segments, which it does where it offers their view.
  */
 function readyShape(ready: ReadyResponse): SpaceShape {
   const dimensions = ready.modes.includes("globe") ? SPHERE_DIMENSIONS : ready.axisSizes.length;
@@ -85,6 +81,7 @@ function readyShape(ready: ReadyResponse): SpaceShape {
   return {
     axisSizes: ready.axisSizes,
     dimensions,
+    drawsSegments: ready.modes.includes("topopolis"),
     ...(spaceKind === undefined ? {} : { spaceKind }),
   };
 }

@@ -56,17 +56,25 @@ function entryOf(position: readonly number[], size: readonly [number, number, nu
 
 describe("view modes", () => {
   it("offers the box on three axes, the box and its fourth-axis player on four, the globe on a sphere, and the slice everywhere", () => {
-    expect(viewModes({ axisSizes: [CUBE_SIDE, CUBE_SIDE], dimensions: 2 })).toEqual(["slice"]);
-    expect(viewModes({ axisSizes: [CUBE_SIDE], dimensions: 1 })).toEqual(["slice"]);
-    expect(viewModes({ axisSizes: [], dimensions: 1 })).toEqual(["slice"]);
+    expect(
+      viewModes({ axisSizes: [CUBE_SIDE, CUBE_SIDE], dimensions: 2, drawsSegments: false }),
+    ).toEqual(["slice"]);
+    expect(viewModes({ axisSizes: [CUBE_SIDE], dimensions: 1, drawsSegments: false })).toEqual([
+      "slice",
+    ]);
+    expect(viewModes({ axisSizes: [], dimensions: 1, drawsSegments: false })).toEqual(["slice"]);
     const cube = Array.from({ length: AXES }, () => 1);
-    expect(viewModes({ axisSizes: cube, dimensions: AXES })).toEqual(["volume3d", "slice"]);
-    expect(viewModes({ axisSizes: [...cube, 1], dimensions: AXES + 1 })).toEqual([
-      "volume4d",
+    expect(viewModes({ axisSizes: cube, dimensions: AXES, drawsSegments: false })).toEqual([
       "volume3d",
       "slice",
     ]);
-    expect(viewModes({ axisSizes: [], dimensions: AXES })).toEqual(["globe", "slice"]);
+    expect(
+      viewModes({ axisSizes: [...cube, 1], dimensions: AXES + 1, drawsSegments: false }),
+    ).toEqual(["volume4d", "volume3d", "slice"]);
+    expect(viewModes({ axisSizes: [], dimensions: AXES, drawsSegments: false })).toEqual([
+      "globe",
+      "slice",
+    ]);
   });
 
   it("reads each registered model's space and opens the three-dimensional spaces in three dimensions", () => {
@@ -74,6 +82,7 @@ describe("view modes", () => {
     expect(spaceShape(cube)).toEqual({
       axisSizes: [CUBE_SIDE, CUBE_SIDE, CUBE_SIDE],
       dimensions: AXES,
+      drawsSegments: false,
       spaceKind: "cubic",
     });
     expect(defaultWorldView(spaceShape(cube))?.mode).toBe("volume3d");
@@ -99,16 +108,30 @@ describe("view modes", () => {
     expect(fitted?.axes).toEqual(VOLUME.fittedAxes);
     expect(fitted?.clip).toEqual(VOLUME.fittedClip);
     expect(normaliseWorldView({ ...view, mode: "globe" }, shape)).toBeUndefined();
-    expect(normaliseWorldView(view, { axisSizes: [1, 1], dimensions: 2 })).toBeUndefined();
+    expect(
+      normaliseWorldView(view, { axisSizes: [1, 1], dimensions: 2, drawsSegments: false }),
+    ).toBeUndefined();
     expect(normaliseWorldView(undefined, shape)).toBeUndefined();
     const topopolisShape = {
       axisSizes: [TOPOPOLIS_SEGMENTS, 1, 1],
       dimensions: 3,
+      drawsSegments: true,
       spaceKind: "topopolis" as const,
     };
     const topopolisView = defaultWorldView(topopolisShape);
-    expect(topopolisView?.mode).toBe("orbital");
+    if (topopolisView === undefined) {
+      throw new Error("a topopolis has a three-dimensional view");
+    }
+    expect(topopolisView.mode).toBe("orbital");
     expect(normaliseWorldView(topopolisView, topopolisShape)?.mode).toBe("orbital");
+    expect(normaliseWorldView(undefined, topopolisShape)).toBeUndefined();
+    // A topopolis whose world draws no segment has no slice, so the slice and every mode it lacks open on its orbital view.
+    const undrawnShape = { ...topopolisShape, drawsSegments: false };
+    expect(viewModes(undrawnShape)).toEqual(["orbital"]);
+    expect(normaliseWorldView(undefined, undrawnShape)?.mode).toBe("orbital");
+    expect(normaliseWorldView({ ...topopolisView, mode: "topopolis" }, undrawnShape)?.mode).toBe(
+      "orbital",
+    );
   });
 });
 

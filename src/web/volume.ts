@@ -61,7 +61,7 @@ export interface WorldView {
   readonly camera: OrbitCamera;
 }
 
-/** What the modes on offer depend on: the lattice's axis sizes (empty for a space without axes), coordinates per point, and optional space kind. */
+/** What the modes on offer depend on: the lattice's axis sizes (empty for a space without axes), coordinates per point, optional space kind, and whether the world draws the segments of a topopolis. */
 export interface SpaceShape {
   /** The cells along each lattice axis, or an empty list. */
   readonly axisSizes: readonly number[];
@@ -69,6 +69,8 @@ export interface SpaceShape {
   readonly dimensions: number;
   /** The topological kind when known (used to route hierarchical orbital/topopolis worlds). */
   readonly spaceKind?: SpaceKind["kind"] | undefined;
+  /** Whether the world gives a frame of each segment of its topopolis, which its `topopolis` and `slice` views draw: a registered model's world projects its segments, a world built from a document projects none, and a space that is not a topopolis has no segments. */
+  readonly drawsSegments: boolean;
 }
 
 const SPHERE_DIMENSIONS = 3;
@@ -92,13 +94,13 @@ const DEFAULT_PITCH = 0.45;
 const ORIGIN: Vector3 = [0, 0, 0];
 
 /**
- * The modes a space can be drawn in, the preferred first: hierarchical orbital/topopolis spaces offer `orbital`, `topopolis`, and `slice`; a lattice of four or more axes `volume4d` then `volume3d`, of three `volume3d`, a geodesic sphere `globe`; every space also has its `slice`.
- * @param shape - The space's axis sizes, coordinates per point, and optional space kind.
+ * The modes a space can be drawn in, the preferred first: hierarchical orbital/topopolis spaces offer `orbital`, then `topopolis` and `slice` where the world draws their segments; a lattice of four or more axes `volume4d` then `volume3d`, of three `volume3d`, a geodesic sphere `globe`; every other space also has its `slice`.
+ * @param shape - The space's axis sizes, coordinates per point, optional space kind, and whether the world draws segments.
  * @returns The modes, the default first.
  */
 export function viewModes(shape: SpaceShape): readonly ViewMode[] {
   if (shape.spaceKind === "topopolis" || shape.spaceKind === "orbitalSystem") {
-    return ["orbital", "topopolis", "slice"];
+    return shape.drawsSegments ? ["orbital", "topopolis", "slice"] : ["orbital"];
   }
   const axes = shape.axisSizes.length;
   if (axes >= FOUR_AXES) {
@@ -115,15 +117,39 @@ export function viewModes(shape: SpaceShape): readonly ViewMode[] {
 }
 
 /**
+ * Whether a world gives frames of the segments of its topopolis. A segment is drawn through a layer, so a world with no layer draws none; a registered model's world projects every segment alike, so segment 0 stands for them all; a world built from a document gives no frame of any.
+ * @param world - A model's world whose space is a topopolis or an orbital system.
+ * @returns Whether its segments can be drawn.
+ */
+function drawsSegments(world: ModelWorld): boolean {
+  const [layer] = world.layers;
+
+  return layer !== undefined && world.segmentFrame(0, layer.field) !== undefined;
+}
+
+/**
  * The shape of a space or a model's world.
  * @param source - The space, or a registered model's world.
- * @returns Its axis sizes, coordinates per point, and space kind.
+ * @returns Its axis sizes, coordinates per point, space kind, and whether it draws the segments of a topopolis.
  */
 export function spaceShape(source: Sliceable): SpaceShape {
-  const dimensions = "layerData" in source ? source.space().dimensions : source.dimensions;
-  const spaceKind = "layerData" in source ? source.space().spaceKind.kind : source.kind().kind;
+  if (!("layerData" in source)) {
+    return {
+      axisSizes: axisSizes(source),
+      dimensions: source.dimensions,
+      drawsSegments: false,
+      spaceKind: source.kind().kind,
+    };
+  }
+  const { dimensions, spaceKind } = source.space();
+  const hierarchical = spaceKind.kind === "topopolis" || spaceKind.kind === "orbitalSystem";
 
-  return { axisSizes: axisSizes(source), dimensions, spaceKind };
+  return {
+    axisSizes: axisSizes(source),
+    dimensions,
+    drawsSegments: hierarchical && drawsSegments(source),
+    spaceKind: spaceKind.kind,
+  };
 }
 
 /**
@@ -167,7 +193,7 @@ export function defaultWorldView(shape: SpaceShape): WorldView | undefined {
 }
 
 /**
- * Fits a three-dimensional view to the space it is shown on, so a link edited by hand or made for another shape still draws: a mode the space does not offer becomes the slice (`undefined`), the drawn axes are clamped to the lattice and made different, a clip plane is clamped into its axis, and the camera into its limits.
+ * Fits a three-dimensional view to the space it is shown on, so a link edited by hand or made for another shape still draws: a mode the space does not offer becomes the slice (`undefined`), or the space's preferred view where it offers no slice (a topopolis whose segments its world does not draw), as the slice itself does there; the drawn axes are clamped to the lattice and made different, a clip plane is clamped into its axis, and the camera into its limits.
  * @param view - The view, possibly from a link, or `undefined` for the slice.
  * @param shape - The space's shape.
  * @returns A view the renderers accept, or `undefined` for the slice.
@@ -176,8 +202,9 @@ export function normaliseWorldView(
   view: WorldView | undefined,
   shape: SpaceShape,
 ): WorldView | undefined {
-  if (view === undefined || view.mode === "slice" || !viewModes(shape).includes(view.mode)) {
-    return undefined;
+  const modes = viewModes(shape);
+  if (view === undefined || view.mode === "slice" || !modes.includes(view.mode)) {
+    return modes.includes("slice") ? undefined : defaultWorldView(shape);
   }
   if (view.mode === "orbital" || view.mode === "topopolis") {
     return { axes: [0, 1, 2], camera: clampCamera(view.camera), clip: undefined, mode: view.mode };
