@@ -4,7 +4,6 @@ import type {
   ContinuousAxisSummary,
   ContinuousSpace,
   CubicLattice,
-  HexLattice,
   LayerData,
   ModelWorld,
   Space,
@@ -70,9 +69,9 @@ const HALF_TURN = Math.PI;
 const MAP_ASPECT = 2;
 const SPHERE_DIMENSIONS = 3;
 
-/** How a space is laid out as a picture: a lattice by its axes, a hexagonal lattice by its axial grid, a sphere by an equirectangular map, a topopolis segment as its unwrapped four-river grid, and a space of cells with one coordinate and no axes (a network) as a strip in cell order. */
+/** How a space is laid out as a picture: a lattice by its axes, a hexagonal lattice by its axial grid of `columns` by `rows`, a sphere by an equirectangular map, a topopolis segment as its unwrapped four-river grid, and a space of cells with one coordinate and no axes (a network) as a strip in cell order. */
 type Shape =
-  | { readonly kind: "hex"; readonly lattice: HexLattice }
+  | { readonly kind: "hex"; readonly columns: number; readonly rows: number }
   | {
       readonly kind: "lattice";
       readonly sizes: readonly number[];
@@ -165,10 +164,6 @@ function isCubic(space: Space): space is CubicLattice {
   return "axes" in space && "cellAt" in space && "coordinatesOf" in space;
 }
 
-function isHex(space: Space): space is HexLattice {
-  return !("axes" in space) && "cellAt" in space && "coordinatesOf" in space;
-}
-
 /**
  * An entry of a typed array the caller indexes within its length.
  * @param values - The array.
@@ -191,6 +186,9 @@ function noSlice(): RangeError {
 
 function modelShape(world: ModelWorld): Shape {
   const { axisSizes: sizes, cellCount, dimensions, spaceKind } = world.space();
+  if (spaceKind.kind === "hex") {
+    return { columns: spaceKind.columns, kind: "hex", rows: spaceKind.rows };
+  }
   // Before the guesses from the number of coordinates below: a continuous space of three dimensions is not a sphere.
   if (spaceKind.kind === "continuous") {
     const grid = binGrid(spaceKind.axes, spaceKind.bin);
@@ -236,8 +234,9 @@ function shapeOf(source: Sliceable): Shape {
 
     return { cellAt: grid.cellAt, kind: "lattice", sizes: grid.sizes };
   }
-  if (isHex(source)) {
-    return { kind: "hex", lattice: source };
+  const kind = source.kind();
+  if (kind.kind === "hex") {
+    return { columns: kind.columns, kind: "hex", rows: kind.rows };
   }
   if (source.dimensions === SPHERE_DIMENSIONS) {
     return { cellContaining: source.cellContaining, kind: "sphere", source };
@@ -306,17 +305,12 @@ function latticeLayout(
   return { cells, height, width };
 }
 
-function hexLayout(lattice: HexLattice): SliceLayout {
-  // The lattice does not publish its shape, so the columns are the cells before the first of row 1 (all of them for a single row).
-  let width = 0;
-  while (width < lattice.cellCount && lattice.coordinatesOf(width)[1] === 0) {
-    width += 1;
-  }
-
+function hexLayout(columns: number, rows: number): SliceLayout {
+  // Cell q + r * columns is at pixel (q, r), so the cells in their own order are the pixels row by row.
   return {
-    cells: Int32Array.from({ length: lattice.cellCount }, (_, cell) => cell),
-    height: lattice.cellCount / width,
-    width,
+    cells: Int32Array.from({ length: columns * rows }, (_, cell) => cell),
+    height: rows,
+    width: columns,
   };
 }
 
@@ -464,7 +458,7 @@ function topopolisLayout(world: ModelWorld, segments: number, choice: SliceChoic
 /**
  * Chooses which cell each pixel of a two-dimensional picture of a space shows.
  *
- * A cubic lattice of N dimensions shows the plane spanned by two of its axes at fixed coordinates along the others; a one-dimensional lattice is a strip one pixel high, and so is a space of cells with one coordinate and no axes (a network), in cell order. A hexagonal lattice shows its axial grid: pixel (q, r) is the cell with axial coordinates (q, r), so the rows are not shifted by the half cell the true layout shifts them by, and the picture is the lattice sheared into a rectangle. A geodesic sphere shows an equirectangular map, twice as wide as tall, with longitude running left to right from -180 to 180 degrees and latitude from 90 degrees at the top to -90 at the bottom; each pixel shows the cell the engine finds containing the point at its centre. A multi-scale topopolis projects one segment (`choice.segment` or `choice.fixed[0]`) as an unwrapped four-river surface grid (`circCells × axialCells`). A registered model's world is laid out by its own space, which it describes; such a space with two coordinates and no axes has no slice.
+ * A cubic lattice of N dimensions shows the plane spanned by two of its axes at fixed coordinates along the others; a one-dimensional lattice is a strip one pixel high, and so is a space of cells with one coordinate and no axes (a network), in cell order. A hexagonal lattice shows its axial grid: pixel (q, r) is the cell with axial coordinates (q, r), so the rows are not shifted by the half cell the true layout shifts them by, and the picture is the lattice sheared into a rectangle. A geodesic sphere shows an equirectangular map, twice as wide as tall, with longitude running left to right from -180 to 180 degrees and latitude from 90 degrees at the top to -90 at the bottom; each pixel shows the cell the engine finds containing the point at its centre. A multi-scale topopolis projects one segment (`choice.segment` or `choice.fixed[0]`) as an unwrapped four-river surface grid (`circCells × axialCells`). A model's world is laid out by its own space, which it describes, a hexagonal lattice's as the lattice itself is; any other space with two coordinates and no axes has no slice.
  * @param source - The space, or a registered model's world.
  * @param choice - The axes and cut of a cubic lattice, segment of a topopolis, and map width of a sphere.
  * @returns The pixel grid.
@@ -473,7 +467,7 @@ function topopolisLayout(world: ModelWorld, segments: number, choice: SliceChoic
 export function sliceLayout(source: Sliceable, choice: SliceChoice): SliceLayout {
   const shape = shapeOf(source);
   if (shape.kind === "hex") {
-    return hexLayout(shape.lattice);
+    return hexLayout(shape.columns, shape.rows);
   }
   if (shape.kind === "lattice") {
     return latticeLayout(shape.sizes, shape.cellAt, choice);

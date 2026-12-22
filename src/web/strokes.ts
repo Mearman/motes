@@ -1,5 +1,5 @@
 import type { Stroke } from "@mearman/motes-wasm";
-import { categoricalColour, placePoint } from "./agents.ts";
+import { HEX_COLUMN_SPACING, categoricalColour, hexPixel, placePoint } from "./agents.ts";
 import type { AgentProjection, PlacedPoint } from "./agents.ts";
 
 /**
@@ -85,7 +85,7 @@ function onLattice(
 }
 
 /**
- * The lines of a stroke, each with its two ends: one for most strokes, none for a stroke the slice does not show, and two for a stroke across the edge of a sphere's map, drawn once from each side of it so the picture's edge cuts it.
+ * The lines of a stroke, each with its two ends: one for most strokes, none for a stroke the slice does not show, and two for a stroke across the edge of a sphere's map, drawn once from each side of it so the picture's edge cuts it. On a hexagonal lattice's picture each end lands at its own axial coordinates, so the piece of a stroke that ends on a seam ends on the picture's edge.
  * @param stroke - The stroke.
  * @param frame - The slice.
  * @param scale - The units of the slice one unit of the space spans, from {@link unitsPerSpaceUnit}.
@@ -108,6 +108,10 @@ function linesOf(
 
     return ends === undefined ? [] : [ends];
   }
+  if (plane.kind === "hex") {
+    // The picture shows every cell, and the engine splits a stroke where it crosses a seam into pieces that lie within the lattice's axial grid, so each end is placed where it is rather than within the cell holding it.
+    return [[hexPixel(stroke.start), hexPixel(stroke.end)]];
+  }
   const from = placePoint(stroke.start, frame);
   const to = placePoint(stroke.end, frame);
   if (from === undefined || to === undefined) {
@@ -127,7 +131,7 @@ function linesOf(
 }
 
 /**
- * How many of a slice's units one unit of the space spans: a cell's width on a lattice's picture or box, on a strip, on a network's strip and on a globe of the unit sphere, one over the side of a bin on the picture, strip or box of a continuous space's bins, and the map's pixels per radian on a sphere's map.
+ * How many of a slice's units one unit of the space spans: a cell's width on a lattice's picture or box, on a strip, on a network's strip and on a globe of the unit sphere, one over the side of a bin on the picture, strip or box of a continuous space's bins, one over the distance between two hexagons side by side on a hexagonal lattice's picture, where they are a pixel apart, and the map's pixels per radian on a sphere's map.
  * @param frame - The slice.
  * @returns The scale.
  */
@@ -135,6 +139,9 @@ function unitsPerSpaceUnit(frame: AgentProjection): number {
   const { plane } = frame;
   if (plane.kind === "sphere") {
     return frame.layout.width / FULL_TURN;
+  }
+  if (plane.kind === "hex") {
+    return 1 / HEX_COLUMN_SPACING;
   }
   if (
     (plane.kind === "lattice" || plane.kind === "line" || plane.kind === "volume") &&
@@ -147,7 +154,7 @@ function unitsPerSpaceUnit(frame: AgentProjection): number {
 }
 
 /**
- * Projects a world's drawing onto a slice, by the rule its motes follow: on a lattice or a continuous space's bins a stroke is shown when the cell holding its midpoint is a cell of the slice, so on three or more axes only strokes within half a cell of the cut appear, and on bins its ends and width are in units of a bin, as a mote's position is; a sphere's map and globe, a strip and a network's strip show every stroke between cells they show.
+ * Projects a world's drawing onto a slice, by the rule its motes follow: on a lattice or a continuous space's bins a stroke is shown when the cell holding its midpoint is a cell of the slice, so on three or more axes only strokes within half a cell of the cut appear, and on bins its ends and width are in units of a bin, as a mote's position is; a sphere's map and globe, a strip, a network's strip and a hexagonal lattice's picture show every stroke between cells they show, the last in units of the distance between two hexagons side by side.
  * @param strokes - The drawing, from `ModelWorld.strokes`.
  * @param frame - The slice, from `agentProjection`, `agentVolumeProjection` or `agentGlobeProjection`.
  * @returns The strokes on the slice.

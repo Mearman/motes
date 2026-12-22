@@ -172,6 +172,13 @@ const OTHER_SLICES = [
   },
   {
     fixed: [],
+    name: "a hexagonal lattice",
+    program: walkingProgram(2, "hex"),
+    // Six walkers, one along each row of the six-by-six lattice, each eight cells from the row's first, so each crosses the seam once and that step is drawn as a piece on each side of it.
+    strokes: SIDE * (TICKS + 1),
+  },
+  {
+    fixed: [],
     name: "the strip of a network",
     program: neighbourProgram("network"),
     // A network has no seam: each of the six walkers' eight steps to a neighbouring node is one stroke.

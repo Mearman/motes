@@ -2,7 +2,13 @@ import { describe, expect, it } from "vitest";
 import { createModelWorld } from "@mearman/motes-wasm";
 import * as api from "@mearman/motes-wasm/model";
 import type { ModelWorld, Stroke } from "@mearman/motes-wasm";
-import { agentProjection, agentVolumeProjection, pixelsOfCells } from "../src/web/agents.ts";
+import {
+  agentProjection,
+  agentVolumeProjection,
+  HEX_COLUMN_SPACING,
+  pixelsOfCells,
+  projectAgents,
+} from "../src/web/agents.ts";
 import type { AgentProjection } from "../src/web/agents.ts";
 import { paletteColour } from "../src/web/palettes.ts";
 import { sliceLayout } from "../src/web/slice.ts";
@@ -374,5 +380,169 @@ describe("projecting a drawing onto the slices of a strip, the bins of a continu
     expect(Array.from(marks.x1)).toEqual([1 + HALF, 2 + HALF, SIDE - HALF, HALF]);
     expect(Array.from(marks.y0)).toEqual(Array.from({ length: SIDE }, () => HALF));
     expect(marks.total).toBe(SIDE);
+  });
+});
+
+/** The hexagonal lattice below: five columns and four rows, both wrapped. */
+const HEX_COLUMNS = 5;
+const HEX_ROWS = 4;
+/** The distance between two rows of hexagons; two side by side are {@link HEX_COLUMN_SPACING} apart. */
+const HEX_DOWN = 1.5;
+/** The row the walker along a row walks, and the column the walker down the lattice walks. */
+const HEX_ROW = 1;
+const HEX_COLUMN = 2;
+/** Digits a placed end and a width agree to: the marks are held as 32-bit floats, about seven significant digits, and the plane's coordinates are irrational multiples of the axial ones. */
+const HEX_DIGITS = 6;
+/** How far past the picture's edge a placed end may round: the most `toBeCloseTo` allows at {@link HEX_DIGITS}. */
+const HEX_SLACK = 5e-7;
+
+/**
+ * The centre of a hexagon of the lattice, as the engine places cell (q, r).
+ * @param q - Its column.
+ * @param r - Its row.
+ * @returns The point.
+ */
+function hexCentre(q: number, r: number): number[] {
+  return [HEX_COLUMN_SPACING * (q + r * HALF), HEX_DOWN * r];
+}
+
+/**
+ * A world on the wrapped hexagonal lattice with one walker that starts at a cell's centre and steps by a fixed move in the plane each tick with its pen down.
+ * @param start - The axial coordinates of the cell it starts in.
+ * @param step - Its move in the plane.
+ * @param ticks - How many ticks it moves.
+ * @returns The world after those ticks.
+ */
+function hexWalked(
+  start: readonly [number, number],
+  step: readonly number[],
+  ticks: number,
+): ModelWorld {
+  const m = api.model("honeycomb");
+  m.hex(HEX_COLUMNS, HEX_ROWS);
+  const walker = m.agents("walker", { steps: api.f64(0) });
+  m.setup(1, () => {
+    api.spawn(walker, {}, hexCentre(...start));
+  });
+  m.rule("step", walker, "sequential", (me) => {
+    me.penDown();
+    me.moveTo(me.position.map((value, axis) => value + (step[axis] ?? 0)));
+  });
+  m.agentLayer(walker, "Walkers", { class: 1 });
+  const world = m.build(SEED);
+  world.step(ticks);
+
+  return world;
+}
+
+/**
+ * Checks that some placed coordinates are the expected ones to the digits a placed end agrees to.
+ * @param actual - The placed coordinates.
+ * @param expected - The expected ones.
+ */
+function expectClose(actual: Float32Array, expected: readonly number[]): void {
+  expect(actual).toHaveLength(expected.length);
+  for (const [index, value] of expected.entries()) {
+    expect(actual[index]).toBeCloseTo(value, HEX_DIGITS);
+  }
+}
+
+/** Whole numbers from 0 below a count. */
+function upTo(count: number): number[] {
+  return Array.from({ length: count }, (_, index) => index);
+}
+
+describe("projecting a drawing onto a hexagonal lattice's picture", () => {
+  const choice = { axes: [0, 1] as const, fixed: [] };
+
+  it("lays the lattice out as its axial grid, a pixel per cell in cell order", () => {
+    using world = hexWalked([0, HEX_ROW], [HEX_COLUMN_SPACING, 0], 0);
+    const layout = sliceLayout(world, choice);
+    expect([layout.width, layout.height]).toEqual([HEX_COLUMNS, HEX_ROWS]);
+    expect(Array.from(layout.cells)).toEqual(upTo(HEX_COLUMNS * HEX_ROWS));
+    expect(agentProjection(world, layout, choice).plane).toEqual({
+      columns: HEX_COLUMNS,
+      kind: "hex",
+      rows: HEX_ROWS,
+      wrapQ: true,
+      wrapR: true,
+    });
+  });
+
+  it("draws the strokes along a row between cell centres, the one across the seam of q in two pieces at either end", () => {
+    using world = hexWalked([0, HEX_ROW], [HEX_COLUMN_SPACING, 0], HEX_COLUMNS);
+    const frame = agentProjection(world, sliceLayout(world, choice), choice);
+    const marks = projectStrokes(world.strokes(), frame);
+    const centres = upTo(HEX_COLUMNS - 1).map((q) => q + HALF);
+    expectClose(marks.x0, [...centres, HEX_COLUMNS - HALF, 0]);
+    expectClose(marks.x1, [...centres.map((x) => x + 1), HEX_COLUMNS, HALF]);
+    expectClose(
+      marks.y0,
+      upTo(HEX_COLUMNS + 1).map(() => HEX_ROW + HALF),
+    );
+    expectClose(
+      marks.y1,
+      upTo(HEX_COLUMNS + 1).map(() => HEX_ROW + HALF),
+    );
+    expectClose(
+      marks.width,
+      upTo(HEX_COLUMNS + 1).map(() => 1 / HEX_COLUMN_SPACING),
+    );
+  });
+
+  it("draws the strokes down the lattice, the one across the seam of r in two pieces at the top and bottom", () => {
+    // A step to the hexagon below and to the right adds one to r and keeps q.
+    using world = hexWalked([HEX_COLUMN, 0], [HEX_COLUMN_SPACING * HALF, HEX_DOWN], HEX_ROWS);
+    const frame = agentProjection(world, sliceLayout(world, choice), choice);
+    const marks = projectStrokes(world.strokes(), frame);
+    const centres = upTo(HEX_ROWS - 1).map((r) => r + HALF);
+    expectClose(
+      marks.x0,
+      upTo(HEX_ROWS + 1).map(() => HEX_COLUMN + HALF),
+    );
+    expectClose(
+      marks.x1,
+      upTo(HEX_ROWS + 1).map(() => HEX_COLUMN + HALF),
+    );
+    expectClose(marks.y0, [...centres, HEX_ROWS - HALF, 0]);
+    expectClose(marks.y1, [...centres.map((y) => y + 1), HEX_ROWS, HALF]);
+  });
+
+  it("draws a step over the corner where both seams meet as pieces that each end on an edge of the picture", () => {
+    // From the last column of the first row, a step to the hexagon above and to the right adds one to q and takes one from r, crossing both seams.
+    using world = hexWalked([HEX_COLUMNS - 1, 0], [HEX_COLUMN_SPACING * HALF, -HEX_DOWN], 1);
+    const frame = agentProjection(world, sliceLayout(world, choice), choice);
+    const marks = projectStrokes(world.strokes(), frame);
+    // The engine splits the stroke at the seams it crosses, and each piece is one line.
+    expect(marks.x0.length).toBeGreaterThan(1);
+    expect(marks.total).toBe(marks.x0.length);
+    const ends = upTo(marks.x0.length).flatMap((line) => [
+      [marks.x0[line] ?? 0, marks.y0[line] ?? 0],
+      [marks.x1[line] ?? 0, marks.y1[line] ?? 0],
+    ]);
+    // The walk starts at the centre of the last column's first cell and ends at that of the first column's last row.
+    expect(ends.at(0)?.[0]).toBeCloseTo(HEX_COLUMNS - HALF, HEX_DIGITS);
+    expect(ends.at(0)?.[1]).toBeCloseTo(HALF, HEX_DIGITS);
+    expect(ends.at(-1)?.[0]).toBeCloseTo(HALF, HEX_DIGITS);
+    expect(ends.at(-1)?.[1]).toBeCloseTo(HEX_ROWS - HALF, HEX_DIGITS);
+    for (const [x, y] of ends) {
+      expect(x).toBeGreaterThanOrEqual(-HEX_SLACK);
+      expect(x).toBeLessThanOrEqual(HEX_COLUMNS + HEX_SLACK);
+      expect(y).toBeGreaterThanOrEqual(-HEX_SLACK);
+      expect(y).toBeLessThanOrEqual(HEX_ROWS + HEX_SLACK);
+    }
+  });
+
+  it("places a mote within the pixel of the cell holding it, past a seam where its cell is", () => {
+    // Along the row past the last column: the mote's x has run past the lattice, and the engine folds it into the first column.
+    using world = hexWalked([0, HEX_ROW], [HEX_COLUMN_SPACING, 0], HEX_COLUMNS + 1);
+    const frame = agentProjection(world, sliceLayout(world, choice), choice);
+    const [spec] = world.agentLayers;
+    if (spec === undefined) {
+      throw new Error("the world has no agent layer");
+    }
+    const marks = projectAgents(world.agentData(0), spec, frame);
+    expectClose(marks.x, [1 + HALF]);
+    expectClose(marks.y, [HEX_ROW + HALF]);
   });
 });
