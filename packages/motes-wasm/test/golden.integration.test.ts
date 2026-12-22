@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import * as motes from "@mearman/motes-wasm";
+import { sampleNetwork, sampleOrbitalSystem, sampleTopopolis } from "./golden-drawings.ts";
 import { bits, goldenWorlds } from "./golden-worlds.ts";
 import { storedManifest } from "./stored-goldens.ts";
 import { budgetFor } from "../../../test/support/test-budget.ts";
@@ -31,25 +32,6 @@ const HEX_SHAPES: readonly (readonly [number, number])[] = [
   [HEX_HEIGHT_FIVE, HEX_WIDTH_FOUR],
 ];
 const GEODESIC_FREQS = [1, 2, SIZE_THREE] as const;
-const SW_NODES = 16;
-const SW_REACH = 2;
-const SW_REWIRING = 0.25;
-const SW_SEED = 77;
-const TOPO_SEGMENTS = 12;
-const TOPO_STRANDS = 3;
-const TOPO_TWISTS = 2;
-const TOPO_SEG_MILES = 560;
-const TOPO_RADIUS_MILES = 56;
-const TOPO_ORBIT_AU = 1.9;
-const TOPO_BRAID_AU = 0.04;
-const TOPO_CIRC = 4;
-const QUIN_AU = 1.4;
-const QUIN_ANGLE = 0.25;
-const QUIN_VEL = 0.005;
-const SECTOR_VEL = 0.002;
-const SECTOR_Z_AU = 0.02;
-const DOCK_ANGLE = 1;
-const SECTOR1_ANGLE = 2;
 /** The axis extents of the golden continuous spaces, taken in order for each dimension, as `crates/motes-fixtures` takes them. */
 const CONTINUOUS_EXTENT_FRACTIONAL = 2.5;
 const CONTINUOUS_EXTENT_QUARTERS = 1.75;
@@ -229,70 +211,9 @@ function buildGoldenSpaces(): Record<string, motes.Space> {
       motes.createGeodesicSphere({ frequency }),
     ]),
   ]);
-  out["network small world 16"] = motes.createSmallWorldNetwork(
-    SW_NODES,
-    SW_REACH,
-    SW_REWIRING,
-    SW_SEED,
-  );
-  out["topopolis sample"] = motes.createTopopolisSpace({
-    axialCells: 1,
-    braidRadiusAu: TOPO_BRAID_AU,
-    circumferentialCells: TOPO_CIRC,
-    orbitRadiusAu: TOPO_ORBIT_AU,
-    radialShells: 1,
-    segmentLengthMiles: TOPO_SEG_MILES,
-    segments: TOPO_SEGMENTS,
-    strands: TOPO_STRANDS,
-    tubeRadiusMiles: TOPO_RADIUS_MILES,
-    twists: TOPO_TWISTS,
-  });
-  out["orbital sample"] = motes.createOrbitalSystemSpace({
-    bodies: [
-      {
-        angularVelocityRadPerTick: 0,
-        bodyKind: "star",
-        initialAngleRad: 0,
-        name: "Eta Leporis",
-        semiMajorAu: 0,
-        zAu: 0,
-      },
-      {
-        angularVelocityRadPerTick: QUIN_VEL,
-        bodyKind: "rockyDead",
-        initialAngleRad: QUIN_ANGLE,
-        name: "Quin",
-        semiMajorAu: QUIN_AU,
-        zAu: 0,
-      },
-      {
-        angularVelocityRadPerTick: SECTOR_VEL,
-        bodyKind: "topopolisSector",
-        initialAngleRad: 0,
-        name: "Sector 0",
-        semiMajorAu: TOPO_ORBIT_AU,
-        zAu: SECTOR_Z_AU,
-      },
-      {
-        angularVelocityRadPerTick: SECTOR_VEL,
-        bodyKind: "topopolisSector",
-        initialAngleRad: SECTOR1_ANGLE,
-        name: "Sector 1",
-        semiMajorAu: TOPO_ORBIT_AU,
-        zAu: -SECTOR_Z_AU,
-      },
-      {
-        angularVelocityRadPerTick: SECTOR_VEL,
-        bodyKind: "spaceDock",
-        initialAngleRad: DOCK_ANGLE,
-        name: "Dock 0",
-        semiMajorAu: TOPO_ORBIT_AU,
-        zAu: 0,
-      },
-    ],
-    secondsPerTick: motes.DEFAULT_SECONDS_PER_TICK,
-    starName: "Eta Leporis",
-  });
+  out["network small world 16"] = sampleNetwork(motes);
+  out["topopolis sample"] = sampleTopopolis(motes);
+  out["orbital sample"] = sampleOrbitalSystem(motes);
 
   return out;
 }

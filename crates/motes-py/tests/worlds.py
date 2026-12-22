@@ -6,7 +6,7 @@ from __future__ import annotations
 import base64
 import math
 import struct
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Union
 
 import motes
 
@@ -479,6 +479,174 @@ def hex_drawing() -> motes.World:
     return world
 
 
+# One space of each kind that has no plain set of axes to try every shape of.
+SMALL_WORLD_NODES = 16
+SMALL_WORLD_REACH = 2
+SMALL_WORLD_REWIRING = 0.25
+SMALL_WORLD_SEED = 77
+SAMPLE_STRANDS = 3
+SAMPLE_TWISTS = 2
+SAMPLE_SEGMENTS = 12
+SAMPLE_SEG_MILES = 560.0
+SAMPLE_TUBE_MILES = 56.0
+SAMPLE_ORBIT_AU = 1.9
+SAMPLE_BRAID_AU = 0.04
+SAMPLE_CIRC_CELLS = 4
+QUIN_AU = 1.4
+QUIN_ANGLE = 0.25
+QUIN_OMEGA = 0.005
+SECTOR_OMEGA = 0.002
+SECTOR0_Z = 0.02
+SECTOR1_ANGLE = 2.0
+SECTOR1_Z = -0.02
+DOCK0_ANGLE = 1.0
+
+
+def sample_network() -> motes.NetworkSpace:
+    """Return a small-world network on a ring in the plane."""
+    return motes.NetworkSpace.small_world(
+        SMALL_WORLD_NODES,
+        SMALL_WORLD_REACH,
+        SMALL_WORLD_REWIRING,
+        motes.Rng(SMALL_WORLD_SEED),
+    )
+
+
+def sample_topopolis() -> motes.TopopolisSpace:
+    """Return a topopolis of one axial cell and one shell a segment."""
+    return motes.TopopolisSpace(
+        motes.TopopolisSpec(
+            strands=SAMPLE_STRANDS,
+            twists=SAMPLE_TWISTS,
+            segments=SAMPLE_SEGMENTS,
+            segment_length_miles=SAMPLE_SEG_MILES,
+            tube_radius_miles=SAMPLE_TUBE_MILES,
+            orbit_radius_au=SAMPLE_ORBIT_AU,
+            braid_radius_au=SAMPLE_BRAID_AU,
+            axial_cells=1,
+            circumferential_cells=SAMPLE_CIRC_CELLS,
+            radial_shells=1,
+        ),
+    )
+
+
+def sample_orbital_system() -> motes.OrbitalSystemSpace:
+    """Return a star with a planet, two topopolis sectors and a space dock."""
+    return motes.OrbitalSystemSpace(
+        "Eta Leporis",
+        [
+            motes.OrbitalBodySpec("Eta Leporis", motes.OrbitalBodyKind.Star, 0.0, 0.0, 0.0, 0.0),
+            motes.OrbitalBodySpec(
+                "Quin",
+                motes.OrbitalBodyKind.RockyDead,
+                QUIN_AU,
+                QUIN_ANGLE,
+                QUIN_OMEGA,
+                0.0,
+            ),
+            motes.OrbitalBodySpec(
+                "Sector 0",
+                motes.OrbitalBodyKind.TopopolisSector,
+                SAMPLE_ORBIT_AU,
+                0.0,
+                SECTOR_OMEGA,
+                SECTOR0_Z,
+            ),
+            motes.OrbitalBodySpec(
+                "Sector 1",
+                motes.OrbitalBodyKind.TopopolisSector,
+                SAMPLE_ORBIT_AU,
+                SECTOR1_ANGLE,
+                SECTOR_OMEGA,
+                SECTOR1_Z,
+            ),
+            motes.OrbitalBodySpec(
+                "Dock 0",
+                motes.OrbitalBodyKind.SpaceDock,
+                SAMPLE_ORBIT_AU,
+                DOCK0_ANGLE,
+                SECTOR_OMEGA,
+                0.0,
+            ),
+        ],
+        motes.DEFAULT_SECONDS_PER_TICK,
+    )
+
+
+CellSpace = Union[
+    motes.CubicLattice,
+    motes.GeodesicSphere,
+    motes.NetworkSpace,
+    motes.TopopolisSpace,
+    motes.OrbitalSystemSpace,
+]
+
+CELL_SEED = 19
+# How many cells apart the walkers are placed, folded into the space.
+CELL_PLACEMENT_STRIDE = 7
+CELL_TOGGLE_PERIOD = 3
+CELL_COLOUR_PERIOD = 4
+CELL_COLOURS = 5
+CELL_CLEAR_PERIOD = 11
+CELL_LOWERED = 1
+CUBIC_DRAWING_SHAPE = (4, 3)
+GEODESIC_DRAWING_FREQUENCY = 2
+
+
+def cell_drawing(space: CellSpace) -> motes.World:
+    """Return walkers that draw as they step between neighbouring cells of a space, at tick 0."""
+
+    def neighbours(mote: motes.Mote) -> list[int]:
+        cell = space.cell_containing(mote.position)
+        if cell is None:
+            message = "a walker stands outside every cell"
+            raise ValueError(message)
+        return space.neighbours(cell)
+
+    def wander(mote: motes.Mote, context: motes.Context) -> None:
+        slot = mote.slot
+        tick = context.tick
+        if (tick + slot) % CELL_CLEAR_PERIOD == CELL_CLEAR_PERIOD - 1:
+            mote.clear_drawing()
+        if (tick + slot) % CELL_TOGGLE_PERIOD == 0:
+            if mote.pen.down:
+                mote.pen_up()
+            else:
+                mote.pen_down()
+        if tick % CELL_COLOUR_PERIOD == 0:
+            mote.set_pen_colour((slot + tick) % CELL_COLOURS)
+        cells = neighbours(mote)
+        mote.move_to(space.centre_of(cells[context.rng.next_int(len(cells))]))
+
+    def follow(mote: motes.Mote, _context: motes.Context) -> None:
+        cells = neighbours(mote)
+        mote.move_to(space.centre_of(cells[mote.slot % len(cells)]))
+
+    world = motes.World(
+        motes.WorldSpec(
+            space,
+            CELL_SEED,
+            [motes.Kind(DRAWING_KIND, fields={DRAWING_TAG: motes.Field("f64")})],
+            [
+                motes.System("wander", DRAWING_KIND, "sequential", wander),
+                motes.System("follow", DRAWING_KIND, "synchronous", follow),
+            ],
+        ),
+    )
+    for index in range(DRAWING_WALKERS):
+        cell = (index * CELL_PLACEMENT_STRIDE) % space.cell_count
+        world.spawn(DRAWING_KIND, space.centre_of(cell))
+    world.pen_down(DRAWING_KIND, CELL_LOWERED)
+    return world
+
+
+def cubic_drawing() -> motes.World:
+    """Return the cell drawing on a lattice that wraps on one axis, so strokes split at its seam."""
+    columns, rows = CUBIC_DRAWING_SHAPE
+    axes = [motes.Axis(columns, wrap=True), motes.Axis(rows, wrap=False)]
+    return cell_drawing(motes.CubicLattice(axes, "moore"))
+
+
 def drawing_probe(world: motes.World) -> list[float]:
     """Return every pen, the stroke count and each stroke drawn in the last tick computed."""
     values: list[float] = []
@@ -628,10 +796,17 @@ def golden_worlds() -> dict[str, dict[str, object]]:
     """Return every golden world entry, computed with Python behaviours."""
     return {
         "cross writes": entry(cross_writes, cross_probe),
+        "cubic drawing": entry(cubic_drawing, drawing_probe),
         "drawing": entry(drawing, drawing_probe),
         "generated": entry(generated, generated_probe),
         "occupants": entry(occupants, occupants_probe),
+        "geodesic drawing": entry(
+            lambda: cell_drawing(motes.GeodesicSphere(GEODESIC_DRAWING_FREQUENCY)), drawing_probe
+        ),
         "hex drawing": entry(hex_drawing, drawing_probe),
+        "network drawing": entry(lambda: cell_drawing(sample_network()), drawing_probe),
+        "orbital drawing": entry(lambda: cell_drawing(sample_orbital_system()), drawing_probe),
+        "topopolis drawing": entry(lambda: cell_drawing(sample_topopolis()), drawing_probe),
         "radius": entry(radius, radius_probe),
         "rich seed 1": entry(lambda: rich(1), rich_probe),
         "rich seed 7": entry(lambda: rich(SECOND_RICH_SEED), rich_probe),

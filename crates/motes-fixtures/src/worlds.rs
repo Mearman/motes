@@ -781,3 +781,248 @@ pub mod hex_drawing {
         Ok(world)
     }
 }
+
+/// One space of each kind that has no plain set of axes to try every shape of: a small-world network, a topopolis and an orbital system. The `spaces` section of the golden manifest records them and the drawing worlds place walkers in them.
+pub mod sample_spaces {
+    use motes::network::NetworkSpace;
+    use motes::orbital::{OrbitalBodyKind, OrbitalBodySpec, OrbitalSystemSpace};
+    use motes::topopolis::{DEFAULT_SECONDS_PER_TICK, TopopolisSpace, TopopolisSpec};
+    use motes::{Result, Rng};
+
+    /// A small-world network on a ring in the plane.
+    ///
+    /// # Errors
+    ///
+    /// Never in practice: the shape is valid.
+    pub fn network() -> Result<NetworkSpace> {
+        NetworkSpace::small_world(16, 2, 0.25, &mut Rng::new(77))
+    }
+
+    /// A topopolis of one axial cell and one shell a segment.
+    ///
+    /// # Errors
+    ///
+    /// Never in practice: the shape is valid.
+    pub fn topopolis() -> Result<TopopolisSpace> {
+        TopopolisSpace::new(TopopolisSpec {
+            strands: 3,
+            twists: 2,
+            segments: 12,
+            segment_length_miles: 560.0,
+            tube_radius_miles: 56.0,
+            orbit_radius_au: 1.9,
+            braid_radius_au: 0.04,
+            axial_cells: 1,
+            circumferential_cells: 4,
+            radial_shells: 1,
+        })
+    }
+
+    /// A star with a planet, two topopolis sectors and a space dock.
+    ///
+    /// # Errors
+    ///
+    /// Never in practice: the bodies are valid.
+    pub fn orbital_system() -> Result<OrbitalSystemSpace> {
+        OrbitalSystemSpace::new(
+            "Eta Leporis",
+            vec![
+                OrbitalBodySpec {
+                    name: "Eta Leporis".to_owned(),
+                    body_kind: OrbitalBodyKind::Star,
+                    semi_major_au: 0.0,
+                    initial_angle_rad: 0.0,
+                    angular_velocity_rad_per_tick: 0.0,
+                    z_au: 0.0,
+                },
+                OrbitalBodySpec {
+                    name: "Quin".to_owned(),
+                    body_kind: OrbitalBodyKind::RockyDead,
+                    semi_major_au: 1.4,
+                    initial_angle_rad: 0.25,
+                    angular_velocity_rad_per_tick: 0.005,
+                    z_au: 0.0,
+                },
+                OrbitalBodySpec {
+                    name: "Sector 0".to_owned(),
+                    body_kind: OrbitalBodyKind::TopopolisSector,
+                    semi_major_au: 1.9,
+                    initial_angle_rad: 0.0,
+                    angular_velocity_rad_per_tick: 0.002,
+                    z_au: 0.02,
+                },
+                OrbitalBodySpec {
+                    name: "Sector 1".to_owned(),
+                    body_kind: OrbitalBodyKind::TopopolisSector,
+                    semi_major_au: 1.9,
+                    initial_angle_rad: 2.0,
+                    angular_velocity_rad_per_tick: 0.002,
+                    z_au: -0.02,
+                },
+                OrbitalBodySpec {
+                    name: "Dock 0".to_owned(),
+                    body_kind: OrbitalBodyKind::SpaceDock,
+                    semi_major_au: 1.9,
+                    initial_angle_rad: 1.0,
+                    angular_velocity_rad_per_tick: 0.002,
+                    z_au: 0.0,
+                },
+            ],
+            DEFAULT_SECONDS_PER_TICK,
+        )
+    }
+}
+
+/// The drawing worlds of the spaces a point moves through by cell rather than by coordinates: walkers that lower and raise their pens, change their colour, step to a neighbouring cell's centre in a sequential pass and in a synchronous one, and clear what they drew. They share the drawing world's kind and walker count, so the drawing world's probe reads them.
+pub mod cell_drawing {
+    use super::drawing::{KIND, TAG, WALKERS};
+    use super::sample_spaces;
+    use motes::cubic::{Axis, CubicLattice, Neighbourhood};
+    use motes::geodesic::GeodesicSphere;
+    use motes::topology::CellId;
+    use motes::{
+        Error, FieldSpec, KindSpec, Pass, Result, Space, SpawnInit, SystemSpec, World, WorldSpec,
+        js,
+    };
+    use std::sync::Arc;
+
+    const SEED: u32 = 19;
+    /// How many cells apart the walkers are placed, folded into the space.
+    const PLACEMENT_STRIDE: u64 = 7;
+    /// The pen of a walker is turned over every this many ticks, offset by its slot.
+    const TOGGLE_PERIOD: u64 = 3;
+    const COLOUR_PERIOD: u64 = 4;
+    const COLOURS: u64 = 5;
+    /// Each walker clears its strokes every this many ticks, offset by its slot.
+    const CLEAR_PERIOD: u64 = 11;
+    /// The walker whose pen is lowered before the run, outside any pass.
+    const LOWERED: u64 = 1;
+
+    /// A whole number as a palette class.
+    fn class(value: u64) -> Result<u32> {
+        u32::try_from(value).map_err(|_| Error::InvalidArgument(format!("{value} is not a colour")))
+    }
+
+    /// The neighbours of the cell a walker stands in, in ascending order.
+    fn neighbours(space: &dyn Space, mote: &Pass<'_>) -> Result<Vec<CellId>> {
+        let cell = space.cell_containing(&mote.position()?)?.ok_or_else(|| {
+            Error::InvalidArgument("a walker stands outside every cell".to_owned())
+        })?;
+        let cells = space.neighbours(cell)?;
+        if cells.is_empty() {
+            return Err(Error::InvalidArgument(format!("cell {cell} has no neighbour")));
+        }
+        Ok(cells)
+    }
+
+    /// Moves a walker to the centre of one of the cells, by its place in the list.
+    fn step_to(
+        space: &dyn Space,
+        mote: &mut Pass<'_>,
+        cells: &[CellId],
+        choice: usize,
+    ) -> Result<()> {
+        let cell = cells.get(choice).ok_or_else(|| {
+            Error::InvalidArgument(format!("there is no neighbour at place {choice}"))
+        })?;
+        mote.move_to(&space.centre_of(*cell)?)
+    }
+
+    fn wander(space: &dyn Space, mote: &mut Pass<'_>) -> Result<()> {
+        let (tick, slot) = (mote.tick(), mote.slot());
+        if (tick + slot) % CLEAR_PERIOD == CLEAR_PERIOD - 1 {
+            mote.clear_drawing()?;
+        }
+        if (tick + slot) % TOGGLE_PERIOD == 0 {
+            if mote.pen()?.down {
+                mote.pen_up()?;
+            } else {
+                mote.pen_down()?;
+            }
+        }
+        if tick % COLOUR_PERIOD == 0 {
+            mote.set_pen_colour(class((slot + tick) % COLOURS)?)?;
+        }
+        let cells = neighbours(space, mote)?;
+        let count = u32::try_from(cells.len())
+            .map_err(|_| Error::InvalidArgument("a cell has too many neighbours".to_owned()))?;
+        let choice = js::cell_to_usize(u64::from(mote.rng().next_int(count)?))?;
+        step_to(space, mote, &cells, choice)
+    }
+
+    fn follow(space: &dyn Space, mote: &mut Pass<'_>) -> Result<()> {
+        let cells = neighbours(space, mote)?;
+        let choice = js::cell_to_usize(mote.slot())? % cells.len();
+        step_to(space, mote, &cells, choice)
+    }
+
+    /// The world of a space at tick 0, with its walkers at the centres of cells a stride apart and one pen lowered.
+    fn populated(space: impl Space + 'static) -> Result<World> {
+        let space: Arc<dyn Space> = Arc::new(space);
+        let (wandered, followed) = (Arc::clone(&space), Arc::clone(&space));
+        let mut world = World::new(WorldSpec {
+            space: Arc::clone(&space),
+            seed: SEED,
+            kinds: vec![KindSpec::free(KIND).field(TAG, FieldSpec::f64(0.0))],
+            systems: vec![
+                SystemSpec::sequential("wander", KIND, move |mote: &mut Pass<'_>| {
+                    wander(&*wandered, mote)
+                }),
+                SystemSpec::synchronous("follow", KIND, move |mote: &mut Pass<'_>| {
+                    follow(&*followed, mote)
+                }),
+            ],
+        })?;
+        for index in 0..WALKERS {
+            let cell = (index * PLACEMENT_STRIDE) % space.cell_count();
+            world.spawn(KIND, &SpawnInit::at(space.centre_of(cell)?))?;
+        }
+        world.pen_down(KIND, LOWERED)?;
+        Ok(world)
+    }
+
+    /// The world on a cubic lattice that wraps on one axis, so the engine splits the strokes that cross its seam.
+    ///
+    /// # Errors
+    ///
+    /// Whatever building the space or the world returns; none for this space.
+    pub fn cubic() -> Result<World> {
+        populated(CubicLattice::new(&[Axis::wrapped(4), Axis::bounded(3)], Neighbourhood::Moore)?)
+    }
+
+    /// The world on a geodesic sphere.
+    ///
+    /// # Errors
+    ///
+    /// Whatever building the space or the world returns; none for this space.
+    pub fn geodesic() -> Result<World> {
+        populated(GeodesicSphere::new(2)?)
+    }
+
+    /// The world on the sample network.
+    ///
+    /// # Errors
+    ///
+    /// Whatever building the space or the world returns; none for this space.
+    pub fn network() -> Result<World> {
+        populated(sample_spaces::network()?)
+    }
+
+    /// The world on the sample topopolis.
+    ///
+    /// # Errors
+    ///
+    /// Whatever building the space or the world returns; none for this space.
+    pub fn topopolis() -> Result<World> {
+        populated(sample_spaces::topopolis()?)
+    }
+
+    /// The world on the sample orbital system.
+    ///
+    /// # Errors
+    ///
+    /// Whatever building the space or the world returns; none for this space.
+    pub fn orbital_system() -> Result<World> {
+        populated(sample_spaces::orbital_system()?)
+    }
+}

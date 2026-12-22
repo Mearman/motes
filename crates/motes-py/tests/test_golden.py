@@ -17,7 +17,7 @@ from ._manifest import (
     load_manifest,
     unbits,
 )
-from .worlds import golden_worlds
+from .worlds import golden_worlds, sample_network, sample_orbital_system, sample_topopolis
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -72,26 +72,6 @@ HEX_SHAPES = ((1, 1), (2, 3), (3, 3), (5, 4))
 GEODESIC_FREQS = (1, 2, 3)
 CONTINUOUS_EXTENTS = (3.0, 2.5, 1.75, 2.0)
 CONTINUOUS_BINS = (1.0, 0.75)
-SMALL_WORLD_NODES = 16
-SMALL_WORLD_REACH = 2
-SMALL_WORLD_REWIRING = 0.25
-SMALL_WORLD_SEED = 77
-SAMPLE_STRANDS = 3
-SAMPLE_TWISTS = 2
-SAMPLE_SEGMENTS = 12
-SAMPLE_SEG_MILES = 560.0
-SAMPLE_TUBE_MILES = 56.0
-SAMPLE_ORBIT_AU = 1.9
-SAMPLE_BRAID_AU = 0.04
-SAMPLE_CIRC_CELLS = 4
-QUIN_AU = 1.4
-QUIN_ANGLE = 0.25
-QUIN_OMEGA = 0.005
-SECTOR_OMEGA = 0.002
-SECTOR0_Z = 0.02
-SECTOR1_ANGLE = 2.0
-SECTOR1_Z = -0.02
-DOCK0_ANGLE = 1.0
 MATERIALIZE_LIMIT = 4096
 POINT_LOOKUPS = 64
 LOOKUP_MOD = 113
@@ -111,48 +91,6 @@ def _call_fallible(fn: Callable[[float], float], value: float) -> str:
 
 def _f64_floor(value: float) -> float:
     return value if not math.isfinite(value) else float(math.floor(value))
-
-
-def _sample_orbital_space() -> motes.OrbitalSystemSpace:
-    return motes.OrbitalSystemSpace(
-        "Eta Leporis",
-        [
-            motes.OrbitalBodySpec("Eta Leporis", motes.OrbitalBodyKind.Star, 0.0, 0.0, 0.0, 0.0),
-            motes.OrbitalBodySpec(
-                "Quin",
-                motes.OrbitalBodyKind.RockyDead,
-                QUIN_AU,
-                QUIN_ANGLE,
-                QUIN_OMEGA,
-                0.0,
-            ),
-            motes.OrbitalBodySpec(
-                "Sector 0",
-                motes.OrbitalBodyKind.TopopolisSector,
-                SAMPLE_ORBIT_AU,
-                0.0,
-                SECTOR_OMEGA,
-                SECTOR0_Z,
-            ),
-            motes.OrbitalBodySpec(
-                "Sector 1",
-                motes.OrbitalBodyKind.TopopolisSector,
-                SAMPLE_ORBIT_AU,
-                SECTOR1_ANGLE,
-                SECTOR_OMEGA,
-                SECTOR1_Z,
-            ),
-            motes.OrbitalBodySpec(
-                "Dock 0",
-                motes.OrbitalBodyKind.SpaceDock,
-                SAMPLE_ORBIT_AU,
-                DOCK0_ANGLE,
-                SECTOR_OMEGA,
-                0.0,
-            ),
-        ],
-        motes.DEFAULT_SECONDS_PER_TICK,
-    )
 
 
 def _continuous_wrap_patterns(dimensions: int) -> list[tuple[str, list[bool]]]:
@@ -202,27 +140,9 @@ def _golden_spaces() -> dict[str, Any]:
                 spaces[key] = motes.HexLattice(columns, rows, wrap_q=wrap_q, wrap_r=wrap_r)
     for frequency in GEODESIC_FREQS:
         spaces[f"geodesic {frequency}"] = motes.GeodesicSphere(frequency)
-    spaces["network small world 16"] = motes.NetworkSpace.small_world(
-        SMALL_WORLD_NODES,
-        SMALL_WORLD_REACH,
-        SMALL_WORLD_REWIRING,
-        motes.Rng(SMALL_WORLD_SEED),
-    )
-    spaces["topopolis sample"] = motes.TopopolisSpace(
-        motes.TopopolisSpec(
-            strands=SAMPLE_STRANDS,
-            twists=SAMPLE_TWISTS,
-            segments=SAMPLE_SEGMENTS,
-            segment_length_miles=SAMPLE_SEG_MILES,
-            tube_radius_miles=SAMPLE_TUBE_MILES,
-            orbit_radius_au=SAMPLE_ORBIT_AU,
-            braid_radius_au=SAMPLE_BRAID_AU,
-            axial_cells=1,
-            circumferential_cells=SAMPLE_CIRC_CELLS,
-            radial_shells=1,
-        ),
-    )
-    spaces["orbital sample"] = _sample_orbital_space()
+    spaces["network small world 16"] = sample_network()
+    spaces["topopolis sample"] = sample_topopolis()
+    spaces["orbital sample"] = sample_orbital_system()
     spaces.update(_continuous_spaces())
     return spaces
 
