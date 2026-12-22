@@ -6,7 +6,13 @@ import { createModelWorld, listModels } from "@mearman/motes-wasm";
 import { decodeState, deflateCodec, encodeState, fnv1a64 } from "../src/web/index.ts";
 import { diskTemplates } from "../test/support/documents.ts";
 import type { ViewerState } from "../src/web/index.ts";
-import { baselineOf, bitsOf, readBaselines } from "../test/support/baselines.ts";
+import {
+  baselineOf,
+  bitsOf,
+  readBaselines,
+  readSeededBaselines,
+  seededBaselinesOf,
+} from "../test/support/baselines.ts";
 import type { Baseline } from "../test/support/baselines.ts";
 import { showOnly, typeProblems, viewFrame } from "./support/views.ts";
 import type { View } from "./support/views.ts";
@@ -54,8 +60,10 @@ const test = base.extend<{ stalls: undefined }, { shared: Shared }>({
   ],
 });
 
-/** The committed Rust baselines, by model: one test is made per registered model, so a model with no baseline fails here rather than going unchecked. */
+/** The committed Rust baselines at the lowest seed, by model: one test is made per registered model, so a model with no baseline fails here rather than going unchecked. */
 const BASELINES = readBaselines();
+/** The committed Rust baselines at every seed, by model and seed: each model's stage and Python run are compared with them at each further seed too. */
+const SEEDED = readSeededBaselines();
 /** Every registered model, each of which has a document, so none is left out of the blocks. */
 const REGISTERED = listModels();
 
@@ -72,33 +80,21 @@ async function stateOf(url: string): Promise<ViewerState | undefined> {
     : undefined;
 }
 
-/** A run of a registered model in Node: what the page's world is compared with. */
-interface Run {
-  readonly id: string;
-  readonly seed: number;
-  readonly ticks: number;
-  readonly values: ViewerState["values"];
-  /** Whether the world's metrics are read after the run, as the stage reads them for its plot: reading a generated field realises its chunks, which the snapshot records, so the stage's digest is of a world read so. */
-  readonly readMetrics: boolean;
-}
-
 /**
- * The digest of a registered model's snapshot after a run, computed in Node by the WebAssembly engine.
- * @param run - The run.
+ * The digest the Python form reports for a run of a registered model from its defaults, computed in Node by the WebAssembly engine. The form reads no metrics before its snapshot, and reading a generated field for a metric realises its chunks, which the snapshot records, so this digest is of a world whose metrics were not read: the stored baseline's digest is taken after them, and the stage's is compared with that.
+ * @param id - The model.
+ * @param baseline - The baseline whose seed and ticks the run uses.
  * @returns The digest.
  */
-function registeredDigest(run: Readonly<Run>): string {
-  using world = createModelWorld(run.id, run.values, run.seed);
-  world.run(run.ticks);
-  if (run.readMetrics) {
-    world.metrics();
-  }
+function pythonFormDigest(id: string, baseline: Readonly<Baseline>): string {
+  using world = createModelWorld(id, {}, baseline.seed);
+  world.run(baseline.ticks);
 
   return fnv1a64(world.serialise());
 }
 
 /**
- * Checks that the WebAssembly engine, the reference the page is compared with, reaches the committed Rust baseline's metrics at the baseline's seed and ticks, so the page is held to the baseline and not only to the engine.
+ * Checks that the WebAssembly engine, the reference the page is compared with, reaches the committed Rust baseline's metrics and snapshot digest at the baseline's seed and ticks, so the page is held to the baseline and not only to the engine.
  * @param id - The model.
  * @param baseline - Its committed baseline.
  */
@@ -110,6 +106,7 @@ function expectReferenceIsBaseline(id: string, baseline: Baseline): void {
       Object.entries(world.metrics()).map(([name, value]) => [name, bitsOf(value)]),
     ),
   ).toEqual(baseline.metrics);
+  expect(fnv1a64(world.serialise())).toBe(baseline.digest);
 }
 
 /**
@@ -140,14 +137,23 @@ async function expectSourceWithoutErrors(page: Page, view: View): Promise<void> 
 
 for (const { id, title } of REGISTERED) {
   test(
-    `opens the ${id} model with its source in the blocks, TypeScript and Python, and its stage and its Python run in Pyodide reach the Rust model's digest`,
+    `opens the ${id} model with its source in the blocks, TypeScript and Python, and its stage and its Python run in Pyodide reach the Rust model's digest at every baseline seed`,
     { tag: EVERY_MODEL },
     async ({ shared: { page } }) => {
       const baseline = baselineOf(BASELINES, id);
-      // The whole check is bounded by the Python run's budget, which follows the model's work, and the address's wait.
+      const further = seededBaselinesOf(SEEDED, id).filter(({ seed }) => seed !== baseline.seed);
+      // The whole check is bounded by the Python runs' budgets, which follow the model's work at each seed, and the address's wait at each seed. Each run is given the whole budget the first one is, start included: the work counts cells and agents, and the cost of a model's Python rules per cell differs between the models by orders of magnitude, so a run of a light model with costly rules is covered by the start term rather than by its work.
       const pythonMs = pythonBudgetMs(pythonWork(id, baseline));
-      test.setTimeout(pythonMs + ADDRESS_MS);
+      test.setTimeout(
+        further.reduce(
+          (total, seeded) => total + pythonBudgetMs(pythonWork(id, seeded)) + ADDRESS_MS,
+          pythonMs + ADDRESS_MS,
+        ),
+      );
       expectReferenceIsBaseline(id, baseline);
+      for (const seeded of further) {
+        expectReferenceIsBaseline(id, seeded);
+      }
       const errors: string[] = [];
       const collect = (error: Error): void => {
         errors.push(error.message);
@@ -253,15 +259,9 @@ for (const { id, title } of REGISTERED) {
       );
       await page.goto(`./${PREFIX}${link}`);
       await expect(page.getByTestId("metrics")).toContainText(`Tick ${String(baseline.ticks)}`);
-      await expect(shown).toHaveText(
-        registeredDigest({
-          id,
-          readMetrics: true,
-          seed: state.seed,
-          ticks: baseline.ticks,
-          values: state.values,
-        }),
-      );
+      // The stage reads its metrics for the plot, as the baseline's snapshot was taken after them.
+      expect(state.seed).toBe(baseline.seed);
+      await expect(shown).toHaveText(baseline.digest);
       const baselineCanvas = await measureStageCanvas(baseline.ticks);
       const stageCanvases = [tickOneCanvas, baselineCanvas].filter(
         (spread): spread is { readonly colours: number; readonly variation: number } =>
@@ -290,9 +290,33 @@ for (const { id, title } of REGISTERED) {
       await run.getByLabel("Ticks").fill(String(baseline.ticks));
       await run.getByRole("button", { name: "Run in Python" }).click();
       await expect(run.getByRole("status")).toHaveText(
-        `Tick ${String(baseline.ticks)}, snapshot digest ${registeredDigest({ id, readMetrics: false, seed: baseline.seed, ticks: baseline.ticks, values: {} })}`,
+        `Tick ${String(baseline.ticks)}, snapshot digest ${pythonFormDigest(id, baseline)}`,
         { timeout: pythonMs },
       );
+
+      // At each further seed the link a person shares opens the stage there, and the Python form runs there; the views hold the same source at any seed, so they are read once above.
+      await further.reduce(async (previous, seeded) => {
+        await previous;
+        await test.step(`the stage and the Python run at seed ${String(seeded.seed)}`, async () => {
+          const seededLink = await encodeState(
+            { ...state, seed: seeded.seed, tick: seeded.ticks },
+            deflateCodec,
+            diskTemplates,
+          );
+          await page.goto(`./${PREFIX}${seededLink}`);
+          await expect(page.getByTestId("metrics")).toContainText(`Tick ${String(seeded.ticks)}`);
+          await expect(shown).toHaveText(seeded.digest);
+          await showOnly(page, "Python");
+          const seededRun = viewFrame(page, "Python").getByRole("form", { name: "Run in Python" });
+          await seededRun.getByLabel("Seed").fill(String(seeded.seed));
+          await seededRun.getByLabel("Ticks").fill(String(seeded.ticks));
+          await seededRun.getByRole("button", { name: "Run in Python" }).click();
+          await expect(seededRun.getByRole("status")).toHaveText(
+            `Tick ${String(seeded.ticks)}, snapshot digest ${pythonFormDigest(id, seeded)}`,
+            { timeout: pythonBudgetMs(pythonWork(id, seeded)) },
+          );
+        });
+      }, Promise.resolve());
       page.off("pageerror", collect);
       expect(errors).toEqual([]);
     },
