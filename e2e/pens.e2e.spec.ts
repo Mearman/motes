@@ -11,7 +11,7 @@ import {
 import { diskTemplates } from "../test/support/documents.ts";
 import type { ViewerState, ViewMode, ViewOptions } from "../src/web/index.ts";
 import { storeLayout } from "./support/dock.ts";
-import { sphereProgram, walkingProgram } from "./support/pen-programs.ts";
+import { neighbourProgram, walkingProgram } from "./support/pen-programs.ts";
 
 // The view mode and the cut are in the side panel's Layers tab; these checks open it there, as a returning visitor who left it there would.
 test.beforeEach(async ({ page }) => {
@@ -139,7 +139,7 @@ for (const scheme of SCHEMES) {
     page,
   }) => {
     await page.emulateMedia({ colorScheme: scheme });
-    await open(page, await link(walkingProgram(2), sliceView([MIDDLE, MIDDLE])));
+    await open(page, await link(walkingProgram(2, "lattice"), sliceView([MIDDLE, MIDDLE])));
     const overlay = page.getByTestId("agent-canvas");
     // Each of the six walkers has stepped eight times, so its row holds eight strokes and one more where the seam cuts a step in two.
     await expect
@@ -154,10 +154,57 @@ for (const scheme of SCHEMES) {
   });
 }
 
+/** The slices that are not a lattice's plane of two axes, each with a program whose walkers draw on it, where its link holds the axes, and the strokes the walkers have drawn when it opens. */
+const OTHER_SLICES = [
+  {
+    fixed: [MIDDLE],
+    name: "a strip of one axis",
+    program: walkingProgram(1, "lattice"),
+    // Six walkers along the one row, each eight steps from the first cell, so each crosses the seam once.
+    strokes: SIDE * (TICKS + 1),
+  },
+  {
+    fixed: [0, 0],
+    name: "the bins of a continuous space",
+    program: walkingProgram(2, "bins"),
+    // Each walker steps half a bin eight times from half a step in, so it crosses the seam once.
+    strokes: SIDE * (TICKS + 1),
+  },
+  {
+    fixed: [],
+    name: "the strip of a network",
+    program: neighbourProgram("network"),
+    // A network has no seam: each of the six walkers' eight steps to a neighbouring node is one stroke.
+    strokes: SIDE * TICKS,
+  },
+] as const;
+
+for (const scheme of SCHEMES) {
+  for (const slice of OTHER_SLICES) {
+    test(`draws the walkers' strokes on ${slice.name} in the ${scheme} scheme`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await open(page, await link(slice.program, sliceView(slice.fixed)));
+      const overlay = page.getByTestId("agent-canvas");
+      await expect
+        .poll(async () => hook(overlay, "stroke-count"), { timeout: OPEN_MS })
+        .toBe(slice.strokes);
+      await expect(overlay).toHaveAttribute("data-scheme", scheme);
+      const count = String(slice.strokes);
+      await expect(overlay).toHaveAttribute(
+        "aria-label",
+        new RegExp(`Drawing: ${count} lines shown from ${count} strokes\\.`, "u"),
+      );
+      expect(await paintedPixels(page)).toBeGreaterThan(0);
+    });
+  }
+}
+
 test("draws the strokes within half a cell of the cut of a lattice of three axes, and none away from it", async ({
   page,
 }) => {
-  const program = walkingProgram(BOX_AXES);
+  const program = walkingProgram(BOX_AXES, "lattice");
   await open(page, await link(program, sliceView([MIDDLE, MIDDLE, ROW])));
   const overlay = page.getByTestId("agent-canvas");
   await expect
@@ -175,7 +222,7 @@ test("draws the strokes in a box and keeps the box's mode, axes and camera in th
   page,
 }) => {
   const view = worldView("volume3d", [MIDDLE, MIDDLE, MIDDLE]);
-  await open(page, await link(walkingProgram(BOX_AXES), view));
+  await open(page, await link(walkingProgram(BOX_AXES, "lattice"), view));
   const canvas = page.getByTestId("world-canvas");
   await expect
     .poll(async () => hook(canvas, "stroke-count"), { timeout: OPEN_MS })
@@ -189,7 +236,7 @@ test("draws the strokes in a box and keeps the box's mode, axes and camera in th
 });
 
 test("draws the strokes on a globe", async ({ page }) => {
-  await open(page, await link(sphereProgram(), worldView("globe", [])));
+  await open(page, await link(neighbourProgram("sphere"), worldView("globe", [])));
   const canvas = page.getByTestId("world-canvas");
   // Six walkers have each stepped eight times to a neighbouring cell, and a sphere's map and globe split nothing.
   await expect
@@ -198,9 +245,26 @@ test("draws the strokes on a globe", async ({ page }) => {
 });
 
 test("draws the strokes on a sphere's map", async ({ page }) => {
-  await open(page, await link(sphereProgram(), sliceView([])));
+  await open(page, await link(neighbourProgram("sphere"), sliceView([])));
   const overlay = page.getByTestId("agent-canvas");
   await expect
     .poll(async () => hook(overlay, "stroke-count"), { timeout: OPEN_MS })
     .toBeGreaterThanOrEqual(SIDE * TICKS);
+});
+
+test("draws no strokes in the orbital and topopolis views, which show another tier than a drawing's", async ({
+  page,
+}) => {
+  // Heaven's River is the model with these views. Its own world draws nothing, so this holds the views to drawing no strokes and the overlay's count to the frame the views are given, which the worker leaves empty for them whatever the world holds (`noStrokes` in `app/src/runner.ts`).
+  await page.goto("/#/model/heavens-river");
+  const canvas = page.getByTestId("world-canvas");
+  const modes = page.getByRole("radiogroup", { name: "View mode" });
+  await expect(canvas).toHaveAttribute("data-frames", /^[1-9]\d*$/u, { timeout: OPEN_MS });
+  await expect(modes.getByRole("radio", { name: "Orbital" })).toBeChecked();
+  await expect(canvas).toHaveAttribute("data-stroke-count", "0");
+  await modes.getByText("Topopolis", { exact: true }).click();
+  await expect(page.getByRole("region", { name: /^Topopolis segment/u })).toBeVisible({
+    timeout: OPEN_MS,
+  });
+  await expect(page.getByTestId("world-canvas")).toHaveAttribute("data-stroke-count", "0");
 });

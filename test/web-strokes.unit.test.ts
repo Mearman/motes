@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { createModelWorld } from "@mearman/motes-wasm";
 import * as api from "@mearman/motes-wasm/model";
-import type { Stroke } from "@mearman/motes-wasm";
-import { agentProjection, pixelsOfCells } from "../src/web/agents.ts";
+import type { ModelWorld, Stroke } from "@mearman/motes-wasm";
+import { agentProjection, agentVolumeProjection, pixelsOfCells } from "../src/web/agents.ts";
 import type { AgentProjection } from "../src/web/agents.ts";
 import { paletteColour } from "../src/web/palettes.ts";
 import { sliceLayout } from "../src/web/slice.ts";
 import { projectStrokes } from "../src/web/strokes.ts";
+import { volumeLayout } from "../src/web/volume.ts";
 
 const SIDE = 4;
 const DEPTH = 3;
@@ -189,5 +190,181 @@ describe("projecting a drawing onto other views", () => {
     expect(Array.from(marks.x1)).toEqual([1 + HALF, 2 + HALF, SIDE - HALF, SIDE, HALF]);
     using registered = createModelWorld("life", {}, SEED);
     expect(registered.strokes()).toEqual([]);
+  });
+});
+
+/**
+ * A world built from the model API whose one walker, pen down, moves along the first axis every tick from a start.
+ * @param space - Declares the space.
+ * @param start - Where the walker starts.
+ * @param next - Where a walker at a coordinate of the first axis moves to along it.
+ * @param ticks - How many ticks it moves.
+ * @returns The world after those ticks.
+ */
+function walked(
+  space: (m: api.Model) => void,
+  start: readonly number[],
+  next: (coordinate: number) => number,
+  ticks: number,
+): ModelWorld {
+  const m = api.model("walked");
+  space(m);
+  const walker = m.agents("walker", { steps: api.f64(0) });
+  m.setup(1, () => {
+    api.spawn(walker, {}, start);
+  });
+  m.rule("step", walker, "sequential", (me) => {
+    me.penDown();
+    me.moveTo(
+      start.map((_, axis) =>
+        axis === 0 ? next(api.coordinate(me.position, 0)) : api.coordinate(me.position, axis),
+      ),
+    );
+  });
+  const world = m.build(SEED);
+  world.step(ticks);
+
+  return world;
+}
+
+/** The side of a bin of the continuous spaces below, which is not one, so a coordinate and a bin are different units. */
+const BIN = 2;
+/** The extent of every axis of the continuous spaces below: four bins. */
+const EXTENT = SIDE * BIN;
+/** Where the walker of a continuous space lies along every axis after the first: half a bin in. */
+const CONTINUOUS_ACROSS = 1;
+/** The walker's step along the first axis, half a bin. */
+const CONTINUOUS_STEP = 1;
+/** The ticks that take the walker once round the space and over its seam: it starts half a step in (a quarter of a bin, at `HALF`). */
+const CONTINUOUS_TICKS = EXTENT / CONTINUOUS_STEP;
+/** Where each stroke of the continuous walker starts along the first axis, in bins: one per step from where the walker starts, and the piece past the seam from the space's start. */
+const BINS_FROM = [
+  ...Array.from({ length: CONTINUOUS_TICKS }, (_, step) => (HALF + step * CONTINUOUS_STEP) / BIN),
+  0,
+];
+/** Where each stroke of the continuous walker ends along the first axis, in bins: the last whole step's end, the seam at the space's end, and where the last step lands past it. */
+const BINS_TO = [
+  ...Array.from(
+    { length: CONTINUOUS_TICKS - 1 },
+    (_, step) => (HALF + (step + 1) * CONTINUOUS_STEP) / BIN,
+  ),
+  SIDE,
+  (HALF + CONTINUOUS_TICKS * CONTINUOUS_STEP - EXTENT) / BIN,
+];
+/** Where the continuous walker lies along every other axis, in bins. */
+const BINS_ACROSS = CONTINUOUS_ACROSS / BIN;
+
+/**
+ * A move one step on along an axis.
+ * @param step - The step.
+ * @returns The move.
+ */
+function stepping(step: number): (coordinate: number) => number {
+  return (coordinate) => coordinate + step;
+}
+
+/**
+ * Declares a wrapped continuous space of four bins of two along each axis.
+ * @param dimensions - Its number of axes.
+ * @returns The declaration.
+ */
+function continuous(dimensions: number): (m: api.Model) => void {
+  return (m) => {
+    m.continuous(dimensions, EXTENT, BIN);
+  };
+}
+
+/**
+ * The start of the continuous walker in some dimensions.
+ * @param dimensions - The number of axes.
+ * @returns The point.
+ */
+function continuousStart(dimensions: number): number[] {
+  return [HALF, ...Array.from({ length: dimensions - 1 }, () => CONTINUOUS_ACROSS)];
+}
+
+describe("projecting a drawing onto the slices of a strip, the bins of a continuous space and a network", () => {
+  it("draws a strip's strokes along its middle row, the one across the seam in two pieces at either end", () => {
+    using world = walked(
+      (m) => {
+        m.torus([SIDE]);
+      },
+      [0],
+      stepping(1),
+      SIDE,
+    );
+    const choice = { axes: [0, 1] as const, fixed: [0] };
+    const frame = agentProjection(world, sliceLayout(world, choice), choice);
+    expect(frame.plane.kind).toBe("line");
+    const marks = projectStrokes(world.strokes(), frame);
+    expect(Array.from(marks.x0)).toEqual([HALF, 1 + HALF, 2 + HALF, SIDE - HALF, 0]);
+    expect(Array.from(marks.x1)).toEqual([1 + HALF, 2 + HALF, SIDE - HALF, SIDE, HALF]);
+    expect(Array.from(marks.y0)).toEqual(Array.from({ length: SIDE + 1 }, () => HALF));
+    expect(Array.from(marks.y1)).toEqual(Array.from({ length: SIDE + 1 }, () => HALF));
+    expect(Array.from(marks.width)).toEqual(Array.from({ length: SIDE + 1 }, () => 1));
+  });
+
+  it.for([
+    { dimensions: 1, name: "one dimension" },
+    { dimensions: 2, name: "two dimensions" },
+  ])(
+    "draws the strokes of a continuous space in $name in units of a bin, as its motes are placed",
+    ({ dimensions }) => {
+      using world = walked(
+        continuous(dimensions),
+        continuousStart(dimensions),
+        stepping(CONTINUOUS_STEP),
+        CONTINUOUS_TICKS,
+      );
+      const choice = { axes: [0, 1] as const, fixed: Array.from({ length: dimensions }, () => 0) };
+      const frame = agentProjection(world, sliceLayout(world, choice), choice);
+      expect(frame.plane).toMatchObject({ bin: BIN, kind: dimensions === 1 ? "line" : "lattice" });
+      const marks = projectStrokes(world.strokes(), frame);
+      const across = dimensions === 1 ? HALF : BINS_ACROSS;
+      expect(Array.from(marks.x0)).toEqual(BINS_FROM);
+      expect(Array.from(marks.x1)).toEqual(BINS_TO);
+      expect(Array.from(marks.y0)).toEqual(BINS_FROM.map(() => across));
+      expect(Array.from(marks.y1)).toEqual(BINS_FROM.map(() => across));
+      expect(Array.from(marks.width)).toEqual(BINS_FROM.map(() => 1 / BIN));
+    },
+  );
+
+  it("draws the strokes of a continuous space in three dimensions in its box in units of a bin", () => {
+    const dimensions = 3;
+    using world = walked(
+      continuous(dimensions),
+      continuousStart(dimensions),
+      stepping(CONTINUOUS_STEP),
+      CONTINUOUS_TICKS,
+    );
+    const axes = [0, 1, 2] as const;
+    const frame = agentVolumeProjection(world, volumeLayout(world, axes, [0, 0, 0]), axes);
+    expect(frame.plane).toMatchObject({ bin: BIN, kind: "volume" });
+    const marks = projectStrokes(world.strokes(), frame);
+    expect(Array.from(marks.x0)).toEqual(BINS_FROM);
+    expect(Array.from(marks.x1)).toEqual(BINS_TO);
+    expect(Array.from(marks.y0)).toEqual(BINS_FROM.map(() => BINS_ACROSS));
+    expect(Array.from(marks.z1)).toEqual(BINS_FROM.map(() => BINS_ACROSS));
+    expect(Array.from(marks.width)).toEqual(BINS_FROM.map(() => 1 / BIN));
+  });
+
+  it("draws a network's strokes between the cells of its strip, a link across the strip as one line", () => {
+    using world = walked(
+      (m) => {
+        m.smallWorld(SIDE, 1, 0, 1);
+      },
+      [0],
+      (node) => (node + 1) % SIDE,
+      SIDE,
+    );
+    const choice = { axes: [0, 1] as const, fixed: [] };
+    const frame = agentProjection(world, sliceLayout(world, choice), choice);
+    expect(frame.plane.kind).toBe("cells");
+    const marks = projectStrokes(world.strokes(), frame);
+    // Four steps round a ring of four nodes, each to the next node: a network has no seam, so the link from the last node back to the first is one stroke between their cells.
+    expect(Array.from(marks.x0)).toEqual([HALF, 1 + HALF, 2 + HALF, SIDE - HALF]);
+    expect(Array.from(marks.x1)).toEqual([1 + HALF, 2 + HALF, SIDE - HALF, HALF]);
+    expect(Array.from(marks.y0)).toEqual(Array.from({ length: SIDE }, () => HALF));
+    expect(marks.total).toBe(SIDE);
   });
 });
