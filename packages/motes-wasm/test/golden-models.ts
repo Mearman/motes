@@ -60,10 +60,11 @@ export interface AgentsEntry {
   readonly heading: string;
 }
 
-/** A model's baseline at one seed: the bits of each metric and the readout of each agent layer. */
+/** A model's baseline at one seed: the bits of each metric, the readout of each agent layer and the digest of the snapshot, taken once both are read. */
 export interface Baseline {
   readonly metrics: Readonly<Record<string, string>>;
   readonly agents: readonly AgentsEntry[];
+  readonly digest: string;
 }
 
 /** What the module computes, in the shape of the committed files. */
@@ -360,34 +361,34 @@ function numericEntries(
 }
 
 /**
- * Runs a model for its baseline ticks from its defaults and a seed, through a model world, and reads out its metrics and every agent layer.
+ * Runs a model for its baseline ticks from its defaults and a seed, through a model world, and reads out its metrics, every agent layer and the digest of its snapshot.
  * @param motes - The package.
  * @param model - The model.
  * @param seed - The seed.
- * @returns The bits of each metric and one agent entry per layer, in layer order.
+ * @returns The bits of each metric, one agent entry per layer, in layer order, and the snapshot's digest.
  */
 function baselineOf(motes: typeof Motes, model: Motes.ModelDefinition, seed: number): Baseline {
   using world = motes.createModelWorld(model.id, {}, seed);
   world.run(model.baselineTicks);
+  const agents = world.agentLayers.map((layer, index) => {
+    const data = world.agentData(index);
 
-  return {
-    agents: world.agentLayers.map((layer, index) => {
-      const data = world.agentData(index);
+    return {
+      colour: digestDoubles(Array.from(data.colour)),
+      count: data.slots.length,
+      heading: digestDoubles(Array.from(data.heading)),
+      kind: layer.kind,
+      positions: digestDoubles(Array.from(data.positions)),
+      size: digestDoubles(Array.from(data.size)),
+      slots: digestDoubles(Array.from(data.slots)),
+    };
+  });
+  const metrics = Object.fromEntries(
+    Object.entries(world.metrics()).map(([name, value]) => [name, bits(value)]),
+  );
 
-      return {
-        colour: digestDoubles(Array.from(data.colour)),
-        count: data.slots.length,
-        heading: digestDoubles(Array.from(data.heading)),
-        kind: layer.kind,
-        positions: digestDoubles(Array.from(data.positions)),
-        size: digestDoubles(Array.from(data.size)),
-        slots: digestDoubles(Array.from(data.slots)),
-      };
-    }),
-    metrics: Object.fromEntries(
-      Object.entries(world.metrics()).map(([name, value]) => [name, bits(value)]),
-    ),
-  };
+  // The snapshot comes last, as the engine's baselines take it: reading a generated field for a metric realises its chunks, which the snapshot records.
+  return { agents, digest: fnv1a64(world.serialise()), metrics };
 }
 
 /**

@@ -125,7 +125,7 @@ def best(outcome: SearchOutcome) -> float:
 
 
 def test_every_registered_model_reproduces_its_baseline_at_every_baseline_seed() -> None:
-    """Each registered model has a v3_manifest baseline at every seed, reproduced to the bit."""
+    """Each registered model reproduces its v3_manifest baseline at every seed, to the bit."""
     stored = load_baselines()
     listed = [model["id"] for model in motes.models.list()]
     expect.equal(len(listed), REGISTERED_MODEL_COUNT)
@@ -139,15 +139,25 @@ def test_every_registered_model_reproduces_its_baseline_at_every_baseline_seed()
                 {(model_id, seed): {n: metric["bits"] for n, metric in entry["metrics"].items()}},
             )
             expect.equal(
-                {(model_id, seed): agent_readouts(model_id, seed, entry["ticks"])},
-                {(model_id, seed): entry["agents"]},
+                {(model_id, seed): readouts_and_digest(model_id, seed, entry["ticks"])},
+                {(model_id, seed): (entry["agents"], entry["digest"])},
             )
 
 
-def agent_readouts(model_id: str, seed: int, ticks: int) -> list[dict[str, object]]:
-    """Read out every agent layer of a model after some ticks, as a baseline holds it."""
+def readouts_and_digest(
+    model_id: str,
+    seed: int,
+    ticks: int,
+) -> tuple[list[dict[str, object]], str]:
+    """Read out every agent layer of a model after some ticks, and its snapshot's digest.
+
+    The metrics are read before the snapshot, as the baseline takes it.
+
+    Reading a generated field realises its chunks, which the snapshot records.
+    """
     world = motes.models.create(model_id, seed=seed)
     world.run(ticks)
+    world.metrics()
     readouts: list[dict[str, object]] = []
     for index, layer in enumerate(world.agent_layers):
         data = world.agents(index)
@@ -162,7 +172,7 @@ def agent_readouts(model_id: str, seed: int, ticks: int) -> list[dict[str, objec
                 "slots": digest_doubles([float(slot) for slot in data["slots"]]),
             },
         )
-    return readouts
+    return readouts, fnv1a64(world.serialise())
 
 
 SEARCHERS: list[tuple[str, dict[str, object], int]] = [

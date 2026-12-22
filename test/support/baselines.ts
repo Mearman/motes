@@ -29,9 +29,10 @@ export interface BaselineAgents {
   readonly slots: string;
 }
 
-/** A registered model's stored baseline: the seed and ticks it was run at, the bit pattern of each metric and the readout of each agent layer. */
+/** A registered model's stored baseline: the seed and ticks it was run at, the bit pattern of each metric, the readout of each agent layer and the digest of the snapshot, taken after the metrics are read. */
 export interface Baseline {
   readonly agents: readonly BaselineAgents[];
+  readonly digest: string;
   readonly metrics: Readonly<Record<string, string>>;
   readonly seed: number;
   readonly ticks: number;
@@ -72,7 +73,8 @@ function readManifestBaselines(): SeededBaselines {
               typeof entry.ticks !== "number" ||
               !isRecord(entry.metrics) ||
               !Array.isArray(entry.agents) ||
-              !entry.agents.every(isAgents)
+              !entry.agents.every(isAgents) ||
+              typeof entry.digest !== "string"
             ) {
               throw new TypeError(`the baseline of ${id} at seed ${seed} is malformed`);
             }
@@ -81,6 +83,7 @@ function readManifestBaselines(): SeededBaselines {
               seed,
               {
                 agents: entry.agents,
+                digest: entry.digest,
                 metrics: Object.fromEntries(
                   Object.entries(entry.metrics).map(([name, metric]) => {
                     if (!isRecord(metric) || typeof metric.bits !== "string") {
