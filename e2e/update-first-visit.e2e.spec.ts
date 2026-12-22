@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect } from "@playwright/test";
-import { test } from "./support/stall-diagnostics.ts";
+import { diagnosedIn, observe, test } from "./support/stall-diagnostics.ts";
 import { offlineReady, precacheManifest, watchFaults } from "./support/offline.ts";
 import { serveBuild } from "./support/static-server.ts";
 
@@ -116,22 +116,25 @@ test("a page opened while the service worker installs for the first time offers 
     await page.waitForFunction(INSTALLING);
     // A second page of the app opens while the first visit's worker still installs and registers it again, as a reload on a slow first visit does. The first page stays open: in WebKit, a page opened after the only page had gone was at times never answered its registration, and the install never finished.
     const again = await context.newPage();
+    const diagnostics = await observe(again);
     const watch = await watchFaults(context, again, new URL(server.origin).origin);
-    await again.goto(server.origin);
-    await again.waitForFunction("globalThis.motesRegisterCalled === true");
-    release();
-    await offlineReady(again, watch);
+    await diagnosedIn(diagnostics, async () => {
+      await again.goto(server.origin);
+      await again.waitForFunction("globalThis.motesRegisterCalled === true");
+      release();
+      await offlineReady(again, watch);
 
-    const recorded: unknown = await again.evaluate("globalThis.motesFirstInstall");
-    const steps = Array.isArray(recorded) ? recorded.filter(isStep) : [];
-    await test.info().attach("first-install.json", {
-      body: JSON.stringify(steps, undefined, 2),
-      contentType: "application/json",
+      const recorded: unknown = await again.evaluate("globalThis.motesFirstInstall");
+      const steps = Array.isArray(recorded) ? recorded.filter(isStep) : [];
+      await test.info().attach("first-install.json", {
+        body: JSON.stringify(steps, undefined, 2),
+        contentType: "application/json",
+      });
+      // A first visit has no earlier version, so no step of the install is a new version waiting.
+      expect(steps.filter((step) => step.event.startsWith("update notice shown"))).toEqual([]);
+      await expect(again.getByTestId("update-prompt")).toHaveCount(0);
+      expect(watch.faults).toEqual({ errors: [], failed: [], foreign: [] });
     });
-    // A first visit has no earlier version, so no step of the install is a new version waiting.
-    expect(steps.filter((step) => step.event.startsWith("update notice shown"))).toEqual([]);
-    await expect(again.getByTestId("update-prompt")).toHaveCount(0);
-    expect(watch.faults).toEqual({ errors: [], failed: [], foreign: [] });
   } finally {
     await server.close();
   }
