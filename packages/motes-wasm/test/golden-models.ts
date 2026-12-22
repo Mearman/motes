@@ -2,7 +2,7 @@ import type * as Motes from "../src/index.ts";
 import { bits } from "./golden-worlds.ts";
 
 /**
- * The registered models' baselines and the search goldens of `crates/motes-fixtures`, recomputed through the package's plain-data API: `crates/motes/tests/golden/v3_manifest.json`, `crates/motes/tests/golden/search.json` and the search and sensitivity entries of `search_numeric.json`. Every search runs through the step API with each batch's runs performed in a shuffled order and told back in small groups, as a pool of workers completes them. The module only takes the package as an argument, so the same code runs against the Node build in vitest and the browser build in each engine.
+ * The registered models' baselines and the search goldens of `crates/motes-fixtures`, recomputed through the package's plain-data API: the `baselines`, `search` and `searchNumeric` entries of `crates/motes/tests/golden/v3_manifest.json` (the search and sensitivity entries of the last). Every search runs through the step API with each batch's runs performed in a shuffled order and told back in small groups, as a pool of workers completes them. The module only takes the package as an argument, so the same code runs against the Node build in vitest and the browser build in each engine.
  */
 
 /** The settings of `motes_fixtures::golden::searches`. */
@@ -182,7 +182,7 @@ function nearFar(values: Motes.Values, seed: number): Motes.Metrics {
 }
 
 /**
- * The golden searches' searchers and objective counts, keyed as in `search.json`.
+ * The golden searches' searchers and objective counts, keyed as in the manifest's `search` entry.
  * @returns The searchers.
  */
 function searchers(): readonly (readonly [string, Motes.SearcherSpec, number])[] {
@@ -247,7 +247,7 @@ function cube(values: Motes.Values): readonly [number, number, number] {
 }
 
 /**
- * The numerical searchers' logs and the sensitivity indices, as `search_numeric.json` holds them.
+ * The numerical searchers' logs and the sensitivity indices, as the manifest's `searchNumeric` entry holds them.
  * @param motes - The package.
  * @param rng - The shuffle's generator.
  * @param matches - Records whether each log equals its engine text.

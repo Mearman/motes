@@ -60,7 +60,7 @@ fn near_far(values: &Values, seed: u32) -> Metrics {
     Metrics::from([("near".to_owned(), near), ("far".to_owned(), far)])
 }
 
-/// Each golden search's searcher and objectives as plain data, keyed as in `search.json`.
+/// Each golden search's searcher and objectives as plain data, keyed as in the `search` entry of `v3_manifest.json`.
 fn golden_searchers() -> Vec<(&'static str, &'static str, &'static str)> {
     let one = r#"[{"name":"near","direction":"minimise"}]"#;
     let two = r#"[{"name":"near","direction":"minimise"},{"name":"far","direction":"minimise"}]"#;
