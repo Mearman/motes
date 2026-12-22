@@ -13,6 +13,8 @@ const ENLARGE = "Enlarge the panel for the blocks";
 const TRY_MS = 5000;
 /** Drawing the blocks, parsing the code or starting the type check's worker on a loaded machine; this only guards against a hang. */
 const VIEW_MS = 120_000;
+/** How long a page of the code view is given to be drawn before the next is asked for. */
+const PAGE_MS = 1000;
 
 /**
  * The control that picks the editor's views: the toggles, or the switcher when only one view fits. This is the one place the checks know how the views are picked, so a different control retargets it here and nowhere else.
@@ -152,4 +154,20 @@ export async function addLineAfter(
   await viewFrame(page, view).locator(".cm-line").filter({ hasText: after }).click();
   await page.keyboard.press("End");
   await page.keyboard.insertText(`\n${line}`);
+}
+
+/**
+ * Brings a line of a code view into the drawn lines by paging down from the top, since the view draws only the lines near what is shown.
+ * @param page - The model's page, with the code view shown.
+ * @param view - The code view, TypeScript or Python.
+ * @param text - Text found on exactly one line of the view.
+ */
+export async function pageTo(page: Page, view: View, text: string): Promise<void> {
+  const editor = viewFrame(page, view);
+  const line = editor.locator(".cm-line").filter({ hasText: text });
+  await editor.locator(".cm-line").first().click();
+  await expect(async () => {
+    await page.keyboard.press("PageDown");
+    await expect(line).toHaveCount(1, { timeout: PAGE_MS });
+  }).toPass();
 }

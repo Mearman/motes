@@ -10,12 +10,28 @@ import { PYODIDE_DIRECTORY, PYTHON_CACHE_PREFIX } from "../app/src/offline/paths
 import { parseRoute } from "../app/src/route.ts";
 import type { Route } from "../app/src/route.ts";
 import { build as buildLife } from "../examples/typescript/model/life.ts";
-import { checkDocument } from "../src/document/index.ts";
+import { checkDocument, printTypeScript } from "../src/document/index.ts";
 import type { MotesDocument } from "../src/document/index.ts";
-import { deflateCodec, encodeState, ENGINE_MAJOR_VERSION, fnv1a64 } from "../src/web/index.ts";
-import { diskTemplates } from "../test/support/documents.ts";
+import {
+  base64urlDecode,
+  defaultCamera,
+  deflateCodec,
+  encodeState,
+  ENGINE_MAJOR_VERSION,
+  fnv1a64,
+  utf8Decode,
+} from "../src/web/index.ts";
+import { diskTemplates, TEMPLATES } from "../test/support/documents.ts";
+import { runPrinted } from "../test/support/printed-corpus.ts";
+import { EDIT_COMMENT, editedTemplateBy, RENAMED_SUFFIX } from "../test/support/template-edits.ts";
 import type { ModelReference, ViewerState } from "../src/web/index.ts";
-import { CODE_HEADINGS, CODE_SEED, CODE_TICKS, codeLink } from "./support/code-links.ts";
+import {
+  CODE_HEADINGS,
+  CODE_SEED,
+  CODE_TICKS,
+  codeLink,
+  RUN_PREFIX,
+} from "./support/code-links.ts";
 import type { CODE_SOURCES } from "./support/code-links.ts";
 import {
   cachedRequests,
@@ -27,7 +43,7 @@ import {
   unloadable,
   watchFaults,
 } from "./support/offline.ts";
-import { showOnly, showView, typeProblems, viewFrame } from "./support/views.ts";
+import { pageTo, showOnly, showView, typeProblems, viewFrame } from "./support/views.ts";
 import type { FaultWatch } from "./support/offline.ts";
 import { serveBuild } from "./support/static-server.ts";
 import type { BuildServer } from "./support/static-server.ts";
@@ -67,6 +83,8 @@ const RUN_TICKS = 3;
 /** The setup salt the edited link gives the Game of Life, which seeds its first state differently from its template's, and the same salt as the TypeScript view prints it. */
 const EDITED_SALT = 4242;
 const PRINTED_EDITED_SALT = "0x1092";
+/** The edits of the template of heavens-river, the largest of the library's documents, which its link carries relative to the template: a changed number (its setup's salt), a renamed variable and a comment (`test/support/template-edits.ts`). */
+const HEAVENS_EDITS = ["a changed number", "a renamed variable", "a comment"];
 /** The view a link to a registered or an edited model holds: the plane's first layer. */
 const LINK_VIEW: ViewerState["view"] = {
   axes: [0, 1],
@@ -74,6 +92,21 @@ const LINK_VIEW: ViewerState["view"] = {
   fixed: [0, 0],
   hiddenAgents: [],
   layer: 0,
+};
+/** The radix the TypeScript view prints a setup salt in. */
+const HEX = 16;
+/** The payload's `d` of a link relative to its template. */
+const TEMPLATE_RELATIVE_FORM = 2;
+/** The parameter of heavens-river that names the segment of its ring the view opens on. */
+const HEAVENS_FOCUS_PARAMETER = "focusSegment";
+/** The view of a link to heavens-river but for its `fixed` coordinates: the view the app writes into the address when it opens the model, the orbital scene with the TypeScript view shown. */
+const HEAVENS_VIEW: Omit<ViewerState["view"], "fixed"> = {
+  axes: [0, 1],
+  cells: true,
+  hiddenAgents: [],
+  layer: 0,
+  panes: "t",
+  world: { axes: [0, 1, 2], camera: defaultCamera("orbital"), clip: undefined, mode: "orbital" },
 };
 /** A fragment the router reads as no page of the app. */
 const UNKNOWN_HASH = "#/no-such-page";
@@ -179,6 +212,98 @@ function editedLife(): MotesDocument {
   }
 
   return edited.document;
+}
+
+/** The link of heavens-river as edited, with what its page must show: the digest of the world the same document builds in Node, and the lines of the TypeScript view that hold the edits. */
+interface EditedHeavensRiver {
+  /** The digest of the snapshot after the link's ticks, from the document run in Node. */
+  readonly digest: string;
+  /** The link's fragment, which is relative to the template. */
+  readonly hash: string;
+  /** Text of the lines of the printed program that the edits add, each found on exactly one line of it. */
+  readonly lines: readonly string[];
+}
+
+/**
+ * Text of the lines a document's printed TypeScript has and its template's does not, each of which appears on one line of the printed program: the line of a changed number, of a renamed variable and of a comment.
+ * @param template - The template.
+ * @param edited - The edited document.
+ * @returns The lines, trimmed, in program order.
+ * @throws Error when the edits add no line of one of those kinds.
+ */
+function addedLines(template: MotesDocument, edited: MotesDocument): readonly string[] {
+  const printed = printTypeScript(edited).text.split("\n");
+  const unused = new Map<string, number>();
+  for (const line of printTypeScript(template).text.split("\n")) {
+    unused.set(line, (unused.get(line) ?? 0) + 1);
+  }
+  const added = printed.filter((line) => {
+    const remaining = unused.get(line) ?? 0;
+    unused.set(line, remaining - 1);
+
+    return remaining <= 0;
+  });
+  const once = (text: string): boolean =>
+    printed.filter((line) => line.includes(text)).length === 1;
+  const wanted = [
+    `// ${EDIT_COMMENT}`,
+    `.setup(0x${edited.setup.salt.toString(HEX)}`,
+    // The first line that names the renamed variable, among those found once.
+    added.map((line) => line.trim()).find((line) => line.includes(RENAMED_SUFFIX) && once(line)),
+  ];
+  const lines = wanted.filter((text): text is string => text !== undefined && once(text));
+  if (lines.length !== wanted.length) {
+    throw new Error(
+      `the edits of heavens-river add no line for each of: ${JSON.stringify(wanted)}`,
+    );
+  }
+
+  return lines;
+}
+
+/**
+ * The template of heavens-river put through the edits, as a link would carry it, and what the link must show.
+ * @param outputDirectory - A directory to write the program the document prints as in.
+ * @returns The link's fragment and what the page must show.
+ * @throws Error when the template or the edits are not a valid document.
+ */
+async function editedHeavensRiver(outputDirectory: string): Promise<EditedHeavensRiver> {
+  const raw: unknown = JSON.parse(readFileSync(join(TEMPLATES, "heavens-river.json"), "utf8"));
+  const template = checkDocument(raw);
+  if (!template.ok) {
+    throw new Error(JSON.stringify(template.diagnostics));
+  }
+  const edited = editedTemplateBy(raw, HEAVENS_EDITS);
+  // The app opens the model on the segment its parameter defaults to, the first of the view's fixed coordinates.
+  const focus = template.document.params.find(
+    (parameter) => parameter.id === HEAVENS_FOCUS_PARAMETER,
+  )?.def;
+  if (typeof focus !== "number") {
+    throw new TypeError(`heavens-river has no numeric ${HEAVENS_FOCUS_PARAMETER} parameter`);
+  }
+  const state: ViewerState = {
+    engine: ENGINE_MAJOR_VERSION,
+    model: { document: edited, id: "heavens-river", kind: "document" },
+    seed: SEED,
+    tick: RUN_TICKS,
+    values: {},
+    view: { ...HEAVENS_VIEW, fixed: [focus, 0, 0] },
+  };
+  const world = await runPrinted(edited, "heavens-river", outputDirectory, {
+    seed: SEED,
+    ticks: RUN_TICKS,
+  });
+  // The edit changes the world, so a page that ignored it and ran the library's model would not pass.
+  expect(world.digest).not.toBe(registeredDigest("heavens-river", SEED, RUN_TICKS));
+  const hash = `${RUN_PREFIX}${await encodeState(state, deflateCodec, diskTemplates)}`;
+  // The link holds the edit relative to the template (the whole document is longer than a link holds), the form the check is for.
+  const [, payload] = hash.slice(RUN_PREFIX.length).split(".");
+  expect(JSON.parse(utf8Decode(base64urlDecode(payload ?? "")))).toMatchObject({
+    d: TEMPLATE_RELATIVE_FORM,
+    m: "heavens-river",
+  });
+
+  return { digest: world.digest, hash, lines: addedLines(template.document, edited) };
 }
 
 /**
@@ -309,6 +434,7 @@ interface OfflineLink {
 interface StateLinks {
   readonly code: Readonly<Record<keyof typeof CODE_SOURCES, string>>;
   readonly edited: string;
+  readonly heavens: EditedHeavensRiver;
   readonly registered: string;
 }
 
@@ -429,6 +555,24 @@ function offlineRoutes(links: StateLinks): Readonly<Record<Route["kind"], readon
           viewFrame(page, "TypeScript").getByRole("textbox", { name: "TypeScript" }),
         ).toContainText(`.setup(${PRINTED_EDITED_SALT}`);
       }),
+      link(
+        "heavens-river as edited (a changed number, a renamed variable, a comment), from its link relative to the template",
+        links.heavens.hash,
+        async (page) => {
+          await headed(page, titleOf("heavens-river"));
+          await expect(page.getByTestId("metrics")).toContainText(`Tick ${String(RUN_TICKS)}`, {
+            timeout: VIEW_MS,
+          });
+          // The world is the edited document's, which the engine in Node builds from the same program: the digest of the world after the link's ticks.
+          expect(await shownDigest(page)).toBe(links.heavens.digest);
+          await showView(page, "TypeScript");
+          // The code view draws only the lines near what it shows, so it is paged to each line.
+          await links.heavens.lines.reduce(async (previous, text) => {
+            await previous;
+            await pageTo(page, "TypeScript", text);
+          }, Promise.resolve());
+        },
+      ),
     ],
     id: [
       link("the Game of Life at a tick, from its link", links.registered, async (page) => {
@@ -543,8 +687,8 @@ function offlineRoutes(links: StateLinks): Readonly<Record<Route["kind"], readon
   };
 }
 
-/** The most one document opened offline was measured to take, its own checks included: 17 seconds, in Chromium, for the first document opened from the caches and for the link whose search runs on the worker pool, against the deployed site on a ten-core host; every other took under 7 seconds in each engine. */
-const OFFLINE_LINK_MEASURED_MS = 17_000;
+/** The most one document opened offline was measured to take, its own checks included: 23 seconds, in Firefox, for the edited heavens-river link (the largest document, whose world the page builds in the browser's engine before it shows its tick), on a local build on a twenty-core host, where flocking's workbench took 20 seconds and every other document less; against the deployed site on a ten-core host the most was 17 seconds, in Chromium, for the first document opened from the caches and for the link whose search runs on the worker pool. */
+const OFFLINE_LINK_MEASURED_MS = 23_000;
 /** What one document opened offline may take: twice the most measured, for a slower runner. */
 const LINK_MS = 2 * OFFLINE_LINK_MEASURED_MS;
 
@@ -556,6 +700,7 @@ test("after one visit, every route, a model, a Python model and an experiment wo
   const routes = offlineRoutes({
     code: { python: await codeLink("python"), typescript: await codeLink("typescript") },
     edited: await runLink({ document: editedLife(), id: "life", kind: "document" }),
+    heavens: await editedHeavensRiver(test.info().outputPath("printed")),
     registered: await runLink({ id: "life", kind: "id" }),
   });
   const opened = Object.entries(routes);
