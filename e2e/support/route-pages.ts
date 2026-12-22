@@ -1,0 +1,56 @@
+import type { Route } from "../../app/src/route.ts";
+import { CODE_HEADINGS, codeLink } from "./code-links.ts";
+import { experimentLink } from "./experiment-search.ts";
+
+/** A page a check opens: what the check calls it, the fragment that opens it and the level-one heading that shows it has drawn. */
+export interface RoutePage {
+  readonly name: string;
+  readonly hash: string;
+  readonly heading: string;
+}
+
+/** The worked example an experiment link holds in the checks: two objectives, so its finished search draws a Pareto front. */
+export const LINKED_EXAMPLE = "predator-prey-coexistence";
+/** The heading of that example's experiment page. */
+export const LINKED_HEADING = "Experiment: Predator and prey";
+
+/** The pages of every kind of route the router reads (`parseRoute` in `app/src/route.ts`), as each opens. The type requires at least one page of every kind, so a kind the router gains fails the type check until a page of it is given here. */
+export const ROUTE_PAGES = {
+  gallery: [{ hash: "#/", heading: "Models", name: "gallery" }],
+  model: [{ hash: "#/model/life", heading: "Game of Life", name: "model" }],
+  run: [
+    {
+      hash: await codeLink("typescript"),
+      heading: CODE_HEADINGS.typescript,
+      name: "TypeScript code-only model",
+    },
+    {
+      hash: await codeLink("python"),
+      heading: CODE_HEADINGS.python,
+      name: "Python code-only model",
+    },
+  ],
+  experiments: [{ hash: "#/experiments", heading: "Experiments", name: "experiments" }],
+  experiment: [
+    {
+      hash: await experimentLink(LINKED_EXAMPLE),
+      heading: LINKED_HEADING,
+      name: "experiment link",
+    },
+  ],
+  "new-experiment": [
+    {
+      hash: "#/experiments/model/life",
+      heading: "Experiment: Game of Life",
+      name: "new experiment",
+    },
+  ],
+  preset: [
+    {
+      hash: `#/experiments/example/${LINKED_EXAMPLE}`,
+      heading: LINKED_HEADING,
+      name: "worked example",
+    },
+  ],
+  unknown: [{ hash: "#/nowhere", heading: "Page not found", name: "unknown page" }],
+} as const satisfies Record<Route["kind"], readonly [RoutePage, ...RoutePage[]]>;

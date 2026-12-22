@@ -5,52 +5,27 @@ import { expect } from "@playwright/test";
 import { test } from "./support/stall-diagnostics.ts";
 import type { Page } from "@playwright/test";
 import type { Route } from "../app/src/route.ts";
-import { CODE_HEADINGS, codeLink } from "./support/code-links.ts";
 import {
   experimentLink,
   finishExperiment,
   finishShortSearch,
 } from "./support/experiment-search.ts";
+import { LINKED_EXAMPLE, LINKED_HEADING, ROUTE_PAGES } from "./support/route-pages.ts";
+import type { RoutePage } from "./support/route-pages.ts";
 import { settleColours } from "./support/settle.ts";
 import { showOnly, showView, VIEWS } from "./support/views.ts";
 import type { View } from "./support/views.ts";
 
-/** A page the checks open: what they call it, the fragment that opens it and the heading that shows it has drawn. */
-interface RouteCase {
-  readonly name: string;
-  readonly hash: string;
-  readonly heading: string;
-  /** What is done on the page once it shows its heading and before the checks of that page alone read it, for a state the page reaches only by use: an experiment's search run to its end. The checks that open every page in turn read each page as it opens. */
+/** A page the checks open, and what is done on it once it shows its heading and before the checks of that page alone read it, for a state the page reaches only by use: an experiment's search run to its end. The checks that open every page in turn read each page as it opens. */
+interface RouteCase extends RoutePage {
   readonly finish?: (page: Page) => Promise<void>;
 }
 
-/** The worked example an experiment link holds here: two objectives, so its finished search draws a Pareto front. */
-const LINKED_EXAMPLE = "predator-prey-coexistence";
-const LINKED_HEADING = "Experiment: Predator and prey";
-
-/** Every kind of route the router reads (`parseRoute` in `app/src/route.ts`), each with the pages of it the checks open. The type requires at least one page of every kind, so a kind the router gains fails the type check until a page of it is checked here. */
+/** The pages of every kind of route, and the experiment pages again with their searches finished. The type requires at least one page of every kind, so a kind the router gains fails the type check until a page of it is checked here. */
 const ROUTE_CASES = {
-  gallery: [{ hash: "#/", heading: "Models", name: "gallery" }],
-  model: [{ hash: "#/model/life", heading: "Game of Life", name: "model" }],
-  run: [
-    {
-      hash: await codeLink("typescript"),
-      heading: CODE_HEADINGS.typescript,
-      name: "TypeScript code-only model",
-    },
-    {
-      hash: await codeLink("python"),
-      heading: CODE_HEADINGS.python,
-      name: "Python code-only model",
-    },
-  ],
-  experiments: [{ hash: "#/experiments", heading: "Experiments", name: "experiments" }],
+  ...ROUTE_PAGES,
   experiment: [
-    {
-      hash: await experimentLink(LINKED_EXAMPLE),
-      heading: LINKED_HEADING,
-      name: "experiment link",
-    },
+    ...ROUTE_PAGES.experiment,
     {
       finish: finishExperiment,
       hash: await experimentLink(LINKED_EXAMPLE),
@@ -59,11 +34,7 @@ const ROUTE_CASES = {
     },
   ],
   "new-experiment": [
-    {
-      hash: "#/experiments/model/life",
-      heading: "Experiment: Game of Life",
-      name: "new experiment",
-    },
+    ...ROUTE_PAGES["new-experiment"],
     {
       // One objective, so the finished search shows its best candidate where two show a front.
       finish: finishShortSearch,
@@ -72,14 +43,6 @@ const ROUTE_CASES = {
       name: "new experiment with a short search finished",
     },
   ],
-  preset: [
-    {
-      hash: `#/experiments/example/${LINKED_EXAMPLE}`,
-      heading: LINKED_HEADING,
-      name: "worked example",
-    },
-  ],
-  unknown: [{ hash: "#/nowhere", heading: "Page not found", name: "unknown page" }],
 } as const satisfies Record<Route["kind"], readonly [RouteCase, ...RouteCase[]]>;
 /** Every page the checks open, in the order of their kinds. */
 const ROUTES: readonly RouteCase[] = Object.values(ROUTE_CASES).flat();
