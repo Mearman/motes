@@ -219,6 +219,9 @@ jobs:
       - run: pnpm e2e --config playwright.wasm.config.ts --project=${{ matrix.engine }}
       # A run in which any check was skipped fails here, whatever the checks reported: a skip is never a pass (`scripts/assert-no-skipped-tests.ts`).
       - run: node scripts/assert-no-skipped-tests.ts test-results/playwright.json
+      # A browser process that crashes leaves no error in the page or its workers, only Playwright's "Target crashed"; macOS writes the crash's report, with the faulting thread's stack, to the user's diagnostic reports, so a failed leg keeps every report written since the checkout.
+      - if: ${{ !success() && runner.os == 'macOS' }}
+        run: mkdir -p test-results/crash-reports && find ~/Library/Logs/DiagnosticReports -type f -newer package.json -exec cp {} test-results/crash-reports/ \;
       - if: ${{ !success() }}
         uses: actions/upload-artifact@v4
         with:
