@@ -12,6 +12,10 @@
     "noFallthroughCasesInSwitch": true,
     "noImplicitOverride": true,
     "noUncheckedIndexedAccess": true,
+    "paths": {
+      "@mearman/motes": ["./src/core/index.ts"],
+      "@mearman/motes/*": ["./src/*/index.ts"]
+    },
     "resolveJsonModule": true,
     "skipLibCheck": true,
     "strict": true,
