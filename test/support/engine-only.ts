@@ -146,3 +146,118 @@ export function surfaceFiles(): { readonly sources: Source[]; readonly foreign: 
 
   return { sources, foreign };
 }
+
+/**
+ * The TypeScript layer of the WebAssembly package over the engine's bindings, the model API (`model/`) among it. Unlike the engine surface it is not re-exports: the model API runs a model's rules, setups and metrics in the host language, so it holds classes, loops and arithmetic by design, and the engine-only rule above cannot apply. What keeps it bit-equal with the Rust engine is narrower, and `hostLayerViolations` checks it: it imports nothing but its own modules, every random draw, transcendental function and noise value comes from the engine through them, and the only host maths it uses is exactly rounded, so it gives the same bits on every host.
+ */
+export const HOST_LAYER = join(ROOT, "packages", "motes-wasm", "src");
+
+/** The members of `Math` whose results IEEE 754 fixes exactly, so they give the same bits in every engine: the transcendental functions (`sin`, `exp`, `pow`, `hypot`...) are left to each engine's approximation, and `random` to its own stream. */
+export const EXACT_MATHS: ReadonlySet<string> = new Set([
+  "abs",
+  "ceil",
+  "floor",
+  "fround",
+  "max",
+  "min",
+  "round",
+  "sign",
+  "sqrt",
+  "trunc",
+]);
+
+/** The globals that read a clock or an entropy source, which no part of a model's run may depend on. */
+const NONDETERMINISTIC_GLOBALS: ReadonlySet<string> = new Set(["Date", "crypto", "performance"]);
+
+/**
+ * Whether an identifier names a member rather than referring to a global: the name after a dot, or the name of a property or method declared on an object, class or type.
+ * @param node - An identifier.
+ * @returns Whether it is a member's name.
+ */
+function isMemberName(node: ts.Identifier): boolean {
+  const { parent } = node;
+
+  return (
+    (ts.isPropertyAccessExpression(parent) ||
+      ts.isPropertyAssignment(parent) ||
+      ts.isPropertySignature(parent) ||
+      ts.isPropertyDeclaration(parent) ||
+      ts.isMethodDeclaration(parent) ||
+      ts.isMethodSignature(parent)) &&
+    parent.name === node
+  );
+}
+
+/**
+ * Names every way a source of the host layer could give other bits than the Rust engine: an import from outside the layer, a member of `Math` that is not exactly rounded or `Math` used other than by such a member, exponentiation (`**`, which each engine approximates as it does `Math.pow`), and a clock or entropy source.
+ * @param source - The file to read, its path relative to the repository.
+ * @returns One finding per offence, each with its line.
+ */
+export function hostLayerViolations(source: Source): string[] {
+  const file = ts.createSourceFile(
+    source.path,
+    source.text,
+    ts.ScriptTarget.ES2023,
+    true,
+    ts.ScriptKind.TS,
+  );
+  const directory = join(ROOT, source.path, "..");
+  const found: string[] = [];
+  const report = (node: ts.Node, what: string): void => {
+    const { line } = file.getLineAndCharacterOfPosition(node.getStart(file));
+    found.push(`${source.path}:${String(line + 1)}: ${what}`);
+  };
+  const visit = (node: ts.Node): void => {
+    if (
+      (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
+      node.moduleSpecifier !== undefined &&
+      ts.isStringLiteral(node.moduleSpecifier)
+    ) {
+      const specifier = node.moduleSpecifier.text;
+      const resolved = join(directory, specifier);
+      if (!specifier.startsWith(".") || !resolved.startsWith(`${HOST_LAYER}/`)) {
+        report(node, `names ${specifier}, outside the package's own layer`);
+      }
+    }
+    if (ts.isIdentifier(node) && node.text === "Math" && !isMemberName(node)) {
+      const parent = node.parent;
+      const member =
+        ts.isPropertyAccessExpression(parent) && parent.expression === node
+          ? parent.name.text
+          : undefined;
+      if (member === undefined) {
+        report(node, "uses Math other than by one of its members");
+      } else if (!EXACT_MATHS.has(member)) {
+        report(node, `uses Math.${member}, which IEEE 754 does not round exactly`);
+      }
+    }
+    if (
+      ts.isBinaryExpression(node) &&
+      (node.operatorToken.kind === ts.SyntaxKind.AsteriskAsteriskToken ||
+        node.operatorToken.kind === ts.SyntaxKind.AsteriskAsteriskEqualsToken)
+    ) {
+      report(node, "raises to a power with the host's approximation");
+    }
+    if (ts.isIdentifier(node) && NONDETERMINISTIC_GLOBALS.has(node.text) && !isMemberName(node)) {
+      report(node, `reads ${node.text}, a clock or entropy source`);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(file);
+
+  return found;
+}
+
+/**
+ * Every TypeScript source of the host layer, read from disk.
+ * @returns Each source, its path relative to the repository.
+ */
+export function hostLayerSources(): Source[] {
+  return readdirSync(HOST_LAYER, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name.endsWith(".ts"))
+    .map((entry) => {
+      const absolute = join(entry.parentPath, entry.name);
+
+      return { path: relative(ROOT, absolute), text: readFileSync(absolute, "utf8") };
+    });
+}

@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { ENGINE_PACKAGE, engineViolations, surfaceFiles } from "./support/engine-only.ts";
+import {
+  ENGINE_PACKAGE,
+  engineViolations,
+  hostLayerSources,
+  hostLayerViolations,
+  surfaceFiles,
+} from "./support/engine-only.ts";
 
 describe("the engine surface (src/core, src/models, src/search)", () => {
   it("holds TypeScript and model documents and nothing else", () => {
@@ -62,6 +68,49 @@ describe("the engine-only analysis", () => {
     ["an import of another implementation", 'import { createRng } from "../web/agents.ts";'],
     ["a re-export of a package", 'export { z } from "zod";'],
     ["a default export", "export default 4;"],
+  ])("flags %s", (_name, text) => {
+    expect(flagged(text)).not.toEqual([]);
+  });
+});
+
+describe("the host layer over the engine (packages/motes-wasm/src, the model API among it)", () => {
+  it("imports only its own modules, takes every draw and transcendental from the engine, and uses only exactly rounded host maths", () => {
+    const sources = hostLayerSources();
+    expect(sources.some((source) => source.path.startsWith("packages/motes-wasm/src/model/"))).toBe(
+      true,
+    );
+    expect(sources.flatMap((source) => hostLayerViolations(source))).toEqual([]);
+  });
+});
+
+describe("the host layer analysis", () => {
+  const flagged = (text: string): string[] =>
+    hostLayerViolations({ path: "packages/motes-wasm/src/model/x.ts", text });
+
+  it("accepts its own modules, exactly rounded maths and members that share a global's name", () => {
+    expect(
+      flagged(
+        [
+          'import { cos } from "../functions.ts";',
+          'import { current } from "./frame.ts";',
+          "export const f = (x: number) => Math.floor(Math.sqrt(Math.abs(x)) + cos(x));",
+          "export const timing = { performance: 1, Date: 2 };",
+          "export const read = (value: { Math: number }) => value.Math;",
+        ].join("\n"),
+      ),
+    ).toEqual([]);
+  });
+
+  it.each([
+    ["a transcendental of the host", "export const f = (x: number) => Math.sin(x);"],
+    ["the host's random stream", "export const f = () => Math.random();"],
+    ["exponentiation", "export const f = (x: number) => x ** 0.5;"],
+    ["an exponentiating assignment", "export function f(x: { n: number }) { x.n **= 2; }"],
+    ["Math passed whole", "export const maths = Math;"],
+    ["a clock", "export const now = () => Date.now();"],
+    ["an entropy source", "export const bytes = crypto.getRandomValues(new Uint8Array(4));"],
+    ["a package", 'import { z } from "zod";'],
+    ["a module outside the package", 'import { createRng } from "../../../../src/web/agents.ts";'],
   ])("flags %s", (_name, text) => {
     expect(flagged(text)).not.toEqual([]);
   });
