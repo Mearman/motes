@@ -53,16 +53,18 @@ function midpoint(stroke: Readonly<Stroke>): number[] {
 }
 
 /**
- * The line of a stroke on a lattice's picture or box: the slice shows a stroke when it shows the cell holding the stroke's midpoint, and each end lies as far from where the midpoint lands as it lies from the midpoint along each drawn axis, since a lattice's picture and box are its coordinates shifted by half a cell. A stroke is split by the engine where it crosses a seam, so each piece lies on one side of it and is drawn there.
+ * The line of a stroke on a lattice's picture or box, or on those of a continuous space's bins: the slice shows a stroke when it shows the cell holding the stroke's midpoint, and each end lies as far from where the midpoint lands as it lies from the midpoint along each drawn axis, counted in cells (a bin's side of the space for a bin), since a lattice's picture and box are its coordinates shifted by half a cell and those of bins are its coordinates in units of a bin. A stroke is split by the engine where it crosses a seam, so each piece lies on one side of it and is drawn there.
  * @param stroke - The stroke.
  * @param frame - The slice.
  * @param axes - The axes drawn across, down and in depth (`undefined` on a picture or a strip, whose second axis is the strip's middle row).
+ * @param scale - The cells of the slice one unit of the space spans: one on a lattice, one over the side of a bin on bins.
  * @returns The ends, or `undefined` for a stroke the slice does not show.
  */
 function onLattice(
   stroke: Readonly<Stroke>,
   frame: AgentProjection,
   axes: readonly [number, number | undefined, number | undefined],
+  scale: number,
 ): readonly [PlacedPoint, PlacedPoint] | undefined {
   const middle = midpoint(stroke);
   const centre = placePoint(middle, frame);
@@ -71,12 +73,12 @@ function onLattice(
   }
   const [across, down, deep] = axes;
   const end = (point: readonly number[]): PlacedPoint => ({
-    x: centre.x + at(point, across) - at(middle, across),
-    y: down === undefined ? centre.y : centre.y + at(point, down) - at(middle, down),
+    x: centre.x + (at(point, across) - at(middle, across)) * scale,
+    y: down === undefined ? centre.y : centre.y + (at(point, down) - at(middle, down)) * scale,
     z:
       deep === undefined || centre.z === undefined
         ? undefined
-        : centre.z + at(point, deep) - at(middle, deep),
+        : centre.z + (at(point, deep) - at(middle, deep)) * scale,
   });
 
   return [end(stroke.start), end(stroke.end)];
@@ -86,11 +88,13 @@ function onLattice(
  * The lines of a stroke, each with its two ends: one for most strokes, none for a stroke the slice does not show, and two for a stroke across the edge of a sphere's map, drawn once from each side of it so the picture's edge cuts it.
  * @param stroke - The stroke.
  * @param frame - The slice.
+ * @param scale - The units of the slice one unit of the space spans, from {@link unitsPerSpaceUnit}.
  * @returns The lines' ends.
  */
 function linesOf(
   stroke: Readonly<Stroke>,
   frame: AgentProjection,
+  scale: number,
 ): readonly (readonly [PlacedPoint, PlacedPoint])[] {
   const { plane } = frame;
   if (plane.kind === "lattice" || plane.kind === "line" || plane.kind === "volume") {
@@ -100,7 +104,7 @@ function linesOf(
         : plane.kind === "volume"
           ? plane.axes
           : [0, undefined, undefined];
-    const ends = onLattice(stroke, frame, axes);
+    const ends = onLattice(stroke, frame, axes, scale);
 
     return ends === undefined ? [] : [ends];
   }
@@ -123,16 +127,27 @@ function linesOf(
 }
 
 /**
- * How many of a slice's units one unit of the space spans: a cell's width on a lattice's picture or box, on a strip and on a globe of the unit sphere, and the map's pixels per radian on a sphere's map.
+ * How many of a slice's units one unit of the space spans: a cell's width on a lattice's picture or box, on a strip, on a network's strip and on a globe of the unit sphere, one over the side of a bin on the picture, strip or box of a continuous space's bins, and the map's pixels per radian on a sphere's map.
  * @param frame - The slice.
  * @returns The scale.
  */
 function unitsPerSpaceUnit(frame: AgentProjection): number {
-  return frame.plane.kind === "sphere" ? frame.layout.width / FULL_TURN : 1;
+  const { plane } = frame;
+  if (plane.kind === "sphere") {
+    return frame.layout.width / FULL_TURN;
+  }
+  if (
+    (plane.kind === "lattice" || plane.kind === "line" || plane.kind === "volume") &&
+    plane.bin !== undefined
+  ) {
+    return 1 / plane.bin;
+  }
+
+  return 1;
 }
 
 /**
- * Projects a world's drawing onto a slice, by the rule its motes follow: on a lattice a stroke is shown when the cell holding its midpoint is a cell of the slice, so on three or more axes only strokes within half a cell of the cut appear; a sphere's map and globe and a strip show every stroke between cells they show.
+ * Projects a world's drawing onto a slice, by the rule its motes follow: on a lattice or a continuous space's bins a stroke is shown when the cell holding its midpoint is a cell of the slice, so on three or more axes only strokes within half a cell of the cut appear, and on bins its ends and width are in units of a bin, as a mote's position is; a sphere's map and globe, a strip and a network's strip show every stroke between cells they show.
  * @param strokes - The drawing, from `ModelWorld.strokes`.
  * @param frame - The slice, from `agentProjection`, `agentVolumeProjection` or `agentGlobeProjection`.
  * @returns The strokes on the slice.
@@ -141,7 +156,7 @@ export function projectStrokes(strokes: readonly Stroke[], frame: AgentProjectio
   const deep = frame.plane.kind === "volume" || frame.plane.kind === "globe";
   const scale = unitsPerSpaceUnit(frame);
   const lines: Line[] = strokes.flatMap((stroke) =>
-    linesOf(stroke, frame).map(([from, to]) => ({
+    linesOf(stroke, frame, scale).map(([from, to]) => ({
       colour: categoricalColour(stroke.colour),
       from,
       to,
