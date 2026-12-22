@@ -2,7 +2,7 @@ import type { Route } from "../../app/src/route.ts";
 import { CODE_HEADINGS, codeLink } from "./code-links.ts";
 import { experimentLink } from "./experiment-search.ts";
 
-/** A page a check opens: what the check calls it, the fragment that opens it and the level-one heading that shows it has drawn. */
+/** A page a check opens: what the check calls it (the checks' titles follow it with "page"), the fragment that opens it and the level-one heading that shows it has drawn. */
 export interface RoutePage {
   readonly name: string;
   readonly hash: string;
@@ -52,5 +52,5 @@ export const ROUTE_PAGES = {
       name: "worked example",
     },
   ],
-  unknown: [{ hash: "#/nowhere", heading: "Page not found", name: "unknown page" }],
+  unknown: [{ hash: "#/nowhere", heading: "Page not found", name: "not-found" }],
 } as const satisfies Record<Route["kind"], readonly [RoutePage, ...RoutePage[]]>;
