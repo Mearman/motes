@@ -19,11 +19,11 @@ const LOCAL_NAME_KINDS: readonly unknown[] = [
   "setItem",
 ];
 /** The comment the edit adds to the setup. */
-const COMMENT = "An edit of the template, which the link must carry.";
+export const EDIT_COMMENT = "An edit of the template, which the link must carry.";
 /** The id the inserted metric takes, which no template uses. */
 const INSERTED_METRIC = "inserted_metric";
 /** What the renamed variable's name gains. */
-const RENAMED_SUFFIX = "_renamed";
+export const RENAMED_SUFFIX = "_renamed";
 
 function list(raw: unknown, key: string): readonly unknown[] {
   const found = readAt(raw, [key]);
@@ -157,7 +157,7 @@ const SINGLE_EDITS: readonly TemplateEdit[] = [
 
       return withValue(raw, ["setup", "trivia"], {
         ...(typeof trivia === "object" ? trivia : {}),
-        c: [...kept, COMMENT],
+        c: [...kept, EDIT_COMMENT],
       });
     },
   },
@@ -172,6 +172,22 @@ export const TEMPLATE_EDITS: readonly TemplateEdit[] = [
 ];
 
 /**
+ * An edited template's JSON, checked as a document.
+ * @param edited - The JSON after the edits.
+ * @param label - What the edits are called, for the error.
+ * @returns The edited document.
+ * @throws Error when the edits leave no valid document.
+ */
+function checkedEdit(edited: unknown, label: string): MotesDocument {
+  const checked = checkDocument(edited);
+  if (!checked.ok) {
+    throw new Error(`${label} leaves no valid document: ${JSON.stringify(checked.diagnostics)}`);
+  }
+
+  return checked.document;
+}
+
+/**
  * A template's JSON with an edit applied, checked as a document.
  * @param raw - The template's JSON.
  * @param edit - The edit.
@@ -179,12 +195,25 @@ export const TEMPLATE_EDITS: readonly TemplateEdit[] = [
  * @throws Error when the edit leaves no valid document.
  */
 export function editedTemplate(raw: unknown, edit: TemplateEdit): MotesDocument {
-  const checked = checkDocument(edit.apply(raw));
-  if (!checked.ok) {
-    throw new Error(
-      `${edit.name} leaves no valid document: ${JSON.stringify(checked.diagnostics)}`,
-    );
-  }
+  return checkedEdit(edit.apply(raw), edit.name);
+}
 
-  return checked.document;
+/**
+ * A template's JSON with edits applied one after another, checked as a document.
+ * @param raw - The template's JSON.
+ * @param names - The names of the edits, in the order they are applied; each is one of `TEMPLATE_EDITS`.
+ * @returns The edited document.
+ * @throws Error when a name is not an edit's or the edits leave no valid document.
+ */
+export function editedTemplateBy(raw: unknown, names: readonly string[]): MotesDocument {
+  const edited = names.reduce((current, name) => {
+    const edit = TEMPLATE_EDITS.find((candidate) => candidate.name === name);
+    if (edit === undefined) {
+      throw new Error(`no template edit is called ${name}`);
+    }
+
+    return edit.apply(current);
+  }, raw);
+
+  return checkedEdit(edited, names.join(", "));
 }

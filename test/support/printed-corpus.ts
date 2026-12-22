@@ -284,29 +284,31 @@ function readAgents(world: ModelWorld): readonly AgentReadout[] {
 }
 
 /**
- * Prints a case's document as TypeScript, writes it to a file and loads the module.
- * @param entry - The case.
+ * Prints a document as TypeScript, writes it to a file and loads the module.
+ * @param document - The document.
+ * @param name - The name of the file, without its extension.
  * @param directory - A directory to write the program in.
  * @returns The program's `build` and `definition`.
  */
-export async function loadTypeScript(
-  entry: Readonly<CorpusCase>,
+export async function loadPrinted(
+  document: MotesDocument,
+  name: string,
   directory: string,
 ): Promise<Program> {
   const entryPoint = createRequire(import.meta.url).resolve(MODEL_ENTRY);
-  const printed = printTypeScript(corpusDocument(entry), {
+  const printed = printTypeScript(document, {
     moduleSpecifier: pathToFileURL(entryPoint).href,
   });
   // The printed program annotates a routine's parameters, which the runtime does not read.
   const program = withoutTypes(exportingDefinition(printed.text, "typescript"));
   mkdirSync(directory, { recursive: true });
-  const file = join(directory, `${entry.id}.mjs`);
+  const file = join(directory, `${name}.mjs`);
   writeFileSync(file, program);
   const loaded: unknown = await import(pathToFileURL(file).href);
   const build: unknown = isRecord(loaded) ? loaded.build : undefined;
   const definition: unknown = isRecord(loaded) ? loaded.definition : undefined;
   if (typeof build !== "function" || typeof definition !== "function") {
-    throw new TypeError(`${entry.id} does not export build and definition`);
+    throw new TypeError(`${name} does not export build and definition`);
   }
 
   return {
@@ -322,12 +324,64 @@ export async function loadTypeScript(
     definition: (): Declared => {
       const declared: unknown = Reflect.apply(definition, undefined, []);
       if (!isDeclared(declared)) {
-        throw new TypeError(`${entry.id}'s definition is not a model definition`);
+        throw new TypeError(`${name}'s definition is not a model definition`);
       }
 
       return declared;
     },
   };
+}
+
+/**
+ * Prints a case's document as TypeScript, writes it to a file and loads the module.
+ * @param entry - The case.
+ * @param directory - A directory to write the program in.
+ * @returns The program's `build` and `definition`.
+ */
+export async function loadTypeScript(
+  entry: Readonly<CorpusCase>,
+  directory: string,
+): Promise<Program> {
+  return loadPrinted(corpusDocument(entry), entry.id, directory);
+}
+
+/** What a program is run with: the seed of its world, the ticks to run, and values chosen over the model's defaults. */
+export interface RunRequest {
+  readonly seed: number;
+  readonly ticks: number;
+  readonly values?: Readonly<Record<string, number | string>> | undefined;
+}
+
+/**
+ * Prints a document as TypeScript, writes it to a file and runs its `build` on the WebAssembly engine.
+ * @param document - The document.
+ * @param name - The name of the file, without its extension.
+ * @param directory - A directory to write the program in.
+ * @param request - The seed, the ticks and the values to run it with.
+ * @returns The metrics, the snapshot digest and the agent layers' readouts after the ticks.
+ */
+export async function runPrinted(
+  document: MotesDocument,
+  name: string,
+  directory: string,
+  request: RunRequest,
+): Promise<Outcome> {
+  const { build } = await loadPrinted(document, name, directory);
+  const world = build(request.seed, request.values);
+  if (!isModelWorld(world)) {
+    throw new TypeError(`${name}'s build did not give a world`);
+  }
+  using held = world;
+  {
+    held.run(request.ticks);
+
+    // The metrics come before the snapshot, as in the Python run: a metric that reads a generated field realises its chunks, and the snapshot records which chunks are realised.
+    const metrics = Object.fromEntries(
+      Object.entries(held.metrics()).map(([metric, value]) => [metric, describeNumber(value)]),
+    );
+
+    return { agents: readAgents(held), digest: fnv1a64(held.serialise()), metrics };
+  }
 }
 
 /**
@@ -342,22 +396,11 @@ export async function runTypeScript(
   directory: string,
   seed: number = entry.seed,
 ): Promise<Outcome> {
-  const { build } = await loadTypeScript(entry, directory);
-  const world = build(seed, entry.values);
-  if (!isModelWorld(world)) {
-    throw new TypeError(`${entry.id}'s build did not give a world`);
-  }
-  using held = world;
-  {
-    held.run(entry.ticks);
-
-    // The metrics come before the snapshot, as in the Python run: a metric that reads a generated field realises its chunks, and the snapshot records which chunks are realised.
-    const metrics = Object.fromEntries(
-      Object.entries(held.metrics()).map(([name, value]) => [name, describeNumber(value)]),
-    );
-
-    return { agents: readAgents(held), digest: fnv1a64(held.serialise()), metrics };
-  }
+  return runPrinted(corpusDocument(entry), entry.id, directory, {
+    seed,
+    ticks: entry.ticks,
+    values: entry.values,
+  });
 }
 
 /**

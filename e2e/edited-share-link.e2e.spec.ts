@@ -13,7 +13,7 @@ import {
 import { diskTemplates } from "../test/support/documents.ts";
 import type { ViewerState } from "../src/web/index.ts";
 import { isEngineName, launchOptionsFor } from "./engine-launch.ts";
-import { addLineAfter, showOnly, showView, VIEWS, viewFrame } from "./support/views.ts";
+import { addLineAfter, pageTo, showOnly, showView, VIEWS, viewFrame } from "./support/views.ts";
 import type { View } from "./support/views.ts";
 
 /** Opening the model page and rebuilding the world from a printed program on a loaded machine; this only guards against a hang. */
@@ -51,8 +51,6 @@ const FIRST_LETTER = 97;
 /** The browser engines the link is opened in, by Playwright's name for each, as `MOTES_BROWSERS` limits them. */
 const ENGINES: Readonly<Record<string, BrowserType>> = { chromium, firefox, webkit };
 const requested = (process.env.MOTES_BROWSERS ?? Object.keys(ENGINES).join(",")).split(",");
-/** How long a page of the code view is given to be drawn before the next is asked for. */
-const PAGE_MS = 1000;
 /** Where the page's copy of the link is kept, in place of the clipboard, which Playwright can read in Chromium only. */
 const COPIED = "motesCopiedLink";
 
@@ -207,7 +205,7 @@ async function openIn(
       await showView(page, "TypeScript");
       const lines = await texts.reduce<Promise<readonly string[]>>(async (previous, text) => {
         const found = await previous;
-        await pageTo(page, text);
+        await pageTo(page, "TypeScript", text);
         const line = viewFrame(page, "TypeScript").locator(".cm-line").filter({ hasText: text });
 
         return [...found, await line.innerText()];
@@ -236,21 +234,6 @@ async function openEach(
     async (previous, name) => [...(await previous), await openIn(name, baseURL, link, texts)],
     Promise.resolve([]),
   );
-}
-
-/**
- * Brings a line of a code view into the drawn lines by paging down from the top, since the view draws only the lines near what is shown.
- * @param page - The model's page, with the code view shown.
- * @param text - Text found on exactly one line of the view.
- */
-async function pageTo(page: Page, text: string): Promise<void> {
-  const editor = viewFrame(page, "TypeScript");
-  const line = editor.locator(".cm-line").filter({ hasText: text });
-  await editor.locator(".cm-line").first().click();
-  await expect(async () => {
-    await page.keyboard.press("PageDown");
-    await expect(line).toHaveCount(1, { timeout: PAGE_MS });
-  }).toPass();
 }
 
 /**
@@ -341,9 +324,9 @@ test(
     await expect(digest).toHaveText(registeredDigest("heavens-river", 0), { timeout: OPEN_MS });
     await showOnly(page, "TypeScript");
     // The model's line is below a long import and the first tier's setup further down, past the lines the code view draws, so the view is paged down to each.
-    await pageTo(page, 'model("heavens-river")');
+    await pageTo(page, "TypeScript", 'model("heavens-river")');
     await addLineAfter(page, "TypeScript", 'model("heavens-river")', HEAVENS_COMMENT);
-    await pageTo(page, `.setup(${HEAVENS_SALT.from}`);
+    await pageTo(page, "TypeScript", `.setup(${HEAVENS_SALT.from}`);
     await viewFrame(page, "TypeScript")
       .locator(".cm-line")
       .filter({ hasText: `.setup(${HEAVENS_SALT.from}` })
