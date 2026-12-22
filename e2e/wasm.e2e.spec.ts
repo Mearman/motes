@@ -5,6 +5,8 @@ import { extname, join } from "node:path";
 import { build } from "esbuild";
 import { expect } from "@playwright/test";
 import { test } from "./support/stall-diagnostics.ts";
+import { watchWorkers } from "./support/worker-failures.ts";
+import type { Tripwire } from "./support/worker-failures.ts";
 import type { Page } from "@playwright/test";
 import {
   storedBaselineSeeds,
@@ -90,20 +92,23 @@ interface Scope {
 }
 
 /**
- * Waits for the entry to publish its result in a page or worker.
+ * Waits for the entry to publish its result in a page or worker, failing at once with the worker's or the page's own failure: a worker that fails to load or throws, or a renderer that crashes, never publishes, and a read of a worker in a crashed page is never answered, so the poll alone would wait out its limit and say only that the result never came.
  * @param scope - The page or worker.
  * @param name - The global the entry publishes.
+ * @param wire - The page's wire.
  * @returns What it computed.
  */
-async function published(scope: Readonly<Scope>, name: string): Promise<unknown> {
-  await expect
-    .poll(async () => scope.evaluate(`globalThis.${name} !== undefined`), {
-      intervals: [POLL_MS],
-      timeout: COMPUTE_MS,
-    })
-    .toBe(true);
+async function published(scope: Readonly<Scope>, name: string, wire: Tripwire): Promise<unknown> {
+  await wire.during(
+    expect
+      .poll(async () => scope.evaluate(`globalThis.${name} !== undefined`), {
+        intervals: [POLL_MS],
+        timeout: COMPUTE_MS,
+      })
+      .toBe(true),
+  );
 
-  return scope.evaluate(`globalThis.${name}`);
+  return wire.during(scope.evaluate(`globalThis.${name}`));
 }
 
 /**
@@ -144,18 +149,21 @@ async function computeInWorkerAndPage(
 ): Promise<readonly [unknown, unknown]> {
   const server = await serve(await bundled(entry));
   try {
+    const wire = await watchWorkers(page);
     await page.goto(`${server.origin}/`);
     const workerStarted = page.waitForEvent("worker");
     await page.evaluate('new Worker("/entry.js", { type: "module" })');
-    const worker = await workerStarted;
+    const worker = await wire.during(workerStarted);
     const inWorker = await published(
       { evaluate: async (expression) => worker.evaluate<unknown>(expression) },
       name,
+      wire,
     );
-    await page.addScriptTag({ type: "module", url: "/entry.js" });
+    await wire.during(page.addScriptTag({ type: "module", url: "/entry.js" }));
     const onPage = await published(
       { evaluate: async (expression) => page.evaluate<unknown>(expression) },
       name,
+      wire,
     );
 
     return [inWorker, onPage];
