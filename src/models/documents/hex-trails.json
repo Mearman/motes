@@ -1,0 +1,434 @@
+{
+  "agentLayers": [
+    {
+      "colour": {
+        "by": "class",
+        "class": 1
+      },
+      "kind": "walker",
+      "label": "Walkers"
+    }
+  ],
+  "kinds": [
+    {
+      "fields": [
+        {
+          "id": "seen",
+          "init": 0,
+          "t": "u8"
+        }
+      ],
+      "id": "patch",
+      "patch": true
+    },
+    {
+      "fields": [
+        {
+          "id": "heading",
+          "init": 0,
+          "t": "f64"
+        },
+        {
+          "id": "steps",
+          "init": 0,
+          "t": "f64"
+        }
+      ],
+      "id": "walker",
+      "patch": false
+    }
+  ],
+  "layers": [
+    {
+      "field": "seen",
+      "kind": "patch",
+      "label": "Explored",
+      "palette": "binary",
+      "range": [
+        0,
+        1
+      ]
+    }
+  ],
+  "metrics": [
+    {
+      "body": [],
+      "e": {
+        "field": "seen",
+        "k": "total",
+        "kind": "patch"
+      },
+      "id": "explored"
+    },
+    {
+      "body": [],
+      "e": {
+        "field": "steps",
+        "k": "total",
+        "kind": "walker"
+      },
+      "id": "trail"
+    }
+  ],
+  "name": "hex-trails",
+  "params": [
+    {
+      "def": 24,
+      "id": "size",
+      "max": 96,
+      "min": 4,
+      "t": "int"
+    },
+    {
+      "def": 12,
+      "id": "walkers",
+      "max": 200,
+      "min": 1,
+      "t": "int"
+    },
+    {
+      "def": 0.25,
+      "id": "turn",
+      "max": 1,
+      "min": 0,
+      "t": "real"
+    },
+    {
+      "def": 40,
+      "id": "trail",
+      "max": 500,
+      "min": 1,
+      "t": "int"
+    },
+    {
+      "def": 0.5,
+      "id": "width",
+      "max": 1,
+      "min": 0.05,
+      "t": "real"
+    }
+  ],
+  "routines": [],
+  "rules": [
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "heading",
+          "value": {
+            "field": "heading",
+            "k": "of",
+            "mote": {
+              "k": "me"
+            }
+          }
+        },
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "k": "assign",
+                  "name": "heading",
+                  "value": {
+                    "a": {
+                      "a": {
+                        "k": "local",
+                        "name": "heading"
+                      },
+                      "b": {
+                        "k": "cond",
+                        "otherwise": 5,
+                        "then": 1,
+                        "when": {
+                          "k": "chance",
+                          "p": 0.5
+                        }
+                      },
+                      "k": "arith",
+                      "op": "+"
+                    },
+                    "b": 6,
+                    "k": "rem"
+                  }
+                }
+              ],
+              "when": {
+                "k": "chance",
+                "p": {
+                  "k": "param",
+                  "name": "turn"
+                }
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        },
+        {
+          "k": "move",
+          "to": {
+            "coords": [
+              {
+                "a": {
+                  "at": {
+                    "k": "at",
+                    "mote": {
+                      "k": "me"
+                    }
+                  },
+                  "axis": 0,
+                  "k": "coordinate"
+                },
+                "b": {
+                  "index": {
+                    "k": "local",
+                    "name": "heading"
+                  },
+                  "k": "item",
+                  "list": {
+                    "items": [
+                      1.7320508075688772,
+                      0.8660254037844386,
+                      -0.8660254037844386,
+                      -1.7320508075688772,
+                      -0.8660254037844386,
+                      0.8660254037844386
+                    ],
+                    "k": "numbers"
+                  }
+                },
+                "k": "arith",
+                "op": "+"
+              },
+              {
+                "a": {
+                  "at": {
+                    "k": "at",
+                    "mote": {
+                      "k": "me"
+                    }
+                  },
+                  "axis": 1,
+                  "k": "coordinate"
+                },
+                "b": {
+                  "index": {
+                    "k": "local",
+                    "name": "heading"
+                  },
+                  "k": "item",
+                  "list": {
+                    "items": [
+                      0,
+                      1.5,
+                      1.5,
+                      0,
+                      -1.5,
+                      -1.5
+                    ],
+                    "k": "numbers"
+                  }
+                },
+                "k": "arith",
+                "op": "+"
+              }
+            ],
+            "k": "pos"
+          }
+        },
+        {
+          "field": "seen",
+          "k": "set",
+          "mote": {
+            "k": "cell",
+            "mote": {
+              "k": "me"
+            }
+          },
+          "value": 1
+        },
+        {
+          "k": "let",
+          "name": "steps",
+          "value": {
+            "a": {
+              "field": "steps",
+              "k": "of",
+              "mote": {
+                "k": "me"
+              }
+            },
+            "b": 1,
+            "k": "arith",
+            "op": "+"
+          }
+        },
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "k": "clearDrawing",
+                  "mote": {
+                    "k": "me"
+                  }
+                },
+                {
+                  "field": "steps",
+                  "k": "set",
+                  "mote": {
+                    "k": "me"
+                  },
+                  "value": 0
+                }
+              ],
+              "when": {
+                "a": {
+                  "k": "local",
+                  "name": "steps"
+                },
+                "b": {
+                  "k": "param",
+                  "name": "trail"
+                },
+                "k": "cmp",
+                "op": ">="
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": [
+            {
+              "field": "steps",
+              "k": "set",
+              "mote": {
+                "k": "me"
+              },
+              "value": {
+                "k": "local",
+                "name": "steps"
+              }
+            }
+          ]
+        },
+        {
+          "field": "heading",
+          "k": "set",
+          "mote": {
+            "k": "me"
+          },
+          "value": {
+            "k": "local",
+            "name": "heading"
+          }
+        }
+      ],
+      "mode": "seq",
+      "name": "walk",
+      "on": "walker"
+    }
+  ],
+  "setup": {
+    "body": [
+      {
+        "body": [
+          {
+            "k": "let",
+            "name": "site",
+            "value": {
+              "k": "pick",
+              "list": {
+                "k": "all",
+                "kind": "patch"
+              }
+            }
+          },
+          {
+            "at": {
+              "k": "local",
+              "name": "site"
+            },
+            "fields": [
+              {
+                "field": "heading",
+                "value": {
+                  "k": "below",
+                  "n": 6
+                }
+              }
+            ],
+            "k": "spawn",
+            "kind": "walker"
+          },
+          {
+            "k": "penDown",
+            "mote": {
+              "k": "moteAt",
+              "kind": "walker",
+              "slot": {
+                "k": "local",
+                "name": "index"
+              }
+            }
+          },
+          {
+            "colour": {
+              "a": {
+                "k": "local",
+                "name": "index"
+              },
+              "b": 8,
+              "k": "rem"
+            },
+            "k": "penColour",
+            "mote": {
+              "k": "moteAt",
+              "kind": "walker",
+              "slot": {
+                "k": "local",
+                "name": "index"
+              }
+            }
+          },
+          {
+            "k": "penWidth",
+            "mote": {
+              "k": "moteAt",
+              "kind": "walker",
+              "slot": {
+                "k": "local",
+                "name": "index"
+              }
+            },
+            "width": {
+              "k": "param",
+              "name": "width"
+            }
+          }
+        ],
+        "count": {
+          "k": "param",
+          "name": "walkers"
+        },
+        "k": "repeat",
+        "var": "index"
+      }
+    ],
+    "salt": 1316290583
+  },
+  "space": {
+    "columns": {
+      "k": "param",
+      "name": "size"
+    },
+    "edge": "torus",
+    "rows": {
+      "k": "param",
+      "name": "size"
+    },
+    "shape": "hex"
+  },
+  "title": "Walkers wander a hexagonal lattice with their pens down, each drawing its recent path in its own colour.",
+  "v": 2
+}

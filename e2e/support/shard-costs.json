@@ -1639,6 +1639,11 @@
     "firefox": 6.3,
     "webkit": 6.5
   },
+  "parameter-shape.e2e.spec.ts › Hex trails keeps running when a parameter changes its space, and when its defaults are restored": {
+    "chromium": 4.2,
+    "firefox": 6,
+    "webkit": 9.7
+  },
   "parameter-shape.e2e.spec.ts › Life in four dimensions keeps running when a parameter changes its space, and when its defaults are restored": {
     "chromium": 5.3,
     "firefox": 7.5,

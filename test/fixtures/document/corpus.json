@@ -780,6 +780,24 @@
       "ticks": 200
     },
     {
+      "id": "hex-trails",
+      "registered": "hex-trails",
+      "seed": 1,
+      "template": "hex-trails",
+      "ticks": 200
+    },
+    {
+      "id": "hex-trails-small",
+      "registered": "hex-trails",
+      "seed": 2,
+      "template": "hex-trails",
+      "ticks": 60,
+      "values": {
+        "size": 5,
+        "walkers": 3
+      }
+    },
+    {
       "document": "corpus/small-world.json",
       "expect": {
         "firstNeighbours": 42,

@@ -204,7 +204,7 @@ The corpus has `sphere`, whose metrics count the cells, read the first cell's ne
 
 A space may also be a hexagonal lattice, which has `shape: "hex"`, `columns` and `rows`, sizes as an axis's are, and an `edge` as a lattice's is: `torus`, `bounded` or the test of a choice parameter. Its cells are pointy-top hexagons of circumradius 1 in axial coordinates, `columns` along q and `rows` along r, cell `q + r * columns` centred at x = sqrt(3) (q + r / 2), y = 1.5 r, and the neighbours of a cell are the six hexagons around it, across the seams when the edge wraps. A position is a point of that plane, so a document with a hexagonal lattice has two coordinates for `coordinate` and `pos`; `cellOf` of a point is the hexagon holding it, and a point off an open lattice is a run-time error in both languages. The printers write `hex(columns, rows)` in TypeScript and Python, then `false` (`wrapped=False`) for a bounded edge or the test of the choice as a function. Each count is checked as a size is (`space-size`).
 
-The corpus has `hex`, walkers that step between hexagons and drift across the seams with their pens down, whose metrics count the cells and the first cell's neighbours and take the cell of a centre back, equal on the engine and the wheel.
+The corpus has `hex`, walkers that step between hexagons and drift across the seams with their pens down, whose metrics count the cells and the first cell's neighbours and take the cell of a centre back, equal on the engine and the wheel. The template `hex-trails` is a registered model on a hexagonal lattice whose side is a parameter.
 
 ## A continuous space
 

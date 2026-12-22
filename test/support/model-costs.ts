@@ -14,6 +14,7 @@ export const MS_PER_TICK: Readonly<Record<string, number>> = {
   "heat-diffusion": 8.8,
   "heat-seekers": 12,
   "heavens-river": 1400,
+  "hex-trails": 1.1,
   life: 21,
   "life-cubic": 68,
   "life-hypercubic": 110,

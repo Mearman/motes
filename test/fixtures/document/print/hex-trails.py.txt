@@ -1,0 +1,53 @@
+from motes.model import (
+    below,
+    chance,
+    coordinate,
+    f64,
+    fmod,
+    item_at,
+    model,
+    pick,
+    position,
+    spawn,
+    total,
+    u8,
+    upto,
+)
+
+# Walkers wander a hexagonal lattice with their pens down, each drawing its recent path in its own colour.
+hex_trails = model("hex-trails")
+size = hex_trails.integer("size", initial=24, minimum=4, maximum=96)
+walkers = hex_trails.integer("walkers", initial=12, minimum=1, maximum=200)
+turn = hex_trails.real("turn", initial=0.25, minimum=0, maximum=1)
+trail = hex_trails.integer("trail", initial=40, minimum=1, maximum=500)
+width = hex_trails.real("width", initial=0.5, minimum=0.05, maximum=1)
+hex_trails.hex(size, size)
+patch = hex_trails.patches("patch", seen=u8(0))
+walker = hex_trails.agents("walker", heading=f64(0), steps=f64(0))
+@hex_trails.setup(0x4e750017)
+def setup():
+    for index in upto(walkers.value):
+        site = pick(patch.all())
+        spawn(walker, {"heading": below(6.0)}, site)
+        walker.at(index).pen_down()
+        walker.at(index).set_pen_colour(fmod(index, 8.0))
+        walker.at(index).set_pen_width(width.value)
+@hex_trails.rule("walk", walker, "sequential")
+def walk_rule(me):
+    heading = me.heading
+    if chance(turn.value):
+        heading = fmod(heading + (1.0 if chance(0.5) else 5.0), 6.0)
+    me.move_to(position(coordinate(me.position, 0.0) + item_at([1.7320508075688772, 0.8660254037844386, -0.8660254037844386, -1.7320508075688772, -0.8660254037844386, 0.8660254037844386], heading), coordinate(me.position, 1.0) + item_at([0.0, 1.5, 1.5, 0.0, -1.5, -1.5], heading)))
+    me.cell.set(patch.seen, 1.0)
+    steps = me.steps + 1.0
+    if steps >= trail.value:
+        me.clear_drawing()
+        me.set(walker.steps, 0.0)
+    else:
+        me.set(walker.steps, steps)
+    me.set(walker.heading, heading)
+hex_trails.metric("explored", lambda: total(patch.seen))
+hex_trails.metric("trail", lambda: total(walker.steps))
+hex_trails.layer(patch.seen, "Explored", "binary", (0, 1))
+hex_trails.agent_layer(walker, "Walkers", class_=1)
+build = hex_trails.build

@@ -97,7 +97,7 @@ fn observation_invariance_holds_under_heavy_sparse_reads() -> Result<()> {
 #[test]
 fn pause_resume_equality_holds_for_all_shipped_models() -> Result<()> {
     let all = models()?;
-    assert_eq!(all.len(), 35);
+    assert_eq!(all.len(), 36);
     for model in &all {
         let mut straight = instantiate(model, &Values::new(), 1)?;
         straight.run(6)?;

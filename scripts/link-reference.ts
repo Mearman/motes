@@ -106,6 +106,13 @@ const runs: readonly {
     tick: 40,
   },
   { name: "trails drawing", model: "trails", values: { size: 8, walkers: 2 }, seed: 7, tick: 3 },
+  {
+    name: "hex trails drawing",
+    model: "hex-trails",
+    values: { size: 6, walkers: 2 },
+    seed: 7,
+    tick: 3,
+  },
   { name: "heavens-river at a later tick", model: "heavens-river", values: {}, seed: 7, tick: 20 },
 ];
 for (const run of runs) {

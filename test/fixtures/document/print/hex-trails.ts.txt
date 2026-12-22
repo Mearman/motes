@@ -1,0 +1,56 @@
+import {
+  below,
+  cellIndex,
+  chance,
+  coordinate,
+  f64,
+  itemAt,
+  model,
+  pick,
+  position,
+  range,
+  spawn,
+  total,
+  u8,
+} from "@mearman/motes-wasm/model";
+
+// Walkers wander a hexagonal lattice with their pens down, each drawing its recent path in its own colour.
+const hex_trails = model("hex-trails");
+const size = hex_trails.integer("size", { initial: 24, min: 4, max: 96 });
+const walkers = hex_trails.integer("walkers", { initial: 12, min: 1, max: 200 });
+const turn = hex_trails.real("turn", { initial: 0.25, min: 0, max: 1 });
+const trail = hex_trails.integer("trail", { initial: 40, min: 1, max: 500 });
+const width = hex_trails.real("width", { initial: 0.5, min: 0.05, max: 1 });
+hex_trails.hex(size, size);
+const patch = hex_trails.patches("patch", { seen: u8(0) });
+const walker = hex_trails.agents("walker", { heading: f64(0), steps: f64(0) });
+hex_trails.setup(0x4e750017, () => {
+  for (const index of range(walkers.value)) {
+    let site = pick(patch.all());
+    spawn(walker, { heading: below(6) }, site);
+    walker.at(index).penDown();
+    walker.at(index).setPenColour(index % 8);
+    walker.at(index).setPenWidth(width.value);
+  }
+});
+hex_trails.rule("walk", walker, "sequential", (me) => {
+  let heading = me.heading;
+  if (chance(turn.value)) {
+    heading = (heading + (chance(0.5) ? 1 : 5)) % 6;
+  }
+  me.moveTo(position(coordinate(me.position, 0) + itemAt([1.7320508075688772, 0.8660254037844386, -0.8660254037844386, -1.7320508075688772, -0.8660254037844386, 0.8660254037844386], heading), coordinate(me.position, 1) + itemAt([0, 1.5, 1.5, 0, -1.5, -1.5], heading)));
+  patch.at(cellIndex(me)).set(patch.seen, 1);
+  let steps = me.steps + 1;
+  if (steps >= trail.value) {
+    me.clearDrawing();
+    me.set(walker.steps, 0);
+  } else {
+    me.set(walker.steps, steps);
+  }
+  me.set(walker.heading, heading);
+});
+hex_trails.metric("explored", () => total(patch.seen));
+hex_trails.metric("trail", () => total(walker.steps));
+hex_trails.layer(patch.seen, "Explored", "binary", [0, 1]);
+hex_trails.agentLayer(walker, "Walkers", { class: 1 });
+export const build = hex_trails.build;
