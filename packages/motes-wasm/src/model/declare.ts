@@ -348,6 +348,9 @@ function tierMembers(
     continuous: (dimensions, extent, bin, wrapped = true) => {
       declareSpace({ bin, dimensions, extent, shape: "continuous", wrap: wrapped });
     },
+    hex: (columns, rows, wrapped = true) => {
+      declareSpace({ columns, rows, shape: "hex", wrap: wrapped });
+    },
     patches: (name, fields) => {
       own();
 

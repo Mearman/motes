@@ -671,6 +671,46 @@ def case_model_sphere() -> None:
     raises(RuntimeError, lambda: m.sphere(3))
 
 
+def case_model_hex() -> None:
+    """Check that a hexagonal lattice is the engine's, with its cells, centres and neighbours."""
+    m = api.model("honeycomb")
+    columns = m.integer("columns", initial=5, minimum=1, maximum=40)
+    edges = m.choice("edges", initial="wrapped", choices=["wrapped", "open"])
+    m.hex(columns, lambda: 4, wrapped=lambda: edges.value == "wrapped")
+    cell = m.patches("cell", mark=api.u8())
+    links: list[float] = []
+    centre: list[float] = []
+
+    @m.metric("links")
+    def links_metric() -> float:
+        sixth = api.item_at(cell.all(), 6)
+        links.extend(api.cell_index(each) for each in sixth.neighbours())
+        centre.extend(sixth.position)
+        return float(len(links))
+
+    expected = motes.HexLattice(5, 4, wrap_q=True, wrap_r=True)
+    world = m.build(SEED)
+    world.metrics()
+    expect.equal(links, [float(each) for each in expected.neighbours(6)])
+    expect.equal(len(links), 6)
+    expect.equal(centre, expected.centre_of(6))
+    expect.equal(world.space()["spaceKind"], expected.kind.to_dict())
+    expect.equal(world.space()["dimensions"], 2)
+    expect.equal(world.space()["axisSizes"], [])
+    # Axial (0, -1), a row before the first, folds onto the last row; the open lattice has none.
+    beyond = [-math.sqrt(3) * HALF, -1.5]
+    expect.equal(expected.cell_at(0, -1), 15)
+    expect.equal(world.cell_containing(beyond), 15)
+    expect.equal(m.build(SEED, {"edges": "open"}).cell_containing(beyond), None)
+    expect.equal(m.build(SEED, {"columns": 6}).space()["cellCount"], 24)
+    for across, down in ((0, 4), (1.5, 4), (5, 0)):
+        bad = api.model("bad")
+        bad.hex(across, down)
+        bad.patches("cell", mark=api.u8())
+        raises(ValueError, partial(bad.build, SEED))
+    raises(RuntimeError, lambda: m.hex(5, 4))
+
+
 def case_model_space() -> None:
     """Check that a function of the parameters says whether the space wraps, for each world."""
     m = api.model("chosen")
@@ -1676,6 +1716,7 @@ CASES: dict[str, Callable[[], None]] = {
     "model.smallWorld": case_model_small_world,
     "model.continuous": case_model_continuous,
     "model.sphere": case_model_sphere,
+    "model.hex": case_model_hex,
     "model.space": case_model_space,
     "model.torus": case_model_torus,
     "module.INFINITY": case_module_infinity,

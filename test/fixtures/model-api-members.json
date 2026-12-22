@@ -250,6 +250,11 @@
       "typescript": "sphere"
     },
     {
+      "python": "hex",
+      "scope": "model",
+      "typescript": "hex"
+    },
+    {
       "python": "continuous",
       "scope": "model",
       "typescript": "continuous"
