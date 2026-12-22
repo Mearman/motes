@@ -428,8 +428,8 @@ describe("GitHub Actions workflows", () => {
     const JOB = "every-model";
     /** What a shard does besides its models: starting the container, checking out, installing, restoring the build and starting Pyodide once, measured on the runners at several minutes and stated here with a margin. */
     const SHARD_OVERHEAD_SECONDS = 360;
-    /** What one model costs in a worker that already holds Pyodide, as the cost of a whole open, three views and a run of the baseline's ticks in Python: measured at 27 seconds on average and 84 at most (the heaviest model) on a four-core host running WebKit, so the budget takes twice the average. */
-    const MODEL_SECONDS = 60;
+    /** What one model costs in a worker that already holds Pyodide, as the cost of a whole open, three views and, at each baseline seed, the stage and a run of the baseline's ticks in Python: measured on the runners at 45 seconds on average in Firefox, the slowest engine, so the budget takes twice the average. */
+    const MODEL_SECONDS = 90;
     /** Models the registry may gain before the shard count must be revisited, so a new model does not by itself fail the budget in the change that adds it. */
     const HEADROOM_MODELS = 1;
 
