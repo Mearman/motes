@@ -24,7 +24,7 @@ const BUILT = join(PACKAGE, "pkg");
 const OK = 200;
 const NOT_FOUND = 404;
 const POLL_MS = 100;
-/** Building five worlds through sixty ticks several times over is quick, so this only guards against a hang in a slow engine. */
+/** Building every golden world through its ticks several times over is quick, so this only guards against a hang in a slow engine. */
 const COMPUTE_MS = 120_000;
 const TYPES: Readonly<Record<string, string>> = {
   ".html": "text/html",

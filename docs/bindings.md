@@ -53,7 +53,7 @@ A sensitivity analysis shards the same way. Its design is the same whatever the 
 
 A single schema-locked manifest, `crates/motes/tests/golden/v3_manifest.json` (`formatVersion: 3` and `schemaHash`), pins every layer:
 
-- Layer-A primitives (`maths`, `rng`, `noise`, `transfers`), `spaces` (`cubic`, `hex`, `geodesic`, `network`, `topopolis`, `orbital`, `continuous`), and golden `worlds`.
+- Layer-A primitives (`maths`, `rng`, `noise`, `transfers`), `spaces` (`cubic`, `hex`, `geodesic`, `network`, `topopolis`, `orbital`, `continuous`), and golden `worlds`, among them walkers that draw with their pens on every kind of space.
 - Registered model `baselines` (metrics and agent-layer readouts), `search` and `searchNumeric` goldens, and `crossLanguageModels` snapshot digests.
 
 They are reproduced to the bit by all suites:

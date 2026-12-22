@@ -7,9 +7,7 @@ use motes::cubic::{Axis, CubicLattice, Neighbourhood};
 use motes::geodesic::GeodesicSphere;
 use motes::hex::{HexLattice, HexLatticeOptions};
 use motes::model::{instantiate, model_by_id};
-use motes::network::NetworkSpace;
 use motes::noise::{FractalOptions, fractal_noise, hash_to_unit, value_noise};
-use motes::orbital::{OrbitalBodyKind, OrbitalBodySpec, OrbitalSystemSpace};
 use motes::search::gaussian_process::{GaussianProcess, Hyperparameters, normal_cdf};
 use motes::search::linear_algebra::{cholesky, symmetric_eigen, times};
 use motes::search::objective::{Direction, ObjectiveSpec};
@@ -27,7 +25,6 @@ use motes::search::searchers::sobol::{SobolOptions, SobolSearcher};
 use motes::search::sensitivity::morris::{MorrisOptions, morris};
 use motes::search::sensitivity::sobol_indices::{SobolIndicesOptions, sobol};
 use motes::topology::{Topology, coordinates};
-use motes::topopolis::{DEFAULT_SECONDS_PER_TICK, TopopolisSpace, TopopolisSpec};
 use motes::transfer::{DEFAULT_QUANTUM, Transfer, settle_transfers};
 use motes::{
     Error, FieldSpec, KindSpec, Result, Rng, Signal, Space, SystemSpec, UpdateMode, World,
@@ -58,7 +55,8 @@ const RNG_DRAWS: usize = 64;
 const RNG_BOUNDS: [u32; 6] = [1, 2, 3, 10, 1000, 0xffff_fff0];
 const RNG_BOUNDED_DRAWS: usize = 16;
 const TICK_COUNTS: [u64; 4] = [0, 1, 7, 60];
-const PROBED_TICKS: u64 = 60;
+/// The number of ticks the probes of a world cover, which is also the last tick count snapshotted.
+pub const PROBED_TICKS: u64 = 60;
 /// The number of points looked up in each space.
 const POINT_LOOKUPS: usize = 64;
 const BASE64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -355,55 +353,6 @@ fn space_entry(space: &dyn Space) -> Result<Value> {
     }))
 }
 
-fn sample_orbital_space() -> Result<OrbitalSystemSpace> {
-    OrbitalSystemSpace::new(
-        "Eta Leporis",
-        vec![
-            OrbitalBodySpec {
-                name: "Eta Leporis".to_owned(),
-                body_kind: OrbitalBodyKind::Star,
-                semi_major_au: 0.0,
-                initial_angle_rad: 0.0,
-                angular_velocity_rad_per_tick: 0.0,
-                z_au: 0.0,
-            },
-            OrbitalBodySpec {
-                name: "Quin".to_owned(),
-                body_kind: OrbitalBodyKind::RockyDead,
-                semi_major_au: 1.4,
-                initial_angle_rad: 0.25,
-                angular_velocity_rad_per_tick: 0.005,
-                z_au: 0.0,
-            },
-            OrbitalBodySpec {
-                name: "Sector 0".to_owned(),
-                body_kind: OrbitalBodyKind::TopopolisSector,
-                semi_major_au: 1.9,
-                initial_angle_rad: 0.0,
-                angular_velocity_rad_per_tick: 0.002,
-                z_au: 0.02,
-            },
-            OrbitalBodySpec {
-                name: "Sector 1".to_owned(),
-                body_kind: OrbitalBodyKind::TopopolisSector,
-                semi_major_au: 1.9,
-                initial_angle_rad: 2.0,
-                angular_velocity_rad_per_tick: 0.002,
-                z_au: -0.02,
-            },
-            OrbitalBodySpec {
-                name: "Dock 0".to_owned(),
-                body_kind: OrbitalBodyKind::SpaceDock,
-                semi_major_au: 1.9,
-                initial_angle_rad: 1.0,
-                angular_velocity_rad_per_tick: 0.002,
-                z_au: 0.0,
-            },
-        ],
-        DEFAULT_SECONDS_PER_TICK,
-    )
-}
-
 /// The axis extents of the golden continuous spaces, taken in order for each dimension: whole and fractional lengths, some that the bins divide and some they do not.
 const CONTINUOUS_EXTENTS: [f64; 4] = [3.0, 2.5, 1.75, 2.0];
 /// The bin sizes of the golden continuous spaces: one that divides every extent's whole part and one that divides none of them.
@@ -463,22 +412,12 @@ pub fn spaces() -> Result<Value> {
     for frequency in 1..=3 {
         out.insert(format!("geodesic {frequency}"), space_entry(&GeodesicSphere::new(frequency)?)?);
     }
-    let network = NetworkSpace::small_world(16, 2, 0.25, &mut Rng::new(77))?;
+    let network = worlds::sample_spaces::network()?;
     out.insert("network small world 16".to_owned(), space_entry(&network)?);
-    let topopolis = TopopolisSpace::new(TopopolisSpec {
-        strands: 3,
-        twists: 2,
-        segments: 12,
-        segment_length_miles: 560.0,
-        tube_radius_miles: 56.0,
-        orbit_radius_au: 1.9,
-        braid_radius_au: 0.04,
-        axial_cells: 1,
-        circumferential_cells: 4,
-        radial_shells: 1,
-    })?;
+    let topopolis = worlds::sample_spaces::topopolis()?;
     out.insert("topopolis sample".to_owned(), space_entry(&topopolis)?);
-    out.insert("orbital sample".to_owned(), space_entry(&sample_orbital_space()?)?);
+    let orbital = worlds::sample_spaces::orbital_system()?;
+    out.insert("orbital sample".to_owned(), space_entry(&orbital)?);
     for dimensions in 1..=CONTINUOUS_EXTENTS.len() {
         for (label, wraps) in continuous_wrap_patterns(dimensions) {
             for bin in CONTINUOUS_BINS {
@@ -604,6 +543,23 @@ fn sparse_signals_world() -> Result<World> {
     Ok(world)
 }
 
+/// Builds a world at tick 0.
+type WorldMaker = fn() -> Result<World>;
+
+/// Every world whose walkers draw, by its name in the manifest: one for each kind of space, since each kind decides how a stroke crosses it.
+#[must_use]
+pub fn drawing_worlds() -> Vec<(&'static str, WorldMaker)> {
+    vec![
+        ("drawing", worlds::drawing::populated),
+        ("hex drawing", worlds::hex_drawing::populated),
+        ("cubic drawing", worlds::cell_drawing::cubic),
+        ("geodesic drawing", worlds::cell_drawing::geodesic),
+        ("network drawing", worlds::cell_drawing::network),
+        ("topopolis drawing", worlds::cell_drawing::topopolis),
+        ("orbital drawing", worlds::cell_drawing::orbital_system),
+    ]
+}
+
 /// Snapshots of the shared worlds after several tick counts, and reads after every tick of a run.
 ///
 /// # Errors
@@ -640,7 +596,7 @@ pub fn worlds() -> Result<Value> {
             js::usize_to_f64(world.materialised_chunk_count("seg")?),
         ])
     };
-    Ok(json!({
+    let mut out = json!({
         "rich seed 1": world_entry(&|| worlds::rich::seeded(1), &worlds::rich::probe)?,
         "rich seed 7": world_entry(&|| worlds::rich::seeded(7), &worlds::rich::probe)?,
         "generated": world_entry(&|| World::new(worlds::generated::spec()?), &generated_probe)?,
@@ -648,9 +604,14 @@ pub fn worlds() -> Result<Value> {
         "cross writes": world_entry(&worlds::cross_writes::populated, &mud)?,
         "sparse signals": world_entry(&sparse_signals_world, &sparse_probe)?,
         "radius": world_entry(&worlds::radius::populated, &worlds::radius::probe)?,
-        "drawing": world_entry(&worlds::drawing::populated, &worlds::drawing::probe)?,
-        "hex drawing": world_entry(&worlds::hex_drawing::populated, &worlds::drawing::probe)?,
-    }))
+    });
+    let entries = out
+        .as_object_mut()
+        .ok_or_else(|| Error::InvalidArgument("the worlds are not a JSON object".to_owned()))?;
+    for (name, populated) in drawing_worlds() {
+        entries.insert(name.to_owned(), world_entry(&populated, &worlds::drawing::probe)?);
+    }
+    Ok(out)
 }
 
 const SEARCH_SEED: u32 = 20_260;
