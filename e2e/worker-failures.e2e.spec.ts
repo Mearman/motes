@@ -5,6 +5,7 @@ import { watchWorkers } from "./support/worker-failures.ts";
 import type { Tripwire } from "./support/worker-failures.ts";
 
 const ORIGIN = "http://worker-failures.test";
+const NOT_FOUND = 404;
 /** Longer than any failure here takes to be reported, so a wait that ends does so because the wire tripped, not because the poll ran out; the test's own limit is what fails a wire that never trips. */
 const POLL_MS = 600_000;
 
@@ -15,10 +16,14 @@ const POLL_MS = 600_000;
  */
 async function watchedPage(page: Page): Promise<Tripwire> {
   await page.route(`${ORIGIN}/**`, async (route) => {
-    await route.fulfill({
-      body: "<!doctype html><title>workers</title>",
-      contentType: "text/html",
-    });
+    if (new URL(route.request().url()).pathname === "/") {
+      await route.fulfill({
+        body: "<!doctype html><title>workers</title>",
+        contentType: "text/html",
+      });
+    } else {
+      await route.fulfill({ status: NOT_FOUND });
+    }
   });
   const wire = await watchWorkers(page);
   await page.goto(`${ORIGIN}/`);
@@ -63,9 +68,9 @@ test("a module worker whose import cannot load ends the wait for it at once with
   page,
 }) => {
   const wire = await watchedPage(page);
-  // Nothing listens on the discard port, so the import is refused at once.
+  // The page's origin answers every path but its own with 404, so the import is refused at once.
   await expect(
-    waitOnWorker(page, wire, 'import "http://127.0.0.1:9/missing.js";', "module"),
+    waitOnWorker(page, wire, `import "${ORIGIN}/missing.js";`, "module"),
   ).rejects.toThrow(/^the worker blob:/u);
 });
 
