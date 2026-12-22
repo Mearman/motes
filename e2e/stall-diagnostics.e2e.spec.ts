@@ -1,4 +1,5 @@
 import type { Attaching, Diagnostics, PageReport } from "./support/stall-diagnostics.ts";
+import { watchWorkers } from "./support/worker-failures.ts";
 import { expect } from "@playwright/test";
 import {
   DIAGNOSTICS_ATTACHMENT,
@@ -56,6 +57,7 @@ test("a page's diagnostics name a stalled main thread, a request that never answ
   const seen = stalls.longTaskApi ? [...stalls.longTasks, ...stalls.lateTicks] : stalls.lateTicks;
   expect(Math.max(0, ...seen.map((entry) => entry.durationMs))).toBeGreaterThan(STALL_FLOOR_MS);
   expect(collected.page).toMatchObject({ serviceWorker: { supported: expect.any(Boolean) } });
+  expect(collected.crashedAfterMs).toBeNull();
 });
 
 test("a test that failed carries the diagnostics as an attachment, and one that passed carries none", async ({
@@ -88,17 +90,25 @@ test("a worker held in one task is reported as not answering and an idle one as 
   await watched.route(`${ORIGIN}/**`, async (route) => {
     await route.fulfill({ body: "<!doctype html><title>stall</title>", contentType: "text/html" });
   });
+  const wire = await watchWorkers(watched);
   await watched.goto(`${ORIGIN}/`);
   // Two workers of one origin, one idle and one held in a task until the page ends it, told apart in the report only by whether they answer. The held one never leaves its task by itself, so however long the runner takes between starting it and reading it, it cannot have finished and answered.
-  const up = await watched.evaluate(`(() => {
+  const up = await wire.during(
+    watched.evaluate(`(() => {
     const start = (body) => new Worker(URL.createObjectURL(new Blob([body], { type: "text/javascript" })));
     const workers = [start("postMessage('up')"), start("postMessage('up'); for (;;);")];
     globalThis.held = workers[1];
+    return Promise.all(workers.map((worker) => new Promise((resolve) => { worker.onmessage = () => { resolve(true); }; })));
+  })()`),
+  );
+  expect(up).toEqual([true, true]);
+  // Once both workers are up, since the wire fails a wait at the page's first uncaught error.
+  const thrown = watched.waitForEvent("pageerror");
+  await watched.evaluate(`(() => {
     console.warn("the check's own message");
     setTimeout(() => { throw new Error("the check's own error"); }, 0);
-    return Promise.all(workers.map((worker) => new Promise((resolve) => { worker.onmessage = () => { resolve(true); }; })));
   })()`);
-  expect(up).toEqual([true, true]);
+  await thrown;
 
   try {
     const collected = await collector.collect();
