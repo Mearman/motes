@@ -3094,7 +3094,7 @@
     "firefox": 3,
     "webkit": 2.9
   },
-  "update-first-visit.e2e.spec.ts › a page opened again while the service worker installs for the first time offers no new version": {
+  "update-first-visit.e2e.spec.ts › a page opened while the service worker installs for the first time offers no new version": {
     "chromium": 6.1,
     "firefox": 10.2,
     "webkit": 9.6
