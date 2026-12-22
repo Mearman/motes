@@ -1749,35 +1749,70 @@
     "firefox": 10.8,
     "webkit": 12.2
   },
-  "pens.e2e.spec.ts › draws the strokes in a box and keeps the box's mode, axes and camera in the address": {
-    "chromium": 2.7,
-    "firefox": 3.5,
-    "webkit": 3.5
-  },
-  "pens.e2e.spec.ts › draws the strokes on a globe": {
-    "chromium": 2.3,
-    "firefox": 3.5,
+  "pens.e2e.spec.ts › draws no strokes in the orbital and topopolis views, which show another tier than a drawing's": {
+    "chromium": 1.6,
+    "firefox": 1.3,
     "webkit": 3.4
   },
+  "pens.e2e.spec.ts › draws the strokes in a box and keeps the box's mode, axes and camera in the address": {
+    "chromium": 2.4,
+    "firefox": 3.9,
+    "webkit": 3.2
+  },
+  "pens.e2e.spec.ts › draws the strokes on a globe": {
+    "chromium": 1.8,
+    "firefox": 1.7,
+    "webkit": 3.2
+  },
   "pens.e2e.spec.ts › draws the strokes on a sphere's map": {
-    "chromium": 2.5,
-    "firefox": 3.2,
-    "webkit": 4.1
+    "chromium": 2.1,
+    "firefox": 2.4,
+    "webkit": 2.9
   },
   "pens.e2e.spec.ts › draws the strokes within half a cell of the cut of a lattice of three axes, and none away from it": {
-    "chromium": 3.8,
-    "firefox": 4.3,
-    "webkit": 6.5
+    "chromium": 2.8,
+    "firefox": 3.5,
+    "webkit": 4.2
+  },
+  "pens.e2e.spec.ts › draws the walkers' strokes on a strip of one axis in the dark scheme": {
+    "chromium": 2.2,
+    "firefox": 2.5,
+    "webkit": 3.3
+  },
+  "pens.e2e.spec.ts › draws the walkers' strokes on a strip of one axis in the light scheme": {
+    "chromium": 1.5,
+    "firefox": 1.8,
+    "webkit": 3
+  },
+  "pens.e2e.spec.ts › draws the walkers' strokes on the bins of a continuous space in the dark scheme": {
+    "chromium": 1.7,
+    "firefox": 2.5,
+    "webkit": 3.1
+  },
+  "pens.e2e.spec.ts › draws the walkers' strokes on the bins of a continuous space in the light scheme": {
+    "chromium": 1.5,
+    "firefox": 2.1,
+    "webkit": 2.9
   },
   "pens.e2e.spec.ts › draws the walkers' strokes on the slice under their marks in the dark scheme": {
-    "chromium": 2.5,
-    "firefox": 3.4,
-    "webkit": 3.7
+    "chromium": 2.1,
+    "firefox": 1.3,
+    "webkit": 3.2
   },
   "pens.e2e.spec.ts › draws the walkers' strokes on the slice under their marks in the light scheme": {
-    "chromium": 2.6,
-    "firefox": 3,
-    "webkit": 3.8
+    "chromium": 2.1,
+    "firefox": 2.2,
+    "webkit": 3.2
+  },
+  "pens.e2e.spec.ts › draws the walkers' strokes on the strip of a network in the dark scheme": {
+    "chromium": 1.7,
+    "firefox": 2.5,
+    "webkit": 3.2
+  },
+  "pens.e2e.spec.ts › draws the walkers' strokes on the strip of a network in the light scheme": {
+    "chromium": 1.7,
+    "firefox": 2.6,
+    "webkit": 3
   },
   "phone-drawer.e2e.spec.ts › the header's button opens the side panel's drawer on a phone, on #/": {
     "chromium": 2.9,
