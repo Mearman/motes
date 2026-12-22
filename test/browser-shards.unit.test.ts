@@ -297,9 +297,13 @@ describe("the browser engine jobs", () => {
     );
   });
 
-  it("runs the update checks, which need a second deployment the live site cannot give, in every engine's shards and fails when one is skipped", () => {
-    // The update notice appears only when the browser finds a service worker script whose bytes differ from the installed one's; the deployed site serves one version, and no engine lets a test substitute the script the browser fetches for its update check, so these specs, which build a second version locally, are where the notice and its Reload are enforced.
-    const UPDATE_SPECS = ["update.e2e.spec.ts", "update-pending.e2e.spec.ts"];
+  it("runs the update checks, which the live site cannot give, in every engine's shards and fails when one is skipped", () => {
+    // The update notice appears only when the browser finds a service worker script whose bytes differ from the installed one's; the deployed site serves one version, and no engine lets a test substitute the script the browser fetches for its update check, so the first two of these specs build a second version locally and are where the notice and its Reload are enforced. The third holds a first install open on a local build and is where a page opened while the worker first installs is checked to be offered no new version, which a deployed visit that starts after the install cannot reach.
+    const UPDATE_SPECS = [
+      "update.e2e.spec.ts",
+      "update-pending.e2e.spec.ts",
+      "update-first-visit.e2e.spec.ts",
+    ];
     expect([...declared().keys()]).toEqual(["chromium", "firefox", "webkit"]);
     const runs = stepsOf(JOB).map((step) => String(step.run));
     const shard = runs.find((command) => command.includes("pnpm e2e"));
