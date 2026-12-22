@@ -4184,6 +4184,26 @@
     "firefox": 2.5,
     "webkit": 2
   },
+  "worker-failures.e2e.spec.ts › a module worker whose import is not found ends the wait for it at once": {
+    "chromium": 0.1,
+    "firefox": 0.7,
+    "webkit": 0.6
+  },
+  "worker-failures.e2e.spec.ts › a module worker whose import the engine refuses to fetch ends the wait for it at once": {
+    "chromium": 0.1,
+    "firefox": 0.8,
+    "webkit": 0.4
+  },
+  "worker-failures.e2e.spec.ts › a worker that throws as it starts ends the wait for it at once with its own error": {
+    "chromium": 0.3,
+    "firefox": 1.7,
+    "webkit": 0.6
+  },
+  "worker-failures.e2e.spec.ts › an uncaught error in the page ends a wait at once, quoting the page's last console lines": {
+    "chromium": 0.1,
+    "firefox": 0.4,
+    "webkit": 0.3
+  },
   "world-first.e2e.spec.ts › a first visit at 1024x768 gives the world its share of the stage above the source": {
     "chromium": 1.6,
     "firefox": 4.8,
