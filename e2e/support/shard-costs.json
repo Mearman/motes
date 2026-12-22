@@ -1784,6 +1784,16 @@
     "firefox": 3.5,
     "webkit": 4.2
   },
+  "pens.e2e.spec.ts › draws the walkers' strokes on a hexagonal lattice in the dark scheme": {
+    "chromium": 1.7,
+    "firefox": 2.5,
+    "webkit": 3.2
+  },
+  "pens.e2e.spec.ts › draws the walkers' strokes on a hexagonal lattice in the light scheme": {
+    "chromium": 1.7,
+    "firefox": 2.6,
+    "webkit": 3
+  },
   "pens.e2e.spec.ts › draws the walkers' strokes on a strip of one axis in the dark scheme": {
     "chromium": 2.2,
     "firefox": 2.5,

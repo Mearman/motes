@@ -13,6 +13,7 @@ import type { SliceChoice, SliceLayout } from "./slice.ts";
  * - `cells`: any other space with a strip of cells (a network): a mote sits at the centre of its cell's pixel.
  * - `volume`: a box of a lattice of three or more axes over three drawn axes (`volumeLayout`); a mote sits within its cell by its offset along each drawn axis, in box coordinates where cell (x, y, z) spans [x, x + 1) along each axis.
  * - `globe`: a geodesic sphere drawn as a globe; a mote sits at its own point of the unit sphere.
+ * - `hex`: a hexagonal lattice drawn as its axial grid, `columns` by `rows`; a point of the plane lands at its axial coordinates (q, r) shifted by half a pixel, so the centre of cell (q, r) is the centre of its pixel, and a mote sits within its cell by its offset from the cell's centre in axial coordinates, taken the shorter way round a wrapped axis.
  *
  * On a continuous space `lattice`, `line` and `volume` carry the side of its bins, which are the cells drawn: a mote sits at its own coordinates in units of a bin, so pixel or box cell `i` along an axis spans the coordinates from `i` bins to `i + 1`.
  */
@@ -32,6 +33,13 @@ export type AgentPlane =
       readonly bin?: number;
     }
   | { readonly kind: "line"; readonly bin?: number }
+  | {
+      readonly kind: "hex";
+      readonly columns: number;
+      readonly rows: number;
+      readonly wrapQ: boolean;
+      readonly wrapR: boolean;
+    }
   | { readonly kind: "sphere" };
 
 /** What projecting motes onto a slice needs to know of the space and the picture. */
@@ -83,6 +91,12 @@ const BITS_PER_CHANNEL = 8;
 const RED_SHIFT = BITS_PER_CHANNEL * 2;
 const HALF_TURN = Math.PI;
 const FULL_TURN = 2 * Math.PI;
+/** The square of {@link HEX_COLUMN_SPACING}: hexagons of circumradius 1 side by side have centres the square root of three apart. */
+const HEX_COLUMN_SPACING_SQUARED = 3;
+/** The distance between the centres of two hexagons side by side along a row of a hexagonal lattice of circumradius 1, which is one pixel across its picture. */
+export const HEX_COLUMN_SPACING = Math.sqrt(HEX_COLUMN_SPACING_SQUARED);
+/** The distance between two rows of hexagons, which is one pixel down its picture. */
+const HEX_ROW_SPACING = 1.5;
 
 /**
  * For each cell, the first pixel of a layout showing it.
@@ -117,7 +131,15 @@ export function agentProjection(
   const sizes = axisSizes(world);
   const bin = spaceKind.kind === "continuous" ? { bin: spaceKind.bin } : {};
   let plane: AgentPlane = { kind: "cells" };
-  if (sizes.length === 1) {
+  if (spaceKind.kind === "hex") {
+    plane = {
+      columns: spaceKind.columns,
+      kind: "hex",
+      rows: spaceKind.rows,
+      wrapQ: spaceKind.wrap_q,
+      wrapR: spaceKind.wrap_r,
+    };
+  } else if (sizes.length === 1) {
     plane = { kind: "line", ...bin };
   } else if (sizes.length > 1) {
     plane = { across: choice.axes[0], down: choice.axes[1], kind: "lattice", ...bin };
@@ -247,6 +269,39 @@ function placeOnSphere(point: readonly number[], frame: AgentProjection): Placed
 }
 
 /**
+ * The axial coordinates of a point of the plane a hexagonal lattice tiles, the inverse of the engine's placing of cell (q, r) at x = sqrt(3) (q + r / 2), y = 1.5 r.
+ * @param point - The point.
+ * @returns The coordinates [q, r], which need not be whole.
+ */
+function axialOf(point: readonly number[]): readonly [number, number] {
+  const r = at(point, 1) / HEX_ROW_SPACING;
+
+  return [at(point, 0) / HEX_COLUMN_SPACING - r * HALF, r];
+}
+
+/**
+ * Where a point of the plane lands on a hexagonal lattice's picture as it is, unfolded: pixel (q, r) spans axial coordinates q - 1/2 to q + 1/2 and r - 1/2 to r + 1/2, so the engine's pieces of a stroke split at a seam, which end half a cell past the last centre, end on the picture's edge.
+ * @param point - The point.
+ * @returns The place.
+ */
+export function hexPixel(point: readonly number[]): PlacedPoint {
+  const [q, r] = axialOf(point);
+
+  return { x: q + HALF, y: r + HALF, z: undefined };
+}
+
+/**
+ * The offset of an axial coordinate from that of the cell holding it, along an axis that may wrap: across the seam of a wrapped axis it is the shorter way round.
+ * @param offset - The coordinate less the cell's.
+ * @param size - The cells along the axis.
+ * @param wrap - Whether the axis wraps.
+ * @returns The offset.
+ */
+function axialOffset(offset: number, size: number, wrap: boolean): number {
+  return wrap ? offset - size * Math.round(offset / size) : offset;
+}
+
+/**
  * Where a mote lands on the picture.
  * @param point - The mote's position.
  * @param frame - The frame.
@@ -291,6 +346,16 @@ function place(point: readonly number[], frame: AgentProjection): Placed | undef
   const { width } = frame.layout;
   const column = pixel % width;
   const row = Math.floor(pixel / width);
+  if (plane.kind === "hex") {
+    const [q, r] = axialOf(point);
+
+    return {
+      across: (heading) => axialOf(heading)[0],
+      down: (heading) => axialOf(heading)[1],
+      x: column + HALF + axialOffset(q - column, plane.columns, plane.wrapQ),
+      y: row + HALF + axialOffset(r - row, plane.rows, plane.wrapR),
+    };
+  }
   if (plane.kind === "lattice") {
     const { across, down } = plane;
 

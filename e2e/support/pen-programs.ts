@@ -1,5 +1,6 @@
 import { checkDocument, printTypeScript } from "../../src/document/index.ts";
 import type { MotesDocument } from "../../src/document/index.ts";
+import { HEX_COLUMN_SPACING } from "../../src/web/agents.ts";
 
 /** The visited mote, and a pen statement on it. */
 const ME = { k: "me" } as const;
@@ -41,9 +42,9 @@ const BIN = 2;
 const HALF_STEP = 0.5;
 
 /**
- * The space the walkers of {@link walkingProgram} walk: a torus lattice, or a wrapped continuous space as long along each axis as the lattice, drawn as its bins.
+ * The space the walkers of {@link walkingProgram} walk: a torus lattice, a wrapped continuous space as long along each axis as the lattice, drawn as its bins, or a wrapped hexagonal lattice of as many columns and rows, drawn as its axial grid.
  */
-export type WalkedSpace = "lattice" | "bins";
+export type WalkedSpace = "lattice" | "bins" | "hex";
 
 /**
  * The space declaration and the kinds and layer that show it, for walkers on a space.
@@ -63,6 +64,19 @@ function walkedSpace(space: WalkedSpace, axes: number): Record<string, unknown> 
       space: { bin: BIN, dimensions: axes, edge: "torus", extent: SIDE, shape: "continuous" },
     };
   }
+  if (space === "hex") {
+    return {
+      kinds: [
+        { fields: [{ id: "level", init: 0, t: "f64" }], id: "cell", patch: true },
+        { fields: [{ id: "steps", init: 0, t: "f64" }], id: "walker", patch: false },
+      ],
+      layers: [
+        { field: "level", kind: "cell", label: "Level", palette: "sequential", range: [0, 1] },
+      ],
+      params: [],
+      space: { columns: SIDE, edge: "torus", rows: SIDE, shape: "hex" },
+    };
+  }
   const size = { k: "param", name: "size" };
 
   return {
@@ -79,15 +93,32 @@ function walkedSpace(space: WalkedSpace, axes: number): Record<string, unknown> 
 }
 
 /**
- * A program whose walkers each step one unit along the first axis every tick with their pens down, one walker per row, so they draw a line along every row and cross the seam once in eight ticks: on a lattice a step is a cell, and on the bins of a continuous space half a bin. With one axis every walker walks the one row.
- * @param axes - The number of axes, one or more.
+ * Where a walker of {@link walkingProgram} starts: the first cell of its row, half a step into a continuous space, or the centre of the first cell of a hexagonal lattice's row, which each row shifts half a cell along the first axis.
+ * @param space - The space walked.
+ * @param axes - Its number of axes.
+ * @param row - The walker's row.
+ * @returns The position.
+ */
+function startOf(space: WalkedSpace, axes: number, row: number): unknown {
+  if (space === "hex") {
+    return { cell: row * SIDE, k: "centreOf" };
+  }
+  const first = space === "bins" ? HALF_STEP : 0;
+
+  return {
+    coords: [first, row, ...Array.from({ length: axes - 2 }, () => ROW)].slice(0, axes),
+    k: "pos",
+  };
+}
+
+/**
+ * A program whose walkers each step along the first axis every tick with their pens down, one walker per row, so they draw a line along every row and cross the seam once in eight ticks: on a lattice a step is one unit and a cell, on the bins of a continuous space one unit and half a bin, and on a hexagonal lattice the square root of three units and the next cell of the row. With one axis every walker walks the one row.
+ * @param axes - The number of axes, one or more, and two for a hexagonal lattice.
  * @param space - The space walked.
  * @returns The TypeScript program.
  */
 export function walkingProgram(axes: number, space: WalkedSpace): string {
-  const first = space === "bins" ? HALF_STEP : 0;
-  const start = (row: number): number[] =>
-    [first, row, ...Array.from({ length: axes - 2 }, () => ROW)].slice(0, axes);
+  const step = space === "hex" ? HEX_COLUMN_SPACING : 1;
 
   return printTypeScript(
     valid({
@@ -109,7 +140,9 @@ export function walkingProgram(axes: number, space: WalkedSpace): string {
               k: "move",
               to: {
                 coords: Array.from({ length: axes }, (_, axis) =>
-                  axis === 0 ? { a: coordinate(0), b: 1, k: "arith", op: "+" } : coordinate(axis),
+                  axis === 0
+                    ? { a: coordinate(0), b: step, k: "arith", op: "+" }
+                    : coordinate(axis),
                 ),
                 k: "pos",
               },
@@ -122,7 +155,7 @@ export function walkingProgram(axes: number, space: WalkedSpace): string {
       ],
       setup: {
         body: Array.from({ length: SIDE }, (_, row) => ({
-          at: { coords: start(row), k: "pos" },
+          at: startOf(space, axes, row),
           fields: [],
           k: "spawn",
           kind: "walker",
