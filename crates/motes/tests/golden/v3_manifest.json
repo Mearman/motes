@@ -13,6 +13,7 @@
             "slots": "d328b8bdb8d45779"
           }
         ],
+        "digest": "4cd11832354567d6",
         "metrics": {
           "foodCarried": {
             "bits": "4008000000000000",
@@ -42,6 +43,7 @@
             "slots": "d328b8bdb8d45779"
           }
         ],
+        "digest": "ca5e4f8631d566b3",
         "metrics": {
           "foodCarried": {
             "bits": "0000000000000000",
@@ -71,6 +73,7 @@
             "slots": "d328b8bdb8d45779"
           }
         ],
+        "digest": "585235250468aba4",
         "metrics": {
           "foodCarried": {
             "bits": "4000000000000000",
@@ -102,6 +105,7 @@
             "slots": "b90557cfd5e83390"
           }
         ],
+        "digest": "13ba4f60b55b4d85",
         "metrics": {
           "delivered": {
             "bits": "40172d6400000000",
@@ -139,6 +143,7 @@
             "slots": "b90557cfd5e83390"
           }
         ],
+        "digest": "32b6480c0d25acbe",
         "metrics": {
           "delivered": {
             "bits": "401a7d5400000000",
@@ -176,6 +181,7 @@
             "slots": "b90557cfd5e83390"
           }
         ],
+        "digest": "687c7fe6821744ae",
         "metrics": {
           "delivered": {
             "bits": "40119edc00000000",
@@ -215,6 +221,7 @@
             "slots": "fdddbbfff8966ed6"
           }
         ],
+        "digest": "f1a6344d53009353",
         "metrics": {
           "airborne": {
             "bits": "4048200000000000",
@@ -264,6 +271,7 @@
             "slots": "e580f04d4498a727"
           }
         ],
+        "digest": "27a65aade18b8eba",
         "metrics": {
           "airborne": {
             "bits": "404be00000000000",
@@ -313,6 +321,7 @@
             "slots": "128eb5a92f6eb234"
           }
         ],
+        "digest": "258dc977ec53f44b",
         "metrics": {
           "airborne": {
             "bits": "4045a00000000000",
@@ -354,6 +363,7 @@
     "erosion": {
       "1": {
         "agents": [],
+        "digest": "5916d235f847317c",
         "metrics": {
           "drained": {
             "bits": "40a3e2fc6c000000",
@@ -393,6 +403,7 @@
       },
       "2": {
         "agents": [],
+        "digest": "dd33f77e359323e0",
         "metrics": {
           "drained": {
             "bits": "40a2e3aa9a000000",
@@ -432,6 +443,7 @@
       },
       "3": {
         "agents": [],
+        "digest": "070b583a8d389d8e",
         "metrics": {
           "drained": {
             "bits": "40a42dad1e000000",
@@ -483,6 +495,7 @@
             "slots": "1a2705f263506a3d"
           }
         ],
+        "digest": "1400d6841ad52d2c",
         "metrics": {
           "mean_trait": {
             "bits": "3fde9615a563ff9f",
@@ -512,6 +525,7 @@
             "slots": "4e752bf3eaef80cf"
           }
         ],
+        "digest": "a080666b2676b8d1",
         "metrics": {
           "mean_trait": {
             "bits": "3fdf1303d190c3d2",
@@ -541,6 +555,7 @@
             "slots": "a7cf3f51d2bde189"
           }
         ],
+        "digest": "ebdac80eb19cb48b",
         "metrics": {
           "mean_trait": {
             "bits": "3fdf2a414b0838ad",
@@ -562,6 +577,7 @@
     "fire-succession": {
       "1": {
         "agents": [],
+        "digest": "2842ef2617bbaabf",
         "metrics": {
           "burning": {
             "bits": "0000000000000000",
@@ -593,6 +609,7 @@
       },
       "2": {
         "agents": [],
+        "digest": "980ff7c0eea1c560",
         "metrics": {
           "burning": {
             "bits": "0000000000000000",
@@ -624,6 +641,7 @@
       },
       "3": {
         "agents": [],
+        "digest": "d0568705c4e053ba",
         "metrics": {
           "burning": {
             "bits": "0000000000000000",
@@ -667,6 +685,7 @@
             "slots": "bb3ed48290314bf0"
           }
         ],
+        "digest": "12f25527a07b5963",
         "metrics": {
           "flocks": {
             "bits": "4000000000000000",
@@ -696,6 +715,7 @@
             "slots": "bb3ed48290314bf0"
           }
         ],
+        "digest": "ad520cb69e1529af",
         "metrics": {
           "flocks": {
             "bits": "4000000000000000",
@@ -725,6 +745,7 @@
             "slots": "bb3ed48290314bf0"
           }
         ],
+        "digest": "f601d9b729416283",
         "metrics": {
           "flocks": {
             "bits": "3ff0000000000000",
@@ -746,6 +767,7 @@
     "forest-fire": {
       "1": {
         "agents": [],
+        "digest": "febcd55fa1952127",
         "metrics": {
           "burning": {
             "bits": "0000000000000000",
@@ -765,6 +787,7 @@
       },
       "2": {
         "agents": [],
+        "digest": "55473127d91285b9",
         "metrics": {
           "burning": {
             "bits": "403c000000000000",
@@ -784,6 +807,7 @@
       },
       "3": {
         "agents": [],
+        "digest": "bec6fc2d80daf926",
         "metrics": {
           "burning": {
             "bits": "4018000000000000",
@@ -805,6 +829,7 @@
     "heat-diffusion": {
       "1": {
         "agents": [],
+        "digest": "26c99dfad0a85873",
         "metrics": {
           "coolest": {
             "bits": "3fd3400000000000",
@@ -828,6 +853,7 @@
       },
       "2": {
         "agents": [],
+        "digest": "495b3bfb2a7d4a93",
         "metrics": {
           "coolest": {
             "bits": "3fd3400000000000",
@@ -851,6 +877,7 @@
       },
       "3": {
         "agents": [],
+        "digest": "b8729fc3f96ae77e",
         "metrics": {
           "coolest": {
             "bits": "3fd3400000000000",
@@ -886,6 +913,7 @@
             "slots": "013391d1a4d3b8d0"
           }
         ],
+        "digest": "660d53b1117ba3e4",
         "metrics": {
           "meanTemperature": {
             "bits": "40542630b6df184a",
@@ -911,6 +939,7 @@
             "slots": "013391d1a4d3b8d0"
           }
         ],
+        "digest": "b6f219506d78fa66",
         "metrics": {
           "meanTemperature": {
             "bits": "4053b432f6ffae4c",
@@ -936,6 +965,7 @@
             "slots": "013391d1a4d3b8d0"
           }
         ],
+        "digest": "b7a2836cb8dd4d4f",
         "metrics": {
           "meanTemperature": {
             "bits": "40506769672c5cf7",
@@ -999,6 +1029,7 @@
             "slots": "20062299e1827990"
           }
         ],
+        "digest": "5dc102782af56505",
         "metrics": {
           "active_segments": {
             "bits": "0000000000000000",
@@ -1116,6 +1147,7 @@
             "slots": "20062299e1827990"
           }
         ],
+        "digest": "323145ba43d9c93e",
         "metrics": {
           "active_segments": {
             "bits": "0000000000000000",
@@ -1233,6 +1265,7 @@
             "slots": "20062299e1827990"
           }
         ],
+        "digest": "cd12c805db6db007",
         "metrics": {
           "active_segments": {
             "bits": "0000000000000000",
@@ -1306,6 +1339,7 @@
     "life": {
       "1": {
         "agents": [],
+        "digest": "e4ed89a32198c55a",
         "metrics": {
           "alive": {
             "bits": "4072d00000000000",
@@ -1321,6 +1355,7 @@
       },
       "2": {
         "agents": [],
+        "digest": "1caadeb380e70e8e",
         "metrics": {
           "alive": {
             "bits": "406de00000000000",
@@ -1336,6 +1371,7 @@
       },
       "3": {
         "agents": [],
+        "digest": "dfaebaecc46ff7f2",
         "metrics": {
           "alive": {
             "bits": "4073000000000000",
@@ -1353,6 +1389,7 @@
     "life-cubic": {
       "1": {
         "agents": [],
+        "digest": "bd04cc6b8dfaa8bc",
         "metrics": {
           "alive": {
             "bits": "4042800000000000",
@@ -1368,6 +1405,7 @@
       },
       "2": {
         "agents": [],
+        "digest": "0fdfb589cea8bcbe",
         "metrics": {
           "alive": {
             "bits": "4026000000000000",
@@ -1383,6 +1421,7 @@
       },
       "3": {
         "agents": [],
+        "digest": "f211c566d72c0e3d",
         "metrics": {
           "alive": {
             "bits": "403f000000000000",
@@ -1400,6 +1439,7 @@
     "life-hypercubic": {
       "1": {
         "agents": [],
+        "digest": "7fd8c85d286c0922",
         "metrics": {
           "alive": {
             "bits": "407a700000000000",
@@ -1415,6 +1455,7 @@
       },
       "2": {
         "agents": [],
+        "digest": "ccde0a300018c377",
         "metrics": {
           "alive": {
             "bits": "407a000000000000",
@@ -1430,6 +1471,7 @@
       },
       "3": {
         "agents": [],
+        "digest": "e4d3c5d45b2b982c",
         "metrics": {
           "alive": {
             "bits": "407be00000000000",
@@ -1447,6 +1489,7 @@
     "light-competition": {
       "1": {
         "agents": [],
+        "digest": "f404de4a396231b2",
         "metrics": {
           "air": {
             "bits": "4089306bd0000000",
@@ -1490,6 +1533,7 @@
       },
       "2": {
         "agents": [],
+        "digest": "e5a3e91ce5ce04ec",
         "metrics": {
           "air": {
             "bits": "40865014a0000000",
@@ -1533,6 +1577,7 @@
       },
       "3": {
         "agents": [],
+        "digest": "4a9d96957643b432",
         "metrics": {
           "air": {
             "bits": "4089fe4118000000",
@@ -1588,6 +1633,7 @@
             "slots": "bb3ed48290314bf0"
           }
         ],
+        "digest": "3577258929d56c4d",
         "metrics": {
           "contacts": {
             "bits": "4052800000000000",
@@ -1617,6 +1663,7 @@
             "slots": "bb3ed48290314bf0"
           }
         ],
+        "digest": "17ebb5b172637528",
         "metrics": {
           "contacts": {
             "bits": "4057000000000000",
@@ -1646,6 +1693,7 @@
             "slots": "bb3ed48290314bf0"
           }
         ],
+        "digest": "6591a9e78be3c29b",
         "metrics": {
           "contacts": {
             "bits": "4051800000000000",
@@ -1667,6 +1715,7 @@
     "percolation": {
       "1": {
         "agents": [],
+        "digest": "1cd81aa5884c8ed2",
         "metrics": {
           "clusters": {
             "bits": "4058400000000000",
@@ -1690,6 +1739,7 @@
       },
       "2": {
         "agents": [],
+        "digest": "deebd07be13126ef",
         "metrics": {
           "clusters": {
             "bits": "4053800000000000",
@@ -1713,6 +1763,7 @@
       },
       "3": {
         "agents": [],
+        "digest": "e9edb4a8b16baf35",
         "metrics": {
           "clusters": {
             "bits": "4053800000000000",
@@ -1748,6 +1799,7 @@
             "slots": "8a6ae87d12a844ec"
           }
         ],
+        "digest": "6319a6aedd886f3f",
         "metrics": {
           "appetite": {
             "bits": "3ffa3e9e6374075e",
@@ -1797,6 +1849,7 @@
             "slots": "48c8fd4c5d932b5d"
           }
         ],
+        "digest": "e900a3b65d098c60",
         "metrics": {
           "appetite": {
             "bits": "3ff0f02806abc74c",
@@ -1846,6 +1899,7 @@
             "slots": "93003f7c21841069"
           }
         ],
+        "digest": "472937590bcaeaeb",
         "metrics": {
           "appetite": {
             "bits": "3ff88a9622a588a9",
@@ -1906,6 +1960,7 @@
             "slots": "44ff10146b8609f0"
           }
         ],
+        "digest": "220cc1db3263939e",
         "metrics": {
           "grass": {
             "bits": "4085b00000000000",
@@ -1944,6 +1999,7 @@
             "slots": "91e214bff7e451bf"
           }
         ],
+        "digest": "5f2b59dedd3b769a",
         "metrics": {
           "grass": {
             "bits": "4087a00000000000",
@@ -1982,6 +2038,7 @@
             "slots": "131e13328f0fb3ec"
           }
         ],
+        "digest": "25dd0f6be431b2de",
         "metrics": {
           "grass": {
             "bits": "4081580000000000",
@@ -2013,6 +2070,7 @@
             "slots": "413ac8dcb9ecfa2d"
           }
         ],
+        "digest": "239fcfc3b3f446e4",
         "metrics": {
           "grass": {
             "bits": "4075b00000000000",
@@ -2038,6 +2096,7 @@
             "slots": "d6ed3558edf809b2"
           }
         ],
+        "digest": "25ca443f719281d4",
         "metrics": {
           "grass": {
             "bits": "4073600000000000",
@@ -2063,6 +2122,7 @@
             "slots": "92d5063ead5d4041"
           }
         ],
+        "digest": "477dc0895ef3fb63",
         "metrics": {
           "grass": {
             "bits": "4074500000000000",
@@ -2080,6 +2140,7 @@
     "rain-flow": {
       "1": {
         "agents": [],
+        "digest": "61de6cd9a0908e4b",
         "metrics": {
           "deepest": {
             "bits": "3fffdaf000000000",
@@ -2111,6 +2172,7 @@
       },
       "2": {
         "agents": [],
+        "digest": "1f811b8e8175d803",
         "metrics": {
           "deepest": {
             "bits": "4007037800000000",
@@ -2142,6 +2204,7 @@
       },
       "3": {
         "agents": [],
+        "digest": "fad118df48f94416",
         "metrics": {
           "deepest": {
             "bits": "4003691800000000",
@@ -2175,6 +2238,7 @@
     "reaction-diffusion": {
       "1": {
         "agents": [],
+        "digest": "ceb1a6c2adeac870",
         "metrics": {
           "meanU": {
             "bits": "3fef049c354c622e",
@@ -2194,6 +2258,7 @@
       },
       "2": {
         "agents": [],
+        "digest": "64eab7b85f80bdeb",
         "metrics": {
           "meanU": {
             "bits": "3fef04b170be91b0",
@@ -2213,6 +2278,7 @@
       },
       "3": {
         "agents": [],
+        "digest": "d30030ffc1458a48",
         "metrics": {
           "meanU": {
             "bits": "3fef04c41bcd3030",
@@ -2234,6 +2300,7 @@
     "reservoir-valley": {
       "1": {
         "agents": [],
+        "digest": "774a9cdf68ffd2e3",
         "metrics": {
           "drained": {
             "bits": "405424bd00000000",
@@ -2265,6 +2332,7 @@
       },
       "2": {
         "agents": [],
+        "digest": "974407e28c70cb0f",
         "metrics": {
           "drained": {
             "bits": "4054bf0f00000000",
@@ -2296,6 +2364,7 @@
       },
       "3": {
         "agents": [],
+        "digest": "7ca757a0b3a9443b",
         "metrics": {
           "drained": {
             "bits": "4054c98e40000000",
@@ -2329,6 +2398,7 @@
     "sandpile": {
       "1": {
         "agents": [],
+        "digest": "b3cfa60cb5f36834",
         "metrics": {
           "avalanche": {
             "bits": "3ff0000000000000",
@@ -2352,6 +2422,7 @@
       },
       "2": {
         "agents": [],
+        "digest": "9b5e5b80b81b86d4",
         "metrics": {
           "avalanche": {
             "bits": "4000000000000000",
@@ -2375,6 +2446,7 @@
       },
       "3": {
         "agents": [],
+        "digest": "d81a39f18dc2880d",
         "metrics": {
           "avalanche": {
             "bits": "4014000000000000",
@@ -2410,6 +2482,7 @@
             "slots": "17f048666d18a2ff"
           }
         ],
+        "digest": "015703b39e92ada6",
         "metrics": {
           "clumping": {
             "bits": "3fe0941b659e37a8",
@@ -2443,6 +2516,7 @@
             "slots": "0cddbef73b560597"
           }
         ],
+        "digest": "ff576a41da76ea81",
         "metrics": {
           "clumping": {
             "bits": "3fe0826b4815e9c2",
@@ -2476,6 +2550,7 @@
             "slots": "76d86d816097ab9b"
           }
         ],
+        "digest": "6dd454ee0a3b5e8d",
         "metrics": {
           "clumping": {
             "bits": "3fe0855a096ca471",
@@ -2501,6 +2576,7 @@
     "segregation": {
       "1": {
         "agents": [],
+        "digest": "ebc3cee8d3006e07",
         "metrics": {
           "agents": {
             "bits": "408cf00000000000",
@@ -2520,6 +2596,7 @@
       },
       "2": {
         "agents": [],
+        "digest": "7ce35bba952d6c42",
         "metrics": {
           "agents": {
             "bits": "408ca80000000000",
@@ -2539,6 +2616,7 @@
       },
       "3": {
         "agents": [],
+        "digest": "10d41d6f1f46541d",
         "metrics": {
           "agents": {
             "bits": "408c900000000000",
@@ -2570,6 +2648,7 @@
             "slots": "fafbce225ba8f910"
           }
         ],
+        "digest": "d70f46659702c5df",
         "metrics": {
           "largestAggregate": {
             "bits": "3fd0000000000000",
@@ -2595,6 +2674,7 @@
             "slots": "fafbce225ba8f910"
           }
         ],
+        "digest": "838eed91daa360d1",
         "metrics": {
           "largestAggregate": {
             "bits": "3fd0cccccccccccd",
@@ -2620,6 +2700,7 @@
             "slots": "fafbce225ba8f910"
           }
         ],
+        "digest": "db6a9cc22077808b",
         "metrics": {
           "largestAggregate": {
             "bits": "3fd3333333333333",
@@ -2647,6 +2728,7 @@
             "slots": "5f0eefe9d226adf9"
           }
         ],
+        "digest": "3cf6d9be66a0a7fd",
         "metrics": {
           "gini": {
             "bits": "3fd73145b3744d1c",
@@ -2680,6 +2762,7 @@
             "slots": "f153eb9e4833df20"
           }
         ],
+        "digest": "7597919ca8d0b721",
         "metrics": {
           "gini": {
             "bits": "3fd9b9ea995fafa8",
@@ -2713,6 +2796,7 @@
             "slots": "ed3ce51aab100d00"
           }
         ],
+        "digest": "2585bb072eff21e5",
         "metrics": {
           "gini": {
             "bits": "3fd8433434515a00",
@@ -2748,6 +2832,7 @@
             "slots": "013391d1a4d3b8d0"
           }
         ],
+        "digest": "6ee35473a5ae7c3b",
         "metrics": {
           "chips": {
             "bits": "4060800000000000",
@@ -2777,6 +2862,7 @@
             "slots": "013391d1a4d3b8d0"
           }
         ],
+        "digest": "c7351664c6e2fe37",
         "metrics": {
           "chips": {
             "bits": "4059c00000000000",
@@ -2806,6 +2892,7 @@
             "slots": "013391d1a4d3b8d0"
           }
         ],
+        "digest": "a8656063a27d063a",
         "metrics": {
           "chips": {
             "bits": "405d800000000000",
@@ -2837,6 +2924,7 @@
             "slots": "20062299e1827990"
           }
         ],
+        "digest": "3b38ee37bd00e229",
         "metrics": {
           "deepest": {
             "bits": "4008000000000000",
@@ -2866,6 +2954,7 @@
             "slots": "20062299e1827990"
           }
         ],
+        "digest": "a9979aaeeb0a1433",
         "metrics": {
           "deepest": {
             "bits": "400a000000000000",
@@ -2895,6 +2984,7 @@
             "slots": "20062299e1827990"
           }
         ],
+        "digest": "ccf4135514819e32",
         "metrics": {
           "deepest": {
             "bits": "4002000000000000",
@@ -2916,6 +3006,7 @@
     "traffic": {
       "1": {
         "agents": [],
+        "digest": "acb050db49c92cb2",
         "metrics": {
           "cars": {
             "bits": "4034000000000000",
@@ -2939,6 +3030,7 @@
       },
       "2": {
         "agents": [],
+        "digest": "34c73befaf5a5269",
         "metrics": {
           "cars": {
             "bits": "4034000000000000",
@@ -2962,6 +3054,7 @@
       },
       "3": {
         "agents": [],
+        "digest": "540b9f30e5e69114",
         "metrics": {
           "cars": {
             "bits": "4034000000000000",
@@ -2997,6 +3090,7 @@
             "slots": "401e715097b12d90"
           }
         ],
+        "digest": "c76faccf6cf66363",
         "metrics": {
           "explored": {
             "bits": "408f000000000000",
@@ -3022,6 +3116,7 @@
             "slots": "401e715097b12d90"
           }
         ],
+        "digest": "4a7da9c87a1f5012",
         "metrics": {
           "explored": {
             "bits": "408ea80000000000",
@@ -3047,6 +3142,7 @@
             "slots": "401e715097b12d90"
           }
         ],
+        "digest": "ea8178ed12dee98f",
         "metrics": {
           "explored": {
             "bits": "408ec80000000000",
@@ -3064,6 +3160,7 @@
     "virus": {
       "1": {
         "agents": [],
+        "digest": "2314543e51bd25d3",
         "metrics": {
           "attack_rate": {
             "bits": "3fedd70a3d70a3d7",
@@ -3091,6 +3188,7 @@
       },
       "2": {
         "agents": [],
+        "digest": "d8211e91f27a3947",
         "metrics": {
           "attack_rate": {
             "bits": "3fedc28f5c28f5c3",
@@ -3118,6 +3216,7 @@
       },
       "3": {
         "agents": [],
+        "digest": "c6a1f87413e2511a",
         "metrics": {
           "attack_rate": {
             "bits": "3fef70a3d70a3d71",
@@ -3147,6 +3246,7 @@
     "voting": {
       "1": {
         "agents": [],
+        "digest": "a34879c12fa185f7",
         "metrics": {
           "consensus": {
             "bits": "0000000000000000",
@@ -3166,6 +3266,7 @@
       },
       "2": {
         "agents": [],
+        "digest": "73a26745622ae97c",
         "metrics": {
           "consensus": {
             "bits": "0000000000000000",
@@ -3185,6 +3286,7 @@
       },
       "3": {
         "agents": [],
+        "digest": "db2c408597777e51",
         "metrics": {
           "consensus": {
             "bits": "0000000000000000",
@@ -3206,6 +3308,7 @@
     "watershed": {
       "1": {
         "agents": [],
+        "digest": "c3fdc99e39dbc2d2",
         "metrics": {
           "basins": {
             "bits": "4042000000000000",
@@ -3241,6 +3344,7 @@
       },
       "2": {
         "agents": [],
+        "digest": "f89e61a137f7adb7",
         "metrics": {
           "basins": {
             "bits": "4042800000000000",
@@ -3276,6 +3380,7 @@
       },
       "3": {
         "agents": [],
+        "digest": "607ae15d4bf4be64",
         "metrics": {
           "basins": {
             "bits": "4044000000000000",
