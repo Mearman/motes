@@ -35,28 +35,66 @@ function valid(raw: unknown): MotesDocument {
   return result.document;
 }
 
+/** The side of a bin of the continuous space the walkers of {@link walkingProgram} walk over, which is not one, so the space's coordinates and its bins are different units. */
+const BIN = 2;
+/** Where the walkers on a continuous space start along the first axis: half a step in, so a step never ends on a bin's edge. */
+const HALF_STEP = 0.5;
+
 /**
- * A program whose walkers each step one cell across a torus of some axes every tick with their pens down, one walker per row, so they draw a line along every row and cross the seam.
- * @param axes - The number of axes, two or more.
+ * The space the walkers of {@link walkingProgram} walk: a torus lattice, or a wrapped continuous space as long along each axis as the lattice, drawn as its bins.
+ */
+export type WalkedSpace = "lattice" | "bins";
+
+/**
+ * The space declaration and the kinds and layer that show it, for walkers on a space.
+ * @param space - The space.
+ * @param axes - Its number of axes.
+ * @returns The parts of the document.
+ */
+function walkedSpace(space: WalkedSpace, axes: number): Record<string, unknown> {
+  if (space === "bins") {
+    // A continuous space has no anchored kind, so the layer is of a field of the walkers, which a bin shows the mean of.
+    return {
+      kinds: [{ fields: [{ id: "steps", init: 0, t: "f64" }], id: "walker", patch: false }],
+      layers: [
+        { field: "steps", kind: "walker", label: "Steps", palette: "sequential", range: [0, 1] },
+      ],
+      params: [],
+      space: { bin: BIN, dimensions: axes, edge: "torus", extent: SIDE, shape: "continuous" },
+    };
+  }
+  const size = { k: "param", name: "size" };
+
+  return {
+    kinds: [
+      { fields: [{ id: "level", init: 0, t: "f64" }], id: "cell", patch: true },
+      { fields: [{ id: "steps", init: 0, t: "f64" }], id: "walker", patch: false },
+    ],
+    layers: [
+      { field: "level", kind: "cell", label: "Level", palette: "sequential", range: [0, 1] },
+    ],
+    params: [{ def: SIDE, id: "size", max: SIDE + 2, min: SIDE, t: "int" }],
+    space: { edge: "torus", nbr: "moore", sizes: Array.from({ length: axes }, () => size) },
+  };
+}
+
+/**
+ * A program whose walkers each step one unit along the first axis every tick with their pens down, one walker per row, so they draw a line along every row and cross the seam once in eight ticks: on a lattice a step is a cell, and on the bins of a continuous space half a bin. With one axis every walker walks the one row.
+ * @param axes - The number of axes, one or more.
+ * @param space - The space walked.
  * @returns The TypeScript program.
  */
-export function walkingProgram(axes: number): string {
-  const size = { k: "param", name: "size" };
-  const start = (row: number): number[] => [0, row, ...Array.from({ length: axes - 2 }, () => ROW)];
+export function walkingProgram(axes: number, space: WalkedSpace): string {
+  const first = space === "bins" ? HALF_STEP : 0;
+  const start = (row: number): number[] =>
+    [first, row, ...Array.from({ length: axes - 2 }, () => ROW)].slice(0, axes);
 
   return printTypeScript(
     valid({
       agentLayers: [{ colour: { by: "class", class: 1 }, kind: "walker", label: "Walkers" }],
-      kinds: [
-        { fields: [{ id: "level", init: 0, t: "f64" }], id: "cell", patch: true },
-        { fields: [{ id: "steps", init: 0, t: "f64" }], id: "walker", patch: false },
-      ],
-      layers: [
-        { field: "level", kind: "cell", label: "Level", palette: "sequential", range: [0, 1] },
-      ],
+      ...walkedSpace(space, axes),
       metrics: [{ e: { k: "count", kind: "walker" }, id: "walkers" }],
       name: "pens",
-      params: [{ def: SIDE, id: "size", max: SIDE + 2, min: SIDE, t: "int" }],
       rules: [
         {
           body: [
@@ -91,17 +129,25 @@ export function walkingProgram(axes: number): string {
         })),
         salt: 1,
       },
-      space: { edge: "torus", nbr: "moore", sizes: Array.from({ length: axes }, () => size) },
       v: 1,
     }),
   ).text;
 }
 
+/** The cells of the network the walkers of {@link neighbourProgram} walk. */
+const NODES = SIDE * 2;
+
 /**
- * A program whose walkers step to a neighbouring cell of a geodesic sphere every tick with their pens down.
+ * The space the walkers of {@link neighbourProgram} walk: a geodesic sphere, or a ring network of nodes each linked to its two neighbours, drawn as a strip of its cells.
+ */
+export type NeighbouredSpace = "sphere" | "network";
+
+/**
+ * A program whose walkers step to a neighbouring cell of a space every tick with their pens down.
+ * @param space - The space walked.
  * @returns The TypeScript program.
  */
-export function sphereProgram(): string {
+export function neighbourProgram(space: NeighbouredSpace): string {
   return printTypeScript(
     valid({
       agentLayers: [{ colour: { by: "class", class: 1 }, kind: "walker", label: "Walkers" }],
@@ -114,7 +160,7 @@ export function sphereProgram(): string {
       ],
       metrics: [{ e: { k: "count", kind: "walker" }, id: "walkers" }],
       name: "pens",
-      params: [{ def: 2, id: "frequency", max: SIDE, min: 1, t: "int" }],
+      params: space === "sphere" ? [{ def: 2, id: "frequency", max: SIDE, min: 1, t: "int" }] : [],
       rules: [
         {
           body: [
@@ -138,7 +184,10 @@ export function sphereProgram(): string {
         })),
         salt: 1,
       },
-      space: { frequency: { k: "param", name: "frequency" }, shape: "sphere" },
+      space:
+        space === "sphere"
+          ? { frequency: { k: "param", name: "frequency" }, shape: "sphere" }
+          : { nodes: NODES, reach: 1, rewiring: 0, salt: 1, shape: "smallWorld" },
       v: 1,
     }),
   ).text;
