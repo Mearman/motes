@@ -5,269 +5,269 @@
     "webkit": 0.8
   },
   "agents.e2e.spec.ts › a link hiding an agent layer the model does not have still opens with every layer drawn": {
-    "chromium": 1.8,
-    "firefox": 4.1,
+    "chromium": 1.9,
+    "firefox": 3.7,
     "webkit": 4.7
   },
   "agents.e2e.spec.ts › a model without free motes draws no agent overlay and says so": {
     "chromium": 1.8,
-    "firefox": 5.4,
-    "webkit": 2.8
+    "firefox": 4.9,
+    "webkit": 2.6
   },
   "agents.e2e.spec.ts › ant-foraging draws its agents over the patches and keeps each layer's switch in the address": {
-    "chromium": 5.7,
-    "firefox": 11.2,
+    "chromium": 5.8,
+    "firefox": 10.5,
     "webkit": 11.7
   },
   "agents.e2e.spec.ts › flocking draws its agents over the patches and keeps each layer's switch in the address": {
-    "chromium": 6.3,
+    "chromium": 5.7,
     "firefox": 11.2,
     "webkit": 12
   },
   "agents.e2e.spec.ts › models with and without agents fit the screen: narrow-dark": {
-    "chromium": 5.3,
+    "chromium": 5.2,
     "firefox": 8.6,
     "webkit": 9.5
   },
   "agents.e2e.spec.ts › models with and without agents fit the screen: narrow-light": {
-    "chromium": 4.9,
-    "firefox": 10.9,
-    "webkit": 9.8
+    "chromium": 4.8,
+    "firefox": 9.4,
+    "webkit": 9.7
   },
   "agents.e2e.spec.ts › models with and without agents fit the screen: wide-dark": {
     "chromium": 7,
-    "firefox": 12.7,
-    "webkit": 13.8
+    "firefox": 12.2,
+    "webkit": 14.4
   },
   "agents.e2e.spec.ts › models with and without agents fit the screen: wide-light": {
     "chromium": 6.9,
-    "firefox": 12.5,
-    "webkit": 14.3
+    "firefox": 12,
+    "webkit": 15.8
   },
   "agents.e2e.spec.ts › planet draws its agents over the patches and keeps each layer's switch in the address": {
     "chromium": 5.9,
-    "firefox": 10.4,
-    "webkit": 12.4
+    "firefox": 9.8,
+    "webkit": 14.3
   },
   "agents.e2e.spec.ts › predator-prey draws its agents over the patches and keeps each layer's switch in the address": {
-    "chromium": 6.2,
-    "firefox": 11.7,
+    "chromium": 5.8,
+    "firefox": 10.8,
     "webkit": 10.4
   },
   "agents.e2e.spec.ts › the keyboard switches an agent layer off and on": {
-    "chromium": 2.6,
+    "chromium": 2.4,
     "firefox": 5.4,
-    "webkit": 3.7
+    "webkit": 3.6
   },
   "block-editor-ux.e2e.spec.ts › Ctrl+F with the focus in the block editor opens the search": {
-    "chromium": 4.5,
-    "firefox": 6.5,
+    "chromium": 5,
+    "firefox": 6,
     "webkit": 10
   },
   "block-editor-ux.e2e.spec.ts › a block dragged from the toolbox into a rule joins the program and undo takes it out": {
     "chromium": 7.5,
-    "firefox": 10.4,
+    "firefox": 9.4,
     "webkit": 14.5
   },
   "block-editor-ux.e2e.spec.ts › a block dragged from the toolbox lands in the workspace and undo takes it away": {
-    "chromium": 5,
-    "firefox": 7,
-    "webkit": 14
+    "chromium": 4.8,
+    "firefox": 6.8,
+    "webkit": 13.4
   },
   "block-editor-ux.e2e.spec.ts › find opens a search over the blocks, marks the blocks whose text matches and no others, and closes with Escape": {
-    "chromium": 3.9,
-    "firefox": 8,
-    "webkit": 9.8
+    "chromium": 4.3,
+    "firefox": 7.6,
+    "webkit": 9.3
   },
   "block-editor-ux.e2e.spec.ts › the Find tool is reached with Tab alone and opens the search with Enter": {
     "chromium": 3.6,
-    "firefox": 5.9,
+    "firefox": 6.1,
     "webkit": 7.8
   },
   "block-editor-ux.e2e.spec.ts › the blocks' text is readable at the first frame in the dark scheme": {
-    "chromium": 3.2,
-    "firefox": 6.4,
-    "webkit": 9
+    "chromium": 3.3,
+    "firefox": 6.3,
+    "webkit": 9.6
   },
   "block-editor-ux.e2e.spec.ts › the blocks' text is readable at the first frame in the light scheme": {
-    "chromium": 4.5,
-    "firefox": 5.9,
-    "webkit": 12.7
+    "chromium": 4.3,
+    "firefox": 5.5,
+    "webkit": 12.3
   },
   "block-editor-ux.e2e.spec.ts › the zoom buttons scale the blocks both ways and the centre button keeps them in view": {
-    "chromium": 5.9,
-    "firefox": 8.6,
-    "webkit": 14.8
+    "chromium": 6,
+    "firefox": 8.2,
+    "webkit": 15.3
   },
   "block-undo.e2e.spec.ts › a code edit keeps the undo of an edit made in the blocks": {
     "chromium": 4.9,
-    "firefox": 8.6,
-    "webkit": 13.1
+    "firefox": 7.7,
+    "webkit": 13.5
   },
   "blocks-drawing.e2e.spec.ts › the blocks workspace says it is being drawn exactly while it is hidden and inert, and is whole once it says it is not": {
-    "chromium": 4,
+    "chromium": 3.9,
     "firefox": 5.6,
-    "webkit": 6.8
+    "webkit": 7.1
   },
   "blocks-height.e2e.spec.ts › a bottom panel dragged below the blocks' least height shows the code and a button that gives the blocks their height back": {
-    "chromium": 5.9,
-    "firefox": 11.9,
-    "webkit": 13.2
+    "chromium": 5.5,
+    "firefox": 10.5,
+    "webkit": 13.6
   },
   "blocks-height.e2e.spec.ts › a first visit at 1024x768 in the dark scheme gives the blocks a usable height, or shows the code with a way to enlarge": {
-    "chromium": 4.5,
-    "firefox": 7.7,
-    "webkit": 9.3
+    "chromium": 4.3,
+    "firefox": 6.9,
+    "webkit": 8.1
   },
   "blocks-height.e2e.spec.ts › a first visit at 1024x768 in the light scheme gives the blocks a usable height, or shows the code with a way to enlarge": {
-    "chromium": 4.2,
-    "firefox": 8.1,
+    "chromium": 4.3,
+    "firefox": 7.9,
     "webkit": 8.2
   },
   "blocks-height.e2e.spec.ts › a first visit at 1280x720 in the dark scheme gives the blocks a usable height, or shows the code with a way to enlarge": {
-    "chromium": 4.2,
-    "firefox": 8,
-    "webkit": 8.1
+    "chromium": 4.3,
+    "firefox": 7.4,
+    "webkit": 7.9
   },
   "blocks-height.e2e.spec.ts › a first visit at 1280x720 in the light scheme gives the blocks a usable height, or shows the code with a way to enlarge": {
-    "chromium": 5.4,
-    "firefox": 7.9,
-    "webkit": 9.2
+    "chromium": 5.3,
+    "firefox": 7.2,
+    "webkit": 8.8
   },
   "blocks-height.e2e.spec.ts › a first visit at 1280x800 in the dark scheme gives the blocks a usable height, or shows the code with a way to enlarge": {
     "chromium": 4.4,
-    "firefox": 7.7,
-    "webkit": 9
+    "firefox": 7.1,
+    "webkit": 8.9
   },
   "blocks-height.e2e.spec.ts › a first visit at 1280x800 in the light scheme gives the blocks a usable height, or shows the code with a way to enlarge": {
-    "chromium": 4.7,
-    "firefox": 8.6,
+    "chromium": 4.3,
+    "firefox": 8.3,
     "webkit": 10.3
   },
   "blocks-loading.e2e.spec.ts › a status naming the blocks shows within a second of the blocks view opening, counts the hats and goes when the blocks are whole": {
-    "chromium": 8.5,
-    "firefox": 12.3,
+    "chromium": 8.1,
+    "firefox": 11.3,
     "webkit": 21.8
   },
   "blocks-loading.e2e.spec.ts › the loading status has no accessibility violation, contrast included, in the dark scheme": {
     "chromium": 5.1,
-    "firefox": 10.4,
+    "firefox": 10,
     "webkit": 10.9
   },
   "blocks-loading.e2e.spec.ts › the loading status has no accessibility violation, contrast included, in the light scheme": {
     "chromium": 5.4,
-    "firefox": 10.6,
-    "webkit": 9.8
+    "firefox": 10.1,
+    "webkit": 9.2
   },
   "blocks-loading.e2e.spec.ts › the loading status is visible when the browser draws with the user's own colours": {
     "chromium": 2.3,
     "firefox": 5.1,
-    "webkit": 4.4
+    "webkit": 4.6
   },
   "blocks-row-width.e2e.spec.ts › every model's first screen of blocks fits the Source panel's width at 1440x900 at the readable first-frame scale, each block drawn no more than its fitting needs": {
     "chromium": 50.5,
-    "firefox": 108.2,
-    "webkit": 148.9
+    "firefox": 95.4,
+    "webkit": 140.1
   },
   "blocks-row-width.e2e.spec.ts › every model's first screen of blocks fits the Source panel's width at 375x812 at the readable first-frame scale, each block drawn no more than its fitting needs": {
     "chromium": 50.3,
-    "firefox": 100.6,
-    "webkit": 120.3
+    "firefox": 86.9,
+    "webkit": 116.9
   },
   "blocks-scrollbar.e2e.spec.ts › the life blocks' first frame draws no scrollbar across a block's words while the pointer is elsewhere": {
     "chromium": 1.7,
-    "firefox": 3.5,
-    "webkit": 4.2
+    "firefox": 3.2,
+    "webkit": 4.1
   },
   "blocks-scrollbar.e2e.spec.ts › the life-cubic blocks' first frame draws no scrollbar across a block's words while the pointer is elsewhere": {
     "chromium": 2.4,
-    "firefox": 4.4,
-    "webkit": 4.9
+    "firefox": 4.3,
+    "webkit": 4.5
   },
   "blocks-sizes.e2e.spec.ts › a block dragged from the toolbox lands in the workspace, and undo and redo take it away and bring it back at 1024x768 in the dark scheme": {
-    "chromium": 5.7,
-    "firefox": 10.3,
-    "webkit": 15
+    "chromium": 5.8,
+    "firefox": 8.8,
+    "webkit": 13.8
   },
   "blocks-sizes.e2e.spec.ts › a block dragged from the toolbox lands in the workspace, and undo and redo take it away and bring it back at 1024x768 in the light scheme": {
-    "chromium": 5.8,
+    "chromium": 6.1,
     "firefox": 8.5,
-    "webkit": 11.7
+    "webkit": 11.4
   },
   "blocks-sizes.e2e.spec.ts › a block dragged from the toolbox lands in the workspace, and undo and redo take it away and bring it back at 1440x900 in the dark scheme": {
-    "chromium": 5.4,
-    "firefox": 9.4,
-    "webkit": 11.1
+    "chromium": 5.8,
+    "firefox": 8.6,
+    "webkit": 10.9
   },
   "blocks-sizes.e2e.spec.ts › a block dragged from the toolbox lands in the workspace, and undo and redo take it away and bring it back at 1440x900 in the light scheme": {
-    "chromium": 5.5,
+    "chromium": 5.4,
     "firefox": 8.1,
     "webkit": 12.8
   },
   "blocks-sizes.e2e.spec.ts › a block dragged from the toolbox lands in the workspace, and undo and redo take it away and bring it back at 375x812 in the dark scheme": {
-    "chromium": 5.2,
-    "firefox": 7.3,
-    "webkit": 7.9
+    "chromium": 5.1,
+    "firefox": 7.1,
+    "webkit": 7.2
   },
   "blocks-sizes.e2e.spec.ts › a block dragged from the toolbox lands in the workspace, and undo and redo take it away and bring it back at 375x812 in the light scheme": {
-    "chromium": 4.4,
-    "firefox": 8.1,
+    "chromium": 4.3,
+    "firefox": 7.8,
     "webkit": 9.2
   },
   "blocks-sizes.e2e.spec.ts › find marks a match and closes with Escape at 1024x768 in the dark scheme": {
-    "chromium": 4,
-    "firefox": 7.4,
-    "webkit": 10.2
+    "chromium": 4.1,
+    "firefox": 7.1,
+    "webkit": 9.7
   },
   "blocks-sizes.e2e.spec.ts › find marks a match and closes with Escape at 1024x768 in the light scheme": {
     "chromium": 4.9,
-    "firefox": 8.8,
+    "firefox": 7.9,
     "webkit": 9.9
   },
   "blocks-sizes.e2e.spec.ts › find marks a match and closes with Escape at 1440x900 in the dark scheme": {
-    "chromium": 3.9,
-    "firefox": 6.9,
+    "chromium": 3.2,
+    "firefox": 6.1,
     "webkit": 10.6
   },
   "blocks-sizes.e2e.spec.ts › find marks a match and closes with Escape at 1440x900 in the light scheme": {
     "chromium": 3.3,
-    "firefox": 7.9,
-    "webkit": 8.5
+    "firefox": 7.2,
+    "webkit": 9
   },
   "blocks-sizes.e2e.spec.ts › find marks a match and closes with Escape at 375x812 in the dark scheme": {
     "chromium": 3.2,
-    "firefox": 6,
-    "webkit": 6.8
+    "firefox": 5.9,
+    "webkit": 6.9
   },
   "blocks-sizes.e2e.spec.ts › find marks a match and closes with Escape at 375x812 in the light scheme": {
     "chromium": 3,
-    "firefox": 6.2,
-    "webkit": 8.5
+    "firefox": 5.9,
+    "webkit": 8.2
   },
   "blocks-sizes.e2e.spec.ts › no block is cut at the workspace's edge at 1024x768 in the dark scheme without a cue that there is more to scroll to": {
     "chromium": 3.1,
-    "firefox": 6.3,
+    "firefox": 5.9,
     "webkit": 7.4
   },
   "blocks-sizes.e2e.spec.ts › no block is cut at the workspace's edge at 1024x768 in the light scheme without a cue that there is more to scroll to": {
-    "chromium": 3.6,
-    "firefox": 8.1,
-    "webkit": 7.1
+    "chromium": 3.8,
+    "firefox": 7.8,
+    "webkit": 7.8
   },
   "blocks-sizes.e2e.spec.ts › no block is cut at the workspace's edge at 1440x900 in the dark scheme without a cue that there is more to scroll to": {
-    "chromium": 3.4,
-    "firefox": 5.6,
-    "webkit": 8.3
+    "chromium": 3,
+    "firefox": 5.4,
+    "webkit": 7.7
   },
   "blocks-sizes.e2e.spec.ts › no block is cut at the workspace's edge at 1440x900 in the light scheme without a cue that there is more to scroll to": {
     "chromium": 3.6,
-    "firefox": 6.4,
-    "webkit": 7.2
+    "firefox": 5.7,
+    "webkit": 6.9
   },
   "blocks-sizes.e2e.spec.ts › no block is cut at the workspace's edge at 375x812 in the dark scheme without a cue that there is more to scroll to": {
-    "chromium": 2.7,
+    "chromium": 2.6,
     "firefox": 5.5,
-    "webkit": 6.3
+    "webkit": 6.1
   },
   "blocks-sizes.e2e.spec.ts › no block is cut at the workspace's edge at 375x812 in the light scheme without a cue that there is more to scroll to": {
     "chromium": 2.4,
@@ -275,139 +275,139 @@
     "webkit": 6.5
   },
   "blocks-sizes.e2e.spec.ts › the blocks' type is readable at 1024x768 in the dark scheme": {
-    "chromium": 3.1,
-    "firefox": 5.2,
-    "webkit": 7.6
+    "chromium": 3.4,
+    "firefox": 4.8,
+    "webkit": 7.3
   },
   "blocks-sizes.e2e.spec.ts › the blocks' type is readable at 1024x768 in the light scheme": {
-    "chromium": 3.9,
-    "firefox": 5.7,
+    "chromium": 3.7,
+    "firefox": 5.4,
     "webkit": 8.6
   },
   "blocks-sizes.e2e.spec.ts › the blocks' type is readable at 1440x900 in the dark scheme": {
-    "chromium": 3.1,
+    "chromium": 2.9,
     "firefox": 6,
-    "webkit": 7.6
+    "webkit": 7.3
   },
   "blocks-sizes.e2e.spec.ts › the blocks' type is readable at 1440x900 in the light scheme": {
     "chromium": 2.9,
-    "firefox": 7.3,
-    "webkit": 7.4
+    "firefox": 6.6,
+    "webkit": 8.3
   },
   "blocks-sizes.e2e.spec.ts › the blocks' type is readable at 375x812 in the dark scheme": {
     "chromium": 2.5,
-    "firefox": 5.9,
+    "firefox": 5.4,
     "webkit": 5.4
   },
   "blocks-sizes.e2e.spec.ts › the blocks' type is readable at 375x812 in the light scheme": {
-    "chromium": 2.6,
+    "chromium": 2.7,
     "firefox": 5.3,
-    "webkit": 5.5
+    "webkit": 5.4
   },
   "blocks-sizes.e2e.spec.ts › the zoom buttons scale the blocks both ways at 1024x768 in the dark scheme": {
-    "chromium": 4.2,
-    "firefox": 10,
-    "webkit": 8.1
+    "chromium": 4,
+    "firefox": 8.8,
+    "webkit": 8.2
   },
   "blocks-sizes.e2e.spec.ts › the zoom buttons scale the blocks both ways at 1024x768 in the light scheme": {
-    "chromium": 4.7,
+    "chromium": 4.3,
     "firefox": 8.3,
-    "webkit": 9.2
+    "webkit": 8.4
   },
   "blocks-sizes.e2e.spec.ts › the zoom buttons scale the blocks both ways at 1440x900 in the dark scheme": {
     "chromium": 3.2,
-    "firefox": 7.4,
-    "webkit": 7.9
+    "firefox": 6.6,
+    "webkit": 8.2
   },
   "blocks-sizes.e2e.spec.ts › the zoom buttons scale the blocks both ways at 1440x900 in the light scheme": {
     "chromium": 4.5,
-    "firefox": 8.2,
-    "webkit": 10.4
+    "firefox": 7.9,
+    "webkit": 10.2
   },
   "blocks-sizes.e2e.spec.ts › the zoom buttons scale the blocks both ways at 375x812 in the dark scheme": {
-    "chromium": 3.8,
+    "chromium": 3.4,
     "firefox": 6,
-    "webkit": 8.4
+    "webkit": 7.9
   },
   "blocks-sizes.e2e.spec.ts › the zoom buttons scale the blocks both ways at 375x812 in the light scheme": {
     "chromium": 3.3,
     "firefox": 6.3,
-    "webkit": 7.2
+    "webkit": 6.2
   },
   "bottom-panel-limit.e2e.spec.ts › the bottom panel at its tallest leaves the world and the run controls room": {
-    "chromium": 2.4,
-    "firefox": 3.7,
-    "webkit": 4.4
+    "chromium": 2.3,
+    "firefox": 3.6,
+    "webkit": 4.2
   },
   "chrome-ux.e2e.spec.ts › a model page opens on a phone with no error shown and its panel tabs where they stay": {
-    "chromium": 1.8,
+    "chromium": 1.9,
     "firefox": 3.4,
-    "webkit": 3.7
+    "webkit": 3.6
   },
   "chrome-ux.e2e.spec.ts › a move menu chosen with the pointer leaves no tooltip over the page": {
-    "chromium": 4.2,
-    "firefox": 7.4,
-    "webkit": 8.1
+    "chromium": 4.1,
+    "firefox": 6.9,
+    "webkit": 8
   },
   "chrome-ux.e2e.spec.ts › a move menu's tooltip is not shown over the page while the menu is open": {
-    "chromium": 5,
-    "firefox": 8.2,
-    "webkit": 10.2
+    "chromium": 4.9,
+    "firefox": 7,
+    "webkit": 9.9
   },
   "chrome-ux.e2e.spec.ts › a move menu's tooltip shows once the pointer has entered its button again after a first entry the page did not see": {
     "chromium": 5,
-    "firefox": 7.7,
-    "webkit": 9.7
+    "firefox": 7.8,
+    "webkit": 9.6
   },
   "chrome-ux.e2e.spec.ts › forced colours keep the slider tracks and the selected tab and segment visible": {
     "chromium": 1.6,
-    "firefox": 3,
-    "webkit": 3.1
+    "firefox": 2.7,
+    "webkit": 3
   },
   "chrome-ux.e2e.spec.ts › forced colours show which activity of the rail is pressed": {
     "chromium": 2.4,
-    "firefox": 4.3,
+    "firefox": 4.2,
     "webkit": 3
   },
   "chrome-ux.e2e.spec.ts › opening a model from the gallery logs it once": {
-    "chromium": 4.9,
+    "chromium": 4.6,
     "firefox": 7,
     "webkit": 6.2
   },
   "chrome-ux.e2e.spec.ts › the events list has no accessibility violation in the light scheme, with error lines in it": {
     "chromium": 1.6,
-    "firefox": 3.3,
+    "firefox": 3.1,
     "webkit": 2.8
   },
   "chrome-ux.e2e.spec.ts › the experiments page presses the experiments activity, and the models page no longer does": {
     "chromium": 0.7,
-    "firefox": 1.7,
-    "webkit": 1.9
+    "firefox": 1.6,
+    "webkit": 1.5
   },
   "chrome-ux.e2e.spec.ts › the palette shows the key that does each command it lists one for": {
     "chromium": 2.5,
-    "firefox": 5.1,
+    "firefox": 4.7,
     "webkit": 4.7
   },
   "chrome-ux.e2e.spec.ts › the stage of flocking leaves no band of empty space under its world and metrics": {
-    "chromium": 2.2,
-    "firefox": 5.3,
-    "webkit": 4.3
+    "chromium": 2.3,
+    "firefox": 5,
+    "webkit": 4.2
   },
   "chrome-ux.e2e.spec.ts › the stage of life-cubic leaves no band of empty space under its world and metrics": {
-    "chromium": 1.9,
+    "chromium": 2,
     "firefox": 3.4,
-    "webkit": 4.6
+    "webkit": 4.3
   },
   "chrome-ux.e2e.spec.ts › the stage of life-hypercubic leaves no band of empty space under its world and metrics": {
-    "chromium": 1.7,
-    "firefox": 3.8,
+    "chromium": 1.6,
+    "firefox": 3.5,
     "webkit": 5.3
   },
   "chrome-ux.e2e.spec.ts › the stage of planet leaves no band of empty space under its world and metrics": {
-    "chromium": 2.9,
+    "chromium": 2.5,
     "firefox": 4.9,
-    "webkit": 4.9
+    "webkit": 4.7
   },
   "chrome-ux.e2e.spec.ts › the tick scrubber is labelled where it is and keeps clear of the speed control": {
     "chromium": 3.2,
@@ -416,17 +416,17 @@
   },
   "clipped-text.e2e.spec.ts › no text of the life-cubic depth view is cut off at 375 wide in the dark scheme": {
     "chromium": 1.5,
-    "firefox": 3.2,
+    "firefox": 2.9,
     "webkit": 4.1
   },
   "clipped-text.e2e.spec.ts › no text of the life-cubic depth view is cut off at 375 wide in the light scheme": {
-    "chromium": 1.5,
-    "firefox": 3.7,
+    "chromium": 1.6,
+    "firefox": 3.5,
     "webkit": 3
   },
   "clipped-text.e2e.spec.ts › no text of the life-hypercubic depth view is cut off at 375 wide in the dark scheme": {
     "chromium": 1.5,
-    "firefox": 2.9,
+    "firefox": 2.7,
     "webkit": 3.6
   },
   "clipped-text.e2e.spec.ts › no text of the life-hypercubic depth view is cut off at 375 wide in the light scheme": {
@@ -440,58 +440,58 @@
     "webkit": 3.6
   },
   "clipped-text.e2e.spec.ts › no text of the planet depth view is cut off at 375 wide in the light scheme": {
-    "chromium": 1.7,
-    "firefox": 3.7,
-    "webkit": 3.9
+    "chromium": 1.6,
+    "firefox": 3.6,
+    "webkit": 3
   },
   "code-only.e2e.spec.ts › TypeScript that builds a World with the engine alone opens as code, saying why the stage cannot run it": {
     "chromium": 1.5,
     "firefox": 2.4,
-    "webkit": 3.4
+    "webkit": 2.9
   },
   "code-only.e2e.spec.ts › a model written in Python outside the dialect runs in Pyodide from its link to the registered world, and its address reopens the same run": {
     "chromium": 17,
-    "firefox": 18.3,
+    "firefox": 17.4,
     "webkit": 23.4
   },
   "code-only.e2e.spec.ts › a model written in TypeScript outside the dialect runs on the stage from its link to the world its source builds, and its address reopens the same world": {
-    "chromium": 5.5,
+    "chromium": 5.4,
     "firefox": 9.5,
-    "webkit": 9.2
+    "webkit": 9
   },
   "code-only.e2e.spec.ts › a model written in python outside the dialect opens from its link as code alone in the dark scheme, with no accessibility violations": {
-    "chromium": 3,
-    "firefox": 5.2,
-    "webkit": 4.2
+    "chromium": 2.8,
+    "firefox": 4.7,
+    "webkit": 4.4
   },
   "code-only.e2e.spec.ts › a model written in python outside the dialect opens from its link as code alone in the light scheme, with no accessibility violations": {
     "chromium": 2.7,
-    "firefox": 5.6,
+    "firefox": 5.3,
     "webkit": 4.4
   },
   "code-only.e2e.spec.ts › a model written in typescript outside the dialect opens from its link as code alone in the dark scheme, with no accessibility violations": {
-    "chromium": 2.9,
+    "chromium": 3,
     "firefox": 5.1,
     "webkit": 4.4
   },
   "code-only.e2e.spec.ts › a model written in typescript outside the dialect opens from its link as code alone in the light scheme, with no accessibility violations": {
-    "chromium": 3.2,
-    "firefox": 5.9,
-    "webkit": 4.5
+    "chromium": 2.9,
+    "firefox": 5.3,
+    "webkit": 4.2
   },
   "code-only.e2e.spec.ts › the Python a link carries runs in a Pyodide without the site's storage or the browser's network calls": {
     "chromium": 8.1,
-    "firefox": 11.3,
+    "firefox": 10.5,
     "webkit": 10.9
   },
   "code-only.e2e.spec.ts › the TypeScript a link carries runs without the site's storage or the browser's network calls, on the stage and while it is described": {
     "chromium": 3.3,
-    "firefox": 7.2,
+    "firefox": 6.9,
     "webkit": 5.9
   },
   "continuous-views.e2e.spec.ts › a continuous space in the viewer › in 1 dimensions is a slice of bins with every mote drawn on it": {
     "chromium": 2.9,
-    "firefox": 4.2,
+    "firefox": 3.7,
     "webkit": 3.8
   },
   "continuous-views.e2e.spec.ts › a continuous space in the viewer › in 2 dimensions is a slice of bins with every mote drawn on it": {
@@ -500,104 +500,104 @@
     "webkit": 4.1
   },
   "continuous-views.e2e.spec.ts › a continuous space in the viewer › in four dimensions offers the hypercube and picks the axes of its slice into the link": {
-    "chromium": 3.8,
-    "firefox": 5.2,
+    "chromium": 3.6,
+    "firefox": 5.1,
     "webkit": 4.9
   },
   "continuous-views.e2e.spec.ts › a continuous space in the viewer › in three dimensions opens as a box of bins whose camera and mode the link keeps": {
-    "chromium": 4.1,
+    "chromium": 4,
     "firefox": 5,
-    "webkit": 6.3
+    "webkit": 6.9
   },
   "continuous-views.e2e.spec.ts › a continuous space in the viewer › passes axe in the dark scheme as a box": {
     "chromium": 4.7,
-    "firefox": 7.2,
+    "firefox": 6.9,
     "webkit": 7.7
   },
   "continuous-views.e2e.spec.ts › a continuous space in the viewer › passes axe in the dark scheme as a slice": {
-    "chromium": 5.2,
-    "firefox": 7.2,
+    "chromium": 4.8,
+    "firefox": 7.6,
     "webkit": 5.8
   },
   "continuous-views.e2e.spec.ts › a continuous space in the viewer › passes axe in the light scheme as a box": {
-    "chromium": 4.6,
-    "firefox": 7.6,
-    "webkit": 7.6
+    "chromium": 4.7,
+    "firefox": 6.8,
+    "webkit": 7.1
   },
   "continuous-views.e2e.spec.ts › a continuous space in the viewer › passes axe in the light scheme as a slice": {
     "chromium": 4.2,
     "firefox": 6.5,
-    "webkit": 5.6
+    "webkit": 6.2
   },
   "contrast.e2e.spec.ts › every plotted line and legend swatch contrasts with the plot's background in the dark scheme": {
-    "chromium": 5,
+    "chromium": 5.3,
     "firefox": 8.7,
     "webkit": 11.6
   },
   "contrast.e2e.spec.ts › every plotted line and legend swatch contrasts with the plot's background in the light scheme": {
-    "chromium": 4.9,
-    "firefox": 8,
-    "webkit": 13.6
+    "chromium": 5.1,
+    "firefox": 7.7,
+    "webkit": 12.5
   },
   "contrast.e2e.spec.ts › every swatch of the life model's Layers panel stands apart from its card in the dark scheme": {
     "chromium": 2.1,
     "firefox": 4.4,
-    "webkit": 5.1
+    "webkit": 5.3
   },
   "contrast.e2e.spec.ts › every swatch of the life model's Layers panel stands apart from its card in the light scheme": {
     "chromium": 2.1,
     "firefox": 4.7,
-    "webkit": 5.7
+    "webkit": 5.3
   },
   "contrast.e2e.spec.ts › every swatch of the life-hypercubic model's Layers panel stands apart from its card in the dark scheme": {
     "chromium": 2.5,
-    "firefox": 5.3,
+    "firefox": 4.6,
     "webkit": 6.4
   },
   "contrast.e2e.spec.ts › every swatch of the life-hypercubic model's Layers panel stands apart from its card in the light scheme": {
-    "chromium": 2.5,
-    "firefox": 5.1,
+    "chromium": 2.4,
+    "firefox": 5,
     "webkit": 5.7
   },
   "contrast.e2e.spec.ts › the 3D views' gizmo axes and box edges contrast with their stage in the dark scheme": {
     "chromium": 2.8,
-    "firefox": 5.2,
-    "webkit": 4.9
+    "firefox": 5.1,
+    "webkit": 4.3
   },
   "contrast.e2e.spec.ts › the 3D views' gizmo axes and box edges contrast with their stage in the light scheme": {
     "chromium": 2.4,
-    "firefox": 4.9,
-    "webkit": 5.2
+    "firefox": 4.8,
+    "webkit": 4.8
   },
   "crowded-world.e2e.spec.ts › the sugarscape at its least size steps when its agents crowd the landscape": {
-    "chromium": 3.6,
-    "firefox": 5.4,
+    "chromium": 3.4,
+    "firefox": 5.1,
     "webkit": 7
   },
   "dock.e2e.spec.ts › an arrangement with a panel in every dock fits 1024x768 in the dark scheme: nothing overlaps or overflows, every control is reachable": {
-    "chromium": 3.1,
-    "firefox": 5,
-    "webkit": 4.4
+    "chromium": 3,
+    "firefox": 4.8,
+    "webkit": 4.6
   },
   "dock.e2e.spec.ts › an arrangement with a panel in every dock fits 1024x768 in the light scheme: nothing overlaps or overflows, every control is reachable": {
     "chromium": 2.7,
-    "firefox": 5.3,
-    "webkit": 5.1
+    "firefox": 4.5,
+    "webkit": 4.5
   },
   "dock.e2e.spec.ts › an arrangement with a panel in every dock fits 1280x720 in the dark scheme: nothing overlaps or overflows, every control is reachable": {
-    "chromium": 2.4,
-    "firefox": 4.7,
+    "chromium": 2.5,
+    "firefox": 4.6,
     "webkit": 4.8
   },
   "dock.e2e.spec.ts › an arrangement with a panel in every dock fits 1280x720 in the light scheme: nothing overlaps or overflows, every control is reachable": {
-    "chromium": 2.8,
-    "firefox": 5.6,
-    "webkit": 4.6
+    "chromium": 2.7,
+    "firefox": 5.3,
+    "webkit": 4.4
   },
   "dock.e2e.spec.ts › an arrangement with a panel in every dock fits 1440x900 in the dark scheme: nothing overlaps or overflows, every control is reachable and axe passes": {
-    "chromium": 5.3,
-    "firefox": 8.8,
-    "webkit": 7.8
+    "chromium": 5.1,
+    "firefox": 8.2,
+    "webkit": 8.2
   },
   "dock.e2e.spec.ts › an arrangement with a panel in every dock fits 1440x900 in the light scheme: nothing overlaps or overflows, every control is reachable and axe passes": {
     "chromium": 5.2,
@@ -606,47 +606,47 @@
   },
   "dock.e2e.spec.ts › an arrangement with a panel in every dock fits 375x812 in the dark scheme: nothing overlaps or overflows, every control is reachable": {
     "chromium": 2.1,
-    "firefox": 4.5,
+    "firefox": 4.6,
     "webkit": 3.6
   },
   "dock.e2e.spec.ts › an arrangement with a panel in every dock fits 375x812 in the light scheme: nothing overlaps or overflows, every control is reachable": {
     "chromium": 2.2,
     "firefox": 3.9,
-    "webkit": 3.5
+    "webkit": 3.4
   },
   "dock.e2e.spec.ts › keeps an arrangement across a reload, and the reset command restores the defaults": {
     "chromium": 4.6,
-    "firefox": 9.1,
-    "webkit": 14.1
+    "firefox": 8.5,
+    "webkit": 13.7
   },
   "dock.e2e.spec.ts › moves Parameters to the bottom from the command palette, and the controls follow it": {
     "chromium": 2.9,
-    "firefox": 6.2,
-    "webkit": 5.5
+    "firefox": 5.7,
+    "webkit": 5.8
   },
   "dock.e2e.spec.ts › moves a panel by the keyboard, keeping the focus on it, through every dock and back": {
     "chromium": 2.5,
-    "firefox": 6.6,
+    "firefox": 6.1,
     "webkit": 5.6
   },
   "dock.e2e.spec.ts › moves a panel from the menu of its header": {
-    "chromium": 2.5,
+    "chromium": 2.6,
     "firefox": 5.2,
-    "webkit": 6.1
+    "webkit": 5.9
   },
   "dock.e2e.spec.ts › opens as a first visit does, and says so in the events, when the saved layout is not a layout": {
-    "chromium": 3,
+    "chromium": 3.1,
     "firefox": 6,
-    "webkit": 6.7
+    "webkit": 7.2
   },
   "dock.e2e.spec.ts › resizes the docks with their separators from the keyboard": {
     "chromium": 3.6,
-    "firefox": 7.8,
+    "firefox": 7.6,
     "webkit": 9.6
   },
   "document-blocks.e2e.spec.ts › builds a rule with the keyboard alone: a block from the toolbox put into the rule": {
-    "chromium": 12.4,
-    "firefox": 14.7,
+    "chromium": 13,
+    "firefox": 14.5,
     "webkit": 15.3
   },
   "document-blocks.e2e.spec.ts › draws the Game of Life as blocks in the dark scheme, readable and with no accessibility violations": {
@@ -655,69 +655,69 @@
     "webkit": 7.4
   },
   "document-blocks.e2e.spec.ts › draws the Game of Life as blocks in the light scheme, readable and with no accessibility violations": {
-    "chromium": 5.4,
+    "chromium": 5.1,
     "firefox": 8,
-    "webkit": 9.3
+    "webkit": 8.7
   },
   "document-blocks.e2e.spec.ts › drops a block from the toolbox into a rule, updating the document, and undoes it": {
-    "chromium": 4,
-    "firefox": 5.5,
+    "chromium": 4.2,
+    "firefox": 5,
     "webkit": 6.7
   },
   "document-blocks.e2e.spec.ts › finds a block by its text": {
-    "chromium": 1.2,
+    "chromium": 1.1,
     "firefox": 3.5,
     "webkit": 2.7
   },
   "document-blocks.e2e.spec.ts › marks a refused edit on its block, and clears the mark when the edit is undone": {
-    "chromium": 3.5,
+    "chromium": 3.3,
     "firefox": 4.4,
-    "webkit": 6.6
+    "webkit": 5.6
   },
   "document-blocks.e2e.spec.ts › on a touch screen › opens a category of the toolbox with a tap": {
     "chromium": 1.6,
-    "firefox": 3.7,
-    "webkit": 2.6
+    "firefox": 3.5,
+    "webkit": 3
   },
   "document-editor.e2e.spec.ts › refuses TypeScript outside the dialect in place, locks the other views until it is undone, and keeps the document": {
-    "chromium": 4,
-    "firefox": 7.1,
-    "webkit": 10.4
+    "chromium": 3.8,
+    "firefox": 6.9,
+    "webkit": 9.8
   },
   "document-editor.e2e.spec.ts › shows a block model as blocks, TypeScript and Python side by side in the dark scheme, with no accessibility violations": {
     "chromium": 8.2,
     "firefox": 11.2,
-    "webkit": 12.9
+    "webkit": 12.7
   },
   "document-editor.e2e.spec.ts › shows a block model as blocks, TypeScript and Python side by side in the light scheme, with no accessibility violations": {
     "chromium": 6.3,
-    "firefox": 10.7,
-    "webkit": 16.6
+    "firefox": 10,
+    "webkit": 14.9
   },
   "document-editor.e2e.spec.ts › shows one view at a time with a switcher when only one fits": {
     "chromium": 2.4,
     "firefox": 5.2,
-    "webkit": 7.8
+    "webkit": 7.7
   },
   "drag-dock.e2e.spec.ts › a click on a panel's tab still shows it, and moves nothing": {
-    "chromium": 2.4,
-    "firefox": 5.5,
-    "webkit": 6.4
+    "chromium": 2.6,
+    "firefox": 5.1,
+    "webkit": 6.7
   },
   "drag-dock.e2e.spec.ts › a drag let go with Escape pressed, or nowhere a panel docks, leaves the panel where it was": {
     "chromium": 5,
-    "firefox": 7.4,
-    "webkit": 10.3
+    "firefox": 7,
+    "webkit": 8.8
   },
   "drag-dock.e2e.spec.ts › drags panels' tabs with the mouse onto every dock and into another dock's tabs, and the layout is kept across a reload": {
-    "chromium": 10.2,
-    "firefox": 12,
-    "webkit": 16.8
+    "chromium": 10.6,
+    "firefox": 12.6,
+    "webkit": 19.1
   },
   "edited-share-link.e2e.spec.ts › refuses to copy a link of an edit too large for one, and says why": {
-    "chromium": 4.8,
-    "firefox": 7.4,
-    "webkit": 15.3
+    "chromium": 4.2,
+    "firefox": 5.8,
+    "webkit": 14.1
   },
   "experiment-columns.e2e.spec.ts › the Parameters and Run panels of a new experiment start at the same height in the dark scheme": {
     "chromium": 1.1,
@@ -725,29 +725,29 @@
     "webkit": 2
   },
   "experiment-columns.e2e.spec.ts › the Parameters and Run panels of a new experiment start at the same height in the light scheme": {
-    "chromium": 1.2,
-    "firefox": 2.3,
-    "webkit": 2.2
+    "chromium": 1.1,
+    "firefox": 1.9,
+    "webkit": 2.1
   },
   "experiment-columns.e2e.spec.ts › the Parameters and Run panels of a worked example start at the same height in the dark scheme": {
     "chromium": 1.3,
     "firefox": 2.3,
-    "webkit": 3.2
+    "webkit": 2.9
   },
   "experiment-columns.e2e.spec.ts › the Parameters and Run panels of a worked example start at the same height in the light scheme": {
-    "chromium": 1.4,
+    "chromium": 1.3,
     "firefox": 2.1,
-    "webkit": 2.7
+    "webkit": 2.6
   },
   "experiments-layout.e2e.spec.ts › the lead paragraph of #/ is body text, and its heading clearly larger, at 1440 wide": {
-    "chromium": 2.3,
-    "firefox": 5.3,
-    "webkit": 4.6
+    "chromium": 2.2,
+    "firefox": 4.7,
+    "webkit": 4.4
   },
   "experiments-layout.e2e.spec.ts › the lead paragraph of #/ is body text, and its heading clearly larger, at 375 wide": {
-    "chromium": 2.6,
-    "firefox": 4.5,
-    "webkit": 3.6
+    "chromium": 2.5,
+    "firefox": 4.2,
+    "webkit": 3.9
   },
   "experiments-layout.e2e.spec.ts › the lead paragraph of #/experiments is body text, and its heading clearly larger, at 1440 wide": {
     "chromium": 1,
@@ -755,64 +755,64 @@
     "webkit": 1.8
   },
   "experiments-layout.e2e.spec.ts › the lead paragraph of #/experiments is body text, and its heading clearly larger, at 375 wide": {
-    "chromium": 1,
-    "firefox": 1.8,
+    "chromium": 0.9,
+    "firefox": 1.6,
     "webkit": 1.7
   },
   "experiments-layout.e2e.spec.ts › the lead paragraph of #/experiments/example/predator-prey-coexistence is body text, and its heading clearly larger, at 1440 wide": {
     "chromium": 1.1,
     "firefox": 2.1,
-    "webkit": 2.8
+    "webkit": 2.7
   },
   "experiments-layout.e2e.spec.ts › the lead paragraph of #/experiments/example/predator-prey-coexistence is body text, and its heading clearly larger, at 375 wide": {
     "chromium": 1,
-    "firefox": 1.9,
-    "webkit": 1.9
+    "firefox": 1.8,
+    "webkit": 1.6
   },
   "experiments-layout.e2e.spec.ts › the log picker of an experiment is a themed control, not the engine's own file input": {
-    "chromium": 1.2,
+    "chromium": 1.1,
     "firefox": 2.1,
     "webkit": 1.9
   },
   "experiments-layout.e2e.spec.ts › the side bar's worked example titles are set close, not double spaced": {
     "chromium": 0.7,
     "firefox": 1.5,
-    "webkit": 1.4
+    "webkit": 1.6
   },
   "experiments-layout.e2e.spec.ts › the worked examples fill the experiments page's width at 1440": {
     "chromium": 0.8,
     "firefox": 1.5,
-    "webkit": 2.5
+    "webkit": 2.4
   },
   "experiments.e2e.spec.ts › a annealing search on a real worker pool writes the command line's bytes with a share link on every row": {
     "chromium": 3.5,
-    "firefox": 6.7,
+    "firefox": 5.7,
     "webkit": 6.2
   },
   "experiments.e2e.spec.ts › a bayesian search on a real worker pool writes the command line's bytes with a share link on every row": {
-    "chromium": 3.7,
-    "firefox": 6.9,
-    "webkit": 7.1
+    "chromium": 3.8,
+    "firefox": 6.2,
+    "webkit": 6.8
   },
   "experiments.e2e.spec.ts › a cmaes search on a real worker pool writes the command line's bytes with a share link on every row": {
     "chromium": 3.6,
-    "firefox": 7.1,
-    "webkit": 5.8
+    "firefox": 6.2,
+    "webkit": 5.5
   },
   "experiments.e2e.spec.ts › a predator-prey example draws its Pareto front with links to each member": {
     "chromium": 3.7,
-    "firefox": 8.5,
-    "webkit": 5.3
+    "firefox": 6.9,
+    "webkit": 5.5
   },
   "experiments.e2e.spec.ts › a search left paused or running carries on when its page is gone back to, and writes the uninterrupted search's log": {
-    "chromium": 82.4,
-    "firefox": 103.4,
-    "webkit": 89
+    "chromium": 83.6,
+    "firefox": 91.2,
+    "webkit": 79.5
   },
   "experiments.e2e.spec.ts › a search on a real worker pool writes the sequential log, the command line's bytes, and links that open each run": {
-    "chromium": 4.8,
-    "firefox": 10.3,
-    "webkit": 8.1
+    "chromium": 4.6,
+    "firefox": 10,
+    "webkit": 7.7
   },
   "experiments.e2e.spec.ts › a sobol search on a real worker pool writes the command line's bytes with a share link on every row": {
     "chromium": 3.5,
@@ -821,132 +821,132 @@
   },
   "experiments.e2e.spec.ts › a worked example opens filled in and finds the reservoir's lowest safe dam in one click": {
     "chromium": 6,
-    "firefox": 11.3,
-    "webkit": 12.3
+    "firefox": 9.7,
+    "webkit": 11.6
   },
   "experiments.e2e.spec.ts › going back from a run opened from the results shows the experiment with its results and its analysis": {
     "chromium": 4.7,
-    "firefox": 10.1,
-    "webkit": 8.8
+    "firefox": 9.4,
+    "webkit": 9.8
   },
   "experiments.e2e.spec.ts › shard logs that leave a run out are refused with a plain reason": {
     "chromium": 1.3,
-    "firefox": 2.4,
-    "webkit": 2.3
+    "firefox": 2.2,
+    "webkit": 2.5
   },
   "experiments.e2e.spec.ts › the shards of a sensitivity analysis, performed one after another and merged, give the indices; a missing shard is refused": {
     "chromium": 4.3,
-    "firefox": 9.4,
+    "firefox": 9.1,
     "webkit": 8
   },
   "gallery-thumbnail-ratio.e2e.spec.ts › every gallery card's thumbnail frame keeps its declared shape and clips nothing at 1440 wide": {
-    "chromium": 2.9,
-    "firefox": 4.6,
-    "webkit": 4.7
+    "chromium": 2.7,
+    "firefox": 4,
+    "webkit": 4.9
   },
   "gallery-thumbnail-ratio.e2e.spec.ts › every gallery card's thumbnail frame keeps its declared shape and clips nothing at 375 wide": {
-    "chromium": 3.2,
-    "firefox": 4.2,
-    "webkit": 4.5
+    "chromium": 3.1,
+    "firefox": 4,
+    "webkit": 4.3
   },
   "gallery-thumbnails.e2e.spec.ts › every gallery card's thumbnail meets the card's top and sides at 1440 wide": {
     "chromium": 2.9,
     "firefox": 4.3,
-    "webkit": 4.5
+    "webkit": 4.4
   },
   "gallery-thumbnails.e2e.spec.ts › every gallery card's thumbnail meets the card's top and sides at 375 wide": {
     "chromium": 2.2,
-    "firefox": 5,
+    "firefox": 4.2,
     "webkit": 3.5
   },
   "gallery-thumbnails.e2e.spec.ts › every gallery thumbnail is a picture that stands out from its card at 1440 wide in the dark scheme": {
     "chromium": 2.6,
-    "firefox": 4.8,
-    "webkit": 4.6
+    "firefox": 4.4,
+    "webkit": 5
   },
   "gallery-thumbnails.e2e.spec.ts › every gallery thumbnail is a picture that stands out from its card at 1440 wide in the light scheme": {
     "chromium": 2.6,
-    "firefox": 4.7,
-    "webkit": 4.2
+    "firefox": 4,
+    "webkit": 4.5
   },
   "gallery-thumbnails.e2e.spec.ts › every gallery thumbnail is a picture that stands out from its card at 375 wide in the dark scheme": {
-    "chromium": 2.8,
-    "firefox": 4.5,
+    "chromium": 2.6,
+    "firefox": 4.2,
     "webkit": 4.5
   },
   "gallery-thumbnails.e2e.spec.ts › every gallery thumbnail is a picture that stands out from its card at 375 wide in the light scheme": {
-    "chromium": 3,
+    "chromium": 3.2,
     "firefox": 4,
-    "webkit": 4.8
+    "webkit": 4.3
   },
   "inspector.e2e.spec.ts › a cell with no boid reads as empty, never as NaN, in the inspector and under the world": {
     "chromium": 4.8,
-    "firefox": 10.5,
-    "webkit": 8.7
+    "firefox": 10,
+    "webkit": 8.9
   },
   "inspector.e2e.spec.ts › the inspector's names never reach into their values at 1024px": {
-    "chromium": 2,
-    "firefox": 5.1,
+    "chromium": 1.9,
+    "firefox": 4.6,
     "webkit": 3.4
   },
   "inspector.e2e.spec.ts › the inspector's names never reach into their values at 1280px": {
-    "chromium": 2.2,
-    "firefox": 5.3,
-    "webkit": 5
+    "chromium": 2.3,
+    "firefox": 4.3,
+    "webkit": 4.7
   },
   "inspector.e2e.spec.ts › the inspector's names never reach into their values at 1440px": {
-    "chromium": 3.6,
-    "firefox": 6.4,
-    "webkit": 8.7
+    "chromium": 3.3,
+    "firefox": 5.6,
+    "webkit": 8.1
   },
   "keyboard-steps.e2e.spec.ts › the divider \"Resize the bottom panel\" moves its line the way an arrow points by 16 px, steps its pane by 64 px on Page Up and Page Down, and goes to its limits on Home and End": {
-    "chromium": 5.5,
-    "firefox": 9.2,
-    "webkit": 13.2
+    "chromium": 6.1,
+    "firefox": 8.6,
+    "webkit": 12.2
   },
   "keyboard-steps.e2e.spec.ts › the divider \"Resize the right panel\" moves its line the way an arrow points by 16 px, steps its pane by 64 px on Page Up and Page Down, and goes to its limits on Home and End": {
-    "chromium": 5.3,
-    "firefox": 10.6,
-    "webkit": 11.3
+    "chromium": 5.1,
+    "firefox": 9.1,
+    "webkit": 10.9
   },
   "keyboard-steps.e2e.spec.ts › the divider \"Resize the side panel\" moves its line the way an arrow points by 16 px, steps its pane by 64 px on Page Up and Page Down, and goes to its limits on Home and End": {
     "chromium": 5,
-    "firefox": 10.5,
-    "webkit": 16.9
+    "firefox": 9.4,
+    "webkit": 14.5
   },
   "keyboard-steps.e2e.spec.ts › the divider \"Width of the Blocks view\" moves its line the way an arrow points by 16 px, steps its pane by 64 px on Page Up and Page Down, and goes to its limits on Home and End": {
-    "chromium": 5.8,
+    "chromium": 6,
     "firefox": 7.9,
-    "webkit": 11
+    "webkit": 10.6
   },
   "keyboard-steps.e2e.spec.ts › the slider of a real from zero (life: density) takes a step of 0.001 on the arrows and 0.01 on Page Up and Page Down, and goes to its ends on Home and End": {
-    "chromium": 3.3,
+    "chromium": 3.5,
     "firefox": 4.5,
-    "webkit": 6.7
+    "webkit": 5.8
   },
   "keyboard-steps.e2e.spec.ts › the slider of a real that starts above zero (flocking: separationDistance) takes a step of 0.0055 on the arrows and 0.055 on Page Up and Page Down, and goes to its ends on Home and End": {
-    "chromium": 4.9,
-    "firefox": 8,
-    "webkit": 11.2
+    "chromium": 5.1,
+    "firefox": 8.3,
+    "webkit": 11.4
   },
   "keyboard-steps.e2e.spec.ts › the slider of an integer over a short range (flocking: vision) takes a step of 1 on the arrows and 1 on Page Up and Page Down, and goes to its ends on Home and End": {
-    "chromium": 6.1,
-    "firefox": 9.2,
+    "chromium": 5.2,
+    "firefox": 8.2,
     "webkit": 9.8
   },
   "keyboard-steps.e2e.spec.ts › the slider of an integer over a wide range (life: size) takes a step of 1 on the arrows and 25 on Page Up and Page Down, and goes to its ends on Home and End": {
     "chromium": 3.3,
-    "firefox": 6.7,
+    "firefox": 5.7,
     "webkit": 8.2
   },
   "layout.e2e.spec.ts › a first visit at 1024x768 shows every control to run and tune the model without opening anything, and they hold still as it loads and runs": {
-    "chromium": 4,
+    "chromium": 4.1,
     "firefox": 7.7,
-    "webkit": 6.3
+    "webkit": 6.2
   },
   "layout.e2e.spec.ts › a first visit at 1024x768, narrower than three columns, opens the source below the stage with room for its first blocks": {
     "chromium": 8.2,
-    "firefox": 10.9,
+    "firefox": 10.8,
     "webkit": 11.3
   },
   "layout.e2e.spec.ts › a first visit at 1280x720 shows every control to run and tune the model without opening anything, and they hold still as it loads and runs": {
@@ -956,28 +956,28 @@
   },
   "layout.e2e.spec.ts › a first visit at 1280x720, narrower than three columns, opens the source below the stage with room for its first blocks": {
     "chromium": 7.9,
-    "firefox": 11.1,
-    "webkit": 13.5
+    "firefox": 11.2,
+    "webkit": 13.7
   },
   "layout.e2e.spec.ts › a first visit at 1440x900 shows every control to run and tune the model without opening anything, and they hold still as it loads and runs": {
-    "chromium": 3.9,
-    "firefox": 6.8,
-    "webkit": 7.1
+    "chromium": 4,
+    "firefox": 6,
+    "webkit": 7.9
   },
   "layout.e2e.spec.ts › a first visit at 375x812 shows every control to run and tune the model without opening anything, and they hold still as it loads and runs": {
-    "chromium": 2.7,
+    "chromium": 2.8,
     "firefox": 5.5,
-    "webkit": 4.9
+    "webkit": 5
   },
   "layout.e2e.spec.ts › a parameter's slider spans its row, with the value beside the name": {
-    "chromium": 1.2,
+    "chromium": 1.1,
     "firefox": 2.6,
-    "webkit": 2.3
+    "webkit": 2.7
   },
   "layout.e2e.spec.ts › a stage taller than wide at 1024x768 keeps the world under the controls, with the metrics and the plot below it": {
-    "chromium": 2.4,
+    "chromium": 2.1,
     "firefox": 5.4,
-    "webkit": 4
+    "webkit": 3.5
   },
   "layout.e2e.spec.ts › a stage taller than wide at 1440x900 keeps the world under the controls, with the metrics and the plot below it": {
     "chromium": 2.9,
@@ -985,189 +985,189 @@
     "webkit": 3.2
   },
   "layout.e2e.spec.ts › every model's blocks start in view at 1024x768 with the source docked right, fitted where the least scale allows": {
-    "chromium": 56.6,
+    "chromium": 52.7,
     "firefox": 79.3,
-    "webkit": 133.5
+    "webkit": 129.5
   },
   "layout.e2e.spec.ts › every model's blocks start in view at 1280x720 with the source docked right, fitted where the least scale allows": {
     "chromium": 44.6,
-    "firefox": 86.1,
-    "webkit": 155
+    "firefox": 78.4,
+    "webkit": 145.3
   },
   "layout.e2e.spec.ts › every pointer target on the experiments is at least 24 px across": {
     "chromium": 0.7,
     "firefox": 1.7,
-    "webkit": 2.1
+    "webkit": 2
   },
   "layout.e2e.spec.ts › every pointer target on the gallery is at least 24 px across": {
     "chromium": 2.4,
-    "firefox": 5.4,
-    "webkit": 5
+    "firefox": 5,
+    "webkit": 4.8
   },
   "layout.e2e.spec.ts › every pointer target on the model page with its bottom panel open is at least 24 px across": {
-    "chromium": 1.4,
-    "firefox": 3.5,
+    "chromium": 1.2,
+    "firefox": 3,
     "webkit": 2.9
   },
   "layout.e2e.spec.ts › no model's parameter name is cut short in the side panel at its first width": {
-    "chromium": 10.7,
-    "firefox": 25.4,
-    "webkit": 16.1
+    "chromium": 10.1,
+    "firefox": 21.5,
+    "webkit": 17.3
   },
   "layout.e2e.spec.ts › no model's parameter name wraps inside a word or is cut short in the first side panel": {
-    "chromium": 10.2,
-    "firefox": 16.7,
-    "webkit": 21.2
+    "chromium": 10.3,
+    "firefox": 15.4,
+    "webkit": 19.7
   },
   "layout.e2e.spec.ts › no model's parameter name wraps inside a word or is cut short in the narrowest side panel": {
     "chromium": 10.3,
-    "firefox": 19.5,
-    "webkit": 16.4
+    "firefox": 17.7,
+    "webkit": 16.9
   },
   "layout.e2e.spec.ts › on a phone the Play button is the size of the transport buttons beside it": {
     "chromium": 1,
-    "firefox": 2.5,
+    "firefox": 2.3,
     "webkit": 2
   },
   "layout.e2e.spec.ts › the Source panel's header keeps to one row beside the world at 1024x768, and its workspace to the pane": {
     "chromium": 2.8,
-    "firefox": 6.5,
-    "webkit": 6.1
+    "firefox": 5.8,
+    "webkit": 6.3
   },
   "layout.e2e.spec.ts › the activity bar names its activities at 1024x768": {
     "chromium": 1.2,
-    "firefox": 2.4,
+    "firefox": 2.3,
     "webkit": 1.7
   },
   "layout.e2e.spec.ts › the editor's view control keeps its views to one row at 1024x768": {
     "chromium": 3.1,
-    "firefox": 5.7,
-    "webkit": 3.8
+    "firefox": 5.3,
+    "webkit": 4.2
   },
   "layout.e2e.spec.ts › the editor's view control keeps its views to one row at 1280x720": {
     "chromium": 2.4,
-    "firefox": 5,
-    "webkit": 3.6
+    "firefox": 4.7,
+    "webkit": 3.9
   },
   "layout.e2e.spec.ts › the layer switches sit beside the world without scrolling at 1440x900": {
     "chromium": 2.9,
-    "firefox": 6,
-    "webkit": 7
+    "firefox": 5.6,
+    "webkit": 6.3
   },
   "layout.e2e.spec.ts › the life-cubic depth view fits 1024x768 in the dark scheme, every control in view and uncovered": {
-    "chromium": 4,
-    "firefox": 6.7,
+    "chromium": 3.9,
+    "firefox": 6.3,
     "webkit": 7.1
   },
   "layout.e2e.spec.ts › the life-cubic depth view fits 1024x768 in the light scheme, every control in view and uncovered": {
-    "chromium": 4.1,
-    "firefox": 6.4,
-    "webkit": 9.3
+    "chromium": 3.9,
+    "firefox": 6,
+    "webkit": 8.3
   },
   "layout.e2e.spec.ts › the life-cubic depth view fits 1280x720 in the dark scheme, every control in view and uncovered": {
     "chromium": 4.2,
-    "firefox": 6.5,
-    "webkit": 9.8
+    "firefox": 5.9,
+    "webkit": 8.7
   },
   "layout.e2e.spec.ts › the life-cubic depth view fits 1280x720 in the light scheme, every control in view and uncovered": {
-    "chromium": 4.2,
-    "firefox": 8.7,
+    "chromium": 4,
+    "firefox": 7.8,
     "webkit": 7
   },
   "layout.e2e.spec.ts › the life-cubic depth view fits 1440x900 in the dark scheme, every control in view and uncovered": {
     "chromium": 3.6,
-    "firefox": 8.4,
-    "webkit": 8.2
+    "firefox": 7.8,
+    "webkit": 8.6
   },
   "layout.e2e.spec.ts › the life-cubic depth view fits 1440x900 in the light scheme, every control in view and uncovered": {
     "chromium": 3.8,
-    "firefox": 7.1,
-    "webkit": 9.4
+    "firefox": 6.8,
+    "webkit": 8.9
   },
   "layout.e2e.spec.ts › the life-cubic depth view fits 375x812 in the dark scheme, every control in view and uncovered": {
     "chromium": 3.2,
-    "firefox": 5.2,
-    "webkit": 5.2
+    "firefox": 4.6,
+    "webkit": 5.1
   },
   "layout.e2e.spec.ts › the life-cubic depth view fits 375x812 in the light scheme, every control in view and uncovered": {
     "chromium": 3,
-    "firefox": 5.3,
+    "firefox": 4.7,
     "webkit": 4.9
   },
   "layout.e2e.spec.ts › the life-hypercubic depth view fits 1024x768 in the dark scheme, every control in view and uncovered": {
-    "chromium": 3.5,
-    "firefox": 6.4,
-    "webkit": 7.5
+    "chromium": 3.4,
+    "firefox": 5.3,
+    "webkit": 7
   },
   "layout.e2e.spec.ts › the life-hypercubic depth view fits 1024x768 in the light scheme, every control in view and uncovered": {
-    "chromium": 3.7,
-    "firefox": 6.3,
-    "webkit": 5.6
+    "chromium": 3.5,
+    "firefox": 5.6,
+    "webkit": 5.9
   },
   "layout.e2e.spec.ts › the life-hypercubic depth view fits 1280x720 in the dark scheme, every control in view and uncovered": {
-    "chromium": 3.1,
-    "firefox": 6.6,
+    "chromium": 3.2,
+    "firefox": 6.1,
     "webkit": 8
   },
   "layout.e2e.spec.ts › the life-hypercubic depth view fits 1280x720 in the light scheme, every control in view and uncovered": {
-    "chromium": 3,
-    "firefox": 6.7,
-    "webkit": 5.9
+    "chromium": 3.2,
+    "firefox": 5.9,
+    "webkit": 6.7
   },
   "layout.e2e.spec.ts › the life-hypercubic depth view fits 1440x900 in the dark scheme, every control in view and uncovered": {
-    "chromium": 3.5,
+    "chromium": 3.4,
     "firefox": 6.7,
-    "webkit": 8.1
+    "webkit": 7.9
   },
   "layout.e2e.spec.ts › the life-hypercubic depth view fits 1440x900 in the light scheme, every control in view and uncovered": {
-    "chromium": 3.3,
-    "firefox": 7,
-    "webkit": 7.6
+    "chromium": 3.1,
+    "firefox": 6,
+    "webkit": 7.1
   },
   "layout.e2e.spec.ts › the life-hypercubic depth view fits 375x812 in the dark scheme, every control in view and uncovered": {
-    "chromium": 2.7,
-    "firefox": 5.1,
+    "chromium": 2.6,
+    "firefox": 4.2,
     "webkit": 3.6
   },
   "layout.e2e.spec.ts › the life-hypercubic depth view fits 375x812 in the light scheme, every control in view and uncovered": {
-    "chromium": 2.7,
+    "chromium": 2.9,
     "firefox": 4.5,
     "webkit": 4.9
   },
   "layout.e2e.spec.ts › the model page fits 1024x768 in the dark scheme with the source docked bottom, every control in view and uncovered": {
-    "chromium": 5.4,
-    "firefox": 7.2,
+    "chromium": 5.5,
+    "firefox": 6.9,
     "webkit": 9.6
   },
   "layout.e2e.spec.ts › the model page fits 1024x768 in the dark scheme with the source docked main, every control in view and uncovered": {
     "chromium": 2,
     "firefox": 3.6,
-    "webkit": 3.9
+    "webkit": 4
   },
   "layout.e2e.spec.ts › the model page fits 1024x768 in the dark scheme with the source docked right, every control in view and uncovered": {
     "chromium": 5.5,
-    "firefox": 7.9,
-    "webkit": 8.7
+    "firefox": 7.8,
+    "webkit": 8.9
   },
   "layout.e2e.spec.ts › the model page fits 1024x768 in the light scheme with the source docked bottom, every control in view and uncovered": {
-    "chromium": 4.4,
-    "firefox": 8,
-    "webkit": 11
+    "chromium": 4.8,
+    "firefox": 7.5,
+    "webkit": 10.7
   },
   "layout.e2e.spec.ts › the model page fits 1024x768 in the light scheme with the source docked main, every control in view and uncovered": {
     "chromium": 2.3,
     "firefox": 3.7,
-    "webkit": 4.5
+    "webkit": 4.3
   },
   "layout.e2e.spec.ts › the model page fits 1024x768 in the light scheme with the source docked right, every control in view and uncovered": {
     "chromium": 4.8,
-    "firefox": 7.6,
-    "webkit": 8.1
+    "firefox": 7,
+    "webkit": 8.7
   },
   "layout.e2e.spec.ts › the model page fits 1280x720 in the dark scheme with the source docked bottom, every control in view and uncovered": {
-    "chromium": 6.3,
-    "firefox": 10.3,
-    "webkit": 10.1
+    "chromium": 6,
+    "firefox": 9.1,
+    "webkit": 10.2
   },
   "layout.e2e.spec.ts › the model page fits 1280x720 in the dark scheme with the source docked main, every control in view and uncovered": {
     "chromium": 2.2,
@@ -1175,7 +1175,7 @@
     "webkit": 4.7
   },
   "layout.e2e.spec.ts › the model page fits 1280x720 in the dark scheme with the source docked right, every control in view and uncovered": {
-    "chromium": 4.5,
+    "chromium": 4.8,
     "firefox": 8.4,
     "webkit": 7.4
   },
@@ -1186,168 +1186,168 @@
   },
   "layout.e2e.spec.ts › the model page fits 1280x720 in the light scheme with the source docked main, every control in view and uncovered": {
     "chromium": 2.3,
-    "firefox": 4.5,
-    "webkit": 3.8
+    "firefox": 4,
+    "webkit": 4
   },
   "layout.e2e.spec.ts › the model page fits 1280x720 in the light scheme with the source docked right, every control in view and uncovered": {
-    "chromium": 4.3,
-    "firefox": 9.8,
-    "webkit": 10
+    "chromium": 4.6,
+    "firefox": 9.3,
+    "webkit": 9
   },
   "layout.e2e.spec.ts › the model page fits 1440x900 in the dark scheme with the source docked bottom, every control in view and uncovered": {
     "chromium": 5.2,
-    "firefox": 11,
+    "firefox": 10.2,
     "webkit": 12.7
   },
   "layout.e2e.spec.ts › the model page fits 1440x900 in the dark scheme with the source docked main, every control in view and uncovered": {
     "chromium": 2.5,
-    "firefox": 5.3,
-    "webkit": 4.4
+    "firefox": 5.1,
+    "webkit": 4.8
   },
   "layout.e2e.spec.ts › the model page fits 1440x900 in the dark scheme with the source docked right, every control in view and uncovered": {
-    "chromium": 6.1,
-    "firefox": 9.4,
-    "webkit": 11.8
+    "chromium": 5.7,
+    "firefox": 8.9,
+    "webkit": 11.7
   },
   "layout.e2e.spec.ts › the model page fits 1440x900 in the light scheme with the source docked bottom, every control in view and uncovered": {
-    "chromium": 6.3,
-    "firefox": 11.9,
-    "webkit": 10.9
+    "chromium": 6.6,
+    "firefox": 11.2,
+    "webkit": 10.5
   },
   "layout.e2e.spec.ts › the model page fits 1440x900 in the light scheme with the source docked main, every control in view and uncovered": {
     "chromium": 2.7,
-    "firefox": 4.8,
-    "webkit": 5
+    "firefox": 4.4,
+    "webkit": 4.8
   },
   "layout.e2e.spec.ts › the model page fits 1440x900 in the light scheme with the source docked right, every control in view and uncovered": {
     "chromium": 7,
-    "firefox": 11.1,
+    "firefox": 10.1,
     "webkit": 12.4
   },
   "layout.e2e.spec.ts › the model page fits 375x812 in the dark scheme with the source docked right, every control in view and uncovered": {
     "chromium": 2.2,
-    "firefox": 4.1,
+    "firefox": 3.9,
     "webkit": 3.7
   },
   "layout.e2e.spec.ts › the model page fits 375x812 in the light scheme with the source docked right, every control in view and uncovered": {
-    "chromium": 2.4,
+    "chromium": 2.5,
     "firefox": 3.5,
     "webkit": 4
   },
   "layout.e2e.spec.ts › the model's five tabs fit a 320 px phone without scrolling": {
-    "chromium": 0.9,
-    "firefox": 2.4,
+    "chromium": 1,
+    "firefox": 2.3,
     "webkit": 2.4
   },
   "layout.e2e.spec.ts › the model's five tabs fit a 375 px phone without scrolling": {
     "chromium": 0.9,
-    "firefox": 2,
-    "webkit": 2.1
+    "firefox": 1.8,
+    "webkit": 1.8
   },
   "layout.e2e.spec.ts › the model's tabs keep to one row on a phone": {
     "chromium": 1.4,
-    "firefox": 3.2,
+    "firefox": 2.8,
     "webkit": 2.6
   },
   "layout.e2e.spec.ts › the planet depth view fits 1024x768 in the dark scheme, every control in view and uncovered": {
-    "chromium": 7.4,
-    "firefox": 14.7,
-    "webkit": 15.2
+    "chromium": 7.3,
+    "firefox": 12.7,
+    "webkit": 14.3
   },
   "layout.e2e.spec.ts › the planet depth view fits 1024x768 in the light scheme, every control in view and uncovered": {
-    "chromium": 7.6,
-    "firefox": 13.4,
-    "webkit": 11.1
+    "chromium": 7.2,
+    "firefox": 12,
+    "webkit": 12.1
   },
   "layout.e2e.spec.ts › the planet depth view fits 1280x720 in the dark scheme, every control in view and uncovered": {
-    "chromium": 8.1,
-    "firefox": 14.7,
-    "webkit": 10.9
+    "chromium": 8,
+    "firefox": 13,
+    "webkit": 11
   },
   "layout.e2e.spec.ts › the planet depth view fits 1280x720 in the light scheme, every control in view and uncovered": {
-    "chromium": 6.2,
+    "chromium": 6,
     "firefox": 10.8,
-    "webkit": 10.8
+    "webkit": 11.9
   },
   "layout.e2e.spec.ts › the planet depth view fits 1440x900 in the dark scheme, every control in view and uncovered": {
-    "chromium": 7.6,
-    "firefox": 13.6,
+    "chromium": 7.5,
+    "firefox": 13.5,
     "webkit": 12.4
   },
   "layout.e2e.spec.ts › the planet depth view fits 1440x900 in the light scheme, every control in view and uncovered": {
-    "chromium": 7.9,
-    "firefox": 12.2,
+    "chromium": 7.6,
+    "firefox": 10.7,
     "webkit": 13.5
   },
   "layout.e2e.spec.ts › the planet depth view fits 375x812 in the dark scheme, every control in view and uncovered": {
-    "chromium": 2.5,
-    "firefox": 4.6,
-    "webkit": 3.8
+    "chromium": 2.7,
+    "firefox": 4.4,
+    "webkit": 3.6
   },
   "layout.e2e.spec.ts › the planet depth view fits 375x812 in the light scheme, every control in view and uncovered": {
     "chromium": 2.5,
-    "firefox": 4,
+    "firefox": 3.9,
     "webkit": 4.3
   },
   "layout.e2e.spec.ts › the widest source pane draws the first screen's blocks above the least scale, as large as fits them": {
-    "chromium": 3,
-    "firefox": 6.1,
-    "webkit": 10.6
+    "chromium": 2.9,
+    "firefox": 5.9,
+    "webkit": 10.1
   },
   "layout.e2e.spec.ts › the world takes its share of a phone and of a wide stage": {
-    "chromium": 2.3,
-    "firefox": 4,
-    "webkit": 3.7
+    "chromium": 2.2,
+    "firefox": 3.4,
+    "webkit": 3.6
   },
   "link-views.e2e.spec.ts › a link reproduces the editor's views: the address names them, and a fresh visit to it shows them": {
-    "chromium": 22.5,
-    "firefox": 27.5,
-    "webkit": 27.6
+    "chromium": 23.2,
+    "firefox": 25.7,
+    "webkit": 29.8
   },
   "number-entry.e2e.spec.ts › a seed the field takes reaches the address": {
     "chromium": 3.9,
-    "firefox": 6.1,
+    "firefox": 5.9,
     "webkit": 5.9
   },
   "number-entry.e2e.spec.ts › a size inside the range its model declares reaches the address": {
-    "chromium": 2.9,
-    "firefox": 4.6,
+    "chromium": 2.8,
+    "firefox": 4.5,
     "webkit": 3.9
   },
   "number-entry.e2e.spec.ts › rerolling the seed replaces a refused entry with the new seed": {
     "chromium": 2.1,
-    "firefox": 4.7,
+    "firefox": 4.6,
     "webkit": 4.9
   },
   "number-entry.e2e.spec.ts › the Play and Pause buttons hold their word whole in the dark scheme": {
-    "chromium": 3.2,
+    "chromium": 3.1,
     "firefox": 4,
     "webkit": 5.8
   },
   "number-entry.e2e.spec.ts › the Play and Pause buttons hold their word whole in the light scheme": {
-    "chromium": 2.3,
-    "firefox": 4.4,
-    "webkit": 4.9
+    "chromium": 2.4,
+    "firefox": 3.9,
+    "webkit": 5.3
   },
   "number-entry.e2e.spec.ts › the command palette lists the workbench's commands before anything is typed": {
-    "chromium": 2.1,
-    "firefox": 4.2,
-    "webkit": 4.3
+    "chromium": 2.2,
+    "firefox": 4.1,
+    "webkit": 4.6
   },
   "number-entry.e2e.spec.ts › the keyboard shortcuts dialog lists the keys of the block editor": {
     "chromium": 1.9,
-    "firefox": 4.7,
-    "webkit": 5.8
+    "firefox": 4.3,
+    "webkit": 5.4
   },
   "number-entry.e2e.spec.ts › the seed \"-5\" is refused with a message, and the seed stays": {
-    "chromium": 4.3,
-    "firefox": 6.6,
+    "chromium": 4.2,
+    "firefox": 6.1,
     "webkit": 6.6
   },
   "number-entry.e2e.spec.ts › the seed \"1.5\" is refused with a message, and the seed stays": {
     "chromium": 4.1,
     "firefox": 5.3,
-    "webkit": 6
+    "webkit": 6.5
   },
   "number-entry.e2e.spec.ts › the seed \"123456789012345678901\" is refused with a message, and the seed stays": {
     "chromium": 4,
@@ -1356,183 +1356,183 @@
   },
   "number-entry.e2e.spec.ts › the seed \"abc\" is refused with a message, and the seed stays": {
     "chromium": 3.9,
-    "firefox": 6.4,
+    "firefox": 6,
     "webkit": 6.6
   },
   "number-entry.e2e.spec.ts › the size \"0\" is refused with a message, and the world keeps its size": {
     "chromium": 3.1,
-    "firefox": 5.3,
+    "firefox": 4.7,
     "webkit": 6.2
   },
   "number-entry.e2e.spec.ts › the size \"3\" is refused with a message, and the world keeps its size": {
     "chromium": 3,
-    "firefox": 5.2,
-    "webkit": 6
+    "firefox": 4.9,
+    "webkit": 5.7
   },
   "number-entry.e2e.spec.ts › the size \"5000\" is refused with a message, and the world keeps its size": {
-    "chromium": 3.1,
-    "firefox": 5.3,
+    "chromium": 3,
+    "firefox": 5.2,
     "webkit": 6.3
   },
   "number-entry.e2e.spec.ts › the size \"x\" is refused with a message, and the world keeps its size": {
-    "chromium": 2.5,
+    "chromium": 2.8,
     "firefox": 4.6,
-    "webkit": 6.2
+    "webkit": 5.8
   },
   "offline-retry.e2e.spec.ts › a Python runtime file the server refuses once is fetched again and the app still becomes ready for offline use": {
     "chromium": 6.1,
-    "firefox": 9.4,
+    "firefox": 8.9,
     "webkit": 7.1
   },
   "offline-retry.e2e.spec.ts › a service worker that fails to install once is registered again and the app still becomes ready for offline use": {
     "chromium": 7.8,
-    "firefox": 9,
-    "webkit": 8.6
+    "firefox": 9.5,
+    "webkit": 9.3
   },
   "offline.e2e.spec.ts › after one visit, every route, a model, a Python model and an experiment work with the network cut": {
-    "chromium": 40.4,
-    "firefox": 74.7,
-    "webkit": 86
+    "chromium": 38.4,
+    "firefox": 71.7,
+    "webkit": 82.3
   },
   "orbital-views.e2e.spec.ts › every colour of the orbital and topopolis scenes stands out from the stage in the dark scheme": {
-    "chromium": 7.4,
-    "firefox": 11.6,
-    "webkit": 24
+    "chromium": 6.7,
+    "firefox": 10.3,
+    "webkit": 21.5
   },
   "orbital-views.e2e.spec.ts › every colour of the orbital and topopolis scenes stands out from the stage in the light scheme": {
     "chromium": 5,
-    "firefox": 11.8,
+    "firefox": 11.2,
     "webkit": 19.1
   },
   "orbital-views.e2e.spec.ts › the orbital view of Heaven's River passes axe, keeps its text whole and does not scroll at 1440 wide in the dark scheme": {
-    "chromium": 61.2,
-    "firefox": 110,
-    "webkit": 78.3
+    "chromium": 61.4,
+    "firefox": 93.7,
+    "webkit": 79.9
   },
   "orbital-views.e2e.spec.ts › the orbital view of Heaven's River passes axe, keeps its text whole and does not scroll at 1440 wide in the light scheme": {
-    "chromium": 59.8,
+    "chromium": 59.5,
     "firefox": 87.1,
     "webkit": 85.1
   },
   "orbital-views.e2e.spec.ts › the orbital view of Heaven's River passes axe, keeps its text whole and does not scroll at 375 wide in the dark scheme": {
     "chromium": 3.1,
-    "firefox": 5.6,
+    "firefox": 5.3,
     "webkit": 4.9
   },
   "orbital-views.e2e.spec.ts › the orbital view of Heaven's River passes axe, keeps its text whole and does not scroll at 375 wide in the light scheme": {
-    "chromium": 3.2,
+    "chromium": 3,
     "firefox": 5.4,
-    "webkit": 4.1
+    "webkit": 4.9
   },
   "orbital-views.e2e.spec.ts › the topopolis view of Heaven's River passes axe, keeps its text whole and does not scroll at 1440 wide in the dark scheme": {
-    "chromium": 66.9,
+    "chromium": 64.6,
     "firefox": 105.1,
-    "webkit": 76
+    "webkit": 73.5
   },
   "orbital-views.e2e.spec.ts › the topopolis view of Heaven's River passes axe, keeps its text whole and does not scroll at 1440 wide in the light scheme": {
-    "chromium": 56.7,
-    "firefox": 105.5,
-    "webkit": 85.1
+    "chromium": 53.9,
+    "firefox": 98.5,
+    "webkit": 77.9
   },
   "orbital-views.e2e.spec.ts › the topopolis view of Heaven's River passes axe, keeps its text whole and does not scroll at 375 wide in the dark scheme": {
-    "chromium": 3.8,
+    "chromium": 3.5,
     "firefox": 6.6,
-    "webkit": 6.9
+    "webkit": 6.8
   },
   "orbital-views.e2e.spec.ts › the topopolis view of Heaven's River passes axe, keeps its text whole and does not scroll at 375 wide in the light scheme": {
     "chromium": 4.2,
-    "firefox": 7.8,
+    "firefox": 6.8,
     "webkit": 6.5
   },
   "overlays.e2e.spec.ts › a keyboard-focused control's ring contrasts with what it sits on in the dark scheme": {
     "chromium": 1.5,
-    "firefox": 2.9,
-    "webkit": 3.4
+    "firefox": 2.8,
+    "webkit": 3.5
   },
   "overlays.e2e.spec.ts › a keyboard-focused control's ring contrasts with what it sits on in the light scheme": {
     "chromium": 1.6,
-    "firefox": 2.8,
+    "firefox": 2.6,
     "webkit": 3.4
   },
   "overlays.e2e.spec.ts › the command palette and the shortcuts dialog pass axe at 1440 wide in the dark scheme": {
     "chromium": 9.1,
-    "firefox": 15.4,
-    "webkit": 13
+    "firefox": 14.1,
+    "webkit": 12.9
   },
   "overlays.e2e.spec.ts › the command palette and the shortcuts dialog pass axe at 1440 wide in the light scheme": {
-    "chromium": 9.1,
+    "chromium": 9.3,
     "firefox": 14,
     "webkit": 14.2
   },
   "overlays.e2e.spec.ts › the command palette and the shortcuts dialog pass axe at 375 wide in the dark scheme": {
-    "chromium": 6,
-    "firefox": 9.1,
+    "chromium": 6.2,
+    "firefox": 8.4,
     "webkit": 8.7
   },
   "overlays.e2e.spec.ts › the command palette and the shortcuts dialog pass axe at 375 wide in the light scheme": {
     "chromium": 4.8,
-    "firefox": 8.5,
-    "webkit": 7.6
+    "firefox": 8,
+    "webkit": 7.9
   },
   "palette-views.e2e.spec.ts › \"Show the source as blocks and code side by side\" shows the source, with those views, when it is hidden at 1440 wide": {
     "chromium": 3.3,
-    "firefox": 5.5,
-    "webkit": 8.4
+    "firefox": 5.4,
+    "webkit": 8.8
   },
   "palette-views.e2e.spec.ts › \"Show the source as blocks and code side by side\" shows the source, with those views, when it is hidden at 1920 wide": {
     "chromium": 4.1,
-    "firefox": 5.7,
-    "webkit": 11.7
+    "firefox": 5.4,
+    "webkit": 10.8
   },
   "palette-views.e2e.spec.ts › \"Show the source as blocks and code side by side\" shows those views of the source at 1440 wide, and again from the other views": {
     "chromium": 5,
     "firefox": 7.3,
-    "webkit": 12.8
+    "webkit": 12.7
   },
   "palette-views.e2e.spec.ts › \"Show the source as blocks and code side by side\" shows those views of the source at 1920 wide, and again from the other views": {
-    "chromium": 6.8,
-    "firefox": 7.6,
-    "webkit": 15
+    "chromium": 6.6,
+    "firefox": 7.7,
+    "webkit": 12.7
   },
   "palette-views.e2e.spec.ts › \"Show the source as blocks\" shows the source, with those views, when it is hidden at 1440 wide": {
-    "chromium": 2.6,
-    "firefox": 4.4,
+    "chromium": 2.5,
+    "firefox": 4.3,
     "webkit": 6.9
   },
   "palette-views.e2e.spec.ts › \"Show the source as blocks\" shows the source, with those views, when it is hidden at 1920 wide": {
-    "chromium": 2.5,
-    "firefox": 5.2,
-    "webkit": 10.6
+    "chromium": 2.7,
+    "firefox": 4.9,
+    "webkit": 11.9
   },
   "palette-views.e2e.spec.ts › \"Show the source as blocks\" shows those views of the source at 1440 wide, and again from the other views": {
-    "chromium": 5,
-    "firefox": 7.8,
-    "webkit": 11.4
+    "chromium": 4.9,
+    "firefox": 7.5,
+    "webkit": 11.1
   },
   "palette-views.e2e.spec.ts › \"Show the source as blocks\" shows those views of the source at 1920 wide, and again from the other views": {
-    "chromium": 5.3,
+    "chromium": 5.4,
     "firefox": 8.1,
-    "webkit": 14.2
+    "webkit": 12.9
   },
   "palette-views.e2e.spec.ts › \"Show the source as code\" shows the source, with those views, when it is hidden at 1440 wide": {
-    "chromium": 2.8,
+    "chromium": 2.7,
     "firefox": 4,
-    "webkit": 7
+    "webkit": 7.6
   },
   "palette-views.e2e.spec.ts › \"Show the source as code\" shows the source, with those views, when it is hidden at 1920 wide": {
-    "chromium": 3,
-    "firefox": 5.8,
-    "webkit": 10.2
+    "chromium": 3.2,
+    "firefox": 4.9,
+    "webkit": 11.6
   },
   "palette-views.e2e.spec.ts › \"Show the source as code\" shows those views of the source at 1440 wide, and again from the other views": {
-    "chromium": 4.4,
-    "firefox": 7.5,
+    "chromium": 4.5,
+    "firefox": 7,
     "webkit": 10.9
   },
   "palette-views.e2e.spec.ts › \"Show the source as code\" shows those views of the source at 1920 wide, and again from the other views": {
     "chromium": 5.3,
-    "firefox": 8.4,
-    "webkit": 15.9
+    "firefox": 7.7,
+    "webkit": 14.4
   },
   "palette-worker.e2e.spec.ts › the TypeScript view is type checked in a worker, which alone loads the library declarations, and marks the problems it finds": {
     "chromium": 5,
@@ -1540,73 +1540,73 @@
     "webkit": 7.7
   },
   "pane-defaults.e2e.spec.ts › a first visit at 1280x800 in the dark scheme shows TypeScript with the source docked bottom, and the page does not scroll": {
-    "chromium": 1.7,
-    "firefox": 4,
-    "webkit": 4.3
+    "chromium": 1.8,
+    "firefox": 3.9,
+    "webkit": 4.9
   },
   "pane-defaults.e2e.spec.ts › a first visit at 1280x800 in the light scheme shows TypeScript with the source docked bottom, and the page does not scroll": {
-    "chromium": 2.1,
-    "firefox": 3.6,
-    "webkit": 3.6
+    "chromium": 1.9,
+    "firefox": 3.5,
+    "webkit": 3.3
   },
   "pane-defaults.e2e.spec.ts › a first visit at 1366x768 gives the blocks' workspace room for the first statements of a program": {
     "chromium": 3,
-    "firefox": 5.4,
-    "webkit": 6
+    "firefox": 5.2,
+    "webkit": 6.6
   },
   "pane-defaults.e2e.spec.ts › a first visit at 1920x1080 gives the blocks' workspace room for the first statements of a program": {
     "chromium": 3.2,
     "firefox": 5.9,
-    "webkit": 9.2
+    "webkit": 9
   },
   "pane-defaults.e2e.spec.ts › a first visit at 1920x1080 in the dark scheme shows Blocks and TypeScript with the source docked right, and the page does not scroll": {
     "chromium": 2.3,
-    "firefox": 4.2,
-    "webkit": 6.9
+    "firefox": 3.9,
+    "webkit": 7
   },
   "pane-defaults.e2e.spec.ts › a first visit at 1920x1080 in the light scheme shows Blocks and TypeScript with the source docked right, and the page does not scroll": {
-    "chromium": 2.7,
+    "chromium": 2.6,
     "firefox": 4.1,
     "webkit": 7.4
   },
   "parameter-shape.e2e.spec.ts › Ant foraging keeps running when a parameter changes its space, and when its defaults are restored": {
-    "chromium": 4.6,
-    "firefox": 6.1,
+    "chromium": 4.4,
+    "firefox": 5.6,
     "webkit": 9.3
   },
   "parameter-shape.e2e.spec.ts › Canal builders keeps running when a parameter changes its space, and when its defaults are restored": {
-    "chromium": 4.7,
-    "firefox": 8.3,
+    "chromium": 5,
+    "firefox": 7,
     "webkit": 8.8
   },
   "parameter-shape.e2e.spec.ts › Droplets keeps running when a parameter changes its space, and when its defaults are restored": {
     "chromium": 4.3,
     "firefox": 6.1,
-    "webkit": 6.1
+    "webkit": 7.1
   },
   "parameter-shape.e2e.spec.ts › Erosion keeps running when a parameter changes its space, and when its defaults are restored": {
-    "chromium": 4.8,
-    "firefox": 6.7,
+    "chromium": 5,
+    "firefox": 5.7,
     "webkit": 7.8
   },
   "parameter-shape.e2e.spec.ts › Evolution keeps running when a parameter changes its space, and when its defaults are restored": {
-    "chromium": 5.5,
+    "chromium": 5.6,
     "firefox": 8.4,
-    "webkit": 8.3
+    "webkit": 8.5
   },
   "parameter-shape.e2e.spec.ts › Fire succession keeps running when a parameter changes its space, and when its defaults are restored": {
-    "chromium": 5.6,
-    "firefox": 6.7,
+    "chromium": 5.4,
+    "firefox": 6.1,
     "webkit": 10.7
   },
   "parameter-shape.e2e.spec.ts › Flocking keeps running when a parameter changes its space, and when its defaults are restored": {
     "chromium": 4.3,
-    "firefox": 7,
+    "firefox": 5.8,
     "webkit": 8.6
   },
   "parameter-shape.e2e.spec.ts › Forest fire keeps running when a parameter changes its space, and when its defaults are restored": {
     "chromium": 5.3,
-    "firefox": 7.4,
+    "firefox": 6.9,
     "webkit": 9.1
   },
   "parameter-shape.e2e.spec.ts › Game of Life keeps running when a parameter changes its space, and when its defaults are restored": {
@@ -1615,73 +1615,73 @@
     "webkit": 8.9
   },
   "parameter-shape.e2e.spec.ts › Heat diffusion keeps running when a parameter changes its space, and when its defaults are restored": {
-    "chromium": 5.1,
+    "chromium": 4.8,
     "firefox": 6.3,
     "webkit": 10.7
   },
   "parameter-shape.e2e.spec.ts › Heat seekers keeps running when a parameter changes its space, and when its defaults are restored": {
     "chromium": 4.4,
-    "firefox": 7.3,
+    "firefox": 6.4,
     "webkit": 9.7
   },
   "parameter-shape.e2e.spec.ts › Heaven's River keeps running when a parameter changes its space, and when its defaults are restored": {
-    "chromium": 4.7,
-    "firefox": 7.2,
+    "chromium": 4.2,
+    "firefox": 6.3,
     "webkit": 6.5
   },
   "parameter-shape.e2e.spec.ts › Life in four dimensions keeps running when a parameter changes its space, and when its defaults are restored": {
-    "chromium": 5.1,
-    "firefox": 8.5,
-    "webkit": 9.3
+    "chromium": 5.3,
+    "firefox": 7.5,
+    "webkit": 9.1
   },
   "parameter-shape.e2e.spec.ts › Life in three dimensions keeps running when a parameter changes its space, and when its defaults are restored": {
-    "chromium": 6.5,
+    "chromium": 6.3,
     "firefox": 7.2,
     "webkit": 9.5
   },
   "parameter-shape.e2e.spec.ts › Light competition keeps running when a parameter changes its space, and when its defaults are restored": {
     "chromium": 4.7,
-    "firefox": 6.9,
+    "firefox": 6.2,
     "webkit": 7.2
   },
   "parameter-shape.e2e.spec.ts › Particles keeps running when a parameter changes its space, and when its defaults are restored": {
-    "chromium": 10.3,
+    "chromium": 10,
     "firefox": 12.1,
-    "webkit": 18.6
+    "webkit": 17.8
   },
   "parameter-shape.e2e.spec.ts › Percolation keeps running when a parameter changes its space, and when its defaults are restored": {
     "chromium": 5.3,
-    "firefox": 7.2,
-    "webkit": 9.6
+    "firefox": 6.3,
+    "webkit": 9.4
   },
   "parameter-shape.e2e.spec.ts › Planet keeps running when a parameter changes its space, and when its defaults are restored": {
     "chromium": 5.2,
-    "firefox": 6.7,
+    "firefox": 6.4,
     "webkit": 9.9
   },
   "parameter-shape.e2e.spec.ts › Predator and prey keeps running when a parameter changes its space, and when its defaults are restored": {
-    "chromium": 5,
+    "chromium": 5.2,
     "firefox": 7.2,
     "webkit": 10.9
   },
   "parameter-shape.e2e.spec.ts › Rabbits and grass keeps running when a parameter changes its space, and when its defaults are restored": {
     "chromium": 5.1,
-    "firefox": 6.6,
-    "webkit": 10
+    "firefox": 5.8,
+    "webkit": 9.2
   },
   "parameter-shape.e2e.spec.ts › Rain flow keeps running when a parameter changes its space, and when its defaults are restored": {
-    "chromium": 4.8,
-    "firefox": 5,
-    "webkit": 7.9
+    "chromium": 4.6,
+    "firefox": 5.4,
+    "webkit": 8.9
   },
   "parameter-shape.e2e.spec.ts › Reaction-diffusion keeps running when a parameter changes its space, and when its defaults are restored": {
-    "chromium": 5.7,
-    "firefox": 7.4,
-    "webkit": 10.8
+    "chromium": 5.8,
+    "firefox": 6.9,
+    "webkit": 10.5
   },
   "parameter-shape.e2e.spec.ts › Reservoir valley keeps running when a parameter changes its space, and when its defaults are restored": {
     "chromium": 4.3,
-    "firefox": 6.6,
+    "firefox": 5.8,
     "webkit": 7.5
   },
   "parameter-shape.e2e.spec.ts › Sandpile keeps running when a parameter changes its space, and when its defaults are restored": {
@@ -1691,53 +1691,53 @@
   },
   "parameter-shape.e2e.spec.ts › Seed dispersal keeps running when a parameter changes its space, and when its defaults are restored": {
     "chromium": 4.5,
-    "firefox": 7.3,
-    "webkit": 7.2
+    "firefox": 6.2,
+    "webkit": 8.5
   },
   "parameter-shape.e2e.spec.ts › Segregation keeps running when a parameter changes its space, and when its defaults are restored": {
-    "chromium": 7.6,
-    "firefox": 9.4,
-    "webkit": 12.5
+    "chromium": 8,
+    "firefox": 9.3,
+    "webkit": 12
   },
   "parameter-shape.e2e.spec.ts › Slime mould keeps running when a parameter changes its space, and when its defaults are restored": {
     "chromium": 4.8,
     "firefox": 6.2,
-    "webkit": 10.6
+    "webkit": 9.4
   },
   "parameter-shape.e2e.spec.ts › Sugarscape keeps running when a parameter changes its space, and when its defaults are restored": {
     "chromium": 4.6,
     "firefox": 7.3,
-    "webkit": 12.6
+    "webkit": 12.4
   },
   "parameter-shape.e2e.spec.ts › Termites keeps running when a parameter changes its space, and when its defaults are restored": {
-    "chromium": 4.8,
-    "firefox": 6.7,
-    "webkit": 11.9
+    "chromium": 4.7,
+    "firefox": 6.6,
+    "webkit": 11
   },
   "parameter-shape.e2e.spec.ts › Terrain digging keeps running when a parameter changes its space, and when its defaults are restored": {
-    "chromium": 4.3,
-    "firefox": 8.6,
+    "chromium": 5.4,
+    "firefox": 8,
     "webkit": 9.5
   },
   "parameter-shape.e2e.spec.ts › Traffic keeps running when a parameter changes its space, and when its defaults are restored": {
-    "chromium": 4,
+    "chromium": 4.3,
     "firefox": 6.2,
     "webkit": 8.9
   },
   "parameter-shape.e2e.spec.ts › Trails keeps running when a parameter changes its space, and when its defaults are restored": {
     "chromium": 4.3,
-    "firefox": 7.3,
-    "webkit": 7.3
+    "firefox": 6.6,
+    "webkit": 10.9
   },
   "parameter-shape.e2e.spec.ts › Virus keeps running when a parameter changes its space, and when its defaults are restored": {
     "chromium": 5,
-    "firefox": 6.3,
-    "webkit": 9.2
+    "firefox": 6.5,
+    "webkit": 9.3
   },
   "parameter-shape.e2e.spec.ts › Voting keeps running when a parameter changes its space, and when its defaults are restored": {
     "chromium": 5.3,
-    "firefox": 7.9,
-    "webkit": 11
+    "firefox": 7.7,
+    "webkit": 9.7
   },
   "parameter-shape.e2e.spec.ts › Watershed keeps running when a parameter changes its space, and when its defaults are restored": {
     "chromium": 4.3,
@@ -1745,44 +1745,44 @@
     "webkit": 7.8
   },
   "pause-slow-ticks.e2e.spec.ts › a run whose ticks are slow says it plays from the press of Play, and once paused stays paused at its tick": {
-    "chromium": 9.6,
+    "chromium": 9.5,
     "firefox": 10.8,
     "webkit": 12.2
   },
   "pens.e2e.spec.ts › draws the strokes in a box and keeps the box's mode, axes and camera in the address": {
-    "chromium": 2.6,
+    "chromium": 2.7,
     "firefox": 3.5,
-    "webkit": 3.3
+    "webkit": 3.5
   },
   "pens.e2e.spec.ts › draws the strokes on a globe": {
-    "chromium": 2.4,
+    "chromium": 2.3,
     "firefox": 3.5,
-    "webkit": 3.6
+    "webkit": 3.4
   },
   "pens.e2e.spec.ts › draws the strokes on a sphere's map": {
     "chromium": 2.5,
-    "firefox": 3.6,
+    "firefox": 3.2,
     "webkit": 4.1
   },
   "pens.e2e.spec.ts › draws the strokes within half a cell of the cut of a lattice of three axes, and none away from it": {
-    "chromium": 3.7,
-    "firefox": 4.4,
+    "chromium": 3.8,
+    "firefox": 4.3,
     "webkit": 6.5
   },
   "pens.e2e.spec.ts › draws the walkers' strokes on the slice under their marks in the dark scheme": {
-    "chromium": 2.6,
-    "firefox": 3.5,
+    "chromium": 2.5,
+    "firefox": 3.4,
     "webkit": 3.7
   },
   "pens.e2e.spec.ts › draws the walkers' strokes on the slice under their marks in the light scheme": {
     "chromium": 2.6,
-    "firefox": 3.1,
+    "firefox": 3,
     "webkit": 3.8
   },
   "phone-drawer.e2e.spec.ts › the header's button opens the side panel's drawer on a phone, on #/": {
     "chromium": 2.9,
-    "firefox": 4.5,
-    "webkit": 5.3
+    "firefox": 4.3,
+    "webkit": 4.9
   },
   "phone-drawer.e2e.spec.ts › the header's button opens the side panel's drawer on a phone, on #/model/life": {
     "chromium": 1.5,
@@ -1791,113 +1791,113 @@
   },
   "phone-run-controls.e2e.spec.ts › the model's summary, cut to a line on a phone, can be opened to read whole": {
     "chromium": 1.3,
-    "firefox": 2.5,
-    "webkit": 3.8
+    "firefox": 2.1,
+    "webkit": 3.7
   },
   "phone-run-controls.e2e.spec.ts › the run controls take two rows on a phone, show the tick they are at, and give the speed slider a share of the row": {
-    "chromium": 1.1,
-    "firefox": 2.9,
+    "chromium": 1.2,
+    "firefox": 2.6,
     "webkit": 2.3
   },
   "phone-tabs.e2e.spec.ts › opening the Inspect tab on a phone brings its panel onto the screen": {
-    "chromium": 1.8,
+    "chromium": 1.7,
     "firefox": 3,
     "webkit": 3.1
   },
   "phone-tabs.e2e.spec.ts › opening the Layers tab on a phone brings its panel onto the screen": {
     "chromium": 1.7,
     "firefox": 2.5,
-    "webkit": 3.1
+    "webkit": 3
   },
   "phone-tabs.e2e.spec.ts › opening the Params tab on a phone brings its panel onto the screen": {
-    "chromium": 1.5,
+    "chromium": 1.7,
     "firefox": 3,
-    "webkit": 3.4
+    "webkit": 3.9
   },
   "phone-tabs.e2e.spec.ts › opening the Plots tab on a phone brings its panel onto the screen": {
     "chromium": 1.7,
-    "firefox": 3.1,
-    "webkit": 3.6
+    "firefox": 2.7,
+    "webkit": 3.3
   },
   "phone-tabs.e2e.spec.ts › opening the Table tab on a phone brings its panel onto the screen": {
     "chromium": 1.2,
-    "firefox": 3.5,
-    "webkit": 4
+    "firefox": 2.7,
+    "webkit": 3.9
   },
   "phone-tabs.e2e.spec.ts › the Params tab, already open, brings its panel onto the screen when pressed": {
-    "chromium": 1.8,
-    "firefox": 3.3,
+    "chromium": 1.7,
+    "firefox": 3.1,
     "webkit": 3.1
   },
   "phone-tabs.e2e.spec.ts › the model's parameters are on screen without a press at 1024x768": {
     "chromium": 1.4,
-    "firefox": 3.3,
-    "webkit": 2.9
+    "firefox": 3.1,
+    "webkit": 2.8
   },
   "phone-tabs.e2e.spec.ts › the model's parameters are on screen without a press at 1440x900": {
-    "chromium": 2.8,
-    "firefox": 5.9,
+    "chromium": 2.9,
+    "firefox": 5.6,
     "webkit": 4.1
   },
   "phone-world.e2e.spec.ts › no readout of the flocking world is cut off by the model's tab strip at 375x667": {
-    "chromium": 1.3,
-    "firefox": 3.4,
-    "webkit": 3
+    "chromium": 1.5,
+    "firefox": 3.2,
+    "webkit": 3.2
   },
   "phone-world.e2e.spec.ts › no readout of the flocking world is cut off by the model's tab strip at 375x800": {
     "chromium": 1.4,
-    "firefox": 3.3,
-    "webkit": 3.3
+    "firefox": 2.7,
+    "webkit": 3.4
   },
   "phone-world.e2e.spec.ts › no readout of the life world is cut off by the model's tab strip at 375x667": {
-    "chromium": 1.6,
-    "firefox": 3.8,
+    "chromium": 1.5,
+    "firefox": 3.3,
     "webkit": 2.9
   },
   "phone-world.e2e.spec.ts › no readout of the life world is cut off by the model's tab strip at 375x800": {
     "chromium": 1.6,
-    "firefox": 3.5,
-    "webkit": 3.5
+    "firefox": 3.3,
+    "webkit": 3.2
   },
   "phone-world.e2e.spec.ts › no readout of the life-cubic world is cut off by the model's tab strip at 375x667": {
-    "chromium": 1.6,
-    "firefox": 3.5,
+    "chromium": 1.7,
+    "firefox": 3.2,
     "webkit": 3.4
   },
   "phone-world.e2e.spec.ts › no readout of the life-cubic world is cut off by the model's tab strip at 375x800": {
     "chromium": 1.6,
-    "firefox": 3.5,
-    "webkit": 3.7
+    "firefox": 3.4,
+    "webkit": 3.3
   },
   "phone-world.e2e.spec.ts › no readout of the life-hypercubic world is cut off by the model's tab strip at 375x667": {
     "chromium": 1.6,
-    "firefox": 3.4,
-    "webkit": 3.2
+    "firefox": 3.2,
+    "webkit": 3.4
   },
   "phone-world.e2e.spec.ts › no readout of the life-hypercubic world is cut off by the model's tab strip at 375x800": {
     "chromium": 1.5,
-    "firefox": 3.5,
+    "firefox": 2.9,
     "webkit": 3
   },
   "phone-world.e2e.spec.ts › no readout of the planet world is cut off by the model's tab strip at 375x667": {
     "chromium": 1.6,
-    "firefox": 3.3,
+    "firefox": 3.1,
     "webkit": 3.7
   },
   "phone-world.e2e.spec.ts › no readout of the planet world is cut off by the model's tab strip at 375x800": {
     "chromium": 1.6,
-    "firefox": 3.3,
-    "webkit": 4.1
+    "firefox": 3.2,
+    "webkit": 4
   },
   "phone-world.e2e.spec.ts › the flocking world is drawn across most of the window's width at 375x667": {
     "chromium": 1.6,
-    "firefox": 3.5,
-    "webkit": 3
+    "firefox": 3.3,
+    "webkit": 2.9
   },
   "phone-world.e2e.spec.ts › the flocking world is drawn across most of the window's width at 375x800": {
     "chromium": 1.7,
-    "firefox": 3.7,
-    "webkit": 4.1
+    "firefox": 3.5,
+    "webkit": 3.6
   },
   "phone-world.e2e.spec.ts › the life world is drawn across most of the window's width at 375x667": {
     "chromium": 1.6,
@@ -1905,113 +1905,113 @@
     "webkit": 3.2
   },
   "phone-world.e2e.spec.ts › the life world is drawn across most of the window's width at 375x800": {
-    "chromium": 1.5,
-    "firefox": 3.3,
+    "chromium": 1.6,
+    "firefox": 3,
     "webkit": 3.1
   },
   "phone-world.e2e.spec.ts › the life-cubic world is drawn across most of the window's width at 375x667": {
     "chromium": 1.6,
     "firefox": 3.7,
-    "webkit": 4.1
+    "webkit": 3.9
   },
   "phone-world.e2e.spec.ts › the life-cubic world is drawn across most of the window's width at 375x800": {
     "chromium": 1.6,
-    "firefox": 2.7,
+    "firefox": 3,
     "webkit": 3.7
   },
   "phone-world.e2e.spec.ts › the life-hypercubic world is drawn across most of the window's width at 375x667": {
-    "chromium": 1.5,
-    "firefox": 4.2,
-    "webkit": 3.9
-  },
-  "phone-world.e2e.spec.ts › the life-hypercubic world is drawn across most of the window's width at 375x800": {
     "chromium": 1.6,
     "firefox": 3.6,
+    "webkit": 3.8
+  },
+  "phone-world.e2e.spec.ts › the life-hypercubic world is drawn across most of the window's width at 375x800": {
+    "chromium": 1.7,
+    "firefox": 3.5,
     "webkit": 3.7
   },
   "phone-world.e2e.spec.ts › the planet world is drawn across most of the window's width at 375x667": {
     "chromium": 1.6,
     "firefox": 4,
-    "webkit": 2.9
+    "webkit": 3.3
   },
   "phone-world.e2e.spec.ts › the planet world is drawn across most of the window's width at 375x800": {
     "chromium": 1.7,
-    "firefox": 3.9,
+    "firefox": 3.6,
     "webkit": 2.7
   },
   "python.e2e.spec.ts › opens the flocking model's Python, switches it with the blocks without a change, and runs it in Pyodide to the registered model's world": {
     "chromium": 17.6,
-    "firefox": 24.6,
-    "webkit": 30.5
+    "firefox": 23.2,
+    "webkit": 30
   },
   "python.e2e.spec.ts › opens the forest-fire model's Python, switches it with the blocks without a change, and runs it in Pyodide to the registered model's world": {
     "chromium": 14,
-    "firefox": 21.4,
-    "webkit": 23
+    "firefox": 20.2,
+    "webkit": 24.5
   },
   "python.e2e.spec.ts › opens the life model's Python, switches it with the blocks without a change, and runs it in Pyodide to the registered model's world": {
-    "chromium": 13.4,
-    "firefox": 21.2,
-    "webkit": 18.7
+    "chromium": 13.6,
+    "firefox": 20.5,
+    "webkit": 19.2
   },
   "python.e2e.spec.ts › runs a Python model offline once Pyodide and the engine have been fetched": {
-    "chromium": 34.3,
-    "firefox": 43.6,
-    "webkit": 44.7
+    "chromium": 31.2,
+    "firefox": 42.7,
+    "webkit": 45
   },
   "readouts.e2e.spec.ts › a layer of two values is told in the legend as a swatch for each value, not as a bar, in the dark scheme": {
     "chromium": 1.9,
     "firefox": 4.7,
-    "webkit": 5.6
+    "webkit": 5
   },
   "readouts.e2e.spec.ts › a layer of two values is told in the legend as a swatch for each value, not as a bar, in the light scheme": {
     "chromium": 2.1,
-    "firefox": 4.7,
+    "firefox": 4.5,
     "webkit": 4.5
   },
   "readouts.e2e.spec.ts › the stage's plot says it waits for the first tick at tick 0, and draws a line once the model has stepped": {
     "chromium": 2,
-    "firefox": 3.7,
-    "webkit": 4.5
+    "firefox": 3.9,
+    "webkit": 4.4
   },
   "run-controls-building.e2e.spec.ts › the run controls that act on the model are disabled, with the reason, until it is built": {
     "chromium": 2.2,
-    "firefox": 5.8,
-    "webkit": 5.1
-  },
-  "runner-failure.e2e.spec.ts › a runner that fails to start is reported by the page at once, not after the watchdog's wait": {
-    "chromium": 1.2,
-    "firefox": 2.2,
-    "webkit": 2.7
-  },
-  "screenshots.e2e.spec.ts › code-python at 1440 wide in the dark scheme is photographed": {
-    "chromium": 4.6,
-    "firefox": 5.8,
+    "firefox": 5.1,
     "webkit": 5.4
   },
-  "screenshots.e2e.spec.ts › code-python at 1440 wide in the light scheme is photographed": {
-    "chromium": 4.2,
+  "runner-failure.e2e.spec.ts › a runner that fails to start is reported by the page at once, not after the watchdog's wait": {
+    "chromium": 1.1,
+    "firefox": 2.1,
+    "webkit": 2.6
+  },
+  "screenshots.e2e.spec.ts › code-python at 1440 wide in the dark scheme is photographed": {
+    "chromium": 4.4,
     "firefox": 5.8,
-    "webkit": 4.7
+    "webkit": 5.3
+  },
+  "screenshots.e2e.spec.ts › code-python at 1440 wide in the light scheme is photographed": {
+    "chromium": 4.3,
+    "firefox": 5.6,
+    "webkit": 4.8
   },
   "screenshots.e2e.spec.ts › code-python at 375 wide in the dark scheme is photographed": {
     "chromium": 4.1,
-    "firefox": 5.8,
-    "webkit": 4.8
+    "firefox": 5.1,
+    "webkit": 4.5
   },
   "screenshots.e2e.spec.ts › code-python at 375 wide in the light scheme is photographed": {
-    "chromium": 4,
-    "firefox": 6.1,
-    "webkit": 4.2
+    "chromium": 4.1,
+    "firefox": 5.5,
+    "webkit": 4.7
   },
   "screenshots.e2e.spec.ts › code-typescript at 1440 wide in the dark scheme is photographed": {
     "chromium": 5.1,
     "firefox": 5.9,
-    "webkit": 4.6
+    "webkit": 4.4
   },
   "screenshots.e2e.spec.ts › code-typescript at 1440 wide in the light scheme is photographed": {
     "chromium": 3.9,
-    "firefox": 5.8,
+    "firefox": 5.1,
     "webkit": 5.2
   },
   "screenshots.e2e.spec.ts › code-typescript at 375 wide in the dark scheme is photographed": {
@@ -2020,69 +2020,69 @@
     "webkit": 4.9
   },
   "screenshots.e2e.spec.ts › code-typescript at 375 wide in the light scheme is photographed": {
-    "chromium": 4.1,
-    "firefox": 5.1,
-    "webkit": 5.8
+    "chromium": 4.3,
+    "firefox": 4.7,
+    "webkit": 5.1
   },
   "screenshots.e2e.spec.ts › experiments at 1440 wide in the dark scheme is photographed": {
     "chromium": 4.4,
     "firefox": 5.5,
-    "webkit": 4.4
+    "webkit": 4.7
   },
   "screenshots.e2e.spec.ts › experiments at 1440 wide in the light scheme is photographed": {
     "chromium": 4.3,
     "firefox": 5.8,
-    "webkit": 5.4
+    "webkit": 5
   },
   "screenshots.e2e.spec.ts › experiments at 375 wide in the dark scheme is photographed": {
-    "chromium": 4.5,
+    "chromium": 4.4,
     "firefox": 4.9,
     "webkit": 4.2
   },
   "screenshots.e2e.spec.ts › experiments at 375 wide in the light scheme is photographed": {
     "chromium": 4,
-    "firefox": 5.4,
+    "firefox": 5.2,
     "webkit": 3.7
   },
   "screenshots.e2e.spec.ts › gallery at 1440 wide in the dark scheme is photographed": {
     "chromium": 5.8,
     "firefox": 8.9,
-    "webkit": 7.2
+    "webkit": 6.5
   },
   "screenshots.e2e.spec.ts › gallery at 1440 wide in the light scheme is photographed": {
     "chromium": 6.1,
-    "firefox": 8.2,
-    "webkit": 7.9
+    "firefox": 7.2,
+    "webkit": 7.1
   },
   "screenshots.e2e.spec.ts › gallery at 375 wide in the dark scheme is photographed": {
     "chromium": 5.2,
-    "firefox": 7.7,
-    "webkit": 7
+    "firefox": 7.5,
+    "webkit": 6.5
   },
   "screenshots.e2e.spec.ts › gallery at 375 wide in the light scheme is photographed": {
     "chromium": 5.4,
-    "firefox": 8.2,
-    "webkit": 8.6
+    "firefox": 8,
+    "webkit": 7.8
   },
   "screenshots.e2e.spec.ts › model-cube at 1440 wide in the dark scheme is photographed": {
-    "chromium": 5,
-    "firefox": 7,
-    "webkit": 9.7
+    "chromium": 4.7,
+    "firefox": 6.7,
+    "webkit": 8.9
   },
   "screenshots.e2e.spec.ts › model-cube at 1440 wide in the light scheme is photographed": {
-    "chromium": 4.7,
-    "firefox": 6.4,
+    "chromium": 5,
+    "firefox": 6.7,
     "webkit": 6.9
   },
   "screenshots.e2e.spec.ts › model-cube at 375 wide in the dark scheme is photographed": {
     "chromium": 4.7,
-    "firefox": 6.4,
-    "webkit": 5.6
+    "firefox": 5.9,
+    "webkit": 5.4
   },
   "screenshots.e2e.spec.ts › model-cube at 375 wide in the light scheme is photographed": {
-    "chromium": 4.9,
-    "firefox": 6.2,
-    "webkit": 6.1
+    "chromium": 4.7,
+    "firefox": 6,
+    "webkit": 5.7
   },
   "screenshots.e2e.spec.ts › model-flocking at 1440 wide in the dark scheme is photographed": {
     "chromium": 4.6,
@@ -2090,144 +2090,144 @@
     "webkit": 9.9
   },
   "screenshots.e2e.spec.ts › model-flocking at 1440 wide in the light scheme is photographed": {
-    "chromium": 5.3,
-    "firefox": 6.7,
+    "chromium": 4.9,
+    "firefox": 6.2,
     "webkit": 9.1
   },
   "screenshots.e2e.spec.ts › model-flocking at 375 wide in the dark scheme is photographed": {
-    "chromium": 4.4,
-    "firefox": 6,
+    "chromium": 4.3,
+    "firefox": 5.4,
     "webkit": 3.9
   },
   "screenshots.e2e.spec.ts › model-flocking at 375 wide in the light scheme is photographed": {
     "chromium": 4.2,
-    "firefox": 6.8,
+    "firefox": 7.1,
     "webkit": 4.8
   },
   "screenshots.e2e.spec.ts › model-globe at 1440 wide in the dark scheme is photographed": {
-    "chromium": 5.8,
-    "firefox": 8.6,
-    "webkit": 13.9
+    "chromium": 5.6,
+    "firefox": 8.1,
+    "webkit": 13
   },
   "screenshots.e2e.spec.ts › model-globe at 1440 wide in the light scheme is photographed": {
     "chromium": 5.1,
-    "firefox": 8,
-    "webkit": 12.6
+    "firefox": 7.5,
+    "webkit": 12.5
   },
   "screenshots.e2e.spec.ts › model-globe at 375 wide in the dark scheme is photographed": {
     "chromium": 4.6,
-    "firefox": 5.9,
-    "webkit": 5.1
+    "firefox": 5.7,
+    "webkit": 5
   },
   "screenshots.e2e.spec.ts › model-globe at 375 wide in the light scheme is photographed": {
     "chromium": 4.4,
     "firefox": 5.3,
-    "webkit": 5.5
+    "webkit": 5.6
   },
   "screenshots.e2e.spec.ts › model-hypercube at 1440 wide in the dark scheme is photographed": {
-    "chromium": 4.9,
-    "firefox": 6.6,
-    "webkit": 7.4
+    "chromium": 5.4,
+    "firefox": 6.3,
+    "webkit": 7.9
   },
   "screenshots.e2e.spec.ts › model-hypercube at 1440 wide in the light scheme is photographed": {
     "chromium": 5,
-    "firefox": 6.6,
-    "webkit": 7.7
+    "firefox": 6.3,
+    "webkit": 7.3
   },
   "screenshots.e2e.spec.ts › model-hypercube at 375 wide in the dark scheme is photographed": {
-    "chromium": 4.3,
+    "chromium": 4.4,
     "firefox": 6.1,
-    "webkit": 4.8
+    "webkit": 4.9
   },
   "screenshots.e2e.spec.ts › model-hypercube at 375 wide in the light scheme is photographed": {
-    "chromium": 4.7,
-    "firefox": 7.9,
+    "chromium": 4.6,
+    "firefox": 7.5,
     "webkit": 5.7
   },
   "screenshots.e2e.spec.ts › model-life at 1440 wide in the dark scheme is photographed": {
-    "chromium": 4.8,
-    "firefox": 7.4,
-    "webkit": 7.2
+    "chromium": 4.9,
+    "firefox": 6.8,
+    "webkit": 7.5
   },
   "screenshots.e2e.spec.ts › model-life at 1440 wide in the light scheme is photographed": {
-    "chromium": 4.6,
-    "firefox": 6.8,
+    "chromium": 4.9,
+    "firefox": 6.9,
     "webkit": 7.1
   },
   "screenshots.e2e.spec.ts › model-life at 375 wide in the dark scheme is photographed": {
-    "chromium": 4.1,
-    "firefox": 5.7,
-    "webkit": 4.3
+    "chromium": 4,
+    "firefox": 5.3,
+    "webkit": 4.2
   },
   "screenshots.e2e.spec.ts › model-life at 375 wide in the light scheme is photographed": {
-    "chromium": 4.7,
-    "firefox": 8.3,
+    "chromium": 4.5,
+    "firefox": 7.9,
     "webkit": 5.2
   },
   "screenshots.e2e.spec.ts › model-python at 1440 wide in the dark scheme is photographed": {
-    "chromium": 5.2,
+    "chromium": 5.1,
     "firefox": 7.4,
     "webkit": 9.2
   },
   "screenshots.e2e.spec.ts › model-python at 1440 wide in the light scheme is photographed": {
-    "chromium": 4.9,
+    "chromium": 5,
     "firefox": 7,
-    "webkit": 6.2
+    "webkit": 6.4
   },
   "screenshots.e2e.spec.ts › model-python at 375 wide in the dark scheme is photographed": {
-    "chromium": 4.3,
+    "chromium": 4.4,
     "firefox": 6.4,
-    "webkit": 7.3
+    "webkit": 7.2
   },
   "screenshots.e2e.spec.ts › model-python at 375 wide in the light scheme is photographed": {
-    "chromium": 5.2,
-    "firefox": 6.8,
-    "webkit": 5.6
+    "chromium": 4.5,
+    "firefox": 6.5,
+    "webkit": 5.7
   },
   "screenshots.e2e.spec.ts › model-split at 1440 wide in the dark scheme is photographed": {
-    "chromium": 5.2,
-    "firefox": 8.9,
-    "webkit": 8.4
+    "chromium": 5.3,
+    "firefox": 8.5,
+    "webkit": 8.3
   },
   "screenshots.e2e.spec.ts › model-split at 1440 wide in the light scheme is photographed": {
     "chromium": 5,
-    "firefox": 7.5,
+    "firefox": 7.2,
     "webkit": 9.3
   },
   "screenshots.e2e.spec.ts › model-split at 375 wide in the dark scheme is photographed": {
     "chromium": 4,
     "firefox": 6,
-    "webkit": 6.1
+    "webkit": 5.7
   },
   "screenshots.e2e.spec.ts › model-split at 375 wide in the light scheme is photographed": {
-    "chromium": 4.6,
-    "firefox": 6.5,
+    "chromium": 4.4,
+    "firefox": 6,
     "webkit": 6.1
   },
   "screenshots.e2e.spec.ts › model-typescript at 1440 wide in the dark scheme is photographed": {
-    "chromium": 5.5,
-    "firefox": 8.1,
+    "chromium": 5.4,
+    "firefox": 7.9,
     "webkit": 8.1
   },
   "screenshots.e2e.spec.ts › model-typescript at 1440 wide in the light scheme is photographed": {
-    "chromium": 5.3,
-    "firefox": 7.7,
-    "webkit": 8.8
+    "chromium": 5,
+    "firefox": 7.4,
+    "webkit": 8.3
   },
   "screenshots.e2e.spec.ts › model-typescript at 375 wide in the dark scheme is photographed": {
     "chromium": 4.9,
     "firefox": 6.6,
-    "webkit": 6.2
+    "webkit": 6.3
   },
   "screenshots.e2e.spec.ts › model-typescript at 375 wide in the light scheme is photographed": {
-    "chromium": 5.4,
-    "firefox": 7.7,
-    "webkit": 6.5
+    "chromium": 5.3,
+    "firefox": 7.1,
+    "webkit": 7.4
   },
   "screenshots.e2e.spec.ts › new-experiment at 1440 wide in the dark scheme is photographed": {
-    "chromium": 4.7,
-    "firefox": 6.2,
-    "webkit": 5.6
+    "chromium": 4.6,
+    "firefox": 5.8,
+    "webkit": 5
   },
   "screenshots.e2e.spec.ts › new-experiment at 1440 wide in the light scheme is photographed": {
     "chromium": 4.2,
@@ -2235,89 +2235,89 @@
     "webkit": 4.5
   },
   "screenshots.e2e.spec.ts › new-experiment at 375 wide in the dark scheme is photographed": {
-    "chromium": 4.2,
-    "firefox": 5.4,
+    "chromium": 4.1,
+    "firefox": 5.1,
     "webkit": 4.5
   },
   "screenshots.e2e.spec.ts › new-experiment at 375 wide in the light scheme is photographed": {
     "chromium": 3.8,
-    "firefox": 5.4,
-    "webkit": 4.7
+    "firefox": 5.1,
+    "webkit": 4.4
   },
   "screenshots.e2e.spec.ts › not-found at 1440 wide in the dark scheme is photographed": {
     "chromium": 4.3,
-    "firefox": 6.4,
-    "webkit": 4.7
+    "firefox": 6.1,
+    "webkit": 4.2
   },
   "screenshots.e2e.spec.ts › not-found at 1440 wide in the light scheme is photographed": {
     "chromium": 4.2,
     "firefox": 5,
-    "webkit": 5
+    "webkit": 4.9
   },
   "screenshots.e2e.spec.ts › not-found at 375 wide in the dark scheme is photographed": {
-    "chromium": 4.3,
-    "firefox": 5.8,
+    "chromium": 4.1,
+    "firefox": 6.1,
     "webkit": 3.3
   },
   "screenshots.e2e.spec.ts › not-found at 375 wide in the light scheme is photographed": {
     "chromium": 3.7,
-    "firefox": 4.7,
+    "firefox": 4.3,
     "webkit": 3.8
   },
   "screenshots.e2e.spec.ts › worked-example at 1440 wide in the dark scheme is photographed": {
     "chromium": 4.4,
-    "firefox": 6.2,
+    "firefox": 5.8,
     "webkit": 6.4
   },
   "screenshots.e2e.spec.ts › worked-example at 1440 wide in the light scheme is photographed": {
     "chromium": 4.2,
-    "firefox": 6.4,
-    "webkit": 4.6
+    "firefox": 5.8,
+    "webkit": 4.8
   },
   "screenshots.e2e.spec.ts › worked-example at 375 wide in the dark scheme is photographed": {
-    "chromium": 4,
-    "firefox": 5.2,
+    "chromium": 4.1,
+    "firefox": 5,
     "webkit": 4.6
   },
   "screenshots.e2e.spec.ts › worked-example at 375 wide in the light scheme is photographed": {
-    "chromium": 3.4,
-    "firefox": 5.6,
+    "chromium": 3.5,
+    "firefox": 5.1,
     "webkit": 4
   },
   "show-only.e2e.spec.ts › showing one view leaves one view, visit 1": {
-    "chromium": 2.5,
+    "chromium": 2.3,
     "firefox": 4.8,
     "webkit": 5.9
   },
   "show-only.e2e.spec.ts › showing one view leaves one view, visit 10": {
-    "chromium": 3.6,
-    "firefox": 5.4,
-    "webkit": 6.9
+    "chromium": 3.2,
+    "firefox": 4.9,
+    "webkit": 6.5
   },
   "show-only.e2e.spec.ts › showing one view leaves one view, visit 11": {
-    "chromium": 3.1,
+    "chromium": 3,
     "firefox": 6.4,
     "webkit": 8.4
   },
   "show-only.e2e.spec.ts › showing one view leaves one view, visit 12": {
-    "chromium": 3,
-    "firefox": 6.3,
-    "webkit": 8.3
+    "chromium": 2.9,
+    "firefox": 6.1,
+    "webkit": 8
   },
   "show-only.e2e.spec.ts › showing one view leaves one view, visit 2": {
     "chromium": 2.4,
-    "firefox": 6.3,
-    "webkit": 6.7
+    "firefox": 5.8,
+    "webkit": 6.4
   },
   "show-only.e2e.spec.ts › showing one view leaves one view, visit 3": {
-    "chromium": 2.7,
-    "firefox": 5,
-    "webkit": 5.8
+    "chromium": 2.9,
+    "firefox": 4.9,
+    "webkit": 5.9
   },
   "show-only.e2e.spec.ts › showing one view leaves one view, visit 4": {
-    "chromium": 3.1,
+    "chromium": 3,
     "firefox": 6,
-    "webkit": 6.2
+    "webkit": 7
   },
   "show-only.e2e.spec.ts › showing one view leaves one view, visit 5": {
     "chromium": 2.5,
@@ -2326,208 +2326,208 @@
   },
   "show-only.e2e.spec.ts › showing one view leaves one view, visit 6": {
     "chromium": 3,
-    "firefox": 5.5,
-    "webkit": 6.3
+    "firefox": 5.4,
+    "webkit": 6.2
   },
   "show-only.e2e.spec.ts › showing one view leaves one view, visit 7": {
-    "chromium": 3.2,
-    "firefox": 5.7,
-    "webkit": 6.1
+    "chromium": 2.9,
+    "firefox": 4.9,
+    "webkit": 5.4
   },
   "show-only.e2e.spec.ts › showing one view leaves one view, visit 8": {
     "chromium": 3.1,
     "firefox": 5.5,
-    "webkit": 6.8
+    "webkit": 6.6
   },
   "show-only.e2e.spec.ts › showing one view leaves one view, visit 9": {
     "chromium": 3.1,
-    "firefox": 5.2,
-    "webkit": 7.1
+    "firefox": 5.3,
+    "webkit": 6.7
   },
   "side-panels.e2e.spec.ts › every parameter of the side panel is laid out one way, and no name breaks, at 1024px": {
-    "chromium": 2.1,
-    "firefox": 4.7,
-    "webkit": 3.7
+    "chromium": 1.8,
+    "firefox": 3.4,
+    "webkit": 3.6
   },
   "side-panels.e2e.spec.ts › every parameter of the side panel is laid out one way, and no name breaks, at 1280px": {
     "chromium": 1.7,
-    "firefox": 4.2,
-    "webkit": 4.3
+    "firefox": 4.1,
+    "webkit": 3.9
   },
   "side-panels.e2e.spec.ts › every parameter of the side panel is laid out one way, and no name breaks, at 1440px": {
-    "chromium": 2.9,
+    "chromium": 2.7,
     "firefox": 5,
-    "webkit": 6.7
+    "webkit": 7.3
   },
   "side-panels.e2e.spec.ts › the move button stays on the row of the side panel's tabs at 1024px": {
     "chromium": 1.8,
-    "firefox": 5.1,
-    "webkit": 3.7
+    "firefox": 4.6,
+    "webkit": 4
   },
   "side-panels.e2e.spec.ts › the move button stays on the row of the side panel's tabs at 1280px": {
-    "chromium": 1.7,
+    "chromium": 1.8,
     "firefox": 4.5,
-    "webkit": 4.4
+    "webkit": 4.6
   },
   "side-panels.e2e.spec.ts › the move button stays on the row of the side panel's tabs at 1440px": {
     "chromium": 2.7,
-    "firefox": 7.1,
+    "firefox": 6.4,
     "webkit": 4.6
   },
   "side-panels.e2e.spec.ts › the planet's layer legend gives the numbers its colours stand for": {
-    "chromium": 1.8,
+    "chromium": 1.9,
     "firefox": 3.8,
     "webkit": 3.8
   },
   "side-panels.e2e.spec.ts › the plot is drawn once while Plots is open, with a scale for each series": {
-    "chromium": 3,
-    "firefox": 6.9,
-    "webkit": 11.1
+    "chromium": 3.1,
+    "firefox": 6,
+    "webkit": 10.7
   },
   "side-panels.e2e.spec.ts › the run table docked right keeps its export button whole and scrolls sideways": {
     "chromium": 2.9,
-    "firefox": 5.9,
-    "webkit": 17.9
+    "firefox": 5.1,
+    "webkit": 16.7
   },
   "source-header-clip.e2e.spec.ts › no word of the Source panel's header is cut off at 1024 wide in the dark scheme": {
     "chromium": 1.8,
-    "firefox": 3.4,
-    "webkit": 3.4
+    "firefox": 3.3,
+    "webkit": 3.3
   },
   "source-header-clip.e2e.spec.ts › no word of the Source panel's header is cut off at 1024 wide in the light scheme": {
     "chromium": 1.7,
-    "firefox": 3.4,
-    "webkit": 3.8
+    "firefox": 3.3,
+    "webkit": 3.6
   },
   "source-header-clip.e2e.spec.ts › no word of the Source panel's header is cut off at 768 wide in the dark scheme": {
     "chromium": 1.5,
-    "firefox": 3.9,
-    "webkit": 3.9
+    "firefox": 3.7,
+    "webkit": 4
   },
   "source-header-clip.e2e.spec.ts › no word of the Source panel's header is cut off at 768 wide in the light scheme": {
-    "chromium": 1.8,
-    "firefox": 3.4,
-    "webkit": 4.2
+    "chromium": 1.7,
+    "firefox": 3.2,
+    "webkit": 3.8
   },
   "source-header-clip.e2e.spec.ts › no word of the Source panel's header is cut off at 800 wide in the dark scheme": {
-    "chromium": 1.7,
-    "firefox": 3.4,
-    "webkit": 4.1
+    "chromium": 1.6,
+    "firefox": 3.2,
+    "webkit": 4
   },
   "source-header-clip.e2e.spec.ts › no word of the Source panel's header is cut off at 800 wide in the light scheme": {
     "chromium": 1.6,
-    "firefox": 3.3,
-    "webkit": 4.1
+    "firefox": 2.9,
+    "webkit": 3.6
   },
   "source-header-clip.e2e.spec.ts › no word of the Source panel's header is cut off at 832 wide in the dark scheme": {
     "chromium": 1.6,
-    "firefox": 3.7,
-    "webkit": 4.1
+    "firefox": 3.4,
+    "webkit": 4
   },
   "source-header-clip.e2e.spec.ts › no word of the Source panel's header is cut off at 832 wide in the light scheme": {
     "chromium": 1.8,
-    "firefox": 2.9,
-    "webkit": 3.5
+    "firefox": 3.1,
+    "webkit": 3.4
   },
   "source-header-clip.e2e.spec.ts › no word of the Source panel's header is cut off at 896 wide in the dark scheme": {
     "chromium": 1.7,
     "firefox": 3.4,
-    "webkit": 3.1
+    "webkit": 3.2
   },
   "source-header-clip.e2e.spec.ts › no word of the Source panel's header is cut off at 896 wide in the light scheme": {
     "chromium": 1.7,
-    "firefox": 3.1,
-    "webkit": 4.4
+    "firefox": 3.3,
+    "webkit": 3.7
   },
   "source-panel-fit.e2e.spec.ts › the block workspace has most of a phone's width, the categories a button away": {
-    "chromium": 2.3,
-    "firefox": 5.6,
-    "webkit": 5
+    "chromium": 2.2,
+    "firefox": 5,
+    "webkit": 4.7
   },
   "source-panel-fit.e2e.spec.ts › the block workspace shows its categories at a desktop's width": {
     "chromium": 2.2,
-    "firefox": 4.8,
-    "webkit": 5.2
+    "firefox": 4.7,
+    "webkit": 5.1
   },
   "source-panel-fit.e2e.spec.ts › the buttons that pick the views are drawn in the dark scheme's colours when all three are shown": {
     "chromium": 3.7,
-    "firefox": 9,
+    "firefox": 8.5,
     "webkit": 9.3
   },
   "source-panel-fit.e2e.spec.ts › the buttons that pick the views are drawn in the light scheme's colours when all three are shown": {
     "chromium": 2.9,
-    "firefox": 8.8,
+    "firefox": 7.6,
     "webkit": 10.1
   },
   "source-panel-fit.e2e.spec.ts › the form that runs the Python program is one row under its code on a desktop window": {
     "chromium": 2.4,
-    "firefox": 4.9,
-    "webkit": 6.7
+    "firefox": 4.7,
+    "webkit": 6.3
   },
   "source-panel-fit.e2e.spec.ts › the form that runs the Python program is one row under its code on a phone window": {
     "chromium": 2.7,
-    "firefox": 4.9,
+    "firefox": 4.7,
     "webkit": 5
   },
   "source-panel-fit.e2e.spec.ts › the form that runs the Python program is one row under its code on a split window": {
     "chromium": 3.5,
-    "firefox": 8.9,
+    "firefox": 8.7,
     "webkit": 11.6
   },
   "source-panel.e2e.spec.ts › draws the blocks at a readable size, with the toolbox in the app's type and the zoom buttons in the view's tools": {
-    "chromium": 3.2,
-    "firefox": 7.4,
-    "webkit": 9.3
+    "chromium": 3.4,
+    "firefox": 6.9,
+    "webkit": 9
   },
   "source-panel.e2e.spec.ts › keeps the offline status clear of the editor's controls wherever the page is scrolled, so each takes its own clicks": {
-    "chromium": 5.3,
-    "firefox": 10.5,
+    "chromium": 4.9,
+    "firefox": 9.8,
     "webkit": 12.8
   },
   "source-panel.e2e.spec.ts › opens a shared flocking link and switches its document between blocks, TypeScript and Python, back and forth, with no error": {
     "chromium": 7.4,
-    "firefox": 14.6,
-    "webkit": 15.1
+    "firefox": 13.7,
+    "webkit": 16.8
   },
   "source-rail.e2e.spec.ts › the Source item of the rail, shown unavailable on #/, says why in a tooltip and to assistive technology": {
     "chromium": 3.3,
     "firefox": 6.3,
-    "webkit": 5.2
+    "webkit": 5.8
   },
   "source-rail.e2e.spec.ts › the Source item of the rail, shown unavailable on #/experiments, says why in a tooltip and to assistive technology": {
     "chromium": 1.3,
-    "firefox": 2.9,
+    "firefox": 3.1,
     "webkit": 2.3
   },
   "source-rail.e2e.spec.ts › the Source item of the rail, shown unavailable on #/nowhere, says why in a tooltip and to assistive technology": {
     "chromium": 1.4,
-    "firefox": 3.1,
+    "firefox": 3,
     "webkit": 2.5
   },
   "source-rail.e2e.spec.ts › the unavailable Source item of the rail on #/ shows why in words drawn on the rail, legible yet told apart from an available item, at 1440 wide in the dark scheme": {
     "chromium": 2.3,
-    "firefox": 4.6,
-    "webkit": 5.4
+    "firefox": 4.5,
+    "webkit": 4.8
   },
   "source-rail.e2e.spec.ts › the unavailable Source item of the rail on #/ shows why in words drawn on the rail, legible yet told apart from an available item, at 1440 wide in the light scheme": {
-    "chromium": 2.5,
+    "chromium": 2.6,
     "firefox": 4.5,
-    "webkit": 5.1
+    "webkit": 5.3
   },
   "source-rail.e2e.spec.ts › the unavailable Source item of the rail on #/ shows why in words drawn on the rail, legible yet told apart from an available item, at 375 wide in the dark scheme": {
     "chromium": 2.8,
-    "firefox": 5.3,
-    "webkit": 4.4
+    "firefox": 4.6,
+    "webkit": 4.5
   },
   "source-rail.e2e.spec.ts › the unavailable Source item of the rail on #/ shows why in words drawn on the rail, legible yet told apart from an available item, at 375 wide in the light scheme": {
-    "chromium": 3,
-    "firefox": 5.2,
-    "webkit": 5.5
+    "chromium": 2.8,
+    "firefox": 4.2,
+    "webkit": 4.8
   },
   "source-rail.e2e.spec.ts › the unavailable Source item of the rail on #/experiments shows why in words drawn on the rail, legible yet told apart from an available item, at 1440 wide in the dark scheme": {
     "chromium": 0.8,
-    "firefox": 1.7,
-    "webkit": 2.1
+    "firefox": 1.8,
+    "webkit": 1.9
   },
   "source-rail.e2e.spec.ts › the unavailable Source item of the rail on #/experiments shows why in words drawn on the rail, legible yet told apart from an available item, at 1440 wide in the light scheme": {
     "chromium": 0.8,
@@ -2536,46 +2536,46 @@
   },
   "source-rail.e2e.spec.ts › the unavailable Source item of the rail on #/experiments shows why in words drawn on the rail, legible yet told apart from an available item, at 375 wide in the dark scheme": {
     "chromium": 0.9,
-    "firefox": 2.4,
-    "webkit": 2.1
+    "firefox": 2.3,
+    "webkit": 2.2
   },
   "source-rail.e2e.spec.ts › the unavailable Source item of the rail on #/experiments shows why in words drawn on the rail, legible yet told apart from an available item, at 375 wide in the light scheme": {
-    "chromium": 1,
+    "chromium": 1.1,
     "firefox": 2.4,
-    "webkit": 2.6
+    "webkit": 2.4
   },
   "source-rail.e2e.spec.ts › the unavailable Source item of the rail on #/nowhere shows why in words drawn on the rail, legible yet told apart from an available item, at 1440 wide in the dark scheme": {
-    "chromium": 0.8,
+    "chromium": 0.7,
     "firefox": 1.8,
     "webkit": 2
   },
   "source-rail.e2e.spec.ts › the unavailable Source item of the rail on #/nowhere shows why in words drawn on the rail, legible yet told apart from an available item, at 1440 wide in the light scheme": {
-    "chromium": 0.6,
-    "firefox": 1.9,
+    "chromium": 0.7,
+    "firefox": 1.8,
     "webkit": 2
   },
   "source-rail.e2e.spec.ts › the unavailable Source item of the rail on #/nowhere shows why in words drawn on the rail, legible yet told apart from an available item, at 375 wide in the dark scheme": {
     "chromium": 1,
-    "firefox": 2,
+    "firefox": 2.1,
     "webkit": 1.9
   },
   "source-rail.e2e.spec.ts › the unavailable Source item of the rail on #/nowhere shows why in words drawn on the rail, legible yet told apart from an available item, at 375 wide in the light scheme": {
     "chromium": 1,
-    "firefox": 2.3,
+    "firefox": 2.1,
     "webkit": 1.6
   },
   "source-rail.e2e.spec.ts › the unavailable Source item of the rail shows its whole reason when it is pressed, without a pointer over it, at 1440 wide": {
-    "chromium": 2.6,
-    "firefox": 5.5,
+    "chromium": 2.4,
+    "firefox": 4.5,
     "webkit": 5.5
   },
   "source-rail.e2e.spec.ts › the unavailable Source item of the rail shows its whole reason when it is pressed, without a pointer over it, at 375 wide": {
     "chromium": 2.4,
-    "firefox": 5.8,
+    "firefox": 4.7,
     "webkit": 5.1
   },
   "source-run-labels.e2e.spec.ts › the Source panel's Run button and the Python form's run button each show their own word on a phone, and are drawn differently": {
-    "chromium": 2.5,
+    "chromium": 2.3,
     "firefox": 5,
     "webkit": 5.5
   },
@@ -2585,94 +2585,94 @@
     "webkit": 3.7
   },
   "source-views-wide.e2e.spec.ts › at 1440x900 the source shows one view at a time, picked from a single choice": {
-    "chromium": 2.1,
-    "firefox": 5,
-    "webkit": 4.5
+    "chromium": 2,
+    "firefox": 4.7,
+    "webkit": 5.1
   },
   "source-views-wide.e2e.spec.ts › turning on Python at 1920x1080 and cancelling leaves the views as they were": {
-    "chromium": 2.5,
-    "firefox": 6.6,
-    "webkit": 8.5
+    "chromium": 2.6,
+    "firefox": 5.9,
+    "webkit": 7.7
   },
   "source-views-wide.e2e.spec.ts › turning on Python at 1920x1080 can show it in place of a view, as chosen": {
-    "chromium": 2.8,
-    "firefox": 5.9,
-    "webkit": 7.8
+    "chromium": 2.5,
+    "firefox": 5.7,
+    "webkit": 7.5
   },
   "source-views-wide.e2e.spec.ts › turning on Python at 1920x1080 turns no view off: it asks, and hiding the side panel makes room for all three": {
-    "chromium": 2.7,
-    "firefox": 6.4,
-    "webkit": 8.3
+    "chromium": 2.5,
+    "firefox": 6,
+    "webkit": 8.2
   },
   "source-views-wide.e2e.spec.ts › turning on Python at 2560x1440 beside a narrower source widens the source to show all three, and it stays so": {
     "chromium": 4.6,
-    "firefox": 11.2,
-    "webkit": 16
+    "firefox": 10,
+    "webkit": 14.2
   },
   "splitter-drag.e2e.spec.ts › dragging the bottom panel's separator past its least size stops the pane at that size": {
     "chromium": 2.8,
     "firefox": 6.7,
-    "webkit": 5.7
+    "webkit": 6.2
   },
   "splitter-drag.e2e.spec.ts › dragging the bottom panel's separator with the mouse resizes it by the distance dragged, and the size is kept": {
-    "chromium": 4,
-    "firefox": 7.7,
-    "webkit": 9.5
+    "chromium": 4.2,
+    "firefox": 7.5,
+    "webkit": 8.4
   },
   "splitter-drag.e2e.spec.ts › dragging the right panel's separator past its least size stops the pane at that size": {
-    "chromium": 3,
-    "firefox": 5.7,
+    "chromium": 2.9,
+    "firefox": 5,
     "webkit": 5.7
   },
   "splitter-drag.e2e.spec.ts › dragging the right panel's separator with the mouse resizes it by the distance dragged, and the size is kept": {
-    "chromium": 4,
-    "firefox": 7.7,
-    "webkit": 8.3
+    "chromium": 3.8,
+    "firefox": 6.6,
+    "webkit": 8.2
   },
   "splitter-drag.e2e.spec.ts › dragging the side panel's separator past its least size stops the pane at that size": {
-    "chromium": 2.6,
-    "firefox": 5.7,
-    "webkit": 6.8
+    "chromium": 2.8,
+    "firefox": 5.1,
+    "webkit": 6.7
   },
   "splitter-drag.e2e.spec.ts › dragging the side panel's separator with the mouse resizes it by the distance dragged, and the size is kept": {
     "chromium": 3.9,
-    "firefox": 6.5,
-    "webkit": 7.5
+    "firefox": 6.4,
+    "webkit": 7.6
   },
   "splitter-hit.e2e.spec.ts › every separator of a model's page takes the pointer across a strip at least 8 px wide, however thin its line": {
     "chromium": 2.5,
     "firefox": 5.7,
-    "webkit": 7.6
+    "webkit": 8.6
   },
   "splitter-role.e2e.spec.ts › no divider holds a value outside its limits at any frame from the first it is drawn": {
-    "chromium": 2,
-    "firefox": 5.5,
-    "webkit": 7
+    "chromium": 2.1,
+    "firefox": 5,
+    "webkit": 6.8
   },
   "splitter-role.e2e.spec.ts › the divider \"Resize the bottom panel\" is a separator with a name, an orientation, its value and its limits": {
-    "chromium": 3.3,
-    "firefox": 6.6,
-    "webkit": 7.1
+    "chromium": 3,
+    "firefox": 6.2,
+    "webkit": 7.2
   },
   "splitter-role.e2e.spec.ts › the divider \"Resize the bottom panel\" is one tab stop": {
-    "chromium": 3.2,
+    "chromium": 2.9,
     "firefox": 6.5,
-    "webkit": 8.2
+    "webkit": 7.7
   },
   "splitter-role.e2e.spec.ts › the divider \"Resize the bottom panel\" takes the arrow keys, Page Up, Page Down, Home and End, and leaves the tick alone": {
-    "chromium": 4.7,
-    "firefox": 9.1,
-    "webkit": 10.5
+    "chromium": 4.6,
+    "firefox": 8.2,
+    "webkit": 11.4
   },
   "splitter-role.e2e.spec.ts › the divider \"Resize the right panel\" is a separator with a name, an orientation, its value and its limits": {
-    "chromium": 3.1,
+    "chromium": 3,
     "firefox": 7,
     "webkit": 7.2
   },
   "splitter-role.e2e.spec.ts › the divider \"Resize the right panel\" is one tab stop": {
-    "chromium": 3.1,
-    "firefox": 7.3,
-    "webkit": 9.9
+    "chromium": 3,
+    "firefox": 6.8,
+    "webkit": 8.9
   },
   "splitter-role.e2e.spec.ts › the divider \"Resize the right panel\" takes the arrow keys, Page Up, Page Down, Home and End, and leaves the tick alone": {
     "chromium": 4.8,
@@ -2685,103 +2685,103 @@
     "webkit": 7.4
   },
   "splitter-role.e2e.spec.ts › the divider \"Resize the side panel\" is one tab stop": {
-    "chromium": 3,
-    "firefox": 8,
-    "webkit": 8.9
+    "chromium": 2.9,
+    "firefox": 6.1,
+    "webkit": 8.6
   },
   "splitter-role.e2e.spec.ts › the divider \"Resize the side panel\" takes the arrow keys, Page Up, Page Down, Home and End, and leaves the tick alone": {
-    "chromium": 5.4,
-    "firefox": 10.9,
-    "webkit": 13.1
+    "chromium": 5.6,
+    "firefox": 10.2,
+    "webkit": 13.4
   },
   "splitter-role.e2e.spec.ts › the divider \"Width of the Blocks view\" is a separator with a name, an orientation, its value and its limits": {
     "chromium": 2.2,
-    "firefox": 7,
+    "firefox": 6.3,
     "webkit": 8.2
   },
   "splitter-role.e2e.spec.ts › the divider \"Width of the Blocks view\" is one tab stop": {
     "chromium": 2.7,
-    "firefox": 6.8,
-    "webkit": 7.7
+    "firefox": 6.4,
+    "webkit": 7.5
   },
   "splitter-role.e2e.spec.ts › the divider \"Width of the Blocks view\" takes the arrow keys, Page Up, Page Down, Home and End, and leaves the tick alone": {
     "chromium": 4.7,
-    "firefox": 7.9,
+    "firefox": 7.8,
     "webkit": 8.8
   },
   "splitter-value.e2e.spec.ts › one arrow key press moves the bottom panel by one step from its size after a drag of 5 px": {
     "chromium": 2.7,
-    "firefox": 4.7,
+    "firefox": 4.5,
     "webkit": 6.7
   },
   "splitter-value.e2e.spec.ts › one arrow key press moves the bottom panel by one step from its size on a first visit": {
     "chromium": 2.2,
-    "firefox": 4.9,
+    "firefox": 4.4,
     "webkit": 5.6
   },
   "splitter-value.e2e.spec.ts › one arrow key press moves the right panel by one step from its size after a drag of 5 px": {
-    "chromium": 2.9,
-    "firefox": 6.1,
-    "webkit": 6.8
+    "chromium": 2.8,
+    "firefox": 5.5,
+    "webkit": 7
   },
   "splitter-value.e2e.spec.ts › one arrow key press moves the right panel by one step from its size on a first visit": {
     "chromium": 2.4,
-    "firefox": 4.6,
-    "webkit": 6.4
+    "firefox": 4.5,
+    "webkit": 6.3
   },
   "splitter-value.e2e.spec.ts › the bottom panel's separator holds the pane's drawn size, and announces the same size in words": {
     "chromium": 1.9,
     "firefox": 4,
-    "webkit": 4.2
+    "webkit": 4.3
   },
   "splitter-value.e2e.spec.ts › the right panel's separator holds the pane's drawn size, and announces the same size in words": {
     "chromium": 1.6,
     "firefox": 3.4,
-    "webkit": 3.9
+    "webkit": 3.7
   },
   "stage-from-print.e2e.spec.ts › an edit in the blocks rebuilds the stage from the program the document prints": {
-    "chromium": 3.3,
-    "firefox": 7.4,
-    "webkit": 11
+    "chromium": 3,
+    "firefox": 6.6,
+    "webkit": 10.6
   },
   "stage-from-print.e2e.spec.ts › the parameter panel follows the parameters a code edit declares": {
-    "chromium": 4.2,
-    "firefox": 7.5,
-    "webkit": 10.9
+    "chromium": 3.6,
+    "firefox": 6.5,
+    "webkit": 10.3
   },
   "stage-readouts.e2e.spec.ts › no readout under the ant-foraging world is cut through by the stage's edge with the bottom panel open at 1440 wide": {
     "chromium": 3.2,
-    "firefox": 6.8,
+    "firefox": 6.4,
     "webkit": 8.5
   },
   "stage-readouts.e2e.spec.ts › no readout under the ant-foraging world is cut through by the stage's edge with the bottom panel open at 1920 wide": {
     "chromium": 3.1,
-    "firefox": 7.7,
-    "webkit": 11.2
+    "firefox": 6.9,
+    "webkit": 10.5
   },
   "stage-readouts.e2e.spec.ts › no readout under the flocking world is cut through by the stage's edge with the bottom panel open at 1440 wide": {
     "chromium": 3.1,
-    "firefox": 6.1,
-    "webkit": 7.8
+    "firefox": 5.7,
+    "webkit": 8.1
   },
   "stage-readouts.e2e.spec.ts › no readout under the flocking world is cut through by the stage's edge with the bottom panel open at 1920 wide": {
-    "chromium": 3.2,
-    "firefox": 7.2,
+    "chromium": 3.1,
+    "firefox": 6.2,
     "webkit": 7.9
   },
   "stage-readouts.e2e.spec.ts › no readout under the life world is cut through by the stage's edge with the bottom panel open at 1440 wide": {
-    "chromium": 2.1,
+    "chromium": 2,
     "firefox": 4.5,
-    "webkit": 5.8
+    "webkit": 5.4
   },
   "stage-readouts.e2e.spec.ts › no readout under the life world is cut through by the stage's edge with the bottom panel open at 1920 wide": {
     "chromium": 2,
-    "firefox": 6,
-    "webkit": 6
+    "firefox": 5.6,
+    "webkit": 6.2
   },
   "stall-diagnostics.e2e.spec.ts › a page's diagnostics name a stalled main thread, a request that never answered and the service worker": {
     "chromium": 1.1,
-    "firefox": 1.7,
+    "firefox": 1.6,
     "webkit": 1.6
   },
   "stall-diagnostics.e2e.spec.ts › a test that failed carries the diagnostics as an attachment, and one that passed carries none": {
@@ -2791,7 +2791,7 @@
   },
   "stall-diagnostics.e2e.spec.ts › a worker held in one task is reported as not answering and an idle one as answering, beside the page's console and errors": {
     "chromium": 5.1,
-    "firefox": 5.7,
+    "firefox": 5.6,
     "webkit": 5.6
   },
   "stall-diagnostics.e2e.spec.ts › work that throws in a page of a check's own attaches that page's diagnostics": {
@@ -2800,33 +2800,33 @@
     "webkit": 0.5
   },
   "status-bar-fit.e2e.spec.ts › the status bar shows its words whole, never cut mid-word, while the app is deferred for offline use at 1440 wide": {
-    "chromium": 4.5,
+    "chromium": 4.4,
     "firefox": 6.4,
     "webkit": 6.3
   },
   "status-bar-fit.e2e.spec.ts › the status bar shows its words whole, never cut mid-word, while the app is deferred for offline use at 375 wide": {
-    "chromium": 4.2,
+    "chromium": 3.7,
     "firefox": 7.1,
     "webkit": 6.9
   },
   "status-bar-fit.e2e.spec.ts › the status bar shows its words whole, never cut mid-word, while the app is deferred for offline use at 768 wide": {
     "chromium": 4.2,
     "firefox": 6.6,
-    "webkit": 5
+    "webkit": 4.6
   },
   "status-bar-fit.e2e.spec.ts › the status bar shows its words whole, never cut mid-word, while the app is installing for offline use at 1440 wide": {
-    "chromium": 2.2,
-    "firefox": 3.9,
-    "webkit": 5.5
+    "chromium": 2.3,
+    "firefox": 3.4,
+    "webkit": 4.8
   },
   "status-bar-fit.e2e.spec.ts › the status bar shows its words whole, never cut mid-word, while the app is installing for offline use at 375 wide": {
-    "chromium": 2.5,
-    "firefox": 4.7,
+    "chromium": 2.4,
+    "firefox": 4,
     "webkit": 4.3
   },
   "status-bar-fit.e2e.spec.ts › the status bar shows its words whole, never cut mid-word, while the app is installing for offline use at 768 wide": {
-    "chromium": 2.2,
-    "firefox": 4.2,
+    "chromium": 2,
+    "firefox": 3.9,
     "webkit": 3.2
   },
   "status-bar-fit.e2e.spec.ts › the status bar shows its words whole, never cut mid-word, while the app is ready for offline use at 1440 wide": {
@@ -2836,18 +2836,18 @@
   },
   "status-bar-fit.e2e.spec.ts › the status bar shows its words whole, never cut mid-word, while the app is ready for offline use at 375 wide": {
     "chromium": 5.1,
-    "firefox": 8,
-    "webkit": 6.7
+    "firefox": 7.3,
+    "webkit": 6.3
   },
   "status-bar-fit.e2e.spec.ts › the status bar shows its words whole, never cut mid-word, while the app is ready for offline use at 768 wide": {
-    "chromium": 5.5,
+    "chromium": 5.4,
     "firefox": 7.6,
-    "webkit": 6.4
+    "webkit": 7
   },
   "text-contrast.e2e.spec.ts › every run of text and every icon on the model page contrasts with its background in the dark scheme": {
     "chromium": 2.1,
-    "firefox": 4.5,
-    "webkit": 3.5
+    "firefox": 3.9,
+    "webkit": 3.3
   },
   "text-contrast.e2e.spec.ts › every run of text and every icon on the model page contrasts with its background in the light scheme": {
     "chromium": 1.7,
@@ -2855,89 +2855,89 @@
     "webkit": 2.2
   },
   "text-contrast.e2e.spec.ts › every run of text and every icon on the page of a model written in python contrasts with its background in the dark scheme": {
-    "chromium": 1.2,
-    "firefox": 2.6,
-    "webkit": 2.6
+    "chromium": 1.1,
+    "firefox": 2.3,
+    "webkit": 2.2
   },
   "text-contrast.e2e.spec.ts › every run of text and every icon on the page of a model written in python contrasts with its background in the light scheme": {
-    "chromium": 1.3,
-    "firefox": 2.4,
+    "chromium": 1.2,
+    "firefox": 2,
     "webkit": 2.2
   },
   "text-contrast.e2e.spec.ts › every run of text and every icon on the page of a model written in typescript contrasts with its background in the dark scheme": {
-    "chromium": 1.3,
-    "firefox": 2.3,
+    "chromium": 1.1,
+    "firefox": 2.2,
     "webkit": 1.8
   },
   "text-contrast.e2e.spec.ts › every run of text and every icon on the page of a model written in typescript contrasts with its background in the light scheme": {
-    "chromium": 1.5,
-    "firefox": 2.2,
+    "chromium": 1.3,
+    "firefox": 2.1,
     "webkit": 1.9
   },
   "theme-surfaces.e2e.spec.ts › a block field's editor and a dropdown's menu contrast with their backgrounds in the dark scheme": {
-    "chromium": 3.5,
-    "firefox": 8,
-    "webkit": 10.2
+    "chromium": 3.4,
+    "firefox": 7,
+    "webkit": 10.8
   },
   "theme-surfaces.e2e.spec.ts › a block field's editor and a dropdown's menu contrast with their backgrounds in the light scheme": {
     "chromium": 3.3,
-    "firefox": 7.1,
-    "webkit": 11
+    "firefox": 7,
+    "webkit": 10.3
   },
   "theme-surfaces.e2e.spec.ts › every block's text contrasts with its block and its fields in the dark scheme": {
     "chromium": 3.3,
-    "firefox": 7.8,
+    "firefox": 7.5,
     "webkit": 8.9
   },
   "theme-surfaces.e2e.spec.ts › every block's text contrasts with its block and its fields in the light scheme": {
-    "chromium": 3.4,
-    "firefox": 6.5,
-    "webkit": 8.8
+    "chromium": 3.3,
+    "firefox": 6.1,
+    "webkit": 8.6
   },
   "theme-surfaces.e2e.spec.ts › every panel tab passes axe in the dark scheme": {
     "chromium": 36.4,
-    "firefox": 72,
+    "firefox": 70.6,
     "webkit": 53.7
   },
   "theme-surfaces.e2e.spec.ts › every panel tab passes axe in the light scheme": {
     "chromium": 34.1,
-    "firefox": 65.1,
-    "webkit": 49.4
+    "firefox": 60.8,
+    "webkit": 51.9
   },
   "theme-surfaces.e2e.spec.ts › every scrollbar thumb contrasts with what it sits on in the dark scheme": {
-    "chromium": 3,
+    "chromium": 2.8,
     "firefox": 5.8,
     "webkit": 6.8
   },
   "theme-surfaces.e2e.spec.ts › every scrollbar thumb contrasts with what it sits on in the dark scheme when the pointer leaves the blocks once": {
     "chromium": 3.5,
-    "firefox": 6.9,
-    "webkit": 9.1
+    "firefox": 6.5,
+    "webkit": 9.3
   },
   "theme-surfaces.e2e.spec.ts › every scrollbar thumb contrasts with what it sits on in the light scheme": {
-    "chromium": 2.7,
+    "chromium": 2.8,
     "firefox": 6.2,
-    "webkit": 7.6
+    "webkit": 8
   },
   "theme-surfaces.e2e.spec.ts › every scrollbar thumb contrasts with what it sits on in the light scheme when the pointer leaves the blocks once": {
-    "chromium": 3.6,
-    "firefox": 6.9,
+    "chromium": 3.3,
+    "firefox": 6.7,
     "webkit": 8.5
   },
   "theme-surfaces.e2e.spec.ts › every token colour of the Python view contrasts with the editor's background in the dark scheme": {
-    "chromium": 3.7,
-    "firefox": 7.3,
-    "webkit": 14.1
+    "chromium": 3.8,
+    "firefox": 6.5,
+    "webkit": 12.7
   },
   "theme-surfaces.e2e.spec.ts › every token colour of the Python view contrasts with the editor's background in the light scheme": {
-    "chromium": 3.8,
-    "firefox": 8.9,
-    "webkit": 11.4
+    "chromium": 3.6,
+    "firefox": 7.5,
+    "webkit": 11.9
   },
   "theme-surfaces.e2e.spec.ts › every token colour of the TypeScript view contrasts with the editor's background in the dark scheme": {
     "chromium": 2.9,
-    "firefox": 7.3,
-    "webkit": 11.3
+    "firefox": 6.9,
+    "webkit": 10.4
   },
   "theme-surfaces.e2e.spec.ts › every token colour of the TypeScript view contrasts with the editor's background in the light scheme": {
     "chromium": 2.8,
@@ -2945,89 +2945,89 @@
     "webkit": 8.2
   },
   "theme-surfaces.e2e.spec.ts › the 3D view's axis labels and camera tools pass in the dark scheme": {
-    "chromium": 4.2,
+    "chromium": 4.1,
     "firefox": 6.9,
     "webkit": 7.2
   },
   "theme-surfaces.e2e.spec.ts › the 3D view's axis labels and camera tools pass in the light scheme": {
-    "chromium": 4.2,
-    "firefox": 7.7,
+    "chromium": 4.4,
+    "firefox": 7.6,
     "webkit": 8.3
   },
   "theme-surfaces.e2e.spec.ts › the block editor's context menu contrasts with its background in the dark scheme": {
-    "chromium": 3.5,
-    "firefox": 6.9,
+    "chromium": 3.6,
+    "firefox": 6.5,
     "webkit": 10.1
   },
   "theme-surfaces.e2e.spec.ts › the block editor's context menu contrasts with its background in the light scheme": {
-    "chromium": 4.1,
-    "firefox": 7.5,
-    "webkit": 10.9
+    "chromium": 3.7,
+    "firefox": 6.8,
+    "webkit": 10.3
   },
   "theme-surfaces.e2e.spec.ts › the plot's hover crosshair contrasts with the plot in the dark scheme": {
-    "chromium": 3.4,
-    "firefox": 7.1,
-    "webkit": 9.9
+    "chromium": 3.6,
+    "firefox": 6.5,
+    "webkit": 10
   },
   "theme-surfaces.e2e.spec.ts › the plot's hover crosshair contrasts with the plot in the dark scheme when the pointer leaves it once": {
-    "chromium": 4.5,
-    "firefox": 7.5,
-    "webkit": 14.1
+    "chromium": 4.2,
+    "firefox": 8,
+    "webkit": 13.8
   },
   "theme-surfaces.e2e.spec.ts › the plot's hover crosshair contrasts with the plot in the light scheme": {
-    "chromium": 3.7,
-    "firefox": 7.6,
-    "webkit": 13.4
+    "chromium": 3.8,
+    "firefox": 6.7,
+    "webkit": 12.9
   },
   "theme-surfaces.e2e.spec.ts › the plot's hover crosshair contrasts with the plot in the light scheme when the pointer leaves it once": {
     "chromium": 4.8,
-    "firefox": 8.3,
-    "webkit": 12.2
+    "firefox": 7.8,
+    "webkit": 12
   },
   "theme-surfaces.e2e.spec.ts › the toast for a link the clipboard accepted contrasts with its background in the dark scheme": {
     "chromium": 2.5,
-    "firefox": 6.4,
+    "firefox": 5.9,
     "webkit": 7.7
   },
   "theme-surfaces.e2e.spec.ts › the toast for a link the clipboard accepted contrasts with its background in the light scheme": {
     "chromium": 2.5,
-    "firefox": 5.8,
-    "webkit": 8.4
+    "firefox": 5.6,
+    "webkit": 9.2
   },
   "theme-surfaces.e2e.spec.ts › the toast for a link the clipboard refused contrasts with its background in the dark scheme": {
-    "chromium": 2.5,
-    "firefox": 6.6,
+    "chromium": 2.4,
+    "firefox": 6.5,
     "webkit": 7.4
   },
   "theme-surfaces.e2e.spec.ts › the toast for a link the clipboard refused contrasts with its background in the light scheme": {
     "chromium": 2.4,
-    "firefox": 6.5,
-    "webkit": 10
+    "firefox": 6,
+    "webkit": 8.5
   },
   "theme-surfaces.e2e.spec.ts › the toolbox, its flyout and the flyout's blocks contrast with their backgrounds in the dark scheme": {
     "chromium": 3.6,
     "firefox": 6.9,
-    "webkit": 8
+    "webkit": 8.3
   },
   "theme-surfaces.e2e.spec.ts › the toolbox, its flyout and the flyout's blocks contrast with their backgrounds in the light scheme": {
-    "chromium": 4,
-    "firefox": 6.8,
+    "chromium": 3.9,
+    "firefox": 6.5,
     "webkit": 10.2
   },
   "tick-scrubber.e2e.spec.ts › the tick scrubber is labelled beside its slider on a phone": {
-    "chromium": 1.6,
-    "firefox": 3,
+    "chromium": 1.9,
+    "firefox": 2.8,
     "webkit": 2.9
   },
   "tick-scrubber.e2e.spec.ts › the tick the scrubber is at keeps clear of the thumb at the start of the track on a wide window": {
-    "chromium": 1.8,
-    "firefox": 3.3,
-    "webkit": 4.7
+    "chromium": 2.1,
+    "firefox": 3.2,
+    "webkit": 4.4
   },
   "toasts.e2e.spec.ts › a toast stays open however long its dismiss button holds the focus, and closes itself once the focus leaves": {
     "chromium": 3.3,
-    "firefox": 6.3,
-    "webkit": 4.8
+    "firefox": 5.7,
+    "webkit": 5.4
   },
   "touch-targets.e2e.spec.ts › every control on a model written in Python is at least 44 px high on a phone": {
     "chromium": 0.7,
@@ -3036,13 +3036,13 @@
   },
   "touch-targets.e2e.spec.ts › every control on a model written in TypeScript is at least 44 px high on a phone": {
     "chromium": 0.8,
-    "firefox": 1.9,
+    "firefox": 1.7,
     "webkit": 1.5
   },
   "touch-targets.e2e.spec.ts › every control on a model's source as Python is at least 44 px high on a phone": {
     "chromium": 1.8,
-    "firefox": 4.1,
-    "webkit": 3.7
+    "firefox": 3.8,
+    "webkit": 4.3
   },
   "touch-targets.e2e.spec.ts › every control on a model's source as TypeScript is at least 44 px high on a phone": {
     "chromium": 1.6,
@@ -3052,112 +3052,112 @@
   "touch-targets.e2e.spec.ts › every control on a model's source as blocks is at least 44 px high on a phone": {
     "chromium": 1.6,
     "firefox": 3.9,
-    "webkit": 3.6
+    "webkit": 3.9
   },
   "touch-targets.e2e.spec.ts › every control on a model's world is at least 44 px high on a phone": {
     "chromium": 0.9,
-    "firefox": 2.2,
-    "webkit": 2.7
+    "firefox": 2,
+    "webkit": 2.6
   },
   "touch-targets.e2e.spec.ts › every control on a new experiment is at least 44 px high on a phone": {
-    "chromium": 1.3,
-    "firefox": 1.8,
-    "webkit": 2.8
+    "chromium": 1.2,
+    "firefox": 1.7,
+    "webkit": 2.4
   },
   "touch-targets.e2e.spec.ts › every control on a worked example is at least 44 px high on a phone": {
     "chromium": 1.2,
-    "firefox": 2.6,
-    "webkit": 2.1
+    "firefox": 2.4,
+    "webkit": 2
   },
   "touch-targets.e2e.spec.ts › every control on the experiments is at least 44 px high on a phone": {
-    "chromium": 1,
-    "firefox": 1.9,
+    "chromium": 0.9,
+    "firefox": 1.8,
     "webkit": 1.7
   },
   "touch-targets.e2e.spec.ts › every control on the gallery is at least 44 px high on a phone": {
-    "chromium": 2.7,
+    "chromium": 2.6,
     "firefox": 4.3,
-    "webkit": 3.9
+    "webkit": 4.1
   },
   "touch-targets.e2e.spec.ts › every control on the side panel's drawer is at least 44 px high on a phone": {
     "chromium": 2.6,
-    "firefox": 4.4,
-    "webkit": 5
+    "firefox": 4.1,
+    "webkit": 4.7
   },
   "touch-targets.e2e.spec.ts › the header's, the status bar's and the readouts' icon buttons are touch targets of at least 44 px on a phone": {
     "chromium": 1.6,
     "firefox": 3.3,
-    "webkit": 2.6
+    "webkit": 3
   },
   "touch-targets.e2e.spec.ts › the side panel's hide button in the phone's drawer is a touch target of at least 44 px": {
     "chromium": 1,
-    "firefox": 3,
+    "firefox": 2.8,
     "webkit": 2.9
   },
   "update-first-visit.e2e.spec.ts › a page opened while the service worker installs for the first time offers no new version": {
-    "chromium": 6.1,
-    "firefox": 10.2,
-    "webkit": 9.6
+    "chromium": 6.7,
+    "firefox": 7.5,
+    "webkit": 7.3
   },
   "update-pending.e2e.spec.ts › an update the browser does not activate offers a plain reload and keeps Dismiss, and the reloaded page offers the update again": {
-    "chromium": 12.4,
-    "firefox": 19.4,
-    "webkit": 15.7
+    "chromium": 11.8,
+    "firefox": 18.5,
+    "webkit": 15.4
   },
   "update-pending.e2e.spec.ts › taking an update while the running version is still answering a request says it is updating, and the update completes once the request ends": {
     "chromium": 9.9,
-    "firefox": 15,
-    "webkit": 13.7
+    "firefox": 14.6,
+    "webkit": 13.1
   },
   "update.e2e.spec.ts › a redeployment is offered without interrupting a running simulation, and once taken the new version works offline": {
-    "chromium": 10.5,
-    "firefox": 21.7,
-    "webkit": 17.3
+    "chromium": 10.6,
+    "firefox": 19.5,
+    "webkit": 16.2
   },
   "ux-sweep.e2e.spec.ts › every activity's name is drawn whole inside its button": {
     "chromium": 1.4,
-    "firefox": 2.7,
-    "webkit": 2
+    "firefox": 2.6,
+    "webkit": 1.8
   },
   "ux-sweep.e2e.spec.ts › no text of the ant-foraging model's world pane runs past the pane at 1024 wide": {
-    "chromium": 1.4,
-    "firefox": 3.9,
-    "webkit": 3.5
+    "chromium": 1.5,
+    "firefox": 3.1,
+    "webkit": 3.3
   },
   "ux-sweep.e2e.spec.ts › no text of the ant-foraging model's world pane runs past the pane at 1440 wide": {
     "chromium": 1.5,
     "firefox": 3.9,
-    "webkit": 3.1
+    "webkit": 3.2
   },
   "ux-sweep.e2e.spec.ts › no text of the ant-foraging model's world pane runs past the pane at 1920 wide": {
     "chromium": 1.8,
-    "firefox": 4.2,
-    "webkit": 3.6
+    "firefox": 4,
+    "webkit": 3.4
   },
   "ux-sweep.e2e.spec.ts › no text of the ant-foraging model's world pane runs past the pane at 768 wide": {
     "chromium": 1.6,
-    "firefox": 3.1,
+    "firefox": 3,
     "webkit": 2.8
   },
   "ux-sweep.e2e.spec.ts › no text of the flocking model's world pane runs past the pane at 1024 wide": {
     "chromium": 1.3,
-    "firefox": 3.2,
-    "webkit": 2.7
+    "firefox": 3,
+    "webkit": 2.6
   },
   "ux-sweep.e2e.spec.ts › no text of the flocking model's world pane runs past the pane at 1440 wide": {
-    "chromium": 1.5,
+    "chromium": 1.4,
     "firefox": 4,
     "webkit": 2.6
   },
   "ux-sweep.e2e.spec.ts › no text of the flocking model's world pane runs past the pane at 1920 wide": {
     "chromium": 1.3,
-    "firefox": 2.9,
-    "webkit": 3.2
+    "firefox": 3,
+    "webkit": 2.9
   },
   "ux-sweep.e2e.spec.ts › no text of the flocking model's world pane runs past the pane at 768 wide": {
     "chromium": 1.4,
-    "firefox": 2.6,
-    "webkit": 2.8
+    "firefox": 2.5,
+    "webkit": 2.7
   },
   "ux-sweep.e2e.spec.ts › no text of the planet model's world pane runs past the pane at 1024 wide": {
     "chromium": 1.8,
@@ -3166,8 +3166,8 @@
   },
   "ux-sweep.e2e.spec.ts › no text of the planet model's world pane runs past the pane at 1440 wide": {
     "chromium": 1.6,
-    "firefox": 3.3,
-    "webkit": 3.8
+    "firefox": 3.4,
+    "webkit": 3.2
   },
   "ux-sweep.e2e.spec.ts › no text of the planet model's world pane runs past the pane at 1920 wide": {
     "chromium": 1.6,
@@ -3176,48 +3176,48 @@
   },
   "ux-sweep.e2e.spec.ts › no text of the planet model's world pane runs past the pane at 768 wide": {
     "chromium": 1.4,
-    "firefox": 3,
-    "webkit": 3.2
+    "firefox": 2.7,
+    "webkit": 3
   },
   "ux-sweep.e2e.spec.ts › no text of the predator-prey model's world pane runs past the pane at 1024 wide": {
     "chromium": 1.5,
-    "firefox": 2.9,
+    "firefox": 2.5,
     "webkit": 2.9
   },
   "ux-sweep.e2e.spec.ts › no text of the predator-prey model's world pane runs past the pane at 1440 wide": {
     "chromium": 1.6,
-    "firefox": 3.2,
+    "firefox": 2.8,
     "webkit": 3.1
   },
   "ux-sweep.e2e.spec.ts › no text of the predator-prey model's world pane runs past the pane at 1920 wide": {
-    "chromium": 1.4,
+    "chromium": 1.5,
     "firefox": 3.9,
     "webkit": 3.2
   },
   "ux-sweep.e2e.spec.ts › no text of the predator-prey model's world pane runs past the pane at 768 wide": {
-    "chromium": 1.4,
+    "chromium": 1.5,
     "firefox": 3.1,
-    "webkit": 2.7
+    "webkit": 2.3
   },
   "ux-sweep.e2e.spec.ts › the Python code-only model page at 1024 wide in the dark scheme passes axe and does not scroll sideways": {
-    "chromium": 2.5,
-    "firefox": 4.3,
+    "chromium": 2.6,
+    "firefox": 4.7,
     "webkit": 3.5
   },
   "ux-sweep.e2e.spec.ts › the Python code-only model page at 1024 wide in the light scheme passes axe and does not scroll sideways": {
-    "chromium": 2.5,
+    "chromium": 2.4,
     "firefox": 4.2,
     "webkit": 3.3
   },
   "ux-sweep.e2e.spec.ts › the Python code-only model page at 1440 wide in the dark scheme passes axe and does not scroll sideways": {
     "chromium": 2.2,
-    "firefox": 5.1,
-    "webkit": 4.4
+    "firefox": 4.6,
+    "webkit": 4.1
   },
   "ux-sweep.e2e.spec.ts › the Python code-only model page at 1440 wide in the light scheme passes axe and does not scroll sideways": {
-    "chromium": 2.7,
-    "firefox": 4.7,
-    "webkit": 3.8
+    "chromium": 2.8,
+    "firefox": 4.3,
+    "webkit": 3.2
   },
   "ux-sweep.e2e.spec.ts › the Python code-only model page at 1920 wide in the dark scheme passes axe and does not scroll sideways": {
     "chromium": 2.9,
@@ -3225,103 +3225,103 @@
     "webkit": 4.1
   },
   "ux-sweep.e2e.spec.ts › the Python code-only model page at 1920 wide in the light scheme passes axe and does not scroll sideways": {
-    "chromium": 2.8,
-    "firefox": 5.3,
-    "webkit": 3.2
+    "chromium": 2.7,
+    "firefox": 4.9,
+    "webkit": 3.5
   },
   "ux-sweep.e2e.spec.ts › the Python code-only model page at 375 wide in the dark scheme passes axe and does not scroll sideways": {
-    "chromium": 2,
-    "firefox": 4.3,
-    "webkit": 3.6
+    "chromium": 2.1,
+    "firefox": 4.2,
+    "webkit": 3.3
   },
   "ux-sweep.e2e.spec.ts › the Python code-only model page at 375 wide in the light scheme passes axe and does not scroll sideways": {
-    "chromium": 2,
-    "firefox": 3.5,
+    "chromium": 1.8,
+    "firefox": 3.4,
     "webkit": 3.8
   },
   "ux-sweep.e2e.spec.ts › the Python code-only model page at 768 wide in the dark scheme passes axe and does not scroll sideways": {
     "chromium": 2.4,
-    "firefox": 4.6,
-    "webkit": 3.7
+    "firefox": 4.4,
+    "webkit": 3.6
   },
   "ux-sweep.e2e.spec.ts › the Python code-only model page at 768 wide in the light scheme passes axe and does not scroll sideways": {
-    "chromium": 2.4,
+    "chromium": 2.3,
     "firefox": 4.7,
-    "webkit": 4
+    "webkit": 3.6
   },
   "ux-sweep.e2e.spec.ts › the TypeScript code-only model page at 1024 wide in the dark scheme passes axe and does not scroll sideways": {
     "chromium": 2.5,
     "firefox": 4.3,
-    "webkit": 3.5
+    "webkit": 3.3
   },
   "ux-sweep.e2e.spec.ts › the TypeScript code-only model page at 1024 wide in the light scheme passes axe and does not scroll sideways": {
-    "chromium": 2.5,
+    "chromium": 2.6,
     "firefox": 4.4,
     "webkit": 3.7
   },
   "ux-sweep.e2e.spec.ts › the TypeScript code-only model page at 1440 wide in the dark scheme passes axe and does not scroll sideways": {
-    "chromium": 2.8,
+    "chromium": 2.6,
     "firefox": 4.5,
-    "webkit": 3.5
+    "webkit": 3.3
   },
   "ux-sweep.e2e.spec.ts › the TypeScript code-only model page at 1440 wide in the light scheme passes axe and does not scroll sideways": {
-    "chromium": 2.5,
+    "chromium": 2.7,
     "firefox": 4.6,
-    "webkit": 3.9
+    "webkit": 3.8
   },
   "ux-sweep.e2e.spec.ts › the TypeScript code-only model page at 1920 wide in the dark scheme passes axe and does not scroll sideways": {
     "chromium": 3,
-    "firefox": 5.4,
+    "firefox": 4.8,
     "webkit": 4.2
   },
   "ux-sweep.e2e.spec.ts › the TypeScript code-only model page at 1920 wide in the light scheme passes axe and does not scroll sideways": {
-    "chromium": 3,
+    "chromium": 2.9,
     "firefox": 4.8,
-    "webkit": 3.7
+    "webkit": 3.8
   },
   "ux-sweep.e2e.spec.ts › the TypeScript code-only model page at 375 wide in the dark scheme passes axe and does not scroll sideways": {
     "chromium": 1.9,
-    "firefox": 3.8,
-    "webkit": 3.9
+    "firefox": 3.7,
+    "webkit": 3.6
   },
   "ux-sweep.e2e.spec.ts › the TypeScript code-only model page at 375 wide in the light scheme passes axe and does not scroll sideways": {
-    "chromium": 1.8,
-    "firefox": 4.1,
+    "chromium": 1.9,
+    "firefox": 4,
     "webkit": 3.5
   },
   "ux-sweep.e2e.spec.ts › the TypeScript code-only model page at 768 wide in the dark scheme passes axe and does not scroll sideways": {
     "chromium": 2.2,
-    "firefox": 4.6,
+    "firefox": 4.4,
     "webkit": 4.4
   },
   "ux-sweep.e2e.spec.ts › the TypeScript code-only model page at 768 wide in the light scheme passes axe and does not scroll sideways": {
     "chromium": 2.3,
-    "firefox": 4.9,
-    "webkit": 3.5
+    "firefox": 4.4,
+    "webkit": 3.4
   },
   "ux-sweep.e2e.spec.ts › the experiments page at 1024 wide in the dark scheme passes axe and does not scroll sideways": {
     "chromium": 2.2,
     "firefox": 4,
-    "webkit": 2.7
+    "webkit": 2.8
   },
   "ux-sweep.e2e.spec.ts › the experiments page at 1024 wide in the light scheme passes axe and does not scroll sideways": {
-    "chromium": 2.6,
-    "firefox": 4.1,
-    "webkit": 3.3
+    "chromium": 2.4,
+    "firefox": 3.9,
+    "webkit": 3.1
   },
   "ux-sweep.e2e.spec.ts › the experiments page at 1440 wide in the dark scheme passes axe and does not scroll sideways": {
-    "chromium": 2.3,
+    "chromium": 2.1,
     "firefox": 3.7,
-    "webkit": 3.2
+    "webkit": 3.5
   },
   "ux-sweep.e2e.spec.ts › the experiments page at 1440 wide in the light scheme passes axe and does not scroll sideways": {
-    "chromium": 2.4,
-    "firefox": 4.2,
-    "webkit": 3
+    "chromium": 2.3,
+    "firefox": 3.8,
+    "webkit": 3.2
   },
   "ux-sweep.e2e.spec.ts › the experiments page at 1920 wide in the dark scheme passes axe and does not scroll sideways": {
-    "chromium": 2.5,
-    "firefox": 4.2,
+    "chromium": 2.3,
+    "firefox": 4.4,
     "webkit": 3.6
   },
   "ux-sweep.e2e.spec.ts › the experiments page at 1920 wide in the light scheme passes axe and does not scroll sideways": {
@@ -3336,178 +3336,178 @@
   },
   "ux-sweep.e2e.spec.ts › the experiments page at 375 wide in the light scheme passes axe and does not scroll sideways": {
     "chromium": 2.1,
-    "firefox": 3.9,
-    "webkit": 4.1
+    "firefox": 3.3,
+    "webkit": 4
   },
   "ux-sweep.e2e.spec.ts › the experiments page at 768 wide in the dark scheme passes axe and does not scroll sideways": {
     "chromium": 2.1,
-    "firefox": 4,
+    "firefox": 3.7,
     "webkit": 3.6
   },
   "ux-sweep.e2e.spec.ts › the experiments page at 768 wide in the light scheme passes axe and does not scroll sideways": {
     "chromium": 2.4,
-    "firefox": 4,
+    "firefox": 4.1,
     "webkit": 3.5
   },
   "ux-sweep.e2e.spec.ts › the gallery page at 1024 wide in the dark scheme passes axe and does not scroll sideways": {
-    "chromium": 4.3,
+    "chromium": 4.1,
     "firefox": 6.8,
-    "webkit": 7.4
+    "webkit": 7
   },
   "ux-sweep.e2e.spec.ts › the gallery page at 1024 wide in the light scheme passes axe and does not scroll sideways": {
-    "chromium": 4.4,
+    "chromium": 4.2,
     "firefox": 6.9,
-    "webkit": 6.6
+    "webkit": 6.3
   },
   "ux-sweep.e2e.spec.ts › the gallery page at 1440 wide in the dark scheme passes axe and does not scroll sideways": {
-    "chromium": 4.7,
-    "firefox": 7.3,
-    "webkit": 5.6
+    "chromium": 4.4,
+    "firefox": 7.2,
+    "webkit": 6.2
   },
   "ux-sweep.e2e.spec.ts › the gallery page at 1440 wide in the light scheme passes axe and does not scroll sideways": {
     "chromium": 4.7,
-    "firefox": 7,
-    "webkit": 5.9
+    "firefox": 6,
+    "webkit": 5.6
   },
   "ux-sweep.e2e.spec.ts › the gallery page at 1920 wide in the dark scheme passes axe and does not scroll sideways": {
     "chromium": 5,
     "firefox": 7.9,
-    "webkit": 5.8
+    "webkit": 6
   },
   "ux-sweep.e2e.spec.ts › the gallery page at 1920 wide in the light scheme passes axe and does not scroll sideways": {
-    "chromium": 4.2,
-    "firefox": 7.6,
+    "chromium": 4.3,
+    "firefox": 7.4,
     "webkit": 6
   },
   "ux-sweep.e2e.spec.ts › the gallery page at 375 wide in the dark scheme passes axe and does not scroll sideways": {
     "chromium": 3.6,
     "firefox": 5.6,
-    "webkit": 6
+    "webkit": 5.7
   },
   "ux-sweep.e2e.spec.ts › the gallery page at 375 wide in the light scheme passes axe and does not scroll sideways": {
-    "chromium": 3.3,
-    "firefox": 6.5,
-    "webkit": 7.4
+    "chromium": 3.1,
+    "firefox": 6,
+    "webkit": 5.9
   },
   "ux-sweep.e2e.spec.ts › the gallery page at 768 wide in the dark scheme passes axe and does not scroll sideways": {
-    "chromium": 4.2,
+    "chromium": 4.1,
     "firefox": 6.5,
-    "webkit": 5
+    "webkit": 5.1
   },
   "ux-sweep.e2e.spec.ts › the gallery page at 768 wide in the light scheme passes axe and does not scroll sideways": {
-    "chromium": 4.1,
-    "firefox": 6.3,
+    "chromium": 3.9,
+    "firefox": 5.6,
     "webkit": 4.9
   },
   "ux-sweep.e2e.spec.ts › the link to search the parameters in an experiment shows its whole label at 1024 wide": {
     "chromium": 1,
-    "firefox": 2.8,
-    "webkit": 2.8
-  },
-  "ux-sweep.e2e.spec.ts › the link to search the parameters in an experiment shows its whole label at 768 wide": {
-    "chromium": 1,
-    "firefox": 2.2,
+    "firefox": 2.6,
     "webkit": 2.4
   },
+  "ux-sweep.e2e.spec.ts › the link to search the parameters in an experiment shows its whole label at 768 wide": {
+    "chromium": 1.1,
+    "firefox": 2,
+    "webkit": 2.2
+  },
   "ux-sweep.e2e.spec.ts › the model page at 1024 wide in the dark scheme passes axe and does not scroll sideways": {
-    "chromium": 3.3,
+    "chromium": 3.4,
     "firefox": 5.6,
-    "webkit": 5.2
+    "webkit": 4.9
   },
   "ux-sweep.e2e.spec.ts › the model page at 1024 wide in the light scheme passes axe and does not scroll sideways": {
-    "chromium": 2.8,
-    "firefox": 6.2,
+    "chromium": 3.1,
+    "firefox": 5.8,
     "webkit": 4.6
   },
   "ux-sweep.e2e.spec.ts › the model page at 1440 wide in the dark scheme passes axe and does not scroll sideways": {
-    "chromium": 5,
-    "firefox": 9.2,
-    "webkit": 9.2
+    "chromium": 5.3,
+    "firefox": 9.1,
+    "webkit": 8.1
   },
   "ux-sweep.e2e.spec.ts › the model page at 1440 wide in the light scheme passes axe and does not scroll sideways": {
     "chromium": 5.7,
-    "firefox": 8.6,
+    "firefox": 9.1,
     "webkit": 7.8
   },
   "ux-sweep.e2e.spec.ts › the model page at 1920 wide in the dark scheme passes axe and does not scroll sideways": {
     "chromium": 6.5,
     "firefox": 11.8,
-    "webkit": 10.5
+    "webkit": 10.6
   },
   "ux-sweep.e2e.spec.ts › the model page at 1920 wide in the light scheme passes axe and does not scroll sideways": {
     "chromium": 5.7,
-    "firefox": 11.9,
-    "webkit": 11.8
+    "firefox": 11.4,
+    "webkit": 10.7
   },
   "ux-sweep.e2e.spec.ts › the model page at 375 wide in the dark scheme passes axe and does not scroll sideways": {
-    "chromium": 2.5,
+    "chromium": 2.4,
     "firefox": 3.9,
-    "webkit": 4.2
+    "webkit": 3.7
   },
   "ux-sweep.e2e.spec.ts › the model page at 375 wide in the light scheme passes axe and does not scroll sideways": {
     "chromium": 2.3,
-    "firefox": 4.8,
+    "firefox": 4.5,
     "webkit": 4.6
   },
   "ux-sweep.e2e.spec.ts › the model page at 768 wide in the dark scheme passes axe and does not scroll sideways": {
     "chromium": 3.5,
-    "firefox": 6.2,
-    "webkit": 5.3
+    "firefox": 5.7,
+    "webkit": 4.9
   },
   "ux-sweep.e2e.spec.ts › the model page at 768 wide in the light scheme passes axe and does not scroll sideways": {
-    "chromium": 3.5,
+    "chromium": 3.3,
     "firefox": 5.8,
-    "webkit": 5
+    "webkit": 4.7
   },
   "ux-sweep.e2e.spec.ts › the new experiment page at 1024 wide in the dark scheme passes axe and does not scroll sideways": {
-    "chromium": 2.6,
-    "firefox": 4.8,
+    "chromium": 2.7,
+    "firefox": 4,
     "webkit": 4
   },
   "ux-sweep.e2e.spec.ts › the new experiment page at 1024 wide in the light scheme passes axe and does not scroll sideways": {
-    "chromium": 2.4,
-    "firefox": 4.5,
-    "webkit": 3.3
+    "chromium": 2.5,
+    "firefox": 4.4,
+    "webkit": 3.4
   },
   "ux-sweep.e2e.spec.ts › the new experiment page at 1440 wide in the dark scheme passes axe and does not scroll sideways": {
     "chromium": 2.8,
     "firefox": 4.5,
-    "webkit": 4.4
+    "webkit": 4.1
   },
   "ux-sweep.e2e.spec.ts › the new experiment page at 1440 wide in the light scheme passes axe and does not scroll sideways": {
-    "chromium": 2.8,
-    "firefox": 4.6,
+    "chromium": 2.7,
+    "firefox": 4.4,
     "webkit": 3.8
   },
   "ux-sweep.e2e.spec.ts › the new experiment page at 1920 wide in the dark scheme passes axe and does not scroll sideways": {
-    "chromium": 2.8,
-    "firefox": 5.4,
-    "webkit": 4.4
+    "chromium": 2.9,
+    "firefox": 4.7,
+    "webkit": 4.1
   },
   "ux-sweep.e2e.spec.ts › the new experiment page at 1920 wide in the light scheme passes axe and does not scroll sideways": {
-    "chromium": 3.1,
-    "firefox": 5.6,
-    "webkit": 4.1
+    "chromium": 3,
+    "firefox": 5.1,
+    "webkit": 4
   },
   "ux-sweep.e2e.spec.ts › the new experiment page at 375 wide in the dark scheme passes axe and does not scroll sideways": {
     "chromium": 2.5,
-    "firefox": 4.5,
-    "webkit": 3.5
+    "firefox": 4.3,
+    "webkit": 3.3
   },
   "ux-sweep.e2e.spec.ts › the new experiment page at 375 wide in the light scheme passes axe and does not scroll sideways": {
     "chromium": 2.4,
     "firefox": 3.8,
-    "webkit": 3.6
+    "webkit": 3
   },
   "ux-sweep.e2e.spec.ts › the new experiment page at 768 wide in the dark scheme passes axe and does not scroll sideways": {
-    "chromium": 2.7,
-    "firefox": 4.6,
-    "webkit": 2.8
+    "chromium": 2.5,
+    "firefox": 4.4,
+    "webkit": 3.1
   },
   "ux-sweep.e2e.spec.ts › the new experiment page at 768 wide in the light scheme passes axe and does not scroll sideways": {
-    "chromium": 2.8,
+    "chromium": 2.7,
     "firefox": 4.6,
-    "webkit": 3.8
+    "webkit": 3.7
   },
   "ux-sweep.e2e.spec.ts › the side panel's tabs share one row at 1024 wide": {
     "chromium": 1.4,
@@ -3517,47 +3517,47 @@
   "ux-sweep.e2e.spec.ts › the side panel's tabs share one row at 1440 wide": {
     "chromium": 1.9,
     "firefox": 3.1,
-    "webkit": 3
+    "webkit": 3.2
   },
   "ux-sweep.e2e.spec.ts › the side panel's tabs share one row at 768 wide": {
     "chromium": 1.4,
-    "firefox": 3.1,
-    "webkit": 3.4
+    "firefox": 2.8,
+    "webkit": 3.1
   },
   "ux-sweep.e2e.spec.ts › the world sits under the run controls at 1024 wide, with no blank band above it": {
     "chromium": 1.8,
-    "firefox": 4.8,
+    "firefox": 4.6,
     "webkit": 3.6
   },
   "ux-sweep.e2e.spec.ts › the world sits under the run controls at 1440 wide, with no blank band above it": {
     "chromium": 1.8,
-    "firefox": 4.3,
-    "webkit": 4.9
+    "firefox": 3.7,
+    "webkit": 4.8
   },
   "ux-sweep.e2e.spec.ts › the world sits under the run controls at 1920 wide, with no blank band above it": {
-    "chromium": 2.3,
-    "firefox": 4.7,
+    "chromium": 2.2,
+    "firefox": 4.5,
     "webkit": 5.4
   },
   "ux-sweep.e2e.spec.ts › the world sits under the run controls at 768 wide, with no blank band above it": {
     "chromium": 1.8,
-    "firefox": 5.2,
-    "webkit": 4.6
+    "firefox": 4.4,
+    "webkit": 4.2
   },
   "view-switcher-look.e2e.spec.ts › the selected view is the raised one, in the dark scheme at 1440 px": {
     "chromium": 1.7,
-    "firefox": 5.4,
-    "webkit": 5.2
+    "firefox": 4.8,
+    "webkit": 5.5
   },
   "view-switcher-look.e2e.spec.ts › the selected view is the raised one, in the dark scheme at 1920 px": {
-    "chromium": 2.1,
+    "chromium": 1.9,
     "firefox": 5.4,
     "webkit": 5.2
   },
   "view-switcher-look.e2e.spec.ts › the selected view is the raised one, in the light scheme at 1440 px": {
     "chromium": 1.9,
     "firefox": 4.2,
-    "webkit": 5.7
+    "webkit": 5.3
   },
   "view-switcher-look.e2e.spec.ts › the selected view is the raised one, in the light scheme at 1920 px": {
     "chromium": 2.3,
@@ -3565,179 +3565,179 @@
     "webkit": 5.7
   },
   "viewer.e2e.spec.ts › a link from another engine version or for an unknown model says so": {
-    "chromium": 0.9,
-    "firefox": 2,
+    "chromium": 1,
+    "firefox": 2.1,
     "webkit": 2.1
   },
   "viewer.e2e.spec.ts › the gallery and the viewer fit the screen: narrow-dark": {
-    "chromium": 3.6,
-    "firefox": 8.6,
-    "webkit": 7
+    "chromium": 3.7,
+    "firefox": 8.5,
+    "webkit": 6.4
   },
   "viewer.e2e.spec.ts › the gallery and the viewer fit the screen: narrow-light": {
-    "chromium": 4.2,
-    "firefox": 7.4,
-    "webkit": 6.7
+    "chromium": 3.7,
+    "firefox": 7,
+    "webkit": 6.6
   },
   "viewer.e2e.spec.ts › the gallery and the viewer fit the screen: wide-dark": {
-    "chromium": 4,
-    "firefox": 8.6,
-    "webkit": 8.2
+    "chromium": 3.9,
+    "firefox": 8.2,
+    "webkit": 7.6
   },
   "viewer.e2e.spec.ts › the gallery and the viewer fit the screen: wide-light": {
-    "chromium": 3.4,
+    "chromium": 3.2,
     "firefox": 8.5,
     "webkit": 8.6
   },
   "viewer.e2e.spec.ts › the keys play, pause and step, and the tick slider seeks backwards to the same state": {
-    "chromium": 6.9,
-    "firefox": 15.2,
-    "webkit": 16.3
+    "chromium": 6.8,
+    "firefox": 15.1,
+    "webkit": 14.1
   },
   "viewer.e2e.spec.ts › the viewer keeps its state in the address, reopens at the same tick and works offline": {
-    "chromium": 7.4,
-    "firefox": 16.5,
+    "chromium": 7.7,
+    "firefox": 15.4,
     "webkit": 16.7
   },
   "wasm.e2e.spec.ts › the browser build reproduces every golden world on a page and in a module worker": {
     "chromium": 1.4,
-    "firefox": 4.4,
-    "webkit": 3.7
+    "firefox": 4,
+    "webkit": 3.5
   },
   "wasm.e2e.spec.ts › the browser build reproduces every model baseline and search golden on a page and in a module worker": {
-    "chromium": 46.3,
+    "chromium": 47.4,
     "firefox": 58,
     "webkit": 58.6
   },
   "work-limits.e2e.spec.ts › a model that does not finish a tick is stopped by the page, which says so and runs the next model": {
     "chromium": 3.7,
-    "firefox": 8.7,
-    "webkit": 10.4
+    "firefox": 8.4,
+    "webkit": 11.2
   },
   "work-limits.e2e.spec.ts › a tick past the work budget stops the model with the budget's message, and the next model runs": {
-    "chromium": 6.3,
-    "firefox": 8.8,
-    "webkit": 15.6
+    "chromium": 5,
+    "firefox": 8,
+    "webkit": 14.3
   },
   "workbench-defects.e2e.spec.ts › resetting the layout on a model's page keeps the model's parameters in the side panel": {
-    "chromium": 3.1,
-    "firefox": 7.1,
-    "webkit": 8.5
+    "chromium": 3.2,
+    "firefox": 6.4,
+    "webkit": 8.2
   },
   "workbench-defects.e2e.spec.ts › the bottom panel open at a tablet's width is not carried onto a phone as a drawer, and opens there as the events": {
     "chromium": 1.5,
-    "firefox": 3.8,
-    "webkit": 3.2
+    "firefox": 3.7,
+    "webkit": 3.3
   },
   "workbench-defects.e2e.spec.ts › the flocking stage leaves no unused band above its world or below its readouts at 1440x900": {
-    "chromium": 2.8,
-    "firefox": 5.3,
-    "webkit": 6
+    "chromium": 2.6,
+    "firefox": 5,
+    "webkit": 6.2
   },
   "workbench-defects.e2e.spec.ts › the life-cubic stage leaves no unused band above its world or below its readouts at 1440x900": {
     "chromium": 2.1,
-    "firefox": 4.4,
-    "webkit": 4
+    "firefox": 4,
+    "webkit": 4.4
   },
   "workbench-defects.e2e.spec.ts › the life-hypercubic stage leaves no unused band above its world or below its readouts at 1440x900": {
-    "chromium": 2.2,
+    "chromium": 2.1,
     "firefox": 4.4,
     "webkit": 5.6
   },
   "workbench-defects.e2e.spec.ts › the parameters are drawn on a phone after the window narrows from a tablet's width": {
     "chromium": 1.8,
-    "firefox": 3.7,
+    "firefox": 3.3,
     "webkit": 3.5
   },
   "workbench-defects.e2e.spec.ts › the parameters have room on a phone, and the first parameter is one scroll of the model's column away under its tabs": {
     "chromium": 1,
-    "firefox": 3.8,
+    "firefox": 3.5,
     "webkit": 3.6
   },
   "workbench-defects.e2e.spec.ts › the planet stage leaves no unused band above its world or below its readouts at 1440x900": {
-    "chromium": 3.7,
+    "chromium": 3.6,
     "firefox": 6.2,
-    "webkit": 9
+    "webkit": 8.9
   },
   "workbench-defects.e2e.spec.ts › the run controls stay above the World and Source switch on a phone, on either side of it": {
     "chromium": 3.2,
-    "firefox": 6,
+    "firefox": 5.7,
     "webkit": 4.7
   },
   "workbench-defects.e2e.spec.ts › the run controls stay above the main area's tabs while the source is docked there and shown": {
     "chromium": 3.2,
     "firefox": 7,
-    "webkit": 10.1
+    "webkit": 9.6
   },
   "workbench.e2e.spec.ts › a ? typed into a field or the code is text, and opens no dialog": {
-    "chromium": 4.9,
+    "chromium": 4.6,
     "firefox": 6.6,
-    "webkit": 7.5
+    "webkit": 6.5
   },
   "workbench.e2e.spec.ts › a narrow screen shows the world with the model's panels under it, or the source": {
-    "chromium": 1.6,
-    "firefox": 3.8,
+    "chromium": 1.5,
+    "firefox": 3.2,
     "webkit": 2.5
   },
   "workbench.e2e.spec.ts › a parameter slider takes the arrow keys without stepping the model": {
-    "chromium": 1.7,
+    "chromium": 1.6,
     "firefox": 2.8,
-    "webkit": 2.6
+    "webkit": 3
   },
   "workbench.e2e.spec.ts › every page fits a narrow screen in the dark scheme without scrolling sideways": {
     "chromium": 4.2,
     "firefox": 6.9,
-    "webkit": 5.6
+    "webkit": 5.3
   },
   "workbench.e2e.spec.ts › every page fits a narrow screen in the light scheme without scrolling sideways": {
     "chromium": 3.9,
-    "firefox": 6.8,
+    "firefox": 6,
     "webkit": 6.6
   },
   "workbench.e2e.spec.ts › every page fits a wide screen in the dark scheme without scrolling sideways": {
     "chromium": 4,
-    "firefox": 8.9,
-    "webkit": 7
+    "firefox": 8,
+    "webkit": 6.8
   },
   "workbench.e2e.spec.ts › every page fits a wide screen in the light scheme without scrolling sideways": {
-    "chromium": 5.8,
-    "firefox": 7.6,
-    "webkit": 7.5
+    "chromium": 4.8,
+    "firefox": 6.7,
+    "webkit": 6.7
   },
   "workbench.e2e.spec.ts › the Python code-only model page passes axe in the dark scheme": {
     "chromium": 2.2,
     "firefox": 4.6,
-    "webkit": 4
+    "webkit": 3.9
   },
   "workbench.e2e.spec.ts › the Python code-only model page passes axe in the light scheme": {
-    "chromium": 1.9,
-    "firefox": 4.1,
+    "chromium": 2,
+    "firefox": 4.2,
     "webkit": 4.2
   },
   "workbench.e2e.spec.ts › the Python code-only model page renders in the dark scheme with no console error": {
     "chromium": 0.8,
-    "firefox": 2.4,
-    "webkit": 2
+    "firefox": 2,
+    "webkit": 1.8
   },
   "workbench.e2e.spec.ts › the Python code-only model page renders in the light scheme with no console error": {
     "chromium": 0.9,
-    "firefox": 2.8,
+    "firefox": 2.6,
     "webkit": 1.9
   },
   "workbench.e2e.spec.ts › the Source panel shows the document as blocks, TypeScript and Python, alone and together, in the dark scheme with no console error and passes axe": {
-    "chromium": 19.5,
-    "firefox": 38.7,
-    "webkit": 34
+    "chromium": 19.7,
+    "firefox": 37.4,
+    "webkit": 32.7
   },
   "workbench.e2e.spec.ts › the Source panel shows the document as blocks, TypeScript and Python, alone and together, in the light scheme with no console error and passes axe": {
-    "chromium": 19,
-    "firefox": 37.8,
-    "webkit": 35.7
+    "chromium": 19.8,
+    "firefox": 36.5,
+    "webkit": 32
   },
   "workbench.e2e.spec.ts › the TypeScript code-only model page passes axe in the dark scheme": {
-    "chromium": 2.7,
-    "firefox": 5,
-    "webkit": 3.7
+    "chromium": 2.4,
+    "firefox": 4.4,
+    "webkit": 3.4
   },
   "workbench.e2e.spec.ts › the TypeScript code-only model page passes axe in the light scheme": {
     "chromium": 2,
@@ -3746,32 +3746,37 @@
   },
   "workbench.e2e.spec.ts › the TypeScript code-only model page renders in the dark scheme with no console error": {
     "chromium": 0.8,
-    "firefox": 2.2,
-    "webkit": 2
+    "firefox": 2,
+    "webkit": 2.3
   },
   "workbench.e2e.spec.ts › the TypeScript code-only model page renders in the light scheme with no console error": {
-    "chromium": 0.9,
+    "chromium": 0.8,
     "firefox": 1.5,
     "webkit": 2
   },
   "workbench.e2e.spec.ts › the colour scheme toggle switches every page, keeps the choice and passes axe in it": {
-    "chromium": 14.5,
-    "firefox": 30.3,
-    "webkit": 25.5
+    "chromium": 13.4,
+    "firefox": 26,
+    "webkit": 25.2
+  },
+  "workbench.e2e.spec.ts › the command palette opened again while it is still closing starts with an empty search": {
+    "chromium": 2.9,
+    "firefox": 6.9,
+    "webkit": 5.4
   },
   "workbench.e2e.spec.ts › the command palette opens with Ctrl+K and runs a command": {
     "chromium": 3.7,
     "firefox": 6.7,
-    "webkit": 5.3
+    "webkit": 5.9
   },
   "workbench.e2e.spec.ts › the experiments page passes axe in the dark scheme": {
-    "chromium": 2.3,
-    "firefox": 3.8,
-    "webkit": 4.2
+    "chromium": 2.2,
+    "firefox": 3.4,
+    "webkit": 3.8
   },
   "workbench.e2e.spec.ts › the experiments page passes axe in the light scheme": {
     "chromium": 2.1,
-    "firefox": 4.4,
+    "firefox": 4.2,
     "webkit": 3.5
   },
   "workbench.e2e.spec.ts › the experiments page renders in the dark scheme with no console error": {
@@ -3786,43 +3791,43 @@
   },
   "workbench.e2e.spec.ts › the gallery page passes axe in the dark scheme": {
     "chromium": 4,
-    "firefox": 8.5,
-    "webkit": 6.3
+    "firefox": 7.3,
+    "webkit": 6.2
   },
   "workbench.e2e.spec.ts › the gallery page passes axe in the light scheme": {
-    "chromium": 3.4,
-    "firefox": 8.6,
-    "webkit": 6.4
+    "chromium": 3.5,
+    "firefox": 7.3,
+    "webkit": 6.2
   },
   "workbench.e2e.spec.ts › the gallery page renders in the dark scheme with no console error": {
-    "chromium": 2.2,
-    "firefox": 4.3,
+    "chromium": 2.3,
+    "firefox": 3.9,
     "webkit": 4.6
   },
   "workbench.e2e.spec.ts › the gallery page renders in the light scheme with no console error": {
-    "chromium": 1.9,
-    "firefox": 4.3,
-    "webkit": 5
+    "chromium": 2,
+    "firefox": 4.1,
+    "webkit": 5.2
   },
   "workbench.e2e.spec.ts › the keyboard shortcuts dialog opens with ? pressed as Shift and Slash and lists the palette": {
     "chromium": 2.5,
-    "firefox": 5.4,
-    "webkit": 4.7
+    "firefox": 4.9,
+    "webkit": 4.5
   },
   "workbench.e2e.spec.ts › the keyboard shortcuts dialog opens with ? typed as a character and lists the palette": {
-    "chromium": 2.8,
-    "firefox": 5.3,
+    "chromium": 2.6,
+    "firefox": 5.2,
     "webkit": 4.5
   },
   "workbench.e2e.spec.ts › the model page passes axe in the dark scheme": {
-    "chromium": 3.4,
-    "firefox": 6.7,
+    "chromium": 3.2,
+    "firefox": 5.8,
     "webkit": 6.9
   },
   "workbench.e2e.spec.ts › the model page passes axe in the light scheme": {
-    "chromium": 2.9,
+    "chromium": 3,
     "firefox": 5.8,
-    "webkit": 6.2
+    "webkit": 5.5
   },
   "workbench.e2e.spec.ts › the model page renders in the dark scheme with no console error": {
     "chromium": 0.8,
@@ -3836,72 +3841,72 @@
   },
   "workbench.e2e.spec.ts › the new experiment page passes axe in the dark scheme": {
     "chromium": 2.4,
-    "firefox": 5.6,
-    "webkit": 3.3
+    "firefox": 4.6,
+    "webkit": 3.2
   },
   "workbench.e2e.spec.ts › the new experiment page passes axe in the light scheme": {
     "chromium": 2.5,
     "firefox": 4.2,
-    "webkit": 4
+    "webkit": 3.9
   },
   "workbench.e2e.spec.ts › the new experiment page renders in the dark scheme with no console error": {
     "chromium": 1.2,
-    "firefox": 2,
+    "firefox": 2.1,
     "webkit": 2.2
   },
   "workbench.e2e.spec.ts › the new experiment page renders in the light scheme with no console error": {
     "chromium": 1.2,
-    "firefox": 2.2,
-    "webkit": 2.2
+    "firefox": 1.9,
+    "webkit": 2.1
   },
   "workbench.e2e.spec.ts › the side panel's and the bottom panel's separators resize by keyboard, and both sizes are kept": {
     "chromium": 5.4,
-    "firefox": 7.6,
-    "webkit": 9.5
+    "firefox": 7,
+    "webkit": 8.7
   },
   "workbench.e2e.spec.ts › the source pane's separator resizes by keyboard without stepping the model, and the size is kept": {
     "chromium": 2,
-    "firefox": 4.4,
+    "firefox": 3.7,
     "webkit": 4.2
   },
   "workbench.e2e.spec.ts › the unknown page page passes axe in the dark scheme": {
-    "chromium": 2.1,
-    "firefox": 3.6,
-    "webkit": 2.9
+    "chromium": 2,
+    "firefox": 3.3,
+    "webkit": 3
   },
   "workbench.e2e.spec.ts › the unknown page page passes axe in the light scheme": {
-    "chromium": 1.9,
+    "chromium": 2,
     "firefox": 3.8,
     "webkit": 4.1
   },
   "workbench.e2e.spec.ts › the unknown page page renders in the dark scheme with no console error": {
     "chromium": 0.7,
     "firefox": 1.6,
-    "webkit": 1.7
+    "webkit": 1.6
   },
   "workbench.e2e.spec.ts › the unknown page page renders in the light scheme with no console error": {
     "chromium": 0.7,
-    "firefox": 1.9,
-    "webkit": 1.5
+    "firefox": 1.6,
+    "webkit": 1.7
   },
   "workbench.e2e.spec.ts › the worked example page passes axe in the dark scheme": {
-    "chromium": 2.9,
-    "firefox": 6,
-    "webkit": 3.7
+    "chromium": 2.7,
+    "firefox": 5.5,
+    "webkit": 3.8
   },
   "workbench.e2e.spec.ts › the worked example page passes axe in the light scheme": {
-    "chromium": 2.5,
-    "firefox": 5.3,
-    "webkit": 4.5
+    "chromium": 2.6,
+    "firefox": 5.1,
+    "webkit": 5
   },
   "workbench.e2e.spec.ts › the worked example page renders in the dark scheme with no console error": {
     "chromium": 1.2,
-    "firefox": 2,
-    "webkit": 1.9
+    "firefox": 1.8,
+    "webkit": 1.7
   },
   "workbench.e2e.spec.ts › the worked example page renders in the light scheme with no console error": {
     "chromium": 1.2,
-    "firefox": 2.7,
+    "firefox": 2.5,
     "webkit": 2
   },
   "world-first.e2e.spec.ts › a first visit at 1024x768 gives the world its share of the stage above the source": {
@@ -3911,28 +3916,28 @@
   },
   "world-first.e2e.spec.ts › a first visit at 1024x768 sets the metrics and digest beside the world on a stage wider than tall": {
     "chromium": 1.6,
-    "firefox": 5.3,
-    "webkit": 3.7
+    "firefox": 4.5,
+    "webkit": 3.6
   },
   "world-first.e2e.spec.ts › a first visit at 1280x720 gives the world its share of the stage above the source": {
     "chromium": 1.8,
-    "firefox": 4.8,
+    "firefox": 3.9,
     "webkit": 3.8
   },
   "world-first.e2e.spec.ts › a first visit at 1280x720 sets the metrics and digest beside the world on a stage wider than tall": {
     "chromium": 1.6,
-    "firefox": 4.4,
-    "webkit": 3
+    "firefox": 3.8,
+    "webkit": 3.1
   },
   "world-views.e2e.spec.ts › the cut of a box › draws fewer cells as the life-cubic box is cut away in the dark scheme, holds the cut in the link and keeps it on reload": {
     "chromium": 8.1,
-    "firefox": 11.2,
-    "webkit": 10.7
+    "firefox": 10,
+    "webkit": 9.9
   },
   "world-views.e2e.spec.ts › the cut of a box › draws fewer cells as the life-cubic box is cut away in the light scheme, holds the cut in the link and keeps it on reload": {
-    "chromium": 7.5,
-    "firefox": 10.6,
-    "webkit": 10.9
+    "chromium": 7.6,
+    "firefox": 10.1,
+    "webkit": 10.4
   },
   "world-views.e2e.spec.ts › the cut of a box › draws fewer cells as the life-hypercubic box is cut away in the dark scheme, holds the cut in the link and keeps it on reload": {
     "chromium": 6.4,
@@ -3940,29 +3945,29 @@
     "webkit": 10.9
   },
   "world-views.e2e.spec.ts › the cut of a box › draws fewer cells as the life-hypercubic box is cut away in the light scheme, holds the cut in the link and keeps it on reload": {
-    "chromium": 6.9,
-    "firefox": 12.3,
-    "webkit": 9.4
+    "chromium": 7.3,
+    "firefox": 11.5,
+    "webkit": 9.5
   },
   "world-views.e2e.spec.ts › the three-dimensional views › draws Heaven's River in orbital and topopolis modes, navigates segments cleanly, preserves observation invariance, and round-trips links": {
-    "chromium": 3.1,
+    "chromium": 3.3,
     "firefox": 5.5,
-    "webkit": 8.9
+    "webkit": 8.2
   },
   "world-views.e2e.spec.ts › the three-dimensional views › draws a cube as a box whose work is bounded by its cells, or explains the slice it falls back to": {
-    "chromium": 3.6,
-    "firefox": 5.4,
-    "webkit": 4.7
+    "chromium": 3.1,
+    "firefox": 5,
+    "webkit": 5.1
   },
   "world-views.e2e.spec.ts › the three-dimensional views › draws the planet as a globe and inspects the cell under a click": {
     "chromium": 2.5,
-    "firefox": 4.6,
-    "webkit": 4
+    "firefox": 4.1,
+    "webkit": 4.6
   },
   "world-views.e2e.spec.ts › the three-dimensional views › falls back to the slice with a notice when WebGL2 is missing, keeping the link's 3D view": {
     "chromium": 2.2,
-    "firefox": 4.6,
-    "webkit": 3.6
+    "firefox": 4.4,
+    "webkit": 3.4
   },
   "world-views.e2e.spec.ts › the three-dimensional views › falls back to the unwrapped 4-river slice on Heaven's River when WebGL2 is missing": {
     "chromium": 2.2,
@@ -3970,14 +3975,14 @@
     "webkit": 3.4
   },
   "world-views.e2e.spec.ts › the three-dimensional views › inspects a cell of a flat model's slice": {
-    "chromium": 1.6,
-    "firefox": 4.1,
-    "webkit": 3.1
+    "chromium": 1.5,
+    "firefox": 3.7,
+    "webkit": 2.9
   },
   "world-views.e2e.spec.ts › the three-dimensional views › moves through a hypercube's fourth axis and keeps the position and camera in the link": {
     "chromium": 3.1,
-    "firefox": 5.1,
-    "webkit": 4.8
+    "firefox": 4.8,
+    "webkit": 4.4
   },
   "world-views.e2e.spec.ts › the three-dimensional views › switches a cube to its slice and leaves the three-dimensional view out of the link": {
     "chromium": 2.4,
